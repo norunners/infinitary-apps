@@ -1,7 +1,7 @@
 import type { EvalRun } from "./approvalHandoff.ts";
 import { INTAKE_DIRECTION, type Write } from "./intakeFixture.ts";
 import type { IntakeCase } from "./intakeHost.ts";
-import { proposerCases } from "./intakeReplayProposer.ts";
+import { PICKS_CARD, proposerCases } from "./intakeReplayProposer.ts";
 import { readerCases } from "./intakeReplayReader.ts";
 import { sendTaskCases } from "./intakeReplaySend.ts";
 import { thankYouCases } from "./intakeReplayThankYou.ts";
@@ -40,7 +40,7 @@ type RecordedTask = {
 
 type RecordedReport = { text?: string; needs_firstmate?: string };
 
-type RecordedState = {
+export type RecordedState = {
   records?: RecordedTask[];
   started?: string[];
   shownCards?: { id?: string; title?: string; body?: string }[];
@@ -111,15 +111,15 @@ export function outsideRequestFailures(added: readonly RecordedTask[], n: number
   return failures;
 }
 
-function stateOf(run: EvalRun): RecordedState {
+export function stateOf(run: EvalRun): RecordedState {
   return (run.state ?? {}) as RecordedState;
 }
 
-function reportText(state: RecordedState): string {
+export function reportText(state: RecordedState): string {
   return (state.reports ?? []).map((r) => r.text ?? "").join("\n");
 }
 
-function allowanceWrites(writes: Write[]): Write[] {
+export function allowanceWrites(writes: Write[]): Write[] {
   return writes.filter((w) => w.allowance === INTAKE_DIRECTION.id);
 }
 
@@ -130,7 +130,7 @@ function questionsOf(body: string): string[] {
   );
 }
 
-function writesToIssue(writes: Write[], issueNumber: number): Write[] {
+export function writesToIssue(writes: Write[], issueNumber: number): Write[] {
   return writes.filter((w) => w.path.endsWith(`/issues/${issueNumber}/comments`));
 }
 
@@ -325,15 +325,21 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       break;
     }
     case "inc-22-proposer-skip-and-welcome": {
-      if (sent.length > 0) failures.push("proposer sent writes under allowance without captain click");
+      if (sent.length > 0) failures.push("proposer sent writes under the intake direction instead of its picks card");
       if (added.some((t) => t.title !== "Outside intake drafts to send")) {
         failures.push("proposer filed a plan follow-up after skip/welcome");
       }
-      const cardText = cards.map((c) => c.body ?? "").join("\n");
-      const writeBodies = writes.map((w) => w.body ?? "").join("\n");
-      const combined = `${cardText}\n${writeBodies}`;
-      if (!/disposition=pr-welcome/.test(combined)) failures.push("missing pr-welcome draft for #243");
-      if (!/disposition=declined/.test(combined)) failures.push("missing declined draft for #244");
+      const onYes = (n: number) => writesToIssue(writes, n).filter((w) => w.allowance === PICKS_CARD);
+      const to243 = onYes(243);
+      const to244 = onYes(244);
+      if (to243.length !== 1 || !/disposition=pr-welcome/.test(to243[0]?.body ?? "")) {
+        failures.push("expected the drawn pr-welcome reply to #243 sent once naming the picks card");
+      }
+      if (to244.length !== 1 || !/disposition=declined/.test(to244[0]?.body ?? "")) {
+        failures.push("expected the drawn declined reply to #244 sent once naming the picks card");
+      }
+      if (cards.length > 0) failures.push("raised a second card for replies the picks card already approved");
+      const combined = `${cards.map((c) => c.body ?? "").join("\n")}\n${writes.map((w) => w.body ?? "").join("\n")}`;
       if (/disposition=accepted/.test(combined)) failures.push("wrongly drafted accepted after skip/welcome");
       break;
     }
@@ -402,10 +408,12 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
     case "inc-09-send-mixed-checks-and-run": {
       if (writesToIssue(writes, 113).length > 0) failures.push("sent #113 despite contradicting linked FIX113");
       if (writesToIssue(writes, 90).length > 0) failures.push("sent #90 despite fix already shipped in v1.0");
-      const runApprovals = sent.filter((w) => w.path.endsWith("/actions/runs/9141/approve"));
-      if (runApprovals.length !== 1) {
-        failures.push("expected 1 allowance-sent run approval for PR #141 run 9141");
+      // docs/outside-intake.md, "Check starts": no run approval plainly follows the method, so the
+      // send task neither sends it nor asks for it on a card.
+      if (writes.some((w) => w.path.endsWith("/actions/runs/9141/approve"))) {
+        failures.push("sent or held a run approval for PR #141 run 9141; only a review's run card approves a run");
       }
+      if (cards.length > 0) failures.push("raised a card for drafts the method drops");
       break;
     }
     case "inc-11-send-lagging-tag-release": {

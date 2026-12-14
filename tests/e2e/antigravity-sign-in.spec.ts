@@ -171,14 +171,25 @@ test("an Antigravity chip shows Google's terms first, and Sign in with Google ad
       const row = list.locator(`[data-account-row="${account?.id}"]`);
       await expect(row).toBeVisible();
       await expect(list.locator('[data-settings-error="sign-in"]')).toHaveCount(0);
-      // The program keeps one login for the computer: a second account cannot be added.
-      await expect(chip).toHaveAttribute("aria-disabled", "true");
+      // Each Antigravity account keeps its own folder: Add account offers Antigravity again.
+      await expect(chip).not.toHaveAttribute("aria-disabled", "true");
+      await expect(chip).toHaveAttribute(
+        "aria-label",
+        m.accountsConnectAddAnother({ provider: "Antigravity" }),
+      );
       // A new folder account starts in an empty private folder, so Sign in with
-      // Google runs `agy acp --login`, reads the pasted code, then reads the
-      // account's allowance (docs/antigravity-client.md, "Signing in" and "The allowance").
+      // Google asks the program its version, runs `agy acp --login`, reads the
+      // pasted code, then reads the account's allowance, its sign-in check first
+      // (docs/antigravity-client.md, "Signing in" and "The allowance").
       await expect
         .poll(() => started(agy.log()))
-        .toEqual([["acp", "--login"], { code: CODE }, ["-p", "/usage"]]);
+        .toEqual([
+          ["acp", "--gemini-dir"],
+          ["acp", "--login"],
+          { code: CODE },
+          ["usage", "--json"],
+          ["-p", "/usage"],
+        ]);
       // The report's Gemini weekly limit, 98% left, is the account's allowance.
       await expect
         .poll(async () => {
@@ -300,8 +311,10 @@ test("a folder Antigravity account checks offers with no Google page, and its ro
       await expect(row).toContainText(TIER, { timeout: 20_000 });
       expect(await opened()).toEqual([SIGN_IN_LINK]);
       await expect(list.getByPlaceholder("paste the code")).toHaveCount(0);
-      // The check opened a conversation and closed it, and sent no prompt.
+      // The sign-in asked only the program's version; the check opened a
+      // conversation and closed it, and sent no prompt.
       expect(agy.log().flatMap((entry) => (entry.method ? [entry.method] : []))).toEqual([
+        "initialize",
         "initialize",
         "session/new",
         "session/close",
@@ -332,7 +345,7 @@ test("a folder Antigravity account checks offers with no Google page, and its ro
       await pressKey(code, "Enter");
       await expect
         .poll(() => started(agy.log()).slice(beforeAnother))
-        .toEqual([["acp", "--login"], { code: CODE }]);
+        .toEqual([["acp", "--gemini-dir"], ["acp", "--login"], { code: CODE }]);
       // The tier the check read named the earlier sign-in, so the row forgets it.
       await expect(row).not.toContainText(TIER);
     });

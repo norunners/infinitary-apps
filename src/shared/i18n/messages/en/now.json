@@ -121,6 +121,7 @@
   "nowPanelBoardTileActions": "{key} actions",
   "nowPanelBoardTileFoundOn": "found on {key}",
   "nowPanelBoardTilePartOf": "part of {key}",
+  "nowPanelBoardTileVerdict": "First mate: {verdict}",
   "nowPanelBoardUnpinDetail": "Lists it under its state in Tasks again · at once",
   "nowPanelBoardUnqueueLabel": "Back to backlog",
   "nowPanelBoardViewBacklog": "Backlog",

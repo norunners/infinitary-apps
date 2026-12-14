@@ -35,6 +35,7 @@ export type PowerShellAxiReport = {
     malformedJsonStatus: number;
     chainedMetaStatus: number;
     heavyRun: { pid: number; exitCode: number | null; loadGroup: number; crewShellJobs: number[] };
+    cancelledRun: { listing: string; cancel: string; exitCode: number | null; ended: string };
   }>;
 };
 
@@ -132,6 +133,82 @@ async function pollUntil<T>(
       throw new Error(`Timed out waiting for ${label}; last value: ${JSON.stringify(last)}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+}
+
+/**
+ * INF-10198 finding 2, the captain's pick to build it: a task stops its own heavy run only
+ * with `infinitary-load-axi cancel`, which on Windows ends the run's job, the bare command
+ * lists the run's command and folder from its Windows process, and the wrapper says a signal
+ * ended the run after its program started. Fails when the listing misses the run, the cancel
+ * is refused, the run outlives it, or the wrapper ends without its ended line.
+ */
+async function cancelOwnRun(
+  ps: PowerShellTarget,
+  payload: string,
+  env: NodeJS.ProcessEnv,
+  dir: string,
+  line: LoadLine,
+  children: ChildProcess[],
+): Promise<{ listing: string; cancel: string; exitCode: number | null; ended: string }> {
+  const child = spawn(
+    ps.exe,
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `infinitary-load-axi run --processors 2 --memory-mib 1024 -- "${process.execPath}" "${payload}"; $ok = $?; if ($null -eq $LASTEXITCODE) { if ($ok) { exit 0 } else { exit 1 } }; exit $LASTEXITCODE`,
+    ],
+    { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true },
+  );
+  children.push(child);
+  let output = "";
+  let errors = "";
+  child.stdout?.on("data", (chunk) => {
+    output += chunk.toString();
+  });
+  child.stderr?.on("data", (chunk) => {
+    errors += chunk.toString();
+  });
+  const ended = once(child, "exit").then(([code]) => code as number | null);
+  try {
+    await pollUntil(
+      () => output,
+      (text) => /^\d+\s*$/.test(text),
+      30_000,
+      `${ps.name} cancelled run's payload pid (${errors})`,
+    );
+    const hold = line.snapshot().runs.find((run) => run.state === "running")?.id;
+    if (!hold) throw new Error(`${ps.name} run to cancel was not admitted`);
+    const listing = await runPsNative(ps.exe, "infinitary-load-axi", env, dir);
+    if (
+      listing.status !== 0 ||
+      !listing.stdout.includes(`id: ${hold}`) ||
+      !listing.stdout.includes(payload.split("\\").pop() ?? payload)
+    )
+      throw new Error(
+        `${ps.name} bare listing expected the run ${hold} and its command: status=${listing.status} stdout=${listing.stdout} stderr=${listing.stderr}`,
+      );
+    const cancel = await runPsNative(ps.exe, `infinitary-load-axi cancel ${hold}`, env, dir);
+    if (cancel.status !== 0 || !cancel.stdout.includes(`cancelled: ${hold}`))
+      throw new Error(
+        `${ps.name} cancel expected to stop ${hold}: status=${cancel.status} stdout=${cancel.stdout} stderr=${cancel.stderr}`,
+      );
+    const exitCode = await ended;
+    const endedLine =
+      "ended: signal TERM from outside the program ended this run after its program started";
+    if (exitCode !== 143 || !errors.includes(endedLine))
+      throw new Error(
+        `${ps.name} cancelled run expected exit 143 and its ended line, got ${exitCode}: ${errors}`,
+      );
+    if (line.snapshot().runs.length !== 0)
+      throw new Error(
+        `${ps.name} cancelled run still in the line: ${JSON.stringify(line.snapshot().runs)}`,
+      );
+    return { listing: listing.stdout, cancel: cancel.stdout, exitCode, ended: endedLine };
+  } finally {
+    child.stdin?.end("finish\n");
+    await ended;
   }
 }
 
@@ -544,6 +621,7 @@ export async function verifyPowerShellTaskCommands(options: {
           30_000,
           `${ps.name} load release`,
         );
+        const cancelledRun = await cancelOwnRun(ps, payload, env, dir, line, children);
         report.shells.push({
           name: ps.name,
           version: psVersion,
@@ -557,6 +635,7 @@ export async function verifyPowerShellTaskCommands(options: {
           malformedJsonStatus: badJson.status,
           chainedMetaStatus: chained.status,
           heavyRun: { pid, exitCode, loadGroup, crewShellJobs },
+          cancelledRun,
         });
       } finally {
         child.stdin?.end("finish\n");

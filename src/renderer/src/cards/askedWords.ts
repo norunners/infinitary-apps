@@ -20,6 +20,9 @@ export const ASKED_LABELS = {
   get chose() {
     return m.cardAskedYouChose();
   },
+  get replied() {
+    return m.cardAskedYouReplied();
+  },
   get automation() {
     return m.cardAskedAutomation();
   },
@@ -45,7 +48,11 @@ export function askedLabel(
   const kind = asked.kind ?? "asked";
   if (kind === "from") return m.cardAskedFrom({ key: asked.key ?? "" }).trim();
   const label =
-    kind === "chose" && asked.card ? m.cardAskedChoseOn({ card: asked.card }) : ASKED_LABELS[kind];
+    kind === "chose" && asked.card
+      ? m.cardAskedChoseOn({ card: asked.card })
+      : kind === "replied" && asked.card
+        ? m.cardAskedRepliedOn({ card: asked.card })
+        : ASKED_LABELS[kind];
   return `${label} · ${clock(asked.at, now)}${throughWords(asked.through)}`;
 }
 

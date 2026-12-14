@@ -96,7 +96,6 @@
   "shellMainMessageConnectFirst": "Primero conecta una suscripción",
   "shellMainMessagePickingKey": "Configuración está esperando una tecla de dictado",
   "shellMainMessageRecording": "Hay una grabación en curso",
-  "shellMainMessageStarting": "Infinitary todavía se está iniciando",
   "shellNextKeysHint": "Esc cancela · cualquier otra tecla actúa como siempre",
   "shellNextKeysLabel": "Teclas siguientes",
   "shellNextKeysThen": "luego",

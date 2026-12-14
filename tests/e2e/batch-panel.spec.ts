@@ -43,20 +43,20 @@ import {
  * alpha panel but only scoped to batched PRs", built from the approved plan.
  *
  * - Promised result: while the runbook is on, the right rail shows the
- *   project's held batch with its failed check and members, the change
- *   waiting and the change left out, and a closed Last day; by keys alone
- *   the arrows move through it, Enter on a member opens its task, Enter on
- *   Open in Settings opens the held batch in Settings → Projects, and
- *   command search's Show your batches puts up the details card with the
- *   batch that merged in the last day.
+ *   project's held batch with who has it, the change waiting and the change
+ *   left out, and a closed Last day; by keys alone the arrows move through
+ *   it, Enter on Open in Settings opens the held batch in Settings →
+ *   Projects, and command search's Show your batches puts up the details
+ *   card with the failed check, the members and the batch that merged in
+ *   the last day, where Enter on a member opens its task.
  * - Data: a batched project whose saved record holds an open batch held on
  *   a failed check, a change in line, a change left out and a batch that
  *   merged two hours ago, written through the registry's own writer before
  *   the launch, with each change's task seeded; a disposable GitHub serves
  *   the batch's pull request at the held version and its failed check.
- * - Completion signal: the panel's rows as drawn, the task record card of
- *   the member pressed, the Settings section holding the held batch with
- *   focus inside it, and the details card's table row.
+ * - Completion signal: the panel's rows as drawn, the Settings section
+ *   holding the held batch with focus inside it, the details card's rows and
+ *   table row, and the task record card of the member pressed there.
  * - Platform prerequisites: none beyond the hermetic launcher.
  * - Shared resources: none; its own userData, HOME and GitHub stand-in.
  */
@@ -106,7 +106,8 @@ function batchesPanel(page: Page) {
  * A batched project whose saved record holds batch #31 of two changes held on
  * a failed check, a change in line, a change left out and a batch that merged
  * two hours ago, each change's task seeded, and with `repair` a task recorded
- * as the hold's repair; launched against a disposable GitHub serving the
+ * as the hold's repair: `working` waits on a rerun it asked for, which the app
+ * watches, and `stopped` is idle with nothing watched; launched against a disposable GitHub serving the
  * batch's pull request and its failed check. With `trial`, that repair
  * declared its change the hold's fix and the batch's checks run with it
  * before approval (`OpenBatch.trial`): the pull request sits at that run's
@@ -116,10 +117,13 @@ async function launchHeld({
   repair,
   trial = false,
   refusal,
+  passed,
 }: {
-  repair: boolean;
+  repair: false | "working" | "stopped";
   trial?: boolean;
   refusal?: { kind: "fix" | "member"; reason: string; notCarried?: boolean };
+  /** The checks a rerun declaration at the held version names. */
+  passed?: string[];
 }) {
   const userDataDir = scratchDir("infinitary-batch-panel-");
   const { repoDir } = seedRepo(userDataDir);
@@ -185,7 +189,9 @@ async function launchHeld({
         },
       });
   }
+  const repairCopy = join(userDataDir, "worktrees", "t-repair");
   if (repair) {
+    mkdirSync(repairCopy, { recursive: true });
     keys.repair = seedTask(tasks, {
       id: "t-repair",
       title: "Repair the held batch",
@@ -195,6 +201,8 @@ async function launchHeld({
       status: "idle",
       startPolicy: "on-request",
       outcome: REPAIR_REPORT,
+      // A crewmate without its working copy is put back to open at launch.
+      worktreeDir: repairCopy,
     }).key;
     if (refusal?.notCarried)
       seedDelivery(tasks, "t-repair", {
@@ -221,6 +229,20 @@ async function launchHeld({
         },
       });
   }
+  // The rerun it asked for, which the app watches; the next read is past the journey's end.
+  if (repair === "working")
+    seedDelivery(tasks, "t-repair", {
+      headSha: HEAD,
+      runWatches: [
+        {
+          runId: 51,
+          name: "unit-tests",
+          attempt: 2,
+          since: now - 2 * 60_000,
+          nextAt: now + 60 * 60_000,
+        },
+      ],
+    });
   const change = (id: Change) => ({
     taskId: `t-${id}`,
     branch: `inf/${id}`,
@@ -325,6 +347,7 @@ async function launchHeld({
               },
             ]
           : [],
+      ...(passed ? { passed: { head: HEAD, checks: passed } } : {}),
     },
     receipts: [],
     leftOut: [
@@ -384,33 +407,23 @@ test("the Batches panel shows a held batch, its line and its last day, and point
           name: `${words.batchesPanelBatchTitle({ number: "31", count: 2 })} · ${words.batchesPanelHeld({ duration: "" }).trim()}`,
         }),
       ).toBeVisible();
-      await expect(body.locator("[data-batches-failed]")).toContainText("unit-tests");
-      // No repair is recorded, so the panel says no one has the hold yet, marks the failed check
-      // in danger tone, and leads with Try again and its effect line.
+      // No repair is recorded, so the panel says no one has the hold yet and leads with Try again
+      // and its effect line.
       await expect(body.locator('[data-batches-who="none"]')).toHaveText(
         words.batchesPanelWhoNone(),
-      );
-      await expect(body.locator("[data-batches-failed]")).toHaveAttribute(
-        "data-batches-failed-tone",
-        "danger",
       );
       await expect(body.locator("[data-batches-try-again-effect]")).toHaveText(
         words.batchesPanelTryAgainEffect(),
       );
-      await expect(body.locator("[data-batches-member]")).toHaveText([keys.parser, keys.export]);
       await expect(body.locator("[data-batches-line]")).toContainText(
         words.batchesPanelWaiting({ count: 1 }),
       );
       await expect(body.locator('[data-batches-left-out="t-axis"]')).toContainText(keys.axis);
       // The Last day starts closed.
       await expect(body.locator("[data-batches-finished]")).toHaveCount(0);
-      // The host's own reading of the batch's checks, once the app's pass read it.
-      await expect(body.locator("[data-batches-checks]")).toContainText(
-        words.batchesPanelChecksPassed({ passed: "1", total: "2" }),
-      );
     });
 
-    await test.step("the arrows move through it, and Enter on a member opens its task", async () => {
+    await test.step("the arrows move through it, from the batch to the waiting row", async () => {
       const first = body.locator('[data-batches-stop="open:repo-meterlab"] button');
       await focusOn(first);
       await pressKey(first, "ArrowDown");
@@ -420,11 +433,11 @@ test("the Batches panel shows a held batch, its line and its last day, and point
       await pressKey(tryAgain, "ArrowDown");
       const answer = body.locator('[data-batches-stop="answer:repo-meterlab"]');
       await expect(answer).toBeFocused();
+      // The batch's members are the details card's, so the next stop is the waiting row.
       await pressKey(answer, "ArrowDown");
-      const chip = body.locator('[data-batches-member="t-parser"]');
-      await expect(chip).toBeFocused();
-      await pressKey(chip, "Enter");
-      await expect(recordCard(page)).toHaveAttribute("data-task-record", "t-parser");
+      await expect(
+        body.locator('[data-batches-stop="line:repo-meterlab"] button').first(),
+      ).toBeFocused();
     });
 
     await test.step("Enter on Open in Settings opens the held batch in Settings → Projects", async () => {
@@ -444,16 +457,28 @@ test("the Batches panel shows a held batch, its line and its last day, and point
       await leaveSettings(page);
     });
 
-    await test.step("Show your batches puts up the details card with the last day's batch", async () => {
+    await test.step("Show your batches puts up the details card, where Enter on a member opens its task", async () => {
       await runFromSearch(app, page, panelCommandId(PANEL, "open"));
       const card = shownPanelCardBody(page, PANEL, "details");
-      await expect(card.locator("[data-batches-details-open]")).toContainText(
-        words.batchesPanelFailedNames({ names: "unit-tests" }),
+      const open = card.locator("[data-batches-details-open]");
+      await expect(open).toContainText(words.batchesPanelFailedNames({ names: "unit-tests" }));
+      // The host's own reading of the batch's checks, once the app's pass read it.
+      // Every word before the read time, which depends on when the pass ran.
+      await expect(open).toContainText(
+        words
+          .batchesPanelChecksFull({ passed: "1", failed: "1", running: "0", time: "@" })
+          .split("@")[0] as string,
       );
       await expect(card.locator('[data-batches-finished-row="30"]')).toContainText(
         words.batchesPanelMergedNumber({ number: "30" }),
       );
       await expect(card.locator("[data-batches-details-line]")).toContainText(keys.legend);
+      const member = card.locator('[data-batches-stop="member:t-parser"]');
+      await expect(member).toHaveText(keys.parser);
+      await expect(card.locator('[data-batches-stop="member:t-export"]')).toHaveText(keys.export);
+      await focusOn(member);
+      await pressKey(member, "Enter");
+      await expect(recordCard(page)).toHaveAttribute("data-task-record", "t-parser");
     });
   } finally {
     await launched.close();
@@ -466,7 +491,9 @@ test("the Batches panel shows a held batch, its line and its last day, and point
 // the panel names that repair and offers no answer, and Settings folds the answers away.
 test("a held batch whose repair is working names it and asks nothing of the captain", async () => {
   test.setTimeout(3 * 60_000);
-  const { launched, github, keys } = await launchHeld({ repair: true });
+  const evidence =
+    test.info().repeatEachIndex === 0 ? process.env.INFINITARY_TASK_EVIDENCE_DIR : undefined;
+  const { launched, github, keys } = await launchHeld({ repair: "working" });
   const { page } = launched;
   try {
     const panel = batchesPanel(page);
@@ -482,19 +509,23 @@ test("a held batch whose repair is working names it and asks nothing of the capt
           name: `${words.batchesPanelBatchTitle({ number: "31", count: 2 })} · ${words.batchesPanelRepairing({ duration: "" }).trim()}`,
         }),
       ).toBeVisible();
+      // The row says what is happening, as the collapsed header does, not only that it is held.
       await expect(body.locator("[data-batches-open]")).toContainText(
-        words.batchesPanelHeld({ duration: "" }).trim(),
+        words.batchesPanelRepairing({ duration: "" }).trim(),
       );
       await expect(body.locator('[data-batches-who="repairing"]')).toHaveText(
         words.batchesPanelWhoRepairing({ key: repairKey }),
       );
       await expect(body.locator("[data-batches-report]")).toHaveText(REPAIR_REPORT);
-      await expect(body.locator("[data-batches-failed]")).toHaveAttribute(
-        "data-batches-failed-tone",
-        "quiet",
-      );
       await expect(body.locator('[data-batches-control="try-again"]')).toHaveCount(0);
       await expect(body.locator('[data-batches-stop="answer:repo-meterlab"]')).toHaveCount(0);
+      if (evidence) {
+        await regionShot(panel, join(evidence, "batches-panel-repairing-after.png"));
+        await heroShot(launched.app, page, {
+          region: panel,
+          name: "batches-panel-says-what-happens",
+        });
+      }
     });
 
     await test.step("the arrows reach the repair's key, and Enter opens its task", async () => {
@@ -542,13 +573,90 @@ test("a held batch whose repair is working names it and asks nothing of the capt
   }
 });
 
-// The captain's approved plan for a held batch's fix (docs/forge.md, "A held batch"): the
-// Batches panel and Settings say the fix is being checked before approval.
-test("a held batch whose checks run with its fix before approval says so in the panel and Settings", async () => {
+// INF-9564's approved part 2, from batch #611: a held batch whose repair stopped, with no check
+// running, no fix joining and a rerun declaration that names another check than the one the hold
+// names now, reads stuck in red, names the repair and leads with Try again, in the panel and
+// Settings, instead of saying it merges once the other checks pass.
+test("a held batch that nothing moves reads stuck and leads with Try again", async () => {
   test.setTimeout(3 * 60_000);
   const evidence =
     test.info().repeatEachIndex === 0 ? process.env.INFINITARY_TASK_EVIDENCE_DIR : undefined;
-  const { launched, github, keys } = await launchHeld({ repair: true, trial: true });
+  const { launched, github, keys } = await launchHeld({ repair: "stopped", passed: ["build"] });
+  const { page } = launched;
+  try {
+    const panel = batchesPanel(page);
+    await expect(panel).toBeAttached({ timeout: 30_000 });
+    const body = panelBody(page, PANEL);
+    if ((await panel.getAttribute("data-side-panel-collapsed")) !== null)
+      await panel.getByRole("button", { name: `Expand ${batchesManifest.title}` }).click();
+    const repairKey = keys.repair as string;
+
+    await test.step("the panel says nothing moves it, marks the failure red and leads with Try again", async () => {
+      await expect(body.locator('[data-batches-who="stalled"]')).toHaveText(
+        words.batchesPanelWhoStalled({ key: repairKey }),
+      );
+      // The batch's dot is red, in the danger tone the row's name carries.
+      await expect(body.locator("[data-batches-open] [data-tone]").first()).toHaveAttribute(
+        "data-tone",
+        "danger",
+      );
+      await expect(body.locator("[data-batches-try-again-effect]")).toHaveText(
+        words.batchesPanelTryAgainEffect(),
+      );
+      await expect(
+        body.getByRole("button", {
+          name: `${words.batchesPanelBatchTitle({ number: "31", count: 2 })} · ${words.batchesPanelHeld({ duration: "" }).trim()}`,
+        }),
+      ).toBeVisible();
+      if (evidence) {
+        await regionShot(panel, join(evidence, "batches-panel-stalled-after.png"));
+        await heroShot(launched.app, page, { region: panel, name: "batches-stuck-reads-stuck" });
+      }
+    });
+
+    await test.step("the arrows reach Try again first, then Open in Settings", async () => {
+      const first = body.locator('[data-batches-stop="open:repo-meterlab"] button');
+      await focusOn(first);
+      await pressKey(first, "ArrowDown");
+      const repair = body.locator('[data-batches-repair="t-repair"]');
+      await expect(repair).toBeFocused();
+      await pressKey(repair, "ArrowDown");
+      const tryAgain = body.locator('[data-batches-stop="try-again:repo-meterlab"]');
+      await expect(tryAgain).toBeFocused();
+      await pressKey(tryAgain, "ArrowDown");
+      await expect(body.locator('[data-batches-stop="answer:repo-meterlab"]')).toBeFocused();
+    });
+
+    await test.step("Settings shows it stuck, in danger, with Try again and Send back unfolded", async () => {
+      const answer = body.locator('[data-batches-stop="answer:repo-meterlab"]');
+      await pressKeyTakingFrame(answer, "Enter");
+      const held = settingsSection(page, "projects").locator(`[data-batch-hold="${REPO}"]`);
+      await expect(held).toBeVisible();
+      await expect(held).toHaveAttribute("data-batch-hold-state", "stalled");
+      await expect(held).toContainText(BATCH_HOLD_WORDS.heldTitle("stalled"));
+      await expect(held.locator("[data-batch-hold-who]")).toHaveText(
+        BATCH_HOLD_WORDS.who("stalled", repairKey) as string,
+      );
+      await expect(held.locator("[data-batch-hold-answers]")).toHaveCount(0);
+      await expect(held.getByRole("button", { name: BATCH_HOLD_WORDS.tryAgain })).toBeVisible();
+      if (evidence) await regionShot(held, join(evidence, "settings-batch-stalled-after.png"));
+      await leaveSettings(page);
+    });
+  } finally {
+    await launched.close();
+    await github.close();
+  }
+});
+
+// The captain's approved plan for a held batch's fix (docs/forge.md, "A held batch"): the
+// Batches panel's details card and Settings say the fix is being checked before approval. The
+// panel itself says only who has the hold: the approved plan for a calmer Batches panel moved the
+// fix lines to the details card ("way too much information displayed in the batches panel").
+test("a held batch whose checks run with its fix before approval says so in the details card and Settings", async () => {
+  test.setTimeout(3 * 60_000);
+  const evidence =
+    test.info().repeatEachIndex === 0 ? process.env.INFINITARY_TASK_EVIDENCE_DIR : undefined;
+  const { launched, github, keys } = await launchHeld({ repair: "working", trial: true });
   const { page } = launched;
   try {
     const panel = batchesPanel(page);
@@ -559,19 +667,18 @@ test("a held batch whose checks run with its fix before approval says so in the 
     const repairKey = keys.repair as string;
     const said = words.batchesPanelCheckingFix({ key: repairKey });
 
-    await test.step("the panel names the fix the checks run with", async () => {
-      await expect(body.locator("[data-batches-trial]")).toHaveText(said);
+    await test.step("the panel names the repair, and its details card the fix the checks run with", async () => {
       await expect(body.locator('[data-batches-who="fixing"]')).toHaveText(
         words.batchesPanelWhoFixing({ key: repairKey }),
       );
-      if (evidence) {
-        await regionShot(panel, join(evidence, "batches-panel-trial-after.png"));
-        await heroShot(launched.app, page, { region: panel, name: "batch-trial-early" });
-      }
+      if (evidence) await regionShot(panel, join(evidence, "batches-panel-trial-after.png"));
+      await runFromSearch(launched.app, page, panelCommandId(PANEL, "open"));
+      const card = shownPanelCardBody(page, PANEL, "details");
+      await expect(card.locator("[data-batches-details-trial]")).toHaveText(said);
+      await expect(body.locator("[data-batches-panel]")).not.toContainText(said);
     });
 
     await test.step("Settings' held batch says the same", async () => {
-      await runFromSearch(launched.app, page, panelCommandId(PANEL, "open"));
       const card = shownPanelCardBody(page, PANEL, "details");
       await pressKeyTakingFrame(
         card.getByRole("button", { name: words.batchesPanelOpenSettings() }),
@@ -1182,6 +1289,15 @@ test("a mouse press on Resume or Start now counts after command search closes ba
     await expect(paused).toBeVisible({ timeout: 30_000 });
     await panelHeaderButton(page, PANEL, "open").click();
     const details = shownPanelCardBody(page, PANEL, "details");
+    // The waiting line's practice result arrives on its own, after the app's first passes, and
+    // redraws the details card's waiting rows. Arriving between the pointer going down and
+    // coming up, a redraw moved the press's target, so the press ended beside it and clicked
+    // nothing. Every press waits for it.
+    await expect(
+      details
+        .locator("[data-batches-details-line] li")
+        .filter({ hasText: words.batchesPanelWaitsFits() }),
+    ).toHaveCount(3, { timeout: 30_000 });
     // A heading in the details card: a press there focuses the card and runs nothing.
     const card = details.locator("[data-batches-details] h3").first();
     await expect(card).toBeVisible();
@@ -1221,6 +1337,21 @@ test("a mouse press on Resume or Start now counts after command search closes ba
       await expect(commandSearch(page).dialog).toHaveCount(0);
       await expect.poll(pageNamesCard).toBe(true);
     };
+    // A press in the panel is aimed once the host has given the panel's frame the height its page
+    // draws: the page draws a change a moment before its frame takes the new height, and the rail
+    // moves the panel with it.
+    const pressInPanel = async (target: Locator) => {
+      await expect
+        .poll(
+          () =>
+            body
+              .locator("body")
+              .evaluate((drawn) => innerHeight === Math.ceil(drawn.getBoundingClientRect().height)),
+          { message: "the host has sized the panel to its page before the press" },
+        )
+        .toBe(true);
+      await pressPointer(page, target);
+    };
 
     await test.step("a script's click in the panel while the card holds focus changes nothing", async () => {
       await closeSearchIntoCard();
@@ -1231,7 +1362,7 @@ test("a mouse press on Resume or Start now counts after command search closes ba
 
     await test.step("the captain's own press on Resume lets new batches form", async () => {
       await closeSearchIntoCard();
-      await pressPointer(page, at("resume"));
+      await pressInPanel(at("resume"));
       await expect(paused).toHaveCount(0);
       await expect(refused).toHaveCount(0);
       // The details card's page hears the batches apart from the panel's, and may drop its paused
@@ -1241,7 +1372,7 @@ test("a mouse press on Resume or Start now counts after command search closes ba
 
     await test.step("the captain's own press on Start now forms the next batch at once", async () => {
       await closeSearchIntoCard();
-      await pressPointer(page, at("start-now"));
+      await pressInPanel(at("start-now"));
       await expect.poll(() => github.pulls().length, { timeout: 30_000 }).toBe(1);
       await expect(refused).toHaveCount(0);
     });
@@ -1258,7 +1389,7 @@ test("Settings hold box shows a repair-set refusal line when a fix could not be 
   const evidence = process.env.INFINITARY_E2E_EVIDENCE;
   const reason = "it conflicts with the held batch";
   const { launched, github, keys } = await launchHeld({
-    repair: true,
+    repair: "stopped",
     refusal: { kind: "fix", reason, notCarried: true },
   });
   const { page } = launched;

@@ -89,26 +89,28 @@ describe("the first mate's wake about a version's freezes", () => {
   const VERSION = "0.6.2-alpha.44";
 
   /** A version's summary from the tally, as the next version's first start takes it (INF-3044). */
-  function summaryOf(lines: FreezeIncident[], version = VERSION): VersionSummary {
+  async function summaryOf(lines: FreezeIncident[], version = VERSION): Promise<VersionSummary> {
     const path = join(scratchDir("infinitary-freeze-wake-"), "freeze-tally.json");
     const old = new FreezeTally(path, version);
     old.startRun();
     old.ran(10 * 60_000);
     for (const line of lines) old.add(line);
-    old.flush();
-    const [summary] = new FreezeTally(path, `${version}-next`).takeEarlier();
+    old.stop();
+    const next = new FreezeTally(path, `${version}-next`);
+    const [summary] = await next.takeEarlier();
+    next.stop();
     if (!summary) throw new Error("the tally summarized nothing");
     return summary;
   }
 
-  it("names every location with its counts, the project, and offers a fix task on the captain's choice", () => {
+  it("names every location with its counts, the project, and offers a fix task on the captain's choice", async () => {
     const shorter = {
       ...OPEN_MESSAGES,
       wallMs: 120,
       cpuMs: 110,
       frames: [{ name: "hashFile", file: "index.js", line: 9, column: 3 }],
     };
-    const text = renderWake(freezeWake(summaryOf([shorter, OPEN_MESSAGES, shorter]), own));
+    const text = renderWake(freezeWake(await summaryOf([shorter, OPEN_MESSAGES, shorter]), own));
     expect(text).toContain(`the app has started on a version after ${VERSION}`);
     expect(text).toContain("over 1 runs of it on this computer and 10 minutes awake");
     expect(text).toContain("stop answering 3 times (about 0.3 a minute awake), 1260 ms in all");
@@ -122,10 +124,10 @@ describe("the first mate's wake about a version's freezes", () => {
     expect(text).not.toContain("marked waited");
   });
 
-  it("reports interruption without invented duration, CPU time or names (INF-2205)", () => {
+  it("reports interruption without invented duration, CPU time or names (INF-2205)", async () => {
     const text = renderWake(
       freezeWake(
-        summaryOf([
+        await summaryOf([
           {
             incidentId: "interrupted-stall",
             status: "interrupted",
@@ -146,16 +148,16 @@ describe("the first mate's wake about a version's freezes", () => {
     );
   });
 
-  it("says how many of a location's stalls had uncertain names", () => {
+  it("says how many of a location's stalls had uncertain names", async () => {
     const wait = { ...OPEN_MESSAGES, cpuMs: 5, uncertain: "waited" as const };
-    const text = renderWake(freezeWake(summaryOf([wait, OPEN_MESSAGES]), own));
+    const text = renderWake(freezeWake(await summaryOf([wait, OPEN_MESSAGES]), own));
     expect(text).toContain("1 marked waited");
     expect(text).toContain("likely waiting outside JavaScript");
   });
 
   // INF-2262: a busy interval does not time the short JavaScript in its stack.
-  it("reports the retained misleading high-CPU location without assigning its duration to the lookup", () => {
-    const text = renderWake(freezeWake(summaryOf([knowledgeFreeze]), own));
+  it("reports the retained misleading high-CPU location without assigning its duration to the lookup", async () => {
+    const text = renderWake(freezeWake(await summaryOf([knowledgeFreeze]), own));
     expect(text).toContain(`${knowledgeFreeze.wallMs} ms in all`);
     expect(text).toContain(`${knowledgeFreeze.cpuMs} ms processor time`);
     expect(text).toContain(
@@ -174,7 +176,7 @@ describe("the first mate's wake about a version's freezes", () => {
     console.info("Retained incident triage replay:", text);
   });
 
-  it("preserves the longest stall's request/capture readings and build identity", () => {
+  it("preserves the longest stall's request/capture readings and build identity", async () => {
     const captureRequestedAt = "2026-10-31T07:12:04.600Z";
     const capturedAt = "2026-10-31T07:12:05.600Z";
     const build = {
@@ -192,7 +194,7 @@ describe("the first mate's wake about a version's freezes", () => {
       capturedAt,
       uncertain: "late",
     });
-    const wake = freezeWake(summaryOf([line], "0.6.2-alpha.47"), own);
+    const wake = freezeWake(await summaryOf([line], "0.6.2-alpha.47"), own);
     expect(wake.facts).toMatchObject({
       summary: { build, example: { incidentId: line.incidentId, captureRequestedAt, capturedAt } },
     });
@@ -203,21 +205,23 @@ describe("the first mate's wake about a version's freezes", () => {
     expect(text).toContain("1 marked late");
     expect(text).toContain(JSON.stringify(build));
     const missing = renderWake(
-      freezeWake(summaryOf([{ ...OPEN_MESSAGES, frames: [], captureRequestedAt }]), own),
+      freezeWake(await summaryOf([{ ...OPEN_MESSAGES, frames: [], captureRequestedAt }]), own),
     );
     expect(missing).toContain("no JavaScript frames captured");
     expect(missing).toContain("captured: not recorded");
   });
 
-  it("uses the approved INF-2205 version-wide identity across different call paths", () => {
-    const one = freezeWake(summaryOf([OPEN_MESSAGES]), own);
+  it("uses the approved INF-2205 version-wide identity across different call paths", async () => {
+    const one = freezeWake(await summaryOf([OPEN_MESSAGES]), own);
     const other = freezeWake(
-      summaryOf([
+      await summaryOf([
         { ...OPEN_MESSAGES, frames: [{ name: "hashFile", file: "index.js", line: 9, column: 3 }] },
       ]),
       own,
     );
     expect(other.once).toBe(one.once);
-    expect(freezeWake(summaryOf([OPEN_MESSAGES], "0.6.2-alpha.45"), own).once).not.toBe(one.once);
+    expect(freezeWake(await summaryOf([OPEN_MESSAGES], "0.6.2-alpha.45"), own).once).not.toBe(
+      one.once,
+    );
   });
 });

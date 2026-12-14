@@ -3,13 +3,13 @@ source:
   start:
     "806201a37b5f0720"
   "#where-a-task-stands":
-    "dd7d3b13d856fb59"
+    "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "5aef6f4313035048"
+    "031faab8fbe2762e"
   "#the-task-board":
     "dcf26d19e2edd05a"
   "#a-tasks-card":
-    "f3501052d94b114e"
+    "997a51cc0eb237c2"
   "#a-task-split-into-parts":
     "426aecd18febc4fa"
   "#tags":
@@ -19,7 +19,7 @@ source:
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "808a9743d8084b73"
+    "ec0584cf67df91ec"
   "#which-model-reviews":
     "aafa49e9940f1417"
   "#asking-before-merging":
@@ -44,6 +44,7 @@ description: 작업이 무엇인지, 백로그에서 완료까지 어떻게 진�
 - **선장님을 기다림**: 작업의 카드에 선장님의 결정이 필요해요.
 - **작업 중**: 지금 선원이 일하고 있어요.
   다른 사람만 진행할 수 있는 작업(예: 다른 프로젝트의 메인테이너)은 맨 뒤 **다른 사람을 기다림** 아래에, 선장님이 말씀하실 때까지 미룬 작업은 **선장님이 미룸** 아래에 나와요. 둘 다 작업 중으로 세지 않아요.
+  미룬 작업도 스스로 다시 일을 시작하면 **선장님이 미룸**에서 빠져요.
 - **대기 중**: 다른 작업처럼 기다리는 것이 끝나면 저절로 시작해요.
 - **백로그**: 선장님이 시작하기를 기다려요.
   시작하고 싶을 때 그 줄의 **시작**을 누르세요.
@@ -62,6 +63,7 @@ description: 작업이 무엇인지, 백로그에서 완료까지 어떻게 진�
 모양은 작업의 상태를 알려 주고, 색은 그것을 뒷받침해요.
 
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg> **백로그**: 선장님이 **시작**을 누르기를 기다려요.
+  크루원이 다른 작업을 하다가 만든 작업은, 그 작업이나 작업 보드의 타일에 포인터를 올리면 일등항해사가 이미 살펴봤는지, 살펴본 뒤에는 왜 선장님을 기다리는지 알려 줘요.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg> **대기 중**: 할 수 있을 때 저절로 시작해요.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle class="task-mark-track" cx="8" cy="8" r="5" fill="none" stroke-width="1.5"/><path class="task-mark-ring" d="M8 3a5 5 0 1 1-5 5" fill="none" stroke-width="1.5"/></svg> **시작 중**: Infinitary가 선원을 준비하고 있어요.
 - <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg> **작업 중**: 지금 선원이 일하고 있어요.
@@ -118,6 +120,7 @@ description: 작업이 무엇인지, 백로그에서 완료까지 어떻게 진�
 
 - **정보**: 무엇을 요청했는지, 상태, 태그, 그리고 어떻게 전달되는지예요.
 - **카드**: 작업이 보여 준 카드와 그 개수예요.
+- **파일**: 작업의 카드에 있는 모든 파일, 사진, 녹화, 사운드 클립을 하나씩, 그 개수와 함께 보여 줘요. 파일을 저장하거나 열고, 한 번에 모두 저장할 수 있으며, 사진과 녹화는 사진 뷰어에서 열려요. PDF, 녹화, 그림, 소리 파일에는 **보기**가 있어서 앱 자체 뷰어에서 열려요.
 - **활동**: 작업이 쓴 모든 줄을 순서대로 보여 줘요.
 - **선원**: 선원이 일하는 동안의 대화를 한 줄씩 보여 줘요.
 - **브라우저**: 선원이 자기 브라우저에서 연 페이지가 있으면 보여 줘요.
@@ -192,6 +195,7 @@ description: 작업이 무엇인지, 백로그에서 완료까지 어떻게 진�
 작업을 메인 브랜치에 맞춰 최신으로 만드는 푸시는 변경 자체가 같으면 코드 검토를 유지하고, 증명이 여전히 유효한지는 검토자가 판단해요.
 함께 병합되는 다른 승인된 변경 위에 변경을 다시 쌓는 푸시도 같은 방식으로 코드 검토를 유지해요. 그 변경 자신의 줄만 세고, 프로젝트가 생성된 파일로 표시한 파일은 빼요.
 파일을 바꾸는 푸시는 바뀐 부분을 검토받고, 승무원은 그 변경이 닿는 확인을 다시 실행해요.
+검토와 선원 사이의 각 단계는 작업의 **활동**에 "7551832에서 검토 2회차가 고칠 점 8개를 찾았고, 앱이 선원에게 보냈어요." 같은 한 줄로 보이고, 선원에게 보낸 말은 **선원** 탭에 남아요.
 
 ### 어떤 모델이 검토하나요 {#which-model-reviews}
 

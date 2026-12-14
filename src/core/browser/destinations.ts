@@ -35,6 +35,37 @@ const PAGE_LOCAL_SCHEMES = new Set(["data:", "blob:", "about:"]);
 
 const WEB_SCHEMES = new Set(["http:", "https:", "ws:", "wss:"]);
 
+/**
+ * The schemes a browser loads, or refuses, itself (docs/task-browser.md,
+ * "Where a page may go"). A move to an address of any other scheme is one
+ * the browser would hand to another app on its computer, which a task
+ * browser never does; in Chrome its question about that app stops the page
+ * taking input until someone answers it in Chrome's own window.
+ */
+export const BROWSER_SCHEMES: readonly string[] = [
+  "http",
+  "https",
+  "ws",
+  "wss",
+  "data",
+  "blob",
+  "about",
+  "javascript",
+  "filesystem",
+  "file",
+  "chrome",
+  "chrome-error",
+  "chrome-untrusted",
+  "devtools",
+  "view-source",
+];
+
+/** Whether an address names a scheme only another app on the computer could open, such as `msauth:` or `dict:`. */
+export function opensAnotherApp(address: string): boolean {
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(address)?.[1]?.toLowerCase();
+  return scheme !== undefined && !BROWSER_SCHEMES.includes(scheme);
+}
+
 /** The secure twin of a scheme shares its default port's role, not its number. */
 const DEFAULT_PORTS: Record<string, string> = {
   "http:": "80",

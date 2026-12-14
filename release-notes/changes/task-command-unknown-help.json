@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-command-unknown-help",
+      "reason": "What a crewmate's task commands answer: an unknown command now names the real commands, the closest one and what the bare command shows, and the stops command takes list as its bare command does. A crewmate reads these answers; a person sees nothing new."
+    }
+  ]
+}

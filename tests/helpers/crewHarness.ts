@@ -5,7 +5,7 @@
  * Each test file that drives a supervisor imports what it needs from here.
  */
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { KnowledgeService } from "@core/knowledge/knowledgeService";
 import { CardDrafts } from "@core/orchestrator/cardDrafts";
@@ -63,6 +63,7 @@ import type { RiskDeclaration } from "@shared/risk";
 import type { WorkShape } from "@shared/routingPolicy";
 import type { ServedWakeOrigin } from "@shared/servedFrame";
 import { signInPlace } from "@shared/signIns";
+import { branchWorkGoesInto } from "@shared/workingBranch";
 import { afterEach, beforeEach, type Mock, vi } from "vitest";
 import { completionCardBody } from "./completionCard";
 import { freshDatabase as openInMemoryDatabase } from "./database";
@@ -381,7 +382,7 @@ export type SetupExtras = {
   realWorkspace?: boolean;
   /** Each task's own browser (docs/task-browser.md). */
   browsers?: CrewSupervisorOptions["browsers"];
-  /** The task channel; a stand-in that grants a key path when the app has browsers. */
+  /** The task channel; a stand-in that grants a key path when the app has browsers, or this one whenever given. */
   taskCommands?: CrewSupervisorOptions["taskCommands"];
   /** The host's one clock (the ticker's), for the task record, the inbox and the supervisor. */
   now?: () => number;
@@ -389,6 +390,8 @@ export type SetupExtras = {
   bind?: CrewSupervisorOptions["bind"];
   /** The backends besides Pi the fake crewmate opens for (`crewSessions`). */
   alsoServes?: readonly ("claude" | "antigravity")[];
+  /** Each runtime's commands switch on this build (`appToolCommandsOn`). */
+  appToolCommands?: CrewSupervisorOptions["appToolCommands"];
   /** Opens each crewmate session in place of the fake, as a live probe opens a real client. */
   open?: (spec: SessionSpec) => Promise<ModelSession>;
   /** Open cards a previous build saved, there before the supervisor starts. */
@@ -450,6 +453,7 @@ export function catalogLessRouter(
         note: "no slotted or starter-map model is available; using every listed model",
       }),
       slotsOf: (model: { provider: string; id: string }) => slotsFor(model),
+      listedAmong: (served: { provider: string; id: string }[]) => new Set(served.map(offeringKey)),
       // As `ModelSlots.namedOfferings` resolves a name: the whole key, else every own id.
       namedOfferings: (named: string) => namedAmong(models, named).map(offeringKey),
       namedSlots: (named: string) => namedAmong(models, named).flatMap((model) => slotsFor(model)),
@@ -508,12 +512,23 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
     branchHead: vi.fn(async () => null as string | null),
     reviewChangedFiles: vi.fn(async () => ["src/meter.ts", "tests/meter.test.ts"]),
     reviewChangeReading: vi.fn(async () => "a".repeat(64)),
+    // A task that follows its project's branch has no own base to measure from.
+    taskReviewBase: vi.fn(async () => undefined as string | undefined),
     filesTree: vi.fn(async () => null as string | null),
     changeLines: vi.fn(
       async () => null as import("@core/workspace/workspaceService").ChangeLineCount | null,
     ),
   } as unknown as WorkspaceService;
-  const realWorkspace = extras.realWorkspace ? new RealWorkspaceService(paths) : undefined;
+  // Wired as the app wires its home workspace (src/core/services.ts): the branch a task's work goes into.
+  const realWorkspace = extras.realWorkspace
+    ? new RealWorkspaceService(paths, {
+        workingBranch: (repoDir, taskId) =>
+          branchWorkGoesInto(
+            taskId ? tasks.get(taskId) : undefined,
+            repos.list().find((repo) => resolve(repo.path) === resolve(repoDir)),
+          ),
+      })
+    : undefined;
   const specs: CrewmateSpec[] = [];
   const sessionSpecs: SessionSpec[] = [];
   const open = vi.fn(async (spec: SessionSpec): Promise<ModelSession> => {
@@ -635,6 +650,7 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
     jobEnds: crewJobEnds(db, extras.now, () => supervisor),
     ...crewSessions(paths, open, specs, extras.alsoServes),
     ...(extras.bind ? { bind: extras.bind } : {}),
+    ...(extras.appToolCommands ? { appToolCommands: extras.appToolCommands } : {}),
     workspace: realWorkspace ?? workspace,
     repos,
     tasks,
@@ -719,7 +735,7 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
     ...(extras.readMainChecks ? { readMainChecks: extras.readMainChecks } : {}),
     ...(extras.classifier ? { classifier: extras.classifier } : {}),
     ...(extras.browsers ? { browsers: extras.browsers } : {}),
-    ...(extras.browsers
+    ...(extras.browsers || extras.taskCommands
       ? {
           taskCommands: extras.taskCommands ?? {
             grant: (taskId: string) => ({

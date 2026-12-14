@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "cache-option-reasons",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "A custom API model's Cache retention says why an option is off",
+      "body": "When a model's protocol or reasoning profile turns off Short or Long cache retention, a line under the field now says what would turn it on: a profile that caches on Chat Completions or Responses, a profile with a one-hour cache on Anthropic Messages, or that the picked profile does not offer it.",
+      "picture": {
+        "dark": "cache-option-reasons-dark.webp",
+        "light": "cache-option-reasons-light.webp",
+        "alt": "A custom API model line on Chat Completions with Cache retention set to None and a line under it saying Short and Long need a profile that caches on Chat Completions"
+      },
+      "docsSite": [
+        "subscriptions-and-quota"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CARD_FILE_KINDS } from "./viewableFiles.ts";
 
 /**
  * Files for the captain on a card (docs/card-authoring.md, "Files for the
@@ -7,7 +8,8 @@ import { z } from "zod";
  * on. The card holds only a reference - its name, size, sha256 and where the
  * kept copy is - never the bytes. The bytes move only when the captain
  * clicks Save, into Downloads on the computer whose window was clicked, or
- * presses Open on a phone, which shows the file while its viewer is open.
+ * View, into the app's file viewer while it is open, or presses Open on a
+ * phone, which shows the file while its viewer is open.
  *
  * A file's id is SELF-LOCATING like a picture's: `<taskId>-<32 hex>`, the
  * hex the first half of its sha256, and its copy is `<id>.file` in the
@@ -57,6 +59,13 @@ export const cardFileSchema = z.strictObject({
    * without it (`legacyCardSnapshot`).
    */
   origin: z.enum(["change", "made", "earlier"]).optional(),
+  /**
+   * What the file's own bytes said when the host kept it (`viewableType`):
+   * a PDF, a video, a picture or a sound, which the row offers View for, or
+   * `other`. A view whose hello lacks `card-file-kind` gets the file
+   * without it (`withoutFileKinds`); a file kept before has none.
+   */
+  kind: z.enum(CARD_FILE_KINDS).optional(),
 });
 export type CardFile = z.infer<typeof cardFileSchema>;
 export type CardFileOrigin = NonNullable<CardFile["origin"]>;
@@ -115,5 +124,19 @@ export const savedCardFilesSchema = z.object({
   batch: cardFilesSavedSchema.omit({ path: true }).nullable(),
 });
 export type SavedCardFiles = z.infer<typeof savedCardFilesSchema>;
+/**
+ * One file of a task's Files tab (docs/task-card-tabs.md, "The Files tab"):
+ * the card it is on and its id there, as Save all across the task's cards
+ * names it.
+ */
+export const taskFileRefSchema = z.strictObject({
+  cardId: z.string().min(1).max(256),
+  fileId: z.string().min(1).max(128),
+});
+export type TaskFileRef = z.infer<typeof taskFileRefSchema>;
+
+/** A task file's one key in a Save all record: neither id holds a line break. */
+export const taskFileKey = (ref: TaskFileRef): string => `${ref.cardId}\n${ref.fileId}`;
+
 export const openCardFileResultSchema = z.enum(["opened", "revealed", "missing", "failed"]);
 export type OpenCardFileResult = z.infer<typeof openCardFileResultSchema>;

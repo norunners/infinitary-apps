@@ -24,7 +24,7 @@ import "./overlay.css";
 
 /** The panel's own clear area, where a click belongs to the app behind it: the page and the stack's empty boxes around the card and its pager. */
 const CLEAR =
-  "html, body, #root, [data-card-overlay-root], [data-stage], [data-card-layer], [data-card-layer-leaving], [data-card-envelope], [data-card-slot], [data-card-pager]";
+  "html, body, #root, [data-card-overlay-root], [data-stage], [data-card-layer], [data-card-layer-leaving], [data-card-envelope], [data-card-slot], [data-card-pager-lane]";
 
 /**
  * What the panel holds: its first reads, the cards and the message box, or

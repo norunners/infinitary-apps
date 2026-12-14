@@ -23,6 +23,7 @@ import {
   restartRunAgent,
   runAgentAtLogin,
   runAgentInPlace,
+  runAgentStartable,
   sessionAgentFile,
   setRunAgentAtLogin,
   startRunAgent,
@@ -706,6 +707,18 @@ describe("the command the window starts, on Linux", () => {
       bootUnit({ launcher: context.launcher, env: runAgentEnv(context.label, context.env) }),
     );
     expect(execStart(text)).toEqual(["/usr/bin/infinitary", "--ozone-platform=x11", "run"]);
+  });
+
+  // The captain's answer on the review of the window-first launch: a window checks the service
+  // manager before it opens beside a start, so a computer whose systemd can never take the start
+  // runs the window's own first mate in one launch instead of starting the app again each time.
+  it("reads whether this user's systemd can take a start, asking it nothing else", async () => {
+    const { context, asked } = linux();
+    expect(await runAgentStartable(context)).toBe(true);
+    expect(asked).toEqual([["--user", "show-environment"]]);
+    expect(await runAgentStartable(linux({ session: false }).context)).toBe(false);
+    const { context: noSystemd } = linux({ session: false });
+    expect(await runAgentStartable({ ...noSystemd, runtime: () => "unavailable" })).toBe(false);
   });
 
   it("starts nothing with no user manager to start it, and forgets its unit on forget", async () => {

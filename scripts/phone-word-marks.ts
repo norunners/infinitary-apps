@@ -63,59 +63,91 @@ export function isMarked(words: string): boolean {
   return words.includes(OPEN);
 }
 
+/** How one native language writes the pieces of an owner's words: a string's text, a value inside it, and a call. */
+type Syntax = {
+  /** Plain words as the inside of a string literal. */
+  text(words: string): string;
+  /** A value written inside a string literal. */
+  interpolated(value: string): string;
+  /** A `PhoneMessages` call with its fills, each `[blank, value]`. */
+  call(name: string, fills: [string, string][]): string;
+};
+
+const SWIFT: Syntax = {
+  text: (words) => JSON.stringify(words).slice(1, -1),
+  interpolated: (value) => `\\(${value})`,
+  call: (name, fills) => `PhoneMessages.\`${name}\`(${fills.map(([blank, value]) => `${blank}: ${value}`).join(", ")})`,
+};
+
+// A Kotlin string reads `$` as the start of a template, so a typed one is escaped.
+const KOTLIN: Syntax = {
+  text: (words) => JSON.stringify(words).slice(1, -1).replaceAll("$", "\\$"),
+  interpolated: (value) => `\${${value}}`,
+  call: (name, fills) => `PhoneMessages.\`${name}\`(${fills.map(([blank, value]) => `\`${blank}\` = ${value}`).join(", ")})`,
+};
+
 /**
  * Swift's words for what an owner answered: a `PhoneMessages` call for a catalog message, a string literal for words
  * typed into the owner, or a literal interpolating both. `samples` maps a sample value the generator passed the owner,
  * such as `INF-7` or a count of 7, to the Swift value it stands for; each sample must appear exactly once.
  */
 export function swiftWords(words: string, samples: Readonly<Record<string, string>> = {}): string {
+  return nativeWords(SWIFT, words, samples);
+}
+
+/** The same words as Kotlin writes them for the Android app, `samples` standing for Kotlin values. */
+export function kotlinWords(words: string, samples: Readonly<Record<string, string>> = {}): string {
+  return nativeWords(KOTLIN, words, samples);
+}
+
+function nativeWords(syntax: Syntax, words: string, samples: Readonly<Record<string, string>>): string {
   const used = new Map<string, number>();
-  const result = expression(words, samples, used);
+  const result = expression(syntax, words, samples, used);
   for (const sample of Object.keys(samples)) {
     if (used.get(sample) !== 1) throw new Error(`The sample ${sample} is not once in ${words}`);
   }
   return result;
 }
 
-function expression(words: string, samples: Readonly<Record<string, string>>, used: Map<string, number>): string {
+function expression(syntax: Syntax, words: string, samples: Readonly<Record<string, string>>, used: Map<string, number>): string {
   const runs = runsOf(words);
   const [only] = runs;
-  if (runs.length === 1 && typeof only === "object") return call(only, samples, used);
+  if (runs.length === 1 && typeof only === "object") return call(syntax, only, samples, used);
   if (runs.length === 1 && typeof only === "string" && Object.hasOwn(samples, only)) {
     used.set(only, (used.get(only) ?? 0) + 1);
     return samples[only] as string;
   }
-  return `"${runs.map((run) => (typeof run === "string" ? literalText(run, samples, used) : `\\(${call(run, samples, used)})`)).join("")}"`;
+  return `"${runs.map((run) => (typeof run === "string" ? literalText(syntax, run, samples, used) : syntax.interpolated(call(syntax, run, samples, used)))).join("")}"`;
 }
 
-function call(mark: Mark, samples: Readonly<Record<string, string>>, used: Map<string, number>): string {
+function call(syntax: Syntax, mark: Mark, samples: Readonly<Record<string, string>>, used: Map<string, number>): string {
   const fills = Object.keys(mark.input)
     .sort()
-    .map((blank) => {
+    .map((blank): [string, string] => {
       const value = mark.input[blank];
       if (typeof value === "number") {
         const sample = String(value);
-        if (!Object.hasOwn(samples, sample)) return `${blank}: ${value}`;
+        if (!Object.hasOwn(samples, sample)) return [blank, String(value)];
         used.set(sample, (used.get(sample) ?? 0) + 1);
-        return `${blank}: ${samples[sample]}`;
+        return [blank, samples[sample] as string];
       }
       if (typeof value !== "string") throw new Error(`${mark.name} fills ${blank} with something that is not words`);
-      // A count the owner wrote as words fills a blank that takes words: the Swift count, interpolated.
-      if (/^\d+$/.test(value) && Object.hasOwn(samples, value)) return `${blank}: "${literalText(value, samples, used)}"`;
-      return `${blank}: ${expression(value, samples, used)}`;
+      // A count the owner wrote as words fills a blank that takes words: the native count, interpolated.
+      if (/^\d+$/.test(value) && Object.hasOwn(samples, value)) return [blank, `"${literalText(syntax, value, samples, used)}"`];
+      return [blank, expression(syntax, value, samples, used)];
     });
-  return `PhoneMessages.\`${mark.name}\`(${fills.join(", ")})`;
+  return syntax.call(mark.name, fills);
 }
 
-/** Plain words as the inside of a Swift string literal, each sample in them interpolated. */
-function literalText(text: string, samples: Readonly<Record<string, string>>, used: Map<string, number>): string {
-  let literal = JSON.stringify(text).slice(1, -1);
-  for (const [sample, swift] of Object.entries(samples)) {
-    const escaped = JSON.stringify(sample).slice(1, -1);
+/** Plain words as the inside of a native string literal, each sample in them interpolated. */
+function literalText(syntax: Syntax, text: string, samples: Readonly<Record<string, string>>, used: Map<string, number>): string {
+  let literal = syntax.text(text);
+  for (const [sample, value] of Object.entries(samples)) {
+    const escaped = syntax.text(sample);
     const count = literal.split(escaped).length - 1;
     if (!count) continue;
     used.set(sample, (used.get(sample) ?? 0) + count);
-    literal = literal.replaceAll(escaped, `\\(${swift})`);
+    literal = literal.replaceAll(escaped, syntax.interpolated(value));
   }
   return literal;
 }

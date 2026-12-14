@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "held-answers",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Another Mac stays quicker over a slow connection to your computer",
+      "body": "When another Mac controls your first mate over a slow or distant connection, a task's record or any other view it reads again now arrives in a few bytes when nothing in it changed, instead of being sent whole each time. Clicks on tasks and cards wait less behind those reads.",
+      "noPicture": "Nothing on screen changes; the same records arrive with far fewer bytes when they did not change.",
+      "noDocsSite": "The docs site describes what another Mac shows, which this leaves as it was; only how many bytes cross changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

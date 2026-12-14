@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "put-off-task-own-recovery",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A card you put off no longer hides the task's later work from your first mate",
+      "body": "When you put off one of a task's cards with Not until, the task now stays quiet only until it goes back to work on its own, such as when it reports a time to look again, your first mate steers it, or a job it ran ends. After that, a job that fails or a look-again time that passes is noticed as it is for any task: your first mate hears about it, and a stall notice or Heartbeat entry follows if the task stays idle. The task also leaves put off by you on the Tasks list then. Before, the task could stay silent for hours. The card you put off still comes back at the moment you chose.",
+      "noPicture": "The Tasks list looks the same; such a task now moves out of put off by you, and the existing wakes, stall notice and Heartbeat entry appear for it.",
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

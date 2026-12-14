@@ -1,8 +1,10 @@
+import { englishOf, said } from "@shared/i18n/said";
 import { capWithOverflow } from "../overflow";
+import { LOCAL_MACHINE_ID } from "../session/session";
 import { TaskService } from "../tasks/taskService";
 import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
-import { stuckWake } from "./outageWakes";
+import { crashHeldWake, stuckWake } from "./outageWakes";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
 
 /**
@@ -67,6 +69,73 @@ export class CrewRenewals {
   }
 
   /**
+   * A task lane held after the app, or the computer that runs work it ran
+   * on, stopped unexpectedly under its turn twice in a row (docs/inbox.md, "A
+   * turn the app stops under twice"): the first mate hears it once per hold,
+   * with only the ways that can work, as `tellStuck`'s. At boot no runtime
+   * holds the task, so the wake names it by its key.
+   */
+  async tellCrashHeld(taskId: string): Promise<void> {
+    let moveTo: string | undefined;
+    let provider: string | undefined;
+    try {
+      const plan = await this.core.moves.planMove(taskId);
+      if (!("refused" in plan) && plan.from) {
+        moveTo = this.core.turns.modelName(plan.choice);
+        provider = this.core.moves.providerLabel(plan.from);
+      }
+    } catch (caught) {
+      console.warn("[crew] another model could not be evaluated:", caught);
+    }
+    const record = this.core.options.tasks.get(taskId);
+    const held = this.core.options.inbox.stuck(taskId);
+    if (!record || TaskService.isClosed(record) || held?.crashes === undefined) return;
+    // The record's Now line says it is held, in place of the carry-on the
+    // launch before wrote; written once per hold, since every boot asks again.
+    const noted = this.core.options.tasks.restartObservation(taskId);
+    if (!noted || noted.at < held.since) {
+      const fact = said("taskRecordCrashHeldNote");
+      this.core.options.tasks.note(taskId, englishOf(fact), {
+        news: true,
+        feed: false,
+        data: {
+          journal: true,
+          restartOutcome: { reopenedAt: held.since, outcome: "waiting", reason: "crash-held" },
+          said: fact,
+        },
+      });
+    }
+    const machine = this.core.facts.machineOf(taskId);
+    this.core.routeCrewEvent(
+      taskId,
+      crashHeldWake(
+        {
+          id: taskId,
+          title: record.title,
+          key: record.key || taskId,
+          crewmate: this.core.tasks.get(taskId)?.crewmate,
+        },
+        {
+          since: held.since,
+          crashes: held.crashes,
+          ...(machine !== LOCAL_MACHINE_ID
+            ? { computer: this.core.moves.computerName(machine) }
+            : {}),
+          ...(moveTo ? { moveTo } : {}),
+          ...(provider ? { provider } : {}),
+        },
+      ),
+      "agent",
+    );
+  }
+
+  /** Every crash hold the boot found, told once each (`tellCrashHeld`). */
+  tellCrashHolds(): void {
+    for (const { recipient } of this.core.options.inbox.crashHolds())
+      void this.tellCrashHeld(recipient);
+  }
+
+  /**
    * The first mate's answer to a task stuck at its provider (update_task
    * unstick): `restart` lets the conversation go and opens a fresh one told
    * why, which serves its brief and the kept guidance; `move` moves it to
@@ -94,12 +163,16 @@ export class CrewRenewals {
         ok: false,
         text: `${handle} has no earlier conversation on its record to restart from.`,
       };
+    const crashed = !full && this.core.options.inbox.stuck(taskId)?.crashes !== undefined;
     this.core.options.inbox.unstick(taskId);
     this.core.options.tasks.note(
       taskId,
       full
         ? CONTEXT_RENEWED_NOTE
-        : "the first mate restarted it in a new conversation, because the provider kept refusing its requests the same way; the earlier one is kept",
+        : crashed
+          ? // i18n-exempt: a restart reason's note stays English (docs/i18n.md)
+            "the first mate restarted it in a new conversation, because the app stopped unexpectedly twice in a row while its turn ran; the earlier one is kept"
+          : "the first mate restarted it in a new conversation, because the provider kept refusing its requests the same way; the earlier one is kept",
       { news: false },
     );
     if (task) {
@@ -109,7 +182,7 @@ export class CrewRenewals {
     try {
       const resumed = await this.core.sessions.resumeTask(taskId, undefined, {
         from,
-        changed: full ? "context" : "refused",
+        changed: full ? "context" : crashed ? "crashed" : "refused",
       });
       // The full conversation's last words were acknowledged as it failed,
       // so with nothing waiting the new one still takes its turn, on the

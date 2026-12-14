@@ -1,7 +1,7 @@
 import { page } from "vitest/browser";
 import type { FakeBridge } from "./bridge";
 
-/** The size the app's window opens at (src/main/app.ts), as a journey's window first draws. */
+/** The size the app's window opens at (src/main/mainWindow.ts), as a journey's window first draws. */
 export const APP_WINDOW = { width: 1200, height: 800 } as const;
 
 export async function openSize(): Promise<void> {

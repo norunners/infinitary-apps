@@ -7,6 +7,8 @@ export type RowMenuItem =
       tone?: "danger";
       /** A trailing glyph, e.g. the ✱ pin. */
       trailing?: React.ReactNode;
+      /** A small mark before the label that says the item's state, e.g. a StatusDot. */
+      leading?: React.ReactNode;
       /** A sub-line under the label: what it does, or why it cannot run. */
       detail?: string;
       /** Listed but dim: it cannot run now, and its detail says why. */

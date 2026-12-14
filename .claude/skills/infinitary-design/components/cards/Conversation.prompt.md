@@ -1,12 +1,13 @@
 # Conversation
 
-Everything the captain did directly and what came back, held by the window at the front of the stack (INF-6337's plan, the captain's Approve and build; behavior in `docs/composer.md`, "The conversation").
+Everything the captain did directly and what came back, held by the window as the stage's third view, beside the list and the stack (INF-6337's plan, the captain's Approve and build; INF-10197's approved plan; behavior in `docs/composer.md`, "The conversation"; the switch in `components/cards/CardStack`, "The view switch").
 It is an escape hatch for a person who still thinks in a chat thread, and the place to find their recent cards.
 
 ## Shell
 
-- A `ResponseCard` of kind `note`: the Note chip, then a quiet "Conversation" heading in `--fg-2` at `--text-sm`, then `GroupedPills` for its two views, Everything and Cards.
-- No actions, reply row or footer; the shared minus or Esc puts it away, and Find in this card searches what it has read.
+- A `ResponseCard` with no kind chip (`kindChip={false}`): a quiet "Conversation" heading in `--fg-2` at `--text-sm`, then `GroupedPills` for its two views, Everything and Cards.
+- No actions, reply row or footer; the shared minus or Esc closes it and shows the view it stood over, and Find in this card searches what it has read.
+- No peeks: it is no entry of the stack, and the pager under it shows the count of cards.
 - 720 px wide until the captain drags it, between the regular and wide sizes (`CONVERSATION_WIDTH`).
 - While it is shown the lines above the message box are not drawn; the message box is its field.
 
@@ -32,7 +33,13 @@ Oldest at the top, the newest at the foot, the body scrolled to the foot on open
 
 - "Waiting on you", a mono `--text-xs` heading in `--fg-3`, over the live cards, those put aside included, newest first, each a tile with its time under it.
 - "Answered" over the cards the captain acted on, newest first, each once: its tile, then "You chose “…”" or "You replied “…”" and when, in `--fg-3` at `--text-xs`.
-- A tile opens its card: a live card comes forward and its Hide returns to the conversation in this view; a closed one opens as a past card, whose minus does the same.
+- A tile opens its card in front of it by Depth: a live card on the stack, a closed one as a past card; Esc, the past card's minus, the Conversation segment or the card's Hide returns to the conversation in this view.
+- ↓ and ↑ on a tile go to the next or the previous tile; Enter opens it.
+
+## Under a project focus
+
+While the window is focused on a project (`components/core/ProjectFocus`), Everything, Cards and the strip show only the rounds about that project and those about no project, and Waiting on you leaves out the cards the stack holds back.
+Nothing marks what was left out: the pill is the one notice, and All projects brings every round back.
 
 ## Reading on
 

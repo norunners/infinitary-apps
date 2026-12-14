@@ -61,7 +61,7 @@ export const SIZE_WARNING_LINE = 1800;
 export const SIZE_WARNING_LEAD = 25;
 
 /** The extensions of the files the check reads; data, lockfiles and pictures are not code. */
-export const CODE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".swift", ".c", ".h", ".sh", ".css"];
+export const CODE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".swift", ".kt", ".kts", ".c", ".h", ".sh", ".css"];
 
 /**
  * The code files already over the ceiling when the check began. It only

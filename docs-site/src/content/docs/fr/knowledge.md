@@ -1,13 +1,13 @@
 ---
 source:
   start:
-    "d1785812f089a99e"
+    "379d9c01cf531a7a"
   "#give-a-standing-direction":
-    "433204c10f890393"
+    "df4a995526148013"
   "#who-follows-a-direction":
-    "10975ebbe1544901"
+    "4aa1968b708d1d12"
   "#see-change-or-retire-a-direction":
-    "b18476d4286ac927"
+    "1713f965491c6b21"
   "#tell-your-first-mate-about-yourself":
     "9bd023e405ba11f3"
   "#save-a-source":
@@ -15,7 +15,7 @@ source:
   "#concepts-and-findings":
     "2ed5abcb78e5f680"
   "#open-knowledge":
-    "fe653d946272e3cf"
+    "c18bffdb0924177d"
   "#where-it-is-kept":
     "092b0ef4921aa357"
 title: Connaissances
@@ -29,8 +29,8 @@ Elles contiennent trois sortes de choses :
 - Le contexte personnel : ce que vous dites de vous à votre second.
 - Les sources enregistrées : des articles et des pages que vous avez demandé à votre équipage de garder, avec ce qu’ils disent.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="La carte Connaissances sur son onglet Consignes : trois consignes dans vos propres mots, une pour partout et une pour chacun des projets harbor et website, avec la consigne de publication de Harbor ouverte à côté de la liste, montrant sa révision, sa mention Instruction, le projet auquel elle s’applique et son origine." width="896" height="504" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="La carte Connaissances sur son onglet Consignes : trois consignes dans vos propres mots, une pour partout et une pour chacun des projets harbor et website, avec la consigne de publication de Harbor ouverte à côté de la liste, montrant sa révision, sa mention Instruction, le projet auquel elle s’applique et son origine." width="896" height="504" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="La carte Connaissances sur son onglet Consignes : trois consignes dans vos propres mots, une pour votre second uniquement et une pour chacun des projets harbor et website, avec la consigne de publication de Harbor ouverte à côté de la liste, montrant sa révision, sa mention Instruction, le projet auquel elle s’applique et son origine." width="967" height="544" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="La carte Connaissances sur son onglet Consignes : trois consignes dans vos propres mots, une pour votre second uniquement et une pour chacun des projets harbor et website, avec la consigne de publication de Harbor ouverte à côté de la liste, montrant sa révision, sa mention Instruction, le projet auquel elle s’applique et son origine." width="967" height="544" />
 
 ## Donner une consigne permanente {#give-a-standing-direction}
 
@@ -39,7 +39,10 @@ Par exemple, « désormais, demande-moi avant de fusionner quoi que ce soit dan
 Votre second décide quand vos mots sont faits pour durer, et les garde comme consigne.
 Il peut aussi en garder une à partir d’un choix que vous faites sur une carte, quand ce choix doit valoir pour le travail à venir.
 
-Une consigne s’applique partout, ou à un seul projet.
+Une consigne concerne l’un de ces cas, qui dit qui la lit :
+
+- **Second uniquement** : votre second la lit, et aucun équipier.
+- Un projet : votre second la lit, ainsi que chaque équipier sur les tâches de ce projet.
 
 Une règle sur la façon dont le code d’un projet est écrit, testé ou commité n’est pas gardée comme consigne.
 Votre second demande à un équipier de l’écrire dans les documents du projet lui-même, pour qu’elle reste avec le code.
@@ -47,9 +50,8 @@ Votre second demande à un équipier de l’écrire dans les documents du projet
 ## Qui suit une consigne {#who-follows-a-direction}
 
 - Votre second lit chaque consigne active, chaque fois qu’il travaille.
-- Un équipier lit les consignes du projet de sa tâche, et aucune autre.
-- Une consigne pour partout reste avec votre second, et aucun équipier ne la lit.
-  Connaissances les nomme **Partout, second uniquement**.
+- Un équipier lit les consignes du projet de sa tâche.
+- Une consigne **Second uniquement** reste avec votre second, et aucun équipier ne la lit.
 
 Une consigne dans vos propres mots porte la mention **Instruction**, et votre équipage la suit comme votre instruction.
 Une consigne gardée à partir de toute autre source porte la mention **Conseil**, que votre équipage prend en compte.
@@ -62,7 +64,8 @@ Après une mise à jour depuis une version qui ne le notait pas, votre second vo
 ## Voir, changer ou retirer une consigne {#see-change-or-retire-a-direction}
 
 Le panneau **Connaissances** se trouve sous **Tâches** sur le côté droit de la fenêtre, dès qu’il y a quelque chose dans Connaissances.
-Il liste jusqu’à quatre de vos consignes, les plus récentes en premier, avec le nom d’un projet à côté de chacune qui concerne un seul projet.
+Il liste jusqu’à quatre de vos consignes, les plus récentes en premier.
+À côté de chacune, il indique à qui la consigne s’adresse, comme le nom d’un projet ou **Second uniquement**.
 Cliquez sur une consigne pour la lire, ou sur le lien qui les compte, comme **Toutes les consignes (6)**, pour les voir toutes.
 
 Pour changer ou retirer une consigne, dites-le à votre second, par exemple « arrête de me demander avant de fusionner dans website ».
@@ -120,7 +123,7 @@ Appuyez sur **Ouvrir Connaissances** dans l’en-tête du panneau **Connaissance
 Connaissances s’ouvre sur sa propre carte, avec quatre onglets :
 
 - **Consignes** : toutes les consignes.
-  **Projet** restreint la liste à un projet, ou à **Partout, second uniquement**.
+  **Projet** restreint la liste à une portée, comme un projet ou **Second uniquement**.
   **Tous les projets** les affiche de nouveau toutes.
 - **Graphe** : vos concepts, dessinés en trois dimensions.
   Une flèche pleine est une affirmation qu’un constat fait d’une idée vers une autre, et une ligne pointillée relie deux idées qui gagnent à être lues ensemble.

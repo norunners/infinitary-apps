@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "first-mate-card-projects",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "See which projects a first mate card is about",
+      "body": "A card from your first mate now names the projects of the tasks it acts on or mentions before first mate, such as APP · WEB, and past two adds +1. Point at a project, or reach it with Tab, to see that project's summary; a click opens the task that brought it in. The Cards list shows the same projects on first mate rows.",
+      "picture": {
+        "dark": "first-mate-card-projects-dark.webp",
+        "light": "first-mate-card-projects-light.webp",
+        "alt": "A first mate decision card whose head reads WEB and APP before first mate"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

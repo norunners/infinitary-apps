@@ -97,6 +97,8 @@ async function stuckRun(
     helper?: boolean;
     sibling?: boolean;
     every?: number;
+    /** Reads on its clock alone, as a run whose system tells it of no change, so its readings come late. */
+    clockOnly?: boolean;
     program?: string;
     path?: string;
   } = {},
@@ -115,7 +117,7 @@ async function stuckRun(
     fs.mkdirSync(process.env.DIR, { recursive: true });
     new Worker(process.env.WATCH, {
       eval: true,
-      workerData: { dir: process.env.DIR, startedAt: process.env.STARTED, every: Number(process.env.EVERY) },
+      workerData: { dir: process.env.DIR, startedAt: process.env.STARTED, every: Number(process.env.EVERY), follow: process.env.FOLLOW !== "0" },
     });
     let helperReady = false;
     let say = (fn) => setTimeout(fn, 300);
@@ -151,6 +153,7 @@ async function stuckRun(
       DIR: join(dataDir, RUN_FORCE_DIR),
       STARTED: startedAt,
       EVERY: String(options.every ?? 50),
+      ...(options.clockOnly ? { FOLLOW: "0" } : {}),
       ...(POSIX
         ? { PIPE: runForceWakeFile(0, startedAt), LIFE: runForceLifeFile(0, startedAt) }
         : {}),
@@ -309,7 +312,12 @@ describe("a run's reading of force stops", () => {
 async function watchingRun(
   dataDir: string,
   startedAt: string,
-  options: { removeFails?: boolean; every?: number; holdAfterStop?: boolean } = {},
+  options: {
+    removeFails?: boolean;
+    every?: number;
+    clockOnly?: boolean;
+    holdAfterStop?: boolean;
+  } = {},
 ): Promise<{ run: ChildProcess; pid: number; words: string[]; logged: () => string }> {
   const program = `
     const { pathToFileURL } = await import("node:url");
@@ -317,7 +325,7 @@ async function watchingRun(
     const { syncBuiltinESMExports } = await import("node:module");
     const { watchRunForce } = await import(pathToFileURL(process.env.SOURCE).href);
     const say = (word) => process.stdout.write(word + "\\n");
-    const stop = watchRunForce(process.env.DATA, process.env.STARTED, Number(process.env.EVERY), (can) => say(can ? "ready" : "unready"));
+    const stop = watchRunForce(process.env.DATA, process.env.STARTED, Number(process.env.EVERY), (can) => say(can ? "ready" : "unready"), process.env.FOLLOW !== "0");
     say("started");
     process.on("SIGTERM", () => {
       if (process.env.REMOVE_FAILS) {
@@ -356,6 +364,7 @@ async function watchingRun(
         DATA: dataDir,
         STARTED: startedAt,
         EVERY: String(options.every ?? 50),
+        ...(options.clockOnly ? { FOLLOW: "0" } : {}),
         ...(options.removeFails ? { REMOVE_FAILS: "1" } : {}),
         ...(options.holdAfterStop ? { HOLD_AFTER_STOP: "1" } : {}),
       },
@@ -464,6 +473,7 @@ describe.skipIf(!POSIX)("a run's reading and helper, as a command starts them", 
     // asked of it is never acted on.
     const { run, pid, words } = await watchingRun(dataDir, STARTED, {
       every: 60_000,
+      clockOnly: true,
       holdAfterStop: true,
     });
     await expect.poll(() => words, { timeout: 10_000 }).toEqual(["started", "ready"]);
@@ -501,6 +511,19 @@ describe("a run that does not answer, ended by force", () => {
     expect(left(dataDir)).toEqual([]);
   });
 
+  // INF-10094: a run at rest reads its folder only when the system tells it of a change there, and a
+  // force stop still ends it within a second.
+  it("ends the stuck run within a second of its stop with no clock of its own", async () => {
+    const dataDir = scratchDir("run-force-");
+    const { run, pid } = await stuckRun(dataDir, STARTED, { every: 60 * 60_000 });
+    const gone = exited(run);
+    const askedAt = Date.now();
+    expect(await endRunByForce(dataDir, { pid, startedAt: STARTED })).toBe("ended");
+    expect(Date.now() - askedAt).toBeLessThan(1_000);
+    await endedByForce(gone, pid);
+    expect(left(dataDir)).toEqual([]);
+  });
+
   // A program that took the named run's process number knows another start. On a Mac or Linux it
   // holds no pipe of the named run's, so nothing is asked of it; on Windows, which keeps no pipe, it
   // reads the stop as another's and keeps going, and the stop is reported as withdrawn, never as
@@ -522,7 +545,7 @@ describe("a run that does not answer, ended by force", () => {
   it("keeps overlapping attempts apart", async () => {
     const dataDir = scratchDir("run-force-");
     const run = await stuckRun(dataDir, STARTED);
-    const holder = await stuckRun(dataDir, OTHER_START, { every: 60_000 });
+    const holder = await stuckRun(dataDir, OTHER_START, { every: 60_000, clockOnly: true });
     const [ended, withdrawn] = await Promise.all([
       endRunByForce(dataDir, { pid: run.pid, startedAt: STARTED }, processAlive, 2_000),
       endRunByForce(dataDir, { pid: holder.pid, startedAt: OTHER_START }, processAlive, 300),
@@ -1046,7 +1069,7 @@ describe("a run that does not answer, ended by force", () => {
   // by that stop: the stop answers that it is gone, never that it ended it.
   it("answers gone for a run that ended on its own before claiming its stop", async () => {
     const dataDir = scratchDir("run-force-");
-    const { run, pid } = await stuckRun(dataDir, STARTED, { every: 10_000 });
+    const { run, pid } = await stuckRun(dataDir, STARTED, { every: 10_000, clockOnly: true });
     const asked = endRunByForce(dataDir, { pid, startedAt: STARTED }, processAlive, 5_000);
     await expect.poll(() => left(dataDir).some((name) => name.endsWith(".json"))).toBe(true);
     const gone = exited(run);
@@ -1060,7 +1083,7 @@ describe("a run that does not answer, ended by force", () => {
   // after its time, as a reading held up past it, is declined: the run goes on.
   it("declines a stop the run claims only once its time is over", async () => {
     const dataDir = scratchDir("run-force-");
-    const { run, pid } = await stuckRun(dataDir, STARTED, { every: 800 });
+    const { run, pid } = await stuckRun(dataDir, STARTED, { every: 800, clockOnly: true });
     writeStop(dataDir, "late", { pid, startedAt: STARTED, until: Date.now() + 100 });
     await expect.poll(() => left(dataDir), { timeout: 5_000 }).toEqual(["late.declined"]);
     await pause(200);

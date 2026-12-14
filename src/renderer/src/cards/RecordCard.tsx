@@ -8,7 +8,7 @@ import { recordOffersCloseDone } from "@shared/recordCloseDone";
 import { recordProofDemo, recordProofPictures } from "@shared/recordProof";
 import { recordStartOf } from "@shared/recordStart";
 import { browserDriverOf } from "@shared/taskBrowser";
-import { taskFactsOf } from "@shared/taskFacts";
+import { taskFactsOf, taskPriorityWords } from "@shared/taskFacts";
 import type { TaskDetail } from "@shared/tasks";
 import { presentTask } from "@shared/taskWaiting";
 import { taskWaitStatus } from "@shared/taskWaits";
@@ -44,7 +44,8 @@ import { RecordPaneChrome, RecordPaneFooter } from "./RecordPaneChrome";
 import { RecordTags } from "./RecordTags";
 import { recordPillToneOf } from "./recordFooter";
 import { useStageRole } from "./SurfaceReveal";
-import { KeyedText } from "./TaskKey";
+import { TaskFilesView } from "./TaskFilesView";
+import { KeyedText, RecordTaskKey } from "./TaskKey";
 import { TaskTabStrip } from "./TaskTabStrip";
 import { taskKeyGesture, useTaskLinks } from "./taskLinks";
 import { taskTabFactsOf } from "./taskTabs";
@@ -176,7 +177,7 @@ export function RecordCard({
   view = "info",
 }: {
   taskId: string;
-  /** Which of the record's three tabs is shown: Info, Cards or Activity (INF-2261). */
+  /** Which of the record's own tabs is shown: Info, Cards, Files or Activity (INF-2261). */
   view?: RecordView;
   theme: FrameTheme;
   onDrawn: () => void;
@@ -229,7 +230,10 @@ export function RecordCard({
   const recordBody = useRef<HTMLDivElement>(null);
   const factsDrawn = view === "info" && detail !== null;
   const bodyBelow = useBodyOutOfSight(recordBody, factsDrawn && !frameDrawn, taskId);
-  const loaded = (detail !== null && (frameDrawn || (factsDrawn && bodyBelow))) || unreadable;
+  // Files is the window's own list, drawn from the facts alone; the frame stays mounted, unseen.
+  const filesDrawn = view === "files" && detail !== null;
+  const loaded =
+    (detail !== null && (frameDrawn || filesDrawn || (factsDrawn && bodyBelow))) || unreadable;
   useEffect(() => {
     if (loaded) onDrawn();
   }, [loaded, onDrawn]);
@@ -275,6 +279,9 @@ export function RecordCard({
     }
     const cardId = (value as { id?: unknown } | null)?.id;
     if (id !== "open-card" || typeof cardId !== "string") return;
+    await openListedCard(cardId);
+  };
+  const openListedCard = async (cardId: string) => {
     const listed = detailRef.current?.cards.find((card) => card.id === cardId);
     if (!listed) return;
     if (listed.state === "open") useShellStore.getState().focusCard(cardId);
@@ -392,6 +399,7 @@ export function RecordCard({
           reading={facts?.status ?? null}
           pillTone={shown ? recordPillToneOf(shown) : "neutral"}
           taskKey={meta || null}
+          keyLink={shown?.key ? <RecordTaskKey task={shown} /> : undefined}
           title={facts?.title ?? ""}
           pin={
             shown?.key
@@ -491,6 +499,11 @@ export function RecordCard({
                         {deliveryWordsOf(shown)}
                       </RecordCell>
                     )}
+                    {taskPriorityWords(shown.priority) && (
+                      <RecordCell label={m.uiTaskFactsPriority()} data-record-cell="priority">
+                        {taskPriorityWords(shown.priority)}
+                      </RecordCell>
+                    )}
                     {!quiet && shown.runsOn && (
                       <RecordCell label={m.cardRecordRunsOn()} data-record-cell="runs-on">
                         {shown.runsOn.label}
@@ -504,11 +517,30 @@ export function RecordCard({
             </div>
           </div>
         )}
+        {view === "files" && shown && (
+          <TaskFilesView
+            detail={shown}
+            onOpenCard={(cardId) => void openListedCard(cardId)}
+            onPicture={onPicture}
+          />
+        )}
         {/* The body frame reaches past the card's edges by the room its rows'
             hover tint takes, and pads it back (record.html), so the rows'
             labels start on the card's one left edge with Now and Progress
             (FI3-1159). */}
-        <div ref={recordBody} data-record-body="" style={{ margin: `0 -${RECORD_ROW_BLEED_PX}px` }}>
+        <div
+          ref={recordBody}
+          data-record-body=""
+          // Unseen on Files, the frame takes no focus, Tab stop or word cursor.
+          inert={view === "files"}
+          aria-hidden={view === "files" || undefined}
+          style={{
+            margin: `0 -${RECORD_ROW_BLEED_PX}px`,
+            // On Files the frame keeps its place in the record, unseen, so Info,
+            // Cards and Activity come back without drawing it again.
+            ...(view === "files" ? { height: 0, overflow: "hidden" } : {}),
+          }}
+        >
           <FrameMount
             key={`${taskId}:${knowledge ? "knowledge" : ""}`}
             onMountError={() => {
@@ -556,15 +588,15 @@ export function RecordCard({
               },
               taskKeys: links.keys,
               litKey: links.lit,
-              onTask: (gesture, key, box, frame) => {
+              onTask: (point, frame) => {
                 const run = () =>
-                  taskKeyGesture(gesture, key, box, {
+                  taskKeyGesture(point, {
                     frame: frame ?? null,
                     links,
                     admitted: true,
                   });
                 // Opening a task takes the stage: only the captain's own click or Enter.
-                if (gesture === "open") whenFrameHoldsFocus(() => frame ?? null, run);
+                if (point.gesture === "open") whenFrameHoldsFocus(() => frame ?? null, run);
                 else run();
               },
             }}

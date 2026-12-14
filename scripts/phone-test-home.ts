@@ -17,6 +17,9 @@ process.env.HOME = home;
 process.env.CFFIXED_USER_HOME = home;
 process.env.PI_OFFLINE = "1";
 process.env.INFINITARY_LOCAL_CODESIGN_DIR = join(home, "signing-unused");
+// The homes and helpers it starts read an administrator policy only from a
+// folder no source is in, never this Mac's own (docs/managed-policy.md).
+process.env.INFINITARY_MANAGED_POLICY_DIR = join(root, "no-managed-policy");
 const runner = await openModuleRunner();
 const { startPhoneHome } = await runner.import<typeof import("../tests/helpers/phoneHome")>(
   join(REPO_ROOT, "tests/helpers/phoneHome.ts"),

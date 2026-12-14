@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "reader-offers-lead-sentence",
+      "kind": "fix",
+      "title": "The card offering tasks from issues no longer stops mid-sentence",
+      "body": "When a crewmate reading your project's issues proposes tasks, its card's opening ended with \"Each row shows the goal and why its task would get.\" It now says each row shows the goal and reason its task would be given, and the Vietnamese says the same.",
+      "area": "cards",
+      "noPicture": "Only the last sentence of one card's opening changes; the layout stays the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

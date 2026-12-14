@@ -786,7 +786,6 @@ test("ready waiting follows reachable choices through a reply, reload and return
     withMockProvider: true,
     scenarios: [threadSettle, firstmateThread],
     userDataDir,
-    env: { INFINITARY_TASK_DELTA_ROWS: "0" },
   });
   try {
     const { page, mockProvider } = own;

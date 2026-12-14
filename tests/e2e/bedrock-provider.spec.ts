@@ -8,6 +8,7 @@ import {
 } from "../../src/core/orchestrator/seat";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import { classifyBedrockCode } from "../../src/shared/authFailure";
+import { formatUsd } from "../../src/shared/i18n/format";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { placementNamedModelWait } from "../../src/shared/placement";
 import {
@@ -16,11 +17,12 @@ import {
   BEDROCK_SIGN_IN,
   catalogEntry,
 } from "../../src/shared/providers";
-import { formatBedrockSpend } from "../../src/shared/quota";
+import { BEDROCK_BILLED } from "../../src/shared/quota";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
 import { chooseWhereFirstMateLives } from "./firstLaunch";
 import { cardBody } from "./frames";
+import { leaveSettings } from "./handoverCards";
 import { bubbleWords, mateBubble } from "./lastTurn";
 import { launchApp } from "./launch";
 import { MOCK_MODEL_ID, MOCK_PROVIDER_ID } from "./mockModels";
@@ -49,8 +51,9 @@ import {
   seedSharedBedrockRows,
   startBedrockStandIn,
 } from "./scenarios/bedrock";
+import { settingsSection } from "./settings";
 import { closeOpenCards, showCard } from "./stack";
-import { pressKey } from "./windowKeys";
+import { pressKey, runFromSearch } from "./windowKeys";
 
 const name = catalogEntry(BEDROCK_PROVIDER_ID)?.name ?? BEDROCK_PROVIDER_ID;
 
@@ -117,9 +120,12 @@ test("a connected Bedrock account serves checked Claude models and shows a refus
     ) => {
       let served = 0;
       await expect(async () => {
-        const row = await page.evaluate(async (id) => {
+        const { row, spend } = await page.evaluate(async (id) => {
           const snapshot = await window.infinitary.quota.refresh();
-          return snapshot?.providers.find((entry) => entry.accountId === id);
+          return {
+            row: snapshot?.providers.find((entry) => entry.accountId === id),
+            spend: snapshot?.spend?.find((entry) => entry.accountId === id),
+          };
         }, account.id);
         served = aws.servedInference();
         expect(served).toBeGreaterThan(0);
@@ -140,10 +146,13 @@ test("a connected Bedrock account serves checked Claude models and shows a refus
           output: served * outputTokens,
           cost: expect.closeTo(expectedCost, 8),
         });
-        expect(row).toMatchObject({
-          status,
-          windows: [],
-          detail: formatBedrockSpend(expectedCost, false),
+        expect(row).toMatchObject({ status, windows: [], detail: BEDROCK_BILLED });
+        expect(spend).toEqual({
+          accountId: account.id,
+          cost: expect.closeTo(expectedCost, 8),
+          records: served,
+          unpriced: 0,
+          uncounted: 0,
         });
       })
         .toPass({ timeout: 5_000 })
@@ -250,6 +259,23 @@ test("a connected Bedrock account serves checked Claude models and shows a refus
         },
         outcome: BEDROCK_CREW_RESULT,
       });
+    await waitForFirstmateIdle(page);
+    // INF-9941's plan, part 1: the row in Intelligence draws that month. Each
+    // reply costs $0.0165 at the listed prices, so the amount has cents.
+    // Opening Settings can serve one more check, so the amount is read again.
+    await runFromSearch(launched.app, page, "settings.open");
+    await page.getByRole("tab", { name: "Intelligence", exact: true }).click();
+    const drawn = settingsSection(page, "subscriptions").locator(
+      `[data-account-row="${account.id}"] [data-account-spend="${account.id}"]`,
+    );
+    await expect(async () => {
+      await page.evaluate(() => window.infinitary.quota.refresh());
+      const cost = (aws.servedInference() * (inputTokens * 2.2 + outputTokens * 11)) / 1_000_000;
+      await expect(drawn).toHaveText(m.settingsSpendMonth({ amount: formatUsd(cost, 2) }), {
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 10_000 });
+    await leaveSettings(page);
     await waitForFirstmateIdle(page);
     const beforeExpiry = await expectSpend("not_measured");
     aws.refuse("ExpiredTokenException");

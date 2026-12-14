@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "you-asked-crew-followup-from",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Cards on work a crewmate found name where it was found",
+      "body": "When a crewmate filed a follow-up for a problem it found outside its own work, that follow-up's cards quoted the request that started the crewmate's task in their You asked line, as if you had asked for the follow-up. Those cards now read From and name the task the problem was found on, while work a crewmate starts as part of its own task still quotes your request.",
+      "noPicture": "The You asked line's appearance did not change; only which line a crewmate's follow-up shows changed.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -42,6 +42,11 @@ export type PromptParts = {
   ids: readonly number[];
   directions?: string;
   assignment?: string;
+  /**
+   * Whether the conversation already holds this pending-requests snapshot, named by its requests'
+   * own lines: it is then left out, as a held set of directions is (`crewDirections.ts`).
+   */
+  holdsPending?: (snapshot: string) => boolean;
 };
 
 /**
@@ -54,7 +59,7 @@ export function composePrompt(
   taskId: string,
   parts: PromptParts,
   measure = false,
-): { served: string; lane: number } {
+): { served: string; lane: number; pending?: string } {
   let served = [parts.leading, parts.kept, parts.fold, parts.lane]
     .filter((part) => part !== undefined)
     .join("\n\n");
@@ -65,14 +70,19 @@ export function composePrompt(
   if (parts.directions) served += `\n\n${parts.directions}`;
   // A request already in this prompt's guidance is served there once.
   // Only other pending requests need the recovery-context snapshot.
-  const pending = core.facts.pendingRequestsBeside(taskId, parts.ids);
+  const requests = core.facts
+    .pendingRequestsBeside(taskId, parts.ids)
+    .map((request) => `${request.id}: ${request.body}`)
+    .join("\n\n");
+  // Named by the requests' lines, not the served block: a long one's overflow file is new each time.
+  const pending = requests && !parts.holdsPending?.(requests) ? requests : undefined;
   // i18n-exempt: the recovery-context snapshot is served to the crewmate's model
-  if (pending.length)
-    served += `${PENDING_RESPONSES_OPENING}${parts.label} after context loss):\n${capWithOverflow(pending.map((request) => `${request.id}: ${request.body}`).join("\n\n"), "pending-responses", { measure })}${PENDING_RESPONSES_END}`;
+  if (pending)
+    served += `${PENDING_RESPONSES_OPENING}${parts.label} after context loss):\n${capWithOverflow(pending, "pending-responses", { measure })}${PENDING_RESPONSES_END}`;
   // i18n-exempt: the review assignment is served to the crewmate's model
   if (parts.assignment)
     served += `\n\nCurrent review assignment (supersedes earlier heads):\n${parts.assignment}`;
-  return { served, lane };
+  return { served, lane, ...(pending ? { pending } : {}) };
 }
 
 /** The mark a row would go back under, with its approval scope (`KeptApproval.resendStranded`). */

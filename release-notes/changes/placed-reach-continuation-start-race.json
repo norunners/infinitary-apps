@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-reach-continuation-start-race",
+      "reason": "Test-only: the placed reach test of a client continuation that starts again before replaying a racing prompt waits until the home has taken the first continuation's start before it finishes the joined turn, so it no longer reads that start as the next one when the computer delivers it late; nothing in the app changes."
+    }
+  ]
+}

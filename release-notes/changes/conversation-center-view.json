@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "conversation-center-view",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "The conversation is a view of its own beside the card list and the card stack",
+      "body": "The switch to the left of the card numbers now has three parts, List, Stack and Conversation, and lights the one you see. The conversation no longer sits in the stack as a card, so the card numbers count only your cards. ⌥⌘← and ⌥⌘→ show the view on the left or right, and a card you open from a row or a conversation tile goes back there when you press Esc.",
+      "picture": {
+        "dark": "conversation-center-view-dark.webp",
+        "light": "conversation-center-view-light.webp",
+        "alt": "The conversation on the stage, with the switch left of the card count showing List, Stack and Conversation, Conversation lit"
+      },
+      "docsSite": [
+        "cards-and-decisions",
+        "the-first-mate"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -11,8 +11,9 @@ import { CardFindButton } from "./CardFind";
  * The shown card's size, lent by the stage to the card it shows (design
  * skill `components/cards/ResponseCard.prompt.md`, "Maximize"): whether it
  * is maximized, and the one control that maximizes and restores it. A card
- * the stage prepares or keeps drawn while it leaves, and a card drawn off the
- * stage, gets none, so it draws no size control.
+ * the stage keeps drawn while it leaves gets the same size, pressing nothing,
+ * so its corner stays as it was shown; a card the stage prepares, and a card
+ * drawn off the stage, gets none, so it draws no size control.
  */
 export type CardSize = {
   maximized: boolean;

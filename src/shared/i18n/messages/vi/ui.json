@@ -15,7 +15,6 @@
     "plural": "count",
     "other": "{count} đã gác lại"
   },
-  "uiCardListBack": "Quay lại danh sách",
   "uiCardListCount": {
     "plural": "count",
     "other": "{count} thẻ"
@@ -39,7 +38,16 @@
   "uiCardStackPrevious": "Thẻ trước",
   "uiCardStackShowNew": "Hiện thẻ mới tiếp theo",
   "uiCardTaskRecord": "Hồ sơ tác vụ",
+  "uiCardViews": "Chế độ xem",
   "uiConsentNotNow": "Để sau",
+  "uiFileViewerNextPage": "Trang tiếp theo",
+  "uiFileViewerNotViewable": "Tệp này không phải PDF, bản ghi, ảnh hay âm thanh mà trình xem hiển thị được. Hãy lưu để mở nó.",
+  "uiFileViewerPage": "Trang {page} trên {pages}",
+  "uiFileViewerPreviousPage": "Trang trước",
+  "uiFileViewerTooLarge": "Tệp PDF này quá lớn với trình xem. Hãy lưu để mở nó.",
+  "uiFileViewerUnreadable": "Không thể hiển thị tệp này. Hãy lưu để mở nó.",
+  "uiFileViewerZoomIn": "Phóng to",
+  "uiFileViewerZoomOut": "Thu nhỏ",
   "uiLogReaderClose": "Đóng nhật ký",
   "uiLogReaderDone": "Xong",
   "uiLogReaderFrom": "Nhật ký từ {title}",
@@ -92,6 +100,7 @@
   "uiTaskFactsAllDone": "Đã xong hết",
   "uiTaskFactsBetweenItems": "Giữa các mục",
   "uiTaskFactsBrowser": "Trình duyệt",
+  "uiTaskFactsBudget": "Ngân sách: {spent}",
   "uiTaskFactsChecks": "Các kiểm tra",
   "uiTaskFactsDifficulty": "Độ khó",
   "uiTaskFactsFoldedDone": {
@@ -111,6 +120,7 @@
     "plural": "count",
     "other": "· bỏ qua {count}"
   },
+  "uiTaskFactsPriority": "Mức ưu tiên",
   "uiTaskFactsProgress": "Tiến độ",
   "uiTaskFactsProject": "Dự án",
   "uiTaskFactsReadDaysBefore": "đọc trước đó {days} ng",
@@ -123,12 +133,18 @@
   "uiTaskFactsShowEarlier": "Hiện các mục trước · {count}",
   "uiTaskFactsSkipped": "đã bỏ qua",
   "uiTaskFactsTask": "Tác vụ",
+  "uiTaskPriorityHigh": "Cao",
+  "uiTaskPriorityLow": "Thấp",
+  "uiTaskPriorityUrgent": "Khẩn cấp",
   "uiTaskResourceRun": "Lượt chạy",
   "uiTaskResourceRunFree": {
     "plural": "processors",
     "other": "đứng đầu hàng chờ · còn trống {processors} bộ xử lý và {memory} GB"
   },
+  "uiTaskResourceRunHigh": "ưu tiên cao",
+  "uiTaskResourceRunLow": "ưu tiên thấp",
   "uiTaskResourceRunUnavailable": "Không có trạng thái lượt chạy trên {computer}",
+  "uiTaskResourceRunUrgent": "khẩn cấp",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "other": "đã chờ {minutes} phút"

@@ -6,8 +6,10 @@
  * Each case drives a real CrewSupervisor through the crew harness
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
+
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { typedWords } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -946,8 +948,8 @@ describe("the served text of every remaining wake (the typed envelope, P3)", () 
     const asked = (thread: { messages: { id: number }[] }) =>
       ` This is the captain's message ${thread.messages.at(-1)?.id} in lifecycle ${lifecycle}; a line on this card answers it only when it names it in answers_message.`;
     expect(crewmate.promptCalls.slice(before)).toEqual([
-      `${THREAD_STEER_PREAMBLE}\nCard "Owner note" (card-${taskId}-1).${asked(first)}\nThe captain's words, verbatim:\nthe checks failed on windows`,
-      `${THREAD_STEER_PREAMBLE}\nCard "Owner note" (card-${taskId}-1).${asked(second)}\nThe captain's words, verbatim:\nsee this\n\n[attached: 1 picture: png]`,
+      `${THREAD_STEER_PREAMBLE}\nCard "Owner note" (card-${taskId}-1).${asked(first)}\nThe captain's words, verbatim:\n${typedWords("the checks failed on windows")}`,
+      `${THREAD_STEER_PREAMBLE}\nCard "Owner note" (card-${taskId}-1).${asked(second)}\nThe captain's words, verbatim:\n${typedWords("see this")}\n\n[attached: 1 picture: png]`,
     ]);
     expect(crewmate.promptImageCalls.at(-1)).toEqual([pngImage]);
   });

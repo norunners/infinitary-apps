@@ -7,7 +7,7 @@ import { useShellStore } from "../app/store";
 import { Button } from "../design";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import { sinceWhen } from "../devices/viewWords";
-import { LookForSpace } from "./HomeMove";
+import { LookForSpace, ReachTried } from "./HomeMove";
 
 /**
  * Keeping a copy of the first mate on other computers (design skill
@@ -156,6 +156,7 @@ export function StandbyQuestion({
           {ready.gaps.map((gap) => (
             <li key={gap.id} data-level={gap.level} data-gap={gap.id}>
               {here(gap.text)}
+              <ReachTried gap={gap} />
               <LookForSpace deviceId={device.id} label={label} gap={gap} />
               {gap.id === "secrets" && gap.level === "blocks" && secrets !== "asking" && (
                 <div className="fm-devices-aside-actions">

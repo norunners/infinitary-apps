@@ -5,13 +5,14 @@ import {
   type CustomListedModel,
   type CustomReasoningWay,
   type CustomStatedReasoning,
+  customDefaultCacheRetention,
   customExactProfile,
   customReasoningSwitch,
 } from "@shared/customApi";
 import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { reasoningWord } from "@shared/reasoning";
-import { Badge } from "../design";
+import { Badge, Button } from "../design";
 
 export function CustomReasoningStatus({
   way,
@@ -56,6 +57,12 @@ function customReasoningWayLabel(way: CustomReasoningWay): string {
 }
 
 type ProfileChoice = { reasoningProfile?: string; reasoningChoice?: "find" | "own" };
+/** A person's pick of a line's reasoning: it is never replaced on its own, and resets the cache. */
+type PickedReasoning = ProfileChoice & {
+  profileChosen: true;
+  statedReasoning: undefined;
+  cacheRetention: NonNullable<CustomApiView["models"][number]["cacheRetention"]>;
+};
 type ReasoningLine = ProfileChoice & {
   id: string;
   statedReasoning?: CustomStatedReasoning;
@@ -63,15 +70,83 @@ type ReasoningLine = ProfileChoice & {
   reasonsOnItsOwn?: boolean;
 };
 
+/**
+ * Find is the default for a line no profile matches exactly; on a line one
+ * does, it stays once the person picked it, as the press after a refused
+ * profile does.
+ */
 export function canFindCustomReasoning(
-  model: Pick<ReasoningLine, "id" | "statedReasoning">,
+  model: Pick<ReasoningLine, "id" | "statedReasoning" | "reasoningChoice">,
   profiles: readonly CustomCapabilityProfile[],
   protocol: CustomApiView["protocol"],
 ): boolean {
   return (
     (!model.statedReasoning || Boolean(model.statedReasoning.discovered)) &&
-    !customExactProfile(profiles, protocol, model.id)
+    (model.reasoningChoice === "find" || !customExactProfile(profiles, protocol, model.id))
   );
+}
+
+/** The words under a line's Reasoning and Cache retention: what Find sends, or what Save checks. */
+export function CustomReasoningHint({
+  model,
+  defined,
+  profiles,
+  protocol,
+}: {
+  model: ReasoningLine;
+  defined: boolean;
+  profiles: readonly CustomCapabilityProfile[];
+  protocol: CustomApiView["protocol"];
+}) {
+  return (
+    <p className="fm-custom-hint">
+      {!defined &&
+      !model.reasoningProfile &&
+      model.reasoningChoice !== "own" &&
+      (model.statedReasoning?.discovered || canFindCustomReasoning(model, profiles, protocol))
+        ? m.accountsCustomApiFindReasoningHint()
+        : m.accountsCustomApiCapabilityHint()}
+    </p>
+  );
+}
+
+/**
+ * A check refused the settings the line's profile sends and was answered
+ * without them: told at the Reasoning field, with one press to Find when
+ * checking. The profile stays picked until the person presses it.
+ */
+export function CustomReasoningRefused({
+  text,
+  locked,
+  onFind,
+}: {
+  text?: string;
+  locked: boolean;
+  onFind: (picked: PickedReasoning) => void;
+}) {
+  return text ? (
+    <p role="alert" className="fm-custom-field-error" data-custom-reasoning-refused>
+      {text}
+      {!locked && (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() =>
+            // The answered request sent no cache field either, so Find starts with none.
+            onFind({
+              reasoningProfile: undefined,
+              reasoningChoice: "find",
+              profileChosen: true,
+              statedReasoning: undefined,
+              cacheRetention: "none",
+            })
+          }
+        >
+          {m.accountsCustomApiFindReasoning()}
+        </Button>
+      )}
+    </p>
+  ) : null;
 }
 
 export function CustomReasoningPicker({
@@ -87,7 +162,7 @@ export function CustomReasoningPicker({
   locked: boolean;
   profiles: readonly CustomCapabilityProfile[];
   protocol: CustomApiView["protocol"];
-  onPick: (choice: ProfileChoice) => void;
+  onPick: (picked: PickedReasoning) => void;
 }) {
   const canFind = !locked && canFindCustomReasoning(model, profiles, protocol);
   return (
@@ -117,6 +192,9 @@ export function CustomReasoningPicker({
           onPick({
             reasoningProfile: value && value !== "find" ? value : undefined,
             reasoningChoice: value === "find" ? "find" : value ? undefined : "own",
+            profileChosen: true,
+            statedReasoning: undefined,
+            cacheRetention: customDefaultCacheRetention(protocol),
           });
         }}
       >

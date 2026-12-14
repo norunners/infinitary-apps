@@ -172,7 +172,8 @@ rpm:
     - at-spi2-core
     - (libuuid or libuuid1)
     - alsa-lib
-    - mesa-libgbm
+    # openSUSE ships GBM as libgbm1 and nothing there provides mesa-libgbm.
+    - (mesa-libgbm or libgbm1)
 appImage:
   # An AppImage cannot require git; the app asks when the system has none
   # (src/main/linuxStartup.ts).

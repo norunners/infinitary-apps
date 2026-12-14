@@ -79,7 +79,9 @@ export function askedSpec(backend: SessionBackend, spec: HeldSpec, there: OpenTh
     ...(spec.homeSource ? { homeSource: spec.homeSource } : {}),
     ...(spec.runbookSkills ? { runbookSkills: spec.runbookSkills } : {}),
     ...(spec.personalResources !== undefined ? { personalResources: spec.personalResources } : {}),
-    tools: spec.tools.map((tool) => tool.name),
+    // Served commands, it binds the bridged tools there too, for its shell alone.
+    tools: [...spec.tools, ...(spec.appCommands ?? [])].map((tool) => tool.name),
+    ...(spec.appCommands ? { appCommands: true } : {}),
     ...(spec.load ? { load: true } : {}),
     ...(spec.stops && takes.takesStops(deviceId) ? { stops: true } : {}),
     // Its keeps there, or a refusal naming another user (docs/leftover-programs.md).

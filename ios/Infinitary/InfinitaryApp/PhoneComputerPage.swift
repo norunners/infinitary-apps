@@ -24,7 +24,7 @@ extension ReadOnlySession {
     var reachWords: String {
         if isSample { return PhoneMessages.phoneSampleReach() }
         return switch reach {
-        case "in-reach": PhoneMessages.phoneReachLive()
+        case "in-reach": reachedOverTailscale ? PhoneMessages.phoneReachLiveTailscale() : PhoneMessages.phoneReachLive()
         case "reaching": PhoneMessages.phoneReachReaching()
         case "catching-up":
             catchingUp == "replay" ? PhoneMessages.phoneReachCatchingUp() : PhoneMessages.phoneReachReadingAgain()

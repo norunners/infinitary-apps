@@ -141,6 +141,7 @@
   "nowPanelBoardTileActions": "إجراءات {key}",
   "nowPanelBoardTileFoundOn": "وُجدت في {key}",
   "nowPanelBoardTilePartOf": "جزء من {key}",
+  "nowPanelBoardTileVerdict": "نائب القبطان: {verdict}",
   "nowPanelBoardUnpinDetail": "يعيد إدراجها تحت حالتها في المهام · فورًا",
   "nowPanelBoardUnqueueLabel": "إعادة إلى المهام المؤجلة",
   "nowPanelBoardViewBacklog": "المهام المؤجلة",

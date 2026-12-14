@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "idle-ladder-account-holds-split",
+      "reason": "Internal: the idle ladder's account holds, the one cut-off predicate and the wakes when a cut-off starts and ends, move unchanged into their own file so the ladder stays under the size warning; nothing a person sees changes."
+    }
+  ]
+}

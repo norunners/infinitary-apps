@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changedPaths, PROBE_FILES } from "./affected-probes.ts";
-import { takeHeavyRunPlace, vitestRunNeeds } from "./heavy-run-place.ts";
+import { passHold, takeHeavyRunPlace, vitestRunNeeds } from "./heavy-run-place.ts";
 import { MAC_UNIT_FILES } from "./mac-unit-tests.ts";
 import { prRuns } from "./pr-paths.ts";
 import {
@@ -185,7 +185,7 @@ export function reachTimings(): ShardTimings {
 }
 
 /**
- * The fewest measured seconds each part holds when the parts that start at once share a selection (INF-8949's
+ * The fewest measured seconds each part holds when the first REACH_SPREAD_PARTS parts share a selection (INF-8949's
  * velocity review, the captain's pick "Split a branch check's reached tests across the four part machines it already
  * starts, with a floor per part"). Parts 2 to REACH_PARTS_AT_ONCE start beside the first on every change, so a part
  * they take costs only its own Chromium, test tools and Vitest start, about half a minute; 120 measured seconds is
@@ -197,7 +197,7 @@ export const REACH_PART_FLOOR = 120;
 /**
  * The selection split into parts, each on a machine of its own, side by side (ci.yml's reached-tests runs the first,
  * reached-tests-parts the next ones up to REACH_PARTS_AT_ONCE, reached-tests-wide-parts any past those). A selection
- * takes as many of the parts that start at once as it fills with at least `floor` measured seconds each, and never
+ * takes as many of the first REACH_SPREAD_PARTS parts as it fills with at least `floor` measured seconds each, and never
  * fewer than the parts of at most `most` that keep each machine inside its limit, so a wider change takes more
  * machines instead of a longer step. The parts are balanced by measured time (scripts/shard-balance.ts); a count whose
  * lightest part would fall under the floor, as when one long file holds most of the time, gives way to the next lower
@@ -212,7 +212,7 @@ export function reachParts(
   const weights = fileWeights(files, timings);
   const total = [...weights.values()].reduce((sum, seconds) => sum + seconds, 0);
   const fewest = Math.max(1, Math.min(files.length, Math.ceil(total / most)));
-  const spread = Math.min(files.length, REACH_PARTS_AT_ONCE, Math.floor(total / floor));
+  const spread = Math.min(files.length, REACH_SPREAD_PARTS, Math.floor(total / floor));
   const held = (part: readonly string[]) =>
     part.reduce((sum, file) => sum + (weights.get(file) ?? 0), 0);
   for (let count = spread; count > fewest; count--) {
@@ -227,9 +227,18 @@ export function reachParts(
  * this one, and each machine counts the parts itself and ends after its install when the version needs fewer. They
  * once waited for the code checks job to count them, which started them a median 3.2 minutes after the first part in
  * 13 multi-part checks (INF-8593's velocity review); an unneeded one now costs about a minute of a hosted machine.
- * Four covers most wide changes; the code checks still count and start any part past it (`laterParts`).
+ * Parts 5 to 8 waited for the code checks too, a median 3.2 minutes per wide check, once refreshed test times made
+ * more selections need more than four parts (INF-10719's velocity review, the captain's pick "start branch-check parts
+ * 5 to 8 with 2 to 4"). The code checks still count and start any part past it (`laterParts`).
  */
-export const REACH_PARTS_AT_ONCE = 4;
+export const REACH_PARTS_AT_ONCE = 8;
+
+/**
+ * The most parts the floor spreads a selection over (`reachParts`), fewer than start at once: a selection that four
+ * parts of REACH_PART_SECONDS hold takes no more than four, as before parts 5 to 8 started at once, so a light change
+ * adds no Chromium, test tools and Vitest start on the machines past these, which end after counting.
+ */
+export const REACH_SPREAD_PARTS = 4;
 
 /**
  * The files of the part `--part <index>[/<count>]` names. The count, when given, is the one the code checks job
@@ -547,7 +556,7 @@ async function main(): Promise<void> {
   try {
     const effectiveWorkers = place.needs || place.hold ? String(sized.workers) : workers;
     const childEnv = place.hold
-      ? { ...process.env, INFINITARY_LOAD_HOLD: place.hold }
+      ? { ...process.env, ...passHold(place.hold) }
       : process.env;
     process.exitCode = runLocalUnits(
       selection,

@@ -1,0 +1,48 @@
+{
+  "automationEventsSkipped": "Пропущенные события",
+  "automationKeptOffer": "Автоматизация теперь отвечает на «{offer}» вариантом «{choice}», без карточки — {rule}",
+  "automationLooksFailing": "С {since} все попытки найти новые события не удаются, поэтому до вашего старпома ничего нового не доходит. Автоматизация снова заработает сама, как только попытка удастся.",
+  "automationLooksFailingAnswer": "Последний ответ: {reason}",
+  "automationNotesCarried": "Заметки автоматизации «{rule}» изменились после того, как их передали этой задаче; строки, которые она добавила и которых нет в новых заметках, перейдут к следующей задаче этой автоматизации",
+  "automationPanelActiveCount": {
+    "plural": "count",
+    "one": "{count} активная",
+    "few": "{count} активные",
+    "many": "{count} активных",
+    "other": "{count} активные"
+  },
+  "automationPanelEmpty": "Автоматизаций пока нет",
+  "automationPanelKeptCount": {
+    "plural": "count",
+    "one": "{count} работает постоянно",
+    "few": "{count} работают постоянно",
+    "many": "{count} работают постоянно",
+    "other": "{count} работают постоянно"
+  },
+  "automationPanelKeptHeading": "Продолжают работать",
+  "automationPanelKeptRow": "{label} · {computer} · Открыть в Настройках",
+  "automationPanelListLabel": "Автоматизации",
+  "automationPanelPausedCount": {
+    "plural": "count",
+    "one": "{count} на паузе",
+    "few": "{count} на паузе",
+    "many": "{count} на паузе",
+    "other": "{count} на паузе"
+  },
+  "automationPanelUnreadableSummary": "не удаётся прочитать",
+  "automationRunAlsoSkipped": "пропущено: {count}",
+  "automationRunFound": "Найдено: {words}",
+  "automationRunSkipped": {
+    "plural": "count",
+    "one": "{count} событие, {date}",
+    "few": "{count} события, {date}",
+    "many": "{count} событий, {date}",
+    "other": "{count} события, {date}"
+  },
+  "automationRunSkippedState": "Пропущен",
+  "automationScreenedNote": "Не отправлено вашему старпому: модель решений сочла, что эти события явно не соответствуют условию «Только если» этой автоматизации.",
+  "automationStateFailing": "Сбои",
+  "automationWaitsFor": "Только если",
+  "automationWaitsForNote": "Ваш старпом реагирует только на события, которые этому соответствуют. Пока в Настройках включён отбор событий, событие, которое явно этому не соответствует, минует вашего старпома, но всё равно попадает в историю этой автоматизации.",
+  "automationWaitsForPlaceholder": "Любое событие"
+}

@@ -12,7 +12,10 @@ import {
   type GoogleWorldOptions,
   googleWorld,
 } from "../../../../../tests/helpers/googleWorld";
-import { allowIntegrationReads } from "../../../../../tests/helpers/integrationApprovals";
+import {
+  allowIntegrationReads,
+  askChanges,
+} from "../../../../../tests/helpers/integrationApprovals";
 import { DRIVE_SCOPE } from "./client";
 
 /**
@@ -46,6 +49,7 @@ async function signedIn(): Promise<Fixture> {
   const world = await fixture();
   await world.integrations.signIn("google", NOTICE_ACCEPTED);
   allowIntegrationReads(world.integrations);
+  askChanges(world.integrations);
   return world;
 }
 

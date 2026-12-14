@@ -1,5 +1,6 @@
 import type { BatchChange, BatchLeftOut, BatchRecord } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
+import { resolvedWorkBranch } from "@shared/workingBranch";
 import type { Forge } from "../forge";
 import type { BatchesOptions } from "./batches";
 import {
@@ -124,6 +125,7 @@ export class BatchRebuilds {
     // version; only a waiting change explicitly told a provisional practice ref is marked onBatch.
     const tried = this.triedAt(repo.id, record.open?.head ?? "");
     let next = record;
+    let workBranch: Promise<string | undefined> | undefined;
     for (const change of record.line) {
       // A part built on another's version is marked too: the combine counts a batch version
       // that carried that part as built on it (INF-6854). A stacked pull request is not.
@@ -133,9 +135,17 @@ export class BatchRebuilds {
       if (versions.length === 0) continue;
       const key = `built:${change.taskId}:${change.head}:${versions.join(",")}`;
       if (tried.has(key)) continue;
+      workBranch ??= resolvedWorkBranch(repo.workingBranch, async () => {
+        const forge = this.host.options.forgeFor?.(repo);
+        if (!forge) throw new Error("Cannot read the branch work goes into");
+        return forge.defaultBranch();
+      }).catch(() => undefined);
+      const defaultBranch = await workBranch;
+      if (!defaultBranch) return record;
       const on = await (this.host.options.builtOnVersion ?? batchVersionIn)({
         repoDir: repo.path,
         ...(repo.origin ? { remote: repo.origin } : {}),
+        defaultBranch,
         branch: change.branch,
         head: change.head,
         versions,
@@ -172,10 +182,28 @@ export class BatchRebuilds {
     const tried = this.triedAt(repo.id, open.head);
     for (const change of record.line) {
       // A version rebuilt on a batch whose changes no longer stand in the open batch at their
-      // versions, nor merged at them, is told once to rebuild on the open batch as it is now.
+      // versions, nor merged at them, is carried as its own difference from that version, as
+      // the combine carries it; only one whose difference clashes with the open batch as it is
+      // now is told once to rebuild on it (INF-10199).
       const isFix = declarationsOf(record, change).length > 0;
       if (change.onBatch && !isFix) {
-        if (!this.batchStands(record, change.onBatch) && !rebuildTold(record, change))
+        const key = `carried:${change.taskId}:${change.head}:${open.head}`;
+        if (
+          this.batchStands(record, change.onBatch) ||
+          rebuildTold(record, change) ||
+          tried.has(key)
+        )
+          continue;
+        const clashes = await (this.host.options.clashes ?? clashesWithBatch)({
+          repoDir: repo.path,
+          ...(repo.origin ? { remote: repo.origin } : {}),
+          branch: change.branch,
+          head: change.head,
+          batch: open.head,
+          onBatch: change.onBatch.head,
+        });
+        tried.add(key);
+        if (clashes && this.host.stillAt(repo))
           this.tellRebuild(repo.id, change, LEFT_OUT_WORDS.batchChanged(change.onBatch.head));
         continue;
       }
@@ -330,10 +358,12 @@ export class BatchRebuilds {
       before.merged &&
       before.mergedBase?.landed
     ) {
-      const branch = await options
-        .forgeFor?.(repo)
-        .defaultBranch()
-        .catch(() => undefined);
+      const forge = options.forgeFor?.(repo);
+      const branch = forge
+        ? await resolvedWorkBranch(repo.workingBranch, () => forge.defaultBranch()).catch(
+            () => undefined,
+          )
+        : undefined;
       if (!branch) return;
       defaultBranch = branch;
       defaultTip = await fetchDefault({
@@ -480,12 +510,12 @@ export class BatchRebuilds {
   /**
    * Each change still at the version a merged batch told it to rebuild
    * (`rebuildStands`), in line or left out, has its crewmate told once to
-   * bring it up to date with the default branch, as a practice tells a clash
-   * with it, approved or not (`merged` on the wake; INF-6854). The told
+   * bring it up to date with the branch work goes into, as a practice tells a
+   * clash with it, approved or not (`merged` on the wake; INF-6854). The told
    * rebuild then no longer stands, so that version goes in line as any other
    * and the combine judges it; a version rebuilt on the merged batch is still
    * read as built on it (`BatchRebuild.earlier`). Its merge reads its place
-   * again. Nothing is told while the default branch cannot be read.
+   * again. Nothing is told while that branch cannot be read.
    */
   async wakeStanding(repo: RepoView, forge: Forge): Promise<BatchRecord> {
     const record = this.host.record(repo.id);
@@ -493,7 +523,9 @@ export class BatchRebuilds {
       rebuildStands(record, change),
     );
     if (standing.length === 0 || !this.host.options.rebuild) return record;
-    const defaultBranch = await forge.defaultBranch().catch(() => undefined);
+    const defaultBranch = await resolvedWorkBranch(repo.workingBranch, () =>
+      forge.defaultBranch(),
+    ).catch(() => undefined);
     const main = defaultBranch
       ? await forge.branchHead?.(defaultBranch).catch(() => undefined)
       : undefined;

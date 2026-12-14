@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Why the host could not bring a project's folder up to date after a merge
  * (INF-549; `WorkspaceService.refreshManagedCheckout`). The host only ever
- * fast-forwards a clean folder on its default branch (FI3-55); every other
+ * fast-forwards a clean folder on the branch work goes into (FI3-55); every other
  * state is one of these, and the task the host then files carries it.
  */
 export const folderRefreshCauseSchema = z.enum([
@@ -36,9 +36,9 @@ export type FolderNoticed = z.infer<typeof folderNoticedSchema>;
 export type FolderRefreshRefusal = {
   refreshed: false;
   cause: FolderRefreshCause;
-  /** The default branch origin declares, when it was read. */
+  /** The branch work goes into, when it was read. */
   branch?: string;
-  /** Origin's default branch as last fetched, when it was read. */
+  /** That branch as last fetched from origin, when it was read. */
   remote?: string;
 };
 
@@ -56,17 +56,17 @@ export function folderRefreshWords(cause: FolderRefreshCause): string {
     case "detached":
       return "it is not on a branch";
     case "other-branch":
-      return "it is on another branch than the default branch";
+      return "it is on another branch than the branch work goes into";
     case "fetch-failed":
       return "fetching from where the project lives failed or timed out";
     case "no-remote-branch":
-      return "the default branch could not be read from where the project lives";
+      return "the branch work goes into could not be read from where the project lives";
     case "diverged":
-      return "its default branch has commits that are not where the project lives";
+      return "the branch work goes into has commits that are not where the project lives";
     case "changed":
       return "it changed while it was being brought up to date";
     case "fast-forward-refused":
-      return "git refused to move its default branch forward";
+      return "git refused to move the branch work goes into forward";
     case "unreadable":
       return "git could not read it";
   }

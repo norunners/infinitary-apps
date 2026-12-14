@@ -3,13 +3,13 @@ source:
   start:
     "806201a37b5f0720"
   "#where-a-task-stands":
-    "dd7d3b13d856fb59"
+    "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "5aef6f4313035048"
+    "031faab8fbe2762e"
   "#the-task-board":
     "dcf26d19e2edd05a"
   "#a-tasks-card":
-    "f3501052d94b114e"
+    "997a51cc0eb237c2"
   "#a-task-split-into-parts":
     "426aecd18febc4fa"
   "#tags":
@@ -19,7 +19,7 @@ source:
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "808a9743d8084b73"
+    "ec0584cf67df91ec"
   "#which-model-reviews":
     "aafa49e9940f1417"
   "#asking-before-merging":
@@ -44,6 +44,7 @@ Tareas, a la derecha de la ventana, enumera tus tareas según en qué punto est�
 - **Esperándote**: una tarjeta de la tarea necesita tu decisión.
 - **Trabajando**: un tripulante está en ella ahora.
   Una tarea que solo otra persona puede mover, como los mantenedores de otro proyecto, aparece al final bajo **esperando a otros**, y una que pospusiste hasta que tú lo digas aparece bajo **pospuesto por ti**; ninguna cuenta como trabajando.
+  Una tarea que pospusiste sale de **pospuesto por ti** en cuanto vuelve a trabajar por su cuenta.
 - **En cola**: empieza sola cuando termina aquello que espera, como otra tarea.
 - **Pendientes**: espera a que la inicies.
   Presiona **Iniciar** en su fila cuando quieras que empiece.
@@ -62,6 +63,7 @@ Cada fila de Tareas empieza con una pequeña marca.
 Su forma dice en qué punto está la tarea, y su color lo respalda.
 
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg> **Pendientes**: espera a que presiones **Iniciar**.
+  Una tarea que un tripulante creó mientras trabajaba en otra te dice, cuando te detienes sobre ella o sobre su ficha en el tablero de tareas, si tu primer oficial ya la ha revisado y, una vez revisada, por qué te espera.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg> **En cola**: empieza sola cuando puede.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle class="task-mark-track" cx="8" cy="8" r="5" fill="none" stroke-width="1.5"/><path class="task-mark-ring" d="M8 3a5 5 0 1 1-5 5" fill="none" stroke-width="1.5"/></svg> **Iniciando**: Infinitary está preparando a su tripulante.
 - <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg> **Trabajando**: un tripulante está trabajando en ella ahora.
@@ -118,6 +120,7 @@ Debajo de su título hay una fila de pestañas:
 
 - **Info**: lo que pediste, en qué punto está, sus etiquetas y cómo se entrega.
 - **Tarjetas**: las tarjetas que la tarea te ha mostrado, con cuántas son.
+- **Archivos**: cada archivo, imagen, grabación y clip de sonido de las tarjetas de la tarea, cada uno una vez, con cuántos son. Guarda o abre los archivos, guárdalos todos a la vez y abre las imágenes y grabaciones en el visor de imágenes. Un archivo que es un PDF, una grabación, una imagen o un sonido tiene **Ver**, que lo abre en el visor propio de la app.
 - **Actividad**: cada línea que la tarea ha escrito, en orden.
 - **Tripulante**: la propia conversación del tripulante, línea por línea, mientras trabaja.
 - **Navegador**: una página que el tripulante abrió en su propio navegador, cuando tiene una.
@@ -192,6 +195,7 @@ El dato **Revisión** de la tarea dice entonces «mismos archivos que esta versi
 Un envío que pone la tarea al día con su rama principal conserva la revisión del código cuando el cambio en sí se lee igual, y quien revisa juzga si la prueba sigue valiendo.
 Un envío que reconstruye el cambio sobre otros cambios aprobados que se fusionan con él conserva la revisión del código de la misma forma: solo cuentan las líneas propias del cambio, y quedan fuera los archivos que el proyecto marca como generados.
 Un envío que cambia archivos recibe una revisión de lo que cambió, y el tripulante vuelve a ejecutar las comprobaciones a las que llega ese cambio.
+Cada paso entre la revisión y el tripulante se lee en la **Actividad** de la tarea como una línea, como «La ronda de revisión 2 en 7551832 encontró 8 cosas que corregir; la app se las envió al tripulante.», y las palabras que recibió el tripulante quedan en su pestaña **Tripulante**.
 
 ### Qué modelo revisa {#which-model-reviews}
 

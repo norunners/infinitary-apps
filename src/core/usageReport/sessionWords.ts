@@ -1,4 +1,5 @@
 import { statSync } from "node:fs";
+import { userTextOf } from "@shared/servedFrame";
 import { cutText, cutTextEnd } from "@shared/textCut";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { newestClientTranscript, seatSessionFiles } from "../claude/claudeTranscript";
@@ -141,10 +142,9 @@ export function wordsOf(entries: readonly JsonRecord[]): WordsMessage[] {
     if (message.role === "user") {
       // Claude's client queued this notice itself: nobody sent it.
       if (message.commandMode === CLIENT_NOTICE) continue;
-      const parts = textsOf(message.content)
-        .filter((text) => text.trim() && !CLIENT_INTERRUPT_NOTICE.test(text.trim()))
-        .map((text): WordsPart => ({ type: "text", content: wordsText(text) }));
-      if (parts.length > 0) out.push({ role: "user", at, parts });
+      const text = userTextOf(message.content);
+      if (text.trim() && !CLIENT_INTERRUPT_NOTICE.test(text.trim()))
+        out.push({ role: "user", at, parts: [{ type: "text", content: wordsText(text) }] });
       continue;
     }
     if (message.role !== "assistant" || !Array.isArray(message.content)) continue;
@@ -189,17 +189,4 @@ function finishReasonOf(reason: unknown): string {
   if (reason === "toolUse") return "tool_call";
   if (reason === "aborted") return "error";
   return typeof reason === "string" && reason ? reason : "stop";
-}
-
-function textsOf(content: unknown): string[] {
-  if (typeof content === "string") return [content];
-  if (!Array.isArray(content)) return [];
-  return content.flatMap((part) =>
-    part &&
-    typeof part === "object" &&
-    (part as JsonRecord).type === "text" &&
-    typeof (part as JsonRecord).text === "string"
-      ? [(part as JsonRecord).text as string]
-      : [],
-  );
 }

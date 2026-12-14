@@ -422,6 +422,20 @@ export function sameCheckReach(a: ValidationScenario, b: ValidationScenario): bo
   return a.resources === b.resources && a.cost === b.cost;
 }
 /**
+ * INF-9366 finding 2: the fields a check's own approval card shows (the
+ * Check approval panel in `crewmateCards`), in the order it shows them.
+ * The captain's click on that card counts while these are unchanged; the
+ * check's other fields were never in front of them.
+ */
+export const SHOWN_CHECK_FIELDS = ["action", "resources", "cost"] as const;
+/** The shown fields that differ between the check as asked and as planned now. */
+export function changedShownCheck(
+  asked: ValidationScenario,
+  now: ValidationScenario,
+): (typeof SHOWN_CHECK_FIELDS)[number][] {
+  return SHOWN_CHECK_FIELDS.filter((key) => asked[key] !== now[key]);
+}
+/**
  * INF-1824: the approval kept on a check, current while it declares the same
  * reach and cost. INF-4446: and while the yes it rests on is still on the
  * task's Already allowed list (`kept`, the captain's yeses by card and when
@@ -643,7 +657,7 @@ function reviewGap(
 ): { missing: string; by: ValidationSupplier } {
   if (!review)
     return {
-      missing: `No independent review of run ${run.revision} at this version is recorded; the reviewer supplies it, through the first mate.`,
+      missing: `No independent review of run ${run.revision} at this version is recorded; the reviewer supplies it once your report of the run reaches it: the host returns that report to your open review, and the first mate starts a review when none is open.`,
       by: "reviewer",
     };
   if (review.code !== "clear")
@@ -664,8 +678,8 @@ function reviewGap(
 
 /**
  * Who supplies the part of acceptance that is missing (INF-3717 piece 2):
- * the crewmate's own run or fix, or the independent reviewer reached
- * through the first mate.
+ * the crewmate's own run or fix, or the independent reviewer, which the
+ * host returns the crewmate's report to.
  */
 export type ValidationSupplier = "crewmate" | "reviewer";
 /**

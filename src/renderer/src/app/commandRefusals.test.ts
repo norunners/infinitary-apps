@@ -35,7 +35,6 @@ const HOME: RefusalState = {
   pickingDictationKey: false,
   recordingKeys: false,
   firstRun: null,
-  firstRunSettled: true,
   commandSearchOpen: false,
   cards: [card("a"), card("b")],
   cardIndex: 0,
@@ -104,6 +103,7 @@ describe("why a window command cannot run now", () => {
       "cards.thread-new",
       "cards.show-info",
       "cards.show-cards",
+      "cards.show-files",
       "cards.show-activity",
       "cards.show-crewmate",
       "cards.show-browser",
@@ -512,6 +512,8 @@ describe("why a window command cannot run now", () => {
       expect(commandRefusal("cards.show-activity", record, CLEAR)).toBe(
         "This card has no such tab",
       );
+      // INF-9315's plan: so does Files on a task whose cards carried nothing.
+      expect(commandRefusal("cards.show-files", record, CLEAR)).toBe("This card has no such tab");
       expect(commandRefusal("cards.next-tab", { ...record, view: "settings" }, CLEAR)).toBe(
         "Settings is open",
       );
@@ -529,6 +531,9 @@ describe("why a window command cannot run now", () => {
       // INF-2261: a card about a task is one of its cards and a line of its Activity.
       expect(commandRefusal("cards.show-cards", HOME, CLEAR)).toBeNull();
       expect(commandRefusal("cards.show-activity", HOME, CLEAR)).toBeNull();
+      // INF-9315's plan: a Show Files command reaches the Files tab from a card about the task,
+      // whose Files view says so when its cards carried nothing.
+      expect(commandRefusal("cards.show-files", HOME, CLEAR)).toBeNull();
       // No crewmate has run the task: it has no Crewmate tab to show.
       expect(commandRefusal("cards.show-crewmate", HOME, CLEAR)).toBe("This card has no such tab");
       expect(commandRefusal("cards.show-crewmate", { ...HOME, cardIndex: 1 }, CLEAR)).toBeNull();
@@ -736,10 +741,6 @@ describe("why a window command cannot run now", () => {
     );
     expect(commandRefusal("focus.main-message", { ...HOME, recording: true }, CLEAR)).toBe(
       "A recording is running",
-    );
-    // Before the first read of the gate settles, nobody knows yet whether it is up.
-    expect(commandRefusal("focus.main-message", { ...HOME, firstRunSettled: false }, CLEAR)).toBe(
-      "Infinitary is still starting",
     );
   });
 });

@@ -13,6 +13,7 @@ import { basename, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { crewmateToolDelegate } from "../../../tests/helpers/crewmateToolDelegate";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { hostEnv } from "../hostEnv";
 import { crewmateSessionSpec } from "../orchestrator/crewSession";
 import { appPathsFor } from "../paths";
 import { LOCAL_MACHINE_ID, type ModelSession, type SessionEvent } from "../session/session";
@@ -148,6 +149,9 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
         return store;
       },
       clock: { now: () => Date.now(), register: () => () => {} },
+      // The client keeps its own scratch, which it never removes, in
+      // /tmp/claude-<uid> unless CLAUDE_CODE_TMPDIR names a folder.
+      env: () => hostEnv({ CLAUDE_CODE_TMPDIR: join(home, "claude-code-tmp") }),
     });
     const crewmate = (folder: string) =>
       crewmateSessionSpec(

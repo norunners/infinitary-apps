@@ -1,24 +1,30 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
+import { FIRSTMATE_CARD_META } from "../../src/shared/cards";
 import { BOARD_RECENT_MS } from "../../src/shared/tasks";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody, cardBodySelector } from "./frames";
 import { launchApp } from "./launch";
 import { expectClearOf, leaveWindow, type Point, resizeWindow, slidePointer } from "./layout";
+import { seedProject } from "./projectSeed";
 import {
   activityFrame,
   atRest,
   expandDock,
   expectRecordBody,
+  framedKeyPart,
   hideRecord,
   keySummary,
   linkedTaskKeys,
   nowRow,
   openGroup,
   POINT_SUMMARY,
+  projectSummary,
   recordAttention,
   recordCard,
   recordFact,
@@ -32,6 +38,7 @@ import {
   showRecordTab,
   taskFact,
   taskKeyLinks,
+  taskKeyPart,
 } from "./rails";
 import { cardSurface, clickInBody, showCard, shownCard, shownEntry, stageAtRest } from "./stack";
 import { seedUsageLedger, usageTab } from "./usage";
@@ -48,6 +55,9 @@ import { pressKey, runFromSearch } from "./windowKeys";
  */
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/** A key's project part as the window and a body draw it: `INF` of `INF-9854`. */
+const projectPartOf = (key: string) => key.slice(0, key.indexOf("-"));
 const SUMMARY_CARD = "The ledger summary is ready";
 const DECISION_CARD = "Pick the ledger format";
 const LEDGER_TITLE = "Reconcile the walrus ledger";
@@ -59,6 +69,8 @@ type Seeded = {
   earlier: string;
   author: string;
   ids: Record<string, string>;
+  /** The project every seeded task is in. */
+  projectId: string;
 };
 
 /**
@@ -141,6 +153,7 @@ function seed(userDataDir: string): Seeded {
       format: format.key,
       earlier: earlier.key,
       author: author.key,
+      projectId: ledger.projectId,
       ids: {
         [ledger.key]: ledger.id,
         [format.key]: format.id,
@@ -172,12 +185,14 @@ test("a task key in a card body opens its task's summary on a rest and the task 
     await resizeWindow(app, page, { width: 1280, height: 820 });
     const body = cardBody(page, SUMMARY_CARD);
     const keyLink = (key: string) => linkedTaskKeys(body).filter({ hasText: key }).first();
+    // The key's number part, whose rest and click are the task's (#311).
+    const numberOf = (key: string) => framedKeyPart(keyLink(key), "number");
     // Keep entry and exit in the same frame event stream. A dispatched exit
     // does not move Chromium's native pointer: its next hover can send only
     // pointermove, never the pointerover that starts the summary. The separate
     // sliding journey below covers real pointer entry across the frame boundary.
-    const restOnKey = async (key: string) => {
-      const link = keyLink(key);
+    const restOnKey = async (key: string, part: "project" | "number" = "number") => {
+      const link = framedKeyPart(keyLink(key), part);
       await atRest(page, link);
       await link.dispatchEvent("pointerover");
     };
@@ -198,8 +213,95 @@ test("a task key in a card body opens its task's summary on a rest and the task 
       await expect(body.locator("a", { hasText: "ZZ9-404" })).toHaveCount(0);
       await expect(body.locator('a[href="https://example.com/"]')).toHaveText(seeded.ledger);
       await expect(body.locator('a[href="https://example.com/"] [data-inf-task]')).toHaveCount(0);
-      await expect(keyLink(seeded.ledger)).toHaveAttribute("role", "link");
+      await expect(numberOf(seeded.ledger)).toHaveAttribute("role", "link");
       await cardSurface(page).screenshot({ path: test.info().outputPath("card-key-links.png") });
+    });
+
+    // #311, the captain's "split the task key to two parts. the project key
+    // part hover previews the project, and the number part hover previews the
+    // task", with the answer "Open the task's record, as a click on the whole
+    // key does now".
+    await test.step("each key is two links, both named by the whole key", async () => {
+      const project = framedKeyPart(keyLink(seeded.ledger), "project");
+      await expect(project).toHaveText(projectPartOf(seeded.ledger));
+      await expect(numberOf(seeded.ledger)).toHaveText(
+        seeded.ledger.slice(projectPartOf(seeded.ledger).length),
+      );
+      await expect(project).toHaveAttribute("aria-label", seeded.ledger);
+      await expect(numberOf(seeded.ledger)).toHaveAttribute("aria-label", seeded.ledger);
+    });
+
+    await test.step("resting on a key's project part opens its project's summary beside the card", async () => {
+      await restOnKey(seeded.ledger, "project");
+      await expect(projectSummary(page)).toHaveAttribute("data-project-summary", seeded.projectId);
+      await expect(projectSummary(page).locator("[data-project-summary-key]")).toHaveText(
+        projectPartOf(seeded.ledger),
+      );
+      await expect(keySummary(page)).toHaveCount(0);
+      await expectClearOf(
+        page,
+        projectSummary(page).locator("[data-project-summary-panel]"),
+        keyLink(seeded.ledger),
+        page.locator("[data-prompt-dock]"),
+      );
+      await page.screenshot({ path: test.info().outputPath("project-summary-from-body.png") });
+      // Straight on to the number part: its task's summary takes the project's place.
+      await restOnKey(seeded.ledger, "number");
+      await expect(keySummary(page)).toHaveAttribute(
+        "data-key-summary",
+        seeded.ids[seeded.ledger] ?? "",
+      );
+      await expect(projectSummary(page)).toHaveCount(0);
+      await body.getByText("name no task").dispatchEvent("pointerover");
+      await expect(keySummary(page)).toHaveCount(0);
+    });
+
+    await test.step("a rest from a body built before keys split names no part, and opens the task's summary", async () => {
+      // The window reads the document a frame's messages name; an earlier
+      // build's frame posts its rest with the key and box alone.
+      await page.evaluate((selector) => {
+        const frame = document.querySelector<HTMLIFrameElement>(selector);
+        window.addEventListener("message", (event) => {
+          const data = event.data as { type?: string; document?: string; fm?: number } | null;
+          if (event.source !== frame?.contentWindow || data?.type !== "task") return;
+          Object.assign(window, { bodyDocument: { fm: data.fm, document: data.document } });
+        });
+      }, cardBodySelector(SUMMARY_CARD));
+      await restOnKey(seeded.format, "project");
+      await expect(projectSummary(page)).toHaveCount(1);
+      await body.getByText("name no task").dispatchEvent("pointerover");
+      await expect(projectSummary(page)).toHaveCount(0);
+      const named = await page.evaluate(
+        () =>
+          (window as unknown as { bodyDocument: { fm: number; document: string } }).bodyDocument,
+      );
+      // This bridge never saw that rest, so the earlier frame posts its own leave too.
+      const postFromEarlierFrame = (gesture: "rest" | "leave") =>
+        keyLink(seeded.ledger).evaluate(
+          (key, { fm, document: doc, whole, gesture }) => {
+            const { top, right, bottom, left } = key.getBoundingClientRect();
+            parent.postMessage(
+              {
+                fm,
+                document: doc,
+                type: "task",
+                gesture,
+                key: whole,
+                ...(gesture === "rest" ? { box: { top, right, bottom, left } } : {}),
+              },
+              "*",
+            );
+          },
+          { ...named, whole: seeded.ledger, gesture },
+        );
+      await postFromEarlierFrame("rest");
+      await expect(keySummary(page)).toHaveAttribute(
+        "data-key-summary",
+        seeded.ids[seeded.ledger] ?? "",
+      );
+      await expect(projectSummary(page)).toHaveCount(0);
+      await postFromEarlierFrame("leave");
+      await expect(keySummary(page)).toHaveCount(0);
     });
 
     let fromRow: [string, string][] = [];
@@ -230,7 +332,7 @@ test("a task key in a card body opens its task's summary on a rest and the task 
       await expectClearOf(
         page,
         summary,
-        linkedTaskKeys(body).filter({ hasText: seeded.ledger }).first(),
+        keyLink(seeded.ledger),
         page.locator("[data-prompt-dock]"),
       );
       await page.screenshot({ path: test.info().outputPath("key-summary-under.png") });
@@ -273,8 +375,22 @@ test("a task key in a card body opens its task's summary on a rest and the task 
       await expect(shownCard(page, SUMMARY_CARD)).toBeVisible();
     });
 
-    await test.step("a click opens the task's record", async () => {
-      await clickInBody(keyLink(seeded.ledger));
+    await test.step("a click on a key's project part opens the task's record, as the whole key did", async () => {
+      await clickInBody(framedKeyPart(keyLink(seeded.ledger), "project"));
+      await expect(recordCard(page)).toHaveAttribute(
+        "data-task-record",
+        seeded.ids[seeded.ledger] ?? "",
+      );
+      await expectRecordBody(page);
+      await expect(projectSummary(page)).toHaveCount(0);
+      await page.mouse.move(4, 400);
+      await hideRecord(page).click();
+      await expect(recordCard(page)).toHaveCount(0);
+      await expect(shownCard(page, SUMMARY_CARD)).toBeVisible();
+    });
+
+    await test.step("a click on its number part opens the task's record", async () => {
+      await clickInBody(numberOf(seeded.ledger));
       await expect(recordCard(page)).toHaveAttribute(
         "data-task-record",
         seeded.ids[seeded.ledger] ?? "",
@@ -289,8 +405,8 @@ test("a task key in a card body opens its task's summary on a rest and the task 
     await test.step("a key opens the record even when its task has a waiting decision", async () => {
       await showCard(page, SUMMARY_CARD);
       // The record leaving the stage may cover the card for a moment.
-      await expect.poll(() => onTop(page, keyLink(seeded.format))).toBe(true);
-      await clickInBody(keyLink(seeded.format));
+      await expect.poll(() => onTop(page, numberOf(seeded.format))).toBe(true);
+      await clickInBody(numberOf(seeded.format));
       await expect(recordCard(page)).toHaveAttribute(
         "data-task-record",
         seeded.ids[seeded.format] ?? "",
@@ -301,8 +417,8 @@ test("a task key in a card body opens its task's summary on a rest and the task 
     });
 
     await test.step("the card's own task's key opens that task's record in front of the card, and Hide returns to the card", async () => {
-      await expect.poll(() => onTop(page, keyLink(seeded.author))).toBe(true);
-      await clickInBody(keyLink(seeded.author));
+      await expect.poll(() => onTop(page, numberOf(seeded.author))).toBe(true);
+      await clickInBody(numberOf(seeded.author));
       await expect(recordCard(page)).toHaveAttribute(
         "data-task-record",
         seeded.ids[seeded.author] ?? "",
@@ -388,7 +504,11 @@ test("sliding into a task key from beside the card opens its summary", async () 
     await resizeWindow(app, page, { width: 1640, height: 900 });
     await showCard(page, SUMMARY_CARD);
     const body = cardBody(page, SUMMARY_CARD);
-    const link = linkedTaskKeys(body).filter({ hasText: seeded.ledger }).first();
+    // The number part, whose summary is the task's (#311).
+    const link = framedKeyPart(
+      linkedTaskKeys(body).filter({ hasText: seeded.ledger }).first(),
+      "number",
+    );
     await expect(link).toBeVisible();
     // Only the synthetic mouse from here on: it crosses into the card's frame
     // the way a real mouse does, window move and all.
@@ -426,6 +546,7 @@ const namedCardTitle = (format: string, audit: string) =>
  * report names the work it continues as, and a card of the audit task's
  * with a thread naming the others. Nothing is started.
  */
+
 function seedNamedWork(userDataDir: string) {
   const db = openDatabase(userDataDir);
   try {
@@ -490,7 +611,7 @@ function seedNamedWork(userDataDir: string) {
   }
 }
 
-test("a task's record links every other task's key it shows, and its own stays text", async () => {
+test("a task's record links every other task's key it shows, and its own links only its project part", async () => {
   const userDataDir = scratchDir("infinitary-record-task-keys-");
   const work = seedNamedWork(userDataDir);
   const launched = await launchApp({ userDataDir, gpuBenchmarking: true });
@@ -537,9 +658,10 @@ test("a task's record links every other task's key it shows, and its own stays t
       await expect(taskKeyLinks(recordFact(page, "parent"))).toHaveText([work.parent.key]);
       await expect(taskKeyLinks(recordFact(page, "blocked-by"))).toHaveText([work.format.key]);
       await expect(taskKeyLinks(recordFact(page, "blocks"))).toHaveText([work.summary.key]);
-      await expect(taskKeyLinks(recordCard(page)).filter({ hasText: work.ledger.key })).toHaveCount(
-        0,
-      );
+      // Its own key is drawn once, in its head, where only its project part links (#311).
+      const own = taskKeyLinks(recordCard(page)).filter({ hasText: work.ledger.key });
+      await expect(own).toHaveCount(1);
+      await expect(own.getByRole("link")).toHaveText([projectPartOf(work.ledger.key)]);
       await recordCard(page).screenshot({ path: test.info().outputPath("record-key-links.png") });
       await showRecordTab(page, "activity");
       // Another task's line ends in that task's key, and the report's words name the work it continues as.
@@ -559,7 +681,7 @@ test("a task's record links every other task's key it shows, and its own stays t
 
     await test.step("Enter on the key it holds up opens that task's record", async () => {
       // By keys, as the record's rows are read: the key is a Tab stop.
-      await pressKey(taskKeyLinks(recordFact(page, "blocks")), "Enter");
+      await pressKey(taskKeyPart(taskKeyLinks(recordFact(page, "blocks")), "number"), "Enter");
       await expect(recordCard(page)).toHaveAttribute("data-task-record", work.summary.id);
     });
   } finally {
@@ -645,16 +767,86 @@ test("the key in a card's head opens its task's record, and Hide returns to the 
       await cardSurface(page).screenshot({ path: test.info().outputPath("card-head-key.png") });
     });
 
-    await test.step("resting on it opens the task's summary beside the card", async () => {
-      await restOnTaskKey(page, headKey);
+    // #311, the captain's "split the task key to two parts. the project key
+    // part hover previews the project, and the number part hover previews the
+    // task", with the answers "Stronger project part" and "Open the task's
+    // record, as a click on the whole key does now".
+    const projectPart = taskKeyPart(headKey, "project");
+    const numberPart = taskKeyPart(headKey, "number");
+
+    await test.step("the key is two links: its project part at full strength, its number dim", async () => {
+      await expect(projectPart).toHaveText(projectPartOf(work.audit.key));
+      await expect(numberPart).toHaveText(
+        work.audit.key.slice(projectPartOf(work.audit.key).length),
+      );
+      const [project, number] = await Promise.all([
+        projectPart.evaluate((part) => getComputedStyle(part).fontWeight),
+        numberPart.evaluate((part) => getComputedStyle(part).fontWeight),
+      ]);
+      expect([project, number]).toEqual(["500", "400"]);
+    });
+
+    await test.step("resting on its number part opens the task's summary beside the card", async () => {
+      await restOnTaskKey(page, numberPart);
       await expect(keySummary(page)).toHaveAttribute("data-key-summary", work.audit.id);
+      await expect(projectSummary(page)).toHaveCount(0);
       const off = { x: 4, y: 400 };
       await slidePointer(page, off, off, 1);
       await expect(keySummary(page)).toHaveCount(0);
     });
 
-    await test.step("Enter on it opens the record in front of the card, and Hide comes back to the card", async () => {
-      await pressKey(headKey, "Enter");
+    await test.step("resting on its project part opens the project's summary and lights the project", async () => {
+      await restOnTaskKey(page, projectPart);
+      await expect(projectSummary(page)).toHaveAttribute(
+        "data-project-summary",
+        work.audit.projectId,
+      );
+      await expect(projectSummary(page).locator("[data-project-summary-key]")).toHaveText(
+        projectPartOf(work.audit.key),
+      );
+      await expect(keySummary(page)).toHaveCount(0);
+      // The rest lights its project everywhere, as a project pill's rest does.
+      await expect(projectPart).toHaveAttribute("data-task-key-lit", "");
+      const off = { x: 4, y: 400 };
+      await slidePointer(page, off, off, 1);
+      await expect(projectSummary(page)).toHaveCount(0);
+      await expect(projectPart).not.toHaveAttribute("data-task-key-lit", "");
+    });
+
+    await test.step("by keys each part is a Tab stop whose focus opens its own summary, and Esc closes it", async () => {
+      await pressKey(projectPart, "Tab");
+      await expect(numberPart).toBeFocused();
+      await expect(keySummary(page)).toHaveAttribute("data-key-summary", work.audit.id);
+      await page.keyboard.press("Shift+Tab");
+      await expect(projectPart).toBeFocused();
+      await expect(projectSummary(page)).toHaveAttribute(
+        "data-project-summary",
+        work.audit.projectId,
+      );
+      await page.keyboard.press("Escape");
+      await expect(projectSummary(page)).toHaveCount(0);
+      await expect(shownCard(page, title)).toBeVisible();
+    });
+
+    await test.step("Enter on its project part opens the record, as the whole key did", async () => {
+      await pressKey(projectPart, "Enter");
+      await expect(recordCard(page)).toHaveAttribute("data-task-record", work.audit.id);
+      await expectRecordBody(page);
+      await hideRecord(page).click();
+      await expect(recordCard(page)).toHaveCount(0);
+      await expect(shownCard(page, title)).toBeVisible();
+    });
+
+    await test.step("a click on its project part opens the record too", async () => {
+      await projectPart.click();
+      await expect(recordCard(page)).toHaveAttribute("data-task-record", work.audit.id);
+      await expect(projectSummary(page)).toHaveCount(0);
+      await hideRecord(page).click();
+      await expect(shownCard(page, title)).toBeVisible();
+    });
+
+    await test.step("Enter on its number part opens the record in front of the card, and Hide comes back to the card", async () => {
+      await pressKey(numberPart, "Enter");
       await expect(recordCard(page)).toHaveAttribute("data-task-record", work.audit.id);
       await expectRecordBody(page);
       await expect(keySummary(page)).toHaveCount(0);
@@ -699,20 +891,49 @@ test("a task key in Activity opens its summary beside the panel, by pointer and 
       await expect(taskKeyLinks(line).nth(1)).not.toHaveAttribute("data-task-lit", "");
     });
 
-    await test.step("each key is a Tab stop after the list, and focusing one opens its summary", async () => {
+    // #311, the captain's "the project key part hover previews the project,
+    // and the number part hover previews the task".
+    await test.step("resting on a key's project part opens its project's summary beside the panel", async () => {
+      await restOnTaskKey(page, taskKeyPart(taskKeyLinks(line).nth(1), "project"));
+      await expect(projectSummary(page)).toHaveAttribute(
+        "data-project-summary",
+        work.ledger.projectId,
+      );
+      await expect(projectSummary(page).locator("[data-project-summary-key]")).toHaveText(
+        projectPartOf(work.ledger.key),
+      );
+      await expect(rowSummary(page)).toHaveCount(0);
+      await page.screenshot({ path: test.info().outputPath("project-summary-from-activity.png") });
+      await page.mouse.move(700, 400);
+      await expect(projectSummary(page)).toHaveCount(0);
+    });
+
+    await test.step("each part of a key is a Tab stop after the list, and focusing one opens its own summary", async () => {
       const scroller = activityFrame(page).locator("[data-feed-scroller]");
       await pressKey(scroller, "Tab");
       const first = taskKeyLinks(activityFrame(page)).first();
-      await expect(first).toBeFocused();
+      await expect(taskKeyPart(first, "project")).toBeFocused();
       const idOf = Object.fromEntries(Object.values(work).map((task) => [task.key, task.id]));
-      await expect(rowSummary(page)).toHaveAttribute(
-        POINT_SUMMARY,
-        idOf[(await first.textContent()) ?? ""] ?? "",
+      const firstKey = (await first.getAttribute("data-task-key")) ?? "";
+      const projectOf = Object.fromEntries(
+        Object.values(work).map((task) => [task.key, task.projectId]),
       );
+      await expect(projectSummary(page)).toHaveAttribute(
+        "data-project-summary",
+        projectOf[firstKey] ?? "",
+      );
+      await page.keyboard.press("Tab");
+      await expect(taskKeyPart(first, "number")).toBeFocused();
+      await expect(rowSummary(page)).toHaveAttribute(POINT_SUMMARY, idOf[firstKey] ?? "");
+      await expect(projectSummary(page)).toHaveCount(0);
     });
 
-    await test.step("a click opens the task as its Tasks row does", async () => {
-      await clickInBody(taskKeyLinks(line).nth(2));
+    await test.step("a click on either part opens the task as its Tasks row does", async () => {
+      await clickInBody(taskKeyPart(taskKeyLinks(line).nth(2), "project"));
+      await expect(recordCard(page)).toHaveAttribute("data-task-record", work.format.id);
+      await hideRecord(page).click();
+      await expect(recordCard(page)).toHaveCount(0);
+      await clickInBody(taskKeyPart(taskKeyLinks(line).nth(2), "number"));
       await expect(recordCard(page)).toHaveAttribute("data-task-record", work.format.id);
     });
   } finally {
@@ -854,7 +1075,9 @@ test("a task key in a choice's label opens its task and leaves the choice as it 
     });
 
     await test.step("a click on the key opens its task and leaves the checkbox unpicked", async () => {
-      await clickInBody(linkedTaskKeys(body).filter({ hasText: ledgerKey }));
+      await clickInBody(
+        framedKeyPart(linkedTaskKeys(body).filter({ hasText: ledgerKey }), "number"),
+      );
       await expect(recordCard(page)).toHaveAttribute("data-task-record", ids.ledger);
       await page.mouse.move(4, 400);
       await hideRecord(page).click();
@@ -863,7 +1086,10 @@ test("a task key in a choice's label opens its task and leaves the choice as it 
     });
 
     await test.step("Enter on a radio's key opens its task and leaves the radio unpicked", async () => {
-      await pressKey(linkedTaskKeys(body).filter({ hasText: formatKey }), "Enter");
+      await pressKey(
+        framedKeyPart(linkedTaskKeys(body).filter({ hasText: formatKey }), "number"),
+        "Enter",
+      );
       await expect(recordCard(page)).toHaveAttribute("data-task-record", ids.format);
       await hideRecord(page).click();
       await expect(shownCard(page, CHOICE_CARD)).toBeVisible();
@@ -874,6 +1100,136 @@ test("a task key in a choice's label opens its task and leaves the choice as it 
       await clickInBody(body.locator("label").filter({ has: checkbox }));
       await expect(checkbox).toBeChecked();
       await expect(recordCard(page)).toHaveCount(0);
+    });
+  } finally {
+    await launched.close();
+  }
+});
+
+/**
+ * Two projects with a task each, and a first mate decision whose buttons act
+ * on the desktop task and which named the website task in `related`.
+ */
+function seedFirstmateCard(userDataDir: string) {
+  const db = openDatabase(userDataDir);
+  try {
+    for (const [key, name] of [
+      ["APP", "Desktop client"],
+      ["WEB", "Website"],
+    ] as const) {
+      const path = join(userDataDir, key);
+      mkdirSync(path, { recursive: true });
+      seedProject(db, { id: key, key, name, path, setupKind: "init" });
+    }
+    const tasks = new TaskService({ db, strict: true });
+    const unstarted = { status: "queued", startPolicy: "on-request" } as const;
+    const release = seedTask(tasks, {
+      id: "fm-release",
+      title: "Prepare the desktop release",
+      repoId: "APP",
+      ...unstarted,
+    });
+    const copy = seedTask(tasks, {
+      id: "fm-copy",
+      title: "Refresh the website copy",
+      repoId: "WEB",
+      ...unstarted,
+    });
+    // What emit_card writes for a decision on a task naming another: the
+    // filing line carrying the named task, and the related link.
+    tasks.capture.recordCardRaised(release.id, {
+      cardId: "fm-card-release",
+      kind: "decision",
+      title: FIRSTMATE_CARD,
+      related: [copy.id],
+    });
+    tasks.graph.link(release.id, copy.id, "related", "firstmate");
+    new CardStore(db).upsert({
+      id: "fm-card-release",
+      taskId: release.id,
+      author: "firstmate",
+      meta: FIRSTMATE_CARD_META,
+      priority: 40,
+      title: FIRSTMATE_CARD,
+      body: "<p>The website copy can ship with the desktop release.</p>",
+      status: "ready",
+      createdAt: Date.now(),
+      actions: [
+        { id: "together", label: "Ship together", default: true },
+        { id: "apart", label: "Ship apart" },
+      ],
+    });
+    return { release, copy };
+  } finally {
+    db.close();
+  }
+}
+
+const FIRSTMATE_CARD = "Ship the website copy with the desktop release?";
+
+test("a first mate card's head names its tasks' projects, each opening its summary and its task", async () => {
+  // #311, part first-mate-card-project of the approved plan, with the
+  // captain's answers "Only from the tasks its buttons act on or it names"
+  // and "Open the task's record, as a click on the whole key does now".
+  const userDataDir = scratchDir("infinitary-card-head-projects-");
+  const work = seedFirstmateCard(userDataDir);
+  const launched = await launchApp({ userDataDir, gpuBenchmarking: true });
+  try {
+    const { app, page } = launched;
+    await resizeWindow(app, page, { width: 1440, height: 900 });
+    await showCard(page, FIRSTMATE_CARD);
+    const head = shownCard(page, FIRSTMATE_CARD).locator("[data-card-head]");
+    const part = (key: string) => head.locator(`[data-project-key-part="${key}"]`);
+
+    await test.step("the head names both projects before first mate, and no task", async () => {
+      await expect(head.locator("[data-project-key-part]")).toHaveText(["APP", "WEB"]);
+      await expect(head.locator("[data-card-meta]")).toHaveText("first mate");
+      await expect(head.locator("[data-task-key]")).toHaveCount(0);
+    });
+
+    await test.step("resting on a project part opens its project's summary and lights it", async () => {
+      await restOnTaskKey(page, part("WEB"));
+      await expect(projectSummary(page)).toHaveAttribute(
+        "data-project-summary",
+        work.copy.projectId,
+      );
+      await expect(projectSummary(page).locator("[data-project-summary-key]")).toHaveText("WEB");
+      await expect(part("WEB")).toHaveAttribute("data-task-key-lit", "");
+      const off = { x: 4, y: 400 };
+      await slidePointer(page, off, off, 1);
+      await expect(projectSummary(page)).toHaveCount(0);
+    });
+
+    await test.step("by keys each part is a Tab stop whose focus opens its project's summary", async () => {
+      await pressKey(part("APP"), "Tab");
+      await expect(part("WEB")).toBeFocused();
+      await expect(projectSummary(page)).toHaveAttribute(
+        "data-project-summary",
+        work.copy.projectId,
+      );
+      await page.keyboard.press("Shift+Tab");
+      await expect(part("APP")).toBeFocused();
+      await expect(projectSummary(page)).toHaveAttribute(
+        "data-project-summary",
+        work.release.projectId,
+      );
+      await page.keyboard.press("Escape");
+      await expect(projectSummary(page)).toHaveCount(0);
+    });
+
+    await test.step("Enter on a part opens the record of the task that brought its project in", async () => {
+      await pressKey(part("APP"), "Enter");
+      await expect(recordCard(page)).toHaveAttribute("data-task-record", work.release.id);
+      await hideRecord(page).click();
+      await expect(shownCard(page, FIRSTMATE_CARD)).toBeVisible();
+    });
+
+    await test.step("a click on the other part opens its own task's record, and Hide returns", async () => {
+      await part("WEB").click();
+      await expect(recordCard(page)).toHaveAttribute("data-task-record", work.copy.id);
+      await hideRecord(page).click();
+      await expect(recordCard(page)).toHaveCount(0);
+      await expect(shownCard(page, FIRSTMATE_CARD)).toBeVisible();
     });
   } finally {
     await launched.close();

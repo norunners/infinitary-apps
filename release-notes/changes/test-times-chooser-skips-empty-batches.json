@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "test-times-chooser-skips-empty-batches",
+      "reason": "CI-only fix to the daily test-times workflow's batch chooser; nothing a person sees changes."
+    }
+  ]
+}

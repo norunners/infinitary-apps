@@ -1755,7 +1755,8 @@ describe("an Antigravity account on the program's one login", () => {
     ]);
   });
 
-  it("keeps one account, and one sign-in at a time", async () => {
+  // INF-9071 part 3: MachineLogins lets Antigravity hold several accounts, with one sign-in at a time.
+  it("runs one sign-in at a time and allows connecting a second Antigravity account", async () => {
     const world = antigravityVault();
     let release: () => void = () => {};
     world.hold(
@@ -1769,13 +1770,17 @@ describe("an Antigravity account on the program's one login", () => {
       `An Antigravity sign-in is already in progress on ${HERE.this}.`,
     );
     release();
-    const account = await adding;
-    expect(account.providerId).toBe(ANTIGRAVITY_PROVIDER_ID);
-    await expect(world.vault.add(ANTIGRAVITY_PROVIDER_ID, "oauth", bridge())).rejects.toThrow(
-      `Antigravity uses the login already on ${HERE.this}.`,
-    );
-    expect(world.logins()).toBe(1);
-    expect(world.vault.list(ANTIGRAVITY_PROVIDER_ID)).toHaveLength(1);
+    const first = await adding;
+    expect(first.providerId).toBe(ANTIGRAVITY_PROVIDER_ID);
+    expect(world.vault.pinnedAccount(ANTIGRAVITY_PROVIDER_ID)).toBe(first.id);
+
+    const second = await world.vault.add(ANTIGRAVITY_PROVIDER_ID, "oauth", bridge());
+    expect(second.providerId).toBe(ANTIGRAVITY_PROVIDER_ID);
+    expect(second.id).not.toBe(first.id);
+    expect(world.logins()).toBe(2);
+    expect(world.vault.list(ANTIGRAVITY_PROVIDER_ID)).toHaveLength(2);
+    // Adding a second account leaves the first account active.
+    expect(world.vault.pinnedAccount(ANTIGRAVITY_PROVIDER_ID)).toBe(first.id);
   });
 
   it("withholds a signed-out account until its Sign in runs the program's login again", async () => {

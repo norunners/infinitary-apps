@@ -26,6 +26,7 @@ Each session's `turn_end` carries reported usage (`FmUsage`, `src/shared/events.
 A rolling Claude session can report each completed call before its enclosing turn ends; its final result carries only the unrecorded remainder.
 A completed Pi context-shortening call carries its reported usage on the progress tool's `tool_end`, not a conversational turn end.
 The session delivers one completion per call, including manual, threshold and overflow recovery; failed, aborted and unreported calls supply no usage.
+A Codex crewmate's `web_search` call carries its search session's summed usage on its `tool_end` (`src/core/pi/codexSearch.ts`), with no request kind and no measured counts; a failed search that reported nothing supplies none.
 The first mate and crewmate owners record it under the serving task, account and requested model, including calls settling while a task closes.
 Usage subscribers refresh on these completions as well as ordinary replies.
 
@@ -78,7 +79,7 @@ A custom connection's own usage, price and context size come from its earlier pr
   The first listener to read Pi's summary completion ends that summary for all of them, so a later completion with no start of its own, such as an overflow recovery's failure, never takes its calls again.
   A summary Pi makes in several calls (a split turn's history and turn prefix, or a retried call) stays one record of Pi's combined result, the unit Settings counts, and keeps each call's own counts and measured list in `request_calls` (`FmUsage.requests`), which Observe counts as one request each; when a later call fails, Pi leaves no combined result and Settings no record, so the calls that went through are Observe's alone, in `usage_requests`; a failed call counts there only when its provider measured something, a reported zero included.
   `warm` names a request that only keeps the provider's prompt cache alive; Pi's warm requests reach the ledger only once they are recorded at all.
-  A record with no request kind (Claude's, a native decision call's, or Pi's from before the columns) keeps a null kind, which Observe shows as not recorded.
+  A record with no request kind (Claude's, a native decision call's, a Codex crewmate's web search, or Pi's from before the columns) keeps a null kind, which Observe shows as not recorded.
 - **Pause.**
   A turn's `pause_ms` runs from the end of the conversation's previous request that went through to this request's start.
   A reopened conversation's first turn measures from its newest saved request; a failed or cut attempt is never the previous request.
@@ -135,7 +136,7 @@ Every other provider's work reaches the same collector, and a managed setup's, i
 - **Who sends.**
   Claude's client reports only to the app's local receiver: the setup's keys leave the client's environment, and the receiver's take their place.
   With a setup that exports logs or metrics over OTLP, the receiver also takes the client's metrics, each signal in the encoding the collector takes (JSON for `http/json`, protobuf for `http/protobuf` and `grpc`).
-  It prices each call from the logs as before, so cost limits stay live (a batch over 1 MiB is passed on unpriced, up to the collector's default 20 MiB), and posts each batch's bytes unchanged to the collector, over OTLP/HTTP or as one gRPC call; the collector's answer goes back to the client's exporter, so the client's own retries apply and a repeated batch is priced once.
+  It prices each call from the logs as before, so cost limits stay live (a batch over 1 MiB is passed on unpriced, up to the collector's default 20 MiB), and posts each batch's bytes unchanged to the collector, over OTLP/HTTP or as one gRPC call on a channel kept between batches (`collectorChannel`, the same one the usage report uses); the collector's answer goes back to the client's exporter, a gRPC status OTLP names retryable or no answer as 503 and any other as 400, so the client's own retries apply and a repeated batch is priced once.
   The setup's other keys, such as `OTEL_RESOURCE_ATTRIBUTES`, an export interval or the switches that put prompts in the logs, reach the client unchanged, so the company receives what Claude's client would have sent; traces stay off.
 - **Headers.**
   The setup's static headers and what its header command prints (run with the session's environment, at most once each 29 minutes, as Claude Code runs it) ride each post; they are held in memory only, redirects are not followed, and a failed command sends without its headers, leaves one log line without its output and runs again after 10 seconds.
@@ -148,8 +149,10 @@ Every other provider's work reaches the same collector, and a managed setup's, i
 - **A managed setup.**
   An administrator's managed setup reaches Claude's client directly and cannot be overridden; there the receiver stays off as before and Infinitary passes nothing on, so nothing is counted twice.
 - **What a person sees.**
-  Usage shows a line naming where usage is reported (`usage.reporting`, `companyDestination`'s `reporting`): the host the usage report sends every model's work to, an administrator's managed setup included, or else, marked Claude work only, the host of a setup it cannot send to, such as one over gRPC, where Claude's own client or the receiver still reports Claude's records; each computer that runs work follows its own setup for Claude work, which the line says.
-  When a collector of the person's setup keeps failing, its first and latest failure a minute or more apart with no batch taken between them (`REFUSAL_LASTS_MS`, past one batch's retries within the client's ten-second export limit), the line turns to a warning that Claude work is not reaching it and why: it could not be reached, the connection could not be made secure (an untrusted certificate, or a client certificate it turned away or missed), or it answered with a refusal.
+  Usage shows a line naming where usage is reported (`usage.reporting`, `companyDestination`'s `reporting`): the host the usage report sends every model's work to, over whichever protocol the setup names, an administrator's managed setup included; each computer that runs work follows its own setup for Claude work, which the line says.
+  The read keeps `claudeOnly`, the mark an older build set for a setup over gRPC, so a window still words that build's line; this build never sets it.
+  When a collector of the person's setup keeps failing, its first and latest failure a minute or more apart with no batch taken between them (`REFUSAL_LASTS_MS`, past one batch's retries within the client's ten-second export limit), the line turns to a warning that the crew's usage is not reaching it and why: it could not be reached, the connection could not be made secure (an untrusted certificate, or a client certificate it turned away or missed), or it answered with a refusal.
+  The receiver's forward and the usage report both feed that run (`recordCompanyAnswer`), so a collector that keeps refusing warns even while no Claude work runs.
   One failed batch followed by no more work stays quiet, and the next batch the collector takes brings the line back (`lastingRefusal`).
   A managed collector's answers reach only Claude's client, so its line never warns.
   A reporting connection the person added in Settings → Intelligence gets a second line naming its host (`usage.reporting`'s `connection`; docs/usage-report.md, "The person's reporting connection"), which turns to a warning from its first send that does not get through, saying why (`connectionRefusal`).
@@ -379,7 +382,7 @@ Usage works from the keyboard (`docs/keyboard.md`).
 Open Usage (`settings.usage`) opens Settings at Usage from anywhere with focus on the unit switch; Switch Usage units (`usage.unit`) switches the unit and opens Usage.
 Neither has a default key.
 In the tab the unit switch takes the arrows, Tab reaches Period, Work, Daily values and each model; Enter or Space on a model opens its details with focus on Close details, and Escape closes them and puts focus back on the model, leaving Settings open.
-Each recent task's key is a link to that task, a Tab stop of its own (FI3-1271; the design skill's core rule "Task keys"): resting on it or focusing it opens the task's summary, and a click or Enter leaves Settings and opens the task on the main view.
+Each recent task's key is a link to that task in two parts, each a Tab stop of its own (FI3-1271, #311; the design skill's core rule "Task keys"): resting on or focusing its number part opens the task's summary and its project part the project's, and a click or Enter leaves Settings and opens the task on the main view.
 Under the daily bars Tab reaches Cost per task's Projects and Kinds; Enter or Space opens one, Tab moves through All and each choice and Space ticks one, Tab past the last choice closes it, and Escape closes it and leaves focus on its row with Settings open.
 Its Values table, also a Tab stop, gives every day's median, middle half and task count, so nothing the line shows needs a pointer.
 Open Wrapped (`usage.wrapped`), with no default key, opens Usage's Wrapped view with focus on its Look; from the tab the Wrapped button at the end of the header, a Tab stop after Period and Work, does the same, and so does the top bar's December door, a Tab stop in the top bar, or a card's Open Wrapped.
@@ -441,6 +444,21 @@ Other tasks retain their saved kinds and labels, including past lookups; no kind
 ## Amazon Bedrock
 
 Amazon Bedrock records usage per model and account using the built-in agent's listed prices.
-The Subscriptions row sums known costs for that account this calendar month and labels incomplete sums as partial estimates.
-Requests refused before inference do not change the estimate, and entirely unknown spend is not shown as zero.
+Its row in Intelligence says it is billed by use on the AWS account (`BEDROCK_BILLED`), and its month follows as every pay-per-use row's does ("A pay-per-use account's month").
+Requests refused before inference write no record, so they do not change the estimate.
 The estimate covers only work Infinitary records, not other AWS users, credits or charges; the AWS bill is final.
+
+## A pay-per-use account's month
+
+An account Infinitary reads no allowance for and that bills by use says on its row in Intelligence what it spent this calendar month (INF-9941's plan, part 1): OpenRouter, Amazon Bedrock and each custom connection without an allowance reader (`rowSaysMonth` and `spendParts`, `src/renderer/src/accounts/accountSpendWords.ts`, drawn by `SpendLine`).
+The phone's Intelligence page adds the same words to a signed-in row's state line (`phonePages.ts`); it draws no custom connection's month.
+`UsageStore.monthlySpend` reads every account's records from the first of the local month to now: the sum of the records `PRICED_RECORD` counts as priced, as Usage and the cost limit read them, null when none is priced, and how many records had no price and how many reported no token counts at all.
+Its store keeps the last read and adds to it only the records written since and the records it held, dated after that read, that have come due since, so an allowance refresh reads the new records, never the whole month again, since a whole month's read holds the main thread for as long as the month's records take to read from disk.
+It reads the whole month at its first read, when the month's first moment moves (a new month or another time zone), when the clock goes back and when the ledger's newest record precedes the last one it held; a read inside a write that may still roll back keeps nothing.
+The home adds that list to each allowance snapshot it stamps (`QuotaSnapshotView.spend`, `homeQuota.ts`), so it is as fresh as the last allowance reading, every five minutes or on a Retry (`REFRESH_INTERVAL_MS`, `quotaService.ts`), and opening Intelligence shows the last one.
+The home books a computer's placed turns on the account that computer bound (`docs/helper.md`, "Its own sign-ins"), so a connection's copy on a computer that runs work reads its month from the home's list too; a computer's own snapshot carries none.
+The line gives the estimate in dollars, "No estimate this month" when nothing was priced, and "Nothing recorded this month" with no records; it counts the replies with no price and those with no tokens, and never reads either as free.
+A custom connection's model that neither the person nor the catalog prices for input or output is `unpriced` in its view (`customApiAccounts.ts`); the line names it, or counts several, and on a connection whose prices are edited here its **Add prices** button opens Edit with that model's Name and price open and its first price focused.
+A connection a file or the first mate's computer defines keeps its prices locked, so its line names the model and offers no button.
+The estimate is a guide to what the work cost, never the provider's bill.
+A month spending budget takes this same read; a day or week budget reads the same sum over its own period, from its start each refresh, at most seven days of records (`UsageStore.spendBetween`); the row adds what it spent of the budget (`docs/quota.md`, "A spending budget").

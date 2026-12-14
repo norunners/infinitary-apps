@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-tool-served-words",
+      "reason": "Internal: routes served crewmate mentions of the 22 bridged app tools through one words helper that still emits tool names until the alpha switch-on, so nothing a person sees or a crewmate reads changes yet."
+    }
+  ]
+}

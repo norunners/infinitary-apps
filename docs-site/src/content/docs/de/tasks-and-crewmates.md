@@ -3,13 +3,13 @@ source:
   start:
     "806201a37b5f0720"
   "#where-a-task-stands":
-    "dd7d3b13d856fb59"
+    "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "5aef6f4313035048"
+    "031faab8fbe2762e"
   "#the-task-board":
     "dcf26d19e2edd05a"
   "#a-tasks-card":
-    "f3501052d94b114e"
+    "997a51cc0eb237c2"
   "#a-task-split-into-parts":
     "426aecd18febc4fa"
   "#tags":
@@ -19,7 +19,7 @@ source:
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "808a9743d8084b73"
+    "ec0584cf67df91ec"
   "#which-model-reviews":
     "aafa49e9940f1417"
   "#asking-before-merging":
@@ -44,6 +44,7 @@ Aufgaben, rechts im Fenster, listet deine Aufgaben danach auf, wo sie stehen:
 - **Wartet auf dich**: Eine Karte der Aufgabe braucht deine Entscheidung.
 - **Arbeitet**: Ein Crewmitglied arbeitet gerade daran.
   Eine Aufgabe, die nur jemand anderes weiterbringen kann, etwa die Maintainer eines anderen Projekts, steht zuletzt unter **wartet auf andere**, und eine, die du bis zu deinem Wort verschoben hast, unter **von dir verschoben**; keine von beiden zählt bei „Arbeitet“ mit.
+  Eine Aufgabe, die du verschoben hast, verlässt **von dir verschoben**, sobald sie von selbst wieder an die Arbeit geht.
 - **Eingereiht**: Sie startet von selbst, sobald erledigt ist, worauf sie wartet, zum Beispiel eine andere Aufgabe.
 - **Backlog**: Sie wartet darauf, dass du sie startest.
   Drück in ihrer Zeile auf **Starten**, wenn sie beginnen soll.
@@ -62,6 +63,7 @@ Jede Zeile in Aufgaben beginnt mit einem kleinen Zeichen.
 Seine Form sagt, wo die Aufgabe steht, und seine Farbe unterstreicht es.
 
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg> **Backlog**: Sie wartet darauf, dass du **Starten** drückst.
+  Eine Aufgabe, die ein Crewmitglied bei der Arbeit an einer anderen Aufgabe angelegt hat, zeigt dir, wenn du auf ihr oder ihrer Kachel im Aufgabenboard verweilst, ob dein erster Offizier sie sich schon angesehen hat, und danach, warum sie auf dich wartet.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg> **Eingereiht**: Sie startet von selbst, sobald es geht.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle class="task-mark-track" cx="8" cy="8" r="5" fill="none" stroke-width="1.5"/><path class="task-mark-ring" d="M8 3a5 5 0 1 1-5 5" fill="none" stroke-width="1.5"/></svg> **Startet**: Infinitary macht ihr Crewmitglied bereit.
 - <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg> **Arbeitet**: Ein Crewmitglied arbeitet gerade daran.
@@ -118,6 +120,7 @@ Unter ihrem Titel steht eine Reihe von Tabs:
 
 - **Info**: worum du gebeten hast, wo sie steht, ihre Tags und wie sie geliefert wird.
 - **Karten**: die Karten, die dir die Aufgabe gezeigt hat, mit ihrer Anzahl.
+- **Dateien**: jede Datei, jedes Bild, jede Aufnahme und jeder Soundclip auf den Karten der Aufgabe, jedes einmal, mit ihrer Anzahl. Speichere oder öffne die Dateien, speichere alle auf einmal und öffne Bilder und Aufnahmen im Bildbetrachter. Eine Datei, die ein PDF, eine Aufnahme, ein Bild oder ein Ton ist, hat **Ansehen**, das sie im eigenen Betrachter der App öffnet.
 - **Aktivität**: jede Zeile, die die Aufgabe geschrieben hat, der Reihe nach.
 - **Crewmitglied**: die eigene Unterhaltung des Crewmitglieds, Zeile für Zeile, während es arbeitet.
 - **Browser**: eine Seite, die das Crewmitglied in seinem eigenen Browser geöffnet hat, wenn es einen hat.
@@ -192,6 +195,7 @@ Die Angabe **Review** der Aufgabe lautet dann „gleiche Dateien wie diese Versi
 Ein Push, der die Aufgabe auf den Stand ihres Hauptzweigs bringt, behält das Code-Review, wenn sich die Änderung selbst gleich liest, und der Prüfer beurteilt, ob der Nachweis noch gilt.
 Ein Push, der die Änderung auf anderen freigegebenen Änderungen neu aufbaut, die mit ihr zusammengeführt werden, behält das Code-Review genauso: Es zählen nur die eigenen Zeilen der Änderung, und Dateien, die das Projekt als generiert markiert, bleiben außen vor.
 Ein Push, der Dateien ändert, bekommt ein Review der Änderung, und das Crewmitglied führt die Prüfungen, die diese Änderung berührt, erneut aus.
+Jeder Schritt zwischen dem Review und dem Crewmitglied steht in der **Aktivität** der Aufgabe als eine Zeile, etwa „Review-Runde 2 bei 7551832 fand 8 Punkte zum Beheben; die App hat sie an das Crewmitglied geschickt.“, und die Worte, die das Crewmitglied bekam, bleiben im Tab **Crewmitglied**.
 
 ### Welches Modell das Review macht {#which-model-reviews}
 

@@ -1,7 +1,9 @@
-import { ANYTHING_ELSE_ANSWER } from "@shared/cards";
+import { ANYTHING_ELSE_ANSWER, anythingElseOf } from "@shared/cards";
 import type { PlanChange, PlanEvent, PlanPart } from "@shared/planParts";
 import type { RequiredAction } from "@shared/requiredActions";
+import { appTool } from "../axi/appToolWords";
 import { CardRefusedError } from "../session/tools";
+import type { CardResolution } from "../storage/cardStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import {
   mergedNeedRefusal,
@@ -11,6 +13,7 @@ import {
   startPlan,
 } from "../tasks/planChain";
 import { TaskGraphRefusal } from "../tasks/taskGraph";
+import type { SavedOrigin } from "../tasks/taskOrigin";
 import { TaskService } from "../tasks/taskService";
 import type { CardService } from "./cardService";
 import type { CrewSupervisorOptions, FirstmateHooks } from "./crewSupervisorOptions";
@@ -70,7 +73,7 @@ export function checkPlanDeclaration(
   }
   if (!isAnswer)
     throw new CardRefusedError(
-      "Card refused: parts are for an answer task's plan card, whose approval files them. File work you found with file_followup instead.",
+      `Card refused: parts are for an answer task's plan card, whose approval files them. File work you found with ${appTool("file_followup")} instead.`,
       "shape",
       "parts on a task that is not an answer",
     );
@@ -119,14 +122,22 @@ export function startApprovedPlan(
     })
   | { refused: string } {
   const offer = host.options.tasks.get(planId)?.delivery?.requiredActionOffer;
-  const answers = offer
-    ? (host.cards.newestResolutionForTask(planId, offer.cardId, true)?.answers ?? [])
-    : [];
+  const resolution = offer
+    ? host.cards.newestResolutionForTask(planId, offer.cardId, true)
+    : undefined;
+  const answers = resolution?.answers ?? [];
+  const origin = approvalOrigin(resolution);
   const started = startPlan(
     {
       tasks: host.options.tasks,
       repos: host.options.repos,
-      file: (filing) => host.intake.plan(filing, undefined, true),
+      // Saved in the filing's write, before the sweep below can start a part
+      // and mint its brief, which reads the origin.
+      file: (filing) => {
+        const part = host.intake.plan(filing, undefined, true);
+        if (origin) host.options.tasks.capture.saveOrigin(part.id, origin);
+        return part;
+      },
       ...(host.events ? { events: host.events.refusal } : {}),
     },
     planId,
@@ -173,6 +184,30 @@ export function startApprovedPlan(
     replaced,
     standing: open.filter((task) => !replaced.includes(task)),
     watched,
+  };
+}
+
+/**
+ * The captain's click that approved a plan, as the origin each part it files
+ * keeps (docs/card-authoring.md, "The You asked line"): the card, the button's
+ * words and what they wrote with it. A dismissal, a declining choice or the
+ * app's own choice under Decision cards is no approval of the captain's, so
+ * its parts keep the origin their walk reaches through the plan.
+ */
+function approvalOrigin(resolution: CardResolution | undefined): SavedOrigin | undefined {
+  if (!resolution || resolution.by === "host") return undefined;
+  const actions = resolution.offer?.actions ?? resolution.card.actions;
+  const action = actions.find((entry) => entry.id === resolution.action);
+  if (!action || action.declines) return undefined;
+  const written = anythingElseOf(resolution.answers);
+  const files = resolution.carried?.keptFiles;
+  return {
+    kind: "chose",
+    cardId: resolution.card.id,
+    card: resolution.card.title,
+    choice: action.label,
+    ...(written ? { written } : {}),
+    ...(files?.length ? { keptFiles: files } : {}),
   };
 }
 

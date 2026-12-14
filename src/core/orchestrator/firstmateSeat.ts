@@ -529,6 +529,7 @@ export class FirstmateSeat {
       const sessionId = settings.getFirstmateClaudeSession();
       return sessionId ? { backend, sessionId } : undefined;
     }
+    if (backend === "kiro") return undefined;
     const sessionFile = settings.getFirstmateSessionFile();
     return sessionFile && existsSync(sessionFile) ? { backend, sessionFile } : undefined;
   }

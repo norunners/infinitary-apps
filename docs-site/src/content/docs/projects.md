@@ -65,6 +65,10 @@ Your sign-in stays on this computer.
 If a sign-in stops working, a card asks you to sign in again.
 Work that needs it waits until you do.
 
+In **Settings → Integrations**, open **Commit identity** on a GitHub or GitLab connection to set the name and email for new task commits.
+Choose **Use Git’s settings** to keep the default.
+This changes neither your sign-in nor past commits.
+
 ## Several repositories in one project
 
 A project starts with one repository and can hold more.
@@ -135,6 +139,7 @@ While a project is in focus:
 - Activity shows only the lines about that project, and the lines about no task.
 - Cards about other projects wait until the focus changes.
   Nothing is closed, and every project still sends notifications.
+- The lines above the message box and [the whole conversation](/the-first-mate/#the-whole-conversation) show only that project's messages and cards, and the ones about no project.
 - A short line beside the pill says how many tasks wait on you elsewhere, such as "2 waiting elsewhere".
 - Your first mate hears the focus with each message you send.
   Unless you name another project, it puts new work in that project, and its answers and its actions on many tasks cover only that project and say what they left out.
@@ -142,6 +147,8 @@ While a project is in focus:
 To see where one project's work runs without focusing, point at a crewmate in the middle of the window, or tap it on your phone.
 While its summary is open, every crewmate of another project dims to a quarter of its light, on every computer, and nobody moves.
 Close the summary and the light goes back.
+
+Every task key in a card's head, its words, its title and thread, a task's page, the Activity panel and Settings has a project part, such as `WEB` in `WEB-12`: point at it to see that project's counts and repositories.
 
 Press the **×** beside the pill (**Show all projects**), or pick **All projects** in the row, to see everything again.
 Infinitary remembers your focus when you restart it.
@@ -154,6 +161,16 @@ As on your computer, cards about other projects wait off **Home** until you pick
 ## How changes reach your project
 
 Open a project in **Settings → Projects** to choose how its finished work is merged.
+
+**Working branch** names the branch new work starts from, is brought up to date with, and is offered onto.
+The project's folder is brought up to date on that branch after a merge.
+A paired computer is asked to update before new work in that project starts there.
+Leave it empty to use the project's default branch.
+A name that is not a branch where the project lives is refused, and work does not start from another branch instead.
+A pull request you aim at a different branch stays aimed there.
+When you name a branch for one piece of work, that task starts from it and its change goes into it.
+That change opens its own pull request and merges alone when you approve it, even when the project merges in batches.
+The task's details and its merge card name that branch.
 **Where changes go** offers:
 
 - **pull requests**: each change is offered as a pull request on GitHub, GitLab or Bitbucket.
@@ -171,9 +188,13 @@ On a project with batched pull requests, the **Batches** panel lets you run its 
 **Pause** holds new batches, even past that wait and after a restart, until you press **Resume**.
 **Stop** closes the batch being checked after asking: its changes go back to the front of the line, keep their approval, and wait paused until you start them.
 Its checks still running where the project lives are cancelled, except on Bitbucket Data Center, whose checks another service runs.
-**Try again** appears first on a held batch when a setting blocks the merge or no repair is working on it, combining the batch again and running every check over.
+**Try again** appears first on a held batch when a setting blocks the merge, no repair is working on it, or nothing is moving it (its repair stopped, no check runs and no fix is on its way), combining the batch again and running every check over.
+When nothing is moving a held batch, your first mate hears about it once and gets it moving: it nudges the repair, tries the batch again, or tells you what stops it.
+A batch waits for the checks its own pull request runs, even when each change's own branch ran none.
+When a batch waits two hours with no check started, your first mate hears about it once and offers a way out, such as turning off **Require pull request checks** for a project whose pull requests run no checks.
 While a repair is working or a fix waits for your approval, the **Batches** panel shows status only (with **Review the fix** or **Open its card** when a card waits on you), and by-hand overrides stay in **Settings → Projects** under **Step in yourself**.
-While changes wait for the next batch, the **Batches** panel also shows how many fit and which ones are already rebuilding for a conflict, including when checked against a held batch's snapshot without mixing waiting work into its repair.
+The panel says what is happening, such as **repairing 14m** or **needs you 14m**, who has the next step and the repair's latest report, and shows its checks bar only while checks are running.
+Its details card, from the panel's header button or a batch's row, which opens it on that batch, lists each failed check, the fix and the changes in the batch, and how each waiting change fits the next batch, including when checked against a held batch's snapshot without mixing waiting work into its repair.
 
 **Ask before merging** decides who merges.
 It is on for a new project, so finished work waits for your word.
@@ -200,23 +221,26 @@ Change the line and press **Save**, or turn the switch off to leave it out.
 
 ## Settings from a project's files
 
-A repository can set its own **Scope**, **Rigor** and **Require pull request checks** in `.infinitary/settings.json` on its default branch.
+A repository can set its own **Scope**, **Rigor**, **Require pull request checks** and **Working branch** in `.infinitary/settings.json` on its default branch.
 
 ```json
 {
   "$schema": "https://docs.getinfinitary.com/schemas/project-settings.schema.json",
   "scope": "The website and its blog.",
   "rigor": "reviewed",
-  "requireChecks": true
+  "requireChecks": true,
+  "workingBranch": "staging"
 }
 ```
 
 `rigor` is `quick`, `standard` or `reviewed`, for **Quick**, **Default** or **Careful**.
+`workingBranch` names the branch new work goes into, as **Working branch** does, while the file itself is still read from the default branch.
 
 - A setting the file names shows on the project's page in **Settings → Projects** with the file and the version it came from, and changes only in the file.
 - A setting the file leaves out stays yours to change in Settings, and removing a setting from the file brings back the value Settings kept.
 - In a project of several repositories, each file sets only its own repository.
-- A change you merged yourself takes effect at once.
+- A change you merged yourself takes effect once it is on the default branch.
+  If it reaches the default branch from your working branch in one squashed commit, it waits for **Apply** instead.
   Any other change waits on the repository's page with **Before**, **After** and **Apply**.
 - Tags, **Where changes go**, **Ask before merging**, **Decision cards** and the cost limit stay in Settings.
 

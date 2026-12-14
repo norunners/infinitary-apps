@@ -341,6 +341,14 @@ jobs:
         if: ${{ !steps.reuse.outputs.run }}
         env:
           INFINITARY_RELEASE_VERSION: ${{ inputs.version }}
+      # The administrator policy reader against Windows' own registry, reg.exe
+      # and PowerShell (docs/managed-policy.md, "Sources"), here because this
+      # is the one job that runs the project on Windows whenever a batch
+      # touches the reader; it writes only throwaway keys under the runner
+      # account's own hive and deletes them.
+      - name: Read a policy from the real registry
+        if: ${{ !steps.reuse.outputs.run }}
+        run: pnpm exec vitest run src/core/policy/readPolicy.registry.integration.test.ts
       # A release packages the notes job's verified catalog and its hero
       # pictures, as its Mac build and Linux packages do, never the
       # development placeholder `pnpm build` leaves, which the installed app
@@ -378,12 +386,19 @@ jobs:
       # electron-builder reads Electron's zip from the cache the install's
       # download step restored, checked first against Electron's own sums
       # (.github/actions/electron-download/zips.mjs), as the Linux packages do.
+      - name: Set up Go for built-in Tailscale helper
+        if: ${{ !inputs.update_check && !steps.reuse.outputs.run }}
+        uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
+        with:
+          go-version-file: tailscale-helper/go.mod
+          cache-dependency-path: tailscale-helper/go.sum
       - name: Build the installer
         id: installer
         if: ${{ !inputs.update_check && !steps.reuse.outputs.run }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          node scripts/build-tailscale.ts --target=win32-x64
           node .release-tooling/.github/actions/electron-download/zips.mjs win32 x64
           pnpm exec electron-builder --win --config electron-builder.win.yml --publish never \
             -c.extraMetadata.version="$VERSION" \

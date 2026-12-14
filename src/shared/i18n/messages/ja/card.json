@@ -45,6 +45,7 @@
   "cardAskedChoseOn": "「{card}」で選択",
   "cardAskedFrom": "{key} から",
   "cardAskedPicture": "画像",
+  "cardAskedRepliedOn": "「{card}」で返信",
   "cardAskedShowAll": "すべて表示",
   "cardAskedShowLess": "表示を減らす",
   "cardAskedThrough": {
@@ -53,6 +54,7 @@
   },
   "cardAskedYouAsked": "あなたの依頼",
   "cardAskedYouChose": "あなたの選択",
+  "cardAskedYouReplied": "あなたの返信",
   "cardAskedYouSaid": "あなたの発言",
   "cardAsksMoreHow": "このカードに答えると、別のカードに表示されます。あなたが見る前に取り下げられるものはありません。",
   "cardAsksMoreWaiting": {
@@ -103,6 +105,7 @@
   "cardBrowserReturnWordsTooLong": "欄の言葉が長すぎて、操作を返すときに送れません。先に短くしてください。",
   "cardBrowserStop": "ブラウザを停止",
   "cardBrowserSurface": "タスクのブラウザ",
+  "cardBrowserToldApp": "{site} が別のアプリを開こうとしましたが、このブラウザーはアプリを開きません。コードなど別の方法でサインインしてください。",
   "cardBrowserUnansweredAsked": "{site} が応答しないため、乗組員に再起動を依頼しました。応答するとページがここに表示されます。",
   "cardBrowserUnansweredStarting": "{site} が応答しないため、Infinitary が再起動しています。応答するとページがここに表示されます。",
   "cardBrowserUnansweredWorking": "{site} が応答しません。乗組員は現在作業中です。応答するとページがここに表示されます。",
@@ -120,6 +123,8 @@
     "plural": "count",
     "other": "選択と一緒に送るもの：{items}"
   },
+  "cardCheckChangedBody": "乗組員がこのチェックの内容、使うもの、またはコストを変えたため、この質問のボタンを外しました。乗組員が今のチェックについて改めて尋ねます。",
+  "cardCheckChangedTitle": "回答の前にこのチェックが変わりました",
   "cardChosenAutomaticallyByProject": "このプロジェクトの判断カードの設定で「{label}」を選びました。",
   "cardChosenAutomaticallyByTask": "このタスクの判断カードの設定で「{label}」を選びました。",
   "cardChosenAutomaticallyReply": "方針を変えるにはここに返信してください。それまでは、この選択のまま作業が進みます。",
@@ -141,12 +146,20 @@
   "cardClaudeOwnFolderTitle": "{account} にもう一度サインインしてください",
   "cardClaudeOwnFolderTitleThere": "{where} の {account} にもう一度サインインしてください",
   "cardClaudeOwnFolderWho": "同じログインのままにするため、{organization} の {account} としてサインインしてください。",
-  "cardClaudeSwitchBody": "{from} の利用枠を使い切ったため、この作業はリセットを待っています：",
+  "cardClaudeSwitchBody": "{from} の利用枠を使い切りました。この作業はそこで動いています。",
+  "cardClaudeSwitchIdle": {
+    "plural": "count",
+    "other": "待機中で、クリックで一緒に移るタスク {count} 件："
+  },
   "cardClaudeSwitchKeepWaiting": "このまま待つ",
   "cardClaudeSwitchMove": "{to} に移す",
   "cardClaudeSwitchNothingWaits": "待っている作業はもうありません",
   "cardClaudeSwitchOutdated": "この移動の提案は古くなっているため、何も移動していません。新しいカードで移動をもう一度提案します。",
   "cardClaudeSwitchRoom": "{to} には利用枠があります。それぞれの会話はそこで続きます。",
+  "cardClaudeSwitchStopped": {
+    "plural": "count",
+    "other": "リセットまで止まっているタスク {count} 件："
+  },
   "cardClaudeSwitchThere": "この作業は{where}実行されていて、{to} もそこでサインインしているため、作業はそのコンピュータに残ります。",
   "cardClaudeSwitchTitle": "待機中の Claude の作業を {to} に移しますか？",
   "cardConsentChanges": "変更",
@@ -215,6 +228,7 @@
   "cardFileSave": "保存",
   "cardFileSaved": "「ダウンロード」に {savedAs} として保存しました",
   "cardFileSaving": "保存中",
+  "cardFileView": "表示",
   "cardFilesAll": {
     "plural": "count",
     "other": "{count}個のファイル"
@@ -229,6 +243,12 @@
   "cardFilesSavedAll": "「ダウンロード」のフォルダ {folder} に保存しました",
   "cardFilesShowAll": "すべて表示",
   "cardFilesShowFewer": "表示を減らす",
+  "cardHeadMoreProjects": "+{count}",
+  "cardHeadMoreProjectsLabel": {
+    "plural": "count",
+    "other": "ほか{count}件のプロジェクト"
+  },
+  "cardHeadProject": "プロジェクト {key}",
   "cardHeadingAfter": "変更後",
   "cardHeadingBefore": "変更前",
   "cardHeadingWhatChanged": "変更内容",
@@ -441,6 +461,7 @@
   "cardSpentStartAgain": "止まった作業の一部はここに挙がっていません。選んだあとでもう一度始めると、そのモデルで実行されます。",
   "cardSpentStartBody": "{where} の {provider} が {level} のタスク向けの利用枠を使い切ったため、これらのタスクは始められませんでした：",
   "cardSpentStartBodyNone": "{where} の {provider} が {level} のタスク向けの利用枠を使い切ったため、そこで作業を始められませんでした。",
+  "cardSpentStartBudget": "{provider} の支出予算を使い切りました：{spent}。",
   "cardSpentStartHere": "このコンピュータ",
   "cardSpentStartLeave": "そのままにする",
   "cardSpentStartMeta": "乗組員の作業",
@@ -458,6 +479,7 @@
   "cardSpentStartTitleNext": "{where} の次の作業を別のモデルで実行しますか？",
   "cardSpentStartTitleNoRoom": "{where} の {provider} にはこの作業に使える利用枠が残っていません",
   "cardSpentTryOnce": "一等航海士が別のサインイン（ご自身の設定が渡すトークンなど）で {provider} に届く場合は、もう一度試すとメッセージを一度だけ送ります。利用枠がまだ使い切られていれば、再び一時停止します。",
+  "cardStallCrashHeld": "このタスクのターン中にアプリが予期せず2回停止したため、促す操作はありません。指示する、再開する、移すのどれにするかは一等航海士が選びます。",
   "cardStandingStripLead": "{button}を押すと、この内容をこのプロジェクトの方針として保持するよう一等航海士にも依頼します",
   "cardStandingStripNote": "これに該当する今後の書き込みは確認なしで送信されます。取り消すには一等航海士に伝えてください。",
   "cardStandingYes": "はい、今後も許可する",

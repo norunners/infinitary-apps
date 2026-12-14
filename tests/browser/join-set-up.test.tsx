@@ -9,10 +9,11 @@ import { openSize, openWindow } from "./window";
 
 /**
  * Set up from your first mate's computer, at the first launch (INF-4931's plan, round 3; design
- * skill components/devices/JoinAnotherMac): a Mac or an x64 Linux computer leads with a third
- * chip whose aside shows the address to type on the first mate's computer, its private network
- * address first, whether Remote Login is on here, and the line to compare there; a Windows PC
- * keeps the two chips it had. The window asks the shell to follow along while the gate is up.
+ * skill components/devices/JoinAnotherMac): a Mac or an x64 or ARM64 Linux computer leads with a
+ * third chip whose aside shows the address to type on the first mate's computer, its private
+ * network address first, whether Remote Login is on here, and the line to compare there; a
+ * Windows PC keeps the two chips it had. The window asks the shell to follow along while the
+ * gate is up.
  */
 
 /** What this computer reads of itself, as `freshHome` gives a Mac on a private network. */

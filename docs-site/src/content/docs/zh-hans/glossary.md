@@ -117,7 +117,7 @@ source:
   "#signed-in-sites":
     "2351c3627608cfc8"
   "#standing-direction":
-    "5affcc95f6955429"
+    "adca11ae507d09d7"
   "#subscription":
     "d90a3416b6a35fd7"
   "#t":
@@ -422,7 +422,8 @@ Infinitary 不会再次显示它的值，你的大副和你的船员也都拿不
 ### 长期指引（Standing direction） {#standing-direction}
 
 用你自己的话说明从现在起你希望工作怎样进行，由你的大副保存并遵循。
-它适用于所有地方，或只适用于一个项目。
+适用于一个项目的指引，由大副和该项目任务上的每个船员阅读。
+**仅限大副** 的指引只由大副阅读。
 请参阅[知识](/zh-hans/knowledge/#give-a-standing-direction)。
 
 ### 订阅（Subscription） {#subscription}

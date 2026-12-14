@@ -202,22 +202,54 @@ export function customCapabilityProfiles(
         label: `${model.name.replace(/^[^:]+:\s*/, "")} · ${model.provider}`,
         protocol: model.api as CustomApiProtocol,
         cacheRetentions: snapshot.cacheRetentions,
+        ...catalogSizes(model),
       },
     ];
   });
 }
 
-/** Captured on preparation and saved with the proof; catalog refreshes cannot alter checked work. */
+function catalogSizes({ contextWindow: context, maxTokens: output }: Model<CustomApiProtocol>) {
+  const whole = (value: number) => Number.isSafeInteger(value) && value > 0;
+  return whole(context) && whole(output) && output < context ? { sizes: { context, output } } : {};
+}
+
+/**
+ * Captured on preparation and saved with the proof; catalog refreshes cannot
+ * alter checked work. Given the connection's address, a Chat profile written
+ * in OpenRouter's dialect sends its levels in Chat's standard
+ * `reasoning_effort` to any address that is not OpenRouter's: OpenRouter's
+ * top-level `reasoning` object is its own, and a gateway in front of Claude,
+ * such as LiteLLM, refuses it or passes it on to Claude, which refuses it.
+ */
 export function customCapabilities(
   protocol: CustomApiProtocol,
   profile: string,
   catalog: CustomCatalog = customCatalog(),
+  address?: string,
 ): CustomCapabilities {
   const source = profiles(catalog).find(
     (model) => `${model.provider}/${model.id}` === profile && model.api === protocol,
   );
   if (!source || !withHonestReasoning(source).reasoning) throw new CustomApiError("incompatible");
-  return snapshotOf(source, profile);
+  const snapshot = snapshotOf(source, profile);
+  const compat = snapshot.compat as OpenAICompletionsCompat;
+  if (
+    address !== undefined &&
+    protocol === "openai-completions" &&
+    compat.thinkingFormat === "openrouter" &&
+    !isOpenRouterAddress(address)
+  )
+    snapshot.compat = { ...compat, thinkingFormat: "openai", supportsReasoningEffort: true };
+  return snapshot;
+}
+
+function isOpenRouterAddress(address: string): boolean {
+  try {
+    const host = new URL(address).hostname.toLowerCase();
+    return host === "openrouter.ai" || host.endsWith(".openrouter.ai");
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -272,6 +304,17 @@ function snapshotOf(source: Model<CustomApiProtocol>, profile: string): CustomCa
   if ("openRouterRouting" in compat) delete compat.openRouterRouting;
   if ("vercelGatewayRouting" in compat) delete compat.vercelGatewayRouting;
   if ("allowedFallbackModels" in compat) delete compat.allowedFallbackModels;
+  // On Messages, Pi asks for these per-message effort, system and tool markers
+  // behind an anthropic-beta header, which the connection never forwards, so
+  // Anthropic and the gateways in front of Claude refuse them
+  // ("messages.1.output_config: Extra inputs are not permitted"). Without them
+  // each level still goes as the request's own output_config.effort.
+  if (protocol === "anthropic-messages") {
+    const messages = compat as AnthropicMessagesCompat;
+    delete messages.supportsMidConvoEffort;
+    delete messages.supportsMidConvoSystemMessages;
+    delete messages.supportsMidConvoToolChanges;
+  }
   const cacheRetentions: CacheRetention[] = ["none"];
   if (
     protocol === "openai-responses" ||

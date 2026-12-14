@@ -206,14 +206,16 @@ describe("migration 48 (the typed wake envelope, the primitives review P3)", () 
 
     const upgraded = openDatabase(dir);
     expect(appliedVersions(upgraded)).toEqual(ALL_VERSIONS);
-    // The envelope adds no column; migration 74 adds the cut count, and the
-    // refusal count its three.
+    // The envelope adds no column; migration 74 adds the cut count, the
+    // refusal count its three and the unexpected-end count its two.
     expect(columnNames(upgraded, "inbox")).toEqual([
       ...inboxColumnsAt47,
       "cuts",
       "refusal",
       "refusals",
       "stuck_at",
+      "crashes",
+      "stuck_crashes",
     ]);
     const inbox = new InboxStore(upgraded);
     expect(

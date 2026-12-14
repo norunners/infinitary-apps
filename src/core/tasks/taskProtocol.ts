@@ -4,12 +4,12 @@ import {
   type CrewPicture,
   type CrewResultText,
   type CrewTranscript,
+  type CrewTranscriptRead,
   emptyTranscript,
 } from "@shared/crewTranscript";
 import type { FmEvent } from "@shared/events";
 import { foldForSearch } from "@shared/searchText";
 import {
-  BOARD_DELTA_TRIGGER,
   BOARD_RECENT_MS,
   diffTaskBoards,
   type ProjectView,
@@ -51,8 +51,9 @@ export { withMoves } from "./taskView";
  * `TaskService.onChange`, which fires after the commit: each inserted
  * timeline event becomes a `task_event` FmEvent (its text authored as the
  * feed line, `src/core/tasks/taskFeed.ts`), each touched row a
- * `task_changed`, and the board is pushed on `inf:tasks` once per
- * coalescing window, like `inf:cards`. A client that misses a push resyncs
+ * `task_changed`, and the board is pushed once per coalescing window, like
+ * `inf:cards`: whole on `inf:tasks` first and after rows vanish, otherwise
+ * as what changed on `inf:tasks:delta`. A client that misses a push resyncs
  * from `inf:tasks:board`; `seq` tells it which is newer.
  *
  * The board keeps what its last build read (`BoardCache`; INF-2078, the row
@@ -73,8 +74,7 @@ export { withMoves } from "./taskView";
  * brings no old parent along (INF-3127); other history stays in the
  * database and is read one task at a time (design section 9.1).
  *
- * Above the measured trigger (P5, design section 9.1: a snapshot over
- * 256 KB or a live set over 500 rows) the push becomes `inf:tasks:delta`:
+ * After the first push the push is `inf:tasks:delta`, at any board size:
  * the snapshot is still brought up to date after the commit, but only its
  * difference from the last push crosses, on the same `seq`. The delta is
  * a DIFF of two snapshots, never a replay of the writer's bookkeeping, so
@@ -96,7 +96,10 @@ const SEARCH_LIMIT = 50;
 
 export function taskChangeTriggers(change: TaskChange): string[] {
   if (change.republish) return ["presentation-republish"];
-  if (change.presentation) return ["presentation-invalidate"];
+  if (change.presentation)
+    return change.presentationBy?.length
+      ? change.presentationBy.map((by) => `presentation-invalidate:${by}`)
+      : ["presentation-invalidate"];
   if (change.reset) return ["task:reset"];
   const triggers: string[] = [];
   if (change.removed.length > 0) triggers.push("task:removed");
@@ -107,8 +110,6 @@ export function taskChangeTriggers(change: TaskChange): string[] {
   if (triggers.length === 0) triggers.push("task:write");
   return triggers;
 }
-
-export type BoardPushMode = "snapshot" | "delta";
 
 function onNextTurn(run: () => void): () => void {
   const handle = setImmediate(run);
@@ -125,7 +126,6 @@ function minimizedOf(cards: readonly Card[]): Set<string> {
 export class TaskProtocol {
   private readonly now: () => number;
   private readonly coalesceMs: number;
-  private readonly deltaTrigger: { rows: number; bytes: number };
   private pushTimer: ReturnType<typeof setTimeout> | undefined;
   private pushHolds = 0;
   private pushQueued = false;
@@ -171,7 +171,6 @@ export class TaskProtocol {
   constructor(private readonly options: TaskProtocolOptions) {
     this.now = options.now ?? (() => Date.now());
     this.coalesceMs = options.coalesceMs ?? BOARD_PUSH_COALESCE_MS;
-    this.deltaTrigger = options.deltaTrigger ?? BOARD_DELTA_TRIGGER;
     this.nextTurn = options.nextTurn ?? onNextTurn;
     this.reads = {
       options,
@@ -343,19 +342,6 @@ export class TaskProtocol {
   }
 
   /**
-   * Which carrier the next push takes for this board: a delta once the
-   * live set is over the trigger and a base exists, else the snapshot.
-   * Measured on the snapshot itself - rows, then serialized size.
-   */
-  pushModeFor(board: TaskBoard): BoardPushMode {
-    if (!this.lastPushed || this.rebase) return "snapshot";
-    if (board.tasks.length > this.deltaTrigger.rows) return "delta";
-    return Buffer.byteLength(JSON.stringify(board)) > this.deltaTrigger.bytes
-      ? "delta"
-      : "snapshot";
-  }
-
-  /**
    * Closed work the panel does not list - dropped work of any age, any work
    * closed before the board's window, and a question, decision or operation
    * closed within it (the panel lists only work as landed) - whose key, title or goal holds
@@ -420,6 +406,21 @@ export class TaskProtocol {
     return (
       this.options.transcript?.of(record, tasks.timeline(id), closed, served) ?? emptyTranscript(id)
     );
+  }
+
+  /**
+   * The Crewmate tab's read: the transcript, or, when the reader names the
+   * revision it holds and nothing moved since, that it still stands. A
+   * reader that `takesTails` and names one of the task's latest few
+   * revisions gets only the lines from the first one that moved
+   * (`crewmate-transcript-tails.md`).
+   */
+  crewmateRead(id: string, held?: string, takesTails = false): CrewTranscriptRead {
+    const transcript = this.crewmate(id);
+    if (held === undefined) return transcript;
+    if (held === transcript.revision)
+      return { taskId: transcript.taskId, revision: transcript.revision, unchanged: true };
+    return (takesTails && this.options.transcript?.tail(transcript, held)) || transcript;
   }
 
   /** One call's whole result in the task's crewmate's session; null when it is gone. */
@@ -583,7 +584,9 @@ export class TaskProtocol {
     this.options.beforePush?.();
     const board = this.board();
     const base = this.lastPushed;
-    if (this.pushModeFor(board) === "delta" && base) {
+    // What changed, at any size (`taskBoardDeltaSchema`); rows that vanished
+    // push the board whole again.
+    if (base && !this.rebase) {
       this.options.emit("inf:tasks:delta", diffTaskBoards(base, board));
     } else {
       this.options.emit("inf:tasks", board);

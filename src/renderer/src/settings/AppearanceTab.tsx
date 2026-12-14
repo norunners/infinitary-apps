@@ -1,6 +1,7 @@
 import { HERE } from "@shared/deviceNames";
 import { currentLanguage } from "@shared/i18n/current";
 import { ownLanguageName, SOURCE_LANGUAGE } from "@shared/i18n/languages";
+import { loadLanguage } from "@shared/i18n/load";
 import * as m from "@shared/i18n/messages.generated";
 import { choosableLanguages, FOLLOWS_COMPUTER } from "@shared/i18n/start";
 import { ambientStyleIn, UI_SIZES, type UiSize } from "@shared/preferences";
@@ -51,12 +52,20 @@ export function LanguageRow({ computer, view }: { computer: string; view: boolea
   const stepping = useRef(false);
   const picker = useRef<HTMLSelectElement | null>(null);
   const apply = (next: string) => {
-    setDraft(null);
-    if (next === value) return;
-    notePickerChange(picker.current !== null && picker.current === document.activeElement);
-    // The window is drawn again in the new language; Settings stays on this tab.
-    useShellStore.setState({ settingsSection: "appearance" });
-    setLanguage(next === NO_CHOICE ? null : next);
+    if (next === value) {
+      setDraft(null);
+      return;
+    }
+    const focused = picker.current !== null && picker.current === document.activeElement;
+    // The new language's words load before the choice is made, so the window
+    // is drawn again in it in the same turn, keeping this tab and the focus.
+    void loadLanguage(next === NO_CHOICE ? windowDefaultLanguage() : next).then(() => {
+      setDraft(null);
+      notePickerChange(focused);
+      // The window is drawn again in the new language; Settings stays on this tab.
+      useShellStore.setState({ settingsSection: "appearance" });
+      setLanguage(next === NO_CHOICE ? null : next);
+    });
   };
   const description = view ? m.settingsLanguageDescriptionView() : m.settingsLanguageDescription();
   return (

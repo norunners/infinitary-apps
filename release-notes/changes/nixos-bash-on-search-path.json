@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "nixos-bash-on-search-path",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Crewmates' commands run on NixOS",
+      "body": "On NixOS, every command a crewmate ran in its terminal, and every heavy run it started, ended at once with \"/bin/bash: No such file or directory\". They now run in the bash NixOS keeps on your search path. On a computer with no bash at all, a command says bash is needed instead of failing without explanation.",
+      "noPicture": "No screen changes: commands in a task's terminal now run and print their output.",
+      "noDocsSite": "The install page already lists NixOS; this fix makes crewmates' commands work there as that page implies.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -212,6 +212,22 @@ describe("one computer's files", () => {
     expect(existsSync(stagingDir) ? readdirSync(stagingDir) : []).toEqual([]);
   });
 
+  // The review of the several first mates change: a computer with no first mate of its own keeps
+  // the shell's address sign-in (its own SSH key and host yeses) in sign-in/ (docs/devices.md).
+  it("refuses the shell's own SSH key and host yeses in the sign-in folder", async () => {
+    const { userData, reach, stagingDir } = computer();
+    mkdirSync(join(userData, "sign-in", "ssh-key"), { recursive: true });
+    writeFileSync(join(userData, "sign-in", "ssh-key", "id_ed25519"), "key");
+    writeFileSync(join(userData, "sign-in", "host-trust.json"), "{}");
+    for (const name of ["ssh-key/id_ed25519", "host-trust.json"])
+      await expect(
+        reach.answer("inf:files:snapshot", [{ path: join(userData, "sign-in", name) }]),
+      ).rejects.toThrow(
+        "holds the app's own sign-ins or keys, which the files command never copies.",
+      );
+    expect(existsSync(stagingDir) ? readdirSync(stagingDir) : []).toEqual([]);
+  });
+
   it("refuses a sign-in reached by another name for the same file, by its device and inode", async () => {
     const { home, userData, reach, stagingDir } = computer();
     mkdirSync(join(userData, "work"));

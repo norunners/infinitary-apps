@@ -32,6 +32,7 @@ import {
   RIGOR_LABELS,
   RIGOR_WORDS,
 } from "@shared/vocabulary";
+import { isWorkingBranchName } from "@shared/workingBranch";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, GroupedPills, Input, Switch } from "../design";
@@ -576,6 +577,7 @@ function RepositorySettings({
   const changes = (
     <>
       {!personal && <FileSettingsWaiting repo={repo} />}
+      {!personal && <WorkingBranchField repo={repo} onPatch={onPatch} />}
       <PolicyRow
         // The personal workspace is a workspace kind, not a posture, so
         // its first row is not a Delivery at all - naming it one is the
@@ -1101,6 +1103,86 @@ function BatchGapPicker({
         </option>
       ))}
     </select>
+  );
+}
+
+/**
+ * Working branch (docs/forge.md, "The working branch"): empty keeps the
+ * host's default branch. Save stores a name, or clears it; an invalid name
+ * stays in the field and is not saved. A branch the repository's own
+ * settings file sets reads as from the file, without the field.
+ */
+function WorkingBranchField({
+  repo,
+  onPatch,
+}: {
+  repo: RepoView;
+  onPatch: (changes: RepoPolicyPatch) => void;
+}) {
+  const saved = repo.workingBranch ?? "";
+  const branchFromFile = fromFile(repo, "workingBranch");
+  const [draft, setDraft] = useState(saved);
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => setDraft(saved), [saved]);
+  const next = draft.trim();
+  const changed = next !== saved;
+  const save = () => {
+    if (!changed) return;
+    if (next !== "" && !isWorkingBranchName(next)) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    onPatch({ workingBranch: next === "" ? null : next });
+  };
+  return (
+    <>
+      <PolicyRow
+        title={m.settingsProjectsWorkingBranch()}
+        description={
+          branchFromFile ? (
+            <FileSettingLine repo={repo} setting="workingBranch" />
+          ) : (
+            m.settingsProjectsWorkingBranchDescription()
+          )
+        }
+        wrapsBesideControl
+        control={
+          branchFromFile ? (
+            <FileSettingValue>{saved}</FileSettingValue>
+          ) : (
+            <form
+              style={{ display: "flex", gap: "var(--space-2)" }}
+              onSubmit={(event) => {
+                event.preventDefault();
+                save();
+              }}
+            >
+              <Input
+                aria-label={m.settingsProjectsWorkingBranch()}
+                data-working-branch=""
+                value={draft}
+                placeholder={m.settingsProjectsWorkingBranchEmpty()}
+                maxLength={250}
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  setInvalid(false);
+                }}
+                style={{ width: 220 }}
+              />
+              <Button size="sm" variant="secondary" disabled={!changed} onClick={save}>
+                {m.settingsProjectsFolderSave()}
+              </Button>
+            </form>
+          )
+        }
+      />
+      {invalid && (
+        <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--text-sm)", margin: 0 }}>
+          {m.settingsProjectsWorkingBranchInvalid()}
+        </p>
+      )}
+    </>
   );
 }
 

@@ -265,8 +265,10 @@ export type TallyKeeper = {
   startRun(): void;
   ran(ms: number): void;
   add(line: FreezeIncident): void;
-  takeEarlier(): VersionSummary[];
+  takeEarlier(): Promise<VersionSummary[]>;
   flush(): void;
+  /** Writes what is left; nothing counts after it. */
+  stop(): void;
 };
 
 /** How often the recorder adds the run's awake time to the tally and writes it. */
@@ -277,7 +279,7 @@ export const TALLY_WRITE_MS = 60_000;
  * which the app's entry armed before the app's code loaded, hands it the
  * record, beats every `HEARTBEAT_MS` with the main thread's own processor
  * time, and hands each recorded line to `onFreeze`. With `tally`, it counts
- * this run and each stall in the per-version tally, writes it every
+ * this run and each stall in the per-version tally, has its thread write it every
  * `TALLY_WRITE_MS` and on stop, and once the watchdog has recovered the
  * previous runs' unfinished stalls hands every earlier version's summary
  * to `onVersionsEnded` (INF-3044). A watchdog that fails
@@ -340,9 +342,9 @@ export class FreezeRecorder {
     if (this.worker) return;
     const tally = this.options.tally;
     const versionsEnded = () => {
-      if (!tally) return;
-      const ended = tally.takeEarlier();
-      if (ended.length) this.options.onVersionsEnded?.(ended);
+      void tally?.takeEarlier().then((ended) => {
+        if (ended.length) this.options.onVersionsEnded?.(ended);
+      });
     };
     if (tally && !this.write) {
       tally.startRun();
@@ -506,7 +508,7 @@ export class FreezeRecorder {
       this.addRunning();
     }
     this.write = undefined;
-    this.options.tally?.flush();
+    this.options.tally?.stop();
     const worker = this.worker;
     this.worker = undefined;
     void worker?.terminate();

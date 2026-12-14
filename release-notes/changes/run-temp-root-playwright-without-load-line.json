@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "run-temp-root-playwright-without-load-line",
+      "reason": "Test-only: the temp-root guard's two Playwright fixture runs start with no load line, so a local Vitest run of that test file passes on a computer whose load line is live, as it does in CI; nothing a person uses changes."
+    }
+  ]
+}

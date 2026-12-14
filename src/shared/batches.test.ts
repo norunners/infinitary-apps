@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   controlsOf,
+  holdFactsOf,
   holdSentence,
   holdState,
   leftOutNext as panelLeftOutNext,
@@ -9,6 +10,7 @@ import {
 import {
   type BatchHoldFacts,
   batchAnswerSchema,
+  batchHoldFactsOf,
   batchHoldState,
   batchRepairOf,
   creditable,
@@ -19,8 +21,9 @@ import {
   type MergeWays,
   mergeWayFor,
   type OpenBatch,
+  waitsByItself,
 } from "./batches";
-import type { PanelBatchRepo } from "./personal/contracts";
+import type { PanelBatchRepo, PanelTaskRow } from "./personal/contracts";
 import { ownsBatches, type RepoView } from "./repos";
 
 // Intent: the captain's approved plan for batches of their own, piece 1: a batch merges
@@ -117,12 +120,16 @@ describe("which batched projects get batches of the person's own", () => {
 // state "and don't mislead users into thinking they have to answer the hold": each hold says
 // who has its next step, and only the captain's and no one's ask anything of the captain.
 describe("who has a held batch's next step", () => {
-  const working = { status: "active", waitingCardId: null };
+  const working = { status: "active", activity: "running", waiting: false, waitingCardId: null };
   const facts = (over: Partial<BatchHoldFacts>): BatchHoldFacts => ({
     reason: "checks",
+    checks: ["Integration tests (Linux; group 2/2)"],
     repair: { own: false, fixing: false },
     awaitsFix: false,
-    passed: false,
+    passed: null,
+    checksRun: false,
+    fixJoins: false,
+    reviewing: false,
     task: working,
     ...over,
   });
@@ -132,7 +139,9 @@ describe("who has a held batch's next step", () => {
     expect(batchHoldState(facts({ repair: { own: true, fixing: false } }))).toBe("own");
     expect(batchHoldState(facts({ repair: { own: false, fixing: true } }))).toBe("fixing");
     expect(batchHoldState(facts({ awaitsFix: true }))).toBe("sent-back");
-    expect(batchHoldState(facts({ passed: true }))).toBe("passed");
+    expect(batchHoldState(facts({ passed: ["Integration tests (Linux; group 2/2)"] }))).toBe(
+      "passed",
+    );
     expect(
       batchHoldState(
         facts({ task: { ...working, waitingCardId: "c-1", waitingCardMerges: true } }),
@@ -144,13 +153,40 @@ describe("who has a held batch's next step", () => {
     expect(batchHoldState(facts({ repair: null }))).toBe("none");
     // A repair whose task closed while the batch still holds leaves no one on it.
     expect(batchHoldState(facts({ task: { ...working, status: "done" } }))).toBe("none");
-    // Before the board lists the repair's task, the recorded repair still has it.
+    // Before the board is read, the app cannot say the recorded repair stopped.
     expect(batchHoldState(facts({ task: null }))).toBe("repairing");
+  });
+
+  // Intent: INF-9564's approved part 2, from batch #611: a held batch reads as the crew's only
+  // while something moves it, and a rerun declaration that misses a check the hold names now
+  // is no pass; otherwise it reads stalled, which draws as no one.
+  it("reads stalled when an idle repair waits on nothing and nothing else moves the batch", () => {
+    const idle = { status: "active", activity: "idle", waiting: false, waitingCardId: null };
+    expect(batchHoldState(facts({ task: idle }))).toBe("stalled");
+    // The second declaration on batch #611 named only the Mac check while the hold named Linux.
+    expect(
+      batchHoldState(facts({ task: idle, passed: ["Desktop journeys (Mac; group 2/2)"] })),
+    ).toBe("stalled");
+    expect(batchHoldState(facts({ task: { ...idle, waiting: true } }))).toBe("repairing");
+    expect(batchHoldState(facts({ task: idle, checksRun: true }))).toBe("repairing");
+    expect(batchHoldState(facts({ task: idle, fixJoins: true }))).toBe("repairing");
+    // An open review, or repair assessment, of the repair moves it: the repair waits on it.
+    expect(batchHoldState(facts({ task: idle, reviewing: true }))).toBe("repairing");
+    expect(batchHoldState(facts({ task: { ...idle, activity: "interrupted" } }))).toBe("stalled");
+    expect(crewHolds("stalled")).toBe(false);
+  });
+
+  it("counts only waits that end by themselves as the repair waiting", () => {
+    expect(waitsByItself([{ kind: "run" }])).toBe(true);
+    expect(waitsByItself([{ kind: "checks" }])).toBe(true);
+    expect(waitsByItself([{ kind: "job" }])).toBe(true);
+    expect(waitsByItself([{ kind: "decision" }, { kind: "backlog" }])).toBe(false);
+    expect(waitsByItself(undefined)).toBe(false);
   });
 
   it("asks nothing of the captain only while the crew has it", () => {
     const crew = ["repairing", "own", "fixing", "sent-back", "passed"] as const;
-    const others = ["approve", "card", "setting", "rule", "none"] as const;
+    const others = ["approve", "card", "setting", "rule", "none", "stalled"] as const;
     for (const state of crew) expect(crewHolds(state)).toBe(true);
     for (const state of others) expect(crewHolds(state)).toBe(false);
   });
@@ -176,6 +212,8 @@ describe("who has a held batch's next step", () => {
       repair: null,
       awaitsFix: false,
       passed: true,
+      passedChecks: ["CI / unit"],
+      fixJoins: false,
       checkingFix: null,
     };
     expect(holdSentence(open, "passed")).toContain("other 5 checks finish");
@@ -184,22 +222,194 @@ describe("who has a held batch's next step", () => {
     );
   });
 
-  it("is the same rule in the Batches panel, which keeps its own copy", () => {
-    const tasks: BatchHoldFacts["task"][] = [
+  // Formal verification, bounded check (INF-9564's approved part 2), over every combination of
+  // the facts the rule reads, in both copies of the rule. The two rules, as the plan words them:
+  // 1. A held batch reads as the crew's only while its repair is working or waiting, a check
+  //    still runs, or a declared fix is still to join - or a rerun declaration names every
+  //    check the hold names now.
+  // 2. A held batch reads as passed on a rerun only when the declaration names every check
+  //    the hold names now.
+  it("holds both rules in every case, the same in the Batches panel's copy", () => {
+    const names = ["linux", "mac"];
+    const subsets: string[][] = [[], ["linux"], ["mac"], ["linux", "mac"]];
+    const tasks: BatchHoldFacts["task"][] = [null];
+    for (const status of ["open", "active", "done", "dropped"])
+      for (const activity of [null, "starting", "running", "idle", "interrupted"])
+        for (const waiting of [false, true])
+          for (const waitingCardId of [null, "c-1"])
+            for (const merges of [false, true])
+              tasks.push({
+                status,
+                activity,
+                waiting,
+                waitingCardId,
+                ...(merges ? { waitingCardMerges: true } : {}),
+              });
+    const repairs = [
       null,
-      working,
-      { status: "done", waitingCardId: null },
-      { ...working, waitingCardId: "c-1" },
-      { ...working, waitingCardId: "c-1", waitingCardMerges: true },
+      { own: false, fixing: false },
+      { own: true, fixing: false },
+      { own: false, fixing: true },
+      { own: true, fixing: true },
     ];
+    let cases = 0;
     for (const reason of ["checks", "merge-way", "rules"] as const)
-      for (const repair of [null, { own: false, fixing: false }, { own: true, fixing: true }])
-        for (const awaitsFix of [false, true])
-          for (const passed of [false, true])
-            for (const task of tasks) {
-              const each = { reason, repair, awaitsFix, passed, task };
-              expect(holdState(each)).toBe(batchHoldState(each));
-            }
+      for (const checks of subsets)
+        for (const passed of [null, ...subsets])
+          for (const repair of repairs)
+            for (const awaitsFix of [false, true])
+              for (const checksRun of [false, true])
+                for (const fixJoins of [false, true])
+                  for (const reviewing of [false, true])
+                    for (const task of tasks) {
+                      const each: BatchHoldFacts = {
+                        reason,
+                        checks,
+                        repair,
+                        awaitsFix,
+                        passed,
+                        checksRun,
+                        fixJoins,
+                        reviewing,
+                        task,
+                      };
+                      const state = batchHoldState(each);
+                      cases++;
+                      const covered =
+                        passed !== null &&
+                        names.every((name) => !checks.includes(name) || passed.includes(name));
+                      const open =
+                        repair !== null && task?.status !== "done" && task?.status !== "dropped";
+                      const asks = task?.waitingCardId != null;
+                      const works =
+                        task === null ||
+                        task.waiting ||
+                        (task.status === "active" &&
+                          (task.activity === "running" || task.activity === "starting"));
+                      const moving = works || checksRun || fixJoins || reviewing;
+                      const held = reason === "checks";
+                      // Rule 1.
+                      expect(crewHolds(state), JSON.stringify(each)).toBe(
+                        held && (covered || (open && !asks && moving)),
+                      );
+                      // Rule 2.
+                      expect(state === "passed", JSON.stringify(each)).toBe(held && covered);
+                      // What is left of a recorded repair with nothing moving the batch reads stalled.
+                      expect(state === "stalled", JSON.stringify(each)).toBe(
+                        held && !covered && open && !asks && !moving,
+                      );
+                      expect(holdState(each), JSON.stringify(each)).toBe(state);
+                    }
+    expect(cases).toBe(3 * 4 * 5 * 5 * 2 * 2 * 2 * 2 * 161);
+  });
+
+  // Intent: INF-9564's approved part 2: the app never reads a repair as stopped before it has
+  // read the board and the checks, and both surfaces read the same facts of `batches.list`.
+  it("reads the rule's facts from batches.list and the board the same way in both copies", () => {
+    const listed = {
+      repair: { taskId: "t-repair", key: "INF-611", title: "Repair", own: false, fixing: false },
+      awaitsFix: false,
+      passed: false,
+      checks: { head: "a".repeat(40), at: 0, passed: 70, failed: 1, running: 0, failedNames: [] },
+      checkingFix: null,
+    };
+    const hold = { reason: "checks" as const, checks: ["linux"] };
+    const row = (over: Partial<PanelTaskRow>): PanelTaskRow =>
+      ({
+        id: "t-repair",
+        key: "INF-611",
+        title: "Repair",
+        status: "active",
+        activity: "idle",
+        waitingCardId: null,
+        ...over,
+      }) as PanelTaskRow;
+    const underReview = { taskId: "t-review", key: "INF-700", title: "Review the repair" };
+    const opens = [
+      listed,
+      { ...listed, checks: null },
+      { ...listed, checks: { ...listed.checks, running: 2 } },
+      { ...listed, passed: true },
+      { ...listed, passed: true, passedChecks: ["mac"] },
+      { ...listed, fixJoins: true },
+      // The declared fix's early run passed: it no longer moves the batch.
+      { ...listed, checkingFix: { taskId: "t-fix", key: "INF-612", title: "Fix" } },
+      { ...listed, repair: { ...listed.repair, review: null } },
+      { ...listed, repair: { ...listed.repair, review: underReview } },
+      { ...listed, repair: null },
+    ];
+    const boards: (PanelTaskRow[] | null)[] = [null, []];
+    for (const kind of [
+      "dependency",
+      "checks",
+      "run",
+      "job",
+      "allowance",
+      "start",
+      "decision",
+      "backlog",
+    ])
+      boards.push([row({ waits: [{ kind }] as PanelTaskRow["waits"] })]);
+    for (const status of ["active", "open", "done"] as const)
+      for (const activity of [null, "running", "idle"] as const)
+        for (const waitingCardId of [null, "c-1"])
+          boards.push([row({ status, activity, waitingCardId, waitingCardMerges: true })]);
+    // The repair idle beside its review in every state the board can show it.
+    for (const status of ["active", "open", "done"] as const)
+      for (const activity of [null, "starting", "running", "idle", "interrupted"] as const)
+        for (const waitingCardId of [null, "c-review"])
+          boards.push([row({}), row({ id: "t-review", status, activity, waitingCardId })]);
+    // The idle review beside it waiting on each kind of wait.
+    for (const kind of [
+      "dependency",
+      "checks",
+      "run",
+      "job",
+      "allowance",
+      "start",
+      "decision",
+      "backlog",
+    ])
+      boards.push([row({}), row({ id: "t-review", waits: [{ kind }] as PanelTaskRow["waits"] })]);
+    for (const open of opens)
+      for (const rows of boards) {
+        const shared = batchHoldFactsOf(open, hold, rows);
+        const panel = holdFactsOf(
+          { ...open, hold: { ...hold, at: 0, detail: null } } as unknown as Parameters<
+            typeof holdFactsOf
+          >[0],
+          { ...hold, at: 0, detail: null },
+          rows,
+        );
+        expect(panel, JSON.stringify({ open, rows })).toEqual(shared);
+      }
+    // Checks not read yet are unknown, never none running; a reading with none running is none.
+    expect(batchHoldFactsOf({ ...listed, checks: null }, hold, []).checksRun).toBe(true);
+    expect(batchHoldFactsOf(listed, hold, []).checksRun).toBe(false);
+    // A declaration from an older home names no checks: it answers the hold's.
+    expect(batchHoldFactsOf({ ...listed, passed: true }, hold, []).passed).toEqual(["linux"]);
+    // Before the board is read the repair's task is unknown; once read, an unlisted one closed.
+    expect(batchHoldFactsOf(listed, hold, null).task).toBeNull();
+    expect(batchHoldFactsOf(listed, hold, []).task?.status).toBe("done");
+    // The repair's review moves it only while at work or with a card up; an idle review kept
+    // for proof, or one the board no longer lists, moves nothing.
+    const reviewed = { ...listed, repair: { ...listed.repair, review: underReview } };
+    const beside = (over: Partial<PanelTaskRow>) =>
+      batchHoldFactsOf(reviewed, hold, [row({}), row({ id: "t-review", ...over })]).reviewing;
+    expect(beside({ activity: "running" })).toBe(true);
+    expect(beside({ activity: "starting" })).toBe(true);
+    expect(beside({ activity: "idle", waitingCardId: "c-review" })).toBe(true);
+    expect(beside({ activity: "idle" })).toBe(false);
+    // A review waiting on something that ends by itself, such as its model's allowance reset,
+    // is waiting, not stopped; one waiting on the captain's decision or Start is not.
+    expect(
+      beside({ waits: [{ id: "w", kind: "allowance", label: "reset" }] as PanelTaskRow["waits"] }),
+    ).toBe(true);
+    expect(
+      beside({ waits: [{ id: "w", kind: "decision", label: "answer" }] as PanelTaskRow["waits"] }),
+    ).toBe(false);
+    expect(beside({ status: "open", activity: null })).toBe(false);
+    expect(batchHoldFactsOf(reviewed, hold, [row({})]).reviewing).toBe(false);
   });
 
   it("finds the repair: the recorded task, or a held batch of one's own change", () => {
@@ -388,6 +598,7 @@ describe("the controls the Batches panel offers", () => {
     repair: null,
     awaitsFix: false,
     passed: false,
+    fixJoins: false,
     checkingFix: null,
     ...over,
   });

@@ -1,9 +1,11 @@
 import type { AccountView } from "@shared/accounts";
 import type { AllowanceReaderCheck } from "@shared/allowanceReader";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
+import type { AccountBudget } from "@shared/budget";
+import { takesBudget } from "@shared/budgetProviders";
 import { isCustomApiProvider } from "@shared/customApi";
 import * as m from "@shared/i18n/messages.generated";
-import { catalogEntry, type ProviderView } from "@shared/providers";
+import { catalogEntry, isOneActiveProvider, type ProviderView } from "@shared/providers";
 import { allowanceProviderOf, type QuotaProviderView } from "@shared/quota";
 import type { SignInPlace } from "@shared/signIns";
 import { REMOTE_SIGN_IN_UPDATE_NOTE } from "@shared/signIns";
@@ -36,6 +38,8 @@ import {
 } from "./accountArrival";
 import { offersKeepGoing } from "./accountRows";
 import type { ModelCheckLine } from "./modelChecks";
+import { OneActiveConfirm } from "./OneActiveStop";
+import { oneActiveSeats, railUnder } from "./oneActiveGroup";
 import { SettingError } from "./settingRows";
 
 /**
@@ -68,6 +72,12 @@ export type AccountActions = {
   checkReader: (command: string) => Promise<AllowanceReaderCheck>;
   /** Saves or, with null, removes the account's allowance reader on its computer. */
   saveReader: (account: AccountView, command: string | null) => Promise<unknown>;
+  /**
+   * Saves or, with null, removes a pay-per-use account's spending budget
+   * (docs/quota.md, "A spending budget"): the first mate's computer's own
+   * accounts only, so absent on a computer that runs work.
+   */
+  saveBudget?: (account: AccountView, budget: AccountBudget | null) => Promise<unknown>;
   /** The Use GitHub Enterprise row of a new Copilot account's code step, where it offers one. */
   enterprise?: (flow: SignInView) => EnterpriseChoice | undefined;
 };
@@ -152,6 +162,9 @@ export function AccountGroup({
   const [renaming, setRenaming] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<{ accountId: string; error: string } | null>(null);
   const [choice, setChoice] = useState<ProviderView | null>(null);
+  // The account a one-at-a-time provider's switch confirm asks about, by id.
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
+  const groupRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (inviteRename) setRenaming(inviteRename);
   }, [inviteRename]);
@@ -160,6 +173,38 @@ export function AccountGroup({
     accounts.filter((account) => !isCustomApiProvider(account.providerId)),
     providers,
   );
+  const seats = oneActiveSeats(listed);
+  // The confirm goes once its account is in use, paused or gone, by any hand.
+  const switching = listed.find(
+    (account) => account.id === switchTo && account.enabled && !account.pinned,
+  );
+  // Gone means answered: unpausing the account later must not bring the question back.
+  useEffect(() => {
+    if (switchTo !== null && !switching) setSwitchTo(null);
+  }, [switchTo, switching]);
+  const inUse = (providerId: string) =>
+    listed.find(
+      (account) => account.providerId === providerId && account.pinned && account.enabled,
+    );
+  const lastOf = (account: AccountView) =>
+    listed.findLast((other) => other.providerId === account.providerId)?.id === account.id;
+  // The account just made active, whose lit stop takes focus once the list shows it in use.
+  const litNext = useRef<string | null>(null);
+  useEffect(() => {
+    const id = litNext.current;
+    if (!id || !accounts.some((account) => account.id === id && account.pinned)) return;
+    litNext.current = null;
+    groupRef.current
+      ?.querySelector<HTMLElement>(`[data-one-active-stop="${CSS.escape(id)}"][data-lit]`)
+      ?.focus();
+  }, [accounts]);
+  const focusIn = (accountId: string, selector: string): boolean => {
+    const target = groupRef.current?.querySelector<HTMLElement>(
+      `[data-account-row="${CSS.escape(accountId)}"] ${selector}`,
+    );
+    target?.focus();
+    return Boolean(target);
+  };
   const isListed = (accountId: string | undefined) =>
     listed.some((account) => account.id === accountId);
   const refused = (accountId: string, caught: unknown) =>
@@ -244,6 +289,7 @@ export function AccountGroup({
 
   return (
     <div
+      ref={groupRef}
       data-subscriptions-list=""
       data-account-group={group}
       style={{
@@ -259,7 +305,12 @@ export function AccountGroup({
         const useOn = actions.offerUseOn(account);
         const question = place ? `${account.id}@${group}` : account.id;
         return (
-          <div key={account.id} ref={arrived ? landing.ref : undefined}>
+          <div
+            key={account.id}
+            ref={arrived ? landing.ref : undefined}
+            className="fm-subs-account"
+            data-account-block={account.id}
+          >
             <AccountRow
               account={account}
               providerName={providerName(account.providerId)}
@@ -276,7 +327,15 @@ export function AccountGroup({
               onStartRename={() => setRenaming(account.id)}
               onRename={(label) => rename(account, label)}
               onCancelRename={() => setRenaming(null)}
-              onTogglePin={() => void edit(account, () => actions.pin(account))}
+              onTogglePin={
+                isOneActiveProvider(account.providerId)
+                  ? () => setSwitchTo(account.id)
+                  : () => void edit(account, () => actions.pin(account))
+              }
+              {...(seats.get(account.id) ? { seat: seats.get(account.id) } : {})}
+              {...(seats.get(account.id) && account.enabled && !account.pinned && !off.settings
+                ? { onArmSwitch: () => setSwitchTo(account.id) }
+                : {})}
               {...(offersKeepGoing(account)
                 ? { onKeepGoing: () => void edit(account, () => actions.keepGoing(account)) }
                 : {})}
@@ -291,7 +350,7 @@ export function AccountGroup({
               }
               onDisconnect={() => void edit(account, () => actions.remove(account))}
               onSignIn={() => signIn(account)}
-              {...(account.providerId === ANTIGRAVITY_PROVIDER_ID && !place
+              {...(account.providerId === ANTIGRAVITY_PROVIDER_ID
                 ? { onSignInAnother: () => signIn(account, { another: true }) }
                 : {})}
               {...(more.onRetry ? { onRetry: more.onRetry } : {})}
@@ -316,12 +375,59 @@ export function AccountGroup({
                     },
                   }
                 : {})}
+              {...(actions.saveBudget &&
+              !place &&
+              takesBudget(account.providerId) &&
+              !isCustomApiProvider(account.providerId)
+                ? {
+                    budget: (budget: AccountBudget | null) =>
+                      actions.saveBudget?.(account, budget) ?? Promise.resolve(),
+                  }
+                : {})}
               off={off}
               {...(place ? { place: place.who } : {})}
             />
-            {refusalUnder(account.id)}
+            {refusal?.accountId === account.id ||
+            flows.some((flow) => flow.accountId === account.id) ? (
+              <div
+                className="fm-subs-panel"
+                data-one-active-line={railUnder(seats.get(account.id))}
+              >
+                {refusalUnder(account.id)}
+                {flows.filter((flow) => flow.accountId === account.id).map(step)}
+              </div>
+            ) : null}
             {arrived ? landing.line : null}
-            {flows.filter((flow) => flow.accountId === account.id).map(step)}
+            {switching && switching.providerId === account.providerId && lastOf(account) ? (
+              <OneActiveConfirm
+                // A question about another account is a new one, so focus moves to its Make.
+                key={switching.id}
+                provider={providerName(account.providerId)}
+                to={switching.label}
+                {...(inUse(account.providerId) ? { from: inUse(account.providerId)?.label } : {})}
+                onMake={() => {
+                  const to = switching;
+                  setSwitchTo(null);
+                  litNext.current = to.id;
+                  void edit(to, () =>
+                    actions.pin(to).catch((caught: unknown) => {
+                      // A refused switch lights nothing, now or on a later pin by any hand.
+                      if (litNext.current === to.id) litNext.current = null;
+                      throw caught;
+                    }),
+                  );
+                }}
+                onCancel={() => {
+                  const to = switching.id;
+                  setSwitchTo(null);
+                  // Focus goes to the row's stop, else its menu where it has no stop.
+                  requestAnimationFrame(() => {
+                    if (!focusIn(to, "button[data-one-active-stop]"))
+                      focusIn(to, ".fm-subs-menu button");
+                  });
+                }}
+              />
+            ) : null}
           </div>
         );
       })}

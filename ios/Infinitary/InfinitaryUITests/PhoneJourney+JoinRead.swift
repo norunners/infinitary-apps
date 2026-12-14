@@ -439,8 +439,8 @@ extension PhoneJourney {
     }
 
     /// The captain's Split at the fold switch by keys, on a simulator told at launch that it has seen a fold, as an open
-    /// iPhone Duo would: Theme holds focus as Appearance opens, the down arrow passes Language to the switch, Space and
-    /// Return each flip it, and the choice it was left at survives a relaunch. Leaves Appearance open with the switch off.
+    /// iPhone Duo would: Theme holds focus as Appearance opens, the down arrow passes Language and Swipe to decide to the
+    /// switch, Space and Return each flip it, and the choice it was left at survives a relaunch. Leaves Appearance open with the switch off.
     /// Data: the join part's test home. Resources: this part's own simulator; no account or signing.
     func phoneFoldSplit() async throws {
         app.launchEnvironment["INFINITARY_FOLD_SEEN"] = "1"
@@ -451,13 +451,18 @@ extension PhoneJourney {
         let split = app.switches["phone-fold-split"]
         XCTAssertTrue(split.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(split.value as? String, "1", "Split at the fold starts on")
+        let swipe = app.switches["phone-swipe-to-decide"]
+        XCTAssertTrue(swipe.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(swipe.value as? String, "0", "Swipe to decide starts off")
         waitForSteadyTarget(phoneThemeTiles)
         // As phoneTheme's arrow, each unmodified key is one actual input with visible-result proof, no wait or retry.
         app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
         app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
         app.typeKey(" ", modifierFlags: [])
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == '0'"), object: split, timeout: 10), .completed,
-                       "Down past Language reaches the switch and Space turns it off: \(app.debugDescription)")
+                       "Down past Language and Swipe to decide reaches the switch and Space turns it off: \(app.debugDescription)")
+        XCTAssertEqual(swipe.value as? String, "0", "Swipe to decide stays off when stepping past it to Split at the fold")
         // As PhoneKeys owns, Xcode emits the physical Return for LF, not CR.
         app.typeKey("\n", modifierFlags: [])
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == '1'"), object: split, timeout: 10), .completed,

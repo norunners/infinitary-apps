@@ -25,7 +25,7 @@ import { TaskService } from "../tasks/taskService";
 import { recordUnpushed } from "./checkedOutHead";
 import { CheckWatcher } from "./checkWatch";
 import type { CrewCore } from "./crewCore";
-import { SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
+import { inTaskWords, SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
 import { JOB_BOUND_MS } from "./idleLadder";
 import { retireLeftoverBranches } from "./leftoverBranches";
 import { MainCheckWatcher } from "./mainCheckWake";
@@ -87,7 +87,7 @@ export class CrewWatch {
   /** Serializes inbox sweeps: a resume-heavy pass must not overlap itself. */
   private sweepingInbox = false;
   private readonly checkWatch: CheckWatcher | undefined;
-  /** Wakes baseline waits when the default branch's own run of that check passes. */
+  /** Wakes baseline waits when that check's own run on the branch work goes into passes. */
   private readonly mainCheckWake: MainCheckWatcher | undefined;
   private readonly runWatch: RunWatcher | undefined;
 
@@ -434,6 +434,8 @@ export class CrewWatch {
       if (!record || TaskService.isClosed(record)) continue;
       // A started task in the backlog does not carry on (INF-2062).
       if (record.backlogSince != null) continue;
+      // Nor does one held after the app stopped under its turn twice.
+      if (this.core.options.inbox.stuck(recipient)?.crashes !== undefined) continue;
       const cut = this.core.options.inbox
         .allFor(recipient)
         .some((row) => row.cuts > 0 || row.facts?.kind === "turn-resumed");
@@ -477,7 +479,12 @@ export class CrewWatch {
     }
   }
 
-  async sweepTaskLane(taskId: string, now: number): Promise<void> {
+  /** Its lane's rows are served in the words its conversation names the app's tools in. */
+  sweepTaskLane(taskId: string, now: number): Promise<void> {
+    return inTaskWords(this.core.tasks.get(taskId), () => this.sweepLaneInWords(taskId, now));
+  }
+
+  private async sweepLaneInWords(taskId: string, now: number): Promise<void> {
     if (this.core.options.inbox.isServiceRecipient(taskId)) return;
     const spent = this.core.options.inbox.spent(taskId, INBOX_ATTEMPT_MAX);
     if (spent.length > 0) this.escalateTaskGuidance(taskId, spent);
@@ -517,14 +524,19 @@ export class CrewWatch {
       // A followup-queue backend's rows, and a review's, wait for the turn
       // to end (docs/delivery-rigor.md).
       if (!this.takesSteersMidTurn(task)) return;
-      const pictures = this.core.facts.rowPictures(taskId, due);
+      // Words the conversation already holds from a turn its provider failed
+      // wait for the next turn, which says so in their place (`HeldWords`).
+      const held = this.core.turns.held.of(taskId, task.session.sessionId);
+      const steered = due.filter((row) => !held.has(row.id));
+      if (steered.length === 0) return;
+      const pictures = this.core.facts.rowPictures(taskId, steered);
       if (pictures.blocked) return;
-      const ids = this.core.turns.deliverRows(taskId, due);
+      const ids = this.core.turns.deliverRows(taskId, steered);
       try {
         await this.core.steer.steerIntoTurn(
           task,
           task.session,
-          laneTurnText(due),
+          laneTurnText(steered),
           ids,
           pictures.images,
         );

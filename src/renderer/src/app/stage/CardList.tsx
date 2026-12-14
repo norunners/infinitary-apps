@@ -4,12 +4,14 @@ import { formatDate, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { useCardTask } from "../../cards/cardTask";
+import { HEAD_PROJECTS_SHOWN } from "../../cards/TaskKey";
 import { taskKeyIndex } from "../../cards/taskLinks";
 import { cardKindChip } from "../../design/cards/ResponseCard";
 import { Badge, type BadgeTone } from "../../design/core/Badge";
 import { IconButton } from "../../design/core/IconButton";
 import { useRestLabel } from "../../design/core/restLabel";
 import { StatusDot } from "../../design/core/StatusDot";
+import { TaskKeyText } from "../../design/panel/TaskKey";
 import type { CommandKeys } from "../keyHints";
 import { isHeldEntry, pagedIndex, type StackEntry } from "../stack";
 import "./cardList.css";
@@ -68,7 +70,6 @@ function heldHeading(entry: StackEntry): { key: string; title: string; task: str
   if (entry.recordTaskId) return of(m.uiCardTaskRecord(), entry.recordTaskId);
   if (entry.browserTaskId) return of(m.cardBrowserWord(), entry.browserTaskId);
   if (entry.crewmateTaskId) return of(m.taskTabCrewmate(), entry.crewmateTaskId);
-  if (entry.conversation) return of(m.shellConversationHeading(), undefined);
   if (entry.panelCard) return of(entry.panelCard.title, undefined);
   return of(entry.title || m.cardPastMeta(), undefined);
 }
@@ -199,7 +200,13 @@ export function CardList({
       aria-hidden={resting ? undefined : true}
       // The stage's depth wrapper moves the list (`CardLayer`); this only
       // keeps the keyboard and readers off it while an entry is open.
-      style={{ width, maxWidth: "100%" }}
+      style={
+        {
+          width,
+          maxWidth: "100%",
+          "--card-list-key": listKeyWidth([...entries, ...aside]),
+        } as React.CSSProperties
+      }
     >
       <div
         style={{
@@ -299,19 +306,87 @@ export function CardList({
 type RowFacts = {
   chip: { label: string; tone: BadgeTone };
   key: string;
+  /** A first mate card's projects' keys, read before its key (#311). */
+  projects?: readonly string[];
   title: string;
   task: string;
 };
 
-/** What a card's row says: its kind, its task's key or the first mate, its title and its task's. */
+/**
+ * What a card's row says: its kind, its task's key or the first mate after
+ * the projects it is about, its title and its task's.
+ */
 function useCardRow(card: Card): RowFacts {
   const task = useCardTask(card);
+  const firstmate = firstmateOwnCard(card);
   return {
     chip: cardKindChip(card.ended ? "ended" : cardPresentation(card)),
-    key: firstmateOwnCard(card) ? m.crewmateFirstmate() : (task?.key ?? ""),
+    key: firstmate ? m.crewmateFirstmate() : (task?.key ?? ""),
+    ...(firstmate && card.projects
+      ? { projects: card.projects.map((project) => project.key) }
+      : {}),
     title: card.title,
     task: task?.title ?? "",
   };
+}
+
+/**
+ * A row's key as text (a row is one control): a task's key in its split
+ * look, or a first mate card's projects in the project part's look, as its
+ * head reads them (`CardProjectParts`), then First mate.
+ */
+function RowKey({ facts }: { facts: Pick<RowFacts, "key" | "projects"> }) {
+  if (!facts.projects) return <TaskKeyText>{facts.key}</TaskKeyText>;
+  const shown = facts.projects.slice(0, HEAD_PROJECTS_SHOWN);
+  const strong = { color: "var(--fg-1)", fontWeight: 500 } as const;
+  return (
+    <span data-card-list-projects="">
+      {shown.map((key, index) => (
+        <span key={key}>
+          {index > 0 && " · "}
+          <span data-project-key-part={key} style={strong}>
+            {key}
+          </span>
+        </span>
+      ))}
+      {projectsLead(facts.projects).slice(projectsLead(shown).length)}
+      {` · ${facts.key}`}
+    </span>
+  );
+}
+
+/** The key column's width when every key is a task's: `INF-9854` and First mate fit it. */
+const KEY_WIDTH = 72;
+
+/** The words a first mate card's row puts before First mate, as its head does (#311). */
+function projectsLead(projects: readonly string[]): string {
+  const shown = projects.slice(0, HEAD_PROJECTS_SHOWN);
+  const more = projects.length - shown.length;
+  return [...shown, ...(more > 0 ? [m.cardHeadMoreProjects({ count: String(more) })] : [])].join(
+    " · ",
+  );
+}
+
+/**
+ * The key column's width for these cards: wide enough for the longest first
+ * mate row's projects and First mate, so First mate is never cut off, and
+ * shared by every row, so their titles still line up. The width lands in the
+ * row's grid, so `ch` is measured in the row's UI font, wider than the key's
+ * small mono: that extra room is what keeps a wide CJK word for First mate whole.
+ */
+export function listKeyWidth(cards: readonly { projects?: Card["projects"] }[]): string {
+  const longest = Math.max(
+    0,
+    ...cards.flatMap((card) =>
+      card.projects
+        ? [
+            `${projectsLead(card.projects.map((project) => project.key))} · ${m.crewmateFirstmate()}`
+              .length,
+          ]
+        : [],
+    ),
+  );
+  return longest === 0 ? `${KEY_WIDTH}px` : `max(${KEY_WIDTH}px, ${longest}ch)`;
 }
 
 /** The kind chip's column fits the widest chip, so every row's key and title line up. */
@@ -319,7 +394,7 @@ const CHIP_WIDTH = 104;
 
 const rowGrid: React.CSSProperties = {
   display: "grid",
-  gridTemplateColumns: `6px ${CHIP_WIDTH}px 72px minmax(0, 1fr) ${QUICK_WIDTH}px`,
+  gridTemplateColumns: `6px ${CHIP_WIDTH}px var(--card-list-key, ${KEY_WIDTH}px) minmax(0, 1fr) ${QUICK_WIDTH}px`,
   alignItems: "center",
   columnGap: "var(--space-3)",
   height: ROW_HEIGHT,
@@ -471,6 +546,7 @@ function ListRow({
         )}
       </span>
       <span
+        data-list-row-key=""
         style={{
           ...ellipsis,
           fontFamily: "var(--font-mono)",
@@ -478,7 +554,7 @@ function ListRow({
           color: "var(--fg-3)",
         }}
       >
-        {facts.key}
+        <RowKey facts={facts} />
       </span>
       <span style={{ ...ellipsis, fontSize: "var(--text-sm)" }}>
         <span
@@ -596,6 +672,7 @@ function AsideRow({
         </Badge>
       </span>
       <span
+        data-list-row-key=""
         style={{
           ...ellipsis,
           fontFamily: "var(--font-mono)",
@@ -603,7 +680,7 @@ function AsideRow({
           color: "var(--fg-3)",
         }}
       >
-        {row.key}
+        <RowKey facts={row} />
       </span>
       <span style={{ ...ellipsis, fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>
         {row.title}

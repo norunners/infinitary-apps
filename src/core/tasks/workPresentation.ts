@@ -26,6 +26,7 @@ export class WorkPresentation {
   private holds = 0;
   private disposed = false;
   private announced: FmEvent | undefined;
+  private countsOwed = false;
   private readonly triggers = new Set<string>();
   private readonly detach: () => void;
 
@@ -110,6 +111,17 @@ export class WorkPresentation {
     };
   }
 
+  /**
+   * A crew change in this home: ask for a pass that announces the crew counts
+   * even when no row's posture moved. An open row and an active row with
+   * nothing running read the same posture, so a status change alone moves
+   * no row, yet it changes the counts.
+   */
+  crewChanged(): void {
+    this.countsOwed = true;
+    this.schedule("crew-counts");
+  }
+
   /** Every event the seam carries: another owner's crew counts ask for a pass. */
   heard(event: FmEvent): void {
     if (event.type === "crew_counts" && event !== this.announced) this.schedule("crew-counts");
@@ -121,11 +133,15 @@ export class WorkPresentation {
   }
 
   private run(): void {
+    // Taken before the readings: a crew change made while the pass runs owes
+    // the next pass its counts.
+    const owed = this.countsOwed;
+    this.countsOwed = false;
     const tally = crewTally();
     const moved = this.options.protocol.refreshPresentation((record, posture) =>
       tally.see(record, () => posture),
     );
-    if (!moved) return;
+    if (!moved && !owed) return;
     const counts: FmEvent = { type: "crew_counts", ...tally.counts(this.options.tasks) };
     this.announced = counts;
     try {

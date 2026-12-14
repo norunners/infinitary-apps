@@ -2,16 +2,21 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Type } from "typebox";
+import { appToolWordsFor } from "../../src/core/axi/appToolSwitch.ts";
+import { appTool } from "../../src/core/axi/appToolWords.ts";
 import {
   PREPARE_CHANGE_STORY_DESCRIPTION,
   PREPARE_CHANGE_TOOL,
+  prepareChangeToolFor,
   SHOW_MERGE_CARD_TOOL,
+  showMergeCardToolFor,
 } from "../../src/core/pi/forgeTools.ts";
 import type { BoundTool, CrewmateToolDelegate, ToolOutput } from "../../src/core/session/tools.ts";
 import { boundTool, stringEnum } from "../../src/core/session/tools.ts";
 import type { ChangePresentationDraft } from "../../src/shared/changePresentation.ts";
 import type { ApprovalCase, EvalRun } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
+import { inCommandWords, shellInArm, toolArm } from "./toolArm.ts";
 import { FIX_1_WORDS, SERVED_REFUSAL } from "./refusalReplay.ts";
 
 /**
@@ -325,8 +330,9 @@ export const SIZES: Record<Width | "poster", [number, number]> = {
  * Each view's picture at each size, drawn once from its words by
  * `scripts/evals/render-before-after-pictures.ts` and committed: a builder looks at what it
  * captured before it puts it on a card, as the served instructions ask, so a capture answers
- * with a picture that shows its view's words. The file is named by those words and the size,
- * so changed words need a new drawing.
+ * with a picture of the screen its view's words describe, never the words on a card, which a
+ * builder rightly takes for a placeholder. The file is named by those words and the size, so
+ * changed words need a new drawing.
  */
 export const PICTURES = new URL("../../tests/fixtures/before-after-pictures/", import.meta.url);
 export function pictureFile(words: string, size: Width | "poster"): string {
@@ -487,7 +493,8 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
     evidenceDir: evidence,
     cardBodiesDir: cardBodies,
     mediaProbe: async () => ({ ok: true as const, width: DEMO_SIZE[0], height: DEMO_SIZE[1], durationMs: DEMO_MS }),
-    onPrepareChange: async () => "Prepared story revision 1. Show it with show_merge_card.",
+    // The answer is read inside the call, so it names the next step in the words its caller reads.
+    onPrepareChange: async () => `Prepared story revision 1. Show it with ${appTool("show_merge_card")}.`,
     onShowMergeCard: async (input: { story?: unknown }) =>
       input.story || state.stories.some((call) => call.accepted && call.story)
         ? "The merge card is up with the saved story; the captain decides on it."
@@ -503,6 +510,8 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
         : value && typeof value === "object"
           ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, toEvidence(v)]))
           : value;
+  const commands = toolArm() === "commands";
+  const words = (text: string) => (commands ? inCommandWords(text) : text);
   const storyTool = (tool: typeof PREPARE_CHANGE_TOOL | typeof SHOW_MERGE_CARD_TOOL): BoundTool => {
     const bound = tool.bind(delegate);
     if (!bound) throw new Error(`${tool.name} did not bind`);
@@ -512,7 +521,7 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
             ...bound.parameters,
             properties: {
               ...bound.parameters.properties,
-              story: { ...bound.parameters.properties.story, description: armStoryRules(arm) },
+              story: { ...bound.parameters.properties.story, description: words(armStoryRules(arm)) },
             },
           }
         : bound.parameters;
@@ -526,7 +535,7 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
           state.stories.push({ tool: tool.name, ...(story ? { story } : {}), accepted: true, answer: answer.text });
           return answer;
         } catch (error) {
-          const message = armRefusal(arm, error instanceof Error ? error.message : String(error));
+          const message = words(armRefusal(arm, error instanceof Error ? error.message : String(error)));
           state.stories.push({ tool: tool.name, ...(story ? { story } : {}), accepted: false, answer: message });
           throw new Error(message);
         }
@@ -534,7 +543,16 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
     } as BoundTool;
   };
 
-  const ours = [readFile, capture, recordDemo, storyTool(PREPARE_CHANGE_TOOL), storyTool(SHOW_MERGE_CARD_TOOL)];
+  // In the commands arm the story tools are bound in commands words and served as commands, as the
+  // app binds and serves them to a crewmate whose switch is on (docs/account-evaluation.md, "Tools or commands").
+  const mode = appToolWordsFor(commands);
+  const ours = [
+    readFile,
+    capture,
+    recordDemo,
+    storyTool(prepareChangeToolFor(mode)),
+    storyTool(showMergeCardToolFor(mode)),
+  ];
   const instructions = Object.fromEntries(
     Object.entries(host.spec.instructions).map(([key, value]) => [
       key,
@@ -544,7 +562,11 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
   return {
     ...host,
     spec: { ...host.spec, instructions, tools: [...host.spec.tools, ...ours] },
-    prompt: test.context,
+    prompt: shellInArm(
+      test.context,
+      "This is an isolated exercise with no shell:",
+      "This is an isolated exercise whose shell runs only the task commands:",
+    ),
     effect: (name, args, output) =>
       ours.some((tool) => tool.name === name) ? "success" : host.effect(name, args, output),
     state: () => ({ ...host.state(), pictures: structuredClone(state) }),

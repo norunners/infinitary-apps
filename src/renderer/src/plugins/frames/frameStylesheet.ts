@@ -198,11 +198,14 @@ export const FRAME_BASE_STYLE = `
   ul, ol { padding-left: var(--space-4); }
   li + li { margin-top: var(--space-1); }
   a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-  /* A task key the bridge linked (FI3-594) reads as a link in the words around it;
-     resting on it marks it with a row's hover surface while its summary is open,
-     and so does a rest on the same task elsewhere in the window (data-inf-lit, INF-237). */
-  a[data-inf-task] { cursor: pointer; border-radius: var(--radius-s); white-space: nowrap; }
-  a[data-inf-task]:hover, a[data-inf-task][data-inf-lit] { background: var(--bg-3); }
+  /* A task key the bridge linked (FI3-594) reads as a link in the words around it, in
+     its two parts on one line (#311); resting on a part marks only that part with a
+     row's hover surface while its summary is open, and a rest on the same task
+     elsewhere in the window marks the number part, the task's (data-inf-lit, INF-237). */
+  [data-inf-key], a[data-inf-task] { white-space: nowrap; }
+  a[data-inf-task] { cursor: pointer; border-radius: var(--radius-s); }
+  a[data-inf-task]:hover, a[data-inf-task]:not([data-inf-key-part])[data-inf-lit],
+  [data-inf-key][data-inf-lit] > a[data-inf-key-part="number"] { background: var(--bg-3); }
   /* An address the bridge linked from the words (INF-7045) breaks anywhere,
      so a long one wraps inside the narrowest phone's card instead of widening it. */
   a[data-inf-address] { overflow-wrap: anywhere; }
@@ -290,10 +293,14 @@ export const FRAME_BASE_STYLE = `
   .inf-foot-needs > .inf-check-outside { min-width: 0; margin: -2px 0 0 13px; font-size: var(--text-sm); color: var(--fg-2); max-width: 76ch; overflow-wrap: anywhere; }
   .inf-followups { margin: var(--space-3) 0 0; }
   .inf-followups-k { font-size: var(--text-xs); color: var(--fg-3); letter-spacing: var(--tracking-label); text-transform: uppercase; margin-bottom: 2px; }
-  .inf-followup { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-2); font-size: var(--text-sm); line-height: 1.8; }
-  .inf-followup-key { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--fg-3); }
-  .inf-followup-title { color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .inf-followup-word { color: var(--fg-3); white-space: nowrap; }
+  /* A row stays one line while the title keeps at least 8em beside the word;
+     on a narrower card, such as a phone's, only the word moves to a line of
+     its own under the title, at the row's end, since the longest words run
+     past 300 px in some languages. */
+  .inf-followup { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); font-size: var(--text-sm); line-height: 1.8; }
+  .inf-followup-key { flex: none; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--fg-3); }
+  .inf-followup-title { flex: 1 1 0; min-width: 8em; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inf-followup-word { margin-inline-start: auto; text-align: end; color: var(--fg-3); }
   .inf-followup[data-followup="hold"] .inf-followup-word { color: var(--warn); }
   /* When each part and step of a plan starts, drawn by the host as a chart after the plan's own words (planPartsStrip):
      each row's words beside a track, a bar where it starts, and each wait a dashed line drawn row by row, so the rows

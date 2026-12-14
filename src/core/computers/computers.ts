@@ -13,12 +13,14 @@ import type {
 import type { ComputerReach } from "@shared/devices";
 import type { KnownForgeHost } from "@shared/forge";
 import type {
+  CommitIdentity,
   ForgeBrowserSignIn,
   ForgeCliSignInResult,
   ForgeKeySignIn,
   ForgeKeySignInResult,
   ForgeSignInFlow,
 } from "@shared/forges";
+import type { ManagedPolicy } from "@shared/managedPolicy";
 import type { QuotaSnapshotView } from "@shared/quota";
 import type { NamingRule } from "@shared/runbooks";
 import type { ComputerSignIns, SignInPlace } from "@shared/signIns";
@@ -133,6 +135,11 @@ export type ComputerForgesSide = {
   signInKey: (input: ForgeKeySignIn) => Promise<ForgeKeySignInResult>;
   signInCli: (address: string) => Promise<ForgeCliSignInResult>;
   cancel: () => Promise<void> | void;
+  setCommitIdentity: (
+    host: string,
+    identity: CommitIdentity | null,
+    revision: string,
+  ) => Promise<void> | void;
   signOut: (host: string) => Promise<void> | void;
 };
 
@@ -200,6 +207,12 @@ export type Computer = {
   /** Whether its contract lists a change; the home's own always does. */
   supports: (change: ContractChangeName) => boolean;
   readonly signIns: ComputerSignInsSide;
+  /**
+   * Its administrator's policy (docs/managed-policy.md): the home's own as it
+   * reads it now, another computer's as it last said it, or null while that
+   * computer has said nothing since the home started.
+   */
+  policy: () => ManagedPolicy | null;
   /** Its working copies, retired by one rule on every computer (`./copies.ts`). */
   readonly copies: ComputerCopiesSide;
 };
@@ -230,14 +243,22 @@ export class ComputerPort {
 
 /**
  * The home's copy keeper: the naming runbook's rule, the hosts the person
- * signs in to, the pool's own limits and the dispatch fetch's bound.
+ * signs in to, the pool's own limits, the dispatch fetch's bound and each
+ * project's working branch.
  */
 export function homeCopyKeeper(
   paths: WorkspacePaths,
   namingRule: () => NamingRule | null,
   knownHosts: () => readonly KnownForgeHost[],
+  workingBranch?: (repoDir: string, taskId?: string) => string | null | undefined,
 ): WorkspaceService {
-  return copyKeeper(paths, { namingRule, knownHosts, pool: {}, fetchTimeoutMs: REMOTE_TIMEOUT_MS });
+  return copyKeeper(paths, {
+    namingRule,
+    knownHosts,
+    pool: {},
+    fetchTimeoutMs: REMOTE_TIMEOUT_MS,
+    ...(workingBranch ? { workingBranch } : {}),
+  });
 }
 
 /** The home's own working copies on the port: a running task's by its record, a leftover by its folder. */

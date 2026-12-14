@@ -9,7 +9,7 @@
   "keyboard.search.heading": "指令搜尋",
   "keyboard.search": "在 Mac 上按 <kbd>⌘K</kbd>，或在 Linux 和 Windows 上按 <kbd>Ctrl+K</kbd>，開啟指令搜尋。\n輸入幾個字，用方向鍵選擇指令，然後按 Enter。\n這一頁的每個指令都在那裡，旁邊附上它的按鍵，沒有按鍵的指令也在。\n輸入文字也能按標題、專案、任務編號或作者尋找開啟的卡片。\n選擇**前往卡片**即可列出開啟的卡片，不必篩選。",
   "keyboard.presets.heading": "配置",
-  "keyboard.presets": "Infinitary 內建幾組按鍵，稱為配置：{presets}。\n新安裝的 Infinitary 從 {preset} 開始。\n只有在配置出現之前就用過 Infinitary，才會看到 Legacy。\n在 **設定** 的 **鍵盤** 下選擇配置。",
+  "keyboard.presets": "Infinitary 內建幾組按鍵，稱為配置：{presets}。\n新安裝的 Infinitary 從 {preset} 開始。\n無論使用哪個配置，Infinitary 開啟時游標都在訊息框中，你最先按下的鍵會直接寫入訊息。\n只有在配置出現之前就用過 Infinitary，才會看到 Legacy。\n在 **設定** 的 **鍵盤** 下選擇配置。",
   "keyboard.change.heading": "更改按鍵",
   "keyboard.change": "在 **設定** 的 **鍵盤** 下，每個指令都有 **錄製**、**移除** 和 **重設**。\n按 **錄製**，再按下你想要的按鍵，然後按 Enter 儲存。\n如果另一個指令已經在用這些按鍵，Infinitary 會在任何變更之前告訴你是哪一個。",
   "keyboard.typingMark": "首次使用單字母快速鍵後，當字母鍵會觸發快捷操作時，訊息框會顯示**繼續輸入**以及返回訊息框的按鍵。卡片最大化時，提示改在回覆框顯示。僅當輸入框中有草稿時才會顯示該提示。你可以在設定 → 鍵盤中關閉**輸入框失去焦點時顯示按鍵提示**。",

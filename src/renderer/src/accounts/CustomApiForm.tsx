@@ -1,8 +1,8 @@
+import { type AccountBudget, type BudgetPeriod, budgetCounts, SPEND_PERIODS } from "@shared/budget";
 import {
   CUSTOM_API_MAX_HEADERS,
   type CustomApiAddress,
   type CustomApiConnectInput,
-  type CustomApiReview,
   type CustomApiView,
   type CustomCapabilityProfile,
   type CustomListedModel,
@@ -11,7 +11,6 @@ import {
   customDefaultCacheRetention,
   customExactProfile,
   customNetworkLabel,
-  customUnprofiledRetentions,
 } from "@shared/customApi";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -32,10 +31,18 @@ import type { CustomFileDefinition, CustomHomeConnection } from "@shared/customA
 import { HERE } from "@shared/deviceNames";
 import { formatList, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { BUDGET_PERIOD_WORDS, typedBudgetUsd } from "../settings/BudgetSheet";
 import { FirstmateChoice } from "./CustomApiFirstmate";
+import { CustomCacheField } from "./CustomCacheField";
+import {
+  type CertificateChoice,
+  CustomCertificatesField,
+  noCertificates,
+} from "./CustomCertificatesField";
 import { CustomCheckedOnHome } from "./CustomCheckedOnHome";
 import { CustomListedModels } from "./CustomModelPicker";
 import { CustomModelPrice, type PriceText, priceText, typedCost } from "./CustomModelPrice";
+import { CustomProfileSizes, CustomSizeFields } from "./CustomModelSizes";
 import {
   CustomReaderApproval,
   CustomReaderField,
@@ -44,7 +51,9 @@ import {
 import {
   CustomListedLevels,
   CustomReasoningDetail,
+  CustomReasoningHint,
   CustomReasoningPicker,
+  CustomReasoningRefused,
   canFindCustomReasoning,
 } from "./CustomReasoningStatus";
 import { type CustomApiClient, hereClient } from "./customApiClient";
@@ -112,9 +121,10 @@ type Field =
   | "headers"
   | "certificates"
   | "models"
+  | "budget"
   | "save";
 type Errors = Partial<Record<Field, string>>;
-type RowError = { text: string; at: "id" | "sizes" | "model" | "price" };
+type RowError = { text: string; at: "id" | "sizes" | "model" | "price" | "reasoning" };
 /** An approval holds for the address it was given for, and returns with that address. */
 type Approvals = { http?: string; storage?: string; certificates?: string; exception?: string };
 
@@ -155,7 +165,6 @@ const hostOf = (value: string) => {
     return value;
   }
 };
-const digits = (value: string) => Number(value.replace(/[^0-9]/g, "")) || 0;
 /** Marks where a part drawn in its own type sits in a sentence, so the sentence stays one message. */
 const PART_MARK = "\u0000";
 const aroundPart = (text: string): [string, string] => {
@@ -179,6 +188,8 @@ export function CustomApiForm({
   onSaved,
   client,
   place,
+  openPrice,
+  budget,
 }: {
   original?: CustomApiView;
   /** A command to review in place of the saved allowance reader; nothing saves it until Save and approval. */
@@ -207,6 +218,17 @@ export function CustomApiForm({
    * form's words; `on` is the title's place ("on Mac mini", "as Builder").
    */
   place?: { who: string; on: string };
+  /** A saved model's ID whose Name and price opens, in view and focused, when the form does (a row's Add prices). */
+  openPrice?: string;
+  /**
+   * The connection's spending budget (docs/custom-api.md, "A spending
+   * budget"), offered on the first mate's computer's own saved connections:
+   * saved once the connection is, and asked for no more while a reader is set.
+   */
+  budget?: {
+    current: AccountBudget | undefined;
+    save: (budget: AccountBudget | null) => Promise<unknown>;
+  };
 }) {
   const api = client ?? hereClient;
   const apiRef = useRef(api);
@@ -254,6 +276,10 @@ export function CustomApiForm({
       : (original?.allowanceReader ?? ""),
   );
   useFocusReaderOnArrival(id, Boolean(original?.tokenCommand && readerDraft !== undefined));
+  const [budgetAmount, setBudgetAmount] = useState(
+    budget?.current ? String(budget.current.usd) : "",
+  );
+  const [budgetEvery, setBudgetEvery] = useState<BudgetPeriod>(budget?.current?.period ?? "month");
   const [headers, setHeaders] = useState<FormHeader[]>(
     (defined?.headers ?? original?.headers)?.map((header) => ({
       ...emptyHeader(),
@@ -362,10 +388,8 @@ export function CustomApiForm({
     ...(original?.certificates.length ? { certificates: original.baseUrl } : {}),
     ...(original?.addressException ? { exception: original.baseUrl } : {}),
   });
-  const [pem, setPem] = useState("");
-  const [keepCertificates, setKeepCertificates] = useState(Boolean(original?.certificates.length));
-  const [certificates, setCertificates] = useState<CustomApiReview["certificates"]>(
-    original?.certificates ?? [],
+  const [certs, setCerts] = useState<CertificateChoice>(() =>
+    noCertificates(Boolean(original?.certificates.length), original?.certificates),
   );
   const [certificateAsked, setCertificateAsked] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -424,7 +448,7 @@ export function CustomApiForm({
   const namedHeaders = headers.filter((header) => header.name.trim());
   const sameAddressEdit = Boolean(original) && sameAddress;
   const showCertificates =
-    network === "private" && !http && (certificateAsked || Boolean(pem) || keepCertificates);
+    network === "private" && !http && (certificateAsked || Boolean(certs.pem) || certs.keep);
 
   // Any change to the form makes the last attempt's draft stale.
   const edited = (...fields: Field[]) => {
@@ -435,7 +459,10 @@ export function CustomApiForm({
     // sent with every check, so every line's go.
     if (
       !fields.length ||
-      fields.some((field) => field !== "name" && field !== "models" && field !== "reader")
+      fields.some(
+        (field) =>
+          field !== "name" && field !== "models" && field !== "reader" && field !== "budget",
+      )
     )
       setModels((rows) =>
         rows.some((row) => row.reasonsOnItsOwn || row.state === "ok")
@@ -539,7 +566,7 @@ export function CustomApiForm({
   };
 
   const connectInput = (rows: FormModel[], destination: string): CustomApiConnectInput => {
-    const certificatesKept = keepCertificates && sameAddress;
+    const certificatesKept = certs.keep && sameAddress;
     return {
       // The connection's name when none was typed, kept in the language it was saved in.
       label: label.trim() || m.accountsConnectCustomApi(),
@@ -557,12 +584,12 @@ export function CustomApiForm({
       unencryptedLocalApproved: approved("http") || httpRemembered,
       // The person's exception for this address's DNS answers, bound to the address shown.
       ...(approved("exception") ? { addressException: destination } : {}),
-      ...(pem || certificatesKept
+      ...(certs.pem || certificatesKept
         ? {
             certificates: {
-              pem,
+              pem: certs.pem,
               fingerprints: approved("certificates")
-                ? certificates.map((certificate) => certificate.fingerprint)
+                ? certs.certificates.map((certificate) => certificate.fingerprint)
                 : [],
             },
           }
@@ -784,7 +811,17 @@ export function CustomApiForm({
           rows[model.uiId] = { text: m.accountsCustomApiPriceInvalid(), at: "price" };
         seen.add(modelId);
       }
+      // A reader, when set, wins over a budget, so a budget is asked for only without one.
+      const budgetAsked = budget && !(auth === "command" && reader.trim());
+      const wantedUsd = budgetAmount.trim() ? typedBudgetUsd(budgetAmount) : null;
+      if (budgetAsked && wantedUsd === undefined) found.budget = m.settingsBudgetAmountWrong();
       if (Object.keys(found).length || Object.keys(rows).length) return stop();
+      const wantedBudget: AccountBudget | null =
+        budgetAsked && wantedUsd ? { usd: wantedUsd, period: budgetEvery } : null;
+      const budgetChanged =
+        budgetAsked &&
+        (wantedBudget?.usd !== budget.current?.usd ||
+          wantedBudget?.period !== budget.current?.period);
       setBusy("save");
       setProgress(m.accountsCustomApiReaching());
       try {
@@ -809,6 +846,7 @@ export function CustomApiForm({
           ...answered(read),
           listed: Boolean(result.listed),
           ...(result.view?.mode || network ? { network: result.view?.mode ?? network } : {}),
+          profiles,
         };
         // A server with no model list still saves: its models' checks tell.
         let noListHint: PlacedFailure | undefined;
@@ -830,6 +868,19 @@ export function CustomApiForm({
         if (!view?.draftId) {
           found.save = m.accountsCustomApiPrepareFailed();
           return stop();
+        }
+        // A budget counts only priced replies, so it asks for a price or Free on every model before anything saves.
+        if (wantedBudget && budgetChanged) {
+          const counts = budgetCounts(view.models);
+          if (counts === "unpriced")
+            found.budget = m.settingsBudgetNeedsPrices({
+              models: view.models
+                .filter((model) => model.unpriced)
+                .map((model) => model.name ?? model.id)
+                .join(", "),
+            });
+          else if (counts === "free") found.budget = m.settingsBudgetAllFree();
+          if (found.budget) return stop();
         }
         let current = asPrepared(filled(models, view), view);
         const mark = (uiId: string, state: RowState, checked?: CustomApiView["models"][number]) => {
@@ -889,7 +940,7 @@ export function CustomApiForm({
               if (placed.at === "row")
                 rows[row.uiId] = {
                   text: placed.text,
-                  at: category === "limits" ? "sizes" : "model",
+                  at: placed.reasoning ? "reasoning" : category === "limits" ? "sizes" : "model",
                 };
               // Checks still in flight when one stops may fail the same way; the first says why.
               else if (!stopped) {
@@ -909,7 +960,16 @@ export function CustomApiForm({
         if (Object.keys(found).length || Object.keys(rows).length) return stop();
         if (closed.current) return;
         setProgress(m.accountsCustomApiSaving());
-        finish(await api.save(view.draftId, false));
+        const saved = await api.save(view.draftId, false);
+        if (budget && budgetChanged) {
+          try {
+            await budget.save(wantedBudget);
+          } catch (caught) {
+            found.budget = caught instanceof Error ? caught.message : m.settingsSaveFailed();
+            return stop();
+          }
+        }
+        finish(saved);
       } catch (caught) {
         found.save = caught instanceof Error ? caught.message : m.accountsCustomApiSaveFailed();
         stop();
@@ -1364,93 +1424,18 @@ export function CustomApiForm({
           {fieldError("headers")}
         </details>
         {showCertificates && (
-          <fieldset className="fm-custom-box" data-custom-certificates>
-            <legend>{m.accountsCustomApiCertificatesTitle()}</legend>
-            <p className="fm-custom-hint">{m.accountsCustomApiCertificatesHint()}</p>
-            <label htmlFor={`${id}-ca`}>{m.accountsCustomApiChooseCertificate()}</label>
-            <input
-              id={`${id}-ca`}
-              type="file"
-              accept=".pem,.crt,.cer"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                edited("certificates");
-                if (!file || file.size > 65536) {
-                  setPem("");
-                  setErrors((current) => ({
-                    ...current,
-                    certificates: m.accountsCustomApiCertificateTooLarge(),
-                  }));
-                  return;
-                }
-                void file.text().then(async (text) => {
-                  setPem(text);
-                  setKeepCertificates(false);
-                  setApprovals((current) => ({ ...current, certificates: undefined }));
-                  try {
-                    const reviewed = await api.review(
-                      line.destination ?? baseUrl.trim(),
-                      "private",
-                      text,
-                    );
-                    setCertificates(reviewed.certificates);
-                  } catch (caught) {
-                    setCertificates([]);
-                    setErrors((current) => ({
-                      ...current,
-                      certificates:
-                        caught instanceof Error
-                          ? caught.message
-                          : m.accountsCustomApiCertificateUnreadable(),
-                    }));
-                  }
-                });
-              }}
-            />
-            {certificates.length > 0 && (
-              <>
-                <ul className="fm-custom-certificates">
-                  {certificates.map((certificate) => (
-                    <li key={certificate.fingerprint}>
-                      <p>{certificate.subject}</p>
-                      <p className="fm-custom-hint">
-                        {m.accountsCustomApiIssuer({
-                          issuer: certificate.issuer,
-                          from: certificate.validFrom,
-                          to: certificate.validTo,
-                        })}
-                      </p>
-                      <p className="fm-custom-mono">{certificate.fingerprint}</p>
-                    </li>
-                  ))}
-                </ul>
-                <label className="fm-custom-choice">
-                  <input
-                    type="checkbox"
-                    checked={approved("certificates")}
-                    onChange={(event) => approve("certificates", event.target.checked)}
-                  />
-                  {m.accountsCustomApiApproveCertificates()}
-                </label>
-              </>
-            )}
-            {(pem || keepCertificates) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  edited("certificates");
-                  setPem("");
-                  setKeepCertificates(false);
-                  setCertificates([]);
-                  setApprovals((current) => ({ ...current, certificates: undefined }));
-                }}
-              >
-                {m.accountsCustomApiRemoveCertificate()}
-              </Button>
-            )}
-            {fieldError("certificates")}
-          </fieldset>
+          <CustomCertificatesField
+            id={id}
+            review={api.review}
+            destination={line.destination ?? baseUrl.trim()}
+            choice={certs}
+            onChoice={setCerts}
+            approved={approved("certificates")}
+            onApprove={(on) => approve("certificates", on)}
+            onError={(text) => setErrors((current) => ({ ...current, certificates: text }))}
+            onEdited={() => edited("certificates")}
+            error={fieldError("certificates")}
+          />
         )}
         {protocol === "openai-responses" && (
           <label className="fm-custom-choice" data-custom-storage>
@@ -1506,7 +1491,9 @@ export function CustomApiForm({
                 {models.map((model, index) => {
                   const dot = ROW_DOT[model.state ?? "none"];
                   const name = model.id.trim() || m.accountsCustomApiThisModelLower();
+                  const rowError = rowErrors[model.uiId];
                   const stated = defined?.models.find((entry) => entry.id === model.id.trim());
+                  const sizesFailed = rowError?.at === "sizes";
                   return (
                     <div
                       className="fm-custom-row"
@@ -1527,37 +1514,24 @@ export function CustomApiForm({
                         spellCheck={false}
                         autoComplete="off"
                         aria-label={m.accountsCustomApiModelId()}
-                        invalid={rowErrors[model.uiId]?.at === "id"}
+                        invalid={rowError?.at === "id"}
                         disabled={locked}
                         value={model.id}
                         onChange={(event) => changeModel(model.uiId, { id: event.target.value })}
                       />
-                      <FormInput
-                        mono
-                        inputMode="numeric"
-                        aria-label={m.accountsCustomApiContextFor({ name })}
-                        invalid={rowErrors[model.uiId]?.at === "sizes" && !model.context}
-                        placeholder={m.accountsCustomApiContext()}
-                        disabled={locked && Boolean(stated?.context)}
-                        value={model.context ? String(model.context) : ""}
-                        onChange={(event) =>
-                          changeModel(model.uiId, { context: digits(event.target.value) })
-                        }
-                      />
-                      <FormInput
-                        mono
-                        inputMode="numeric"
-                        aria-label={m.accountsCustomApiOutputFor({ name })}
-                        invalid={
-                          rowErrors[model.uiId]?.at === "sizes" &&
-                          (!model.output || model.output >= model.context)
-                        }
-                        placeholder={m.accountsCustomApiOutput()}
-                        disabled={locked && Boolean(stated?.output)}
-                        value={model.output ? String(model.output) : ""}
-                        onChange={(event) =>
-                          changeModel(model.uiId, { output: digits(event.target.value) })
-                        }
+                      <CustomSizeFields
+                        contextId={`${id}-model-${index}-context`}
+                        name={name}
+                        sizes={model}
+                        invalid={{
+                          context: sizesFailed && !model.context,
+                          output: sizesFailed && (!model.output || model.output >= model.context),
+                        }}
+                        locked={{
+                          context: locked && Boolean(stated?.context),
+                          output: locked && Boolean(stated?.output),
+                        }}
+                        onChange={(sizes) => changeModel(model.uiId, sizes)}
                       />
                       {locked ? (
                         // Its cell stays, so the row keeps its columns.
@@ -1589,6 +1563,15 @@ export function CustomApiForm({
                           </svg>
                         </IconButton>
                       )}
+                      <CustomProfileSizes
+                        contextId={`${id}-model-${index}-context`}
+                        name={name}
+                        line={model}
+                        profiles={profiles}
+                        listed={listed}
+                        sizesUnknown={sizesFailed}
+                        onUse={(sizes) => changeModel(model.uiId, sizes)}
+                      />
                       <div className="fm-custom-capabilities">
                         <CustomReasoningPicker
                           name={name}
@@ -1596,57 +1579,23 @@ export function CustomApiForm({
                           profiles={profiles}
                           protocol={protocol}
                           locked={locked}
-                          onPick={(choice) =>
-                            changeModel(model.uiId, {
-                              ...choice,
-                              profileChosen: true,
-                              statedReasoning: undefined,
-                              cacheRetention: customDefaultCacheRetention(protocol),
-                            })
-                          }
+                          onPick={(change) => changeModel(model.uiId, change)}
                         />
-                        <label className="fm-custom-field">
-                          <span>{m.accountsCustomApiCache()}</span>
-                          <select
-                            aria-label={m.accountsCustomApiCacheFor({ name })}
-                            disabled={locked}
-                            value={model.cacheRetention ?? customDefaultCacheRetention(protocol)}
-                            onChange={(event) =>
-                              changeModel(model.uiId, {
-                                cacheRetention: event.target.value as FormModel["cacheRetention"],
-                              })
-                            }
-                          >
-                            {(["none", "short", "long"] as const).map((retention) => (
-                              <option
-                                key={retention}
-                                value={retention}
-                                disabled={
-                                  !(
-                                    profiles.find(
-                                      (profile) => profile.id === model.reasoningProfile,
-                                    )?.cacheRetentions ?? customUnprofiledRetentions(protocol)
-                                  ).includes(retention)
-                                }
-                              >
-                                {retention === "none"
-                                  ? m.accountsCustomApiCacheNone()
-                                  : retention === "short"
-                                    ? m.accountsCustomApiCacheShort()
-                                    : m.accountsCustomApiCacheLong()}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <p className="fm-custom-hint">
-                          {!defined &&
-                          !model.reasoningProfile &&
-                          model.reasoningChoice !== "own" &&
-                          (model.statedReasoning?.discovered ||
-                            canFindCustomReasoning(model, profiles, protocol))
-                            ? m.accountsCustomApiFindReasoningHint()
-                            : m.accountsCustomApiCapabilityHint()}
-                        </p>
+                        <CustomCacheField
+                          name={name}
+                          value={model.cacheRetention}
+                          reasoningProfile={model.reasoningProfile}
+                          profiles={profiles}
+                          protocol={protocol}
+                          locked={locked}
+                          onChange={(cacheRetention) => changeModel(model.uiId, { cacheRetention })}
+                        />
+                        <CustomReasoningRefused
+                          text={rowError?.at === "reasoning" ? rowError.text : undefined}
+                          locked={locked}
+                          onFind={(change) => changeModel(model.uiId, change)}
+                        />
+                        <CustomReasoningHint {...{ model, profiles, protocol }} defined={locked} />
                         {!defined && (
                           <CustomListedLevels
                             model={model}
@@ -1670,15 +1619,16 @@ export function CustomApiForm({
                       <fieldset className="fm-custom-body" disabled={locked}>
                         <CustomModelPrice
                           idPrefix={`${id}-model-${index}`}
+                          opening={openPrice !== undefined && model.id === openPrice}
                           name={model.name ?? ""}
                           prices={model.prices}
-                          invalid={rowErrors[model.uiId]?.at === "price"}
+                          invalid={rowError?.at === "price"}
                           onChange={(change) => describeModel(model.uiId, change)}
                         />
                       </fieldset>
-                      {rowErrors[model.uiId] && (
+                      {rowError && rowError.at !== "reasoning" && (
                         <p role="alert" className="fm-custom-field-error fm-custom-row-error">
-                          {rowErrors[model.uiId]?.text}
+                          {rowError.text}
                         </p>
                       )}
                     </div>
@@ -1706,6 +1656,45 @@ export function CustomApiForm({
           </div>
         </fieldset>
       </fieldset>
+      {budget && !(auth === "command" && reader.trim()) && (
+        <div className="fm-custom-field fm-custom-budget" data-custom-budget="">
+          <span className="fm-custom-budget-title">{m.settingsBudgetMenu()}</span>
+          <div className="fm-custom-budget-row">
+            <label htmlFor={`${id}-budget`}>{m.settingsBudgetAmount()}</label>
+            <FormInput
+              id={`${id}-budget`}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="$"
+              value={budgetAmount}
+              invalid={Boolean(errors.budget)}
+              disabled={busy === "save"}
+              onChange={(event) => {
+                edited("budget");
+                setBudgetAmount(event.target.value);
+              }}
+            />
+            <label htmlFor={`${id}-budget-period`}>{m.settingsBudgetPeriod()}</label>
+            <select
+              id={`${id}-budget-period`}
+              value={budgetEvery}
+              disabled={busy === "save"}
+              onChange={(event) => {
+                edited("budget");
+                setBudgetEvery(event.target.value as BudgetPeriod);
+              }}
+            >
+              {SPEND_PERIODS.map((each) => (
+                <option key={each} value={each}>
+                  {BUDGET_PERIOD_WORDS[each]()}
+                </option>
+              ))}
+            </select>
+          </div>
+          <span className="fm-custom-hint">{m.accountsCustomApiBudgetHint()}</span>
+          {fieldError("budget")}
+        </div>
+      )}
       {original && !sameAddress && (
         <p className="fm-custom-hint">{m.accountsCustomApiSeparate()}</p>
       )}

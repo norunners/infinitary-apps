@@ -55,7 +55,7 @@ Homebrew quits Infinitary while it replaces it, so open Infinitary again when it
 
 ## Linux
 
-- **Ubuntu, Debian and Fedora**, from the .deb or .rpm package: press **Install**.
+- **Ubuntu, Debian, Fedora and openSUSE**, from the .deb or .rpm package: press **Install**.
   Infinitary downloads the new version, checks it, saves your crew's work and asks for your password, then starts again.
 - **An AppImage**: press **Install**.
   Infinitary replaces the AppImage file with the new version and starts again, with no password.

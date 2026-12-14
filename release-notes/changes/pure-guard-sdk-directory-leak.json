@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "pure-guard-sdk-directory-leak",
+      "reason": "Test-guard change only: the shared-code environment guard now catches the Claude SDK's import-time directory setting on developer computers that already hold it, so the leak fails locally as it does on CI. No app behavior change."
+    }
+  ]
+}

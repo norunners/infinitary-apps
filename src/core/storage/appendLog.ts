@@ -6,7 +6,6 @@ import {
   openSync,
   readFileSync,
   readSync,
-  renameSync,
   writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
@@ -14,8 +13,9 @@ import { dirname } from "node:path";
 /**
  * One append-only JSON-lines file that a quit or crash may cut mid-line:
  * the one writer of the home's ledger for a conversation on another
- * computer (`PlacedLedger`) and of that computer's own outbox and orders
- * (`PlacedTasks`).
+ * computer (`PlacedLedger`) and of that computer's own orders
+ * (`PlacedTasks`). That computer's outbox is only read through it: its
+ * own thread writes it (`OutboxWriter`).
  *
  * - A line is one JSON value; a line that does not parse is one a stop cut
  *   short, and is read as absent.
@@ -23,7 +23,6 @@ import { dirname } from "node:path";
  *   never glued onto the cut one and lost with it at the next read.
  * - An append is synced to disk before it returns, so a line read as kept
  *   is one a power loss keeps too.
- * - A rewrite is whole or not at all: written beside, then moved into place.
  */
 export class AppendLog {
   /** This log's own last append ended its line, so only a file another run left can end cut. */
@@ -73,16 +72,6 @@ export class AppendLog {
     } finally {
       closeSync(fd);
     }
-  }
-
-  /** Replaces the whole file with these values, or leaves it as it was. */
-  rewrite(values: readonly unknown[]): void {
-    mkdirSync(dirname(this.file), { recursive: true });
-    const next = `${this.file}.next`;
-    writeFileSync(next, values.map((value) => `${JSON.stringify(value)}\n`).join(""), {
-      mode: this.mode,
-    });
-    renameSync(next, this.file);
   }
 }
 

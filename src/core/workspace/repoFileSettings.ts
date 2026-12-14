@@ -54,6 +54,7 @@ export function withFileSettings(
     ...rest,
     ...(set.scope !== undefined ? { scope: set.scope } : {}),
     ...(set.rigor !== undefined ? { rigor: set.rigor } : {}),
+    ...(set.workingBranch !== undefined ? { workingBranch: set.workingBranch } : {}),
     ...(checksOff ? { noChecks: checksOff } : {}),
     fileSettings: {
       ...(applied ? { commit: applied.commit } : {}),
@@ -62,6 +63,7 @@ export function withFileSettings(
         scope: saved.scope ?? null,
         rigor: saved.rigor,
         requireChecks: !noChecks,
+        workingBranch: saved.workingBranch ?? null,
       },
       ...(pending ? { pending } : {}),
     },
@@ -90,6 +92,12 @@ export function fileSettingsRefusal(repo: RepoView, changes: RepoPolicyPatch): s
     changes.requireChecks === !!repo.noChecks
   )
     changed.push("requireChecks");
+  if (
+    changes.workingBranch !== undefined &&
+    fileManages(repo, "workingBranch") &&
+    changes.workingBranch?.trim() !== repo.workingBranch
+  )
+    changed.push("workingBranch");
   if (changed.length === 0) return undefined;
   return m.projectFilesSettingsRefused({
     path: PROJECT_SETTINGS_PATH,

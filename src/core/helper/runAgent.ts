@@ -254,6 +254,16 @@ export async function startRunAgent(context: RunAgentContext): Promise<MacLoad> 
   return await systemdOf(context).load(context.label, () => ensureUnit(context));
 }
 
+/**
+ * Whether this user's systemd can be asked to start the run now, read as its
+ * start reads it first (`linuxStartup`): false wherever that start would not
+ * run, as where systemd does not run, waits for this user's login or cannot
+ * be read.
+ */
+export async function runAgentStartable(context: RunAgentContext): Promise<boolean> {
+  return (await systemdOf(context).readiness()) === "available";
+}
+
 /** Whether the run starts at this user's login: what Start at login says while the window stands beside it. */
 export function runAgentAtLogin(context: RunAgentContext): boolean {
   if ("schtasks" in context) return readRunTask(runTaskFile(context.dataDir))?.atLogin === true;

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "premise-mismatch-path-enum",
+      "reason": "The premise-mismatch evaluation declares its stand-in file path as a string enum the shared tool validator carries, so a signed-in run of it reaches the model on Claude; it changes only how the project checks itself."
+    }
+  ]
+}

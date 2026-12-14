@@ -32,6 +32,12 @@ export type SignInStandInOptions = {
   refuseKeys?: boolean;
   /** The sign-in's document never answers. */
   silent?: boolean;
+  /**
+   * An app the person registered there by hand, with the one address it
+   * returns to and its secret if it has one, taken at the token address the
+   * way `clientAuth` says (none without a secret).
+   */
+  ownApp?: { id: string; redirect: string; secret?: string };
 };
 
 type Client = { id: string; redirects: string[]; secret?: string };
@@ -98,6 +104,12 @@ export async function serveSignInNotes(
   options: SignInStandInOptions = {},
 ): Promise<SignInStandIn> {
   const clients = new Map<string, Client>();
+  if (options.ownApp)
+    clients.set(options.ownApp.id, {
+      id: options.ownApp.id,
+      redirects: [options.ownApp.redirect],
+      ...(options.ownApp.secret ? { secret: options.ownApp.secret } : {}),
+    });
   const codes = new Map<string, Code>();
   const access = new Set<string>();
   const lasting = new Set<string>();

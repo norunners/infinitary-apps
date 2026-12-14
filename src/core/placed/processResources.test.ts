@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ProcessAttribution, processesFromPs, processResources } from "./processResources";
+import {
+  linuxProcess,
+  ProcessAttribution,
+  processesFromPs,
+  processResources,
+} from "./processResources";
 import { ProcessRoots } from "./processRoots";
 
 // INF-1621 piece 1: metadata fields from this Mac's ps reading, not %CPU or arguments.
@@ -184,5 +189,70 @@ describe("accepted load plan: explicit task process shares", () => {
     const untimed = processResources(first, later, owners, 2000);
     if (untimed.status !== "sampled") throw new Error("Expected measured processes");
     expect(untimed.tasks[0]?.cpuCores).toBeUndefined();
+  });
+});
+
+/**
+ * #740 (INF-10486): Linux reads the table from /proc in one pass instead of
+ * starting ps, and its rows keep the meanings ps gave them. Fixture: one
+ * Ubuntu 24.04 VM's /proc files (kernel 6.18, 4096-byte pages, 100 ticks a
+ * second) and, read the same moment, `ps -o pid,ppid,pgid,time,rss,lstart,stat`:
+ *   4170 4168 4168 00:00:00  1272 Mon Dec  7 23:46:57 2026 S
+ *   4171 4168 4168 00:00:00   692 Mon Dec  7 23:46:57 2026 T
+ *   4173 4168 4168 00:00:01 50136 Mon Dec  7 23:46:57 2026 Sl
+ *   4175 4172 4168 00:00:00     0 Mon Dec  7 23:46:57 2026 Z
+ * The first is a copy of sleep named "a) b", whose name holds a parenthesis.
+ */
+describe("a Linux process row from /proc", () => {
+  const STAT: Record<number, [string, string]> = {
+    4170: [
+      "4170 (a) b) S 4168 4168 4168 0 -1 4194304 121 0 0 0 0 0 0 0 20 0 1 0 31750 2330624 297 18446744073709551615 187650893545472 187650893565596 281474797178224 0 0 0 0 6 0 1 0 0 17 7 0 0 0 0 0 187650893675408 187650893676760 187650902495232 281474797182829 281474797182843 281474797182843 281474797182958 0",
+      "569 318 297 5 0 85 0",
+    ],
+    4171: [
+      "4171 (bash) T 4168 4168 4168 0 -1 4194368 31 0 0 0 0 0 0 0 20 0 1 0 31750 4136960 131 18446744073709551615 187650471821312 187650473275960 281474580321360 0 0 0 81922 4 65536 1 0 0 17 0 0 0 0 0 0 187650473375392 187650473427856 187651229859840 281474580324232 281474580324253 281474580324253 281474580324330 19",
+      "1010 173 112 356 0 107 0",
+    ],
+    4173: [
+      "4173 (MainThread) S 4168 4168 4168 0 -1 4194304 3328 0 0 0 131 0 0 0 20 0 7 0 31750 1166508032 12411 18446744073709551615 4194304 104043789 281474914642816 0 0 0 0 16781312 17922 0 0 0 17 6 0 0 0 0 0 104121536 104405064 436375552 281474914643735 281474914643815 281474914643815 281474914643940 0",
+      "284792 12534 10018 24378 0 78619 0",
+    ],
+    4175: [
+      "4175 (sleep) Z 4172 4168 4168 0 -1 4227084 83 0 0 0 0 0 0 0 20 0 1 0 31750 0 0 18446744073709551615 0 0 0 0 0 0 0 6 0 1 0 0 17 5 0 0 0 0 0 0 0 0 0 0 0 0 0",
+      "0 0 0 0 0 0 0",
+    ],
+  };
+  // /proc/uptime read 319.51 s at 1796687219890 ms on the wall clock.
+  const bootMs = 1796687219890 - 319_510;
+  const row = (pid: keyof typeof STAT) => {
+    const [stat, statm] = STAT[pid] ?? ["", ""];
+    return linuxProcess(pid, stat, statm, 4096, 100, bootMs);
+  };
+
+  it("gives ps's parent, group, resident memory and state", () => {
+    expect(row(4170)).toMatchObject({ pid: 4170, parent: 4168, group: 4168 });
+    expect(row(4170)?.residentBytes).toBe(1272 * 1024);
+    expect(row(4171)?.residentBytes).toBe(692 * 1024);
+    expect(row(4173)?.residentBytes).toBe(50136 * 1024);
+    expect(row(4175)).toMatchObject({ parent: 4172, group: 4168, residentBytes: 0, exited: true });
+    expect(row(4171)?.stopped).toBe(true);
+    expect(row(4170)?.stopped).toBeUndefined();
+    expect(row(4170)?.exited).toBeUndefined();
+  });
+
+  it("gives processor time in ticks and the birth ps reads as 23:46:57", () => {
+    // 131 user ticks and 0 system ticks at 100 a second; ps rounds it to 00:00:01.
+    expect(row(4173)?.cpuMs).toBe(1310);
+    expect(row(4170)?.started).toBe("linux:31750");
+    // Born 317.50 s after boot.
+    expect(row(4170)?.bornMs).toBe(Date.parse("2026-12-07T23:46:57.880Z"));
+  });
+
+  it("leaves processor time and birth unknown without the host's clock ticks", () => {
+    const [stat, statm] = STAT[4173] ?? ["", ""];
+    const untimed = linuxProcess(4173, stat, statm, 4096, undefined, bootMs);
+    expect(untimed).toMatchObject({ pid: 4173, started: "linux:31750" });
+    expect(untimed?.cpuMs).toBeUndefined();
+    expect(untimed?.bornMs).toBeUndefined();
   });
 });

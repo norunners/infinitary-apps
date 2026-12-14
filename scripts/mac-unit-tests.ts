@@ -44,12 +44,17 @@ export const MAC_UNIT_FILES = [
   "src/core/placed/diskBrake.integration.test.ts",
   // Idle disk diagnosis samples native Mac process identities only on demand.
   "src/core/placed/diskWatch.integration.test.ts",
+  // The cleanup looks' process reads on a Mac: BSD ps, whose comm column shows a
+  // program's own name, lsof's working folder, vmmap and footprint.
+  "src/core/runbooks/cleanupProcessReads.integration.test.ts",
   // A word's profile refused by a real macOS access list its mode does not show (chmod +a, ls -le).
   "src/main/personWord.integration.test.ts",
   // The run guard's real lsof readings, including unlinked scratch and /private/tmp.
   "tests/run-temp-root.test.ts",
   // A local phone gate's place in the load line: the gate needs Xcode on a Mac.
   "tests/heavy-run-place-phone.test.ts",
+  // A configuration profile's managed preferences, read with the Mac's own plutil.
+  "src/core/policy/readPolicy.plist.integration.test.ts",
   // The real shell's Mac app-folder lookup (Linux uses AppImage paths).
   "src/core/devices/farSystems.test.ts",
   "tests/starve-check.test.ts",

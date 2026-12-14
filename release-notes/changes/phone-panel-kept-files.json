@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "phone-panel-kept-files",
+      "kind": "feature",
+      "area": "devices",
+      "title": "A panel's PDF or video opens on your iPhone or iPad",
+      "body": "A panel of yours that shows you a file, such as a report it fetched, now does so on your iPhone or iPad too, on the Panels tab and on its card on Home. Its button brings the file from your computer with a progress bar and Cancel under the panel, then shows it in your phone's viewer, where Share sends it to another app, to Files or to Photos. Your phone keeps the file only while the viewer shows it.",
+      "picture": {
+        "dark": "phone-panel-kept-files-dark.webp",
+        "light": "phone-panel-kept-files-light.webp",
+        "alt": "A Kept reports panel's card on an iPhone's Home with a Show harbour-tides.pdf button; under it a strip names the file, shortened in the middle, with 1.0 MB of 1.2 MB, a progress bar and Cancel"
+      },
+      "docsSite": ["iphone-and-ipad", "panels"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

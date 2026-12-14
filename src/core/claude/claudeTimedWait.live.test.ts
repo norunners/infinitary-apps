@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { fakeCrewmate, intentOf, setup } from "../../../tests/helpers/crewHarness";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { hostEnv } from "../hostEnv";
 import { timedWaitOver } from "../orchestrator/jobWakes";
 import { Ticker } from "../orchestrator/ticker";
 import { renderWake } from "../orchestrator/wakes";
@@ -154,7 +156,14 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
     // not answered an interrupt within a minute, and closes one that has not
     // exited.
     const clientClock = new Ticker();
-    const factory = createClaudeSessionFactory({ configDir, clock: clientClock });
+    // The client keeps its own scratch, which it never removes, in
+    // /tmp/claude-<uid> unless CLAUDE_CODE_TMPDIR names a folder.
+    const clientTmp = scratchDir("infinitary-claude-timed-wait-live-tmp-");
+    const factory = createClaudeSessionFactory({
+      configDir,
+      clock: clientClock,
+      env: () => hostEnv({ CLAUDE_CODE_TMPDIR: clientTmp }),
+    });
     const events: SessionEvent[] = [];
     const turns: {
       text: string;

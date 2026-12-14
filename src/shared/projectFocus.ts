@@ -86,6 +86,48 @@ export function projectPillsOf(board: {
   return { projects, ...totals };
 }
 
+/**
+ * What a project's summary shows when a key's project part is rested on
+ * (the design skill's ProjectSummary): its name and key, its pill's counts,
+ * counted as `projectPillsOf` counts them, and its repositories, named only
+ * when it holds more than one, since one repository is the project itself.
+ * Null for a project the board does not list.
+ */
+export type ProjectSummary = {
+  id: string;
+  key: string;
+  name: string;
+  waiting: number;
+  working: number;
+  idle: number;
+  repositories: string[];
+};
+
+export function projectSummaryOf(
+  board: {
+    projects: readonly Pick<ProjectView, "id" | "key" | "name" | "repo" | "repos">[];
+    tasks: readonly FocusTaskInput[];
+  },
+  projectId: string,
+): ProjectSummary | null {
+  const project = board.projects.find((each) => each.id === projectId);
+  if (!project) return null;
+  const counts = { waiting: 0, working: 0, idle: 0 };
+  for (const task of board.tasks) {
+    if (task.projectId !== projectId || nowGroupOf(task) === null) continue;
+    const counted = countedAs(task);
+    if (counted) counts[counted] += 1;
+  }
+  const repos = project.repos ?? (project.repo ? [project.repo] : []);
+  return {
+    id: project.id,
+    key: project.key,
+    name: project.name,
+    ...counts,
+    repositories: repos.length > 1 ? repos.map((repo) => repo.name) : [],
+  };
+}
+
 /** The pill shows only while there is a choice: two projects or more. */
 export function pillShown(pills: ProjectPills): boolean {
   return pills.projects.length >= 2;

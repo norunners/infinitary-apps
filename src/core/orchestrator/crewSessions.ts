@@ -8,19 +8,17 @@ import { isCustomApiProvider } from "@shared/customApi";
 import { COMPUTER, HERE, HOME } from "@shared/deviceNames";
 import { parseOfferingKey } from "@shared/modelSlots";
 import { PERSONAL_READ_FIELD, type PersonalRead, personalReadOf } from "@shared/personalSet";
-import { type PlacementWait, placementPremiumModelWait } from "@shared/placement";
 import type { InterruptEventData } from "@shared/provenance";
 import { isRetiredProvider } from "@shared/providers";
 import { isFolderRepair } from "@shared/routingPolicy";
 import { planOf, type TaskPlan } from "@shared/taskPlan";
+import { renderKeptAppToolMentions } from "../axi/appToolWords";
 import { contractChange } from "../connection/contractChanges";
 import { capWithOverflow } from "../overflow";
 import { crewmateHandoverDir, crewmateSessionsDir, crewmateTempDir } from "../paths";
 import { NeedsNewConversation, NothingOpenedThere } from "../placed/crewMachines";
 import { parseAccountKey } from "../placed/placedAccounts";
 import { sameModel } from "../placed/placedSpecs";
-import { namedPremiumUnasked, programCaptainModel } from "../program/programScript";
-import type { PiModelRef } from "../routing/routingEngine";
 import { crewRunbookText } from "../runbooks/runbooks";
 import { summaryCompaction } from "../session/compaction";
 import {
@@ -33,7 +31,9 @@ import {
   LOCAL_MACHINE_ID,
   type ModelSession,
   recordNameOf,
+  type SessionBinding,
   type SessionEvent,
+  type SessionFactory,
   type SessionSpec,
 } from "../session/session";
 import { INBOX_ATTEMPT_MAX, type InboxRow } from "../storage/inboxStore";
@@ -46,6 +46,7 @@ import {
 } from "../tasks/handoverFiles";
 import { TaskService } from "../tasks/taskService";
 import { provisionTaskTemp } from "../tasks/taskTemp";
+import { openInWords } from "./crewAppCommands";
 import type { CrewCore } from "./crewCore";
 import { foldRecoveryText, foldTold, heardFold } from "./crewFolds";
 import type { InterruptSource, MoveTarget, TaskRuntime } from "./crewRuntime";
@@ -59,6 +60,7 @@ import {
 } from "./crewSession";
 import type { ResumeAccount } from "./crewSupervisorOptions";
 import { CrewTurn } from "./crewTurn";
+import { premiumWaitAt } from "./premiumHold";
 import { reopenedOn } from "./reopenedOn";
 import { describeStatus } from "./settleService";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
@@ -67,6 +69,9 @@ import { accountLeftOut, boundLeftOutWait, sayLeftOutOnce } from "./useOnHold";
 
 /** A story's card sections (`story-sections.md`). */
 const STORY_SECTIONS = contractChange("story-sections");
+
+/** A Codex crewmate's `web_search`, added by the Pi factory of the computer it runs on (`codex-web-search.md`). */
+const CODEX_WEB_SEARCH = contractChange("codex-web-search");
 
 /**
  * A crewmate's session and its conversation (docs/architecture.md section 2):
@@ -120,45 +125,6 @@ export class CrewSessions {
   }
 
   /**
-   * The model a part's script named that now sits at premium without its
-   * program's ask (`namedPremiumUnasked`), judged on `opens` when a session
-   * is about to open on that offering, otherwise on the name alone.
-   */
-  premiumUnasked(taskId: string, opens?: PiModelRef): string | undefined {
-    const record = this.core.options.tasks.get(taskId);
-    const shape = record?.shape;
-    const program = record?.parentId ? this.core.options.tasks.get(record.parentId) : undefined;
-    return namedPremiumUnasked(
-      this.core.options.router,
-      { model: shape?.program_part?.model, override_model_id: shape?.override_model_id?.trim() },
-      program,
-      programCaptainModel(this.core.options.tasks, program),
-      opens,
-    );
-  }
-
-  /**
-   * The wait a new conversation on `model` takes instead of opening, when
-   * it is a part's named model now at premium without its program's ask
-   * (INF-7694). Read at the factory's open, by a start and a fresh reopen.
-   * Without a model in the spec its backend picks one, so the name decides.
-   */
-  premiumWaitAt(taskId: string, model: PiModelRef | undefined): PlacementWait | undefined {
-    const premium = this.premiumUnasked(taskId, model);
-    return premium ? placementPremiumModelWait(premium) : undefined;
-  }
-
-  /**
-   * `premiumWaitAt` for the model routing serves the task now, read by a
-   * reopen on another computer before routing again: a reattach-only
-   * computer is asked to keep what it holds before this, and the ordinary
-   * resume holds the rest.
-   */
-  premiumWaitServed(taskId: string): PlacementWait | undefined {
-    return this.premiumWaitAt(taskId, this.core.options.router?.servedChoice(taskId)?.model);
-  }
-
-  /**
    * Open a crewmate's session: its account's binding, the crewmate preset on
    * it, and the factory of that binding's backend. A recorded conversation
    * its backend cannot reopen (a token of another backend's shape) starts
@@ -197,6 +163,19 @@ export class CrewSessions {
     if (!factory) {
       throw new Error(`No backend is registered to serve account "${accountId ?? ""}".`);
     }
+    return openInWords(this.core.options, task, binding.backend, crewmate, (served) =>
+      this.openBound(task, served, binding, factory, movedTo, beforeOpen),
+    );
+  }
+
+  private async openBound(
+    task: TaskRuntime,
+    crewmate: CrewmateSpec,
+    binding: SessionBinding,
+    factory: SessionFactory,
+    movedTo: string | undefined,
+    beforeOpen: ((model: SessionSpec["model"]) => void) | undefined,
+  ): Promise<ModelSession> {
     // Provision before the prompt is served, so a new folder is the app's.
     // A temp directory that already holds files is left on the old policy.
     if (crewmate.machineId === LOCAL_MACHINE_ID) {
@@ -212,6 +191,10 @@ export class CrewSessions {
       ...this.core.placement.computersFor(crewmate.machineId),
       // Its app reads here are answerable by the quiet check; there, that computer keeps its own.
       ...(crewmate.machineId === LOCAL_MACHINE_ID ? { openReads: task.openReads } : {}),
+      ...(crewmate.machineId === LOCAL_MACHINE_ID ||
+      this.core.options.machines?.listsChange?.(crewmate.machineId, CODEX_WEB_SEARCH)
+        ? {}
+        : { noAppSearch: true as const }),
     };
     task.backend = binding.backend;
     let runbookSkills: SessionSpec["runbookSkills"];
@@ -439,9 +422,16 @@ export class CrewSessions {
     // restarted turn serves it current (`refreshReview`), so the wake keeps only
     // the sections after it - the basis, the reviewed plan, policies - and the
     // reviewer reads each once.
-    const prompt = record && this.core.reviewBuilderOf(record) ? record.prompt : "";
-    const review = Boolean(prompt) && served?.startsWith(prompt) === true;
-    const brief = review ? served?.slice(prompt.length).trimStart() : served;
+    // Its kept prompt was served in the words of the conversation it opened
+    // in, which a restart can record before this one's runtime holds them.
+    const prompt =
+      record && this.core.reviewBuilderOf(record)
+        ? (["tools", "commands"] as const)
+            .map((words) => renderKeptAppToolMentions(record.prompt, words))
+            .find((rendered) => served?.startsWith(rendered))
+        : undefined;
+    const review = prompt !== undefined;
+    const brief = prompt !== undefined ? served?.slice(prompt.length).trimStart() : served;
     const earlier = this.savedConversation(taskId, machine, restart.from);
     this.core.options.inbox.enqueueWake(
       taskId,
@@ -571,7 +561,9 @@ export class CrewSessions {
       if (facts?.kind !== "conversation-restart") continue;
       const restart = facts.restart;
       if (
-        (restart.changed === "context" || restart.changed === "refused") &&
+        (restart.changed === "context" ||
+          restart.changed === "refused" ||
+          restart.changed === "crashed") &&
         restart.from === record.sessionFile
       )
         return restart;
@@ -1070,7 +1062,7 @@ export class CrewSessions {
         // on its lane instead. Only a reattach to what is held there opens.
         creation
           ? (model) => {
-              const wait = this.premiumWaitAt(record.id, model);
+              const wait = premiumWaitAt(this.core.options, record.id, model);
               if (wait) throw new ModelWaitError(wait.words, wait.said);
             }
           : undefined,

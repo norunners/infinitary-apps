@@ -19,12 +19,18 @@ export const LOCAL_OUTPUT_TOKENS = 8192;
 export const LOCAL_CONTEXT_RESERVE = LOCAL_OUTPUT_TOKENS + 4096;
 
 export function localInputFits(context: Context, window: number): boolean {
-  // Use the same public estimator as Pi's session compactor over the ACTUAL
-  // next input, including newly arrived text/tools, not stale measured usage.
   // It is an estimate, not a tokenizer. Native truncate:false is the backstop.
+  return inputTokens(context) <= window - LOCAL_CONTEXT_RESERVE;
+}
+
+/**
+ * The tokens one request would carry: the same public estimator as Pi's
+ * session compactor over the ACTUAL next input, including newly arrived
+ * text and tools, not stale measured usage.
+ */
+export function inputTokens(context: Context): number {
   const transcript = collapseSystemMessages(normalizeContext(context));
-  const tokens = transcript.messages.reduce((sum, message) => sum + estimateTokens(message), 0);
-  return tokens <= window - LOCAL_CONTEXT_RESERVE;
+  return transcript.messages.reduce((sum, message) => sum + estimateTokens(message), 0);
 }
 
 /**

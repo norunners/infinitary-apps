@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { heldFocus, holdsBack, pillShown, projectPillsOf, waitingElsewhere } from "./projectFocus";
+import {
+  heldFocus,
+  holdsBack,
+  pillShown,
+  projectPillsOf,
+  projectSummaryOf,
+  waitingElsewhere,
+} from "./projectFocus";
 import type { ProjectView, TaskView } from "./tasks";
 
 /**
@@ -186,5 +193,50 @@ describe("the cards the focus holds back", () => {
     expect(holdsBack({}, "p-app", board)).toBe(false);
     expect(holdsBack({ taskId: "gone" }, "p-app", board)).toBe(false);
     expect(holdsBack({ taskId: "s1" }, "p-app", null)).toBe(false);
+  });
+});
+
+// The captain's ask for #311's plan: "the project key part hover previews the
+// project" - its name and key, its pill's counts and, past one, its repositories.
+describe("projectSummaryOf", () => {
+  const tasks = [
+    task("a1", "p-app", { workPosture: { state: "active", reason: "turn" } }),
+    task("a2", "p-app", { waitingCardId: "card-merge" }),
+    task("a3", "p-app", { activity: "idle" }),
+    task("a4", "p-app", { workPosture: { state: "idle", reason: "captain", putOff: "word" } }),
+    task("a5", "p-app", { status: "done", activity: null }),
+    task("s1", "p-site", { workPosture: { state: "active", reason: "job" } }),
+  ];
+
+  it("counts only its own project's tasks, as its pill does", () => {
+    expect(projectSummaryOf({ projects: [app, site], tasks }, "p-app")).toEqual({
+      id: "p-app",
+      key: "INF",
+      name: "infinitary",
+      waiting: 1,
+      working: 1,
+      idle: 1,
+      repositories: [],
+    });
+  });
+
+  it("names its repositories, first first, only when it holds more than one", () => {
+    const docs = {
+      name: "kunchenguid/infinitary-docs",
+      delivery: "direct-pr",
+      autonomy: false,
+    } as const;
+    const two = project("p-app", "INF", "infinitary", { repos: [repo, docs] });
+    expect(projectSummaryOf({ projects: [two], tasks: [] }, "p-app")?.repositories).toEqual([
+      "kunchenguid/infinitary",
+      "kunchenguid/infinitary-docs",
+    ]);
+    expect(projectSummaryOf({ projects: [scratch], tasks: [] }, "p-scratch")?.repositories).toEqual(
+      [],
+    );
+  });
+
+  it("answers nothing for a project the board does not list", () => {
+    expect(projectSummaryOf({ projects: [app], tasks }, "p-gone")).toBeNull();
   });
 });

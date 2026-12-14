@@ -163,8 +163,6 @@ export function AllowanceReaderSheet({
         display: "flex",
         flexDirection: "column",
         gap: 8,
-        padding: "8px 18px 12px",
-        background: "var(--bg-1)",
       }}
     >
       <div style={{ fontSize: "var(--text-sm)", color: "var(--fg-1)", fontWeight: 600 }}>

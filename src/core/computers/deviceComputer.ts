@@ -5,6 +5,7 @@ import { listsChange } from "../connection/contractChanges";
 import type { DeviceSignIns } from "../devices/deviceSignIns";
 import type { PlacedCopies } from "../placed/placedCopies";
 import type { WorkDevices } from "../placed/workDevices";
+import type { SaidPolicies } from "../policy/computerPolicies";
 import type { AccountChange, Computer, SignInsNow } from "./computers";
 
 export type DeviceComputerOptions = {
@@ -15,6 +16,8 @@ export type DeviceComputerOptions = {
   versions: Pick<WorkDevices, "version">;
   /** Its working copies, each step an order there. */
   copies: Pick<PlacedCopies, "copiesOn">;
+  /** What each computer last said of its administrator's policy. */
+  policies: Pick<SaidPolicies, "of">;
   now: () => number;
 };
 
@@ -79,7 +82,8 @@ export function deviceComputer(options: DeviceComputerOptions, deviceId: string)
           addOptions.enterpriseHost,
           addOptions.connectedAtHome,
         ),
-      signIn: (accountId) => signIns.signInAccount(deviceId, accountId),
+      signIn: (accountId, signInOptions) =>
+        signIns.signInAccount(deviceId, accountId, signInOptions.another),
       answer: (promptId, value, _bridge, signInId) => {
         if (!signInId) throw new Error("That sign-in is no longer running.");
         return signIns.answer(signInId, promptId, value);
@@ -111,11 +115,14 @@ export function deviceComputer(options: DeviceComputerOptions, deviceId: string)
         cancel: async () => {
           await signIns.cancelForge(deviceId);
         },
+        setCommitIdentity: (host, identity, revision) =>
+          signIns.setCommitIdentity(deviceId, host, identity, revision),
         signOut: async (host) => {
           await signIns.signOutForge(deviceId, host);
         },
       },
     },
+    policy: () => options.policies.of(deviceId),
     copies: options.copies.copiesOn(deviceId),
   };
 }

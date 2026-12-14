@@ -200,6 +200,8 @@ struct PhoneCrewScene: View {
                 case .stop: stopBrowsing()
                 }
             }.frame(width: 0, height: 0).accessibilityHidden(true)
+            .onChange(of: browsing, initial: true) { _, on in messageContext.crewBrowsing = on }
+            .onDisappear { messageContext.crewBrowsing = false }
         }
     }
     // INF-1066 / INF-1147: app-owned browsing, never UIKit's unreliable scene focus.
@@ -366,6 +368,7 @@ struct PhoneBrowsingKeys: UIViewRepresentable {
     var returnOpens = false
     var keys = Key.allCases
     var yieldsToPresentations = false
+    var yieldsToTextInput = false
     /// Return alone, for a list where Space and Return do different things, as a bring card's tick rows do; in place of
     /// `returnOpens`.
     var onReturn: (() -> Void)?
@@ -380,6 +383,7 @@ struct PhoneBrowsingKeys: UIViewRepresentable {
         view.onZoom = onZoom
         view.keys = keys
         view.yieldsToPresentations = yieldsToPresentations
+        view.yieldsToTextInput = yieldsToTextInput
         view.active = active
         view.sync()
     }
@@ -396,11 +400,17 @@ struct PhoneBrowsingKeys: UIViewRepresentable {
         var onZoom: ((ZoomKey) -> Void)?
         var keys = Key.allCases
         var yieldsToPresentations = false
+        var yieldsToTextInput = false
         private var takesKeys: Bool {
             guard active else { return false }
+            if yieldsToTextInput, let window, Self.hasTextFirstResponder(window) { return false }
             guard yieldsToPresentations else { return true }
             guard let window, window.isKeyWindow, let root = window.rootViewController else { return false }
             return !Self.hasPresentation(root)
+        }
+        private static func hasTextFirstResponder(_ view: UIView) -> Bool {
+            if view.isFirstResponder, view is UITextInput { return true }
+            return view.subviews.contains { hasTextFirstResponder($0) }
         }
         // A card or sidebar can present from a child controller, not just the window root.
         private static func hasPresentation(_ controller: UIViewController) -> Bool {

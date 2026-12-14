@@ -1,6 +1,7 @@
 import { Worker } from "node:worker_threads";
 import { hostEnv } from "../hostEnv";
 import { READ_VOLUME } from "./diskVolumeProbe";
+import { DISCOVERY_DONE } from "./diskVolumes";
 
 const port = (
   process as typeof process & {
@@ -12,8 +13,8 @@ const port = (
 ).parentPort;
 
 port?.once("message", ({ data }) => {
-  if (typeof data !== "string") return;
+  if (!Array.isArray(data) || !data.every((path) => typeof path === "string")) return;
   const worker = new Worker(READ_VOLUME, { eval: true, workerData: data, env: hostEnv() });
-  worker.once("message", (reading) => port.postMessage(reading));
-  worker.once("error", () => port.postMessage(undefined));
+  worker.on("message", (answer) => port.postMessage(answer));
+  worker.once("exit", () => port.postMessage(DISCOVERY_DONE));
 });

@@ -38,6 +38,7 @@
   "recordFactComputerChoice": "컴퓨터 선택",
   "recordFactCrewmate": "선원",
   "recordFactDelivery": "전달 방식",
+  "recordFactGoesInto": "대상 분기",
   "recordFactMerging": "병합",
   "recordFactOperation": "실행",
   "recordFactPersonal": "전역 지침과 스킬",
@@ -52,6 +53,19 @@
   "recordGoCaptain": "내가 누른 시작으로 시작이 허용됐어요",
   "recordGoFirstmate": "일등항해사가 시작을 허용했어요",
   "recordGoQueued": "대기열에 넣었으므로 기다리는 일이 끝나면 시작이 허용돼요",
+  "recordHandoffCard": {
+    "plural": "count",
+    "other": "{head}에서 검토 {round}회차가 여쭤볼 질문 {count}개를 찾았고, 앱이 검토 담당에게 보내 카드로 묻게 했어요."
+  },
+  "recordHandoffDecided": "검토가 끝난 뒤 앱이 검토 담당의 카드에서 고른 선택을 선원에게 보냈어요.",
+  "recordHandoffDecision": "앱이 검토 담당의 카드에서 고른 선택을 선원에게 보냈어요.",
+  "recordHandoffFix": {
+    "plural": "count",
+    "other": "{head}에서 검토 {round}회차가 고칠 점 {count}개를 찾았고, 앱이 선원에게 보냈어요."
+  },
+  "recordHandoffProof": "{head}에서 검토 {round}회차가 코드를 통과시켰고, 앱이 선원에게 실제 검증을 요청했어요.",
+  "recordHandoffReread": "앱이 {change}의 버전 {head}을(를) 검토 {round}회차를 위해 검토 담당에게 돌려보냈어요.",
+  "recordHandoffShip": "{head}에서 검토 {round}회차를 통과했고, 앱이 선원에게 변경을 전달하라고 했어요.",
   "recordHelperAskFirstMate": "이 작업의 설정을 바꾸려면 일등항해사에게 요청하세요.",
   "recordHelperClosed": "이 작업은 닫혔어요. 정책은 기록으로 남아요.",
   "recordHelperLocalCare": "로컬 병합에는 기본 주의 수준이 적용되고, 끌어오기 요청에는 여전히 신중하게가 요청돼요.",
@@ -70,6 +84,7 @@
   "recordMoreBranch": "분기",
   "recordMoreComputerChoice": "컴퓨터 선택",
   "recordMoreDelivery": "전달 방식",
+  "recordMoreGoesInto": "대상 분기",
   "recordMoreKnowledge": {
     "plural": "count",
     "other": "지식 {count}"

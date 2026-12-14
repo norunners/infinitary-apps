@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "heavy-runs-follow-priority",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Heavy runs start by their task's priority",
+      "body": "When a computer is busy, a heavy run that is waiting now starts ahead of runs from less urgent tasks, then by the time it joined. A run that is already going is never stopped or moved back. A task's record shows its priority when it is urgent, high or low, and a run's waiting line names it too.",
+      "picture": {
+        "dark": "heavy-runs-follow-priority-dark.webp",
+        "light": "heavy-runs-follow-priority-light.webp",
+        "alt": "A task's record with Priority Urgent between Delivery and Use in its facts row"
+      },
+      "noDocsSite": "The docs site does not describe the heavy-run line or task priority, and nothing in the window sets a priority.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

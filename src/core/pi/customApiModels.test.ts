@@ -3,7 +3,12 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { CustomApiCatalog, customCapabilities, customCapabilityProfiles } from "./customApiModels";
+import {
+  CustomApiCatalog,
+  type CustomCatalog,
+  customCapabilities,
+  customCapabilityProfiles,
+} from "./customApiModels";
 import { catalogRefreshesSettled } from "./modelRuntime";
 
 /**
@@ -109,9 +114,17 @@ it("lists a model only pi.dev's catalog holds, fetched with no key for the conne
     label: "pi.dev-only stand-in · anthropic",
     protocol: "anthropic-messages",
     cacheRetentions: ["none", "short", "long"],
+    sizes: { context: 1000000, output: 128000 },
   });
-  // What Save captures is pi.dev's own reasoning settings, minus its fallback list.
-  const { allowedFallbackModels: _, ...compat } = PI_DEV_ONLY.compat;
+  // What Save captures is pi.dev's own reasoning settings, minus its fallback
+  // list and the per-message markers Pi sends only behind a beta header (#328).
+  const {
+    allowedFallbackModels: _fallback,
+    supportsMidConvoEffort: _effort,
+    supportsMidConvoSystemMessages: _system,
+    supportsMidConvoToolChanges: _tools,
+    ...compat
+  } = PI_DEV_ONLY.compat;
   expect(
     customCapabilities("anthropic-messages", "anthropic/claude-pi-dev-only-stand-in", catalog),
   ).toEqual({
@@ -134,4 +147,22 @@ it("lists a model only pi.dev's catalog holds, fetched with no key for the conne
   );
   await catalogRefreshesSettled();
   expect(asked).toHaveLength(1);
+});
+
+// Intent: INF-9929's approved plan, part 7 - a profile offers its catalog entry's
+// sizes only when the entry states a context window and an output limit, and
+// an output that leaves no room for input is no usable size, as on a server's list.
+it("offers a profile's catalog sizes only when its entry states a usable context and output", () => {
+  const entry = (contextWindow: number, maxTokens: number) => ({
+    ...PI_DEV_ONLY,
+    contextWindow,
+    maxTokens,
+  });
+  const sizes = (contextWindow: number, maxTokens: number) =>
+    customCapabilityProfiles([entry(contextWindow, maxTokens)] as unknown as CustomCatalog)[0]
+      ?.sizes;
+  expect(sizes(200000, 64000)).toEqual({ context: 200000, output: 64000 });
+  expect(sizes(64000, 64000)).toBeUndefined();
+  expect(sizes(0, 4096)).toBeUndefined();
+  expect(sizes(200000, 0)).toBeUndefined();
 });

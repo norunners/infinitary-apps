@@ -331,6 +331,25 @@ describe("a batch run's jobs GitHub never placed on a runner", () => {
       replaced: [139100151348],
     });
     await expect(plan(batch105)).resolves.toEqual({ lanes: [], replaced: [] });
+    // Every batch Mac lane runs on GitHub's Macs (the captain's pick on
+    // INF-9932): batch #91's unplaced job as each of the new groups would be
+    // named asks for that one group again.
+    const renamed = (label: string): Fixture => ({
+      ...batch91,
+      jobs: batch91.jobs.map((job) =>
+        job.id === UNPLACED_91
+          ? { ...job, name: job.name.replace("Parallel journeys (Mac; group 4/4)", label) }
+          : job,
+      ),
+    });
+    await expect(plan(renamed("Desktop journeys (Mac; group 3/5)"))).resolves.toEqual({
+      lanes: ["desktop-3"],
+      replaced: [UNPLACED_91],
+    });
+    await expect(plan(renamed("Parallel journeys (Mac; group 6/6)"))).resolves.toEqual({
+      lanes: ["parallel-6"],
+      replaced: [UNPLACED_91],
+    });
   });
 
   // The cut's own retry, after alpha run 107 held on a lane GitHub never placed.

@@ -1,7 +1,7 @@
 import type { HostCapabilities } from "@core/host";
 import { hostPlatform } from "@core/platform";
 import type { BuildFlavor } from "@shared/userDataFolders";
-import type { FreshAuthentication } from "../../core/secrets/approvals";
+import type { MacApproverHost } from "../../core/secrets/approverKey";
 import type { SecretCustody } from "../../core/secrets/custody";
 import type { StandbyLockHost } from "../../core/standby/lock";
 import { accountKeychainPath } from "../runEnvironment";
@@ -12,6 +12,7 @@ import type { KeychainFile } from "./keychainProcess";
 import { createLinuxFreshAuthentication } from "./linuxFreshAuthentication";
 import { createLinuxSecretCustody, loadLibsecretApi } from "./linuxSecretCustody";
 import { createWindowsFreshAuthentication, type WindowHandle } from "./windowsFreshAuthentication";
+import { createWindowsHelloSigner, loadWindowsHelloApi } from "./windowsHelloKey";
 import { createWindowsSecretCustody, loadWindowsCustodyApi } from "./windowsSecretCustody";
 
 /**
@@ -39,9 +40,12 @@ export const SECRETS_CUSTODY_NAMES: Readonly<Record<BuildFlavor, string>> = {
 };
 
 /**
- * The name this Mac's own approval key is kept under when it approves Secrets
- * uses for another computer (docs/secrets.md, "Remote decisions"): one per
- * flavor, apart from that flavor's own Secrets, so approving never reads them.
+ * The name this computer's own approval key is kept under when it approves
+ * Secrets uses for another computer (docs/secrets.md, "Remote decisions"):
+ * one per flavor, apart from that flavor's own Secrets, so approving never
+ * reads them. A Mac keeps its key in its Keychain under it; a Windows PC's
+ * Windows Hello key goes by it, and its Credential Manager item under it
+ * keeps only the approval device id.
  */
 export const SECRET_APPROVER_NAMES: Readonly<Record<BuildFlavor, string>> = {
   release: "Infinitary Secret Approvals",
@@ -94,38 +98,50 @@ export function nativeStandbyLock(input: {
   return undefined;
 }
 
-/** What a Mac approves with: its own custody for its key and its own fresh confirmation. */
-export type NativeApprover = {
-  custody: SecretCustody;
-  authentication: FreshAuthentication;
-  touchId?: FreshAuthentication;
-};
+/**
+ * What a Mac approves with: its own custody for its key and its own fresh
+ * confirmation; or what a Windows PC approves with: Windows Hello's signer.
+ */
+export type NativeApprover = MacApproverHost;
 
 /**
- * This Mac's approver, made when its window becomes a view of another
- * computer: only on macOS, only on the person's own data folder, as Secrets
- * are, and only where Touch ID or the password can confirm the person.
+ * This computer's approver, made when its window becomes a view of another
+ * computer: only on macOS and Windows, only on the person's own data folder,
+ * as Secrets are. A Mac's needs Touch ID or the password to confirm the
+ * person; a Windows PC's key is Windows Hello's, and where Windows Hello is
+ * not set up the PC keeps none and says so.
  */
 export function nativeApprover(input: {
   platform: NodeJS.Platform;
   choice: UserDataChoice;
 }): NativeApprover | undefined {
-  if (input.choice.kind !== "flavor" || input.platform !== "darwin") return undefined;
+  if (input.choice.kind !== "flavor") return undefined;
+  const name = SECRET_APPROVER_NAMES[input.choice.flavor];
+  if (input.platform === "win32") {
+    const hello = loadWindowsHelloApi();
+    const custody = loadWindowsCustodyApi();
+    if (!hello || !custody) return undefined;
+    return {
+      signer: createWindowsHelloSigner(hello, createWindowsSecretCustody(custody, { name }), name),
+    };
+  }
+  if (input.platform !== "darwin") return undefined;
   const api = loadDarwinCustodyApi(accountKeychainPath());
   const authentication = createDarwinFreshAuthentication();
   if (!api || !authentication) return undefined;
   const touchId = createDarwinFreshAuthentication({ touchIdOnly: true });
   return {
     ...(touchId ? { touchId } : {}),
-    custody: createDarwinSecretCustody(api, {
-      service: SECRET_APPROVER_NAMES[input.choice.flavor],
-    }),
+    custody: createDarwinSecretCustody(api, { service: name }),
     authentication,
   };
 }
 
 /** A disposable app brings its own custody and confirmation, including for its paired Mac. */
-export function nativeApproverForView(override: HostSecrets | undefined, choice: UserDataChoice) {
+export function nativeApproverForView(
+  override: HostSecrets | undefined,
+  choice: UserDataChoice,
+): NativeApprover | undefined {
   const authentication = override?.authentication;
   if (authentication)
     return {
@@ -134,6 +150,17 @@ export function nativeApproverForView(override: HostSecrets | undefined, choice:
       touchId: authentication,
     };
   return nativeApprover({ platform: hostPlatform(), choice });
+}
+
+/**
+ * The custody a move reads or makes this computer's approval key in
+ * (docs/devices.md, "Approving devices in a move"): a Mac's alone. A Windows
+ * PC's key is Windows Hello's, which a move never makes, since making it asks
+ * the person; such a move carries the other devices.
+ */
+export function approverCustodyForMoves(input: Parameters<typeof nativeApprover>[0]) {
+  const approver = nativeApprover(input);
+  return approver && "custody" in approver ? approver.custody : undefined;
 }
 
 export type DarwinSecretsHost = {
@@ -148,6 +175,11 @@ export type DarwinSecretsHost = {
   keychainPath?: string;
 };
 
+export type LinuxSecretsHost = {
+  /** Whether this user's desktop session can show the store's prompt now (./sessionScreen.ts). */
+  screen: () => Promise<boolean>;
+};
+
 export type WindowsSecretsHost = {
   /** The window Windows Hello's or the password's dialog belongs to; absent in a run with no window. */
   window?: () => WindowHandle | undefined;
@@ -156,7 +188,7 @@ export type WindowsSecretsHost = {
 /** What each platform composes for one custody name; undefined where its native store cannot load. */
 export type NativeSecretsPlatforms = {
   darwin: (name: string, host: DarwinSecretsHost) => HostSecrets | undefined;
-  linux: (name: string) => HostSecrets | undefined;
+  linux: (name: string, host: LinuxSecretsHost) => HostSecrets | undefined;
   win32: (name: string, host: WindowsSecretsHost) => HostSecrets | undefined;
 };
 
@@ -166,6 +198,8 @@ export function nativeSecrets(
     choice: UserDataChoice;
     keychainFile: KeychainFile;
     window?: () => WindowHandle | undefined;
+    /** Linux only: whether the desktop session can show the store's prompt (`LinuxSecretsHost`). */
+    screen?: () => Promise<boolean>;
   },
   platforms: NativeSecretsPlatforms = NATIVE_SECRETS,
 ): HostSecrets | undefined {
@@ -173,7 +207,8 @@ export function nativeSecrets(
   const name = SECRETS_CUSTODY_NAMES[input.choice.flavor];
   if (input.platform === "darwin")
     return platforms.darwin(name, { keychainFile: input.keychainFile });
-  if (input.platform === "linux") return platforms.linux(name);
+  if (input.platform === "linux")
+    return platforms.linux(name, { screen: input.screen ?? (async () => true) });
   if (input.platform === "win32") return platforms.win32(name, { window: input.window });
   return undefined;
 }
@@ -250,7 +285,7 @@ export const NATIVE_SECRETS: NativeSecretsPlatforms = {
       ),
     };
   },
-  linux: (name) => {
+  linux: (name, host) => {
     const api = loadLibsecretApi();
     if (!api) return undefined;
     const custody = createLinuxSecretCustody(api, { store: name });
@@ -259,6 +294,8 @@ export const NATIVE_SECRETS: NativeSecretsPlatforms = {
       custody,
       ...(authentication ? { authentication } : {}),
       unlock: () => custody.unlock(),
+      keyringPassword: custody.keyringPassword,
+      screen: host.screen,
     };
   },
   // Credential Manager opens with the person's Windows session and has no

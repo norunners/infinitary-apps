@@ -5,6 +5,8 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Badge, Button, StatusDot } from "../design";
+import { BudgetLine, BudgetSheet, openBudgetSheet, useBudgetSheet } from "../settings/BudgetSheet";
+import { SpendLine } from "./AccountSpend";
 import { CustomAllowance, CustomReaderTag } from "./CustomAllowance";
 import { CustomReasoningStatus } from "./CustomReasoningStatus";
 import { CUSTOM_EXCEPTION_WORDS } from "./customApiFailures";
@@ -16,6 +18,7 @@ import {
   useUseOnProjects,
 } from "./UseOnPanel";
 import "./customApi.css";
+import { type AccountBudget, budgetCounts } from "@shared/budget";
 import {
   type CustomApiFileView,
   type CustomHomeConnection,
@@ -98,6 +101,7 @@ export function CustomConnection({
   disconnect,
   firstmate,
   crewUse,
+  budget,
   children,
 }: {
   view: CustomApiView;
@@ -130,18 +134,45 @@ export function CustomConnection({
   /** The first mate's own computer's Firstmate choice for one model. */
   firstmate?: (model: CustomApiView["models"][number], running: boolean) => React.ReactNode;
   crewUse: string;
+  /**
+   * Saves or removes its spending budget (docs/custom-api.md, "A spending
+   * budget"): the first mate's computer's own connections only.
+   */
+  budget?: (budget: AccountBudget | null) => Promise<unknown>;
   /** Lines of its own after its models, such as the file's warnings and the home's Use on <computer> buttons that copy it to another computer. */
   children?: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
+  /** The model whose Name and price Edit opens on, from the month line's Add prices. */
+  const [pricing, setPricing] = useState<string>();
   const [armed, setArmed] = useState(false);
   const [useOnOpen, setUseOnOpen] = useState(false);
+  const budgetOpen = useBudgetSheet((state) => state.open === view.accountId);
   const home = useFirstMatePlace();
   const accountId = view.accountId ?? "";
   const checked = view.models.length > 0 && view.models.every((model) => model.checked);
   const running = view.enabled && !held;
   const ready = running && checked;
-  const edit = onEdit ?? (() => setEditing(true));
+  const edit =
+    onEdit ??
+    (() => {
+      setPricing(undefined);
+      setEditing(true);
+    });
+  const unpriced = view.models.filter((model) => model.unpriced);
+  // A reader, when set, wins over a budget, so a connection with one offers none.
+  const offersBudget = budget !== undefined && Boolean(accountId) && !view.allowanceReader;
+  const counts = budgetCounts(view.models);
+  const budgetRefusal =
+    counts === "unpriced"
+      ? m.settingsBudgetNeedsPrices({
+          models: unpriced.map((model) => model.name ?? model.id).join(", "),
+        })
+      : counts === "free"
+        ? m.settingsBudgetAllFree()
+        : undefined;
+  // Prices a file or the first mate's computer sets are locked in Edit, so only a connection's own form offers them.
+  const pricesHere = !onEdit && !approveAgain && !replaced && !fromHome && !view.file && !view.home;
   const modelWord = (model: CustomApiView["models"][number]) =>
     model.checked
       ? running
@@ -216,11 +247,32 @@ export function CustomConnection({
               {m.settingsSubscriptionsMenuUseOn()}
             </Button>
           )}
+          {offersBudget && (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-custom-budget-open=""
+              onClick={() => openBudgetSheet(accountId)}
+            >
+              {m.accountsCustomApiBudget()}
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={() => setArmed(true)}>
             {m.accountsCustomApiDisconnect()}
           </Button>
         </span>
       </div>
+      {budgetOpen && offersBudget && budget && (
+        <BudgetSheet
+          account={{
+            id: accountId,
+            label: view.label,
+            ...(account?.budget ? { budget: account.budget } : {}),
+          }}
+          save={budget}
+          {...(budgetRefusal ? { refusal: budgetRefusal } : {})}
+        />
+      )}
       {useOnOpen && useOn && (
         <UseOnPanel
           account={view.label}
@@ -235,6 +287,24 @@ export function CustomConnection({
         </p>
       )}
       <CustomAllowance view={view} account={account} row={quotaRow} />
+      {offersBudget && account?.budget && (
+        <BudgetLine className="fm-custom-allowance-note" budget={account.budget} row={quotaRow} />
+      )}
+      {!view.allowanceReader && accountId && (
+        <SpendLine
+          className="fm-custom-allowance-note"
+          accountId={accountId}
+          unpricedModels={unpriced.map((model) => model.name ?? model.id)}
+          {...(pricesHere && unpriced[0]
+            ? {
+                onAddPrices: () => {
+                  setPricing(unpriced[0]?.id);
+                  setEditing(true);
+                },
+              }
+            : {})}
+        />
+      )}
       <div className="fm-custom-lrow fm-custom-lcols" aria-hidden="true">
         <span>{m.accountsCustomApiColumnModel()}</span>
         <span>{m.accountsCustomApiColumnStatus()}</span>
@@ -302,9 +372,13 @@ export function CustomConnection({
         >
           <CustomApiForm
             original={view}
+            {...(pricing ? { openPrice: pricing } : {})}
             {...(fromHome ? { fromHome } : {})}
             {...(client ? { client } : {})}
             {...(place ? { place } : {})}
+            {...(offersBudget && !fromHome && !place
+              ? { budget: { current: account?.budget, save: budget } }
+              : {})}
             onClose={() => {
               setEditing(false);
               onSaved?.();
@@ -613,6 +687,12 @@ export function CustomApiAccountsSection() {
               );
             }}
             crewUse={m.accountsCustomApiCrewUse()}
+            {...(accountId
+              ? {
+                  budget: (budget: AccountBudget | null) =>
+                    window.infinitary.accounts.setBudget(accountId, budget).then(refresh),
+                }
+              : {})}
             useOn={{
               current: account?.useOn,
               offer: {

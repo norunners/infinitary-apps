@@ -73,9 +73,14 @@ export type UseCheck =
 /**
  * A computer that runs work, where a use's program runs instead of here
  * (docs/secrets.md, "On a computer that runs work"): its device id, which a
- * saved decision binds, and the name the person knows it by.
+ * saved decision binds, and the name the person knows it by. `inPlace` says
+ * it binds again in place a run its task's allowance covers
+ * (`secret-task-yes-elsewhere.md`), so Allow for this task can be offered for
+ * its runs (docs/secrets.md, "Allow for this task"); a computer without the
+ * change keeps today's card. The work route sets it from that computer's
+ * listed changes, never from the request.
  */
-export type UseComputer = { id: string; label: string };
+export type UseComputer = { id: string; label: string; inPlace?: true };
 
 /**
  * A use whose program runs on a computer that runs work: the facts that
@@ -155,10 +160,23 @@ export interface SecretsBackend {
   prepare(input: Injection, request: string, expires: number, asker?: UseAsker): Promise<Prepared>;
   /** The same checks `prepare` makes, and nothing recorded, approved or run. */
   check?(input: UseCheckInput, asker?: UseAsker): Promise<UseCheck>;
-  /** A use whose program runs on a computer that runs work, bound there. */
-  prepareElsewhere?(use: ElsewhereUse, request: string, expires: number): Promise<Prepared>;
-  /** The secrets and saved decision a run on a computer that runs work meets. */
-  checkElsewhere?(computer: string, facts: RecipientFacts): Promise<ElsewhereCheck>;
+  /** A use whose program runs on a computer that runs work, bound there; `asker` as for `prepare`. */
+  prepareElsewhere?(
+    use: ElsewhereUse,
+    request: string,
+    expires: number,
+    asker?: UseAsker,
+  ): Promise<Prepared>;
+  /**
+   * The secrets and saved decision a run on a computer that runs work meets,
+   * or the asking task's allowance there where that computer runs one in
+   * place (`UseComputer.inPlace`).
+   */
+  checkElsewhere?(
+    computer: UseComputer,
+    facts: RecipientFacts,
+    asker?: UseAsker,
+  ): Promise<ElsewhereCheck>;
   /** A registered trusted adapter, not an arbitrary value getter. */
   prepareBrokered?(
     input: BrokeredUse,
@@ -347,17 +365,27 @@ export class SecretRequests {
       digest,
       (request, expires) =>
         this.backend.prepareElsewhere
-          ? this.backend.prepareElsewhere(copied, request, expires)
+          ? asker?.task
+            ? this.backend.prepareElsewhere(copied, request, expires, { task: asker.task })
+            : this.backend.prepareElsewhere(copied, request, expires)
           : Promise.resolve(undefined),
       !!asker?.task,
     );
   }
 
   /** A run elsewhere's pre-check: it records, approves and runs nothing. */
-  async checkElsewhere(computer: string, facts: RecipientFacts): Promise<ElsewhereCheck> {
+  async checkElsewhere(
+    computer: UseComputer,
+    facts: RecipientFacts,
+    asker?: UseAsker,
+  ): Promise<ElsewhereCheck> {
     if (this.paused || !this.backend.checkElsewhere) return { problem: "unavailable" };
     try {
-      return await this.backend.checkElsewhere(computer, structuredClone(facts));
+      return asker
+        ? await this.backend.checkElsewhere({ ...computer }, structuredClone(facts), {
+            task: asker.task,
+          })
+        : await this.backend.checkElsewhere({ ...computer }, structuredClone(facts));
     } catch {
       // Backend errors may contain values; never serialize their text.
       return { problem: "unavailable" };

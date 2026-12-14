@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "check-changed-small-place",
+      "reason": "Repository's own pre-push check: a full check:changed that lints at most 40 files asks the local load line for 2 processors and one lane instead of 4, so it waits less behind other runs; nothing in the app changes."
+    }
+  ]
+}

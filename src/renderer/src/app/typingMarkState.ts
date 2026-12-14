@@ -57,7 +57,8 @@ function readFocus(): Focus {
   let target = active;
   while (target?.shadowRoot?.activeElement) target = target.shadowRoot.activeElement;
   if (!document.hasFocus()) return "out";
-  if (document.querySelector("[data-picture-viewer], [data-log-reader]")) return "blocked";
+  if (document.querySelector("[data-picture-viewer], [data-file-viewer], [data-log-reader]"))
+    return "blocked";
   const typing =
     active instanceof HTMLIFrameElement
       ? report?.frame === active

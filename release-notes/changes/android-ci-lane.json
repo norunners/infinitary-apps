@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-ci-lane",
+      "reason": "Adds the Android app's check on free hosted Linux runners: its build, JVM tests, screen pictures and emulator journeys on request, in the swept batch and on outside pull requests, with a parity check against the iPhone's parts; CI and tests only, nothing a person notices."
+    }
+  ]
+}

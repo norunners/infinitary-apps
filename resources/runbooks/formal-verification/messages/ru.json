@@ -1,0 +1,10 @@
+{
+  "footLabel": "Формальная проверка",
+  "footRules": {
+    "plural": "count",
+    "one": "{count} правило",
+    "few": "{count} правила",
+    "many": "{count} правил",
+    "other": "{count} правила"
+  }
+}

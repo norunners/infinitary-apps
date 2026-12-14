@@ -15,7 +15,6 @@
     "plural": "count",
     "other": "치워 둔 카드 {count}개"
   },
-  "uiCardListBack": "목록으로 돌아가기",
   "uiCardListCount": {
     "plural": "count",
     "other": "카드 {count}개"
@@ -39,7 +38,16 @@
   "uiCardStackPrevious": "이전 카드",
   "uiCardStackShowNew": "다음 새 카드 보기",
   "uiCardTaskRecord": "작업 기록",
+  "uiCardViews": "보기",
   "uiConsentNotNow": "나중에",
+  "uiFileViewerNextPage": "다음 페이지",
+  "uiFileViewerNotViewable": "이 파일은 보기에서 보여 줄 수 있는 PDF, 녹화본, 사진, 소리가 아니에요. 저장해서 여세요.",
+  "uiFileViewerPage": "{pages}페이지 중 {page}페이지",
+  "uiFileViewerPreviousPage": "이전 페이지",
+  "uiFileViewerTooLarge": "이 PDF는 보기에서 보여 주기에 너무 커요. 저장해서 여세요.",
+  "uiFileViewerUnreadable": "이 파일을 보여 줄 수 없어요. 저장해서 여세요.",
+  "uiFileViewerZoomIn": "확대",
+  "uiFileViewerZoomOut": "축소",
   "uiLogReaderClose": "로그 닫기",
   "uiLogReaderDone": "완료",
   "uiLogReaderFrom": "{title}의 로그",
@@ -92,6 +100,7 @@
   "uiTaskFactsAllDone": "모두 완료",
   "uiTaskFactsBetweenItems": "항목 사이",
   "uiTaskFactsBrowser": "브라우저",
+  "uiTaskFactsBudget": "예산: {spent}",
   "uiTaskFactsChecks": "검사",
   "uiTaskFactsDifficulty": "난이도",
   "uiTaskFactsFoldedDone": {
@@ -111,6 +120,7 @@
     "plural": "count",
     "other": "· {count}개 건너뜀"
   },
+  "uiTaskFactsPriority": "우선순위",
   "uiTaskFactsProgress": "진행",
   "uiTaskFactsProject": "프로젝트",
   "uiTaskFactsReadDaysBefore": "{days}일 전에 읽음",
@@ -123,12 +133,18 @@
   "uiTaskFactsShowEarlier": "이전 항목 보기 · {count}",
   "uiTaskFactsSkipped": "건너뜀",
   "uiTaskFactsTask": "작업",
+  "uiTaskPriorityHigh": "높음",
+  "uiTaskPriorityLow": "낮음",
+  "uiTaskPriorityUrgent": "긴급",
   "uiTaskResourceRun": "실행",
   "uiTaskResourceRunFree": {
     "plural": "processors",
     "other": "다음 차례 · 프로세서 {processors}개와 {memory}GB 여유"
   },
+  "uiTaskResourceRunHigh": "우선순위 높음",
+  "uiTaskResourceRunLow": "우선순위 낮음",
   "uiTaskResourceRunUnavailable": "{computer}에서 실행 상태를 알 수 없음",
+  "uiTaskResourceRunUrgent": "긴급",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "other": "{minutes}분째 대기 중"

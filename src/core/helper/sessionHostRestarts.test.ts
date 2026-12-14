@@ -180,6 +180,8 @@ describe("a conversation held on a computer that runs work", () => {
         log: () => {},
       });
       try {
+        // The start's interrupted end is written on the outbox's own thread (#740).
+        await tasks.outboxWritten(TASK);
         expect(tasks.outbox(TASK, 3)).toMatchObject([
           {
             seq: 4,
@@ -317,16 +319,17 @@ describe("a conversation held on a computer that runs work", () => {
       }
       return home.dispatch(channel, args);
     };
-    const host = () =>
+    const host = (placed = new PlacedTasks(dir)) =>
       new SessionHost({
-        tasks: new PlacedTasks(dir),
+        tasks: placed,
         ask,
         factories: { pi: createPiSessionFactory({ agentDir: join(dir, "pi-agent") }) },
         bind: async () => ({ backend: "pi", runtime }),
         log: () => {},
       });
     const tasks = new PlacedTasks(dir);
-    const first = host();
+    const firstTasks = new PlacedTasks(dir);
+    const first = host(firstTasks);
     let next: SessionHost | undefined;
     // The home holds the turn's first events, so the rest wait here until it has closed.
     const gate = home.hold("inf:work:events");
@@ -346,6 +349,8 @@ describe("a conversation held on a computer that runs work", () => {
       gate.open();
       // The refusal is answered in the same pass as its request, before this poll's next look.
       await expect.poll(() => refused.length).toBe(1);
+      // Its letting go is written on the outbox's own thread (#740).
+      await firstTasks.outboxWritten(TASK);
       expect(home.types()).not.toContain("turn_ended");
       expect(refused[0]).toContain(tasks.state(TASK).seq);
 

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "crew-reads-fewer-stalls",
+      "kind": "fix",
+      "area": "other",
+      "title": "The app pauses less while your crew works",
+      "body": "Each time a crewmate finished a turn, the app read how every running task stood, twice, and read it again for the task list right after. With many tasks open, that held up clicks and typing for tens of milliseconds at a time. The app now reads it once for each change and reads less for each task.",
+      "noPicture": "The fix changes how much the app reads, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

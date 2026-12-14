@@ -11,7 +11,8 @@ import ts from "typescript";
  *
  * A message is a channel of the contract (`invokeContract` or
  * `pushContract` in `src/shared/ipc.ts`, with the groups of channels it
- * spreads in from their own modules, such as `src/shared/channels/`). It
+ * spreads in from their own modules, such as `src/shared/channels/`, or
+ * declares beside it in `src/shared/ipc.ts`). It
  * changes when its entry's code changes, or a declaration of the entry's own
  * module that the entry uses. A schema the contract imports is not followed: the task and card
  * schemas there change with most changes, and most journeys call a method
@@ -157,7 +158,8 @@ function entriesOf(file: string, text: string, object: string): Map<string, Part
 
 /**
  * The objects the contract spreads into its own (`...talkChannels`), by the
- * module each is imported from, with the contract's own two objects. An
+ * module each is imported from, or the contract's module for one it declares
+ * itself (`...healthcheckChannels`), with the contract's own two objects. An
  * object built by a call (`...channelsOf(workRequests)`) is not followed:
  * like a schema the contract imports, its entries are not the window's.
  */
@@ -165,6 +167,9 @@ function contractObjects(text: string): Map<string, Set<string>> {
   const source = parse(CONTRACT, text);
   const modules = new Map<string, string>();
   for (const statement of source.statements) {
+    if (ts.isVariableStatement(statement))
+      for (const declaration of statement.declarationList.declarations)
+        if (ts.isIdentifier(declaration.name)) modules.set(declaration.name.text, CONTRACT);
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
       continue;
     const specifier = statement.moduleSpecifier.text;

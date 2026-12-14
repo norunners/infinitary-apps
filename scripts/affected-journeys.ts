@@ -105,7 +105,9 @@ export type Reasons = Map<string, string[]>;
 
 // These narrow fallbacks cover breaks that do not change a hook or copied
 // words. Union them with the existing selection, never replace it. A row
-// marked `request` also runs on a task branch's request (requested()).
+// marked `request` also runs on a task branch's request (requested()). A path
+// ending in `/` names a folder and one ending in `*` a name prefix, so a file
+// added later matches too.
 const REQUESTED_FALLBACK = "targeted fallback a request runs";
 // The host's own cards: what it raises, threads and releases, whatever task wrote them.
 const HOST_CARD_PATHS = [
@@ -251,6 +253,44 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     specs: ["bedrock-provider.spec.ts", "follow-along-owner.spec.ts"],
     request: true,
   },
+  // The rows below answer the weekly audit of Nov 30 to Dec 7 (INF-10224):
+  // each journey broke in the swept batch on a change no import rule reaches.
+  {
+    // A new automation revision changes what the first mate is told about
+    // automation work, which the reach journey's stand-in answers (INF-7731).
+    paths: ["src/core/prompts/contract-revisions/automation-*"],
+    specs: ["agents-reach.spec.ts"],
+    request: true,
+  },
+  {
+    // The quota journey asserts the client and its folders stay unnamed on
+    // the Subscriptions screen; new account or settings words named it (INF-8202).
+    paths: ["src/shared/i18n/messages/en/accounts.json", "src/shared/i18n/messages/en/settings.json"],
+    specs: ["phase5-quota.spec.ts"],
+    request: true,
+  },
+  {
+    // These journeys' scenarios read the task rows the model's task tools
+    // write and look up, through lookUpTask in tests/e2e/providerRequest.ts (INF-9174).
+    paths: ["src/core/pi/taskTools.ts", "src/core/tasks/taskQuery.ts"],
+    specs: ["sequences.spec.ts", "filed-task-model.spec.ts", "sequences-claude.spec.ts"],
+    request: true,
+  },
+  {
+    // The account switch journey's stand-in answers only the steer a moved
+    // conversation retries with (INF-9996).
+    paths: ["src/core/orchestrator/heldWords.ts", "src/core/orchestrator/crewSteer.ts"],
+    specs: ["claude-account-switch.spec.ts"],
+    request: true,
+  },
+  {
+    // Pi's patches are named by its version, so a Pi upgrade renames them and
+    // fires this row without firing on every edit to package.json; these
+    // journeys send real requests through Pi to stand-in providers (INF-8911).
+    paths: ["patches/@earendil-works__pi-*"],
+    specs: ["decision-models.spec.ts", "bedrock-provider.spec.ts"],
+    request: true,
+  },
 ];
 
 /**
@@ -266,6 +306,8 @@ export const FREEZE_JOURNEY = {
     "src/core/freeze/",
     "src/main/index.ts",
     "src/main/app.ts",
+    "src/main/mainWindow.ts",
+    "src/main/runLife.ts",
     "src/core/orchestrator/ticker.ts",
   ],
   spec: `${E2E}/main-thread-freeze.spec.ts`,
@@ -924,7 +966,11 @@ export function select({
   const available = new Set(specs);
   for (const row of FALLBACKS) {
     const matches = changed.filter((file) =>
-      row.paths.some((path) => (path.endsWith("/") ? file.startsWith(path) : file === path)),
+      row.paths.some((path) =>
+        path.endsWith("/") || path.endsWith("*")
+          ? file.startsWith(path.replace(/\*$/, ""))
+          : file === path,
+      ),
     );
     if (matches.length === 0) continue;
     for (const name of row.specs) {
@@ -991,12 +1037,19 @@ export function requested(reasons: Reasons): Reasons {
   );
 }
 
-export function affected(base: string, head: string): Reasons {
-  const changed = git(["diff", "--name-only", `${base}...${head}`])
+/**
+ * `tree` compares the two versions' files directly instead of from where
+ * `head` left `base`: after a rebase that range holds the change's own edits
+ * again, so the journey status (./journey-status.ts) asks what the files that
+ * differ from a proved version reach this way.
+ */
+export function affected(base: string, head: string, { tree = false } = {}): Reasons {
+  const range = tree ? [base, head] : [`${base}...${head}`];
+  const changed = git(["diff", "--name-only", ...range])
     .split("\n")
     .filter(Boolean);
   const sourceDiff = changed.some((file) => file.startsWith("src/"))
-    ? git(["diff", "-U0", `${base}...${head}`, "--", "src"])
+    ? git(["diff", "-U0", ...range, "--", "src"])
     : "";
   const specs = readdirSync(join(ROOT, E2E))
     .filter((file) => file.endsWith(".spec.ts"))
@@ -1009,7 +1062,7 @@ export function affected(base: string, head: string): Reasons {
     }
     return files.get(file);
   };
-  const before = git(["merge-base", base, head]).trim();
+  const before = git(tree ? ["rev-parse", base] : ["merge-base", base, head]).trim();
   const beforeFiles = new Map<string, string | undefined>();
   const readBefore = (file: string) => {
     if (!beforeFiles.has(file)) {

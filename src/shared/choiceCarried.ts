@@ -30,7 +30,7 @@ export type ChoiceCarried = Pick<CardChromeValue, "notes" | "files" | "attachedF
 /** The name the home lists once a button's press may carry the field's notes, files and pictures. */
 export const CHOICE_ATTACHMENTS = "choice-attachments";
 
-/** Whether a home with these changes takes them, as a view reads its healthcheck. */
+/** Whether a home with these changes takes them, as a view reads its home's welcome (`homeCardReads`). */
 export function homeTakesChoiceAttachments(
   view: boolean,
   homeChanges: readonly string[] | null | undefined,

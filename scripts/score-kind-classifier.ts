@@ -44,6 +44,7 @@ import type { DecisionsSettings } from "../src/shared/decisions.ts";
 import { settingFrom } from "../src/shared/envSettings.ts";
 import { CLAUDE_PROVIDER_ID } from "../src/shared/providers.ts";
 import { detectPackaged } from "./export-corpus.ts";
+import { ownClaudeClientScratch } from "./claudeClientScratch.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 
 const USAGE = `Usage: score-kind-classifier [options]
@@ -447,6 +448,7 @@ async function main(): Promise<number> {
     const { defaultClaudeConfigDir } = await runner.import<
       typeof import("../src/core/claude/claudeQuota.ts")
     >("/src/core/claude/claudeQuota.ts");
+    ownClaudeClientScratch();
     const adapted = new AdaptedDecisionModel({
       homeDir: home,
       availableModels: () => [{ ...model, slot: "low" as const }],

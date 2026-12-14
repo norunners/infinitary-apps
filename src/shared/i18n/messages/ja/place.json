@@ -6,6 +6,7 @@
   "placeOther": "別のコンピューター",
   "placePremiumModelWait": "待機中: このタスクに指定されたモデル {model} が今はプレミアムに置かれていますが、プレミアムは頼まれていません。既存の作業は始まった場所に残ります。",
   "placeRunningAs": "{user} として実行",
+  "placeSourceHomeWait": "{computer} から {task} の作業が戻るのを待っています。その作業が保存されると自動で始まります。",
   "placeTaskWait": "「{title}」: {wait}",
   "placeThisComputer": "このコンピューター",
   "placeUseOnNoneHere": "このコンピュータには、このプロジェクトの作業を実行できるアカウントがありません。設定 → インテリジェンス で、どれかのアカウントの使用先にこのプロジェクトを加えてください。",

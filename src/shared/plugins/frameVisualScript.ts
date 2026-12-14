@@ -27,8 +27,11 @@ export const FRAME_VISUAL_SCRIPT = `
       var element = node.parentElement;
       if (!element || !node.data) continue;
       var ok = shown.get(element);
-      if (ok === undefined) { ok = findShown(element) && element.getClientRects().length > 0; shown.set(element, ok); }
+      // A charted option's label sits in a clipped 1 px box; its words on the chart stand for it.
+      if (ok === undefined) { ok = findShown(element) && element.getClientRects().length > 0 && !element.closest("[data-inf-tradeoff-charted]"); shown.set(element, ok); }
       if (!ok) continue;
+      // The line break between two blocks lays out at no size, and a cursor drawn there is a 0 px block at the body's top-left.
+      if (!/\\S/.test(node.data)) { var drawn = document.createRange(); drawn.selectNodeContents(node); if (!drawn.getClientRects().length) continue; }
       var at = element.closest(FIND_BLOCK);
       if (nodes.length && at !== block) text += "\\n";
       block = at;
@@ -125,7 +128,8 @@ export const FRAME_VISUAL_SCRIPT = `
           : visualChar(words, moved, 1);
       if (cand !== null && cand !== c) {
         var cBox = visualCharBox(words, cand);
-        if (!here || !cBox || (dir > 0 ? cBox.top >= here.top + 4 : cBox.top <= here.top - 4)) target = cand;
+        // An empty box reads top 0, which always passes going up.
+        if (cBox && cBox.height && (!here || (dir > 0 ? cBox.top >= here.top + 4 : cBox.top <= here.top - 4))) target = cand;
       }
     }
     if (target === null && here) {
@@ -214,6 +218,10 @@ export const FRAME_VISUAL_SCRIPT = `
     var label = el.closest("label");
     var ctrl = label && label.control ? label.control : null;
     if (!ctrl) {
+      var mark = el.closest("[data-inf-tradeoff-pick]");
+      if (mark) ctrl = tradeoffChoice(mark);
+    }
+    if (!ctrl) {
       var part = el.closest("[data-inf-plan-part]");
       if (part) ctrl = part.querySelector('input[type="checkbox"], input[type="radio"]');
     }
@@ -262,8 +270,16 @@ export const FRAME_VISUAL_SCRIPT = `
     if (!el) return null;
     return el.closest("a[href], button, [data-inf-action], [data-inf-draft], [data-inf-log], [data-inf-task], [data-inf-entry], summary");
   }
+  // The words a tradeoff chart draws for a charted option, where the cursor lands in its place.
+  function chartMarkOf(control) {
+    if (!control.hasAttribute("data-inf-tradeoff-charted")) return null;
+    var scope = control.closest("fieldset") || document;
+    var marks = scope.querySelectorAll("[data-inf-tradeoff-pick]");
+    for (var i = 0; i < marks.length; i++) if (tradeoffChoice(marks[i]) === control) return marks[i].querySelector("[data-inf-tradeoff-words]") || marks[i];
+    return null;
+  }
   function cursorControlStart(words, control) {
-    var target = (control.labels && control.labels[0]) || holderOf(control) || control;
+    var target = chartMarkOf(control) || (control.labels && control.labels[0]) || holderOf(control) || control;
     var range = document.createRange();
     range.selectNodeContents(target);
     var idx = visualChar(words, visualIndex(words, range.startContainer, range.startOffset), 1);
@@ -349,8 +365,8 @@ export const FRAME_VISUAL_SCRIPT = `
     range.selectNodeContents(node);
     return range.getBoundingClientRect();
   }
-  // Scan in document order, not by halving: the whitespace between blocks reads as an all-zero box, and
-  // side-by-side columns or SVG labels put later nodes higher, so box edges are not sorted by node order.
+  // Scan in document order, not by halving: side-by-side columns or SVG labels put later nodes higher,
+  // so box edges are not sorted by node order.
   // visualWords already reads every element's box, so one more box per node keeps the same order of cost.
   function visualFirstInView(words, top) {
     for (var k = 0; k < words.nodes.length; k++) {

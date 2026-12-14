@@ -27,8 +27,9 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { legacyStateOf, seedTask } from "../tasks/seedTask";
 import { taskFeedLine } from "../tasks/taskFeed";
 import { TaskProtocol } from "../tasks/taskProtocol";
+import { FLEET_STARTED_ANSWER_WORDS } from "./crewStartedWords";
 import { JOB_BOUND_MS } from "./idleLadder";
-import { FLEET_STARTED_ANSWER_WORDS, RETRIEVAL_BOUNDARY_WORDS } from "./intentBrief";
+import { RETRIEVAL_BOUNDARY_WORDS } from "./intentBrief";
 
 fakeCrewTimersEachTest();
 

@@ -30,6 +30,14 @@ key_path="$(node scripts/phone-release.ts prepare-key "$work/private-keys")"
 archive="$work/Infinitary.xcarchive"
 export_path="$work/export"
 
+# Build embedded libtailscale (BSD-3-Clause) for iOS with Tailscale log upload compiled out (INF-9620 part 2).
+bash scripts/build-phone-tailscale.sh --out "$work/libtailscale" --target ios
+tailscale_args=(
+  "LIBRARY_SEARCH_PATHS=\$(inherited) \"$work/libtailscale\""
+  "OTHER_LDFLAGS=\$(inherited) -ltailscale_ios -lresolv"
+  "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) INFINITARY_LIBTAILSCALE"
+)
+
 # Use the runner's selected Xcode, shared with the simulator gate; never change xcode-select.
 xcodebuild -version
 xcodebuild archive \
@@ -41,7 +49,8 @@ xcodebuild archive \
   -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
   -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
   DEVELOPMENT_TEAM=Y44V95NP6K \
-  CODE_SIGN_STYLE=Automatic MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" 2>&1 | tee "$work/archive.log"
+  CODE_SIGN_STYLE=Automatic MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+  "${tailscale_args[@]}" 2>&1 | tee "$work/archive.log"
 
 # Read the actual archive, not just the build settings passed above.
 python3 - "$archive/Products/Applications/Infinitary.app/Info.plist" "$VERSION" "$BUILD_NUMBER" <<'PY'

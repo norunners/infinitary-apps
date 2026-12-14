@@ -1297,9 +1297,12 @@ export class CardStore {
    * survive resolution and reopening and cannot establish a new obligation.
    */
   awaitingAuthor(cardId: string): boolean {
-    const row = this.db
-      .prepare("SELECT awaiting FROM cards WHERE id = ? AND resolved_at IS NULL")
-      .get(cardId) as { awaiting: string | null } | undefined;
+    // Posture reads it for each crewmate card of every active task on each
+    // presentation pass: compiling it each time cost more than running it.
+    const row = prepared(
+      this.db,
+      "SELECT awaiting FROM cards WHERE id = ? AND resolved_at IS NULL",
+    ).get(cardId) as { awaiting: string | null } | undefined;
     return row?.awaiting === "answer";
   }
 

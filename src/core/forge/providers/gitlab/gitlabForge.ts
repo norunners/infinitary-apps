@@ -733,7 +733,7 @@ export class GitLabForge implements Forge {
     return change.url;
   }
 
-  async branchPage(branch: string): Promise<string | null> {
+  async branchPage(branch: string, into?: string): Promise<string | null> {
     const { owner, name, source } = this.location;
     // A contributor's fork names no branch of its own project here.
     if (source || !owner || !name) return null;
@@ -742,7 +742,7 @@ export class GitLabForge implements Forge {
       host: this.host,
       owner,
       name,
-      base: await this.defaultBranch(),
+      base: into ?? (await this.defaultBranch()),
       branch,
     });
   }

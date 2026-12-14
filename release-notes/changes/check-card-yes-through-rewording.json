@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "check-card-yes-through-rewording",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Your yes to a check counts after its crewmate rewords what the card did not show",
+      "body": "When a crewmate asks you to allow a check and then rewords parts of it the card did not show, such as how it will see the check worked, your Allow now counts. If it changes what the check does, what it uses or what one run costs, the card's buttons go away at once and the crewmate asks again, so you never press a yes the app refuses.",
+      "noPicture": "This changes when a check's approval card keeps or loses its buttons; the card looks the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

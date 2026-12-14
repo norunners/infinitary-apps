@@ -41,6 +41,8 @@ function world(accounts: AccountView[]) {
     signIns: { providers: [], accounts, quota: null } as ComputerSignIns | null,
     listed: true,
     waiting: new Map<string, { id: string; title: string; project: string | null }[]>(),
+    /** The tasks whose lane holds a turn waiting to run. */
+    stopped: new Set<string>(),
     up: new Map<string, Card>(),
     withdrawn: [] as string[],
   };
@@ -71,6 +73,7 @@ function world(accounts: AccountView[]) {
       }),
     tasks: { listActive: started },
     boundAccount: (record) => (record as unknown as { bound: string }).bound,
+    waitsToRun: (taskId) => state.stopped.has(taskId),
     // Work served no Claude model waits: nothing moves it by itself.
     servedModel: () => undefined,
     switchAccount: async () => {
@@ -199,6 +202,33 @@ describe("the card offering to move work waiting on a spent Claude account there
     expect(state.withdrawn).toEqual([id]);
   });
 
+  // The captain's pick on finding 7 of the Dec 5 session audit: the card
+  // counts work the spent account stopped apart from idle work that only
+  // moves along with the click.
+  it("counts work stopped until the reset apart from idle work, and redraws when idle work stops", () => {
+    const { state, cards } = world([claude("max", { cutOff: spent }), claude("pro")]);
+    state.waiting.set("max", [
+      { id: "t-fix-the-login-page", title: "Fix the login page", project: "site" },
+      { id: "t-write-the-docs", title: "Write the docs", project: "site" },
+      { id: "t-update-the-footer", title: "Update the footer", project: "site" },
+    ]);
+    state.stopped.add("t-fix-the-login-page");
+    cards.sync();
+    const id = `card-claude-switch-max@${MINI}`;
+    expect(state.up.get(id)?.body).toContain(
+      "<p><strong>1 task stopped until the reset:</strong></p><ul><li>Fix the login page</li></ul>" +
+        "<p><strong>2 idle tasks, which move with the click too:</strong></p>" +
+        "<ul><li>Write the docs</li><li>Update the footer</li></ul>",
+    );
+    state.up.clear();
+    state.stopped.add("t-write-the-docs");
+    state.stopped.add("t-update-the-footer");
+    cards.sync();
+    const body = state.up.get(id)?.body;
+    expect(body).toContain("<p><strong>3 tasks stopped until the reset:</strong></p>");
+    expect(body).not.toContain("idle");
+  });
+
   // The captain's ask (docs/subscriptions-tab.md, "Use on"): the card never
   // offers an account there whose Use on leaves the waiting work's project out.
   it("offers nothing when the only account there with room leaves the work's project out", () => {
@@ -291,6 +321,7 @@ describe("one-active provider switch cards through startClaudeAccountCards", () 
           ),
       },
       boundAccount: (record) => (record as unknown as { bound?: string }).bound,
+      waitsToRun: () => false,
       servedModel: (taskId) => {
         const task = state.tasks.find((entry) => entry.id === taskId);
         return task ? { provider: task.provider, id: "gemini-3-pro" } : undefined;

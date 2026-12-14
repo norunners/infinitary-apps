@@ -8,7 +8,7 @@ import type { KnowledgeDirectionChange, KnowledgeDirectionsArgs } from "@shared/
 import type { PersonalSnapshot } from "@shared/personal/manifest";
 import type { PanelMounts } from "@shared/personal/mounts";
 import type { ModelsCatalogView, Slot } from "@shared/quota";
-import { parseServedInput, type ServedWakeOrigin } from "@shared/servedFrame";
+import { parseServedInput, type ServedWakeOrigin, withoutWordsMarks } from "@shared/servedFrame";
 import { decode } from "@toon-format/toon";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { z } from "zod";
@@ -16,6 +16,7 @@ import { heardFromActor } from "../../src/core/dispatcher/catalogDispatch";
 import type { IntegrationBinding, IntegrationsService } from "../../src/core/integrations";
 import { KnowledgeService } from "../../src/core/knowledge/knowledgeService";
 import { CrewSupervisor } from "../../src/core/orchestrator/crewSupervisor";
+import { emoteMark } from "../../src/core/orchestrator/emoteMarks";
 import {
   FirstmateAgent,
   type FirstmateTurnOutcome,
@@ -125,7 +126,14 @@ export function decodeContext(block: string): ContextObject {
 export type FakeSession = Omit<ModelSession, "sessionId"> & {
   /** Settable, so a test can name the session a backend minted. */
   sessionId: string;
+  /**
+   * What the model read of each prompt and steer: the text with its words
+   * marks dropped, as every backend drops them (`servedTextBlocks`). A read
+   * hashes the text as given, as a backend's does.
+   */
   prompts: string[];
+  /** Each prompt's text as given, words marks included: what a read and a record hash. */
+  givenPrompts: string[];
   steers: string[];
   promptImages: TurnImages[];
   steerImages: TurnImages[];
@@ -170,6 +178,7 @@ export function fakeSession(
     for (const listener of listeners) listener(event);
   };
   const prompts: string[] = [];
+  const givenPrompts: string[] = [];
   const steers: string[] = [];
   const promptImages: TurnImages[] = [];
   const steerImages: TurnImages[] = [];
@@ -195,7 +204,8 @@ export function fakeSession(
       return () => listeners.delete(listener);
     },
     prompt: (text: string, images?: TurnImages) => {
-      prompts.push(text);
+      prompts.push(withoutWordsMarks(text));
+      givenPrompts.push(text);
       promptImages.push(images);
       streaming = true;
       emit({ type: "input_read", textSha256: createHash("sha256").update(text).digest("hex") });
@@ -211,7 +221,7 @@ export function fakeSession(
       });
     },
     steer: async (text: string, images?: TurnImages) => {
-      steers.push(text);
+      steers.push(withoutWordsMarks(text));
       steerImages.push(images);
       if (holding) queued.push(text);
       else
@@ -219,7 +229,7 @@ export function fakeSession(
     },
     // Pi's `steerFirst`: ahead of the steers still queued, which keep their order.
     steerFirst: async (text: string) => {
-      steers.push(text);
+      steers.push(withoutWordsMarks(text));
       steerImages.push(undefined);
       if (holding) queued.unshift(text);
       else
@@ -240,10 +250,15 @@ export function fakeSession(
       }
     },
     readSteer: (text: string) => {
-      const at = queued.indexOf(text);
+      const at = queued.findIndex((held) => withoutWordsMarks(held) === withoutWordsMarks(text));
       if (at < 0) throw new Error(`no held steer says ${text}`);
-      queued.splice(at, 1);
-      emit({ type: "input_read", textSha256: createHash("sha256").update(text).digest("hex") });
+      const [held] = queued.splice(at, 1);
+      emit({
+        type: "input_read",
+        textSha256: createHash("sha256")
+          .update(held as string)
+          .digest("hex"),
+      });
     },
     abort: async () => {},
     detach: async () => {},
@@ -266,6 +281,7 @@ export function fakeSession(
     thinkingLevels,
     served,
     prompts,
+    givenPrompts,
     steers,
     promptImages,
     steerImages,
@@ -347,6 +363,8 @@ export function setup(
     /** An Antigravity seat factory's open beside the Pi one; absent = none. */
     antigravitySeat?: (spec: SessionSpec) => Promise<ModelSession>;
     piSeat?: (spec: SessionSpec) => Promise<ModelSession>;
+    /** The home's captain-turn level, as its settings file names it; absent = medium. */
+    captainThinking?: ConstructorParameters<typeof FirstmateAgent>[0]["captainThinking"];
     /** Where the seat records a typed cut-off on its account. */
     noteCutOff?: ConstructorParameters<typeof FirstmateAgent>[0]["noteCutOff"];
     /**
@@ -457,6 +475,7 @@ export function setup(
       ...(options.computerVersions ? { computerVersions: options.computerVersions } : {}),
       inbox: new InboxStore(db),
       settings,
+      ...(options.captainThinking ? { captainThinking: options.captainThinking } : {}),
       onTurnSettled: (outcome) => {
         turns.push(outcome);
         options.onTurnSettled?.(outcome);
@@ -616,13 +635,27 @@ function reactingSeats(
         const opened = await factory.open(spec);
         if (reacting.has(opened)) return opened;
         reacting.add(opened);
+        // The reaction is a mark in the model's words (INF-10096), so it
+        // reaches the agent as streamed words do, whatever the session is.
+        const listeners = new Set<(event: SessionEvent) => void>();
+        const subscribe = opened.subscribe.bind(opened);
+        opened.subscribe = (listener) => {
+          listeners.add(listener);
+          const stop = subscribe(listener);
+          return () => {
+            listeners.delete(listener);
+            stop();
+          };
+        };
         const react = (text: string) => {
           if (parseServedInput(text)?.some((segment) => segment.kind === "user")) {
-            void spec.tools.find((tool) => tool.name === "emote")?.run({ emote: "nod" });
+            const nod = emoteMark("nod");
+            for (const listener of listeners)
+              listener({ type: "assistant_delta", taskId: "firstmate", text: nod });
           }
         };
         const pending = new Map<string, string>();
-        opened.subscribe((event) => {
+        subscribe((event) => {
           if (event.type !== "input_read") return;
           const text = pending.get(event.textSha256);
           if (text === undefined) return;

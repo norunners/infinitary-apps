@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "wrapped-self-placing-check-line",
+      "reason": "How this repository runs its own local checks: the testing guide says to run check:changed, test:repeats and vitest run without a load-line wrapper, and each says so when it finds itself wrapped."
+    }
+  ]
+}

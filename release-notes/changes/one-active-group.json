@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "one-active-group",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "Antigravity accounts read as one group, one active at a time",
+      "body": "With two or more Antigravity accounts on a computer, Settings → Intelligence draws them as one group marked one at a time: a lit dot beside the account in use, and the others dimmed and marked not active. Pressing another account's dot, or Make active, asks once before switching, since tasks on the old account move to the new one and start a new conversation. The phone shows the same group.",
+      "picture": {
+        "dark": "one-active-group-dark.webp",
+        "light": "one-active-group-light.webp",
+        "alt": "Settings → Intelligence with two Antigravity accounts joined by a line: Personal with a lit dot and the caption one at a time, Work with a hollow dot and not active"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -227,7 +227,6 @@ async function sendBack(h: Awaited<ReturnType<typeof storyTask>>, head: string, 
     },
     inbox: h.inbox,
     late: () => ({
-      checks: { declaredAbsent: () => false },
       settling: {
         kept: { runMergeAuthorization: async () => {} },
         approvals: h.supervisor.settling.approvals,

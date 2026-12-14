@@ -47,9 +47,9 @@ If your Claude Code settings file or your shell sets up usage reporting for your
 Claude's work goes as the records Claude Code itself would send there.
 Every other model's work goes under the same names, with its model, provider, tokens, estimated cost, whether your first mate or a crewmate did it, the kind of work and your Claude Code sign-in's email, never your words, task titles or project names.
 Settings → **Usage** names where it goes.
-If that place keeps turning Claude's work away, or cannot be reached, that line says so instead.
+If that place keeps turning your crew's usage away, or cannot be reached, that line says so instead.
 A setup your company's administrator manages for the whole computer reaches Claude Code directly, as it always did, and Infinitary sends every other model's work there too, the same way.
-Either kind of setup gets only Claude's work when it sends its usage over gRPC, and Settings → **Usage** then says so.
+This holds whichever way the setup sends its usage: over HTTP, as JSON or protobuf, or over gRPC.
 
 ## Your own usage reporting
 
@@ -91,7 +91,7 @@ Diagnostics sends anonymous usage events:
 - the app opening,
 - your first mate finishing or failing a turn, with only the kind of failure,
 - how far first-time setup has come,
-- and, from an iPhone or iPad you added, the app opening, being set up, a message sent and a card answered.
+- and, from an iPhone, iPad or Android phone you added, the app opening, being set up, a message sent and a card answered.
 
 Each event carries the app version and a random install ID.
 The ID is tied to nothing about you or your computer, and is replaced whenever Diagnostics is turned off and back on.

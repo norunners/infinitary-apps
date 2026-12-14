@@ -18,13 +18,13 @@ describe("local direct unit reach", () => {
       "tests/generate-self-source.test.ts",
       "tests/phone-order.test.ts",
     ]);
-    // INF-9437: unit-repeats.test imports unit-repeats (<= 40 test importers), which imports unit-reach.
+    // INF-9437: unit-repeats.test imports unit-repeats (under TWO_HOP_IMPORTER_CAP test importers), which imports unit-reach.
     expect(
       directUnitReach(["scripts/unit-reach.ts"], ["tests/unit-repeats.test.ts"], root),
     ).toEqual(["tests/unit-repeats.test.ts"]);
     // A middle module with more than TWO_HOP_IMPORTER_CAP test importers (src/core/storage/db.ts)
     // does not select arbitrary two-hop importers that have no explicit contract row.
-    expect(TWO_HOP_IMPORTER_CAP).toBe(40);
+    expect(TWO_HOP_IMPORTER_CAP).toBe(25);
     expect(
       directUnitReach(
         ["src/core/storage/migrations.ts"],
@@ -284,8 +284,10 @@ describe("local direct unit reach", () => {
       expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(contracts));
     }
     // PR 1589 gave the provider catalog an import that plain Node could not
-    // load; both integration tests reach providers.ts in two hops through
-    // tests/e2e/mockClaudeClient.ts (<= 40 importers).
+    // load; both integration tests reach providers.ts in two hops. The classifier's narrowest
+    // middle module has 20 test importers, the widest catch two-hop reach owns, which INF-9787's
+    // replay set the cap above; the contract test's, tests/e2e/mockClaudeClient.ts, has more,
+    // so it keeps a contract row.
     expect(directUnitReach(["src/shared/providers.ts"], readers, root)).toEqual([
       classifier,
       "src/core/claude/claudeSession.contract.integration.test.ts",
@@ -342,6 +344,9 @@ describe("local direct unit reach", () => {
   // is one late failure's changed file and the tests the merge batch failed
   // on, with the readers that hold the same assertion.
   const workflowReaders = [
+    "tests/batch-pull.alpha.test.ts",
+    "tests/batch-pull.confirm.test.ts",
+    "tests/batch-pull.main.test.ts",
     "tests/batch-pull.test.ts",
     "tests/ci-job-names.test.ts",
     "tests/cut-stop.test.ts",
@@ -381,6 +386,64 @@ describe("local direct unit reach", () => {
     expect(directUnitReach([owner, ...broke], broke, root)).toEqual([]);
   });
 
+  // docs/testing.md, "What a task branch requests": the owners the task service keeps behind its
+  // own methods select the tests that drive them, which reach them only through that hub.
+  it("keeps the task service's readers selected for the owners behind its methods", () => {
+    const readers: Record<string, string[]> = {
+      "src/core/tasks/recordCloses.ts": [
+        "src/core/orchestrator/doneClose.test.ts",
+        "src/core/orchestrator/taskDrop.test.ts",
+        "src/core/tasks/recordConcerns.test.ts",
+        "src/core/tasks/taskService.graph.test.ts",
+        "src/core/tasks/taskService.stepDrop.test.ts",
+        "src/core/tasks/taskService.test.ts",
+      ],
+      "src/core/tasks/crewFilings.ts": [
+        "src/core/orchestrator/crewStarted.automation.test.ts",
+        "src/core/tasks/taskProtocol.view.test.ts",
+        "src/core/tasks/taskService.graph.test.ts",
+        "src/core/tasks/taskService.test.ts",
+      ],
+      "src/core/tasks/taskCardClicks.ts": [
+        "src/core/orchestrator/idleLadder.test.ts",
+        "src/core/tasks/taskService.graph.test.ts",
+      ],
+    };
+    for (const [owner, read] of Object.entries(readers)) {
+      expect(directUnitReach([owner], read, root)).toEqual(read);
+      expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(read));
+      expect(directUnitReach(["src/shared/voice.ts"], read, root)).toEqual([]);
+    }
+  });
+
+  // docs/testing.md, "What a task branch requests": the answers at /pair and /firstmate, split
+  // out of the connection, select the tests that post to them through startConnection.
+  it("keeps the connection's readers selected for the answers behind its listener", () => {
+    const readers: Record<string, string[]> = {
+      "src/core/connection/pairRequest.ts": [
+        "src/core/connection/connection.test.ts",
+        "src/core/connection/localDoor.test.ts",
+        "src/core/tailscale/admissionEquivalence.test.ts",
+        "src/main/shell.test.ts",
+      ],
+      "src/core/connection/homeApp.ts": [
+        "src/core/devices/computerUpdate.test.ts",
+        "src/core/devices/computerUpdateLimit.test.ts",
+        "src/core/devices/joinCommand.test.ts",
+        "src/core/devices/packageConnectionUpdate.test.ts",
+        "src/core/devices/packageKeptCopy.test.ts",
+        "src/core/tailscale/admissionEquivalence.test.ts",
+      ],
+    };
+    for (const [owner, read] of Object.entries(readers)) {
+      expect(directUnitReach([owner], read, root)).toEqual(read);
+      // The update and join probes go to the probe step; the rest run in the PR check.
+      const { run, elsewhere } = selectLinuxReach([owner], root);
+      expect([...run, ...elsewhere.map(({ file }) => file)]).toEqual(expect.arrayContaining(read));
+      expect(directUnitReach(["src/shared/voice.ts"], read, root)).toEqual([]);
+    }
+  });
+
   it("keeps the task-move readers selected when eligibility moves to its owner", () => {
     const readers = [
       "src/core/orchestrator/taskMoves.computer.test.ts",
@@ -393,6 +456,21 @@ describe("local direct unit reach", () => {
       expect(directUnitReach([owner], readers, root)).toEqual(readers);
       expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(readers));
     }
+    expect(directUnitReach(["src/shared/voice.ts"], readers, root)).toEqual([]);
+  });
+
+  // docs/testing.md, "What a task branch requests": the routing-again owner selects the tests that
+  // route a task again off a model that left every level, which reach it only past the two-hop cap.
+  it("selects the tests that route a task again when the routing-again owner changes", () => {
+    const readers = [
+      "src/core/orchestrator/crewSessions.leftModel.test.ts",
+      "src/core/orchestrator/crewSessions.leftModelThere.test.ts",
+      "src/core/orchestrator/crewSessions.useOnWait.test.ts",
+      "src/core/placed/placedRestartRecovery.test.ts",
+    ];
+    const owner = "src/core/orchestrator/modelReroutes.ts";
+    expect(directUnitReach([owner], readers, root)).toEqual(readers);
+    expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(readers));
     expect(directUnitReach(["src/shared/voice.ts"], readers, root)).toEqual([]);
   });
 
@@ -438,6 +516,72 @@ describe("local direct unit reach", () => {
     expect(
       directUnitReach(["src/shared/voice.ts"], ["src/core/core.capture.test.ts"], root),
     ).toEqual([]);
+  });
+
+  // INF-9787's replay: a Tailscale change's branch check failed these two tests, which it reached
+  // only through capped two-hop reach (coreServices.ts through a middle module with 7 test
+  // importers, dispatcher.ts through one with 1), so the tuned cap must keep them.
+  it("keeps the two-hop catches the replay saw under the tuned cap", () => {
+    expect(
+      directUnitReach(
+        ["src/core/coreServices.ts"],
+        ["tests/direction-lifecycle-eval.test.ts"],
+        root,
+      ),
+    ).toEqual(["tests/direction-lifecycle-eval.test.ts"]);
+    expect(
+      directUnitReach(["src/core/dispatcher.ts"], ["tests/reader-offer-eval.test.ts"], root),
+    ).toEqual(["tests/reader-offer-eval.test.ts"]);
+  });
+
+  // INF-10224's audit, the captain's pick "1. Six reach rows for tests that read files at run
+  // time" (repo rule): each case is one late fault's changed files, as its change had them, and
+  // the test the merge batch or the alpha failed on.
+  it.each([
+    // INF-9347 changed when an appearance save settles; merge batch #626 failed the save test.
+    [["src/renderer/src/app/appearance.ts"], "src/renderer/src/app/appearance.test.ts"],
+    // INF-9098 edited only the native modules test; batch #626 failed the statement census.
+    [["tests/linux-native-modules.test.ts"], "tests/statement-check.test.ts"],
+    // The batch repair's fix: vitest.config.ts runs the native modules test on its own.
+    [["vitest.config.ts"], "tests/statement-check.test.ts"],
+    // INF-9109 reworded the refusals; batch #626 failed the first mate capture test.
+    [
+      ["src/core/orchestrator/askAttribution.ts", "src/shared/refusalList.ts"],
+      "src/core/orchestrator/firstmateAgent.capture.test.ts",
+    ],
+    [["src/core/pi/cardTool.ts"], "src/core/orchestrator/firstmateAgent.capture.test.ts"],
+    // INF-9681 uploaded every download file at once; batch #658 failed the release handoff test.
+    [
+      ["scripts/publish-downloads.ts", "scripts/release-storage.mjs"],
+      "tests/release-workflows-handoff.test.ts",
+    ],
+    // INF-8265 drew Live validation from section files the command process bundles; batch #338
+    // failed the secret task folder test, which forks that bundle.
+    [
+      [
+        "src/core/forge/recordSections.ts",
+        "src/core/runbooks/cardSections.ts",
+        "src/shared/cardSections.ts",
+      ],
+      "src/core/axi/secretTaskFolder.test.ts",
+    ],
+    // INF-9638's Tailscale helper failed alphas 136 and 137; the contract test that now holds
+    // every Mac packaging job to build the helper reads these by folder listing and built path.
+    [
+      [
+        ".github/workflows/release.yml",
+        "electron-builder.yml",
+        "scripts/build-tailscale.ts",
+        "scripts/verify-app.sh",
+      ],
+      "tests/release-tailscale-contract.test.ts",
+    ],
+  ])("routes %j to the test it failed late on", (changed, broke) => {
+    for (const file of changed) expect(directUnitReach([file], [broke], root)).toEqual([broke]);
+    expect(selectLinuxReach(changed, root).run).toContain(broke);
+    expect(directUnitReach(["src/renderer/src/design/index.ts"], [broke], root)).toEqual([]);
+    // An edited reader keeps its own three rounds.
+    expect(directUnitReach([...changed, broke], [broke], root)).toEqual([]);
   });
 
   it("leaves edited tests to their three rounds rather than adding a fourth", () => {

@@ -44,11 +44,15 @@ function placeMarkdown(message: string): string {
  * captain's answer "Always allow this tool: one question per send after one
  * click"): while it is Asks you, Infinitary's own card comes before every
  * send, so Google's Always allow this tool is the default and its line says
- * Infinitary still asks; while it is Always allowed, Allow once stays the
- * default and its line says an Always choice lets sends go with no
- * question. A read, a step, a rule not given, and a send that ran under
- * Asks you with no card of Infinitary's own before it (`unasked`) keep
- * Allow once.
+ * Infinitary still asks. Every other question keeps Allow once. While the
+ * action is Always allowed, which Settings draws as Google asking, the line
+ * under an Always choice says nothing asks before the action after it
+ * (INF-10361's answer "Reads and changes"). A step, a rule not given, and a
+ * send that ran under Asks you with no card of Infinitary's own before it
+ * (`unasked`) say only that Google keeps the choice.
+ *
+ * The agent's reason shows under Google's words, since for an action at
+ * Always allowed this is the only card that shows it.
  */
 export function integrationConfirmCard(
   ask: IntegrationAsk & { confirm: NonNullable<IntegrationAsk["confirm"]> },
@@ -69,24 +73,25 @@ export function integrationConfirmCard(
     ask.effect === "sends" && step === undefined && ask.confirm.tool === ask.action && always;
   // A send a standing yes or job let run with no card of the app's own would
   // go with no question at all after an Always choice.
-  const send =
-    ownSend && !(ask.confirm.unasked && options.actionRule === "ask")
-      ? options.actionRule
-      : undefined;
+  const sendAsks = ownSend && options.actionRule === "ask" && !ask.confirm.unasked;
   const recommended =
-    send === "ask" && choices.some((choice) => choice.value === ALLOW_TOOL_ALWAYS)
+    sendAsks && choices.some((choice) => choice.value === ALLOW_TOOL_ALWAYS)
       ? ALLOW_TOOL_ALWAYS
       : choices.some((choice) => choice.value === ALLOW_ONCE)
         ? ALLOW_ONCE
         : choices.find((choice) => choice.value !== DENY_ONCE)?.value;
-  const alwaysLine =
-    send === "ask"
-      ? m.integrationsConfirmSendAsks({ asker, action })
-      : send === "allow"
-        ? m.integrationsConfirmSendAllowed({ asker, action })
-        : always
-          ? m.integrationsConfirmKeeps({ asker })
-          : undefined;
+  const alwaysLine = sendAsks
+    ? m.integrationsConfirmSendAsks({ asker, action })
+    : always && step === undefined && options.actionRule === "allow"
+      ? m.integrationsConfirmNothingAsks({ asker, action })
+      : always
+        ? m.integrationsConfirmKeeps({ asker })
+        : undefined;
+  const why = task
+    ? m.integrationsConfirmWhyCrewmate()
+    : panel
+      ? m.integrationsConfirmWhyPanel()
+      : m.integrationsConfirmWhyFirstmate();
   const button = (choice: { value: string; label: string }, index: number): CardAction => ({
     id: `choice-${index}`,
     label: choice.label,
@@ -136,6 +141,7 @@ export function integrationConfirmCard(
       `<p style="white-space:pre-wrap">${placeMarkdown(ask.confirm.message)}</p>`,
       ask.confirm.question ? `<p><strong>${text(ask.confirm.question)}</strong></p>` : "",
       step ? `<p>${text(m.integrationsConfirmStepLine({ asker, step, action }))}</p>` : "",
+      ask.reason ? `<h3>${text(why)}</h3><blockquote>${text(ask.reason)}</blockquote>` : "",
       alwaysLine ? `<p class="inf-muted">${text(alwaysLine)}</p>` : "",
       writeAskStrip(ask),
     ].join(""),

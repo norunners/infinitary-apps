@@ -321,6 +321,41 @@ describe("a crewmate's refused request", () => {
     expect(plainProblem(overflow)).toBe("the conversation grew too long for the model - try again");
   });
 
+  // Issue #703: the Codex client's answer that the model is not available to
+  // the account has no 400 in its words, so it read as an outage and the
+  // retry asked again every 15 minutes for hours.
+  it("reads a provider saying the model is not available to the account as a refusal, by its 4xx or its words", () => {
+    for (const words of [
+      // Pi's Codex client throws the body's message without its status.
+      "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.",
+      // The OpenAI SDK's 404, as Pi's message leads with it.
+      "404 The model `gpt-6` does not exist or you do not have access to it.",
+      // Anthropic's 404 through Pi, and through the Claude client.
+      '404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-opus-9"}}',
+      'API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-opus-9"}}',
+      // Gemini's body names its code.
+      '{"error":{"code":404,"message":"models/gemini-9-pro is not found for API version v1beta, or is not supported for generateContent.","status":"NOT_FOUND"}}',
+      "You do not have access to the model with the specified model ID.",
+    ]) {
+      expect(crewProblem(words)).toBe("the provider refused the crewmate's request");
+      expect(isProviderRefusal(words)).toBe(true);
+    }
+    // Statuses with a way back of their own keep it.
+    expect(isProviderRefusal("408 Request Timeout")).toBe(false);
+    expect(isProviderRefusal("429 Too Many Requests")).toBe(false);
+    expect(isProviderRefusal("403 Forbidden")).toBe(false);
+    expect(isProviderRefusal("fetch failed")).toBe(false);
+  });
+
+  it("reads a request too big for the provider's connection as the context limit, never an outage", () => {
+    const tooBig = "WebSocket closed 1009 message too big";
+    expect(isProviderRefusal(tooBig)).toBe(false);
+    expect(crewProblem(tooBig)).toBe(
+      "the conversation grew too long for the model - it goes on in a new conversation",
+    );
+    expect(plainProblem(tooBig)).toBe("the conversation grew too long for the model - try again");
+  });
+
   it("compares the same refusal's words without its per-response request id", () => {
     expect(refusalWords(claudeRefusal("req_011CVabc"))).toBe(
       refusalWords(claudeRefusal("req_011CVxyz")),

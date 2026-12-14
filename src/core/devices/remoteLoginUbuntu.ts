@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type FileHandle, open } from "node:fs/promises";
 import type { Writable } from "node:stream";
-import { type DeviceView, deviceLabel } from "@shared/devices";
+import { type DeviceChip, type DeviceView, deviceLabel } from "@shared/devices";
 import {
   type BackgroundState,
   REMOTE_LOGIN_TIME_LIMIT_MS,
@@ -140,6 +140,7 @@ export class RemoteLoginUbuntu {
     look: UbuntuLook,
     at: {
       address: string;
+      chip: DeviceChip;
       name: string;
       step: UbuntuStep;
       secret: Buffer | null;
@@ -176,7 +177,7 @@ export class RemoteLoginUbuntu {
     );
     const linux = farSystemOf("Linux");
     if (!linux) return at.step.refuse("other-system", { name: at.name });
-    const build = await this.host.builds.for(linux, "x64", "deb");
+    const build = await this.host.builds.for(linux, at.chip, "deb");
     if ("refusal" in build) return at.step.refuse(build.refusal, { name: at.name });
     if (build.form === "bundle") return at.step.refuse("failed", { name: at.name });
     at.beforeRunning?.();
@@ -353,6 +354,7 @@ export class RemoteLoginUbuntu {
   async updateUbuntu(
     device: DeviceView,
     look: UbuntuLook,
+    chip: DeviceChip,
     options: { password?: string } & BeforeUpdateSteps,
     step: UbuntuStep,
     address = device.remoteLogin ?? "",
@@ -372,6 +374,7 @@ export class RemoteLoginUbuntu {
     try {
       const installed = await this.installUbuntu(look, {
         address,
+        chip,
         name: deviceLabel(device),
         step,
         secret,

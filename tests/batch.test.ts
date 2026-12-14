@@ -12,10 +12,10 @@ import {
 // INF-2430 piece 3, the captain's approved plan for the swept batch, which
 // since INF-3759's piece 3 runs on a batch pull request's own version
 // (docs/testing.md, "The swept batch"). What the batch's checks run is held
-// here, with main's sort of a push; how a batch pull request starts them,
-// and how main's sort and the alpha's proof read its run, is held in
-// tests/batch-pull.test.ts. The version is the rehearsal batch pull
-// request's own.
+// here, with main's sort of a push; how a batch pull request starts them
+// is held in tests/batch-pull.test.ts. Main's sort and the alpha's proof of
+// its result are in tests/batch-pull.main.test.ts and tests/batch-pull.alpha.test.ts.
+// The version is the rehearsal batch pull request's own.
 const head = "12838aded2b76867210c8e5b58cbdc45c69794c8";
 const inputs = { trigger: "Merge batch", head };
 
@@ -49,7 +49,7 @@ const MAC_QUEUES = JSON.stringify({
 describe("batch-checks.yml", () => {
   const batch = workflow(".github/workflows/batch-checks.yml");
 
-  it("sweeps with every journey, PC test groups and the Mac lanes on the release split line", () => {
+  it("sweeps with every journey, PC test groups and the Mac lanes on GitHub's Macs", () => {
     const sweep = batch.jobs.sweep!;
     expect(sweep.uses).toBe("./.github/workflows/verify.yml");
     expect(sweep.with).toMatchObject({
@@ -63,10 +63,12 @@ describe("batch-checks.yml", () => {
     // alpha reuse them". The sweep calls the whole check, never a part, so
     // its journeys are there for the alpha to reuse.
     expect(sweep.with!.part).toBeUndefined();
-    // INF-2779: the full check's three Mac jobs share one kind.
-    expect(workflowString(String(sweep.with!.mac_runner), { vars: { MAC_QUEUES } })).toBe(
-      "mini-mac-release-split",
-    );
+    // The captain's pick on INF-9932: every Mac lane on GitHub's Macs,
+    // whatever Mac queues the project names, leaving those to phone checks.
+    for (const input of ["mac_runner", "native_runner"])
+      expect(workflowString(String(sweep.with![input]), { vars: { MAC_QUEUES } }), input).toBe(
+        "macos-15",
+      );
     expect(Object.values(batch.jobs).some((job) => job.uses?.endsWith("/phone.yml"))).toBe(false);
   });
 
@@ -125,10 +127,18 @@ describe("the batch's confirm", () => {
   it("confirms on the machines the sweep took, beside each Linux test group and after the checks", () => {
     const vars = { MAC_QUEUES };
     const runsOn = String(batch.jobs["confirm-later"]!["runs-on"]);
-    expect(workflowString(runsOn, { matrix: { platform: "mac" }, vars })).toBe(
-      "mini-mac-release-split",
-    );
-    expect(workflowString(runsOn, { matrix: { platform: "linux" }, vars })).toBe("ubuntu-24.04");
+    const failed = (jobs: string) => ({ failures: { outputs: { jobs } } });
+    const hostedGroup =
+      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 2/6)";
+    const projectMacGroup =
+      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 6/6)";
+    const on = (platform: string, jobs: string) =>
+      workflowString(runsOn, { matrix: { platform }, vars, needs: failed(jobs) });
+    expect(on("mac", hostedGroup)).toBe("macos-15");
+    // Batches #796 and #805: the desktop lane's last group runs on the
+    // project's Mac, so its failure is confirmed there too.
+    expect(on("mac", `${hostedGroup}\n${projectMacGroup}`)).toBe("mini-mac-release-split");
+    expect(on("linux", hostedGroup)).toBe("ubuntu-24.04");
     // A Linux test group's own confirm, on the hosted Linux the batch's test groups take.
     expect(groupConfirm["runs-on"]).toBe("ubuntu-24.04");
   });

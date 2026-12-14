@@ -6,14 +6,16 @@ export type AxiArguments = {
   flags: Record<string, string | boolean | string[]>;
 };
 
-export type AxiFlagKind = "value" | "switch" | "values";
+export type AxiFlagKind = "value" | "switch" | "values" | "boolean";
 
 export type AxiCommand<Context> = {
   usage: string;
   description: string;
   /**
    * Values consume the next argument; switches consume none; a `values`
-   * flag may repeat, and gathers each value in order.
+   * flag may repeat, and gathers each value in order. A `boolean` flag is a
+   * switch that also takes a literal `true` or `false`, after `=` or as the
+   * next argument, since a model writes `--flag true` as often as `--flag`.
    */
   flags?: Record<string, AxiFlagKind>;
   /** Optional per-flag help lines included in validation errors when a flag is misused. */
@@ -30,8 +32,25 @@ export type TaskAxiCli<Context> = {
   version: string;
   commands: Record<string, AxiCommand<Context>>;
   home: (context: Context) => Promise<Record<string, unknown> | string>;
+  /**
+   * What `home` shows, as the words after "alone shows", such as "this
+   * task's stops and keeps, with their ids". An unknown command's answer
+   * names it, so a model that guessed a verb such as `list` learns that the
+   * bare command already answers it.
+   */
+  bare: string;
   /** The launcher supplies its task-bound channel here, never a task id from argv. */
   connect: () => Promise<Context>;
+  /**
+   * Lines every help answer of this tool carries, such as how its flags are
+   * written, said once at the top of `--help` and in each command's help.
+   */
+  helpNotes?: Record<string, unknown>;
+  /**
+   * `--help` carries every command's `helpDetails` too, so one read gives
+   * each command's flags: a model reads help once per tool, not per command.
+   */
+  fullHelp?: boolean;
 };
 
 function invalid(message: string, suggestions: string[]): never {
@@ -73,6 +92,19 @@ export function parseAxiArguments(
         // i18n-exempt: served to the crew in English
         invalid(`Switch flag ${flagName} does not take a value`, helpFor(flagName));
       result.flags[flagName] = true;
+    } else if (kind === "boolean") {
+      const next = args[i + 1];
+      if (inlineValue !== undefined) {
+        if (inlineValue !== "true" && inlineValue !== "false")
+          // i18n-exempt: served to the crew in English
+          invalid(`Flag ${flagName} takes true, false or no value`, helpFor(flagName));
+        result.flags[flagName] = inlineValue === "true";
+      } else if (next === "true" || next === "false") {
+        result.flags[flagName] = next === "true";
+        i++;
+      } else {
+        result.flags[flagName] = true;
+      }
     } else {
       let value: string | undefined;
       if (inlineValue !== undefined) {
@@ -91,6 +123,50 @@ export function parseAxiArguments(
   return result;
 }
 
+/** Edit distance between two command names, for the closest one. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(
+        (row[j] ?? 0) + 1,
+        (next[j - 1] ?? 0) + 1,
+        (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    row = next;
+  }
+  return row[b.length] ?? 0;
+}
+
+/**
+ * The answer to a command the tool does not have: its real commands, the
+ * closest one and what the bare command shows. Crewmates guessed `list` on
+ * a tool whose bare command lists, and the SDK's default answer named only
+ * `--help`.
+ */
+export function unknownCommandAnswer<Context>(tool: TaskAxiCli<Context>, command: string): string {
+  const names = Object.keys(tool.commands);
+  const typed = command.toLowerCase();
+  const closest = names
+    .map((name) => ({
+      name,
+      score: name.startsWith(typed) || typed.startsWith(name) ? 0 : distance(typed, name),
+    }))
+    .sort((a, b) => a.score - b.score)[0]?.name;
+  // i18n-exempt: served to the crew in English
+  const help = [
+    names.length > 0
+      ? `Commands: ${names.join(", ")}`
+      : `${tool.name} has no commands for this task beyond its bare command`,
+    ...(closest ? [`Closest command: \`${tool.name} ${closest}\``] : []),
+    `\`${tool.name}\` alone shows ${tool.bare}`,
+    `\`${tool.name} --help\` describes each command`,
+  ];
+  // i18n-exempt: served to the crew in English
+  return `${encode({ error: `Unknown command: ${command}`, code: "VALIDATION_ERROR", help })}\n`;
+}
+
 /**
  * Runs ONLY in a dedicated launcher process: axi-sdk-js sets process.exitCode.
  * The app process must never call this function. Help/version require no channel.
@@ -106,6 +182,7 @@ export async function runTaskAxiCli<Context>(
     command,
     usage: `${tool.name} ${spec.usage}`,
     description: spec.description,
+    ...(tool.fullHelp ? (spec.helpDetails ?? { flags: spec.flags ?? {} }) : {}),
   }));
   const help = (command: string): string | undefined => {
     const spec = Object.hasOwn(tool.commands, command) ? tool.commands[command] : undefined;
@@ -114,6 +191,7 @@ export async function runTaskAxiCli<Context>(
       command,
       usage: `${tool.name} ${spec.usage}`,
       description: spec.description,
+      ...(tool.helpNotes ?? {}),
       ...(spec.helpDetails ? spec.helpDetails : { flags: spec.flags ?? {} }),
       help: [`${tool.name} --help`],
     })}\n`;
@@ -141,8 +219,9 @@ export async function runTaskAxiCli<Context>(
     argv: argv.includes("--") ? argv.slice(0, argv.indexOf("--")) : argv,
     stdout,
     commands,
-    topLevelHelp: `${encode({ tool: tool.name, description: tool.description, commands: descriptions, help: [`${tool.name} <command> --help`] })}\n`,
+    topLevelHelp: `${encode({ tool: tool.name, description: tool.description, ...(tool.helpNotes ?? {}), commands: descriptions, help: [`${tool.name} <command> --help`] })}\n`,
     getCommandHelp: help,
+    renderUnknownCommand: (command) => unknownCommandAnswer(tool, command),
     home: async () => tool.home(await tool.connect()),
   });
 }

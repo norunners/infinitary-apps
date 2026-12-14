@@ -11,6 +11,8 @@
 #                user namespaces left on
 #   ubuntu       the Ubuntu package with apt in a clean container of IMAGE
 #   fedora       the Fedora package with dnf in a clean container of IMAGE
+#   opensuse     the Fedora package with zypper in a clean openSUSE container
+#                of IMAGE, allowing its missing signature as a person must
 #   arch         the Arch recipe built with makepkg and installed with
 #                pacman in a clean Arch container (Omarchy's base)
 #   appimage     the AppImage in a clean container of IMAGE with a desktop's
@@ -23,8 +25,8 @@
 #
 # A container stands in for a clean copy of its system. It runs privileged,
 # so Chromium can make its sandbox's namespaces there, and the runner lifts
-# Ubuntu's restriction on user namespaces for it, as Fedora, Arch and NixOS
-# have none; ubuntu-host keeps that restriction and the package's own
+# Ubuntu's restriction on user namespaces for it, as Fedora, openSUSE, Arch
+# and NixOS have none; ubuntu-host keeps that restriction and the package's own
 # AppArmor profile. It shares the runner's shared memory, as an app shares its
 # computer's: Chromium keeps the window's frames and pictures in /dev/shm, and
 # the journey needs nearly 58 MiB there, within a few MiB of Docker's own
@@ -293,6 +295,21 @@ case "$SYSTEM" in
     judge_store_case kwallet kf6-kwallet "" no
     store_case "$RPM" keepassxc-full
     judge_store_case keepassxc-full keepassxc "" no
+    in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
+    in_box "$MENU_ENTRY" || fail "the menu entry does not start the package's launcher"
+    in_box "command -v git"
+    journey_in_box /usr/bin/infinitary
+    ;;
+  opensuse)
+    start_box
+    RPM="$(one '*.rpm')"
+    # openSUSE names some of the package's requirements its own way, such as
+    # GBM's libgbm1, so zypper must find every one of them in openSUSE's own
+    # repositories. The package carries no signature, which zypper asks about
+    # from a local file unless told.
+    in_box "zypper --non-interactive --gpg-auto-import-keys refresh"
+    in_box "zypper --non-interactive install --allow-unsigned-rpm '$RPM'" | tee "$EVIDENCE/zypper-install.txt"
+    in_box "rpm -q infinitary" | tee "$EVIDENCE/rpm-installed.txt"
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
     in_box "$MENU_ENTRY" || fail "the menu entry does not start the package's launcher"
     in_box "command -v git"

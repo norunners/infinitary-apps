@@ -5,7 +5,7 @@ source:
   "#on-a-mac":
     "41e34bebe6aafab9"
   "#on-linux":
-    "ecca2a66dbe6c87a"
+    "fde4398c6d62f791"
   "#on-windows":
     "58efc96df0345ded"
   "#on-iphone-and-ipad":
@@ -29,10 +29,11 @@ Si vous choisissez plutôt le **ZIP**, ouvrez-le et déplacez l’app Infinitary
 
 ## Sous Linux {#on-linux}
 
-Choisissez le paquet **.deb** pour Ubuntu ou Debian, ou le paquet **.rpm** pour Fedora, et ouvrez-le avec l’installateur de logiciels de votre système.
+Choisissez le paquet **.deb** pour Ubuntu ou Debian, ou le paquet **.rpm** pour Fedora ou openSUSE, et ouvrez-le avec l’installateur de logiciels de votre système.
+openSUSE demande confirmation avant d’installer un paquet sans signature : installez donc le .rpm depuis un terminal avec `sudo zypper install --allow-unsigned-rpm ./infinitary-*.rpm`.
 Pour Arch ou Omarchy, utilisez la recette de paquet Arch ; pour NixOS, utilisez la recette Nix.
 Sur les autres systèmes Linux x64 ou ARM64, téléchargez l’**AppImage**, autorisez son exécution comme programme dans les propriétés du fichier, puis ouvrez-la.
-Une AppImage ne permet pas à votre ordinateur de confirmer que c’est vous, donc les utilisations de secrets par votre équipage n’y peuvent être autorisées que depuis un téléphone ou un Mac qui les approuve ; les paquets .deb, .rpm et Arch vous confirment sur l’ordinateur lui-même.
+Une AppImage ne permet pas à votre ordinateur de confirmer que c’est vous, donc les utilisations de secrets par votre équipage n’y peuvent être autorisées que depuis un téléphone, un Mac ou un PC Windows qui les approuve ; les paquets .deb, .rpm et Arch vous confirment sur l’ordinateur lui-même.
 
 ## Sous Windows {#on-windows}
 

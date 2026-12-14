@@ -31,7 +31,7 @@ const keySummary = () => document.querySelector("[data-key-summary]");
 
 /** The task key the card's body linked, or the one the keyboard rests on there. */
 const linkedKey = () =>
-  inCardBody(TITLE, () => document.querySelector("a[data-inf-task]")?.textContent ?? null);
+  inCardBody(TITLE, () => document.querySelector("[data-inf-key]")?.textContent ?? null);
 const focusedKey = () =>
   inCardBody(TITLE, () => document.activeElement?.getAttribute("data-inf-task") ?? null);
 

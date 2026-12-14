@@ -1,12 +1,19 @@
 import { tmpdir } from "node:os";
 import { Batches } from "../../src/core/batches/batches";
 import type { CombineInput } from "../../src/core/batches/combine";
+import { askEndingOf } from "../../src/core/orchestrator/askEnding";
+import { CardService } from "../../src/core/orchestrator/cardService";
 import type { MergeGuard } from "../../src/core/orchestrator/changeMerge";
 import {
   candidateHead,
   standingAuthorization,
 } from "../../src/core/orchestrator/mergeAuthorization";
+import type { SettleServiceHost } from "../../src/core/orchestrator/settleHost";
+import { createSettleOwners } from "../../src/core/orchestrator/settleOwners";
 import { approvedWhere } from "../../src/core/orchestrator/stackApproval";
+import type { WakeFacts } from "../../src/core/orchestrator/wakes";
+import { CardStore } from "../../src/core/storage/cardStore";
+import { InboxStore } from "../../src/core/storage/inboxStore";
 import { seedProject } from "../../src/core/workspace/seedProject";
 import type { ChangePresentation } from "../../src/shared/changePresentation";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "../../src/shared/risk";
@@ -107,7 +114,6 @@ export function home(
       if (kept && candidateHead(kept) === version) return approvedWhere(kept, repo);
       return approvals.get(taskId) === version;
     },
-    runsNoChecks: (taskId, head) => at.service.checks.declaredAbsent(taskId, head),
     live: () => true,
     story: async (member) => ({ region: `<!-- story of ${member.taskId} -->`, projectText: "" }),
     settle: (taskIds) => heard.settled.push(taskIds),
@@ -157,6 +163,10 @@ export function home(
     guard,
     confirmed,
     pass: () => batches.pass(REPO),
+    /** Time passes on the batches' clock. */
+    advance(ms: number) {
+      clock += ms;
+    },
     line: () => batches.record(REPO).line,
     open: () => batches.record(REPO).open,
     /** Another task's approved change, already in line. */
@@ -172,5 +182,71 @@ export function home(
         at: tick(),
       });
     },
+  };
+}
+
+/**
+ * The app's kept merge over the project's record (`createSettleOwners`), as the check
+ * watch runs it once a change's checks settle; the cards it raised and the first mate's
+ * wakes. `autonomy` is whether the task merges on its own. A merged task's working copy
+ * is retired with nothing to save, as a closed task's is.
+ */
+export function keptMerge(at: ReturnType<typeof home>, { autonomy = false } = {}) {
+  const now = () => 20_000;
+  const cardStore = new CardStore(at.db);
+  const cards = new CardService({
+    now,
+    tasks: at.tasks,
+    cardStore,
+    syncCaptainGate: () => {},
+    closeAnsweredTask: () => false,
+    settleFacts: () => undefined,
+    followupNotice: () => undefined,
+    broadcastCrewCounts: () => {},
+    broadcastEvent: () => {},
+    broadcastCards: () => {},
+    broadcastThread: () => {},
+  });
+  const woke: WakeFacts[] = [];
+  const host: SettleServiceHost = {
+    now,
+    tasks: at.tasks,
+    inbox: new InboxStore(at.db, { now }),
+    workspace: {
+      retireTaskWorktree: async () => ({ outcome: "removed" }),
+    } as unknown as SettleServiceHost["workspace"],
+    repos: at.repos,
+    cards,
+    offeredAfterMerge: (cardId, offerId) =>
+      cardStore.offer(cardId, offerId)?.payload.afterMerge ?? [],
+    askEnding: askEndingOf(at.tasks, cards),
+    runtimeState: () => "idle",
+    stopRuntime: () => undefined,
+    endLiveTask: () => {},
+    mergePullRequest: (taskId, guard, boundary) => at.service.merges.merge(taskId, guard, boundary),
+    isPersonalTask: () => false,
+    deliverableOf: () => "change",
+    taskDelivery: () => "queue-pr",
+    taskAutonomy: () => autonomy,
+    resolveTaskRef: (ref) => {
+      const record = at.tasks.resolve(ref);
+      if (!record) throw new Error(`Unknown task "${ref}".`);
+      return record;
+    },
+    notifyOp: (wake) => {
+      woke.push(wake.facts);
+    },
+    pokeInbox: () => {},
+    sweepGates: async () => {},
+    broadcastCrewCounts: () => {},
+    broadcastEvent: () => {},
+  };
+  const { kept, settle } = createSettleOwners(host);
+  return {
+    runMergeAuthorization: (taskId: string) => kept.runMergeAuthorization(taskId),
+    cards: () => cards.snapshot(),
+    stack: cards,
+    settle,
+    woke,
   };
 }

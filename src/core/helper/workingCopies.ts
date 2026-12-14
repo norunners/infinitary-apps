@@ -211,6 +211,7 @@ export class WorkingCopies {
     seed?: string,
     base?: WorkingCopyBase,
     branch?: string,
+    workingBranch?: string,
   ): Promise<PreparedCopy> {
     return this.serial(task, async () => {
       if (base?.task === task) throw new Error("A working copy must be separate from its source.");
@@ -269,6 +270,7 @@ export class WorkingCopies {
         base ?? startAt,
         project?.pushOrigin ? project : undefined,
         branch,
+        workingBranch,
       );
       const host = project ? forgeOf(project.origin).host : null;
       return {
@@ -448,6 +450,8 @@ export class WorkingCopies {
     batchBases?: readonly string[],
     /** As the order's `freshReading`. */
     freshReading?: boolean,
+    /** As the order's `workingBranch`: the review measures from it. */
+    workingBranch?: string,
   ): Promise<WorkOrderResponse<"inf:working-copy:revision">> {
     const workspace = await this.workspaceOf(task);
     if (!workspace) throw new Error("The source task has no working copy here.");
@@ -455,7 +459,15 @@ export class WorkingCopies {
     if (!head) throw new Error("The task has no committed revision here.");
     // A task that followed its project to a new address reads that address's
     // default branch; the clone's own origin stays the former one's.
-    const base = await this.workspace.routedReviewBase(workspace.repoDir, workspace.branch);
+    const base =
+      (await this.workspace.routedReviewBase(workspace.repoDir, workspace.branch, workingBranch)) ??
+      (workingBranch
+        ? await this.workspace.workingReviewBase(
+            workspace.repoDir,
+            workingBranch,
+            freshReading === true,
+          )
+        : undefined);
     const from = await this.workspace.builtOnAt(workspace.repoDir, builtOn, head, base);
     const changedFiles = await this.workspace.reviewChangedFiles(
       workspace.repoDir,

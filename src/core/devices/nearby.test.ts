@@ -1,7 +1,13 @@
 import { NEARBY_LEASE_MS, type NearbyMacsView } from "@shared/nearbyMacs";
 import { describe, expect, it } from "vitest";
 import type { DnsSdRun } from "./dnsSd";
-import { NearbyMacs, POLICY_DENIED, readBrowseLine, readResolveLine } from "./nearby";
+import {
+  localNetworkRefused,
+  NearbyMacs,
+  POLICY_DENIED,
+  readBrowseLine,
+  readResolveLine,
+} from "./nearby";
 
 /**
  * Macs nearby (docs/devices.md, "Macs nearby") against a stand-in for
@@ -288,5 +294,31 @@ describe("Macs nearby", () => {
   it("looks nowhere on a Mac with no dns-sd, and fills in no user an address cannot carry", () => {
     expect(nearby({ run: null }).macs.ask(true).state).toBe("off");
     expect(nearby({ user: "two words" }).macs.ask(true).user).toBeNull();
+  });
+});
+
+// INF-10489's plan, part 1, as its review chose: a move's reach line says when macOS keeps this Mac off the local network.
+describe("whether macOS keeps this app off the local network", () => {
+  it("reads macOS's refusal from a short browse, and stops it", async () => {
+    const { run, runs } = standIn();
+    const refused = localNetworkRefused(run);
+    runs[0]?.line(BROWSED[0] ?? "");
+    runs[0]?.line(`19:30:01.120  Error code ${POLICY_DENIED}`);
+    expect(await refused).toBe(true);
+    expect(runs[0]?.args).toEqual(["-t", "2", "-B", "_ssh._tcp", "local."]);
+    expect(runs[0]?.stopped).toBe(true);
+  });
+
+  it("reads anything else as not refused: a browse that ends, or another error", async () => {
+    const ended = standIn();
+    const ending = localNetworkRefused(ended.run);
+    for (const line of BROWSED) ended.runs[0]?.line(line);
+    ended.runs[0]?.ended(true);
+    expect(await ending).toBe(false);
+
+    const failed = standIn();
+    const failing = localNetworkRefused(failed.run);
+    failed.runs[0]?.line("DNSService call failed -65563");
+    expect(await failing).toBe(false);
   });
 });

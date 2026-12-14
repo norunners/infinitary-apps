@@ -116,6 +116,7 @@
   "nowPanelBoardTileActions": "{key} の操作",
   "nowPanelBoardTileFoundOn": "{key} で発見",
   "nowPanelBoardTilePartOf": "{key} のパート",
+  "nowPanelBoardTileVerdict": "一等航海士：{verdict}",
   "nowPanelBoardUnpinDetail": "タスクで再び状態ごとに表示 · すぐに反映",
   "nowPanelBoardUnqueueLabel": "バックログに戻す",
   "nowPanelBoardViewBacklog": "バックログ",

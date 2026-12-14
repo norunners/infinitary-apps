@@ -38,7 +38,8 @@ name: main
 # this run would have started. The next batch, combined on top of main,
 # checks the change, and its alpha ships it.
 
-# Phone-only and docs-only pushes do not start this workflow (INF-2492).
+# Phone-only and docs-only pushes do not start this workflow (INF-2492), the
+# Android app's included (INF-10335).
 # The shared font notice and generated contract are desktop inputs; see
 # docs/testing.md, "Main's desktop release check", for the path exceptions.
 on:
@@ -50,6 +51,8 @@ on:
       - "!ios/**"
       # The desktop packager ships this shared font notice too.
       - "ios/Infinitary/InfinitaryApp/Fonts/Font-licenses.txt"
+      # The Android app builds nothing of the desktop app (android.yml checks it).
+      - "!android/**"
       - "!docs/**"
       # Generated from the code (pnpm generate:contract), so not a doc.
       - "docs/contract.json"

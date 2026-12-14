@@ -138,6 +138,11 @@ export type AppPaths = {
   /** Compiled personal-extension modules, content-addressed, served to panel frames. */
   personalCacheDir: string;
   /**
+   * The files the captain's own panels keep for their pages to show
+   * (docs/personal-panels.md, "Files a panel shows"): a folder per panel.
+   */
+  panelFilesDir: string;
+  /**
    * The installed plugins (one plugin vehicle, Phase A): one directory per
    * plugin the captain consented to, pinned at install. The app writes it
    * only through the installer; nothing an installed plugin ships runs in
@@ -210,6 +215,7 @@ export function appPathsFor(userData: string): AppPaths {
     fleetDir: join(userData, "fleet"),
     personalWorkspaceDir: join(userData, "fleet", PERSONAL_WORKSPACE_NAME),
     personalCacheDir: join(userData, "cache", "personal"),
+    panelFilesDir: join(userData, "panel-files"),
     pluginsDir: join(userData, "plugins"),
     pluginsStagingDir: join(userData, "plugins-staging"),
     installedCacheDir: join(userData, "cache", "installed"),

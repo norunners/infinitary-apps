@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REVIEW_NEW_HEAD_NEXT } from "../src/core/orchestrator/reportWakes";
+import { DECLINED_FINDINGS, REVIEW_NEW_HEAD_NEXT } from "../src/core/orchestrator/reportWakes";
 import { renderWake, type WakeFacts } from "../src/core/orchestrator/wakes";
 import { SEQUENCES_SEED } from "../src/core/personal/sequencesSkill";
 import {
@@ -168,7 +168,7 @@ const WAKES = {
     excerpt: "Fixed F1.",
     filed: [],
     cards: [],
-    review: { key: "FI3-9", verdict: "findings", head: "0123456789ab" },
+    review: { key: "FI3-9", verdict: "findings", head: "0123456789ab", returned: "returned" },
   },
   "reviewer acknowledgment": {
     kind: "review-unstated",
@@ -257,7 +257,7 @@ const LEDGER: { rule: string; home: Home; says: string }[] = [
     // INF-125 also binds a pending review to current proof/state, not just code.
     rule: "new code or proof facts are re-reviewed with the declined findings ignored",
     home: { wake: "builder report" },
-    says: REVIEW_NEW_HEAD_NEXT,
+    says: `${REVIEW_NEW_HEAD_NEXT.returned} ${DECLINED_FINDINGS}`,
   },
   {
     rule: "an idle reviewer is never steered for a stand-by or a status",
@@ -267,7 +267,7 @@ const LEDGER: { rule: string; home: Home; says: string }[] = [
   {
     rule: "the host owns routine re-review handoffs",
     home: { wake: "builder report" },
-    says: "The host owns routine re-review handoffs.",
+    says: "The host returned this report to that reviewer, which reads it next and records a verdict.",
   },
   {
     rule: "after a pass the builder follows its brief's delivery",
@@ -483,9 +483,9 @@ const LEDGER: { rule: string; home: Home; says: string }[] = [
     says: "from npm (a package, optionally @version), a git address (optionally #tag, branch or commit), or a folder on this computer",
   },
   {
-    rule: "a filing left planned carries one line on its record",
+    rule: "a filing left for the captain's Start carries one line on its Backlog row (#690's plan, part 2)",
     home: { tool: "update_task", parameter: "verdict" },
-    says: "One line for a filing left planned: what waiting costs, who pays it and what would start it. The captain reads it on the record.",
+    says: "One line for a filing left for the captain's Start: why it waits for their Start and what waiting costs. The captain reads it on its Backlog row.",
   },
   // Taken out of a tool's text, where the core already says it.
   {
@@ -804,6 +804,12 @@ const PROTECTED: { intent: ProtectedIntent; rule: string; home: Home; says: stri
     rule: "a Keychain or signing command against real material asks first",
     home: { tool: "spawn_crewmate" },
     says: "Before security, codesign or any Keychain command against real keychains or a project's own signing material, ask for consent on a card;",
+  },
+  {
+    intent: "consent",
+    rule: "a goal or its constraints add no confirmation ask the captain's words already gave (INF-9858)",
+    home: { tool: "spawn_crewmate", parameter: "constraints" },
+    says: "Add no ask, here or in the goal, for a confirmation the captain's words already gave.",
   },
   {
     intent: "consent",

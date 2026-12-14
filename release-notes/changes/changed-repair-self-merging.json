@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "changed-repair-self-merging",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A fix that changes a change merging on its own no longer waits for your click",
+      "body": "When a task you let merge on its own repairs its approved change in a way that changes the work, such as a fix for a failed batch, the app now approves its new merge card once the checks pass. Before, the merge waited for your click even though the task merges on its own. Taking back your approval, stopping the task, or your own newer words still bring the merge back to you.",
+      "noPicture": "This changes who approves the existing merge card, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

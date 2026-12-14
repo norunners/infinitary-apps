@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import type { SqlAnswer, SqlParam, StoreValue } from "@shared/personal/contracts";
+import type { PanelKeptFile, SqlAnswer, SqlParam, StoreValue } from "@shared/personal/contracts";
 import { MIN_BACKGROUND_INTERVAL_MS } from "@shared/personal/manifest";
 import type { HostChildProcess, HostChildSpawner } from "../host";
 import type { StoreSlice } from "../personal/personalStore";
@@ -70,6 +70,15 @@ export type PanelRuntimeIntegrations = {
   call: (name: string, action: string, input: unknown) => Promise<unknown>;
 };
 
+/**
+ * One panel's kept files (docs/personal-panels.md, "Files a panel shows"):
+ * `keep` copies the file at an absolute path into the panel's own kept
+ * files, or refuses it with words for the panel's code.
+ */
+export type PanelRuntimeFiles = {
+  keep: (path: string, name: string | undefined) => Promise<PanelKeptFile>;
+};
+
 /** The calls the process makes on the app, bound to one runtime's store slice and grant. */
 export type PanelRuntimeServices = {
   store: StoreSlice;
@@ -77,9 +86,14 @@ export type PanelRuntimeServices = {
   log: (message: string) => void;
   /** Absent: its manifest names no integration, and every call is refused. */
   integrations?: PanelRuntimeIntegrations;
+  /** Absent: this app keeps no panel's files, and every keep is refused. */
+  files?: PanelRuntimeFiles;
   /** One background run ended, as the process reports it; absent, no one counts them. */
   ran?: (task: string, everyMs: number, failure: string | null) => void;
 };
+
+// i18n-exempt: words for the panel's own code, which its log and its page read
+export const NO_PANEL_FILES = "Not kept: this app keeps no file for a panel.";
 
 export const NO_PANEL_INTEGRATIONS =
   'Not run: this panel\'s manifest.json names no integration under "integrations".';
@@ -442,6 +456,15 @@ class Runtime implements PanelRuntime {
           if (op === "integrations.list") reply(true, await reach.list());
           else if (op === "integrations.show") reply(true, await reach.show(String(first)));
           else reply(true, await reach.call(String(first), String(second), input[2] ?? {}));
+          return;
+        }
+        case "files.keep": {
+          const files = this.services.files;
+          if (!files) throw new Error(NO_PANEL_FILES);
+          reply(
+            true,
+            await files.keep(String(first), typeof second === "string" ? second : undefined),
+          );
           return;
         }
       }

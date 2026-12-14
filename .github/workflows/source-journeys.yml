@@ -67,7 +67,7 @@ on:
         type: string
         default: parallel
       far-linux:
-        description: The files hold a journey whose far computer is this one, which needs an SSH server and an x64 chip, so it keeps LINUX_RUNNER's places even when LINUX_QUEUES names the journeys kind (tests/e2e/lanes.ts)
+        description: The files hold a journey whose far computer is this one, which needs an SSH server, so it keeps LINUX_RUNNER's places even when LINUX_QUEUES names the journeys kind (tests/e2e/lanes.ts)
         type: boolean
         default: false
       suite:

@@ -135,7 +135,7 @@ Each account keeps its own hold and wait, the home and every computer that runs 
 
 ## Allowances read while work runs and on a press
 
-Antigravity's allowance has no sensor: the program's own usage report is read every five minutes while a turn runs on it, and when the person opens Settings → Intelligence (`inf:quota:opened`, which reads only such allowances) or presses Recheck allowance (`demand`), never while the account is signed out (`AntigravityAllowance`, `docs/antigravity-client.md` "The allowance").
+Antigravity's allowance has no sensor: the program's own usage report is read every five minutes for the active account alone while a turn runs on it, for every enabled signed-in Antigravity account sequentially when the person opens Settings → Intelligence (`inf:quota:opened`, which reads only such allowances) or presses Recheck allowance (`demand`) or finishes a sign-in, and once for other enabled signed-in accounts when the active account runs out (`no_headroom`) so the switch card can name one with room, never while an account is signed out (`AntigravityAllowance`, `docs/antigravity-client.md` "The allowance").
 Its Gemini weekly limit is kept as a `seven_day` pushed reading and drawn like Claude's pushed windows (`pushedProviderViews`), marked stale with its age; an account with no reading shows no meter, since unknown is never zero.
 
 ## One active account per provider
@@ -221,6 +221,40 @@ The first mate offers, once per account, to have a crewmate write an account's a
   Neither saves anything: only Run it and save in the sheet, or Save and command approval in Edit, sets the reader, as for a command the person typed.
   The first mate's `show-settings` opens the same sheet or Edit dialog with the item alone.
 
+## A spending budget
+
+An account Infinitary reads no allowance for and that bills by use can take a spending budget: OpenRouter, Amazon Bedrock and each custom connection without an allowance reader (`takesBudget` in `src/shared/budgetProviders.ts`; INF-9941's plan, part 2).
+A budget is US dollars per calendar day, week or month in the first mate's computer's local time, a week starting on Monday (`AccountBudget`, `budgetPeriod` in `src/shared/budget.ts`).
+The home turns the period's estimated spend into a reading in an allowance reader's shape, so routing paces the account to the budget as it paces a measured subscription.
+
+- **Who may set it.**
+  Only the person's Save in Settings, Intelligence sets it, on the first mate's computer's own accounts: an OpenRouter or Amazon Bedrock row's menu item Spending budget, a custom connection's Budget button or its Edit form, and command search's Set a spending budget all open the same sheet or field (`BudgetSheet`, `src/renderer/src/settings/BudgetSheet.tsx`).
+  It is saved on the account's registry row (`AccountRecord.budget`, additive) through `inf:accounts:budget` and `AccountVault.setBudget`, which takes only an account `takesBudget` names; Remove deletes it.
+  The first mate may ask for it with the asked action `account-budget`, which sets nothing until the captain's click.
+  Saving or removing it reads the allowance at once with `account-changed`.
+- **A price on every model.**
+  A budget counts only priced replies, so a custom connection needs a price or Free on every model before it takes one (`budgetCounts`): the sheet and the Edit form name each model with neither and save nothing, and `HomeQuota.setBudget` refuses the same.
+  A connection whose models are all Free has nothing to count and takes no budget; it stays after subscriptions, as a model no allowance is read for (`docs/routing.md`).
+- **The reading** (`budgetRow` in `src/core/quota/budgetRows.ts`, `budgetReading`).
+  Each allowance refresh reads the period's records from its start to now: a month budget through the month line's own read, which adds only the records written since the last refresh (`UsageStore.monthlySpend`, `docs/usage.md`, "A pay-per-use account's month"), and a day or week budget through the same sum over its period (`UsageStore.spendBetween`), adding the records booked under the account's copies on computers that run work, so one budget counts the connection's turns on every computer.
+  The row is `ok`, measured now, with one window `budget` that bounds the whole account: left is the budget less the spend as a percent, from 100 down to 0, resetting at the period's end, and its `budget` field carries the amount, the period, the spend and whether it is `partial`.
+  Missing spend is never zero.
+  A period with records none of which is priced gives no reading, so the account ranks as one no allowance is read for; records with no price or no token counts beside priced ones keep the sum a lower bound, and the row says so.
+  A period with no records has spent nothing.
+- **Routing.**
+  With a reading, the account's models join the home's quota catalog as a reader's do (`readerCustomModels`, `allowanceRowProviderOf`), and routing weighs them as measured: behind an even pace to the period's end they rank ahead, past it they yield (`docs/routing.md`, "Models no allowance is read for").
+  OpenRouter and Amazon Bedrock list each model once for all of a provider's accounts, so their models are measured only while every enabled account of the provider on the home has a budget reading (`payPerUseAccounts` in `buildModelsCatalog`); until then an account without one ranks exactly as one no allowance is read for.
+  At nothing left, the home records `no_headroom` on the account until the period's end, held as any spent allowance is ("The cut-off on the account"); a later reading with more left ends it (`AccountVault.noteReading`), and a Save that raises or removes the budget ends a hold the old budget set at once (`AccountVault.setBudget`), since a removed budget gives no reading.
+  A copy of a home connection on a computer that runs work is routed there by the home's budget row, laid on the copy where that computer reads no row of its own (`withBudgetRows`, through `DeviceSignIns`' and Automatic placement's `laid`).
+  A spent budget lays the home's own hold, with the moment it began, on the copy's account there until the period's end (`withBudgetRows`), since work placed there reads the copy's cut-off, so a task there waits or stops at a safe point as one on the home does, and the first mate hears of the hold once.
+- **A reader wins.**
+  A custom connection with an allowance reader takes no budget: its reader's reading is its row, and a saved budget waits unused until the reader is removed.
+- **Where it shows.**
+  The row and the connection's block draw the budget's window and say what it spent of the amount this period, with partial words when it is a lower bound, or that no priced reply counts yet (`BudgetLine`).
+  Why this model names the budget beside the candidate it read (`ModelChoice` candidates' `budget`), and the spent-start card says which provider's budget is used up and when it resets (`SpentAllowance.budgets`, `docs/routing.md`, "A start a spent allowance stops").
+- **Tests.**
+  `budget.bounded.test.ts` checks every combination of records, priced, unpriced and uncounted counts up to a bound and every day across two years in five time zones for each period; `budgetRows.test.ts` and `homeQuota.budget.integration.test.ts` check the row, its copies and the hold.
+
 ## Typed cut-offs
 
 Before a Claude value read, the child checks that the store is unlocked and reads that one item's access rules (`SecKeychainItemCopyAccess`, `src/main/host/darwinKeychain.ts`).
@@ -266,10 +300,10 @@ A backend declares which kind of failure it reports (`ControlProfile.failureSign
 The record keeps the class: `TaskService.turns.recordTurnFailure` stores `failureSignals: "typed"` and the `cutOff` beside the words (a typed backend's fatal close, `TaskClosing.closeRecord`, stores `failureSignals: "typed"` too, with no class: a session that exits is a session failure), and the feed line and the stall card read it back through `typedFailureOf`, so `plainProblem` picks the line by class (`signed_out` the sign-in line, `no_headroom` the allowance line, `refused` the plain fallback until it has its own) and never runs its sign-in, allowance or slow-down word rules over a typed failure.
 A typed `signed_out` takes the crewmate's sign-in path (`CrewTurns.turnComplete`); `no_headroom` and `refused` take the provider-failure path, and the account's fact - or, for a hold on one model, that model's - then holds the lane (`docs/inbox.md`, "A lane on a withheld account").
 A Pi failure is prose, with one typed exception: xAI's `402` (credits spent) is read from where Pi's error puts the status, `xai API error (402): ...` or `402: ...`, never from its words, and only for xAI (`isOutOfCreditsRefusal`, with the session's provider; another provider's 402 can be about one oversized request).
-`piEvents` types it as `no_headroom` with no reset; the host fills the reset where the hold is recorded (`recordCutOff` in `src/core/quota/spentAllowance.ts`, through `recordOwnCutOff` in `src/core/accounts/ownAccounts.ts` on every computer), from the limiting window of that sign-in's latest reading on the computer where the refusal happened.
-A 402 with no reset to hold against stays an ordinary failed turn, retried as before.
+`piEvents` types it as `no_headroom` with no reset, and Antigravity's `refusal` stop reports the same shape; the host fills the reset where the hold is recorded (`recordCutOff` in `src/core/quota/spentAllowance.ts`, through `recordOwnCutOff` in `src/core/accounts/ownAccounts.ts` on every computer), from the limiting window of that sign-in's latest reading on the computer where the refusal happened (its Gemini weekly window for Antigravity).
+A refusal with no reset to hold against stays an ordinary failed turn, retried as before.
 On this Mac the hold also lays a `rejected` reading over that window, the way Claude's refusal is laid over its meter, so the sign-in reads 0% left until the reset and routing skips it; `servesThere` already skips a held sign-in on a computer.
-The hold keeps the lowest percent left the reading showed (`AccountCutOff.leftPercent`), and a later allowance reading that shows more ends it early (`AccountVault.noteReading`, from the sensor's `onAccepted`), as after a top-up; a lower reading is the sensor catching up with the refusal, so the hold keeps that lower one.
+The hold keeps the lowest percent left the reading showed (`AccountCutOff.leftPercent`), and a later allowance reading that shows more ends it early (`AccountVault.noteReading`, from the sensor's `onAccepted` or, for Antigravity, `AntigravityAllowance`'s `onReading`), as after a top-up; a lower reading is the sensor catching up with the refusal, so the hold keeps that lower one.
 A Claude refusal names its own reset, and its hold keeps the lowest percent left of the sensor's own latest reading of the account, before any refusal is laid over it (`spentAllowanceHold`).
 So a reset Claude gives back early, such as a Fable reset, which keeps the week's reset time, ends the hold and its refused reading at the next allowance reading instead of leaving the meter at 0% until the old reset.
 A hold observed before any reading of the account keeps the first reading after it.
@@ -374,6 +408,13 @@ Infinitary neither buys credits, switches them on nor sets their limit; the prov
 The Subscriptions row says the fact in one line under its meters, then where to change it (`creditsLine` in `src/renderer/src/settings/subscriptionsWords.ts`, `docs/subscriptions-tab.md`).
 Alone the fact routes nothing, picks no account and pauses nothing; the account's Keep going on credits switch below is what lets an account serve on it.
 `src/core/quota/credits.test.ts` reads whole provider answers from `tests/fixtures/quota-credits/`: live Claude and Codex usage readings, the Codex one trimmed of its identity, which also carries its saved resets ("Saved resets" below); the client's pushed readings there are written from its published types.
+
+## Reset times in first mate context
+
+The first mate’s quota line shows a reset time only for a measured account at zero or less and only when the reset is known and still ahead.
+When multiple windows jointly bound a spent allowance, its limiting reset is the latest finite future reset among the spent bounds, not the first window to reset.
+A window for another model or for extra usage does not count toward an account-wide reset.
+A reset is an absolute date and time in the captain’s local zone, with a short zone name, so the timestamp does not tick or change its wording at midnight.
 
 ## Keep going on credits
 

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "standby-copy-packs",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A computer's first copy of your first mate's record takes minutes, not hours",
+      "body": "A computer that keeps a copy of your first mate's record takes its full copy the way a move now copies the record: many small files together, compressed, with several batches on their way at once, instead of waiting on each file in turn. Both computers need this version for it; a computer on an older version still takes each file in an order of its own, though now several at once.",
+      "noPicture": "The copy's row in Settings, Devices looks the same; only how fast the files cross changes.",
+      "noDocsSite": "The docs site's section on keeping a copy on another computer says nothing about how long the copy takes or how its files cross.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

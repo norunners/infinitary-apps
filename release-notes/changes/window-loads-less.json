@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "window-loads-less",
+      "kind": "improvement",
+      "area": "other",
+      "title": "The window opens a little sooner and uses less memory",
+      "body": "Infinitary now loads only the language you use, and loads the record, crewmate, browser and panel cards the first time you open them. The window and its page use about 35 MB less memory, and the window shows its first frame a little sooner when you open it again.",
+      "noPicture": "No screen changes: the same window opens sooner and holds less.",
+      "noDocsSite": "The docs site describes what the window shows, which is unchanged; this change only loads less of it at start.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

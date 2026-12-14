@@ -26,6 +26,8 @@ export type ResetPrepareDeps = {
   integrations: () => readonly { id: string }[];
   /** Removes one, revoking its sign-in where its service offers that. */
   removeIntegration: (id: string) => Promise<unknown>;
+  /** Signs the built-in Tailscale device out before wiping its state folder, when enabled. */
+  logoutTailscale?: () => Promise<unknown>;
   /** Open and started tasks, by id. */
   openTasks: () => readonly { id: string }[];
   /** Closes one as discarded, so its registered stops and keeps run. */
@@ -108,6 +110,7 @@ export async function prepareReset(
     await attempt(() => deps.signOut(account.id), RESET_STEP_MS);
   for (const integration of deps.integrations())
     await attempt(() => deps.removeIntegration(integration.id), RESET_STEP_MS);
+  if (deps.logoutTailscale) await attempt(() => deps.logoutTailscale?.(), RESET_STEP_MS);
 
   return { ok: true };
 }

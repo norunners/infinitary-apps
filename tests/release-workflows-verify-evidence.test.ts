@@ -421,10 +421,12 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       "claude-client": { lanes: native, inputs: ["install"] },
       replay: { lanes: native, inputs: ["install"] },
       "dev-signing": { lanes: native, inputs: ["install"] },
-      package: { lanes: native, inputs: ["build", "dev-signing"] },
+      "build-tailscale": { lanes: native, inputs: ["build", "dev-signing"] },
+      package: { lanes: native, inputs: ["build", "dev-signing", "build-tailscale"] },
       codesign: { lanes: native, inputs: ["package"] },
       "data-folder": { lanes: native, inputs: ["package"] },
       "bundled-git": { lanes: native, inputs: ["package"] },
+      "bundled-tailscale": { lanes: native, inputs: ["package"] },
       helper: { lanes: native, inputs: ["package"] },
     };
     const upstream = (id: string): string[] =>

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "kept-jobs-journeys-read-fresh",
+      "reason": "The kept-running, reset and handover journeys meet the kept jobs record that the app now reads once and answers from memory: the reset journey records its kept job before the app starts, and the two others read the record back through a reader of their own instead of the one that seeded it; a test-only change with no app behavior change."
+    }
+  ]
+}

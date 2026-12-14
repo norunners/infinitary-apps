@@ -1,4 +1,4 @@
-import { accessSync, constants, statSync } from "node:fs";
+import { accessSync, constants, readdirSync, statSync } from "node:fs";
 import { posix, win32 } from "node:path";
 import { hostPlatform } from "../platform";
 
@@ -59,5 +59,44 @@ function isExecutable(path: string): boolean {
     return statSync(path).isFile();
   } catch {
     return false;
+  }
+}
+
+export type AntigravityAppOptions = {
+  readonly platform?: NodeJS.Platform;
+  /** The names in a folder; none for a folder that cannot be read. */
+  readonly listFolder?: (folder: string) => readonly string[];
+};
+
+/**
+ * Whether Google's Antigravity desktop app or Antigravity IDE is on this
+ * computer, which runs no `agy` by itself: Google's pages list the app, the
+ * IDE and the command-line program as separate installs, and only the last
+ * is what Infinitary runs. Read on macOS alone, where Google's install page
+ * says to drag the app into Applications, and both bundles' names start with
+ * Antigravity (`Antigravity.app`, the IDE's disk image `Antigravity IDE.dmg`).
+ * Windows and Linux are never read: Google's pages name no install folder
+ * there (the Windows installer picks its own, the Linux archive unpacks
+ * wherever the person puts it), so a guess there could say the wrong thing.
+ */
+export function antigravityAppFound(
+  env: NodeJS.ProcessEnv,
+  options: AntigravityAppOptions = {},
+): boolean {
+  if ((options.platform ?? hostPlatform()) !== "darwin") return false;
+  const list = options.listFolder ?? listFolder;
+  // i18n-exempt: folder names on disk, never shown
+  const folders = ["/Applications", ...(env.HOME ? [posix.join(env.HOME, "Applications")] : [])];
+  // i18n-exempt: bundle names on disk, never shown
+  return folders.some((folder) =>
+    list(folder).some((name) => name.startsWith("Antigravity") && name.endsWith(".app")),
+  );
+}
+
+function listFolder(folder: string): readonly string[] {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return [];
   }
 }

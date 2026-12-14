@@ -19,6 +19,7 @@ import { CLAUDE_SEAT_TOOL_PREFIX } from "../src/core/storage/sessionReader";
 import type { TaskQueryRow } from "../src/core/tasks/taskQuery";
 import {
   browser,
+  browserShellMessages,
   firstSentence,
   knownRefOf,
   refOf,
@@ -434,6 +435,41 @@ describe("a crewmate's browser answers, as the browser scripts read them", () =>
     expect(shellJobsRunning(body(receipt("j1"), exit("j2")))).toBe(true);
     expect(shellJobsRunning(body(receipt("j1"), exit("j1")))).toBe(false);
     expect(shellJobsRunning(body(receipt("j1"), receipt("j2"), exit("j1")))).toBe(true);
+  });
+
+  it("reads a browser job's end at its exit or at the wake that says the quit stopped it", () => {
+    const command = `${BROWSER_COMMAND} wait 'Booking confirmed'`;
+    const end = (jobId: string, ended: "exit" | "quit") =>
+      renderWake({
+        facts: {
+          kind: "job-exit",
+          to: "crewmate",
+          jobId,
+          command,
+          durationMs: 4000,
+          ...(ended === "exit"
+            ? { exitCode: 1, tail: "error: No browser is open for this task." }
+            : { exitCode: null, interrupted: "quit" as const }),
+        },
+      });
+    const read = (...messages: unknown[]) =>
+      browserShellMessages(
+        providerMessages(
+          JSON.stringify({ messages: [{ role: "user", content: "Watch the page." }, ...messages] }),
+        ),
+      );
+    const receipt = chatResult(backgroundJobReceipt("j1"));
+    expect(read(receipt).pending).toBe(true);
+    expect(read(receipt, { role: "user", content: end("j2", "quit") }).pending).toBe(true);
+    const exited = read(receipt, { role: "user", content: end("j1", "exit") });
+    expect(exited.pending).toBe(false);
+    expect(exited.readings.at(-1)).toEqual({
+      role: "tool",
+      text: "error: No browser is open for this task.",
+    });
+    const stopped = read(receipt, { role: "user", content: end("j1", "quit") });
+    expect(stopped.pending).toBe(false);
+    expect(stopped.readings.at(-1)).toEqual({ role: "tool", text: end("j1", "quit") });
   });
 });
 

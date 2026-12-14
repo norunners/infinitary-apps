@@ -7,6 +7,7 @@ import {
   type PathLike,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,6 +15,10 @@ import { HOME_MOVE_MANIFEST } from "@shared/homeMove";
 import {
   STANDBY_APPLY_ORDER,
   STANDBY_FULL_ORDER,
+  STANDBY_HELLO_ORDER,
+  STANDBY_LACKS_ORDER,
+  STANDBY_PACK_ORDER,
+  STANDBY_PIECE_ORDER,
   type StandbyOrderChannel,
   type StandbyView,
 } from "@shared/standby";
@@ -23,6 +28,7 @@ import { recordDigest } from "../../../tests/helpers/recordDigest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { createKeyIdentity } from "../devices/identity";
+import { PACK_BYTES, packBytes, sha256Of } from "../homeMove/packs";
 import { openDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -104,6 +110,17 @@ type Computer = {
   loseApplyAnswer?: boolean;
   /** Every order fails there with something other than being out of reach. */
   failing?: boolean;
+  /** Its version is from before `standby-copy-packs`. */
+  older?: boolean;
+  /** The first order is answered only once another is on its way, which only a window of several orders sends. */
+  holdFirst?: boolean;
+  /** Each order as the computer heard it. */
+  orders: { channel: string; args: unknown }[];
+  /** Orders on their way there now, and the most at once. */
+  inFlight: number;
+  mostInFlight: number;
+  /** Runs as each order reaches the computer, before it is answered. */
+  onOrder?: (channel: string) => void;
 };
 
 function computer(id: string, addresses?: () => string[]): Computer {
@@ -113,6 +130,9 @@ function computer(id: string, addresses?: () => string[]): Computer {
     workDir,
     reach: true,
     asks: [],
+    orders: [],
+    inFlight: 0,
+    mostInFlight: 0,
     keeper: new StandbyKeeper({ workDir, log: () => {}, ...(addresses ? { addresses } : {}) }),
   };
 }
@@ -145,10 +165,25 @@ function stream(
         there.asks.push(channel);
         if (there.failing) throw new Error("the computer could not answer");
         // As over the connection: the order and its answer cross as JSON.
-        const answer = await there.keeper.answer(
-          channel as StandbyOrderChannel,
-          JSON.parse(JSON.stringify(args)),
-        );
+        const order = JSON.parse(JSON.stringify(args));
+        there.orders.push({ channel, args: order });
+        there.onOrder?.(channel);
+        there.inFlight += 1;
+        there.mostInFlight = Math.max(there.mostInFlight, there.inFlight);
+        let answer: unknown;
+        try {
+          if (
+            there.holdFirst &&
+            channel !== STANDBY_HELLO_ORDER &&
+            channel !== STANDBY_LACKS_ORDER
+          ) {
+            there.holdFirst = false;
+            while (there.inFlight < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+          }
+          answer = await there.keeper.answer(channel as StandbyOrderChannel, order);
+        } finally {
+          there.inFlight -= 1;
+        }
         if (channel === STANDBY_APPLY_ORDER && there.loseApplyAnswer) {
           there.loseApplyAnswer = false;
           throw new Error("the answer was lost on the way back");
@@ -162,6 +197,7 @@ function stream(
     },
     inReach: (deviceId) => computers.find((each) => each.id === deviceId)?.reach ?? false,
     speaksCopy: (deviceId) => computers.find((each) => each.id === deviceId)?.reach ?? false,
+    speaksPacks: (deviceId) => !computers.find((each) => each.id === deviceId)?.older,
     onReach: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -570,6 +606,152 @@ const facts = (at: Home) => ({
   ],
   signIns: { providers: [{ id: "claude", name: "Claude" }], forges: [] },
   homeNumber: 1,
+});
+
+/**
+ * A crew's folders as a record holds them: each task's conversation as JSON
+ * lines, a card body and an evidence note, a few KB to tens of KB each.
+ */
+function crewFolders(at: Home, tasks: number): number {
+  let files = 0;
+  for (let task = 0; task < tasks; task++) {
+    const folder = join(at.userData, "crewmates", `task-${task}`);
+    mkdirSync(join(folder, "card-bodies"), { recursive: true });
+    mkdirSync(join(folder, "evidence"), { recursive: true });
+    const lines: string[] = [];
+    for (let turn = 0; turn < 10 + (task % 40); turn++)
+      lines.push(
+        JSON.stringify({
+          type: turn % 2 ? "assistant" : "user",
+          turn,
+          text: `Turn ${turn} of task ${task}: read src/core/standby/stream.ts and ran the standby tests, ${turn * task} passed.`,
+        }),
+      );
+    writeFileSync(join(folder, "transcript.jsonl"), `${lines.join("\n")}\n`);
+    writeFileSync(join(folder, "card-bodies", "outcome.html"), `<p>Task ${task} is done.</p>`);
+    writeFileSync(join(folder, "evidence", "run.log"), `task ${task}: ok\n`.repeat(20 + task));
+    files += 3;
+  }
+  return files;
+}
+
+/** Each order of `channel` the computer heard, as it was asked. */
+function ordersOf(there: Computer, channel: string): Record<string, unknown>[] {
+  return there.orders
+    .filter((order) => order.channel === channel)
+    .map((order) => (order.args as Record<string, unknown>[])[0] as Record<string, unknown>);
+}
+
+describe("a full copy's files in packs", () => {
+  // docs/devices.md, "A full copy": the files a copy lacks cross many to an
+  // order and several orders at once, so a first copy of a record of many
+  // small files pays the round trip once for many files (INF-9988, part copy-packs).
+  it("a record of many small files crosses in a few packs on their way at once, and the copy compares equal", async () => {
+    const at = home();
+    const crew = crewFolders(at, 400);
+    // A long conversation crosses in compressed pieces of its own.
+    const long = join(at.userData, "crewmates", "task-0", "long.jsonl");
+    writeFileSync(long, '{"type":"assistant","text":"a long answer"}\n'.repeat(250_000));
+    const one = computer("one");
+    one.holdFirst = true;
+    const { s, state } = stream(at, [one]);
+    s.start();
+    s.name("one", true);
+    await until(() => state("one")?.state === "in-sync", "in sync");
+    expect(recordDigest(copyOf(one))).toEqual(recordDigest(at.userData));
+
+    const packs = ordersOf(one, STANDBY_PACK_ORDER);
+    const packed = packs.flatMap((order) => (order.files as { path: string }[] | undefined) ?? []);
+    // Every crew file lacking there crossed in a pack, and no order crossed alone per file.
+    expect(packed.filter((file) => file.path.startsWith("crewmates/task-")).length).toBe(crew);
+    expect(packs.filter((order) => order.files).length).toBeLessThan(crew / 100);
+    expect(ordersOf(one, STANDBY_PIECE_ORDER)).toEqual([]);
+    expect(one.mostInFlight).toBeGreaterThan(1);
+    const pieces = packs.filter((order) => order.piece);
+    expect(pieces.length).toBeGreaterThanOrEqual(Math.ceil(statSync(long).size / PACK_BYTES));
+    expect(pieces.every((order) => order.deflated)).toBe(true);
+    expect(pieces.reduce((sum, order) => sum + String(order.data).length, 0)).toBeLessThan(
+      statSync(long).size / 10,
+    );
+  });
+
+  it("a copy whose version is from before packs takes its full copy in pieces, and compares equal", async () => {
+    const at = home();
+    crewFolders(at, 20);
+    const one = computer("one");
+    one.older = true;
+    const { s, state } = stream(at, [one]);
+    s.start();
+    s.name("one", true);
+    await until(() => state("one")?.state === "in-sync", "in sync");
+    expect(recordDigest(copyOf(one))).toEqual(recordDigest(at.userData));
+    expect(ordersOf(one, STANDBY_PACK_ORDER)).toEqual([]);
+    expect(ordersOf(one, STANDBY_PIECE_ORDER).length).toBeGreaterThan(60);
+  });
+
+  it("a file written after the copy listed it crosses whole as it was read, under the hash the full copy names", async () => {
+    const at = home();
+    crewFolders(at, 5);
+    const transcript = join(at.userData, "crewmates", "task-3", "transcript.jsonl");
+    const one = computer("one");
+    unwatched();
+    one.onOrder = (channel) => {
+      if (channel !== STANDBY_LACKS_ORDER) return;
+      one.onOrder = undefined;
+      appendFileSync(transcript, '{"type":"user","text":"one more turn"}\n');
+    };
+    const { s, state } = stream(at, [one]);
+    s.start();
+    s.name("one", true);
+    await until(() => state("one")?.state === "in-sync", "in sync");
+    const now = readFileSync(transcript);
+    const sha256 = createHash("sha256").update(now).digest("hex");
+    const named = ordersOf(one, STANDBY_FULL_ORDER)
+      .flatMap((order) => order.files as { path: string; size: number; sha256: string }[])
+      .find((file) => file.path === "crewmates/task-3/transcript.jsonl");
+    expect(named).toEqual({ path: "crewmates/task-3/transcript.jsonl", size: now.length, sha256 });
+    expect(readFileSync(join(copyOf(one), "crewmates", "task-3", "transcript.jsonl"))).toEqual(now);
+    // The first full copy took: none was refused and taken again.
+    expect(one.asks.filter((ask) => ask === STANDBY_HELLO_ORDER)).toHaveLength(1);
+  });
+
+  it("a pack with one file not as its hash says is refused whole, and the copy keeps none of it", async () => {
+    const there = computer("one");
+    const first = Buffer.from('{"type":"user","text":"first"}\n');
+    const second = Buffer.from('{"type":"user","text":"second"}\n');
+    const files = [
+      { path: "crewmates/t1/a.jsonl", size: first.length, sha256: sha256Of(first) },
+      { path: "crewmates/t1/b.jsonl", size: second.length, sha256: sha256Of(second) },
+    ];
+    const altered = Buffer.concat([
+      first,
+      Buffer.from(second.toString().replace("second", "secont")),
+    ]);
+    await expect(
+      there.keeper.answer(STANDBY_PACK_ORDER, [{ files, ...(await packBytes(altered)) }]),
+    ).rejects.toThrow("crewmates/t1/b.jsonl did not arrive whole.");
+    const lacks = await there.keeper.answer(STANDBY_LACKS_ORDER, [{ files }]);
+    expect(lacks).toEqual({ lacks: [0, 1] });
+    const whole = Buffer.concat([first, second]);
+    expect(
+      await there.keeper.answer(STANDBY_PACK_ORDER, [{ files, ...(await packBytes(whole)) }]),
+    ).toEqual({ kept: 2 });
+    expect(await there.keeper.answer(STANDBY_LACKS_ORDER, [{ files }])).toEqual({ lacks: [] });
+  });
+
+  it("a pack's blob that a restart found cut short is read again and asked for, never put in the copy", async () => {
+    // A pack's blobs are not flushed to disk as they are written, so a power
+    // cut may leave one shorter than its name says (docs/devices.md, "A full copy").
+    const there = computer("one");
+    const bytes = Buffer.from('{"type":"assistant","text":"kept before the cut"}\n');
+    const files = [{ path: "crewmates/t1/a.jsonl", size: bytes.length, sha256: sha256Of(bytes) }];
+    await there.keeper.answer(STANDBY_PACK_ORDER, [{ files, ...(await packBytes(bytes)) }]);
+    const blob = join(there.workDir, STANDBY_DIR, "blobs", sha256Of(bytes));
+    writeFileSync(blob, bytes.subarray(0, 10));
+    const restarted = new StandbyKeeper({ workDir: there.workDir, log: () => {} });
+    expect(await restarted.answer(STANDBY_LACKS_ORDER, [{ files }])).toEqual({ lacks: [0] });
+    expect(existsSync(blob)).toBe(false);
+  });
 });
 
 describe("taking over from a copy", () => {

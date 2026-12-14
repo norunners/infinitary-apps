@@ -60,6 +60,20 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "shorten the part's goal to 2,000 characters or fewer, named in emit_card's parts description and its refusal",
     ),
   },
+  // One computer's policy report crosses the connection and the window whole
+  // (docs/managed-policy.md, "The strictest value wins"); the effective policy
+  // is worked out before any cut, so no cut loosens it.
+  "src/shared/managedPolicy.ts": {
+    POLICY_SOURCES_MAX: physical(
+      "the effective policy still counts every source; Settings lists the first 128, and an administrator who keeps more drop-in files merges them",
+    ),
+    POLICY_UNKNOWN_KEYS_MAX: physical(
+      "Settings lists a source's first 64 unknown keys; they do nothing either way, and the administrator reads the rest in the file",
+    ),
+    POLICY_KEY_LENGTH_MAX: physical(
+      "an unknown key is listed cut at 256 characters; it does nothing either way",
+    ),
+  },
   "src/shared/zodRefusal.ts": {
     MAX_ENUM_LISTED: physical(
       "lists above 12 enum values print the total count and the first 8 values so a tool refusal stays readable",
@@ -75,6 +89,21 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     AGENTS_WARNING_WORD_LIMIT: {
       rests: "consent",
       way: "a run on main fails and starts one trim task, holding nothing; raise the number in a change that says why",
+    },
+  },
+  // The captain's pick on INF-9366's audit card, finding 3: "Reads and changes accept a unique start of an id,
+  // 8 characters or more", as agents shorten a long id; a short direction id is exactly this long.
+  "src/core/knowledge/directions.ts": {
+    DIRECTION_ID_START_MIN: {
+      rests: "consent",
+      way: "a shorter start is answered as no direction, with words to read the directions for the whole d: id; the whole id always names it",
+    },
+  },
+  // INF-10079's approved plan, part 2: a Codex crewmate's web search answers "up to ten sources".
+  "src/core/pi/codexSearch.ts": {
+    WEB_SEARCH_MAX_SOURCES: {
+      rests: "consent",
+      way: "the pages the answer cited come first; the crewmate searches again with other words for more",
     },
   },
   // The captain's bound for a report's asks, "like 4000 chars", on INF-8592's audit card.
@@ -112,19 +141,21 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     ONSET_DIAGNOSIS_LIMIT: record("tell the first warning even if a volume stops returning diagnosis"),
     MAX_SAMPLE_GAP: record("a gap longer than ordinary fresh resource observations restarts the confirmed quiet stretch"),
   },
-  "src/main/host/diskDiscovery.ts": {
-    DISCOVERY_TIME_LIMIT_MS: physical("ask a stalled discovery process to exit before recycling its slot"),
-  },
   "src/core/placed/diskVolumes.ts": {
-    VOLUME_PROVEN_LIMIT: physical("reserve independent probe slots for previously readable work paths"),
-    VOLUME_STRANDED_LIMIT: physical("bound outstanding native probes even if many mounts do not respond"),
-    VOLUME_WORKER_LIMIT: physical("isolate blocked filesystem reads without unbounded worker growth"),
+    VOLUME_PROVEN_LIMIT: physical("bound the threads blocked volumes can hold; one thread reads each volume"),
+    DISCOVERY_TIME_LIMIT_MS: physical("stop waiting for a discovery that blocks; its answers so far count and the folder that blocked waits for the recheck"),
+    DISCOVERY_STRANDED_LIMIT: physical("bound discovery probes stuck in a read past their kill; a new discovery waits for one to exit"),
     DISK_READ_BUDGET_MS: physical("leave disk availability unknown on a slow filesystem; other resource facts and placement do not wait for it"),
   },
   "src/core/claude/claudeCostReports.ts": {
     CLAUDE_COST_REPORT_BODY_MAX: physical("a local export over 1 MiB is refused; terminal usage accounting remains available"),
     CLAUDE_FORWARD_BODY_MAX: physical(
       "a batch over the collector's default 20 MiB request limit is refused; terminal usage accounting remains available",
+    ),
+  },
+  "src/core/tailscale/tailscaleService.ts": {
+    HEADER_MAX_BYTES: physical(
+      "matches the 4 KiB LimitReader on the private loopback control channel; oversized headers close the local socket",
     ),
   },
   "src/core/pi/customApiToken.ts": {
@@ -145,6 +176,12 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/antigravity/toolBudget.ts": {
     AGY_CUSTOMIZATION_BUDGET: outside(
       "a session whose tool list the program would cut refuses to open naming the tools, and a call of a cut tool stops the turn naming it; the app's tools are made smaller in a change",
+    ),
+  },
+  // GitHub registers a pull request's workflow runs within seconds of it opening (outside issue #355).
+  "src/core/batches/noChecks.ts": {
+    BATCH_EMPTY_READING_MIN_MS: outside(
+      "the batch reads again at the app's next look and any check that registered holds it until it passes; a check that runs ends the project's no-checks record",
     ),
   },
   "src/core/axi/appToolAnswers.ts": {
@@ -234,6 +271,14 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     ),
     STAGED_MAX: physical(
       "a string past it is dropped and its request refused, so nothing is sent; the view says to send it again",
+    ),
+  },
+  "src/core/connection/heldAnswers.ts": {
+    // A digest and a held frame cross in about 100 bytes, so a shorter answer saves nothing kept.
+    HELD_MIN_BYTES: physical("an answer under it is not kept and crosses whole each time, as before"),
+    // What one view's link keeps in memory of the answers it may name.
+    HELD_LIMITS: physical(
+      "the least recently asked answer drops, and its next read crosses whole once before it is held again",
     ),
   },
   "src/core/connection/journal.ts": {
@@ -477,6 +522,19 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     PANEL_FILE_CAP: physical("mount refused in words that do not name the bound"),
     PANEL_BYTES_CAP: physical("mount refused in words that do not name the bound"),
   },
+  // The captain approved the plan that proposed 2 GB a panel (outside issue #623's plan, part 2).
+  "src/core/personal/panelKeptFiles.ts": {
+    PANEL_KEPT_FILES_MAX_BYTES: {
+      rests: "consent",
+      way: "the panel's oldest kept files go first, as context.files.keep's own words say; nothing is refused",
+    },
+    PANEL_KEPT_FILE_MAX_BYTES: physical(
+      "matches HANDOVER_FILE_BYTES (1 GB); the keep is refused in words naming 1 GB, and the panel shows a smaller file",
+    ),
+    NAME_MAX: physical(
+      "a card file's name holds at most 255 characters, as the Downloads a saved copy lands in do; refused in words naming the bound",
+    ),
+  },
   "src/core/personal/sequencesSkill.ts": {
     SEQUENCES_MAX_BYTES: physical("the built-in text serves; a feed line says the file is over 16 KB"),
   },
@@ -607,6 +665,11 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       rests: "consent",
       way: "the lane stops retrying and the first mate is told once: a steer, a fresh conversation or another model goes on",
     },
+    // INF-9988 part 6: "a lane whose turn was running at two unexpected ends in a row" is held.
+    CRASH_HOLD_LIMIT: {
+      rests: "consent",
+      way: "the lane stops replaying its turn and the first mate is told once: a steer, a fresh conversation or another model goes on",
+    },
   },
   "src/core/storage/scheduleStore.ts": {
     RUN_RETENTION_CAP: physical("the oldest settled runs are deleted for good"),
@@ -697,6 +760,16 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/core/workspace/worktreePool.ts": {
     MAX_IDLE_AGE_MS: physical("the idle slot is retired; the next task builds a fresh copy"),
+  },
+  "src/main/frames/fileViews.ts": {
+    MAX_VIEWS: physical(
+      "the oldest open view is forgotten; the window shows one viewer at a time, and View opens a file again",
+    ),
+  },
+  "src/shared/viewableFiles.ts": {
+    PDF_VIEW_MAX_BYTES: physical(
+      "PDF.js holds the whole document in the viewer frame's process: a larger PDF's row offers Save alone, and the computer's own viewer opens the saved copy",
+    ),
   },
   "src/main/frames/frameMounts.ts": {
     FRAME_MOUNT_CAP: physical("refused in words naming the cap: unmount one first"),
@@ -813,6 +886,16 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/shared/devices.ts": {
     PAIRING_LINK_ALSO_MAX: outside("installed readers refuse more; a link carries the first, the welcome all"),
+    // The approved plan's "at most two added addresses" (INF-10489, part reach-another-address).
+    ADDED_ADDRESSES_MAX: record(
+      "a third address a window gives pushes out the oldest; Remove in Settings → Devices frees one",
+    ),
+  },
+  // A window older or newer than its home checks each Ready list line and move step against this schema.
+  "src/shared/homeMove.ts": {
+    HOME_MOVE_TEXT_MAX: record(
+      "the home cuts a longer line to it with an ellipsis (`homeMoveText`), the firewall's command before the addresses so a cut loses addresses",
+    ),
   },
   "src/shared/emotes.ts": {
     EMOTE_WORDS_MAX: record("refused in words naming 40; nothing shows; resend fewer words"),
@@ -1029,9 +1112,6 @@ export const BASELINE: Record<string, Record<string, string>> = {
   "src/core/pi/cardTool.ts": {
     STABLE_CARD_ID_MAX: "refused in words naming 64; choose a shorter kebab-case id",
   },
-  "src/core/pi/customApiCertificates.ts": {
-    MAX_CERTIFICATES: "refused with a generic certificate sentence that names no bound",
-  },
   "src/core/quota/fetchQuota.ts": {
     CLAUDE_RATE_LIMIT_BACKOFF_MS: "waited out (or a longer retry-after); the last reading serves",
   },
@@ -1085,6 +1165,8 @@ export const BASELINE: Record<string, Record<string, string>> = {
     PASTE_FILES_MAX: "refused in a notice: up to 4 files; send, then add the rest",
   },
   "src/shared/customApi.ts": {
+    CUSTOM_API_MAX_CERTIFICATES:
+      "the file is refused with a sentence naming the bound; choose a file with fewer CAs",
     CUSTOM_API_MAX_HEADERS: "Add header hides at 20; Save refuses more, words name no count",
   },
   "src/shared/keymap.ts": {

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "account-question-joins-its-row",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "The question under an account now clearly belongs to it",
+      "body": "In Settings → Intelligence, a line now separates each account from the next. When a question opens under an account, such as which projects a new account may work on, the account and its question share one tinted block with a colored edge, and the question lines up under the account's name and names it. The same holds for Reset model slots, the allowance reader and a sign-in under an account.",
+      "picture": {
+        "dark": "account-question-joins-its-row-dark.webp",
+        "light": "account-question-joins-its-row-light.webp",
+        "alt": "Settings, Intelligence: a second Claude account just added, its row and the question Use Account #2 on sharing one tinted block with a colored edge, between the first Claude account and an OpenRouter key"
+      },
+      "noDocsSite": "Choose which account does what already says the question opens under the new account's row and that Use on opens a list under the row; the words a person reads there are unchanged.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

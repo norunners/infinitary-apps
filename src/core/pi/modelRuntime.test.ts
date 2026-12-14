@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { stopPlacedWorld } from "../../../tests/helpers/placedWorldStops";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   catalogRefreshesSettled,
@@ -536,14 +537,10 @@ describe("keys set on the computer", () => {
   });
 });
 
-describe("catalogRefreshesSettled", () => {
-  // A paused merge batch: the Codex sign-in test ended while its runtime's
-  // background refresh still ran, the file's cleanup removed the test's
-  // folder, and the refresh's next store write put the folder back, so the
-  // unit run failed on a leftover folder. A test that removes a runtime's
-  // folder waits here first (docs/testing.md), so this must not resolve
-  // before the refresh's last write into it.
-  it("resolves only after the background refresh's late write into the store's folder", async () => {
+describe("catalog refresh teardown", () => {
+  // INF-8962 and docs/testing.md: both placed fixture callers must wait for
+  // Pi's final write, which can recreate a directory the runner removed.
+  it("keeps placed teardown pending until the background refresh writes to the store", async () => {
     const held: (() => void)[] = [];
     let released = false;
     let asked: () => void = () => {};
@@ -569,8 +566,8 @@ describe("catalogRefreshesSettled", () => {
     await createModelRuntime({ ...store, catalogBaseUrl });
     // The refresh has read the store and waits on the catalog's answer.
     await requested;
-    const settled = catalogRefreshesSettled();
-    // A cleanup that does not wait removes the folder here, mid-refresh.
+    const settled = stopPlacedWorld();
+    // Force the same deletion the runner would do if it did not wait.
     rmSync(folder, { recursive: true, force: true });
     released = true;
     for (const answer of held.splice(0)) answer();

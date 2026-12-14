@@ -275,6 +275,25 @@ struct PhonePhotoObservation {
     XCTAssertTrue(app.buttons["photo-chip"].waitForPresence(timeout: 30), app.debugDescription)
 }
 
+/// INF-10513, the captain: "people can't paste into infinitary ios app". With a screenshot copied, the message box's menu
+/// offered no Paste, since its field pastes only words. The runner copies a screenshot, as a person copies one, and pastes
+/// it from the box's menu: it joins the box's photos as one more chip, and the typed words stay as they were.
+@MainActor func pastePhoneJourneyScreenshot(app: XCUIApplication, words: String) async throws {
+    let input = app.textFields["message-box"], chips = app.buttons.matching(identifier: "photo-chip")
+    let held = chips.count
+    UIPasteboard.general.image = XCUIScreen.main.screenshot().image
+    focusForPhoneTyping(input, in: app)
+    // A second tap where the first put the caret opens the field's menu.
+    tapOnPhone(input)
+    let paste = app.menuItems["Paste"]
+    XCTAssertTrue(paste.waitForPresence(timeout: 10), "A copied picture offers Paste in the message box's menu\n\(app.debugDescription)")
+    tapOnPhone(paste)
+    XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in chips.count == held + 1 }, object: input, timeout: 30), .completed,
+        "The pasted picture joins the box's photos\n\(app.debugDescription)")
+    XCTAssertEqual(input.value as? String, words, "Pasting a picture leaves the typed words alone")
+    try await dismissPhoneJourneyKeyboard(app: app)
+}
+
 /// INF-5608 piece 2: a library photo added to a card's field, through its photo menu's Choose photos; its chip appears
 /// once Photos handed the bytes over, as the message box's does.
 @MainActor func addPhoneCardPhoto(app: XCUIApplication) {

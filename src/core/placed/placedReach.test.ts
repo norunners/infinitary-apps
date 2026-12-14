@@ -321,14 +321,34 @@ describe("a task that runs on a computer that runs work", () => {
       .toBe(true);
     await expect.poll(() => api.openRequests()).toBe(1);
 
-    await at.restartHome();
+    let words = 0;
+    let settles = 0;
+    await at.restartHome(undefined, (current) => {
+      const caughtUp = current.supervisor.placedCaughtUp.bind(current.supervisor);
+      current.supervisor.placedCaughtUp = (ids) => {
+        if (ids.includes("t-restart")) words += 1;
+        return caughtUp(ids);
+      };
+      const settled = current.supervisor.placedSettled.bind(current.supervisor);
+      current.supervisor.placedSettled = (id) => {
+        if (id === "t-restart") settles += 1;
+        return settled(id);
+      };
+    });
     const home = at.home();
     await expect.poll(() => home.tasks.get("t-restart")?.activity).toBe("running");
     await expect.poll(() => home.placed.ready(at.deviceId, "t-restart")).toBe(true);
+    const settledBefore = settles;
 
     slow.open();
     await expect.poll(() => home.tasks.get("t-restart")?.activity).toBe("idle");
     expect(home.tasks.get("t-restart")?.outcome).toBe("Reported before the restart.");
+    // The turn's end opens it there again (INF-2332). That open's settle lets
+    // the lane go without the caught-up word, which puts back in-flight rows
+    // no turn holds here: a brief put back while its turn runs there goes
+    // twice (docs/helper.md, "Back in reach").
+    await expect.poll(() => settles).toBeGreaterThan(settledBefore);
+    expect(words).toBe(1);
     // One brief, asked of the model once: no turn ran twice.
     expect(api.requests.length - requests).toBe(2);
     expect(home.inbox.inFlight("t-restart")).toEqual([]);
@@ -795,6 +815,7 @@ describe("a task that runs on a computer that runs work", () => {
       const ledger = new PlacedLedger(crewmatePlacedDir(home.paths, taskId));
       const lastEnd = ledger.place().ended;
       let terminalSeq: number | undefined;
+      let firstStarted: number | undefined;
       let nextStarted: number | undefined;
       let joinedEnded: number | undefined;
       let finishingJoined = false;
@@ -806,11 +827,14 @@ describe("a task that runs on a computer that runs work", () => {
       ) => {
         if (channel !== "inf:work:events") return answer(device, channel, request);
         const { events, ...rest } = request as { task: string; events: PlacedEventRecord[] };
-        if (consecutive && finishingJoined) {
+        if (consecutive) {
+          const finishing = finishingJoined;
           const accepted = await answer(device, channel, request);
           for (const { seq, event } of events) {
-            if (event.type === "turn_ended") joinedEnded ??= seq;
-            if (event.type === "continuation_started") nextStarted ??= seq;
+            if (finishing && event.type === "turn_ended") joinedEnded ??= seq;
+            if (event.type !== "continuation_started") continue;
+            if (finishing) nextStarted ??= seq;
+            else firstStarted ??= seq;
           }
           return accepted;
         }
@@ -896,6 +920,10 @@ describe("a task that runs on a computer that runs work", () => {
           return;
         }
         if (consecutive) {
+          // The worker's outbox may still hold the racing continuation's start:
+          // the home takes it before the joined turn ends, so the next start
+          // the spy reads is the one after that turn.
+          await expect.poll(() => firstStarted).toBeDefined();
           finishingJoined = true;
           claude.finishTurn("The checks passed.", "running-before-replay");
           await expect.poll(() => nextStarted).toBeDefined();

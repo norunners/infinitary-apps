@@ -23,6 +23,7 @@ export const LEDGER: Ledger = {
   branches: {
     "src/core/antigravity/session.ts": [stands("owns", OWN_SESSION, 1)],
     "src/core/claude/session.ts": [stands("owns", OWN_SESSION, 1)],
+    "src/core/kiro/session.ts": [stands("owns", OWN_SESSION, 1)],
     "src/core/pi/session.ts": [stands("owns", OWN_SESSION, 1)],
     "src/core/codex/autoSavedResets.ts": [merges("computer-port", 2)],
     "src/core/codex/savedResets.ts": [merges("computer-port", 1)],
@@ -48,11 +49,20 @@ export const LEDGER: Ledger = {
       stands("link", OUT_OF_REACH, 1),
     ],
     "src/core/orchestrator/crewmateCards.ts": [stands("owns", FILES_THERE, 3)],
+    "src/core/orchestrator/crewRenewals.ts": [
+      stands("owns", "a lane held after a run ended unexpectedly names the computer whose run it was", 1),
+    ],
     "src/core/orchestrator/crewServing.ts": [
       stands("owns", "a turn's usage is booked on the account id the computer that served it named", 1),
     ],
+    "src/core/orchestrator/crewAppCommands.ts": [
+      stands("older", "a computer serves app tools as task commands only when its contract lists app-tool-commands; the home's own task channel always can", 1),
+    ],
     "src/core/orchestrator/crewSession.ts": [merges("tool-table", 10)],
-    "src/core/orchestrator/crewSessions.ts": [merges("restart-rules", 22)],
+    "src/core/orchestrator/crewSessions.ts": [
+      merges("restart-rules", 22),
+      stands("older", "a crewmate is told of the app's own search tool only where its computer's contract has the change that adds it", 1),
+    ],
     "src/core/orchestrator/crewSteer.ts": [merges("restart-rules", 2), stands("owns", "a file kept for a message is copied to the computer that runs the task", 2)],
     "src/core/orchestrator/crewSupervisor.ts": [merges("restart-rules", 2)],
     "src/core/orchestrator/crewToolHooks.ts": [
@@ -75,9 +85,10 @@ export const LEDGER: Ledger = {
     "src/core/orchestrator/homeFirstmate.ts": [
       stands("one record", "the first mate runs only at the home, so its account is never another computer's", 2),
     ],
-    "src/core/orchestrator/idleLadder.ts": [stands("owns", OWN_SESSION, 1)],
+    "src/core/orchestrator/idleAccountHolds.ts": [stands("owns", OWN_SESSION, 1)],
     "src/core/orchestrator/keptApproval.ts": [stands("one record", BRANCH_HOME, 1)],
     "src/core/orchestrator/lostStarts.ts": [stands("link", OUT_OF_REACH, 1)],
+    "src/core/orchestrator/modelReroutes.ts": [stands("link", MOVES, 4)],
     "src/core/orchestrator/pictureHandover.ts": [stands("owns", FILES_THERE, 1)],
     "src/core/orchestrator/reportIntake.ts": [stands("one record", BRANCH_HOME, 2)],
     "src/core/orchestrator/reportSort.ts": [stands("link", OUT_OF_REACH, 3)],
@@ -96,15 +107,15 @@ export const LEDGER: Ledger = {
     "src/core/orchestrator/taskClose.ts": [
       stands("link", "a closed task's copy on another computer is retired by the same rule once that computer is in reach, so the home never reads a path there", 1),
     ],
-    "src/core/orchestrator/taskMoves.ts": [merges("computer-port", 1), stands("link", MOVES, 21)],
+    "src/core/orchestrator/taskMoves.ts": [merges("computer-port", 1), stands("link", MOVES, 17)],
     "src/core/orchestrator/taskPlacement.ts": [
       stands("owns", "a task routes among the sign-ins of the computer it runs on, which live there; this Mac's own need no pool", 1),
       stands("link", "a computer that has said nothing of its sign-ins cannot be routed for, so the start or review waits", 2),
       merges("computer-port", 2),
-      stands("link", "placement chooses the computer a task runs on and waits for one out of reach", 9),
+      stands("link", "placement chooses the computer a task runs on, never one whose Can take work is off, and waits for one out of reach", 11),
     ],
     "src/core/orchestrator/workflowEvidence.ts": [stands("owns", FILES_THERE, 6)],
-    "src/core/orchestrator/workShape.ts": [merges("working-copies", 3)],
+    "src/core/orchestrator/workShape.ts": [merges("working-copies", 3), stands("owns", FILES_THERE, 1)],
     "src/core/quota/creditsCards.ts": [merges("computer-port", 1)],
     "src/core/quota/homeCredits.ts": [merges("computer-port", 3)],
     "src/core/routing/router.ts": [
@@ -125,7 +136,7 @@ export const LEDGER: Ledger = {
     "src/core/workspace/projectSetups.ts": [merges("computer-port", 2)],
     "src/core/workspace/repoRegistry.ts": [merges("working-copies", 1)],
     "src/panels/now/cards/board.tsx": [stands("link", OUT_OF_REACH, 1)],
-    "src/panels/now/panel.tsx": [stands("link", OUT_OF_REACH, 3)],
+    "src/panels/now/row.tsx": [stands("link", OUT_OF_REACH, 3)],
     "src/renderer/src/design/core/TaskStatusMark.tsx": [stands("link", OUT_OF_REACH, 2)],
     "src/renderer/src/settings/devicesState.ts": [stands("link", DEVICES, 3)],
     "src/renderer/src/settings/DevicesTab.tsx": [stands("link", DEVICES, 1)],
@@ -287,6 +298,8 @@ export const LEDGER: Ledger = {
     "src/renderer/src/settings/devicesWords.ts deviceSummary": "words summing up a computer; knowledge's summary reads an entry's",
     "src/shared/deviceSetup.ts deviceSetupCardId": "the setup card of a computer; setupCardId is a project's setup card",
     "src/shared/devices.ts deviceLabel": "a computer's label; the scheduler's label names a schedule",
+    "src/shared/devices.ts deviceTakesWork":
+      "whether a computer's Can take work switch is on; contractFeatures' takesWork reads whether a version can run work",
     "src/shared/devices.ts deviceNamed": "finds a computer by name; knowledge's named finds an entry",
   },
 };

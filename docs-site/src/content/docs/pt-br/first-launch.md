@@ -11,7 +11,7 @@ source:
   "#with-commands":
     "786a954212f936e8"
   "#if-your-first-mate-already-lives-on-another-computer":
-    "a92cf625979f9165"
+    "999b1884e79f89f8"
   "#the-diagnostics-notice":
     "1391c90b9f61dd6d"
   "#what-greets-you-after-sign-in":
@@ -137,7 +137,7 @@ Veja [Um computador sem tela](/pt-br/a-computer-with-no-screen/) para um servido
 Escolha **Um que já está rodando**.
 Um grupo diz “Seu imediato está em outro computador” e oferece estes jeitos de entrar:
 
-- **Configurar pelo computador do seu imediato**, em um Mac ou em um computador Linux x64, vem primeiro.
+- **Configurar pelo computador do seu imediato**, em um Mac ou em um computador Linux x64 ou ARM64, vem primeiro.
   Ele mostra o endereço deste computador para digitar no computador onde seu imediato mora.
   Assim que aquele computador adicionar este, esta janela abre seu imediato sozinha, desde que nada tenha sido configurado nela ainda, como um login ou um projeto.
 - **Colar o link dele**: cole um link criado no computador onde seu imediato mora, em Ajustes → Dispositivos ou pedindo ao seu imediato, e depois pressione **Continuar**.
@@ -149,7 +149,7 @@ O Infinitary pergunta uma vez se você quer controlar seu imediato de lá; press
 Uma janela em que você já configurou algo mantém o próprio imediato: use **Colar o link dele** ou **Entrar pelo endereço** para controlar daqui aquele imediato.
 Se o Infinitary estava fechado quando aquele computador adicionou este, ele abre seu imediato na próxima vez que iniciar, seja o que for que tenha sido configurado nele.
 Uma janela ao lado de um Infinitary que você mesmo iniciou pelo Terminal mantém o imediato dele e não oferece nenhum dos dois jeitos; encerre esse Infinitary primeiro para usá-los.
-Um PC com Windows e um computador Linux Arm mostram só **Colar o link dele** e **Entrar pelo endereço**.
+Um PC com Windows mostra só **Colar o link dele** e **Entrar pelo endereço**.
 Veja [Seus outros computadores](/pt-br/your-other-computers/).
 
 ## O aviso de Diagnóstico {#the-diagnostics-notice}

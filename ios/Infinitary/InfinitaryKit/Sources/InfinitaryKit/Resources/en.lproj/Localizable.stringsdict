@@ -243,22 +243,6 @@
       <string>%1$ldm</string>
     </dict>
   </dict>
-  <key>batchesPanelMore</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%1$#@count@</string>
-    <key>count</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key>
-      <string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key>
-      <string>ld</string>
-      <key>one</key>
-      <string>+%1$ld more</string>
-      <key>other</key>
-      <string>+%1$ld more</string>
-    </dict>
-  </dict>
   <key>batchesPanelNewBatchTitle</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -273,54 +257,6 @@
       <string>New batch · %1$ld change</string>
       <key>other</key>
       <string>New batch · %1$ld changes</string>
-    </dict>
-  </dict>
-  <key>batchesPanelPracticeFits</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%1$#@count@</string>
-    <key>count</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key>
-      <string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key>
-      <string>ld</string>
-      <key>one</key>
-      <string>%1$ld fits</string>
-      <key>other</key>
-      <string>%1$ld fit</string>
-    </dict>
-  </dict>
-  <key>batchesPanelPracticeRebuilding</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%1$#@count@</string>
-    <key>count</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key>
-      <string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key>
-      <string>ld</string>
-      <key>one</key>
-      <string>%1$ld rebuilding</string>
-      <key>other</key>
-      <string>%1$ld rebuilding</string>
-    </dict>
-  </dict>
-  <key>batchesPanelPracticeWaitingRepair</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%1$#@count@</string>
-    <key>count</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key>
-      <string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key>
-      <string>ld</string>
-      <key>one</key>
-      <string>%1$ld waiting on repair</string>
-      <key>other</key>
-      <string>%1$ld waiting on repair</string>
     </dict>
   </dict>
   <key>batchesPanelStopSays</key>
@@ -515,6 +451,38 @@
       <string>%2$@ go with your choice</string>
     </dict>
   </dict>
+  <key>cardClaudeSwitchIdle</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld idle task, which moves with the click too:</string>
+      <key>other</key>
+      <string>%1$ld idle tasks, which move with the click too:</string>
+    </dict>
+  </dict>
+  <key>cardClaudeSwitchStopped</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld task stopped until the reset:</string>
+      <key>other</key>
+      <string>%1$ld tasks stopped until the reset:</string>
+    </dict>
+  </dict>
   <key>cardConsentRunbookPanels</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -625,6 +593,22 @@
       <string>%1$ld more file</string>
       <key>other</key>
       <string>%1$ld more files</string>
+    </dict>
+  </dict>
+  <key>cardHeadMoreProjectsLabel</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld more project</string>
+      <key>other</key>
+      <string>%1$ld more projects</string>
     </dict>
   </dict>
   <key>cardLastPartDone</key>
@@ -2051,6 +2035,54 @@
       <string>%1$ld working</string>
     </dict>
   </dict>
+  <key>projectSummaryIdle</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld idle</string>
+      <key>other</key>
+      <string>%1$ld idle</string>
+    </dict>
+  </dict>
+  <key>projectSummaryWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld waiting on you</string>
+      <key>other</key>
+      <string>%1$ld waiting on you</string>
+    </dict>
+  </dict>
+  <key>projectSummaryWorking</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld working</string>
+      <key>other</key>
+      <string>%1$ld working</string>
+    </dict>
+  </dict>
   <key>projectsContributionBuildLocally</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2257,6 +2289,38 @@
       <string>%1$ld more</string>
       <key>other</key>
       <string>%1$ld more</string>
+    </dict>
+  </dict>
+  <key>recordHandoffCard</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Review round %3$@ at %2$@ found %1$ld question for you; the app sent it to the reviewer to ask on a card.</string>
+      <key>other</key>
+      <string>Review round %3$@ at %2$@ found %1$ld questions for you; the app sent them to the reviewer to ask on a card.</string>
+    </dict>
+  </dict>
+  <key>recordHandoffFix</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Review round %3$@ at %2$@ found %1$ld thing to fix; the app sent it to the crewmate.</string>
+      <key>other</key>
+      <string>Review round %3$@ at %2$@ found %1$ld things to fix; the app sent them to the crewmate.</string>
     </dict>
   </dict>
   <key>recordMoreKnowledge</key>
@@ -3089,6 +3153,54 @@
       <string>%1$ld task</string>
       <key>other</key>
       <string>%1$ld tasks</string>
+    </dict>
+  </dict>
+  <key>settingsSpendModelsNoPrice</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld model has no price</string>
+      <key>other</key>
+      <string>%1$ld models have no price</string>
+    </dict>
+  </dict>
+  <key>settingsSpendNoCounts</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld reply reported no tokens</string>
+      <key>other</key>
+      <string>%1$ld replies reported no tokens</string>
+    </dict>
+  </dict>
+  <key>settingsSpendNoPrice</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld reply had no price</string>
+      <key>other</key>
+      <string>%1$ld replies had no price</string>
     </dict>
   </dict>
   <key>settingsSubscriptionsSavedResets</key>

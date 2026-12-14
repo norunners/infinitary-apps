@@ -17,6 +17,7 @@ import {
   deviceFoldText,
   deviceLabel,
   deviceRunsWork,
+  deviceTakesWork,
   installedThere,
   installItThereWords,
   ownNameOf,
@@ -35,7 +36,7 @@ import {
   type RemoteLoginUpdateOptions,
   remoteLoginWords,
 } from "@shared/remoteLogin";
-import { RUNS_ON_THIS_MAC } from "@shared/repos";
+import { type RepoView, RUNS_ON_THIS_MAC } from "@shared/repos";
 import { compareSemver } from "@shared/semver";
 import { devicePlace } from "@shared/signIns";
 import {
@@ -143,6 +144,23 @@ const SOURCE_FAILED_WORDS: Record<SourceBuildStep, (device: string) => string> =
 };
 /** A commit as a copy that did not start is kept: a version is never this. */
 const COMMIT = /^[a-f0-9]{40,64}$/;
+
+/**
+ * Every project that runs on the computer runs on this Mac from now, as
+ * Remove and turning off its Can take work both do; answers their names.
+ */
+export function moveProjectsHome(
+  repos: { list(): RepoView[]; setRunsOn(id: string, deviceId: string | null): unknown },
+  deviceId: string,
+): string[] {
+  const moved: string[] = [];
+  for (const repo of repos.list()) {
+    if (repo.runsOn !== deviceId) continue;
+    repos.setRunsOn(repo.id, null);
+    moved.push(repo.name);
+  }
+  return moved;
+}
 
 export class Computers {
   /** Removals under way, with the projects each computer ran when it began. */
@@ -720,7 +738,7 @@ export class Computers {
     const carry = this.options.carryTask;
     if (!carry) throw new Error(`${HERE.This} cannot move tasks between computers.`);
     const target = devices.find((device) => device.id === to);
-    if (to === from || (to !== RUNS_ON_THIS_MAC && (!target || !deviceRunsWork(target.kind))))
+    if (to === from || (to !== RUNS_ON_THIS_MAC && (!target || !deviceTakesWork(target))))
       throw new Error("Choose another computer that runs work, or this one.");
     if (target && !work.inReach(to)) throw new Error(`${deviceLabel(target)} is out of reach.`);
     const toName = target ? deviceLabel(target) : HERE.this;
@@ -1495,15 +1513,8 @@ export class Computers {
     for (const line of lines) this.sayDone(device, line, "warn");
   }
 
-  /** Every project that runs on the computer runs on this Mac from now; answers their names. */
   private moveProjectsHome(deviceId: string): string[] {
-    const moved: string[] = [];
-    for (const repo of this.options.repos.list()) {
-      if (repo.runsOn !== deviceId) continue;
-      this.options.repos.setRunsOn(repo.id, null);
-      moved.push(repo.name);
-    }
-    return moved;
+    return moveProjectsHome(this.options.repos, deviceId);
   }
 
   private contact(contact: WorkDeviceContact): void {

@@ -142,6 +142,11 @@ export type BrowserReturned = {
   after?: string;
   /** The captain let it use the signed-in site, rather than signing in. */
   saved?: true;
+  /**
+   * With `saved`, the kept sign-in the captain chose when it is not the
+   * page's own site, such as one offered on a shared sign-in page.
+   */
+  kept?: string;
   /** This return's own name: the run, the browser and how many returns it has had. */
   once: string;
 };

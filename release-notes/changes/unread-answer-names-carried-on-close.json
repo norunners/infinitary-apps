@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "unread-answer-names-carried-on-close",
+      "reason": "Internal: when the first mate's own close of an answer task is refused because its answer is unread, the refusal now names the carried-on close and the crewmate's finished report that already pass it, before the override; what passes the hold is unchanged, so nothing a person sees changes beyond fewer override lines when the first mate takes that way."
+    }
+  ]
+}

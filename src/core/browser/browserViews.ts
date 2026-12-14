@@ -13,6 +13,8 @@ export type BrowserViewer = {
    * connection drops. A viewer that watches again afterwards is heard again.
    */
   onGone(listener: () => void): void;
+  /** The contract changes its connection's hello listed, for a viewer on one. */
+  readonly changes?: readonly string[];
 };
 
 /** The browsers a viewer watches: this computer's and those of tasks on other computers. */

@@ -49,7 +49,7 @@ import {
   spentClaudeRouter,
 } from "../../../tests/helpers/spentClaudeRouter";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
-import type { ForgePull } from "../forge";
+import { ForgeError, type ForgePull } from "../forge";
 import { buildModelsCatalog } from "../quota/catalog";
 import type { QuotaService } from "../quota/quotaService";
 import { type PreparedRouteOptions, Router } from "../routing/router";
@@ -761,8 +761,13 @@ describe("CrewSupervisor", () => {
       expect(harness.authorization()?.lineage).toHaveLength(1);
     });
 
-    it("holds an unknown impact until the crewmate decides it, and ends on changed-work with a hold autonomy cannot pass", async () => {
+    // INF-9847, the captain's ask that a batch repair not wait for their click: a repair that
+    // changed the approved work ends the approval, and holds the merge for the captain only
+    // when the task does not merge on its own at that moment.
+    it("holds an unknown impact until the crewmate decides it, and on a task that merges on its own ends on changed-work with no hold, so the app merges its new card (INF-9847)", async () => {
       const harness = await kept();
+      editPolicies(harness, { autonomy: true });
+      expect(harness.authorization()).toMatchObject({ status: "standing", issuer: "captain" });
       await repairTurn(harness, async () => {
         harness.forge.headSha = REPAIRED;
         await harness.declare(repair("unknown"));
@@ -771,16 +776,107 @@ describe("CrewSupervisor", () => {
         expect(harness.authorization()?.waiting).toMatchObject({ on: "evidence" }),
       );
       expect(harness.forge.merges).toEqual([]);
-      const said = await harness.declare(repair("changed-work"));
-      expect(said).toContain("put up a new merge card");
+      await repairTurn(harness, async () => {
+        expect(await harness.declare(repair("changed-work"))).toContain(
+          "Recorded: the captain's kept merge approval no longer covers this change. Drive the checks green and put up a new merge card; this task merges on its own, so the app approves that card once its checks pass, unless that card asks the captain first.",
+        );
+        expect(harness.authorization()).toMatchObject({ status: "invalidated", holds: false });
+        await harness.emit("Ready to merge the changed fix");
+      });
+      expect(harness.tasks.timeline(harness.taskId).map((event) => event.text)).toContain(
+        "Your kept merge approval ended: its crewmate said its fix changed the approved work. The task merges on its own, so the app approves its new merge card once its checks pass.",
+      );
+      await vi.waitFor(() => expect(harness.forge.merges).toEqual([REPAIRED]));
+      expect(harness.tasks.get(harness.taskId)).toMatchObject({
+        status: "done",
+        closedReason: "merged",
+      });
+    });
+
+    it("ends on changed-work with a hold when the task asks before merging, which autonomy turned on later cannot pass", async () => {
+      const harness = await kept();
+      await repairTurn(harness, async () => {
+        harness.forge.headSha = REPAIRED;
+        expect(await harness.declare(repair("changed-work"))).toContain(
+          "put up a new merge card; the captain decides again.",
+        );
+      });
       expect(harness.authorization()).toMatchObject({ status: "invalidated", holds: true });
-      vi.spyOn(harness.supervisor.facts, "taskAutonomy").mockReturnValue(true);
+      expect(harness.tasks.timeline(harness.taskId).map((event) => event.text)).toContain(
+        "Your kept merge approval ended: its crewmate said its fix changed the approved work. You decide on its new merge card.",
+      );
+      editPolicies(harness, { autonomy: true });
       expect(
         await harness.supervisor.settling.settle.settleTask(harness.taskId, "merge-pr"),
       ).toContain(
         "the captain's merge approval ended because its crewmate declared that its repair changed the approved work",
       );
       expect(harness.forge.merges).toEqual([]);
+    });
+
+    // INF-9808's fix v2: the app's own approval of a batch repair's first fix, ended by an
+    // honest changed-work declaration, left the second fix waiting hours for a click.
+    it("ends the app's own approval on changed-work with no hold, names it, and the app approves the new card once its checks pass (INF-9847)", async () => {
+      const harness = await approved();
+      harness.forge.refuse = new ForgeError("refused", conflict);
+      editPolicies(harness, { autonomy: true });
+      await vi.waitFor(() =>
+        expect(harness.authorization()).toMatchObject({
+          status: "standing",
+          issuer: "autonomy",
+          waiting: { on: "conflict" },
+        }),
+      );
+      harness.forge.refuse = undefined;
+      await repairTurn(harness, async () => {
+        harness.forge.headSha = REPAIRED;
+        expect(await harness.declare(repair("changed-work"))).toContain(
+          "Recorded: the app's kept merge approval no longer covers this change.",
+        );
+        await harness.emit("Ready to merge the second fix");
+      });
+      expect(harness.tasks.timeline(harness.taskId).map((event) => event.text)).toContain(
+        "The app's kept merge approval ended: its crewmate said its fix changed the approved work. The task merges on its own, so the app approves its new merge card once its checks pass.",
+      );
+      await vi.waitFor(() => expect(harness.forge.merges).toEqual([REPAIRED]));
+      const card = harness.cards().find((entry) => entry.title === "Ready to merge the second fix");
+      expect(card?.actions ?? []).toEqual([]);
+    });
+
+    it("keeps holding on a task that merges on its own when the captain withdraws the approval or their newer guidance changes the work (INF-9847)", async () => {
+      const withdrawn = await kept();
+      editPolicies(withdrawn, { autonomy: true });
+      withdrawn.supervisor.withdrawMergeApproval(withdrawn.taskId);
+      expect(withdrawn.authorization()).toMatchObject({ status: "revoked", holds: true });
+      expect(
+        await withdrawn.supervisor.settling.settle.settleTask(withdrawn.taskId, "merge-pr"),
+      ).toContain("the captain's merge approval ended because the captain withdrew it");
+      expect(withdrawn.forge.merges).toEqual([]);
+
+      const guided = await kept();
+      editPolicies(guided, { autonomy: true });
+      expect(
+        await guided.supervisor.steer.steerFromCrewmateTab(guided.taskId, "Rename it to gauge."),
+      ).toEqual({ ok: true });
+      expect(
+        await guided.declare({
+          captainGuidance: {
+            mark: 1,
+            impact: "changed-work",
+            evidence: "They asked for a new name.",
+          },
+        }),
+      ).toContain("the captain decides again");
+      guided.crewmate.finishPrompt();
+      await tick();
+      expect(guided.authorization()).toMatchObject({ status: "invalidated", holds: true });
+      expect(
+        await guided.supervisor.settling.settle.settleTask(guided.taskId, "merge-pr"),
+      ).toContain(
+        "its crewmate declared that the captain's newer guidance changes the approved work",
+      );
+      expect(guided.forge.merges).toEqual([]);
+      await guided.supervisor.disposeAll();
     });
 
     /**
@@ -990,6 +1086,33 @@ describe("CrewSupervisor", () => {
         closedReason: "finished",
       });
       expect(harness.forge.merges).toEqual([]);
+    });
+
+    it("ends the kept approval with no hold when the assessment finds the work changed on a task that merges on its own, and tells the builder the app approves its new card (INF-9847)", async () => {
+      const harness = await assessed();
+      editPolicies(harness, { autonomy: true });
+      const builderPrompts = harness.crewmate.promptCalls.length;
+      await reportTurn(
+        harness.reviewer,
+        harness.assessorId,
+        "impact: changed-work\nThe repair rewrote how the meter rounds.",
+      );
+      await vi.waitFor(() =>
+        expect(harness.authorization()).toMatchObject({
+          status: "invalidated",
+          holds: false,
+          reason: "an independent assessment found that its repair changed the approved work",
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(harness.crewmate.promptCalls.length).toBeGreaterThan(builderPrompts),
+      );
+      expect(harness.crewmate.promptCalls.slice(builderPrompts).join("\n")).toContain(
+        "so the captain's kept merge approval ended. This task merges on its own, so the app approves your new merge card once its checks pass, unless that card asks the captain first.",
+      );
+      await harness.emit("Ready to merge the assessed fix");
+      harness.crewmate.finishPrompt();
+      await vi.waitFor(() => expect(harness.forge.merges).toEqual([REPAIRED]));
     });
 
     it("fails a repair whose assessment is still open past its bound, and retires the assessment silently", async () => {

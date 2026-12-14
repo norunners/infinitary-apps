@@ -11,7 +11,7 @@ source:
   "#with-commands":
     "786a954212f936e8"
   "#if-your-first-mate-already-lives-on-another-computer":
-    "a92cf625979f9165"
+    "999b1884e79f89f8"
   "#the-diagnostics-notice":
     "1391c90b9f61dd6d"
   "#what-greets-you-after-sign-in":
@@ -137,7 +137,7 @@ Voir [Un ordinateur sans écran](/fr/a-computer-with-no-screen/) pour un serveur
 Choisissez **Un qui tourne déjà**.
 Un groupe indique « Votre second est sur un autre ordinateur » et propose ces façons d’y accéder :
 
-- **Configurer depuis l’ordinateur de votre second**, sur un Mac ou un ordinateur Linux x64, vient en premier.
+- **Configurer depuis l’ordinateur de votre second**, sur un Mac ou un ordinateur Linux x64 ou ARM64, vient en premier.
   Il affiche l’adresse de cet ordinateur, à taper sur l’ordinateur où vit votre second.
   Une fois que cet ordinateur a ajouté celui-ci, cette fenêtre ouvre votre second d’elle-même, tant que rien n’y a encore été configuré, comme une connexion ou un projet.
 - **Coller son lien** : collez un lien créé sur l’ordinateur où vit votre second, dans Réglages → Appareils ou en le demandant à votre second, puis appuyez sur **Continuer**.
@@ -149,7 +149,7 @@ Infinitary demande une fois s’il faut piloter votre second depuis cet ordinate
 Une fenêtre où vous avez déjà configuré quelque chose garde son propre second : utilisez plutôt **Coller son lien** ou **Rejoindre par son adresse** pour piloter ce second d’ici.
 Si Infinitary était fermé quand cet ordinateur a ajouté celui-ci, il ouvre votre second au prochain lancement, quoi qu’on y ait configuré.
 Une fenêtre à côté d’un Infinitary que vous avez lancé vous-même depuis Terminal garde le second de celui-ci et ne propose aucune de ces deux façons ; arrêtez d’abord cet Infinitary pour les utiliser.
-Un PC Windows et un ordinateur Linux Arm n’affichent que **Coller son lien** et **Rejoindre par son adresse**.
+Un PC Windows n’affiche que **Coller son lien** et **Rejoindre par son adresse**.
 Voir [Vos autres ordinateurs](/fr/your-other-computers/).
 
 ## L’avis sur les diagnostics {#the-diagnostics-notice}

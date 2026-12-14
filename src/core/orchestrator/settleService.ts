@@ -1,5 +1,9 @@
 import { existsSync } from "node:fs";
-import type { FiledAfterMergeStep, FirstmateAfterMergeStep } from "@shared/afterMerge";
+import type {
+  AfterMergeShown,
+  FiledAfterMergeStep,
+  FirstmateAfterMergeStep,
+} from "@shared/afterMerge";
 import { isRoutineMergeCard, isStoryNote, keepsTaskOpen } from "@shared/cards";
 import { readyPresentation } from "@shared/changePresentation";
 import { currentCheckStatus } from "@shared/checkSnapshot";
@@ -13,6 +17,8 @@ import { opensPullRequest } from "@shared/repos";
 import type { ForgePull } from "../forge";
 import { currentChange } from "../storage/changeProjection";
 import type { MergeWait, TaskRecord } from "../storage/taskRecords";
+import { CLOSE_EVENT_KIND } from "../tasks/taskCloses";
+import { captainMergeCard } from "../tasks/taskDeliveries";
 import { SETTLE_FOLD } from "../tasks/taskFeed";
 import type { SettleRefusal } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
@@ -1341,7 +1347,7 @@ export class SettleService {
     );
     // Only the captain's own click leaves them with no card to read (INF-2913).
     const clicked = actor === "captain" && authorization?.issuer !== "autonomy";
-    this.reportOutcome(taskId, title, mode, confirm, result, kept?.wait, clicked);
+    this.reportOutcome(taskId, title, mode, confirm, result, kept?.wait, clicked, actor);
     return result;
   }
 
@@ -1425,6 +1431,7 @@ export class SettleService {
     result: SettleOutcome,
     kept: MergeWait | undefined,
     clicked = true,
+    actor?: MergeActor,
   ): void {
     // The persistent feed is always a receipt of the outcome; the wake below
     // is what makes a refusal actionable. The card that triggered this
@@ -1474,10 +1481,16 @@ export class SettleService {
     const firstmateSteps = wentThrough
       ? this.host.tasks.delivery.firstmateAfterMergeSteps(taskId)
       : [];
+    // A clicked card's steps the merge filed none of wake it too, naming them.
+    const unfiled =
+      wentThrough && afterMerge.length === 0 && firstmateSteps.length === 0
+        ? this.unfiledShownSteps(taskId, actor)
+        : [];
     if (
       wentThrough &&
       afterMerge.length === 0 &&
       firstmateSteps.length === 0 &&
+      unfiled.length === 0 &&
       !this.freesWorkAwaitingStart(taskId)
     )
       return;
@@ -1489,7 +1502,44 @@ export class SettleService {
       afterMerge,
       clicked,
       firstmateSteps,
+      unfiled,
     );
+  }
+
+  /**
+   * The after-merge steps the merge card the captain clicked showed, when the
+   * merge that went through filed none of them: the click trusted they
+   * follow, so the task's record says so, once. Read from the clicked offer
+   * as recorded, never from the story the merge read, which is what missed
+   * them. The click is the one the filing read (`captainMergeCard`), which
+   * weighs who merged: the close's actor when the merge closed the task,
+   * else this settle's `actor`, as a merge that keeps the task open hands
+   * it to the filing (`finishContinued`). Empty when no click of the
+   * captain's merged it or the card showed no step.
+   */
+  private unfiledShownSteps(taskId: string, actor: MergeActor | undefined): AfterMergeShown[] {
+    const record = this.host.tasks.get(taskId);
+    const closing = record?.closedReason ? CLOSE_EVENT_KIND[record.closedReason] : undefined;
+    const closedBy = closing
+      ? this.host.tasks.timeline(taskId).findLast((event) => event.kind === closing)?.actor
+      : actor && closeActor(actor);
+    const card = record && captainMergeCard(record, closedBy);
+    if (!card) return [];
+    const shown = this.host.offeredAfterMerge?.(card.id, card.offerId) ?? [];
+    if (shown.length === 0) return shown;
+    const fact = said("mergedFiledNoShownStep", {
+      steps: shown.map((step) => `"${step.title}"`).join(", "),
+    });
+    this.host.tasks.note(taskId, englishOf(fact), {
+      news: true,
+      feed: false,
+      actor: "host",
+      data: {
+        said: fact,
+        afterMergeUnfiled: { card: card.id, offer: card.offerId, steps: shown },
+      },
+    });
+    return shown;
   }
 
   /**
@@ -1557,6 +1607,7 @@ export class SettleService {
     afterMerge: FiledAfterMergeStep[] = [],
     clicked = true,
     firstmateSteps: FirstmateAfterMergeStep[] = [],
+    unfiledSteps: AfterMergeShown[] = [],
   ): void {
     if (result.contention) return;
     this.host.notifyOp(
@@ -1574,6 +1625,7 @@ export class SettleService {
           ...(result.refusal ? { refusal: result.refusal } : {}),
           ...(afterMerge.length ? { afterMerge } : {}),
           ...(firstmateSteps.length ? { firstmateSteps } : {}),
+          ...(unfiledSteps.length ? { unfiledSteps } : {}),
         },
       },
       "agent",

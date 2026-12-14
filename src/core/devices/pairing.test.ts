@@ -357,6 +357,39 @@ describe("device pairing", () => {
     ).toMatchObject({ ok: false, refused: "kind" });
   });
 
+  // The several first mates plan (docs/devices.md, "A computer that only
+  // controls"): a computer that hosts its own first mate or runs work for
+  // another joins with a link made for a Mac as one that only controls.
+  it("joins a computer that says it only controls as one, and refuses a field it does not know before spending the link", () => {
+    const { pairing } = pairingAt();
+    const link = pairing.invite({ kind: "mac" }).link;
+    const body = {
+      code: parsePairingLink(link).code,
+      kind: "mac",
+      name: "Mac mini",
+      user: { name: "sam", uid: HOME_UID },
+      window: true,
+    };
+    const device = createKeyIdentity("Firstmate device");
+    // An older home knows no `controls`: its strict request refuses a field it does not
+    // know, as this one refuses one it does not, and the link stays for the join as before.
+    expect(pairing.claim({ ...body, later: true }, shown(device))).toMatchObject({
+      ok: false,
+      refused: "malformed",
+    });
+    expect(pairing.claim({ ...body, controls: true }, shown(device))).toMatchObject({
+      ok: true,
+      grant: { kind: "view" },
+    });
+    expect(pairing.list()).toEqual([expect.objectContaining({ name: "Mac mini", kind: "view" })]);
+    // Without it, the same kind of link joins as a Mac, which runs work too.
+    expect(
+      claimWith(pairing, pairing.invite({ kind: "mac" }).link, "mac", "Air", undefined, {
+        window: true,
+      }),
+    ).toMatchObject({ ok: true, grant: { kind: "mac" } });
+  });
+
   // INF-4260 piece 9: a Windows PC joins with its window and says its security
   // identifier in place of a user number. Piece 10: it then runs work too, as
   // a Mac that joined by its window does ("A PC joined as a window can also
@@ -562,7 +595,15 @@ describe("device pairing", () => {
     writeFileSync(join(dir, "devices.json"), JSON.stringify(saved));
     const again = pairingAt(dir);
     expect(again.problems).toEqual([]);
-    expect(again.pairing.list()).toEqual([{ id: "d1", kind: "view", name: "Air", pairedAt: 1 }]);
+    expect(again.pairing.list()).toEqual([
+      {
+        id: "d1",
+        kind: "view",
+        name: "Air",
+        pairedAt: 1,
+        abilities: { control: { on: true }, work: { on: false, fixed: "joined-before" } },
+      },
+    ]);
     expect(again.pairing.admit(shown(device))).toEqual({ id: "d1", kind: "view" });
   });
 

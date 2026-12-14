@@ -38,6 +38,7 @@
   "recordFactComputerChoice": "Lựa chọn máy tính",
   "recordFactCrewmate": "Thủy thủ",
   "recordFactDelivery": "Bàn giao",
+  "recordFactGoesInto": "Nhánh đích",
   "recordFactMerging": "Gộp",
   "recordFactOperation": "Thao tác",
   "recordFactPersonal": "Chỉ dẫn và kỹ năng toàn cục",
@@ -52,6 +53,19 @@
   "recordGoCaptain": "lệnh Bắt đầu của bạn đã cho phép chạy",
   "recordGoFirstmate": "thuyền phó của bạn đã cho phép chạy",
   "recordGoQueued": "bạn đã đưa vào hàng chờ, nên tác vụ sẽ chạy ngay khi hết các mục đang chờ",
+  "recordHandoffCard": {
+    "plural": "count",
+    "other": "Vòng rà soát {round} ở {head} tìm thấy {count} câu hỏi cho bạn; ứng dụng đã gửi chúng cho người rà soát để hỏi bạn trên một thẻ."
+  },
+  "recordHandoffDecided": "Ứng dụng đã gửi lựa chọn trên thẻ của người rà soát cho thủy thủ sau khi rà soát kết thúc.",
+  "recordHandoffDecision": "Ứng dụng đã gửi lựa chọn trên thẻ của người rà soát cho thủy thủ.",
+  "recordHandoffFix": {
+    "plural": "count",
+    "other": "Vòng rà soát {round} ở {head} tìm thấy {count} điểm cần sửa; ứng dụng đã gửi chúng cho thủy thủ."
+  },
+  "recordHandoffProof": "Vòng rà soát {round} ở {head} đã chấp nhận mã; ứng dụng đã nhờ thủy thủ kiểm chứng trực tiếp.",
+  "recordHandoffReread": "Ứng dụng đã trả phiên bản {head} của {change} về cho người rà soát để làm vòng rà soát {round}.",
+  "recordHandoffShip": "Vòng rà soát {round} ở {head} đã qua; ứng dụng đã bảo thủy thủ giao thay đổi.",
   "recordHelperAskFirstMate": "Nhờ thuyền phó của bạn thay đổi các mục này cho tác vụ này.",
   "recordHelperClosed": "Tác vụ này đã đóng. Các thiết lập của nó được giữ lại làm lịch sử.",
   "recordHelperLocalCare": "Gộp cục bộ dùng độ kỹ lưỡng Mặc định; mức Cẩn thận vẫn được yêu cầu cho pull request.",
@@ -70,6 +84,7 @@
   "recordMoreBranch": "nhánh",
   "recordMoreComputerChoice": "lựa chọn máy tính",
   "recordMoreDelivery": "bàn giao",
+  "recordMoreGoesInto": "nhánh đích",
   "recordMoreKnowledge": {
     "plural": "count",
     "other": "kiến thức {count}"

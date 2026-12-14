@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "type-at-launch",
+      "kind": "improvement",
+      "area": "message-box",
+      "title": "Type the moment Infinitary opens",
+      "body": "The window now opens with the cursor in the message box, whichever key preset you use, so the first letters you type are your message instead of a shortcut. Words you type while your first mate is still getting ready stay in the box, and a message you send then goes as soon as it is ready. A card in front still takes the keys, as before.",
+      "picture": {
+        "dark": "type-at-launch-dark.webp",
+        "light": "type-at-launch-light.webp",
+        "alt": "The message box at the foot of the window holds the word hi, typed right after launch with no click"
+      },
+      "noDocsSite": "The keyboard page is written by a script from the app's own words, and this change updates those words to say the window opens with the cursor in the message box.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

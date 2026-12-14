@@ -33,7 +33,6 @@
   "batchesPanelCombining": "combinando",
   "batchesPanelEmpty": "No hay lotes en este proyecto",
   "batchesPanelEndedTook": "{time} · duró {took}",
-  "batchesPanelFailed": "Falló: {names}",
   "batchesPanelFailedNames": "Comprobaciones fallidas: {names}",
   "batchesPanelFix": "corrección {keys}",
   "batchesPanelHeld": "retenido {duration}",
@@ -62,12 +61,6 @@
     "one": "{count} min",
     "many": "{count} min",
     "other": "{count} min"
-  },
-  "batchesPanelMore": {
-    "plural": "count",
-    "one": "+{count} más",
-    "many": "+{count} más",
-    "other": "+{count} más"
   },
   "batchesPanelNeedsYou": "te necesita {duration}",
   "batchesPanelNewBatchTitle": {
@@ -103,30 +96,12 @@
   "batchesPanelOpenSettings": "Abrir en Configuración",
   "batchesPanelOpenTask": "Abrir {key}",
   "batchesPanelOpening": "abriendo",
+  "batchesPanelPassedOnRerun": "Superada al repetir: {names}",
   "batchesPanelPause": "Pausar",
   "batchesPanelPausedFor": "en pausa {duration}",
   "batchesPanelPausedHeading": "Lotes nuevos en pausa",
   "batchesPanelPausedLine": "Pausaste los lotes nuevos a las {time}.",
-  "batchesPanelPracticeFits": {
-    "plural": "count",
-    "one": "{count} encaja",
-    "many": "{count} encajan",
-    "other": "{count} encajan"
-  },
   "batchesPanelPracticeHeldNote": "Comprobado en una instantánea del lote detenido #{number}. Los cambios en espera quedan fuera de su reparación.",
-  "batchesPanelPracticeOnHeld": "en instantánea detenida",
-  "batchesPanelPracticeRebuilding": {
-    "plural": "count",
-    "one": "{count} reconstruyendo",
-    "many": "{count} reconstruyendo",
-    "other": "{count} reconstruyendo"
-  },
-  "batchesPanelPracticeWaitingRepair": {
-    "plural": "count",
-    "one": "{count} esperando reparación",
-    "many": "{count} esperando reparación",
-    "other": "{count} esperando reparación"
-  },
   "batchesPanelRepairing": "reparando {duration}",
   "batchesPanelRerunPassed": "repetición superada",
   "batchesPanelResume": "Reanudar",
@@ -194,5 +169,6 @@
   "batchesPanelWhoRepairing": "{key} está corrigiendo las comprobaciones fallidas. No necesitas hacer nada.",
   "batchesPanelWhoRule": "Lo retiene una regla donde se aloja tu proyecto, como una revisión obligatoria.",
   "batchesPanelWhoSentBack": "{key} sacó los cambios que fallaron y está corrigiendo el resto.",
+  "batchesPanelWhoStalled": "Nada está moviendo este lote: {key} se detuvo y no hay comprobaciones en curso.",
   "batchesReadWords": "tus lotes de cambios aprobados"
 }

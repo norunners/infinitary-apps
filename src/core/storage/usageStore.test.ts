@@ -1,3 +1,4 @@
+import type { AccountSpend } from "@shared/quota";
 import {
   addUsageAmounts,
   DEFAULT_USAGE_QUERY,
@@ -17,29 +18,218 @@ import { openInMemoryDatabase } from "./db";
 import { localDate, type UsageNames, UsageStore } from "./usageStore";
 
 describe("UsageStore", () => {
-  it("keeps known Bedrock spend alongside genuinely unpriced requests (INF-3451)", () => {
+  // INF-3451 (Bedrock's month) and INF-9941's plan, part 1: a pay-per-use
+  // account's month counts a record with no price or no counts, never as free.
+  it("keeps an account's known month spend beside its unpriced and uncounted records", () => {
     const store = new UsageStore(openInMemoryDatabase());
     const now = new Date(2026, 10, 18).getTime();
     const model = { provider: "amazon-bedrock", id: "test-claude" };
-    const record = (accountId: string, at: number, cost?: number) =>
+    const record = (
+      accountId: string,
+      at: number,
+      cost?: number,
+      counted = true,
+      costSource: "listed-prices" | "reported" = "listed-prices",
+    ) =>
       store.record({
         taskId: "bedrock-estimate",
         accountId,
         model,
         at,
         usage: {
-          input: 5,
-          ...(cost !== undefined ? { cost, costSource: "listed-prices" as const } : {}),
+          ...(counted ? { input: 5 } : {}),
+          ...(cost !== undefined ? { cost, costSource } : {}),
         },
       });
-    const estimate = () => store.monthlyAccountEstimate("bedrock", model.provider, now);
+    const month = () => store.monthlySpend(now).find((row) => row.accountId === "bedrock");
     record("other-bedrock", now, 1);
     record("bedrock", new Date(2026, 9, 31).getTime(), 2);
-    expect(estimate()).toEqual({ cost: null, partial: false });
+    expect(month()).toBeUndefined();
     record("bedrock", now);
-    expect(estimate()).toEqual({ cost: null, partial: true });
+    // A zero a reply reported, not one listed prices worked out, is no price
+    // (`PRICED_RECORD`), as Usage reads it.
+    record("bedrock", now, 0, true, "reported");
+    expect(month()).toEqual({
+      accountId: "bedrock",
+      cost: null,
+      records: 2,
+      unpriced: 2,
+      uncounted: 0,
+    });
     record("bedrock", now, 0.17);
-    expect(estimate()).toEqual({ cost: 0.17, partial: true });
+    record("bedrock", now, undefined, false);
+    expect(month()).toEqual({
+      accountId: "bedrock",
+      cost: 0.17,
+      records: 4,
+      unpriced: 2,
+      uncounted: 1,
+    });
+    expect(store.monthlySpend(now).find((row) => row.accountId === "other-bedrock")?.cost).toBe(1);
+  });
+
+  // docs/usage.md, "A pay-per-use account's month": each read is every
+  // account's records from the first of the local month to now. The quota
+  // stamp's read keeps the last one and adds to it, so this runs every order
+  // of up to five steps on the real store, with each read checked against
+  // the sums worked out here from the writes alone.
+  it("reads each account's month as its records dated this month to now, after any order of writes and reads", {
+    timeout: 15_000,
+  }, () => {
+    type Written = { accountId?: string; at: number; cost?: number; counted: boolean };
+    // A write's account and amounts come from its date and how many writes
+    // of that date came before it: this month's take every way a held sum and
+    // an added one can be priced or not, and later ones bring a second
+    // account and a record with none. Costs are powers of two, so any order of
+    // adding them is exact.
+    const shapes: Record<"now" | "later" | "last-month", Omit<Written, "at">[]> = {
+      now: [
+        { accountId: "bedrock", cost: 0.25, counted: true },
+        { accountId: "bedrock", counted: true },
+        { accountId: "bedrock", cost: 0.5, counted: true },
+        { accountId: "bedrock", counted: false },
+      ],
+      later: [
+        { accountId: "openrouter", cost: 1, counted: true },
+        { cost: 4, counted: true },
+      ],
+      "last-month": [{ accountId: "bedrock", cost: 2, counted: true }],
+    };
+    const HOUR = 3_600_000;
+    const steps = [
+      "now",
+      "later",
+      "last-month",
+      "read",
+      "hour",
+      "month",
+      "back",
+      "rolled",
+    ] as const;
+    type Step = (typeof steps)[number];
+    const db = openInMemoryDatabase();
+    const expected = (written: readonly Written[], at: number) => {
+      const day = new Date(at);
+      const first = new Date(day.getFullYear(), day.getMonth(), 1).getTime();
+      const spend = new Map<string, AccountSpend>();
+      for (const row of written) {
+        if (!row.accountId || row.at < first || row.at > at) continue;
+        const held = spend.get(row.accountId) ?? {
+          accountId: row.accountId,
+          cost: null,
+          records: 0,
+          unpriced: 0,
+          uncounted: 0,
+        };
+        spend.set(row.accountId, {
+          accountId: row.accountId,
+          cost: row.cost === undefined ? held.cost : (held.cost ?? 0) + row.cost,
+          records: held.records + 1,
+          unpriced: held.unpriced + (row.cost === undefined && row.counted ? 1 : 0),
+          uncounted: held.uncounted + (row.cost === undefined && !row.counted ? 1 : 0),
+        });
+      }
+      return [...spend.values()].sort((a, b) => (a.accountId < b.accountId ? -1 : 1));
+    };
+    const run = (sequence: readonly Step[]) => {
+      // Each case starts from an empty ledger whose ids start again at one,
+      // with stores that have read nothing; the ledger's writer and the quota
+      // stamp's reader are separate stores, as at home.
+      db.exec("DELETE FROM usage_events; DELETE FROM sqlite_sequence WHERE name = 'usage_events'");
+      const writer = new UsageStore(db);
+      const reader = new UsageStore(db);
+      const written: Written[] = [];
+      const writes = { now: 0, later: 0, "last-month": 0 };
+      let now = new Date(2026, 10, 18, 12).getTime();
+      const write = (kind: keyof typeof shapes, at: number) => {
+        const shape = shapes[kind][writes[kind]++ % shapes[kind].length];
+        if (!shape) throw new Error(`no ${kind} write shape`);
+        writer.record({
+          taskId: "month-spend",
+          accountId: shape.accountId,
+          model: { provider: "amazon-bedrock", id: "test-claude" },
+          at,
+          usage: {
+            ...(shape.counted ? { input: 5 } : {}),
+            ...(shape.cost !== undefined ? { cost: shape.cost, costSource: "listed-prices" } : {}),
+          },
+        });
+        return { ...shape, at };
+      };
+      const read = () =>
+        expect(
+          reader.monthlySpend(now),
+          `${sequence.join(", ")} at ${new Date(now).toString()}`,
+        ).toEqual(expected(written, now));
+      for (const step of sequence) {
+        if (step === "now") written.push(write("now", now));
+        if (step === "later") written.push(write("later", now + HOUR));
+        if (step === "last-month") {
+          const day = new Date(now);
+          written.push(
+            write("last-month", new Date(day.getFullYear(), day.getMonth() - 1, 15).getTime()),
+          );
+        }
+        if (step === "read") read();
+        if (step === "hour") now += HOUR;
+        // Half an hour into the next month, so going back an hour crosses the month back.
+        if (step === "month") {
+          const day = new Date(now);
+          now = new Date(day.getFullYear(), day.getMonth() + 1, 1, 0, 30).getTime();
+        }
+        if (step === "back") now -= HOUR;
+        // A read inside a write that is then rolled back: it sees the row, and no later read keeps it.
+        if (step === "rolled") {
+          const rolled = [...written];
+          try {
+            db.transaction(() => {
+              rolled.push(write("now", now));
+              expect(reader.monthlySpend(now)).toEqual(expected(rolled, now));
+              throw new Error("rolled back");
+            })();
+          } catch (error) {
+            if (!(error instanceof Error) || error.message !== "rolled back") throw error;
+          }
+        }
+      }
+      read();
+    };
+    let cases = 0;
+    const extend = (sequence: Step[]) => {
+      run(sequence);
+      cases++;
+      if (sequence.length < 5) for (const step of steps) extend([...sequence, step]);
+    };
+    extend([]);
+    expect(cases).toBe((8 ** 6 - 1) / 7);
+  });
+
+  // The 0.8.16-alpha.139 main-thread stalls: the quota stamp read every ledger
+  // row of the month on each allowance refresh. A later read adds only the rows
+  // written since the read before it, so a row it already counted, changed
+  // here by hand, stays as that read counted it.
+  it("reads only the ledger rows written since the read before it", () => {
+    const db = openInMemoryDatabase();
+    const store = new UsageStore(db);
+    const now = new Date(2026, 10, 18, 12).getTime();
+    const record = (cost: number) =>
+      store.record({
+        taskId: "month-spend",
+        accountId: "bedrock",
+        model: { provider: "amazon-bedrock", id: "test-claude" },
+        at: now,
+        usage: { input: 5, cost, costSource: "listed-prices" },
+      });
+    record(0.25);
+    record(0.5);
+    expect(store.monthlySpend(now)).toEqual([
+      { accountId: "bedrock", cost: 0.75, records: 2, unpriced: 0, uncounted: 0 },
+    ]);
+    db.prepare("UPDATE usage_events SET cost = 64 WHERE cost = 0.25").run();
+    record(1);
+    expect(store.monthlySpend(now + 1)).toEqual([
+      { accountId: "bedrock", cost: 1.75, records: 3, unpriced: 0, uncounted: 0 },
+    ]);
   });
 
   it("reads saved retrieval alongside older research, unclear and absent shapes", () => {

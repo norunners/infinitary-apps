@@ -1,0 +1,4382 @@
+{
+  "readings": [
+    {
+      "name": "backlog, free to start",
+      "row": {
+        "id": "t-3101",
+        "key": "INF-3101",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Chart the outer harbour",
+        "goal": "Chart the outer harbour",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794016860000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": true
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": true
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It already waits for your word."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "May start at once · asks once",
+          "disabled": false,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "Asks once · the record's Start",
+          "disabled": false,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "ask",
+          "op": "queue-task",
+          "sentence": "Start automatically? INF-3101 can begin at once and spends your plan's allowance.",
+          "confirm": "Queue it"
+        },
+        "working": {
+          "kind": "ask",
+          "op": "start-task",
+          "sentence": "Start INF-3101 now? It spends your plan's allowance; what it waits on is checked again first.",
+          "confirm": "Start"
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3101? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": null
+      },
+      "group": "backlog",
+      "home": null,
+      "controls": {
+        "start": {
+          "label": "Start",
+          "reason": null
+        },
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "backlog, waiting on one task",
+      "row": {
+        "id": "t-3102",
+        "key": "INF-3102",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Sound the channel",
+        "goal": "Sound the channel",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": true,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [
+          "INF-3101"
+        ],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794016920000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "INF-3101 must finish first."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": true
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It already waits for your word."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "Starts by itself once INF-3101 is done · at once",
+          "disabled": false,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "INF-3101 must finish first. The dependency stays.",
+          "disabled": true,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "now",
+          "op": "queue-task",
+          "text": "Queued at once. It starts on its own once INF-3101 is done.",
+          "done": "INF-3102 moved to Queued. It starts on its own once INF-3101 is done."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "INF-3101 must finish first. The dependency stays."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3102? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "INF-3101 must finish first."
+      },
+      "group": "backlog",
+      "home": null,
+      "controls": {
+        "start": {
+          "label": "Start",
+          "reason": "INF-3101 must finish first."
+        },
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "backlog, waiting on three tasks",
+      "row": {
+        "id": "t-3103",
+        "key": "INF-3103",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Mark the reef",
+        "goal": "Mark the reef",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": true,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [
+          "INF-3101",
+          "INF-3102",
+          "INF-3110"
+        ],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794016980000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "INF-3101, INF-3102 and INF-3110 must finish first."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": true
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It already waits for your word."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "Starts by itself once INF-3101, INF-3102 and INF-3110 is done · at once",
+          "disabled": false,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "INF-3101, INF-3102 and INF-3110 must finish first. The dependencies stay.",
+          "disabled": true,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "now",
+          "op": "queue-task",
+          "text": "Queued at once. It starts on its own once INF-3101, INF-3102 and INF-3110 is done.",
+          "done": "INF-3103 moved to Queued. It starts on its own once INF-3101, INF-3102 and INF-3110 is done."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "INF-3101, INF-3102 and INF-3110 must finish first. The dependencies stay."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3103? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "INF-3101, INF-3102 and INF-3110 must finish first."
+      },
+      "group": "backlog",
+      "home": null,
+      "controls": {
+        "start": {
+          "label": "Start",
+          "reason": "INF-3101, INF-3102 and INF-3110 must finish first."
+        },
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "backlog, held",
+      "row": {
+        "id": "t-3104",
+        "key": "INF-3104",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Clear the slipway",
+        "goal": "Clear the slipway",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": true,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017040000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": true
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": true
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It already waits for your word."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "Starts by itself once its hold ends · at once",
+          "disabled": false,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "It is held, so a drag cannot start it. Its record's Start can.",
+          "disabled": true,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "now",
+          "op": "queue-task",
+          "text": "Queued at once. It starts on its own once its hold ends.",
+          "done": "INF-3104 moved to Queued. It starts on its own once its hold ends."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "It is held, so a drag cannot start it. Its record's Start can."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3104? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": null
+      },
+      "group": "backlog",
+      "home": null,
+      "controls": {
+        "start": {
+          "label": "Start",
+          "reason": null
+        },
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "backlog, a parent with open parts",
+      "row": {
+        "id": "t-3105",
+        "key": "INF-3105",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Rebuild the pier",
+        "goal": "Rebuild the pier",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 2,
+          "closed": 1
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017100000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "Its parts are the work. Start a part instead."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "Its parts do the work. Move a part instead."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "Its parts do the work. Move a part instead."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "Its parts are the work. Queue a part, not the container.",
+          "disabled": true,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "Its parts are already planned. Start a part, not the container.",
+          "disabled": true,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Its parts are the work. Queue a part, not the container."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Its parts are already planned. Start a part, not the container."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3105? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "Its parts are the work. Start a part instead."
+      },
+      "group": "backlog",
+      "home": null,
+      "controls": {
+        "start": {
+          "label": "Start",
+          "reason": "Its parts are the work. Start a part instead."
+        },
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "backlog, a parent whose parts closed",
+      "row": {
+        "id": "t-3106",
+        "key": "INF-3106",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Paint the pier",
+        "goal": "Paint the pier",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 2,
+          "closed": 2
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017160000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "Its parts are the work. Start a part instead."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "Its parts do the work. Move a part instead."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "Its parts do the work. Move a part instead."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "Its parts are the work. Queue a part, not the container.",
+          "disabled": true,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "Its parts are already planned. Start a part, not the container.",
+          "disabled": true,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Its parts are the work. Queue a part, not the container."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Its parts are already planned. Start a part, not the container."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3106? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "Its parts are the work. Start a part instead."
+      },
+      "group": "backlog",
+      "home": null,
+      "controls": {
+        "start": {
+          "label": "Start",
+          "reason": "Its parts are the work. Start a part instead."
+        },
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "backlog, could not start",
+      "row": {
+        "id": "t-3107",
+        "key": "INF-3107",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Paint the jetty",
+        "goal": "Paint the jetty",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017220000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "startNotice": {
+          "reason": "No crewmate could start."
+        },
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": true
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": true
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It already waits for your word."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "May start at once · asks once",
+          "disabled": false,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "Asks once · the record's Start",
+          "disabled": false,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "ask",
+          "op": "queue-task",
+          "sentence": "Start automatically? INF-3107 can begin at once and spends your plan's allowance.",
+          "confirm": "Queue it"
+        },
+        "working": {
+          "kind": "ask",
+          "op": "start-task",
+          "sentence": "Start INF-3107 now? It spends your plan's allowance; what it waits on is checked again first.",
+          "confirm": "Start"
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3107? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Try again",
+        "reason": null
+      },
+      "group": "backlog",
+      "home": null,
+      "controls": {
+        "start": {
+          "label": "Try again",
+          "reason": null
+        },
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "backlog, started and put back",
+      "row": {
+        "id": "t-3108",
+        "key": "INF-3108",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Repair the crane",
+        "goal": "Repair the crane",
+        "priority": 2,
+        "status": "active",
+        "activity": "idle",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017280000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794067200000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "idle",
+          "reason": "inactive"
+        },
+        "backlogSince": 1794069900000,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": true
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It already waits for your word."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "It has already started. Start picks it up from the backlog.",
+          "disabled": true,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "Asks once · the record's Start",
+          "disabled": false,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It has already started. Start picks it up from the backlog."
+        },
+        "working": {
+          "kind": "ask",
+          "op": "start-task",
+          "sentence": "Start INF-3108 again? Its crewmate carries on in the same conversation and spends your plan's allowance.",
+          "confirm": "Start"
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3108? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": null
+      },
+      "group": "backlog",
+      "home": null,
+      "controls": {
+        "start": {
+          "label": "Start",
+          "reason": null
+        },
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "backlog, started and waiting on a task",
+      "row": {
+        "id": "t-3109",
+        "key": "INF-3109",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Repair the winch",
+        "goal": "Repair the winch",
+        "priority": 2,
+        "status": "active",
+        "activity": "idle",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [
+          "INF-3101"
+        ],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017340000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794067800000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "idle",
+          "reason": "dependency"
+        },
+        "backlogSince": 1794069900000,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": true
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It already waits for your word."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "It has already started. Start picks it up from the backlog.",
+          "disabled": true,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "Asks once · the record's Start",
+          "disabled": false,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It has already started. Start picks it up from the backlog."
+        },
+        "working": {
+          "kind": "ask",
+          "op": "start-task",
+          "sentence": "Start INF-3109 again? Its crewmate carries on in the same conversation and spends your plan's allowance.",
+          "confirm": "Start"
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3109? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": null
+      },
+      "group": "backlog",
+      "home": null,
+      "controls": {
+        "start": {
+          "label": "Start",
+          "reason": null
+        },
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "queued",
+      "row": {
+        "id": "t-3110",
+        "key": "INF-3110",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Count the buoys",
+        "goal": "Count the buoys",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "when-ready",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017400000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It is queued. It starts by itself once nothing holds it."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It is already queued."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "queued",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "unqueue",
+          "label": "Back to backlog",
+          "detail": "Waits for your word again · at once",
+          "disabled": false,
+          "target": "backlog"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "It is already queued to start by itself. A drag cannot force a start.",
+          "disabled": true,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "now",
+          "op": "unqueue-task",
+          "text": "It now waits for your word. Its blockers and holds stay.",
+          "done": "INF-3110 moved to Backlog. It waits for your word; its blockers and holds stay."
+        },
+        "queued": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "It is already queued to start by itself. A drag cannot force a start."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3110? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It is queued. It starts by itself once nothing holds it."
+      },
+      "group": "queued",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "queued, waiting on a task",
+      "row": {
+        "id": "t-3111",
+        "key": "INF-3111",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Light the buoys",
+        "goal": "Light the buoys",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "when-ready",
+        "flags": {
+          "blocked": true,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [
+          "INF-3110"
+        ],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017460000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "INF-3110 must finish first."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It is already queued."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "queued",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "unqueue",
+          "label": "Back to backlog",
+          "detail": "Waits for your word again · at once",
+          "disabled": false,
+          "target": "backlog"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "INF-3110 must finish first. The dependency stays.",
+          "disabled": true,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "now",
+          "op": "unqueue-task",
+          "text": "It now waits for your word. Its blockers and holds stay.",
+          "done": "INF-3111 moved to Backlog. It waits for your word; its blockers and holds stay."
+        },
+        "queued": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "INF-3110 must finish first. The dependency stays."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3111? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "INF-3110 must finish first."
+      },
+      "group": "queued",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "queued, starting",
+      "row": {
+        "id": "t-3112",
+        "key": "INF-3112",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Ring the bell",
+        "goal": "Ring the bell",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "when-ready",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017520000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "startAttempt": {
+          "phase": "preparing",
+          "since": 1794070795000
+        },
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It is starting."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It cannot be dropped from here."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It is starting."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It is starting."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "queued",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "unqueue",
+          "label": "Back to backlog",
+          "detail": "It is starting.",
+          "disabled": true,
+          "target": "backlog"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "It is starting.",
+          "disabled": true,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "This task cannot be dropped here. Open its record instead.",
+          "disabled": true,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "It is starting."
+        },
+        "queued": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "It is starting."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "refused",
+          "text": "This task cannot be dropped here. Open its record instead."
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It is starting."
+      },
+      "group": "queued",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "handed to the first mate",
+      "row": {
+        "id": "t-3128",
+        "key": "INF-3128",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Draft the harbour notice",
+        "goal": "Draft the harbour notice",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "firstmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018480000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "firstmate": "handed",
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It is with your first mate."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It is with your first mate."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It is with your first mate."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "working",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "working": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3128? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It is with your first mate."
+      },
+      "group": "working",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "working",
+      "row": {
+        "id": "t-3113",
+        "key": "INF-3113",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Survey the floor",
+        "goal": "Survey the floor",
+        "priority": 2,
+        "status": "active",
+        "activity": "running",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017580000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794069000000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "active",
+          "reason": "turn"
+        },
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "working",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "unqueue",
+          "label": "Back to backlog",
+          "detail": "Stops its turn, keeps its work · at once",
+          "disabled": false,
+          "target": "backlog"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "now",
+          "op": "unqueue-task",
+          "text": "Its turn stops and its work stays. It waits for your Start.",
+          "done": "INF-3113 moved to Backlog. Its work is kept; Start picks it up."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "working": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3113? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It has already started."
+      },
+      "group": "working",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "working, interrupted",
+      "row": {
+        "id": "t-3114",
+        "key": "INF-3114",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Haul the nets",
+        "goal": "Haul the nets",
+        "priority": 2,
+        "status": "active",
+        "activity": "interrupted",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017640000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794068400000,
+        "closedAt": null,
+        "problem": "The model stopped answering.",
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": true
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "working",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "continue",
+          "label": "Continue",
+          "detail": "Picks the work up where it stopped"
+        },
+        {
+          "id": "unqueue",
+          "label": "Back to backlog",
+          "detail": "Stops its turn, keeps its work · at once",
+          "disabled": false,
+          "target": "backlog"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "now",
+          "op": "unqueue-task",
+          "text": "Its turn stops and its work stays. It waits for your Start.",
+          "done": "INF-3114 moved to Backlog. Its work is kept; Start picks it up."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "working": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3114? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It has already started."
+      },
+      "group": "working",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "working, held after the app stopped twice",
+      "row": {
+        "id": "t-3129",
+        "key": "INF-3129",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Haul the traps",
+        "goal": "Haul the traps",
+        "priority": 2,
+        "status": "active",
+        "activity": "interrupted",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018540000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794068100000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "idle",
+          "reason": "inactive",
+          "crashHeld": true
+        },
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "working",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "unqueue",
+          "label": "Back to backlog",
+          "detail": "Stops its turn, keeps its work · at once",
+          "disabled": false,
+          "target": "backlog"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "now",
+          "op": "unqueue-task",
+          "text": "Its turn stops and its work stays. It waits for your Start.",
+          "done": "INF-3129 moved to Backlog. Its work is kept; Start picks it up."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "working": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3129? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It has already started."
+      },
+      "group": "working",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "working, a part of a working parent",
+      "row": {
+        "id": "t-3115",
+        "key": "INF-3115",
+        "projectId": "p-har",
+        "parentId": "t-3114",
+        "kind": "work",
+        "title": "Mend the nets",
+        "goal": "Mend the nets",
+        "priority": 2,
+        "status": "active",
+        "activity": "running",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017700000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794069600000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "active",
+          "reason": "turn"
+        },
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "working",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "unqueue",
+          "label": "Back to backlog",
+          "detail": "Stops its turn, keeps its work · at once",
+          "disabled": false,
+          "target": "backlog"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "now",
+          "op": "unqueue-task",
+          "text": "Its turn stops and its work stays. It waits for your Start.",
+          "done": "INF-3115 moved to Backlog. Its work is kept; Start picks it up."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "working": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3115? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It has already started."
+      },
+      "group": "working",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "waiting on its decision",
+      "row": {
+        "id": "t-3116",
+        "key": "INF-3116",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Pick the channel",
+        "goal": "Pick the channel",
+        "priority": 2,
+        "status": "active",
+        "activity": "idle",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": "card-3116",
+        "createdAt": 1794017760000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794066600000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "idle",
+          "reason": "captain"
+        },
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": true
+          }
+        }
+      },
+      "lane": "waiting",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "card",
+          "label": "Show the card"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3116? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It has already started."
+      },
+      "group": "waiting",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "waiting on its completion card",
+      "row": {
+        "id": "t-3117",
+        "key": "INF-3117",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Merge the charts",
+        "goal": "Merge the charts",
+        "priority": 2,
+        "status": "active",
+        "activity": "idle",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": "card-3117",
+        "createdAt": 1794017820000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794066000000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "idle",
+          "reason": "captain"
+        },
+        "waitingCardMerges": true,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": true
+          }
+        }
+      },
+      "lane": "waiting",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "card",
+          "label": "Show the card"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "landed": {
+          "kind": "card",
+          "cardId": "card-3117",
+          "text": "Brings its merge card forward. The card merges; the drop never does."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3117? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It has already started."
+      },
+      "group": "waiting",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "waiting with its card put aside",
+      "row": {
+        "id": "t-3118",
+        "key": "INF-3118",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Answer the pilot",
+        "goal": "Answer the pilot",
+        "priority": 2,
+        "status": "active",
+        "activity": "idle",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": "card-3118",
+        "createdAt": 1794017880000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794065400000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "idle",
+          "reason": "captain"
+        },
+        "minimizedCardId": "card-3118",
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": true
+          }
+        }
+      },
+      "lane": "waiting",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "card",
+          "label": "Show the card"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3118? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It has already started."
+      },
+      "group": "waiting",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "an answer ready for Done",
+      "row": {
+        "id": "t-3119",
+        "key": "INF-3119",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Read the tide table",
+        "goal": "Read the tide table",
+        "priority": 2,
+        "status": "active",
+        "activity": "idle",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794017940000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794065100000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "idle",
+          "reason": "inactive"
+        },
+        "answerNoteId": "note-3119",
+        "answerSince": 1794069600000,
+        "moves": {
+          "answer-done": {
+            "ok": true
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "waiting",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "It waits for you. Open its record; moving it cannot answer that wait."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It waits for you. Open its record; moving it cannot answer that wait."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "It waits for you. Open its record; moving it cannot answer that wait."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3119? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It has already started."
+      },
+      "group": "waiting",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "the first mate's question",
+      "row": {
+        "id": "t-3120",
+        "key": "INF-3120",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "decision",
+        "title": "Which harbour first?",
+        "goal": "Which harbour first?",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": "card-3120",
+        "createdAt": 1794018000000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "This question waits for your choice."
+          },
+          "dismiss-question": {
+            "ok": true
+          },
+          "start-task": {
+            "ok": false,
+            "text": "This question waits for your choice."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "This question waits for your choice."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "This question waits for your choice."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "This question waits for your choice."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "This question waits for your choice."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "This question waits for your choice."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "This question waits for your choice."
+          },
+          "show-card": {
+            "ok": true
+          }
+        }
+      },
+      "lane": "waiting",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "card",
+          "label": "Show the card"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "This task cannot be dropped here. Open its record instead.",
+          "disabled": true,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Answer its card first. Moving it cannot dismiss that decision."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "refused",
+          "text": "This task cannot be dropped here. Open its record instead."
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "This question waits for your choice."
+      },
+      "group": "waiting",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "a required step ready",
+      "row": {
+        "id": "t-3121",
+        "key": "INF-3121",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Sign the harbour permit",
+        "goal": "Sign the harbour permit",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018060000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "requiredAction": {
+          "cardId": "card-3121",
+          "state": "ready"
+        },
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "This is not an answer task."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "This action waits for you, not a crewmate."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "This action waits for you, not a crewmate."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "This action waits for you, not a crewmate."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "This action waits for you, not a crewmate."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "Ask your first mate to cancel this action with a reason."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "This action waits for you, not a crewmate."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "This action waits for you, not a crewmate."
+          },
+          "show-card": {
+            "ok": true
+          }
+        }
+      },
+      "lane": "waiting",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "This task cannot be dropped here. Open its record instead.",
+          "disabled": true,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "It waits for you. Open its record; moving it cannot answer that wait."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It waits for you. Open its record; moving it cannot answer that wait."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "It waits for you. Open its record; moving it cannot answer that wait."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "refused",
+          "text": "This task cannot be dropped here. Open its record instead."
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "This action waits for you, not a crewmate."
+      },
+      "group": "waiting",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "done",
+      "row": {
+        "id": "t-3122",
+        "key": "INF-3122",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Log the tides",
+        "goal": "Log the tides",
+        "priority": 2,
+        "status": "done",
+        "activity": null,
+        "closedReason": "landed",
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018120000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794067200000,
+        "closedAt": 1794070200000
+      },
+      "lane": "landed",
+      "menu": [],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "drop": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        }
+      },
+      "rowStart": null,
+      "group": "landed",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "dropped",
+      "row": {
+        "id": "t-3123",
+        "key": "INF-3123",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Mark the old wreck",
+        "goal": "Mark the old wreck",
+        "priority": 2,
+        "status": "dropped",
+        "activity": null,
+        "closedReason": "cancelled",
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018180000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": 1794070500000,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It cannot start from here."
+          },
+          "start-again": {
+            "ok": true
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It cannot be stopped from here."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It cannot be dropped from here."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "dropped",
+      "menu": [],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "drop": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It cannot start from here."
+      },
+      "group": "earlier",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "an earlier search match",
+      "row": {
+        "id": "t-3124",
+        "key": "INF-3124",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Paint the harbour wall",
+        "goal": "Paint the harbour wall",
+        "priority": 2,
+        "status": "done",
+        "activity": null,
+        "closedReason": "landed",
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018240000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1793530800000,
+        "closedAt": 1793590800000
+      },
+      "lane": "earlier",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "This task cannot be dropped here. Open its record instead.",
+          "disabled": true,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "refused",
+          "text": "This task cannot be dropped here. Open its record instead."
+        }
+      },
+      "rowStart": null,
+      "group": "earlier",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
+      "name": "pinned, in the backlog",
+      "row": {
+        "id": "t-3125",
+        "key": "INF-3125",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Chart the inner harbour",
+        "goal": "Chart the inner harbour",
+        "priority": 2,
+        "status": "open",
+        "activity": null,
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018300000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": null,
+        "pinnedAt": 1794070620000,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": true
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It has not started. Drop task drops it."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": true
+          },
+          "queue-task": {
+            "ok": true
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It already waits for your word."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "backlog",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "queue",
+          "label": "Queue it",
+          "detail": "May start at once · asks once",
+          "disabled": false,
+          "target": "queued"
+        },
+        {
+          "id": "start",
+          "label": "Start now",
+          "detail": "Asks once · the record's Start",
+          "disabled": false,
+          "target": "working"
+        },
+        {
+          "id": "pin",
+          "label": "Unpin",
+          "detail": "Lists it under its state in Tasks again · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "queued": {
+          "kind": "ask",
+          "op": "queue-task",
+          "sentence": "Start automatically? INF-3125 can begin at once and spends your plan's allowance.",
+          "confirm": "Queue it"
+        },
+        "working": {
+          "kind": "ask",
+          "op": "start-task",
+          "sentence": "Start INF-3125 now? It spends your plan's allowance; what it waits on is checked again first.",
+          "confirm": "Start"
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "drop-task",
+          "sentence": "Drop INF-3125? It won't start, and there is no unfinished work to keep. Its record stays.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": null
+      },
+      "group": "pinned",
+      "home": "backlog",
+      "controls": {
+        "start": {
+          "label": "Start",
+          "reason": null
+        },
+        "pin": "unpin"
+      }
+    },
+    {
+      "name": "pinned, done",
+      "row": {
+        "id": "t-3126",
+        "key": "INF-3126",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Log the neap tides",
+        "goal": "Log the neap tides",
+        "priority": 2,
+        "status": "done",
+        "activity": null,
+        "closedReason": "landed",
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018360000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794066600000,
+        "closedAt": 1794069600000,
+        "pinnedAt": 1794070680000
+      },
+      "lane": "landed",
+      "menu": [],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "drop": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        }
+      },
+      "rowStart": null,
+      "group": "pinned",
+      "home": "landed",
+      "controls": {
+        "start": null,
+        "pin": "unpin"
+      }
+    },
+    {
+      "name": "pinned, dropped",
+      "row": {
+        "id": "t-3127",
+        "key": "INF-3127",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Mark the new wreck",
+        "goal": "Mark the new wreck",
+        "priority": 2,
+        "status": "dropped",
+        "activity": null,
+        "closedReason": "cancelled",
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": null,
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018420000,
+        "updatedAt": 1794070740000,
+        "startedAt": null,
+        "closedAt": 1794070440000,
+        "pinnedAt": 1794070740000,
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It cannot start from here."
+          },
+          "start-again": {
+            "ok": true
+          },
+          "stop-task": {
+            "ok": false,
+            "text": "It cannot be stopped from here."
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It cannot be dropped from here."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "unqueue-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "dropped",
+      "menu": [],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "backlog": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "working": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        },
+        "drop": {
+          "kind": "refused",
+          "text": "Closed work stays where it is. Open its record instead."
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It cannot start from here."
+      },
+      "group": "pinned",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "unpin"
+      }
+    }
+  ],
+  "drops": [
+    {
+      "name": "no effects read",
+      "key": "INF-3201",
+      "effects": null,
+      "ask": {
+        "kind": "refused",
+        "text": "INF-3201 changed. Look at it again before dropping it."
+      }
+    },
+    {
+      "name": "nothing else affected",
+      "key": "INF-3201",
+      "effects": {
+        "parts": [],
+        "waiting": [],
+        "underway": []
+      },
+      "ask": {
+        "kind": "ask",
+        "sentence": "Drop INF-3201? It won't start, and there is no unfinished work to keep. Its record stays.",
+        "review": {
+          "parts": [],
+          "waiting": [],
+          "underway": []
+        }
+      }
+    },
+    {
+      "name": "one task waiting, two working",
+      "key": "INF-3201",
+      "effects": {
+        "parts": [],
+        "waiting": [
+          {
+            "key": "INF-3202",
+            "title": "Work on INF-3202"
+          }
+        ],
+        "underway": [
+          {
+            "key": "INF-3204",
+            "title": "Work on INF-3204"
+          },
+          {
+            "key": "INF-3203",
+            "title": "Work on INF-3203"
+          }
+        ]
+      },
+      "ask": {
+        "kind": "ask",
+        "sentence": "Drop INF-3201? It won't start, and there is no unfinished work to keep. Its record stays. INF-3202 is still waiting on this work. Dropping this task will not start it. 2 tasks are already working (INF-3204, INF-3203) and will not be stopped.",
+        "review": {
+          "parts": [],
+          "waiting": [
+            "INF-3202"
+          ],
+          "underway": [
+            "INF-3203",
+            "INF-3204"
+          ]
+        }
+      }
+    },
+    {
+      "name": "two tasks waiting",
+      "key": "INF-3201",
+      "effects": {
+        "parts": [],
+        "waiting": [
+          {
+            "key": "INF-3206",
+            "title": "Work on INF-3206"
+          },
+          {
+            "key": "INF-3205",
+            "title": "Work on INF-3205"
+          }
+        ],
+        "underway": []
+      },
+      "ask": {
+        "kind": "ask",
+        "sentence": "Drop INF-3201? It won't start, and there is no unfinished work to keep. Its record stays. 2 tasks are still waiting on this work (INF-3206, INF-3205). Dropping this task will not start them.",
+        "review": {
+          "parts": [],
+          "waiting": [
+            "INF-3205",
+            "INF-3206"
+          ],
+          "underway": []
+        }
+      }
+    },
+    {
+      "name": "a part still open",
+      "key": "INF-3201",
+      "effects": {
+        "parts": [
+          {
+            "key": "INF-3207",
+            "title": "Sound the channel",
+            "started": false
+          }
+        ],
+        "waiting": [],
+        "underway": []
+      },
+      "ask": {
+        "kind": "ask",
+        "sentence": "Drop INF-3201? It won't start, and there is no unfinished work to keep. Its record stays. Its part INF-3207 stays planned.",
+        "review": {
+          "parts": [
+            "INF-3207"
+          ],
+          "waiting": [],
+          "underway": []
+        }
+      }
+    },
+    {
+      "name": "a part started",
+      "key": "INF-3201",
+      "effects": {
+        "parts": [
+          {
+            "key": "INF-3207",
+            "title": "Sound the channel",
+            "started": false
+          },
+          {
+            "key": "INF-3208",
+            "title": "Mark the reef",
+            "started": true
+          }
+        ],
+        "waiting": [],
+        "underway": []
+      },
+      "ask": {
+        "kind": "ask",
+        "sentence": "Drop INF-3201? It won't start, and there is no unfinished work to keep. Its record stays. Its part INF-3207 stays planned. Its part INF-3208 has started and keeps working.",
+        "review": {
+          "parts": [
+            "INF-3207",
+            "INF-3208"
+          ],
+          "waiting": [],
+          "underway": []
+        }
+      }
+    }
+  ]
+}

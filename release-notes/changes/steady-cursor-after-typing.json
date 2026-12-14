@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "steady-cursor-after-typing",
+      "kind": "improvement",
+      "area": "message-box",
+      "title": "The text cursor holds steady 10 seconds after you type",
+      "body": "The cursor in the message box now blinks for 10 seconds after you type, click or move to it, then holds steady until you type or click again. A window you are not typing in, such as one left open behind a card, uses less power.",
+      "noPicture": "A still picture cannot show a cursor blinking or holding steady.",
+      "noDocsSite": "No docs site page describes the text cursor or how it blinks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "quiet-unseen-crew-words",
+      "reason": "Internal performance work: the crew's state-word clock stops while the crew cannot be seen, so a window nobody looks at stops waking its page for it, and a state word is no longer counted as taught while nobody is at the computer. The local scoreboard keeps the window focused for its in-front and behind-a-card readings. Nothing a person sees changes."
+    }
+  ]
+}

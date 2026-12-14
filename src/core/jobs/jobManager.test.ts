@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -12,7 +12,14 @@ import { JobEnds } from "../session/conversationRules";
 import { openInMemoryDatabase } from "../storage/db";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { JobStore } from "../storage/jobStore";
-import { type JobExit, JobManager, jobExitWake, NO_GIT_BASH } from "./jobManager";
+import {
+  type JobExit,
+  JobManager,
+  jobExitWake,
+  NO_BASH,
+  NO_GIT_BASH,
+  posixBash,
+} from "./jobManager";
 
 // A command JobManager runs below the UI carries the real utility clamp and
 // says so in its own environment, so the clamp test below can tell it apart
@@ -83,6 +90,53 @@ describe("JobManager (R2: the exit is the wake)", () => {
       expect(existsSync(join(cwd, "ran"))).toBe(false);
       expect(jobs.hasRunningJobs("t1")).toBe(false);
     }
+  });
+
+  it("keeps /bin/bash where it exists, so a Mac never switches to Homebrew's bash first on the search path", () => {
+    const present = new Set(["/bin/bash", "/opt/homebrew/bin/bash"]);
+    expect(posixBash("/opt/homebrew/bin:/usr/bin", (path) => present.has(path))).toBe("/bin/bash");
+  });
+
+  it("on NixOS, with no /bin/bash, runs the command in the bash its search path finds (#363)", async () => {
+    // INF-10275: NixOS keeps bash in the system profile, never at /bin/bash,
+    // so `sh` failed to exec it and every command answered exit 127.
+    const profile = join(scratchDir("infinitary-job-nixos-"), "run/current-system/sw/bin");
+    mkdirSync(profile, { recursive: true });
+    symlinkSync("/bin/bash", join(profile, "bash"));
+    const noBinBash = (path: string) => path !== "/bin/bash" && existsSync(path);
+    expect(posixBash(`relative/bin:/missing/bin:${profile}`, noBinBash)).toBe(
+      join(profile, "bash"),
+    );
+    const jobs = new JobManager({
+      onExit: () => {},
+      platform: "linux",
+      belowUi: false,
+      posixBash: (searchPath) => posixBash(searchPath, noBinBash),
+    });
+    const outcome = await jobs.run({
+      ownerId: "t1",
+      command: 'echo alive; echo "$BASH"',
+      cwd: "/tmp",
+      shell: { env: {}, path: [profile] },
+    });
+    expect(outcome).toEqual({
+      kind: "done",
+      exitCode: 0,
+      output: `alive\n${join(profile, "bash")}`,
+    });
+  });
+
+  it("with no bash at all, answers that bash is needed without running anything", async () => {
+    const cwd = scratchDir("infinitary-job-no-bash-");
+    const jobs = new JobManager({
+      onExit: () => {},
+      platform: "linux",
+      posixBash: () => undefined,
+    });
+    const outcome = await jobs.run({ ownerId: "t1", command: "touch ran", cwd });
+    expect(outcome).toEqual({ kind: "done", exitCode: 127, output: NO_BASH });
+    expect(existsSync(join(cwd, "ran"))).toBe(false);
+    expect(jobs.hasRunningJobs("t1")).toBe(false);
   });
 
   it("tells a command the cap it answers within, and lays the session's shell over the host's", async () => {

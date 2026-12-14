@@ -21,7 +21,8 @@ import { seedTask } from "../tasks/seedTask";
 import type { SavedOrigin } from "../tasks/taskOrigin";
 import { CrewBrief } from "./crewBrief";
 import { CrewSessions } from "./crewSessions";
-import { FLEET_STARTED_ANSWER_WORDS, type SpawnIntent } from "./intentBrief";
+import { FLEET_STARTED_ANSWER_WORDS, FLEET_STARTED_OPERATION_WORDS } from "./crewStartedWords";
+import type { SpawnIntent } from "./intentBrief";
 import { Scheduler } from "./scheduler";
 
 fakeCrewTimersEachTest();
@@ -511,5 +512,28 @@ describe("work an automation leads to", () => {
     await tick();
     expect(tasks.get(edited.taskId)?.shape?.internal_step).toBe(true);
     expect(crewmate.promptCalls[1] ?? "").toContain(FLEET_STARTED_ANSWER_WORDS);
+  });
+});
+
+// INF-10301, the captain: "why i started seeing this kind of cards which are
+// useless?" - a fetch step the first mate started put up an outcome note that
+// waited for their Got it.
+describe("an operation the crew started", () => {
+  it("reports its effect to the first mate with no outcome note, where the captain's own keeps it", async () => {
+    const captainNote = "Show what took effect on a factual note with no settle action";
+    for (const internalStep of [true, false]) {
+      const crewmate = fakeCrewmate();
+      const { supervisor } = setup(crewmate);
+      await supervisor.intake.commission({
+        title: "Fetch PR #333's head into the local repository",
+        intent: { ...intentOf("fetch PR #333's head"), constraints: [{ kind: "operation" }] },
+        ...(internalStep ? { shape: { internal_step: true } } : {}),
+      });
+      await tick();
+      const brief = crewmate.promptCalls[0] ?? "";
+      expect(brief).toContain("Operation shape: the effect is the deliverable.");
+      expect(brief.includes(FLEET_STARTED_OPERATION_WORDS)).toBe(internalStep);
+      expect(brief.includes(captainNote)).toBe(!internalStep);
+    }
   });
 });

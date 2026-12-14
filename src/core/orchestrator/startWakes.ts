@@ -11,6 +11,8 @@ import { chipWords, HERE, SYSTEM_WORDS } from "@shared/deviceNames";
 import type { DeviceChip, DeviceSystem } from "@shared/devices";
 import { softHoldWords } from "@shared/holds";
 import type { PlacementRequirements, WorkSystem } from "@shared/placement";
+import { appTool } from "../axi/appToolWords";
+import { formatServedLocalTime } from "../prompts/timeZone";
 import type { LeftOut, LeftOutReason } from "../routing/placementEngine";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
@@ -434,7 +436,7 @@ function leftOutReasonWords(reason: LeftOutReason, name: string, system?: Device
 export const START_WORDS: KindWords<StartFacts> = {
   "program-bound": (facts) =>
     facts.to === "crewmate"
-      ? `Your program ${facts.key} "${facts.task.title}" filed ${facts.calls} parts and reached its bound of ${facts.bound} task() calls: its next call is held and nothing more is filed. Ask the captain on a card whether it may go on, saying what has run and the new bound you propose; on their words raise it with start_program program and bound, or stop it with start_program program and stop.`
+      ? `Your program ${facts.key} "${facts.task.title}" filed ${facts.calls} parts and reached its bound of ${facts.bound} task() calls: its next call is held and nothing more is filed. Ask the captain on a card whether it may go on, saying what has run and the new bound you propose; on their words raise it with ${appTool("start_program")} program and bound, or stop it with ${appTool("start_program")} program and stop.`
       : `[fm-op] the program on task ${facts.key} "${facts.task.title}" filed ${facts.calls} parts and reached its bound of ${facts.bound} task() calls: its next call is held and nothing more is filed. Ask the captain on a card whether it may go on, saying what has run and the new bound you propose; on the captain's words raise it with update_task program_bound, or drop the program. ${softHoldWords("program-bound", "firstmate")}`,
   "program-ended": (facts) =>
     facts.error
@@ -452,7 +454,7 @@ export const START_WORDS: KindWords<StartFacts> = {
           ? `[fm-op] task ${facts.task.id} "${facts.task.title}", which you started, could not start: ${facts.error.replace(/[.\s]+$/, "")}. It is still open with nothing running, so spawn no replacement: update_task start_now tries it again, or update_task drop removes it.`
           : `[fm-op] task ${facts.task.id} "${facts.task.title}", which you started, could not start: ${facts.error}`
         : `[fm-op] queued task ${facts.task.id} "${facts.task.title}" could not start: ${facts.error}`,
-  "spent-start": (facts) => {
+  "spent-start": (facts, _wake, options) => {
     const tasks = facts.tasks.map((task) => `${task.key} "${task.title}"`).join(", ");
     // i18n-exempt: a wake served to the first mate's model
     const allowance = `${facts.who}'s ${facts.providers} allowance for ${facts.level} tasks`;
@@ -461,7 +463,9 @@ export const START_WORDS: KindWords<StartFacts> = {
       return `[fm-op] ${allowance} reset. These tasks it stopped are still open with nothing running: ${tasks}. update_task start_now starts each one you still want.`;
     // i18n-exempt: a wake served to the first mate's model
     const resets =
-      facts.resetsAt !== undefined ? ` until ${new Date(facts.resetsAt).toISOString()}` : "";
+      facts.resetsAt !== undefined
+        ? ` until ${formatServedLocalTime(facts.resetsAt, options?.timeZone)}`
+        : "";
     // i18n-exempt: a wake served to the first mate's model
     if (facts.left)
       return `[fm-op] ${allowance} is spent${resets}, so this task could not start and is open with nothing running: ${tasks}. The captain chose Leave them on the app's card for the work it stops there until the reset, so raise no card of your own about it and start it again only if the captain asks you to.`;

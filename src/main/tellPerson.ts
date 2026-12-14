@@ -1,4 +1,5 @@
 import { hostPlatform } from "@core/platform";
+import { languageOverride, startLanguage } from "@shared/i18n/start";
 import { app } from "electron";
 import {
   askPersonWord,
@@ -39,7 +40,12 @@ export function personTeller(options: {
   /** What keeping the data folder private found, null where it was never judged. */
   privacy: { readonly refused: unknown } | null;
 }): TellPerson {
-  const sayInOutput = (word: PersonWord) => {
+  const sayInOutput = async (word: PersonWord) => {
+    // The launch's language loads its words first, so the line is worded in it rather than in English.
+    await startLanguage(
+      app.getPreferredSystemLanguages(),
+      languageOverride(process.env, app.isPackaged),
+    );
     const box = personWordBox(word, app.getPreferredSystemLanguages(), app.isPackaged);
     console.warn(`${TOLD_THE_PERSON} ${box.message} ${box.detail ?? ""}`.trimEnd());
   };
@@ -50,7 +56,7 @@ export function personTeller(options: {
   ): Promise<PersonReply | null> => {
     if (signal?.aborted || !wanted()) return null;
     if (options.hideWindow) {
-      sayInOutput(word);
+      await sayInOutput(word);
       return null;
     }
     const reply = await askPersonWord(word, {
@@ -67,7 +73,7 @@ export function personTeller(options: {
       dataDir: wordProfilePrivate(hostPlatform(), options.privacy) ? options.dataDir : null,
       signal,
     });
-    if (reply === "unshown" && !signal?.aborted) sayInOutput(word);
+    if (reply === "unshown" && !signal?.aborted) await sayInOutput(word);
     return reply;
   };
   const inTurn = oneWordAtATime();

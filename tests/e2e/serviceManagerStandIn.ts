@@ -258,6 +258,8 @@ function supervise(label) {
 const unitOf = (name) => join(__UNITS__, name.endsWith(".service") ? name : name + ".service");
 let code = 0;
 if (args[0] === "__supervise") supervise(args[1]);
+// A user manager that cannot be asked, as in a container with no user systemd: every --user ask fails.
+else if (args[0] === "--user" && existsSync(join(STATE, "no-user-manager"))) code = 1;
 else if (args[0] === "bootstrap") code = begin(plistJob(args[2]));
 else if (args[0] === "bootout") code = end(args[1].split("/").pop());
 // A domain is always there, and a job until it is stopped, as launchd holds what it loaded.
@@ -300,6 +302,8 @@ export type ServiceManagerStandIn = {
   running: (label: string) => boolean;
   /** Refuses the next `count` starts it is asked for, as launchd refuses an agent whose background item is off. */
   refuseStarts: (count: number) => void;
+  /** On Linux, fails every `--user` ask, as where this user's systemd does not run. */
+  noUserManager: () => void;
   /** At the job's next stop, its run fails first and the job starts it again as another process before the stop takes effect. */
   restartOnStop: (label: string) => void;
   /** At the job's next stop, its supervisor dies before it stops its run, which it leaves running. */
@@ -405,6 +409,7 @@ export function serviceManagerStandIn(homeDir: string): ServiceManagerStandIn {
     exits: (label) => lines(label, "exits").map((code) => (code === "null" ? null : Number(code))),
     running,
     refuseStarts: (count) => writeFileSync(join(state, "refuse"), String(count)),
+    noUserManager: () => writeFileSync(join(state, "no-user-manager"), ""),
     restartOnStop: (label) => writeFileSync(join(state, `${label}.restart-on-stop`), ""),
     crashOnStop: (label) => writeFileSync(join(state, `${label}.crash-on-stop`), ""),
     signal: (label, signal, pid) => request(label, signal, pid),

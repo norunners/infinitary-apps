@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "integration-list-required-inputs",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Your first mate and crew see what each integration action needs before they use it",
+      "body": "The list of your integrations that the first mate and crew read now names the inputs each action requires beside its rule, such as how many messages a Gmail search should return. Fewer of their calls are turned away for a missing input, so mail checks and other integration work go through on the first try.",
+      "noPicture": "No screen changes: the change is in the list the first mate and crew read.",
+      "noDocsSite": "The integrations page describes what you connect and allow, not the list the first mate and crew read, which this changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

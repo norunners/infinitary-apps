@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "browser-app-link-refused",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A sign-in that tries to open an app no longer freezes a crewmate's browser",
+      "body": "A sign-in that tries to open an app on your computer, such as a desktop authenticator, could leave a crewmate's browser page taking no clicks or typing, with nothing saying why. The browser now refuses the app and keeps the page working. While you have control, the line under the address bar says the site tried to open another app, so you can sign in another way, such as with a code, and after you return control the crewmate hears that the site asked for an app.",
+      "picture": {
+        "dark": "browser-app-link-refused-dark.webp",
+        "light": "browser-app-link-refused-light.webp",
+        "alt": "A crewmate's browser under your control on a sign-in page, with a line under the address bar saying the site tried to open another app, which this browser never does, and to sign in another way, such as a code"
+      },
+      "docsSite": ["the-crews-browser"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

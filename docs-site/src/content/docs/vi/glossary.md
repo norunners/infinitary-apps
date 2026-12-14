@@ -117,7 +117,7 @@ source:
   "#signed-in-sites":
     "2351c3627608cfc8"
   "#standing-direction":
-    "5affcc95f6955429"
+    "adca11ae507d09d7"
   "#subscription":
     "d90a3416b6a35fd7"
   "#t":
@@ -422,7 +422,8 @@ Xem [Trình duyệt của thủy thủ đoàn](/vi/the-crews-browser/#signed-in-
 ### Chỉ dẫn cố định {#standing-direction}
 
 Cách bạn muốn công việc của mình được thực hiện từ nay về sau, bằng chính lời của bạn, mà thuyền phó lưu giữ và làm theo.
-Chỉ dẫn áp dụng ở mọi nơi, hoặc cho một dự án.
+Một chỉ dẫn cho một dự án được thuyền phó và mọi thủy thủ làm tác vụ của dự án đó đọc.
+Một chỉ dẫn **Chỉ thuyền phó** chỉ được thuyền phó đọc.
 Xem [Kiến thức](/vi/knowledge/#give-a-standing-direction).
 
 ### Gói đăng ký {#subscription}

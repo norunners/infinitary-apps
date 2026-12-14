@@ -225,6 +225,42 @@ describe("SessionWords", () => {
     ]);
   });
 
+  // INF-10097's review: a typed line now reaches the model as its own text block - marked in a Pi
+  // record, cut into blocks in a Claude one - and every provider's prompt still reads as one text.
+  it("reads a typed line as one clean prompt from a Pi record's marks and a Claude record's blocks", () => {
+    const start = at(-30);
+    const pi = piSession([
+      piMessage(start + 1000, "u1", {
+        role: "user",
+        content: [{ type: "text", text: "The captain typed this:\n\u2064Keep it small\u2064" }],
+      }),
+    ]);
+    const store = new SessionRecordStore(scratchDir("infinitary-session-words-blocks-"));
+    const path = store.transcriptPath(SESSION);
+    writeFileSync(
+      path,
+      jsonl([
+        claude({
+          type: "user",
+          uuid: "u1",
+          timestamp: iso(start + 1000),
+          message: {
+            role: "user",
+            content: [
+              { type: "text", text: "The captain typed this:\n" },
+              { type: "text", text: "Keep it small" },
+            ],
+          },
+        }),
+      ]),
+    );
+    const prompt = [{ type: "text", content: "The captain typed this:\nKeep it small" }];
+    for (const file of [pi, path]) {
+      const words = new SessionWords(() => [file]).between("task-1", start, start + 5000);
+      expect(words?.messages.map((message) => message.parts)).toEqual([prompt]);
+    }
+  });
+
   it("reads each turn once, from the lines the session wrote after the last one", () => {
     const start = at(-30);
     const path = piSession([

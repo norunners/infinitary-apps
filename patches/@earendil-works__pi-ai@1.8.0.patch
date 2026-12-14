@@ -168,3 +168,197 @@ index 127be2f783b1ef1c0e7e655e451bb9809f3c1fe9..7c6a7649d8ea4585a72647b8f805f8bf
      };
      if (!options?.reasoning) {
          return stream(model, context, { ...base, reasoning: undefined });
+diff --git a/dist/api/openai-completions-reasoning.d.ts b/dist/api/openai-completions-reasoning.d.ts
+index f3a8b0a33c4847b3f5da51236eae1433a2e70078..3bc1529bb8535c41ca08f8d741ec11d9ef467458 100644
+--- a/dist/api/openai-completions-reasoning.d.ts
++++ b/dist/api/openai-completions-reasoning.d.ts	
+@@ -29,6 +29,8 @@ export type OpenAIReasoningDetail = OpenAIReasoningSummaryDetail | OpenAIEncrypt
+  * - `details`: a JSON array of OpenRouter `reasoning_details`, replayed as is.
+  * - `opaque`: a JSON object `{ field?, reasoning_opaque }` with GitHub Copilot's opaque reasoning state, replayed
+  *   next to the text. No `field` means the opaque value came without text.
++ * - `blocks`: a JSON object `{ field?, thinking_blocks }` with the signed and redacted thinking blocks LiteLLM sent
++ *   for Claude, replayed unchanged as `thinking_blocks` next to the text in `field`.
+  */
+ export type CompletionsThinkingSignature = {
+     kind: "field";
+@@ -40,7 +42,27 @@ export type CompletionsThinkingSignature = {
+     kind: "opaque";
+     field?: OpenAICompletionsReasoningField;
+     opaque: string;
++} | {
++    kind: "blocks";
++    field?: OpenAICompletionsReasoningField;
++    blocks: CompletionsThinkingBlock[];
++};
++/** A finished block of Claude's thinking in LiteLLM's `thinking_blocks`. */
++export type CompletionsThinkingBlock = {
++    type: "thinking";
++    thinking: string;
++    signature: string;
++} | {
++    type: "redacted_thinking";
++    data: string;
++};
++/** The finished blocks of a stream and the thinking text of the block not yet signed. */
++export type ThinkingBlocksState = {
++    blocks: CompletionsThinkingBlock[];
++    text: string;
+ };
++/** Reads one streamed `thinking_blocks` entry into the finished blocks, as LiteLLM's stream builder merges them. */
++export declare function appendThinkingBlockDelta(state: ThinkingBlocksState, entry: unknown): void;
+ /** Decodes a stored `thinkingSignature`; undefined when it is empty or not one of the known formats. */
+ export declare function decodeThinkingSignature(signature: string | undefined): CompletionsThinkingSignature | undefined;
+ /** Encodes replay data for `thinkingSignature`, in the format `decodeThinkingSignature` reads. */
+diff --git a/dist/api/openai-completions-reasoning.js b/dist/api/openai-completions-reasoning.js
+index 9892987cfbb88b6a7a94d3d13ee2bb372cee8d49..b94665033c205a7a7c8065e8dc645d824610a239 100644
+--- a/dist/api/openai-completions-reasoning.js
++++ b/dist/api/openai-completions-reasoning.js	
+@@ -26,6 +26,8 @@ export function encodeThinkingSignature(signature) {
+             return JSON.stringify(signature.details);
+         case "opaque":
+             return JSON.stringify({ field: signature.field, reasoning_opaque: signature.opaque });
++        case "blocks":
++            return JSON.stringify({ field: signature.field, thinking_blocks: signature.blocks });
+     }
+ }
+ function isOpenAICompletionsReasoningField(field) {
+@@ -41,6 +43,8 @@ function decodeOpaqueSignature(signature) {
+     const parsed = parseJson(signature);
+     if (!isJsonObject(parsed))
+         return undefined;
++    if (parsed.thinking_blocks !== undefined)
++        return decodeThinkingBlocksSignature(parsed);
+     const { field, reasoning_opaque: opaque } = parsed;
+     if (typeof opaque !== "string" || opaque.length === 0)
+         return undefined;
+@@ -50,6 +54,48 @@ function decodeOpaqueSignature(signature) {
+         ? { kind: "opaque", field, opaque }
+         : undefined;
+ }
++function decodeThinkingBlocksSignature(parsed) {
++    const { field, thinking_blocks: blocks } = parsed;
++    if (!Array.isArray(blocks) || blocks.length === 0 || !blocks.every(isThinkingBlock))
++        return undefined;
++    if (field !== undefined && (typeof field !== "string" || !isOpenAICompletionsReasoningField(field)))
++        return undefined;
++    return field === undefined ? { kind: "blocks", blocks } : { kind: "blocks", field, blocks };
++}
++/** A finished block of Claude's thinking as LiteLLM sends it: signed thinking, or redacted thinking's data. */
++function isThinkingBlock(block) {
++    if (!isJsonObject(block))
++        return false;
++    if (block.type === "thinking")
++        return typeof block.thinking === "string" && typeof block.signature === "string" && block.signature.length > 0;
++    if (block.type === "redacted_thinking")
++        return typeof block.data === "string" && block.data.length > 0;
++    return false;
++}
++/**
++ * Reads one streamed `thinking_blocks` entry into the finished blocks, as LiteLLM's own stream builder merges them
++ * (`get_combined_thinking_content`): thinking text accumulates until a signature ends the block, and a redacted block
++ * stands alone. A whole block, text and signature in one entry, ends at once. Thinking left unsigned at the end of
++ * the stream is never sent back, since Claude refuses an unsigned block. The stream-only `index` is not kept.
++ */
++export function appendThinkingBlockDelta(state, entry) {
++    if (!isJsonObject(entry))
++        return;
++    if (entry.type === "redacted_thinking") {
++        state.text = "";
++        if (typeof entry.data === "string" && entry.data.length > 0)
++            state.blocks.push({ type: "redacted_thinking", data: entry.data });
++        return;
++    }
++    if (entry.type !== "thinking")
++        return;
++    if (typeof entry.thinking === "string")
++        state.text += entry.thinking;
++    if (typeof entry.signature === "string" && entry.signature.length > 0) {
++        state.blocks.push({ type: "thinking", thinking: state.text, signature: entry.signature });
++        state.text = "";
++    }
++}
+ function parseJson(text) {
+     try {
+         return JSON.parse(text);
+diff --git a/dist/api/openai-completions.js b/dist/api/openai-completions.js
+index add29251fd9bef7ff0b15d151328905548f24f40..886e72769bd346386e1fa71551a454f7082d3ec2 100644
+--- a/dist/api/openai-completions.js
++++ b/dist/api/openai-completions.js	
+@@ -15,7 +15,7 @@ import { getSystemMessageText, renderSystemMessageUpdate } from "../utils/text.j
+ import { getDeclaredTools, resolveTranscript, resolveTranscriptTools, } from "../utils/transcript.js";
+ import { appendGrammarToolInputJsonDelta, closeGrammarToolInputJson, createGrammarToolInputProperties, getGrammarToolInput, getJsonSchemaToolParameters, resolveGrammarConstrainedSampling, resolveJsonSchemaStrictSampling, } from "./constrained-sampling.js";
+ import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "./github-copilot-headers.js";
+-import { appendOpenAIReasoningDetail, decodeLegacyToolCallReasoningDetail, decodeThinkingSignature, encodeThinkingSignature, OPENAI_COMPLETIONS_REASONING_FIELDS, parseOpenAIReasoningDetail, } from "./openai-completions-reasoning.js";
++import { appendOpenAIReasoningDetail, appendThinkingBlockDelta, decodeLegacyToolCallReasoningDetail, decodeThinkingSignature, encodeThinkingSignature, OPENAI_COMPLETIONS_REASONING_FIELDS, parseOpenAIReasoningDetail, } from "./openai-completions-reasoning.js";
+ import { clampOpenAIPromptCacheKey } from "./openai-prompt-cache.js";
+ import { buildBaseOptions, clampThinkingBudgetToAnswerRoom, resolveSamplingParams, thinkingBudgetForLevel, } from "./simple-options.js";
+ import { transformMessages } from "./transform-messages.js";
+@@ -103,7 +103,10 @@ export const stream = (model, context, options) => {
+         // Copilot sends one opaque value per reasoning segment; like its VS Code client, the latest one is
+         // replayed with the concatenated reasoning text.
+         let streamedReasoningOpaque;
+-        // Without either, the block keeps the reasoning field name it was created with.
++        // LiteLLM sends Claude's signed and redacted thinking as `thinking_blocks`; Claude refuses a tool turn sent
++        // back without them, so they are kept to replay unchanged. Only a server that sent them gets them back.
++        const streamedThinkingBlocks = { blocks: [], text: "" };
++        // Without any of these, the block keeps the reasoning field name it was created with.
+         const applyStreamedReplayData = (block) => {
+             if (streamedReasoningDetails !== undefined) {
+                 block.thinkingSignature = encodeThinkingSignature({ kind: "details", details: streamedReasoningDetails });
+@@ -115,6 +118,13 @@ export const stream = (model, context, options) => {
+                     opaque: streamedReasoningOpaque,
+                 });
+             }
++            else if (streamedThinkingBlocks.blocks.length > 0) {
++                block.thinkingSignature = encodeThinkingSignature({
++                    kind: "blocks",
++                    field: streamedReasoningField,
++                    blocks: streamedThinkingBlocks.blocks,
++                });
++            }
+         };
+         try {
+             const apiKey = getClientApiKey(model.provider, options?.apiKey, options?.headers);
+@@ -354,6 +364,13 @@ export const stream = (model, context, options) => {
+                         ensureThinkingBlock("");
+                         streamedReasoningOpaque = reasoningOpaque;
+                     }
++                    const thinkingBlockDeltas = deltaFields.thinking_blocks;
++                    if (Array.isArray(thinkingBlockDeltas)) {
++                        for (const entry of thinkingBlockDeltas) {
++                            ensureThinkingBlock("");
++                            appendThinkingBlockDelta(streamedThinkingBlocks, entry);
++                        }
++                    }
+                     const reasoningDetails = choice.delta.reasoning_details;
+                     if (Array.isArray(reasoningDetails)) {
+                         for (const rawDetail of reasoningDetails) {
+@@ -977,6 +994,10 @@ export function convertMessages(model, context, compat, options) {
+                     };
+                 });
+             }
++            const thinkingBlocksReplay = resolveThinkingBlocksReplay(thinkingBlocks);
++            if (thinkingBlocksReplay.length > 0) {
++                assistantMsg.thinking_blocks = thinkingBlocksReplay;
++            }
+             if (reasoningReplay?.kind === "details") {
+                 assistantMsg.reasoning_details = reasoningReplay.details;
+             }
+@@ -1086,8 +1107,17 @@ function resolveReasoningReplay(thinkingBlocks, toolCalls) {
+     if (opaque)
+         return opaque;
+     const firstWithText = signatures[thinkingBlocks.findIndex((block) => block.thinking.trim().length > 0)];
++    if (firstWithText?.kind === "blocks")
++        return firstWithText.field ? { kind: "field", field: firstWithText.field } : undefined;
+     return firstWithText?.kind === "field" ? firstWithText : undefined;
+ }
++/** The `thinking_blocks` LiteLLM sent with one assistant message, in order; empty when the server sent none. */
++function resolveThinkingBlocksReplay(thinkingBlocks) {
++    return thinkingBlocks.flatMap((block) => {
++        const signature = decodeThinkingSignature(block.thinkingSignature);
++        return signature?.kind === "blocks" ? signature.blocks : [];
++    });
++}
+ function convertTools(tools, compat) {
+     return tools.map((tool) => {
+         const grammar = resolveGrammarConstrainedSampling(tool, compat.supportsOpenAIGrammarTools);

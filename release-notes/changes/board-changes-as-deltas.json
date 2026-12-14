@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "board-changes-as-deltas",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Your other computers and your phone get only what changed on the task list",
+      "body": "When a task changes, the computer your first mate lives on now sends your other computers and your phone only the tasks that changed, a few KB, instead of the whole task list each time. Another computer also stops reading the whole list again after each change. Over a slow or distant connection, clicks on tasks and cards wait less behind this traffic.",
+      "noPicture": "Nothing on screen changes; less data crosses between your computers and your phone.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

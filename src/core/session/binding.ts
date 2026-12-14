@@ -8,6 +8,8 @@ export type SessionBinderOptions = {
   runtimeFor(accountId: string): Promise<ModelRuntime>;
   /** The base runtime for Pi; absent on a Claude-only caller. */
   baseRuntime?: ModelRuntime;
+  /** Resolves a Kiro account's vendor-owned root without reading its credential. */
+  kiroRootFor?: (accountId: string) => string | undefined;
 };
 
 /**
@@ -36,9 +38,11 @@ export class SessionBinder {
     if (backend === "claude") return { backend: "claude", accountId };
     // The installed Antigravity's own sign-in, which only the program reads.
     if (backend === "antigravity") return { backend: "antigravity", accountId };
-    // Kiro's account store lands before its ACP session factory. Never run a
-    // Kiro account through Pi while that later seam is still absent.
-    if (backend === "kiro") throw new Error("Kiro sessions are not available yet.");
+    if (backend === "kiro") {
+      const rootDir = this.options.kiroRootFor?.(accountId);
+      if (!rootDir) throw new Error(`No Kiro root is configured for account ${accountId}.`);
+      return { backend: "kiro", accountId, rootDir };
+    }
     return { backend: "pi", accountId, runtime: await this.options.runtimeFor(accountId) };
   }
 

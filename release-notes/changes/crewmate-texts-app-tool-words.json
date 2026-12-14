@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "crewmate-texts-app-tool-words",
+      "reason": "Internal: the held-batch repair's refusal, the program and closed-base wakes, and the basis, reviewed-plan, answer-basis and review brief lines name their app tools through the one words helper, so their words change only once a crewmate's commands switch is on; with every switch off, what a crewmate reads stays the same."
+    }
+  ]
+}

@@ -22,6 +22,7 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 
 يأتي Infinitary بمجموعات من المفاتيح تُسمّى الإعدادات المسبقة: Vim، Emacs، VS Code، Tmux، Legacy.
 يبدأ التثبيت الجديد على Vim.
+أيًّا كان الإعداد المسبق الذي تستخدمه، يُفتح Infinitary والمؤشر في مربع الرسالة، فتكتب أول المفاتيح التي تضغطها رسالتك.
 لا يُعرض Legacy إلا إذا كنت قد استخدمت Infinitary قبل وجود الإعدادات المسبقة.
 اختر إعدادًا مسبقًا في **الإعدادات**، تحت **لوحة المفاتيح**.
 
@@ -83,10 +84,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | حواسيب العمل التالية | — | — |
 | التركيز على مشروع | <kbd>G P</kbd> في غير أثناء الكتابة, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+P</kbd> |
 | عرض كل المشاريع | — | — |
+| تبديل نائب القبطان | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | عرض البطاقة السابقة | <kbd>⇧H</kbd> في غير أثناء الكتابة, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | عرض البطاقة التالية | <kbd>⇧L</kbd> في غير أثناء الكتابة, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | عرض البطاقة الجديدة التالية | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | التبديل بين كومة البطاقات وقائمة البطاقات | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| إظهار العرض على اليسار | <kbd>⌥⌘←</kbd> | — |
+| إظهار العرض على اليمين | <kbd>⌥⌘→</kbd> | — |
 | وضع البطاقة جانب&#1611;ا | <kbd>Q</kbd> في غير أثناء الكتابة, <kbd>⌃W C</kbd> في غير أثناء الكتابة, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+M</kbd> |
 | وضع كل البطاقات جانب&#1611;ا أو إعادتها | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | ضغط &#171;تم&#187; أو &#171;فهمت&#187; في الملاحظة | — | — |
@@ -103,12 +107,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | الانتقال إلى السؤال السابق | <kbd>&#123;</kbd> في غير أثناء الكتابة, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+J</kbd> |
 | الانتقال إلى السؤال التالي دون إجابة | — | — |
 | الإشارة إلى جزء من البطاقة | <kbd>⇧V</kbd> في غير أثناء الكتابة, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+A</kbd> |
-| حفظ الصورة | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| حفظ ما يعرضه العارض | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | إظهار سلسلة البطاقة أو إخفاؤها | <kbd>Z A</kbd> في غير أثناء الكتابة, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> في غير أثناء الكتابة, <kbd>Ctrl+&#92;</kbd> |
 | الانتقال إلى رسائل السلسلة الجديدة | — | — |
 | تشغيل صوت البطاقة أو إيقافه مؤقت&#1611;ا | — | — |
 | عرض المعلومات | — | — |
 | عرض البطاقات | — | — |
+| عرض الملفات | — | — |
 | عرض النشاط | — | — |
 | عرض فرد الطاقم | — | — |
 | تول&#1617;ي التحكم في المتصفح أو إعادته | — | — |
@@ -160,6 +165,7 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | فتح Wrapped | — | — |
 | إعادة التحقق من الرصيد | — | — |
 | تعيين قارئ الرصيد | — | — |
+| تعيين ميزانية إنفاق | — | — |
 | التحقق من نماذج جديدة | — | — |
 | تكبير كل شيء | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | تصغير كل شيء | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -219,10 +225,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | حواسيب العمل التالية | — | — |
 | التركيز على مشروع | <kbd>⌃X P</kbd>, <kbd>⇧⌘P</kbd> | <kbd>Ctrl+X P</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+P</kbd> |
 | عرض كل المشاريع | — | — |
+| تبديل نائب القبطان | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | عرض البطاقة السابقة | <kbd>⌃X ←</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+X ←</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | عرض البطاقة التالية | <kbd>⌃X →</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+X →</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | عرض البطاقة الجديدة التالية | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | التبديل بين كومة البطاقات وقائمة البطاقات | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| إظهار العرض على اليسار | <kbd>⌥⌘←</kbd> | — |
+| إظهار العرض على اليمين | <kbd>⌥⌘→</kbd> | — |
 | وضع البطاقة جانب&#1611;ا | <kbd>⌃X 0</kbd>, <kbd>⌃X K</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+X 0</kbd> في غير أثناء الكتابة, <kbd>Ctrl+X K</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+M</kbd> |
 | وضع كل البطاقات جانب&#1611;ا أو إعادتها | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | ضغط &#171;تم&#187; أو &#171;فهمت&#187; في الملاحظة | — | — |
@@ -239,12 +248,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | الانتقال إلى السؤال السابق | <kbd>⌃X ↑</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Ctrl+X ↑</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+J</kbd> |
 | الانتقال إلى السؤال التالي دون إجابة | — | — |
 | الإشارة إلى جزء من البطاقة | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| حفظ الصورة | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> في غير أثناء الكتابة |
+| حفظ ما يعرضه العارض | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> في غير أثناء الكتابة |
 | إظهار سلسلة البطاقة أو إخفاؤها | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | الانتقال إلى رسائل السلسلة الجديدة | — | — |
 | تشغيل صوت البطاقة أو إيقافه مؤقت&#1611;ا | — | — |
 | عرض المعلومات | — | — |
 | عرض البطاقات | — | — |
+| عرض الملفات | — | — |
 | عرض النشاط | — | — |
 | عرض فرد الطاقم | — | — |
 | تول&#1617;ي التحكم في المتصفح أو إعادته | — | — |
@@ -296,6 +306,7 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | فتح Wrapped | — | — |
 | إعادة التحقق من الرصيد | — | — |
 | تعيين قارئ الرصيد | — | — |
+| تعيين ميزانية إنفاق | — | — |
 | التحقق من نماذج جديدة | — | — |
 | تكبير كل شيء | <kbd>⌃X ⌃+</kbd>, <kbd>⌃X ⌃=</kbd>, <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+X Ctrl+Plus</kbd> في غير أثناء الكتابة, <kbd>Ctrl+X Ctrl+=</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | تصغير كل شيء | <kbd>⌃X ⌃-</kbd>, <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+X Ctrl+Minus</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Minus</kbd> |
@@ -355,10 +366,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | حواسيب العمل التالية | — | — |
 | التركيز على مشروع | <kbd>⌃R</kbd> | — |
 | عرض كل المشاريع | — | — |
+| تبديل نائب القبطان | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | عرض البطاقة السابقة | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | عرض البطاقة التالية | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | عرض البطاقة الجديدة التالية | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | التبديل بين كومة البطاقات وقائمة البطاقات | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| إظهار العرض على اليسار | <kbd>⌥⌘←</kbd> | — |
+| إظهار العرض على اليمين | <kbd>⌥⌘→</kbd> | — |
 | وضع البطاقة جانب&#1611;ا | <kbd>⌘K W</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+K W</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | وضع كل البطاقات جانب&#1611;ا أو إعادتها | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | ضغط &#171;تم&#187; أو &#171;فهمت&#187; في الملاحظة | — | — |
@@ -375,12 +389,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | الانتقال إلى السؤال السابق | <kbd>⇧F8</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Shift+F8</kbd>, <kbd>Ctrl+Shift+J</kbd> |
 | الانتقال إلى السؤال التالي دون إجابة | — | — |
 | الإشارة إلى جزء من البطاقة | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| حفظ الصورة | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| حفظ ما يعرضه العارض | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | إظهار سلسلة البطاقة أو إخفاؤها | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | الانتقال إلى رسائل السلسلة الجديدة | — | — |
 | تشغيل صوت البطاقة أو إيقافه مؤقت&#1611;ا | — | — |
 | عرض المعلومات | — | — |
 | عرض البطاقات | — | — |
+| عرض الملفات | — | — |
 | عرض النشاط | — | — |
 | عرض فرد الطاقم | <kbd>⌃&#96;</kbd> | — |
 | تول&#1617;ي التحكم في المتصفح أو إعادته | — | — |
@@ -432,6 +447,7 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | فتح Wrapped | — | — |
 | إعادة التحقق من الرصيد | — | — |
 | تعيين قارئ الرصيد | — | — |
+| تعيين ميزانية إنفاق | — | — |
 | التحقق من نماذج جديدة | — | — |
 | تكبير كل شيء | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | تصغير كل شيء | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -491,10 +507,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | حواسيب العمل التالية | — | — |
 | التركيز على مشروع | <kbd>G P</kbd> في غير أثناء الكتابة, <kbd>⌃B S</kbd>, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> في غير أثناء الكتابة, <kbd>Ctrl+B S</kbd>, <kbd>Ctrl+Shift+P</kbd> |
 | عرض كل المشاريع | — | — |
+| تبديل نائب القبطان | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | عرض البطاقة السابقة | <kbd>⇧H</kbd> في غير أثناء الكتابة, <kbd>⌃B P</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> في غير أثناء الكتابة, <kbd>Ctrl+B P</kbd>, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | عرض البطاقة التالية | <kbd>⇧L</kbd> في غير أثناء الكتابة, <kbd>⌃B N</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> في غير أثناء الكتابة, <kbd>Ctrl+B N</kbd>, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | عرض البطاقة الجديدة التالية | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | التبديل بين كومة البطاقات وقائمة البطاقات | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| إظهار العرض على اليسار | <kbd>⌥⌘←</kbd> | — |
+| إظهار العرض على اليمين | <kbd>⌥⌘→</kbd> | — |
 | وضع البطاقة جانب&#1611;ا | <kbd>Q</kbd> في غير أثناء الكتابة, <kbd>⌃W C</kbd> في غير أثناء الكتابة, <kbd>⌃B D</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> في غير أثناء الكتابة, <kbd>Ctrl+B D</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | وضع كل البطاقات جانب&#1611;ا أو إعادتها | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | ضغط &#171;تم&#187; أو &#171;فهمت&#187; في الملاحظة | — | — |
@@ -511,12 +530,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | الانتقال إلى السؤال السابق | <kbd>&#123;</kbd> في غير أثناء الكتابة, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+J</kbd> |
 | الانتقال إلى السؤال التالي دون إجابة | — | — |
 | الإشارة إلى جزء من البطاقة | <kbd>⇧V</kbd> في غير أثناء الكتابة, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> في غير أثناء الكتابة, <kbd>Ctrl+Shift+A</kbd> |
-| حفظ الصورة | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| حفظ ما يعرضه العارض | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | إظهار سلسلة البطاقة أو إخفاؤها | <kbd>Z A</kbd> في غير أثناء الكتابة, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> في غير أثناء الكتابة, <kbd>Ctrl+&#92;</kbd> |
 | الانتقال إلى رسائل السلسلة الجديدة | — | — |
 | تشغيل صوت البطاقة أو إيقافه مؤقت&#1611;ا | — | — |
 | عرض المعلومات | — | — |
 | عرض البطاقات | — | — |
+| عرض الملفات | — | — |
 | عرض النشاط | — | — |
 | عرض فرد الطاقم | — | — |
 | تول&#1617;ي التحكم في المتصفح أو إعادته | — | — |
@@ -568,6 +588,7 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | فتح Wrapped | — | — |
 | إعادة التحقق من الرصيد | — | — |
 | تعيين قارئ الرصيد | — | — |
+| تعيين ميزانية إنفاق | — | — |
 | التحقق من نماذج جديدة | — | — |
 | تكبير كل شيء | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | تصغير كل شيء | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -627,10 +648,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | حواسيب العمل التالية | — | — |
 | التركيز على مشروع | <kbd>⇧⌘P</kbd> | <kbd>Ctrl+Shift+P</kbd> |
 | عرض كل المشاريع | — | — |
+| تبديل نائب القبطان | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | عرض البطاقة السابقة | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | عرض البطاقة التالية | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | عرض البطاقة الجديدة التالية | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | التبديل بين كومة البطاقات وقائمة البطاقات | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| إظهار العرض على اليسار | <kbd>⌥⌘←</kbd> | — |
+| إظهار العرض على اليمين | <kbd>⌥⌘→</kbd> | — |
 | وضع البطاقة جانب&#1611;ا | <kbd>⇧⌘M</kbd> | <kbd>Ctrl+Shift+M</kbd> |
 | وضع كل البطاقات جانب&#1611;ا أو إعادتها | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | ضغط &#171;تم&#187; أو &#171;فهمت&#187; في الملاحظة | — | — |
@@ -647,12 +671,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | الانتقال إلى السؤال السابق | <kbd>⇧⌘J</kbd> | <kbd>Ctrl+Shift+J</kbd> |
 | الانتقال إلى السؤال التالي دون إجابة | — | — |
 | الإشارة إلى جزء من البطاقة | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| حفظ الصورة | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| حفظ ما يعرضه العارض | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | إظهار سلسلة البطاقة أو إخفاؤها | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | الانتقال إلى رسائل السلسلة الجديدة | — | — |
 | تشغيل صوت البطاقة أو إيقافه مؤقت&#1611;ا | — | — |
 | عرض المعلومات | — | — |
 | عرض البطاقات | — | — |
+| عرض الملفات | — | — |
 | عرض النشاط | — | — |
 | عرض فرد الطاقم | — | — |
 | تول&#1617;ي التحكم في المتصفح أو إعادته | — | — |
@@ -704,6 +729,7 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 | فتح Wrapped | — | — |
 | إعادة التحقق من الرصيد | — | — |
 | تعيين قارئ الرصيد | — | — |
+| تعيين ميزانية إنفاق | — | — |
 | التحقق من نماذج جديدة | — | — |
 | تكبير كل شيء | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | تصغير كل شيء | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |

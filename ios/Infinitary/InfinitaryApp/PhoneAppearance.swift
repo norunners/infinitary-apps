@@ -26,6 +26,8 @@ import UIKit
     var pencilTop: Bool { didSet { PhonePencilTop.save(pencilTop) } }
     /// Whether this device has seen an Apple Pencil, which brings that switch into Settings → Appearance.
     private(set) var pencilSeen: Bool
+    /// INF-9611: Swipe to decide (`PhoneSwipeToDecide`), off by default, saved on this device only.
+    var swipeToDecide: Bool { didSet { PhoneSwipeToDecide.save(swipeToDecide) } }
 
     init() {
         look = PhoneLook.saved()
@@ -38,6 +40,7 @@ import UIKit
         foldSeen = PhoneFoldSplit.foldSeen()
         pencilTop = PhonePencilTop.saved()
         pencilSeen = PhonePencilTop.pencilSeen()
+        swipeToDecide = PhoneSwipeToDecide.saved()
         duoPanelsShown = UserDefaults.standard.bool(forKey: Self.duoPanelsKey)
     }
 

@@ -13,7 +13,6 @@ import { startCore } from "@core/index";
 import type { CardService } from "@core/orchestrator/cardService";
 import { sinceSeenSaid, sinceSeenSection } from "@core/orchestrator/sinceSeen";
 import { appPathsFor } from "@core/paths";
-import { resolveFirstmateCardId } from "@core/pi/cardTool";
 import { httpSecretBroker } from "@core/secrets/httpBroker";
 import { forkChildProcess } from "@core/sql/forkChildProcess";
 import { seedTask } from "@core/tasks/seedTask";
@@ -62,6 +61,7 @@ import { budgetTimer, type DeadlineTimer, keepControlConnection } from "./budget
 import { claimedPort } from "./claimedPort";
 import { disposableCustody } from "./disposableCustody";
 import { standInDnsSd } from "./dnsSdStandIn";
+import { raiseAskedCard, raiseAskedOriginCards } from "./phoneAskedCards";
 import { phoneBackgroundWaits } from "./phoneBackgroundWaits";
 import { keepHarbourCardFiles } from "./phoneCardFiles";
 import { phoneCardReadControls } from "./phoneCardReads";
@@ -95,6 +95,7 @@ import { phoneSceneDrift } from "./phoneSceneDrift";
 import { phoneSecondHome } from "./phoneSecondHome";
 import { secretAskShown } from "./phoneSecretAsk";
 import { phoneSecretBringCommand } from "./phoneSecretBrings";
+import { phoneSecretsElsewhere } from "./phoneSecretsElsewhere";
 import { phoneSentRowControls } from "./phoneSentRows";
 import {
   PHONE_SETTINGS_SESSION_LATER,
@@ -129,13 +130,6 @@ const MERGE_SINCE_SEEN_SUMMARY =
 // within about 8 seconds of the stall and a choice waits 4 seconds for its answer; a stall that outlasts both still
 // leaves the card failed and the choice unsent, and frees the page for the next read.
 const STALL_SCRIPT = "const stallEnds = Date.now() + 15000; while (Date.now() < stallEnds) {}";
-// The captain's message the asked card is about (INF-1610): long and in paragraphs,
-// as a real message can be, so the phone shows its start and opens the rest on request.
-const PHONE_ASKED_MESSAGE = [
-  "did something change about how we order the cards in the stack? this morning a card I had replied under jumped behind two newer notes, and then the merge card for the footer fix showed up first.",
-  "could you check what changed in the last few days, and whether the order is still the one we agreed on?",
-  "if it is a regression, please fix it, but keep minimize as it is.",
-].join("\n\n");
 /** INF-64 piece 2: a disposable real home, never a replacement for the wire or stores. */
 export async function startPhoneHome(
   root: string,
@@ -251,13 +245,12 @@ export async function startPhoneHome(
     voice: { modelReady: async () => false, ensureModel: async () => {} },
     keychain: absentKeychain,
     // INF-9469: keep the phone test home off the host disk so a filling CI disk never raises a warning.
-    diskDiscovery: async () => null,
-    // INF-1109's phone approvals: the real Secrets controller over disposable custody. This computer's own
-    // confirmation is a stand-in that counts each ask; the phone's Face ID is the simulator's own.
+    diskDiscovery: async (paths) => new Map(paths.map((path) => [path, null])),
+    // INF-1109's phone approvals: real Secrets over disposable custody; this computer's confirmation counts each ask.
     secrets: {
       custody: disposableCustody(),
       authentication: {
-        available: async () => true,
+        available: async () => phoneSecretsElsewhere.confirms,
         confirm: async () => {
           secretConfirms += 1;
           return true;
@@ -1002,8 +995,7 @@ export async function startPhoneHome(
         case "GET routing-state":
           result = { pairCalls, devices: core.services.devices.list(), readings: { ...readings } };
           break;
-        // INF-1109's phone approvals (docs/secrets.md, "Remote decisions"): Secrets set up here with one entry,
-        // and a stand-in calendar that records the header it receives instead of reaching Google.
+        // INF-1109's phone approvals (docs/secrets.md, "Remote decisions"): Secrets set up here with one entry, and a stand-in calendar that records the header it receives instead of reaching Google.
         case "POST secrets-ready": {
           if (!secretsReady) {
             core.services.secrets.registerBroker(
@@ -1214,14 +1206,17 @@ export async function startPhoneHome(
         case "POST panel-remove":
           result = await panels.remove();
           break;
+        // The phone's panels-files part: a panel of the captain's own and the report its server kept.
+        case "POST panel-reports-seed":
+        case "POST panel-reports-remove":
+          result = await panels.reports(command === "panel-reports-seed");
+          break;
         case "POST panel-shy-seed":
           result = await panels.seedShy();
           break;
         case "POST panel-shy-show":
-          result = await panels.showShy(true);
-          break;
         case "POST panel-shy-hide":
-          result = await panels.showShy(false);
+          result = await panels.showShy(command === "panel-shy-show");
           break;
         case "POST panel-shy-said-hidden":
           result = await panels.shySaid(false);
@@ -1231,17 +1226,14 @@ export async function startPhoneHome(
           break;
         // docs/runbooks.md, "Panels": a runbook of the captain's own shows its panel while it is on.
         case "POST panel-runbook-on":
-          result = await panels.runbookOn();
-          break;
         case "POST panel-runbook-off":
-          result = await panels.runbookOff();
+          result = await panels[command === "panel-runbook-on" ? "runbookOn" : "runbookOff"]();
           break;
         // The app's own Automation panel, which shows on the phone while a rule is saved.
         case "POST panel-automation-on":
-          result = await panels.automationOn();
-          break;
         case "POST panel-automation-off":
-          result = await panels.automationOff();
+          result =
+            await panels[command === "panel-automation-on" ? "automationOn" : "automationOff"]();
           break;
         case "POST panel-write":
           result = await panels.write(41);
@@ -1609,29 +1601,13 @@ export async function startPhoneHome(
         case "POST move-card-past":
           result = await showMoveCardPast(core);
           break;
-        case "POST asked-card": {
-          const ask = core.services.tasks.capture.openAsk({
-            id: "phone-ask",
-            text: PHONE_ASKED_MESSAGE,
-          });
-          const title = "The stack keeps a card you replied under in its place";
-          // The first mate's answer is its own question record, which the
-          // message attached to (INF-2714); the card reads its line there.
-          const asked = core.services.tasks.capture.fileQuestion({
-            id: "phone-asked",
-            title,
-            outcome: "The stack keeps a card you replied under in its place.",
-            cardId: resolveFirstmateCardId("phone-asked-card"),
-          });
-          core.services.tasks.capture.attachAsk(ask.id, asked.id, "tool:emit_card", true);
-          core.services.tasks.capture.closeAsk(ask.id, "closed");
-          core.services.supervisor.addFirstmateCard({
-            id: "phone-asked-card",
-            title,
-            body: "<p>Nothing else about the order changed.</p>",
-            actions: [],
-          });
-          result = { title, words: PHONE_ASKED_MESSAGE };
+        case "POST asked-card":
+          result = raiseAskedCard(core);
+          break;
+        case "POST asked-origin-cards": {
+          const before = firstmateTurnsEnded;
+          result = await raiseAskedOriginCards(core);
+          await until(() => !firstmateBusy && firstmateTurnsEnded > before);
           break;
         }
         // INF-1524: a crewmate's merge card as the Mac draws it - its task's key, model and place, its risk, the
@@ -2975,8 +2951,8 @@ export async function startPhoneHome(
           break;
         case "POST heavy-away": {
           // INF-2669: what a phone misses while away from a long-running computer whose card list grows by about
-          // 80 KB, four cards of about 20 KB each: four card lists, each pushed whole, and the task board pushed whole
-          // with each. Each list waits for its own push, as `away-traffic`'s do, so none is coalesced; `away-cleanup`
+          // 80 KB, four cards of about 20 KB each: four card lists, each pushed whole, and the task board's change pushed
+          // with each (`inf:tasks:delta`; whole on `inf:tasks` only first and after rows vanish). Each list waits for its own push, as `away-traffic`'s do, so none is coalesced; `away-cleanup`
           // closes the cards. Both grow with what the journeys sharing this home left. The home sends the lighter of
           // a replay, `replayBytes` (INF-3750's option C: only the newest list and board go whole), and the phone's
           // re-read, `reloadBytes`, whose board leaves out closed rows (INF-6832): a check sizes its link by the lighter.
@@ -3381,13 +3357,14 @@ export async function startPhoneHome(
           result = { ok: true, before: { ...readings } };
           await removeEveryDevice(core, await controlBody(request));
           break;
-        // The stand-in Google (tests/helpers/phoneGoogle.ts) answers first; the appearance commands, the take-over, the brings, the project filter, the tasks-rest part, the run card, the launch pictures and the new cards answer every other request.
+        // The stand-in Google (tests/helpers/phoneGoogle.ts) answers first; the appearance commands, the take-over, the brings, a computer that cannot confirm, the project filter, the tasks-rest part, the run card, the launch pictures and the new cards answer every other request.
         default:
           result = await phoneCrewCardCommand(core, `${request.method} ${command}`);
           result ??=
             (await google.answer(`${request.method} ${command}`)) ??
             (await phoneAppearanceCommand(core, `${request.method} ${command}`, takeOver)) ??
-            (await phoneSecretBringCommand(core, task.id, root, `${request.method} ${command}`));
+            (await phoneSecretBringCommand(core, task.id, root, `${request.method} ${command}`)) ??
+            (await phoneSecretsElsewhere.command(core, `${request.method} ${command}`));
           result ??= await projectFilterCommand(core, writes, until, command ?? "");
           result ??= await tasksRestCommand(core, command ?? "");
           result ??= await runCard.command(`${request.method} ${command}`);

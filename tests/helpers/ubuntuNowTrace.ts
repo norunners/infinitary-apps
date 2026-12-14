@@ -14,6 +14,7 @@ import { Computers } from "../../src/core/devices/computers";
 import { pauseTasksFor } from "../../src/core/devices/saveThere";
 import { writeInstalled } from "../../src/core/helper/background";
 import { renderWake } from "../../src/core/orchestrator/wakes";
+import { catalogRefreshesSettled } from "../../src/core/pi/modelRuntime";
 import { HOME_APP } from "./computerUpdateWorld";
 import {
   api,
@@ -25,6 +26,7 @@ import {
   stops,
   world,
 } from "./placedWorld";
+import { stopPlacedWorld } from "./placedWorldStops";
 import { removeScratchDirs, scratchDir } from "./scratchDirs";
 import { takeLine } from "./traceLine";
 import { debFile, PASSWORD, standInSudo, userSystemd } from "./ubuntuPackage";
@@ -100,8 +102,12 @@ export async function startTrace(page: string): Promise<{ deviceId: string; pass
       }
     };
     progress?.open();
-    for (const stop of stops.splice(0).reverse()) await attempt(stop);
+    await attempt(stopPlacedWorld);
     if (modelStarted) await attempt(stopPlacedModel);
+    // The computer started again on the new version loads its sign-ins as the
+    // home reaches it, and their catalog refresh writes Pi's sign-in file back,
+    // folder and all, when it lands: it settles before the folders go.
+    await attempt(catalogRefreshesSettled);
     await attempt(removeScratchDirs);
     free();
     if (failed.length === 1) throw failed[0];

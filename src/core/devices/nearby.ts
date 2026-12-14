@@ -71,6 +71,38 @@ export function readBrowseLine(line: string): BrowseLine | null {
   };
 }
 
+/** How long the look for macOS's local network answer browses, in seconds. */
+const REFUSED_LOOK_SECONDS = 2;
+
+/**
+ * Whether macOS keeps this app off the local network (TN3179), read as Macs
+ * nearby reads it: a short browse that macOS answers with `POLICY_DENIED`
+ * while nobody allowed Infinitary under Privacy & Security, Local Network.
+ * It is the same allowance that holds this app's dials there through nc
+ * (docs/devices.md, "Through macOS's own nc"). Any other end reads as not
+ * refused, since only that answer names the allowance.
+ */
+export function localNetworkRefused(run: DnsSdRun): Promise<boolean> {
+  return new Promise((resolve) => {
+    let done = false;
+    let running: { stop: () => void } | null = null;
+    const finish = (refused: boolean) => {
+      if (done) return;
+      done = true;
+      running?.stop();
+      resolve(refused);
+    };
+    running = run(["-t", String(REFUSED_LOOK_SECONDS), "-B", ...SERVICE], {
+      line: (text) => {
+        const read = readBrowseLine(text);
+        if (read?.kind === "error") finish(read.code === POLICY_DENIED);
+      },
+      ended: () => finish(false),
+    });
+    if (done) running.stop();
+  });
+}
+
 /** The name on this network a line of `dns-sd -L` gives, without its closing dot. */
 export function readResolveLine(line: string): string | null {
   const reached = / can be reached at (\S+):\d+ \(interface -?\d+\)/.exec(line);

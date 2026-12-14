@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-status-hold",
+      "reason": "CI only: a pushed task branch of this repository waits on a commit status until the journeys its chooser lists pass."
+    }
+  ]
+}

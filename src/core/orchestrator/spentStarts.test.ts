@@ -22,7 +22,9 @@ import {
   type SpentReading,
   spentClaudeRouter,
 } from "../../../tests/helpers/spentClaudeRouter";
+import type { RankedModel } from "../routing/placedWork";
 import { requiresReasoningWait } from "../routing/router";
+import { spentAllowanceOf } from "../routing/spentAllowance";
 import { openInMemoryDatabase } from "../storage/db";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { decideHeld, spentStartCard, spentStartCardId } from "./spentStarts";
@@ -499,5 +501,66 @@ describe("the spent-start card's reset", () => {
     expect(spentWakes()).toHaveLength(2);
     expect(spentWakes()[1]).toContain("reset");
     expect(spentWakes()[1]).toContain('"Rework the sync engine"');
+  });
+});
+
+// INF-10658: the card offered GPT-5.6 Luna and Sol, older generations kept
+// by name only, because Codex models tie on their shared allowance. Its
+// buttons follow the captain's placements nearest the spent level instead.
+describe("the spent-start card's models", () => {
+  it("offers the listed models placed nearest the spent level, the first as its default", () => {
+    const codex = [
+      ["gpt-5.6-luna", "GPT-5.6 Luna"],
+      ["gpt-5.6-sol", "GPT-5.6 Sol"],
+      ["gpt-6.2-astra", "GPT-6.2 Astra"],
+      ["gpt-6.2-sol", "GPT-6.2 Sol"],
+    ];
+    const resetsAt = new Date(2026, 11, 8, 1).getTime();
+    const spent = spentAllowanceOf(
+      ["anthropic-claude"],
+      [
+        {
+          provider: "claude",
+          id: "claude-opus-5-5",
+          label: "Claude Opus 5.5",
+          effectivePercentRemaining: 0,
+          resetsAtMs: resetsAt,
+        },
+        ...codex.map(([id, label]) => ({
+          provider: "codex",
+          id,
+          label,
+          effectivePercentRemaining: 72,
+        })),
+      ] as RankedModel[],
+      [opus, ...codex.map(([id]) => ({ provider: "openai-codex", id: id as string }))],
+      [],
+      {
+        level: "high",
+        levels: [
+          { ...opus, slot: "high" },
+          { ...opus, slot: "medium" },
+          { provider: "openai-codex", id: "gpt-6.2-astra", slot: "premium" },
+          { provider: "openai-codex", id: "gpt-6.2-sol", slot: "low" },
+        ],
+        listed: new Set([
+          "anthropic-claude/claude-opus-5-5",
+          "openai-codex/gpt-6.2-astra",
+          "openai-codex/gpt-6.2-sol",
+        ]),
+      },
+    );
+    if (!spent) throw new Error("no spent allowance");
+    const card = spentStartCard(
+      { deviceId: "local", who: "This computer", where: "This computer", bucket: "high", spent },
+      ["Investigate batch with many left-out changes"],
+      new Date(2026, 11, 8, 0, 46).getTime(),
+    );
+    expect(card.actions?.map((action) => [action.label, action.default === true])).toEqual([
+      [m.cardSpentStartRun({ model: "GPT-6.2 Astra" }), true],
+      [m.cardSpentStartRun({ model: "GPT-6.2 Sol" }), false],
+      [m.cardSpentStartLeave(), false],
+    ]);
+    expect(card.body).not.toContain("GPT-5.6");
   });
 });

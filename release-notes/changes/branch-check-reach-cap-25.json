@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "branch-check-reach-cap-25",
+      "reason": "Internal repo-rule test selection: lower the branch check's two-hop reach cap from 40 to 25 test importers per middle module, from a replay of recent branch checks."
+    }
+  ]
+}

@@ -289,6 +289,36 @@ describe("the app wiring's own answers, through the booted core", () => {
     });
   });
 
+  // The turn-end stalls recorded in 0.8.16-alpha.135: a crewmate's turn end read every active
+  // task's posture to send the crew counts, twice, and the presentation pass after it read them
+  // all again. A crew change asks for that pass, whose counts are the ones that go out.
+  it("sends a crew change's counts from the presentation pass and reads none where the change happens", async () => {
+    const counts: unknown[] = [];
+    const stop = core.events.subscribe((channel, payload) => {
+      if (channel === "inf:event" && (payload as { type?: string }).type === "crew_counts")
+        counts.push(payload);
+    });
+    // The boot leaves open work of its own; the planned task adds one to it.
+    const before = core.services.supervisor.facts.crewCounts();
+    const read = vi.spyOn(core.services.supervisor.facts, "crewCounts");
+    try {
+      seedTask(core.services.tasks, {
+        id: "planned-task",
+        title: "Plan the release",
+        status: "queued",
+      });
+      core.services.supervisor.facts.broadcastCrewCounts();
+      expect(counts).toEqual([]);
+      await waitFor(() => counts.length > 0);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(counts).toEqual([{ type: "crew_counts", ...before, queued: before.queued + 1 }]);
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+      stop();
+    }
+  });
+
   it("tells the first mate each readable account's quota left in one line", async () => {
     const before = mock.requestBodies().length;
     await core.dispatch("inf:converse", ["hello there, all well?"]);

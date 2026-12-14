@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "custom-api-profile-sizes",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "Custom API models can take their reasoning profile's sizes in one press",
+      "body": "When your server states no context or output size for a Custom API model, and the model's reasoning profile lists both in the catalog, the model's line now shows those two numbers with Use these sizes. One press fills both fields, and you can still change them; nothing fills until you press it. Your server's own limits may be lower than the catalog's, and Save still checks the model.",
+      "picture": {
+        "dark": "custom-api-profile-sizes-dark.webp",
+        "light": "custom-api-profile-sizes-light.webp",
+        "alt": "A Custom API model line for claude-fable-5-2 with blank sizes, offering the Claude Fable 5.2 profile's 1,000,000 context and 128,000 output tokens with a Use these sizes button"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

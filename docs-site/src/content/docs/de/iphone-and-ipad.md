@@ -12,8 +12,12 @@ source:
     "9d8c6a349f2d62d9"
   "#what-it-shows":
     "d188846b2dd4392d"
+  "#swipe-to-decide":
+    "0471042bc2c0f218"
   "#open-a-cards-files":
-    "4587eb2ada3869a4"
+    "97fd70c6ffe7b5f2"
+  "#a-tasks-files-in-one-place":
+    "d9a763349f0e0c7a"
   "#your-phones-own-theme":
     "30937530742d2a87"
   "#read-a-card-on-an-open-foldable-iphone":
@@ -28,6 +32,8 @@ source:
     "7ff5290fa5aced0a"
   "#when-your-computer-is-out-of-reach":
     "a7f9c33d0dd52724"
+  "#tailscale-in-this-app":
+    "92123e0341046ac6"
   "#leave-or-remove":
     "059e1311ef9c76b1"
 title: iPhone und iPad
@@ -97,6 +103,18 @@ Ab zwei Projekten konzentriert **Filter** rechts in der oberen Leiste das Telefo
 
 Wenn deine Panels eingeschaltet sind, zeigt ein vierter Tab, **Panels**, sie untereinander.
 
+## Wischen zum Entscheiden {#swipe-to-decide}
+
+Aktiviere **Wischen zum Entscheiden** unter Einstellungen → **Darstellung**, um die **Übersicht** als Stapel darzustellen, den du per Wisch beantwortest.
+Es ist standardmäßig aus und wird nur auf diesem iPhone oder iPad gespeichert.
+
+- Wische eine Karte in Richtung ihrer Hauptschaltfläche, um die Standardoption zu wählen, oder den Knopf einer Notiz zu drücken.
+- Wische in die andere Richtung, um eine Notiz beiseitezulegen, die einzige andere Schaltfläche der Karte zu drücken oder über den Pfeilen ein Menü zu öffnen, wenn die Karte mehr als eine weitere Schaltfläche oder eine rote Option hat.
+- Ein Wisch allein drückt niemals eine rote Option, eine Option, die auf deinem Computer beantwortet wird, eine Geheimnis-Aktion oder eine Standardoption mit unbeantworteter Pflichtfrage.
+- Ein Stempel nennt die Option, bevor du loslässt, und **Rückgängig** hält eine gewischte Antwort 4 Sekunden lang auf deinem Telefon zurück, bevor sie gesendet wird.
+
+Ist **Wischen zum Entscheiden** an, wechselst du über die Pfeile unter der Karte oder das Zählermenü zwischen Karten, ohne sie zu beantworten.
+
 ## Dateien einer Karte öffnen {#open-a-cards-files}
 
 Wenn dir ein Crewmitglied Dateien auf einer Karte gibt, steht jede unter der Karte mit Namen, Größe und **Öffnen**.
@@ -105,6 +123,13 @@ Bei fünf Dateien oder mehr zeigt die Karte die ersten drei; **Alle anzeigen** l
 Dann öffnet sich die Datei in der Vorschau deines Telefons, wo **Teilen** sie an eine andere App, an Dateien oder, bei einem Bild oder Video, an Fotos gibt.
 Dein Telefon behält die Datei nur, solange die Vorschau sie zeigt.
 Eine frühere Karte, die du schon beantwortet hast, behält dieselben Zeilen aus ihrer neuesten Version, damit du ihre Dateien später wieder öffnen kannst.
+Ein Panel, das dir eine Datei zeigt, etwa einen Bericht, den es geholt hat, macht es genauso: Drück seine Taste, etwa **Show**, und die Datei kommt von deinem Computer, mit **Abbrechen** unter dem Panel, und öffnet sich dann in der Vorschau deines Telefons mit **Teilen**.
+
+## Die Dateien einer Aufgabe an einem Ort {#a-tasks-files-in-one-place}
+
+Im Protokoll einer Aufgabe folgt **Dateien** auf **Karten** und sammelt jede Datei, jedes Bild, jede Aufnahme und jeden Soundclip der Karten der Aufgabe, jeweils einmal, mit ihrer Anzahl daneben.
+Sie stehen unter der Karte, von der sie stammen, die neueste Karte zuerst; tipp auf den Titel einer Karte, um diese Karte zu zeigen.
+**Öffnen** öffnet eine Datei wie auf ihrer Karte, ein Tipp auf ein Bild blättert durch alle Bilder der Aufgabe, ein Tipp auf eine Aufnahme spielt sie ab, und **Anhören** spielt einen Soundclip.
 
 ## Die eigene Darstellung deines Telefons {#your-phones-own-theme}
 
@@ -183,6 +208,11 @@ Während du an einem Computer bist, der deinen ersten Offizier zeigt, bleibt dei
 Wenn du mehr als einen Computer behältst, sendet jeder seine eigenen, und die Mitteilung nennt den Computer, von dem sie kommt; tippst du darauf, zeigt das Telefon diesen Computer und öffnet die Karte.
 Jeder Computer sendet sie weiter, während du einen anderen anzeigst: Dein Telefon hinterlässt ihm über das Relay von Infinitary eine versiegelte Nachricht, sobald seine Mitteilungsberechtigung erneuert wird, und nur dieser Computer kann sie lesen.
 
+## Tailscale in dieser App {#tailscale-in-this-app}
+
+Wenn dein iPhone oder iPad bereits eine andere VPN-App nutzt, erlaubt iOS immer nur eine aktive VPN-App gleichzeitig. Öffne **Einstellungen → Geräte** in Infinitary und aktiviere **Tailscale in dieser App** (standardmäßig aus), um deinem Tailscale-Netzwerk direkt in Infinitary beizutreten — ohne installierte Tailscale-App und ohne den VPN-Platz von iOS zu belegen. Schlägt der erste Beitritt per Link fehl, bevor dein Computer antwortet, und enthält der Link eine Tailscale-Adresse, während Tailscale aus ist, bietet die Fehlermeldung **Tailscale in dieser App einschalten**, damit du dich anmelden und den Link erneut versuchen kannst, sobald Tailscale läuft.
+
+Melde dich auf der Tailscale-Seite im In-App-Browser an; ein kostenloses Tailscale-Konto ist erforderlich, und Infinitary tritt als `infinitary-` plus Gerätename bei deaktiviertem Tailscale-Protokoll-Upload bei; der Koordinationsserver von Tailscale erfährt dennoch Gerätenamen, Adressen und Online-Zeiten. Infinitary versucht zuerst die gespeicherten Direktadressen deines Computers und startet die Tailscale-Adresse 1,5 Sekunden später in derselben Runde, sodass die erste offene Verbindung gewinnt, und kehrt beim nächsten Wiederverbinden wieder zu Direkt zuerst zurück. Kurzbefehle, mehrere Computer und der Beitritt per Link funktionieren darüber; **Übernehmen** bleibt direkt. Bei dieser Verbindung zeigt die Erreichbarkeitszeile **Live über Tailscale**, und ein abgelaufener Schlüssel zeigt **Erneut anmelden**.
 ## Verlassen oder entfernen {#leave-or-remove}
 
 Um deinen Computer nicht mehr anzuzeigen, öffne die Einstellungen des Telefons, tipp auf **Dein Computer** und wähl **Verlassen** mit dem Namen deines Computers.

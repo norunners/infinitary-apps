@@ -1,0 +1,9 @@
+{
+  "entries": [{
+    "id": "forge-commit-identity", "kind": "feature", "area": "projects",
+    "title": "Choose a commit identity for each project connection",
+    "body": "In Settings → Integrations, choose the name and email for new task commits on each GitHub or GitLab connection. Both author and committer use your choice. Leave a connection on Git’s settings to keep its existing behavior.",
+    "picture": {"dark":"forge-commit-identity-dark.webp", "light":"forge-commit-identity-light.webp", "alt":"A GitHub connection with its commit name and email fields open in Settings."},
+    "docsSite": ["projects"], "provenance":{"origin":"change"}
+  }]
+}

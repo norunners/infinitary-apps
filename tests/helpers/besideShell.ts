@@ -162,6 +162,8 @@ export function besideShell(
     /** When this window started the command, and the starter it started it with. */
     startedAt?: number;
     starts?: boolean;
+    /** The start the window asked as it opened and did not wait for (`BesideOptions.starting`). */
+    starting?: Promise<boolean>;
     /** How long the window waits for a running command to answer before it says it does not. */
     answerWaitMs?: number;
     /** How long Start it here waits for a run asked to stop to let the folder go. */
@@ -249,6 +251,7 @@ export function besideShell(
       ...(options.starts ? { starter } : {}),
       ownedRun: options.ownedRun ?? (() => OWNED),
       ...(options.startedAt === undefined ? {} : { startedAt: options.startedAt }),
+      ...(options.starting ? { starting: options.starting } : {}),
       ...(options.answerWaitMs === undefined ? {} : { answerWaitMs: options.answerWaitMs }),
       ...(options.stopWaitMs === undefined ? {} : { stopWaitMs: options.stopWaitMs }),
       stopCommand: (only?: OwnedRun) => {

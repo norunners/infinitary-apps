@@ -110,6 +110,15 @@ export function moveIntoProject(
   });
   refuseRemoteless(repos, moves, project.name);
   for (const { row, repoId: to } of moves) {
+    // Its own branch was checked where it started (`checkTaskInto`), not in the repository it moves to.
+    const into = row.shape?.into?.trim();
+    if (into && to !== row.repoId)
+      // i18n-exempt: a tool answer served to the first mate, not shown to a person
+      throw new TaskGraphRefusal(
+        `Refused: ${keyOrId(row)} goes into the branch ${into} of its own repository, so it cannot move to the ${project.name} project; clear its into first.`,
+      );
+  }
+  for (const { row, repoId: to } of moves) {
     const { seq, key } = writer.projects.allocateSeq(project.id);
     writer.patch(row.id, { projectId: project.id, key, seq, repoId: to, updatedAt: at });
     // A tag belongs to its project, so a task leaves its tags behind, and

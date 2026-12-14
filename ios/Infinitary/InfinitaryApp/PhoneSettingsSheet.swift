@@ -27,6 +27,7 @@ struct PhoneSettingsSheet: View {
     @State private var groupingProblem: String?
     @FocusState private var themeFocused: Bool
     @FocusState private var languageFocused: Bool
+    @FocusState private var swipeFocused: Bool
     @FocusState private var foldFocused: Bool
     @FocusState private var pencilFocused: Bool
     @FocusState private var groupingFocused: Bool
@@ -217,6 +218,7 @@ struct PhoneSettingsSheet: View {
                 if let secrets, secrets.standing != .unavailable { approvals(secrets) }
                 // The sample asks for no notifications (docs/ios.md, "The sample").
                 if !session.isSample, let pushes { PhonePushSection(session: session, pushes: pushes).padding(.top, PhoneTheme.space3) }
+                if !session.isSample { PhoneTailscaleSection(tailscale: model.tailscale).padding(.top, PhoneTheme.space3) }
             }
         case .projects, .intelligence, .runbooks, .usage, .automation:
             EmptyView()
@@ -487,6 +489,7 @@ struct PhoneSettingsSheet: View {
             .onAppear { themeFocused = true }
             textSize
             language
+            swipeToDecide(appearance)
             if appearance.foldSeen { foldSplit(appearance) }
             if appearance.pencilSeen { pencilTop(appearance) }
             if groupingShown { crewGrouping }
@@ -561,7 +564,7 @@ struct PhoneSettingsSheet: View {
                     .focusable().focused($foldFocused)
                     .onKeyPress(.return) { appearance.splitAtFold.toggle(); return .handled }
                     .onKeyPress(.space) { appearance.splitAtFold.toggle(); return .handled }
-                    .onKeyPress(.upArrow) { languageFocused = true; return .handled }
+                    .onKeyPress(.upArrow) { swipeFocused = true; return .handled }
                     .onKeyPress(.downArrow) {
                         guard appearance.pencilSeen else { return .ignored }
                         pencilFocused = true; return .handled
@@ -591,7 +594,7 @@ struct PhoneSettingsSheet: View {
                     .onKeyPress(.return) { appearance.pencilTop.toggle(); return .handled }
                     .onKeyPress(.space) { appearance.pencilTop.toggle(); return .handled }
                     .onKeyPress(.upArrow) {
-                        if appearance.foldSeen { foldFocused = true } else { languageFocused = true }
+                        if appearance.foldSeen { foldFocused = true } else { swipeFocused = true }
                         return .handled
                     }
                     .overlay { if pencilFocused { Capsule().strokeBorder(PhoneTheme.accent, lineWidth: 1.5).padding(-3) } }
@@ -622,13 +625,40 @@ struct PhoneSettingsSheet: View {
                 .onKeyPress(.space) { openLanguage(); return .handled }
                 .onKeyPress(.upArrow) { themeFocused = true; return .handled }
                 .onKeyPress(.downArrow) {
-                    if appearance?.foldSeen == true { foldFocused = true; return .handled }
-                    guard appearance?.pencilSeen == true else { return .ignored }
-                    pencilFocused = true; return .handled
+                    swipeFocused = true; return .handled
                 }
                 .accessibilityIdentifier("phone-language")
             }
             .overlay { if languageFocused { RoundedRectangle(cornerRadius: PhoneTheme.cardRadius, style: .continuous).strokeBorder(PhoneTheme.accent, lineWidth: 1.5) } }
+        }
+    }
+
+    /// INF-9611: Swipe to decide is this device's own switch (`PhoneSwipeToDecide`), off by default, saved beside
+    /// Theme and never sent to the computer. Tab or the down arrow from Language reaches it; Return or Space flips it.
+    private func swipeToDecide(_ appearance: PhoneAppearance) -> some View {
+        @Bindable var appearance = appearance
+        return VStack(alignment: .leading, spacing: PhoneTheme.space2) {
+            HStack(spacing: PhoneTheme.space3) {
+                Text(PhoneMessages.phoneSettingsSwipeToDecide()).font(PhoneFont.headline)
+                Spacer(minLength: 0)
+                Toggle(PhoneMessages.phoneSettingsSwipeToDecide(), isOn: $appearance.swipeToDecide)
+                    .labelsHidden().tint(PhoneTheme.accent)
+                    .focusable().focused($swipeFocused)
+                    .onKeyPress(.return) { appearance.swipeToDecide.toggle(); return .handled }
+                    .onKeyPress(.space) { appearance.swipeToDecide.toggle(); return .handled }
+                    .onKeyPress(.upArrow) { languageFocused = true; return .handled }
+                    .onKeyPress(.downArrow) {
+                        if appearance.foldSeen { foldFocused = true; return .handled }
+                        guard appearance.pencilSeen else { return .ignored }
+                        pencilFocused = true; return .handled
+                    }
+                    .overlay { if swipeFocused { Capsule().strokeBorder(PhoneTheme.accent, lineWidth: 1.5).padding(-3) } }
+                    .accessibilityIdentifier("phone-swipe-to-decide")
+            }
+            .padding(.top, PhoneTheme.space3)
+            Text(PhoneMessages.phoneSettingsSwipeToDecideScope(device: label))
+                .font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("phone-swipe-to-decide-scope")
         }
     }
 

@@ -34,7 +34,7 @@ const decision = {
 };
 
 /** Real producers and catalog consumers, with only the transport in memory. */
-function setup(delta = false) {
+function setup() {
   const db = openInMemoryDatabase();
   const tasks = new TaskService({ db, strict: true, now: () => 1000 });
   const cardStore = new CardStore(db);
@@ -80,7 +80,6 @@ function setup(delta = false) {
     },
     beforePush: () => cards.flushBroadcast(),
     now: () => 1000,
-    ...(delta ? { deltaTrigger: { rows: 0, bytes: 0 } } : {}),
     broadcastEvent: (event) => {
       events.push(event);
       for (const listener of eventListeners) listener(event);
@@ -205,7 +204,7 @@ describe("ready decisions and saved answers are the waiting facts", () => {
 
   // INF-2794: putting the answer aside keeps it open; only its Done ends it.
   it("INF-1879: a saved answer stays in waiting rows and project counts after it is put aside and restart", async () => {
-    const h = setup(true);
+    const h = setup();
     try {
       h.tasks.create({
         id: "answer",
@@ -256,7 +255,7 @@ describe("ready decisions and saved answers are the waiting facts", () => {
   });
 
   it("a declaration alone never counts as waiting, including after a ready card closes", async () => {
-    const h = setup(true);
+    const h = setup();
     try {
       h.tasks.create({ id: "t", title: "Open the pull request", prompt: "p", repoId: null });
       h.tasks.starts.dispatch("t", {
@@ -298,7 +297,7 @@ describe("ready decisions and saved answers are the waiting facts", () => {
   });
 
   it("recovers missed presentation deltas and ignores stale ready snapshots through the real read executor", async () => {
-    const h = setup(true);
+    const h = setup();
     try {
       h.tasks.create({ id: "t", title: "Route", prompt: "p", repoId: null });
       h.subscribe("t");
@@ -341,113 +340,112 @@ describe("ready decisions and saved answers are the waiting facts", () => {
     }
   });
 
-  for (const delta of [false, true])
-    it(`joins hidden/report/reply transitions to all readers (${delta ? "delta" : "snapshot"})`, async () => {
-      const h = setup(delta);
-      try {
-        h.tasks.create({
-          id: "t",
-          title: "Choose a route",
-          prompt: "p",
-          repoId: null,
-          gate: { kind: "captain", ref: "operational-hold" },
-        });
-        h.subscribe("t");
-        const id = h.cards.emitCrewmateCard("t", decision, "route");
-        await h.flush();
-        h.assertWaiting("t", null);
-        expect(h.protocol.detail("t").flags).toMatchObject({
-          held: true,
-          needsYou: true,
-          ready: false,
-        });
-        const before = h.tasks.get("t");
-        const timeline = h.tasks.timeline("t");
-        h.cards.closeOut({ kind: "crewmate", taskId: "t" }, "report");
-        await h.flush();
-        h.assertWaiting("t", id);
-        // Immediate local reply hide: stale board/delta data cannot resurrect it.
-        h.local(h.cards.snapshot().map((c) => ({ ...c, awaiting: "answer" })));
-        expect(h.boards.at(-1)?.tasks[0]?.waitingCardId).toBeNull();
-        expect(h.details.at(-1)?.waitingCardId).toBeNull();
-        // A refused reply restores the same projection without writing a task.
-        h.local(h.cards.snapshot());
-        expect(h.boards.at(-1)?.tasks[0]?.waitingCardId).toBe(id);
-        const why = h.cards.addMessage(id, "captain", "Why?");
-        h.cards.replyFromCrewmate("t", { cardId: id, text: "Checking." });
-        await h.flush();
-        h.assertWaiting("t", null);
-        // INF-1623: a revision made while answering carries its own answer,
-        // which names the captain's message.
-        h.cards.emitCrewmateCard(
-          "t",
-          {
-            ...decision,
-            id,
-            title: "Answered",
-            reply: "I retitled the card Answered.",
-            answersMessage: why.id,
-          },
-          "route",
-        );
-        await h.flush();
-        h.assertWaiting("t", null);
-        // INF-926: a report mid-turn does not bring back a card the captain
-        // already had, on any reader; the crewmate's turn end does.
-        h.cards.closeOut({ kind: "crewmate", taskId: "t" }, "report");
-        await h.flush();
-        h.assertWaiting("t", null);
-        h.cards.closeOut({ kind: "crewmate", taskId: "t" }, "idle");
-        await h.flush();
-        h.assertWaiting("t", id);
-        const seq = h.tasks.boardSeq();
-        const records = h.tasks.list();
-        const events = h.events.length;
-        const afterReportTimeline = h.tasks.timeline("t");
-        const again = h.cards.addMessage(id, "captain", "Why this choice?");
-        await h.flush();
-        h.assertWaiting("t", null);
-        expect(h.tasks.boardSeq()).toBeGreaterThan(seq);
-        expect(h.tasks.list()).toEqual(records);
-        expect(h.tasks.timeline("t")).toEqual(afterReportTimeline);
-        expect(h.events).toHaveLength(events);
-        h.cards.replyFromCrewmate("t", {
-          cardId: id,
-          text: "This is the safer choice.",
-          answersMessage: again.id,
-        });
-        h.cards.closeOut({ kind: "crewmate", taskId: "t" }, "idle");
-        await h.flush();
-        h.assertWaiting("t", id);
-        expect(h.tasks.get("t")?.gate).toEqual(before?.gate);
-        expect(h.tasks.graph.listReady()).toEqual([]);
-        expect(h.tasks.timeline("t").filter((e) => e.kind === "progress")).toEqual(
-          timeline.filter((e) => e.kind === "progress"),
-        );
-        // Every task carrier follows its matching focusable card delivery.
-        let latest: Card[] = [];
-        let base: TaskBoard | null = null;
-        for (const pushed of h.delivery) {
-          if (pushed.channel === "inf:cards") latest = pushed.value as Card[];
-          if (pushed.channel === "inf:tasks") base = pushed.value as TaskBoard;
-          else if (pushed.channel === "inf:tasks:delta")
-            base = applyTaskBoardDelta(required(base), pushed.value as TaskBoardDelta);
-          else continue;
-          expect(base).not.toBeNull();
-          for (const task of required(base).tasks)
-            if (task.waitingCardId)
-              expect(latest.some((c) => c.id === task.waitingCardId && isReadyDecision(c))).toBe(
-                true,
-              );
-        }
-        expect(base).toEqual(h.protocol.board());
-        h.cards.resolve(required(h.cards.shown(id)), "go", "go");
-        await h.flush();
-        h.assertWaiting("t", null);
-      } finally {
-        h.dispose();
+  it("joins hidden/report/reply transitions to all readers", async () => {
+    const h = setup();
+    try {
+      h.tasks.create({
+        id: "t",
+        title: "Choose a route",
+        prompt: "p",
+        repoId: null,
+        gate: { kind: "captain", ref: "operational-hold" },
+      });
+      h.subscribe("t");
+      const id = h.cards.emitCrewmateCard("t", decision, "route");
+      await h.flush();
+      h.assertWaiting("t", null);
+      expect(h.protocol.detail("t").flags).toMatchObject({
+        held: true,
+        needsYou: true,
+        ready: false,
+      });
+      const before = h.tasks.get("t");
+      const timeline = h.tasks.timeline("t");
+      h.cards.closeOut({ kind: "crewmate", taskId: "t" }, "report");
+      await h.flush();
+      h.assertWaiting("t", id);
+      // Immediate local reply hide: stale board/delta data cannot resurrect it.
+      h.local(h.cards.snapshot().map((c) => ({ ...c, awaiting: "answer" })));
+      expect(h.boards.at(-1)?.tasks[0]?.waitingCardId).toBeNull();
+      expect(h.details.at(-1)?.waitingCardId).toBeNull();
+      // A refused reply restores the same projection without writing a task.
+      h.local(h.cards.snapshot());
+      expect(h.boards.at(-1)?.tasks[0]?.waitingCardId).toBe(id);
+      const why = h.cards.addMessage(id, "captain", "Why?");
+      h.cards.replyFromCrewmate("t", { cardId: id, text: "Checking." });
+      await h.flush();
+      h.assertWaiting("t", null);
+      // INF-1623: a revision made while answering carries its own answer,
+      // which names the captain's message.
+      h.cards.emitCrewmateCard(
+        "t",
+        {
+          ...decision,
+          id,
+          title: "Answered",
+          reply: "I retitled the card Answered.",
+          answersMessage: why.id,
+        },
+        "route",
+      );
+      await h.flush();
+      h.assertWaiting("t", null);
+      // INF-926: a report mid-turn does not bring back a card the captain
+      // already had, on any reader; the crewmate's turn end does.
+      h.cards.closeOut({ kind: "crewmate", taskId: "t" }, "report");
+      await h.flush();
+      h.assertWaiting("t", null);
+      h.cards.closeOut({ kind: "crewmate", taskId: "t" }, "idle");
+      await h.flush();
+      h.assertWaiting("t", id);
+      const seq = h.tasks.boardSeq();
+      const records = h.tasks.list();
+      const events = h.events.length;
+      const afterReportTimeline = h.tasks.timeline("t");
+      const again = h.cards.addMessage(id, "captain", "Why this choice?");
+      await h.flush();
+      h.assertWaiting("t", null);
+      expect(h.tasks.boardSeq()).toBeGreaterThan(seq);
+      expect(h.tasks.list()).toEqual(records);
+      expect(h.tasks.timeline("t")).toEqual(afterReportTimeline);
+      expect(h.events).toHaveLength(events);
+      h.cards.replyFromCrewmate("t", {
+        cardId: id,
+        text: "This is the safer choice.",
+        answersMessage: again.id,
+      });
+      h.cards.closeOut({ kind: "crewmate", taskId: "t" }, "idle");
+      await h.flush();
+      h.assertWaiting("t", id);
+      expect(h.tasks.get("t")?.gate).toEqual(before?.gate);
+      expect(h.tasks.graph.listReady()).toEqual([]);
+      expect(h.tasks.timeline("t").filter((e) => e.kind === "progress")).toEqual(
+        timeline.filter((e) => e.kind === "progress"),
+      );
+      // Every task carrier follows its matching focusable card delivery.
+      let latest: Card[] = [];
+      let base: TaskBoard | null = null;
+      for (const pushed of h.delivery) {
+        if (pushed.channel === "inf:cards") latest = pushed.value as Card[];
+        if (pushed.channel === "inf:tasks") base = pushed.value as TaskBoard;
+        else if (pushed.channel === "inf:tasks:delta")
+          base = applyTaskBoardDelta(required(base), pushed.value as TaskBoardDelta);
+        else continue;
+        expect(base).not.toBeNull();
+        for (const task of required(base).tasks)
+          if (task.waitingCardId)
+            expect(latest.some((c) => c.id === task.waitingCardId && isReadyDecision(c))).toBe(
+              true,
+            );
       }
-    });
+      expect(base).toEqual(h.protocol.board());
+      h.cards.resolve(required(h.cards.shown(id)), "go", "go");
+      await h.flush();
+      h.assertWaiting("t", null);
+    } finally {
+      h.dispose();
+    }
+  });
 
   it("tracks both action-changing revisions by the shown version, not the durable head", async () => {
     const h = setup();
@@ -591,7 +589,7 @@ describe("ready decisions and saved answers are the waiting facts", () => {
   });
 
   it("INF-1293 keeps a put-aside reply with its author across board, detail and project counts until the choice is ready again", async () => {
-    const h = setup(true);
+    const h = setup();
     try {
       h.tasks.create({
         id: "t",

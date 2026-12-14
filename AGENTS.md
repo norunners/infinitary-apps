@@ -13,15 +13,15 @@ Product vision and interaction model: `.claude/skills/infinitary-design/readme.m
 
 - **Hide the machinery.** A person meets the first mate and a few settings; the fewer concepts we expose, the better.
 - **Subscriptions run through Pi**; Claude and Antigravity are the two exceptions (`docs/antigravity-client.md`).
-- **The iOS app adds no feature the desktop app lacks** unless the captain approves it first (`docs/ios.md`). VoiceOver and accessibility work there waits until the captain asks.
-- **The center crew animation changes on the desktop and iOS apps in the same change.**
+- **The phone apps add no feature the desktop app lacks** unless the captain approves it first (`docs/ios.md`, `docs/android.md`). VoiceOver, TalkBack and other accessibility work there waits until the captain asks.
+- **The center crew animation changes on the desktop, iOS and Android apps in the same change.**
 - **Every feature works from the keyboard** (`docs/keyboard.md`, "A new feature").
 - **Reuse the primitives you already have**: read `primitives/README.md` before adding behavior.
 - **Put ambiguous judgments in agent instructions.** Code is for closed, typed facts and never parses what a person meant.
 - **Build the agent's reach, never its verdicts.** The host hard-codes only a typed fact it holds, consent for an effect, or a physical limit, and its refusal carries what passes (`docs/delivery-rigor.md`, `docs/agents-reach.md`).
 - **A test runs on the Mac only when it needs a Mac.**
 - **Integrations reach every surface the same way** (`docs/integrations.md`).
-- **A rule about what every computer keeps is written once, for every computer** (`docs/helper.md`, "A new feature").
+- **A new feature works in every setup, and what every computer keeps is written once**; a setup stays out only for a named reason (`docs/principles.md`, `docs/helper.md`, "A new feature").
 - **The captain decides and the fleet does the work** (`docs/required-actions.md`).
 
 ## Rules no check will stop you from breaking
@@ -45,7 +45,7 @@ Product vision and interaction model: `.claude/skills/infinitary-design/readme.m
 2. Every word a person reads follows the vocabulary and goes in the catalog in every catalog language in the same change (`docs/i18n.md`, "Translating"). Text served to a model stays English.
 3. A change a person notices adds a note under `release-notes/changes/`, and a feature, improvement or removal names the docs site page it updated or says why none needs to; internal work adds an exclusion with a reason (`docs/release-notes.md`).
 4. Regenerate a generated file with its script; never hand-edit one (`*.generated.ts`, the phone's message files, `docs/contract.json`, `CHANGELOG.md`).
-5. Run `pnpm check:changed` after the final file change and before every push; any later change makes that proof stale, and after a rebase that brings in only others' changes it re-checks only what the rebase changed, which is the push's proof (`docs/testing.md`, "After a rebase").
+5. Run `pnpm check:changed` bare (it takes its own load place) after the final file change and before every push; any later change makes that proof stale, and after a rebase that brings in only others' changes it re-checks only what the rebase changed, which is the push's proof (`docs/testing.md`, "After a rebase").
 6. An edited test file needs three passing runs with no retries: unit files locally, journeys and phone parts through the requests in `docs/testing.md`, "What a task branch requests", made once at the final version.
 7. This project merges in batches: a change is a task's pushed branch with no pull request of its own (`docs/testing.md`, "The swept batch").
 8. Commit subjects are `type(scope): summary` (`CONTRIBUTING.md`). Final reports carry Intent, What changed, Verified, Risk, Not done (`docs/delivery-rigor.md`).
@@ -69,7 +69,7 @@ Product vision and interaction model: `.claude/skills/infinitary-design/readme.m
 | Where the project lives, pull requests, batches | `docs/forge.md` |
 | A release, an alpha, signing, packaging | `docs/alpha.md`, `docs/local-code-signing.md`, `tests/release-contract.test.ts` |
 | A failing main or a held batch | `docs/testing.md`, "A main repair's priority label" and "A held batch's repair" |
-| The iPhone and iPad app | `docs/ios.md` |
+| The iPhone, iPad and Android apps | `docs/ios.md`, `docs/android.md` |
 | Saved data and where state lives | `docs/saved-data-compatibility.md` |
 | The license and outside contributions | `LICENSE`, `NOTICE`, `CONTRIBUTING.md`, `docs/sharing.md` |
 

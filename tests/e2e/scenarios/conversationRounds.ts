@@ -1,3 +1,4 @@
+import { emoteMark } from "../../../src/core/orchestrator/emoteMarks";
 import type { Scenario } from "../mockProvider";
 
 /**
@@ -33,9 +34,7 @@ export const conversationRounds: Scenario =
           };
     }
     if (latestUserTail.includes(REMINDER_ASK)) {
-      return hasToolResults
-        ? { text: REMINDER_REPLY }
-        : { calls: [{ name: "emote", args: { emote: "salute" } }] };
+      return hasToolResults ? undefined : { text: `${REMINDER_REPLY}\n${emoteMark("salute")}` };
     }
     return undefined;
   };

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "eval-next-call-snapshot-words",
+      "reason": "Developer-only evaluation tooling: the next-call fork's commands arm rewrites the client's recorded prompt snapshot, so a resumed fork serves the command words; nothing in the app changes."
+    }
+  ]
+}

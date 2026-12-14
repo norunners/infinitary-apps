@@ -6,8 +6,8 @@ import { boundedRecoveryOf, type ReportDeclaration } from "../tasks/taskTurns";
 import { ciFactOf } from "./ciFact";
 import type { CrewCore } from "./crewCore";
 import type { RelayWoken, TaskRuntime } from "./crewRuntime";
-import { type IdleRule, type ReportSortRule, sortReport } from "./reportSort";
-import { wakeBuiltOn } from "./reportWakes";
+import { type IdleRule, type ReportSortRule, sortReport, stillMoving } from "./reportSort";
+import { type ReviewReturn, wakeBuiltOn } from "./reportWakes";
 import { earlierPassOf } from "./reviewCarry";
 import { renderWake, type TypedWake } from "./wakes";
 
@@ -88,12 +88,16 @@ export class ReportSorting {
     const builder = this.core.options.tasks.get(task.id);
     // Keep ordinary reports synchronous: their sort must precede draining
     // pending guidance at this idle boundary.
-    let handed = false;
+    let returned: ReviewReturn = "none";
     if (builder && this.core.openReviewOf(builder.id)) {
       try {
-        handed = await this.core.reviews.returnToReview(builder, report);
+        returned = await this.core.reviews.returnToReview(
+          builder,
+          report,
+          this.answers(task.id, declared, turn.closingText === true),
+        );
         if (
-          handed &&
+          returned === "returned" &&
           !declared?.needsFirstmate &&
           !declared?.finished &&
           !declared?.wait &&
@@ -126,7 +130,27 @@ export class ReportSorting {
       }
     }
     this.core.options.tasks.readProjection(() =>
-      this.sortReportInProjection(task, report, turn, declared, handed),
+      this.sortReportInProjection(task, report, turn, declared, returned),
+    );
+  }
+
+  /**
+   * Whether a report answers its review's findings: every report but one
+   * that names a check-back, or a turn's closing text, while a witness
+   * still moves - row 0c's own exception, so the report row 0c would wake
+   * the first mate about goes to the reviewer instead (INF-9867). A
+   * check-back sets the task's at-time gate, a moving witness, so a report
+   * naming one never answers.
+   */
+  private answers(
+    taskId: string,
+    declared: ReportDeclaration | undefined,
+    closingText: boolean,
+  ): boolean {
+    if (declared?.checkBack) return false;
+    if (!closingText) return true;
+    return !this.core.options.tasks.readProjection(() =>
+      stillMoving(this.core.ladder.witnesses(taskId, this.core.now())),
     );
   }
 
@@ -138,9 +162,10 @@ export class ReportSorting {
   reportWake(
     task: TaskRuntime,
     report: string,
-    { filed, withdrawn }: TurnActs,
+    { filed, withdrawn, closingText }: TurnActs,
     declared: ReportDeclaration | undefined,
     pending = false,
+    returned?: ReviewReturn,
   ) {
     const finished = declared?.finished === true;
     const needsFirstmate = declared?.needsFirstmate;
@@ -173,7 +198,20 @@ export class ReportSorting {
       key: held.key || held.id,
       title: held.title,
     }));
-    const review = record ? this.core.reviewToReread(record) : undefined;
+    const reread = record ? this.core.reviewToReread(record) : undefined;
+    // What the host did with this report for that review: a relay made
+    // mid-turn says what the turn's end will do (`Reviews.answerReturn`).
+    const review = reread && {
+      ...reread,
+      returned:
+        returned ??
+        (pending && record
+          ? (this.core.reviews.answerReturn(
+              record,
+              this.answers(task.id, declared, closingText === true),
+            ) ?? "none")
+          : "none"),
+    };
     // A pass that does not cover the version now on offer is named, so an
     // earlier review never reads as covering later work (INF-3141).
     const earlierPass = earlierPassOf(record?.delivery);
@@ -248,7 +286,7 @@ export class ReportSorting {
     report: string,
     turn: TurnActs,
     declared: ReportDeclaration | undefined,
-    handed: boolean,
+    returned: ReviewReturn,
   ): void {
     const { filed, relayed } = turn;
     const needsFirstmate = declared?.needsFirstmate;
@@ -273,6 +311,8 @@ export class ReportSorting {
       report,
       turn,
       declared,
+      false,
+      returned,
     );
     // A program's part answering its call is the program's to read (INF-799);
     // one that names a check-back says its work still runs (INF-2037).
@@ -300,7 +340,7 @@ export class ReportSorting {
       // captain (INF-5004); a plain report is still re-read.
       reviewReread:
         review !== undefined &&
-        !handed &&
+        returned !== "returned" &&
         !(declared?.wait !== undefined && witnesses.decisionCardOpen),
       programPart,
       // A session that is gone cannot prove anything either; the record

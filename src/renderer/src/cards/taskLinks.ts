@@ -1,5 +1,5 @@
 import { TASK_KEYS_PER_READ } from "@shared/channels/tasks";
-import type { FrameBox, FrameTaskGesture } from "@shared/plugins/bridge";
+import type { FrameTaskPoint } from "@shared/plugins/bridge";
 import { taskKeysIn } from "@shared/taskKeys";
 import type { TaskBoard, TaskView } from "@shared/tasks";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
@@ -231,15 +231,16 @@ const CARD_SURFACE = "[data-card-presentation]";
 
 /**
  * A gesture on a linked key in the body shown in `frame` - a card's body or
- * a task's record: a rest opens the task's summary beside the card, level
- * with the key, as resting on its Tasks row does beside the panel; a leave
- * lets it go; an open lets it go and opens the task’s record in front of the card. A body the captain cannot act on now (`admitted` false) opens
- * nothing.
+ * a task's record: a rest on its number part opens the task's summary
+ * beside the card, level with the key, as resting on its Tasks row does
+ * beside the panel, and a rest on its project part opens the summary of
+ * the project the window read for that task (#311) - the frame names only
+ * the key and the part, never a project; a leave lets it go; an open on
+ * either part lets it go and opens the task’s record in front of the card.
+ * A body the captain cannot act on now (`admitted` false) opens nothing.
  */
 export function taskKeyGesture(
-  gesture: FrameTaskGesture,
-  key: string,
-  box: FrameBox | undefined,
+  { gesture, key, part, box }: FrameTaskPoint,
   context: { frame: HTMLIFrameElement | null; links: TaskLinks; admitted: boolean },
 ): void {
   const { frame, links, admitted } = context;
@@ -254,7 +255,7 @@ export function taskKeyGesture(
   const at = frame.getBoundingClientRect();
   const card = (frame.closest(CARD_SURFACE) ?? frame).getBoundingClientRect();
   taskPeek.set({
-    taskId: task.id,
+    ...(part === "project" ? { taskId: null, projectId: task.projectId } : { taskId: task.id }),
     frame,
     key: {
       left: box.left + at.left,

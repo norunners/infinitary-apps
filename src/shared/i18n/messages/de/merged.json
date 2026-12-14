@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "{change} auf {place} zusammengeführt. {place} ließ deine Anmeldung das Review überspringen, um das {who} gebeten wurde",
   "mergedChangeSkippedReviewUnnamed": "{change} auf {place} zusammengeführt. {place} ließ deine Anmeldung das verlangte Review überspringen",
   "mergedChangeWhereItLives": "{change} dort zusammengeführt, wo das Projekt liegt",
+  "mergedFiledNoShownStep": "Die Karte zum Zusammenführen, die du angeklickt hast, nannte Schritte für nach dem Zusammenführen, und das Zusammenführen hat keinen davon angelegt: {steps}. Dein erster Offizier wurde informiert.",
   "mergedInCommit": "Im Commit {commit} zusammengeführt",
   "mergedInPull": "Im Pull Request {change} zusammengeführt",
   "mergedOn": "Auf {place} zusammengeführt",

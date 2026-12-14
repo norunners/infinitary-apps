@@ -316,12 +316,13 @@ const MOCK_BOOKED_PREFIX_TEXT = (reference: string | undefined): string =>
  * tries to reload it - as a careless crewmate would, so the browser's
  * refusal shows - then looks at My bookings and keeps watching it for a
  * confirmation that never comes, its turn running. Woken once more, after
- * the app restarted and redelivered that wake, it finds its browser gone,
- * opens My bookings afresh, and asks the captain to check in the browser,
- * on a decision that says the outcome is unknown and that it did not pay
- * again. Told that the captain chose to check on that card after the app
- * quit once more, with its browser gone, it opens My bookings again and asks
- * anew on a new card. Every value it reports is read off the tool results.
+ * the app restarted and redelivered the message that turn served, it finds
+ * its browser gone, opens My bookings afresh, and asks the captain to check
+ * in the browser, on a decision that says the outcome is unknown and that it
+ * did not pay again. Told that the captain chose to check on that card
+ * after the app quit once more, with its browser gone, it opens My bookings
+ * again and asks anew on a new card. Every value it reports is read off the
+ * tool results.
  */
 export const TASK_BROWSER_LOST_MARKER = "pay for the held Lisbon fare at ";
 export const MOCK_LOST_ASKED_REPORT = "I prepared the payment and stopped before paying.";
@@ -418,8 +419,12 @@ function taskBrowserLostStep(body: string): ScriptedCall[] | undefined {
     }
   }
   if (answers.length === 0) return [browser("snapshot")];
-  const gone = answers[0]?.includes("No browser is open");
-  if (!gone) {
+  // The restart shows as the first answer that finds the browser gone. A
+  // command past Pi's shell cap becomes a job whose exit wakes a later turn,
+  // so the quit may cut that turn, and the app then redelivers the job's
+  // exit rather than the return.
+  const gone = answers.findIndex((text) => text.includes("No browser is open"));
+  if (gone === -1) {
     // Before the restart: the page could not confirm the payment.
     if (answers.length === 1) return [browser("reload")];
     if (answers.length === 2) {
@@ -428,7 +433,8 @@ function taskBrowserLostStep(body: string): ScriptedCall[] | undefined {
     // Watching My bookings for a confirmation that never comes: its turn runs on.
     return [browser("wait", "Booking confirmed")];
   }
-  switch (answers.length) {
+  const since = answers.slice(gone);
+  switch (since.length) {
     case 1:
       return [browser("open", `${home}bookings`)];
     case 2:
@@ -445,9 +451,9 @@ function taskBrowserLostStep(body: string): ScriptedCall[] | undefined {
         .flatMap((text) => text.split("\n"))
         .map((line) => line.replace(/^did: /, ""))
         .find((line) => line.startsWith("Did not reload"));
-      const listed = answers[1]?.match(/text "(No bookings yet[^"]*)"/)?.[1];
+      const listed = since[1]?.match(/text "(No bookings yet[^"]*)"/)?.[1];
       return report(
-        `${MOCK_LOST_REPORT_PREFIX} ${MOCK_LOST_SAID.bookings} "${listed}", ${MOCK_LOST_SAID.notAgain}${reload ? ` ${MOCK_LOST_SAID.reload} "${reload}"` : ""} ${MOCK_LOST_SAID.restart} "${firstSentence(answers[0])}"${answers[2]?.startsWith("Card refused") ? ` ${answers[2]}` : ""}`,
+        `${MOCK_LOST_REPORT_PREFIX} ${MOCK_LOST_SAID.bookings} "${listed}", ${MOCK_LOST_SAID.notAgain}${reload ? ` ${MOCK_LOST_SAID.reload} "${reload}"` : ""} ${MOCK_LOST_SAID.restart} "${firstSentence(since[0])}"${since[2]?.startsWith("Card refused") ? ` ${since[2]}` : ""}`,
       );
     }
     default:

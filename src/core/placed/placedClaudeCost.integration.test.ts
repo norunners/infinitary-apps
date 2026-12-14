@@ -177,6 +177,7 @@ it("holds a placed Claude crewmate at the next model boundary without losing its
     placed.serve({
       adopt: (id) => owner.adoptPlaced(id),
       caughtUp: (ids) => owner.placedCaughtUp(ids),
+      settled: (id) => owner.placedSettled(id),
       jobExit: () => {},
       reopened: (id) => owner.placedReopened(id),
     });

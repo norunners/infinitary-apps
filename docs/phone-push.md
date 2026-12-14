@@ -63,6 +63,7 @@ A body revision, an ended card and the cards found at start are not news.
   A computer that cannot tell, such as one on Linux or an isolated run, says someone is there exactly while its window is in front.
 - The first mate's own program tells it directly where it runs a window.
   The window opened beside a first mate a command started (`docs/run.md`, "The window opened beside it") and a view on another Mac each ask `inf:window:someone-here` on their own connection, at each change and again at each welcome.
+  A computer that keeps several first mates says it to each one, through the shown first mate's link and through the link it keeps open to each one not shown, which also says the window is not in front, since it posts that first mate's cards as notifications of its own (`docs/view.md`, "Several first mates").
   The first mate keeps each connection's latest word and forgets it when that connection drops, so a window closed or ended never holds the phone.
   A view does not ask a first mate that does not list the request (`someone-here`, `src/shared/contract-changes/`).
   A window from before the request says only `inf:window:front`, which counts as someone there while it says it is in front.

@@ -11,9 +11,11 @@
 /**
  * What the panel's code may ask the core for: its own store slice, its
  * granted query, and the integrations its manifest names
- * (docs/integrations.md, "Panels"). The integrations' asks wait in a lane
- * of their own, one in flight, so a slow call to a place never holds the
- * panel's store asks behind it.
+ * (docs/integrations.md, "Panels"), and a file kept for its pages to show
+ * in the app's viewer (`files.keep`, docs/personal-panels.md, "Files a panel
+ * shows"). The integrations' asks wait in a lane of their own, one in
+ * flight, so a slow call to a place never holds the panel's store asks
+ * behind it; a file keep waits in its own lane for the same reason.
  */
 export type PanelAskOp =
   | "store.get"
@@ -23,7 +25,8 @@ export type PanelAskOp =
   | "sql"
   | "integrations.list"
   | "integrations.show"
-  | "integrations.call";
+  | "integrations.call"
+  | "files.keep";
 
 /** One background task as the process scheduled it, after clamping. */
 export type PanelLoadedTask = { id: string; everyMs: number; declaredMs: number };

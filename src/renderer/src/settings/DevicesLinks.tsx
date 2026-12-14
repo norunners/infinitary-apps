@@ -6,11 +6,12 @@ import {
   type HomeFirewall,
   phoneRouteWords,
 } from "@shared/devices";
-import { formatNumber } from "@shared/i18n/format";
+import { formatDate, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { APP_STORE_PAGE } from "@shared/sitePages";
+import { phoneAppStores } from "@shared/sitePages";
+import { TAILSCALE_CONSOLE_DNS_URL, type TailscaleStatus } from "@shared/tailscale";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
-import { Button, focusWithRing } from "../design";
+import { Button, focusWithRing, Switch } from "../design";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import type { DevicesTabViewProps, LinkPanel, PhoneStep } from "./devicesState";
 import {
@@ -20,6 +21,7 @@ import {
   WAYS_WORDS,
   wayCount,
 } from "./devicesWords";
+import { tailnetStanding } from "./deviceTailnet";
 import { PhoneCode } from "./PhoneCode";
 import { SectionLabel, SettingError, SettingRow } from "./settingRows";
 
@@ -74,12 +76,45 @@ function wayState(count: number, on: boolean): { text: string; tone?: "busy" } {
   return { text: WAYS_WORDS.ready };
 }
 
-export function WaysSection({ addresses, devices, busy, onCopyWay }: DevicesTabViewProps) {
+export function WaysSection({
+  addresses,
+  devices,
+  busy,
+  onCopyWay,
+  tailscale,
+  tailscaleBusy,
+  onToggleTailscale,
+  onLogoutTailscale,
+  onOpenExternal,
+  tailnets,
+  homePlace,
+}: DevicesTabViewProps) {
   const here = useHereAs();
   if (!addresses) return null;
   const local = addresses.addresses.filter((entry) => entry.network === "local");
   const priv = addresses.addresses.filter((entry) => entry.network === "private");
-  const none = local.length === 0 && priv.length === 0;
+  const tailscaleRunning = tailscale?.enabled === true && tailscale.state === "running";
+  const none = local.length === 0 && priv.length === 0 && !tailscaleRunning;
+  const herePlace = here(HERE.this);
+  const fromView = herePlace !== HERE.this;
+  const tailscaleRow = tailscale ? (
+    <TailscaleWayRow
+      tailscale={tailscale}
+      busy={tailscaleBusy === true}
+      onToggle={onToggleTailscale}
+      onLogout={onLogoutTailscale}
+      onOpenExternal={onOpenExternal}
+      standing={tailnets ? tailnetStanding(tailnets.home, homePlace ?? herePlace) : undefined}
+      {...(fromView
+        ? {
+            title: m.settingsDevicesTailscaleOnPlace({ place: herePlace }),
+            switchLabel: m.settingsDevicesTailscaleSwitchOnPlace({ place: herePlace }),
+            offSummary: m.settingsDevicesTailscaleOffPlace({ place: herePlace }),
+            needsLoginSummary: m.settingsDevicesTailscaleNeedsLoginPlace({ place: herePlace }),
+          }
+        : {})}
+    />
+  ) : null;
   const localRow = (
     <WayRow
       on={local.length > 0}
@@ -118,24 +153,28 @@ export function WaysSection({ addresses, devices, busy, onCopyWay }: DevicesTabV
   return (
     <>
       {none ? (
-        <SettingRow
-          id="device-address"
-          title={m.settingsDevicesAddressTitle()}
-          description={here(WAYS_WORDS.noNetwork)}
-          control={
-            <span className="fm-devices-address">
-              {/* Named only from a view; here it is one worded phrase, never English glued in. */}
-              {here(HERE.this) === HERE.this
-                ? m.settingsDevicesAddressOnlyHere()
-                : m.settingsDevicesAddressOnly({ place: here(HERE.this) })}
-            </span>
-          }
-        />
+        <>
+          <SettingRow
+            id="device-address"
+            title={m.settingsDevicesAddressTitle()}
+            description={here(WAYS_WORDS.noNetwork)}
+            control={
+              <span className="fm-devices-address">
+                {/* Named only from a view; here it is one worded phrase, never English glued in. */}
+                {here(HERE.this) === HERE.this
+                  ? m.settingsDevicesAddressOnlyHere()
+                  : m.settingsDevicesAddressOnly({ place: here(HERE.this) })}
+              </span>
+            }
+          />
+          {tailscaleRow}
+        </>
       ) : (
         <div data-device-ways="">
           {priv.length > 0 && privateRow}
           {localRow}
           {priv.length === 0 && privateRow}
+          {tailscaleRow}
           <WayRow
             on={false}
             title={WAYS_WORDS.internet}
@@ -170,6 +209,163 @@ export function WaysSection({ addresses, devices, busy, onCopyWay }: DevicesTabV
   );
 }
 
+export function TailscaleWayRow({
+  tailscale,
+  busy,
+  onToggle,
+  onLogout,
+  onOpenExternal,
+  title,
+  switchLabel,
+  offSummary,
+  needsLoginSummary,
+  unavailableSummary,
+  standing,
+}: {
+  tailscale: TailscaleStatus;
+  busy: boolean;
+  onToggle?: (enabled: boolean) => void;
+  onLogout?: () => void;
+  onOpenExternal?: (url: string) => void;
+  title?: string;
+  switchLabel?: string;
+  offSummary?: string;
+  needsLoginSummary?: string;
+  unavailableSummary?: string;
+  /**
+   * Where it stands on Tailscale beyond its own switch (docs/devices.md, "Who
+   * is on Tailscale"): a gap in the warning color, or on through the Tailscale
+   * app. Said in place of the off summary, and under a running one's facts.
+   */
+  standing?: { text: string; warn: boolean } | undefined;
+}) {
+  const running = tailscale.enabled && tailscale.state === "running";
+  const detailParts: string[] = [];
+  if (running) {
+    if (tailscale.dnsName) detailParts.push(tailscale.dnsName);
+    else if (tailscale.deviceName) detailParts.push(tailscale.deviceName);
+    for (const ip of tailscale.ips) {
+      if (!ip.includes(":")) detailParts.push(ip);
+    }
+  }
+  const metaParts: string[] = [];
+  if (running && tailscale.account) {
+    metaParts.push(m.settingsDevicesTailscaleAccount({ account: tailscale.account }));
+  }
+  if (running && tailscale.keyExpiry) {
+    const expiryDate = new Date(tailscale.keyExpiry);
+    if (!Number.isNaN(expiryDate.getTime())) {
+      metaParts.push(m.settingsDevicesTailscaleKeyExpiry({ when: formatDate(expiryDate) }));
+    }
+  }
+  const magicOff = running && tailscale.magicDnsEnabled === false;
+  const httpsOff = running && tailscale.httpsEnabled === false;
+  const dnsWarning =
+    magicOff && httpsOff
+      ? m.settingsDevicesTailscaleMagicDnsAndHttpsOff()
+      : magicOff
+        ? m.settingsDevicesTailscaleMagicDnsOff()
+        : httpsOff
+          ? m.settingsDevicesTailscaleHttpsOff()
+          : null;
+
+  const unavailableText = unavailableSummary ?? m.settingsDevicesTailscaleUnavailable();
+  let summary = !tailscale.available
+    ? unavailableText
+    : (offSummary ?? m.settingsDevicesTailscaleOff());
+  if (tailscale.enabled) {
+    if (tailscale.state === "starting") summary = m.settingsDevicesTailscaleStarting();
+    else if (tailscale.state === "needs-login")
+      summary = needsLoginSummary ?? m.settingsDevicesTailscaleNeedsLogin();
+    else if (tailscale.state === "running") summary = metaParts.join(" · ");
+    else if (tailscale.state === "error") {
+      summary = tailscale.available ? m.settingsDevicesTailscaleError() : unavailableText;
+    }
+  }
+
+  return (
+    <div
+      className="fm-devices-row"
+      data-device-way="tailscale"
+      data-on={running ? "yes" : "no"}
+      data-tailscale-state={tailscale.state}
+    >
+      <span
+        className="fm-devices-dot"
+        data-tone={
+          running && !standing?.warn
+            ? "ok"
+            : standing?.warn || tailscale.state === "needs-login" || tailscale.state === "error"
+              ? "warn"
+              : standing
+                ? "ok"
+                : undefined
+        }
+      />
+      <span className="fm-devices-text">
+        <span className="fm-devices-name">{title ?? m.settingsDevicesTailscaleTitle()}</span>
+        {detailParts.length > 0 && (
+          <span className="fm-devices-detail">{detailParts.join(" · ")}</span>
+        )}
+        {summary && !(standing && !tailscale.enabled) && (
+          <span className="fm-devices-summary">{summary}</span>
+        )}
+        {standing && (!tailscale.enabled || running) && (
+          <span
+            className="fm-devices-summary"
+            data-tailscale-standing={standing.warn ? "gap" : "on"}
+            data-tone={standing.warn ? "warn" : undefined}
+          >
+            {standing.text}
+          </span>
+        )}
+        {tailscale.state === "needs-login" && tailscale.authUrl && onOpenExternal && (
+          <span className="fm-devices-tailscale-actions" data-tailscale-sign-in="">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                if (tailscale.authUrl) onOpenExternal(tailscale.authUrl);
+              }}
+            >
+              {m.settingsDevicesTailscaleSignIn()}
+            </Button>
+          </span>
+        )}
+        {dnsWarning && (
+          <span className="fm-devices-tailscale-warn" data-tailscale-dns-warning="">
+            <span>{dnsWarning}</span>
+            {onOpenExternal && (
+              <span data-tailscale-console="">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => onOpenExternal(TAILSCALE_CONSOLE_DNS_URL)}
+                >
+                  {m.settingsDevicesTailscaleConsoleLink()}
+                </Button>
+              </span>
+            )}
+          </span>
+        )}
+        {running && onLogout && (
+          <span className="fm-devices-tailscale-actions" data-tailscale-sign-out="">
+            <Button size="sm" variant="ghost" disabled={busy} onClick={onLogout}>
+              {m.settingsDevicesTailscaleSignOut()}
+            </Button>
+          </span>
+        )}
+      </span>
+      <Switch
+        checked={tailscale.enabled}
+        disabled={busy || (!tailscale.enabled && !tailscale.available)}
+        aria-label={switchLabel ?? m.settingsDevicesTailscaleSwitchLabel()}
+        onChange={(checked) => onToggle?.(checked)}
+      />
+    </div>
+  );
+}
+
 function WayRow({
   on,
   title,
@@ -198,6 +394,69 @@ function WayRow({
       </span>
     </div>
   );
+}
+
+/** The panel an Add press waits for: an open link or command by its own id, or the phone's first step. */
+function panelShown(panel: LinkPanel | null): string | null {
+  if (panel?.state === "app") return "app";
+  if (panel?.state === "open") return panel.invite.id;
+  return null;
+}
+
+/**
+ * The Add presses in the tab's foot, and the two other ways under + A
+ * computer, open their panel at the top of the tab (docs/devices.md), which a
+ * scrolled tab holds out of view. Once the panel a press asked for is drawn,
+ * this brings it into view and moves focus to its first control: the phone's
+ * step row, or Copy link or Copy command. The ring follows the press: the
+ * pressed button shows it only when a key pressed it, and it is read at the
+ * press because making a link disables that button, which drops its focus.
+ */
+export function usePanelReveal({
+  panel,
+  busy,
+  onMake,
+  onPhoneStep,
+}: Pick<DevicesTabViewProps, "panel" | "busy" | "onMake" | "onPhoneStep">) {
+  const tab = useRef<HTMLDivElement>(null);
+  const shown = panelShown(panel);
+  const [asked, setAsked] = useState<{ from: string | null; ring: boolean } | null>(null);
+  useEffect(() => {
+    if (!asked) return;
+    // Still making the one asked for: the panel shown is the one from before the press.
+    if (busy === "link" && shown === asked.from) return;
+    setAsked(null);
+    const drawn = shown
+      ? tab.current?.querySelector<HTMLElement>(":scope > .fm-devices-panel")
+      : null;
+    if (!drawn) return;
+    drawn.scrollIntoView({ block: "nearest" });
+    const first = drawn.querySelector<HTMLElement>(
+      '[data-phone-steps] [tabindex="0"], [data-device-copy-line] button',
+    );
+    if (!first) return;
+    if (asked.ring) focusWithRing(first, { preventScroll: true });
+    else {
+      const quiet: FocusOptions & { focusVisible: boolean } = {
+        preventScroll: true,
+        focusVisible: false,
+      };
+      first.focus(quiet);
+    }
+  }, [asked, shown, busy]);
+  const ask = () =>
+    setAsked({ from: shown, ring: document.activeElement?.matches(":focus-visible") === true });
+  return {
+    tab,
+    onMake: (what: DevicePanelMake) => {
+      ask();
+      onMake(what);
+    },
+    onPhoneStep: (step: PhoneStep) => {
+      ask();
+      onPhoneStep(step);
+    },
+  };
 }
 
 export function LinkPanelView({
@@ -345,8 +604,7 @@ function PhonePanel({
       <div role="tabpanel" id={id} aria-labelledby={`${id}-${step}`}>
         {panel.state === "app" ? (
           <>
-            <div className="fm-devices-panel-say">{m.settingsDevicesPanelPhoneAppScan()}</div>
-            <PhoneCode link={APP_STORE_PAGE} label={m.settingsDevicesPhoneAppCodeLabel()} />
+            <PhoneStores />
             <div className="fm-devices-panel-foot">
               <Button size="sm" disabled={busy === "link"} onClick={() => onPhoneStep("join")}>
                 {m.settingsDevicesPanelPhoneHaveApp()}
@@ -369,6 +627,49 @@ function PhonePanel({
         )}
       </div>
     </div>
+  );
+}
+
+/** The name under each store's code: a product name in every language. */
+// i18n-exempt: store product names, written the same in every language
+const STORE_NAMES = { "app-store": "App Store", "google-play": "Google Play" } as const;
+
+/**
+ * Get the app's codes, one per store that lists Infinitary (`phoneAppStores`):
+ * the App Store's alone says it in the step's sentence, and with Google Play
+ * beside it each code carries its store's name.
+ */
+export function PhoneStores({
+  stores = phoneAppStores(),
+}: {
+  stores?: ReturnType<typeof phoneAppStores>;
+}) {
+  if (stores.length === 1)
+    return (
+      <>
+        <div className="fm-devices-panel-say">{m.settingsDevicesPanelPhoneAppScan()}</div>
+        <PhoneCode link={stores[0]?.page ?? ""} label={m.settingsDevicesPhoneAppCodeLabel()} />
+      </>
+    );
+  return (
+    <>
+      <div className="fm-devices-panel-say">{m.settingsDevicesPanelPhoneAppScanStores()}</div>
+      <div className="fm-devices-stores">
+        {stores.map(({ store, page }) => (
+          <figure key={store} className="fm-devices-store" data-phone-store={store}>
+            <PhoneCode
+              link={page}
+              label={
+                store === "app-store"
+                  ? m.settingsDevicesPhoneAppCodeLabel()
+                  : m.settingsDevicesPhonePlayCodeLabel()
+              }
+            />
+            <figcaption>{STORE_NAMES[store]}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -483,7 +784,7 @@ function LinkBody({ invite, make, now, firewall, startCopied, onStop }: OpenLink
         </>
       )}
       {firewall && <FirewallLine firewall={firewall} />}
-      <div className="fm-devices-panel-line">
+      <div className="fm-devices-panel-line" data-device-copy-line="">
         <code className="fm-devices-link" data-device-link="">
           {text}
         </code>

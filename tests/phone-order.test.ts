@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   contractOf,
   GITHUB_PATIENCE,
+  PLAY_INTERNAL_JOB,
+  PLAY_MOVE_JOB,
   phoneChanges,
   phoneRuns,
+  playInternalBuilds,
+  playProductionBuild,
   readGitHub,
   storeRelease,
   testFlightBuilds,
@@ -276,5 +280,117 @@ describe("the release order between the phone and the desktop app", () => {
         live: null,
       });
     }
+  });
+
+  // Part android-release of the approved Android plan: a view-breaking desktop release waits for the Android build as
+  // well as the iPhone's (docs/alpha.md, "The phone goes first"), read from android-release.yml's runs.
+  describe("the Android app", () => {
+    const names = (inputs: Record<string, unknown>, mode: string) =>
+      runJobNames("android-release.yml", {
+        github: { event_name: "workflow_dispatch" },
+        inputs,
+        needs: {
+          resolve: { result: "success", outputs: { mode } },
+          lane: { result: "success" },
+          bundle: { result: "success" },
+          internal: { result: "success" },
+        },
+      });
+    const internalJob = names({ version: "0.1.0", move: "none" }, "upload").find((name) =>
+      name.endsWith(PLAY_INTERNAL_JOB),
+    ) as string;
+    const moveJob = names({ version: "0.1.0", move: "production", build: "3" }, "production").find(
+      (name) => name.endsWith(PLAY_MOVE_JOB),
+    ) as string;
+    // android-release.yml's runs as GitHub lists them, newest first, titled by its run-name.
+    const androidRuns = [
+      run(
+        42100000005,
+        5,
+        "c".repeat(40),
+        "Infinitary for Android 0.1.1 — move build 3 to production",
+      ),
+      run(42100000004, 4, "d".repeat(40), "Infinitary for Android 0.1.1 — internal track"),
+      run(42100000003, 3, "e".repeat(40), "Infinitary for Android 0.1.0 — internal track"),
+      run(42100000002, 2, "f".repeat(40), "Infinitary for Android 0.1.0 — build for a hand upload"),
+    ];
+    // An upload run shows the internal job and a move run the move job; a hand upload's run shows neither.
+    const jobs = (passedIds: number[]) => async (one: { id: number; display_title: string }) => {
+      const conclusion = passedIds.includes(one.id) ? "success" : "failure";
+      if (one.display_title.endsWith("internal track"))
+        return [{ name: internalJob, status: "completed", conclusion }];
+      if (one.display_title.includes("move build"))
+        return [{ name: moveJob, status: "completed", conclusion }];
+      return [];
+    };
+
+    it("names the jobs it reads as android-release.yml names them", () => {
+      expect(internalJob).toBe(
+        "Requested Play upload · Confirm the build on Play's internal track",
+      );
+      expect(moveJob).toBe("Requested Play move · Publish the listing and move the build");
+    });
+
+    it("counts a build on the internal track only once its upload run confirmed it there", async () => {
+      const builds = await playInternalBuilds(
+        androidRuns,
+        jobs([42100000005, 42100000003, 42100000002]),
+      );
+      expect(builds).toEqual([{ build: "3", source: "e".repeat(40) }]);
+      expect(await playInternalBuilds(androidRuns, jobs([]))).toEqual([]);
+    });
+
+    // Formal verification, a bounded check: every list of up to four runs, each an upload, a hand upload or a move
+    // whose job passed or failed, run on playInternalBuilds itself. The rule, from docs/alpha.md: the Android builds an
+    // alpha may count are exactly the upload runs whose internal track job passed, newest first.
+    it("counts exactly the upload runs whose internal track job passed, for every list of up to four runs", async () => {
+      const kinds = [
+        "internal track",
+        "build for a hand upload",
+        "move build 1 to closed",
+      ] as const;
+      let cases = 0;
+      for (let length = 0; length <= 4; length++) {
+        const total = (kinds.length * 2) ** length;
+        for (let index = 0; index < total; index++) {
+          const listed = Array.from({ length }, (_, at) => {
+            const pick = Math.floor(index / (kinds.length * 2) ** at) % (kinds.length * 2);
+            const number = length - at;
+            return {
+              ...run(
+                42200000000 + number,
+                number,
+                String(number).repeat(40),
+                `Infinitary for Android 0.1.0 — ${kinds[pick >> 1]}`,
+              ),
+              passed: (pick & 1) === 1,
+            };
+          });
+          const passedIds = listed.filter((each) => each.passed).map((each) => each.id);
+          const builds = await playInternalBuilds(listed, jobs(passedIds));
+          const expected = listed
+            .filter((each) => each.display_title.endsWith("internal track") && each.passed)
+            .map((each) => ({ build: String(each.run_number), source: each.head_sha }));
+          expect(
+            builds,
+            JSON.stringify(listed.map((each) => [each.display_title, each.passed])),
+          ).toEqual(expected);
+          cases++;
+        }
+      }
+      expect(cases).toBe(1 + 6 + 36 + 216 + 1296);
+    });
+
+    it("reads the build of the newest passed move to production, with its upload run's commit", async () => {
+      expect(await playProductionBuild(androidRuns, jobs([42100000005]))).toEqual({
+        build: "3",
+        source: "e".repeat(40),
+      });
+      expect(await playProductionBuild(androidRuns, jobs([42100000003]))).toBeNull();
+      expect(await playProductionBuild(androidRuns.slice(0, 1), jobs([42100000005]))).toEqual({
+        build: "3",
+        source: null,
+      });
+    });
   });
 });

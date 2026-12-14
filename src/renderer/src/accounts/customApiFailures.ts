@@ -1,13 +1,18 @@
 import {
+  CUSTOM_API_MAX_CERTIFICATES,
   CUSTOM_TOKEN_FAILURE,
   type CustomApiAnswer,
   type CustomApiFailureCategory,
+  type CustomCapabilityProfile,
+  type CustomCertificateRefusal,
+  type CustomCheckTimeout,
   type CustomNetworkMode,
   customNetworkLabel,
 } from "@shared/customApi";
 import { HERE } from "@shared/deviceNames";
-import { formatList } from "@shared/i18n/format";
+import { formatList, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { reasoningWord } from "@shared/reasoning";
 
 /** Where a failure is told: beside the field at fault, on a model's row, or above Save. */
 export type CustomApiFailurePlace =
@@ -29,6 +34,8 @@ export type PlacedFailure = {
   noList?: boolean;
   /** An organization's own certificate could fix it, so the form offers to add one. */
   askCertificate?: boolean;
+  /** On the row, at its Reasoning field: the server refused the settings its profile sends. */
+  reasoning?: true;
 };
 
 export type FailureContext = {
@@ -56,6 +63,29 @@ export type FailureContext = {
   reason?: string;
   /** The computer that reads the address, as the form names it. Absent, this Mac. */
   who?: string;
+  /** `certificate-policy`: why the chosen certificate file was refused whole. */
+  certificate?: CustomCertificateRefusal;
+  /** `server`: the check was answered without the profile's reasoning and cache fields. */
+  settingsRefused?: boolean;
+  /** The line's profile, by id; `profiles` gives the name the form shows for it. */
+  profile?: string;
+  profiles?: readonly CustomCapabilityProfile[];
+  /** `timeout`: the reasoning level whose own time ran out, and which of the checked levels it was. */
+  timedOutAt?: CustomCheckTimeout;
+};
+
+const CERTIFICATE_REFUSAL: Record<CustomCertificateRefusal, () => string> = {
+  unreadable: () => m.accountsCustomApiCertificateRefusedUnreadable(),
+  "private-key": () => m.accountsCustomApiCertificateRefusedPrivateKey(),
+  pkcs7: () => m.accountsCustomApiCertificateRefusedPkcs7(),
+  "server-only": () => m.accountsCustomApiCertificateRefusedServerOnly(),
+  expired: () => m.accountsCustomApiCertificateRefusedExpired(),
+  "too-many": () =>
+    m.accountsCustomApiCertificateRefusedTooMany({
+      count: formatNumber(CUSTOM_API_MAX_CERTIFICATES),
+    }),
+  duplicate: () => m.accountsCustomApiCertificateRefusedDuplicate(),
+  "too-large": () => m.accountsCustomApiCertificateTooLarge(),
 };
 
 /** The words that show a person's exception for an address, on its line and its connection. */
@@ -151,7 +181,17 @@ export function placeCustomApiFailure(
     case "timeout":
     case "stalled":
       return check
-        ? { at: "row", text: m.accountsCustomApiTestSlow({ model }) }
+        ? {
+            at: "row",
+            text: context.timedOutAt
+              ? m.accountsCustomApiTestSlowAtLevel({
+                  model,
+                  level: reasoningWord({ level: context.timedOutAt.level }),
+                  reached: formatNumber(context.timedOutAt.reached),
+                  levels: formatNumber(context.timedOutAt.levels),
+                })
+              : m.accountsCustomApiTestSlow({ model }),
+          }
         : { at: "address", text: m.accountsCustomApiHostSlow({ host }) };
     case "certificate":
       return context.network === "private"
@@ -210,7 +250,9 @@ export function placeCustomApiFailure(
     case "certificate-policy":
       return {
         at: "certificates",
-        text: m.accountsCustomApiCertificatePolicy(),
+        text: context.certificate
+          ? CERTIFICATE_REFUSAL[context.certificate]()
+          : m.accountsCustomApiCertificatePolicy(),
       };
     case "rate-limit":
       return {
@@ -218,6 +260,17 @@ export function placeCustomApiFailure(
         text: m.accountsCustomApiRateLimit(),
       };
     case "server":
+      if (check && context.settingsRefused && context.profile) {
+        const profile =
+          context.profiles?.find((entry) => entry.id === context.profile)?.label ?? context.profile;
+        return {
+          at: "row",
+          reasoning: true,
+          text: context.reason
+            ? m.accountsCustomApiProfileRefusedSaid({ profile, reason: context.reason })
+            : m.accountsCustomApiProfileRefused({ profile }),
+        };
+      }
       // A 4xx is the server's answer, not a passing trouble: no retry is offered.
       if (context.status !== undefined && context.status >= 400 && context.status < 500)
         return {

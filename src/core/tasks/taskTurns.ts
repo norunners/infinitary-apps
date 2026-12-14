@@ -15,7 +15,7 @@ import type { AppUpdateWait, TaskActivity, TaskRecord } from "../storage/taskRec
 import { conversationOf, type TaskSession } from "../storage/taskSessionStore";
 import { promptDigest } from "./crewTranscript";
 import { eventStartWait } from "./queueWait";
-import type { WholeAsks } from "./reportEntry";
+import { declaredWorkWait, type WholeAsks } from "./reportEntry";
 import type { RelayedWords } from "./taskOrigin";
 import type { TaskService } from "./taskService";
 import type { TaskWriter } from "./taskWriter";
@@ -184,6 +184,23 @@ export class TaskTurns {
     private readonly writer: TaskWriter,
     private readonly tasks: TaskService,
   ) {}
+
+  /** When the newest report was given and the work wait it declared, without its words. */
+  newestReportWait(id: string): { at: number; workWait?: WorkWait } | undefined {
+    const row = this.writer.events.newestReportWait(id);
+    if (!row) return undefined;
+    const workWait = row.workWait === null ? undefined : declaredWorkWait(JSON.parse(row.workWait));
+    return { at: row.at, ...(workWait ? { workWait } : {}) };
+  }
+
+  /**
+   * When the task's turn first ended at or after a moment, such as a
+   * follow-up it filed: its report, or the failure a provider-failed turn
+   * records instead.
+   */
+  firstTurnEndAtSince(id: string, since: number): number | undefined {
+    return this.writer.events.firstAtSince(id, ["report", "failed"], since);
+  }
 
   setActivity(id: string, activity: TaskActivity): void {
     const run = this.writer.write(() =>
@@ -752,6 +769,7 @@ export class TaskTurns {
           ? { pictures: input.pictures }
           : {}),
         ...(head !== undefined ? { filesAt: head.length } : {}),
+        ...(input.handoff ? { handoff: input.handoff } : {}),
         ...(typeof input.inboxId === "number" ? { prompts: [] } : {}),
         ...(input.actor === "captain" && input.files?.length
           ? {

@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { FreezeIncident, FreezeLine } from "./freezeRecorder";
 import { FreezeTally } from "./freezeTally";
@@ -41,7 +42,7 @@ function stall(index: number, frames: FreezeLine["frames"], wallMs: number): Fre
 }
 
 describe("the per-version freeze tally", () => {
-  it("summarizes all of a version's stalls over its runs once, when the next version first starts", () => {
+  it("summarizes all of a version's stalls over its runs once, when the next version first starts", async () => {
     const path = join(scratchDir("infinitary-freeze-tally-"), "freeze-tally.json");
     // Two runs of the old version, 600 stalls between them: more than the
     // 500-line record keeps.
@@ -54,7 +55,7 @@ describe("the per-version freeze tally", () => {
         const frames = index % 3 === 0 ? FEED : index % 3 === 1 ? TASK_NAME : OTHER;
         tally.add(stall(index, frames, frames === FEED ? 180 : frames === TASK_NAME ? 120 : 60));
       }
-      tally.flush();
+      tally.stop();
     }
 
     // The next version's first start: a force-quit stall the old version
@@ -69,7 +70,8 @@ describe("the per-version freeze tally", () => {
       build: build(OLD),
     };
     next.add(unfinished);
-    const summaries = next.takeEarlier();
+    const summaries = await next.takeEarlier();
+    next.stop();
     expect(summaries).toHaveLength(1);
     const [summary] = summaries;
     if (!summary) throw new Error("no summary");
@@ -97,30 +99,60 @@ describe("the per-version freeze tally", () => {
 
     const again = new FreezeTally(path, NEXT, build(NEXT));
     again.startRun();
-    expect(again.takeEarlier()).toEqual([]);
+    expect(await again.takeEarlier()).toEqual([]);
+    again.stop();
   });
 
-  it("keeps the current version's stalls across its own restarts", () => {
+  it("keeps the current version's stalls across its own restarts", async () => {
     const path = join(scratchDir("infinitary-freeze-tally-same-"), "freeze-tally.json");
     const first = new FreezeTally(path, OLD, build(OLD));
     first.startRun();
     first.add(stall(0, FEED, 180));
-    first.flush();
+    first.stop();
     const second = new FreezeTally(path, OLD, build(OLD));
     second.startRun();
-    expect(second.takeEarlier()).toEqual([]);
+    expect(await second.takeEarlier()).toEqual([]);
     second.add(stall(1, FEED, 200));
-    second.flush();
-    const [summary] = new FreezeTally(path, NEXT).takeEarlier();
+    second.stop();
+    const next = new FreezeTally(path, NEXT);
+    const [summary] = await next.takeEarlier();
+    next.stop();
     expect(summary).toMatchObject({ runs: 2, stalls: 2, stallMs: 380 });
     expect(summary?.locations).toHaveLength(1);
   });
 
-  it("answers nothing for a version that ran without a stall", () => {
+  it("answers nothing for a version that ran without a stall", async () => {
     const path = join(scratchDir("infinitary-freeze-tally-quiet-"), "freeze-tally.json");
     const quiet = new FreezeTally(path, OLD, build(OLD));
     quiet.startRun();
-    quiet.flush();
-    expect(new FreezeTally(path, NEXT).takeEarlier()).toEqual([]);
+    quiet.stop();
+    const next = new FreezeTally(path, NEXT);
+    expect(await next.takeEarlier()).toEqual([]);
+    next.stop();
+  });
+
+  // INF-10149, the captain's pick: written whole on the main thread every
+  // minute, alpha.131's 8 MB tally held it up to 120 ms on an efficiency core.
+  it("leaves the main thread out of writing the tally: its own thread writes each minute's whole file", () => {
+    const path = join(scratchDir("infinitary-freeze-tally-thread-"), "freeze-tally.json");
+    const serialized = vi.spyOn(JSON, "stringify");
+    try {
+      const tally = new FreezeTally(path, OLD, build(OLD));
+      tally.startRun();
+      tally.ran(60_000);
+      tally.add(stall(0, FEED, 180));
+      tally.flush();
+      tally.stop();
+      expect(
+        serialized.mock.calls.filter(
+          ([value]) => typeof value === "object" && value !== null && "versions" in value,
+        ),
+      ).toEqual([]);
+    } finally {
+      serialized.mockRestore();
+    }
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({
+      versions: [{ version: OLD, runs: 1, runningMs: 60_000, stalls: 1, stallMs: 180 }],
+    });
   });
 });

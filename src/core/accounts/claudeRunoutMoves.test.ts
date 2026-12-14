@@ -117,6 +117,7 @@ function world(accounts: Account[], tasks: Task[]) {
       }),
     tasks: { listActive: records },
     boundAccount: (record) => record.accountId ?? undefined,
+    waitsToRun: () => false,
     servedModel: () => OPUS,
     // The move as `TaskMoves.switchAccount` makes it: a task mid-turn is refused.
     switchAccount: async (taskId, to): Promise<{ ok: boolean; said: Said }> => {

@@ -11,7 +11,7 @@ source:
   "#integrations-you-connect":
     "dd7b886dec3befd4"
   "#your-companys-usage-reporting":
-    "7e3bbdd67c387beb"
+    "66757e1c14178b2d"
   "#your-own-usage-reporting":
     "713d7c8295a794cf"
   "#update-checks":
@@ -19,7 +19,7 @@ source:
   "#dictation":
     "50cb335e9e7c664b"
   "#diagnostics-the-one-switch-that-sends-to-us":
-    "dc4c93e934515f49"
+    "c520daaae0b35be9"
   "#feedback-you-send":
     "76ea584a5bb6d80a"
   "#secrets":
@@ -72,9 +72,9 @@ Wenn deine Claude-Code-Einstellungsdatei oder deine Shell Nutzungsberichte für 
 Claudes Arbeit geht als die Einträge, die Claude Code selbst dorthin schicken würde.
 Die Arbeit jedes anderen Modells geht unter denselben Namen, mit Modell, Anbieter, Tokens, geschätzten Kosten, ob dein erster Offizier oder ein Crewmitglied sie getan hat, der Art der Arbeit und der E-Mail-Adresse deiner Claude-Code-Anmeldung, nie mit deinen Worten, Aufgabentiteln oder Projektnamen.
 Einstellungen → **Nutzung** nennt, wohin sie geht.
-Weist diese Stelle Claudes Arbeit immer wieder ab oder ist sie nicht erreichbar, sagt diese Zeile das stattdessen.
+Weist diese Stelle die Nutzung deiner Crew immer wieder ab oder ist sie nicht erreichbar, sagt diese Zeile das stattdessen.
 Eine Einrichtung, die der Administrator deiner Firma für den ganzen Computer verwaltet, erreicht Claude Code direkt, wie bisher, und Infinitary schickt die Arbeit jedes anderen Modells ebenfalls dorthin, auf dieselbe Weise.
-Beide Arten von Einrichtung bekommen nur Claudes Arbeit, wenn sie ihre Nutzung über gRPC schicken, und Einstellungen → **Nutzung** sagt das dann.
+Das gilt, wie auch immer die Einrichtung ihre Nutzung schickt: über HTTP, als JSON oder Protobuf, oder über gRPC.
 
 ## Deine eigenen Nutzungsberichte {#your-own-usage-reporting}
 
@@ -116,7 +116,7 @@ Die Diagnose sendet anonyme Nutzungsereignisse:
 - dass die App geöffnet wurde,
 - dass dein erster Offizier einen Zug beendet hat oder daran gescheitert ist, mit nur der Art des Fehlers,
 - wie weit die Ersteinrichtung gekommen ist,
-- und von einem iPhone oder iPad, das du hinzugefügt hast, dass die App geöffnet wurde, dass sie eingerichtet wurde, dass eine Nachricht gesendet und eine Karte beantwortet wurde.
+- und von einem iPhone, iPad oder Android-Telefon, das du hinzugefügt hast, dass die App geöffnet wurde, dass sie eingerichtet wurde, dass eine Nachricht gesendet und eine Karte beantwortet wurde.
 
 Jedes Ereignis trägt die App-Version und eine zufällige Installations-ID.
 Die ID ist mit nichts über dich oder deinen Computer verbunden und wird ersetzt, sobald die Diagnose aus- und wieder eingeschaltet wird.

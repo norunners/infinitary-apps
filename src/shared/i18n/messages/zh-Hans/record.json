@@ -38,6 +38,7 @@
   "recordFactComputerChoice": "电脑的选择",
   "recordFactCrewmate": "船员",
   "recordFactDelivery": "交付方式",
+  "recordFactGoesInto": "目标分支",
   "recordFactMerging": "合并",
   "recordFactOperation": "操作",
   "recordFactPersonal": "全局说明和技能",
@@ -52,6 +53,19 @@
   "recordGoCaptain": "你按下开始，准许它开始",
   "recordGoFirstmate": "你的大副准许它开始",
   "recordGoQueued": "你把它放入队列，等待结束后即准许开始",
+  "recordHandoffCard": {
+    "plural": "count",
+    "other": "第 {round} 轮审查（{head}）发现 {count} 个要问你的问题，应用已把它们发给审查者，由它在卡片上询问。"
+  },
+  "recordHandoffDecided": "审查结束后，应用已把审查者卡片上的选择发给船员。",
+  "recordHandoffDecision": "应用已把审查者卡片上的选择发给船员。",
+  "recordHandoffFix": {
+    "plural": "count",
+    "other": "第 {round} 轮审查（{head}）发现 {count} 处需要修正，应用已把它们发给船员。"
+  },
+  "recordHandoffProof": "第 {round} 轮审查（{head}）通过了代码，应用已请船员做实测验证。",
+  "recordHandoffReread": "应用已把 {change} 的版本 {head} 退回给审查者，进行第 {round} 轮审查。",
+  "recordHandoffShip": "第 {round} 轮审查（{head}）已通过，应用已告诉船员交付这项更改。",
   "recordHelperAskFirstMate": "如需为这个任务更改这些设置，请告诉你的大副。",
   "recordHelperClosed": "这个任务已关闭。它的策略作为历史保留。",
   "recordHelperLocalCare": "本地合并使用默认把关；拉取请求仍要求谨慎把关。",
@@ -70,6 +84,7 @@
   "recordMoreBranch": "分支",
   "recordMoreComputerChoice": "电脑的选择",
   "recordMoreDelivery": "交付方式",
+  "recordMoreGoesInto": "目标分支",
   "recordMoreKnowledge": {
     "plural": "count",
     "other": "知识 {count}"

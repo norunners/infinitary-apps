@@ -8,7 +8,10 @@ import {
   googleWorld,
   probeArrived,
 } from "../../../../../tests/helpers/googleWorld";
-import { allowIntegrationReads } from "../../../../../tests/helpers/integrationApprovals";
+import {
+  allowIntegrationReads,
+  askChanges,
+} from "../../../../../tests/helpers/integrationApprovals";
 import { GOOGLE_SCOPES } from "./client";
 
 /**
@@ -79,6 +82,7 @@ async function signedIn(grant: readonly string[] = GOOGLE_SCOPES): Promise<Googl
   await world.integrations.signIn("google", NOTICE_ACCEPTED);
   await probeArrived(world);
   allowIntegrationReads(world.integrations);
+  askChanges(world.integrations);
   return world;
 }
 

@@ -36,6 +36,7 @@ import {
 import type { DecisionAnswer, DecisionQuestion, DecisionState } from "../src/shared/decisions.ts";
 import { settingFrom } from "../src/shared/envSettings.ts";
 import { detectPackaged } from "./export-corpus.ts";
+import { ownClaudeClientScratch } from "./claudeClientScratch.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 
 const USAGE = `Usage: score-task-tags [options]
@@ -547,6 +548,7 @@ async function main(): Promise<number> {
         authPath: join(home, "auth.json"),
         modelsPath: join(home, "models.json"),
       });
+      ownClaudeClientScratch();
       // The account id only attributes cost and rate-limit readings, which
       // this run keeps nowhere; the client answers on its own default sign-in.
       const adapted = new AdaptedDecisionModel({

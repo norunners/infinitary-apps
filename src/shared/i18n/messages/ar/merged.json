@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "دُمج {change} على {place}. سمح {place} لتسجيل دخولك بتخطي المراجعة المطلوبة من {who}",
   "mergedChangeSkippedReviewUnnamed": "دُمج {change} على {place}. سمح {place} لتسجيل دخولك بتخطي المراجعة التي يتطلبها",
   "mergedChangeWhereItLives": "دُمج {change} حيث يُستضاف المشروع",
+  "mergedFiledNoShownStep": "بطاقة الدمج التي نقرتها ذكرت خطوات لما بعد الدمج، ولم يسجّل الدمج أيًا منها: {steps}. أُبلغ نائب القبطان.",
   "mergedInCommit": "دُمج في الإيداع {commit}",
   "mergedInPull": "دُمج في طلب السحب {change}",
   "mergedOn": "دُمج على {place}",

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { hostEnv } from "../src/core/hostEnv";
 import { findFolderHolders } from "../src/core/placed/folderHolders";
 import { CHROMIUM_TEMP } from "./helpers/browserChromiumTemp";
+import { withoutLoadLine } from "./helpers/noLoadLine";
 import { scratchDir } from "./helpers/scratchDirs";
 
 /**
@@ -37,7 +38,16 @@ function runFixture(
           "--config",
           fixtureConfig,
         ],
-    { cwd: repoRoot, env: childEnv, encoding: "utf8", timeout: 90_000 },
+    {
+      cwd: repoRoot,
+      // The journey gate checks an inherited hold against the line from its
+      // own process group, and the hold a local vitest run passes on belongs
+      // to that run's gate group, so the line refuses it; with no line the
+      // fixture run starts at once, as in CI (docs/testing.md).
+      env: runner === "vitest" ? childEnv : withoutLoadLine(childEnv),
+      encoding: "utf8",
+      timeout: 90_000,
+    },
   );
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 }
@@ -335,4 +345,16 @@ describe("shared-code process-state guard", () => {
     },
     120_000,
   );
+
+  // A crew computer's shell already holds the value the Claude SDK writes on import
+  // (INF-9787, fix 8): the guard still refuses the write there, as it does on CI.
+  it("refuses the Claude SDK's directory write when the shell already holds it", () => {
+    const run = runFixture(
+      scratchDir("infinitary-shared-code-"),
+      { INFINITARY_FIXTURE_STATE_LEAK: "sdk-cwd", NoDefaultCurrentDirectoryInExePath: "1" },
+      sharedConfig,
+    );
+    expect(run.status).toBe(1);
+    expect(run.output).toContain("NoDefaultCurrentDirectoryInExePath");
+  }, 120_000);
 });

@@ -51,6 +51,7 @@
   "cardAskedChoseOn": "Elegiste en «{card}»",
   "cardAskedFrom": "De {key}",
   "cardAskedPicture": "Una imagen",
+  "cardAskedRepliedOn": "Respondiste en «{card}»",
   "cardAskedShowAll": "Mostrar todo",
   "cardAskedShowLess": "Mostrar menos",
   "cardAskedThrough": {
@@ -61,6 +62,7 @@
   },
   "cardAskedYouAsked": "Preguntaste",
   "cardAskedYouChose": "Elegiste",
+  "cardAskedYouReplied": "Respondiste",
   "cardAskedYouSaid": "Dijiste",
   "cardAsksMoreHow": "Aparecen en una tarjeta propia en cuanto respondas esta. Ninguna se descarta antes de que la veas.",
   "cardAsksMoreWaiting": {
@@ -113,6 +115,7 @@
   "cardBrowserReturnWordsTooLong": "Las palabras del campo son demasiado largas para enviarse al devolver el control. Acórtalas primero.",
   "cardBrowserStop": "Detener el navegador",
   "cardBrowserSurface": "Navegador de la tarea",
+  "cardBrowserToldApp": "{site} intentó abrir otra app, algo que este navegador nunca hace. Inicia sesión de otra forma, como con un código.",
   "cardBrowserUnansweredAsked": "Nada responde en {site}, así que se pidió al tripulante que lo vuelva a iniciar. La página aparecerá aquí en cuanto responda.",
   "cardBrowserUnansweredStarting": "Nada responde en {site}, así que Infinitary lo está volviendo a iniciar. La página aparecerá aquí en cuanto responda.",
   "cardBrowserUnansweredWorking": "Nada responde en {site} y el tripulante está trabajando ahora. La página aparecerá aquí en cuanto responda.",
@@ -136,6 +139,8 @@
     "many": "{items} van con tu elección",
     "other": "{items} van con tu elección"
   },
+  "cardCheckChangedBody": "El tripulante cambió lo que hace, usa o cuesta esta comprobación, así que quité los botones de esta pregunta. Volverá a preguntar por la comprobación tal como es ahora.",
+  "cardCheckChangedTitle": "Esta comprobación cambió antes de que respondieras",
   "cardChosenAutomaticallyByProject": "La opción Tarjetas de decisión de este proyecto eligió «{label}».",
   "cardChosenAutomaticallyByTask": "La opción Tarjetas de decisión de esta tarea eligió «{label}».",
   "cardChosenAutomaticallyReply": "Responde aquí para cambiar el rumbo; mientras tanto, el trabajo sigue con esta elección.",
@@ -157,12 +162,24 @@
   "cardClaudeOwnFolderTitle": "Inicia sesión en {account} una vez más",
   "cardClaudeOwnFolderTitleThere": "Vuelve a iniciar sesión en {account} {where}",
   "cardClaudeOwnFolderWho": "Inicia sesión como {account} en {organization}, para que la cuenta conserve el mismo inicio de sesión.",
-  "cardClaudeSwitchBody": "{from} agotó su asignación, así que este trabajo espera a que se restablezca:",
+  "cardClaudeSwitchBody": "{from} agotó su asignación. Este trabajo se ejecuta en ella.",
+  "cardClaudeSwitchIdle": {
+    "plural": "count",
+    "one": "{count} tarea inactiva, que también se mueve con el clic:",
+    "many": "{count} tareas inactivas, que también se mueven con el clic:",
+    "other": "{count} tareas inactivas, que también se mueven con el clic:"
+  },
   "cardClaudeSwitchKeepWaiting": "Seguir esperando",
   "cardClaudeSwitchMove": "Mover a {to}",
   "cardClaudeSwitchNothingWaits": "Ya no hay nada esperando por ella",
   "cardClaudeSwitchOutdated": "Esta oferta de traslado está desactualizada, así que no se movió nada. Una tarjeta nueva vuelve a ofrecer el traslado.",
   "cardClaudeSwitchRoom": "{to} tiene asignación ahora. Cada conversación continúa allí.",
+  "cardClaudeSwitchStopped": {
+    "plural": "count",
+    "one": "{count} tarea detenida hasta el restablecimiento:",
+    "many": "{count} tareas detenidas hasta el restablecimiento:",
+    "other": "{count} tareas detenidas hasta el restablecimiento:"
+  },
   "cardClaudeSwitchThere": "Este trabajo se ejecuta {where} y {to} también tiene la sesión iniciada allí, así que el trabajo se queda en ese ordenador.",
   "cardClaudeSwitchTitle": "¿Mover el trabajo de Claude en espera a {to}?",
   "cardConsentChanges": "Cambia",
@@ -241,6 +258,7 @@
   "cardFileSave": "Guardar",
   "cardFileSaved": "guardado en Descargas como {savedAs}",
   "cardFileSaving": "Guardando",
+  "cardFileView": "Ver",
   "cardFilesAll": {
     "plural": "count",
     "one": "{count} archivo",
@@ -259,6 +277,14 @@
   "cardFilesSavedAll": "guardado en Descargas en la carpeta {folder}",
   "cardFilesShowAll": "Mostrar todo",
   "cardFilesShowFewer": "Mostrar menos",
+  "cardHeadMoreProjects": "+{count}",
+  "cardHeadMoreProjectsLabel": {
+    "plural": "count",
+    "one": "{count} proyecto más",
+    "many": "{count} proyectos más",
+    "other": "{count} proyectos más"
+  },
+  "cardHeadProject": "Proyecto {key}",
   "cardHeadingAfter": "Después",
   "cardHeadingBefore": "Antes",
   "cardHeadingWhatChanged": "Qué cambió",
@@ -495,6 +521,7 @@
   "cardSpentStartAgain": "Parte del trabajo detenido no aparece aquí: inícialo de nuevo después de elegir y se ejecutará con ese modelo.",
   "cardSpentStartBody": "{provider} agotó su asignación para tareas de nivel {level} en {where}, así que estas tareas no pudieron empezar:",
   "cardSpentStartBodyNone": "{provider} agotó su asignación para tareas de nivel {level} en {where}, así que el trabajo no pudo empezar allí.",
+  "cardSpentStartBudget": "El presupuesto de gasto en {provider} se agotó: {spent}.",
   "cardSpentStartHere": "esta computadora",
   "cardSpentStartLeave": "Dejarlas así",
   "cardSpentStartMeta": "Trabajo de la tripulación",
@@ -512,6 +539,7 @@
   "cardSpentStartTitleNext": "¿Ejecutar el siguiente trabajo en {where} con otro modelo?",
   "cardSpentStartTitleNoRoom": "{provider} en {where} ya no tiene asignación para este trabajo",
   "cardSpentTryOnce": "Si tu primer oficial llega a {provider} con otro inicio de sesión, como un token que pasa tu propia configuración, volver a intentarlo envía tus mensajes una vez; si la asignación sigue agotada, vuelve a pausarse.",
+  "cardStallCrashHeld": "La app se cerró de forma inesperada dos veces durante su turno, así que no hay Empujar: tu primer oficial decide si la guía, la reinicia o la mueve.",
   "cardStandingStripLead": "{button} también pide a tu primer oficial que guarde esto como una directriz permanente para este proyecto",
   "cardStandingStripNote": "Las escrituras posteriores que cubra se envían sin preguntarte. Pide a tu primer oficial que lo retire.",
   "cardStandingYes": "Sí, y que sea permanente",

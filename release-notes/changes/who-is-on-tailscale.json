@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "who-is-on-tailscale",
+      "kind": "feature",
+      "title": "Your devices shows which devices are on Tailscale",
+      "body": "In Settings → Devices, each line on the map now says how that device is connected, and reads No Tailscale in orange when either end is off Tailscale. The bar counts how many of your devices are on Tailscale, and a computer that is off says on its row which computer it cannot reach from another network. A computer that uses the separate Tailscale app counts as on.",
+      "area": "devices",
+      "picture": {
+        "dark": "who-is-on-tailscale-dark.webp",
+        "light": "who-is-on-tailscale-light.webp",
+        "alt": "The Your devices map in Settings → Devices: words on each line between the computers, No Tailscale in orange on the line to a computer that is off, and the count of devices on Tailscale in the bar"
+      },
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

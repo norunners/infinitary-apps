@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "russian-batch-catch-up",
+      "reason": "Completes the Russian added in the same release with Russian words and help passages for the features merged beside it; the Russian note and each feature's own note already cover what a person sees."
+    }
+  ]
+}

@@ -20,7 +20,6 @@
     "many": "{count} موضوعة جانبًا",
     "other": "{count} موضوعة جانبًا"
   },
-  "uiCardListBack": "العودة إلى القائمة",
   "uiCardListCount": {
     "plural": "count",
     "zero": "{count} بطاقة",
@@ -54,7 +53,16 @@
   "uiCardStackPrevious": "البطاقة السابقة",
   "uiCardStackShowNew": "عرض البطاقة الجديدة التالية",
   "uiCardTaskRecord": "سجل المهمة",
+  "uiCardViews": "طرق العرض",
   "uiConsentNotNow": "ليس الآن",
+  "uiFileViewerNextPage": "الصفحة التالية",
+  "uiFileViewerNotViewable": "هذا الملف ليس ملف PDF أو تسجيلًا أو صورة أو صوتًا يستطيع العارض عرضه. احفظه لتفتحه.",
+  "uiFileViewerPage": "الصفحة {page} من {pages}",
+  "uiFileViewerPreviousPage": "الصفحة السابقة",
+  "uiFileViewerTooLarge": "ملف PDF هذا أكبر من أن يعرضه العارض. احفظه لتفتحه.",
+  "uiFileViewerUnreadable": "تعذّر عرض هذا الملف. احفظه لتفتحه.",
+  "uiFileViewerZoomIn": "تكبير",
+  "uiFileViewerZoomOut": "تصغير",
   "uiLogReaderClose": "إغلاق سجل التشغيل",
   "uiLogReaderDone": "تم",
   "uiLogReaderFrom": "سجل التشغيل من {title}",
@@ -107,6 +115,7 @@
   "uiTaskFactsAllDone": "اكتمل كل شيء",
   "uiTaskFactsBetweenItems": "بين البنود",
   "uiTaskFactsBrowser": "المتصفح",
+  "uiTaskFactsBudget": "الميزانية: {spent}",
   "uiTaskFactsChecks": "الفحوصات",
   "uiTaskFactsDifficulty": "الصعوبة",
   "uiTaskFactsFoldedDone": {
@@ -141,6 +150,7 @@
     "many": "· تم تخطي {count}",
     "other": "· تم تخطي {count}"
   },
+  "uiTaskFactsPriority": "الأولوية",
   "uiTaskFactsProgress": "التقدّم",
   "uiTaskFactsProject": "المشروع",
   "uiTaskFactsReadDaysBefore": "قُرئ قبل {days} ي",
@@ -153,6 +163,9 @@
   "uiTaskFactsShowEarlier": "عرض الأقدم · {count}",
   "uiTaskFactsSkipped": "متخطّى",
   "uiTaskFactsTask": "المهمة",
+  "uiTaskPriorityHigh": "عالية",
+  "uiTaskPriorityLow": "منخفضة",
+  "uiTaskPriorityUrgent": "عاجلة",
   "uiTaskResourceRun": "التشغيل",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -163,7 +176,10 @@
     "many": "الأول في الدور · المتاح: {processors} معالج و{memory} غيغابايت",
     "other": "الأول في الدور · المتاح: {processors} معالج و{memory} غيغابايت"
   },
+  "uiTaskResourceRunHigh": "أولوية عالية",
+  "uiTaskResourceRunLow": "أولوية منخفضة",
   "uiTaskResourceRunUnavailable": "حالة التشغيل غير متاحة على {computer}",
+  "uiTaskResourceRunUrgent": "عاجلة",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "zero": "ينتظر منذ {minutes} دقيقة",

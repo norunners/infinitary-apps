@@ -185,5 +185,7 @@ function row(id: number, wake: TypedWake): InboxRow {
     cuts: 0,
     refusals: 0,
     stuckAt: null,
+    crashes: 0,
+    stuckCrashes: null,
   };
 }

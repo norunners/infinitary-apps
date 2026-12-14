@@ -3,6 +3,7 @@ import { inLanguage } from "../../src/shared/i18n/current";
 import { ownLanguageName } from "../../src/shared/i18n/languages";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { choosableLanguages } from "../../src/shared/i18n/start";
+import "../helpers/everyLanguage";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
 import { settingRow, settingsSection } from "./settings";

@@ -16,7 +16,6 @@
     "one": "{count} beiseitegelegt",
     "other": "{count} beiseitegelegt"
   },
-  "uiCardListBack": "Zurück zur Liste",
   "uiCardListCount": {
     "plural": "count",
     "one": "{count} Karte",
@@ -42,7 +41,16 @@
   "uiCardStackPrevious": "Vorherige Karte",
   "uiCardStackShowNew": "Nächste neue Karte anzeigen",
   "uiCardTaskRecord": "Aufgabenprotokoll",
+  "uiCardViews": "Ansichten",
   "uiConsentNotNow": "Nicht jetzt",
+  "uiFileViewerNextPage": "Nächste Seite",
+  "uiFileViewerNotViewable": "Diese Datei ist kein PDF, keine Aufnahme, kein Bild und kein Ton, den der Betrachter zeigen kann. Sichere sie, um sie zu öffnen.",
+  "uiFileViewerPage": "Seite {page} von {pages}",
+  "uiFileViewerPreviousPage": "Vorherige Seite",
+  "uiFileViewerTooLarge": "Dieses PDF ist zu groß für den Betrachter. Sichere es, um es zu öffnen.",
+  "uiFileViewerUnreadable": "Diese Datei konnte nicht gezeigt werden. Sichere sie, um sie zu öffnen.",
+  "uiFileViewerZoomIn": "Vergrößern",
+  "uiFileViewerZoomOut": "Verkleinern",
   "uiLogReaderClose": "Log schließen",
   "uiLogReaderDone": "Fertig",
   "uiLogReaderFrom": "Log aus {title}",
@@ -95,6 +103,7 @@
   "uiTaskFactsAllDone": "Alles erledigt",
   "uiTaskFactsBetweenItems": "Zwischen zwei Schritten",
   "uiTaskFactsBrowser": "Browser",
+  "uiTaskFactsBudget": "Budget: {spent}",
   "uiTaskFactsChecks": "Überprüfungen",
   "uiTaskFactsDifficulty": "Schwierigkeit",
   "uiTaskFactsFoldedDone": {
@@ -117,6 +126,7 @@
     "one": "· {count} übersprungen",
     "other": "· {count} übersprungen"
   },
+  "uiTaskFactsPriority": "Priorität",
   "uiTaskFactsProgress": "Fortschritt",
   "uiTaskFactsProject": "Projekt",
   "uiTaskFactsReadDaysBefore": "{days} Tg. vorher gelesen",
@@ -129,13 +139,19 @@
   "uiTaskFactsShowEarlier": "Früheres anzeigen · {count}",
   "uiTaskFactsSkipped": "übersprungen",
   "uiTaskFactsTask": "Aufgabe",
+  "uiTaskPriorityHigh": "Hoch",
+  "uiTaskPriorityLow": "Niedrig",
+  "uiTaskPriorityUrgent": "Dringend",
   "uiTaskResourceRun": "Lauf",
   "uiTaskResourceRunFree": {
     "plural": "processors",
     "one": "als Nächster an der Reihe · {processors} Prozessor und {memory} GB frei",
     "other": "als Nächster an der Reihe · {processors} Prozessoren und {memory} GB frei"
   },
+  "uiTaskResourceRunHigh": "hohe Priorität",
+  "uiTaskResourceRunLow": "niedrige Priorität",
   "uiTaskResourceRunUnavailable": "Laufstatus auf {computer} nicht verfügbar",
+  "uiTaskResourceRunUrgent": "dringend",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "one": "wartet seit {minutes} Minute",

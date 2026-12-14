@@ -1,7 +1,6 @@
 import { exec } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { Agent as HttpAgent, request as httpRequest } from "node:http";
-import { connect } from "node:http2";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { resolve as resolvePath } from "node:path";
 import { createSecureContext, type SecureContext } from "node:tls";
@@ -11,6 +10,7 @@ import { loginPathCapture } from "../hostEnv";
 import { collectorFailureOf, computerRoots } from "../trustedRoots";
 import { type ResolveClaudeSettings, resolveSettings } from "./claudeAccess";
 import { type ClaudeReportForward, hasClaudeReporting } from "./claudeCostReports";
+import { type GrpcCollector, grpcCollector } from "./otlpGrpc";
 
 /**
  * A company's Claude Code reporting setup kept where Claude Code's guide puts
@@ -364,11 +364,6 @@ export type ForwardAnswer = {
   failure?: UsageReportingRefusalReason;
 };
 
-const GRPC_SERVICE: Record<ReportingSignal, string> = {
-  logs: "/opentelemetry.proto.collector.logs.v1.LogsService/Export",
-  metrics: "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export",
-};
-
 /** gRPC codes OTLP names retryable: the client then sends the batch again. */
 const GRPC_RETRYABLE = new Set([1, 4, 8, 10, 11, 14, 15]);
 
@@ -447,14 +442,32 @@ export function collectorAgent(
     : new HttpAgent({ keepAlive: true, timeout: IDLE_MS });
 }
 
-/** One destination's connections: kept open between batches over HTTP, made per batch over gRPC. */
-type Leg = { agent?: HttpAgent; secureContext?: SecureContext };
+/**
+ * The gRPC channel to one collector origin, kept between batches: over
+ * https, secured with `secureContextFor`'s certificate files and trusted
+ * list, as `collectorAgent` secures HTTP. Claude's forward and the usage
+ * report both send gRPC this way.
+ */
+export function collectorChannel(
+  origin: string,
+  files: CertificateFiles | undefined,
+  cwd: string,
+  note: (line: string) => void,
+): GrpcCollector {
+  return grpcCollector(
+    origin,
+    new URL(origin).protocol === "https:" ? secureContextFor(files, cwd, note) : undefined,
+    note,
+  );
+}
+
+/** One destination's connections, kept open between batches. */
+type Leg = { agent?: HttpAgent; channel?: GrpcCollector };
 
 function legFor(to: CompanyDestination, cwd: string, note: (line: string) => void): Leg {
-  if (to.protocol !== "grpc") return { agent: collectorAgent(to.endpoint, to.tls, cwd, note) };
-  return new URL(to.endpoint).protocol === "https:"
-    ? { secureContext: secureContextFor(to.tls, cwd, note) }
-    : {};
+  return to.protocol === "grpc"
+    ? { channel: collectorChannel(to.endpoint, to.tls, cwd, note) }
+    : { agent: collectorAgent(to.endpoint, to.tls, cwd, note) };
 }
 
 /**
@@ -471,7 +484,7 @@ function postCompany(
   contentType: string,
   headers: Record<string, string>,
 ): Promise<ForwardAnswer> {
-  if (to.protocol === "grpc") return postGrpc(to, leg, signal, body, headers);
+  if (leg.channel) return forwardGrpc(leg.channel, signal, body, headers, to.timeoutMs);
   return postOtlpHttp(to.endpoint, leg.agent, body, contentType, headers, to.timeoutMs);
 }
 
@@ -532,70 +545,26 @@ export function postOtlpHttp(
   });
 }
 
-function postGrpc(
-  to: CompanyDestination,
-  leg: Leg,
+/**
+ * One batch over gRPC, answered as the client's exporter reads an OTLP/HTTP
+ * answer: taken, a retryable status or no answer as 503, so the client sends
+ * it again, and any other status as 400.
+ */
+async function forwardGrpc(
+  channel: GrpcCollector,
   signal: ReportingSignal,
   body: Buffer,
   headers: Record<string, string>,
+  timeoutMs: number,
 ): Promise<ForwardAnswer> {
-  return new Promise((resolve) => {
-    let settled = false;
-    let status: number | undefined;
-    const finish = (code: number | undefined, error?: unknown) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      session.close();
-      resolve(
-        code === 0
-          ? { status: 200, contentType: "application/x-protobuf", body: Buffer.alloc(0) }
-          : {
-              status: code === undefined || GRPC_RETRYABLE.has(code) ? 503 : 400,
-              body: Buffer.alloc(0),
-              // A gRPC status is the collector's own answer; none means it was never reached.
-              failure: code === undefined ? collectorFailureOf(error) : "refused",
-            },
-      );
-    };
-    const session = connect(
-      to.endpoint,
-      leg.secureContext ? { secureContext: leg.secureContext } : {},
-    );
-    const timer = setTimeout(() => {
-      session.destroy();
-      finish(undefined);
-    }, to.timeoutMs);
-    session.on("error", (error) => finish(undefined, error));
-    const lower = Object.fromEntries(
-      Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]),
-    );
-    let request: ReturnType<typeof session.request>;
-    try {
-      request = session.request({
-        ...lower,
-        ":method": "POST",
-        ":path": GRPC_SERVICE[signal],
-        "content-type": "application/grpc",
-        te: "trailers",
-      });
-    } catch (caught) {
-      finish(undefined, caught);
-      return;
-    }
-    const read = (fields: Record<string, unknown>) => {
-      const value = fields["grpc-status"];
-      if (value !== undefined) status = Number(value);
-    };
-    request.on("response", (fields) => read(fields));
-    request.on("trailers", (fields) => read(fields));
-    request.on("error", (error) => finish(undefined, error));
-    request.on("data", () => {});
-    request.on("end", () => finish(status ?? 2));
-    const frame = Buffer.alloc(5);
-    frame.writeUInt32BE(body.length, 1);
-    request.end(Buffer.concat([frame, body]));
-  });
+  const answer = await channel.send(signal, body, headers, timeoutMs);
+  if (answer.code === 0)
+    return { status: 200, contentType: "application/x-protobuf", body: Buffer.alloc(0) };
+  return {
+    status: !answer.answered || GRPC_RETRYABLE.has(answer.code) ? 503 : 400,
+    body: Buffer.alloc(0),
+    ...(answer.failure ? { failure: answer.failure } : {}),
+  };
 }
 
 /**
@@ -615,23 +584,27 @@ const refusals = new Map<
   { since: number; latest: number; reason: UsageReportingRefusalReason }
 >();
 
-function recordAnswer(
-  to: CompanyDestination,
-  answer: ForwardAnswer,
+/**
+ * One answer from a company collector, the forward's or the usage report's:
+ * a batch taken ends the collector's run of failures, and a failure starts
+ * or extends it. Keyed by the setup's own address for the signal, which the
+ * report sends to as well.
+ */
+export function recordCompanyAnswer(
+  endpoint: string,
+  failure: UsageReportingRefusalReason | undefined,
   now: number,
   note: (line: string) => void,
 ): void {
-  if (!answer.failure) {
-    refusals.delete(to.endpoint);
+  if (!failure) {
+    refusals.delete(endpoint);
     return;
   }
-  const run = refusals.get(to.endpoint);
+  const run = refusals.get(endpoint);
   // i18n-exempt: a log line, never shown to a person
   if (!run)
-    note(
-      `the company collector at ${new URL(to.endpoint).host} did not take a batch (${answer.failure})`,
-    );
-  refusals.set(to.endpoint, { since: run?.since ?? now, latest: now, reason: answer.failure });
+    note(`the company collector at ${new URL(endpoint).host} did not take a batch (${failure})`);
+  refusals.set(endpoint, { since: run?.since ?? now, latest: now, reason: failure });
 }
 
 /**
@@ -685,7 +658,7 @@ export function companyForward(
         legs.set(signal, leg);
       }
       const answer = await postCompany(to, leg, signal, body, contentType, headers);
-      recordAnswer(to, answer, now(), note);
+      recordCompanyAnswer(to.endpoint, answer.failure, now(), note);
       return answer;
     },
   };

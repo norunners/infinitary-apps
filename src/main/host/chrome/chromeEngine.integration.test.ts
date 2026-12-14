@@ -88,12 +88,49 @@ document.getElementById('facts').textContent = JSON.stringify({
   "/asks": `<!doctype html><title>Asks</title><button id="notify" onclick="Notification.requestPermission().then((a) => { document.getElementById('said').textContent = 'answer ' + a + ', now ' + Notification.permission })">Notify</button><p id="said"></p>`,
   "/cookie": `<!doctype html><title>Cookie</title><script>document.cookie = "club=member; path=/"</script>`,
   "/stored": `<!doctype html><title>Stored</title><script>localStorage.setItem("session", "sam")</script>`,
+  "/long": `<!doctype html><title>Long</title><style>body{margin:0} .band{height:1000px;border-bottom:4px solid #000}</style><div class="band" style="background:#e5484d">top</div>${Array.from({ length: 11 }, (_, at) => `<div class="band">band ${at}</div>`).join("")}<div role="button" aria-label="Green" style="width:300px;height:120px;background:#30a46c"></div>`,
+  "/ticking": `<!doctype html><title>Ticking</title><p id="tick"></p><script>let n = 0; (function tick() { document.getElementById("tick").textContent = String(n++); requestAnimationFrame(tick); })();</script>`,
   "/show": `<!doctype html><title>Show</title><p id="v"></p><script>document.getElementById("v").textContent = "stored " + localStorage.getItem("session")</script>`,
+};
+
+/**
+ * An address only another app opens: Dictionary claims it on a Mac, so
+ * Chrome there asks whether to open Dictionary, in a question that stops
+ * the page taking input until someone answers it in Chrome's own window
+ * (outside request #743). Nobody answers it here, so no app opens.
+ */
+const APP = "dict://word";
+/** An address of a scheme no app on any computer claims. */
+const UNCLAIMED = "infinitary-unclaimed-probe://word";
+/** A button whose presses the page counts, which only reach it while the page takes input. */
+const PROBE = `<button id="probe" onclick="window.pressed=(window.pressed||0)+1;document.getElementById('presses').textContent='presses '+window.pressed">Probe</button><p id="presses">presses 0</p>`;
+/** A page with every way it can move itself, or a frame of its own, to another app (INF-10590's lab). */
+const APP_PAGES: Record<string, string> = {
+  "/app": `<!doctype html><title>App</title>
+<a href="${APP}">Link</a>
+<button onclick="location.href='${APP}'">Assign</button>
+<a href="/app-redirect">Redirect</a>
+<button onclick="const f=document.createElement('iframe');f.src='${APP}';document.body.append(f)">Frame</button>
+<button onclick="window.open('${APP}')">Window</button>
+<a href="${APP}" target="_blank">Blank</a>
+<form action="${APP}" method="get"><button>Form</button></form>
+${PROBE}`,
+  "/app-meta": `<!doctype html><title>Meta</title><meta http-equiv="refresh" content="0;url=${APP}">${PROBE}`,
+  "/app-timed": `<!doctype html><title>Timed</title><script>setTimeout(() => { location.href = '${APP}' }, 300)</script>${PROBE}`,
+  "/app-frame": `<!doctype html><title>Markup frame</title><iframe src="${APP}"></iframe>${PROBE}`,
+  "/app-redirect-frame": `<!doctype html><title>Redirect frame</title><iframe src="/app-redirect"></iframe>${PROBE}`,
+  "/unclaimed-frame": `<!doctype html><title>Unclaimed frame</title><iframe src="${UNCLAIMED}"></iframe>${PROBE}`,
+  "/app-form": `<!doctype html><title>App form</title><form method="post" action="/app-sent"><button>Send</button></form>`,
 };
 
 function serve(request: IncomingMessage, response: ServerResponse): void {
   const path = (request.url ?? "/").replace(/^https?:\/\/[^/]+/, "");
   seen.push({ path });
+  if (path === "/app-redirect") {
+    response.writeHead(302, { location: APP });
+    response.end();
+    return;
+  }
   if (path === "/sign-in-box") {
     response.writeHead(401, { "www-authenticate": 'Basic realm="club"' });
     response.end("no");
@@ -105,6 +142,12 @@ function serve(request: IncomingMessage, response: ServerResponse): void {
       "content-disposition": 'attachment; filename="receipt.txt"',
     });
     response.end("a receipt");
+    return;
+  }
+  // A form's answer whose own markup holds a frame to another app.
+  if (path === "/app-sent") {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(`<!doctype html><title>App sent</title><iframe src="${APP}"></iframe>`);
     return;
   }
   if (path === "/sent") {
@@ -138,7 +181,7 @@ new WebSocket("ws://127.0.0.1:${other.port}/elsewhere");
 new WebSocket("ws://localhost:${other.port}/elsewhere");
 </script>`;
   }
-  const page = nested[path] ?? PAGES[path];
+  const page = nested[path] ?? PAGES[path] ?? APP_PAGES[path];
   response.writeHead(page === undefined ? 404 : 200, { "content-type": "text/html" });
   response.end(page ?? "not here");
 }
@@ -197,9 +240,14 @@ afterEach(async () => {
   for (const guard of guards.splice(0)) guard.close();
 });
 
-function engine(dir = scratchDir("chrome-engine-"), kept?: { kept: true }): ChromeEngine {
+function engine(
+  dir = scratchDir("chrome-engine-"),
+  kept?: { kept: true },
+  claims?: (url: string) => boolean,
+): ChromeEngine {
   const made = createChromeEngine({
     ...kept,
+    ...(claims ? { claims } : {}),
     executable: () => chrome,
     platform: process.platform,
     profileDir: join(dir, "profile"),
@@ -280,7 +328,11 @@ async function opening(
       password: guard.password,
     },
     allow: ({ url }) => {
-      if (new URL(url).pathname.startsWith("/refused")) {
+      // As the core does, an address the browser cannot load itself is refused.
+      if (
+        !/^(https?|wss?|data|blob|about):/.test(url) ||
+        new URL(url).pathname.startsWith("/refused")
+      ) {
         recorded.blocked.push(url);
         return false;
       }
@@ -314,6 +366,21 @@ async function until<T>(read: () => T | undefined | Promise<T | undefined>): Pro
 async function textOf(page: HostBrowserPage, words: string): Promise<string | undefined> {
   const nodes = await page.nodes();
   return nodes.find((node) => node.name.includes(words))?.name;
+}
+
+/** A JPEG's own width and height, from its start-of-frame segment. */
+function jpegSize(data: Buffer): { width: number; height: number } | undefined {
+  for (let at = 2; at + 9 < data.length; ) {
+    if (data[at] !== 0xff) return undefined;
+    const marker = data[at + 1] ?? 0;
+    const length = data.readUInt16BE(at + 2);
+    // SOF0 to SOF15, less DHT (C4), JPG (C8) and DAC (CC), which share the range.
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { height: data.readUInt16BE(at + 5), width: data.readUInt16BE(at + 7) };
+    }
+    at += 2 + length;
+  }
+  return undefined;
 }
 
 async function targetNamed(page: HostBrowserPage, name: string, role?: string): Promise<number> {
@@ -354,6 +421,70 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     page.close();
     await running.stop();
     expect(existsSync(join(dir, "downloads"))).toBe(false);
+  });
+
+  // INF-9921's approved plan, approach stop-flashes: on Linux a picture
+  // never brings Chrome's minimized window onto the screen, which it did
+  // for every picture before; Mac and Windows never did.
+  it("takes every picture of a long page without bringing its window onto the screen", async () => {
+    const { open } = await opening();
+    const running = engine();
+    const page = await running.open(open);
+    await page.load(local("/long"));
+    const reading = running.pages()[0];
+    if (!reading) throw new Error("no page");
+    await reading.evaluate("window.scrollTo(0, 3000)");
+    let pictured = false;
+    let shown = 0;
+    const watching = (async () => {
+      while (!pictured) {
+        if (await reading.shown()) shown += 1;
+      }
+    })();
+    const view = await page.capture({ fullPage: false });
+    const whole = await page.capture({ fullPage: true });
+    // After the whole page, the page is back at its own size and scroll.
+    const after = await reading.evaluate("JSON.stringify([innerWidth, innerHeight, scrollY])");
+    const green = await page.capture({ fullPage: false, target: await targetNamed(page, "Green") });
+    pictured = true;
+    await watching;
+    expect(shown).toBe(0);
+    expect(view).toMatchObject({ width: 1280, height: 800 });
+    // The page is taller than the whole-page cap of 8,000 rows.
+    expect(whole).toMatchObject({ width: 1280, height: 8000 });
+    expect(JSON.parse(String(after))).toEqual([1280, 800, 3000]);
+    // Its first row is the page's red top, as Chrome itself reads the picture.
+    const top = await reading.evaluate(
+      `new Promise((done) => { const image = new Image(); image.onload = () => { const canvas = document.createElement("canvas"); canvas.width = image.width; canvas.height = image.height; const context = canvas.getContext("2d"); context.drawImage(image, 0, 0); done(Array.from(context.getImageData(640, 0, 1, 1).data).join(",")); }; image.src = "data:image/png;base64,${Buffer.from(whole?.png ?? []).toString("base64")}"; })`,
+    );
+    expect(top).toBe("229,72,77,255");
+    expect(green).toMatchObject({ width: 300, height: 120 });
+    page.close();
+  });
+
+  // #390: a watched page made larger, as a maximized view makes it, kept
+  // its pictures at the size the stream was first asked at, because Chrome
+  // refuses a second stream while one runs; the view drew it small and a
+  // press on it landed short of its place.
+  it("streams a watched page's pictures at its new size once it is made larger", async () => {
+    const { open } = await opening();
+    const page = await engine().open(open);
+    await page.load(local("/ticking"));
+    const frames: { label: string; drawn: string }[] = [];
+    const stop = page.watch((frame) => {
+      const drawn = jpegSize(Buffer.from(frame.data, "base64"));
+      frames.push({
+        label: `${frame.width}x${frame.height}`,
+        drawn: drawn ? `${drawn.width}x${drawn.height}` : "",
+      });
+    });
+    await until(() => frames.some((frame) => frame.drawn === "1280x800") || undefined);
+    await page.resize({ width: 1866, height: 681 });
+    await until(() => frames.some((frame) => frame.drawn === "1866x681") || undefined);
+    const last = frames.at(-1);
+    stop();
+    expect(last).toEqual({ label: "1866x681", drawn: "1866x681" });
+    page.close();
   });
 
   it("types and clicks with real input, and asks the core about every request", async () => {
@@ -619,6 +750,126 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     two.close();
   });
 });
+
+/**
+ * Every way INF-10590's lab found a page can move to another app, each in a
+ * Chrome of its own: the press that makes the move (none for a page that
+ * moves as it loads), the page it starts on, and what tells the core.
+ */
+const APP_MOVES: {
+  name: string;
+  start: string;
+  press?: [string, string];
+  told: "asked" | "popup";
+}[] = [
+  { name: "a link", start: "/app", press: ["Link", "link"], told: "asked" },
+  { name: "a script's move", start: "/app", press: ["Assign", "button"], told: "asked" },
+  { name: "a form sent there", start: "/app", press: ["Form", "button"], told: "asked" },
+  { name: "a refresh tag", start: "/app-meta", told: "asked" },
+  { name: "a timed move after loading", start: "/app-timed", told: "asked" },
+  { name: "a frame a script adds", start: "/app", press: ["Frame", "button"], told: "asked" },
+  {
+    name: "the server's redirect of the page",
+    start: "/app",
+    press: ["Redirect", "link"],
+    told: "asked",
+  },
+  { name: "the server's redirect of a frame", start: "/app-redirect-frame", told: "asked" },
+  { name: "a frame written in the page", start: "/app-frame", told: "asked" },
+  { name: "a new window", start: "/app", press: ["Window", "button"], told: "popup" },
+  { name: "a link to a new tab", start: "/app", press: ["Blank", "link"], told: "popup" },
+];
+
+/** The page's count of presses on Probe, once a real click on it reached the page. */
+async function probed(page: HostBrowserPage): Promise<string | undefined> {
+  await press(page, "Probe");
+  return until(() => textOf(page, "presses 1"));
+}
+
+describe.skipIf(!chrome)(
+  'a page\'s move to another app in Google Chrome (docs/task-browser.md, "Where a page may go")',
+  () => {
+    for (const move of APP_MOVES) {
+      it(`refuses ${move.name}, tells the core, and the page keeps taking input`, {
+        timeout: 30_000,
+      }, async () => {
+        const { open, recorded } = await opening();
+        const page = await engine(undefined, undefined, (url) => url.startsWith("dict:")).open(
+          open,
+        );
+        await page.load(local(move.start));
+        if (move.press) await press(page, ...move.press);
+        if (move.told === "popup") await until(() => recorded.popups.includes(APP) || undefined);
+        else
+          await until(() => recorded.blocked.some((url) => url.startsWith("dict:")) || undefined);
+        // A move Chrome itself started is closed by a blank page and back.
+        if (move.start === "/app-frame") {
+          await until(() => recorded.navigated.includes("about:blank") || undefined);
+          await until(() => page.url() === local("/app-frame") || undefined);
+          await page.settle();
+        }
+        expect(page.url()).toBe(local(move.start));
+        expect(await probed(page)).toBe("presses 1");
+        page.close();
+      });
+    }
+
+    it("goes to a blank page and back once until new input reaches the page, never in a loop", {
+      timeout: 30_000,
+    }, async () => {
+      const { open, recorded } = await opening();
+      const page = await engine(undefined, undefined, (url) => url.startsWith("dict:")).open(open);
+      await page.load(local("/app-frame"));
+      await until(() => recorded.navigated.includes("about:blank") || undefined);
+      // Back on the page, its frame asks again, which Chrome refuses by itself.
+      await until(
+        () => recorded.blocked.filter((url) => url.startsWith("dict:")).length >= 2 || undefined,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      expect(recorded.navigated.filter((url) => url === "about:blank")).toHaveLength(1);
+      expect(page.url()).toBe(local("/app-frame"));
+      page.close();
+    });
+
+    it("never goes to a blank page from a form's answer, which going back would send again", {
+      timeout: 30_000,
+    }, async () => {
+      const { open, recorded } = await opening();
+      const page = await engine(undefined, undefined, (url) => url.startsWith("dict:")).open(open);
+      await page.load(local("/app-form"));
+      const before = seen.filter((request) => request.path === "/app-sent").length;
+      await press(page, "Send");
+      await until(() => page.url().endsWith("/app-sent") || undefined);
+      await until(() => recorded.blocked.some((url) => url.startsWith("dict:")) || undefined);
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      expect(recorded.navigated).not.toContain("about:blank");
+      expect(seen.filter((request) => request.path === "/app-sent").length).toBe(before + 1);
+      page.close();
+    });
+
+    it("keeps taking input when no app on the computer claims the address, going to a blank page and back only on Linux", {
+      timeout: 30_000,
+    }, async () => {
+      const { open, recorded } = await opening();
+      const page = await engine(undefined, undefined, () => false).open(open);
+      await page.load(local("/unclaimed-frame"));
+      await until(() => recorded.blocked.includes(UNCLAIMED) || undefined);
+      // Chrome on macOS and Windows asks nothing about it; Chrome on Linux
+      // asks all the same, and the blank page and back closes its question.
+      if (process.platform === "linux") {
+        await until(() => recorded.navigated.includes("about:blank") || undefined);
+        await until(() => page.url() === local("/unclaimed-frame") || undefined);
+        await page.settle();
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+        expect(recorded.navigated).not.toContain("about:blank");
+      }
+      expect(page.url()).toBe(local("/unclaimed-frame"));
+      expect(await probed(page)).toBe("presses 1");
+      page.close();
+    });
+  },
+);
 
 describe("a computer whose Chrome cannot open the browser", () => {
   it("says Chrome is not installed when the computer has none", async () => {

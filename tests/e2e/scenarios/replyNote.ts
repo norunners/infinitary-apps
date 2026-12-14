@@ -1,3 +1,4 @@
+import { emoteMark } from "../../../src/core/orchestrator/emoteMarks";
 import { REPLY_NOTE_WORDS } from "../../helpers/replyReading";
 import type { Scenario } from "../mockProvider";
 
@@ -17,7 +18,5 @@ export const replyNote: Scenario =
   ({ isFirstmate, wantsStream, latestUserTail, hasToolResults }) => {
     if (!isFirstmate || !wantsStream || !latestUserTail.includes(REPLY_NOTE_MARKER))
       return undefined;
-    return hasToolResults
-      ? { text: REPLY_NOTE_WORDS }
-      : { calls: [{ name: "emote", args: { emote: "salute" } }] };
+    return hasToolResults ? undefined : { text: `${REPLY_NOTE_WORDS}\n${emoteMark("salute")}` };
   };

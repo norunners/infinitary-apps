@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "已在 {place} 上合并 {change}。{place} 允许你的登录账号跳过向 {who} 请求的审查",
   "mergedChangeSkippedReviewUnnamed": "已在 {place} 上合并 {change}。{place} 允许你的登录账号跳过它要求的审查",
   "mergedChangeWhereItLives": "已在项目托管处合并 {change}",
+  "mergedFiledNoShownStep": "你点击的合并卡片列出了合并后的步骤，但合并没有登记其中任何一项：{steps}。已告知你的大副。",
   "mergedInCommit": "已通过提交 {commit} 合并",
   "mergedInPull": "已通过拉取请求 {change} 合并",
   "mergedOn": "已在 {place} 上合并",

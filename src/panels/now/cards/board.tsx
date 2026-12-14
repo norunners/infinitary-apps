@@ -1129,6 +1129,19 @@ export default function TaskBoardCard({
               {task.queueWait.line}
             </span>
           )}
+        {!row && task.crewFiling?.verdict && (
+          // The first mate's verdict on a crew filing left for Start: a kanban
+          // tile only, so list rows stay one line. Cut to one line here, it reads
+          // whole in the tile's summary and its record, and rides the tile's
+          // description for assistive technology.
+          <span
+            id={`verdict-${task.id}`}
+            className="fm-board-tile-verdict"
+            data-board-filing-verdict=""
+          >
+            {m.nowPanelBoardTileVerdict({ verdict: task.crewFiling.verdict })}
+          </span>
+        )}
         {!wait && reading.since !== undefined && (
           // When the one wait was recorded, never when work stopped (INF-38).
           <span className="fm-board-tile-since" data-board-wait-since="">
@@ -1174,7 +1187,14 @@ export default function TaskBoardCard({
           data-board-movable={movable ? "" : undefined}
           tabIndex={stop === task.id ? 0 : -1}
           aria-label={`${task.key} · ${task.title} · ${project} · ${showsKanbanWait(task, row) ? reading.word : label}`}
-          aria-describedby={showsKanbanWait(task, row) ? `wait-${task.id}` : undefined}
+          aria-describedby={
+            [
+              showsKanbanWait(task, row) ? `wait-${task.id}` : "",
+              !row && task.crewFiling?.verdict ? `verdict-${task.id}` : "",
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
           aria-keyshortcuts={items.length > 0 ? "Space" : undefined}
           onClick={() => {
             if (drag.swallowsClick() || asking) return;
@@ -1669,7 +1689,12 @@ function KanbanWait({ task, word }: { task: PanelTaskRow; word: string }) {
   const stops = waitStopsOf(task);
   const chain = stops ? waitChainWords(stops.line, now) : undefined;
   return (
-    <span className="fm-board-wait" data-board-wait="" id={`wait-${task.id}`}>
+    <span
+      className="fm-board-wait"
+      data-board-wait=""
+      data-board-filing-wait={task.crewFiling ? "" : undefined}
+      id={`wait-${task.id}`}
+    >
       <span className="fm-board-wait-head">
         <span className="fm-board-tile-word-status">
           {word}

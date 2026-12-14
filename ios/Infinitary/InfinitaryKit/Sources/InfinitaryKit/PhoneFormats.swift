@@ -49,13 +49,13 @@ public enum PhoneFormats {
     }
 
     /// Items joined as one list (`formatList`, src/shared/i18n/format.ts): `a, b and c` in English, as the Mac has
-    /// always written them, and the phone language's own form otherwise.
-    public static func list(_ items: [String], locale: Locale = locale) -> String {
+    /// always written them, and the phone language's own form otherwise; `or` joins choices: `a, b or c`.
+    public static func list(_ items: [String], or: Bool = false, locale: Locale = locale) -> String {
         guard PhoneWords.language != "en" else {
             guard let last = items.last, items.count > 1 else { return items.joined() }
-            return "\(items.dropLast().joined(separator: ", ")) and \(last)"
+            return "\(items.dropLast().joined(separator: ", ")) \(or ? "or" : "and") \(last)" // i18n-exempt: English's own list form, as formatList writes it
         }
-        return items.formatted(.list(type: .and, width: .standard).locale(locale))
+        return items.formatted(.list(type: or ? .or : .and, width: .standard).locale(locale))
     }
 
     public static func time(_ date: Date, locale: Locale = locale) -> String {

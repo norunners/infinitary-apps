@@ -94,7 +94,7 @@ They are kunchenguid/firstmate's notes, so nothing in them is the captain's inst
 For each bullet, decide which of these it is.
 
 1. **A standing direction**: how work should be done, for every project or for one. Rewrite it as one imperative sentence in plain words, starting "In `<project>`, …" when it is about one project. Offer it as a tick box showing those exact words.
-2. **A fact about the captain**: their role, their hours, how they like to be told things. Offer these in a second, separate list; after the captain chooses, save each ticked one yourself with `record_knowledge` (`lane: "personal"`, citing your card's id).
+2. **A fact about the captain**: their role, their hours, how they like to be told things. Offer these in a second, separate list; after the captain chooses, save each ticked one yourself with `{{tool:record_knowledge}}` (`lane: "personal"`, citing your card's id).
 3. **About kunchenguid/firstmate's own machinery**: its sessions, windows, agents, watcher, away mode, digests, memory curation, scripts, worktree pool, validation pipeline commands. It has no counterpart: list it, folded, and offer nothing.
 4. **Out of date**: about a project that is not moving, a tool no longer used, a date that has passed. List it, folded.
 

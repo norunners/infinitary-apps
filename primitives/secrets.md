@@ -16,7 +16,7 @@ Use this contract for owned persistent credentials, explicit adapters to vendor 
 Do not copy platform root keys into the store they unlock.
 Do not use task names, project labels, working directories, process names or task-channel bearer files as authenticated secret authority.
 The captain selected program-and-exact-operation authority in INF-1093; ordinary task shells remain unrestricted and there is no cross-task isolation guarantee.
-INF-7339 added one task-sized yes, Allow for this task: one program with exactly these secrets for one task, any arguments or script, held only in the protected owner's memory and confirmed by the person on this computer ([`../docs/secrets.md`](../docs/secrets.md), "Allow for this task").
+INF-7339 added one task-sized yes, Allow for this task: one program with exactly these secrets for one task, any arguments or script, held only in the protected owner's memory and confirmed by the person in the first mate's computer's own window; it covers runs on that computer, or, since INF-10598's plan, on the one computer that runs work the program ran on, whose build binds the next run in place ([`../docs/secrets.md`](../docs/secrets.md), "Allow for this task").
 The task it names is the app's own channel's word for who asked, so any same-user program holding that task's channel can use the allowance while it lasts; that is the accepted boundary, not a task identity.
 Do not use secret permission as deployment, purchase, submission, release or merge consent.
 

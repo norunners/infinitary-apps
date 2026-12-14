@@ -150,7 +150,7 @@ export type RemoteLoginCopy = z.infer<typeof remoteLoginCopySchema>;
  * - `host-unknown`: this Mac has not checked that address, and the check could not be asked.
  * - `host-changed`: it answered unlike the Mac this Mac reached before.
  * - `other-system`: it runs a system or chip Firstmate does not run on: anything but a
- *   Mac, or a Linux computer with an x64 chip.
+ *   Mac, or a Linux computer with an x64 or ARM64 chip.
  * - `needs-tools`: a Linux computer lacks what Firstmate's work needs there (`missing`):
  *   git, Xvfb to draw on, FUSE 2 to open the AppImage, or a library the AppImage needs
  *   to start, each named as the package that computer installs.
@@ -941,7 +941,7 @@ export const remoteLoginWords = {
       case "other-system":
         return [
           `Infinitary cannot run on ${address}'s system.`,
-          "It runs work on Macs, and on Linux computers with an x64 chip. Nothing changed there.",
+          "It runs work on Macs, and on Linux computers with an x64 or ARM64 chip. Nothing changed there.",
         ];
       case "needs-tools": {
         const names = linuxNeedNames(at.missing ?? [], at.installs);

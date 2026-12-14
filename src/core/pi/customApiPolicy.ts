@@ -1,5 +1,9 @@
 import { BlockList, isIP } from "node:net";
-import { CUSTOM_API_MAX_HEADERS, type CustomApiFailureCategory } from "@shared/customApi";
+import {
+  CUSTOM_API_MAX_HEADERS,
+  type CustomApiFailureCategory,
+  type CustomCheckTimeout,
+} from "@shared/customApi";
 import { neverReachable } from "../browser/addresses";
 
 export type CustomNetworkMode = "public" | "private" | "local";
@@ -53,6 +57,14 @@ export class CustomApiError extends Error {
     readonly reason?: string,
     /** How long a rate-limit refusal's Retry-After asks to wait, when it says. */
     readonly retryAfterMs?: number,
+    /**
+     * A check's first request was refused with a 4xx, and the same request
+     * without the line's reasoning and cache fields was answered: the server
+     * refuses the settings its profile sends, not the model.
+     */
+    readonly settingsRefused?: true,
+    /** A check's level ran out of its own time: which level, and which of the levels checked. */
+    readonly timedOutAt?: CustomCheckTimeout,
   ) {
     super(messages[category]);
     this.name = "CustomApiError";

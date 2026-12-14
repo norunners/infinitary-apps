@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-confirm-each-group-now",
+      "reason": "CI only: a merge batch confirms each failed Linux test group as soon as that group ends, instead of after every Linux group ends; nothing in the app changes."
+    }
+  ]
+}

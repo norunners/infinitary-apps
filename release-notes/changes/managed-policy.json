@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "managed-policy",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Settings shows the policy your organization sets on a computer it manages",
+      "body": "Infinitary now reads an administrator's policy from a Mac configuration profile, a Windows policy, or a policy file in the computer's shared app data folder, and follows each change without a restart. On a computer with such a policy, Settings, General shows what it sets for task browsers and connections from other devices under Set by your organization, with where each setting comes from, and nothing there can be changed. A policy Infinitary cannot read is named there and counts as turning both off.",
+      "picture": {
+        "dark": "managed-policy-dark.webp",
+        "light": "managed-policy-light.webp",
+        "alt": "Settings, General, with Set by your organization above Sharing: Task browsers and Connections from other devices both read Off, from the configuration profile"
+      },
+      "noDocsSite": "No docs site page covers an administrator's policy yet; the administrator guide, with a sample configuration profile, Windows templates and a policy file, is a page of its own.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

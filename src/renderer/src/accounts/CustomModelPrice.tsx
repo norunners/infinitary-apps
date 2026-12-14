@@ -1,6 +1,6 @@
 import type { CustomModelCost } from "@shared/customApi";
 import * as m from "@shared/i18n/messages.generated";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input } from "../design";
 import { FormInput } from "./FormInput";
 
@@ -56,17 +56,31 @@ export function CustomModelPrice({
   prices,
   invalid,
   onChange,
+  opening = false,
 }: {
   idPrefix: string;
   name: string;
   prices: PriceText | undefined;
   invalid: boolean;
   onChange: (change: { name?: string; prices?: PriceText }) => void;
+  /** Opened for its prices (a row's Add prices): brought into view with its first price focused. */
+  opening?: boolean;
 }) {
-  // Opened when it already says something; after that, only the person folds it.
+  // Opened when it already says something, or when asked for; after that, only the person folds it.
   const [open] = useState(
-    () => Boolean(name.trim()) || PRICE_KEYS.some((key) => prices?.[key]?.trim()),
+    () => opening || Boolean(name.trim()) || PRICE_KEYS.some((key) => prices?.[key]?.trim()),
   );
+  const firstPrice = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!opening) return;
+    // After the dialog's own effect has focused its first control and kept
+    // the opener to give focus back to on close.
+    const frame = requestAnimationFrame(() => {
+      firstPrice.current?.scrollIntoView({ block: "center" });
+      firstPrice.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [opening]);
   return (
     <details className="fm-custom-price" open={open} data-custom-price>
       <summary>{m.accountsCustomApiPriceTitle()}</summary>
@@ -87,6 +101,7 @@ export function CustomModelPrice({
             <label key={key} className="fm-custom-field" htmlFor={`${idPrefix}-${key}`}>
               <span>{LABEL[key]()}</span>
               <FormInput
+                {...(key === "input" ? { ref: firstPrice } : {})}
                 id={`${idPrefix}-${key}`}
                 mono
                 inputMode="decimal"

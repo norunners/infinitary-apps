@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { DeviceView } from "@shared/devices";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
+import "../helpers/everyLanguage";
 import { openDevices, selectDevice } from "./deviceFixtures";
 import { launchApp } from "./launch";
 import { resizeWindow, within } from "./layout";

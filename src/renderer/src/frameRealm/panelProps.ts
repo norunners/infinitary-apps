@@ -29,6 +29,7 @@ import {
 } from "@shared/personal/manifest";
 import type { FrameBridgeApi } from "@shared/plugins/bridge";
 import {
+  PANEL_FILES_SHOW_ACTION,
   PANEL_INTEGRATIONS_ACTION,
   PANEL_SERVER_ACTION,
   type PanelFrameConfig,
@@ -63,6 +64,10 @@ import { KEY_COMMAND_ATTRIBUTE } from "../app/keyClick";
  *   `view`, whether the panel is collapsed and the keys its commands have
  *   now ride view state (`frameView`, `frameRail`, `frameKeys`), so the
  *   runtime hands them in on every render.
+ * - `files.show` asks the host's `files.show` action for a panel with
+ *   background work of its own, which opens the app's viewer only while
+ *   the frame holds the window's focus and answers whether it did; the
+ *   frame itself never loads the file. Any other panel's `show` rejects.
  * - `integrations` asks the host's `integrations` action, which the core
  *   answers over what the panel's own manifest names (docs/integrations.md,
  *   "Panels"); `on` reads the store key the app writes each event's arrivals
@@ -86,6 +91,14 @@ export function framePanelProps(
           throw new Error(`"${config.id}" has no server.ts`);
         },
     reads: frameReads(config, bridge, warn),
+    files: {
+      show: config.server
+        ? async (id: string) =>
+            (await bridge.action(PANEL_FILES_SHOW_ACTION, { id: String(id) })) === true
+        : async () => {
+            throw new Error(`"${config.id}" has no server.ts, so it keeps no file to show`);
+          },
+    },
     cards: frameCards(bridge),
     asks: frameAsks(bridge),
     point: framePoint(config, bridge, warn),

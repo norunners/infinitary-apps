@@ -33,9 +33,9 @@ import {
 } from "./machine";
 import { isMeteor } from "./meteors";
 import { useAnimationLoop } from "./motion";
-import { skipHiddenPaint } from "./paintHidden";
 import { onPixelRatioChange } from "./pixelRatio";
 import { prefersReducedMotion } from "./reducedMotion";
+import { onCharacterRequest } from "./requests";
 import { stageClock, stageNow } from "./stageClock";
 import { isWarp } from "./warp";
 
@@ -129,6 +129,8 @@ export function Firstmate({
   const lastSubmit = useRef(submitSignal);
   const ariaState = useRef<FirstmateState>("idle");
   const drawnRef = useRef<DrawnFrame | null>(null);
+  /** The timer that steps a stopped loop when the machine's state next changes on its own. */
+  const nextChangeRef = useRef(0);
   /** Whether the canvas holds a picture: a new or resized backing holds none. */
   const pictureRef = useRef(false);
   // The base and the color theme over it (docs/themes.md): either one repaints.
@@ -193,110 +195,145 @@ export function Firstmate({
     };
   }, []);
 
-  useAnimationLoop((real) => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const now = stageClock.advance(real);
-    if (!machineRef.current) {
-      machineRef.current = new FirstmateMachine(now);
-      // A small hello when the app opens.
-      machineRef.current.requestEmote("greet", now);
-    }
-    const machine = machineRef.current;
-    if (fitBacking(canvas, size)) pictureRef.current = false;
-    if (!simRef.current || simRef.current.size !== size) {
-      simRef.current = createSim(size, canvas, readKick(), foldStartsRef.current);
-    }
-    if (submitRef.current !== lastSubmit.current) {
-      lastSubmit.current = submitRef.current;
-      machine.noteSubmit(now);
-    }
-    // Inputs first, then the requests: an emote asked for in the frame a
-    // turn starts is judged against that turn, so a reply is held for the
-    // turn's end instead of starting and being cut by the turn's own start.
-    machine.setInputs(
-      {
-        listening: listeningRef.current,
-        busy: busyRef.current,
-        crystalActive: crystalActiveRef.current,
-        folding: foldingRef.current,
-        hidden: hiddenRef.current,
-      },
-      now,
-    );
-    simRef.current.cinch.update(now, foldingRef.current, foldStartsRef.current);
-    for (let e = takeCharacterEmote(); e; e = takeCharacterEmote()) {
-      machine.requestEmote(e, now);
-    }
-    // A still frame plays nothing, so a stage-cleared fidget is let go.
-    if (takeStageClearedFidget() && !prefersReducedMotion()) machine.stageCleared(now);
-    if (takeCharacterNotice()) simRef.current.noticeAt = now;
-    const sendoff = takeCharacterSendoff();
-    if (sendoff) {
-      simRef.current.sendoffAt = now;
-      simRef.current.sendoffDir = { dx: sendoff.dx, dy: sendoff.dy };
-      simRef.current.sendoffStrength = sendoff.strength;
-    }
-    if (takeCharacterReceive()) simRef.current.receiveAt = now;
-    for (let fl = takeFirstmateFlicker(); fl !== undefined; fl = takeFirstmateFlicker()) {
-      const sim = simRef.current;
-      sim.flickerBoost = flickerMerge(sim.flickerAt, sim.flickerBoost, fl, now);
-      sim.flickerAt = now;
-    }
-    const snap = machine.update(now);
-    // The black hole sends the crew racing (./crew/rush.ts) on this fidget's
-    // own clock; ended or cut short, they settle back. A still frame plays
-    // nothing.
-    if (snap.state === "fidget" && snap.variant === "blackhole" && !prefersReducedMotion()) {
-      crewRush.playing(now - snap.phase, FIDGET_DURATION_MS.blackhole, now);
-    } else crewRush.stopped(now);
-    // A warp takes the crew along (./crew/warp.ts) on the same clock.
-    if (snap.state === "fidget" && isWarp(snap.variant) && !prefersReducedMotion()) {
-      const sim = simRef.current;
-      crewWarp.playing(snap.variant, now - snap.phase, size * 0.27, sim.heat);
-    } else crewWarp.stopped(now);
-    // The supernova's blast reaches through the crew (./crew/supernova.ts).
-    if (snap.state === "fidget" && snap.variant === "supernova" && !prefersReducedMotion()) {
-      crewSupernova.playing(now - snap.phase, size * 0.27, simRef.current.heat);
-    } else crewSupernova.stopped(now);
-    // A meteor fidget's sky reaches the crew too (./crew/meteors.ts).
-    if (snap.state === "fidget" && isMeteor(snap.variant) && !prefersReducedMotion()) {
-      const sim = simRef.current;
-      crewMeteors.playing(
-        snap.variant,
-        now - snap.phase,
-        size * 0.27,
-        sim.heat,
-        sim.stormHome,
-        FM_WINDING_RANK,
+  const step = useAnimationLoop(
+    (real, paint) => {
+      window.clearTimeout(nextChangeRef.current);
+      const canvas = ref.current;
+      if (!canvas) return;
+      const now = stageClock.advance(real);
+      if (!machineRef.current) {
+        machineRef.current = new FirstmateMachine(now);
+        // A small hello when the app opens.
+        machineRef.current.requestEmote("greet", now);
+      }
+      const machine = machineRef.current;
+      if (fitBacking(canvas, size)) pictureRef.current = false;
+      if (!simRef.current || simRef.current.size !== size) {
+        simRef.current = createSim(size, canvas, readKick(), foldStartsRef.current);
+      }
+      if (submitRef.current !== lastSubmit.current) {
+        lastSubmit.current = submitRef.current;
+        machine.noteSubmit(now);
+      }
+      // Inputs first, then the requests: an emote asked for in the frame a
+      // turn starts is judged against that turn, so a reply is held for the
+      // turn's end instead of starting and being cut by the turn's own start.
+      machine.setInputs(
+        {
+          listening: listeningRef.current,
+          busy: busyRef.current,
+          crystalActive: crystalActiveRef.current,
+          folding: foldingRef.current,
+          hidden: hiddenRef.current,
+        },
+        now,
       );
-    } else crewMeteors.stopped(now);
-    if (snap.state !== ariaState.current) ariaState.current = snap.state;
-    const drawn = {
-      now,
-      real,
-      snap,
-      level: readLiveVoiceLevel(levelRef.current),
-      kick: readKick(),
+      simRef.current.cinch.update(now, foldingRef.current, foldStartsRef.current);
+      for (let e = takeCharacterEmote(); e; e = takeCharacterEmote()) {
+        machine.requestEmote(e, now);
+      }
+      // A still frame plays nothing, so a stage-cleared fidget is let go.
+      if (takeStageClearedFidget() && !prefersReducedMotion()) machine.stageCleared(now);
+      if (takeCharacterNotice()) simRef.current.noticeAt = now;
+      const sendoff = takeCharacterSendoff();
+      if (sendoff) {
+        simRef.current.sendoffAt = now;
+        simRef.current.sendoffDir = { dx: sendoff.dx, dy: sendoff.dy };
+        simRef.current.sendoffStrength = sendoff.strength;
+      }
+      if (takeCharacterReceive()) simRef.current.receiveAt = now;
+      for (let fl = takeFirstmateFlicker(); fl !== undefined; fl = takeFirstmateFlicker()) {
+        const sim = simRef.current;
+        sim.flickerBoost = flickerMerge(sim.flickerAt, sim.flickerBoost, fl, now);
+        sim.flickerAt = now;
+      }
+      const snap = machine.update(now);
+      // The black hole sends the crew racing (./crew/rush.ts) on this fidget's
+      // own clock; ended or cut short, they settle back. A still frame plays
+      // nothing.
+      if (snap.state === "fidget" && snap.variant === "blackhole" && !prefersReducedMotion()) {
+        crewRush.playing(now - snap.phase, FIDGET_DURATION_MS.blackhole, now);
+      } else crewRush.stopped(now);
+      // A warp takes the crew along (./crew/warp.ts) on the same clock.
+      if (snap.state === "fidget" && isWarp(snap.variant) && !prefersReducedMotion()) {
+        const sim = simRef.current;
+        crewWarp.playing(snap.variant, now - snap.phase, size * 0.27, sim.heat);
+      } else crewWarp.stopped(now);
+      // The supernova's blast reaches through the crew (./crew/supernova.ts).
+      if (snap.state === "fidget" && snap.variant === "supernova" && !prefersReducedMotion()) {
+        crewSupernova.playing(now - snap.phase, size * 0.27, simRef.current.heat);
+      } else crewSupernova.stopped(now);
+      // A meteor fidget's sky reaches the crew too (./crew/meteors.ts).
+      if (snap.state === "fidget" && isMeteor(snap.variant) && !prefersReducedMotion()) {
+        const sim = simRef.current;
+        crewMeteors.playing(
+          snap.variant,
+          now - snap.phase,
+          size * 0.27,
+          sim.heat,
+          sim.stormHome,
+          FM_WINDING_RANK,
+        );
+      } else crewMeteors.stopped(now);
+      if (snap.state !== ariaState.current) ariaState.current = snap.state;
+      const drawn = {
+        now,
+        real,
+        snap,
+        level: readLiveVoiceLevel(levelRef.current),
+        kick: readKick(),
+      };
+      drawnRef.current = drawn;
+      // The state name stays current while nothing can be seen: it is the
+      // signal, not the paint.
+      const label = m.crewFirstmateLabel({ state: snap.state });
+      if (canvas.getAttribute("aria-label") !== label) canvas.setAttribute("aria-label", label);
+      if (!paint) {
+        // A stopped loop steps again where the state changes on its own, such
+        // as an emote ending, so the label reaches it then.
+        const due = machine.nextChangeAt();
+        if (due !== null)
+          nextChangeRef.current = window.setTimeout(step, Math.max(0, due - now) + 1);
+        // A canvas that mounted or was resized while unseen still draws once,
+        // so it is never blank when shown or read.
+        if (pictureRef.current) return;
+      }
+      drawFrame(
+        simRef.current,
+        canvas,
+        drawn.now,
+        drawn.real,
+        drawn.snap,
+        drawn.level,
+        drawn.kick,
+        pointerSetupRef.current,
+      );
+      pictureRef.current = true;
+    },
+    size,
+    { followsCards: true },
+  );
+
+  // While the loop is stopped, each input and each request on the
+  // character's channel steps it once, so its state and label stay current.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each listed prop is a step's input
+  useEffect(step, [
+    step,
+    listening,
+    busy,
+    crystalActive,
+    folding,
+    foldStarts,
+    hidden,
+    submitSignal,
+  ]);
+  useEffect(() => {
+    const off = onCharacterRequest(step);
+    return () => {
+      off();
+      window.clearTimeout(nextChangeRef.current);
     };
-    drawnRef.current = drawn;
-    // The state name stays current while faded: it is the signal, not the paint.
-    const label = m.crewFirstmateLabel({ state: snap.state });
-    if (canvas.getAttribute("aria-label") !== label) canvas.setAttribute("aria-label", label);
-    // Faded behind the card stack: keep the machine, skip the canvas drawing.
-    if (skipHiddenPaint(pictureRef.current)) return;
-    drawFrame(
-      simRef.current,
-      canvas,
-      drawn.now,
-      drawn.real,
-      drawn.snap,
-      drawn.level,
-      drawn.kick,
-      pointerSetupRef.current,
-    );
-    pictureRef.current = true;
-  }, size);
+  }, [step]);
 
   // The reduced-motion still has no next frame, so a change to how it should
   // look draws the last frame again from its own inputs, on the next drawing

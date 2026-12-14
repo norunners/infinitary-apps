@@ -20,6 +20,7 @@ Two switches on Settings → General → Sharing are the only switches that send
 Whatever the switches say, the update check an installed copy already makes carries a yes/no active mark ("The update check's active mark" below), and the section says so in a line under them.
 The one other thing that reaches a service of ours is a card notification for a paired phone that turned them on, sealed under that phone's key so we cannot read it, through the push relay (`docs/phone-push.md`, and the draft terms' section 2).
 That relay is the one service of ours a person's work passes through, and it cannot open what it forwards.
+When built-in Tailscale is turned on in Settings → Devices (off by default), Tailscale's log upload stays off (`ts_omit_logtail`), while Tailscale's coordination server learns the device's name, addresses and online times.
 A `/feedback` report is not a switch: the person reads it whole and publishes it themselves, as a public issue on Infinitary's own project (`docs/feedback.md`).
 
 ### The policy: no personal data, no user content
@@ -76,7 +77,7 @@ Every event also carries `version` (the app version) and the install ID.
 | `ftue_first_spawn_started` | - | The first crewmate started work |
 | `ftue_first_spawn_succeeded` | - | The first crewmate reported back |
 | `ftue_first_disposal` | `outcome`: `landed` \| `merged` \| `released` \| `answered` \| `settled` \| `finished` \| `cancelled` \| `discarded` \| `failed` \| `superseded` | The first crewmate's task closed |
-| `ios_launch` | `device`: `iphone` \| `ipad` | The phone app started |
+| `ios_launch` | `device`: `iphone` \| `ipad` \| `android_phone` \| `android_tablet` | The phone app started |
 | `ios_opened` | `device` | The phone app came to the front |
 | `ios_ftue_joined` | `device` | The phone joined its computer |
 | `ios_ftue_first_message` | `device` | The phone's first message to the first mate (the computer derives it from the first `ios_message_sent`) |
@@ -88,13 +89,14 @@ The milestone is kept on the row even while Diagnostics is off - a local fact - 
 
 ### A phone's events
 
-The captain's choice on INF-2631: the phone app (Infinitary on iPhone and iPad, `docs/ios.md`) sends nothing to the endpoint itself; it hands its `ios_*` events to the computer it is paired with, and the computer sends them under the computer's own Diagnostics switch and notice.
+The captain's choice on INF-2631: the phone app (Infinitary on iPhone and iPad, `docs/ios.md`, or on an Android phone) sends nothing to the endpoint itself; it hands its `ios_*` events to the computer it is paired with, and the computer sends them under the computer's own Diagnostics switch and notice.
 Nothing about this shows on the phone.
 
 - The phone keeps a short queue of what happened (`PhoneDiagnosticsQueue`) and hands it over the connection on `inf:settings:sharing:phone` only when the computer runs major 14 or later, or its welcome names the older `phone-diagnostics` change, and its access is full (`PHONE_DIAGNOSTICS_SINCE`); an older computer, or a read-only one, gets nothing and the queue is dropped.
 - The connection names the asking phone (`view` on the captain actor), and only a paired phone may hand one; `SharingService.recordPhone` keeps it only while Diagnostics is on, the notice was answered and the build has a destination - otherwise it is dropped, never held for later.
 - Each phone gets its own random install ID on its first event, kept on the row under `phones` by device; turning Diagnostics off drops every phone's ID, and removing a phone, or a phone leaving, drops its ID and what of it waits.
 - The phone's events are members of the event set named `ios_*` in `src/shared/diagnostics.ts`: `ios_launch` (the app started), `ios_opened` (it came to the front), `ios_ftue_joined`, `ios_ftue_first_message`, `ios_message_sent` and `ios_card_answered`; each carries only the device kind (`device`) and the app version, never the message, card or task.
+- An Android phone hands the same events, named `ios_*` as well, with the kind `android_phone` or `android_tablet` (`PHONE_DEVICES`), and only to a computer that lists `android-system` (`src/shared/contract-changes/android-system.md`); the kind is all that tells the two phone apps apart.
 - A phone event goes out with hostname `ios`, title `Infinitary`, the url `app://infinitary-ios/<event>`, the phone app's version and the phone's install ID; the `ios_ftue_*` steps go once per phone ID.
 
 ### What the app reads and never sends

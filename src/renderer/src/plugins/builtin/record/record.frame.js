@@ -891,6 +891,8 @@
     // The project is the Info tab's own row, above.
     if (current.repo?.branch)
       facts.push(...fact("branch", word("recordFactBranch"), current.repo.branch, true));
+    if (current.repo?.into)
+      facts.push(...fact("into", word("recordFactGoesInto"), current.repo.into, true));
     const delivery = current.delivery;
     const modeWords = {
       "direct-pr": word("recordModeDirectPr"),
@@ -1036,6 +1038,7 @@
       ...(used > 0 ? [word("recordMoreKnowledge", { count: used })] : []),
       ...(validation ? [word("recordMoreValidation")] : []),
       ...(current.repo?.branch ? [word("recordMoreBranch")] : []),
+      ...(current.repo?.into ? [word("recordMoreGoesInto")] : []),
       ...(current.runsOn?.reason ? [word("recordMoreComputerChoice")] : []),
       ...(policies || lands.length > 0 ? [word("recordMoreDelivery")] : []),
     ].join(" · ");
@@ -1334,10 +1337,15 @@
       if (open.includes(node.getAttribute("data-record-section"))) node.open = true;
     }
   };
-  /** The shown tab, as the host's state names it (INF-2261). @param {unknown} state */
+  /**
+   * The shown tab, as the host's state names it (INF-2261). Files is the
+   * window's own (docs/task-card-tabs.md, "The Files tab"): this body then
+   * shows none of its parts.
+   * @param {unknown} state
+   */
   const showView = (state) => {
     const view = /** @type {{ view?: unknown } | null} */ (state)?.view;
-    root.dataset.view = view === "cards" || view === "activity" ? view : "info";
+    root.dataset.view = view === "cards" || view === "files" || view === "activity" ? view : "info";
   };
   showView(bridge.state);
   restoreSections(bridge.state);

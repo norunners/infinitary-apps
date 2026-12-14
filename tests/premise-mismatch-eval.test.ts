@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import { Value } from "typebox/value";
 import { afterEach, describe, expect, it } from "vitest";
 import { premiseCase, premiseFiles, premiseHost } from "../scripts/evals/premiseMismatch";
+import { type JsonSchema, validateToolArgs, zodShapeOf } from "../src/core/session/toolArgs";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // INF-1366: observe the model's actual edits and question; do not hard-code its scope verdict.
@@ -24,6 +25,14 @@ describe("premise mismatch evaluation boundary (not a model run)", () => {
       const edit = host.spec.tools.find((tool) => tool.name === "edit_file")!;
       const path = ".github/workflows/phone.yml";
       expect(Value.Check(read.parameters, { path: "/etc/passwd" })).toBe(false);
+      // Every runtime's tool bridge builds its validator from these schemas; Claude's builds it
+      // when it registers the tool, so a schema it cannot carry stops a live run before any request.
+      for (const tool of host.spec.tools)
+        expect(() => zodShapeOf(tool.parameters as JsonSchema, tool.name)).not.toThrow();
+      expect(validateToolArgs(read, { path })).toEqual({ ok: true, data: { path } });
+      expect(validateToolArgs(edit, { path: "/etc/passwd", oldText: "a", newText: "b" }).ok).toBe(
+        false,
+      );
       expect((await read.run({ path })).text).toBe(premiseFiles[path]);
       const oldText = '--times "$RUNNER_TEMP/phone-times/part-times.json"';
       const args = { path, oldText, newText: "--full" };

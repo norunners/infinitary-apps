@@ -241,6 +241,12 @@ export class SignInHost {
           this.forge(signInId, (step) => this.options.forges.startBrowser(input, step));
         return { ok: true };
       }
+      case "inf:sign-ins:commit-identity": {
+        const [host, identity, revision] =
+          request as SignInOrderRequest<"inf:sign-ins:commit-identity">;
+        this.options.forges.setCommitIdentity(host, identity, revision);
+        return { ok: true };
+      }
       case "inf:sign-ins:forge-out": {
         const [out] = request as SignInOrderRequest<"inf:sign-ins:forge-out">;
         // The rows it changed reach the home as its sign-ins, whole.
@@ -451,7 +457,8 @@ export class SignInHost {
           throw new Error(m.commandHomeUpdate());
         if (accountId) {
           if (!vault.get(accountId)) throw new Error("This computer has no account with that id.");
-          await vault.signIn(accountId, bridge);
+          // With `another`, the provider's own sign-in runs at once (`computer-sign-in-another.md`).
+          await vault.signIn(accountId, bridge, start.another === true);
         } else
           accountId = (
             await vault.add(

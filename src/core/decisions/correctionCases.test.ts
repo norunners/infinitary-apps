@@ -56,6 +56,7 @@ async function fixture() {
     supervisor: h.supervisor,
     now: () => 1_000,
     project: (id: string) => projects.find((p) => p.id === id),
+    newDirectionId: () => knowledge.directions.newId(),
     direction: (id: string) => {
       const read = knowledge.directions.read({ id: id.replace(/^d:/, "") });
       return read.state === "ready" ? read.direction : undefined;
@@ -118,6 +119,13 @@ async function fixture() {
 }
 
 describe("independent correction offers", () => {
+  // INF-9366 finding 3: the offer made 36-character ids, which agents named
+  // by their first 8 characters and then could not find.
+  it("offers a short direction id, as the first mate's own directions have", async () => {
+    const h = await fixture();
+    expect(h.offer.directionId).toMatch(/^d:d-[a-z0-9]{6}$/);
+  });
+
   it("keeps only its own task pending until an exact saved readback, and recovers once", async () => {
     const h = await fixture();
     const own = h.tasks.capture.openCardTaskFor(h.offer.cardId);

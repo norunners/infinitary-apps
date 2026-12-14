@@ -129,6 +129,7 @@ function world() {
     selectors: () => computerSelectors(said, { now: () => NOW }),
     tasks,
     boundAccount: () => `max@${MINI.id}`,
+    waitsToRun: () => false,
     router: { servedChoice: () => ({ model: CLAUDE_MODEL }) as never },
     supervisor: {
       moves: {

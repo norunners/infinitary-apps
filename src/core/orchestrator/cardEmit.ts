@@ -18,6 +18,7 @@ import { mergeActionsOf, withoutHeldMark } from "@shared/mergeHeld";
 import { PANEL_READ_NAMES } from "@shared/personal/manifest";
 import { isPublishedView } from "@shared/sql";
 import { revisedLineWords } from "@shared/threadLines";
+import { appTool } from "../axi/appToolWords";
 import { parseStableCardId, resolveFirstmateCardId } from "../pi/cardTool";
 import { decidedCardWidth } from "../pi/cardWidth";
 import type { EmittedCardInput } from "../session/tools";
@@ -442,7 +443,7 @@ export class CardEmits {
         return existing.id;
       }
       throw new Error(
-        "This required-action card keeps its app-owned instructions and confirmation. To answer here, emit_card with this same id and reply; the host keeps the body and controls unchanged. Use update_task drop with a reason to cancel, or revise the declaration on its source card.",
+        `This required-action card keeps its app-owned instructions and confirmation. To answer here, ${appTool("emit_card")} with this same id and reply; the host keeps the body and controls unchanged. Use update_task drop with a reason to cancel, or revise the declaration on its source card.`,
       );
     }
     if (!existing && resolved) this.refuseAnsweredRevision(resolved, input);
@@ -454,7 +455,7 @@ export class CardEmits {
       const waiting = this.host.cardStore.awaitingAuthor(resolved);
       if (waiting && !answer) {
         throw new Error(
-          `Card refused: the captain's reply under card "${resolved}" waits on your answer, and a revision alone does not give it. Call emit_card again with the same id and the same card plus reply: one to three sentences answering them and saying what you changed on the card and under which heading, with answers_message naming their message when it answers it. The card and its thread are unchanged.`,
+          `Card refused: the captain's reply under card "${resolved}" waits on your answer, and a revision alone does not give it. Call ${appTool("emit_card")} again with the same id and the same card plus reply: one to three sentences answering them and saying what you changed on the card and under which heading, with answers_message naming their message when it answers it. The card and its thread are unchanged.`,
         );
       }
       if (answer && answer.length > CARD_REPLY_MAX_CHARS) {
@@ -481,7 +482,7 @@ export class CardEmits {
         named.facts.answersMessage !== asked.id
       ) {
         throw new Error(
-          `Card refused: the captain's message ${asked.id} under card "${resolved}" waits on your answer, and this reply does not name it, so the card would keep showing them the version they replied under. Call emit_card again with the same id and the same card plus answers_message ${asked.id} when the reply answers them, or interim true when it is a progress note and you answer later. The card and its thread are unchanged.`,
+          `Card refused: the captain's message ${asked.id} under card "${resolved}" waits on your answer, and this reply does not name it, so the card would keep showing them the version they replied under. Call ${appTool("emit_card")} again with the same id and the same card plus answers_message ${asked.id} when the reply answers them, or interim true when it is a progress note and you answer later. The card and its thread are unchanged.`,
         );
       }
       const revised = buildEmittedCard(resolved, input, context, existing.createdAt);
@@ -498,7 +499,7 @@ export class CardEmits {
       // answer would otherwise follow it with no word on what it changed.
       if (changed && !answer && this.stack.stage.of(existing).answering) {
         throw new Error(
-          `Card refused: you answered the captain's reply under card "${resolved}" in this turn, and this revision changes the card again without saying how. Call emit_card again with the same id and the same card plus reply: one to three sentences saying what you changed on the card and under which heading. The card and its thread are unchanged.`,
+          `Card refused: you answered the captain's reply under card "${resolved}" in this turn, and this revision changes the card again without saying how. Call ${appTool("emit_card")} again with the same id and the same card plus reply: one to three sentences saying what you changed on the card and under which heading. The card and its thread are unchanged.`,
         );
       }
       // A card off the stage stays off it; one on it keeps showing what it
@@ -712,7 +713,7 @@ export class CardEmits {
     if (read && past.actions.length === 0 && (past.ending.by ?? "captain") === "captain") {
       if (this.renewingValidationQuestion(past)) return;
       throw new Error(
-        `Card refused: the captain closed your note "${id}" ("${past.title}"), so it stays closed and nothing was shown. Their close is their read of it, and a closed note is never raised again. When nothing is left, report finished. Only something new that they must see goes on a new card, with an id and title of its own.`,
+        `Card refused: the captain closed your note "${id}" ("${past.title}"), so it stays closed and nothing was shown. Their close is their read of it, and a closed note is never raised again. When nothing is left, ${appTool("report")} finished. Only something new that they must see goes on a new card, with an id and title of its own.`,
       );
     }
     if (!chosenByCaptain(past)) return;

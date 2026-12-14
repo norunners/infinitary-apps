@@ -155,7 +155,7 @@ describe("a main failure's wake (INF-833 Fix 4)", () => {
           const notes = tasks.timeline(task.id).filter((event) => event.data?.mainCheckReadProblem);
           expect(notes).toHaveLength(1);
           expect(notes[0]).toMatchObject({
-            text: `The default branch's checks cannot be read: ${problem}`,
+            text: `The checks of the branch work goes into cannot be read: ${problem}`,
             data: { news: true },
           });
           // F14 retains only the identity actually read; a failed lookup has no main commit.

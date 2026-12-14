@@ -80,7 +80,12 @@ export const CUSTOM_API_TURN_LIMITS: CustomApiReplyLimits = {
   replyBytes: 64 * MAX_BYTES,
 };
 
-type Operation = "models" | "chat/completions" | "responses" | "messages";
+/**
+ * `model/info` is LiteLLM's model info, read only for the sizes its model list
+ * leaves out (`listCustomApiModels`); like the list, it is a bounded GET.
+ */
+type Operation = "models" | "model/info" | "chat/completions" | "responses" | "messages";
+const LISTINGS: readonly Operation[] = ["models", "model/info"];
 /** Anthropic's documented API version; the Messages request carries it, never the connection. */
 const ANTHROPIC_VERSION = "2023-06-01";
 export type CustomApiHeader = Readonly<{ name: string; value: string; secret: boolean }>;
@@ -221,10 +226,13 @@ export function createCustomApiTransport(
     requestKey = key,
   ): Promise<Response> {
     if (closed) throw new CustomApiError("closed");
-    if (!["models", "chat/completions", "responses", "messages"].includes(operation)) {
+    if (
+      !["models", "model/info", "chat/completions", "responses", "messages"].includes(operation)
+    ) {
       throw new CustomApiError("address");
     }
-    if ((operation === "models") !== (body === undefined)) throw new CustomApiError("malformed");
+    const listing = LISTINGS.includes(operation);
+    if (listing !== (body === undefined)) throw new CustomApiError("malformed");
     if (
       body !== undefined &&
       Buffer.byteLength(body) > customApiRequestBytes(context, pictureBytes)
@@ -234,7 +242,7 @@ export function createCustomApiTransport(
       throw new CustomApiError("context-limit");
     }
     if (signal?.aborted) throw new CustomApiError("cancelled");
-    const limits = operation === "models" ? LIST_LIMITS : generation;
+    const limits = listing ? LIST_LIMITS : generation;
     const releaseToken = requestKey === undefined ? undefined : token?.retain(requestKey);
 
     // Bounds start before DNS; cancellation/close also cuts off pending lookup.
@@ -286,7 +294,7 @@ export function createCustomApiTransport(
         req = send(
           url,
           {
-            method: operation === "models" ? "GET" : "POST",
+            method: listing ? "GET" : "POST",
             agent: false,
             // One checked address keeps an explicit family, which disables Node's
             // multi-address connect. Several go to that connect, which tries the
@@ -307,10 +315,10 @@ export function createCustomApiTransport(
             },
             headers: {
               ...extra,
-              ...(opencodeSession && session && operation !== "models"
+              ...(opencodeSession && session && !listing
                 ? { [OPENCODE_SESSION_HEADER]: session }
                 : {}),
-              Accept: operation === "models" ? "application/json" : "text/event-stream",
+              Accept: listing ? "application/json" : "text/event-stream",
               ...(options.anthropic
                 ? {
                     "anthropic-version": ANTHROPIC_VERSION,
@@ -340,7 +348,7 @@ export function createCustomApiTransport(
               // reading. A generation failure is read only far enough to tell
               // an overflow, which Pi compacts on, from any other server error,
               // and to keep a short excerpt of a refusal's reason.
-              if (category === "server" && operation !== "models") {
+              if (category === "server" && !listing) {
                 classifyServerError(reply, status, fail, heard, (text) => !echoes(text));
                 return;
               }
@@ -365,7 +373,7 @@ export function createCustomApiTransport(
               return;
             }
             const type = reply.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
-            if (type !== (operation === "models" ? "application/json" : "text/event-stream")) {
+            if (type !== (listing ? "application/json" : "text/event-stream")) {
               fail(new CustomApiError("malformed"));
               reply.destroy();
               return;
@@ -438,6 +446,18 @@ export function createCustomApiTransport(
     session?: string,
   ): Promise<Response> {
     if (!token) return requestOnce(operation, body, signal, context, pictureBytes, session);
+    // Model info is optional: its refusal neither renews the token nor marks
+    // the token command broken, since the model list just took the same token.
+    if (operation === "model/info")
+      return requestOnce(
+        operation,
+        body,
+        signal,
+        context,
+        pictureBytes,
+        session,
+        await token.get(signal),
+      );
     try {
       const first = await token.get(signal);
       let result: Response;

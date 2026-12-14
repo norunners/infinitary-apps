@@ -169,10 +169,28 @@ struct PhoneView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if let problem = model.problem {
-                    Text(problem).font(PhoneFont.callout).foregroundStyle(PhoneTheme.warning)
-                        .padding().frame(maxWidth: .infinity).background(PhoneTheme.surface)
-                        .accessibilityIdentifier("problem")
+                    VStack(spacing: PhoneTheme.space2) {
+                        Text(problem).font(PhoneFont.callout).foregroundStyle(PhoneTheme.warning)
+                            .accessibilityIdentifier("problem")
+                        if model.canOfferTailscaleForJoin {
+                            Button(PhoneMessages.phoneTailscaleTurnOnForJoin()) {
+                                model.turnOnTailscaleForFailedJoin()
+                            }
+                            .buttonStyle(PhoneChoiceStyle(.primary))
+                            .accessibilityIdentifier("join-turn-on-tailscale")
+                            .phoneStop(Self.turnOnTailscaleStop, PhoneStopRing(at: firstScreenRing), outset: 4)
+                        }
+                    }
+                    .padding().frame(maxWidth: .infinity).background(PhoneTheme.surface)
                 }
+            }
+            .sheet(item: Binding(
+                get: { model.tailscaleJoinSignInURL.map(TailscaleSignInURL.init(url:)) },
+                set: { if $0 == nil { model.tailscaleJoinSignInURL = nil } }
+            ), onDismiss: {
+                Task { await model.dismissTailscaleJoinSignIn() }
+            }) { item in
+                TailscaleSafariSheet(url: item.url)
             }
             .sheet(isPresented: $scanning) {
                 NavigationStack {
@@ -316,6 +334,7 @@ struct PhoneView: View {
             PhoneBrowsingKeys(active: !model.busy, returnOpens: true, keys: [.up, .down, .next, .open, .stop],
                               yieldsToPresentations: true) { key in
                 let stops = [Self.getInfinitaryStop, Self.openSampleStop]
+                    + (model.canOfferTailscaleForJoin ? [Self.turnOnTailscaleStop] : [])
                 let at = firstScreenRing.flatMap { stops.firstIndex(of: $0) }
                 switch key {
                 case .up: firstScreenRing = stops[max((at ?? 1) - 1, 0)]
@@ -331,11 +350,13 @@ struct PhoneView: View {
 
     private static let getInfinitaryStop = "get-infinitary" // i18n-exempt: a keyboard stop's name, not shown
     private static let openSampleStop = "open-sample" // i18n-exempt: a keyboard stop's name, not shown
+    private static let turnOnTailscaleStop = "turn-on-tailscale" // i18n-exempt: a keyboard stop's name, not shown
 
     private func pressFirstScreen(_ stop: String?) {
         switch stop {
         case Self.getInfinitaryStop: if let downloads = URL(string: PhoneContract.downloadsPage) { openURL(downloads) }
         case Self.openSampleStop: model.openSample()
+        case Self.turnOnTailscaleStop: model.turnOnTailscaleForFailedJoin()
         default: break
         }
     }
@@ -344,8 +365,19 @@ struct PhoneView: View {
     private func connected(_ session: ReadOnlySession) -> some View {
         // The sample hands no computer this phone's notifications, so every push site reads none for it.
         let pushes = session.isSample ? nil : model.pushes
-        return PhoneWorkspace(session: session,
+        let tailscaleOffer: (@MainActor () -> Void)? = model.canOfferTailscaleForJoin ? { @MainActor in model.turnOnTailscaleForFailedJoin() } : nil
+        let tailscaleRing = Binding<Bool>(
+            get: { firstScreenRing == Self.turnOnTailscaleStop },
+            set: { on in
+                if on { firstScreenRing = Self.turnOnTailscaleStop }
+                else if firstScreenRing == Self.turnOnTailscaleStop { firstScreenRing = nil }
+            }
+        )
+        let workspace = PhoneWorkspace(session: session,
             tasks: PhoneTasks(session: session), composer: MessageComposer(session: session))
+            .environment(\.phoneTailscaleJoinOffer, tailscaleOffer)
+            .environment(\.phoneTailscaleJoinRing, tailscaleRing)
+        return workspace
             .environment(model.secrets)
             .environment(\.phoneOpenSettings) { place in settings = PhoneSettingsOpening(place: place) }
             .environment(\.phoneOpenComputer) { settings = PhoneSettingsOpening(place: nil, computer: true) }

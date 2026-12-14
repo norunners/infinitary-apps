@@ -1,4 +1,11 @@
-import { createHash, createPublicKey, type KeyObject, randomBytes, verify } from "node:crypto";
+import {
+  constants,
+  createHash,
+  createPublicKey,
+  type KeyObject,
+  randomBytes,
+  verify,
+} from "node:crypto";
 import type { ApprovalDevice } from "./authority";
 
 /**
@@ -103,7 +110,7 @@ export type RemoteDecision = {
   device: string;
   generation: number;
   nonce: string;
-  /** ECDSA P-256 over SHA-256 of `decisionMessage`, DER, base64. */
+  /** The device's signature over `decisionMessage`, base64 (`verifyDecision`). */
   signature: string;
 };
 
@@ -148,40 +155,70 @@ export function decisionMessage(fields: DecisionFields): string {
   ].join("\n");
 }
 
-/** Whether a P-256 SPKI (DER, base64) is a key an approval device may enroll. */
-export function approvalKey(publicKey: string): KeyObject | undefined {
+/**
+ * The two kinds of key an approval device signs with (docs/secrets.md,
+ * "Remote decisions"): a P-256 key, as a phone's Secure Enclave and a Mac
+ * keep, or the RSA-2048 key Windows Hello holds for a Windows PC
+ * (`KeyCredentialManager`), which only Windows Hello can sign with. Each
+ * kind is checked with its own one algorithm, so a signature is never read
+ * under another kind's rules.
+ */
+export type ApprovalKeyKind = "p256" | "rsa2048";
+
+/** Windows Hello's key: RSA with a 2048-bit modulus and the public exponent 65537. */
+const HELLO_MODULUS_BITS = 2048;
+const HELLO_EXPONENT = 65537n;
+
+/** The kind of key a SPKI (DER, base64) is, or undefined where no approval device may enroll it. */
+function approvalKeyOf(publicKey: string): { key: KeyObject; kind: ApprovalKeyKind } | undefined {
   try {
     const key = createPublicKey({
       key: Buffer.from(publicKey, "base64"),
       format: "der",
       type: "spki",
     });
-    return key.asymmetricKeyType === "ec" && key.asymmetricKeyDetails?.namedCurve === "prime256v1"
-      ? key
-      : undefined;
+    const details = key.asymmetricKeyDetails;
+    if (key.asymmetricKeyType === "ec" && details?.namedCurve === "prime256v1")
+      return { key, kind: "p256" };
+    if (
+      key.asymmetricKeyType === "rsa" &&
+      details?.modulusLength === HELLO_MODULUS_BITS &&
+      details.publicExponent === HELLO_EXPONENT
+    )
+      return { key, kind: "rsa2048" };
+    return undefined;
   } catch {
     return undefined;
   }
 }
 
+/** Whether a SPKI (DER, base64) is a key an approval device may enroll: P-256, or Windows Hello's RSA-2048. */
+export function approvalKey(publicKey: string): KeyObject | undefined {
+  return approvalKeyOf(publicKey)?.key;
+}
+
 /**
- * The check every remote decision passes: an ECDSA P-256 signature, DER,
- * over SHA-256 of `decisionMessage`. `RemoteApprovals.consume` calls it with
- * the challenge it kept; it is exported so the phone's signer is checked
- * against this same code (InfinitaryKit's Fixtures/secrets.json).
+ * The check every remote decision passes, over SHA-256 of `decisionMessage`:
+ * ECDSA, DER, for a P-256 key; RSASSA-PKCS1-v1_5, as Windows Hello signs
+ * (`KeyCredential.RequestSignAsync`), for an RSA-2048 key.
+ * `RemoteApprovals.consume` calls it with the challenge it kept; it is
+ * exported so the phone's signer is checked against this same code
+ * (InfinitaryKit's Fixtures/secrets.json).
  */
 export function verifyDecision(
   publicKey: string,
   fields: DecisionFields,
   signature: string,
 ): boolean {
-  const key = approvalKey(publicKey);
-  if (!key) return false;
+  const held = approvalKeyOf(publicKey);
+  if (!held) return false;
   try {
     return verify(
       "sha256",
       Buffer.from(decisionMessage(fields)),
-      { key, dsaEncoding: "der" },
+      held.kind === "p256"
+        ? { key: held.key, dsaEncoding: "der" }
+        : { key: held.key, padding: constants.RSA_PKCS1_PADDING },
       Buffer.from(signature, "base64"),
     );
   } catch {

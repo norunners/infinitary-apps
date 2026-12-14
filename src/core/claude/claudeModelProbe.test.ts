@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { checkCatalog } from "../models/catalogChecks";
 import { parseStatus } from "./claudeAuth";
 import { claudeClientVersion, resolveClaudeExecutable, runClaude } from "./claudeCli";
@@ -68,6 +69,14 @@ async function signedIn(): Promise<boolean> {
 }
 
 describeWithClaude("the routed Claude models (live catalog probe)", () => {
+  // The client reads the host's environment here, and keeps its own scratch,
+  // which it never removes, in /tmp/claude-<uid> unless this names a folder.
+  beforeEach(() => {
+    vi.stubEnv("CLAUDE_CODE_TMPDIR", scratchDir("infinitary-claude-model-probe-tmp-"));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   it(
     "keeps every default and every family's newest generation served and named",
     async (context) => {

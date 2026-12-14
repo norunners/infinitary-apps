@@ -10,7 +10,13 @@ import type {
 } from "@shared/workSecrets";
 import { type SecretAskAnswer, type SecretAskInput, validSecretAsk } from "../secrets/asks";
 import type { SecretBringCommand } from "../secrets/bring";
-import { type LaunchResult, type PreparedRecipient, prepareRecipient } from "../secrets/recipient";
+import { canonical } from "../secrets/custody";
+import {
+  type LaunchResult,
+  type PreparedRecipient,
+  prepareRecipient,
+  type RecipientFacts,
+} from "../secrets/recipient";
 import {
   type Injection,
   inputDigest,
@@ -53,6 +59,9 @@ type Ended = Extract<PlacedSecretUseInput, { op: "ended" }>["result"];
  * the use starts, the home hands its values here once, and the program starts
  * from this run's private copies with them in its environment; how it ended
  * goes back to the home. No value is written to disk or kept after the start.
+ * A run the task's allowance covers (`inPlace` in the home's answer) is bound
+ * again in place and starts where it is, so a script finds the files beside
+ * it (docs/secrets.md, "Allow for this task").
  */
 export class SecretUsesThere implements SecretsCommand {
   private readonly receiptsSeen = new Map<string, UseReceipt>();
@@ -236,9 +245,45 @@ export class SecretUsesThere implements SecretsCommand {
       await recipient.dispose().catch(() => undefined);
       return receipt;
     }
-    this.running.set(receipt.request, recipient);
-    void this.follow(receipt.request, recipient);
+    let bound = recipient;
+    if ("inPlace" in answer && answer.inPlace) {
+      bound = await this.bindInPlace(input, recipient.facts);
+      await recipient.dispose().catch(() => undefined);
+    }
+    this.running.set(receipt.request, bound);
+    void this.follow(receipt.request, bound);
     return receipt;
+  }
+
+  /**
+   * The same run bound again in place, for a run the task's allowance covers:
+   * the program, or a script's interpreter, is bound by digest and checked
+   * again right before it starts, while the script and file arguments are
+   * read where they are. Its facts must be the ones the home covered; any
+   * difference, or a run that no longer binds, starts nothing and ends as
+   * changed.
+   */
+  private async bindInPlace(input: Injection, sent: RecipientFacts): Promise<PreparedRecipient> {
+    const runDir = join(this.options.runsDir, randomUUID());
+    const placed = await prepareRecipient(
+      { argv: input.argv, cwd: input.cwd ?? "", env: input.env },
+      runDir,
+      this.options.environment().PATH ?? "",
+      undefined,
+      true,
+    ).catch(() => undefined);
+    if (placed && !("refused" in placed) && canonical(placed.facts) === canonical(sent))
+      return placed;
+    if (placed && !("refused" in placed)) await placed.dispose().catch(() => undefined);
+    await rm(runDir, { recursive: true, force: true });
+    return {
+      facts: sent,
+      operation: "",
+      operations: [],
+      check: async () => false,
+      launch: async () => "changed",
+      dispose: async () => {},
+    };
   }
 
   /**

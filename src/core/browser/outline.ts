@@ -518,7 +518,9 @@ export function humanCheckOf(url: string | undefined): string | undefined {
   }
 }
 
-export const HUMAN_CHECK_WORDS = "a human check, which only the captain answers";
+// i18n-exempt: served to a crewmate model, not shown to a person
+export const HUMAN_CHECK_WORDS =
+  "a human check, which only the captain answers; on a search engine's page, search another way instead";
 
 /** One line of the outline, and what a window needs to know of it (`window.ts`). */
 export type OutlineLine = {

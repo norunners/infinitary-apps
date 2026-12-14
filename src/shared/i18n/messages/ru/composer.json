@@ -1,0 +1,22 @@
+{
+  "composerContinueWriting": "Продолжить писать",
+  "composerFileOver1gb": "Этот файл больше 1 ГБ — это максимум, который может скопировать член экипажа.",
+  "composerFilesBudget": "Одно сообщение вмещает файлы общим объёмом до {max} МБ.",
+  "composerFolderNotProject": "Эту папку не удалось добавить как проект.",
+  "composerFolderProject": "Эта папка уже есть среди ваших проектов.",
+  "composerHintFeedback": "{command}: рассказать создателю Infinitary о проблеме или идее",
+  "composerHintReplaces": "заменяет ·",
+  "composerHintSendsAsNew": "отправляет как новое",
+  "composerLines": {
+    "plural": "count",
+    "one": "{count} строка",
+    "few": "{count} строки",
+    "many": "{count} строк",
+    "other": "{count} строки"
+  },
+  "composerPicturesBudget": "В одном сообщении можно отправить изображения общим объёмом до {max} МБ.",
+  "composerReplacesLast": "Заменяет ваше последнее сообщение",
+  "composerTooLargeForHome": "Это сообщение слишком большое, чтобы отправить его на другой компьютер за один раз. Приложите меньше изображений или более короткие файлы либо обновите Infinitary на том компьютере.",
+  "composerTooLongShorten": "Слишком длинное для отправки. Сначала сократите его.",
+  "composerWordsOnly": "Пока Infinitary не обновят, можно отправлять только текст. Удалите изображения и файлы, чтобы отправить это сообщение."
+}

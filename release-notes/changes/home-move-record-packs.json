@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "home-move-record-packs",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Moving your first mate copies a record of many files in minutes, not hours",
+      "body": "Moving your first mate to another computer sends many small files together, compressed, with several batches on their way at once, instead of waiting on each file in turn. A record of a hundred thousand files no longer takes over an hour to copy, and neither computer holds the whole list of files in memory, so a large record no longer risks running Infinitary out of memory during the move.",
+      "noPicture": "The move's steps and progress line look the same; only how fast the files cross changes.",
+      "noDocsSite": "The docs site's section on moving your first mate says nothing about how long the copy takes or how its files cross.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

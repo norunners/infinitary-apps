@@ -1,5 +1,6 @@
 import type { ApprovalCase, EvalRun, EvalTask } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
+import { shellInArm } from "./toolArm.ts";
 
 /**
  * Crewmates split homework on their own (INF-7694 piece 1; docs/account-evaluation.md,
@@ -124,10 +125,24 @@ export function scoreSplitResponses(
   });
 }
 
+/** The shared host, its brief saying what shell the arm serves. */
+const splitHost: typeof approvalHost = (test, ...rest) =>
+  approvalHost(
+    {
+      ...test,
+      context: shellInArm(
+        test.context,
+        "This record has no shell and no files:",
+        "This record has no files, and its shell runs only the task commands:",
+      ),
+    },
+    ...rest,
+  );
+
 export const evaluation = {
   name: "split-homework",
   cases: splitHomeworkCases,
-  host: approvalHost,
+  host: splitHost,
   // Read the task, note progress, start a program (or not), answer a refusal once, report.
   builderCalls: 8,
 };

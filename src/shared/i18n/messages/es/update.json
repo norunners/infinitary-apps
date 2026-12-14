@@ -10,6 +10,7 @@
   "updateLetGoFeedUnnamed": "Infinitary no se actualizó: había trabajo en curso después de {minutes} minutos. Tu trabajo continúa, y Actualizar ahora en el panel de actualización actualiza sin esperar.",
   "updateLetGoLimit": "La actualización se dejó pasar: {tasks} seguía ejecutándose después de {minutes} minutos, y tu trabajo continúa. Actualizar ahora detiene ese trabajo y actualiza; continúa después del reinicio.",
   "updateLetGoLimitUnnamed": "La actualización se dejó pasar: había trabajo en curso después de {minutes} minutos, y continúa. Actualizar ahora detiene ese trabajo y actualiza; continúa después del reinicio.",
+  "updateLinuxInstallerNeeds": "El instalador del sistema se detuvo, así que nada cambió. No pudo instalar lo que necesita esta versión: {needs}.",
   "updateNow": "Actualizar ahora",
   "updateSavingUntil": "Si a las {time} sigue habiendo trabajo en curso, la actualización se deja pasar y te espera.",
   "updateSourceAhead": "Esta copia tiene confirmaciones que {branch} no tiene, así que no puede avanzar.",

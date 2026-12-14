@@ -55,16 +55,17 @@ export async function showTabByKeys(page: Page, kind: string): Promise<void> {
 /** The view's live page: how many pictures it drew, and the colour at its centre. */
 export function canvasReading(
   page: Page,
-): Promise<{ frames: number; size: string; centre: number[] }> {
+): Promise<{ frames: number; size: string; bitmap: string; centre: number[] }> {
   return page.evaluate((selector) => {
     const canvas = document.querySelector<HTMLCanvasElement>(selector);
-    if (!canvas) return { frames: 0, size: "", centre: [] };
+    if (!canvas) return { frames: 0, size: "", bitmap: "", centre: [] };
     const pixel = canvas
       .getContext("2d")
       ?.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data;
     return {
       frames: Number(canvas.dataset.browserFrames ?? 0),
       size: canvas.dataset.browserFrameSize ?? "",
+      bitmap: `${canvas.width}x${canvas.height}`,
       centre: pixel ? Array.from(pixel.slice(0, 3)) : [],
     };
   }, `${SHOWN_ENTRY} [data-browser-canvas]`);
@@ -150,8 +151,11 @@ export async function pageLaidOutAt(app: ElectronApplication, siteUrl: string): 
 
 /**
  * Whether a task's page fills its view: the size the page lays out at, as
- * its own document reads it, when it is the view's room and the picture the
- * view drew; otherwise all three, for the poll's message.
+ * its own document reads it, when it is the view's room, the size the host
+ * labels the picture with and the picture's own pixels the view drew;
+ * otherwise all four, for the poll's message. The pixels are read apart from
+ * the label because an engine may label a picture with the page's size while
+ * drawing it smaller (#390, Chrome keeping a stream at its older size).
  */
 export async function pageFillsView(
   page: Page,
@@ -163,8 +167,10 @@ export async function pageFillsView(
     .locator("[data-browser-page]")
     .evaluate((node) => `${node.clientWidth}x${node.clientHeight}`);
   const laidOut = await pageLaidOutAt(app, pageUrl);
-  const drawn = (await canvasReading(page)).size;
-  return room === laidOut && laidOut === drawn ? laidOut : `${room} / ${laidOut} / ${drawn}`;
+  const { size: drawn, bitmap } = await canvasReading(page);
+  return room === laidOut && laidOut === drawn && drawn === bitmap
+    ? laidOut
+    : `${room} / ${laidOut} / ${drawn} / ${bitmap}`;
 }
 
 /** A size as `pageFillsView` answers it when the page fills its view: width by height. */

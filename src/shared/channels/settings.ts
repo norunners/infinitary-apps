@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { appCostLimitViewSchema, costLimitSchema } from "../costLimit";
 import { dictationSettingsSchema } from "../dictation";
+import { managedPolicySchema } from "../managedPolicy";
 import { workedOwnThemeSchema } from "../ownColorThemes";
 import {
   ownListChangeSchema,
@@ -40,6 +41,15 @@ import { type ChannelDeclaration, okSchema } from "./common";
 
 /** Projects and the window's settings: look, layout, panels, sharing, dictation, runbooks and notifications. */
 export const settingsChannels = {
+  // The first mate's computer's administrator policy, for Settings' rows Set
+  // by your organization (docs/managed-policy.md); `inf:policy` pushes each change.
+  "inf:policy:get": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: managedPolicySchema,
+  },
   "inf:projects:list": {
     effect: "read",
     surface: "core",

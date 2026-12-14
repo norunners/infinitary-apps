@@ -28,7 +28,7 @@ import type { BoundTool, CrewmateToolDelegate } from "./tools";
 /** This Mac, where every session runs unless its task names another computer. */
 export const LOCAL_MACHINE_ID = "local";
 
-export type SessionBackend = "pi" | "claude" | "antigravity";
+export type SessionBackend = "pi" | "claude" | "antigravity" | "kiro";
 
 /**
  * What a backend can honestly deliver on the control plane. Steer is the
@@ -87,7 +87,8 @@ export type SessionBinding =
   | { backend: "pi"; accountId?: string; runtime: ModelRuntime; local?: boolean }
   | { backend: "claude"; accountId: string }
   /** Antigravity holds its own Google sign-in, as Claude's client holds its own (`src/core/antigravity/`). */
-  | { backend: "antigravity"; accountId: string };
+  | { backend: "antigravity"; accountId: string }
+  | { backend: "kiro"; accountId: string; rootDir: string };
 
 /** An image riding a prompt or steer (base64, no data: prefix). */
 export type SessionImage = { mimeType: string; data: string };
@@ -128,7 +129,8 @@ export function openingReasoning<T extends string>(
 export type SessionResume =
   | { backend: "pi"; sessionFile: string }
   | { backend: "claude"; sessionId: string }
-  | { backend: "antigravity"; sessionId: string };
+  | { backend: "antigravity"; sessionId: string }
+  | { backend: "kiro"; sessionId: string };
 
 /**
  * How an Antigravity conversation's resume token starts: the program names
@@ -262,6 +264,13 @@ export type SessionSpec = {
   personalRoot?: string;
   runbookSkills?: RunbookSkillFiles[];
   tools: readonly BoundTool[];
+  /**
+   * Bound app tools the session holds as task commands in its shell instead
+   * of in `tools`, when its runtime's switch serves commands
+   * (docs/axi-commands.md, "The switch"); absent, its shell is granted the
+   * bridged ones among `tools`, which it is also served.
+   */
+  appCommands?: readonly BoundTool[];
   shape: SessionShape;
   bounds?: SessionBounds;
   /**
@@ -511,6 +520,7 @@ export type SessionFactories = {
   pi: SessionFactory;
   claude?: SessionFactory;
   antigravity?: SessionFactory;
+  kiro?: SessionFactory;
 };
 
 /** Generic admission: a role's needs against a backend's profile, with no role names. */

@@ -5,6 +5,8 @@ import type {
   CustodySetup,
   CustodySlot,
   CustodyWrite,
+  KeyringPassword,
+  KeyringPasswordAnswer,
   SecretCustody,
 } from "../../core/secrets/custody";
 
@@ -25,6 +27,12 @@ const CHROMIUM_KEY_SCHEMA = "chrome_libsecret_os_crypt_password_v2";
 const CHROMIUM_KEY_ATTRIBUTE = "application";
 // i18n-exempt: the Secret Service's well-known bus name
 const SECRET_BUS_NAME = "org.freedesktop.secrets";
+// i18n-exempt: GNOME Keyring's own bus name, which its daemon holds beside the Secret Service's
+const GNOME_KEYRING_BUS_NAME = "org.gnome.keyring";
+// i18n-exempt: the Secret Service's object path and interface, and GNOME Keyring's own password interface on it
+const SERVICE_PATH = "/org/freedesktop/secrets";
+const SERVICE_INTERFACE = "org.freedesktop.Secret.Service";
+const KEYRING_PASSWORD_INTERFACE = "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface";
 // i18n-exempt: the bus's own name, path and interface, which answer who owns or can start a name
 const BUS = "org.freedesktop.DBus";
 const BUS_PATH = "/org/freedesktop/DBus";
@@ -58,6 +66,14 @@ export type LibsecretApi = {
   unlock(store: string): Promise<boolean>;
   /** What the store lacks to keep a first key, read without a prompt. */
   setup(): Promise<CustodySetup | undefined>;
+  /** Whether the store is GNOME Keyring, whose own password methods open a keyring without a prompt. */
+  passwordOffered(): Promise<boolean>;
+  /** Opens or makes the keyring with a typed password (`KeyringPassword.open`); never a prompt. */
+  openWithPassword(
+    store: string,
+    password: Buffer,
+    create: boolean,
+  ): Promise<KeyringPasswordAnswer>;
   /** Deletes every item of the slot; only a reset asks it (docs/reset.md). */
   remove(store: string, slot: CustodySlot): Promise<"removed" | "absent" | LibsecretAnswer>;
   /**
@@ -95,6 +111,18 @@ export type LibsecretService = {
     password: Buffer,
   ): Promise<boolean>;
   unlock(paths: string[]): Promise<void>;
+  /**
+   * Whether one connection owns both the Secret Service's name and GNOME
+   * Keyring's own: the bus's facts, never a reply's words. False where
+   * either has no owner.
+   */
+  gnomeKeyring(): Promise<boolean>;
+  /** GNOME Keyring's UnlockWithMasterPassword; rejects when the store refuses the password. */
+  unlockWithPassword(collection: string, password: Buffer): Promise<void>;
+  /** GNOME Keyring's CreateWithMasterPassword; answers the new keyring's path. */
+  createWithPassword(label: string, password: Buffer): Promise<string>;
+  /** Names the keyring the store's `default` alias. */
+  setDefault(collection: string): Promise<void>;
   /** Deletes the item; false when the provider asked for a prompt, which is never run. */
   delete(path: string): Promise<boolean>;
 };
@@ -113,6 +141,7 @@ export type LinuxCustodyOptions = { store: string };
 export type LinuxSecretCustody = SecretCustody & {
   unlock(): Promise<boolean>;
   remove(slot: CustodySlot): Promise<CustodyRemove>;
+  keyringPassword: KeyringPassword;
 };
 
 const LABEL: Record<CustodySlot, string> = {
@@ -170,6 +199,22 @@ export function createLinuxSecretCustody(
       } catch {
         return undefined;
       }
+    },
+    keyringPassword: {
+      async offered() {
+        try {
+          return (await api?.passwordOffered()) ?? false;
+        } catch {
+          return false;
+        }
+      },
+      async open(password, create) {
+        try {
+          return (await api?.openWithPassword(options.store, password, create)) ?? "unavailable";
+        } catch {
+          return "unavailable";
+        }
+      },
     },
     async remove(slot): Promise<CustodyRemove> {
       if (!api) return "unavailable";
@@ -330,6 +375,58 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
         }
       });
     },
+    passwordOffered: () =>
+      run(async () => {
+        try {
+          if ((await service.presence()) === "absent") return false;
+          // Reading the alias starts a store the bus can start, so its names have an owner.
+          await service.collection();
+          return await service.gnomeKeyring();
+        } catch {
+          return false;
+        }
+      }),
+    openWithPassword: (store, password, create) =>
+      run(async (): Promise<KeyringPasswordAnswer> => {
+        try {
+          if ((await service.presence()) === "absent") return "unavailable";
+          const collection = await service.collection();
+          if (!(await service.gnomeKeyring())) return "unavailable";
+          if (create) {
+            if (collection) return "changed";
+            const made = await service.createWithPassword(DEFAULT_KEYRING_LABEL, password);
+            if ((await service.collection())?.path !== made) await service.setDefault(made);
+            const current = await service.collection();
+            return current?.path === made && !current.locked ? "unlocked" : "unavailable";
+          }
+          // The keyrings Unlock opens: each one holding a locked custody item,
+          // and the default one where a slot has no item yet and needs it.
+          const keyrings = new Set<string>();
+          let needsCollection = false;
+          for (const slot of SLOTS) {
+            const found = await service.search(store, slot);
+            for (const item of found.locked) keyrings.add(item.slice(0, item.lastIndexOf("/")));
+            if (!found.locked.length && !found.unlocked.length) needsCollection = true;
+          }
+          if (needsCollection && !collection) return "changed";
+          if (needsCollection && collection?.locked) keyrings.add(collection.path);
+          for (const keyring of keyrings) {
+            try {
+              await service.unlockWithPassword(keyring, password);
+            } catch {
+              // A refused password leaves the keyring locked; the reading below says so.
+            }
+          }
+          for (const slot of SLOTS)
+            if ((await service.search(store, slot)).locked.length) return "still-locked";
+          if (!needsCollection) return "unlocked";
+          const current = await service.collection();
+          if (!current) return "changed";
+          return current.locked ? "still-locked" : "unlocked";
+        } catch {
+          return "unavailable";
+        }
+      }),
   };
 }
 
@@ -477,6 +574,7 @@ function bindLibsecret(): LibsecretService {
   const variantUnref = glib.func("g_variant_unref", "void", ["void *"]);
   const variantSink = glib.func("g_variant_ref_sink", "void *", ["void *"]);
   const string = glib.func("g_variant_new_string", "void *", ["const char *"]);
+  const objectPath = glib.func("g_variant_new_object_path", "void *", [C_STRING]);
   const boolean = glib.func("g_variant_new_boolean", "void *", ["int"]);
   const variant = glib.func("g_variant_new_variant", "void *", ["void *"]);
   const dictEntry = glib.func("g_variant_new_dict_entry", "void *", ["void *", "void *"]);
@@ -733,7 +831,90 @@ function bindLibsecret(): LibsecretService {
     }
   };
 
+  /** The unique name owning a well-known one; rejects where nothing owns it. */
+  const ownerOf = (wellKnown: string) =>
+    askBus("GetNameOwner", tuple([string(wellKnown)], 1), "(s)", (answer) => {
+      const value = child(answer, 0);
+      try {
+        return getString(value, null) as string;
+      } finally {
+        variantUnref(value);
+      }
+    });
+  /** The password in the session's own encoding, as SetSecret and CreateItem send a value. */
+  const encodedPassword = (service: unknown, password: Buffer) => {
+    const value = valueNew(password, password.length, "text/plain");
+    if (isNull(value)) throw new LibsecretFailure(false);
+    let encoded: unknown;
+    try {
+      encoded = encode(service, value);
+    } finally {
+      valueUnref(value);
+    }
+    if (isNull(encoded)) throw new LibsecretFailure(false);
+    return encoded;
+  };
+
   return {
+    gnomeKeyring: async () => {
+      const service = await ownerOf(SECRET_BUS_NAME);
+      const keyring = await ownerOf(GNOME_KEYRING_BUS_NAME);
+      return service !== undefined && service === keyring;
+    },
+    unlockWithPassword: (collection, password) =>
+      withService(async (service) => {
+        await session(service);
+        const params = tuple([objectPath(collection), encodedPassword(service, password)], 2);
+        const answer = await rpc(
+          service,
+          SERVICE_PATH,
+          KEYRING_PASSWORD_INTERFACE,
+          // i18n-exempt: a D-Bus method name
+          "UnlockWithMasterPassword",
+          params,
+          "()",
+        );
+        variantUnref(answer);
+      }),
+    createWithPassword: (label, password) =>
+      withService(async (service) => {
+        await session(service);
+        const properties = dictionary(
+          [["org.freedesktop.Secret.Collection.Label", variant(string(label))]],
+          "{sv}",
+        );
+        const params = tuple([properties, encodedPassword(service, password)], 2);
+        const answer = await rpc(
+          service,
+          SERVICE_PATH,
+          KEYRING_PASSWORD_INTERFACE,
+          // i18n-exempt: a D-Bus method name
+          "CreateWithMasterPassword",
+          params,
+          "(o)",
+        );
+        const made = child(answer, 0);
+        try {
+          return getString(made, null) as string;
+        } finally {
+          variantUnref(made);
+          variantUnref(answer);
+        }
+      }),
+    setDefault: (collection) =>
+      withService(async (service) => {
+        const params = tuple([string("default"), objectPath(collection)], 2);
+        // i18n-exempt: a D-Bus method name
+        const answer = await rpc(
+          service,
+          SERVICE_PATH,
+          SERVICE_INTERFACE,
+          "SetAlias",
+          params,
+          "()",
+        );
+        variantUnref(answer);
+      }),
     presence: async () => {
       const owned = await askBus(
         "NameHasOwner",

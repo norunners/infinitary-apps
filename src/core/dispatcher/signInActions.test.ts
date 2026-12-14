@@ -3,6 +3,7 @@ import type { CustomApiView } from "@shared/customApi";
 import type { DeviceView } from "@shared/devices";
 import type { ForgesView } from "@shared/forges";
 import { PROTOCOL_VERSION } from "@shared/ipc";
+import { UNMANAGED } from "@shared/managedPolicy";
 import type { ComputerSignIns, DeviceSignInEvent } from "@shared/signIns";
 import { describe, expect, it, vi } from "vitest";
 import { computerPortOf } from "../computers/computers";
@@ -71,7 +72,7 @@ const HOME_FORGES: ForgesView = {
   githubCli: false,
 };
 
-function makeDeviceSignIns(changes: string[], inReach = true) {
+function makeDeviceSignIns(changes: string[], inReach = true, reportsVersion = true) {
   const asked: Array<{ deviceId: string; channel: string; args: unknown[] }> = [];
   const events: DeviceSignInEvent[] = [];
   const signIns = new DeviceSignIns({
@@ -97,7 +98,9 @@ function makeDeviceSignIns(changes: string[], inReach = true) {
       },
       onWorkDevice: () => () => {},
       inReach: () => inReach,
-      version: () => ({ contract: PROTOCOL_VERSION, takesWork: true, changes }),
+      // Like the home's own reading, a computer with no connection up reports no version.
+      version: () =>
+        reportsVersion ? { contract: PROTOCOL_VERSION, takesWork: true, changes } : undefined,
     },
     emit: (channel, payload) => {
       if (channel === "inf:devices:sign-in") events.push(payload as DeviceSignInEvent);
@@ -187,6 +190,9 @@ function makeServices(deviceSignIns: DeviceSignIns, homeAccounts = [MINI_ACCOUNT
     cancel: () => {
       homeCalls.push("home:forges:cancel");
     },
+    setCommitIdentity: () => {
+      homeCalls.push("home:forges:commit-identity");
+    },
     signOut: () => {
       homeCalls.push("home:forges:sign-out");
     },
@@ -241,9 +247,11 @@ function makeServices(deviceSignIns: DeviceSignIns, homeAccounts = [MINI_ACCOUNT
         firstRun: () => ({ reconcile: () => {} }),
         now: () => 1,
         copies: {} as never,
+        policy: { current: () => UNMANAGED },
       },
       {
         signIns: deviceSignIns,
+        policies: { of: () => null },
         reachOf: () => "in-reach",
         versions: { version: () => undefined },
         copies: { copiesOn: () => ({}) as never },
@@ -259,6 +267,7 @@ describe("unified sign-in channels", () => {
     const { signIns, asked } = makeDeviceSignIns([
       "computer-forge-servers",
       "computer-sign-in-enterprise-host",
+      "forge-commit-identity",
     ]);
     await signIns.refresh("mini");
     asked.length = 0;
@@ -283,6 +292,7 @@ describe("unified sign-in channels", () => {
       await handlers["inf:accounts:custom:cancel"]("d1");
       await handlers["inf:forges:sign-in"]("github.com");
       await handlers["inf:forges:cancel"]();
+      await handlers["inf:forges:commit-identity"]("github.com", null, "a".repeat(64));
       expect(homeCalls).toEqual([
         "home:custom:profiles",
         "home:custom:address",
@@ -290,6 +300,7 @@ describe("unified sign-in channels", () => {
         "home:custom:cancel",
         "home:forges:sign-in",
         "home:forges:cancel",
+        "home:forges:commit-identity",
       ]);
       homeCalls.length = 0;
 
@@ -331,6 +342,12 @@ describe("unified sign-in channels", () => {
       );
       await handlers["inf:forges:sign-in-cli"]("github.com", "mini");
       await handlers["inf:forges:cancel"]("mini");
+      await handlers["inf:forges:commit-identity"](
+        "github.com",
+        { name: "Mini Example", email: "mini@example.invalid" },
+        "b".repeat(64),
+        "mini",
+      );
       await handlers["inf:forges:sign-out"]("github.com", "mini");
 
       const channels = asked.map((call) => call.channel);
@@ -348,6 +365,15 @@ describe("unified sign-in channels", () => {
       expect(channels).toContain("inf:sign-ins:forge-key");
       expect(channels).toContain("inf:sign-ins:forge-cli");
       expect(channels).toContain("inf:sign-ins:cancel");
+      expect(asked).toContainEqual({
+        deviceId: "mini",
+        channel: "inf:sign-ins:commit-identity",
+        args: [
+          "github.com",
+          { name: "Mini Example", email: "mini@example.invalid" },
+          "b".repeat(64),
+        ],
+      });
       expect(channels).toContain("inf:sign-ins:forge-out");
       expect(homeCalls).toEqual([]);
 
@@ -499,6 +525,123 @@ describe("unified sign-in channels", () => {
     expect(add).toHaveBeenCalledWith("github-copilot", "oauth", expect.anything(), {
       enterpriseHost: "acme.ghe.com",
     });
+  });
+
+  // Approved work-computer plan, part 2: a work computer's row signs in with
+  // another Google account there, refused in words by a computer without the change.
+  it("carries Sign in with another account to that computer's inf:sign-ins:start only when it lists the change", async () => {
+    const stoppable = {
+      stoppable: <T>(run: (bridge: never) => Promise<T>) => run({} as never),
+      reapplyCustomFile: () => {},
+    };
+    const older = makeDeviceSignIns(["computer-sign-in-enterprise-host"]);
+    const newer = makeDeviceSignIns(["computer-sign-in-another"]);
+    try {
+      await older.signIns.refresh("mini");
+      await newer.signIns.refresh("mini");
+      older.asked.length = 0;
+      newer.asked.length = 0;
+      const olderHandlers = signInActionHandlers(makeServices(older.signIns).services, stoppable);
+      const newerHandlers = signInActionHandlers(makeServices(newer.signIns).services, stoppable);
+
+      await expect(
+        olderHandlers["inf:accounts:sign-in"]("acct-mini-1", { another: true, deviceId: "mini" }),
+      ).rejects.toThrow(
+        "Update Infinitary on Mac mini to sign in with another Google account there.",
+      );
+      expect(older.asked).toHaveLength(0);
+
+      const again = await newerHandlers["inf:accounts:sign-in"]("acct-mini-1", {
+        deviceId: "mini",
+      });
+      expect("signInId" in again).toBe(true);
+      expect(newer.asked[0]?.args[0]).not.toHaveProperty("another");
+      const another = await newerHandlers["inf:accounts:sign-in"]("acct-mini-1", {
+        another: true,
+        deviceId: "mini",
+      });
+      expect("signInId" in another).toBe(true);
+      const starts = newer.asked.filter((call) => call.channel === "inf:sign-ins:start");
+      expect(starts).toHaveLength(2);
+      expect(starts[1]?.args[0]).toMatchObject({
+        providerId: "openai-codex",
+        accountId: "acct-mini-1",
+        another: true,
+      });
+    } finally {
+      older.signIns.dispose();
+      newer.signIns.dispose();
+    }
+  });
+
+  // Review of the approved work-computer plan, part 2: an out-of-reach computer's
+  // version is unknown, so a sign-in that needs a change there says it is out of reach.
+  it("says an out-of-reach computer is out of reach for a sign-in that needs a change there", async () => {
+    const offline = makeDeviceSignIns([], false, false);
+    try {
+      await expect(
+        offline.signIns.start(
+          "mini",
+          "google-antigravity",
+          "oauth",
+          "acct-mini-1",
+          undefined,
+          false,
+          true,
+        ),
+      ).rejects.toThrow("Mac mini is out of reach, so no sign-in started.");
+      await expect(
+        offline.signIns.start("mini", "github-copilot", "oauth", undefined, "acme.ghe.com"),
+      ).rejects.toThrow("Mac mini is out of reach, so no sign-in started.");
+      expect(offline.asked).toHaveLength(0);
+    } finally {
+      offline.signIns.dispose();
+    }
+  });
+
+  it("signs a work computer's own Antigravity account in with another account when inf:sign-ins:start says so", async () => {
+    const signIn = vi.fn(async (_accountId: string, _bridge: unknown, _another?: boolean) => {});
+    const host = new SignInHost({
+      accounts: {
+        vault: {
+          get: () => ({ id: "acct-agy", providerId: "google-antigravity" }),
+          signIn,
+        } as never,
+        providers: () => [],
+        allowance: () => null,
+        readAllowance: async () => null,
+        setKeepGoingOnCredits: () => {},
+        noteCutOff: () => {},
+        close: async () => {},
+      } as never,
+      forges: { view: () => HOME_FORGES } as never,
+      homeChanges: () => ["antigravity-on-computers", "computer-sign-in-another"],
+      tell: vi.fn(async () => {}),
+      log: () => {},
+    });
+
+    await host.answer("inf:sign-ins:start", [
+      {
+        signInId: "si-agy-1",
+        providerId: "google-antigravity",
+        type: "oauth",
+        accountId: "acct-agy",
+      },
+    ]);
+    await host.answer("inf:sign-ins:start", [
+      {
+        signInId: "si-agy-2",
+        providerId: "google-antigravity",
+        type: "oauth",
+        accountId: "acct-agy",
+        another: true,
+      },
+    ]);
+    await vi.waitFor(() => expect(signIn).toHaveBeenCalledTimes(2));
+    expect(signIn.mock.calls.map((call) => [call[0], call[2]])).toEqual([
+      ["acct-agy", false],
+      ["acct-agy", true],
+    ]);
   });
 
   it("routes all 18 inf:devices:* aliases through CoreDispatcher to the unified handlers", async () => {

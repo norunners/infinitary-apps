@@ -121,6 +121,7 @@
   "nowPanelBoardTileActions": "Aktionen für {key}",
   "nowPanelBoardTileFoundOn": "gefunden bei {key}",
   "nowPanelBoardTilePartOf": "Teil von {key}",
+  "nowPanelBoardTileVerdict": "Erster Offizier: {verdict}",
   "nowPanelBoardUnpinDetail": "Listet sie in Aufgaben wieder unter ihrem Stand · sofort",
   "nowPanelBoardUnqueueLabel": "Zurück ins Backlog",
   "nowPanelBoardViewBacklog": "Backlog",

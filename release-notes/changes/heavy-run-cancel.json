@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heavy-run-cancel",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate stopping its own long run no longer stops other tasks' runs",
+      "body": "When a crewmate stops a long build or check it started, it now stops only that run of its own task. Before, a crewmate could stop it by name and end other tasks' runs of the same command, which then failed with no reason given. A run that something else ends now says so, and whether it had started, so its crewmate runs it again instead of looking for a bug.",
+      "noPicture": "No screen changes: what changes is which runs a crewmate's stop reaches and what a stopped run tells its crewmate.",
+      "noDocsSite": "The docs site does not describe how crewmates run or stop long builds and checks on a computer, so no page needs to change.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

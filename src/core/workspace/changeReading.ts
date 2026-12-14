@@ -3,12 +3,17 @@ import { generatedPaths, git, nearestAncestor } from "./git";
 
 /**
  * The ref a review diff is measured from: the default branch read in place
- * of `origin`'s when one is named (`routedReviewBase`), else `origin`'s
- * fetched default branch, else the local one.
+ * of `origin`'s when one is named (`routedReviewBase`), else the branch work
+ * goes into - the project's working branch when set, else the default
+ * branch - as `origin` has it, else the local one.
  */
-export async function reviewDiffBase(repoDir: string, defaultBranch?: string): Promise<string> {
+export async function reviewDiffBase(
+  repoDir: string,
+  defaultBranch?: string,
+  workingBranch?: string | null,
+): Promise<string> {
   if (defaultBranch) return defaultBranch;
-  const name = await defaultBranchName(repoDir);
+  const name = workingBranch?.trim() || (await defaultBranchName(repoDir));
   const remote = `refs/remotes/origin/${name}`;
   return (await resolveCommit(repoDir, remote)) ? remote : `refs/heads/${name}`;
 }
@@ -17,6 +22,8 @@ export async function reviewDiffBase(repoDir: string, defaultBranch?: string): P
 export type ChangeReadingBase = {
   /** The default branch read in place of `origin`'s (`routedReviewBase`). */
   defaultBranch?: string;
+  /** The project's working branch, read in place of the default branch when set. */
+  workingBranch?: string | null;
   /**
    * Recorded batch and practice versions the task's versions may be built
    * on (`readingBatchBases`): the nearest one the commit builds on is its
@@ -110,7 +117,7 @@ async function changeReadingBase(
   headSha: string,
   from: ChangeReadingBase,
 ): Promise<string> {
-  const ref = await reviewDiffBase(repoDir, from.defaultBranch);
+  const ref = await reviewDiffBase(repoDir, from.defaultBranch, from.workingBranch);
   const forkOf = () => git(repoDir, ["merge-base", ref, headSha]);
   let fork = await forkOf();
   if (from.refresh && fork === (await resolveCommit(repoDir, ref))) {

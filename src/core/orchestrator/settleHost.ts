@@ -1,3 +1,4 @@
+import type { AfterMergeShown } from "@shared/afterMerge";
 import { type Card, mergeEffectOf } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import type { FolderNoticed, FolderRefreshRefusal } from "@shared/folderRefresh";
@@ -144,6 +145,8 @@ export type SettleServiceHost = {
   askEnding: AskEnding;
   /** A close moved a message's work: the first mate's check reads it when it can. */
   asksMoved?: () => void;
+  /** The after-merge steps one offer of a merge card showed the captain, as that offer was recorded. */
+  offeredAfterMerge?(cardId: string, offerId: string): AfterMergeShown[];
   /** The task's live crewmate turn state, when a runtime holds it. */
   runtimeState(taskId: string): "starting" | "streaming" | "idle" | undefined;
   /**

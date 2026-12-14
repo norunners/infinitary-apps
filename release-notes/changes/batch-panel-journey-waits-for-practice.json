@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-panel-journey-waits-for-practice",
+      "reason": "The batches panel journey presses Resume and Start now only once the panel draws the waiting line's practice summary and its frame has taken the height its page draws, so the practice result can no longer move Resume out from under a press; a test-only change with no app behavior change."
+    }
+  ]
+}

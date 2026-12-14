@@ -154,6 +154,8 @@ export function filesAxi(
     description: DESCRIPTION,
     version,
     commands: COMMANDS,
+    // i18n-exempt: served to the crew in English
+    bare: "the captain's computers by name",
     home,
     connect,
   };

@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "Merged {change} on {place}. {place} let your sign-in skip the review {who} was asked for",
   "mergedChangeSkippedReviewUnnamed": "Merged {change} on {place}. {place} let your sign-in skip the review it requires",
   "mergedChangeWhereItLives": "Merged {change} where the project lives",
+  "mergedFiledNoShownStep": "The merge card you clicked listed steps for after the merge, and the merge filed none of them: {steps}. Your first mate was told.",
   "mergedInCommit": "Merged in commit {commit}",
   "mergedInPull": "Merged in pull request {change}",
   "mergedOn": "Merged on {place}",

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "bounded-crewmate-conversation",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate whose provider keeps failing no longer runs the app out of memory",
+      "body": "When a crewmate's provider fails its turn, the app tries again without adding the same message to the crewmate's conversation each time; it says the last turn failed instead. Each crewmate request is also checked against its model's limit before it is sent, and one that cannot fit continues in a fresh conversation instead of being sent. Before, a provider that failed for days could grow a conversation until building one request ran Infinitary out of memory.",
+      "noPicture": "No screen changes: this changes what a crewmate's retry sends to its model.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

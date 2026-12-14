@@ -248,7 +248,7 @@ export class BuildRows {
     // i18n-exempt: a tool answer served to the crewmate's model
     return [
       `Not filed: kept as row ${ask.id} for issue #${issue}, offer ${definition.declaration.id}.`,
-      "The app put it on its own approval card for the captain, with the goal and why its task would get. Do not emit a card for it.",
+      "The app put it on its own approval card for the captain, with your goal and why. Do not emit a card for it.",
       "The captain's pick on the row runs that choice, and you then hear the offer and the choice they picked (write-answered).",
     ].join("\n");
   }

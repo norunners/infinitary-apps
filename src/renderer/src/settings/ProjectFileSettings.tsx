@@ -52,11 +52,10 @@ export function FileSettingValue({ children }: { children: React.ReactNode }) {
 }
 
 function settingName(key: ProjectFileSettingKey): string {
-  return key === "scope"
-    ? m.settingsProjectsScope()
-    : key === "rigor"
-      ? PROJECT_POLICY_WORDS.rigorTitle
-      : PROJECT_POLICY_WORDS.checksTitle;
+  if (key === "scope") return m.settingsProjectsScope();
+  if (key === "rigor") return PROJECT_POLICY_WORDS.rigorTitle;
+  if (key === "workingBranch") return m.settingsProjectsWorkingBranch();
+  return PROJECT_POLICY_WORDS.checksTitle;
 }
 
 /** One setting's value as Settings writes it. */
@@ -67,6 +66,8 @@ function valueWords(key: ProjectFileSettingKey, value: string | boolean | null):
     const rigor = rigorSchema.safeParse(value ?? "standard");
     return rigor.success ? RIGOR_LABELS[rigor.data] : String(value);
   }
+  // No working branch is the host's default branch, as the field's own empty value says.
+  if (key === "workingBranch" && !value) return m.settingsProjectsWorkingBranchEmpty();
   return typeof value === "string" && value ? value : m.projectFilesSettingEmpty();
 }
 
@@ -84,7 +85,7 @@ function Shown({
   if (value !== undefined) return <>{valueWords(setting, value)}</>;
   return (
     <>
-      {valueWords(setting, saved[setting])}
+      {valueWords(setting, saved[setting] ?? null)}
       <span style={{ display: "block", color: "var(--fg-3)" }}>
         {m.projectFilesSettingAppValue()}
       </span>

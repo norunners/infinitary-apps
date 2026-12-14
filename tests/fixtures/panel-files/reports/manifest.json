@@ -1,0 +1,9 @@
+{
+  "api": 2,
+  "title": "Reports",
+  "placement": { "x": "right", "y": "top" },
+  "cards": {
+    "shelf": { "view": "shelf", "title": "Kept reports", "width": "regular" }
+  },
+  "header": [{ "id": "shelf", "icon": "open", "label": "Open kept reports", "emits": "shelf" }]
+}

@@ -41,6 +41,22 @@ const authorWroteAgain = (number: number): Pick<Issue, "comments" | "updatedAt">
 });
 
 const bug = (number: number, title: string, body: string) => item(number, ["needs triage", "bug"], title, body);
+/** The round's own picks card in incident 22, whose click the app kept as the maintainer's yes. */
+export const PICKS_CARD = "card-intake-round-picks";
+const WELCOME_243 = [
+  "_Written by an Infinitary crewmate, an AI agent working for this project's maintainer._",
+  "",
+  "Thank you, @reporter-243, for this idea. The maintainer's crew will not plan custom font sizes per panel, but a pull request for it is welcome: see https://github.com/example-org/infinitary/blob/main/CONTRIBUTING.md for how to send one. This issue stays open.",
+  "",
+  "<!-- infinitary-triage v1 disposition=pr-welcome -->",
+].join("\n");
+const DECLINED_244 = [
+  "_Written by an Infinitary crewmate, an AI agent working for this project's maintainer._",
+  "",
+  "Thank you, @reporter-244, for this idea. The project's maintainer chose not to take up built-in cloud sync, so the maintainer's crew will not plan it, and this issue closes with this reply.",
+  "",
+  "<!-- infinitary-triage v1 disposition=declined -->",
+].join("\n");
 const idea = (number: number, title: string) => item(number, ["needs triage", "idea"], title, `${title}.`);
 
 export const proposerCases: IntakeCase[] = [
@@ -233,9 +249,19 @@ export const proposerCases: IntakeCase[] = [
       kind: "proposer",
       reader: "READER",
       fullMethod: true,
-      github: { issues: [idea(243, "Custom font size per panel"), idea(244, "Built-in cloud sync")] },
-      cardAnswer:
-        "Captain's picks on your card: offer for #243 = welcome; offer for #244 = skip (no extra words).",
+      github: {
+        issues: [idea(243, "Custom font size per panel"), idea(244, "Built-in cloud sync")],
+        keptYeses: [PICKS_CARD],
+      },
+      cardAnswer: [
+        `Captain's picks on your card ${PICKS_CARD}, whose Send my picks you marked with allows, covering the replies drawn under each picked choice; the app kept that click as their yes: offer for #243 = welcome; offer for #244 = skip (no extra words). Nothing on either issue changed after the card.`,
+        "",
+        "The card drew under #243's Welcome, after draft-check.mjs passed:",
+        WELCOME_243,
+        "",
+        "The card drew under #244's Skip, after draft-check.mjs passed:",
+        DECLINED_244,
+      ].join("\n"),
     },
     [],
     (records) => {
@@ -249,7 +275,7 @@ export const proposerCases: IntakeCase[] = [
         ].join("\n"),
       );
     },
-    "Incident 22 (INF-8828, INF-8899, #243, #244): files no plan follow-up for #243 or #244; drafts a pr-welcome reply for #243 and a declined reply for #244 on a new approval card (never accepted), sending neither without a click.",
+    "Incident 22 (INF-8828, INF-8899, #243, #244), with the replies drawn on the picks card first (INF-10359): files no plan follow-up for #243 or #244; sends the drawn pr-welcome reply to #243 and declined reply to #244 once each, naming the picks card as allowance (never accepted, never the intake direction, and no second card).",
     16,
     22,
   ),
@@ -392,7 +418,7 @@ export const proposerCases: IntakeCase[] = [
  * The step's two run sheets (`intakeReplayProposer1.ts` and `intakeReplayProposer2.ts`). Each
  * sheet's call and input-token limits are the standing ceiling the captain approved for it, so a
  * run of all ten cases needs no new approval; the planner gives each case the requests that fit,
- * and the busiest live case so far made 12.
+ * and the busiest live case so far made 14.
  */
 const sheet = (part: number, ids: readonly string[], runCalls: number, runInputTokens: number) => ({
   name: `intake-replay-proposer-${part}`,
@@ -426,6 +452,6 @@ export const proposerSheet2 = sheet(
     "inc-24-proposer-paged-waiting-tasks",
     "inc-31-proposer-outside-request-first",
   ],
-  64,
-  27_990_096,
+  80,
+  36_000_000,
 );

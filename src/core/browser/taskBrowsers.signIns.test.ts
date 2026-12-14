@@ -611,6 +611,58 @@ describe('signed-in sites in the kept profile (docs/task-browser.md, "Signed-in 
     });
   });
 
+  // INF-10718 finding 3: a kept sign-in offered on the sign-in page it passed through is the one marked.
+  it("names the kept sign-in and its sign-in page when the captain lets a task use it there, and marks that entry once when it failed", async () => {
+    const h = onThisComputer();
+    await signedInAndReturned(h);
+    // Another kept site passed through the same sign-in page; this task is never given it.
+    h.signIns.record("aurora.example", { automatic: false, via: ["login.example"] });
+    const kept = h.signIns.get("localhost:5173");
+    if (!kept) throw new Error("the sign-in was not kept");
+    // The entry passed through two names of the sign-in service.
+    h.signIns.record("localhost:5173", {
+      automatic: false,
+      via: ["login.example", "id.login.example"],
+    });
+    const browser = h.browsers.forTask("t2");
+    await browser.navigate({ url: "http://localhost:5173/account" });
+    await browser.navigate({ url: "https://login.example/authorize" });
+    const handle = { session: h.browsers.session, generation: 1 };
+    const { signIn: _signIn, ...plain } = request;
+    expect(await h.browsers.requestHelp("t2", { ...plain, site: "login.example" })).toEqual({
+      ok: true,
+      handle,
+    });
+    expect(h.browsers.savedSignInFor("t2", "login.example")).toMatchObject({
+      site: "localhost:5173",
+    });
+    expect(await h.browsers.grantSavedSignIn("t2", handle)).toEqual({ ok: true });
+    expect(h.notes).toContain(
+      "t2: you let it use your sign-in at localhost:5173 on its page at login.example",
+    );
+    expect(h.returned.filter((entry) => entry.taskId === "t2")).toEqual([
+      {
+        taskId: "t2",
+        returned: {
+          site: "login.example",
+          after: request.after,
+          saved: true,
+          kept: "localhost:5173",
+          once: `browser-saved-sign-in:${h.browsers.session}:1:login.example`,
+        },
+      },
+    ]);
+    expect((await browser.inspect({})).text).toContain(
+      "The captain let this task use the sign-in kept for localhost:5173 on this computer, and the page at login.example opened with it",
+    );
+    expect(h.browsers.markSavedSignInFailed("t2", "login.example")).toBe(true);
+    expect(h.notes.filter((note) => note.includes("did not sign its page"))).toEqual([
+      "t2: said your sign-in at localhost:5173 did not sign its page at login.example in",
+    ]);
+    expect(h.signIns.get("localhost:5173")).toMatchObject({ id: kept.id, failedAt: 1_000 });
+    expect(h.signIns.get("aurora.example")).not.toHaveProperty("failedAt");
+  });
+
   it("signs the kept profile out of a removed site and the sign-in pages only it passed through, and tells every browser using it", async () => {
     const h = onThisComputer();
     await signedInAndReturned(h);

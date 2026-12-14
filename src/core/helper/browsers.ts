@@ -133,6 +133,7 @@ export class ComputerBrowsers {
           site: returned.site,
           ...(returned.after ? { after: returned.after } : {}),
           ...(returned.saved ? { saved: true as const } : {}),
+          ...(returned.kept ? { kept: returned.kept } : {}),
           once: returned.once,
         }),
       // Nothing answers at a task's page: its crewmate's one wake, from a
@@ -458,7 +459,7 @@ export class ComputerBrowsers {
 
 type BrowserOrderEvent =
   | { kind: "note"; text: string }
-  | { kind: "returned"; site: string; after?: string; saved?: true; once: string }
+  | { kind: "returned"; site: string; after?: string; saved?: true; kept?: string; once: string }
   | {
       kind: "unanswered";
       site: string;

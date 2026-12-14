@@ -30,5 +30,6 @@ tests/browser/__screenshots__/
 # The catalogs' compiled desktop modules, built by install, the typecheck,
 # the tests and the build, never committed (docs/i18n.md, "The catalog").
 /src/shared/i18n/messages.generated.ts
+/src/shared/i18n/translations/
 /src/panels/*/messages.generated.ts
 /resources/runbooks/*/*/messages.generated.ts

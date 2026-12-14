@@ -10,6 +10,7 @@ import {
 } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
 import {
+  awaitedJoins,
   declarationsOf,
   finishedWithin,
   nextBatchAt,
@@ -161,9 +162,13 @@ function repoView(
           stale: open.stale === true,
           fixKeys: fixIds.flatMap((taskId) => keyOf(taskId) ?? []),
           checks: reading ?? null,
-          repair: repairView(batchRepairOf(open, fixIds), taskOf),
+          repair: repairView(batchRepairOf(open, fixIds), sources, taskOf),
           awaitsFix: Boolean(record.repairSet?.awaits),
           passed: record.repairSet?.passed?.head === open.head,
+          ...(record.repairSet?.passed?.head === open.head
+            ? { passedChecks: record.repairSet.passed.checks }
+            : {}),
+          fixJoins: Boolean(open.hold) && awaitedJoins(record),
           checkingFix:
             trial && !trial.failed ? taskOf(trial.task, trial.members.at(-1)?.title) : null,
         }
@@ -229,7 +234,16 @@ function nextFacts(
 /** The hold's repair as `batches.list` names it, by its task's key and title. */
 function repairView(
   repair: ReturnType<typeof batchRepairOf>,
+  sources: BatchesViewSources,
   taskOf: (taskId: string) => { taskId: string; key: string | null; title: string },
 ): BatchRepairView | null {
-  return repair ? { ...taskOf(repair.taskId), own: repair.own, fixing: repair.fixing } : null;
+  const reviewOf = (taskId: string | undefined) => (taskId ? taskOf(taskId) : null);
+  return repair
+    ? {
+        ...taskOf(repair.taskId),
+        own: repair.own,
+        fixing: repair.fixing,
+        review: reviewOf(sources.review(repair.taskId)),
+      }
+    : null;
 }

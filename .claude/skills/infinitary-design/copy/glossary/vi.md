@@ -36,6 +36,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | brief (a crewmate's) | bản giao việc | |
 | bring up to date | cập nhật | Replaces rebase and conflict; "không thể cập nhật". |
 | browser | trình duyệt | |
+| budget (an account's spending budget) | ngân sách, ngân sách chi tiêu | An amount in US dollars per day, week or month; kept apart from "hạn mức" (a plan's allowance) and "giới hạn chi phí". |
 | builder (the crewmate whose change a review reads) | người xây dựng | The crewmate whose change a review reads; "nhà cung cấp của người xây dựng". |
 | built in place | xây dựng tại chỗ | |
 | Calendar, Drive, Docs, Sheets (Google's products) | Lịch, Drive, Tài liệu, Trang tính | Google's own Vietnamese names; Gmail stays Gmail. |
@@ -128,6 +129,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | Only this time (secrets approval button) | Chỉ lần này | Gives the secret to one run. |
 | out of reach | ngoài tầm với | Never "ngoại tuyến" or "mất kết nối". |
 | Overruled (the Wrapped number) | Đã điều chỉnh | |
+| pace (the crew's work, to a budget) | điều chỉnh nhịp làm việc | "điều chỉnh nhịp làm việc theo số tiền bạn chọn". |
 | panel | bảng | |
 | part (of a task) | phần | "tất cả các phần". |
 | passcode (iOS) | mật mã | As Vietnamese iOS says "Face ID & Mật mã". |
@@ -137,6 +139,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | plan | gói | The word on a subscription bill. |
 | plugin, extension (never said) | bảng | |
 | Point at | Chỉ vào | The button; "chỉ vào đó" in a sentence. |
+| polkit authentication agent (Linux, the desktop program that asks for the password) | tác nhân xác thực polkit | The technical name Linux guides use; never an AI agent. |
 | port (a computer's SSH port) | cổng | "cổng, nếu khác 22". |
 | PR #N | PR #N | Kept as is, in mono. |
 | Premium / Hard / Normal / Simple (a task's level), Difficulty | Cao cấp / Khó / Thường / Đơn giản, Độ khó | How hard the task is, never a reasoning word. |

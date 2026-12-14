@@ -347,10 +347,8 @@ describe("the delta carrier (task-system P5)", () => {
     return { board, gaps, snapshots, deltas };
   }
 
-  it("pushes a snapshot first, then deltas above the trigger, and the two converge on the fresh read", async () => {
-    const { tasks, protocol, carried, deltas, settle, tick, cards } = taskProtocolFixture({
-      deltaTrigger: { rows: 1, bytes: Number.MAX_SAFE_INTEGER },
-    });
+  it("pushes a snapshot first, then deltas, and the two converge on the fresh read", async () => {
+    const { tasks, protocol, carried, deltas, settle, tick, cards } = taskProtocolFixture();
     tasks.create({ id: "a", title: "A", prompt: "p", repoId: "r1" });
     await settle();
     expect(carried().map((push) => push.channel)).toEqual(["inf:tasks"]);
@@ -437,43 +435,32 @@ describe("the delta carrier (task-system P5)", () => {
     expect(client.board?.seq).toBe(tasks.boardSeq());
   });
 
-  it("stays on snapshots below the trigger, switches on rows or bytes, and rebases after a purge", async () => {
-    const byRows = taskProtocolFixture({
-      deltaTrigger: { rows: 2, bytes: Number.MAX_SAFE_INTEGER },
-    });
-    byRows.tasks.create({ id: "a", title: "A", prompt: "p", repoId: null });
-    await byRows.settle();
-    byRows.tasks.create({ id: "b", title: "B", prompt: "p", repoId: null });
-    await byRows.settle();
-    // Two rows: not over the trigger, still a snapshot.
-    expect(byRows.carried().map((push) => push.channel)).toEqual(["inf:tasks", "inf:tasks"]);
-    byRows.tasks.create({ id: "c", title: "C", prompt: "p", repoId: null });
-    await byRows.settle();
-    expect(byRows.carried().at(-1)?.channel).toBe("inf:tasks:delta");
-    expect(byRows.protocol.pushModeFor(byRows.protocol.board())).toBe("delta");
-    byRows.tasks.archive.purge();
-    await byRows.settle();
-    expect(byRows.carried().at(-1)).toMatchObject({
+  // #356: a view on a slow link must not take the whole board on every
+  // write, so a board of any size pushes only what changed.
+  it("pushes a small board's changes as deltas from the second push, and rebases after a purge", async () => {
+    const f = taskProtocolFixture();
+    f.tasks.create({ id: "a", title: "A", prompt: "p", repoId: null });
+    await f.settle();
+    f.tasks.create({ id: "b", title: "B", prompt: "p", repoId: null });
+    await f.settle();
+    expect(f.carried().map((push) => push.channel)).toEqual(["inf:tasks", "inf:tasks:delta"]);
+    expect(
+      f
+        .deltas()
+        .at(-1)
+        ?.upserts.map((task) => task.id),
+    ).toEqual(["b"]);
+    expect(followed(f.carried()).board).toEqual(f.protocol.board());
+    f.tasks.archive.purge();
+    await f.settle();
+    expect(f.carried().at(-1)).toMatchObject({
       channel: "inf:tasks",
       payload: { tasks: [], links: [] },
     });
-
-    const byBytes = taskProtocolFixture({ deltaTrigger: { rows: 1_000, bytes: 64 } });
-    byBytes.tasks.create({ id: "a", title: "A", prompt: "p", repoId: null });
-    await byBytes.settle();
-    byBytes.tasks.create({ id: "b", title: "B", prompt: "p", repoId: null });
-    await byBytes.settle();
-    expect(byBytes.carried().map((push) => push.channel)).toEqual(["inf:tasks", "inf:tasks:delta"]);
-    expect(followed(byBytes.carried()).board).toEqual(byBytes.protocol.board());
-
-    // The design's trigger by default: a small fleet never sees a delta.
-    const plain = taskProtocolFixture();
-    plain.tasks.create({ id: "a", title: "A", prompt: "p", repoId: null });
-    await plain.settle();
-    plain.tasks.create({ id: "b", title: "B", prompt: "p", repoId: null });
-    await plain.settle();
-    expect(plain.deltas()).toEqual([]);
-    expect(plain.boards()).toHaveLength(2);
+    f.tasks.create({ id: "c", title: "C", prompt: "p", repoId: null });
+    await f.settle();
+    expect(f.carried().at(-1)?.channel).toBe("inf:tasks:delta");
+    expect(followed(f.carried()).board).toEqual(f.protocol.board());
   });
 
   it("says what a record moved from on task_changed, once per transition", async () => {

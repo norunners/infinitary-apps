@@ -44,21 +44,26 @@ export type SecretAsk = { task: string | null; run: SecretRun; runner?: string }
 /**
  * Where a use card's allows can be carried out: `here` with this computer's
  * own confirmation; `elsewhere` only as Only this time, signed by an enrolled
- * phone or Mac, because this computer cannot confirm the person; `nowhere`
+ * phone, Mac or Windows PC, because this computer cannot confirm the person; `nowhere`
  * when neither can.
  */
 export type SecretAllowsWhere = "here" | "elsewhere" | "nowhere";
 
 /**
  * Only this computer's own confirmation makes a lasting allow; an enrolled
- * phone or Mac signs Only this time from the card's own actions, so that one
+ * phone, Mac or Windows PC signs Only this time from the card's own actions, so that one
  * stays while any device could sign it.
  */
 export async function secretAllowsWhere(
-  owner: Pick<ProtectedSecrets, "canConfirm" | "authority">,
+  owner: Pick<ProtectedSecrets, "canConfirm" | "approvers">,
 ): Promise<SecretAllowsWhere> {
   if (await owner.canConfirm()) return "here";
-  return (owner.authority()?.devices.length ?? 0) > 0 ? "elsewhere" : "nowhere";
+  return owner.approvers().length > 0 ? "elsewhere" : "nowhere";
+}
+
+/** The label of each enrolled phone, Mac or Windows PC, which the card names when only they can allow. */
+export function secretApprovers(owner: Pick<ProtectedSecrets, "approvers">): string[] {
+  return owner.approvers().map((device) => device.label);
 }
 
 export type SecretIdentities = readonly { ref: string; label: string; environment: string }[];
@@ -221,9 +226,10 @@ export function secretAllowLinesHidden(offers: "once" | "none"): string {
  * whom, and the reason in quotes with who wrote it - then every checked fact
  * one click deeper, then one line per allow button, just above the footer,
  * saying how far it reaches, then one muted line on what holds for every yes.
- * The controller still owns the exact offer and every approval, and the same
- * body reaches an enrolled phone, so it names no device. `forTask` adds Allow
- * for this task's line, which only this computer's window offers.
+ * The controller still owns the exact offer and every approval. Where only an
+ * enrolled phone, Mac or Windows PC can allow, the line names each by its `approvers`
+ * label, since this computer cannot. `forTask` adds Allow for this task's
+ * line, which only this computer's window offers.
  */
 export function secretApprovalBody(
   use: Use,
@@ -232,6 +238,7 @@ export function secretApprovalBody(
   notice?: string,
   forTask = false,
   confirms: SecretAllowsWhere = "here",
+  approvers: readonly string[] = [],
 ): string {
   const text = escapeCardText;
   const words = SECRET_APPROVAL_CARD_WORDS;
@@ -276,7 +283,11 @@ export function secretApprovalBody(
   const choices = [
     choice(SECRETS_WORDS.once, words.once, "once"),
     lasting && forTask && run.kind === "program"
-      ? choice(SECRETS_WORDS.task, words.task(runner, many), "lasting")
+      ? choice(
+          SECRETS_WORDS.task,
+          run.computer ? words.taskOn(runner, many, run.computer) : words.task(runner, many),
+          "lasting",
+        )
       : "",
     !lasting
       ? ""
@@ -336,7 +347,7 @@ export function secretApprovalBody(
       confirms === "nowhere"
         ? `<p class="secret-request-none">${text(words.cannotConfirm)}</p>`
         : `<dl class="inf-asks-buttons" aria-label="${text(words.listAllows)}">${choices}</dl>
-    <p class="inf-muted">${text(`${words.keep(many)} ${confirms === "here" ? words.confirm : words.confirmElsewhere}`)}</p>`
+    <p class="inf-muted">${text(`${words.keep(many)} ${confirms === "here" ? words.confirm : words.confirmElsewhere(approvers)}`)}</p>`
     }
   </div>`;
 }

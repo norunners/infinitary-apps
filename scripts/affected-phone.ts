@@ -58,6 +58,8 @@ const INPUTS = [
   "scripts/generate-phone-settings.ts", "tests/helpers/phoneSettings.ts",
   // INF-3830 piece 2: the test home's fixture panel and the controls the Panels part asks of it.
   "tests/helpers/phonePanels.ts", "tests/fixtures/phone-panels/phone-tally/", "tests/fixtures/phone-panels/phone-shy/",
+  // The panels-files part's fixture panel, which keeps a file for the phone to show.
+  "tests/fixtures/panel-files/reports/",
   // INF-4207 piece 9: the test home's computer that keeps a copy, which the take-over part asks to take over.
   "tests/helpers/phoneTakeOver.ts",
   // INF-4794: the test home's stand-in push relay, which the push part's pushes pass through.
@@ -74,6 +76,7 @@ const INPUTS = [
   "tests/helpers/phoneNewCards.ts",
   // INF-6865: the cards-revised-scroll part's long card, revised in place.
   "tests/helpers/phoneRevisedCard.ts",
+  "tests/helpers/phoneSwipeFixture.ts",
   // INF-7472: the scene-drift part's crew and cards.
   "tests/helpers/phoneSceneDrift.ts",
   // INF-6476: the test home's removal, which many parts start from and the weak-link part's removal check reads.
@@ -702,12 +705,17 @@ export function partReach(
     };
     type Side = NonNullable<ReturnType<typeof parse>>;
     type Declaration = Side["declarations"][number];
-    const place = (side: Side, each: Declaration) => {
+    // `holds` is false for a declaration that only names a word on an edited line: it gets coverage, and only a
+    // declaration holding the edit repeats a part.
+    const place = (side: Side, each: Declaration, holds = true) => {
+      // INF-10719 fix 4: a name declared twice, or one that global setup may reach, keeps every part's coverage once;
+      // its repeats still come only from the parts whose tests hold it, as any other name's do.
       if (side.ambiguous.has(each.name) || side.globalReach.has(each.name))
-        everyPart(`${each.name}: ambiguous name or global setup reference`);
+        everyPartOnce(`${each.name}: ambiguous name or global setup reference`);
       for (const part of every)
         if (side.reached.get(part)!.has(each.name)) {
           edited.get(part)!.add(each.name);
+          if (!holds) continue;
           // Shared helpers get ordinary coverage; a helper exclusive to one test belongs to that test.
           if (/^test[A-Z_]/.test(each.name)) {
             // Old names still select coverage, but cannot be run after a test is renamed or removed.
@@ -726,17 +734,19 @@ export function partReach(
     // closing line, a stored property - is placed on the declarations it can change, never on every part three
     // times. An import changes only its own file; a plain extension's lines change only what it declares; a type's
     // header changes its members, its extensions and every declaration naming it; any other line changes its
-    // enclosing block's declarations and every declaration naming one of its words.
-    const outsideLine = (side: Side, path: string, line: number): Declaration[] => {
+    // enclosing block's declarations and every declaration naming one of its words. `holds` are the declarations the
+    // line sits in or declares; `names` are those that only name the type or a word on it, such as every test whose
+    // body says `String` for a stored property `let ids: [String]`, which the edit reaches but does not sit in.
+    const outsideLine = (side: Side, path: string, line: number): { holds: Declaration[]; names: Declaration[] } => {
       const code = blankSwift(side.files.get(path)!).split("\n");
       const own = side.parsed.get(path)!;
       // An attribute on its own line belongs to the declaration after it.
       let at = line;
       while (at < code.length && /^\s*@\w+(?:\([^)]*\))?\s*$/.test(code[at - 1]!)) at++;
       const declared = own.filter((each) => each.start <= at && each.end >= at);
-      if (declared.length) return declared;
+      if (declared.length) return { holds: declared, names: [] };
       const text = code[at - 1] ?? "";
-      if (/^\s*(?:@\w+\s+)*import\s/.test(text)) return own;
+      if (/^\s*(?:@\w+\s+)*import\s/.test(text)) return { holds: own, names: [] };
       const blocks = side.blocks.get(path)!;
       const inside = (block: SwiftBlock, file = path) => side.parsed.get(file)!
         .filter((each) => each.start >= block.start && each.end <= block.end);
@@ -750,12 +760,12 @@ export function partReach(
         ];
       };
       const header = blocks.find((block) => block.start === at);
-      if (header) return header.plain ? inside(header) : [...inside(header), ...named(header.name.split(".")[0]!)];
+      if (header) return { holds: inside(header), names: header.plain ? [] : named(header.name.split(".")[0]!) };
       const enclosing = blocks.filter((block) => block.start < at && block.end >= at).at(-1);
-      if (enclosing && enclosing.end === at && /^[\s})\];,]*$/.test(text)) return inside(enclosing);
+      if (enclosing && enclosing.end === at && /^[\s})\];,]*$/.test(text)) return { holds: inside(enclosing), names: [] };
       const words = [...new Set([...text.matchAll(/\b[A-Za-z_]\w*\b/g)].map((each) => each[0]))]
         .filter((word) => !SWIFT_KEYWORDS.has(word));
-      return [...new Set([...(enclosing ? inside(enclosing) : own), ...words.flatMap(named)])];
+      return { holds: enclosing ? inside(enclosing) : own, names: words.flatMap(named) };
     };
     const sides = [parse(after), parse(beforeFiles)] as const;
     if (!sides[0] || !sides[1]) everyPart("a UI test file could not be parsed");
@@ -769,9 +779,10 @@ export function partReach(
         // A blank or comment-only line counts for nothing.
         if (!code[line - 1]?.trim()) continue;
         const around = functions.filter((each) => each.start <= line && each.end >= line);
-        const placed = around.length ? around : outsideLine(side, path, line);
-        if (!placed.length) everyPartOnce(`${path} line ${line}${side === sides[1] ? " (removed)" : ""}, outside any declaration it could place`);
-        for (const each of placed) place(side, each);
+        const { holds, names } = around.length ? { holds: around, names: [] } : outsideLine(side, path, line);
+        if (!holds.length && !names.length) everyPartOnce(`${path} line ${line}${side === sides[1] ? " (removed)" : ""}, outside any declaration it could place`);
+        for (const each of holds) place(side, each);
+        for (const each of new Set(names)) if (!holds.includes(each)) place(side, each, false);
       }
     }
   }

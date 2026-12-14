@@ -1,6 +1,10 @@
+import type { StoreValue } from "@shared/personal/contracts";
+import type { PersonalStoreRequest } from "@shared/personal/manifest";
+import type { HostMessage } from "@shared/plugins/bridge";
 import type { QuotaSnapshotView } from "@shared/quota";
 import { describe, expect, it } from "vitest";
-import { phoneReads } from "../../../../../ios/Infinitary/CardRuntime/phoneReads";
+import { phonePanelStore, phoneReads } from "../../../../../ios/Infinitary/CardRuntime/phoneReads";
+import { FrameController } from "../frames/frameController";
 
 /**
  * A panel or a card on the phone reads through this folder's executor, under
@@ -60,5 +64,57 @@ describe("the phone's quota read for a panel", () => {
       ],
     });
     stop();
+  });
+});
+
+/**
+ * INF-10410: a phone that comes back after a long gap often reads everything
+ * again instead of hearing the pushes it missed, and a drawn panel's store
+ * changes come only as pushes. The panel page's store hears that reload.
+ */
+describe("a panel page's store on the phone", () => {
+  it("tells the panel's frame each key of its slice when the phone reads everything again", async () => {
+    const rows: Record<string, StoreValue> = {
+      now: { version: "0.8.16-alpha.139", readAt: 1_796_677_260_000 },
+      ios: { build: "0.27", readAt: 1_796_677_260_000 },
+    };
+    const asked: unknown[][] = [];
+    const ask = async (channel: string, args: unknown[]) => {
+      asked.push([channel, ...args]);
+      const request = args[0] as PersonalStoreRequest;
+      if (channel !== "inf:plugins:db" || request.op !== "list") return {};
+      return {
+        entries: Object.entries(rows).map(([key, value]) => ({ key, value, updatedAt: 1 })),
+      };
+    };
+    const reads = phoneReads(ask);
+    const posted: HostMessage[] = [];
+    const controller = new FrameController(
+      {
+        pluginId: "personal-rolling-alpha",
+        reads: [],
+        actions: [],
+        onAction: async () => undefined,
+        store: { extensionId: "rolling-alpha" },
+      },
+      "dark",
+      {
+        executor: reads.executor,
+        fetch: async () => ({ ok: false }) as never,
+        store: phonePanelStore(ask, reads),
+      },
+      { post: (message) => posted.push(message) },
+    );
+    const notices = () =>
+      posted.flatMap((message) => (message.type === "store" ? [message.key] : []));
+    controller.receive({ fm: 2, type: "ready" });
+    reads.push("inf:plugins:db", { extensionId: "rolling-alpha", key: "now" });
+    expect(notices()).toEqual(["now"]);
+    posted.length = 0;
+
+    reads.resync();
+    await expect.poll(() => notices()).toEqual(["now", "ios"]);
+    expect(asked).toEqual([["inf:plugins:db", { op: "list", extensionId: "rolling-alpha" }]]);
+    controller.dispose();
   });
 });

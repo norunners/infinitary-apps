@@ -35,11 +35,11 @@ The same provider chip row the Intelligence tab has sits under This computer, in
 Sign-in happens right there: a chip runs the provider's own flow (Pi's select, a browser bounce or a device code, a pasted key) through the same aside the tab renders, anchored under the row.
 While a sign-in step is up (`data-sign-in-step`), the band takes the held input's room, the input is hidden, and a window under 720 pixels tall hides the heading, so a code step fits the smallest window without scrolling (INF-842).
 The input is disabled meanwhile, with its own line ("connect a subscription first") and at full opacity so the line reads over a bright desktop, and hold-to-talk is ignored in the same state.
-Before the window's first read of the gate settles, nobody knows yet whether it is up, so the input is held the same way: no typing, files, focus or hold-to-talk (`mainInputHeld`, `src/renderer/src/app/composer.ts`).
-Words sent in that moment would reach a first mate that cannot answer and skip the stage greeting.
-The held input keeps its usual hint at full strength, as the gated input does, so nothing fades in or out when the gate's caption arrives.
-A first read that fails still settles it, and the input opens as it did before any read rather than waiting for a read that may not come.
-An answer that would open the input applies only after the window's fence (`docs/architecture.md` section 17), so every push the core sent before answering reaches the window before the input opens.
+Before the window's first read of the gate settles, nobody knows yet whether it is up, so a send waits (`mainSendWaits`, `src/renderer/src/app/composer.ts`): words sent in that moment would reach a first mate that cannot answer and skip the stage greeting.
+The input itself is open and focused from the window's first frame, so letters typed at launch stay in it (`docs/composer.md`, "At launch"); when the read says the gate is up, the input is held from then on with those words in it, and a send pressed meanwhile is dropped.
+The input keeps its usual hint at full strength, as the gated input does, so nothing fades in or out when the gate's caption arrives.
+A first read that fails still settles it, and a send goes as it would with no gate rather than waiting for a read that may not come.
+An answer that would let a send go applies only after the window's fence (`docs/architecture.md` section 17), so every push the core sent before answering reaches the window before the send.
 A newer read wins over an older one still waiting at the fence.
 An account connected while the gate is up - one that cannot answer yet - shows in place of its chip, with a hollow dot and why when the app knows ("install Claude Code first" when the Mac has no Claude Code, "not signed in" for a login not signed in yet), and the caption restates the one remaining need: "Your first mate still needs a subscription that answers - Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter with an API key, or Amazon Bedrock with your AWS sign-in."
 
@@ -64,7 +64,7 @@ The renderer reads it over `inf:app:first-run` (a core channel on the frozen `ap
 ## Joining the first mate on another Mac
 
 One already running opens a group, a hairline apart, that offers the other way in: `YOUR FIRST MATE IS ON ANOTHER COMPUTER` with "+ Paste its link" and "+ Join by its address", which join the first mate on a computer the person already has instead (`docs/view.md`, "Joining").
-On a Mac or an x64 Linux computer "+ Set up from your first mate's computer" leads them, with the three chips on their own line: its aside shows this computer's address, private network first, whether Remote Login is on, and the line to compare, and waits for that computer to add this one (`docs/view.md`, "Set up from your first mate's computer").
+On a Mac or an x64 or ARM64 Linux computer "+ Set up from your first mate's computer" leads them, with the three chips on their own line: its aside shows this computer's address, private network first, whether Remote Login is on, and the line to compare, and waits for that computer to add this one (`docs/view.md`, "Set up from your first mate's computer").
 Once it does, this window opens that first mate by itself, with no relaunch, while nothing was done on this computer yet: no sign-in, connection, project or turn (`docs/view.md`, "Following along").
 Another computer's "Set it up with commands", under its address form and on each of its stops, sets the first mate up there by commands instead (`docs/run.md`), in numbered steps under "Set me up on another computer with commands": install Infinitary there; start it, with `infinitary start-at-boot` ("Starting at boot"); make a link for this computer, with `infinitary link` ("A link by command"); and paste the link it prints here.
 Each command sits in a mono box with its own Copy, and a line under the steps says a Mac types `/Applications/Infinitary.app/Contents/MacOS/Infinitary` in place of `infinitary`.
@@ -189,14 +189,15 @@ So for someone new, the first crewmate on the home stage carries its state in a 
 No tour, legend, setting or dismiss control; colors, motion, the hover summary, the Tasks dots and the welcome note do not change.
 
 `src/renderer/src/character/crew/stateWords.ts` is the pure, time-injected rule (like the character machine); `CrewOrbit` reads the painted frames on a 200 ms clock of its own (so it works while reduced motion holds one still frame, and its seconds are real seconds whatever the stage rate) and draws the one word on the anchors the model names use, 4 px under the solid: `--text-xs`, `--fg-2`, never the state's color.
+The clock runs only while the crew can be seen (`figuresSeen` in `character/motion.ts`, `docs/renderer.md` "When the figures can be seen"); a stretch unseen longer than 1.5 s is a stalled clock, so each crewmate holds its state for 1 s again once shown.
 
 - **When a word appears.**
   Only on a crewmate settled on its orbit (frame phase `orbiting`, never spawning or leaving) whose working blend has settled, after it has held that state for 1 s.
   The earliest crewmate in the state carries it.
   It hides while that crewmate's summary is open.
 - **When it counts.**
-  Only when shown in full: 6 s at full strength (fade in `--dur-med`, out `--dur-slow`) with the stage visible - the home view, no card over it, the window not hidden.
-  Any interruption (the crewmate closes or leaves, its color changes, a card opens, the summary opens on it, the window is hidden or the clock stalls) cancels the showing, writes nothing, and the word is offered again on the next crewmate that qualifies.
+  Only when shown in full: 6 s at full strength (fade in `--dur-med`, out `--dur-slow`) with the stage visible - the home view, no card over it, the window not hidden, someone at the computer.
+  Any interruption (the crewmate closes or leaves, its color changes, a card opens, the summary opens on it, the window is hidden, nobody is at the computer or the clock stalls) cancels the showing, writes nothing, and the word is offered again on the next crewmate that qualifies.
   A crewmate idle for an instant before it is closed shows nothing and teaches nothing.
   The two words are independent.
 - **Record.**

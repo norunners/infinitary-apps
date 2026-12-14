@@ -34,7 +34,7 @@ export type AnswerDeliveryHost = {
    * the captain took its message back. Absent, notices stay up.
    */
   withdrawNotice?: (cardId: string, reason: string) => void;
-  /** The title of a card the captain replied under, when it is still on the stack. */
+  /** The title of a card the captain replied under, when it is still on the stack, open or ended. */
   cardTitle: (cardId: string) => string | undefined;
   /**
    * The title of a closed card when its own author withdrew it before the
@@ -51,13 +51,19 @@ export type AnswerDeliveryHost = {
   observe?: boolean;
 };
 
-/** The card reads the check takes from the card stack: open titles and closed cards' endings. */
+/**
+ * The card reads the check takes from the card stack: the titles of open
+ * cards and of ended cards still on the captain's screen, and closed cards'
+ * endings.
+ */
 export function cardLookups(cards: {
   snapshot: () => readonly Pick<Card, "id" | "title">[];
+  ended: { get: (cardId: string) => Pick<Card, "id" | "title"> | undefined };
   past: (cardId: string) => PastCard | undefined;
 }): Pick<AnswerDeliveryHost, "cardTitle" | "withdrawnTitle"> {
   return {
-    cardTitle: (cardId) => cards.snapshot().find((card) => card.id === cardId)?.title,
+    cardTitle: (cardId) =>
+      (cards.snapshot().find((card) => card.id === cardId) ?? cards.ended.get(cardId))?.title,
     withdrawnTitle: (cardId) => {
       const past = cards.past(cardId);
       return past?.ending.how === "author-withdrawal" ? past.title : undefined;

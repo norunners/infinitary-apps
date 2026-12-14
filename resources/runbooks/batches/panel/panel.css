@@ -28,7 +28,7 @@
   list-style: none;
 }
 
-/* Under the open batch's row: its checks bar, a failed count and a fix. */
+/* Under the open batch's row while a check runs: its checks bar and count. */
 .fm-batches-panel-detail {
   display: flex;
   flex-wrap: wrap;
@@ -60,29 +60,6 @@
 
 .fm-batches-panel-bar > .fm-batches-panel-bar-failed-quiet {
   background: var(--idle);
-}
-
-.fm-batches-panel-failed {
-  display: inline-flex;
-  flex: 1 1 100%;
-  min-inline-size: 0;
-  align-items: center;
-  gap: 6px;
-  color: var(--fg-2);
-}
-
-.fm-batches-panel-failed-quiet {
-  color: var(--fg-3);
-}
-
-.fm-batches-panel-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  padding-block: 2px 6px;
-  padding-inline: 20px 6px;
-  list-style: none;
 }
 
 .fm-batches-panel-chip,
@@ -216,6 +193,33 @@
 .fm-batches-details-table th {
   color: var(--fg-3);
   font-weight: 500;
+}
+
+/* The batch the panel's row was pressed for: the card opens on it. A mark draws
+   around its group and takes no room. */
+.fm-batches-details-group[aria-current="true"] {
+  align-self: stretch;
+  border-radius: var(--radius-xs);
+  box-shadow: 0 0 0 4px var(--accent-dim);
+  background: var(--accent-dim);
+}
+
+.fm-batches-details-table tr[aria-current="true"] td {
+  background: var(--accent-dim);
+}
+
+/* A table row draws no box shadow, and the card's frame clips at its edge, so its
+   focus ring is the ring's line as an outline inside the row; the first column's
+   start padding keeps it clear of the row's words. */
+.fm-batches-details-table th:first-child,
+.fm-batches-details-table td:first-child {
+  padding-inline-start: 4px;
+}
+
+.fm-batches-details-table tr:focus-visible {
+  outline: 1px solid var(--line-2);
+  outline-offset: -1px;
+  box-shadow: none;
 }
 
 /* Under a held batch's row: who has the hold, bright while it is not the

@@ -121,7 +121,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     expect(main.concurrency.group).not.toContain("${{");
     expect(main.concurrency["cancel-in-progress"]).toBe(false);
     // Each job but the swept batch's sort and its covered and partly covered
-    // marks (INF-2430's plan, piece 3; tests/batch-pull.test.ts holds them), the outside merge's
+    // marks (INF-2430's plan, piece 3; tests/batch-pull.main.test.ts holds them), the outside merge's
     // stop (INF-6982; held below) and the last job that dispatches the alpha
     // cut (INF-3738; tests/main-alpha-proof.test.ts holds it) only calls a
     // check, so a full run is exactly those checks.
@@ -231,7 +231,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
    * INF-6982, the captain: "make outside PRs not trigger this at all, and
    * simply ride my next alpha cut from my batches". On a push the sort left
    * to the next batch, the run starts no check and no alpha, and cancels
-   * itself as a paused one does; tests/batch-pull.test.ts holds the sort.
+   * itself as a paused one does; tests/batch-pull.main.test.ts holds the sort.
    */
   it("stops a push that merged an outside pull request before any check or alpha starts", async () => {
     const sha = "7c1e9a4b2d3f5061728394a5b6c7d8e9f0a1b2c3";

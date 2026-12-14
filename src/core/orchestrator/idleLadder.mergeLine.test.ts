@@ -16,7 +16,11 @@ import { describe, expect, it, vi } from "vitest";
 import { endTurn, fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
 import { APPROVED, approved } from "../../../tests/helpers/crewHarnessGit";
 import { idleWakes, minutes } from "../../../tests/helpers/idleLadderHarness";
+import { noSurfaceProof } from "../../../tests/helpers/liveValidation";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { seedTask } from "../tasks/seedTask";
 import { mergeLineWake } from "./deliveryWakes";
+import { STALL_WAKE_MS } from "./idleLadder";
 import { IDLE_NUDGE_TEXT } from "./idleWakes";
 import { renderWake } from "./wakes";
 
@@ -95,5 +99,71 @@ describe("a kept merge waiting in a line is not a stall (INF-4497 finding 2)", (
     supervisor.watch.reconcileIdle(idleSince + minutes(20));
     await vi.waitFor(() => expect(idleWakes(ops)).toHaveLength(1));
     supervisor.disposeAll();
+  });
+});
+
+// INF-9867 part 2: an approval in line rests only while its version is the
+// task's current one, so a builder past it - a newer commit whose review sits
+// idle holding findings, or a checked-out commit ahead - climbs the ladder.
+describe("a kept merge in line at an older version than the task's current one", () => {
+  const NEWER = "newer000004";
+
+  async function inLine() {
+    const harness = await approved();
+    harness.forge.hostQueue = true;
+    harness.supervisor.cardActions.act(harness.card.id, "merge");
+    await vi.waitFor(() =>
+      expect(harness.authorization()).toMatchObject({
+        status: "standing",
+        waiting: { on: "host-queue", head: APPROVED },
+      }),
+    );
+    return harness;
+  }
+
+  async function climbsAsAStall(harness: Awaited<ReturnType<typeof inLine>>) {
+    const { crewmate, ops, supervisor, taskId } = harness;
+    const idleSince = harness.tasks.get(taskId)?.idleSince ?? Date.now();
+    const prompts = crewmate.promptCalls.length;
+    supervisor.watch.reconcileIdle(idleSince + STALL_WAKE_MS);
+    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(prompts + 1));
+    expect(crewmate.promptCalls.at(-1)).toBe(IDLE_NUDGE_TEXT);
+    const approval = harness.authorization();
+    if (!approval) throw new Error("the click kept no approval");
+    const line = renderWake(mergeLineWake(approval, "host-queue", APPROVED));
+    expect(crewmate.promptCalls.some((prompt) => prompt.includes(line))).toBe(false);
+    await endTurn(crewmate, taskId);
+    supervisor.watch.reconcileIdle(idleSince + 2 * STALL_WAKE_MS);
+    await vi.waitFor(() => expect(idleWakes(ops)).toHaveLength(1));
+    supervisor.disposeAll();
+  }
+
+  it("nudges at the nudge's time when an idle review holds findings at a newer commit", async () => {
+    const harness = await inLine();
+    const reviewer = "review-of-meter";
+    seedTask(harness.tasks, {
+      id: reviewer,
+      parentId: harness.taskId,
+      title: "Review: meter",
+      status: "idle",
+      shape: { kind: "review", kind_source: "host:review" },
+    });
+    seedDelivery(harness.tasks, reviewer, { headSha: NEWER });
+    const proof = noSurfaceProof(NEWER, reviewer);
+    seedDelivery(harness.tasks, harness.taskId, {
+      liveValidation: {
+        ...proof,
+        reviews: proof.reviews.map((review) => ({ ...review, code: "findings" as const })),
+      },
+    });
+    await climbsAsAStall(harness);
+  });
+
+  it("nudges at the nudge's time when the builder's checked-out commit is ahead of the approved one", async () => {
+    const harness = await inLine();
+    seedDelivery(harness.tasks, harness.taskId, {
+      unpushed: { pushed: APPROVED, head: NEWER, commits: [NEWER] },
+    });
+    await climbsAsAStall(harness);
   });
 });

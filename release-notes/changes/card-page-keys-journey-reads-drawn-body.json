@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-page-keys-journey-reads-drawn-body",
+      "reason": "Test-only: the card page keys journey waits for the card body's page to draw before it measures the body, and measures it once the layout holds still after the draft is typed, so a loaded Mac no longer finds a body with nothing to page; nothing in the app changes."
+    }
+  ]
+}

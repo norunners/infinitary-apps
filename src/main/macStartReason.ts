@@ -3,7 +3,10 @@ import { hostEnv } from "@core/hostEnv";
 
 export type MacStartReason = { kind: "reason"; text: string } | { kind: "unreadable" } | null;
 
-/** Read only launchd's failure for this account's job after this start was requested. */
+/**
+ * Read only why launchd has not started this account's job since this start was requested: a start
+ * failure, or a hold in on-demand-only mode, which never fails and writes no other reason.
+ */
 export function macStartReasonFromLog(
   output: string,
   uid: number,
@@ -35,7 +38,7 @@ export function macStartReasonFromLog(
     )
       continue;
     if (
-      /^(Service could not initialize:|Could not find and\/or execute program specified by service:)/.test(
+      /^(Service could not initialize:|Could not find and\/or execute program specified by service:|pending spawn, domain in on-demand-only mode:)/.test(
         message,
       )
     )

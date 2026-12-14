@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "crewmate-tab-sends-only-new-lines",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "A working crewmate's tab stays light on slow connections",
+      "body": "When you watch a working crewmate's Crewmate tab from another computer or your phone, each new line now brings only that line across, instead of the whole conversation again. On a slow or distant connection, the tab keeps up and your clicks elsewhere stay quick while a crewmate writes.",
+      "noPicture": "The tab looks as before; what changed is how much it sends while a crewmate writes, which a still picture cannot show.",
+      "noDocsSite": "The docs site describes the Crewmate tab without how its lines travel between computers, so nothing it says changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

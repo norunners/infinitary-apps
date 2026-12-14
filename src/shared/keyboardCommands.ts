@@ -481,6 +481,20 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandProjectFocusClearWords());
     },
   },
+  // The top line's switcher between kept first mates (docs/view.md, "Several first mates").
+  "first-mates.open": {
+    get label() {
+      return m.commandFirstMatesOpen();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "navigate",
+    keys: [{ key: "i", meta: true }],
+    get searchWords() {
+      return searchWords(m.commandFirstMatesOpenWords());
+    },
+  },
   // ⇧⌘[ as a Mac reports it while ⌘ is down (`[` with Shift), and as the
   // shifted character other input reports (`{` with Shift).
   "cards.previous": {
@@ -541,6 +555,35 @@ export const KEYBOARD_COMMANDS = {
     repeat: false,
     risk: "view",
     keys: [{ key: "u", meta: true, shift: true }],
+  },
+  // The stage's views in their row, list, stack and conversation
+  // (docs/renderer.md, "The center views"). On a Ctrl system Ctrl+Alt and
+  // an arrow is the desktop's (`systemChord`), so there they have no key.
+  "views.left": {
+    get label() {
+      return m.commandViewsLeft();
+    },
+    get searchWords() {
+      return searchWords(m.commandViewsLeftWords());
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "view",
+    keys: [{ key: "ArrowLeft", meta: true, alt: true }],
+  },
+  "views.right": {
+    get label() {
+      return m.commandViewsRight();
+    },
+    get searchWords() {
+      return searchWords(m.commandViewsRightWords());
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "view",
+    keys: [{ key: "ArrowRight", meta: true, alt: true }],
   },
   "cards.minimize": {
     get label() {
@@ -765,7 +808,8 @@ export const KEYBOARD_COMMANDS = {
     },
   },
   // The picture viewer's Save to Downloads, on the picture it shows (the
-  // design skill's PictureViewer, "The picture's menu").
+  // design skill's PictureViewer, "The picture's menu"), and the file
+  // viewer's, on the file it shows (FileViewer).
   "viewer.save-picture": {
     get label() {
       return m.commandViewerSavePicture();
@@ -850,6 +894,19 @@ export const KEYBOARD_COMMANDS = {
     keys: [],
     get searchWords() {
       return searchWords(m.commandCardsShowCardsWords());
+    },
+  },
+  "cards.show-files": {
+    get label() {
+      return m.commandCardsShowFiles();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "navigate",
+    keys: [],
+    get searchWords() {
+      return searchWords(m.commandCardsShowFilesWords());
     },
   },
   "cards.show-activity": {
@@ -1431,6 +1488,22 @@ export const KEYBOARD_COMMANDS = {
     keys: [],
     get searchWords() {
       return searchWords(m.commandAllowanceReaderWords());
+    },
+  },
+  // The spending budget sheet on the first pay-per-use account of the first
+  // mate's computer that takes one, with focus on its amount
+  // (docs/quota.md, "A spending budget"). No default key.
+  "allowance.budget": {
+    get label() {
+      return m.commandAllowanceBudget();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "navigate",
+    keys: [],
+    get searchWords() {
+      return searchWords(m.commandAllowanceBudgetWords());
     },
   },
   // Check for new models on every account of this Mac's that has a free read,

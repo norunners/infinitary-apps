@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "first-mate-only-directions",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Directions only your first mate reads are named First mate only",
+      "body": "A standing direction that no crewmate reads was named Everywhere, first mate only, which read as if every crewmate followed it. Knowledge now names it First mate only, in your own language, and the Knowledge panel tags each one so, as it tags a project's direction with the project's name. Your first mate uses the same name.",
+      "picture": {
+        "dark": "first-mate-only-directions-dark.webp",
+        "light": "first-mate-only-directions-light.webp",
+        "alt": "The Knowledge card on its Directions tab, with a direction named First mate only selected and Applies to saying First mate only"
+      },
+      "docsSite": ["knowledge", "glossary"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

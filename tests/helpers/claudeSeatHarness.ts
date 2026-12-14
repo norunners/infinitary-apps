@@ -16,6 +16,7 @@ import {
   type StubRequest,
   writeAnthropicToolUse,
 } from "./anthropicDialect";
+import { entriesOf } from "./claudeQueue";
 import { scratchDir } from "./scratchDirs";
 import type { ScriptedArgs, ScriptedCall } from "./scriptedCalls";
 import { type SeatTestSpec, seatSpec } from "./seatSession";
@@ -78,6 +79,15 @@ export function clientRecords(
   sessionId: string,
   match: (entry: Record<string, unknown>) => boolean,
 ): Promise<void> {
+  return clientTranscript(b, sessionId, (entries) => entries.some(match));
+}
+
+/** As `clientRecords`, for a fact about the transcript's entries taken together. */
+export function clientTranscript(
+  b: Pick<ClaudeSeatBox, "configDir" | "cwd"> & Partial<Pick<ClaudeSeatBox, "onCleanup">>,
+  sessionId: string,
+  holds: (entries: Record<string, unknown>[]) => boolean,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     let timer: NodeJS.Timeout | undefined;
     let done = false;
@@ -88,15 +98,7 @@ export function clientRecords(
     const found = () => {
       const file = locateClaudeTranscript({ configDir: b.configDir, cwd: b.cwd, sessionId });
       if (!file) return false;
-      return readFileSync(file, "utf8")
-        .split("\n")
-        .some((line) => {
-          try {
-            return match(JSON.parse(line) as Record<string, unknown>);
-          } catch {
-            return false;
-          }
-        });
+      return holds(entriesOf(readFileSync(file, "utf8")));
     };
     const look = () => {
       if (done) return;

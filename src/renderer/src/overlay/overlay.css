@@ -48,7 +48,7 @@ html[data-card-overlay] [data-card-layer-leaving] {
 html[data-card-overlay] [data-card-slot] {
   anchor-name: --overlay-card;
 }
-html[data-card-overlay] [data-card-pager] {
+html[data-card-overlay] [data-card-pager-lane] {
   anchor-name: --overlay-pager;
 }
 /* The pager hangs under the card and moves with it, the two centred
@@ -68,7 +68,7 @@ html[data-card-overlay]:not([data-card-maximized]) [data-card-envelope]::after {
   block-size: var(--overlay-box-lane);
 }
 html[data-card-overlay]:not([data-card-maximized]) [data-card-envelope] > [data-card-slot],
-html[data-card-overlay]:not([data-card-maximized]) [data-card-envelope] > [data-card-pager] {
+html[data-card-overlay]:not([data-card-maximized]) [data-card-envelope] > [data-card-pager-lane] {
   /* biome-ignore lint/complexity/noImportantStyles: CardStack places both inline in its envelope, which only !important outranks */
   position: relative !important;
   /* biome-ignore lint/complexity/noImportantStyles: as above */
@@ -79,24 +79,24 @@ html[data-card-overlay]:not([data-card-maximized]) [data-card-envelope] > [data-
 }
 /* Over another app the pager stands on the overlay's own pill surface, as
    the hide button does, so it reads on any scene. */
-html[data-card-overlay] [data-card-pager] > div {
+html[data-card-overlay] [data-card-pager-lane] > div {
   padding: 0 2px;
   border: 1px solid var(--line-1);
   border-radius: var(--radius-pill);
   background: var(--bg-1);
   box-shadow: var(--shadow-2);
 }
-html[data-card-overlay] [data-card-pager] [data-unread-dot] {
+html[data-card-overlay] [data-card-pager-lane] [data-unread-dot] {
   /* biome-ignore lint/complexity/noImportantStyles: the dot's ring is inline (CardStack), drawn in the window's ground */
   box-shadow: 0 0 0 2px var(--bg-1) !important;
 }
 /* The new badge stays beside the pill, on an opaque ground of its own. */
-html[data-card-overlay] [data-card-pager] [role="status"] > * {
+html[data-card-overlay] [data-card-pager-lane] [role="status"] > * {
   border-radius: var(--radius-s);
   box-shadow: var(--shadow-2);
 }
-html[data-card-overlay] [data-card-pager] [role="status"] > span,
-html[data-card-overlay] [data-card-pager] [role="status"] > button > span {
+html[data-card-overlay] [data-card-pager-lane] [role="status"] > span,
+html[data-card-overlay] [data-card-pager-lane] [role="status"] > button > span {
   /* biome-ignore lint/complexity/noImportantStyles: the badge's ground is inline (Badge) and see-through */
   background: linear-gradient(var(--accent-dim), var(--accent-dim)), var(--bg-1) !important;
   /* biome-ignore lint/complexity/noImportantStyles: as above */

@@ -158,6 +158,12 @@ export function updateTaskFields(
       record = writer.mustGet(id);
     }
     const unmoved = record;
+    // into is checked against the repository the task is in when the call is made (`checkTaskInto`).
+    if (patch.into?.trim() && (patch.project !== undefined || patch.repository !== undefined))
+      // i18n-exempt: a tool answer served to the first mate, not shown to a person
+      throw new TaskGraphRefusal(
+        "into is checked in the repository the task is in, so it cannot be set in the same update as a move; move the task first, then set into.",
+      );
     const project =
       patch.project !== undefined
         ? (projects.byKey(patch.project) ?? projects.get(patch.project))
@@ -204,6 +210,10 @@ export function updateTaskFields(
       throw new TaskGraphRefusal(
         "A result shape, branch_from or branch can only change on open work that has not started.",
       );
+    }
+    if (patch.into !== undefined && !unstarted) {
+      // i18n-exempt: served to the first mate's tool, never shown to a person
+      throw new TaskGraphRefusal("into can only change on open work that has not started.");
     }
     if (patch.startAtApproval !== undefined && !unstarted) {
       throw new TaskGraphRefusal(
@@ -408,6 +418,12 @@ export function updateTaskFields(
     if (patch.branch !== undefined && branch !== record.shape?.branch) {
       update.shape = withShapeKey(update.shape ?? record.shape, "branch", branch);
       changes.push(branch ? `branch ${branch}` : "branch name cleared");
+    }
+    const into = patch.into?.trim() || undefined;
+    if (patch.into !== undefined && into !== record.shape?.into) {
+      update.shape = withShapeKey(update.shape ?? record.shape, "into", into);
+      // i18n-exempt: served to the first mate's tool, never shown to a person
+      changes.push(into ? `goes into ${into}` : "into cleared");
     }
     if (patch.programBound !== undefined) {
       const current = update.shape ?? record.shape;

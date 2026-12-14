@@ -11,7 +11,7 @@ source:
   "#a-crewmate-is-waiting":
     "cc82fce1890bbc60"
   "#the-checks-failed-on-a-pull-request":
-    "da68e82a774f3378"
+    "d463089ee3437801"
   "#another-computer-is-out-of-reach":
     "d9438a4e80f53599"
   "#a-computer-is-listed-twice":
@@ -89,6 +89,7 @@ Claude와 Codex에서는 **크레딧으로 계속하기**를 쓰면 제공자에
 그러면 병합 카드에 **오류를 고친 뒤 병합**이 나타나요.
 그것을 누르면 병합이 보관돼요: "병합이 수정을 기다려요: 검사가 실패했어요."
 수정의 검사를 통과하면 병합되고, 수정 때문에 작업이 바뀌었다면 선원이 새 카드로 다시 물어봐요.
+알아서 병합하는 작업에서는 작업을 바꾼 수정도 검사를 통과하면 다시 묻지 않고 병합돼요.
 
 ## 다른 컴퓨터에 연락이 닿지 않을 때 {#another-computer-is-out-of-reach}
 

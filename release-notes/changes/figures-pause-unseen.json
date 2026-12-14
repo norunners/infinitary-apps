@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "figures-pause-unseen",
+      "reason": "Internal performance work: the first mate's and the crew's animation loops now stop, instead of only skipping their drawing, while the page is hidden, nobody is at the computer or the figures sit behind the card stack, and an app started on a locked screen reads the lock. Every view looks and moves as before; only idle processor and graphics work drops."
+    }
+  ]
+}

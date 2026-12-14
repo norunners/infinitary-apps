@@ -6,6 +6,11 @@ import {
   type OwnWindowAsked,
 } from "@shared/ownWindow";
 import type { BrowserViewer } from "./browser/browserViews";
+import { contractChange, listsChange } from "./connection/contractChanges";
+import type { HostPanelShot } from "./host";
+
+/** The window photographs a panel for its first mate (`window-panel-capture.md`). */
+const WINDOW_PANEL_CAPTURE = contractChange("window-panel-capture");
 
 type Kind = OwnWindowAsk["kind"];
 type AnswerOf<K extends Kind> = Extract<OwnWindowAnswer, { kind: K }>;
@@ -47,6 +52,11 @@ export class OwnWindow {
     return this.window !== null;
   }
 
+  /** Whether the open window answers the `capture-panel` ask: a window from before it never answers it. */
+  takesPanelCaptures(): boolean {
+    return listsChange(this.window?.changes, WINDOW_PANEL_CAPTURE);
+  }
+
   /** Asks the window one thing; rejects in plain words when none is open, it leaves, or it could not. */
   async ask<K extends Kind>(ask: Extract<OwnWindowAsk, { kind: K }>): Promise<AnswerOf<K>> {
     if (!this.window) throw new Error(OWN_WINDOW_WORDS.noWindow);
@@ -58,6 +68,30 @@ export class OwnWindow {
     const answer = await answered;
     if (answer.kind === "failed") throw new Error(answer.message);
     return answer as AnswerOf<K>;
+  }
+
+  /**
+   * One panel's picture as the window draws it (`HostPanelCapture`):
+   * `no-window` when none is open to ask. A window from before this ask
+   * would never answer it, so it is refused in plain words instead.
+   */
+  async capturePanel(input: {
+    panelId: string;
+    theme: "dark" | "light";
+  }): Promise<HostPanelShot | null | "no-window"> {
+    if (!this.window) return "no-window";
+    if (!this.takesPanelCaptures())
+      throw new Error(
+        "Infinitary's window on this computer is older than its first mate and cannot photograph a panel; quit Infinitary and open it again",
+      );
+    const { picture } = await this.ask({ kind: "capture-panel", ...input });
+    if (picture === "no-window") return "no-window";
+    if (picture === "no-panel") return null;
+    return {
+      png: Buffer.from(picture.png, "base64"),
+      width: picture.width,
+      height: picture.height,
+    };
   }
 
   /** The window's answer to one ask; an answer to none, or of another kind, changes nothing. */

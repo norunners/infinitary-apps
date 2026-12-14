@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "panel-store-after-reconnect",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Panels on your phone show the latest data as soon as it reconnects",
+      "body": "When your iPhone or iPad, or a window viewing another computer, comes back after a while away, each panel and panel card now checks its saved data and redraws what changed. Before, a panel could keep showing what it had before you left until its background work next saved, up to an hour for a panel that saves hourly. The phone part arrives with the next phone build.",
+      "noPicture": "No screen changes: a panel draws the same view, with current data right after reconnecting.",
+      "noDocsSite": "The iPhone and iPad page already says the Panels tab shows your panels; this fix makes them current after reconnecting, which no page describes otherwise.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

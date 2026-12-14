@@ -37,6 +37,7 @@ import {
 } from "@shared/presentationDestination";
 import { parseWithZodRefusal } from "@shared/zodRefusal";
 import type { NamingRule } from "../../shared/runbooks";
+import { appTool } from "../axi/appToolWords";
 import {
   AttachmentUploadError,
   changeTitle,
@@ -68,6 +69,7 @@ import { restoreKeptCopy } from "../pi/cardImages";
 import type { StagedChangePresentation } from "../pi/changePresentation";
 import { noteStep } from "../session/requestLimit";
 import { storyLedgers } from "../storage/changeProjection";
+import { clickedShownRevision } from "../tasks/taskDeliveries";
 import type { TaskService } from "../tasks/taskService";
 import { requireNamed } from "../workspace/naming";
 import type { PublicationOpening } from "./publicationOpening";
@@ -287,7 +289,7 @@ export class ChangePresentations {
               );
             if (found === "unrelated")
               throw new Error(
-                `The committed version ${staged.head} does not descend from the Before base ${staged.base}. Give the full id of the commit the change started from, such as git merge-base prints against the default branch, then prepare the story again.`,
+                `The committed version ${staged.head} does not descend from the Before base ${staged.base}. Give the full id of the commit the change started from, such as git merge-base prints against the branch work goes into, then prepare the story again.`,
               );
           }
           const revision = (prior?.revision ?? 0) + 1;
@@ -484,6 +486,7 @@ export class ChangePresentations {
           branch,
           title,
           body: "",
+          ...(opening?.base ? { base: opening.base } : {}),
           ...(opening?.source ? { source: opening.source } : {}),
         }));
       await this.validateCurrent(story, forge, branch, remoteOnly);
@@ -746,7 +749,7 @@ export class ChangePresentations {
     // The story is the app's and is confirmed; the words around it are a person's too.
     if (around && !sameAroundPresentation(read.body ?? "", body, taskId, [region]))
       throw new PresentationAroundError(
-        `The story is published, but ${words.place} shows different words around it than you sent; someone may have edited them at the same time. Read the description with github_read before changing them again.`,
+        `The story is published, but ${words.place} shows different words around it than you sent; someone may have edited them at the same time. Read the description with ${appTool("github_read")} before changing them again.`,
       );
     // INF-717: the title went in the same write; a person may have renamed the change meanwhile.
     const shown = changeTitle(forge.kind, read);
@@ -758,7 +761,7 @@ export class ChangePresentations {
       shown !== title
     )
       throw new PresentationAroundError(
-        `The story is published, but ${words.place} shows the title "${shown}" rather than "${title}"; someone may have renamed the ${words.change} at the same time. Read it with github_read before calling open_change again.`,
+        `The story is published, but ${words.place} shows the title "${shown}" rather than "${title}"; someone may have renamed the ${words.change} at the same time. Read it with ${appTool("github_read")} before calling ${appTool("open_change")} again.`,
       );
     return read;
   }
@@ -793,7 +796,7 @@ export class ChangePresentations {
       return title;
     const words = hostWords(forge);
     throw new PresentationAroundError(
-      `Nothing was sent: the ${words.change}'s title on ${words.place} reads "${hosted}", not the story's "${title}". ${left === undefined ? "The app has no record of setting that title." : `The app last left "${left}" there, so someone renamed it.`} To keep that title, prepare the story with it and call open_change again. To use the story's title instead, ask the captain on a card first, then set the title alone with github_write and call open_change again.`,
+      `Nothing was sent: the ${words.change}'s title on ${words.place} reads "${hosted}", not the story's "${title}". ${left === undefined ? "The app has no record of setting that title." : `The app last left "${left}" there, so someone renamed it.`} To keep that title, prepare the story with it and call ${appTool("open_change")} again. To use the story's title instead, ask the captain on a card first, then set the title alone with ${appTool("github_write")} and call ${appTool("open_change")} again.`,
     );
   }
 
@@ -1118,7 +1121,7 @@ export class ChangePresentations {
       current.label !== story.liveValidation.label
     )
       throw new Error(
-        `Live validation was accepted (run ${current.revision}, ${current.label}) after this story was prepared${story.liveValidation ? ` from run ${story.liveValidation.revision}, ${story.liveValidation.label}` : ""}. Prepare the story again at this version with prepare_change, publish it where the branch is pushed, then show its revision.`,
+        `Live validation was accepted (run ${current.revision}, ${current.label}) after this story was prepared${story.liveValidation ? ` from run ${story.liveValidation.revision}, ${story.liveValidation.label}` : ""}. Prepare the story again at this version with ${appTool("prepare_change")}, publish it where the branch is pushed, then show its revision.`,
       );
     return current;
   }
@@ -1225,7 +1228,7 @@ export class ChangePresentations {
             ? "The last confirmed story"
             : "The reviewed edit";
         throw new Error(
-          `${restored} is still on ${words.place}. Its state is restored; call open_change deliberately to retry the replacement.`,
+          `${restored} is still on ${words.place}. Its state is restored; call ${appTool("open_change")} deliberately to retry the replacement.`,
         );
       }
       // A deliberate replacement is bound to the exact edit shown on the crewmate’s card.
@@ -1275,7 +1278,7 @@ export class ChangePresentations {
       return undefined;
     }
     throw new Error(
-      `The earlier ${words.change} write remains uncertain; absence is not proof that it failed. No request was resent. A deliberate open_change with recovery.retryOpening may try opening again; ${words.oneOpen}.`,
+      `The earlier ${words.change} write remains uncertain; absence is not proof that it failed. No request was resent. A deliberate ${appTool("open_change")} with recovery.retryOpening may try opening again; ${words.oneOpen}.`,
     );
   }
 
@@ -1293,7 +1296,7 @@ export class ChangePresentations {
       const ready = readyPresentation(record);
       if (!ready || ready.head !== head || (revision !== undefined && ready.revision !== revision))
         throw new Error(
-          "The current committed version needs its newest story. Prepare it with prepare_change, and on a pushed branch confirm it with open_change, before showing its merge card or merging.",
+          `The current committed version needs its newest story. Prepare it with ${appTool("prepare_change")}, and on a pushed branch confirm it with ${appTool("open_change")}, before showing its merge card or merging.`,
         );
       return story;
     }
@@ -1333,13 +1336,19 @@ export class ChangePresentations {
     }));
   }
 
-  /** Keep the latest draft and the last complete publication, never an unbounded revision history. */
+  /**
+   * Keep the latest draft, the last complete publication and the revision a
+   * merge approval's card showed (`clickedShownRevision`), whose after-merge
+   * steps its merge files, never an unbounded revision history.
+   */
   private async save(
     taskId: string,
     branch: string | undefined,
     update: (record: ChangePresentationRecord | undefined) => ChangePresentationRecord,
   ): Promise<void> {
     const previous = this.options.tasks.delivery.changePresentation(taskId, branch);
+    const record = this.options.tasks.get(taskId);
+    const clicked = record && clickedShownRevision(record, branch ?? previous?.branch);
     this.options.tasks.delivery.updateChangePresentation(
       taskId,
       (record) => {
@@ -1350,6 +1359,7 @@ export class ChangePresentations {
           revisions: next.revisions.filter(
             (story) =>
               story.revision === newest ||
+              story.revision === clicked ||
               story.revision ===
                 (next.completion?.revision ??
                   next.published?.revision ??
@@ -1762,9 +1772,9 @@ function completionWayOut(
   if (published && record.published?.head !== head)
     return `Story revision ${newest.revision} was published at ${record.published?.head}, and the pushed branch is now at ${head}: show the merge card with presentation ${newest.revision}, and the app republishes it at the pushed version.`;
   if (newest.head !== head)
-    return `Story revision ${newest.revision} was prepared at ${newest.head} and never published, and the pushed branch is now at ${head}. Prepare a new story revision at the pushed version with prepare_change, keeping its base and title, publish it with open_change, then show the merge card with the revision prepare_change returns as presentation.`;
+    return `Story revision ${newest.revision} was prepared at ${newest.head} and never published, and the pushed branch is now at ${head}. Prepare a new story revision at the pushed version with ${appTool("prepare_change")}, keeping its base and title, publish it with ${appTool("open_change")}, then show the merge card with the revision ${appTool("prepare_change")} returns as presentation.`;
   if (!published || record.publication?.state !== "confirmed")
-    return `Story revision ${newest.revision} is prepared at the pushed version but not yet published and read back: publish it with open_change, then show the merge card with presentation ${newest.revision}.`;
+    return `Story revision ${newest.revision} is prepared at the pushed version but not yet published and read back: publish it with ${appTool("open_change")}, then show the merge card with presentation ${newest.revision}.`;
   return `The newest story is revision ${newest.revision}: show the merge card with presentation ${newest.revision}.`;
 }
 

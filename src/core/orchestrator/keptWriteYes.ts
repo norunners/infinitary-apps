@@ -1,5 +1,6 @@
 import { fixedHoldWords, softHoldWords } from "@shared/holds";
 import { said, saidLine } from "@shared/i18n/said";
+import { appTool } from "../axi/appToolWords";
 import type { StandingDirections } from "../knowledge/directions";
 import { keptYeses } from "../tasks/alreadyAllowed";
 import type { TaskService } from "../tasks/taskService";
@@ -54,10 +55,10 @@ export function sentOnYesWords(sent: WriteAskSent, yes: string): string {
       return `Sent once on ${yes}, which still stands, with no card: kept on this task as ask ${id}, which is never sent again.\n${sent.answer ?? ""}`;
     case "unknown":
       // i18n-exempt: served to the crewmate as a tool answer
-      return `Sent once on ${yes}, but what came of it is unknown (${sent.outcome.why}). Ask ${id} is never sent again: read ${sent.place} with github_read to learn whether it arrived, and never send it another way. ${fixedHoldWords("sent-once")}`;
+      return `Sent once on ${yes}, but what came of it is unknown (${sent.outcome.why}). Ask ${id} is never sent again: read ${sent.place} with ${appTool("github_read")} to learn whether it arrived, and never send it another way. ${fixedHoldWords("sent-once")}`;
     default:
       // i18n-exempt: served to the crewmate as a tool answer
-      return `Not sent: ${"why" in sent.outcome ? sent.outcome.why : ""}. Ask ${id} named ${yes} and is closed; call github_write again if the write is still needed.`;
+      return `Not sent: ${"why" in sent.outcome ? sent.outcome.why : ""}. Ask ${id} named ${yes} and is closed; call ${appTool("github_write")} again if the write is still needed.`;
   }
 }
 

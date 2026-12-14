@@ -7,6 +7,7 @@ const { values } = parseArgs({
     out: { type: "string" },
     prepare: { type: "boolean" },
     family: { type: "string" },
+    arm: { type: "string", default: "tools" },
     case: { type: "string" },
     input: { type: "string" },
     inspect: { type: "boolean" },
@@ -23,7 +24,9 @@ try {
       throw new Error(
         "Name claude or codex; this only labels the packet and opens no model session.",
       );
-    console.log(await bridge.prepareCarefulRun(values.out, values.family));
+    if (values.arm !== "tools" && values.arm !== "commands")
+      throw new Error("Name tools or commands: the words the packet names the app's tools in.");
+    console.log(await bridge.prepareCarefulRun(values.out, values.family, values.arm));
   } else {
     if (!values.case) throw new Error("Name a case from the prepared packet.");
     console.log(

@@ -17,6 +17,8 @@ import {
 } from "@shared/presentationDestination";
 import { type KeptPullReview, type PullReview, reviewHolds, reviewWho } from "@shared/pullReview";
 import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
+import { branchWorkGoesInto, resolvedWorkBranch } from "@shared/workingBranch";
+import { appTool } from "../axi/appToolWords";
 import {
   BATCH_WAITING_WORDS,
   type Forge,
@@ -308,7 +310,7 @@ export class ChangeMerge {
       if (checked.change.headSha !== guard.head) {
         return {
           ok: false,
-          text: `Cannot merge yet: the pull request is at ${checked.change.headSha}, and the captain's approval covers ${guard.head}. A repair of the approved change is declared with check_change conflictRepair.`,
+          text: `Cannot merge yet: the pull request is at ${checked.change.headSha}, and the captain's approval covers ${guard.head}. A repair of the approved change is declared with ${appTool("check_change")} conflictRepair.`,
           plain: "it changed after the version you approved",
           stop: "moved",
         };
@@ -394,7 +396,14 @@ export class ChangeMerge {
       const repo =
         elsewhere ?? (record?.repoId ? this.options.repos.get(record.repoId) : undefined);
       const dir = own
-        ? await this.context.validateRange(record, change.branch, forge, change.headSha)
+        ? await this.context.validateRange(
+            record,
+            change.branch,
+            forge,
+            change.headSha,
+            undefined,
+            change.base,
+          )
         : (repo?.path ?? record?.repoDir ?? "");
       if (!fork && hasChangeRequests(forge.kind))
         requireNamed(change.title ?? "", "pull request title", this.options.namingRule?.() ?? null);
@@ -588,7 +597,7 @@ export class ChangeMerge {
       ok: false,
       // i18n-exempt: served to the crewmate in the merge answer, stays English
       text: approved
-        ? `Cannot merge yet: the task's branch holds ${commits} past ${head}, the version the captain approved, up to ${unpushed.head}, that were never pushed. Push them; a repair of the approved change is declared with check_change conflictRepair.`
+        ? `Cannot merge yet: the task's branch holds ${commits} past ${head}, the version the captain approved, up to ${unpushed.head}, that were never pushed. Push them; a repair of the approved change is declared with ${appTool("check_change")} conflictRepair.`
         : `Cannot merge yet: the task's branch holds ${commits} past ${head}, the version the pull request is at, up to ${unpushed.head}, that were never pushed. Its crewmate pushes them first, and the merge is of the version that push makes.`,
       plain: "its branch has newer commits that were not pushed",
       ...(approved ? { stop: "moved" as const } : {}),
@@ -644,7 +653,7 @@ export class ChangeMerge {
     if (checked && checked.change.headSha !== guard.head)
       return {
         ok: false,
-        text: `Cannot merge yet: the branch is at ${checked.change.headSha}, and the captain's approval covers ${guard.head}. A repair of the approved change is declared with check_change conflictRepair.`,
+        text: `Cannot merge yet: the branch is at ${checked.change.headSha}, and the captain's approval covers ${guard.head}. A repair of the approved change is declared with ${appTool("check_change")} conflictRepair.`,
         plain: "it changed after the version you approved",
         stop: "moved",
       };
@@ -689,6 +698,7 @@ export class ChangeMerge {
         change.headSha,
         // Only the batch applies a held batch's fix as its own difference from the held version.
         record && change.branch === record.branch ? taskId : undefined,
+        change.base,
       );
       // A change that still has a pull request of its own carries that
       // pull request's story; a pushed branch carries the one confirmed on it.
@@ -732,10 +742,11 @@ export class ChangeMerge {
           head: change.headSha,
           read: taskChangeReader(this.options, fresh),
         });
-      // A pull request stacked on another branch: the combine carries it
-      // only once that branch's work is already in.
+      // A stacked pull request joins the combine only once that branch's work is in.
+      const work = located.repo?.workingBranch;
+      const into = await resolvedWorkBranch(work, () => forge.defaultBranch());
       const stacked =
-        change.number !== undefined && change.base && change.base !== (await forge.defaultBranch())
+        change.number !== undefined && change.base && change.base !== into
           ? change.base
           : undefined;
       // A part built on an earlier part's approved version waits in line
@@ -856,7 +867,7 @@ export class ChangeMerge {
     return {
       ...placed,
       // i18n-exempt: served to the crewmate in the merge answer, stays English
-      text: `${placed.text} ${change} still reads open at ${pull.headSha}: its author pushed after the batch took the approved version ${guard.head}, so that newer version needs a new review with check_change pull and a new merge card. The task's merge line tells the captain.`,
+      text: `${placed.text} ${change} still reads open at ${pull.headSha}: its author pushed after the batch took the approved version ${guard.head}, so that newer version needs a new review with ${appTool("check_change")} pull and a new merge card. The task's merge line tells the captain.`,
       ...(lineSaid ? { line: englishOf(lineSaid), lineSaid } : {}),
     };
   }
@@ -1092,7 +1103,7 @@ export class ChangeMerge {
     const pinned = place ? this.pinnedRepo(record, place) : undefined;
     if (place && !pinned) return undefined;
     const repo = record.repoId ? this.options.repos.get(record.repoId) : undefined;
-    if (!pinned && (!repo || !opensPullRequest(deliveryForRecord(record, repo.delivery))))
+    if (!pinned && (!repo || !opensPullRequest(deliveryForRecord(record, repo.delivery, repo))))
       return undefined;
     // Reading a named pull request needs the project's saved host identity,
     // not a local branch or folder (nor an in-reach work computer): the
@@ -1267,11 +1278,18 @@ export class ChangeMerge {
     | { ok: false; text: string; stop?: MergeStop }
   > {
     const place = forge.place ?? "GitHub";
-    const destination = await forge.defaultBranch().catch(() => undefined);
+    const task = this.options.tasks.get(taskId);
+    const work = task?.repoId
+      ? branchWorkGoesInto(task, this.options.repos.get(task.repoId))
+      : undefined;
+    const destination = await resolvedWorkBranch(work, () => forge.defaultBranch()).catch(
+      () => undefined,
+    );
     if (!destination || pull.base !== destination) {
       return {
         ok: false,
-        text: `pull request ${pull.number} merges into ${pull.base}, not this project's default branch.`,
+        // i18n-exempt: a tool answer, not shown in the window
+        text: `pull request ${pull.number} merges into ${pull.base}, not ${work ? destination : "this project's default branch"}.`,
         stop: "identity",
       };
     }
@@ -1564,7 +1582,7 @@ export function hostRemoved(forge: Forge, change: ForgeChange): PrOutcome {
   const place = forge.place ?? "the project's host";
   return {
     ok: false,
-    text: `Cannot merge: ${place} removed ${forge.label(change)} from the branch's merge queue without merging it, and its page there says why. Nothing is sent again at ${change.headSha} unasked: a new version goes to the queue once its repair is declared with check_change conflictRepair, and this one goes once more on its crewmate's answer to the removal (check_change's answered verdict at this version) when nothing in it is left to change.`,
+    text: `Cannot merge: ${place} removed ${forge.label(change)} from the branch's merge queue without merging it, and its page there says why. Nothing is sent again at ${change.headSha} unasked: a new version goes to the queue once its repair is declared with ${appTool("check_change")} conflictRepair, and this one goes once more on its crewmate's answer to the removal (${appTool("check_change")}'s answered verdict at this version) when nothing in it is left to change.`,
     plain: "it was removed from the merge queue without merging",
     stop: "host-removed",
   };

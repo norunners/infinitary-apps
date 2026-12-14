@@ -7,6 +7,8 @@ Each destination gets one format, and nothing is ever sent in two formats.
 | --- | --- |
 | The destination shape and the sender | `UsageReportDestination`, `UsageReporter` (`src/core/usageReport/usageReporter.ts`) |
 | The company's Claude Code setup as a destination | `companyDestination`, `companyUsageDestinations` (`src/core/usageReport/companyDestination.ts`) |
+| The bodies as OTLP protobuf | `otlpProtobuf` (`src/core/usageReport/otlpProtobuf.ts`) |
+| OTLP/gRPC to a collector, shared with Claude's forward | `grpcCollector` (`src/core/claude/otlpGrpc.ts`), `collectorChannel` (`src/core/claude/claudeReporting.ts`) |
 | The person's reporting connection, and both destinations together | `usageConnection`, `usageReportRoutes` (`src/core/usageReport/usageConnection.ts`); its row, `UsageConnectionRow` (`src/renderer/src/settings/UsageConnectionRow.tsx`) |
 | The two formats, from ledger rows and heard turns | `claudeCodeBodies`, `standardBodies`, `callSpan`, `wordsAttributes` (`src/core/usageReport/usageReportFormats.ts`) |
 | A turn's prompts and replies, from its session records | `SessionWords`, `appSessionWords` (`src/core/usageReport/sessionWords.ts`), over `sessionOffsetAfter` and `sessionEntriesBetween` (`src/core/storage/sessionReader.ts`) |
@@ -16,17 +18,18 @@ Each destination gets one format, and nothing is ever sent in two formats.
 
 ## Destinations
 
-A destination is one place the report goes, with exactly one format, the full OTLP/HTTP address of each signal it takes, the headers it asks for per batch, and its own resource attributes (who and which team, as the company set them).
+A destination is one place the report goes, with exactly one format, each signal's protocol (OTLP/HTTP with JSON, the default, or with protobuf, or OTLP/gRPC) and address (the full OTLP/HTTP address, or the collector's origin for gRPC), each signal's time limit, the headers it asks for per batch, and its own resource attributes (who and which team, as the company set them).
 Its source owns where it comes from and which format it was saved with: a company's Claude Code reporting setup defaults to Claude Code's format, a connection the person adds to the standard one.
 A destination may send its own way (`post`), as the person's connection does through Secrets.
 With no destination, the reporter keeps nothing and sends nothing.
 
 The company's Claude Code reporting setup (`docs/usage.md`, "A company's Claude Code setup") is one destination in Claude Code's format.
-It takes the setup's per-signal addresses and certificate files, its headers (the header command's included, through `companyHeaders`), its `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_SERVICE_NAME`, and the email of the person's own Claude Code login (`claudeLoginEmail`).
+It takes the setup's per-signal protocols, addresses, time limits (`OTEL_EXPORTER_OTLP_TIMEOUT` and its signal forms, ten seconds by default) and certificate files, its headers (the header command's included, through `companyHeaders`), its `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_SERVICE_NAME`, and the email of the person's own Claude Code login (`claudeLoginEmail`).
 An administrator's managed setup comes first (`readManagedReporting`): Claude's own client reports there itself, and every other provider's calls go there too, from the managed tier's reporting keys laid over the launch environment and its own header command; a managed policy helper, whose answer is never known here, leaves it out.
 Otherwise the person's own setup is the destination only where the receiver passes Claude's records on to it.
 The setup is read again at most once a minute, when the reporter asks.
-Settings → Usage names this destination's host as where the crew's usage goes; where the setup leaves it none, as over gRPC, its line names the setup's host for Claude work only, which Claude's own client or the receiver still reports there (`reporting`).
+Settings → Usage names this destination's host as where the crew's usage goes, whichever protocol the setup names (`reporting`).
+Each send's answer counts toward the collector's run of failures beside the receiver's forward (`recordCompanyAnswer`), so the line warns that the crew's usage is not reaching a collector of the person's own setup that keeps refusing, even while no Claude work runs (`docs/usage.md`, "What a person sees").
 
 ## The person's reporting connection
 
@@ -46,7 +49,7 @@ A connection in Claude Code's format also carries Claude's own work, from the le
 Each record carries the person's Claude Code sign-in email as `user.email`, in either format, when this computer has one, so a tool's per-person view counts their work; the email is read again every minute.
 Prompts and replies go only when the person turns on the connection's switch ("Prompts and replies").
 
-When the company setup (`companyDestination`) already sends to the same host, the connection leaves out what that setup carries, so a tool never counts it twice: nothing at all when the setup is the company's HTTP destination for every row, and Claude's work (`withoutClaude`) when the host is the one Claude's own reports go to.
+When the company setup (`companyDestination`) already sends to the same host, over whichever protocol it names, the connection sends nothing there, so a tool never counts the same work twice.
 Hosts are compared by name without the port, since one collector often listens on two.
 Settings → Usage adds a line naming the connection's host (`reporting`'s `connection`).
 When a send does not get through, the line turns to a warning that the crew's usage is not reaching that host and why (`refusal`, `reporting`'s `connectionRefusal`): the collector could not be reached, the connection could not be made secure, which asks the person to have this computer trust a company's own collector and reopen the app, since the computer's list is read once per run, or it answered with a refusal, which points at the address and headers.
@@ -97,8 +100,15 @@ A saved switch is ignored by a build without it, which sends no words.
 
 The reporter runs on the computer that keeps the ledger, whichever computer the session ran on.
 A batch goes five seconds after its first row or span, as Claude's client batches its own reports, and once more as the app stops.
-Each signal is one OTLP/HTTP JSON request with the destination's headers, over connections kept open between batches; redirects are not followed and a request gives up after ten seconds.
+Each signal is one request in its destination's protocol, with the destination's headers, over connections kept open between batches: an OTLP/HTTP post of JSON or protobuf (`application/x-protobuf`, written by `otlpProtobuf`), or one unary OTLP/gRPC Export call carrying the same protobuf message.
+Redirects are not followed, and a request gives up after the destination's time limit for the signal, ten seconds unless its source names another; a gRPC call sends it as `grpc-timeout`.
+The protobuf comes from a table of opentelemetry-proto's field numbers rather than a generated package; a body field the table lacks throws, so it is never sent silently wrong, and that batch drops with a log line.
 A secure signal the reporter posts itself, to a company setup's collector, goes the way Claude's forward sends to a company collector (`collectorAgent`, `postOtlpHttp`; `docs/usage.md`, "Certificates"): with the certificate files its source names for it, or else checked against the computer's trusted list, so a collector on a company's own certificate authority, or one that takes only client certificates, gets every provider's work as it gets Claude's; a relative file path resolves against the folder the app runs in.
 The kept connections are made again when a certificate file changes, even at the same path, so a certificate renewed in place is sent from the next batch; the old connections close once idle, so a batch in flight on one finishes.
-A refused or unreachable destination drops that batch with one log line naming its host and the HTTP status or failure (`secure-connection` where the connection could not be made secure), never a header value, and the person's connection says so in Settings → Usage too ("The person's reporting connection" above); recording a row never waits on the network.
-A signal a setup sends over gRPC takes no JSON request, so its source offers no address for it; a signal set to `http/protobuf` takes the JSON body at the same address, which the OpenTelemetry Collector accepts.
+A refused or unreachable destination drops that batch with one log line naming its host and the HTTP status or gRPC status code, and the failure (`secure-connection` where the connection could not be made secure), never a header value, and the person's connection says so in Settings → Usage too ("The person's reporting connection" above); recording a row never waits on the network.
+Nothing is retried, so a batch never reaches a collector twice; the ledger and Settings → Usage keep every row.
+
+Over gRPC (`grpcCollector`, on the `@grpc/grpc-js` package, which Claude's forward uses too), each destination signal keeps one channel to the collector's origin: it disconnects after 30 seconds with nothing to send, never holds the app open, and is made again when the address or a certificate file changes, as the HTTP connections are.
+A secure origin is reached with the same certificate files and trusted list as OTLP/HTTP, and an address with no scheme is secure unless the setup's `OTEL_EXPORTER_OTLP_INSECURE` is `true` (`docs/usage.md`, "Certificates").
+Headers go as lowercase gRPC metadata; one HTTP/2 forbids or gRPC sets itself (such as `connection`, `host`, `te` or `content-type`), or one gRPC metadata cannot carry, is left out with one log line naming it, never its value.
+The calls name `infinitary` as their user agent and follow the proxy settings gRPC reads from the environment (`grpc_proxy`, `https_proxy`, `no_grpc_proxy` and their kin). grpc-js keeps only a failed connection's message, never its code, so a secure origin's failure is called `secure-connection` when that message names a certificate or the TLS handshake, and `unreachable` otherwise.

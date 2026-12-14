@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { useOnSchema } from "./accountUseOn";
 import { CUT_OFF_CLASSES } from "./authFailure";
+import { accountBudgetSchema } from "./budget";
 import { CLAUDE_ACCESS_SOURCES } from "./claudeAccess";
 
 /**
@@ -47,6 +48,11 @@ export const accountViewSchema = z.object({
    * none, and on an older side.
    */
   allowanceReader: z.string().optional(),
+  /**
+   * The spending budget the person set for an account billed by use
+   * (docs/quota.md, "A spending budget"). Absent is none, and on an older side.
+   */
+  budget: accountBudgetSchema.optional(),
   /**
    * Use saved resets on their own (docs/quota.md "Saved resets on their
    * own"): with work waiting on its spent Codex allowance, Infinitary may

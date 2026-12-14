@@ -55,7 +55,7 @@ export class ProjectContributions {
     const record = tasks.get(taskId);
     if (!record?.repoId) return undefined;
     const repo = this.options.repos.get(record.repoId);
-    if (!opensPullRequest(deliveryForRecord(record, repo?.delivery))) return undefined;
+    if (!opensPullRequest(deliveryForRecord(record, repo?.delivery, repo))) return undefined;
     await this.finishChoice(record.repoId);
     if (
       (record.delivery?.publicationOrigin !== undefined || record.delivery?.contribution) &&
@@ -429,7 +429,7 @@ export class ProjectContributions {
       if (
         record.repoId !== repo.id ||
         (!record.branch && !record.worktreeDir) ||
-        !opensPullRequest(deliveryForRecord(record, repo.delivery))
+        !opensPullRequest(deliveryForRecord(record, repo.delivery, repo))
       )
         continue;
       const copy =

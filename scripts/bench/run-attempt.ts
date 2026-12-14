@@ -6,7 +6,8 @@
  *   pnpm bench:attempt --dry-run --out <dir>
  *   pnpm bench:attempt --task <task-dir> --repo <git-source> --base <sha> \
  *     --care quick|default|careful [--pin <provider>/<model>] [--mirror <url>] \
- *     --bridge "<command prefix>" --verifier <command> --out <dir> [--mock]
+ *     --bridge "<command prefix>" --verifier <command> --out <dir> [--mock] \
+ *     [--tool-arm tools|commands]
  *
  * `--dry-run` is the whole path at no spend: the fixture task under
  * `fixtures/mock-task`, the e2e mock provider, and the stub verifier.
@@ -32,6 +33,8 @@ function shellQuote(path: string): string {
   return `'${path.replaceAll("'", "'\\''")}'`;
 }
 
+type AxiBundleModule = typeof import("../../tests/helpers/axiProcessBundle.ts");
+type ToolArmModule = typeof import("../evals/toolArm.ts");
 type MockModule = typeof import("../../tests/e2e/mockProvider.ts");
 type MockModelsModule = typeof import("../../tests/e2e/mockModels.ts");
 type WriteFileModule = typeof import("../../tests/e2e/scenarios/writeFile.ts");
@@ -82,6 +85,7 @@ async function main(): Promise<void> {
       out: { type: "string" },
       "cap-minutes": { type: "string" },
       "quiet-seconds": { type: "string" },
+      "tool-arm": { type: "string", default: "tools" },
     },
   });
   if (!values.out) fail("--out <dir> is required");
@@ -161,6 +165,14 @@ async function main(): Promise<void> {
     const { runAttempt } = await runner.import<typeof import("./attempt.ts")>(
       join(HERE, "attempt.ts"),
     );
+    const { toolArmOf } = await runner.import<ToolArmModule>(join(REPO_ROOT, "scripts/evals/toolArm.ts"));
+    const toolArm = toolArmOf(values["tool-arm"]);
+    // Both arms get the task commands every crewmate has in the app; the arm decides whether the
+    // app's own tools are among them.
+    const { bundleAxiProcess } = await runner.import<AxiBundleModule>(
+      join(REPO_ROOT, "tests/helpers/axiProcessBundle.ts"),
+    );
+    const axiProcessEntry = await bundleAxiProcess();
     const row: AttemptRow = await runAttempt({
       taskId,
       instruction,
@@ -174,6 +186,8 @@ async function main(): Promise<void> {
       verifier,
       provider,
       infinitaryCommit,
+      toolArm,
+      axiProcessEntry,
       ...(values["cap-minutes"] ? { capMs: Number(values["cap-minutes"]) * 60_000 } : {}),
       ...(values["quiet-seconds"]
         ? { quietMs: Number(values["quiet-seconds"]) * 1000 }

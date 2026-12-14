@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "held-record-keeps-corner",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A task's record keeps its corner buttons while the next one opens",
+      "body": "When you open another task from Tasks, the record you were reading stays on screen until the next one is ready. Its find and maximize buttons no longer vanish from its corner at your press, so its header no longer changes before the next record appears.",
+      "picture": {
+        "dark": "held-record-keeps-corner-dark.webp",
+        "light": "held-record-keeps-corner-light.webp",
+        "alt": "A task's record held on screen while the next one opens, its corner still showing pin, find, maximize and hide"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,4 +1,5 @@
 import type { AccountView } from "@shared/accounts";
+import { OPENROUTER_PROVIDER_ID } from "@shared/budgetProviders";
 import { isCustomApiProvider } from "@shared/customApi";
 import type { ReasoningCapabilities } from "@shared/modelSlots";
 import { servedModelKey } from "@shared/quota";
@@ -60,22 +61,17 @@ export type PoolChoice = {
 };
 
 /**
- * The pool, built from the computer's word and this Mac's provider-wide
- * catalog (`models`, which needs no sign-in to list): every catalog model
- * of a provider the computer holds an account that serves, with that
- * computer's own reading of the allowance, so a spent subscription there is
- * skipped and one with allowance to spare there is spent first. A computer
- * that has said nothing serves nothing.
- */
-/**
  * Models a computer serves that this Mac's board should list, tagged with
- * that computer: its checked custom models, and models of a provider this
- * Mac's catalog does not list. Slot keys stay provider/id, so a custom id
- * minted there never collides with one minted here.
+ * that computer: its checked custom models, and every model it serves that
+ * no account on this Mac offers (`here`, this Mac's own board rows). It
+ * goes by model, never by provider or by this Mac's catalog, so Gemini 4
+ * Neon served there stays listed once this Mac's own Gemini account is
+ * paused (#706). Slot keys stay provider/id, so a custom id minted there
+ * never collides with one minted here.
  */
 export function computerBoardModels(
   devices: readonly DeviceSignIns[],
-  catalogProviders: ReadonlySet<string>,
+  here: readonly { models: readonly { provider: string; id: string }[] }[],
 ): {
   accountId: string;
   accountLabel: string;
@@ -100,6 +96,7 @@ export function computerBoardModels(
       reasoningCapabilities?: ReasoningCapabilities;
     }[];
   }[] = [];
+  const offeredHere = new Set(here.flatMap((row) => row.models.map(servedModelKey)));
   for (const device of devices) {
     const signIns = device.signIns;
     if (!signIns) continue;
@@ -130,7 +127,7 @@ export function computerBoardModels(
       const account = signIns.accounts.find((row) => row.id === served.accountId);
       if (!account || isCustomApiProvider(account.providerId)) continue;
       const models = served.models
-        .filter((model) => !catalogProviders.has(model.provider))
+        .filter((model) => !offeredHere.has(servedModelKey(model)))
         .map((model) => {
           const { speeds, speedsUntil, ...rest } = model;
           return {
@@ -151,6 +148,15 @@ export function computerBoardModels(
   return rows;
 }
 
+/**
+ * The pool, built from the computer's word and this Mac's provider-wide
+ * catalog (`models`, which needs no sign-in to list): every catalog model
+ * of a provider the computer holds an account that serves, and every model
+ * an account there says it serves that the catalog lacks, with that
+ * computer's own reading of the allowance, so a spent subscription there is
+ * skipped and one with allowance to spare there is spent first. A computer
+ * that has said nothing serves nothing.
+ */
 export function computerPool(
   who: string,
   signIns: ComputerSignIns | null | undefined,
@@ -167,10 +173,12 @@ export function computerPool(
   for (const account of fallback)
     if (!accounts.has(account.providerId))
       accounts.set(account.providerId, choice.account(account.providerId) ?? account.id);
-  const catalogProviders = new Set(models.map((model) => model.provider));
+  // OpenRouter joins this Mac's catalog only while one of its own accounts
+  // has a spending budget; a computer still routes it from its own list.
+  const listed = models.filter((model) => model.provider !== OPENROUTER_PROVIDER_ID);
   const extra: QuotaCatalogModel[] = [];
   const seen = new Set(
-    models
+    listed
       .filter((model) => accounts.has(model.provider))
       .map((model) => `${model.provider}/${model.id}`),
   );
@@ -187,16 +195,19 @@ export function computerPool(
     if (!isCustomApiProvider(account.providerId)) continue;
     for (const model of view.models) if (model.checked) add(account.providerId, model.id);
   }
-  // A provider this Mac's catalog lacks (OpenRouter) takes the computer's own list.
+  // A model this Mac's catalog lacks takes the computer's own word, by model
+  // and not by provider: OpenRouter's whole list, and Gemini 4 Neon when this
+  // Mac's catalog keeps only its shipped Gemini row (#706). `add` skips the
+  // catalog's own models.
   for (const row of signIns?.served ?? []) {
     const account = signIns?.accounts.find((entry) => entry.id === row.accountId);
     if (!account || !choice.serves(account)) continue;
     for (const model of row.models) {
-      if (catalogProviders.has(model.provider) || isCustomApiProvider(model.provider)) continue;
+      if (isCustomApiProvider(model.provider)) continue;
       add(model.provider, model.id, model.name ?? model.id);
     }
   }
-  const offered = [...models.filter((model) => accounts.has(model.provider)), ...extra];
+  const offered = [...listed.filter((model) => accounts.has(model.provider)), ...extra];
   const quota = signIns?.quota;
   const catalog = buildModelsCatalog(
     offered,
@@ -204,6 +215,7 @@ export function computerPool(
     quota?.generatedAt ?? new Date(nowMs).toISOString(),
     nowMs,
   ).models;
+  const describedKeys = new Set(catalog.map((model) => servedModelKey(model)));
   const providers = [...accounts.keys()];
   const count = `${offered.length} ${offered.length === 1 ? "model" : "models"}`;
   return {
@@ -213,8 +225,11 @@ export function computerPool(
     accounts,
     place: who,
     note: `${who}'s own sign-ins (${providers.length > 0 ? providers.join(", ") : "none"}): ${count}`,
+    // Only a model the pool's catalog gives no row: Gemini 4 Neon added above
+    // is ranked by this computer's Antigravity reading, OpenRouter's is not.
     unowned: extra
       .filter((model) => !isCustomApiProvider(model.provider))
+      .filter((model) => !describedKeys.has(servedModelKey(model)))
       .map(({ provider, id }) => ({ provider, id })),
   };
 }

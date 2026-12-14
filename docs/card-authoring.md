@@ -136,10 +136,12 @@ In the same transaction the host keeps the put-off on the closed card's row (`ca
 A time is a one-time rule, a task's close is an event rule on the app's own "A task closes" event, and any other event is an event rule on that event; the captain's word saves no rule.
 The rule is turned on at once, since the click that saved it was the captain's, lists in Automation like any rule, and its making and its deletion each write the feed line any rule's do.
 A put-off never closes an answer task and never closes the decision row its click left open.
-The task counts as stopped by the captain: the whose-turn sort and the idle ladder read the `putOff` witness, so it raises no nudge, wake or stall card (`docs/report-sort.md`).
+The task counts as stopped by the captain until it moves on its own: the whose-turn sort, the idle ladder and the Heartbeat's standing list read the `putOff` witness, so it raises no nudge, wake, stall card or idle row (`docs/report-sort.md`).
+The witness ends once, after the click, the task's crewmate reports a check-back, a steer that carried no put-off card's choice or reply reaches the task (the first mate's, the captain's on a card not put off, a check-back's time coming, the host's after a turn that ended with its job still running), or another lane row reaches the task, such as a job's end or a batch's or pull request's news, which the put-off keeps as `moved` (`PutOffs.witness`, `PutOffs.noteRowsOut` from `CrewTurns.deliverRows`); a standing notice (`isStandingNotice`), a row carrying on an earlier turn or conversation, and the turn that only hears a put-off card's choice or a thread reply under one move nothing.
+From then the task is read as if nothing were put off, so a job that fails or a look-again that passes is noticed as for any task, and the card still comes back at its moment.
 The next-move check counts the task and every part under it as held by the captain, so no standing-still wake or card follows a put-off (`docs/report-sort.md`, "The next-move check").
-Its posture reads what the put-off waits for (`PutOffs.postureOf`): a task's close or an app event of its own reads as waiting on another task's work (`dependency`), a time as a timed wait, an outside integration's event as waiting on that integration, and one only the captain's word brings back as waiting on the captain.
-A close put-off's awaited task counts among the task's waits: while nobody has started it, the task waits on unstarted work, which wakes the first mate to start it as any wait on unstarted work does.
+While it holds the task, its posture reads what the put-off waits for (`PutOffs.postureOf`): a task's close or an app event of its own reads as waiting on another task's work (`dependency`), a time as a timed wait, an outside integration's event as waiting on that integration, and one only the captain's word brings back as waiting on the captain.
+While the put-off holds the task, a close put-off's awaited task counts among the task's waits: while nobody has started it, the task waits on unstarted work, which wakes the first mate to start it as any wait on unstarted work does.
 The next-move check reads that awaited task as begun work through the task that waits, from the moment the put-off was kept, so it is not left on request unseen.
 
 When the rule runs, it raises the card instead of waking the first mate: the same card, under its own id, with its body and actions, back on top of the stack and placing the captain gate again; the rule then finishes and leaves Automation.
@@ -166,7 +168,7 @@ The strip is at most two parts, each the card's full width: the status line, and
   The reference wraps under the states as a whole when the card is narrow, and a state or a reference wider than the card is cut by an ellipsis, never widening the card.
   The strip names no model and no computer, because the card's top line shows both; the branch is deliberately not shown.
   The host reads the lines from git at the offered version: the head the last check reading saw, else the task's branch.
-  It counts from the recorded batch version the change builds on, the approved version a stacked part still builds on, or the merge base with the default branch (`WorkspaceService.changeLines`).
+  It counts from the recorded batch version the change builds on, the approved version a stacked part still builds on, or the merge base with the branch work goes into, the project's working branch when set (`WorkspaceService.changeLines`).
   Git uses histogram alignment for repetitive text, detects renames, and counts no text lines for binary files.
   The task keeps the count with both versions.
   For work on another computer, the computer holding the Git history measures the count with its revision read; an older build may still use the old count.
@@ -264,9 +266,9 @@ That copy outlives the temporary folder the file came from and goes with the tas
 Two files of one name, the same file twice, a folder and an empty file are refused, and a refusal names the path, never the content.
 The app's own sign-ins and keys on that computer are refused by place, as the files command refuses them, links and other names followed (`isProtectedFile`, `protectedPlaces`, `src/core/files/fileReach.ts`).
 The card carries only the reference (`cardFileSchema`, `src/shared/cardFiles.ts`): the name, size, sha256 and where the copy is, and the home stamps `computer` with the computer the task runs on, never what the crewmate claimed.
-The bytes never ride the card: they move only when the captain clicks Save on a computer or presses Open on the iPhone or iPad.
+The bytes never ride the card: they move only when the captain clicks Save or View on a computer or presses Open on the iPhone or iPad.
 
-Each file draws one row of host chrome between the body and the buttons (`CardFiles`, `src/renderer/src/cards/CardFiles.tsx`; the design skill's ResponseCard, "Files for the captain"): its name, its size and Save, and on a merge card where the file came from.
+Each file draws one row of host chrome between the body and the buttons (`CardFiles`, `src/renderer/src/cards/CardFiles.tsx`; the design skill's ResponseCard, "Files for the captain"): its name, its size, View for a file the viewer shows (below) and Save, and on a merge card where the file came from.
 Save is never a card action: it answers nothing, runs no effect, and the body's frame never sees it.
 The click asks the window's own process (`inf:cards:save-file`, a host channel), which asks the home for the file a piece of 1 MB at a time (`inf:cards:file`, a `views` read) and saves it into Downloads on the computer whose window was clicked (`saveIntoDownloads`, `src/core/files/downloadsSave.ts`).
 The pieces land in a hidden part file, checked against the card's size and sha256, and only then take a name.
@@ -278,6 +280,13 @@ The window's host records destinations on this computer and remembers them acros
 Open uses the system's opener on the recorded path, not the kept copy, so edits open too.
 If the file is gone, Open forgets it and the row says to save again; if the system cannot open the file, the host asks it to select the file in its folder instead.
 A download is marked with macOS quarantine or Windows Mark of the Web before the host records it; Linux has no equivalent mark.
+
+A file whose own bytes say it is a PDF, a recording (MP4, MOV, M4V or WebM), a picture (PNG, JPEG, WebP or GIF) or a sound (MP3, M4A or WAV) also offers View before Save, on an open card, a past card and the task's Files tab.
+The host records what the bytes say when it keeps the file (`kind`, `card-file-kind.md`), and a file kept before that offers View by its name, the bytes still deciding when it is pressed; a PDF past 256 MB keeps Save alone.
+View opens the app's own file viewer over the whole window (the design skill's FileViewer): the name, the page or the time, zoom for a PDF, Save to Downloads, which is the row's own Save, and Close.
+Its pages turn with the arrows, Page Up and Page Down, Home and End, and zoom with + and -; a recording or a sound plays only on Play or Space, never looping, and the arrows seek; Esc closes it and hands focus back to the row.
+A file that will not draw says so and keeps Save.
+The file draws in a frame of its own whose bytes come through `inf:cards:file`, as Save's do, so a window on another computer views as it saves (`docs/live-prototype-security.md`, "The file viewer's frame").
 
 A card with one to four files draws a row for each; one with five or more folds (INF-4427): the first three in the crewmate's order, then one counting row reading how many more files there are and their total size, with Show all and Save all, so the folded strip is never taller than four rows.
 Show all opens every row in a list that scrolls after six rows, and the counting row stays below it, counting every file, with Show fewer and Save all; the toggle keeps the focus.
@@ -294,6 +303,7 @@ Files ride only the crewmate's own task's card, never a contribution to someone 
 A saved-story merge card takes its files only from its story's `files`, never from emit_card's, and each of its rows also says whether the file is in the change, made from this version or made from an earlier one (`docs/forge.md`, "Files on a merge card").
 The first mate's cards carry none.
 A past card draws the same rows from the card's latest version, matching what `inf:cards:file` serves, and bytes still move only on the click (INF-9315 part 1).
+The task record's Files tab gathers every card's files, pictures, recordings and sound clips in one list, each once, with the same rows and a Save all across cards that saves into one folder named for the task (`docs/task-card-tabs.md`, "The Files tab").
 A desktop older than major 16 whose hello does not list `card-files` gets the card without them (`legacyCardSnapshot`, `src/core/connection/cardCompatibility.ts`), and a computer that runs work sends a card's files to every home it takes work from.
 The crewmate's instructions tell it to hand the captain files on its card only where its computer takes work on the home's own major, and the first mate's sends a file for the captain back to its card only while every computer that runs work does (`computersFor`, `everyComputerTakesCardFiles`, `src/core/orchestrator/taskPlacement.ts`).
 On the iPhone and iPad (INF-7850 part 2) each file is a row with Open in place of Save, folding at five as the window's do, with no Save all; Open reads the file a piece at a time through the same `inf:cards:file` read and shows it in the system viewer, whose Share hands it on, keeping its copy only while the viewer shows it (`docs/ios.md`, "Files on a card").
@@ -607,6 +617,7 @@ A write-in or any option without a row keeps its own row, after the chart.
 The As built pill sits on the option marked `data-inf-current` and the Recommended pill, or Default on a question the captain may skip, on the one marked `data-inf-recommended`, whose shape takes the accent.
 Each mark's ring takes its control's shape: round for a radio, and a box with 3px corners for a checkbox (`data-inf-tradeoff-ring="box"`), which fills with the accent and a check when picked, so a question that lets the captain pick several still reads that way on the chart.
 A press on an option's mark picks the question's own option, and the mark shows it picked (`FRAME_TAG_SCRIPT`); the option's own control stays the keyboard's way to reach and pick it, its mark drawing the focus, so the chart adds no stop to the Tab order and is hidden from screen readers, which read the controls and the table.
+Under Vim or tmux keys, the card cursor treats a mark's words as its option: `{`, `}` and 1 to 9 land on them, and Space and Enter pick the option (`docs/keyboard.md`, "Selecting words by keys").
 The table as written stays where the author put it, folded as The tradeoff as a table.
 The radar tiles wrap to one column and the plane's words wrap in a narrow card, so neither scrolls sideways.
 In a plane too narrow for a pill, the As built and Recommended tags become small words beside the option's, broken only between words.
@@ -762,6 +773,12 @@ After a restore, entries open at Default card size, which still decides the rest
 The state survives a restart, and turning the switch either way starts from restored.
 The host's stored width and the author's width hints do not change.
 
+A maximized card in a wide window keeps the author's measure and scales nothing (`docs/renderer.md`, "Maximized cards").
+Prose, questions, panels and folded sections read in a centered 66-character column.
+Drawings placed directly in the body, or in a plain section or article directly in it, keep their own width, centered, and tables, code and pictures there take more room, centered, up to 2,400 px; inside a folded section, a panel, a grid, a row, a list item, a table cell or any section with a class or style of its own, each keeps to its box.
+A body that holds its own `<style>`, a `<canvas>` or a script outside every figure is a preview: maximized, the whole body is centered at the Full card's 1,040 px, with the layout its author wrote.
+The body's document carries `data-inf-maximized`, `reading` or `preview`, while its card is maximized, which a preview's own style sheet may read.
+
 Default-wide cards yield to docked panels, up to 800px, folding panels only when less than 560px remains.
 Content-required or dragged widths still fold panels below 720px as before.
 Regular cards now fold panels when they cannot retain their requested width (FI3-489); this also applies to a drag of 560px or less.
@@ -804,7 +821,7 @@ A card cannot merge its own PR.
 ### Task keys
 
 A task key a body writes as text (`FI3-572`, in prose or in `inf-mono`) becomes a link to that task with no markup from the author (FI3-594; the design skill's core rule "Task keys" and ResponseCard, "Task keys in a body").
-Resting on it opens the task's summary beside the card, and a click or Enter opens the task's record in front.
+It links in two parts (#311), as every key does: resting on its number part opens the task's summary beside the card, resting on its project part the project's, and a click or Enter on either opens the task's record in front.
 Hide or Esc returns to the card the key was clicked from.
 Only a key that is exactly a recorded task's key links: a key-shaped word that names no task stays text, and so does a lowercase key or one inside a link, a button, a toggle's summary, a form control, a drawing, a `role=button` element, a draft button or a `data-inf-action` element.
 A key in a choice's label links (INF-3945): a click or Enter on it opens the task and leaves the checkbox or radio as it was, while a click on the label's other words still picks the choice.
@@ -817,7 +834,15 @@ A key gesture is navigation, never an action: it runs no effect, so it works on 
 The card's own task has one door on the card: its key leads the head's meta line (INF-358; the captain's "on all the decision cards we should figure out how we give the user a way to go to the task from there", and "let's make sure the task key is added to all decision cards about a task, so it's not inconsistent").
 `useCardTask` (`src/renderer/src/cards/cardTask.ts`) reads which task a card is about from the board the window holds: the card's `taskId`, which every crewmate card and every host card about a task carries; a card about no task draws none.
 The first mate's own card (`firstmateOwnCard` in `src/shared/cards.ts`: written by the first mate, its head first mate) draws no key in its head, even a decision whose buttons act on a task, and names its tasks in its words, where each key links (INF-2714).
-`CardTaskKey` draws it in the quiet look: resting opens the task's summary, and the captain's click or Enter opens the task's record in front of the card (`openRecord` with `from`), never `openTask`, which would only bring the same card forward.
+Its head names their projects instead (#311): the host stamps `Card.projects` on the stage's snapshot (`firstmateCardProjects`, `src/core/orchestrator/cardProjects.ts`), never on the row - the project of the task its buttons act on (`task_id`), then those of the tasks its newest emit named in `related`, which `emit_card` saves on the card's filing line (`cardRelated`) and a revision replaces, one per project, each with the task that brought it in; a task that no longer resolves drops out.
+The record's related links are not read: every card on the same task shares them and a revision never removes one, so an earlier card's named task would head a later card.
+The named projects follow the order the card lists its tasks in `related`.
+`CardProjectParts` (`src/renderer/src/cards/TaskKey.tsx`) draws the first two as project parts before first mate and the rest as `+N`; a part's rest opens the project's summary, and the captain's click or Enter opens the record of its task in front of the card.
+The Cards list's row reads the same as text.
+The first mate declares no project of its own: the captain chose "Only from the tasks its buttons act on or it names", so a card about no task heads as before.
+`CardTaskKey` draws it in the quiet look and in two parts (#311; the design skill's core rule "Task keys", "Two parts"): the project part at full strength, whose rest opens the project's summary (`ProjectSummary`, `src/renderer/src/plugins/point/`), and the dim number part, whose rest opens the task's, so a card's project reads at a glance when several projects send cards.
+The captain's click or Enter on either part opens the task's record in front of the card (`openRecord` with `from`), never `openTask`, which would only bring the same card forward.
+Every other key splits the same way: the window's own (`TaskKeyLink`), a card body's (above) and a panel's (`PanelTaskKeyText`).
 Hide or Esc on that record, or on the task's other tabs opened from the card, returns to the card while it is still shown (`docs/task-card-tabs.md`, "From a card").
 
 ### Knowledge references
@@ -1020,7 +1045,7 @@ INF-924 made that box and the reply row one field, on the captain's Approve and 
   A request's open-browser button that leaves the card docked beside the page answers nothing, so the field gets back what the press took and Return control sends them as a reply first (INF-4587); one whose browser is gone answers the card, and they go with that answer.
   A body script's own choice carries nothing from the field.
   A note's own button and every choice stay pressable while a note editor is open, and the press that closes that editor only queues its note (`pressQueuedNote`).
-  A view asks its home's healthcheck: against a home that does not list `choice-attachments` the buttons stay off while a file, picture or note waits, with "Send the file as a reply first" (`CARD_FILES_FIRST`) or "Send the notes as a reply first" at the row's left and on each button, as before, and any press there (an ended card's Close among them) sends only its words.
+  A view reads its home's welcome (`thisMac.choiceAttachments`): against a home that does not list `choice-attachments` the buttons stay off while a file, picture or note waits, with "Send the file as a reply first" (`CARD_FILES_FIRST`) or "Send the notes as a reply first" at the row's left and on each button, as before, and any press there (an ended card's Close among them) sends only its words.
   The phone reads the same change from its computer's welcome and carries its photos and queued notes the same way, or waits with the same words, and its past card names what went (`docs/ios.md`, "Cards on the phone").
 - **The name.**
   `anything_else` is the app's: the shape lint refuses an author's control or staged setting of that name, and a crewmate's `CARD_AUTHORING` says the app draws the field.
@@ -1103,6 +1128,9 @@ When the captain had seen the card in its current lifecycle, and it was on the s
 An ended card carries `ended` (who ended it, the reason, when and the thread's app line from `endedLineWords` in `src/shared/endedCard.ts`), no actions, a note's one button reading Close, and a corner that closes it too.
 Close tells nobody: the past card still reads "Withdrawn by its author".
 A reply under an ended card goes to its author, or to the first mate once its task has closed, as under an open card.
+Its author answers it as under an open card: the first mate's turn names the card in its about line, its closing words land in the card's thread, a line naming the captain's message with `answers_message` answers it, and the answer check names the card by its title (`EndedCards.get` beside the open stack).
+The ended card keeps no answer hold, since its row is resolved, so the captain's newest line under it, written after it ended and still unanswered, is what it waits on (`CardThreads.endedQuestion`).
+A crewmate's wake for a reply typed under an ended card says it has ended, so the crewmate answers in the thread instead of showing the card again.
 A crewmate's sign-off (`reply` with `signs_off`, `docs/card-threads.md` "Signing off") ends its answering card the same way, with no reason: `CardThreads.signOff` hands `CardService.resolve` its `ends`, so the crewmate's last line stays readable in the thread above the ended line.
 `close_card`'s reason is the line the captain reads, so its parameter asks for one plain line written for them, and its answer says when the card stays up.
 
@@ -1161,7 +1189,7 @@ The captain's words on INF-1467: "tasks the fleet decided to start that the capt
 The first mate sets that mark when it starts work the captain did not ask for - a step of a sequence it runs, a helper another task needs, a crewmate's request, or work it starts unasked, including a crewmate's filing it starts (`update_task internal_step`, on open work before it starts); work started by the captain's message, card choice or schedule is theirs.
 The app sets the same mark on each step it files when a merge card that listed it merges, since the captain asked for the change, not that step (`TaskDeliveries.activateAfterMergeSteps`, INF-4574).
 A drop, cancel or finish of such work stays on the task's record and in Activity, and a merge or release still leaves its one note, because code reached the project without the captain's click, unless the captain already closed its story or merge card.
-The crewmate on such a change is told to show the captain a card only for what only they can give - a merge click, a consent, a sign-in - or a note for something it found that they should see (`FLEET_STARTED_CHANGE_WORDS`, `src/core/orchestrator/intentBrief.ts`).
+The crewmate on such a change is told to show the captain a card only for what only they can give - a merge click, a consent, a sign-in - or a note for something it found that they should see (`FLEET_STARTED_CHANGE_WORDS`, `src/core/orchestrator/crewStartedWords.ts`).
 The crewmate on such an answer is told its report is the answer, for the first mate, and that a next move it recommends goes in that report, not on a card (`FLEET_STARTED_ANSWER_WORDS`, INF-4574).
 The note has no actions, so it places no gate and nothing in the whose-turn sort reads it.
 Activity's line for a drop the first mate made reads `Dropped:` and the same sentence (`droppedLine`), and an `update_task` drop's reason is that sentence too.
@@ -1387,9 +1415,10 @@ The visual rules are the design skill's (`components/cards/ResponseCard.prompt.m
   It stops at the first origin:
   1. The captain's message that filed or started the task reads "You asked · time" with their words in the grey bubble.
      So do the captain's words a crewmate's report passed on, for work filed from that report: "You asked · the time they typed them", counting the tasks back to the task whose card or Crewmate tab held them (INF-3202).
-     A "started from your reply under a card" note (`recordStartedFromCard`) is read as a source ahead of a report with no words (which stays a route): it resolves to the captain message typed under that card at that reply line (`typed_card_id` and `typed_line`), or else to the reply's own text and time in the card's thread, without reopening a closed message's thread (INF-9278).
+     When that message was typed under a card (`typed_card_id` and `typed_line`), or reached through a "started from your reply under a card" note (`recordStartedFromCard`, which resolves to that typed message or else to the reply's own text and time in the card's thread without reopening a closed message's thread, INF-9278), the line reads "You replied on “card title” · time" (or "You replied · time" when no saved title exists), with the reply's words in the bubble.
   2. An automation that filed it reads "Run by an automation · time" with the automation's name and no bubble, never its setup words.
   3. A card click it was filed from reads "You chose on “card title” · time", naming the card the click was on (INF-2744), with the button's words and anything the captain wrote with it in the bubble.
+     Both "You replied on" and "You chose on" lines carry the source card's id (`CardAsked.cardId`), so clicking or activating the label with the keyboard on desktop, or tapping it on iPhone and iPad, brings that card forward (or opens it as a past card whose Hide returns to the current card).
      With no origin anywhere, a message of the captain's aimed at that work alone reads "You said · time"; with nothing of theirs, the line reads "From INF-2081" with that task's title and no bubble.
      A source on another task adds "· through N tasks" to the label.
   4. The walk reads no task beyond a change the first mate marked its own (`shape.internal_step` on a change, the mark that tells its crewmate "the captain did not ask for it"), since no message of the captain's started it (INF-3653).
@@ -1398,10 +1427,14 @@ The visual rules are the design skill's (`components/cards/ResponseCard.prompt.m
      A step the app filed when a merge card that listed it merged carries the mark too, and its walk goes on to the merged task's origin, since the captain's merge click started it (`filedAtMerge` in `src/core/tasks/taskOrigin.ts`, INF-4574).
      The merge's link says whether it filed the task or set one that already existed to start (`TaskGraph.mergesThatFiled`, INF-5647), so an existing task keeps its own line even when the merge linked it in the millisecond it was filed.
      A message whose only effect on a task was a merge or other settle, an interruption, or a sweep across several tasks it did not file or start is never quoted.
+  5. The walk names, and never quotes, the task a crewmate found a follow-up on (`file_followup`, the `discovered-from` link a crewmate writes, `foundOn` in `src/core/tasks/taskOrigin.ts`, INF-10811): a follow-up records a defect or risk found outside that task's work, so the message that started that work never asked for it, as a message's own work leaves a crewmate's follow-ups out (`docs/task-capture.md`, "How a message ends").
+     With no origin saved on the follow-up itself and no message aimed at it alone, its cards read "From" the task it was found on, even when the first mate started it on that task's report.
+     A program a crewmate started is part of its own work, which waits on it, so the program and its parts still read the message that started the crewmate's task; so does a takeover branched from the task it continues, through the work it took over.
 - **What the app saves.**
   Each `ask` event says whether its message filed or started the task (`starts`): `spawn_crewmate`, `create_task`, a start through `update_task`, a card or operation the first mate filed for it, and the host's fallback question.
   An event saved before `starts` counts when `spawn_crewmate` or `create_task` attached it, or when it was the message's first task and a card the first mate filed or the fallback attached it.
   A task the first mate files or starts while answering an automation run, a card click or a crewmate's report, with no message of the captain's, saves that origin on a `note` event (`TaskService.capture.saveOrigin`): the automation's id, its name as it ran and the run's number, since a one-time automation leaves Settings and runs are kept only 30 days; the card, the button's words and what was written; or the reporting task, whose own origin the line reads, with the automation run that task came from kept beside it (`RUN_NOTE_KEY`), which rule notes and the run's history read and the line does not.
+  Each part `start_plan` files from an approved plan saves the captain's click that closed the plan card as its own origin, in the filing's write (`startApprovedPlan` in `src/core/orchestrator/planStarts.ts`, INF-9788 finding 1), so a part's cards read "You chose on" the plan card instead of walking up to the plan's older ask; a dismissal, a declining choice or the app's own choice under Decision cards saves none.
   A turn serving a notice about a task an automation run led to offers that run as its origin, unless the notice tells of the captain's own Start (`turnOriginOf`).
   A crewmate's report names where the captain typed the words it passes on with `captain_words_from`: a card of its own task by id, or `crewmate-tab` (INF-3202).
   The host reads the captain's newest words there with when they were typed, through the reader an override citation uses (`CaptainOverrides.relayedCaptainWords`), keeps them on the report's event and in its wake's `captainWords`, and refuses a card on another task or one with none of the captain's words.
@@ -1421,7 +1454,7 @@ The visual rules are the design skill's (`components/cards/ResponseCard.prompt.m
   The mark is optional and stored as `Card.answering` in `cards.answering`; a revision without it removes it.
   The captain's acceptance of a marked card ends the message's wait on it (`docs/task-capture.md`, "How a message ends").
 
-Tests: `taskService.capture.test.ts` "finds the captain's message a task's cards are about through the task graph", `taskOrigin.test.ts` (one chain per real card INF-2299 replayed, and INF-3650's first-mate-started change), `turnOrigins.test.ts`, `firstmateAgent.capture.test.ts` "saves the automation run or report a filing answered as the work's origin" and "keeps the captain's words a report passed on as the origin of work filed from it", `captainOverrides.test.ts` "reads the words a report passes on with when they were typed, and refuses where there are none", `crewTurns.whoseTurn.test.ts` "keeps the captain's approval words a relay names, with when he typed them", `cardService.test.ts` "puts the captain's message on each card about it", `cardTool.test.ts` "carries the answering mark", `src/renderer/src/cards/askedWords.test.ts`, the browser test `tests/browser/card-asked-line.test.tsx` (a short message whole, a long one in two lines that opens from the keyboard with its paragraphs and folds again, then an automation, a click and a task), the phone's `CardValuesTests` and `PhoneJourney`'s asked line.
+Tests: `taskService.capture.test.ts` "finds the captain's message a task's cards are about through the task graph", `taskOrigin.test.ts` (one chain per real card INF-2299 replayed, INF-3650's first-mate-started change, INF-9444's crewmate follow-up with every chain of up to three hops across one, and replies typed under a card), `turnOrigins.test.ts`, `firstmateAgent.capture.test.ts` "saves the automation run or report a filing answered as the work's origin" and "keeps the captain's words a report passed on as the origin of work filed from it", `captainOverrides.test.ts` "reads the words a report passes on with when they were typed, and refuses where there are none", `crewTurns.whoseTurn.test.ts` "keeps the captain's approval words a relay names, with when he typed them", `cardService.test.ts` "puts the captain's message on each card about it", `cardTool.test.ts` "carries the answering mark", `src/renderer/src/cards/askedWords.test.ts`, the browser test `tests/browser/card-asked-line.test.tsx` (a short message whole, a long one in two lines that opens from the keyboard with its paragraphs and folds again, then an automation, a click opening a closed source card, a reply naming and opening a live source card by keyboard, and a task), the phone's `CardValuesTests` and `PhoneJourney`'s asked line.
 
 ## The Quick answer mark
 

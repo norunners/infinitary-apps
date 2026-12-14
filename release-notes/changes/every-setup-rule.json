@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "every-setup-rule",
+      "reason": "Adds a rule to this repository's own documents that new features work in every setup unless a named reason keeps one out. Nothing the app shows or serves changes."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "russian-language",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Infinitary speaks Russian",
+      "body": "Choose Русский under Language in Settings → Appearance, and the window, its cards and Settings show Russian, and your first mate and crew write to you in Russian. The iPhone and iPad app speaks Russian when the phone is set to it, and the help at docs.getinfinitary.com has every page in Russian under /ru/. Some parts of Infinitary still show English, as in every other language.",
+      "picture": {
+        "dark": "russian-language-dark.webp",
+        "light": "russian-language-light.webp",
+        "alt": "Settings → Appearance in Russian: the font rows, the Language row set to Русский, and the start of the Sound section"
+      },
+      "docsSite": ["settings"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

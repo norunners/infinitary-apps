@@ -31,13 +31,6 @@ export function useCatchUp(mac: ViewMac | null): CatchUp | null {
 }
 
 /** At the top bar's left: "Controlling your first mate on MacBook Pro · live", catching up, or that it is out of reach. */
-export function RemoteControlLine() {
-  const thisMac = useShellStore((s) => s.thisMac);
-  const catchUp = useCatchUp(isView(thisMac) ? thisMac : null);
-  if (!isView(thisMac)) return null;
-  return <RemoteControlLineView mac={thisMac} catchUp={catchUp} />;
-}
-
 export function RemoteControlLineView({
   mac,
   catchUp = null,

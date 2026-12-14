@@ -9,7 +9,7 @@ source:
   "#a-mac-copy-from-homebrew":
     "c6ad36d0920072a7"
   "#linux":
-    "584a86dc05deeb51"
+    "5bc654e57e7df6da"
   "#windows":
     "87eab9a58ad7fddf"
   "#stable-or-alpha":
@@ -78,7 +78,7 @@ brew update && brew upgrade --cask infinitary-labs/tap/infinitary
 
 ## Linux {#linux}
 
-- **Ubuntu وDebian وFedora**، من حزمة .deb أو .rpm: اضغط **تثبيت**.
+- **Ubuntu وDebian وFedora وopenSUSE**، من حزمة .deb أو .rpm: اضغط **تثبيت**.
   يُنزّل Infinitary النسخة الجديدة، ويتحقق منها، ويحفظ عمل طاقمك ويطلب كلمة المرور، ثم يبدأ من جديد.
 - **ملف AppImage**: اضغط **تثبيت**.
   يستبدل Infinitary ملف AppImage بالنسخة الجديدة ويبدأ من جديد، دون كلمة مرور.

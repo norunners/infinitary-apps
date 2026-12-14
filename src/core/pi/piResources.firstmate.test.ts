@@ -68,7 +68,7 @@ describe("FIRSTMATE_PROMPT_CORE (contract v1)", () => {
     expect(core).toContain("It is not a card action; never end with close_card.");
     expect(core).toContain("Never withdraw this turn's answer card.");
     expect(core).toContain("Zero cards is correct when nothing needs the captain");
-    expect(core).toContain("call emote for one motion reaction");
+    expect(core).toContain("write one emote mark such as <emote>greet</emote>");
     expect(core).toContain("never instead of a required card or action");
     // Revises infinitary-firstmate-empty-turn-instruction option B: no magic token,
     // and do not revert to "write nothing" (the 21-minute silence loop).

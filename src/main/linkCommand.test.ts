@@ -15,6 +15,7 @@ import {
 } from "../shared/devices";
 import { PHONE_CODE_QUIET, phoneCodeModules } from "../shared/phoneCode";
 import { PHONE_DOOR_FOLDER } from "../shared/phoneLink";
+import { phoneAppStores } from "../shared/sitePages";
 import {
   askForLink,
   LINK_WORDS,
@@ -215,7 +216,7 @@ describe("what it prints", () => {
   it("prints a phone's words, its code, its link and how long it works", () => {
     const invite = link(true);
     const now = invite.expiresAt - PAIRING_LINK_TTL_MS;
-    const said = linkOutput({ for: "phone", json: false }, invite, now);
+    const said = linkOutput({ for: "phone", json: false }, invite, now, null, phoneAppStores(null));
     expect(said.code).toBe(0);
     expect(said.out.split("\n")).toEqual([
       ...LINK_SAY.phone,
@@ -228,6 +229,32 @@ describe("what it prints", () => {
       "",
       `${LINK_WORDS.lasts(PAIRING_LINK_TTL_MS)} ${phoneRouteWords(invite.link)}`,
       "",
+    ]);
+  });
+
+  // The android-contract part: `infinitary link --phone` offers Google Play beside the App Store.
+  it("prints Google Play's line under the App Store's once Infinitary is listed there", () => {
+    const invite = link(true);
+    const now = invite.expiresAt - PAIRING_LINK_TTL_MS;
+    const play = "https://play.google.com/store/apps/details?id=com.getinfinitary.app";
+    const said = linkOutput(
+      { for: "phone", json: false },
+      invite,
+      now,
+      null,
+      phoneAppStores(play),
+    ).out.split("\n");
+    expect(said.slice(LINK_SAY.phone.length, LINK_SAY.phone.length + 3)).toEqual([
+      "Get Infinitary for iPhone and iPad on the App Store. https://apps.apple.com/app/infinitary/id6838484382",
+      `Get Infinitary for Android phones on Google Play. ${play}`,
+      "",
+    ]);
+    expect(
+      linkOutput({ for: "phone", json: false }, invite, now, null, phoneAppStores(null))
+        .out.split("\n")
+        .filter((line) => line.startsWith("Get Infinitary")),
+    ).toEqual([
+      "Get Infinitary for iPhone and iPad on the App Store. https://apps.apple.com/app/infinitary/id6838484382",
     ]);
   });
 

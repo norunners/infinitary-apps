@@ -1208,6 +1208,54 @@ describe("complete journey selection", () => {
       ]);
   });
 
+  // The weekly audit of Nov 30 to Dec 7 (INF-10224, the captain's choice "Five
+  // journey request rows for flows no import reaches"): each journey broke in
+  // the swept batch on the file named here, and no request had run it.
+  it("requests the journeys the week's late failures broke through flows no import reaches", () => {
+    const pick = (changed: string[]) =>
+      requested(select({ changed, sourceDiff: "", specs: actualSpecs, read: actualRead }));
+    const cases: [string, string[]][] = [
+      // INF-7731 added this revision, batch #194.
+      [
+        "src/core/prompts/contract-revisions/automation-work-is-the-crews.md",
+        ["agents-reach.spec.ts"],
+      ],
+      // INF-8202 added "Claude Code sign-in" to these words, batch #282.
+      ["src/shared/i18n/messages/en/accounts.json", ["phase5-quota.spec.ts"]],
+      ["src/shared/i18n/messages/en/settings.json", ["phase5-quota.spec.ts"]],
+      // INF-9174, batch #573.
+      ...["src/core/pi/taskTools.ts", "src/core/tasks/taskQuery.ts"].map(
+        (file): [string, string[]] => [
+          file,
+          ["sequences.spec.ts", "filed-task-model.spec.ts", "sequences-claude.spec.ts"],
+        ],
+      ),
+      // INF-9996, sent back from batch #752.
+      ["src/core/orchestrator/heldWords.ts", ["claude-account-switch.spec.ts"]],
+      ["src/core/orchestrator/crewSteer.ts", ["claude-account-switch.spec.ts"]],
+      // INF-8911's Pi upgrade renamed this patch, batch #348.
+      [
+        "patches/@earendil-works__pi-ai@1.8.0.patch",
+        ["decision-models.spec.ts", "bedrock-provider.spec.ts"],
+      ],
+    ];
+    for (const [file, specs] of cases) {
+      const chosen = pick([file]);
+      for (const spec of specs)
+        expect(chosen.get(`tests/e2e/${spec}`)).toContain(
+          `targeted fallback a request runs for ${file}`,
+        );
+    }
+    // A name prefix stops at its own names: another revision, another
+    // language's words and package.json alone request none of these journeys.
+    const unmatched: [string, string][] = [
+      ["src/core/prompts/contract-revisions/automatic-placement.md", "agents-reach.spec.ts"],
+      ["src/shared/i18n/messages/de/accounts.json", "phase5-quota.spec.ts"],
+      ["package.json", "decision-models.spec.ts"],
+    ];
+    for (const [file, spec] of unmatched) expect(pick([file]).has(`tests/e2e/${spec}`)).toBe(false);
+  });
+
   it("does not request the journeys one import further from a module more journeys than the cap reach", () => {
     const module = "src/shared/cards.ts";
     const further = (why: string) =>

@@ -97,6 +97,18 @@ struct PhoneProjectFocusTests {
         }
     }
 
+    /// The captain's ask that a project focus scope the pending decisions (docs/project-focus.md): the Conversation's
+    /// Waiting on you leaves out the cards the focus holds off Home.
+    @Test func waitingOnYouLeavesOutTheCardsTheFocusHoldsBack() throws {
+        let mac = try fixture()
+        let every = PhoneConversation.waiting(mac.cards).map(\.id)
+        for reading in mac.holds {
+            let waiting = PhoneConversation.waiting(mac.cards, focus: reading.focus, board: mac.board).map(\.id)
+            #expect(waiting == every.filter { !reading.held.contains($0) }, "\(reading.focus ?? "none")")
+        }
+        #expect(mac.holds.contains { !$0.held.isEmpty && $0.held.contains(where: every.contains) })
+    }
+
     /// INF-2820 piece 3: Home keeps the stack's order less the held cards; a card pointed at comes forward under the focus
     /// it was pointed under, and a pick of another focus holds it again.
     @Test func homeLetsAPointedCardThroughUntilTheFocusChanges() throws {

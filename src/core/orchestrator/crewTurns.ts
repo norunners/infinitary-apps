@@ -26,15 +26,16 @@ import { installText } from "../workspace/installText";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import { AccountRefusals } from "./accountRefusals";
 import type { CrewCore } from "./crewCore";
-import { handedDirections } from "./crewDirections";
+import { handedDirections, servesDirections } from "./crewDirections";
 import { isStandingNotice } from "./crewFacts";
 import { handedFold } from "./crewFolds";
 import { CrewRenewals } from "./crewRenewals";
-import { type MoveAsk, SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
+import { inTaskWords, type MoveAsk, SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
 import { CrewServing } from "./crewServing";
 import type { PersonalLiveDelegate } from "./crewSupervisorOptions";
 import { isSignInFailure } from "./crewTurnSignIn";
 import { updatePauseLine } from "./crewUpdates";
+import { HeldWords } from "./heldWords";
 import { JOB_BOUND_MS } from "./idleLadder";
 import { type BriefPart, briefText } from "./intentBrief";
 import { checkBackAsk, checkBackAskOnce } from "./jobWakes";
@@ -45,7 +46,13 @@ import { implausibleReport } from "./reportPlausibility";
 import { sortReport } from "./reportSort";
 import { ReportSorting, relayRecovery } from "./reportSorting";
 import { boundLeftOut, endTurnLeftOut, releaseLeftOut } from "./useOnHold";
-import { batchWakeKind, keptReportNote, laneTurnText, type TypedWake } from "./wakes";
+import {
+  batchWakeKind,
+  keptReportNote,
+  laneTurnText,
+  PROVIDER_FAILED_RETRY_LINE,
+  type TypedWake,
+} from "./wakes";
 
 /**
  * The task timeline's line for a turn whose end never arrived, ended once
@@ -97,6 +104,8 @@ export class CrewTurns {
   private readonly turnWaiters = new Map<string, Set<() => void>>();
   /** One wake per account for the same provider refusal. */
   private readonly accountRefusals = new AccountRefusals();
+  /** Lane rows a conversation already holds from a turn its provider failed. */
+  readonly held = new HeldWords();
 
   private readonly sorting: ReportSorting;
   private readonly renewals: CrewRenewals;
@@ -186,13 +195,27 @@ export class CrewTurns {
     return keptReportNote(kept.summary);
   }
 
-  /** One crewmate turn: prompt to completion, then idle (multi-turn). */
-  async runTurn(
+  /**
+   * One crewmate turn: prompt to completion, then idle (multi-turn). What it
+   * serves, and what its session runs, names the app's tools in the words
+   * its conversation was opened in.
+   */
+  runTurn(
     task: TaskRuntime,
     text: string,
     inboxIds: number[] = [],
     images?: TurnImage[],
     options: { announce?: boolean; rows?: readonly InboxRow[]; lead?: string } = {},
+  ): Promise<void> {
+    return inTaskWords(task, () => this.turnInWords(task, text, inboxIds, images, options));
+  }
+
+  private async turnInWords(
+    task: TaskRuntime,
+    text: string,
+    inboxIds: number[],
+    images: TurnImage[] | undefined,
+    options: { announce?: boolean; rows?: readonly InboxRow[]; lead?: string },
   ): Promise<void> {
     // Use on (docs/subscriptions-tab.md) now leaves the project out of this account: no turn; its
     // rows go back unspent and the lane's reopen binds an allowed account or waits (`openResumed`).
@@ -212,8 +235,26 @@ export class CrewTurns {
     const kept = this.keptReportToTell(task);
     // A fold since the last input is told ahead of the words that came after it.
     const fold = this.core.sessions.foldToTell(task);
+    // A retry leaves out the words its conversation already holds from the
+    // turn its provider failed, and says so (`HeldWords`).
+    const held = options.rows ? this.held.of(task.id, task.session?.sessionId) : new Set<number>();
+    const laneOf = (rows: readonly InboxRow[]) => {
+      const fresh = rows.filter((row) => !held.has(row.id));
+      const parts = [
+        options.lead,
+        fresh.length < rows.length ? PROVIDER_FAILED_RETRY_LINE : undefined,
+        fresh.length > 0 ? laneTurnText(fresh) : undefined,
+      ];
+      return {
+        text: parts.filter((part) => part !== undefined).join("\n\n"),
+        images: this.core.facts.rowPictures(task.id, fresh).images,
+      };
+    };
     let laneText = text;
     let laneImages = images;
+    if (options.rows?.some((row) => held.has(row.id)))
+      ({ text: laneText, images: laneImages } = laneOf(options.rows));
+    const foldsHeard = this.core.facts.foldsHeard(task.id);
     const compose = (directions?: string, assignment?: string) =>
       composePrompt(this.core, task.id, {
         label: task.key || task.id,
@@ -225,6 +266,8 @@ export class CrewTurns {
         ids,
         directions,
         assignment,
+        holdsPending: (snapshot) =>
+          !servesDirections(task.heldPending, task.session?.sessionId, snapshot, foldsHeard),
       });
     try {
       // The one place a crewmate is told its project's directions: the
@@ -233,11 +276,16 @@ export class CrewTurns {
       // turn carries them only when its conversation does not hold the
       // current set (`crewDirections.ts`).
       const directions = directionsFor(this.core, task.id, task);
-      const assignment = await this.core.refreshReview(task, ids);
+      const current = await this.core.refreshReview(task, ids);
+      const assignment =
+        current &&
+        servesDirections(task.heldAssignment, task.session?.sessionId, current, foldsHeard)
+          ? current
+          : undefined;
       // A limit saved while the review refreshed counts too: nothing is handed over yet.
       if (boundLeftOut(this.core, task.id, task.accountId)) throw new UseOnRefusal(task.id);
       task.servedAssignment = assignment;
-      let { served, lane } = compose(directions, assignment);
+      let { served, lane, pending } = compose(directions, assignment);
       // The rows it delivers name the turn, so a conversation on another
       // computer starts it once however often it is asked.
       let order = laneOrder(ids);
@@ -254,10 +302,8 @@ export class CrewTurns {
         task.turn.leave([left.id]);
         laneIds = laneIds.filter((id) => id !== left.id);
         ids = ids.filter((id) => id !== left.id);
-        const lines = laneTurnText(rows);
-        laneText = options.lead ? `${options.lead}\n\n${lines}` : lines;
-        laneImages = this.core.facts.rowPictures(task.id, rows).images;
-        ({ served, lane } = compose(directions, assignment));
+        ({ text: laneText, images: laneImages } = laneOf(rows));
+        ({ served, lane, pending } = compose(directions, assignment));
         order = laneOrder(ids);
       }
       // This computer is being updated: the turn never reaches its model,
@@ -270,6 +316,10 @@ export class CrewTurns {
       const conversation = task.session?.sessionId;
       if (directions && conversation)
         task.directions = handedDirections(conversation, directions, served);
+      if (assignment && conversation)
+        task.heldAssignment = handedDirections(conversation, assignment, served);
+      if (pending && conversation)
+        task.heldPending = handedDirections(conversation, pending, served);
       if (fold && task.fold) task.fold = handedFold(task.fold, served);
       task.turnedIn = conversation;
       // Kept guidance is noted delivered once the session took it. A session on another computer
@@ -362,6 +412,7 @@ export class CrewTurns {
     task.lastTurnContextOverflow = undefined;
     task.lastTurnTooLong = undefined;
     task.lastTurnRefused = undefined;
+    task.heardRows = undefined;
     task.lastEventAt = this.core.now();
     task.clientLetGo = undefined;
     task.turnStartedAt = this.core.now();
@@ -682,7 +733,13 @@ export class CrewTurns {
     // A stop or crash of the computer that ran the turn cut it, as the
     // home's own quit does: no provider failed it, and it reported nothing.
     const cut = !paused && task.lastTurnCut === true;
+    const unexpected = cut && task.lastTurnUnexpected === true;
     task.lastTurnCut = undefined;
+    task.lastTurnUnexpected = undefined;
+    // A turn that ended with the app still up breaks a run of unexpected
+    // ends under the lane's turns (docs/inbox.md, "A turn the app stops under twice").
+    if (!cut && !cutByUpdate) this.core.options.inbox.answered(task.id);
+    let crashHeld = false;
     const providerError = paused || cut ? undefined : task.lastTurnError;
     let cutOff = paused ? undefined : task.lastTurnCutOff;
     // A turn the model's context limit failed is no outage: the same
@@ -788,6 +845,9 @@ export class CrewTurns {
     // provider failure counts, never a sign-in, a cut-off or a full
     // conversation, each of which has its own way back.
     let released: { failures: number; refusals: number } | undefined;
+    // Only the honest retry below keeps a row held; every other end lets it go.
+    if (recoverContext || overflowed || !providerError || signInFailure || tooLong)
+      this.held.release(task.id, inFlight);
     if (inFlight.length > 0) {
       if (recoverContext) {
         // Its words never reached a conversation that goes on: they go
@@ -805,6 +865,12 @@ export class CrewTurns {
         // into it again only fails again: the first mate hears below.
         this.core.options.inbox.ack(inFlight);
       } else if (providerError && !signInFailure && !tooLong) {
+        this.held.afterFailure(
+          task.id,
+          task.session?.sessionId,
+          inFlight,
+          task.heardRows ?? new Set(),
+        );
         // A spent allowance is not asked again before its reset.
         released = this.core.options.inbox.releaseAfterProviderFailure(
           inFlight,
@@ -823,7 +889,8 @@ export class CrewTurns {
       } else if (cut) {
         // As the home's own quit: each goes again, its attempt given back
         // and the cut said (`resetInFlight`).
-        this.core.options.inbox.releaseCut(inFlight);
+        // The second unexpected end in a row there holds the lane instead.
+        crashHeld = this.core.options.inbox.releaseCut(inFlight, { unexpected }).held;
       } else if (cutByUpdate) {
         // Cut before it ended there: its words go again, due once its
         // computer is back, with no attempt spent.
@@ -838,6 +905,7 @@ export class CrewTurns {
         this.core.options.inbox.reparkUndelivered(inFlight.filter((id) => unread.has(id)));
       }
     }
+    if (crashHeld) void this.renewals.tellCrashHeld(task.id);
     // The first provider failure of an outage wakes the Firstmate; the rest
     // are the retry's, and each is still its own line on the task's
     // timeline. A failed turn that carried no guidance has no retry, so it
@@ -1163,6 +1231,11 @@ export class CrewTurns {
     });
   }
 
+  /** The crash holds the boot found, each told to the first mate once (`CrewRenewals.tellCrashHolds`). */
+  tellCrashHolds(): void {
+    this.renewals.tellCrashHolds();
+  }
+
   unstick(taskId: string, how: "restart" | "move"): Promise<{ ok: boolean; text: string }> {
     return this.renewals.unstick(taskId, how);
   }
@@ -1285,6 +1358,10 @@ export class CrewTurns {
    * here and acknowledged at the turn's end (runTurn -> turnComplete).
    */
   deliverPendingToTask(task: TaskRuntime, options: { announce?: boolean } = {}): void {
+    inTaskWords(task, () => this.deliverPendingInWords(task, options));
+  }
+
+  private deliverPendingInWords(task: TaskRuntime, options: { announce?: boolean }): void {
     // A runtime let go as its turn ended takes no more turns.
     if (this.core.tasks.get(task.id) !== task) return;
     if (task.turn.closing || !task.session || task.turn.busy) return;
@@ -1356,10 +1433,13 @@ export class CrewTurns {
    * out for the first time the crewmate's center spark flies now, as it
    * reaches it (INF-759). The crewmate's own rows - a job's result, a
    * renewed conversation's reason - were sent by nobody and draw nothing;
-   * a row delivered again already drew its spark.
+   * a row delivered again already drew its spark. A row other than a
+   * put-off card's own choice or reply, a standing notice or a row carrying
+   * on an earlier turn ends a put-off's hold (`PutOffs.noteRowsOut`).
    */
   deliverRows(taskId: string, rows: readonly InboxRow[]): number[] {
     const ids = rows.map((row) => row.id);
+    this.core.cards.putOffs.noteRowsOut(taskId, rows);
     const sent = rows.some(
       (row) => row.lastAttemptAt === null && !OWN_LANE_KINDS.has(row.facts?.kind ?? ""),
     );

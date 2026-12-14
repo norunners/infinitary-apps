@@ -2,11 +2,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { ANDROID_APP, ANDROID_KIT, ANDROID_RES, kt, ktDouble, ktHeader, ktName } from "./phone-android.ts";
 
 /** SwiftUI reads the design skill's colors, spacing and radii, not a parallel theme. */
 const css = readFileSync(join(REPO_ROOT, ".claude/skills/infinitary-design/tokens/colors.css"), "utf8");
 const [dark, light] = css.split('[data-theme="light"]{');
 function rgba(scope: string, token: string): string {
+  const parts = rgbaParts(scope, token);
+  return `UIColor(red: ${parts[0]}, green: ${parts[1]}, blue: ${parts[2]}, alpha: ${parts[3]})`;
+}
+/** A token's red, green, blue and alpha, each from 0 to 1. */
+function rgbaParts(scope: string, token: string): number[] {
   const value = new RegExp(`--${token}:([^;]+);`).exec(scope)?.[1]?.trim();
   if (!value) throw new Error(`Missing ${token}`);
   const hex = /^#([\da-f]{6})$/i.exec(value);
@@ -14,7 +20,7 @@ function rgba(scope: string, token: string): string {
   const parts = hex ? [0, 2, 4].map((at) => Number.parseInt(hex[1]!.slice(at, at + 2), 16) / 255).concat(1)
     : rgb ? [Number(rgb[1]) / 255, Number(rgb[2]) / 255, Number(rgb[3]) / 255, Number(rgb[4])] : null;
   if (!parts) throw new Error(`Not a direct color: ${token}`);
-  return `UIColor(red: ${parts[0]}, green: ${parts[1]}, blue: ${parts[2]}, alpha: ${parts[3]})`;
+  return parts;
 }
 const tokens = { background: "bg-0", surface: "bg-2", line: "line-1", text: "fg-1", secondary: "fg-2", accent: "accent", ok: "ok", warning: "warn", danger: "danger", muted: "fg-3", panel: "bg-1", captain: "captain", wire: "wire-accent", wireDim: "wire-dim", wireHot: "wire-hot", hot: "hot",
   // INF-1926: the crew summary's brighter hairline, idle marks, quiet bar fill, lit plan dot and intelligence levels.
@@ -172,12 +178,129 @@ function launchColor(scope: string, darkVariant: boolean) {
     color: { "color-space": "srgb", components: { alpha: "1.000", blue, green, red } }, idiom: "universal" };
 }
 const launch = `${JSON.stringify({ colors: [launchColor(light!, false), launchColor(dark!, true)], info: { author: "xcode", version: 1 } }, null, 2)}\n`;
-const outputs = {
+const outputs: Record<string, string> = {
   "ios/Infinitary/InfinitaryApp/PhoneTheme.generated.swift": text,
   "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneColorThemes.generated.swift": kit,
   "ios/Infinitary/InfinitaryApp/Assets.xcassets/LaunchBackground.colorset/Contents.json": launch,
   "ios/Infinitary/InfinitaryKit/Sources/InfinitaryGlance/PhoneGlanceColors.generated.swift": glance,
 };
+
+// The Android app's twins (docs/android-build.md, "Generated files"): Compose colors chosen by `dark`, since a Compose
+// color does not follow the system's appearance by itself, and the launch window's void as color resources.
+const ktColor = (parts: number[]) => `Color(${parts.map((part) => `${part}f`).join(", ")})`;
+const ktTokenColor = (scope: string, token: string) => ktColor(rgbaParts(scope, token));
+const ktPalette = (color: (token: string) => string, onAccent: string) =>
+  `PhonePalette(\n${tokenNames.map((name) => `        ${name} = ${color(tokens[name as keyof typeof tokens])},`).join("\n")}\n        onAccent = ${onAccent},\n    )`;
+const ktShippedPalette = (scope: string) =>
+  ktPalette((token) => ktTokenColor(scope, token), ktTokenColor(`--on-accent:${SHIPPED_ON_ACCENT};`, "on-accent"));
+const ktThemePalette = (id: (typeof BUILT_IN_THEME_IDS)[number]) => {
+  const scope = Object.entries(builtInTheme(id).tokens).map(([name, value]) => `${name}:${value};`).join("");
+  return ktPalette((token) => ktTokenColor(scope, token), ktTokenColor(scope, "on-accent"));
+};
+const ktShadow = (shadow: ReturnType<typeof cardShadow>["drops"][number]) => {
+  const parts = /UIColor\(red: ([\d.e-]+), green: ([\d.e-]+), blue: ([\d.e-]+), alpha: ([\d.e-]+)\)/.exec(shadow.color)!.slice(1).map(Number);
+  return `PhoneShadow(${ktColor(parts)}, ${shadow.x}.dp, ${shadow.y}.dp, ${shadow.blur}.dp, ${shadow.spread}.dp)`;
+};
+const ktEdgeColor = (card: ReturnType<typeof cardShadow>) =>
+  ktColor(/UIColor\(red: ([\d.e-]+), green: ([\d.e-]+), blue: ([\d.e-]+), alpha: ([\d.e-]+)\)/.exec(card.edge.color)!.slice(1).map(Number));
+const ktMetrics = Object.entries(lengths).map(([name, token]) => `    val ${name} = ${Number(new RegExp(`--${token}:([\\d.]+)px;`).exec(geometry)![1])}.dp`);
+const ktTheme = `${ktHeader("scripts/generate-phone-theme.ts", "the design skill and the built-in color themes", "app")}
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.PhoneColorTheme
+
+object PhoneTheme {
+${ktMetrics.join("\n")}
+
+    /** A surface's move (--dur-med on --ease-out), such as a card turning over to its thread. */
+    val surfaceMove = CubicBezierEasing(${glide.map((value) => `${value}f`).join(", ")})
+    const val surfaceMillis = ${Number(surfaceMs)}
+    const val pageMillis = ${Number(pageMs)}
+    const val fadeMillis = ${Number(fadeMs)}
+
+${Object.entries(scalars).map(([name, token]) => `    fun ${name}(dark: Boolean): Double = if (dark) ${ktDouble(scalar(dark!, token))} else ${ktDouble(scalar(light!, token))}`).join("\n")}
+
+    /** The card's light top edge: a line this tall inside its top. */
+    fun cardEdgeHeight(dark: Boolean): Dp = if (dark) ${darkCard.edge.y}.dp else ${lightCard.edge.y}.dp
+
+    fun cardEdge(dark: Boolean): Color = if (dark) ${ktEdgeColor(darkCard)} else ${ktEdgeColor(lightCard)}
+
+    /** The card's drop shadows, as CSS writes them: offset, blur and spread. */
+    fun cardShadows(dark: Boolean): List<PhoneShadow> =
+        if (dark) {
+            listOf(${darkCard.drops.map(ktShadow).join(", ")})
+        } else {
+            listOf(${lightCard.drops.map(ktShadow).join(", ")})
+        }
+}
+
+data class PhoneShadow(val color: Color, val x: Dp, val y: Dp, val blur: Dp, val spread: Dp)
+
+/** Every color a palette holds, one per theme color, and the words on an accent-filled control. */
+data class PhonePalette(
+${tokenNames.map((name) => `    val ${name}: Color,`).join("\n")}
+    val onAccent: Color,
+) {
+    companion object {
+        val Dark = ${ktShippedPalette(dark!)}
+
+        val Light = ${ktShippedPalette(light!)}
+
+        /** Each built-in theme's colors, worked out by the computer's \`workOutTheme\`. */
+${BUILT_IN_THEME_IDS.map((id) => `        val ${themeCase(id).charAt(0).toUpperCase() + themeCase(id).slice(1)} = ${ktThemePalette(id).replace(/\n/g, "\n    ")}`).join("\n\n")}
+
+        /**
+         * A person's own theme from the tokens the computer worked out. A token missing or unreadable, such as one a
+         * later phone reads that an older computer never sent, takes \`base\`'s color, so the theme still draws.
+         */
+        fun of(tokens: Map<String, String>, base: PhonePalette, color: (String) -> Color?): PhonePalette {
+            fun read(name: String): Color? = tokens[name]?.let(color)
+            return PhonePalette(
+${tokenNames.map((name) => `                ${name} = read(${kt(`--${tokens[name as keyof typeof tokens]}`)}) ?: base.${name},`).join("\n")}
+                onAccent = read("--on-accent") ?: base.onAccent,
+            )
+        }
+    }
+}
+
+val PhoneColorTheme.palette: PhonePalette
+    get() = when (this) {
+${BUILT_IN_THEME_IDS.map((id) => `        PhoneColorTheme.${ktName(themeCase(id))} -> PhonePalette.${themeCase(id).charAt(0).toUpperCase() + themeCase(id).slice(1)}`).join("\n")}
+    }
+`;
+const ktKit = `${ktHeader("scripts/generate-phone-theme.ts", "the built-in color themes (src/shared/colorThemes.ts)", "kit")}
+/** A built-in color theme, under its maker's name in every language, in the order Settings lists them. */
+enum class PhoneColorTheme(val raw: String, val title: String, val isDark: Boolean) {
+${BUILT_IN_THEME_IDS.map((id) => `    ${ktName(themeCase(id))}(${kt(id)}, ${kt(BUILT_IN_THEMES[id].name)}, ${builtInTheme(id).base === "dark"}),`).join("\n")}
+    ;
+
+    companion object {
+        fun of(raw: String): PhoneColorTheme? = entries.firstOrNull { it.raw == raw }
+    }
+}
+`;
+const ktGlancePalette = (scope: string) => `Palette(${glanceNames.map((name) => `${name} = "${hexOf(scope, tokens[name])}"`).join(", ")})`;
+const ktGlance = `${ktHeader("scripts/generate-phone-theme.ts", "the design skill's colors", "app")}
+/** The home screen widget's colors as \`#rrggbbaa\`, Dark and Light, drawn when a record carries no colors. */
+object PhoneGlanceColors {
+    data class Palette(${glanceNames.map((name) => `val ${name}: String`).join(", ")})
+
+    val dark = ${ktGlancePalette(dark!)}
+    val light = ${ktGlancePalette(light!)}
+}
+`;
+// Android draws the launch window before any Kotlin runs, so it reads the void from color resources.
+const launchResource = (scope: string) =>
+  `<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated by scripts/generate-phone-theme.ts from the design skill's colors; never edit by hand. -->\n<resources>\n    <color name="launch_background">#${/--bg-0:#([\da-f]{6});/i.exec(scope)![1]!.toUpperCase()}</color>\n</resources>\n`;
+Object.assign(outputs, {
+  [`${ANDROID_APP}/PhoneTheme.generated.kt`]: ktTheme,
+  [`${ANDROID_KIT}/PhoneColorThemes.generated.kt`]: ktKit,
+  [`${ANDROID_APP}/PhoneGlanceColors.generated.kt`]: ktGlance,
+  [`${ANDROID_RES}/values/colors.xml`]: launchResource(light!),
+  [`${ANDROID_RES}/values-night/colors.xml`]: launchResource(dark!),
+});
 for (const [file, contents] of Object.entries(outputs)) {
   const path = join(REPO_ROOT, file);
   if (process.argv.includes("--check")) {

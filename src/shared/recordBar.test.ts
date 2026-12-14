@@ -76,6 +76,19 @@ describe("the record's action bar, from typed state only", () => {
     });
   });
 
+  // The captain's choice on INF-9997's review (card-c5184a71-review-finding-crash-hold):
+  // "Hide Continue while the turn is held".
+  it("offers no Continue on a turn held after the app stopped under it twice, and keeps Stop", () => {
+    expect(
+      recordBarOf(
+        active({
+          activity: "interrupted",
+          workPosture: { state: "idle", reason: "inactive", crashHeld: true },
+        }),
+      ),
+    ).toEqual({ end: "stop-task", next: null, blocked: false });
+  });
+
   // The captain's choice on INF-8452's review (card-b7110f58-review-8452-r1):
   // a task handed to the first mate shows "Start off"; before the hand-off,
   // Start is what hands it over (the captain's message 7874).

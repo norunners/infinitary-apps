@@ -3,9 +3,11 @@ import { isCustomApiProvider } from "@shared/customApi";
 import type { FmEvent } from "@shared/events";
 import { catalogEntry } from "@shared/providers";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
+import { isFolderRepair } from "@shared/routingPolicy";
 import { claudeRunOutTarget } from "../accounts/claudeAccountCardsHost";
 import type { CredentialHealthService } from "../accounts/credentialHealthService";
 import { activateOneActiveAndMoveTasks } from "../accounts/oneActiveSwitch";
+import { appToolCommandsOn } from "../axi/appToolSwitch";
 import type { openTaskChannel, startTaskBrowsers } from "../browser/homeTaskBrowsers";
 import { selectorsAttachment } from "../computers/accountChoice";
 import { quotaGateWhere } from "../computers/quotaGateWhere";
@@ -58,7 +60,7 @@ import type { TaskService } from "../tasks/taskService";
 import { taskStopsCommand } from "../tasks/taskStops";
 import type { TaskTimeline } from "../tasks/taskTimeline";
 import { webReadNetwork } from "../web/publicPage";
-import { resolveCommitName } from "../workspace/commitName";
+import { resolveCommitName, sessionCommitName } from "../workspace/commitName";
 import type { ProjectContributions } from "../workspace/projectContributions";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import type { WorkspaceService } from "../workspace/workspaceService";
@@ -141,6 +143,7 @@ export function startHomeCrew({
   quota,
   broadcastEvent,
   scheduleWorkPresentation,
+  crewCountsPass,
   notifier,
   cardDrafts,
   emit,
@@ -212,6 +215,8 @@ export function startHomeCrew({
   broadcastEvent: (event: FmEvent) => void;
   /** Late-bound: the work presentation is built after the crew. */
   scheduleWorkPresentation: () => void;
+  /** Late-bound like it: a crew change, whose counts the presentation's pass announces. */
+  crewCountsPass: () => void;
   notifier: Pick<ReturnType<typeof cardNotifiers>, "observe">;
   cardDrafts: Pick<CardDrafts, "prefill">;
   emit: CoreEventSink;
@@ -254,7 +259,16 @@ export function startHomeCrew({
   const supervisor: CrewSupervisor = new CrewSupervisor({
     captainPlaces,
     fileRules: (repoId) => later.fileRules(repoId),
-    commitName: resolveCommitName,
+    commitName: (cwd, taskId) => {
+      const task = tasks.get(taskId);
+      const facts = task?.shape?.in_place;
+      if (isFolderRepair(facts) && facts.started_in === cwd) return resolveCommitName(cwd);
+      // At first open the record holds no branch name yet; the task id finds the marked branch.
+      const branch = task?.branch;
+      return sessionCommitName(cwd, branch ? { branch } : { taskId }, (host) =>
+        forgeSignIns.commitIdentity(host),
+      );
+    },
     readerCheck: cardReader(decisions),
     reviewerChooser: reviewerChooser(decisions, knowledge.directions),
     prepareContribution: (taskId) => later.projectContributions().prepareTask(taskId, tasks, false),
@@ -270,6 +284,9 @@ export function startHomeCrew({
     personalVersion: async () => (await homePersonalSet.current()).version,
     runbooks,
     build: host.app.version,
+    // Each runtime's switch, read at each crewmate's open (docs/axi-commands.md, "The switch").
+    appToolCommands: (backend) =>
+      appToolCommandsOn(backend, { version: host.app.version, env: process.env }),
     source: () => readSelfSourceAsync(sourceLocation),
     sessions: sessionFactories,
     machines: placed,
@@ -480,7 +497,8 @@ export function startHomeCrew({
       pool: (deviceId) => placed.served(deviceId),
     }),
     broadcastEvent,
-    presentationChanged: () => tasks.invalidatePresentation(),
+    crewCountsPass: () => crewCountsPass(),
+    presentationChanged: () => tasks.invalidatePresentation("cards"),
     broadcastCards: (cards) => {
       scheduleWorkPresentation();
       notifier.observe(cards);

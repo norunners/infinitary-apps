@@ -9,6 +9,9 @@ import { expectNoCard, noteDone, shownCard } from "./stack";
  * how often it found the main input, and the words the input took.
  */
 export type EarlyInput = { seen: number; took: string[] };
+
+/** The words `reloadTypingEarly` types. */
+export const EARLY_WORDS = "typed before the gate was read";
 declare global {
   interface Window {
     earlyInput: EarlyInput;
@@ -50,7 +53,7 @@ export async function reloadTypingEarly(page: Page): Promise<void> {
       });
       observer.observe(document, { attributes: true, childList: true, subtree: true });
     },
-    { selector: TASK_PROMPT_SELECTOR, words: "typed before the gate was read" },
+    { selector: TASK_PROMPT_SELECTOR, words: EARLY_WORDS },
   );
   await page.reload();
 }

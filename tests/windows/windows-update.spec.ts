@@ -15,6 +15,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { runLabelOf } from "@shared/codeNames";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
+import "../helpers/everyLanguage";
 import type { TaskDetail } from "@shared/tasks";
 import type { UpdateChannel } from "@shared/update";
 import {

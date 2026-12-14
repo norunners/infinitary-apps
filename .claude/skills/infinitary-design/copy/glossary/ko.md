@@ -32,6 +32,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | borderless (a game's display mode) | 테두리 없음 | As games name it in their display settings. |
 | branch | 분기 | GitHub's Korean docs say 분기; the main branch is 기본 분기 |
 | bring up to date | 최신 상태로 맞추다 | Replaces rebase and conflict; "conflicts with newer work" is 더 새로운 작업과 겹쳐요 |
+| budget (an account's spending budget) | 예산, 지출 예산 | An amount in US dollars per day, week or month; the menu item and command say 지출 예산. Kept apart from 사용 한도 (a plan's allowance). |
 | builder (the crewmate whose change a review reads) | 빌더 | The crewmate whose change a review reads; 빌더의 제공자. |
 | built in place | 그 자리에서 만듦 | |
 | Calendar, Drive, Docs, Sheets (Google's products) | 캘린더, 드라이브, 문서, 스프레드시트 | Google's own Korean names; Gmail stays Gmail. |
@@ -124,6 +125,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | Only this time (secrets approval button) | 이번만 | Gives the secret to one run. |
 | out of reach | 연락 닿지 않음 | Avoids 오프라인 and 연결 끊김 |
 | Overruled (the Wrapped number) | 추천 변경 | |
+| pace (the crew's work, to a budget) | 작업 속도를 조절하다 | "정한 금액에 맞춰 작업 속도를 조절해요". |
 | panel | 패널 | |
 | part (of a program) | 부분 | "Part of" is 상위 작업 |
 | passcode (iOS) | 암호 | iOS's own word. |
@@ -133,6 +135,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | plan (billing) | 요금제 | |
 | plugin, extension | (not used) | 패널 instead |
 | Point at | 가리키기 | The button, as a noun phrase. |
+| polkit authentication agent (Linux, the desktop program that asks for the password) | polkit 인증 에이전트 | The technical name Linux guides use; never an AI agent. |
 | PR #N | PR #N | Kept as written, in mono |
 | Premium / Hard / Normal / Simple (a task's level), Difficulty | 프리미엄 / 어려움 / 보통 / 간단, 난이도 | How hard the task is, never a reasoning word. |
 | preset | 프리셋 | |

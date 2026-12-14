@@ -33,7 +33,8 @@ import "./summary.css";
  * (./summaryMotion.ts).
  * A pinned task wears the Tasks row's filled pin beside its key (INF-3634):
  * its crewmate is a fixed star on the stage, and this says why. The tags
- * the task carries sit under its project (INF-6634).
+ * the task carries sit under its project (INF-6634), and then a crew
+ * filing's verdict.
  */
 export function CrewSummary({ taskId, facts }: { taskId: string; facts: CrewFacts }) {
   const shown = useCrewRecord(taskId, facts);
@@ -74,7 +75,12 @@ export function CrewSummary({ taskId, facts }: { taskId: string; facts: CrewFact
         facts={shown}
         withTask
         project={project}
-        afterProject={<SummaryTags names={(facts.task.tags ?? []).map((tag) => tag.name)} />}
+        afterProject={
+          <>
+            <SummaryTags names={(facts.task.tags ?? []).map((tag) => tag.name)} />
+            <FilingVerdict verdict={facts.task.crewFiling?.verdict} />
+          </>
+        }
         strip="summary"
         // A closed task's plan is the record's to keep; the summary draws none.
         planView={
@@ -95,6 +101,25 @@ function SummaryTags({ names }: { names: readonly string[] }) {
       </div>
       <div className="title" data-task-fact="tags" style={{ fontFamily: "var(--font-mono)" }}>
         {names.join(", ")}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The first mate's verdict on a crew filing it left for the captain's Start
+ * (docs/task-graph.md, "The quiet ledger"), whole, under its project: the
+ * Tasks row stays one line and the status says only that it waits for Start.
+ */
+function FilingVerdict({ verdict }: { verdict: string | undefined }) {
+  if (!verdict) return null;
+  return (
+    <div className="row">
+      <div className="label" data-task-fact-label="">
+        {m.crewSummaryFirstmate()}
+      </div>
+      <div className="title" data-task-fact="filing-verdict">
+        {verdict}
       </div>
     </div>
   );

@@ -206,7 +206,8 @@ for (const runtime of READER_RUNTIMES) {
     expect(listed).toContain('"name":"Notes"');
     expect(listed).toContain('{"name":"count_items","rule":"allow"}');
     expect(listed).toContain('{"name":"list_notes","rule":"ask"}');
-    expect(listed).toContain(`{"name":"${NOTES_ADD_TOOL}","rule":"ask"}`);
+    // An action names the inputs its schema requires beside its rule (docs/integrations.md).
+    expect(listed).toContain(`{"name":"${NOTES_ADD_TOOL}","rule":"ask","required":["text"]}`);
     expect(listed).toContain("this task reads words strangers can write");
     // The allowed count answered before any click, and the host recorded the hold.
     expect(listed).toContain("The stand-in holds 2 items.");

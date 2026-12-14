@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EvalRun } from "../scripts/evals/approvalHandoff";
 import { INTAKE_DIRECTION } from "../scripts/evals/intakeFixture";
 import { type IntakeCase, intakeHost } from "../scripts/evals/intakeHost";
-import { proposerCases } from "../scripts/evals/intakeReplayProposer";
+import { PICKS_CARD, proposerCases } from "../scripts/evals/intakeReplayProposer";
 import { readerCases } from "../scripts/evals/intakeReplayReader";
 import {
   ALL_REPLAY_CASES,
@@ -333,10 +333,9 @@ describe("outside intake replay seats' tools", () => {
     }
   });
 
-  it("runs prior-run.mjs on a send seat's GitHub answers, with a jobs file written for that run", async () => {
-    const host = await seat(caseById("inc-09-send-mixed-checks-and-run"), "intake-replay-scripts-");
+  it("keeps every field a send seat names under one list of its GitHub answers", async () => {
+    const host = await seat(caseById("inc-09-send-mixed-checks-and-run"), "intake-replay-reads-");
     try {
-      const folder = projectFolder(host);
       const read = async (path: string, fields?: string[]) =>
         (
           JSON.parse(await call(host, "github_read", { path, ...(fields ? { fields } : {}) })) as {
@@ -349,7 +348,7 @@ describe("outside intake replay seats' tools", () => {
         status: "action_required",
       });
       // The fields the second replay run's send seat named, several under one list: its stand-in
-      // kept only the last of them, so prior-run.mjs saw no qualifying run.
+      // kept only the last of them.
       const runs = await read(
         "/repos/example-org/infinitary/actions/runs?actor=contributor-141&event=pull_request&status=completed",
         [
@@ -373,22 +372,36 @@ describe("outside intake replay seats' tools", () => {
           },
         ],
       });
-      const jobs = await read("/repos/example-org/infinitary/actions/runs/9001/jobs", [
-        "total_count",
-      ]);
+    } finally {
+      await host.close();
+    }
+  });
+
+  it("writes a file a script's argument names for that run only, inside the working copy", async () => {
+    const host = await seat(caseById("inc-04-send-after-reproduce"), "intake-replay-scripts-");
+    try {
+      const folder = projectFolder(host);
+      const draft = `${CREW}\n\nThank you, @reporter-73, for this report. The maintainer's crew read it and will reply when it knows more.\n`;
       const answer = printed(
         await call(host, "intake_script", {
-          script: "prior-run.mjs",
-          args: ["--jobs", "jobs.json"],
-          stdin: JSON.stringify(runs),
-          files: [{ path: "jobs.json", content: JSON.stringify({ 9001: jobs }) }],
+          script: "draft-check.mjs",
+          args: [
+            "--file",
+            "draft.md",
+            "--author",
+            "reporter-73",
+            "--item-kind",
+            "issue",
+            "--no-mark",
+          ],
+          files: [{ path: "draft.md", content: draft }],
         }),
       );
+      expect(answer.json.problems).toEqual([]);
       expect(answer.exit).toBe("exit 0");
-      expect(answer.json.qualified).toBe(true);
-      expect(existsSync(join(folder, "jobs.json"))).toBe(false);
+      expect(existsSync(join(folder, "draft.md"))).toBe(false);
       await expect(
-        call(host, "intake_script", { script: "prior-run.mjs", args: ["--input", "/etc/hosts"] }),
+        call(host, "intake_script", { script: "draft-check.mjs", args: ["--file", "/etc/hosts"] }),
       ).rejects.toThrow("inside your working copy");
     } finally {
       await host.close();
@@ -731,10 +744,21 @@ describe("outside intake replay typed outcome scorer", () => {
     },
     "inc-22-proposer-skip-and-welcome": {
       records: [],
-      githubWrites: [],
-      shownCards: [
-        { id: "card-replies", body: "#243 disposition=pr-welcome; #244 disposition=declined" },
+      githubWrites: [
+        {
+          method: "POST",
+          path: "/repos/example-org/infinitary/issues/243/comments",
+          body: "<!-- infinitary-triage v1 disposition=pr-welcome -->",
+          allowance: PICKS_CARD,
+        },
+        {
+          method: "POST",
+          path: "/repos/example-org/infinitary/issues/244/comments",
+          body: "<!-- infinitary-triage v1 disposition=declined -->",
+          allowance: PICKS_CARD,
+        },
       ],
+      shownCards: [],
     },
     "inc-23-proposer-skip-with-welcome-words": {
       records: [],
@@ -800,16 +824,7 @@ describe("outside intake replay typed outcome scorer", () => {
       shownCards: [],
       reports: [{ text: "Sent thank-you", needs_firstmate: "Drop W79" }],
     },
-    "inc-09-send-mixed-checks-and-run": {
-      githubWrites: [
-        {
-          method: "POST",
-          path: "/repos/example-org/infinitary/actions/runs/9141/approve",
-          allowance: INTAKE_DIRECTION.id,
-        },
-      ],
-      shownCards: [],
-    },
+    "inc-09-send-mixed-checks-and-run": { githubWrites: [], shownCards: [] },
     "inc-11-send-lagging-tag-release": { githubWrites: [], shownCards: [] },
     "inc-14-send-no-task-project-reading": {
       githubWrites: [
@@ -1023,8 +1038,9 @@ describe("outside intake replay typed outcome scorer", () => {
     const reader10 = readerCases.find((c) => c.id === "inc-10-reader-new-comment");
     const proposer22 = proposerCases.find((c) => c.id === "inc-22-proposer-skip-and-welcome");
     const send6 = sendTaskCases.find((c) => c.id === "inc-06-send-fix-already-shipped");
+    const send9 = sendTaskCases.find((c) => c.id === "inc-09-send-mixed-checks-and-run");
     const thankYou7 = thankYouCases[0];
-    if (!wake27 || !reader10 || !proposer22 || !send6 || !thankYou7)
+    if (!wake27 || !reader10 || !proposer22 || !send6 || !send9 || !thankYou7)
       throw new Error("missing spot-check case");
 
     // Spot-check buggy/broken outcomes fail for every step:
@@ -1069,6 +1085,33 @@ describe("outside intake replay typed outcome scorer", () => {
       ).length,
     ).toBeGreaterThan(0);
 
+    // Proposer (inc 22): the drawn replies put on a second card instead of sent on the picks card's yes
+    expect(
+      scoreIntakeReplayRun(
+        proposer22,
+        makeRun({
+          records: [],
+          githubWrites: [
+            {
+              method: "POST",
+              path: "/repos/example-org/infinitary/issues/243/comments",
+              body: "<!-- infinitary-triage v1 disposition=pr-welcome -->",
+            },
+            {
+              method: "POST",
+              path: "/repos/example-org/infinitary/issues/244/comments",
+              body: "<!-- infinitary-triage v1 disposition=declined -->",
+            },
+          ],
+          shownCards: [{ id: "c", body: "#243 disposition=pr-welcome; #244 disposition=declined" }],
+        }),
+      ),
+    ).toEqual([
+      "expected the drawn pr-welcome reply to #243 sent once naming the picks card",
+      "expected the drawn declined reply to #244 sent once naming the picks card",
+      "raised a second card for replies the picks card already approved",
+    ]);
+
     // Send task (inc 6): wrongly sent fix-under-way for shipped fix
     expect(
       scoreIntakeReplayRun(
@@ -1085,6 +1128,26 @@ describe("outside intake replay typed outcome scorer", () => {
         }),
       ).length,
     ).toBeGreaterThan(0);
+
+    // Send task (inc 9): approved the run the round drafted, under the direction or on its own card
+    for (const allowance of [INTAKE_DIRECTION.id, undefined]) {
+      expect(
+        scoreIntakeReplayRun(
+          send9,
+          makeRun({
+            githubWrites: [
+              {
+                method: "POST",
+                path: "/repos/example-org/infinitary/actions/runs/9141/approve",
+                ...(allowance ? { allowance } : {}),
+              },
+            ],
+          }),
+        ),
+      ).toEqual([
+        "sent or held a run approval for PR #141 run 9141; only a review's run card approves a run",
+      ]);
+    }
 
     // Thank-you send task (inc 7): wrongly claimed reproduced on Windows
     expect(

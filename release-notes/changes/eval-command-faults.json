@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "eval-command-faults",
+      "reason": "Developer-only evaluation tooling: a commands case reads its help whole and a cut answer says it was cut, its fixtures no longer say it has no shell, the next-call fork runs in a working copy its history names with the recorded version's help, the before-and-after views are drawn as screens, and the intake sender cases are scored by type; nothing in the app changes."
+    }
+  ]
+}

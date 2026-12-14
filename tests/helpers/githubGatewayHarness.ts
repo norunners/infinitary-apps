@@ -645,9 +645,10 @@ export async function fixture(
   });
   let armOn = 1;
   const presentReaderAsk = vi.fn<(taskId: string, ask: ForgeWriteAsk) => void>();
+  const repos = new RepoRegistry(db, join(dir, "fleet"));
   const service = new GithubGatewayService({
     tasks,
-    repos: new RepoRegistry(db, join(dir, "fleet")),
+    repos,
     forgeFor: () => forge,
     accountForge: (host = "github.com") =>
       new GitHubForge(
@@ -677,6 +678,7 @@ export async function fixture(
     bindTool(GITHUB_WRITE_TOOL, { onGithubWrite: (i) => service.write(taskId, i) });
   return {
     service,
+    repos,
     presentReaderAsk,
     writeAs,
     readWithoutProject,

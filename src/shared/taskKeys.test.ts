@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TASK_KEYS_MAX, taskKeyParts, taskKeysIn } from "./taskKeys";
+import { splitTaskKey, TASK_KEYS_MAX, taskKeyParts, taskKeysIn } from "./taskKeys";
 
 describe("taskKeysIn", () => {
   it("finds every key, once each, in order", () => {
@@ -56,5 +56,22 @@ describe("taskKeyParts", () => {
       { text: "SCR-3 is its own key" },
     ]);
     expect(taskKeyParts("", () => true)).toEqual([]);
+  });
+});
+
+// The captain's ask for #311's plan: "split the task key to two parts. the
+// project key part hover previews the project, and the number part hover
+// previews the task".
+describe("splitTaskKey", () => {
+  it("cuts a key into its project part and its number part, the number keeping the hyphen", () => {
+    expect(splitTaskKey("INF-9854")).toEqual({ project: "INF", number: "-9854" });
+    expect(splitTaskKey("FI3-1")).toEqual({ project: "FI3", number: "-1" });
+  });
+
+  it("cuts nothing that is not one whole key", () => {
+    expect(splitTaskKey("first mate")).toBeNull();
+    expect(splitTaskKey("inf-9854")).toBeNull();
+    expect(splitTaskKey("INF-9854-plan")).toBeNull();
+    expect(splitTaskKey("")).toBeNull();
   });
 });

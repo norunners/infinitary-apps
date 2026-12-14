@@ -2,6 +2,7 @@ import { type Card, onStage } from "@shared/cards";
 import type { TaskView } from "@shared/tasks";
 import { minimizedRowId, presentTask } from "@shared/taskWaiting";
 import { z } from "zod";
+import { readCardsAgain } from "../../app/cardsReadAgain";
 import { pressesSoFar } from "../../app/presses";
 import { isHeldEntry, shownEntry } from "../../app/stack";
 import { useShellStore } from "../../app/store";
@@ -75,7 +76,7 @@ export async function openTask(value: OpenTaskValue, since = pressesSoFar()): Pr
   );
   if (minimized.length) {
     await Promise.all(minimized.map((card) => window.infinitary.cards.minimize(card.id, false)));
-    shell.applyCards(await window.infinitary.cards.list());
+    await readCardsAgain(useShellStore.getState);
   }
   let { waitingCardId } = presentTask(detail, useShellStore.getState().cards);
   if (!waitingCardId && showableRequiredAction(detail)) {

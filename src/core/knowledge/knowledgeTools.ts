@@ -310,11 +310,14 @@ function readKnowledge(
         const extra: string[] = [];
         for (const id of ids) {
           if (id.startsWith("d:")) {
-            const read = service.directions.read({ id: id.slice(2) }, actor);
+            const named = service.directions.resolveId(id, actor);
+            const read = named.ok ? service.directions.read({ id: named.id }, actor) : undefined;
             extra.push(
-              read.state === "ready"
+              read?.state === "ready"
                 ? renderDirection(read.direction)
-                : "No direction you can read.",
+                : named.ok || named.why === "missing"
+                  ? "No direction you can read."
+                  : named.text,
             );
           } else if (id.startsWith("s-")) {
             extra.push(renderSource(service.source(actor, id)));

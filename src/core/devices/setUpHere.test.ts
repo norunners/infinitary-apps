@@ -23,15 +23,16 @@ const addresses = () => [
 ];
 
 describe("setUpHere", () => {
-  it("offers the address way on a Mac and an x64 Linux computer only", async () => {
+  it("offers the address way on a Mac and an x64 or ARM64 Linux computer only", async () => {
     const read = (system: string, arch: string) =>
       setUpHere({ system, arch, platform: "darwin", hostKey: on, names, addresses });
     expect((await read("Darwin", "arm64")).offered).toBe(true);
     expect((await read("Darwin", "x86_64")).offered).toBe(true);
     expect((await read("Linux", "x86_64")).offered).toBe(true);
-    // A Windows PC and an Arm Linux computer keep the two other chips.
+    expect((await read("Linux", "aarch64")).offered).toBe(true);
+    expect((await read("Linux", "arm64")).offered).toBe(true);
     expect(await read("Windows_NT", "x86_64")).toMatchObject({ offered: false, line: null });
-    expect((await read("Linux", "aarch64")).offered).toBe(false);
+    expect((await read("Linux", "riscv64")).offered).toBe(false);
   });
 
   it("gives the private network address, the local name, and the line to compare", async () => {

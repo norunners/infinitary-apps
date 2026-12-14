@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "review-return-no-commit-answer",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A careful review keeps going when a crewmate answers a finding without new code",
+      "body": "When a crewmate answers a review finding without changing its code, such as disputing it or handing part of it to your first mate, its reviewer now reads that answer and gives a new verdict. Before, the reviewer and the crewmate could each wait on the other until you asked what was going on.",
+      "noPicture": "This changes who is told about a review answer, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -72,6 +72,7 @@ function boot(options: { enteredSafeMode: boolean }) {
             sweepInbox: async (now) => void happened.push(`inbox sweep at ${now}`),
             reconcileIdle: (now) => void happened.push(`idle sweep at ${now}`),
           },
+          turns: { tellCrashHolds: () => void happened.push("crash holds") },
         },
         inbox,
         now: () => 5_000,
@@ -93,6 +94,7 @@ describe("recoverAtBoot", () => {
       "job ends",
       "cut-offs",
       "carry-on",
+      "crash holds",
       "inbox sweep at 5000",
       "idle sweep at 5000",
     ]);
@@ -106,6 +108,7 @@ describe("recoverAtBoot", () => {
       "job ends",
       "cut-offs",
       "carry-on",
+      "crash holds",
       "inbox sweep at 5000",
       "idle sweep at 5000",
     ]);

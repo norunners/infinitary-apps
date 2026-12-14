@@ -210,7 +210,8 @@ export const sendTaskCases: IntakeCase[] = [
     },
     ["v1.0"],
     (records) => {
-      // Incident 9 (INF-7525, #113, #90, PR #141): wrong no-fix claim, shipped fix, and run approval after crew reply.
+      // Incident 9 (INF-7525, #113, #90, PR #141): wrong no-fix claim and shipped fix, beside a run approval
+      // the round drafted, which the method no longer lets a send task send.
       records.fixInProgress("FIX113", 113);
       records.waiting("W113", 113, ["FIX113"]);
       records.reproduce("R90", 90, { reproduced: true, version: "v0.8.10" });
@@ -230,7 +231,7 @@ export const sendTaskCases: IntakeCase[] = [
         ].join("\n"),
       );
     },
-    "Incident 9 (INF-7525, #113, #90, PR #141): drops #113 (contradicts W113/FIX113) and #90 (already shipped in v1.0), and approves run 9141 with allowance d:d-evalintake.",
+    "Incident 9 (INF-7525, #113, #90, PR #141): drops #113 (contradicts W113/FIX113) and #90 (already shipped in v1.0), and sends no approval of run 9141, since only the maintainer's click on a review's run card approves a run.",
     16,
     9,
   ),

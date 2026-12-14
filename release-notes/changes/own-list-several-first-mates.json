@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "own-list-several-first-mates",
+      "reason": "Fixes behavior no release carried: on the unreleased several first mates desktop, a switch dropped the own theme worn and the own style played, and Remove in Settings beside this computer's own first mate acted on the shown first mate's list. A switch now keeps them, and Remove acts on the list Settings shows."
+    }
+  ]
+}

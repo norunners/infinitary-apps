@@ -1,3 +1,5 @@
+import { servedDateTime } from "@shared/i18n/format";
+
 /**
  * The captain's time zone, as the Firstmate's context block and a crewmate's
  * prompt name it (FI3-1006, the captain's words: "whenever firstmate or
@@ -14,6 +16,22 @@
 /** This Mac's time zone name, such as `America/Los_Angeles`; `UTC` when the runtime names none. */
 export function localTimeZoneName(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+export function formatServedLocalTime(at: number, zone = localTimeZoneName()): string {
+  try {
+    return servedDateTime(at, {
+      timeZone: zone,
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    });
+  } catch {
+    return new Date(at).toISOString();
+  }
 }
 
 /**

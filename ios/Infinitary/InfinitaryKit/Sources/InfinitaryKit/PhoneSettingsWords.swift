@@ -83,6 +83,17 @@ public struct PhoneIntelligencePage: Decodable, Sendable, Equatable {
         public let state: StateLine?
         /// Where to sign in, on a row that waits for one.
         public let signIn: String?
+        /// Its seat in its provider's one-at-a-time group, absent outside one.
+        public let group: Seat?
+    }
+    /// An account's place on its provider's rail: first, middle or last; whether it is the one in use; the stop's
+    /// name; the group's caption on the first row; and whether the row reads "not active" and is dimmed.
+    public struct Seat: Decodable, Sendable, Equatable {
+        public let place: String
+        public let inUse: Bool
+        public let stop: String
+        public let caption: String?
+        public let dimmed: Bool
     }
     public struct Group: Decodable, Sendable, Equatable, Identifiable {
         public let id: String

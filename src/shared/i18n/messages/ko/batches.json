@@ -31,7 +31,6 @@
   "batchesPanelCombining": "묶는 중",
   "batchesPanelEmpty": "이 프로젝트에 일괄 끌어오기 요청이 없어요",
   "batchesPanelEndedTook": "{time} · {took} 걸림",
-  "batchesPanelFailed": "실패: {names}",
   "batchesPanelFailedNames": "실패한 검사: {names}",
   "batchesPanelFix": "수정: {keys}",
   "batchesPanelHeld": "보류 중 {duration}",
@@ -56,10 +55,6 @@
   "batchesPanelMinutes": {
     "plural": "count",
     "other": "{count}분"
-  },
-  "batchesPanelMore": {
-    "plural": "count",
-    "other": "+{count}개 더"
   },
   "batchesPanelNeedsYou": "내 차례 {duration}",
   "batchesPanelNewBatchTitle": {
@@ -93,24 +88,12 @@
   "batchesPanelOpenSettings": "설정에서 열기",
   "batchesPanelOpenTask": "{key} 열기",
   "batchesPanelOpening": "여는 중",
+  "batchesPanelPassedOnRerun": "다시 실행해서 통과: {names}",
   "batchesPanelPause": "일시 정지",
   "batchesPanelPausedFor": "일시 정지 {duration}",
   "batchesPanelPausedHeading": "새 일괄 끌어오기 요청 일시 정지됨",
   "batchesPanelPausedLine": "{time}에 새 일괄 끌어오기 요청을 일시 정지했어요.",
-  "batchesPanelPracticeFits": {
-    "plural": "count",
-    "other": "{count}개 적합"
-  },
   "batchesPanelPracticeHeldNote": "보류된 #{number}의 스냅샷에서 확인했습니다. 대기 중인 변경은 복구에 포함되지 않습니다.",
-  "batchesPanelPracticeOnHeld": "보류 스냅샷 기준",
-  "batchesPanelPracticeRebuilding": {
-    "plural": "count",
-    "other": "{count}개 재구성 중"
-  },
-  "batchesPanelPracticeWaitingRepair": {
-    "plural": "count",
-    "other": "{count}개 복구 대기"
-  },
   "batchesPanelRepairing": "복구 중 {duration}",
   "batchesPanelRerunPassed": "다시 실행해서 통과",
   "batchesPanelResume": "재개",
@@ -170,5 +153,6 @@
   "batchesPanelWhoRepairing": "{key}이(가) 실패한 검사를 고치고 있습니다. 따로 할 일은 없습니다.",
   "batchesPanelWhoRule": "필수 검토 같은 프로젝트가 있는 곳의 규칙이 막고 있어요.",
   "batchesPanelWhoSentBack": "{key}이(가) 실패한 변경을 빼고 나머지를 고치고 있습니다.",
+  "batchesPanelWhoStalled": "이 배치를 진행하는 것이 없습니다. {key}이(가) 멈췄고 실행 중인 검사도 없습니다.",
   "batchesReadWords": "승인된 변경을 묶은 일괄 끌어오기 요청"
 }

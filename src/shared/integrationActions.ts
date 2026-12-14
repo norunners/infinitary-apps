@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ActionLine } from "./actions";
 import { isServerIntegration, SERVER_INTEGRATION_KINDS } from "./forgeKinds";
-import { FORGE_HOST_NAME } from "./forges";
+import { commitIdentitySchema, FORGE_HOST_NAME, type ForgesView } from "./forges";
 import { inLanguage } from "./i18n/current.ts";
 import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
@@ -17,6 +17,7 @@ import {
   integrationKindSchema,
   integrationMcpAddSchema,
 } from "./integrations";
+import { withOptional } from "./withOptional";
 
 /**
  * Each server's offer goes up under its own card, so two offered in one
@@ -73,6 +74,21 @@ export function integrationsBrief(view: IntegrationsView): Record<string, unknow
     paused: row.paused,
     actionsOff: row.actions.filter((action) => !action.enabled).map((action) => action.name),
   }));
+}
+
+type ConnectionRow = Pick<ForgesView["signIns"][number], "host" | "identityRevision">;
+
+function identityConnections(rows: readonly ConnectionRow[]) {
+  return rows.flatMap(({ host, identityRevision }) =>
+    identityRevision ? [{ host, revision: identityRevision }] : [],
+  );
+}
+
+export function projectSignInFacts(rows: readonly ConnectionRow[] = []) {
+  return {
+    projectSignIns: rows.map((row) => row.host),
+    commitIdentityConnections: identityConnections(rows),
+  };
 }
 
 /**
@@ -148,7 +164,10 @@ export const integrationLines = {
         cardId: `app-integration-add-${kind}`,
         title: m.integrationsConnectOfferTitle({ name }),
         paragraphs: [
-          m.integrationsConnectOfferBody({ name }),
+          // Google asks itself before reads and changes, so its card says who asks when (docs/integrations.md, "The rules").
+          kind === "google"
+            ? m.integrationsConnectOfferBodyGoogle()
+            : m.integrationsConnectOfferBody({ name }),
           m.integrationsConnectOfferOpen({ name }),
         ],
         label: m.integrationsConnectOfferButton(),
@@ -279,5 +298,29 @@ export const integrationLines = {
       })),
     }),
     done: (v) => `Changed approval for ${v.id}'s ${v.action}`,
+  },
+  "forge-commit-identity": {
+    area: "projects",
+    tier: "own-words",
+    change: "inf:forges:commit-identity",
+    current: "inf:forges:list",
+    value: z.strictObject({
+      host: z.string().min(1).max(253),
+      identity: commitIdentitySchema.nullable(),
+      revision: z.string().length(64),
+      deviceId: z.string().min(1).max(64).optional(),
+    }),
+    // i18n-exempt: instructions served to the first mate.
+    line: "Set a GitHub or GitLab connection's commit name and email for fresh task sessions on the named computer, or null to use Git's settings. For a work computer, use its deviceId and the revision for that host in device-sign-in's commitIdentityConnections. Never infer either field from a sign-in.",
+    toRequest: (v) => withOptional([v.host, v.identity, v.revision], v.deviceId),
+    readValue: (c) => ({
+      hosts: identityConnections((c as ForgesView)?.signIns ?? []),
+    }),
+    trailOf: (args) => ({ host: args[0] }),
+    // i18n-exempt: the action trail's outcome line, English as the first mate reads it.
+    done: (v) =>
+      v.identity
+        ? `Set the commit identity for ${v.host}`
+        : `${v.host} commits with Git's settings`,
   },
 } as const satisfies Record<string, ActionLine>;

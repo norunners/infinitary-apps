@@ -14,7 +14,7 @@ import { OWNER_REPO, type Release } from "./intakeGithub.ts";
  * bare copy holding each published release's tag, and the one tool runs only those scripts there.
  */
 
-export const INTAKE_SCRIPTS = ["release-holds.mjs", "draft-check.mjs", "prior-run.mjs"] as const;
+export const INTAKE_SCRIPTS = ["release-holds.mjs", "draft-check.mjs"] as const;
 
 /** The one STRATEGY.md line the disposable project holds, which the send cases quote. */
 export const STRATEGY_LINE = "Infinitary works on the person's own computer with no account of ours.";
@@ -79,7 +79,7 @@ export async function standInOrigin(folder: string, origin: string, releases: re
 export type ScriptRun = { script: string; args: string[]; stdin: boolean; exit: number | null; stdout: string };
 
 /** Arguments that name a file or folder the script reads, which stay inside the working copy. */
-const PATH_FLAGS = new Set(["--file", "--input", "--jobs", "--page", "--strategy-file", "--cwd"]);
+const PATH_FLAGS = new Set(["--file", "--page", "--strategy-file", "--cwd"]);
 const RELATIVE_PATH = /^(?!\.git(?:\/|$))[\w.-]+(?:\/[\w.-]+)*$/;
 const insideCopy = (path: string) => RELATIVE_PATH.test(path) && !path.split("/").includes("..");
 
@@ -104,12 +104,12 @@ export function intakeScriptTool(folder: string, runs: ScriptRun[]) {
         }),
       ),
       stdin: Type.Optional(
-        Type.String({ description: "Piped to the script: a draft for draft-check.mjs or the runs JSON for prior-run.mjs." }),
+        Type.String({ description: "Piped to the script: a draft for draft-check.mjs." }),
       ),
       files: Type.Optional(
         Type.Array(Type.Object({ path: Type.String(), content: Type.String() }), {
           description:
-            "Files an argument names, such as prior-run.mjs --jobs jobs.json: written at these working-copy paths for this run and removed after it.",
+            "Files an argument names, such as draft-check.mjs --file draft.md: written at these working-copy paths for this run and removed after it.",
         }),
       ),
     }),

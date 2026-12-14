@@ -68,6 +68,11 @@ type Step =
       runsWork: boolean;
       alsoPrivate?: boolean;
       byAddress?: boolean;
+      /**
+       * The join keeps this computer's own first mate and the others, as the
+       * shell decides it as the question opens (`FirstMatesView.keeps`).
+       */
+      keeps?: boolean;
     }
   | { step: "reaching"; address: string }
   | {
@@ -205,6 +210,13 @@ export type JoinAnotherMacProps = {
   address?: string;
   /** Infinitary is not open there: the welcome screen offers to set it up from here with this. */
   onSetUpFrom?: (address: string) => void;
+  /**
+   * Joins one more first mate, which this computer only controls, keeping
+   * every other (docs/view.md, "Several first mates"): the chips' line reads
+   * Add another first mate, Set up from your first mate's computer is not
+   * offered, and the question says no work runs here and the others stay.
+   */
+  another?: boolean;
 };
 
 /**
@@ -242,6 +254,7 @@ export function JoinAnotherMac({
   opens,
   address: opensAddress,
   onSetUpFrom,
+  another = false,
   followStatus: { afterAdd, joins, pastes, outside },
 }: JoinAnotherMacProps) {
   const [step, setStepState] = useState<Step>(
@@ -278,6 +291,9 @@ export function JoinAnotherMac({
     setStep({ step: "closed" });
   };
   // One step of asking the computer for its link; each answer is the next step.
+  // The shell decides whether a join keeps the others; the question says what it will do.
+  const keepsNow = async () =>
+    (await window.infinitary.devices.firstMates().catch(() => null))?.keeps ?? another;
   const ask = async (at: string, options: JoinAtOptions = {}) => {
     asked.current = at;
     setStep({ step: "signing-in", address: at, ...(options.password ? { lettingIn: true } : {}) });
@@ -303,6 +319,7 @@ export function JoinAnotherMac({
       runsWork: answer.runsWork,
       alsoPrivate: answer.alsoPrivate,
       byAddress: true,
+      keeps: await keepsNow(),
     });
   };
   const toAddress = () => {
@@ -327,17 +344,20 @@ export function JoinAnotherMac({
       .catch(() => undefined);
     cancel();
   };
-  const toConfirm = () => {
+  const toConfirm = async () => {
     const read = linkAddress(value);
     if (!read) return setStep({ step: "paste", notALink: true });
     // A link for another user on that Mac is not for Firstmate here.
     if (read.kind === "work") return setStep({ step: "refused", refused: "kind", address: null });
+    const keeps = await keepsNow();
     setStep({
       step: "confirm",
       address: read.address,
-      // A computer whose system runs no work only controls, so its question says nothing of work.
-      runsWork: read.kind === "mac" && thisDesktop().runsWork,
+      // A computer whose system runs no work only controls, and so does one that keeps its own
+      // first mate or others, so its question says nothing of work.
+      runsWork: read.kind === "mac" && thisDesktop().runsWork && !keeps,
       alsoPrivate: read.alsoPrivate,
+      keeps,
     });
   };
   const reach = async (address: string) => {
@@ -362,14 +382,15 @@ export function JoinAnotherMac({
       onOpen={() => setStep({ step: "paste", notALink: false })}
       here={here}
       unread={unread}
-      setUpOffered={setUpOffered}
+      setUpOffered={setUpOffered && !another}
+      another={another}
       afterAdd={afterAdd}
       joins={joins}
       pastes={pastes}
       outside={outside}
       onOpenSetUp={() => setStep({ step: "set-up" })}
       onOpenSharing={() => void window.infinitary.devices.openSharing().catch(() => undefined)}
-      onContinue={toConfirm}
+      onContinue={() => void toConfirm()}
       onConfirm={(computer) => {
         if (step.step === "confirm" && step.byAddress) void joinHeld(computer);
         else void reach(computer);
@@ -446,6 +467,8 @@ export type JoinAnotherMacViewProps = {
   onPassword: (password: string) => void;
   /** Infinitary is not open there: Set it up from here, with the address as asked. */
   onSetUpFrom?: (address: string) => void;
+  /** Joins one more first mate and keeps the others (`JoinAnotherMacProps.another`). */
+  another?: boolean;
 };
 
 /** A sentence with the address it names in mono, where the address is the thing itself. */
@@ -475,7 +498,11 @@ export function JoinAnotherMacView(props: JoinAnotherMacViewProps) {
     return (
       <div className="fm-join-group" data-join-another-mac="closed">
         <div className="fm-join-row" data-join-chips-alone={setUp ? "" : undefined}>
-          <MicroLabel>{m.devicesJoinElsewhere({ computer: COMPUTER.one })}</MicroLabel>
+          <MicroLabel>
+            {props.another
+              ? m.devicesFirstMatesAdd()
+              : m.devicesJoinElsewhere({ computer: COMPUTER.one })}
+          </MicroLabel>
           <div className="fm-connect-chips" data-connect-chips="stage">
             {setUp && (
               <button
@@ -600,7 +627,11 @@ export function JoinAnotherMacView(props: JoinAnotherMacViewProps) {
             {m.devicesJoinShows({ here: HERE.This, computer: COMPUTER.one })}
           </p>
           {step.runsWork && <p className="fm-join-sub">{JOIN_RUNS_WORK}</p>}
-          <p className="fm-join-sub">{m.devicesJoinKeepHere({ here: HERE.this })}</p>
+          <p className="fm-join-sub">
+            {(step.keeps ?? props.another)
+              ? m.devicesJoinKeepsOthers()
+              : m.devicesJoinKeepHere({ here: HERE.this })}
+          </p>
           <div className="fm-join-buttons">
             <Button
               variant="primary"

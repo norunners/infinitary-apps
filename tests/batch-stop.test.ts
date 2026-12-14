@@ -447,8 +447,22 @@ describe("batch-checks.yml stops at a failed code check", () => {
     const macLaneGroups = groups(verify.lane!, sweepInputs).filter(
       (group) => group !== `${lead}verify-lane-linux-checks`,
     );
+    // Each Linux test group's confirm starts beside its group, so failed code
+    // checks stop it with its group, and a failed confirm lets it finish.
+    const confirm = verify["linux-tests-confirm"]! as Job & {
+      strategy: { matrix: { group: string[] } };
+    };
+    const confirmGroups = confirm.strategy.matrix.group.map((_group, index) =>
+      workflowString(confirm.concurrency!.group, {
+        github,
+        inputs: sweepInputs,
+        strategy: { "job-index": index },
+      }),
+    );
+    expect(confirmGroups).toHaveLength(8);
     const linuxGroups = [
       ...groups(verify["linux-tests"]!, sweepInputs),
+      ...confirmGroups,
       ...groups(jobsOf("source-journeys.yml")["source-desktop"]!, {
         "artifact-suffix": "source",
         ...journeys.with,

@@ -48,7 +48,7 @@ A crash therefore retries the same notice identity without incrementing counts o
 This is logical notice deduplication through the existing inbox, not an exactly-once promise about model execution.
 
 A work computer retains observations in the existing numbered outbox before acknowledging its local source.
-`PlacedSessions` already waits at event gaps and rejects duplicate delivery before the home consumes observations.
+`PlacedRequests` already waits at event gaps and rejects duplicate delivery before the home consumes observations.
 The work computer always sends these observations, since it takes work only from a home on its own contract major.
 The home never fingerprints its copied transcript again.
 

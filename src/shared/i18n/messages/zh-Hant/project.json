@@ -34,6 +34,8 @@
   "projectFilesMergeScopeRemoved": "合併後，此存放庫的範圍恢復為應用程式中儲存的範圍。",
   "projectFilesMergeSettings": "合併會變更專案的設定檔。",
   "projectFilesMergeTimes": "合併會變更規則「{rule}」的名稱或時間。",
+  "projectFilesMergeWorkingBranch": "合併後，此存放庫的工作分支設為{branch}。",
+  "projectFilesMergeWorkingBranchRemoved": "合併後，此存放庫的工作分支恢復為應用程式中儲存的分支。",
   "projectFilesPending": "檔案在提交 {commit} 中被變更，這項變更不是你合併的。在你套用這項變更之前，自動化會執行你核准過的文字。",
   "projectFilesPendingRemoved": "檔案在提交 {commit} 中被移除，這項變更不是你合併的。套用會刪除此自動化。",
   "projectFilesRuleDelete": "此自動化來自專案儲存庫中的 {json} 和 {md}。請從預設分支移除這些檔案來刪除它。",
@@ -48,5 +50,19 @@
   "projectFilesSettingsWaitingLabel": "設定檔案的變更待套用",
   "projectFilesSetup": "此自動化來自儲存庫的檔案。若要變更它的名稱、時間或提示詞，請在預設分支上修改 {json} 和 {md}。",
   "projectFilesSource": "來自 {file}，提交 {commit}",
-  "projectFilesUpdateApp": "此自動化來自專案的檔案，這個版本的 App 無法顯示。請更新 App 後再變更它。"
+  "projectFilesUpdateApp": "此自動化來自專案的檔案，這個版本的 App 無法顯示。請更新 App 後再變更它。",
+  "projectSummaryIdle": {
+    "plural": "count",
+    "other": "{count} 個閒置"
+  },
+  "projectSummaryQuiet": "沒有在等你或正在工作的任務",
+  "projectSummaryRepositories": "存放庫",
+  "projectSummaryWaiting": {
+    "plural": "count",
+    "other": "{count} 個在等你"
+  },
+  "projectSummaryWorking": {
+    "plural": "count",
+    "other": "{count} 個正在工作"
+  }
 }

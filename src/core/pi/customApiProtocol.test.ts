@@ -700,6 +700,169 @@ it("reads OpenCode's nested limits and marks the models that take no chat turn",
   ]);
 });
 
+// Outside issue #352, claim 2: a company's LiteLLM gateway in front of Claude on
+// Bedrock lists its models with no sizes, so every line asked for them by hand.
+// The list shapes are the ones the issue's reproduction tried; LiteLLM states
+// sizes under `model_info`, on a list entry or in its `/model/info` answer.
+describe("sizes from a LiteLLM-style gateway", () => {
+  const KEY = "sk-synthetic-gateway-0123456789";
+  // LiteLLM's /model/info answer, one entry per deployment.
+  const MODEL_INFO = {
+    data: [
+      {
+        model_name: "claude-opus",
+        litellm_params: { model: "bedrock/us.anthropic.claude-opus-v1:0", rpm: 60 },
+        model_info: {
+          id: "deployment-1",
+          mode: "chat",
+          max_input_tokens: 1_000_000,
+          max_output_tokens: 128_000,
+          max_tokens: 128_000,
+          input_cost_per_token: 0.000005,
+        },
+      },
+      // A second deployment of the same name states other sizes; the first stands.
+      {
+        model_name: "claude-opus",
+        model_info: { max_input_tokens: 200_000, max_output_tokens: 8192 },
+      },
+      // Anthropic's pair: max_tokens is the output beside max_input_tokens.
+      { model_name: "claude-haiku", model_info: { max_input_tokens: 200_000, max_tokens: 64_000 } },
+      // Sizes only in litellm_params are never read.
+      {
+        model_name: "params-only",
+        litellm_params: { max_input_tokens: 32_000, max_output_tokens: 4096 },
+        model_info: { id: "deployment-3", mode: "chat" },
+      },
+      // An output that leaves no room for input is unknown.
+      {
+        model_name: "whole-window",
+        model_info: { max_input_tokens: 16_384, max_output_tokens: 16_384 },
+      },
+      { model_name: "not-listed", model_info: { max_input_tokens: 4096, max_output_tokens: 1024 } },
+    ],
+  };
+  // LiteLLM's /v1/models: OpenAI's shape, with no sizes.
+  const LITELLM_LIST = {
+    object: "list",
+    data: ["claude-opus", "claude-haiku", "params-only", "whole-window", "no-info"].map((id) => ({
+      id,
+      object: "model",
+      created: 1764000000,
+      owned_by: "openai",
+    })),
+  };
+
+  async function gateway(list: unknown, info: (res: ServerResponse) => void) {
+    const wire: { path?: string; key: boolean; team?: string }[] = [];
+    const base = await fixture((req, res) => {
+      wire.push({
+        path: req.url,
+        key: req.headers.authorization === `Bearer ${KEY}`,
+        team: req.headers["x-team"] as string | undefined,
+      });
+      if (req.url?.endsWith("/model/info")) return info(res);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(list));
+    });
+    const transport = createCustomApiTransport({
+      baseUrl: base,
+      mode: "local",
+      credential: { kind: "bearer", key: KEY },
+      headers: [{ name: "X-Team", value: "synthetic-team", secret: false }],
+    });
+    transports.push(transport);
+    return { wire, transport };
+  }
+  const json = (body: string) => (res: ServerResponse) => {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(body);
+  };
+
+  it("asks model info once, with the list's key and headers, when the list states no size", async () => {
+    const { wire, transport } = await gateway(LITELLM_LIST, json(JSON.stringify(MODEL_INFO)));
+    expect(await listCustomApiModels(transport)).toEqual([
+      { id: "claude-opus", context: 1_000_000, output: 128_000 },
+      { id: "claude-haiku", context: 200_000, output: 64_000 },
+      { id: "params-only" },
+      { id: "whole-window", context: 16_384 },
+      { id: "no-info" },
+    ]);
+    expect(wire).toEqual([
+      { path: "/operator/base/models", key: true, team: "synthetic-team" },
+      { path: "/operator/base/model/info", key: true, team: "synthetic-team" },
+    ]);
+  });
+
+  it("reads a list entry's own model_info and then asks nothing more", async () => {
+    const shapes: [unknown, unknown][] = [
+      [
+        {
+          data: [
+            {
+              id: "claude-opus",
+              object: "model",
+              model_info: { max_input_tokens: 1_000_000, max_output_tokens: 128_000 },
+            },
+          ],
+        },
+        [{ id: "claude-opus", context: 1_000_000, output: 128_000 }],
+      ],
+      [
+        {
+          data: [
+            {
+              id: "claude-opus",
+              type: "model",
+              display_name: "Claude Opus",
+              max_input_tokens: 1_000_000,
+              max_tokens: 128_000,
+            },
+          ],
+        },
+        [{ id: "claude-opus", context: 1_000_000, output: 128_000 }],
+      ],
+    ];
+    for (const [list, listed] of shapes) {
+      const { wire, transport } = await gateway(list, json(JSON.stringify(MODEL_INFO)));
+      expect(await listCustomApiModels(transport)).toEqual(listed);
+      expect(wire.map(({ path }) => path)).toEqual(["/operator/base/models"]);
+    }
+  });
+
+  it("keeps the list as it was when model info is missing or unreadable", async () => {
+    const answers: ((res: ServerResponse) => void)[] = [
+      (res) => {
+        res.writeHead(404);
+        res.end("Not Found");
+      },
+      (res) => {
+        res.writeHead(401);
+        res.end();
+      },
+      json("{not json"),
+      json(JSON.stringify({ models: MODEL_INFO.data })),
+      (res) => {
+        res.writeHead(200, { "Content-Type": "text/html" });
+        res.end("<html></html>");
+      },
+    ];
+    // An Anthropic list that states no sizes asks model info all the same.
+    const anthropic = {
+      data: [{ id: "claude-opus", type: "model", display_name: "Claude Opus" }],
+      has_more: false,
+    };
+    for (const answer of answers) {
+      const { wire, transport } = await gateway(anthropic, answer);
+      expect(await listCustomApiModels(transport)).toEqual([{ id: "claude-opus" }]);
+      expect(wire.map(({ path }) => path)).toEqual([
+        "/operator/base/models",
+        "/operator/base/model/info",
+      ]);
+    }
+  });
+});
+
 describe.each(["openai-completions", "openai-responses"] as const)(
   "%s safe publication",
   (protocol) => {

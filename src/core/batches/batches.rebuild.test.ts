@@ -194,7 +194,7 @@ describe("a change that clashes with the open batch", () => {
   // The independent review's findings on this change: a version rebuilt on a batch hears
   // again when a change that batch carried leaves it, and a told change's merge reads its
   // place again whenever that batch ends, merged or not.
-  it("tells a rebuilt version once to rebuild again when a change its batch version carried leaves the batch", async () => {
+  it("tells a rebuilt version once to rebuild again when a change its batch version carried leaves the batch and its own difference clashes", async () => {
     const home = setup(EVERY_WAY, { rebuilding: true });
     home.approve(PARSER);
     home.approve(EXPORT);
@@ -207,6 +207,7 @@ describe("a change that clashes with the open batch", () => {
     expect(home.record().line.map((entry) => entry.onBatch?.head)).toEqual([first.head]);
     expect(home.heard.rebuilds).toEqual([]);
 
+    home.clashingOpen.add(LEGEND.head);
     home.approvals.delete("t-export");
     await home.batches.withdraw(REPO, "t-export");
     await home.pass();
@@ -220,6 +221,31 @@ describe("a change that clashes with the open batch", () => {
     expect(home.heard.taskNotes).toEqual([
       { taskId: "t-legend", text: BATCH_WORDS.rebuild(reason, now.head) },
     ]);
+  });
+
+  // Intent: INF-10199's fix 1, which the captain picked: a rebuilt change whose own difference
+  // still combines with the open batch after a change it was built on left stays in line, and
+  // its crewmate hears nothing.
+  it("tells a rebuilt version nothing when a change its batch version carried leaves the batch and its own difference still combines", async () => {
+    const home = setup(EVERY_WAY, { rebuilding: true });
+    home.approve(PARSER);
+    home.approve(EXPORT);
+    await home.pass();
+    const first = home.open();
+    home.builtOn.set(LEGEND.head, first.head);
+    await home.approve(LEGEND);
+    await home.pass();
+
+    home.approvals.delete("t-export");
+    await home.batches.withdraw(REPO, "t-export");
+    await home.pass();
+    await home.pass();
+    const now = home.open();
+    expect(home.members()).toEqual(["t-parser"]);
+    expect(home.heard.tried).toContainEqual({ head: LEGEND.head, batch: now.head });
+    expect(home.heard.rebuilds).toEqual([]);
+    expect(home.heard.taskNotes).toEqual([]);
+    expect(home.place(LEGEND)).toEqual({ state: "waiting", place: "line" });
   });
 
   it("reads a told change's place again when its batch is closed unmerged", async () => {
@@ -468,7 +494,7 @@ describe("a change rebuilt while it waits", () => {
   });
 
   /** PARSER open in a batch, with `line` waiting behind it. */
-  function rebuildsOver(line: BatchChange[]) {
+  function rebuildsOver(line: BatchChange[], clashing: string[] = []) {
     const pushed = combined(
       enqueue(EMPTY_BATCH_RECORD, PARSER),
       {
@@ -481,13 +507,17 @@ describe("a change rebuilt while it waits", () => {
     );
     let record: BatchRecord = line.reduce(enqueue, pushed);
     const told: { taskId: string; reason: string }[] = [];
+    const tried: { head: string; batch: string; onBatch?: string }[] = [];
     const rebuilds = new BatchRebuilds({
       options: {
         now: () => 9_000,
         settle: () => {},
         taskNote: () => {},
         rebuild: ({ change, reason }) => told.push({ taskId: change.taskId, reason }),
-        clashes: async () => false,
+        clashes: async (input) => {
+          tried.push({ head: input.head, batch: input.batch, onBatch: input.onBatch });
+          return clashing.includes(input.head);
+        },
       },
       record: () => record,
       save: (_id, next) => {
@@ -496,7 +526,7 @@ describe("a change rebuilt while it waits", () => {
       },
       stillAt: () => true,
     });
-    return { told, tryLine: () => rebuilds.tryLine({ id: REPO } as RepoView) };
+    return { told, tried, tryLine: () => rebuilds.tryLine({ id: REPO } as RepoView) };
   }
   const PRACTICE = "8".repeat(40);
   const rebuiltOnPractice = {
@@ -511,15 +541,31 @@ describe("a change rebuilt while it waits", () => {
     },
   };
 
-  it("tells a version rebuilt on a practice version nothing while the change it carries still waits ahead in line, and tells it once that change is gone", async () => {
-    const waiting = rebuildsOver([EXPORT, rebuiltOnPractice]);
+  it("tells a version rebuilt on a practice version nothing while the change it carries still waits ahead in line, and tells it once that change is gone and its own difference clashes", async () => {
+    const waiting = rebuildsOver([EXPORT, rebuiltOnPractice], [rebuiltOnPractice.head]);
     await waiting.tryLine();
     expect(waiting.told).toEqual([]);
+    expect(waiting.tried.filter((t) => t.head === rebuiltOnPractice.head)).toEqual([]);
 
-    const gone = rebuildsOver([rebuiltOnPractice]);
+    const gone = rebuildsOver([rebuiltOnPractice], [rebuiltOnPractice.head]);
     await gone.tryLine();
+    expect(gone.tried).toEqual([
+      { head: rebuiltOnPractice.head, batch: "1".repeat(40), onBatch: PRACTICE },
+    ]);
     expect(gone.told).toEqual([
       { taskId: LEGEND.taskId, reason: LEFT_OUT_WORDS.batchChanged(PRACTICE) },
     ]);
+  });
+
+  // Intent: INF-10199's fix 1, which the captain picked: a rebuilt change is woken to rebuild
+  // again only when its own difference clashes with the open batch's new version.
+  it("tells a version rebuilt on a practice version nothing once the change it carries is gone while its own difference still combines with the open batch", async () => {
+    const gone = rebuildsOver([rebuiltOnPractice]);
+    await gone.tryLine();
+    await gone.tryLine();
+    expect(gone.tried).toEqual([
+      { head: rebuiltOnPractice.head, batch: "1".repeat(40), onBatch: PRACTICE },
+    ]);
+    expect(gone.told).toEqual([]);
   });
 });

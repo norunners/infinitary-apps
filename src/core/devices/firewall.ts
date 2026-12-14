@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import type { DeviceFirewall, WindowsFirewall } from "@shared/devices";
+import { CONNECTION_PORT } from "@shared/connection";
+import type { DeviceFirewall, HomeFirewall, WindowsFirewall } from "@shared/devices";
 import { hostEnv } from "../hostEnv";
+import { hostPlatform } from "../platform";
 import { encodedCommand, windowsPowerShell } from "../storage/ownerOnly";
 import { findOnPath } from "../userBin";
 
@@ -261,4 +263,16 @@ function runProgramWith(env: NodeJS.ProcessEnv): FirewallRun {
         (error, stdout) => resolve({ ok: !error, output: String(stdout).trim() }),
       );
     });
+}
+
+/**
+ * This computer's own look at its firewall at the connection's port: a
+ * Linux computer's or a Windows PC's; none on a Mac, whose firewall asks its
+ * person instead.
+ */
+export function ownFirewallLook(): (() => Promise<HomeFirewall | null>) | undefined {
+  const platform = hostPlatform();
+  if (platform === "linux") return () => firewallKeepsOut({ port: CONNECTION_PORT });
+  if (platform === "win32") return () => windowsFirewallKeepsOut(CONNECTION_PORT, process.execPath);
+  return undefined;
 }

@@ -127,6 +127,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | plan | forfait | The word on a French bill. |
 | plugin, extension (never said) | panneau | |
 | Point at | Désigner | The button; "désignez-la" in a sentence. |
+| polkit authentication agent (Linux, the desktop program that asks for the password) | agent d’authentification polkit | The technical name Linux guides use; never an AI agent. |
 | PR #N | PR #N | Kept as is, in mono. |
 | Premium / Hard / Normal / Simple (a task's level), Difficulty | Premium / Difficile / Normale / Simple, Difficulté | How hard the task is, never a reasoning word. |
 | project | projet | |
@@ -170,6 +171,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | Settings | Réglages | As macOS French says it; macOS's own "System Settings" is "Réglages Système". |
 | sign in / sign in again | se connecter / se reconnecter | |
 | sign-in | connexion | "votre connexion GitHub", "la connexion {place} de l’app". |
+| spending budget (a pay-per-use account's own amount per day, week or month) | budget de dépenses | "Budget" alone on the button, the row and the task's facts; the crew "répartit son travail" (paces) according to it. |
 | standing reply (your words kept on a task, which pass its holds) | réponse permanente | Feminine. |
 | start | démarrer | "Démarrée", "Démarrer un nouveau projet". |
 | starter | amorce | A sentence start the person finishes ("appuyez sur une amorce"). |

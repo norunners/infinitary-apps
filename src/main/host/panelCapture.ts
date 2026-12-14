@@ -338,9 +338,9 @@ async function renderSnapshot(
 export async function captureDockedPanel(input: {
   panelId: string;
   theme: CaptureTheme;
-}): Promise<{ png: Buffer; width: number; height: number } | null> {
+}): Promise<{ png: Buffer; width: number; height: number } | null | "no-window"> {
   const win = appWindow();
-  if (!win || win.isDestroyed()) return null;
+  if (!win || win.isDestroyed()) return "no-window";
   const box = await stablePanelBox(win, input.panelId);
   if (!box) return null;
   const snapshot = (await win.webContents.executeJavaScript(

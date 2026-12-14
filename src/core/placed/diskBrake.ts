@@ -1,5 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import { relative, sep } from "node:path";
+import type { Repeat } from "../restClock";
 import { DISK_BRAKE_SCAN_MS, DiskBrakeWindow } from "./diskBrakeWindow";
 import type { DiskProcessSource } from "./diskDiagnosis";
 import { type DiskFolder, type DiskTaskFolders, diskFolders } from "./diskFolders";
@@ -89,10 +90,29 @@ async function corroborate(file: DiskFile, taskId: string, folders: readonly Dis
   };
 }
 
+/** Repeats on deadlines `everyMs` apart, never anchored to when a run ends and never caught up with a burst. */
+const onDeadlines: Repeat = (everyMs, run) => {
+  let deadline = performance.now() + everyMs;
+  let timer: ReturnType<typeof setTimeout>;
+  const tick = () => {
+    const at = performance.now();
+    if (at < deadline) return schedule();
+    deadline += (Math.floor((at - deadline) / everyMs) + 1) * everyMs;
+    schedule();
+    run();
+  };
+  const schedule = () => {
+    timer = setTimeout(tick, Math.max(0, Math.ceil(deadline - performance.now())));
+    timer.unref();
+  };
+  schedule();
+  return () => clearTimeout(timer);
+};
+
 export class DiskBrake {
   private readonly window: DiskBrakeWindow;
   private readonly stopVolumeReader = new DiskVolumeReader();
-  private timer?: ReturnType<typeof setTimeout>;
+  private stopClock = () => {};
   private generation = 0;
   private reading = false;
   private scanning = false;
@@ -109,17 +129,24 @@ export class DiskBrake {
     this.window = new DiskBrakeWindow(options.floorBytes);
   }
 
-  start(space: () => Promise<VolumeRead>, source: DiskProcessSource): void {
-    let deadline = performance.now() + DISK_BRAKE_SCAN_MS;
-    const tick = () => {
+  /**
+   * Scans every `DISK_BRAKE_SCAN_MS` on `repeat`: the app's rest clock, or deadlines of its own
+   * that never drift with how long a scan's reading takes.
+   */
+  start(
+    space: () => Promise<VolumeRead>,
+    source: DiskProcessSource,
+    repeat: Repeat = onDeadlines,
+  ): void {
+    this.stopClock = repeat(DISK_BRAKE_SCAN_MS, () => {
       if (this.ended) return;
       const at = performance.now();
-      if (at < deadline) return schedule();
       const generation = ++this.generation;
-      // Re-anchor to the next deadline, never to completion and never catch up with a burst.
-      deadline += (Math.floor((at - deadline) / DISK_BRAKE_SCAN_MS) + 1) * DISK_BRAKE_SCAN_MS;
-      schedule();
-      if (this.reading) return;
+      // Only an active task's writer is ever paused, and a pause already made is reconciled
+      // with the process table: with neither, a scan finds nothing to do. The window drops
+      // the history the gap leaves (`DISK_BRAKE_SCAN_GAP_MS`), so a task that starts gets a
+      // fresh two-minute window.
+      if (this.reading || !this.watching()) return;
       this.reading = true;
       void Promise.resolve()
         .then(space)
@@ -130,17 +157,16 @@ export class DiskBrake {
         .finally(() => {
           this.reading = false;
         });
-    };
-    const schedule = () => {
-      this.timer = setTimeout(tick, Math.max(0, Math.ceil(deadline - performance.now())));
-      this.timer.unref();
-    };
-    schedule();
+    });
+  }
+
+  private watching(): boolean {
+    return this.options.tasks().length > 0 || this.options.pauses.needsReconcile();
   }
 
   dispose(): void {
     this.ended = true;
-    if (this.timer) clearTimeout(this.timer);
+    this.stopClock();
   }
 
   async sample(at: number, space: VolumeRead, source: DiskProcessSource): Promise<void> {

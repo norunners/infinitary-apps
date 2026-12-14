@@ -463,21 +463,27 @@ describe("where a card's work came from", () => {
       });
 
       expect(tasks.capture.originAbout("inf-9268")).toEqual({
-        kind: "asked",
+        kind: "replied",
         at: replyAskAt,
         text: "actually i'd like to plan this one",
+        cardId,
+        card: "Outside intake: issue #287",
         through: 2,
       });
       expect(tasks.capture.originAbout("inf-9066")).toEqual({
-        kind: "asked",
+        kind: "replied",
         at: replyAskAt,
         text: "actually i'd like to plan this one",
+        cardId,
+        card: "Outside intake: issue #287",
         through: 1,
       });
       expect(tasks.capture.originAbout("inf-9049")).toEqual({
-        kind: "asked",
+        kind: "replied",
         at: replyAskAt,
         text: "actually i'd like to plan this one",
+        cardId,
+        card: "Outside intake: issue #287",
         through: 0,
       });
       // The closed ask stays answered and never reopens into open threads or asksAbove.
@@ -485,6 +491,166 @@ describe("where a card's work came from", () => {
       expect(tasks.capture.openThreadAsks().some((ask) => ask.id === "64c3eecf")).toBe(false);
       expect(tasks.capture.asksAbove("inf-9268").some((ask) => ask.id === "64c3eecf")).toBe(false);
       expect(tasks.capture.asksAbove("inf-9049").some((ask) => ask.id === "64c3eecf")).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+
+  // INF-10811 replays INF-9444's card, which read "You asked · Dec 4, 1:52 AM ·
+  // through 1 task" with INF-8917's TestFlight message, though INF-8917's
+  // crewmate filed INF-9444 as a defect it found on main (the captain's words:
+  // "this "you asked" line is completely wrong").
+  it("names the task a crewmate found a follow-up on, never quoting the message that started it", () => {
+    const { db, tasks, said } = setup();
+    try {
+      const title = "Cut a TestFlight release after active iOS work merges";
+      const testflight =
+        "once all current active ongoing ios infinitary work all merged, cut a testflight";
+      seedTask(tasks, { id: "0f2238c4", title, status: "completed" });
+      said("6c1d0a2e", testflight, "0f2238c4", "tool:spawn_crewmate", true);
+      const follow = (id: string, followTitle: string) =>
+        tasks.fileFollowup({
+          id,
+          originId: "0f2238c4",
+          title: followTitle,
+          goal: "The iOS journey passes on main again.",
+          why: "testJoinAndRead timed out waiting for Appearance on main.",
+          prompt: "Investigate the timeout.",
+          actor: "crewmate",
+        }).record;
+      const found = follow("c73b4b28", "Investigate testJoinAndRead Appearance timeout on main");
+      const origin = tasks.get("0f2238c4");
+      const from = { kind: "from", at: origin?.createdAt, key: origin?.key, title };
+      expect(tasks.capture.originAbout(found.id)).toEqual(from);
+      // The first mate starting it on the finder's report names the same task.
+      expect(tasks.capture.saveOrigin(found.id, { kind: "report", taskId: "0f2238c4" })).toBe(true);
+      expect(tasks.capture.originAbout(found.id)).toEqual(from);
+      // A message aimed at the follow-up alone still reads as the captain's.
+      said("4b7e9f10", "look at the Settings shortcut first", found.id, "tool:steer_crewmate");
+      expect(tasks.capture.originAbout(found.id)).toMatchObject({
+        kind: "said",
+        text: "look at the Settings shortcut first",
+        through: 0,
+      });
+
+      // A program the crewmate started for its own work, and its part, still
+      // read the message that started that work.
+      seedTask(tasks, {
+        id: "program",
+        title: "Compare the TestFlight builds",
+        status: "running",
+        shape: { kind: "research", program: { script: "return null;", bound: 4 } },
+      });
+      tasks.graph.link("program", "0f2238c4", "discovered-from", "crewmate");
+      seedTask(tasks, {
+        id: "program-part",
+        title: "Read the last build's log",
+        status: "idle",
+        parentId: "program",
+      });
+      expect(tasks.capture.originAbout("program")).toMatchObject({
+        kind: "asked",
+        text: testflight,
+        through: 1,
+      });
+      expect(tasks.capture.originAbout("program-part")).toMatchObject({
+        kind: "asked",
+        text: testflight,
+        through: 2,
+      });
+      // So does a takeover the crewmate filed, branched from the work it continues.
+      const takeover = follow("takeover", "Take over: my branch");
+      tasks.updateFields(takeover.id, { branchFrom: origin?.key }, "firstmate");
+      expect(tasks.capture.originAbout(takeover.id)).toMatchObject({
+        kind: "asked",
+        text: testflight,
+        through: 1,
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+  // Bounded check for INF-10811's rule: the line quotes the message that
+  // started a chain only when no hop between it and the card is a follow-up a
+  // crewmate found; across one, it reads "From" the task beside the card's.
+  it("quotes a chain's starting message unless a crewmate follow-up sits between, across every chain of up to three hops", () => {
+    const { db, tasks, said } = setup();
+    const kinds = ["parent", "basis", "handed", "report", "found", "program", "firstmate"] as const;
+    type Hop = (typeof kinds)[number];
+    const chains: Hop[][] = [];
+    const extend = (chain: Hop[]): void => {
+      if (chain.length) chains.push(chain);
+      if (chain.length < 3) for (const kind of kinds) extend([...chain, kind]);
+    };
+    extend([]);
+    try {
+      chains.forEach((chain, index) => {
+        const ids = [0, ...chain.map((_, hop) => hop + 1)].map((at) => `c${index}-t${at}`);
+        const text = `ship chain ${index}`;
+        seedTask(tasks, {
+          id: ids[0] as string,
+          title: `Chain ${index} start`,
+          status: "completed",
+        });
+        said(`c${index}-ask`, text, ids[0] as string, "tool:spawn_crewmate", true);
+        chain.forEach((hop, at) => {
+          const [earlier, id] = [ids[at] as string, ids[at + 1] as string];
+          const title = `Chain ${index} hop ${at + 1}`;
+          if (hop === "found") {
+            tasks.fileFollowup({
+              id,
+              originId: earlier,
+              title,
+              goal: "The defect is fixed.",
+              why: "Found outside the task's work.",
+              prompt: "Fix it.",
+              actor: "crewmate",
+            });
+            return;
+          }
+          seedTask(tasks, {
+            id,
+            title,
+            status: "idle",
+            ...(hop === "parent" ? { parentId: earlier } : {}),
+            ...(hop === "basis"
+              ? { shape: { kind: "implement" as const, basis: tasks.get(earlier)?.key } }
+              : {}),
+            ...(hop === "program"
+              ? {
+                  shape: {
+                    kind: "research" as const,
+                    program: { script: "return null;", bound: 2 },
+                  },
+                }
+              : {}),
+          });
+          if (hop === "handed") tasks.graph.link(earlier, id, "replaced-by", "firstmate");
+          if (hop === "report") tasks.capture.saveOrigin(id, { kind: "report", taskId: earlier });
+          if (hop === "program") tasks.graph.link(id, earlier, "discovered-from", "crewmate");
+          if (hop === "firstmate") tasks.graph.link(id, earlier, "discovered-from", "firstmate");
+        });
+        const card = ids[chain.length] as string;
+        const label = `chain ${chain.join(" > ")}`;
+        if (!chain.includes("found")) {
+          expect(tasks.capture.originAbout(card), label).toMatchObject({
+            kind: "asked",
+            text,
+            through: chain.length,
+          });
+          return;
+        }
+        // "From" names the task beside the card's, or the task whose work it
+        // took over, which the walk places ahead of it.
+        let named = chain.length - 1;
+        while (named > 0 && chain[named - 1] === "handed") named -= 1;
+        expect(tasks.capture.originAbout(card), label).toMatchObject({
+          kind: "from",
+          key: tasks.get(ids[named] as string)?.key,
+        });
+      });
+      expect(chains).toHaveLength(7 + 7 ** 2 + 7 ** 3);
     } finally {
       db.close();
     }
@@ -502,9 +668,11 @@ describe("where a card's work came from", () => {
       tasks.capture.recordStartedFromCard("follow", { cardId, reply: reply.id });
 
       expect(tasks.capture.originAbout("follow")).toEqual({
-        kind: "asked",
+        kind: "replied",
         at: reply.at,
         text: "split that into a follow-up",
+        cardId,
+        card: "Crewmate card",
         through: 0,
       });
     } finally {
@@ -529,9 +697,11 @@ describe("where a card's work came from", () => {
       tasks.capture.recordStartedFromCard("upgraded", { cardId, reply: reply.id });
 
       expect(tasks.capture.originAbout("upgraded")).toEqual({
-        kind: "asked",
+        kind: "replied",
         at: reply.at,
         text: "plan this after upgrade",
+        cardId,
+        card: "Upgraded card",
         through: 0,
       });
     } finally {
@@ -610,16 +780,20 @@ describe("where a card's work came from", () => {
               });
             } else if (hasFromCard && resolution === "typed-ask") {
               expect(line, label).toEqual({
-                kind: "asked",
+                kind: "replied",
                 at: typedAt,
                 text: `typed ask ${cases}`,
+                cardId,
+                card: `Card ${cases}`,
                 through: 0,
               });
             } else if (hasFromCard && resolution === "card-reply") {
               expect(line, label).toEqual({
-                kind: "asked",
+                kind: "replied",
                 at: replyAt,
                 text: `reply words ${cases}`,
+                cardId,
+                card: `Card ${cases}`,
                 through: 0,
               });
             } else if (earlier === "wordless-report") {
@@ -639,6 +813,54 @@ describe("where a card's work came from", () => {
             }
           }
       expect(cases).toBe(24);
+    } finally {
+      db.close();
+    }
+  });
+
+  // Issue #618 / INF-9632: a reply typed under an older card that starts new
+  // work names that card and keeps its id, and a click origin also keeps cardId.
+  it("names and links the source card for a typed-under-card ask and keeps cardId on chose", () => {
+    const { db, tasks, addCard, addReply } = setup();
+    try {
+      const draftCardId = "card-release-draft";
+      addCard(draftCardId, "Release notes draft is ready");
+      const reply = addReply(draftCardId, "update this");
+
+      seedTask(tasks, { id: "reply-work", title: "Update release notes", status: "idle" });
+      tasks.capture.openAsk({
+        id: "ask-reply",
+        text: "update this",
+        at: 2_000,
+        typedUnder: { cardId: draftCardId, line: reply.id },
+      });
+      tasks.capture.attachAsk("ask-reply", "reply-work", "tool:spawn_crewmate", true);
+      tasks.capture.closeAsk("ask-reply", "closed");
+
+      expect(tasks.capture.originAbout("reply-work")).toEqual({
+        kind: "replied",
+        at: 2_000,
+        text: "update this",
+        cardId: draftCardId,
+        card: "Release notes draft is ready",
+        through: 0,
+      });
+
+      seedTask(tasks, { id: "click-work", title: "Publish release notes", status: "idle" });
+      tasks.capture.saveOrigin("click-work", {
+        kind: "chose",
+        cardId: draftCardId,
+        card: "Release notes draft is ready",
+        choice: "Publish",
+      });
+
+      expect(tasks.capture.originAbout("click-work")).toMatchObject({
+        kind: "chose",
+        cardId: draftCardId,
+        card: "Release notes draft is ready",
+        choice: "Publish",
+        through: 0,
+      });
     } finally {
       db.close();
     }

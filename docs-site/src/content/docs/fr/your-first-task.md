@@ -7,7 +7,7 @@ source:
   "#2-your-first-mate-takes-it":
     "d40fcd89239331ef"
   "#3-a-crewmate-does-the-work":
-    "31988a501bd6d2c6"
+    "974293cbde085de0"
   "#4-the-merge-card":
     "e2cebaa298c2fa5b"
   "#5-merge-it":
@@ -48,6 +48,7 @@ Chaque demande reçoit une fiche dans Tâches, à droite de la fenêtre.
 
 L’équipier travaille dans sa propre copie de travail de votre projet, si bien que vos propres fichiers restent tels quels.
 Pendant qu’il travaille, il tourne autour de votre second au milieu de la fenêtre.
+Au-delà de 48 équipiers, leurs deux orbites se déroulent en une galaxie qui tourne lentement.
 De courtes lignes sur ce qu’il fait apparaissent dans Activité, à gauche.
 
 Vous n’avez pas besoin de surveiller.

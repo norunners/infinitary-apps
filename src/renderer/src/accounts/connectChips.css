@@ -267,3 +267,23 @@
   max-height: 72px;
   overflow-y: auto;
 }
+
+/* Where to install what a disabled chip lacks: a text link beside it, at the chip's size. */
+.fm-connect-chip-link {
+  color: var(--accent);
+  font-size: var(--text-xs);
+  text-decoration: none;
+  border-radius: var(--radius-s);
+  padding: 1px 3px;
+  margin-inline-end: 2px;
+}
+.fm-connect-chips[data-connect-chips="stage"] .fm-connect-chip-link {
+  font-size: var(--text-sm);
+}
+.fm-connect-chip-link:hover {
+  text-decoration: underline;
+}
+.fm-connect-chip-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

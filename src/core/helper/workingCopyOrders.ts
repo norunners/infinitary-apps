@@ -55,9 +55,9 @@ export async function workingCopyOrder<H extends CopyingConversation>(
       return copies.sourceRef(source, file);
     }
     case "inf:working-copy:revision": {
-      const [{ task, headSha, builtOn, batchBases, freshReading }] =
+      const [{ task, headSha, builtOn, batchBases, freshReading, workingBranch }] =
         request as WorkOrderRequest<"inf:working-copy:revision">;
-      return copies.revision(task, headSha, builtOn, batchBases, freshReading);
+      return copies.revision(task, headSha, builtOn, batchBases, freshReading, workingBranch);
     }
     case "inf:working-copy:status": {
       const [{ task, pushed }] = request as WorkOrderRequest<"inf:working-copy:status">;
@@ -112,6 +112,7 @@ export async function workingCopyOrder<H extends CopyingConversation>(
             prepare.seed,
             prepare.base,
             prepare.branch,
+            prepare.workingBranch,
           );
         } catch (caught) {
           // The host wants this computer's own sign-in: a typed answer, so

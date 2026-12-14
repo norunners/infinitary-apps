@@ -5,7 +5,7 @@ source:
   "#add-a-project":
     "090669ea089c0625"
   "#your-github-gitlab-or-bitbucket-sign-in":
-    "b100558eb59d9466"
+    "6c6452e7d2e1708f"
   "#several-repositories-in-one-project":
     "32a59e372a5d527f"
   "#move-a-repository-to-another-project":
@@ -15,11 +15,11 @@ source:
   "#working-copies":
     "d41ec02a271c0d74"
   "#focus-on-one-project":
-    "58fa9c4d1d0c5fd9"
+    "063e21dd28f4633a"
   "#how-changes-reach-your-project":
-    "b97e98bc7c182292"
+    "1400a986f2161dcd"
   "#settings-from-a-projects-files":
-    "db63456d6390a9f5"
+    "0a8db2ad1713381e"
   "#the-accounts-a-project-uses":
     "a5e960276b4c3c6e"
   "#remove-a-project":
@@ -92,6 +92,10 @@ Seu login fica neste computador.
 Se um login parar de funcionar, um cartão pede que você faça login de novo.
 O trabalho que precisa dele espera até você fazer isso.
 
+Em **Configurações → Integrações**, abra **Identidade dos commits** em uma conexão do GitHub ou GitLab para definir o nome e o e-mail dos novos commits de tarefas.
+Escolha **Usar as configurações do Git** para manter o padrão.
+Isso não altera seu login nem os commits anteriores.
+
 ## Vários repositórios em um projeto {#several-repositories-in-one-project}
 
 Um projeto começa com um repositório e pode ter mais.
@@ -162,6 +166,7 @@ Enquanto um projeto está em foco:
 - Atividade mostra só as linhas sobre esse projeto e as linhas que não são de nenhuma tarefa.
 - Os cartões sobre outros projetos esperam até o foco mudar.
   Nada é fechado, e todos os projetos continuam mandando avisos.
+- As linhas acima da caixa de mensagem e a [conversa inteira](/pt-br/the-first-mate/#the-whole-conversation) mostram só as mensagens e os cartões desse projeto e os que não são de nenhum projeto.
 - Uma linha curta ao lado da pílula diz quantas tarefas aguardam você em outros projetos, como “2 aguardando em outros projetos”.
 - Seu imediato fica sabendo do foco a cada mensagem que você envia.
   A não ser que você cite outro projeto, ele põe o trabalho novo nesse projeto, e suas respostas e ações sobre muitas tarefas cobrem só esse projeto e dizem o que deixaram de fora.
@@ -169,6 +174,8 @@ Enquanto um projeto está em foco:
 Para ver onde o trabalho de um projeto está rodando sem focar nele, aponte para um tripulante no centro da janela, ou toque nele no seu celular.
 Enquanto o resumo dele está aberto, cada tripulante de outro projeto fica com um quarto da luz, em cada computador, e ninguém se move.
 Feche o resumo e a luz volta.
+
+Toda chave de tarefa no cabeçalho de um cartão, no seu texto, no seu título e na sua conversa, na página de uma tarefa, no painel Atividade e nos Ajustes tem uma parte do projeto, como `WEB` em `WEB-12`: aponte para ela para ver as contagens e os repositórios desse projeto.
 
 Pressione o **×** ao lado da pílula (**Mostrar todos os projetos**), ou escolha **Todos os projetos** na fileira, para ver tudo de novo.
 O Infinitary lembra do seu foco quando você o reinicia.
@@ -181,6 +188,16 @@ Como no seu computador, os cartões sobre outros projetos esperam fora do **Iní
 ## Como as mudanças chegam ao seu projeto {#how-changes-reach-your-project}
 
 Abra um projeto em **Ajustes → Projetos** para escolher como o trabalho terminado dele é mesclado.
+
+**Branch de trabalho** nomeia o branch de onde o trabalho novo começa, com o qual ele é atualizado e para o qual ele é oferecido.
+A pasta do projeto é atualizada nesse branch depois de uma mesclagem.
+Um computador pareado é pedido a atualizar antes que o trabalho novo desse projeto comece lá.
+Deixe vazio para usar o branch padrão do projeto.
+Um nome que não é um branch onde o projeto vive é recusado, e o trabalho não começa de outro branch.
+Uma pull request que você aponta para outro branch continua apontada para lá.
+Quando você nomeia um branch para um único trabalho, essa tarefa começa dele e a alteração dela vai para ele.
+Essa alteração abre a própria pull request e é mesclada sozinha quando você a aprova, mesmo quando o projeto mescla em lotes.
+Os detalhes da tarefa e o cartão de mesclagem dela nomeiam esse branch.
 **Para onde vão as alterações** oferece:
 
 - **solicitações de pull**: cada mudança é oferecida como uma solicitação de pull no GitHub, no GitLab ou no Bitbucket.
@@ -198,9 +215,13 @@ Em um projeto com solicitações de pull em lote, o painel **Lotes** deixa você
 **Pausar** segura os novos lotes, mesmo depois dessa espera e de um reinício, até você apertar **Retomar**.
 **Parar** fecha o lote em verificação depois de perguntar: as mudanças dele voltam para o começo da fila, mantêm a aprovação e esperam pausadas até você começá-las.
 As verificações dele ainda em andamento onde o projeto fica são canceladas, exceto no Bitbucket Data Center, cujas verificações outro serviço executa.
-**Tentar de novo** aparece em destaque em um lote retido quando uma configuração bloqueia a mesclagem ou nenhum reparo está trabalhando nele, combinando o lote novamente e rodando todas as verificações outra vez.
+**Tentar de novo** aparece em destaque em um lote retido quando uma configuração bloqueia a mesclagem, nenhum reparo está trabalhando nele ou nada está movendo ele (o reparo parou, nenhuma verificação está rodando e nenhuma correção está a caminho), combinando o lote novamente e rodando todas as verificações outra vez.
+Quando nada está movendo um lote retido, seu imediato fica sabendo uma vez e o faz andar: cutuca o reparo, tenta o lote de novo ou diz a você o que o impede.
+Um lote espera as verificações que a própria solicitação de pull dele executa, mesmo quando o branch de cada mudança não executou nenhuma.
+Quando um lote espera duas horas sem nenhuma verificação começar, seu imediato fica sabendo uma vez e oferece uma saída, como desligar **Exigir verificações nas solicitações de pull** em um projeto cujas solicitações de pull não executam verificações.
 Enquanto um reparo está trabalhando ou uma correção aguarda sua aprovação, o painel **Lotes** mostra apenas o estado (com **Revisar a correção** ou **Abrir cartão** quando um cartão espera por você), e as ações manuais ficam em **Configurações → Projetos** em **Intervir você mesmo**.
-Enquanto as mudanças esperam o próximo lote, o painel **Lotes** também mostra quantas se encaixam e quais já estão sendo reconstruídas por conflito, inclusive quando verificadas contra o instantâneo de um lote retido sem misturar o trabalho em espera no reparo dele.
+O painel diz o que está acontecendo, como **em reparo há 14 min** ou **precisa de você há 14 min**, quem tem o próximo passo e a última linha do relatório do reparo, e mostra sua barra de verificações só enquanto verificações estão rodando.
+Seu cartão de detalhes, pelo botão do cabeçalho do painel ou pela linha de um lote, que o abre nesse lote, lista cada verificação que falhou, a correção e as mudanças do lote, e como cada mudança em espera se encaixa no próximo lote, inclusive quando verificada contra o instantâneo de um lote retido sem misturar o trabalho em espera no reparo dele.
 
 **Perguntar antes de mesclar** decide quem mescla.
 Ele vem ligado em um projeto novo, então o trabalho terminado espera a sua palavra.
@@ -227,23 +248,26 @@ Mude a linha e pressione **Salvar**, ou desligue a chave para deixá-la de fora.
 
 ## Ajustes a partir dos arquivos de um projeto {#settings-from-a-projects-files}
 
-Um repositório pode definir seu próprio **Escopo**, **Cuidado** e **Exigir verificações nas solicitações de pull** em `.infinitary/settings.json` no seu branch padrão.
+Um repositório pode definir seu próprio **Escopo**, **Cuidado**, **Exigir verificações nas solicitações de pull** e **Branch de trabalho** em `.infinitary/settings.json` no seu branch padrão.
 
 ```json
 {
   "$schema": "https://docs.getinfinitary.com/schemas/project-settings.schema.json",
   "scope": "The website and its blog.",
   "rigor": "reviewed",
-  "requireChecks": true
+  "requireChecks": true,
+  "workingBranch": "staging"
 }
 ```
 
 `rigor` é `quick`, `standard` ou `reviewed`, para **Rápido**, **Padrão** ou **Cuidadoso**.
+`workingBranch` nomeia o branch em que o trabalho novo entra, como **Branch de trabalho** faz, enquanto o próprio arquivo continua sendo lido do branch padrão.
 
 - Um ajuste que o arquivo nomeia aparece na página do projeto em **Ajustes → Projetos** com o arquivo e a versão de onde veio, e só muda no arquivo.
 - Um ajuste que o arquivo deixa de fora continua sendo seu para mudar em Ajustes, e remover um ajuste do arquivo traz de volta o valor que Ajustes guardou.
 - Num projeto de vários repositórios, cada arquivo define só o próprio repositório.
-- Uma alteração que você mesmo mesclou vale na hora.
+- Uma alteração que você mesmo mesclou vale assim que está no branch padrão.
+  Se ela chega lá a partir do branch de trabalho em um único commit combinado, espera por **Aplicar**.
   Qualquer outra alteração espera na página do repositório com **Antes**, **Depois** e **Aplicar**.
 - Etiquetas, **Para onde vão as alterações**, **Perguntar antes de mesclar**, **Cartões de decisão** e o limite de custo ficam em Ajustes.
 

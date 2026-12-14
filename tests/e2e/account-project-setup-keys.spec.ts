@@ -46,12 +46,32 @@ test("INF-8793: the next account asks once, with All projects selected and a key
     await pressKey(intelligence, "Enter");
     const list = page.locator("[data-subscriptions-list]");
     const chip = list.locator(`[data-connect-provider="${CLAUDE_PROVIDER_ID}"]`);
-    const question = list.getByRole("group", { name: m.settingsSubscriptionsUseThisAccountOn() });
+    const asked = list.locator("[data-use-on]");
     await pressKey(chip, "Enter");
     await expect(list.locator("[data-account-row]")).toHaveCount(1);
-    await expect(question).toHaveCount(0);
+    await expect(asked).toHaveCount(0);
 
     await pressKey(chip, "Enter");
+    await expect(list.locator("[data-account-row]")).toHaveCount(2);
+    const added = list.locator("[data-account-row]").nth(1);
+    // INF-10309: the question names the new account and sits in its row's
+    // block, its legend starting where the row's name does.
+    const label = await added
+      .locator("[data-account-name]")
+      .evaluate((name) => name.lastChild?.textContent ?? "");
+    const id = await added.getAttribute("data-account-row");
+    const question = list.locator(`[data-account-block="${id}"]`).getByRole("group", {
+      name: m.settingsSubscriptionsUseOnLegend({ account: label }),
+      exact: true,
+    });
+    await expect(question).toBeVisible();
+    const legendLeft = await question
+      .locator("legend")
+      .evaluate((node) => node.getBoundingClientRect().left);
+    const nameLeft = await added
+      .locator("[data-account-name]")
+      .evaluate((node) => node.getBoundingClientRect().left);
+    expect(Math.abs(legendLeft - nameLeft)).toBeLessThan(1);
     const all = question.getByRole("radio", { name: m.settingsSubscriptionsUseOnAll() });
     const selected = question.getByRole("radio", { name: m.settingsSubscriptionsUseOnSelected() });
     await expect(all).toBeChecked();
@@ -77,8 +97,7 @@ test("INF-8793: the next account asks once, with All projects selected and a key
     });
     await expect(save).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(question).toHaveCount(0);
-    const added = list.locator("[data-account-row]").nth(1);
+    await expect(asked).toHaveCount(0);
     const name = added.getByRole("textbox");
     await expect(name).toBeFocused();
     await name.fill("Studio Claude");
@@ -88,7 +107,7 @@ test("INF-8793: the next account asks once, with All projects selected and a key
     await pressKey(page.getByRole("tab", { name: "Projects", exact: true }), "Enter");
     await pressKey(intelligence, "Enter");
     await expect(list.locator("[data-account-row]")).toHaveCount(2);
-    await expect(question).toHaveCount(0);
+    await expect(asked).toHaveCount(0);
   } finally {
     await launched.close();
   }

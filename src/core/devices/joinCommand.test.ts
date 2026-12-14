@@ -37,6 +37,7 @@ import {
   commandUsed,
   lingerStays,
   macAsk,
+  otherSystem,
   otherVersion,
   sandboxOff,
 } from "../helper/words";
@@ -212,12 +213,14 @@ type LinuxStandIns = {
   dpkg?: boolean;
   /** Where apt installs the Ubuntu package's program, the version that program answers, and how its join exits. */
   installs?: { program: string; version: string; exit?: number };
+  /** What `uname -m` answers (default x86_64). */
+  arch?: string;
   /** Where the stand-ins write down what they were asked. */
   record: string;
 };
 
 /**
- * A folder that stands in a Linux computer on x64, first on the search path:
+ * A folder that stands in a Linux computer, first on the search path:
  * its `uname`; the `unshare` the AppImage's launcher probes; Xvfb,
  * `fusermount`, and `ldconfig`'s list of libraries but those it lacks;
  * and, where said, apt, sudo, loginctl and dpkg-query, each writing down what
@@ -229,7 +232,10 @@ function linuxTools(has: LinuxStandIns): string {
     writeFileSync(join(bin, name), ["#!/bin/sh", ...lines, ""].join("\n"), { mode: 0o755 });
   const lacks = new Set(has.lacks ?? []);
   const record = (name: string) => shellWord(join(has.record, name));
-  tool("uname", ['if [ "$1" = -m ]; then echo x86_64; else echo Linux; fi']);
+  const arch = has.arch ?? "x86_64";
+  const ldArch = arch === "aarch64" || arch === "arm64" ? "AArch64" : "x86-64";
+  const libDir = arch === "aarch64" || arch === "arm64" ? "aarch64-linux-gnu" : "x86_64-linux-gnu";
+  tool("uname", [`if [ "$1" = -m ]; then echo ${shellWord(arch)}; else echo Linux; fi`]);
   tool("unshare", [`exit ${has.namespaces === false ? 1 : 0}`]);
   tool("Xvfb", ["exit 0"]);
   tool("fusermount", ["exit 0"]);
@@ -237,7 +243,7 @@ function linuxTools(has: LinuxStandIns): string {
     .flat()
     .filter((library) => !lacks.has(library));
   tool("ldconfig", [
-    `printf '\\t%s (libc6,x86-64) => /lib/x86_64-linux-gnu/%s\\n' ${["libc.so.6", ...libraries]
+    `printf '\\t%s (libc6,${ldArch}) => /lib/${libDir}/%s\\n' ${["libc.so.6", ...libraries]
       .map((library) => `${library} ${library}`)
       .join(" ")}`,
   ]);
@@ -457,11 +463,24 @@ describe("the command that adds another Mac", () => {
         sha256: "f".repeat(64),
         expiresAt: invite.expiresAt,
       },
-      update:
-        linuxUpdateCommand(
-          { chip: "x64", package: "deb" },
-          { url: published({ system: "linux", chip: "x64", kind: "deb" }), sha256: "e".repeat(64) },
-        ) ?? "",
+      update: {
+        x64:
+          linuxUpdateCommand(
+            { chip: "x64", package: "deb" },
+            {
+              url: published({ system: "linux", chip: "x64", kind: "deb" }),
+              sha256: "e".repeat(64),
+            },
+          ) ?? "",
+        arm64:
+          linuxUpdateCommand(
+            { chip: "arm64", package: "deb" },
+            {
+              url: published({ system: "linux", chip: "arm64", kind: "deb" }),
+              sha256: "d".repeat(64),
+            },
+          ) ?? "",
+      },
     });
     expect(text).not.toContain("\n");
     expect(
@@ -618,7 +637,7 @@ describe.runIf(process.platform === "darwin")(
           expiresAt,
         },
         // The line that updates a Linux computer's package, as long as its release names it.
-        update: UPDATE_LINE,
+        update: { x64: UPDATE_LINE },
       });
       let stoodIn = text;
       for (const [from, to] of Object.entries(release.programs))
@@ -975,7 +994,7 @@ describe("the command run on a Linux computer", () => {
       );
       const update = UPDATE_LINE;
       const { out, code } = await run(
-        joinCommand({ ...MAC, link: invite.link, linux: files.linux, update }),
+        joinCommand({ ...MAC, link: invite.link, linux: files.linux, update: { x64: update } }),
         "",
         linuxTools({ dpkg, record: files.record }),
       );
@@ -993,7 +1012,12 @@ describe("the command run on a Linux computer", () => {
     async function ubuntu(
       sudo: "free" | "password" | "no",
       linger?: "none",
-      also: { swaps?: boolean; aptFails?: "part" | "needs"; joinExits?: number } = {},
+      also: {
+        swaps?: boolean;
+        aptFails?: "part" | "needs";
+        joinExits?: number;
+        arch?: string;
+      } = {},
     ) {
       const deb = join(scratchDir("infinitary-command-deb-"), "infinitary.deb");
       writeFileSync(deb, "the home's Ubuntu package\n");
@@ -1011,6 +1035,7 @@ describe("the command run on a Linux computer", () => {
       const files = linuxFiles();
       writeFileSync(files.linux.osRelease, 'ID=ubuntu\nVERSION_ID="24.04"\n');
       const tools = linuxTools({
+        ...(also.arch ? { arch: also.arch } : {}),
         apt: { t64: true, ...(also.aptFails ? { fails: also.aptFails } : {}) },
         sudo,
         ...(also.swaps ? { swaps: true } : {}),
@@ -1050,6 +1075,102 @@ describe("the command run on a Linux computer", () => {
       // Its own program joined, asking nothing again.
       expect(recorded(files.record, "joined")).toEqual(["work", "join", "--agreed", invite.link]);
       expect(at.fetched()).toBe(1);
+    });
+
+    // INF-9050 part 3 (arm64-devices): joinCommand accepts aarch64 and arm64 and requests arm64.
+    it.each(["aarch64", "arm64"] as const)(
+      "asks for the arm64 Ubuntu package on Linux %s",
+      async (arch) => {
+        const { at, asked, files, tools, command } = await ubuntu("free", undefined, { arch });
+        const { code } = await run(command, "yes\n", tools);
+        expect(code).toBe(0);
+        expect(asked).toEqual(["linux arm64 deb"]);
+        expect(readFileSync(join(files.record, "installed.deb"), "utf8")).toBe(
+          "the home's Ubuntu package\n",
+        );
+        expect(at.fetched()).toBe(1);
+      },
+    );
+
+    it("prints the chip-matched Ubuntu update line on version mismatch and refuses unsupported chips", async () => {
+      const at = await home({
+        bundle: standInBundle(join(scratchDir("infinitary-command-x-"), "x")),
+      });
+      const invite = await at.invite();
+      const files = linuxFiles();
+      writeFileSync(
+        files.linux.packageBin,
+        packageProgram("0.12.0", join(files.record, "joined")),
+        { mode: 0o755 },
+      );
+      const updateX64 =
+        linuxUpdateCommand(
+          { chip: "x64", package: "deb" },
+          {
+            url: `https://github.com/infinitary-labs/homebrew-tap/releases/download/v${VERSION}/infinitary-${VERSION}-linux-amd64.deb`,
+            sha256: "e".repeat(64),
+          },
+        ) ?? "";
+      const updateArm64 =
+        linuxUpdateCommand(
+          { chip: "arm64", package: "deb" },
+          {
+            url: `https://github.com/infinitary-labs/homebrew-tap/releases/download/v${VERSION}/infinitary-${VERSION}-linux-arm64.deb`,
+            sha256: "f".repeat(64),
+          },
+        ) ?? "";
+      const command = joinCommand({
+        ...MAC,
+        link: invite.link,
+        linux: files.linux,
+        update: { x64: updateX64, arm64: updateArm64 },
+      });
+
+      const arm = await run(
+        command,
+        "",
+        linuxTools({ arch: "aarch64", dpkg: true, record: files.record }),
+      );
+      expect(arm.code).toBe(1);
+      expect(arm.out).toBe([...otherVersion("MacBook Pro", VERSION, updateArm64), ""].join("\n"));
+
+      const x64 = await run(
+        command,
+        "",
+        linuxTools({ arch: "x86_64", dpkg: true, record: files.record }),
+      );
+      expect(x64.code).toBe(1);
+      expect(x64.out).toBe([...otherVersion("MacBook Pro", VERSION, updateX64), ""].join("\n"));
+
+      const unsupported = await run(
+        command,
+        "",
+        linuxTools({ arch: "riscv64", record: files.record }),
+      );
+      expect(unsupported.code).toBe(1);
+      expect(unsupported.out).toBe([...otherSystem(), ""].join("\n"));
+    });
+
+    it("checks AArch64 libraries with ldconfig on arm64 Linux", async () => {
+      const at = await home({
+        bundle: standInBundle(join(scratchDir("infinitary-command-x-"), "x")),
+      });
+      const invite = await at.invite();
+      const files = linuxFiles();
+      writeFileSync(files.linux.osRelease, 'ID=debian\nVERSION_ID="12"\n');
+      const command = joinCommand({ ...MAC, link: invite.link, linux: files.linux });
+      const missing = await run(
+        command,
+        "",
+        linuxTools({
+          arch: "aarch64",
+          lacks: ["libgbm.so.1"],
+          apt: { t64: true },
+          record: files.record,
+        }),
+      );
+      expect(missing.code).toBe(1);
+      expect(missing.out).toContain("libgbm1");
     });
 
     // INF-1194's live run: on Ubuntu 24.04 with no systemd running, apt had installed the

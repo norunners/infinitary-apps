@@ -220,23 +220,26 @@ export const APPIMAGE_LIBRARIES: Readonly<Record<string, readonly string[]>> = {
   udev: ["libudev.so.1"],
 };
 
-/** How `ldconfig -p` starts each line of an x64 library: a tab, its name, then its kind. */
+/** How `ldconfig -p` starts each line of a library: a tab, its name, then its kind. */
 const TAB = "\t";
 
 /**
  * Prints `infinitary:needs=<need>` once for each need in `APPIMAGE_LIBRARIES`
- * with a library the dynamic linker's own list lacks. A list that cannot be
- * read, or holds no x64 C library, as on NixOS, says nothing.
+ * with a library the dynamic linker's own list lacks for this computer's chip
+ * (`x86-64` on x64, `AArch64` on arm64). A list that cannot be read, or holds
+ * no matching C library, as on NixOS, says nothing.
  */
 const LIBRARY_NEEDS = [
+  // i18n-exempt: a shell command run there, never shown
+  'case "$(uname -m 2>/dev/null)" in aarch64|arm64) E=AArch64 ;; *) E=x86-64 ;; esac',
   'L="$(PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null)"',
   'P=""',
   'case "$L" in',
-  `  *"${TAB}libc.so.6 (libc6,x86-64"*)`,
+  `  *"${TAB}libc.so.6 (libc6,$E"*)`,
   `    for n in ${Object.entries(APPIMAGE_LIBRARIES)
     .flatMap(([need, libraries]) => libraries.map((library) => `${need}=${library}`))
     .join(" ")}; do`,
-  `      case "$L" in *"${TAB}\${n#*=} (libc6,x86-64"*) continue ;; esac`,
+  `      case "$L" in *"${TAB}\${n#*=} (libc6,$E"*) continue ;; esac`,
   `      case " $P " in *" \${n%%=*} "*) ;; *) P="$P \${n%%=*}"; printf 'infinitary:needs=%s\\n' "\${n%%=*}" ;; esac`,
   "    done",
   "    ;;",
@@ -341,8 +344,7 @@ export const MACOS: FarSystem = {
 export const LINUX: FarSystem = {
   system: "linux",
   uname: "Linux",
-  // Adding and joining Linux computers reaches x64 alone until ARM64 joining is added (docs/devices.md).
-  chips: { x86_64: "x64", amd64: "x64" },
+  chips: { x86_64: "x64", amd64: "x64", aarch64: "arm64", arm64: "arm64" },
   published: "appimage",
   // Where Electron keeps a Linux user's data: XDG_CONFIG_HOME, else ~/.config.
   appData: 'A="${XDG_CONFIG_HOME:-$HOME/.config}"',

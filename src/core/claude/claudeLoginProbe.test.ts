@@ -98,6 +98,8 @@ function runTtyLess(
     // The probe still isolates from the machine login so it cannot spend
     // the captain's credential. Production Claude runs leave this unset.
     env.CLAUDE_CONFIG_DIR = configDir;
+    // The client's own scratch, which it never removes, goes with the test.
+    env.CLAUDE_CODE_TMPDIR = scratchDir("infinitary-claude-probe-tmp-");
     if (options.pathPrefix) {
       // Every route to a real browser is closed: the stubs shadow the system
       // openers on PATH, and BROWSER names a stub outright.

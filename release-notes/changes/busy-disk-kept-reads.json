@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "busy-disk-kept-reads",
+      "kind": "fix",
+      "area": "other",
+      "title": "A busy disk no longer freezes the app for seconds",
+      "body": "While another program read many files at once, such as a backup scanning your data folder, the app could stop answering clicks for several seconds and the processor and memory reading went blank. The app now remembers your kept jobs, your runbooks and where GitHub CLI is installed instead of checking the disk for them each time.",
+      "noPicture": "The fix changes when the app reads the disk, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

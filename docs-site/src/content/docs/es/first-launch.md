@@ -11,7 +11,7 @@ source:
   "#with-commands":
     "786a954212f936e8"
   "#if-your-first-mate-already-lives-on-another-computer":
-    "a92cf625979f9165"
+    "999b1884e79f89f8"
   "#the-diagnostics-notice":
     "1391c90b9f61dd6d"
   "#what-greets-you-after-sign-in":
@@ -137,7 +137,7 @@ Consulta [Una computadora sin pantalla](/es/a-computer-with-no-screen/) para un 
 Elige **Una que ya funciona**.
 Un grupo dice «Tu primer oficial está en otra computadora» y ofrece estas formas de entrar:
 
-- **Configurar desde la computadora de tu primer oficial**, en una Mac o una computadora Linux x64, aparece primero.
+- **Configurar desde la computadora de tu primer oficial**, en una Mac o una computadora Linux x64 o ARM64, aparece primero.
   Muestra la dirección de esta computadora para escribirla en la computadora donde vive tu primer oficial.
   Cuando esa computadora agrega esta, esta ventana abre a tu primer oficial por sí sola, siempre que todavía no se haya configurado nada en ella, como un inicio de sesión o un proyecto.
 - **Pegar su enlace**: pega un enlace creado en la computadora donde vive tu primer oficial, en Configuración → Dispositivos o pidiéndoselo a tu primer oficial, y luego presiona **Continuar**.
@@ -149,7 +149,7 @@ Infinitary pregunta una vez si quieres controlar a tu primer oficial desde ahí;
 Una ventana en la que ya configuraste algo conserva su propio primer oficial: en ese caso, usa **Pegar su enlace** o **Unirse por su dirección** para controlar ese primer oficial desde aquí.
 Si Infinitary estaba cerrado cuando esa computadora agregó esta, abre a tu primer oficial la próxima vez que se inicie, sin importar lo que se haya configurado en él.
 Una ventana junto a un Infinitary que iniciaste tú mismo desde Terminal conserva el primer oficial de ese Infinitary y no ofrece ninguna de las dos formas; detén primero ese Infinitary para usarlas.
-Una PC con Windows y una computadora Linux Arm muestran solo **Pegar su enlace** y **Unirse por su dirección**.
+Una PC con Windows muestra solo **Pegar su enlace** y **Unirse por su dirección**.
 Consulta [Tus otras computadoras](/es/your-other-computers/).
 
 ## El aviso de Diagnósticos {#the-diagnostics-notice}

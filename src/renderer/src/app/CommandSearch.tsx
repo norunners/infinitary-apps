@@ -24,6 +24,7 @@ import {
 } from "./cardSearchRows";
 import { cardStageUnreadSnapshot, subscribeCardStage } from "./cardStage";
 import { type CommandRow, commandRows, selectedSearchIndex, stepSelection } from "./commandRows";
+import { type FirstMateSearchRow, firstMateSearchRows } from "./firstMateSearchRows";
 import { useProjectFocus } from "./projectFocus";
 import { closeCommandSearch, runWindowCommand, windowCommandRefusal } from "./shellCommands";
 import { useShellStore } from "./store";
@@ -59,8 +60,12 @@ export function CommandSearch() {
 
 const NO_TRIGGER = { current: null };
 
-function rowIdentity(row: CommandRow | CardSearchRow): string {
-  return "cardId" in row ? `card:${row.cardId}` : `command:${row.id}`;
+type SearchRow = CommandRow | FirstMateSearchRow | CardSearchRow;
+
+function rowIdentity(row: SearchRow): string {
+  if ("cardId" in row) return `card:${row.cardId}`;
+  if ("firstMateId" in row) return `first-mate:${row.firstMateId}`;
+  return `command:${row.id}`;
 }
 
 function SearchPanel({
@@ -116,7 +121,9 @@ function SearchPanel({
         return task ? { project: projectNames.get(task.projectId), key: task.key } : {};
       })
     : [];
-  const rows = [...commands, ...cards];
+  // Each kept first mate by its computer's name, after the window's commands.
+  const firstMates = cardsOnly ? [] : firstMateSearchRows(shell.firstMates, query);
+  const rows: SearchRow[] = [...commands, ...firstMates, ...cards];
   const label = cardsOnly ? m.shellCardSearchLabel() : m.shellCommandSearchLabel();
   const first = rows[0] ? rowIdentity(rows[0]) : null;
   const at = selectedSearchIndex(rows.map(rowIdentity), selected);
@@ -155,7 +162,11 @@ function SearchPanel({
   const choose = (index: number) => {
     const row = rows[index];
     if (!row) return;
-    if ("cardId" in row) {
+    if ("firstMateId" in row) {
+      if (row.refusal !== null) return;
+      closeCommandSearch();
+      void window.infinitary.devices.showFirstMate(row.firstMateId).catch(() => undefined);
+    } else if ("cardId" in row) {
       const now = useShellStore.getState();
       const card = now.cards.find((candidate) => candidate.id === row.cardId);
       if (!card || !searchableCard(card) || cardSearchRefusal(card, now.thisMac) !== null) return;
@@ -275,16 +286,21 @@ function SearchPanel({
       >
         {rows.map((row, index) => {
           const card = "cardId" in row ? row : undefined;
+          const firstMate = "firstMateId" in row ? row : undefined;
           const command = "id" in row ? row : undefined;
           const previous = rows[index - 1];
           const previousPanel = previous && "panel" in previous ? previous.panel : undefined;
           const heading = card
-            ? index === commands.length
+            ? index === commands.length + firstMates.length
               ? m.shellCardSearchGroup()
               : undefined
-            : command?.panel !== previousPanel
-              ? command?.panel
-              : undefined;
+            : firstMate
+              ? index === commands.length
+                ? m.commandFirstMatesGroup()
+                : undefined
+              : command?.panel !== previousPanel
+                ? command?.panel
+                : undefined;
           return (
             <Fragment key={rowIdentity(row)}>
               {heading !== undefined && (
@@ -317,6 +333,7 @@ function SearchPanel({
                 }
                 data-command={command?.id}
                 data-command-card={card?.cardId}
+                data-command-first-mate={firstMate?.firstMateId}
                 onPointerMove={() => {
                   if (index !== at) setSelected(rowIdentity(row));
                 }}
@@ -349,7 +366,7 @@ function SearchPanel({
                   >
                     {row.label}
                   </span>
-                  {card && (
+                  {(card ?? firstMate) && (
                     <span
                       style={{
                         fontSize: "var(--text-sm)",
@@ -357,7 +374,7 @@ function SearchPanel({
                         overflowWrap: "anywhere",
                       }}
                     >
-                      {card.context}
+                      {(card ?? firstMate)?.context}
                     </span>
                   )}
                   {row.refusal !== null && (

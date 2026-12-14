@@ -9,7 +9,7 @@ source:
   "#a-mac-copy-from-homebrew":
     "c6ad36d0920072a7"
   "#linux":
-    "584a86dc05deeb51"
+    "5bc654e57e7df6da"
   "#windows":
     "87eab9a58ad7fddf"
   "#stable-or-alpha":
@@ -78,7 +78,7 @@ Homebrew 替換 Infinitary 時會先結束它，所以完成後請再打開 Infi
 
 ## Linux {#linux}
 
-- **Ubuntu、Debian 和 Fedora**，用 .deb 或 .rpm 套件安裝的：按 **安裝**。
+- **Ubuntu、Debian、Fedora 和 openSUSE**，用 .deb 或 .rpm 套件安裝的：按 **安裝**。
   Infinitary 會下載新版本、檢查它、保存船員的工作並要求你輸入密碼，然後重新啟動。
 - **AppImage**：按 **安裝**。
   Infinitary 會用新版本取代 AppImage 檔案並重新啟動，不需要密碼。

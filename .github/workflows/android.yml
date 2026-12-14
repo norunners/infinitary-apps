@@ -1,0 +1,178 @@
+name: android
+
+# The Android app's check (docs/testing.md, "The Android check on request"; docs/android-build.md), part android-ci
+# of the approved Android plan (INF-10335). Every job runs on GitHub's free hosted Ubuntu, which costs this public
+# project nothing a minute, and none takes a phone Mac (tests/phone-pool-isolation.test.ts).
+#
+# Like phone.yml, it runs on request and from releases, never on a pull request (INF-2139, the captain: "let's pull
+# journeys and phone checks off PRs now"). A request runs the Gradle build, the JVM tests of android/kit and
+# android/app (Robolectric) and the screen pictures in one job, and the emulator journeys its chooser deals into jobs
+# of about 20 recorded minutes (scripts/affected-android.ts). A call, the swept batch's or a release's, names its
+# version and whether journeys run; the batch's runs none (batch-checks.yml).
+#
+# Gradle's cache is saved only by a run on main, a request there or a release's call, so a branch or a batch reads
+# main's cache and never fills it with its own. Without it every job downloads its libraries from Maven Central,
+# which can answer a burst with 429 Too Many Requests.
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.affected && inputs.parts == '' && 'android · affected request' || 'android' }}
+on:
+  workflow_dispatch:
+    inputs:
+      affected:
+        description: Run only the journey parts this branch's change reaches since it left base (an unreadable change runs every part)
+        type: boolean
+        default: false
+      parts:
+        description: Journey parts to run, separated by spaces; empty runs every part, or the reached ones with affected
+        type: string
+        default: ''
+      journeys:
+        description: Run the emulator journeys; off runs only the build, JVM tests and pictures
+        type: boolean
+        default: true
+      base:
+        description: Comparison ref for an affected request
+        type: string
+        default: origin/main
+  workflow_call:
+    inputs:
+      trigger:
+        description: What started the caller's run, which every job name here leads with (scripts/ci-job-names.mjs)
+        type: string
+        default: ''
+      ref:
+        description: The commit to check, a full commit id
+        required: true
+        type: string
+      journeys:
+        description: Run every emulator journey part beside the JVM tests and pictures
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A request on a branch cancels the same branch's older request of the same selection; a call runs in its own group.
+concurrency:
+  group: ${{ github.workflow == 'android' && format('android-{0}-{1}-{2}-{3}', github.ref, inputs.affected, inputs.parts, inputs.journeys) || format('android-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.workflow == 'android' && github.ref != 'refs/heads/main' }}
+
+jobs:
+  checks:
+    name: ${{ format('{0} · Android build, JVM tests and pictures (Linux)', inputs.trigger || 'Manual request') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      # The hosted image carries the Android SDK and its licenses; the build adds the platform it compiles against.
+      - name: Build, JVM tests and pictures
+        working-directory: android
+        run: ./gradlew --stacktrace :kit:build :app:assembleDebug :app:testDebugUnitTest
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-pictures
+          path: android/app/build/outputs/roborazzi/
+          retention-days: 3
+          if-no-files-found: warn
+      - name: Keep the failed tests' reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-test-reports
+          path: |
+            android/kit/build/reports/tests/
+            android/app/build/reports/tests/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  request:
+    if: ${{ inputs.journeys }}
+    name: ${{ format('{0} · Choose the Android journeys (Linux)', inputs.trigger || 'Manual request') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      jobs: ${{ steps.choose.outputs.jobs }}
+      count: ${{ steps.choose.outputs.count }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - id: choose
+        env:
+          BASE: ${{ inputs.base || 'origin/main' }}
+          AFFECTED: ${{ github.event_name == 'workflow_dispatch' && inputs.affected }}
+          PARTS: ${{ github.event_name == 'workflow_dispatch' && inputs.parts || '' }}
+        run: |
+          if [ "$AFFECTED" = "true" ]; then
+            node scripts/affected-android.ts --base "$BASE" --affected --parts "$PARTS"
+          else
+            node scripts/affected-android.ts --base "$BASE" --parts "$PARTS"
+          fi
+
+  journeys:
+    needs: request
+    if: ${{ needs.request.outputs.count != '' && needs.request.outputs.count != '0' }}
+    name: ${{ format('{0} · Android journeys (emulator; job {1}/{2})', inputs.trigger || 'Manual request', matrix.number, needs.request.outputs.count) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # The fallback is read only where the chooser's outputs are absent, as before it ran; the job's condition
+      # keeps it from running then.
+      matrix:
+        include: ${{ fromJSON(needs.request.outputs.jobs || '[{"number":0,"parts":"","classes":""}]') }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      # The emulator runs at hardware speed only through the kernel's KVM, which the hosted image leaves to root.
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the dealt parts on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          CLASSES: ${{ matrix.classes }}
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          working-directory: android
+          script: ./gradlew --stacktrace :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$CLASSES"
+      - name: Keep the failed journeys' reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ format('android-journeys-job-{0}', matrix.number) }}
+          path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+          retention-days: 3
+          if-no-files-found: ignore

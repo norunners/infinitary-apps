@@ -15,6 +15,13 @@
  * has been released, stable releases always need a compatible live phone version"). A major that kept views leaves the TestFlight build
  * already there enough; a major that broke views makes the phone build go first.
  *
+ * The Android app goes first the same way (part android-release of the approved
+ * Android plan; docs/android.md, "Releases on Google Play"), read from
+ * android-release.yml's runs alone, so the release holds no Play credential: an
+ * alpha waits for such a build that run confirmed on Play's internal track once
+ * any build ever reached it, and a stable for the build of the newest move to
+ * production once any build was ever moved there.
+ *
  * release.yml's phone job runs it from the workflow's own commit, in a clone with
  * main and the release's source commit, and reads each contract from git. Plain Node type
  * stripping, no install.
@@ -28,7 +35,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { legacyJobName } from "./ci-job-names.mjs";
+import { legacyJobName, splitLevel } from "./ci-job-names.mjs";
 import { type PhoneReleaseArchive, readPhoneReleaseArchive } from "./phone-release-archive.ts";
 import { type AppleRead, appleReader, findPhoneApp } from "./phone-release.ts";
 
@@ -100,6 +107,51 @@ export async function testFlightBuilds(
     if (built) builds.push({ build: `${checked[1]}.${checked[2]}`, source: built.head_sha });
   }
   return builds;
+}
+
+/** android-release.yml's jobs that phoneOrder reads, by their purpose (docs/testing.md, "CI job names"). */
+export const PLAY_INTERNAL_JOB = "Confirm the build on Play's internal track";
+export const PLAY_MOVE_JOB = "Publish the listing and move the build";
+
+const passed = (jobs: readonly Job[], purpose: string) =>
+  jobs.some((job) => splitLevel(job.name)?.purpose === purpose && job.conclusion === "success");
+
+/**
+ * The Android builds android-release.yml confirmed on Play's internal track,
+ * newest first: an upload run whose internal job passed. A build's version code
+ * is its upload run's number (scripts/android-release.ts), and its commit that
+ * run's. As on TestFlight, a build once confirmed stays one.
+ */
+export async function playInternalBuilds(
+  runs: readonly Run[],
+  jobsOf: (run: Run) => Promise<readonly Job[]>,
+): Promise<PhoneBuild[]> {
+  const builds: PhoneBuild[] = [];
+  for (const run of runs) {
+    if (/ — move build \d+ to \w+$/.test(run.display_title)) continue;
+    if (passed(await jobsOf(run), PLAY_INTERNAL_JOB)) builds.push({ build: String(run.run_number), source: run.head_sha });
+  }
+  return builds;
+}
+
+/**
+ * The Android build of the newest move to production whose move job passed, or
+ * null while none ever did. Its commit is the commit of the upload run the
+ * build's version code names; a move whose upload run is not listed has none.
+ * Play reviews a build after the move, so this is the build Play offers people
+ * or is about to.
+ */
+export async function playProductionBuild(
+  runs: readonly Run[],
+  jobsOf: (run: Run) => Promise<readonly Job[]>,
+): Promise<{ build: string; source: string | null } | null> {
+  for (const run of runs) {
+    const moved = / — move build (\d+) to production$/.exec(run.display_title);
+    if (!moved || !passed(await jobsOf(run), PLAY_MOVE_JOB)) continue;
+    const upload = runs.find((candidate) => String(candidate.run_number) === moved[1] && !/ — move build /.test(candidate.display_title));
+    return { build: moved[1]!, source: upload?.head_sha ?? null };
+  }
+  return null;
 }
 
 /** A status check proves availability, but the original release run owns its source. */
@@ -249,10 +301,10 @@ export async function phoneRuns(
   }
 }
 
-function listPhoneRuns(repo: string, env: NodeJS.ProcessEnv) {
+function listPhoneRuns(repo: string, env: NodeJS.ProcessEnv, workflow = "ios-release.yml") {
   return phoneRuns((page) =>
     github<{ total_count: number; workflow_runs: Run[] }>(
-      `/repos/${repo}/actions/workflows/ios-release.yml/runs?branch=main&event=workflow_dispatch&per_page=100&page=${page}`,
+      `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&event=workflow_dispatch&per_page=100&page=${page}`,
       env,
     ),
   );
@@ -311,6 +363,13 @@ async function main() {
     process.exitCode = 1;
   };
 
+  await iphoneOrder(channel, desktop, repo, env, say, refuse);
+  await androidOrder(channel, desktop, repo, env, say, refuse);
+}
+
+type Say = (line: string) => void;
+
+async function iphoneOrder(channel: "alpha" | "stable", desktop: Contract, repo: string, env: NodeJS.ProcessEnv, say: Say, refuse: Say) {
   if (channel === "alpha") {
     const archive = readPhoneReleaseArchive(repo);
     const runs = await listPhoneRuns(repo, env);
@@ -348,6 +407,31 @@ async function main() {
     return say(`The phone build ${live} live in the App Store keeps changing things on contract ${desktop.major}.`);
   return refuse(
     `the phone build ${live} live in the App Store does not change things on contract ${desktop.major}. Release a phone build that does to the App Store before this stable.`,
+  );
+}
+
+async function androidOrder(channel: "alpha" | "stable", desktop: Contract, repo: string, env: NodeJS.ProcessEnv, say: Say, refuse: Say) {
+  const runs = await listPhoneRuns(repo, env, "android-release.yml");
+  const jobs = (run: Run) => jobsOf(run, repo, env);
+  if (channel === "alpha") {
+    const builds = await playInternalBuilds(runs, jobs);
+    if (builds.length === 0)
+      return say("No Android build reached Play's internal track yet, so this alpha waits for no Android build.");
+    const fits = builds.find((build) => phoneChanges(contractAt(build.source), desktop));
+    if (fits)
+      return say(`The Android build ${fits.build} on Play's internal track keeps changing things on contract ${desktop.major}.`);
+    return refuse(
+      `no Android build on Play's internal track changes things on contract ${desktop.major} (view floor ${desktop.floor ?? desktop.major}). Run android-release.yml from main and wait for its internal track job before this alpha.`,
+    );
+  }
+  const live = await playProductionBuild(runs, jobs);
+  if (!live) return say("No Android build was moved to production on Play yet, so this stable waits for no Android build.");
+  if (!live.source)
+    return refuse(`the Android build ${live.build} moved to production has no android-release.yml upload run to read its contract from.`);
+  if (phoneChanges(contractAt(live.source), desktop))
+    return say(`The Android build ${live.build} moved to production on Play keeps changing things on contract ${desktop.major}.`);
+  return refuse(
+    `the Android build ${live.build} moved to production on Play does not change things on contract ${desktop.major}. Move an Android build that does to production before this stable.`,
   );
 }
 

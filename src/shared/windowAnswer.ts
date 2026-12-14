@@ -1,5 +1,6 @@
 import { parseInvokeRequest } from "./ipc";
 import type { KeyReminderChange, KeyReminders } from "./keyReminders";
+import type { TailscaleStatus } from "./tailscale";
 import {
   WINDOW_ASK_WORDS,
   WINDOW_VALUE_OF,
@@ -24,6 +25,37 @@ export function answerKeyReminders(
   if (channel === "inf:keyboard:reminders:set")
     return reminders.change(parseInvokeRequest(channel, args)[0]);
   return reminders.current();
+}
+
+/** This window's own built-in Tailscale device, asked remotely from the home or another controlling app. */
+export type WindowLocalTailscale = {
+  status(): TailscaleStatus;
+  setEnabled(enabled: boolean): Promise<TailscaleStatus>;
+  logout(): Promise<TailscaleStatus>;
+};
+
+export function isLocalTailscaleWindowChannel(channel: WindowChannel): boolean {
+  return (
+    channel === "inf:devices:local-tailscale:get" ||
+    channel === "inf:devices:local-tailscale:set" ||
+    channel === "inf:devices:local-tailscale:logout"
+  );
+}
+
+/** Built-in Tailscale requests answered by this window's own Tailscale controller. */
+export async function answerLocalTailscale(
+  tailscale: WindowLocalTailscale | null | undefined,
+  channel: WindowChannel,
+  args: readonly unknown[],
+): Promise<TailscaleStatus> {
+  if (!tailscale)
+    throw new Error("Built-in Tailscale is not available on this computer right now.");
+  if (channel === "inf:devices:local-tailscale:set") {
+    const [{ enabled }] = parseInvokeRequest(channel, args);
+    return tailscale.setEnabled(enabled);
+  }
+  if (channel === "inf:devices:local-tailscale:logout") return tailscale.logout();
+  return tailscale.status();
 }
 
 /** Whether two values a window keeps read the same, as JSON reads them: in any key order, absent and undefined alike. */

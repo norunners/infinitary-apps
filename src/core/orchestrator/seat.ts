@@ -18,6 +18,7 @@ import {
   type SessionBinding,
   type SessionResume,
   type SessionSpec,
+  type ThinkingLevel,
 } from "../session/session";
 import type { BoundTool } from "../session/tools";
 import type { TurnTimeLimit } from "./turnWakes";
@@ -43,9 +44,11 @@ import type { TurnTimeLimit } from "./turnWakes";
 export const FIRSTMATE_CAPTAIN_THINKING_LEVEL = "medium" as const;
 export const FIRSTMATE_OPERATIONAL_THINKING_LEVEL = "low" as const;
 
-export type FirstmateThinkingLevel =
-  | typeof FIRSTMATE_CAPTAIN_THINKING_LEVEL
-  | typeof FIRSTMATE_OPERATIONAL_THINKING_LEVEL;
+/**
+ * A captain turn's level is the home's own (`captainThinking`, read from its
+ * settings file by `readFirstmateEffort`), medium unless it names another.
+ */
+export type FirstmateThinkingLevel = ThinkingLevel;
 
 /**
  * Hard wall-clock abort of ONE uninterrupted Firstmate inference. A request

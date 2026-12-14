@@ -1,7 +1,7 @@
 import { userInfo } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { commandStarter } from "./commandStarter";
+import { type CommandStarter, commandStarter, moveLoginToCommand } from "./commandStarter";
 import type { WorkContext } from "./workContext";
 
 // Node throws from userInfo() for an account with no user record; `noRecord` stands that account in.
@@ -84,5 +84,40 @@ describe("which window starts the command", () => {
     vi.stubEnv("HOME", userInfo().homedir);
     account.noRecord = true;
     expect(starterFor({ packaged: true, isolated: false })).toBeNull();
+  });
+});
+
+// docs/run.md, "The window starts it": a login item the window had moves to the command the first
+// time the window starts beside it; a window whose start failed runs its own first mate and keeps it.
+describe("Start at login when the window starts the command", () => {
+  const at = () => {
+    const state = { window: true, command: false };
+    const starter = {
+      atLogin: {
+        get: () => state.command,
+        set: (on: boolean) => {
+          state.command = on;
+        },
+      },
+    } as unknown as CommandStarter;
+    const presence = {
+      getStartAtLogin: () => state.window,
+      setStartAtLogin: (on: boolean) => {
+        state.window = on;
+      },
+    };
+    return { state, starter, presence };
+  };
+
+  it("moves the window's login item to the command once the command started", async () => {
+    const { state, starter, presence } = at();
+    await moveLoginToCommand(starter, presence, Promise.resolve(true));
+    expect(state).toEqual({ window: false, command: true });
+  });
+
+  it("leaves the window's login item where the command could not start", async () => {
+    const { state, starter, presence } = at();
+    await moveLoginToCommand(starter, presence, Promise.resolve(false));
+    expect(state).toEqual({ window: true, command: false });
   });
 });

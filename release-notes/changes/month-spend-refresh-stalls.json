@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "month-spend-refresh-stalls",
+      "kind": "fix",
+      "area": "other",
+      "title": "Fewer pauses when the app refreshes your subscription allowances",
+      "body": "Each time the app refreshes your allowances, it also works out what each pay-per-use account spent this month. It read every record of the month again each time, so with a lot of use the window could pause, for seconds when your computer was short of memory. It now adds only the records written since the last refresh.",
+      "noPicture": "The fix changes how long a background read takes, not how any view looks.",
+      "noDocsSite": "No docs site page describes how the month's spend is read.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

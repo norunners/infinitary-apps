@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { deviceNameSchema, dialAddressSchema, PAIRING_LINK_ALSO_MAX } from "./devices";
 import {
+  FILES_PER_ORDER,
   homeMoveGapSchema,
   homeMoveManifestSchema,
   LOCK_HALF_KEY_CHARS,
@@ -32,6 +33,13 @@ export const STANDBY_CHANGE = "standby-copy";
  * welcome's `standbys` and `takeOver`, and the `inf:home:goodbye` frame.
  */
 export const STANDBY_TAKE_OVER_CHANGE = "standby-take-over";
+
+/**
+ * A full copy's files crossing in packs (`inf:standby:pack`,
+ * `src/shared/contract-changes/standby-copy-packs.md`): asked only of a
+ * computer whose hello lists it; one from before takes `inf:standby:piece`.
+ */
+export const STANDBY_COPY_PACKS_CHANGE = "standby-copy-packs";
 
 /** Where a first mate on one computer would answer: its own addresses, at most as many as a link names. */
 export const standbyAddressesSchema = z.array(dialAddressSchema).max(PAIRING_LINK_ALSO_MAX + 1);
@@ -125,10 +133,11 @@ export const standbyFileSchema = z.object({
 export type StandbyFile = z.infer<typeof standbyFileSchema>;
 
 /** How many files one `inf:standby:lacks` or `inf:standby:full` order names at most. */
-export const STANDBY_FILES_PER_ORDER = 4096;
+export const STANDBY_FILES_PER_ORDER = FILES_PER_ORDER;
 
 export const STANDBY_HELLO_ORDER = "inf:standby:hello";
 export const STANDBY_PIECE_ORDER = "inf:standby:piece";
+export const STANDBY_PACK_ORDER = "inf:standby:pack";
 export const STANDBY_LACKS_ORDER = "inf:standby:lacks";
 export const STANDBY_FULL_ORDER = "inf:standby:full";
 export const STANDBY_APPLY_ORDER = "inf:standby:apply";
@@ -244,6 +253,38 @@ export const standbyOrders = {
       }),
     ]),
     response: z.object({ complete: z.boolean() }),
+  },
+  /**
+   * Blobs crossing as a move's record does (`standby-copy-packs`): either
+   * whole small files, `files` naming each one's size and SHA-256 in the
+   * order their bytes follow one another, or one `piece` of a larger blob at
+   * its offset. `deflated` says the bytes are compressed with zlib's deflate.
+   * The copy keeps each file as a blob by its hash only once its bytes match
+   * its size and hash, and refuses the whole order otherwise; asked again, it
+   * changes nothing. Answers how many blobs it made whole.
+   */
+  [STANDBY_PACK_ORDER]: {
+    effect: "change",
+    request: z.tuple([
+      z
+        .object({
+          files: z.array(standbyFileSchema).min(1).max(STANDBY_FILES_PER_ORDER).optional(),
+          piece: z
+            .object({
+              sha256: sha256Schema,
+              size: z.number().int().nonnegative(),
+              offset: z.number().int().nonnegative(),
+            })
+            .optional(),
+          deflated: z.boolean(),
+          data: z.string().max(PIECE_DATA_CHARS),
+        })
+        .refine((order) => (order.files === undefined) !== (order.piece === undefined), {
+          // i18n-exempt: a check of the order, never shown
+          message: "either files or one piece",
+        }),
+    ]),
+    response: z.object({ kept: z.number().int().nonnegative() }),
   },
   /** Which of these files the copy lacks, by their place in the list. */
   [STANDBY_LACKS_ORDER]: {

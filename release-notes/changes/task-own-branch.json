@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "task-own-branch",
+      "kind": "feature",
+      "area": "projects",
+      "title": "Send one piece of work into its own branch",
+      "body": "Name a branch when you ask for a piece of work, and the first mate keeps it on that task. The task starts from that branch, and its change opens its own pull request onto it and merges alone when you approve it, even when the project merges in batches. A branch that is not where the project lives is refused, and nothing is filed. The task's details and its merge card name the branch.",
+      "picture": {
+        "dark": "task-own-branch-dark.webp",
+        "light": "task-own-branch-light.webp",
+        "alt": "A task's details naming hotfix as the branch its work goes into"
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -19,7 +19,7 @@ type Listener = (state: ShellState, previous: ShellState) => void;
 // answers is said so per test.
 vi.mock("../cards/draftFill", () => ({ fillShownBodies: vi.fn(() => false) }));
 
-const VIEW = {
+const OLDER_VIEW = {
   role: "view",
   name: "MacBook Pro",
   address: "127.0.0.1",
@@ -29,6 +29,8 @@ const VIEW = {
   heardAt: 1,
   caughtUp: 0,
 };
+/** A view whose home's welcome lists `card-drafts`, as its program says it in `ThisMac`. */
+const VIEW = { ...OLDER_VIEW, cardDrafts: true };
 
 function windowWith(
   changes: string[],
@@ -37,6 +39,8 @@ function windowWith(
 ) {
   /** The drafts the first mate's computer holds, as a reading answers them. */
   const held: CardDraft[] = [];
+  // The first mate's own computer asks its first mate; a view reads its `ThisMac` instead.
+  const healthcheck = vi.fn(async () => ({ changes }));
   const drafts = vi.fn(async (): Promise<CardDraft[]> => [...held]);
   let hear: (draft: CardDraft) => void = () => {};
   const draft = vi.fn(
@@ -46,7 +50,7 @@ function windowWith(
   );
   vi.stubGlobal("window", {
     infinitary: {
-      app: { healthcheck: async () => ({ changes }) },
+      app: { healthcheck },
       cards: {
         drafts,
         draft,
@@ -103,7 +107,7 @@ function windowWith(
   /** The card's body on screen reads its answers, as its frame posts them. */
   const read = (reading: FrameAnswers) =>
     change({ cardAnswers: { ...state.cardAnswers, "card-1": reading } });
-  return { drafts, draft, type, back, stack, live, read, state: () => state };
+  return { drafts, draft, healthcheck, type, back, stack, live, read, state: () => state };
 }
 
 /** This window's own storage, as a node test has none. */
@@ -154,13 +158,15 @@ afterEach(() => {
 describe("startCardDrafts", () => {
   it("reads and sends nothing when the first mate's computer lacks the change", async () => {
     vi.useFakeTimers();
-    const at = windowWith([]);
-    at.stack([{ id: "card-1" }]);
-    await vi.runAllTimersAsync();
-    at.type("Start after the tide");
-    await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
-    expect(at.drafts).not.toHaveBeenCalled();
-    expect(at.draft).not.toHaveBeenCalled();
+    for (const thisMac of [undefined, OLDER_VIEW]) {
+      const at = windowWith([], thisMac);
+      at.stack([{ id: "card-1" }]);
+      await vi.runAllTimersAsync();
+      at.type("Start after the tide");
+      await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
+      expect(at.drafts).not.toHaveBeenCalled();
+      expect(at.draft).not.toHaveBeenCalled();
+    }
   });
 
   it("reads every draft and sends a change once typing pauses when it has the change", async () => {
@@ -251,6 +257,8 @@ describe("startCardDrafts", () => {
     at.back({ ...VIEW, linkBack: 1 });
     await vi.runAllTimersAsync();
     expect(at.drafts).toHaveBeenCalledTimes(2);
+    // The view knew its home keeps drafts from the welcome, so it asked the home nothing else.
+    expect(at.healthcheck).not.toHaveBeenCalled();
   });
 
   it("drops the picks, words and notes of a card's earlier opening when it opens anew under its id", async () => {

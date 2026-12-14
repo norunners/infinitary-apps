@@ -9,6 +9,7 @@ Each of these is a finding:
 - a check of a written spec declared as method bounded, which says the real code ran;
 - a later method in the skill's order used where an earlier one applied, with no reason in the report, such as a property test for an order of events with no spec check;
 - a claim word stronger than its method, such as proved for a sampled, bounded or spec check;
+- a fixed entry the check's own run did not find first, such as a bug a review, another test or the brief named before the check ran, which belongs in alsoCovers;
 - a change that makes or changes a rule that must hold in every case and states none.
 
 A rule the user's words leave unsettled is a question for the user, not a finding to fix by choosing.

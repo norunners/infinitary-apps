@@ -25,6 +25,7 @@ import {
   standingOverrideWords,
 } from "@shared/holds";
 import type { PanelFailingRead } from "@shared/personal/manifest";
+import { formatDurationShort } from "@shared/quotaSignals";
 import type { FseventsdReading } from "@shared/resources";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import type { CorrectionInput, CorrectionReview } from "../decisions/correctionTypes";
@@ -246,6 +247,40 @@ export type NoticeFacts =
        * hold of the same batch already has one (`OpenBatch.repair`).
        */
       repair?: string;
+    }
+  | {
+      /**
+       * A held batch's recorded repair is open and nothing moves the batch
+       * (docs/forge.md, "A held batch"): the stuck rule reads it stalled.
+       * Told once per held version.
+       */
+      kind: "batch-stalled";
+      project: { id: string; name: string };
+      /** The batch's pull request, as it is named where the project lives. */
+      change: string;
+      url?: string;
+      head: string;
+      /** The checks the hold names now. */
+      checks: string[];
+      /** The repair's task by key, and its status and its crewmate's activity on the board. */
+      repair: { task: string; status: string; activity: string | null };
+    }
+  | {
+      /**
+       * A batch's version has had no check started for two hours since its push, and
+       * nothing counts its empty reading as no checks (docs/forge.md, "A project with no
+       * checks"). Told once per version.
+       */
+      kind: "batch-no-checks";
+      project: { id: string; name: string };
+      /** The batch's pull request, as it is named where the project lives. */
+      change: string;
+      url?: string;
+      head: string;
+      /** How long since the app pushed this version or the host confirmed its pull request. */
+      waitedMs: number;
+      /** The changes it carries, by task key, in order. */
+      members: string[];
     }
   | {
       /**
@@ -646,6 +681,30 @@ function renderBatchHeld(facts: Extract<WakeFacts, { kind: "batch-held" }>): str
   return `${BATCH_HELD_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head} failed ${facts.checks.length ? facts.checks.join(", ") : "its checks"}. It carries, in order: ${members}.${earlier} Changes approved meanwhile wait in line behind it. ${facts.repair ? `${facts.repair} is recorded as this batch's repair and is still open: steer it with this pull request and version, and start no other task.` : `Start one task in that project now, with no card first and repairs_batch true in its shape, whose brief names the batch-repair skill, that pull request and that version: it accounts for every failed test against every change in the batch, then sends back the change or changes at fault, each with its reason, or fixes forward with a change it declares the batch's fix, or does both in one declaration, or runs the failed checks again when it judges a flake, which still gets an owner. If a task is already repairing this batch, start nothing.`} Put up no card about the hold: the Batches panel and Settings show who is repairing it, and Settings keeps Try again and Send back with a reason.`;
 }
 
+export const BATCH_STALLED_OPENING =
+  "[fm-op] nothing moves a held batch of the captain's approved changes in project";
+
+function repairStateWords(repair: { status: string; activity: string | null }): string {
+  // i18n-exempt: a wake's words served to the first mate, never shown to a person
+  if (repair.status === "open") return "open and not started";
+  if (repair.activity === "interrupted") return "interrupted";
+  return "idle";
+}
+
+function renderBatchStalled(facts: Extract<WakeFacts, { kind: "batch-stalled" }>): string {
+  const repair = facts.repair.task;
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  return `${BATCH_STALLED_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head} is held for ${facts.checks.length ? facts.checks.join(", ") : "its checks"}, its repair ${repair} is ${repairStateWords(facts.repair)}, no check of it runs and no fix joins it. The Batches panel and Settings show it as stuck, with Try again first. Read ${repair}'s latest report. If it has work left on this hold, steer it with this pull request and version. If you judge that running every check again answers the hold, such as a flake or a rerun that passed only some of those checks, try the batch again with app_change's project-batch-answer, giving your reason. Otherwise tell the captain on one card what stops it. You hear this once for this version.`;
+}
+
+export const BATCH_NO_CHECKS_OPENING =
+  "[fm-op] no check has started on a batch of the captain's approved changes in project";
+
+function renderBatchNoChecks(facts: Extract<WakeFacts, { kind: "batch-no-checks" }>): string {
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  return `${BATCH_NO_CHECKS_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head}, carrying ${facts.members.join(", ")}, has waited ${formatDurationShort(facts.waitedMs)} since the app pushed it, and nothing counts its empty reading as no checks, so it never merges as it stands. A change's absentChecks declaration covers only its own pushed branch: the batch pull request runs the project's pull request checks. Offer the captain on one card the way that fits what you can find out: 1. if the project's pull requests run no checks, the captain turns off Require pull request checks for it (app_change's project-settings requireChecks false, on their words), and the batch merges at the app's next look; 2. if a change's crewmate holds evidence that the project's pull requests run none, steer it to declare that with check_change absentChecks project true; 3. if the project's pull request checks exist and the host never started them, as in a host outage, stop the batch with app_change's project-batch-control stop once the host runs again, which closes this pull request and puts its changes back in line, then start-now. You hear this once for this version.`;
+}
+
 export const SEAT_MOVED_OPENING = "Your seat moved on the captain's word";
 
 const SEAT_PAUSE_WORDS: Record<SeatPauseClass, string> = {
@@ -811,6 +870,8 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
   "panel-reads-asked": (facts) => renderPanelReadsAsked(facts),
   "team-queue-left": (facts) => renderTeamQueueLeft(facts),
   "batch-held": (facts) => renderBatchHeld(facts),
+  "batch-stalled": (facts) => renderBatchStalled(facts),
+  "batch-no-checks": (facts) => renderBatchNoChecks(facts),
   "away-copy-kept": (facts) => awayCopyKeptWords(facts),
   "task-policies-changed": (facts) =>
     `Current policies for ${facts.task.key || facts.task.id}: ${JSON.stringify(facts.policies)}. These replace earlier delivery/care/merging instructions, not scope. Keep working without restarting; never start queued work from this notice. Before the next push or merge, perform any validation/review the new care requires. Retain published work, the existing pull request, evidence, repair counts and all unrelated holds. A lower care removes only policy-owned requirements. Explicit self-merging permission can release an already-ready result: the first mate rechecks every requirement and uses the existing settle path, without another approval click. It grants no permission past other decisions, explicit withdrawal holds, dependencies, caps or failed checks. Ask-first cancels unsent merges; a merge already sent cannot be stopped. Read the current record before acting.${facts.guidance?.length ? `\n\n${POLICY_GUIDANCE_HEADING}\n\n${facts.guidance.join("\n\n")}` : ""}`,

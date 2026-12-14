@@ -91,6 +91,7 @@ test("a computer closed during a reset hears it was removed once it opens again"
         userDataDir: studio.userDataDir,
         homeDir: studio.homeDir,
         env: { INFINITARY_DEVICE_NAME: STUDIO },
+        startsOver: true,
       });
       opened.push(back);
       // It had its own first mate before it joined, which it is again. Becoming

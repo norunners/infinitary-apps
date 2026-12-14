@@ -116,7 +116,7 @@ const IID = {
 };
 
 /** A GUID as Windows lays it out in memory. */
-function guid(text: string): Buffer {
+export function guid(text: string): Buffer {
   const hex = text.replaceAll("-", "");
   const bytes = Buffer.from(hex, "hex");
   const out = Buffer.alloc(16);

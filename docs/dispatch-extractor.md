@@ -113,7 +113,7 @@ History is still read as history: an id from before P1 is interpreted through th
 A card with actions *reads* as a decision - that is how the host dresses it, not what the first mate set out to do.
 A turn whose class rests on nothing but an emitted card's shape therefore exports with `gold_class: null`, `unknown: true` and `basis: "card-shape"`, with the reason in `evidence`.
 Only a turn that exercised a class-bearing tool carries a (still weak) gold class.
-`emote` is auxiliary throughout: it changes no card, task or consult state, so it never carries a class and never makes a turn unclassifiable.
+A recorded `emote` call, from before the first mate's emote became a mark in its words, is auxiliary throughout: it changes no card, task or consult state, so it never carries a class and never makes a turn unclassifiable.
 
 ## One reader, either seat (W1 S11)
 

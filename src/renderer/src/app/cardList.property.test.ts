@@ -1,7 +1,8 @@
 import type { Card } from "@shared/cards";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  CONVERSATION_ENTRY_ID,
+  type ConversationEntry,
+  conversationShown,
   LIST_LEAST,
   listLines,
   type OpenRecord,
@@ -127,10 +128,10 @@ describe("a lone entry", () => {
         listOpen: next() < 0.5,
       });
       const lone = records.length + cards.length < LIST_LEAST;
-      // The switch, as ⇧⌘U or the List button sends it.
+      // The switch, as ⇧⌘U or the List segment sends it.
       useShellStore.getState().setCardView("list");
       expect(useShellStore.getState().listOpen).toBe(lone);
-      // Back to the list, as Esc or Back to list sends it.
+      // Back to the list, as Esc from a card opened from it sends it.
       useShellStore.setState({ listOpen: true });
       useShellStore.getState().showList();
       expect(useShellStore.getState().listOpen).toBe(lone);
@@ -146,19 +147,26 @@ describe("the return rule", () => {
         ...item,
         minimized: undefined,
       }));
+      // The conversation: none, shown, or standing behind a card one of
+      // its tiles opened, with the list as it stood when the tile was pressed.
       const opened = next() < 0.3 ? pickFrom(next, cards).id : undefined;
-      const records: OpenRecord[] =
-        next() < 0.5 ? [{ conversation: opened ? { opened } : {} }] : [];
-      const count = records.length + cards.length;
+      const tilePressedOnOpenList = next() < 0.5;
+      const conversation: ConversationEntry | null = opened
+        ? { opened, listOpen: tilePressedOnOpenList }
+        : next() < 0.3
+          ? {}
+          : null;
       const prev: StackState = {
         cards,
-        records,
-        cardIndex: Math.floor(next() * count),
+        records: [],
+        cardIndex: Math.floor(next() * cards.length),
         unreadCardIds: cards.filter(() => next() < 0.5).map((item) => item.id),
         heldBackCardIds: [],
         cardsSeeded: true,
         cardView: "list",
-        listOpen: next() < 0.7,
+        // A tile's card is shown open in front of the list.
+        listOpen: opened ? true : next() < 0.7,
+        conversation,
       };
       const active = stackOf(prev)[prev.cardIndex];
       // The owner's next list: some cards handled, the shown one often, and maybe one new.
@@ -168,8 +176,8 @@ describe("the return rule", () => {
 
       const list = reconcileStack(prev, after).state;
       const stack = reconcileStack({ ...prev, cardView: "stack" }, after).state;
-      const lit = stackOf({ ...list, cards: after, records: list.records ?? records });
-      const stays = after.some((item) => item.id === active?.id) || active?.conversation;
+      const lit = stackOf({ ...list, cards: after, records: list.records ?? [] });
+      const stays = after.some((item) => item.id === active?.id);
 
       // Whatever happens, the list lights the entry the stack view would show.
       expect(list.cardIndex).toBe(stack.cardIndex);
@@ -179,13 +187,19 @@ describe("the return rule", () => {
       } else if (stays) {
         // Arrivals, departures elsewhere and replies move nothing.
         expect(list.listOpen).toBe(prev.listOpen);
-      } else if (opened === active?.id && records.length > 0) {
-        // A card the conversation opened returns to the conversation: open
-        // when the card was open, a lit row when it left the resting list.
-        expect(list.listOpen).toBe(prev.listOpen);
-        expect(lit[list.cardIndex]?.id).toBe(CONVERSATION_ENTRY_ID);
+      } else if (opened !== undefined && opened === active?.id) {
+        // A card a conversation tile opened returns to the conversation,
+        // over the list as it stood when the tile was pressed.
+        expect(list.listOpen).toBe(tilePressedOnOpenList);
       } else {
         expect(list.listOpen).toBe(false);
+      }
+      if (opened !== undefined && opened === active?.id && !stays) {
+        expect(list.conversation).toEqual({ opened: undefined });
+        expect(conversationShown(list)).toBe(true);
+      } else {
+        // The state names the conversation only when it changes.
+        expect("conversation" in list ? list.conversation : conversation).toBe(conversation);
       }
       // A row only lit on the resting list is still new.
       const litId = lit[list.cardIndex]?.id;

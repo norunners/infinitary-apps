@@ -48,9 +48,13 @@ import { createInterface } from "node:readline";
 const { createLinuxSecretCustody, loadLibsecretApi } = await import(process.argv[2]);
 const custody = createLinuxSecretCustody(loadLibsecretApi(), { store: process.argv[3] });
 for await (const line of createInterface({ input: process.stdin })) {
-  const { id, op, slot, bytes } = JSON.parse(line);
+  const { id, op, slot, bytes, create } = JSON.parse(line);
   const result =
-    op === "read" ? await custody.read(slot) : await custody.write(slot, Buffer.from(bytes, "base64"));
+    op === "read" ? await custody.read(slot)
+    : op === "write" ? await custody.write(slot, Buffer.from(bytes, "base64"))
+    : op === "setup" ? (await custody.setup()) ?? "ready"
+    : op === "offered" ? await custody.keyringPassword.offered()
+    : await custody.keyringPassword.open(Buffer.from(bytes, "base64"), create);
   const shown = typeof result === "object" && result.kind === "value"
     ? { kind: "value", bytes: result.bytes.toString("base64") }
     : result;
@@ -61,10 +65,17 @@ for await (const line of createInterface({ input: process.stdin })) {
 /** A custody answer as the child sends it: a value travels as base64 text. */
 type Wire = Exclude<CustodyRead, { kind: "value" }> | { kind: "value"; bytes: string };
 
+/** GNOME Keyring's password methods and the setup reading, as the child answers them. */
+type KeyringSide = {
+  lacking: () => Promise<string>;
+  offered: () => Promise<boolean>;
+  open: (password: string, create: boolean) => Promise<string>;
+};
+
 type Session = {
   home: string;
   env: NodeJS.ProcessEnv;
-  custody: (store: string) => SecretCustody;
+  custody: (store: string) => SecretCustody & KeyringSide;
   restartKeyring: () => Promise<void>;
 };
 
@@ -101,8 +112,12 @@ afterEach(async () => {
   await expect.poll(() => sessionProcesses(home)).toEqual([]);
 });
 
-/** A scratch HOME, and with `bus` a private session bus and an unlocked gnome-keyring on it. */
-async function session(bus: boolean): Promise<Session> {
+/**
+ * A scratch HOME, and with `bus` a private session bus and gnome-keyring on
+ * it: its login keyring made and unlocked, or with `empty` no keyring at all,
+ * as a server's first start leaves it.
+ */
+async function session(bus: boolean, empty = false): Promise<Session> {
   const root = realpathSync(scratchDir("secrets-secret-service-"));
   const home = join(root, "home");
   const runtime = join(root, "run");
@@ -128,12 +143,14 @@ async function session(bus: boolean): Promise<Session> {
       lines.once("line", (line) => resolve([line.trim()])),
     );
     env.DBUS_SESSION_BUS_ADDRESS = address;
-    // It answers once its Secret Service is on the bus and the login keyring is unlocked.
-    const keyring = spawn("gnome-keyring-daemon", ["--unlock", "--components=secrets"], {
-      env,
-      stdio: ["pipe", "ignore", "inherit"],
-    });
-    keyring.stdin.end(KEYRING_PASSWORD);
+    // It answers once its Secret Service is on the bus and, with a password
+    // on its standard input, the login keyring is unlocked.
+    const keyring = spawn(
+      "gnome-keyring-daemon",
+      [empty ? "--daemonize" : "--unlock", "--components=secrets"],
+      { env, stdio: ["pipe", "ignore", "inherit"] },
+    );
+    keyring.stdin.end(empty ? "" : KEYRING_PASSWORD);
     expect(await new Promise((resolve) => keyring.once("exit", resolve))).toBe(0);
   }
   const script = join(root, "custody-child.mjs");
@@ -188,9 +205,24 @@ async function session(bus: boolean): Promise<Session> {
         },
         write: async (slot, bytes) =>
           (await ask({ op: "write", slot, bytes: bytes.toString("base64") })) as CustodyWrite,
+        lacking: async () => (await ask({ op: "setup" })) as string,
+        offered: async () => (await ask({ op: "offered" })) as boolean,
+        open: async (password, create) =>
+          (await ask({
+            op: "open",
+            bytes: Buffer.from(password).toString("base64"),
+            create,
+          })) as string,
       };
     },
   };
+}
+
+/** The store's own prompt process, which no password path may start. */
+function prompters(home: string): number[] {
+  return sessionProcesses(home).filter((pid) =>
+    readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")[0]?.endsWith("gcr-prompter"),
+  );
 }
 
 function filesUnder(dir: string): string[] {
@@ -201,6 +233,46 @@ function filesUnder(dir: string): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * The default keyring as the Secret Service itself reports it over gdbus,
+ * a reading independent of the app's libsecret binding.
+ */
+function secretService(env: NodeJS.ProcessEnv) {
+  const dbus = (path: string, method: string, ...args: string[]) =>
+    execFileSync(
+      "gdbus",
+      [
+        "call",
+        "--session",
+        "--dest",
+        "org.freedesktop.secrets",
+        "--object-path",
+        path,
+        "--method",
+        method,
+        ...args,
+      ],
+      { env, encoding: "utf8" },
+    ).trim();
+  const alias = dbus(
+    "/org/freedesktop/secrets",
+    "org.freedesktop.Secret.Service.ReadAlias",
+    "default",
+  );
+  const collection = alias.match(/'([^']+)'/)?.[1];
+  if (!collection || collection === "/") throw new Error("The fixture has no default collection.");
+  const locked = () =>
+    dbus(
+      collection,
+      "org.freedesktop.DBus.Properties.Get",
+      "org.freedesktop.Secret.Collection",
+      "Locked",
+    );
+  const lock = () =>
+    dbus("/org/freedesktop/secrets", "org.freedesktop.Secret.Service.Lock", `['${collection}']`);
+  return { locked, lock };
 }
 
 describe.skipIf(!runs)("Linux Secret Service custody", () => {
@@ -266,39 +338,9 @@ describe.skipIf(!runs)("Linux Secret Service custody", () => {
     const store = custody("infinitary-locked-probe");
     const root = Buffer.alloc(32, 5);
     expect(await store.write("root", root)).toBe("stored");
-    const dbus = (path: string, method: string, ...args: string[]) =>
-      execFileSync(
-        "gdbus",
-        [
-          "call",
-          "--session",
-          "--dest",
-          "org.freedesktop.secrets",
-          "--object-path",
-          path,
-          "--method",
-          method,
-          ...args,
-        ],
-        { env, encoding: "utf8" },
-      ).trim();
-    const alias = dbus(
-      "/org/freedesktop/secrets",
-      "org.freedesktop.Secret.Service.ReadAlias",
-      "default",
-    );
-    const collection = alias.match(/'([^']+)'/)?.[1];
-    if (!collection || collection === "/")
-      throw new Error("The fixture has no default collection.");
-    const locked = () =>
-      dbus(
-        collection,
-        "org.freedesktop.DBus.Properties.Get",
-        "org.freedesktop.Secret.Collection",
-        "Locked",
-      );
+    const { locked, lock } = secretService(env);
     expect(locked()).toBe("(<false>,)");
-    dbus("/org/freedesktop/secrets", "org.freedesktop.Secret.Service.Lock", `['${collection}']`);
+    lock();
     expect(locked()).toBe("(<true>,)");
     expect(await store.read("root")).toEqual({ kind: "locked" });
     expect(await store.write("root", Buffer.alloc(32, 9))).toBe("locked");
@@ -306,6 +348,54 @@ describe.skipIf(!runs)("Linux Secret Service custody", () => {
     await restartKeyring();
     expect(locked()).toBe("(<false>,)");
     expect(await store.read("root")).toEqual({ kind: "value", bytes: root });
+  });
+
+  // Intent: INF-10161 - a home with no screen opens or makes GNOME Keyring's
+  // login keyring with a password typed in a window elsewhere, through the
+  // keyring's own password methods and never a prompt, and a wrong password
+  // leaves it locked (docs/secrets.md, "Opening GNOME Keyring with its password").
+  it("unlocks a locked login keyring with its password and leaves it locked on a wrong one", async () => {
+    const { env, home, custody } = await session(true);
+    const store = custody("infinitary-password-probe");
+    const root = Buffer.alloc(32, 7);
+    expect(await store.write("root", root)).toBe("stored");
+    const keyring = secretService(env);
+    keyring.lock();
+    expect(keyring.locked()).toBe("(<true>,)");
+    expect(await store.offered()).toBe(true);
+    expect(await store.open("not-the-keyring-password", false)).toBe("still-locked");
+    expect(keyring.locked()).toBe("(<true>,)");
+    expect(await store.read("root")).toEqual({ kind: "locked" });
+    expect(await store.open(KEYRING_PASSWORD, false)).toBe("unlocked");
+    expect(keyring.locked()).toBe("(<false>,)");
+    expect(await store.read("root")).toEqual({ kind: "value", bytes: root });
+    expect(prompters(home)).toEqual([]);
+  });
+
+  it("makes the default login keyring with a typed password where the store has none", async () => {
+    const { env, home, custody } = await session(true, true);
+    const store = custody("infinitary-password-probe");
+    expect(await store.lacking()).toBe("no-keyring");
+    expect(await store.offered()).toBe(true);
+    // An unlock with no keyring to open says the store changed, and makes nothing.
+    expect(await store.open("typed-on-another-computer", false)).toBe("changed");
+    expect(await store.open("typed-on-another-computer", true)).toBe("unlocked");
+    expect(await store.lacking()).toBe("ready");
+    const keyring = secretService(env);
+    expect(keyring.locked()).toBe("(<false>,)");
+    const root = Buffer.alloc(32, 3);
+    expect(await store.write("root", root)).toBe("stored");
+    // A second create on a store that has its keyring now makes nothing.
+    expect(await store.open("typed-on-another-computer", true)).toBe("changed");
+    // The typed password is the new keyring's own: it opens it after a lock.
+    keyring.lock();
+    expect(await store.open(KEYRING_PASSWORD, false)).toBe("still-locked");
+    expect(await store.open("typed-on-another-computer", false)).toBe("unlocked");
+    expect(await store.read("root")).toEqual({ kind: "value", bytes: root });
+    expect(filesUnder(join(home, ".local", "share", "keyrings")).length).toBeGreaterThan(0);
+    expect(prompters(home)).toEqual([]);
+    for (const file of filesUnder(home))
+      expect(readFileSync(file).includes("typed-on-another-computer")).toBe(false);
   });
 
   it("refuses with no session bus, and writes nothing anywhere instead", async () => {

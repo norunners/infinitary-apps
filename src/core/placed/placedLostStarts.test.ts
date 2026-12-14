@@ -8,7 +8,7 @@
  * the same over the wire, where only the connection itself can say a
  * computer went.
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -21,6 +21,7 @@ import {
   world,
 } from "../../../tests/helpers/placedWorld";
 import { lostStartLine } from "../orchestrator/lostStarts";
+import { handOffShape } from "../orchestrator/workShape";
 import { seedTask } from "../tasks/seedTask";
 import { git } from "../workspace/git";
 
@@ -233,5 +234,100 @@ describe("a task that branches from work kept here, over the real connection", (
         .filter((request) => JSON.stringify(request.body).includes("Finish the release footer.")),
     ).toHaveLength(1);
     expect(startWakesOf(home, "t-next")).toEqual([]);
+  });
+});
+
+/**
+ * A part's record closes before the computer that ran it saves its work
+ * here (`PlacedCopies.retire`), so a program's next part filed in that gap
+ * names work not home yet. The approved plan's answer: it waits for that
+ * work with a saved wait, never a failure, and starts once it is home
+ * (INF-10622, part wait-for-work-home).
+ */
+describe("a task that branches from a part closed on the computer, over the real connection", () => {
+  it("waits for that part's work to come home, then starts at its saved commit", async () => {
+    const project = await gitProject();
+    const at = await world(() => project.forge(Buffer.alloc(0)), { runsHere: true });
+    const home = at.home();
+    const { repo } = await adoptHere(home.repos, project.home);
+    model([{ text: "Started on the footer." }, { text: "Started from the blue footer." }]);
+    await at.start("t-part", "Make the footer blue.", repo.id);
+    await expect.poll(() => home.tasks.get("t-part")?.activity).toBe("idle");
+    const there = at.folders("t-part").work;
+    writeFileSync(join(there, "footer.html"), "<footer>blue</footer>\n");
+    const tip = await commit(there, "feat: a blue footer");
+
+    // The part closes while that computer is out of reach: its work stays there.
+    await home.drop();
+    await expect.poll(() => home.devices.inReach(at.deviceId)).toBe(false);
+    await home.supervisor.sessions.interruptCrewmate("t-part", "cancel");
+    const part = home.tasks.get("t-part");
+    expect(part).toMatchObject({ status: "dropped", workspaceState: "present" });
+    const key = part?.key ?? "t-part";
+    // Filed as a program's next part is, through the one filing check.
+    expect(handOffShape(home.tasks, { branch_from: key }, repo.id)).toEqual({ branch_from: key });
+    seedTask(home.tasks, {
+      id: "t-next",
+      title: "website",
+      prompt: "Finish the blue footer.",
+      status: "queued",
+      repoId: repo.id,
+      shape: { kind: "chore", deliverable: "change", branch_from: key },
+    });
+
+    // Its start goes back in line with a saved wait naming the part and the computer.
+    for (const attempt of [1, 2]) {
+      await home.supervisor.starts.dispatchQueuedTask("t-next");
+      expect(home.tasks.get("t-next"), `attempt ${attempt}`).toMatchObject({
+        status: "open",
+        startPolicy: "when-ready",
+        startNotice: null,
+        shape: {
+          placement_wait: {
+            kind: "other",
+            words: `Waiting for ${key}'s work to come back from Mac mini. It starts by itself once that work is saved.`,
+            said: { m: "placeSourceHomeWait", a: { task: key, computer: "Mac mini" } },
+          },
+        },
+      });
+    }
+    // Its Activity line says the same wait once, as a fact worded in the reader's language.
+    expect(
+      home.events.filter((event) => event.type === "firstmate_note" && event.taskId === "t-next"),
+    ).toEqual([
+      expect.objectContaining({
+        text: `"website": Waiting for ${key}'s work to come back from Mac mini. It starts by itself once that work is saved.`,
+        said: {
+          m: "placeTaskWait",
+          a: {
+            title: "website",
+            wait: { m: "placeSourceHomeWait", a: { task: key, computer: "Mac mini" } },
+          },
+        },
+      }),
+    ]);
+
+    // The computer is back: the part's work is saved here, and the task starts on it.
+    await home.listen();
+    await expect.poll(() => home.tasks.get("t-part")?.workspaceState).toBe("removed");
+    await expect.poll(() => home.tasks.get("t-next")?.status).toBe("active");
+    await expect.poll(() => home.tasks.get("t-next")?.activity).toBe("idle");
+    const saved = home.tasks
+      .timeline("t-part")
+      .map((event) => (event.data as { saved?: { ref?: string } } | null)?.saved?.ref)
+      .find((ref) => ref !== undefined);
+    expect(saved).toBeDefined();
+    const work = home.tasks.get("t-next")?.worktreeDir ?? "";
+    expect(await git(work, ["rev-parse", "HEAD"])).toBe(
+      await git(project.home, ["rev-parse", saved ?? ""]),
+    );
+    expect(await git(work, ["merge-base", "--is-ancestor", tip, "HEAD"]).then(() => true)).toBe(
+      true,
+    );
+    expect(readFileSync(join(work, "footer.html"), "utf8")).toBe("<footer>blue</footer>\n");
+    expect(home.tasks.get("t-next")?.shape?.placement_wait).toBeUndefined();
+    expect(
+      startWakesOf(home, "t-next").filter((wake) => wake.facts.kind === "queued-start-failed"),
+    ).toEqual([]);
   });
 });

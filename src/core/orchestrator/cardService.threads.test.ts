@@ -227,19 +227,20 @@ describe("card threads", () => {
     cards.dispose();
   });
 
-  it("takes a dated clarification on a closed card and refuses one that names a question", () => {
+  it("tells the author how to clarify a closed card when an older question cannot be answered", () => {
+    // INF-10421 keeps this refusal for a question overtaken by a newer one.
     const { make } = fixture();
     const cards = make();
     const id = crewCard(cards);
-    const asked = cards.addMessage(id, "captain", "Why watts?");
+    const earlier = cards.addMessage(id, "captain", "Why watts?");
+    cards.addMessage(id, "captain", "Can the meter switch to kilowatts?");
     cards.close(id, { kind: "crewmate", taskId: "t1" }, "answered elsewhere");
     expect(cards.has(id)).toBe(false);
     expect(
-      cards.replyAs(crewmate, { cardId: id, text: "Watts fit.", answersMessage: asked.id }),
+      cards.replyAs(crewmate, { cardId: id, text: "Watts fit.", answersMessage: earlier.id }),
     ).toMatchObject({
       effect: "refused",
-      refusal:
-        "the card is closed, so a line on it answers no question; drop answers_message to add a dated clarification.",
+      refusal: `the card is closed, and message ${earlier.id} is not the captain's newest message on its latest showing, so a line on it answers no question; drop answers_message to add a dated clarification.`,
     });
     expect(cards.replyAs(crewmate, { cardId: id, text: "Watts fit the panel." }).effect).toBe(
       "reply-only",

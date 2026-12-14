@@ -30,6 +30,34 @@ export type CustodyWrite = "stored" | "locked" | "unavailable";
  */
 export type CustodySetup = "no-keyring" | "no-store";
 
+/**
+ * What opening the keyring with its password answers (docs/secrets.md, "From
+ * a window on another computer"): `unlocked` once the lock state reads open;
+ * `still-locked` when the store took the password and the keyring still reads
+ * locked, as a wrong password leaves it; `changed` when the store no longer
+ * needs what was asked (an unlock where no keyring is left to open, a new
+ * keyring where one now exists); `unavailable` when the store is not GNOME
+ * Keyring or did not answer.
+ */
+export type KeyringPasswordAnswer = "unlocked" | "still-locked" | "changed" | "unavailable";
+
+/**
+ * GNOME Keyring's own password methods on the session bus, which open or
+ * make the login keyring with a password typed elsewhere instead of the
+ * store's prompt. Only Linux composes it; the store's own lock state, read
+ * afterwards, is the answer.
+ */
+export type KeyringPassword = {
+  /** Whether the Secret Service answering now is GNOME Keyring, read from the bus without a prompt. */
+  offered(): Promise<boolean>;
+  /**
+   * `create` makes the login keyring as the default one where the store has
+   * none; otherwise it unlocks the keyrings custody needs. The caller zeroes
+   * `password` after.
+   */
+  open(password: Buffer, create: boolean): Promise<KeyringPasswordAnswer>;
+};
+
 /** What removing a slot's item answers: gone now, never there, or a refusal the person must act on. */
 export type CustodyRemove = "removed" | "absent" | "locked" | "unavailable";
 

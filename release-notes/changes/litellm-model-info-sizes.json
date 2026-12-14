@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "litellm-model-info-sizes",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Custom API connections read model sizes from LiteLLM servers",
+      "body": "When you fetch or save the models of a Custom API connection to a LiteLLM server, each model now takes the context and output sizes LiteLLM's model info states, so you no longer type them by hand. Infinitary asks for that model info only when the server's model list states no sizes, reads nothing from it but the sizes, and leaves the list as it was when the server does not answer it. A size you type still stands.",
+      "picture": {
+        "dark": "litellm-model-info-sizes-dark.webp",
+        "light": "litellm-model-info-sizes-light.webp",
+        "alt": "A Custom API model line for claude-opus with 1000000 context and 128000 output tokens filled in from a LiteLLM server, under the server's listed models"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

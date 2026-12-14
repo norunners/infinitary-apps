@@ -85,12 +85,14 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
    * asked, and its `/etc/os-release`. Where systemd does not run, `loginctl`
    * says so and fails. The package's program is the stand-in Firstmate.
    */
-  function ubuntu(record: string, linger: "on" | "no-systemd") {
+  function ubuntu(record: string, linger: "on" | "no-systemd", arch = "x86_64") {
     const bin = scratchDir("infinitary-ubuntu-bin-");
     const tool = (name: string, lines: readonly string[]) =>
       writeFileSync(join(bin, name), ["#!/bin/sh", ...lines, ""].join("\n"), { mode: 0o755 });
     const asked = (name: string) => shellWord(join(record, name));
-    tool("uname", ['case "$1" in -m) echo x86_64;; -n) echo ubuntu-box;; *) echo Linux;; esac']);
+    tool("uname", [
+      `case "$1" in -m) echo ${shellWord(arch)};; -n) echo ubuntu-box;; *) echo Linux;; esac`,
+    ]);
     tool("dpkg-query", ["exit 1"]);
     tool("sudo", [
       `printf '%s\\n' "$*" >> ${asked("sudo")}`,
@@ -127,17 +129,23 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     };
   }
 
-  /** A stand-in tap whose release at `version` publishes `deb` as its Ubuntu package. */
-  function debRelease(deb: Buffer, version: string): string {
+  /** A stand-in tap whose release at `version` publishes Ubuntu packages by chip. */
+  function debRelease(deb: Buffer | { x64?: Buffer; arm64?: Buffer }, version: string): string {
     const dir = scratchDir("infinitary-ubuntu-release-");
     const tag = publicTagFor(version);
-    const asset = publishedAssetName(version, { system: "linux", chip: "x64", kind: "deb" });
-    if (!tag || !asset) throw new Error("The fixture version is not publishable.");
+    if (!tag) throw new Error("The fixture version is not publishable.");
     mkdirSync(join(dir, tag));
     writeFileSync(join(dir, BUILDS_FILE), JSON.stringify({ schemaVersion: 1, channels: {} }));
-    writeFileSync(join(dir, tag, asset), deb);
-    const sha256 = createHash("sha256").update(deb).digest("hex");
-    writeFileSync(join(dir, tag, `${asset}.sha256`), `${sha256}  ${asset}\n`);
+    const byChip = Buffer.isBuffer(deb) ? { x64: deb } : deb;
+    for (const chip of ["x64", "arm64"] as const) {
+      const bytes = byChip[chip];
+      if (!bytes) continue;
+      const asset = publishedAssetName(version, { system: "linux", chip, kind: "deb" });
+      if (!asset) throw new Error("The fixture version is not publishable.");
+      writeFileSync(join(dir, tag, asset), bytes);
+      const sha256 = createHash("sha256").update(bytes).digest("hex");
+      writeFileSync(join(dir, tag, `${asset}.sha256`), `${sha256}  ${asset}\n`);
+    }
     return dir;
   }
 
@@ -147,21 +155,23 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
    * answered until `confirm` answers it, after which each update goes
    * straight to the package route.
    */
-  async function joinedWorker(label: string) {
+  async function joinedWorker(label: string, arch: "x86_64" | "aarch64" = "x86_64") {
     const sshd = await server();
     const them = otherUser();
     const record = scratchDir(`infinitary-ubuntu-${label}-record-`);
     const program = standInProgram(standInFirstmate(join(record, "started"), THEIR_UID));
-    const there = ubuntu(record, "on");
+    const there = ubuntu(record, "on", arch);
     writeFileSync(join(there.bin, "dpkg-query"), "#!/bin/sh\necho 0.12.0\n");
-    const deb = randomBytes(64_000);
+    const debX64 = randomBytes(64_000);
+    const debArm64 = randomBytes(64_000);
+    const deb = arch === "aarch64" ? debArm64 : debX64;
     const builds = new FarBuilds({
       own: () => null,
       chip: "arm64",
       published: new PublishedBuilds({
         version: "0.13.0",
         dir: scratchDir(`infinitary-ubuntu-${label}-builds-`),
-        fetchImpl: standInTapFetch(debRelease(deb, "0.13.0")),
+        fetchImpl: standInTapFetch(debRelease({ x64: debX64, arm64: debArm64 }, "0.13.0")),
       }),
     });
     const ssh = sshd.ssh({
@@ -831,4 +841,55 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       ]);
     },
   );
+
+  // INF-9050 part 3 (arm64-devices): adding and updating Ubuntu over SSH picks the computer's chip.
+  it.each([
+    { arch: "x86_64" as const, chip: "x64" as const },
+    { arch: "aarch64" as const, chip: "arm64" as const },
+  ])(
+    "picks the $chip Ubuntu package when adding and updating Linux $arch over SSH",
+    async ({ arch, chip }) => {
+      const sshd = await server();
+      const them = otherUser();
+      const record = scratchDir(`infinitary-ubuntu-${chip}-record-`);
+      const program = standInProgram(standInFirstmate(join(record, "started"), THEIR_UID));
+      const there = ubuntu(record, "on", arch);
+      const debX64 = Buffer.from("x64-ubuntu-deb-payload".repeat(3000));
+      const debArm64 = Buffer.from("arm64-ubuntu-deb-payload".repeat(3000));
+      const expected = chip === "arm64" ? debArm64 : debX64;
+      const builds = new FarBuilds({
+        own: () => null,
+        chip: "arm64",
+        published: new PublishedBuilds({
+          version: "0.13.0",
+          dir: join(scratchDir(`infinitary-ubuntu-${chip}-builds-`), "builds"),
+          fetchImpl: standInTapFetch(debRelease({ x64: debX64, arm64: debArm64 }, "0.13.0")),
+        }),
+      });
+      const ssh = sshd.ssh({
+        remote: { ...them.env, PATH: there.path },
+        programs: {
+          "/etc/os-release": there.osRelease,
+          [UBUNTU_PACKAGE_BIN]: program,
+          [`${shellWord("sudo")} ${shellWord("-n")}`]: `${shellWord(there.sudo)} ${shellWord("-n")}`,
+        },
+      });
+      const at = await home({ ssh, bundle: null, builds });
+      const device = await addChecked(at.remote, sshd.address);
+      expect(readFileSync(join(record, "installed.deb"))).toEqual(expected);
+
+      // Remove the add's file so the update assertion reads what the update installed.
+      rmSync(join(record, "installed.deb"));
+      at.pairing.noteSystem(device.id, { system: "linux", chip });
+      await at.remote.update(device.id);
+      expect(readFileSync(join(record, "installed.deb"))).toEqual(expected);
+    },
+  );
+
+  it("updates a joined arm64 Ubuntu worker over its one-time package address with the arm64 deb", async () => {
+    const { at, grant, record, deb, confirm } = await joinedWorker("arm64-onetime", "aarch64");
+    const confirmed = await confirm();
+    await at.remote.update(grant.deviceId, confirmed);
+    expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
+  });
 });

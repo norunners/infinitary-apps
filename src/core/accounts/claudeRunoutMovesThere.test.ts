@@ -82,6 +82,7 @@ function world(computers: Record<string, AccountView[]>, model = CLAUDE_MODEL, r
       ],
     },
     boundAccount: (record) => (record.id === "t1" ? state.bound : undefined),
+    waitsToRun: () => false,
     servedModel: () => model,
     switchAccount: async (taskId, to, ranOut) => {
       state.moves.push({ taskId, to, from: ranOut.fromLabel });

@@ -17,6 +17,7 @@ type Input = {
   long: Answered;
   automation: { name: string; title: string };
   click: { card: string; choice: string; written: string; title: string };
+  reply: { card: string; words: string; title: string };
   from: { parent: string; title: string };
 };
 
@@ -26,7 +27,10 @@ export const asked: HomeRead[] = [
   ["inf:cards:thread", ["asked-long"]],
   ["inf:cards:thread", ["asked-automation"]],
   ["inf:cards:thread", ["asked-click"]],
+  ["inf:cards:thread", ["asked-reply"]],
   ["inf:cards:thread", ["asked-from"]],
+  ["inf:cards:thread", ["card-draft"]],
+  ["inf:cards:past", ["card-plan"]],
 ];
 
 /**
@@ -38,7 +42,7 @@ export const asked: HomeRead[] = [
  */
 export default function seed(
   userDataDir: string,
-  { short, long, automation, click, from }: Input,
+  { short, long, automation, click, reply, from }: Input,
 ): void {
   const db = openDatabase(userDataDir);
   try {
@@ -75,6 +79,19 @@ export default function seed(
       ruleId: "rule-nightly",
       name: automation.name,
     });
+    cards.upsert({
+      id: "card-plan",
+      author: "firstmate",
+      meta: "firstmate",
+      priority: 10,
+      title: click.card,
+      body: "<p>Pick the improvements you want filed.</p>",
+      status: "ready",
+      createdAt: Date.now() - 120_000,
+      actions: [{ id: "file", label: click.choice, default: true }],
+    });
+    cards.resolve("card-plan", "file");
+
     seedTask(tasks, { id: "asked-click-task", title: click.title, status: "completed" });
     tasks.capture.saveOrigin("asked-click-task", {
       kind: "chose",
@@ -83,6 +100,38 @@ export default function seed(
       choice: click.choice,
       written: click.written,
     });
+
+    cards.upsert({
+      id: "card-draft",
+      author: "firstmate",
+      meta: "firstmate",
+      priority: 10,
+      title: reply.card,
+      body: "<p>Review the release notes draft and reply with any edits.</p>",
+      status: "ready",
+      createdAt: Date.now() - 180_000,
+      actions: [],
+    });
+    const replyLine = cards.appendMessage({
+      cardId: "card-draft",
+      who: "captain",
+      text: reply.words,
+      at: Date.now() - 60_000,
+    });
+
+    seedTask(tasks, { id: "asked-reply-task", title: reply.title, status: "completed" });
+    tasks.capture.openAsk({
+      id: "ask-reply",
+      text: reply.words,
+      typedUnder: { cardId: "card-draft", line: replyLine.id },
+    });
+    tasks.capture.attachAsk("ask-reply", "asked-reply-task", "tool:spawn_crewmate", true);
+    tasks.capture.closeAsk("ask-reply", "closed");
+    tasks.capture.recordStartedFromCard("asked-reply-task", {
+      cardId: "card-draft",
+      reply: replyLine.id,
+    });
+
     seedTask(tasks, { id: "asked-from-parent", title: from.parent, status: "completed" });
     seedTask(tasks, {
       id: "asked-from-task",
@@ -93,6 +142,7 @@ export default function seed(
     for (const [name, title, priority] of [
       ["automation", automation.title, 40],
       ["click", click.title, 30],
+      ["reply", reply.title, 25],
       ["from", from.title, 20],
     ] as const) {
       tasks.capture.recordCardRaised(`asked-${name}-task`, {

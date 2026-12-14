@@ -12,9 +12,15 @@ import type { QuotaService } from "../quota/quotaService";
 import type { SessionFactory } from "../session/session";
 import type { OfferedModel } from "./acpReading";
 import { type AgyProgram, AntigravityAuthBackend, type OfferCheck } from "./antigravityAuth";
+import { ANTIGRAVITY_READ_HOME } from "./antigravityFolder";
 import { AntigravityOffers } from "./antigravityModels";
 import type { AgyLaunch, AntigravitySessionDeps } from "./antigravitySession";
-import { AntigravityAllowance, antigravityAccounts, type UsageRead } from "./antigravityUsage";
+import {
+  type AntigravityAccount,
+  AntigravityAllowance,
+  antigravityAccounts,
+  type UsageRead,
+} from "./antigravityUsage";
 import { createAntigravitySessionFactory } from "./session";
 
 /**
@@ -31,7 +37,7 @@ export const OFFERS_FRESH_MS = 10 * 60_000;
  * work runs and on the person's press (`sessions`, `press`, `opened`; "The
  * allowance"). `connect` wires the allowance once the quota service exists.
  * The background offer check (`checkOffers`) asks the program what it
- * offers each account with no conversation ("The model list").
+ * offers the active account with no conversation ("The model list").
  */
 export class AntigravityHome {
   readonly offers: AntigravityOffers;
@@ -46,7 +52,13 @@ export class AntigravityHome {
     | undefined;
   private noteCutOff: ((accountId: string, cutOff: CutOff) => void) | undefined;
   private kept: Pick<IntegrationsService, "kept"> | undefined;
-  private vault: Pick<AccountVault, "list" | "get" | "cutOff" | "health" | "binding"> | undefined;
+  private vault:
+    | Pick<
+        AccountVault,
+        "list" | "get" | "cutOff" | "health" | "binding" | "pinnedAccount" | "onCutOffChange"
+      >
+    | undefined;
+  private stopCutOffWatch: (() => void) | undefined;
   private served: Pick<ServedModels, "refresh"> | undefined;
   /** The vault's folder of account folders, each account's at `<provider>/<account id>`. */
   private accountsDir: string | undefined;
@@ -67,7 +79,7 @@ export class AntigravityHome {
     private readonly standIns: {
       launch?: AgyLaunch;
       home?: AntigravitySessionDeps["home"];
-      readUsage?: () => Promise<UsageRead>;
+      readUsage?: (account?: AntigravityAccount) => Promise<UsageRead>;
       program?: AgyProgram;
       checkTimeoutMs?: number;
       now?: () => number;
@@ -108,11 +120,34 @@ export class AntigravityHome {
         () => vault.list(),
         (accountId) => vault.cutOff(accountId)?.class === "signed_out",
         (accountId) => this.folderOf(accountId),
+        (accountId) =>
+          join(offers.accountsDir, ANTIGRAVITY_PROVIDER_ID, accountId, ANTIGRAVITY_READ_HOME),
       ),
+      activeAccountId: () => vault.pinnedAccount(ANTIGRAVITY_PROVIDER_ID),
       record: (accountId, window) => pushed.record(accountId, window),
+      onReading: (accountId, windows) => {
+        let lowest: number | undefined;
+        for (const window of windows) {
+          if (window.utilization === undefined) continue;
+          const left = Math.max(0, Math.min(100, 100 * (1 - window.utilization)));
+          if (lowest === undefined || left < lowest) lowest = left;
+        }
+        if (lowest !== undefined) vault.noteReading(accountId, lowest);
+      },
       onWorkingRead: () => void quota.refresh("pushed"),
       onSignedOut: (accountId) => noteCutOff(accountId, { class: "signed_out" }),
       ...(this.standIns.readUsage ? { read: this.standIns.readUsage } : {}),
+    });
+    this.stopCutOffWatch?.();
+    this.stopCutOffWatch = vault.onCutOffChange((accountId) => {
+      if (vault.get(accountId)?.providerId !== ANTIGRAVITY_PROVIDER_ID) return;
+      if (vault.cutOff(accountId)?.class === "no_headroom") {
+        if (vault.pinnedAccount(ANTIGRAVITY_PROVIDER_ID) === accountId) {
+          void this.allowance?.onActiveRunOut(accountId);
+        }
+      } else {
+        this.allowance?.clearRunOut(accountId);
+      }
     });
   }
 
@@ -151,8 +186,9 @@ export class AntigravityHome {
   }
 
   /**
-   * Recheck allowance, or a finished sign-in: read the allowance once.
-   * True when a new reading was kept.
+   * Recheck allowance, opening Subscriptions, or a finished sign-in: read
+   * every enabled signed-in Antigravity account sequentially, active first.
+   * True when at least one new reading was kept.
    */
   press(): Promise<boolean> {
     return this.allowance?.onPress() ?? Promise.resolve(false);
@@ -171,8 +207,9 @@ export class AntigravityHome {
   }
 
   /**
-   * Asks the program what it offers each Antigravity account, one account
-   * at a time and with no conversation (`AntigravityAuthBackend.checkOffers`).
+   * Asks the program what it offers the active Antigravity account, with no
+   * conversation (`AntigravityAuthBackend.checkOffers`). Inactive accounts are
+   * left alone until the person presses Check for new models (`checkAccount`).
    * A paused account and one a session found signed out are left alone.
    * A changed list re-reads that account's served models; a new plan tier
    * re-reads its row. Any other answer keeps the offers in hand and logs
@@ -226,11 +263,10 @@ export class AntigravityHome {
   }
 
   private async runChecks(staleOnly: boolean): Promise<void> {
-    for (const { id } of this.vault?.list(ANTIGRAVITY_PROVIDER_ID) ?? []) {
-      if (staleOnly && this.fresh(id)) continue;
-      const checked = await this.checkOne(id);
-      if (checked !== "left" && checked.outcome === "skipped") return;
-    }
+    const activeId = this.vault?.pinnedAccount(ANTIGRAVITY_PROVIDER_ID);
+    if (!activeId) return;
+    if (staleOnly && this.fresh(activeId)) return;
+    await this.checkOne(activeId);
   }
 
   /** One account's check, or `left` when the account is not one to check now. */

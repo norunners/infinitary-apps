@@ -10,6 +10,7 @@
   "updateLetGoFeedUnnamed": "Infinitary wurde nicht aktualisiert: Nach {minutes} Minuten lief noch Arbeit. Deine Arbeit läuft weiter, und „Jetzt aktualisieren“ im Update-Bereich aktualisiert ohne zu warten.",
   "updateLetGoLimit": "Das Update wurde zurückgestellt: {tasks} lief nach {minutes} Minuten noch, und deine Arbeit läuft weiter. „Jetzt aktualisieren“ hält diese Arbeit an und aktualisiert; nach dem Neustart geht sie weiter.",
   "updateLetGoLimitUnnamed": "Das Update wurde zurückgestellt: Nach {minutes} Minuten lief noch Arbeit, und sie läuft weiter. „Jetzt aktualisieren“ hält diese Arbeit an und aktualisiert; nach dem Neustart geht sie weiter.",
+  "updateLinuxInstallerNeeds": "Das Installationsprogramm des Systems hat angehalten, daher hat sich nichts geändert. Es konnte nicht installieren, was diese Version braucht: {needs}.",
   "updateNow": "Jetzt aktualisieren",
   "updateSavingUntil": "Läuft um {time} noch Arbeit, wird das Update zurückgestellt und wartet auf dich.",
   "updateSourceAhead": "Diese Kopie hat Commits, die {branch} nicht hat, und kann daher nicht vorrücken.",

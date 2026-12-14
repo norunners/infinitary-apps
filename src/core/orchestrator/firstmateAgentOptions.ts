@@ -18,7 +18,7 @@ import type { PluginInstallRequest } from "../plugins/pluginInstaller";
 import type { ShellPreferencesService } from "../preferences/shellPreferences";
 import type { RoutingRung } from "../routing/modelSlots";
 import type { Runbooks } from "../runbooks/runbooks";
-import type { SessionFactories } from "../session/session";
+import type { SessionFactories, ThinkingLevel } from "../session/session";
 import type { DuplicateResult } from "../storage/cardStore";
 import type { MissedEscalationResult, SupervisionOutcome } from "../storage/decisionStore";
 import type { InboxStore } from "../storage/inboxStore";
@@ -58,6 +58,11 @@ export type FirstmateAgentOptions = {
    */
   now?: () => number;
   settings: SettingsStore;
+  /**
+   * The level a captain turn runs at, from the home's settings file
+   * (`readFirstmateEffort`); absent, `FIRSTMATE_CAPTAIN_THINKING_LEVEL`.
+   */
+  captainThinking?: ThinkingLevel;
   runbooks?: Runbooks;
   modelRuntime: ModelRuntime;
   /** The flagship account binding (broker phase 6); absent = base runtime. */

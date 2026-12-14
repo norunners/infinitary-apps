@@ -18,7 +18,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
 import { seedHostedOrigins } from "./projectSeed";
 import { projectLine, projectSettings } from "./projects";
-import { recordCard } from "./rails";
+import { recordCard, taskKeyLinks, taskKeyPart } from "./rails";
 import { readSavedData } from "./savedData";
 import { settingRow } from "./settings";
 import { SEEDED_USAGE_TASKS, seedUsageLedger } from "./usage";
@@ -139,7 +139,10 @@ test("the captain sets a project's cost limit by keys and reads family spend in 
     const usage = page.locator('[role="tab"][id$="-tab-usage"]');
     await focusOn(usage);
     await pressKey(usage, "Enter");
-    const taskKey = page.locator(`[data-usage-task="${parent.key}"]`).getByRole("link");
+    const taskKey = taskKeyPart(
+      taskKeyLinks(page.locator(`[data-usage-task="${parent.key}"]`)),
+      "number",
+    );
     await focusOn(taskKey);
     await pressKey(taskKey, "Enter");
     const cost = recordCard(page).locator("[data-record-cost]");

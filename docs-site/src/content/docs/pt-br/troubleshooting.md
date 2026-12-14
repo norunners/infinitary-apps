@@ -11,7 +11,7 @@ source:
   "#a-crewmate-is-waiting":
     "cc82fce1890bbc60"
   "#the-checks-failed-on-a-pull-request":
-    "da68e82a774f3378"
+    "d463089ee3437801"
   "#another-computer-is-out-of-reach":
     "d9438a4e80f53599"
   "#a-computer-is-listed-twice":
@@ -89,6 +89,7 @@ Quando as verificações falham, o tripulante que fez a solicitação de pull as
 Um cartão de mesclagem então oferece **Mesclar depois de corrigir os erros**.
 Se você pressioná-lo, sua mesclagem fica guardada: “Sua mesclagem aguarda uma correção: as verificações falharam.”
 Ela acontece assim que as verificações da correção passarem, ou o tripulante pergunta de novo em um novo cartão se a correção mudou o trabalho.
+Em uma tarefa que mescla por conta própria, uma correção que mudou o trabalho é mesclada assim que as verificações dela passarem, sem perguntar de novo.
 
 ## Outro computador está fora de alcance {#another-computer-is-out-of-reach}
 

@@ -22,9 +22,8 @@ import { requiredActionCard } from "./requiredActionCard";
 
 const REMOVER = "C:\\FleetCheckSetup\\shell-pc-job-host-remove.cmd";
 
-function setup() {
+function setup(now: () => number = () => 1_000) {
   const db = openInMemoryDatabase();
-  const now = () => 1_000;
   const tasks = new TaskService({ db, strict: true, now });
   const cardStore = new CardStore(db);
   const pushes: Card[][] = [];
@@ -451,6 +450,76 @@ describe("shared cards", () => {
       at: Date.parse("2026-11-03T17:05:00Z"),
       contributor: { taskId: "t2" },
     });
+  });
+
+  // INF-10198 finding 3, which the captain chose to build: three answers
+  // were refused because the card closed seconds after the captain replied
+  // under it (their click, a returned browser, the author's close).
+  it("answers the captain's newest message on a card's latest showing after the card has ended", () => {
+    const f = setup(() => Date.now());
+    vi.setSystemTime(new Date("2026-12-06T02:44:00Z"));
+    const id = noteOnT1(f.cards);
+    vi.setSystemTime(new Date("2026-12-06T02:44:10Z"));
+    const earlier = f.cards.addMessage(id, "captain", "Is it signed in?");
+    vi.setSystemTime(new Date("2026-12-06T02:44:20Z"));
+    const asked = f.cards.addMessage(id, "captain", "Why is the spinner still turning?");
+    vi.setSystemTime(new Date("2026-12-06T02:44:47Z"));
+    f.cards.close(id, { kind: "crewmate", taskId: "t1" }, "The sign-in finished.");
+    expect(f.cards.get(id)).toBeUndefined();
+
+    const older = f.cards.replyAs(
+      { actor: "crewmate", taskId: "t1" },
+      { cardId: id, text: "Yes, it is signed in.", answersMessage: earlier.id },
+    );
+    expect(older).toMatchObject({ effect: "refused" });
+    expect(older.refusal).toContain(`message ${earlier.id} is not the captain's newest message`);
+
+    vi.setSystemTime(new Date("2026-12-06T02:45:09Z"));
+    const answer = f.cards.replyAs(
+      { actor: "crewmate", taskId: "t1" },
+      {
+        cardId: id,
+        text: "The spinner was the site's own; the sign-in finished.",
+        answersMessage: asked.id,
+      },
+    );
+    expect(answer).toMatchObject({
+      effect: "reply-only",
+      answered: asked.id,
+      clarification: true,
+    });
+    expect(f.cards.get(id)).toBeUndefined();
+    expect(f.cards.thread(id).messages.at(-1)).toMatchObject({
+      answersMessage: asked.id,
+      clarification: true,
+      at: Date.parse("2026-12-06T02:45:09Z"),
+    });
+  });
+
+  it("refuses an answer on an ended card to a message from an earlier showing", () => {
+    const f = setup(() => Date.now());
+    vi.setSystemTime(new Date("2026-12-06T02:40:00Z"));
+    const id = noteOnT1(f.cards);
+    vi.setSystemTime(new Date("2026-12-06T02:41:00Z"));
+    const asked = f.cards.addMessage(id, "captain", "What has been in the line?");
+    f.cards.close(id, { kind: "crewmate", taskId: "t1" }, "Moved on.");
+    vi.setSystemTime(new Date("2026-12-06T02:50:00Z"));
+    f.cards.emitCrewmateCard(
+      "t1",
+      { id, title: "Run the job host remover", body: "<p>Run it again.</p>", actions: [] },
+      "m",
+    );
+    f.cards.close(id, { kind: "crewmate", taskId: "t1" }, "Done again.");
+
+    const stale = f.cards.replyAs(
+      { actor: "crewmate", taskId: "t1" },
+      { cardId: id, text: "Two builds.", answersMessage: asked.id },
+    );
+    expect(stale).toMatchObject({ effect: "refused" });
+    expect(stale.refusal).toContain("latest showing");
+    expect(
+      f.cards.replyAs({ actor: "crewmate", taskId: "t1" }, { cardId: id, text: "Two builds." }),
+    ).toMatchObject({ effect: "reply-only", clarification: true });
   });
 
   it("refuses an unknown id, the app's own card, a required action's words and a choice that carries an effect", () => {

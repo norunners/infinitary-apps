@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -8,22 +9,28 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
-import { open } from "node:fs/promises";
+import { mkdir, open, rm, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { LOCAL_DOOR_FOLDER } from "@shared/connection";
 import {
   HOME_ABANDON_ORDER,
   HOME_ARRIVE_ORDER,
+  HOME_HOLDS_ORDER,
   HOME_LOCK_ORDER,
   HOME_MOVE_MANIFEST,
+  HOME_MOVE_MANIFEST_LINES,
+  HOME_PACK_ORDER,
+  HOME_REACH_ORDER,
   HOME_READY_ORDER,
   HOME_RECEIVE_ORDER,
   type HomeMoveFacts,
-  type HomeMoveManifest,
+  type HomeMoveManifestHead,
   type HomeMoveOrderChannel,
-  homeMoveManifestSchema,
+  type HomeReachAnswer,
+  homeMoveIdSchema,
   homeMoveOrders,
+  type RecordFile,
 } from "@shared/homeMove";
 import { readLocalDoor } from "../connection/localDoor";
 import { HOME_NUMBER_FILE, readHomeNumber, writeHomeNumber } from "../devices/homeNumber";
@@ -33,6 +40,16 @@ import type { SecretCustody } from "../secrets/custody";
 import { keepHalf, readStandbyLock } from "../standby/lock";
 import { makeLock } from "../standby/sealedSecrets";
 import { git } from "../workspace/git";
+import {
+  type ManifestReader,
+  PACK_BYTES,
+  ReceivedList,
+  readManifest,
+  receivedBytes,
+  splitPack,
+  turnTaker,
+  unpackBytes,
+} from "./packs";
 import { hashFile, landingOf, removePlaced, restoreAside, setAsideRecord } from "./record";
 import { keepSignInsToAsk } from "./signInAgain";
 import { type FreeBytes, freeAt, oneDisk } from "./space";
@@ -47,6 +64,10 @@ const ARRIVED_FILE = "arrived.json";
 const ARRIVING_FILE = "arriving.json";
 /** The lock this computer made for the move, which the move's abandon removes: its public half. */
 const LOCK_MADE_FILE = "lock-made.json";
+/** How many files of one pack are written at once. */
+const WRITES_AT_ONCE = 16;
+/** What the destination kept whole of the move as it arrived (`ReceivedList`). */
+const RECEIVED_FILE = "received.db";
 /** What the destination's data folder holds of its own beside the record, set aside with it. */
 const ALSO_ASIDE = ["joined", "default-workspace"] as const;
 
@@ -78,6 +99,11 @@ export type IncomingHomeMoveOptions = {
   addresses: () => string[];
   /** Whether this computer can start a first mate in the background. */
   background: boolean;
+  /**
+   * Listens at `addresses` for the old home's reach check
+   * (`home-move-reach`), and stops before an arrive places anything.
+   */
+  reach: { answer: () => Promise<HomeReachAnswer>; close: () => void };
   /** Reads a disk's free space; `statfsFree` unless a test stands in a disk of known room. */
   free?: FreeBytes;
   /** Starts the first mate here in the background; answers whether it started. */
@@ -119,6 +145,18 @@ export class IncomingHomeMove {
   private readonly abandoning = new Map<string, Promise<{ dropped: boolean }>>();
   /** The takeovers among the arrives: each project is cloned again from where it lives. */
   private readonly fromCopy = new Set<string>();
+  /** Takeovers laying out their files here, which no move may take from or remove. */
+  private readonly layingOut = new Set<string>();
+  /** Each move's list of what arrived whole, open while its files arrive. */
+  private readonly received = new Map<string, ReceivedList>();
+  /** This process's own mark on what it noted arrived whole (`ReceivedList`). */
+  private readonly run = randomUUID();
+  /**
+   * For each move asking what this computer holds, the folders earlier
+   * unfinished moves left, read at its first ask, each with its list of
+   * what arrived whole there, whose notes go as their files are taken or removed.
+   */
+  private readonly earlier = new Map<string, { dir: string; list: ReceivedList }[]>();
 
   constructor(private readonly options: IncomingHomeMoveOptions) {}
 
@@ -127,13 +165,20 @@ export class IncomingHomeMove {
       case HOME_READY_ORDER:
         homeMoveOrders[HOME_READY_ORDER].request.parse(args);
         return this.facts();
+      case HOME_REACH_ORDER:
+        homeMoveOrders[HOME_REACH_ORDER].request.parse(args);
+        return this.options.reach.answer();
       case HOME_RECEIVE_ORDER:
         return this.receive(homeMoveOrders[HOME_RECEIVE_ORDER].request.parse(args)[0]);
+      case HOME_PACK_ORDER:
+        return this.pack(homeMoveOrders[HOME_PACK_ORDER].request.parse(args)[0]);
+      case HOME_HOLDS_ORDER:
+        return this.holds(homeMoveOrders[HOME_HOLDS_ORDER].request.parse(args)[0]);
       case HOME_ARRIVE_ORDER:
         return this.arrive(homeMoveOrders[HOME_ARRIVE_ORDER].request.parse(args)[0]);
       case HOME_ABANDON_ORDER: {
-        const [{ move }] = homeMoveOrders[HOME_ABANDON_ORDER].request.parse(args);
-        return this.abandon(move);
+        const [{ move, cancelled }] = homeMoveOrders[HOME_ABANDON_ORDER].request.parse(args);
+        return this.abandon(move, cancelled === true);
       }
       case HOME_LOCK_ORDER: {
         const [{ move, hybrid }] = homeMoveOrders[HOME_LOCK_ORDER].request.parse(args);
@@ -201,7 +246,10 @@ export class IncomingHomeMove {
    */
   takeOver(order: { move: string; homeNumber: number; manifestSha256: string }): Promise<Arrived> {
     this.fromCopy.add(order.move);
-    return this.arrive(order).finally(() => this.fromCopy.delete(order.move));
+    return this.arrive(order).finally(() => {
+      this.fromCopy.delete(order.move);
+      this.layingOut.delete(order.move);
+    });
   }
 
   /**
@@ -222,12 +270,17 @@ export class IncomingHomeMove {
         homeNumber: readHomeNumber(join(this.options.homeData, "devices")),
       };
     this.undo(move);
+    this.closeReceived(move);
     rmSync(dir, { recursive: true, force: true });
     return null;
   }
 
-  /** Where a takeover lays out its files before it arrives. */
+  /**
+   * Where a takeover lays out its files before it arrives; from this ask on,
+   * until its arrive ends, the folder is the takeover's alone.
+   */
   filesOf(move: string): string {
+    this.layingOut.add(move);
     return join(this.dirOf(move), "files");
   }
 
@@ -238,10 +291,16 @@ export class IncomingHomeMove {
    * An arrive cut short while the first mate started is settled first: a
    * first mate running here keeps the move.
    */
-  private abandon(move: string): Promise<{ dropped: boolean }> {
+  private abandon(move: string, cancelled = false): Promise<{ dropped: boolean }> {
     const running = this.abandoning.get(move);
     if (running) return running;
-    const abandoned = this.abandonOnce(move).finally(() => this.abandoning.delete(move));
+    const abandoned = this.abandonOnce(move)
+      .then((answer) => {
+        // The captain cancelled: what earlier unfinished moves left goes too.
+        if (answer.dropped && cancelled) void this.dropUnfinished(move);
+        return answer;
+      })
+      .finally(() => this.abandoning.delete(move));
     this.abandoning.set(move, abandoned);
     return abandoned;
   }
@@ -252,6 +311,8 @@ export class IncomingHomeMove {
     if (await this.settleStarting(move)) return { dropped: false };
     this.undo(move);
     await this.dropLockMade(move);
+    this.closeReceived(move);
+    this.closeEarlier(move);
     rmSync(dir, { recursive: true, force: true });
     return { dropped: true };
   }
@@ -285,7 +346,156 @@ export class IncomingHomeMove {
     writePrivate(join(dir, ARRIVED_FILE), `${JSON.stringify(arrived)}\n`);
     rmSync(join(dir, ARRIVING_FILE), { force: true });
     rmSync(join(dir, "files"), { recursive: true, force: true });
+    this.closeReceived(move);
+    this.closeEarlier(move);
+    for (const suffix of ["", "-wal", "-shm"])
+      rmSync(join(dir, `${RECEIVED_FILE}${suffix}`), { force: true });
+    // The move arrived: what earlier unfinished moves left can serve no other.
+    void this.dropUnfinished(move);
     return arrived;
+  }
+
+  /**
+   * The moves whose folders here were left by a move that never reached the
+   * stop (docs/devices.md, "What an earlier move left"): neither arrived nor
+   * arriving, with no list of files, which the old home sends only after it
+   * stopped, with no order of theirs being answered, and no takeover laying
+   * out its files there (`filesOf`). A move that reached
+   * the stop is left for its own old home, since only this computer's answer
+   * to it decides whether the first mate starts again there.
+   */
+  private unfinished(except: string): string[] {
+    let names: string[];
+    try {
+      names = readdirSync(this.options.arrivingDir);
+    } catch {
+      return [];
+    }
+    return names.filter((name) => {
+      if (name === except || !homeMoveIdSchema.safeParse(name).success) return false;
+      if (
+        this.arriving.has(name) ||
+        this.abandoning.has(name) ||
+        this.fromCopy.has(name) ||
+        this.layingOut.has(name)
+      )
+        return false;
+      const dir = this.dirOf(name);
+      if (existsSync(join(dir, ARRIVED_FILE)) || existsSync(join(dir, ARRIVING_FILE))) return false;
+      const files = join(dir, "files");
+      return (
+        !existsSync(join(files, HOME_MOVE_MANIFEST_LINES)) &&
+        !existsSync(join(files, HOME_MOVE_MANIFEST))
+      );
+    });
+  }
+
+  /** What earlier unfinished moves left here, by what each noted arriving whole. */
+  private leftBytes(): number {
+    let bytes = 0;
+    for (const move of this.unfinished(""))
+      bytes += receivedBytes(join(this.dirOf(move), RECEIVED_FILE));
+    return bytes;
+  }
+
+  /**
+   * Removes every folder an earlier unfinished move left, once `move`
+   * arrived or the captain cancelled it. A lock made for such a move stays:
+   * it is this computer's lock now, which a later move or the copy kept here
+   * may have sealed Secrets to.
+   * The files go off the event loop's thread, since a folder may hold a
+   * million of them.
+   */
+  private async dropUnfinished(move: string): Promise<void> {
+    for (const earlier of this.unfinished(move)) {
+      try {
+        this.closeReceived(earlier);
+        for (const [asking, lists] of this.earlier)
+          if (lists.some((each) => each.dir === this.dirOf(earlier))) this.closeEarlier(asking);
+        await rm(this.dirOf(earlier), { recursive: true, force: true });
+        // i18n-exempt: a line of the work log, not shown
+        this.options.log(`removed what an earlier move left: ${earlier}`);
+      } catch (caught) {
+        // i18n-exempt: a line of the work log, not shown
+        this.options.log(`could not remove what an earlier move left: ${String(caught)}`);
+      }
+    }
+  }
+
+  private closeEarlier(move: string): void {
+    for (const { list } of this.earlier.get(move) ?? []) list.close();
+    this.earlier.delete(move);
+  }
+
+  /**
+   * Which of these files this move lacks (`inf:home:holds`): one it kept
+   * whole already is not lacking, nor one an earlier unfinished move left
+   * with the same path, size and SHA-256, which is renamed into this move's
+   * files. Any other copy an earlier move left of that path is removed, so
+   * what is left there only ever counts what a later move may still use.
+   */
+  private async holds(order: { move: string; files: RecordFile[] }): Promise<{ lacks: number[] }> {
+    const dir = this.dirOf(order.move);
+    if (existsSync(join(dir, ARRIVED_FILE))) return { lacks: [] };
+    const received = this.receivedOf(order.move);
+    let earlier = this.earlier.get(order.move);
+    if (!earlier) {
+      earlier = [];
+      for (const move of this.unfinished(order.move))
+        try {
+          earlier.push({
+            dir: this.dirOf(move),
+            list: new ReceivedList(join(this.dirOf(move), RECEIVED_FILE), this.run),
+          });
+        } catch (caught) {
+          // Its list will not open: this move takes nothing from it, and sends those files.
+          // i18n-exempt: a line of the work log, not shown
+          this.options.log(`could not read what an earlier move left: ${String(caught)}`);
+        }
+      this.earlier.set(order.move, earlier);
+    }
+    const left = earlier;
+    const at = (root: string, path: string) => join(root, "files", ...path.split("/"));
+    const sized = (file: string, size: number) => {
+      try {
+        return statSync(file).size === size;
+      } catch {
+        return false;
+      }
+    };
+    const lacks: number[] = [];
+    const holdsOne = async (file: RecordFile): Promise<boolean> => {
+      const mine = at(dir, file.path);
+      if (sized(mine, file.size)) {
+        if (received.holds(file)) return true;
+        if ((await hashFile(mine)) === file.sha256) {
+          received.keep([file]);
+          return true;
+        }
+      }
+      let taken = false;
+      for (const other of left) {
+        const there = at(other.dir, file.path);
+        if (!existsSync(there)) continue;
+        if (!taken && sized(there, file.size) && (await hashFile(there)) === file.sha256) {
+          received.forget([file.path]);
+          await mkdir(dirname(mine), { recursive: true, mode: 0o700 });
+          renameSync(there, mine);
+          received.keep([file]);
+          taken = true;
+        } else await rm(there, { force: true });
+        other.list.forget([file.path]);
+      }
+      return taken;
+    };
+    // A few at once: each hash waits on the disk, not the processor.
+    let next = 0;
+    const asker = async () => {
+      for (let index = next++; index < order.files.length; index = next++)
+        if (!(await holdsOne(order.files[index] as RecordFile))) lacks.push(index);
+    };
+    await Promise.all(Array.from({ length: WRITES_AT_ONCE }, asker));
+    return { lacks: lacks.sort((a, b) => a - b) };
   }
 
   /** Undoes an arrive that stopped part way, from what it kept of how far it went. */
@@ -297,12 +507,9 @@ export class IncomingHomeMove {
     const state = JSON.parse(readFileSync(arrivingFile, "utf8")) as Arriving;
     if (state.aside) {
       removePlaced(homeData);
-      const manifestFile = join(dir, "files", HOME_MOVE_MANIFEST);
-      if (existsSync(manifestFile)) {
-        const manifest = homeMoveManifestSchema.parse(
-          JSON.parse(readFileSync(manifestFile, "utf8")),
-        );
-        for (const file of manifest.files) {
+      const manifest = this.manifestOf(move);
+      if (manifest) {
+        for (const file of manifest.files()) {
           if (!file.path.startsWith("claude/")) continue;
           const landing = landingOf(file.path, homeData, claudeDir ?? join(homeDir, ".claude"));
           if (landing) rmSync(landing, { force: true });
@@ -322,6 +529,97 @@ export class IncomingHomeMove {
     return join(this.options.arrivingDir, move);
   }
 
+  /** The move's manifest, as a move sends it or as a takeover lays it out; null before it arrived. */
+  private manifestOf(move: string): ManifestReader | null {
+    const files = join(this.dirOf(move), "files");
+    return readManifest(join(files, HOME_MOVE_MANIFEST_LINES), join(files, HOME_MOVE_MANIFEST));
+  }
+
+  private receivedOf(move: string): ReceivedList {
+    let list = this.received.get(move);
+    if (!list) {
+      const dir = this.dirOf(move);
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      list = new ReceivedList(join(dir, RECEIVED_FILE), this.run);
+      this.received.set(move, list);
+    }
+    return list;
+  }
+
+  /** Closes the move's list before its folder goes: Windows refuses to remove an open file. */
+  private closeReceived(move: string): void {
+    this.received.get(move)?.close();
+    this.received.delete(move);
+  }
+
+  /**
+   * Bytes of the record crossing (`inf:home:pack`): whole small files, each
+   * checked against its size and SHA-256 before any of them is written, or
+   * one piece of a larger file, checked whole once its last piece is in.
+   * Each file kept whole is noted with the hash it was checked against.
+   */
+  private async pack(order: {
+    move: string;
+    files?: RecordFile[];
+    piece?: { path: string; size: number; offset: number; sha256?: string };
+    deflated: boolean;
+    data: string;
+  }): Promise<{ kept: number }> {
+    const dir = this.dirOf(order.move);
+    if (existsSync(join(dir, ARRIVED_FILE))) return { kept: order.files?.length ?? 1 };
+    const bytes = await unpackBytes(order);
+    const at = (path: string) => join(dir, "files", ...path.split("/"));
+    const received = this.receivedOf(order.move);
+    if (order.files) {
+      const parts = splitPack(order.files, bytes);
+      received.forget(order.files.map((file) => file.path));
+      for (const folder of new Set(order.files.map((file) => dirname(at(file.path)))))
+        await mkdir(folder, { recursive: true, mode: 0o700 });
+      // A few writes at once: each waits on the disk, not the processor.
+      let next = 0;
+      const writer = async () => {
+        for (let index = next++; index < parts.length; index = next++) {
+          const file = order.files?.[index] as RecordFile;
+          await writeFile(at(file.path), parts[index] as Buffer, { mode: 0o600 });
+        }
+      };
+      await Promise.all(Array.from({ length: WRITES_AT_ONCE }, writer));
+      received.keep(order.files);
+      return { kept: order.files.length };
+    }
+    const piece = order.piece as NonNullable<typeof order.piece>;
+    if (bytes.length > PACK_BYTES || piece.offset + bytes.length > piece.size)
+      throw new Error("The piece runs past its file.");
+    const file = at(piece.path);
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    if (piece.offset === 0) received.forget([piece.path]);
+    // The first piece starts the file over: a file sent again after it changed is whole again.
+    const handle = await open(file, piece.offset === 0 ? "w" : "r+", 0o600);
+    try {
+      if (bytes.length) await handle.write(bytes, 0, bytes.length, piece.offset);
+      if (piece.offset + bytes.length >= piece.size) await handle.truncate(piece.size);
+    } finally {
+      await handle.close();
+    }
+    if (piece.offset + bytes.length < piece.size) return { kept: 0 };
+    if (!piece.sha256 || (await hashFile(file)) !== piece.sha256)
+      throw new Error(`${piece.path} did not arrive whole.`);
+    received.keep([{ path: piece.path, size: piece.size, sha256: piece.sha256 }]);
+    return { kept: 1 };
+  }
+
+  /**
+   * Whether a file the manifest names is here whole: by what its arrival
+   * noted, with its size on disk, or read again when nothing noted it, as a
+   * takeover's laid-out files are.
+   */
+  private async whole(move: string, files: string, file: RecordFile): Promise<boolean> {
+    const at = join(files, ...file.path.split("/"));
+    if (!existsSync(at) || statSync(at).size !== file.size) return false;
+    if (this.received.get(move)?.holds(file)) return true;
+    return (await hashFile(at)) === file.sha256;
+  }
+
   private async facts(): Promise<HomeMoveFacts> {
     const { homeData, arrivingDir, free } = this.options;
     return {
@@ -333,6 +631,7 @@ export class IncomingHomeMove {
       firstMateRunning: await firstMateAnswers(join(homeData, LOCAL_DOOR_FOLDER)),
       background: this.options.background,
       secrets: { lock: this.options.lock !== undefined, own: keepsSecrets(homeData) },
+      leftBytes: this.leftBytes(),
     };
   }
 
@@ -371,6 +670,8 @@ export class IncomingHomeMove {
   }): Promise<Arrived> {
     const running = this.arriving.get(order.move);
     if (running) return running;
+    // The first mate started here listens at the same addresses.
+    this.options.reach.close();
     // An arrive asked while its abandon runs waits for it, and then answers from what it left.
     const abandoning = this.abandoning.get(order.move);
     const arrived = (abandoning ? abandoning.catch(() => {}) : Promise.resolve())
@@ -401,18 +702,19 @@ export class IncomingHomeMove {
       throw new Error("The move was cut short here and is undone. Move your first mate again.");
     }
     const files = join(dir, "files");
-    const manifestFile = join(files, HOME_MOVE_MANIFEST);
-    if ((await hashFile(manifestFile)) !== order.manifestSha256)
+    const linesFile = join(files, HOME_MOVE_MANIFEST_LINES);
+    const manifestFile = existsSync(linesFile) ? linesFile : join(files, HOME_MOVE_MANIFEST);
+    if (!existsSync(manifestFile) || (await hashFile(manifestFile)) !== order.manifestSha256)
       throw new Error("The move's list of files did not arrive whole.");
-    const manifest = homeMoveManifestSchema.parse(JSON.parse(readFileSync(manifestFile, "utf8")));
-    for (const file of manifest.files) {
-      const at = join(files, ...file.path.split("/"));
-      if (
-        !existsSync(at) ||
-        statSync(at).size !== file.size ||
-        (await hashFile(at)) !== file.sha256
-      )
+    const reader = this.manifestOf(order.move) as ManifestReader;
+    const manifest = reader.head;
+    // A takeover's files were laid out here, and a move's noted as they arrived.
+    if (existsSync(join(dir, RECEIVED_FILE))) this.receivedOf(order.move);
+    const turn = turnTaker();
+    for (const file of reader.files()) {
+      if (!(await this.whole(order.move, files, file)))
         throw new Error(`${file.path} did not arrive whole.`);
+      await turn();
     }
     const { homeData, homeDir, claudeDir } = this.options;
     const addresses = this.options.addresses().slice(0, 9);
@@ -435,10 +737,11 @@ export class IncomingHomeMove {
       setAsideRecord(homeData, order.move, ALSO_ASIDE);
       state.aside = true;
       keep();
-      for (const file of manifest.files) {
+      for (const file of reader.files()) {
         const landing = landingOf(file.path, homeData, claudeDir ?? join(homeDir, ".claude"));
         if (!landing || (file.path.startsWith("claude/") && !claudeDir)) continue;
         place(join(files, ...file.path.split("/")), landing);
+        await turn();
       }
       rewriteDatabases(homeData, [manifest.from.userData], homeData);
       // The new home asks for each sign-in the old one had: none crossed.
@@ -474,7 +777,7 @@ export class IncomingHomeMove {
   }
 
   /** Where a project lands here: the same place under this home folder or data folder, else beside the others. */
-  private landingOfProject(path: string, manifest: HomeMoveManifest): string {
+  private landingOfProject(path: string, manifest: HomeMoveManifestHead): string {
     const { homeData, homeDir } = this.options;
     const inside = (root: string) => {
       const rel = relative(root, path);
@@ -488,8 +791,8 @@ export class IncomingHomeMove {
   }
 
   private async cloneProject(
-    project: HomeMoveManifest["projects"][number],
-    manifest: HomeMoveManifest,
+    project: HomeMoveManifestHead["projects"][number],
+    manifest: HomeMoveManifestHead,
     files: string,
     made: (clone: string) => void,
     fromRemotes = false,

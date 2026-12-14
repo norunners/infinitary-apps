@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "working-branch",
+      "kind": "feature",
+      "area": "projects",
+      "title": "Choose the branch new work starts from",
+      "body": "Settings → Projects now has Working branch. Name a branch, such as staging, and new work starts from it, is brought up to date with it, and is offered onto it. The project's folder is brought up to date on that branch after a merge. A paired computer is asked to update before new work in that project starts there. Leave it empty to keep using the project's default branch. A name that is not a branch where the project lives is refused, and work does not start from another branch instead.",
+      "picture": {
+        "dark": "working-branch-dark.webp",
+        "light": "working-branch-light.webp",
+        "alt": "Settings for meterlab, on the Changes group, with Working branch empty and its placeholder reading Default branch, beside Save"
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -22,6 +22,7 @@ It is a `menuitemradio` with `aria-checked`; a pick, by click, Enter or Space, m
 A choice that cannot hold now stays listed, dim, with its `detail` saying why, as any dim item.
 Use it when a row would otherwise carry three or more controls; the one action that must stay inline is the one nothing moves without (a "Sign in" on a row that needs it).
 In a row of chrome whose other controls are words, a word may stand in for the kebab as a small ghost Button (`word="More"`, a task's browser view); the popover is the same, right-aligned under it.
+An item whose state a mark says (a first mate's reach in the top line's switcher) passes it as `leading`, drawn before its label, centered on the label line, `8px` from it; the mark is decorative there, since its `detail` says the same in words.
 An item that cannot run now stays listed, dim (`--fg-3`), with its `detail` saying why, and a pick on it does nothing; any item may carry a `detail` sub-line in `--text-xs` (`--fg-3`) under its label saying what it does ("Asks once").
 Where its row opens the menu by a key of its own (a task board tile's Space), the kebab leaves the Tab order (`triggerTabIndex={-1}`) and shows on the row's hover or focus, and focus returns to the row on close (`restoreFocus`).
 Where a command opens the menu too (the task board's Move the selected task), the kebab passes that command's key as `keys`, which its label draws after the words as an icon button's does (`IconButton.prompt.md`), and names it in `aria-keyshortcuts`.

@@ -44,6 +44,7 @@
   "recordFactComputerChoice": "Choix de l’ordinateur",
   "recordFactCrewmate": "Équipier",
   "recordFactDelivery": "Livraison",
+  "recordFactGoesInto": "Branche cible",
   "recordFactMerging": "Fusion",
   "recordFactOperation": "Opération",
   "recordFactPersonal": "Instructions et compétences globales",
@@ -60,6 +61,23 @@
   "recordGoCaptain": "votre Démarrer lui a donné le feu vert",
   "recordGoFirstmate": "votre second lui a donné le feu vert",
   "recordGoQueued": "vous l'avez mise en attente, ce qui lui donne le feu vert quand ses attentes prennent fin",
+  "recordHandoffCard": {
+    "plural": "count",
+    "one": "Le tour de revue {round} sur {head} a trouvé {count} question pour vous ; l’app l’a envoyée au relecteur, qui vous la pose sur une carte.",
+    "many": "Le tour de revue {round} sur {head} a trouvé {count} questions pour vous ; l’app les a envoyées au relecteur, qui vous les pose sur une carte.",
+    "other": "Le tour de revue {round} sur {head} a trouvé {count} questions pour vous ; l’app les a envoyées au relecteur, qui vous les pose sur une carte."
+  },
+  "recordHandoffDecided": "L’app a envoyé à l’équipier le choix fait sur la carte du relecteur, après la clôture de la revue.",
+  "recordHandoffDecision": "L’app a envoyé à l’équipier le choix fait sur la carte du relecteur.",
+  "recordHandoffFix": {
+    "plural": "count",
+    "one": "Le tour de revue {round} sur {head} a trouvé {count} point à corriger ; l’app l’a envoyé à l’équipier.",
+    "many": "Le tour de revue {round} sur {head} a trouvé {count} points à corriger ; l’app les a envoyés à l’équipier.",
+    "other": "Le tour de revue {round} sur {head} a trouvé {count} points à corriger ; l’app les a envoyés à l’équipier."
+  },
+  "recordHandoffProof": "Le tour de revue {round} sur {head} a validé le code ; l’app a demandé à l’équipier la validation en direct.",
+  "recordHandoffReread": "L’app a renvoyé la version {head} de {change} au relecteur pour le tour de revue {round}.",
+  "recordHandoffShip": "Le tour de revue {round} sur {head} est réussi ; l’app a dit à l’équipier de livrer la modification.",
   "recordHelperAskFirstMate": "Demandez à votre second de les modifier pour cette tâche.",
   "recordHelperClosed": "Cette tâche est fermée. Ses règles sont conservées comme historique.",
   "recordHelperLocalCare": "La fusion locale utilise le soin Par défaut ; Minutieux reste demandé pour les demandes de tirage.",
@@ -78,6 +96,7 @@
   "recordMoreBranch": "branche",
   "recordMoreComputerChoice": "le choix de l’ordinateur",
   "recordMoreDelivery": "livraison",
+  "recordMoreGoesInto": "branche cible",
   "recordMoreKnowledge": {
     "plural": "count",
     "one": "connaissances : {count}",

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "second-antigravity-account",
+      "kind": "feature",
+      "area": "subscriptions",
+      "title": "Connect more than one Antigravity account",
+      "body": "Add another Antigravity account from Settings → Intelligence, each signed into its own folder. Rows show the plan tier and the name you give them, only the active account runs, and work moves to another account only when you choose Make active or click the switch card when the active account runs out.",
+      "picture": {
+        "dark": "second-antigravity-account-dark.webp",
+        "light": "second-antigravity-account-light.webp",
+        "alt": "Settings → Intelligence showing two Antigravity accounts joined as one group marked one at a time, Personal with a lit dot and Work not active, with Antigravity still available under Add account"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -360,6 +360,9 @@ async function keyReachable(key: Locator): Promise<void> {
  * own.
  */
 export async function restOnTaskKey(page: Page, key: Locator): Promise<void> {
+  // A key the window draws is two links (#311): its task's summary is its number part's.
+  const number = key.locator(TASK_KEY_NUMBER);
+  if ((await number.count()) > 0) key = number;
   await keyIntoView(key);
   await keyReachable(key);
   await atRest(page, key);
@@ -370,15 +373,21 @@ export async function restOnTaskKey(page: Page, key: Locator): Promise<void> {
 }
 
 /**
- * Rests on a key a card body's or a record's frame linked, the way the
- * bridge hears a pointer arrive: a pointerover in the frame itself, once the
- * key is in view and still. A native hover may first hand the window's
- * focus between pages, and the window losing focus lets a summary go.
+ * Rests on a part of a key a card body's or a record's frame linked - its
+ * number part, the task's, unless told otherwise - the way the bridge hears
+ * a pointer arrive: a pointerover in the frame itself, once the key is in
+ * view and still. A native hover may first hand the window's focus between
+ * pages, and the window losing focus lets a summary go.
  */
-export async function restOnFramedKey(page: Page, key: Locator): Promise<void> {
-  await keyIntoView(key);
-  await atRest(page, key);
-  await key.dispatchEvent("pointerover");
+export async function restOnFramedKey(
+  page: Page,
+  key: Locator,
+  part: "project" | "number" = "number",
+): Promise<void> {
+  const link = framedKeyPart(key, part);
+  await keyIntoView(link);
+  await atRest(page, link);
+  await link.dispatchEvent("pointerover");
 }
 
 /** The attribute a panel task's summary names its task by (`point.peekTask`). */
@@ -443,10 +452,20 @@ export function keySummary(page: Page): Locator {
 
 /**
  * The task keys a card body's or a task record's frame linked, in the order
- * the body writes them - in the whole frame, or in one part of it.
+ * the body writes them - in the whole frame, or in one part of it. Each is
+ * the whole key, holding its two links (`framedKeyPart`).
  */
 export function linkedTaskKeys(scope: FrameLocator | Locator): Locator {
-  return scope.locator("a[data-inf-task]");
+  return scope.locator("[data-inf-key]");
+}
+
+/**
+ * One part of a key a frame linked (#311): its project part, whose rest
+ * opens the project's summary, or its number part, whose rest opens the
+ * task's. Each is a Tab stop of its own.
+ */
+export function framedKeyPart(key: Locator, part: "project" | "number"): Locator {
+  return key.locator(`a[data-inf-task][data-inf-key-part="${part}"]`);
 }
 
 /**
@@ -456,6 +475,22 @@ export function linkedTaskKeys(scope: FrameLocator | Locator): Locator {
  */
 export function taskKeyLinks(scope: Page | FrameLocator | Locator): Locator {
   return scope.locator("[data-task-key]");
+}
+
+const TASK_KEY_NUMBER = '[data-task-key-part="number"]';
+
+/**
+ * One part of a task key the window drew as two links (#311): its project
+ * part, whose rest opens the project's summary, or its number part, whose
+ * rest opens the task's. Each is a Tab stop of its own.
+ */
+export function taskKeyPart(key: Locator, part: "project" | "number"): Locator {
+  return key.locator(`[data-task-key-part="${part}"]`);
+}
+
+/** The project summary a key's project part opens, in the window-wide layer. */
+export function projectSummary(page: Page): Locator {
+  return page.locator("[data-project-summary]");
 }
 
 /** The group the row actually paints in, independent of its displayed words. */
@@ -558,8 +593,8 @@ export function recordAttention(page: Page): Locator {
   return recordCard(page).locator("[data-record-attention]");
 }
 
-/** One of the record's own tabs (INF-2261): Info, Cards or Activity. */
-export type RecordView = "info" | "cards" | "activity";
+/** One of the record's own tabs (INF-2261): Info, Cards, Files or Activity. */
+export type RecordView = "info" | "cards" | "files" | "activity";
 
 export function recordTab(page: Page, view: RecordView | "crewmate"): Locator {
   return recordCard(page).locator(`[data-task-tab="${view}"]`);

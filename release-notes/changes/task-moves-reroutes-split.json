@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-moves-reroutes-split",
+      "reason": "Internal: routing a started task again when its model left every level moves from the task moves module into its own module; nothing a person sees changes."
+    }
+  ]
+}

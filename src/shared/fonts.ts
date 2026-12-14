@@ -95,6 +95,11 @@ export const SCRIPT_FACES: Readonly<Record<string, { ui: string[]; mono: string[
     ui: ["Geeza Pro", "SF Arabic", "Noto Sans Arabic", "Segoe UI"],
     mono: ["Geeza Pro", "Noto Sans Arabic"],
   },
+  // i18n-exempt: font family names the window asks the system for, never shown
+  ru: {
+    ui: ["Helvetica Neue", "Segoe UI", "Noto Sans"],
+    mono: ["Menlo", "Consolas", "Noto Sans Mono"],
+  },
 };
 
 /**

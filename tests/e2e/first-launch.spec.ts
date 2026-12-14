@@ -22,6 +22,7 @@ import {
 import {
   chooseWhereFirstMateLives,
   committedStageGreeting,
+  EARLY_WORDS,
   reloadTypingEarly,
 } from "./firstLaunch";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -355,7 +356,9 @@ test("the stage greeting's starters draft by keys, and folder and firstmate star
   });
 });
 
-test("a fresh profile takes no words before it has read the gate, and still gets its stage greeting", async () => {
+// The approved ready-to-type plan: the box takes keys from the first frame,
+// and only a send waits for the gate's read (docs/composer.md, "At launch").
+test("a fresh profile keeps words typed before it has read the gate, sends none, and still gets its stage greeting", async () => {
   const { page, mockProvider } = launched;
   if (!mockProvider) throw new Error("no mock provider");
   mockProvider.failFirstmate(true);
@@ -365,13 +368,13 @@ test("a fresh profile takes no words before it has read the gate, and still gets
   await expect(gate).toHaveAttribute("data-first-run-gate", "open", { timeout: 20_000 });
   const early = await page.evaluate(() => window.earlyInput);
   expect(early.seen).toBeGreaterThan(0);
-  expect(early.took).toEqual([]);
+  expect(early.took).toEqual([EARLY_WORDS]);
   expect(await page.evaluate(() => window.infinitary.app.firstRun())).toMatchObject({
     gateOpen: true,
     welcomeState: "pending",
     firstTurnAt: null,
   });
-  await expect(promptInput(page)).toHaveValue("");
+  await expect(promptInput(page)).toHaveValue(EARLY_WORDS);
   await page.screenshot({ path: test.info().outputPath("early-typing-gate.png") });
 
   await connectThroughGate(page);

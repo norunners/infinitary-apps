@@ -594,7 +594,7 @@ it("carries the executing computer's backend reasoning choices without inventing
         },
       },
     ],
-    new Set(),
+    [],
   );
   expect(rows[0]?.models[0]?.reasoningCapabilities).toEqual(capabilities);
 });

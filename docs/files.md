@@ -74,7 +74,7 @@ A place is matched through the folders on it as their links resolve, so one made
 It is matched by device and inode too, for the path and every folder above it, so the same folder or file reached by another name is refused: a Mac reaches every folder on its data volume under `/System/Volumes/Data` as well.
 A hard link to a refused file, such as `home.json`, is refused the same way, but a hard link to a file inside a refused folder is not, since no folder above it is the refused one.
 
-- In each app data folder, of either flavor under every name the app has had (`USER_DATA_FOLDERS`), the Firstmate 3000 folders the one-time move leaves in place included: `auth`, `accounts`, `forges`, `integrations`, `devices`, `web-sign-ins`, `task-channel`, the phone's door folder, `pi-agent`, `joined` and `decisions`.
+- In each app data folder, of either flavor under every name the app has had (`USER_DATA_FOLDERS`), the Firstmate 3000 folders the one-time move leaves in place included: `auth`, `accounts`, `forges`, `integrations`, `devices`, `sign-in`, `web-sign-ins`, `task-channel`, the phone's door folder, `pi-agent`, `joined` and `decisions`.
 - In the folder a computer runs work from: `home.json`, `accounts`, `claude-login.json`, `claude-accounts`, `forges`, `pi-agent`, `task-channel`, `display.auth` and `chromium`.
 - Pi's own folder (`~/.pi`), the system's saved passwords (`~/Library/Keychains`, `~/.local/share/keyrings`), and any file named `.credentials.json`.
 

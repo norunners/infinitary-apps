@@ -94,7 +94,6 @@
   "shellMainMessageConnectFirst": "먼저 구독을 연결하세요",
   "shellMainMessagePickingKey": "설정에서 받아쓰기 키를 기다리는 중이에요",
   "shellMainMessageRecording": "녹음 중이에요",
-  "shellMainMessageStarting": "Infinitary가 아직 시작하는 중이에요",
   "shellNextKeysHint": "Esc로 취소 · 다른 키는 평소대로 동작",
   "shellNextKeysLabel": "다음 키",
   "shellNextKeysThen": "그다음",

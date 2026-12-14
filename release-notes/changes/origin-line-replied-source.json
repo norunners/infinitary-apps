@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "origin-line-replied-source",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Cards started from a card reply name and open the source card",
+      "body": "When a reply you typed under a card starts new work, the line under the new card's title now reads “You replied on” with that card's title instead of plain “You asked”. Both “You replied on” and “You chose on” lines open the card they came from when you click them, press Enter or Space on desktop, or tap them on iPhone and iPad.",
+      "picture": {
+        "dark": "origin-line-replied-source-dark.webp",
+        "light": "origin-line-replied-source-light.webp",
+        "alt": "A card whose line under the title reads You replied on “Release notes draft is ready” as an underlined link above the reply bubble"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "spent-start-offers-listed-models",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "When an allowance runs out, the card offers your newest placed models",
+      "body": "When a task cannot start because a subscription's allowance for its level is spent, the card now offers only models on your model list, starting with the ones you placed nearest that level. Before, models sharing one allowance were ordered by name, so the card could offer older generations such as GPT-5.6 ahead of the GPT-6.2 models you placed.",
+      "noPicture": "The card keeps its layout and words; only which models it names and the order of its buttons change.",
+      "noDocsSite": "The docs site does not describe which models the spent-allowance card names, so no page changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

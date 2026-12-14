@@ -11,7 +11,7 @@ source:
   "#a-crewmate-is-waiting":
     "cc82fce1890bbc60"
   "#the-checks-failed-on-a-pull-request":
-    "da68e82a774f3378"
+    "d463089ee3437801"
   "#another-computer-is-out-of-reach":
     "d9438a4e80f53599"
   "#a-computer-is-listed-twice":
@@ -89,6 +89,7 @@ description: Infinitary 的常見問題、程式為每個問題顯示的字詞�
 這時合併卡片會提供 **修正錯誤後合併**。
 如果你按下它，你的合併會被保留：「你的合併正在等待修正：檢查未通過。」
 修正的檢查通過後就會合併；如果修正改變了內容，船員會用新卡片再問你一次。
+在自行合併的任務中，改變了內容的修正在檢查通過後就會合併，不會再問你。
 
 ## 另一台電腦連絡不上 {#another-computer-is-out-of-reach}
 

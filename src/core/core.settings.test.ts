@@ -17,7 +17,6 @@ import { automationWords } from "./orchestrator/scheduler";
 import { createAppTools } from "./pi/appTools";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { NO_PLACED_TASK } from "./placed/placedWork";
-import { keptJobsAt } from "./tasks/keptJobs";
 import { seedTask } from "./tasks/seedTask";
 import { keptRoot } from "./tasks/taskStops";
 
@@ -444,6 +443,7 @@ describe("the core, driven with no Electron in the process", () => {
       "panel-remove",
       "integration-remove",
       "delete-outside",
+      "forge-commit-identity",
       "forge-sign-out",
       "dictation",
       "account-keep-going",
@@ -961,7 +961,7 @@ describe("the core, driven with no Electron in the process", () => {
   // keeps it, removed through app_change with the captain's ask as evidence:
   // its remove runs, it leaves the list, and one feed line names the first mate.
   it("removes a job kept running past its task's close when the first mate is asked", async () => {
-    const jobs = keptJobsAt(core.services.paths.crewmatesDir);
+    const jobs = core.services.leftovers.keptJobs;
     const folder = join(keptRoot(core.services.paths.crewmatesDir), "task-9-s1");
     mkdirSync(folder, { recursive: true });
     const marker = join(folder, "backup.timer");
@@ -1013,7 +1013,7 @@ describe("the core, driven with no Electron in the process", () => {
   // finish takes the job off the list, runs nothing, and its feed line says
   // the job may still run on that computer.
   it("forgets a kept job on the captain's click with a feed line that it may still run", async () => {
-    const jobs = keptJobsAt(core.services.paths.crewmatesDir);
+    const jobs = core.services.leftovers.keptJobs;
     const folder = join(keptRoot(core.services.paths.crewmatesDir), "task-8-s1");
     mkdirSync(folder, { recursive: true });
     const label = "Weekly photo sync";
@@ -1047,7 +1047,7 @@ describe("the core, driven with no Electron in the process", () => {
       const text = (await state.run({ read: name, ...(args ? { args } : {}) })).text;
       return text.startsWith("{") ? JSON.parse(text) : text;
     };
-    const jobs = keptJobsAt(core.services.paths.crewmatesDir);
+    const jobs = core.services.leftovers.keptJobs;
     const folder = join(keptRoot(core.services.paths.crewmatesDir), "task-7-s1");
     mkdirSync(folder, { recursive: true });
     jobs.record(

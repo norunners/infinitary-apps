@@ -230,6 +230,73 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       needs: { build: { result: "success", outputs: { rounds } } },
     },
   })),
+  // The Android check on request: its build job, its chooser and two dealt emulator jobs.
+  {
+    file: "android.yml",
+    trigger: "Manual request",
+    scenario: {
+      github: { event_name: "workflow_dispatch" },
+      inputs: { journeys: true },
+      needs: {
+        request: {
+          result: "success",
+          outputs: {
+            count: "2",
+            jobs: JSON.stringify([
+              {
+                number: 1,
+                parts: "words",
+                classes: "com.getinfinitary.app.journeys.WordsOnDeviceJourney",
+              },
+              {
+                number: 2,
+                parts: "join-read",
+                classes: "com.getinfinitary.app.journeys.JoinAndReadJourney",
+              },
+            ]),
+          },
+        },
+      },
+    },
+  },
+  // The Android app's Play release (android-release.yml, docs/android.md "Releases on Google Play"): an upload, whose
+  // call of android.yml runs every journey part, and a move.
+  {
+    file: "android-release.yml",
+    trigger: "Requested Play upload",
+    scenario: {
+      github: { event_name: "workflow_dispatch" },
+      inputs: { version: "0.1.0", move: "none" },
+      needs: {
+        resolve: { result: "success", outputs: { mode: "upload" } },
+        lane: { result: "success" },
+        bundle: { result: "success" },
+        internal: { result: "success" },
+        request: {
+          result: "success",
+          outputs: {
+            count: "1",
+            jobs: JSON.stringify([
+              {
+                number: 1,
+                parts: "words",
+                classes: "com.getinfinitary.app.journeys.WordsOnDeviceJourney",
+              },
+            ]),
+          },
+        },
+      },
+    },
+  },
+  {
+    file: "android-release.yml",
+    trigger: "Requested Play move",
+    scenario: {
+      github: { event_name: "workflow_dispatch" },
+      inputs: { version: "0.1.0", move: "closed", build: "3" },
+      needs: { resolve: { result: "success", outputs: { mode: "closed" } } },
+    },
+  },
   {
     file: "replay.yml",
     trigger: "Manual request",
@@ -729,14 +796,17 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
         "Main push · Desktop checks / Main push · Environment checks (Linux; group 2/2)",
         "Main push · Desktop checks / Main push · Browser tests (Linux)",
         // On GitHub's Macs, which a project with no Mac queues of its own
-        // reaches, the parallel journeys are four groups beside the native job.
+        // reaches, the parallel journeys are six groups beside the native job
+        // and the desktop journeys six.
         "Main push · Desktop checks / Main push · Native tests, replay and package (Mac)",
-        "Main push · Desktop checks / Main push · Parallel journeys (Mac; group 1/4)",
-        "Main push · Desktop checks / Main push · Parallel journeys (Mac; group 2/4)",
-        "Main push · Desktop checks / Main push · Parallel journeys (Mac; group 3/4)",
-        "Main push · Desktop checks / Main push · Parallel journeys (Mac; group 4/4)",
-        "Main push · Desktop checks / Main push · Desktop journeys (Mac; group 1/2)",
-        "Main push · Desktop checks / Main push · Desktop journeys (Mac; group 2/2)",
+        ...[1, 2, 3, 4, 5, 6].map(
+          (group) =>
+            `Main push · Desktop checks / Main push · Parallel journeys (Mac; group ${group}/6)`,
+        ),
+        ...[1, 2, 3, 4, 5, 6].map(
+          (group) =>
+            `Main push · Desktop checks / Main push · Desktop journeys (Mac; group ${group}/6)`,
+        ),
       ]),
     );
     const run = {
@@ -764,13 +834,13 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
       runId: 1,
       journeys: false,
     });
-    // A missing Mac lane is still an incomplete check, and so is any one of its seven jobs.
+    // A missing Mac lane is still an incomplete check, and so is any one of its thirteen jobs.
     const short = jobs.filter((job) => !job.name.includes("(Mac"));
     expect(() => verifyMainEvidence(run, short, "infinitary-labs/infinitary-apps", source)).toThrow(
       "every full-check owner",
     );
     const macJobs = jobs.filter((job) => job.name.includes("(Mac"));
-    expect(macJobs).toHaveLength(7);
+    expect(macJobs).toHaveLength(13);
     for (const missing of macJobs)
       expect(
         () =>
@@ -818,7 +888,7 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
   });
 
   // The batch run's own job names, and the proof they give, are held in
-  // tests/batch-pull.test.ts.
+  // tests/batch-pull.alpha.test.ts.
   it("names a covered push so the alpha follows it to the batch run", () => {
     const covered = runJobNames("main.yml", SCENARIOS[3]!.scenario).map((name) => ({
       name,

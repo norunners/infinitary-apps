@@ -35,16 +35,20 @@ export function sameUser(
  * was made for, but a link for a Mac used from this Mac itself - as another
  * macOS user by its command, or by a second app at its first launch - joins
  * as another user here, which only runs work, or as a second app, which
- * only controls. A phone only controls.
+ * only controls. A phone only controls, and so does a computer that says
+ * it only controls (`controls`).
  */
 export function joinedKind(
   link: DeviceKind,
   onThisMac: boolean,
   window: boolean,
   system?: DeviceSystem,
+  controls = false,
 ): DeviceKind {
   // A phone only controls, whichever link it used.
   if (isPhone({ system })) return "view";
+  // A computer that hosts its own first mate or runs work for another only controls.
+  if (controls && link === "mac") return "view";
   // A device whose system runs no work only controls (`systemRunsWork`).
   if (window && !systemRunsWork(system) && link === "mac") return "view";
   if (link !== "mac" || !onThisMac) return link;

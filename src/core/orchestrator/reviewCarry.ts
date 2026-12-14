@@ -11,6 +11,7 @@ import {
 } from "@shared/liveValidation";
 import { liveValidationSummary } from "@shared/liveValidationSummary";
 import { presentationValidation } from "@shared/presentationValidation";
+import { branchWorkGoesInto } from "@shared/workingBranch";
 import { readingBatchBases } from "../batches/line";
 import type { TaskDelivery, TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
@@ -46,8 +47,12 @@ export function taskChangeReader(
         defaultBranch?: string,
         batchBases?: readonly string[],
       ): Promise<string | null>;
+      /** The ref a task's own branch is read at for a review (`WorkspaceService.taskReviewBase`). */
+      taskReviewBase?(repoDir: string, taskId: string, fetch: boolean): Promise<string | undefined>;
     };
-    repos: { get(repoId: string): { batch?: BatchRecord } | undefined };
+    repos: {
+      get(repoId: string): { batch?: BatchRecord; workingBranch?: string | null } | undefined;
+    };
     machines?: {
       revision(
         machine: string,
@@ -59,13 +64,22 @@ export function taskChangeReader(
       ): Promise<{ headSha: string; changeReading?: string }>;
     };
   },
-  record: Pick<TaskRecord, "id" | "repoId" | "deviceId">,
+  record: Pick<TaskRecord, "id" | "repoId" | "deviceId"> & { shape?: TaskRecord["shape"] },
 ): ChangeReader {
   const bases = readingBasesOf(host.repos, record);
+  const project = record.repoId ? host.repos.get(record.repoId) : undefined;
   return async (repoDir, sha) => {
-    const here = await (host.workspace
-      ? host.workspace.reviewChangeReading(repoDir, sha, undefined, bases)
-      : readChangeReading(repoDir, sha, { batchBases: bases })
+    const workspace = host.workspace;
+    // A task's own branch is read as the review read it (`Reviews`), so a passed review carries.
+    const ownBase = await workspace
+      ?.taskReviewBase?.(repoDir, record.id, false)
+      .catch(() => undefined);
+    const here = await (workspace
+      ? workspace.reviewChangeReading(repoDir, sha, ownBase, bases)
+      : readChangeReading(repoDir, sha, {
+          batchBases: bases,
+          workingBranch: branchWorkGoesInto(record, project),
+        })
     ).catch(() => null);
     if (here || !record.deviceId || !host.machines) return here;
     const there = await host.machines

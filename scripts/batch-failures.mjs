@@ -3,10 +3,10 @@
  * step").
  *
  * Each Linux test group of the sweep has a confirm of its own in the sweep
- * (verify.yml's linux-tests-confirm): once the test groups ended, it reads
- * its own group's failed job's log for the test files it names as failed,
- * and runs those files three rounds on the same version
- * (scripts/batch-confirm.ts) while the other checks run on. Once every
+ * (verify.yml's linux-tests-confirm): once its own group's job ended, it
+ * reads that job's log for the test files it names as failed, and runs
+ * those files three rounds on the same version (scripts/batch-confirm.ts)
+ * while the other groups and checks run on. Once every
  * check ended, batch-checks.yml's failures job reads the other failed jobs
  * of the checks it waits for, the sweep, the critical path and the startup
  * fixtures, and its later confirm runs their files. A failed job whose log
@@ -86,6 +86,11 @@ export async function readFailedJobs(github, repo, run, only = () => true) {
     run_id: run,
     per_page: 100,
   });
+  return withFiles(github, repo, jobs, only);
+}
+
+/** Each failed job of `jobs` outside the confirms that `only` picks, with its run attempt and the test files its log names. */
+async function withFiles(github, repo, jobs, only) {
   const failed = [];
   for (const job of jobs) {
     if (!FAILED.includes(job.conclusion) || isConfirmJob(job.name) || !only(job)) continue;
@@ -96,7 +101,7 @@ export async function readFailedJobs(github, repo, run, only = () => true) {
     } catch {
       // A log GitHub cannot give names no file.
     }
-    failed.push({ name: job.name, files });
+    failed.push({ name: job.name, files, run_attempt: job.run_attempt });
   }
   return failed;
 }
@@ -157,25 +162,51 @@ export function groupConfirms(failedJobs, jobs) {
       job.status === "completed" &&
       job.conclusion !== "skipped",
   );
-  const names = new Set(ran.map((job) => job.name));
+  const attempts = new Map(ran.map((job) => [job.name, job.run_attempt ?? 1]));
   return {
     confirmed: failedJobs
-      .filter((job) => names.has(groupConfirmName(job.name)))
+      .filter((job) => attempts.get(groupConfirmName(job.name)) >= (job.run_attempt ?? 1))
       .map((job) => job.name.slice(BATCH_PULL_CHECKS.length)),
     grouped: ran.every((job) => job.conclusion === "success") ? "passed" : "failed",
   };
 }
 
+const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
 /**
- * A Linux test group's confirm, once the test groups ended: reads the failed
- * job of the checks named `group` (its own name without the trigger, such as
- * `Unit tests (Linux; group 1/3)`) and writes the output `found`: `confirm`
- * with `files` (confirmPlan's), `unanswerable` when its log named no test
- * file, or `none` when the group did not fail.
+ * A Linux test group's confirm, which starts beside its group: waits until
+ * the job of the checks named `group` (its own name without the trigger,
+ * such as `Unit tests (Linux; group 1/3)`) ended, then reads it and writes
+ * the output `found`: `confirm` with `files` (confirmPlan's),
+ * `unanswerable` when its log named no test file, or `none` when the group
+ * did not fail.
+ *
+ * Eight confirms wait at once and share the run's GitHub token with the
+ * batch's watch, whose limit is 1,000 reads an hour for the repository. So
+ * the run's jobs are listed only until the group's job is there, and then
+ * that one job is read every `everySeconds`, 120 by default: about 240
+ * reads an hour for the eight, a confirm starting at most two minutes
+ * after its group ended.
  */
-export async function groupFailure({ github, context, core, group }) {
+export async function groupFailure({ github, context, core, group, everySeconds = 120, wait = pause }) {
   const own = (job) => isCheckJob(job) && job.name.endsWith(` · ${group}`);
-  const failed = await readFailedJobs(github, context.repo, context.runId, own);
+  let job = null;
+  for (;;) {
+    if (job) {
+      ({ data: job } = await github.rest.actions.getJobForWorkflowRun({ ...context.repo, job_id: job.id }));
+    } else {
+      const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+        ...context.repo,
+        run_id: context.runId,
+        per_page: 100,
+      });
+      job = jobs.find(own) ?? null;
+    }
+    if (job?.status === "completed") break;
+    core.info(job ? `${group} is still running; its confirm reads it again in ${everySeconds}s.` : `${group} has no job yet; its confirm reads the run again in ${everySeconds}s.`);
+    await wait(everySeconds);
+  }
+  const failed = await withFiles(github, context.repo, [job], () => true);
   const plan = confirmPlan(failed);
   const found = !failed.length ? "none" : plan ? "confirm" : "unanswerable";
   core.notice(

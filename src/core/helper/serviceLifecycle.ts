@@ -293,9 +293,18 @@ export function jobRunsOf(print: string): JobRuns | null {
   };
 }
 
-/** How long a job is watched for its start, and how often it is read meanwhile. */
+/** How long a job is watched for its start. */
 const JOB_START_WAIT_MS = 3_000;
-const JOB_START_LOOK_MS = 250;
+
+/**
+ * The pause before the next read of a job not started yet: launchd runs a job
+ * at load within a few milliseconds, so the first reads come soon after
+ * another and the pause doubles from 10 ms up to 250 ms, which a held job's
+ * whole wait then reads at. launchd sends no event a start can wait on.
+ */
+export function jobStartLookMs(reads: number): number {
+  return Math.min(250, 10 * 2 ** Math.max(0, reads - 1));
+}
 
 /** What `watchJobStart` saw, with launchd's last answer and, where it names them, the job's runs. */
 export type JobStart =
@@ -313,7 +322,7 @@ export async function watchJobStart(
   before: number,
 ): Promise<JobStart> {
   const until = Date.now() + (launchctl.startWaitMs ?? JOB_START_WAIT_MS);
-  for (;;) {
+  for (let reads = 1; ; reads += 1) {
     const read = await launchctl(["print", job]);
     const runs = read.ok ? jobRunsOf(read.output) : null;
     if (!runs) return { start: "unreadable", print: read.output };
@@ -321,7 +330,7 @@ export async function watchJobStart(
       return { start: "started", print: read.output, runs: runs.runs };
     const left = until - Date.now();
     if (left <= 0) return { start: "never-started", print: read.output, runs: runs.runs };
-    await new Promise((resolve) => setTimeout(resolve, Math.min(JOB_START_LOOK_MS, left)));
+    await new Promise((resolve) => setTimeout(resolve, Math.min(jobStartLookMs(reads), left)));
   }
 }
 

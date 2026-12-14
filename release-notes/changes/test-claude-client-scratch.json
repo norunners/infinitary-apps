@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "test-claude-client-scratch",
+      "reason": "Tests, live probes and model scoring runs that start a real Claude client give its own scratch a folder of theirs, so they stop leaving folders in the shared /tmp/claude-<uid>; no app behavior change."
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { TaskPlan } from "@shared/taskPlan";
+import { appTool } from "../axi/appToolWords";
 import type { SessionEvent } from "../session/session";
 import { savedPlanText } from "./savedPlan";
 
@@ -84,10 +85,10 @@ export function foldRecoveryText(input: {
   plan?: { saved: TaskPlan; now: number };
 }): string {
   // i18n-exempt: served to a crewmate, never shown to a person
-  const reread = `read your task's record with tasks (key ${input.taskKey}): your brief, the captain's replies under your cards, and the cards you still have open. Carry on from those, not from the summary alone, and do not redo work the record shows done.${input.saved ? ` Your whole conversation, before the summary too, is saved at ${input.saved}; read only the parts you need.` : ""}`;
+  const reread = `read your task's record with ${appTool("tasks")} (key ${input.taskKey}): your brief, the captain's replies under your cards, and the cards you still have open. Carry on from those, not from the summary alone, and do not redo work the record shows done.${input.saved ? ` Your whole conversation, before the summary too, is saved at ${input.saved}; read only the parts you need.` : ""}`;
   // i18n-exempt: served to a crewmate, never shown to a person
   const plan = input.plan
-    ? ` Your ${savedPlanText(input.plan.saved, input.plan.now)}. The summary may not hold it: if an item has moved, send the whole list with note_progress before you go on.`
+    ? ` Your ${savedPlanText(input.plan.saved, input.plan.now)}. The summary may not hold it: if an item has moved, send the whole list with ${appTool("note_progress")} before you go on.`
     : "";
   // i18n-exempt: served to a crewmate, never shown to a person
   return input.told === "folded"

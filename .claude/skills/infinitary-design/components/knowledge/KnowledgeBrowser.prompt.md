@@ -15,7 +15,7 @@ It is there while a collection holds an entry or the collection cannot be read; 
 - Its body lists up to four directions in their own words, directly under the Knowledge title with no inner heading.
   Captain-origin instructions come before agent advice, each group newest first.
   Each line is `--text-sm` `--fg-2`, ellipsized; cut words appear whole in the app's rest label for pointer and keyboard alike.
-  A project direction ends with its project name as a quiet mono `--text-xs` `--fg-3` tag.
+  A project direction ends with its project name as a quiet mono `--text-xs` `--fg-3` tag, cut at 88px; a First mate only direction ends with First mate only in the same tag, in the window's language and whole.
   A click or Enter opens that direction in the browser's inspector.
 - Under a `--line-1` hairline, two quiet links say All N directions and Graph · N concepts, each only while it holds something.
   They open the Directions list across all projects or the Graph tab respectively.
@@ -42,7 +42,7 @@ Under the title row, top to bottom:
 - **Its row**, over a `--line-1` hairline: Find, a small input ("Concept, alias or finding", or "Direction") at the right.
   There is one captain-owned graph and no Collection picker or Older notes control.
 - **The tabs**: Directions, Graph, Concepts and Findings, text buttons in `--text-sm` `--fg-2` as a `tablist`; the selected one is `--accent-dim` with an `--accent` border and `--fg-1`. ← → move between them.
-  On Directions, a Project filter at the right offers All projects, Everywhere, first mate only (the captain scope, which no crewmate reads), and registered projects.
+  On Directions, a Project filter at the right offers All projects, First mate only (the captain scope, which no crewmate reads), and registered projects.
   It filters only directions and leaves the graph unchanged.
 - **The body**: the tab's pane on the left and the inspector on the right, a `--line-1` rule between them; the inspector is 300px wide and both scroll on their own.
 - **The live line** under the body: what the last selection or camera move did, `--text-sm` `--fg-3` (`role="status"`), with no height while empty.

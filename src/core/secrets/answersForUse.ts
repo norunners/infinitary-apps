@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS, type SecretUseAnswer } from "@shared/secrets";
-import { runWords, type SecretAllowsWhere, type SecretAsk } from "./approvalCard";
+import { runWords, type SecretAllowsWhere, type SecretAsk, secretApprovers } from "./approvalCard";
 import type { Rule } from "./authority";
 import type { ProtectedSecrets } from "./protected";
 import { SECRET_REQUEST_LIFETIME_MS, type SecretRequests } from "./requests";
@@ -53,7 +53,7 @@ export function answersForUse(context: {
     if (owner.requests.status(request)?.state === "waiting") {
       const message = (await owner.protected.canConfirm())
         ? words.unconfirmed
-        : words.confirmElsewhere;
+        : words.confirmElsewhere(secretApprovers(owner.protected));
       context.say(message);
       await context.reoffer(message);
     }

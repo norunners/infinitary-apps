@@ -52,6 +52,32 @@ import XCTest
         return (atan2(v, u), hypot(u, v))
     }
 
+    /// A point drawn in the galaxy, back on the galaxy's own plane: its angle and its distance out.
+    private static func onGalaxy(_ point: CGPoint) -> (angle: Double, radius: Double) {
+        let t = PhoneLargeFleet.tuning
+        let u = point.x * cos(t.node) + point.y * sin(t.node), v = (-point.x * sin(t.node) + point.y * cos(t.node)) / cos(t.tiltDeg * .pi / 180)
+        return (atan2(v, u), hypot(u, v))
+    }
+
+    /// Each orbit's crew on its own arm, at the desktop's distances out, every one on the arm's spiral.
+    private func galaxy(_ frame: PhoneSceneMotion.Frame, computer: PhoneSceneRoster.Computer, desktop: [String: [Double]], share: Double, label: String) {
+        let t = PhoneLargeFleet.tuning, sweep = t.sweepTurns * 2 * .pi, span = t.outerRadiusPx - t.innerRadiusPx
+        for plane in CharacterCatalog.shared.planes.indices {
+            let expected = desktop.values.filter { Int($0[0]) == plane }.map { Self.onGalaxy(CGPoint(x: $0[1], y: $0[2])).radius }.sorted()
+            let places = frame.glyphs.filter { computer.book.crew[$0.task.id]?.plane == plane }
+                .map { Self.onGalaxy(CGPoint(x: ($0.point.x - $0.center.x) / share, y: ($0.point.y - $0.center.y) / share)) }
+            XCTAssertEqual(places.count, expected.count, "\(label): crew on arm \(plane)")
+            for (phone, desk) in zip(places.map(\.radius).sorted(), expected) {
+                XCTAssertEqual(phone, desk, accuracy: 1e-4, "\(label): arm \(plane)'s spacing")
+            }
+            // A settled scene's galaxy has not turned, so each arm starts where the desktop's starts.
+            for place in places {
+                let start = place.angle - (place.radius - t.innerRadiusPx) / span * sweep - t.armStarts[plane]
+                XCTAssertEqual(atan2(sin(start), cos(start)), 0, accuracy: 1e-6, "\(label): on arm \(plane)'s spiral")
+            }
+        }
+    }
+
     private func replay(_ name: String, device: String? = nil) throws {
         let steps = try XCTUnwrap(sequences()[name])
         let presence = try JSONDecoder().decode([PhoneComputerPresence].self, from: Data(#"[{"id":"studio","name":"Studio","inReach":true}]"#.utf8))
@@ -74,24 +100,30 @@ import XCTest
             for (id, reading) in crew { XCTAssertEqual(computer.book.crew[id]?.plane, Int(reading[0]), "\(label): \(id)'s orbit") }
             let marks = frame.marks.filter { $0.computerID == computer.id }
             XCTAssertEqual(Set(marks.map(\.task.id)), Set((step.marks ?? [:]).keys), label)
-            // Each orbit has the desktop's size, its crew and program rings evenly spaced around it. Which of several
-            // equal gaps a newcomer takes rests on the last bit of the desktop's rounding, so the turn of the whole
-            // orbit is not compared.
-            for plane in CharacterCatalog.shared.planes.indices {
-                let desktop = crew.values.filter { Int($0[0]) == plane }.map { CGPoint(x: $0[1], y: $0[2]) }
-                guard let expected = desktop.first.map({ Self.polar($0, plane: plane).radius }) else { continue }
-                let parts = Set(step.program?.parts ?? [])
-                var points = frame.glyphs.filter { computer.book.crew[$0.task.id]?.plane == plane && !parts.contains($0.task.id) }
-                    .map { CGPoint(x: ($0.point.x - $0.center.x) / share, y: ($0.point.y - $0.center.y) / share) }
-                XCTAssertEqual(points.count, desktop.count, "\(label): crew on orbit \(plane)")
-                if plane == 0 { points += marks.map { CGPoint(x: ($0.point.x - $0.center.x) / share, y: ($0.point.y - $0.center.y) / share) } }
-                let places = points.map { Self.polar($0, plane: plane) }
-                for place in places { XCTAssertEqual(place.radius, expected, accuracy: 1e-4, "\(label): orbit \(plane)'s size") }
-                let seats = places.count
-                let angles = places.map(\.angle).sorted()
-                for (i, angle) in angles.enumerated().dropFirst() {
-                    let gap = angle - angles[i - 1]
-                    XCTAssertEqual(gap, 2 * .pi / Double(seats), accuracy: 1e-6, "\(label): orbit \(plane)'s visible spacing")
+            // Past 48 crew each orbit's crew sit along its own arm of the galaxy (INF-10492's pick C), where the desktop
+            // seats them.
+            if PhoneLargeFleet.large(present.count) {
+                galaxy(frame, computer: computer, desktop: crew, share: share, label: label)
+            } else {
+                // Each orbit has the desktop's size, its crew and program rings evenly spaced around it. Which of several
+                // equal gaps a newcomer takes rests on the last bit of the desktop's rounding, so the turn of the whole
+                // orbit is not compared.
+                for plane in CharacterCatalog.shared.planes.indices {
+                    let desktop = crew.values.filter { Int($0[0]) == plane }.map { CGPoint(x: $0[1], y: $0[2]) }
+                    guard let expected = desktop.first.map({ Self.polar($0, plane: plane).radius }) else { continue }
+                    let parts = Set(step.program?.parts ?? [])
+                    var points = frame.glyphs.filter { computer.book.crew[$0.task.id]?.plane == plane && !parts.contains($0.task.id) }
+                        .map { CGPoint(x: ($0.point.x - $0.center.x) / share, y: ($0.point.y - $0.center.y) / share) }
+                    XCTAssertEqual(points.count, desktop.count, "\(label): crew on orbit \(plane)")
+                    if plane == 0 { points += marks.map { CGPoint(x: ($0.point.x - $0.center.x) / share, y: ($0.point.y - $0.center.y) / share) } }
+                    let places = points.map { Self.polar($0, plane: plane) }
+                    for place in places { XCTAssertEqual(place.radius, expected, accuracy: 1e-4, "\(label): orbit \(plane)'s size") }
+                    let seats = places.count
+                    let angles = places.map(\.angle).sorted()
+                    for (i, angle) in angles.enumerated().dropFirst() {
+                        let gap = angle - angles[i - 1]
+                        XCTAssertEqual(gap, 2 * .pi / Double(seats), accuracy: 1e-6, "\(label): orbit \(plane)'s visible spacing")
+                    }
                 }
             }
             if computer.programs.isEmpty, !present.isEmpty {
@@ -240,6 +272,31 @@ import XCTest
                 XCTAssertEqual(waiter.point.x - blocker.point.x, expected.x, accuracy: 0.01, "\(count) crew at \(now) s")
                 XCTAssertEqual(waiter.point.y - blocker.point.y, expected.y, accuracy: 0.01, "\(count) crew at \(now) s")
             }
+        }
+    }
+
+    /// The captain's choice on the large fleet (INF-10510): in the galaxy a waiter's circle shrinks with its arm's
+    /// glyphs, so the circle stays round its blocker as the arms fill.
+    func testWaiterCircleShrinksWithTheGalaxysGlyphs() throws {
+        let count = 96, crew = (1...count).map { "crew-\($0)" }
+        let arrived = Dictionary(uniqueKeysWithValues: crew.enumerated().map { ($1, $0 + 1) })
+        let roster = PhoneSceneRoster(board: try board(crew, arrived: arrived, program: nil, device: nil, seq: 1, waits: ["crew-2": "crew-1"]),
+                                      presence: [], homeName: "Mac", inReach: true, generation: 1)
+        let computer = try XCTUnwrap(roster.computers.first { $0.id == "home" })
+        let plane = try XCTUnwrap(computer.book.crew["crew-1"]?.plane)
+        let seats = computer.book.crew.filter { $0.value.plane == plane && $0.key != "crew-2" }.count
+        let share = PhoneLargeFleet.glyphShare(seats: seats, share: computer.share, glyphPx: PhoneSceneMotion.Glyph.px(computer: computer, programPart: false), blend: 1)
+        XCTAssertLessThan(share, 1, "\(count) crew fill the arm")
+        let radius = PhoneSceneCompanions.radius(share: computer.share) * share
+        let cue = PhoneSceneCompanions.Cue(blocker: "crew-1", index: 0, count: 1, circles: true)
+        let motion = PhoneSceneMotion()
+        for step in 0...40 {
+            let now = Double(step) / 4, frame = motion.frame(roster: roster, now: now, settled: true)
+            let glyphs = Dictionary(uniqueKeysWithValues: frame.glyphs.map { ($0.task.id, $0) })
+            let waiter = try XCTUnwrap(glyphs["crew-2"]), blocker = try XCTUnwrap(glyphs["crew-1"])
+            let expected = PhoneSceneCompanions.offset(cue, orbit: try XCTUnwrap(blocker.orbit), time: now, settled: true, radius: radius).point
+            XCTAssertEqual(waiter.point.x - blocker.point.x, expected.x, accuracy: 0.01, "at \(now) s")
+            XCTAssertEqual(waiter.point.y - blocker.point.y, expected.y, accuracy: 0.01, "at \(now) s")
         }
     }
 

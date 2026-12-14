@@ -188,7 +188,9 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       items = [{ name: "linux-checks", state: "success" }];
       await harness.supervisor.watch.pollCheckWatches(clock.now);
       await settle();
-      expect(crewmate.promptCalls.at(-1)).toContain("The default branch reports finished checks");
+      expect(crewmate.promptCalls.at(-1)).toContain(
+        "The branch work goes into reports finished checks",
+      );
       expect(crewmate.promptCalls.at(-1)).toContain("Judge whether this clears your declared wait");
       expect(crewmate.promptCalls.at(-1)).toContain(JSON.stringify(items));
       expect(harness.tasks.get(taskId)?.idleSince).toBeNull();

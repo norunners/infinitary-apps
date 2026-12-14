@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-start-split",
+      "reason": "Internal: the main window's making and following, and a run's own life from its note to its last line, move from the app's start into their own modules; nothing a person sees changes."
+    }
+  ]
+}

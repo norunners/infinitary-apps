@@ -29,7 +29,7 @@ import {
 } from "./appToolRegistry";
 import { parseAxiArguments, runTaskAxiCli } from "./cli";
 
-// Measured Mac run: 220 seeded cases across bash + PowerShell quoting complete in ~4 s.
+// Measured Mac run: 220 seeded cases in three forms, two quoted through bash + PowerShell, complete in ~11 s.
 vi.setConfig({ testTimeout: 30_000 });
 
 const AXI_BIN = resolve(__dirname, "../../../resources/axi-bin");
@@ -70,6 +70,8 @@ const STRING_POOL = [
   "line one\nline two",
   "unicode: café 日本語",
   "$HOME `whoami` $(id)",
+  "true",
+  "false",
   "",
 ];
 
@@ -128,8 +130,16 @@ function generateForSchema(schema: JsonSchema, rng: () => number, depth = 0): un
   return pick(rng, [{ kind: "manual", label: "Done" }, "value", 42, true]);
 }
 
-/** Serializes a parameter object for `tool` into CLI `argv` tokens for round-trip testing. */
-function serializeAppToolCall(tool: BridgeToolSpec, params: Record<string, unknown>): string[] {
+/**
+ * Serializes a parameter object for `tool` into CLI `argv` tokens for
+ * round-trip testing, writing each boolean in a form `rng` picks: bare or
+ * `--no-<flag>`, or its value after a space or `=`.
+ */
+function serializeAppToolCall(
+  tool: BridgeToolSpec,
+  params: Record<string, unknown>,
+  rng: () => number,
+): string[] {
   const props = (tool.parameters.properties ?? {}) as Record<string, JsonSchema>;
   const argv: string[] = [];
   for (const [key, value] of Object.entries(params)) {
@@ -139,8 +149,11 @@ function serializeAppToolCall(tool: BridgeToolSpec, params: Record<string, unkno
     const flag = fieldToFlag(key);
     const kebab = fieldToKebab(key);
     if (schema.type === "boolean") {
-      if (value === true) argv.push(flag);
-      else if (value === false) argv.push(`--no-${kebab}`);
+      const forms =
+        value === true
+          ? [[flag], [flag, "true"], [`${flag}=true`]]
+          : [[`--no-${kebab}`], [flag, "false"], [`${flag}=false`]];
+      argv.push(...pick(rng, forms));
       continue;
     }
     if (schema.type === "string") {
@@ -343,11 +356,16 @@ describe("schema-driven AXI bridge (INF-9584 part 1, Layer 1)", () => {
   /**
    * Formal verification (fixed-seed property test, Layer 1):
    * Rule: Every valid parameter object for any of the 22 bridged crewmate
-   * tools, serialized into CLI flags and passed through bash and PowerShell
-   * quoting via the real launchers, parses back to the identical parameter
-   * object.
+   * tools parses back to the identical parameter object, whether it is
+   * written as flags (each boolean bare, as `--no-<flag>`, or with true or
+   * false after a space or `=`), as one inline `--input` object, or split
+   * between the two, and whether it is passed straight or through bash and
+   * PowerShell quoting via the real launchers (the flags form in every case,
+   * one of the two `--input` forms in turn).
+   * INF-9707's evaluation saw `--side-effect true` and inline `--input` JSON
+   * refused.
    */
-  it("round-trips 220 fixed-seed schema-generated calls across all 22 tools through bash and PowerShell quoting", () => {
+  it("round-trips 220 fixed-seed schema-generated calls across all 22 tools as flags, inline --input and both, through bash and PowerShell quoting", () => {
     const rng = mulberry32(0x9584_0001);
     const CASES_PER_TOOL = 10;
     let totalChecked = 0;
@@ -366,49 +384,57 @@ describe("schema-driven AXI bridge (INF-9584 part 1, Layer 1)", () => {
       );
       const verbCmd = cli.commands[mapping.verb];
       if (!verbCmd) throw new Error(`Missing verb ${mapping.verb}`);
-
-      for (let i = 0; i < CASES_PER_TOOL; i++) {
-        const generated = generateForSchema(spec.parameters, rng) as Record<string, unknown>;
-        const argv = serializeAppToolCall(spec, generated);
-
-        // 1. Direct parse round-trip.
-        const directParsed = parseAppToolParams(
+      const parse = (argv: string[]) =>
+        parseAppToolParams(
           mapping.command,
           mapping.verb,
           spec,
           parseAxiArguments(argv, verbCmd.flags, verbCmd.flagHelp),
           "",
         );
-        expect(directParsed, `direct ${spec.name}#${i}`).toEqual(generated);
 
-        // 2. Real /bin/bash quoting round-trip (every case).
-        const bashArgv = roundTripBash([mapping.verb, ...argv]);
-        expect(bashArgv[0]).toBe(mapping.verb);
-        const bashParsed = parseAppToolParams(
-          mapping.command,
-          mapping.verb,
-          spec,
-          parseAxiArguments(bashArgv.slice(1), verbCmd.flags, verbCmd.flagHelp),
-          "",
-        );
-        expect(bashParsed, `bash ${spec.name}#${i}`).toEqual(generated);
+      for (let i = 0; i < CASES_PER_TOOL; i++) {
+        const generated = generateForSchema(spec.parameters, rng) as Record<string, unknown>;
+        const keys = Object.keys(generated);
+        const split = Math.floor(rng() * (keys.length + 1));
+        const inInput = Object.fromEntries(keys.slice(0, split).map((k) => [k, generated[k]]));
+        const asFlags = Object.fromEntries(keys.slice(split).map((k) => [k, generated[k]]));
+        const forms: Record<string, string[]> = {
+          flags: serializeAppToolCall(spec, generated, rng),
+          input: ["--input", JSON.stringify(generated)],
+          both: ["--input", JSON.stringify(inInput), ...serializeAppToolCall(spec, asFlags, rng)],
+        };
 
-        // 3. Real infinitary-win-launch PowerShell Standard quoting (every single-line
-        //    non-metacharacter case; cmd.exe /c rejects newlines and unquoted & | < >).
-        const fullArgv = [mapping.verb, ...argv];
-        const cmdSafe = fullArgv.every(
-          (a) => !a.includes("\n") && !a.includes("\r") && !/[&|<>]/.test(a),
-        );
-        if (cmdSafe) {
-          const psStd = roundTripWinLaunch(mapping.command, fullArgv, "standard");
-          expect(psStd, `ps7 ${spec.name}#${i}`).toEqual(fullArgv);
-          // PowerShell 5.1 Legacy handles args without raw `"` inside non-JSON plain strings.
-          const legacySafe = fullArgv.every(
-            (a) => !a.includes('"') || a.startsWith("{") || a.startsWith("["),
+        for (const [index, [form, argv]] of Object.entries(forms).entries()) {
+          const at = `${form} ${spec.name}#${i}`;
+          // 1. Direct parse round-trip.
+          expect(parse(argv), `direct ${at}`).toEqual(generated);
+          // Each process spawn costs about 10 ms, so quoting takes the flags form in every
+          // case and one of the two --input forms in turn.
+          if (index !== 0 && index !== 1 + (i % 2)) continue;
+
+          // 2. Real /bin/bash quoting round-trip.
+          const bashArgv = roundTripBash([mapping.verb, ...argv]);
+          expect(bashArgv[0]).toBe(mapping.verb);
+          expect(parse(bashArgv.slice(1)), `bash ${at}`).toEqual(generated);
+
+          // 3. Real infinitary-win-launch PowerShell Standard quoting (every single-line
+          //    non-metacharacter case; cmd.exe /c rejects newlines and unquoted & | < >).
+          const fullArgv = [mapping.verb, ...argv];
+          const cmdSafe = fullArgv.every(
+            (a) => !a.includes("\n") && !a.includes("\r") && !/[&|<>]/.test(a),
           );
-          if (legacySafe) {
-            const psLegacy = roundTripWinLaunch(mapping.command, fullArgv, "legacy");
-            expect(psLegacy, `ps5 ${spec.name}#${i}`).toEqual(fullArgv);
+          if (cmdSafe) {
+            const psStd = roundTripWinLaunch(mapping.command, fullArgv, "standard");
+            expect(psStd, `ps7 ${at}`).toEqual(fullArgv);
+            // PowerShell 5.1 Legacy handles args without raw `"` inside non-JSON plain strings.
+            const legacySafe = fullArgv.every(
+              (a) => !a.includes('"') || a.startsWith("{") || a.startsWith("["),
+            );
+            if (legacySafe) {
+              const psLegacy = roundTripWinLaunch(mapping.command, fullArgv, "legacy");
+              expect(psLegacy, `ps5 ${at}`).toEqual(fullArgv);
+            }
           }
         }
         totalChecked++;
@@ -522,6 +548,55 @@ describe("schema-driven AXI bridge (INF-9584 part 1, Layer 1)", () => {
     expect(refused.exitCode).toBe(1);
     expect(refused.stdout).toContain("code: REFUSED");
     expect(refused.stdout).toContain("Report refused: missing summary.");
+  });
+
+  /**
+   * INF-9707's evaluation: crewmates wrote `tasks --side-effect true`, refused
+   * as a stray positional argument, and passed `--input` inline JSON, refused
+   * 10 times as a missing file.
+   */
+  it("takes a boolean's true or false after a space or =, and a whole call's JSON inline, @file or as a path", async () => {
+    const dir = scratchDir("infinitary-bridge-forms-");
+    const tasksSpec = BRIDGED_SPECS.find((s) => s.name === "tasks");
+    const followupSpec = BRIDGED_SPECS.find((s) => s.name === "file_followup");
+    if (!tasksSpec || !followupSpec) throw new Error("Missing tasks or file_followup spec");
+    const specs = [tasksSpec, followupSpec];
+    const received: Array<Record<string, unknown>> = [];
+    const connect = async (): Promise<AppToolConnection> => ({
+      call: async (_cmd, _op, input) => {
+        if ("tool" in input) received.push(input.params);
+        return { kind: "answer", answer: { text: JSON.stringify({ ok: true }) } };
+      },
+    });
+    const run = (argv: string[]) => runCli("infinitary-task-axi", specs, argv, connect, dir);
+
+    for (const [argv, sideEffect] of [
+      [["tasks", "--side-effect", "true", "--status", "open"], true],
+      [["tasks", "--side-effect", "false", "--status", "open"], false],
+      [["tasks", "--side-effect=false", "--status", "open"], false],
+      [["tasks", "--side-effect", "--status", "open"], true],
+    ] as const) {
+      const res = await run([...argv]);
+      expect(res.exitCode, argv.join(" ")).toBe(0);
+      expect(received.pop(), argv.join(" ")).toEqual({ side_effect: sideEffect, status: "open" });
+    }
+
+    const wrong = await run(["tasks", "--side-effect=yes"]);
+    expect(wrong.exitCode).toBe(2);
+    expect(wrong.stdout).toContain("Flag --side-effect takes true, false or no value");
+
+    const call = { title: "Fix flake", goal: "Stabilize test", why: "Fails on main" };
+    writeFileSync(join(dir, "call.json"), JSON.stringify(call));
+    for (const input of [JSON.stringify(call), "@call.json", "call.json"]) {
+      const res = await run(["followup", "--input", input]);
+      expect(res.exitCode, input).toBe(0);
+      expect(received.pop(), input).toEqual(call);
+    }
+
+    const broken = await run(["followup", "--input", '{"title": "Fix flake",']);
+    expect(broken.exitCode).toBe(2);
+    expect(broken.stdout).toContain("--input is not valid JSON");
+    expect(broken.stdout).toContain("inline, @file or a file path");
   });
 
   it("attributes bridged command+verb bash calls to their tool in repetition tracking and transcript view", () => {

@@ -14,10 +14,11 @@ If you choose the **ZIP** instead, open it and move the extracted Infinitary app
 
 ## On Linux
 
-Choose the **.deb** package for Ubuntu or Debian, or the **.rpm** package for Fedora, and open it with your system’s software installer.
+Choose the **.deb** package for Ubuntu or Debian, or the **.rpm** package for Fedora or openSUSE, and open it with your system’s software installer.
+openSUSE asks before it installs a package that carries no signature, so there install the .rpm from a terminal with `sudo zypper install --allow-unsigned-rpm ./infinitary-*.rpm`.
 For Arch or Omarchy, use the Arch package recipe; for NixOS, use the Nix recipe.
 On other x64 or ARM64 Linux systems, download the **AppImage**, allow it to run as a program in its file properties, then open it.
-An AppImage cannot let your computer confirm it is you, so your crew's uses of secrets can be allowed there only from a phone or Mac that approves them; the .deb, .rpm and Arch packages confirm you on the computer itself.
+An AppImage cannot let your computer confirm it is you, so your crew's uses of secrets can be allowed there only from a phone, Mac or Windows PC that approves them; the .deb, .rpm and Arch packages confirm you on the computer itself.
 
 ## On Windows
 

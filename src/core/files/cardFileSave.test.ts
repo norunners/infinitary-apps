@@ -97,12 +97,35 @@ describe("files for the captain on a card", () => {
       bytes: data.length,
       sha256: sha256(data),
       path: join(dir, `${file?.id}.file`),
+      kind: "other",
     });
     expect(sha256(readFileSync(file?.path ?? ""))).toBe(sha256(data));
     expect(statSync(file?.path ?? "").mode & 0o777).toBe(0o600);
     const again = await keepCardFiles([join(worktree, "letter to the landlord.txt")], root);
     expect(again).toEqual([file]);
     expect(readdirSync(dir)).toEqual([`${file?.id}.file`]);
+  });
+
+  // The file viewer (outside issue #623): View shows only for a file whose own bytes say a kind it draws.
+  it("records what each kept file's own bytes say it is, whatever its name", async () => {
+    const worktree = scratchDir("card-files-worktree-");
+    const dir = join(scratchDir("card-files-crewmates-"), "t1", "cards");
+    const root = { worktree, dir, taskId: "t1", protectedPlaces: [] };
+    writeFileSync(
+      join(worktree, "report.bin"),
+      readFileSync("tests/fixtures/pdf/boiler-service-report.pdf"),
+    );
+    writeFileSync(join(worktree, "voicemail.m4a"), readFileSync("tests/fixtures/sound/tone.m4a"));
+    writeFileSync(
+      join(worktree, "notes.pdf"),
+      "The engineer replaced the pressure relief valve.\n",
+    );
+    const kept = await keepCardFiles(["report.bin", "voicemail.m4a", "notes.pdf"], root);
+    expect(kept.map(({ name, kind }) => [name, kind])).toEqual([
+      ["report.bin", "pdf"],
+      ["voicemail.m4a", "sound"],
+      ["notes.pdf", "other"],
+    ]);
   });
 
   it("refuses a folder, an empty file and two files of one name, naming no content", async () => {

@@ -180,6 +180,10 @@ export function standInHome() {
       };
     if (actor) actors.push(actor);
     const [request] = rawArgs as [Record<string, unknown>];
+    // A computer's administrator policy is a standing report its helper says
+    // on reaching the home and on each change (docs/managed-policy.md), not a
+    // crewmate's work, so it is kept apart from the effects the tests order.
+    if (channel === "inf:work:policy") return { ok: true };
     if (channel === "inf:work:events") {
       const gate = gates.get(channel);
       if (gate) {
@@ -318,6 +322,8 @@ export async function placed(
     commitName?: SessionHostOptions["commitName"];
     /** Which of the computer's own accounts a binding is (`OwnAccounts`). */
     accounts?: SessionHostOptions["accounts"];
+    /** Its task channel, which grants a conversation's shell its commands. */
+    commands?: SessionHostOptions["commands"];
   } = {},
 ) {
   const home = standInHome();
@@ -385,6 +391,7 @@ export async function placed(
           ...(options.leftovers ? { leftovers: options.leftovers } : {}),
           ...(options.commitName ? { commitName: options.commitName } : {}),
           ...(options.accounts ? { accounts: options.accounts } : {}),
+          ...(options.commands ? { commands: options.commands } : {}),
           ask,
           factories: {
             pi: options.toolSignal

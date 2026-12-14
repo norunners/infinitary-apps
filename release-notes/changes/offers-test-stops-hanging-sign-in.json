@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "offers-test-stops-hanging-sign-in",
+      "reason": "Test-only: the Antigravity offer check test that plays a sign-in which never ends now stops that stand-in when the test ends, even after a failure or timeout, so no stray test program outlives the run; nothing in the app changes."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "russian-mcp-own-app-and-android-store-catch-up",
+      "reason": "Completes the Russian added in the same release with Russian words and help passages for signing in to web MCP servers with an app of your own, Google Play beside the App Store, Codex's own web search and Android phones in diagnostics, merged beside it, and regenerates the phone message files those changes left behind; the Russian note and each feature's own note already cover what a person sees."
+    }
+  ]
+}

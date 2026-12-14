@@ -17,7 +17,7 @@ import { type LaunchedApp, launchApp } from "./launch";
 import { type MockProviderServer, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { latestContext, requestToolNames } from "./providerRequest";
-import { linkedTaskKeys, recordCard, recordFrame } from "./rails";
+import { framedKeyPart, linkedTaskKeys, recordCard, recordFrame } from "./rails";
 import { KNOWLEDGE_FACT_PROMPT_MARKER, knowledgeFact } from "./scenarios/knowledgeFact";
 import { clickInBody, showCard, shownCardFrame } from "./stack";
 import { commandSearch, pressWindowKey } from "./windowKeys";
@@ -141,7 +141,7 @@ async function answerAsShown(app: LaunchedApp, taskKey: string, references: numb
   const body = shownCardFrame(app.page);
   await expect(linkedTaskKeys(body)).toHaveText([taskKey]);
   await expect(linkedReferences(body)).toHaveCount(references);
-  await clickInBody(linkedTaskKeys(body).first());
+  await clickInBody(framedKeyPart(linkedTaskKeys(body).first(), "number"));
   await expect(recordCard(app.page)).toBeVisible();
   const record = recordFrame(app.page).locator("[data-record]");
   await expect(record).toBeAttached();

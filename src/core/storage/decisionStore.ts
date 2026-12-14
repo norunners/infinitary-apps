@@ -1,3 +1,4 @@
+import type { QuotaBudget } from "@shared/budget";
 import { type DecisionAnswer, decisionAnswerSchema } from "@shared/decisions";
 import type { CrewDecidedBy, ReviewerOutcomeKind } from "@shared/modelChoice";
 import type { SpendBand } from "@shared/quotaSignals";
@@ -120,6 +121,8 @@ export type RoutingCandidateFact = {
   resetsAtMs?: number;
   /** That reading is a held Claude row's last one, measured then; the decision's time gives its age. */
   heldReadingAt?: number;
+  /** That reading is a spending budget's: its amount, period and what it had spent then. */
+  budget?: QuotaBudget;
   /** What became of it: picked, eligible (ranked, not picked), or why it was skipped. */
   status: string;
   charge?: ChargeFact;

@@ -114,7 +114,7 @@ See [A computer with no screen](/a-computer-with-no-screen/) for a server you re
 Choose **One already running**.
 A group reads "Your first mate is on another computer" and offers these ways in:
 
-- **Set up from your first mate's computer**, on a Mac or an x64 Linux computer, comes first.
+- **Set up from your first mate's computer**, on a Mac or an x64 or ARM64 Linux computer, comes first.
   It shows this computer's address to type on the computer where your first mate lives.
   Once that computer adds this one, this window opens your first mate by itself, as long as nothing was set up in it yet, such as a sign-in or a project.
 - **Paste its link**: paste a link made on the computer where your first mate lives, in Settings → Devices or by asking your first mate, then press **Continue**.
@@ -126,7 +126,7 @@ Infinitary asks once whether to control your first mate from there; press **Cont
 A window where you already set something up keeps its own first mate: use **Paste its link** or **Join by its address** to control that first mate from here instead.
 If Infinitary was closed when that computer added this one, it opens your first mate the next time it starts, whatever was set up in it.
 A window beside an Infinitary you started yourself from Terminal keeps that one's first mate and offers neither way; stop that Infinitary first to use them.
-A Windows PC and an Arm Linux computer show **Paste its link** and **Join by its address** alone.
+A Windows PC shows **Paste its link** and **Join by its address** alone.
 See [Your other computers](/your-other-computers/).
 
 ## The Diagnostics notice

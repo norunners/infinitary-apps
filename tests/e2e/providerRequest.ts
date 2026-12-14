@@ -3,6 +3,7 @@ import {
   parseServedInput,
   type ServedSegment,
   type ServedSegmentInput,
+  withoutWordsMarks,
 } from "@shared/servedFrame";
 import { decode } from "@toon-format/toon";
 import type { WakeChoice } from "../../src/core/orchestrator/captainWakes";
@@ -289,9 +290,13 @@ export function latestServedTurn(body: string): ServedTurn | undefined {
   };
 }
 
-/** A segment as the host serves it: the product's own framing, mark and all. */
+/**
+ * A segment as the model receives it: the product's own framing, mark and
+ * all, less the words marks, which only cut the request's text blocks.
+ */
 export function served(segment: ServedSegmentInput): ServedSegment {
-  return frameServedInput([segment]).segments[0] as ServedSegment;
+  const framed = frameServedInput([segment]).segments[0] as ServedSegment;
+  return { ...framed, body: withoutWordsMarks(framed.body) };
 }
 
 export function holdsSegment(turn: ServedTurn, segment: ServedSegment): boolean {

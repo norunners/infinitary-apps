@@ -6,11 +6,14 @@ export type TaskUseSecret = { ref: string; version: number; revision: string };
 /**
  * One task's allowance (docs/secrets.md, "Allow for this task"): the program
  * that runs - the binary, or the interpreter a script's `#!` line names - by
- * real path and content, and the exact secrets, for that one task.
+ * real path and content, and the exact secrets, for that one task, on the
+ * computer the program runs on: this one when `computer` is absent, or a
+ * computer that runs work by its device id (`label` is only for Settings).
  */
 export type TaskUse = {
   id: string;
   task: string;
+  computer?: { id: string; label: string };
   program: { path: string; sha256: string };
   secrets: TaskUseSecret[];
   since: number;
@@ -34,6 +37,7 @@ export class TaskUses {
     for (const kept of [...this.allowances.values()])
       if (
         kept.task === facts.task &&
+        kept.computer?.id === facts.computer?.id &&
         kept.program.path === facts.program.path &&
         sameSecretSet(kept.secrets, facts.secrets)
       )
@@ -43,29 +47,38 @@ export class TaskUses {
     return id;
   }
 
-  /** Whether the task holds any allowance for exactly these secrets, whatever program it names. */
-  holds(task: string, refs: readonly string[]): boolean {
+  /**
+   * Whether the task holds any allowance on this computer (`computer`
+   * absent) or on that computer for exactly these secrets, whatever program
+   * it names.
+   */
+  holds(task: string, refs: readonly string[], computer?: string): boolean {
     return [...this.allowances.values()].some(
       (kept) =>
         kept.task === task &&
+        kept.computer?.id === computer &&
         kept.secrets.length === refs.length &&
         kept.secrets.every((secret) => refs.includes(secret.ref)),
     );
   }
 
   /**
-   * The allowance that covers this run: the same task, program by path and
+   * The allowance that covers this run: the same task, on the same computer
+   * (`computer` absent for this one, so an allowance from a computer that
+   * runs work never covers a run here, nor the reverse), program by path and
    * content, the same set of secrets at the same records. A secret's version
    * and revision change when it is replaced, so a replaced secret matches none.
    */
   find(
     task: string,
+    computer: string | undefined,
     program: { path: string; sha256: string },
     secrets: readonly TaskUseSecret[],
   ): TaskUse | undefined {
     const found = [...this.allowances.values()].find(
       (kept) =>
         kept.task === task &&
+        kept.computer?.id === computer &&
         kept.program.path === program.path &&
         kept.program.sha256 === program.sha256 &&
         kept.secrets.length === secrets.length &&

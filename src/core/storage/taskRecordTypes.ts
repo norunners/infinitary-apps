@@ -315,9 +315,10 @@ export type MergeAuthorization = {
   reason?: string;
   endedAt?: number;
   /**
-   * The end holds the task's merge for the captain: he withdrew it, or the
-   * work changed under it. Project autonomy does not merge past it; a new
-   * click does.
+   * The end holds the task's merge for the captain: he withdrew it, his
+   * newer guidance changed the work, or a repair changed it on a task that
+   * did not merge on its own then. Project autonomy does not merge past it;
+   * a new click does.
    */
   holds?: boolean;
   /** What the newest run stopped on while it stands. */

@@ -5,10 +5,12 @@ import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
+import { conversation, conversationTile, conversationView } from "./lastTurn";
 import { launchApp, shippedChromiumEntry } from "./launch";
 import { promptInput } from "./prompt";
-import { expectNoCard, shownCard } from "./stack";
-import { pressWindowKey, regionAfter } from "./windowKeys";
+import { expectNoCard, pager, shownCard, stageAtRest } from "./stack";
+import { MAC_ONLY_TAG } from "./tags";
+import { focusOn, pressWindowKey, regionAfter, runFromSearch } from "./windowKeys";
 
 // The card list view (the captain's ask: "switch between the stack view and
 // the list view ... jump straight to a card i want to handle - once i dealt
@@ -30,8 +32,10 @@ const seeds = [
 const list = (page: Page) => page.locator("[data-card-list-resting]");
 const rows = (page: Page) => list(page).getByRole("option");
 const litRow = (page: Page) => list(page).locator('[role="option"][aria-selected="true"]');
-const viewSwitch = (page: Page, to: "list" | "stack" | "back") =>
-  page.locator(`[data-card-view-switch="${to}"] button`);
+/** A segment of the view switch beside the pager; `litView` names the lit one. */
+const viewSwitch = (page: Page, to: "list" | "stack" | "conversation") =>
+  page.locator(`[data-card-view-switch] [data-card-view="${to}"] button`);
+const litView = (page: Page) => page.locator("[data-card-view-switch] [data-lit]");
 
 type SeedRow = {
   readonly id: string;
@@ -89,7 +93,7 @@ test("the card list opens a card, goes back, and returns once the card is handle
     // A row press opens its card in front of the list; Esc goes back with that row lit.
     await rows(page).nth(1).click();
     await expect(shownCard(page, seeds[1].title)).toBeVisible();
-    await expect(viewSwitch(page, "back")).toBeVisible();
+    await expect(litView(page)).toHaveAttribute("data-card-view", "stack");
     await page.keyboard.press("Escape");
     await expect(litRow(page)).toContainText(seeds[1].title);
 
@@ -198,6 +202,8 @@ test("a row that shifts under the stationary pointer shows its hover buttons imm
     await expect(shownCard(page, hoverSeeds[0].title)).toBeVisible();
     await viewSwitch(page, "list").click();
     await expect(rows(page)).toHaveCount(5);
+    // The list slides in from the left; the pointer aims at its buttons once it rests.
+    await stageAtRest(page);
 
     const row = (id: string) => list(page).locator(`[data-list-row-id="${id}"]`);
     const quick = (id: string) => row(id).locator("[data-list-row-quick]");
@@ -233,6 +239,131 @@ test("a row that shifts under the stationary pointer shows its hover buttons imm
     await expect(rows(page)).toHaveCount(3);
     await expect(quick("list-2")).toHaveCSS("opacity", "1");
     await expect(time("list-2")).toHaveCSS("opacity", "0");
+  } finally {
+    await launched.close();
+  }
+});
+
+// INF-10197's approved plan: the conversation is a third view beside the list
+// and the stack; the switch lights where you are, ⌥⌘← and ⌥⌘→ walk the row,
+// the pager counts cards only, and Esc returns the way you came.
+// biome-ignore lint/correctness/noEmptyPattern: Playwright fixture signature.
+test("the view commands walk list, stack and conversation, and Esc returns the way you came", async ({}) => {
+  const userDataDir = scratchDir("infinitary-center-views-");
+  seed(userDataDir);
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { app, page } = launched;
+    // Approving the first card gives the strip a round, which the conversation then holds.
+    await shownCard(page, seeds[0].title)
+      .locator("[data-card-actions] button", { hasText: "Approve" })
+      .click();
+    await expectNoCard(page, seeds[0].title);
+    const front = seeds[1].title;
+    const waiting = seeds.length - 1;
+    await expect(shownCard(page, front)).toBeVisible();
+    await expect(page.locator("[data-last-turn]")).toHaveCount(1);
+    await expect(litView(page)).toHaveAttribute("data-card-view", "stack");
+    await expect(page.locator("[data-card-view-switch] [data-card-view]")).toHaveCount(3);
+
+    const step = (direction: "left" | "right") => runFromSearch(app, page, `views.${direction}`);
+    await step("left");
+    await expect(litView(page)).toHaveAttribute("data-card-view", "list");
+    await expect(rows(page)).toHaveCount(waiting);
+    await step("left");
+    await expect(litView(page)).toHaveAttribute("data-card-view", "list");
+    await step("right");
+    await expect(litView(page)).toHaveAttribute("data-card-view", "stack");
+    await expect(shownCard(page, front)).toBeVisible();
+    await step("right");
+    await expect(litView(page)).toHaveAttribute("data-card-view", "conversation");
+    await expect(conversation(page)).toBeVisible();
+    await expect(shownCard(page, front)).toHaveCount(0);
+    // The conversation is no entry of the stack: the pager still counts the four cards.
+    await expect(pager(page, waiting)).toBeVisible();
+    await expect(page.locator("[data-card-list-count]")).toHaveText(`${waiting} cards`);
+    // The strip above the message box hides while the conversation holds its rounds.
+    await expect(page.locator("[data-last-turn]")).toHaveCount(0);
+    await step("right");
+    await expect(litView(page)).toHaveAttribute("data-card-view", "conversation");
+
+    // The Stack segment goes back to the stack's own card, which slides in
+    // from the left as the conversation leaves to the right (the approved
+    // motion: "Slide sideways between views; a card still comes forward").
+    await stageAtRest(page);
+    await page.evaluate(() => {
+      const played: { entry: string | null; from: string }[] = [];
+      (window as unknown as { stageMoves: typeof played }).stageMoves = played;
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (this: Element, frames, options) {
+        const first = Array.isArray(frames) ? frames[0] : undefined;
+        played.push({
+          entry: this.getAttribute("data-stage-entry"),
+          from: String(first?.transform ?? ""),
+        });
+        return animate.call(this, frames, options);
+      };
+    });
+    await viewSwitch(page, "stack").click();
+    await expect(conversation(page)).toHaveCount(0);
+    await expect(shownCard(page, front)).toBeVisible();
+    await stageAtRest(page);
+    const played = await page.evaluate(
+      () =>
+        (window as unknown as { stageMoves: { entry: string | null; from: string }[] }).stageMoves,
+    );
+    expect(played).toContainEqual({
+      entry: "shown",
+      from: expect.stringMatching(/^translateX\(-\d/),
+    });
+
+    // From the keyboard in the conversation's Cards view: ↓ moves between tiles, Enter
+    // opens the lit tile's card in front, and Esc brings the conversation back as it stood.
+    await viewSwitch(page, "conversation").click();
+    await conversationView(page, m.shellConversationCards()).click();
+    await expect(conversation(page)).toHaveAttribute("data-conversation", "cards");
+    // Four waiting tiles, then the approved one.
+    await expect(conversationTile(page)).toHaveCount(seeds.length);
+    await focusOn(conversationTile(page).first());
+    await page.keyboard.press("ArrowDown");
+    const second = conversationTile(page).nth(1);
+    await expect(second).toBeFocused();
+    const secondId = await second.getAttribute("data-conversation-card");
+    const title = seeds.find((row) => row.id === secondId)?.title ?? "";
+    await page.keyboard.press("Enter");
+    await expect(shownCard(page, title)).toBeVisible();
+    await expect(conversation(page)).toHaveCount(0);
+    await expect(litView(page)).toHaveAttribute("data-card-view", "stack");
+    await stageAtRest(page);
+    await page.keyboard.press("Escape");
+    await expect(conversation(page)).toHaveAttribute("data-conversation", "cards");
+    await expect(litView(page)).toHaveAttribute("data-card-view", "conversation");
+
+    // Esc in the conversation closes it onto the view it stood over, here the stack.
+    await stageAtRest(page);
+    await page.keyboard.press("Escape");
+    await expect(conversation(page)).toHaveCount(0);
+    await expect(litView(page)).toHaveAttribute("data-card-view", "stack");
+    await expect(page.locator("[data-last-turn]")).toHaveCount(1);
+  } finally {
+    await launched.close();
+  }
+});
+
+test("the Mac’s default view shortcuts reach all three views", { tag: MAC_ONLY_TAG }, async () => {
+  test.skip(process.platform !== "darwin", "Ctrl+Alt+Arrow belongs to the desktop on Ctrl systems");
+  const userDataDir = scratchDir("infinitary-center-view-shortcuts-");
+  seed(userDataDir);
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { app, page } = launched;
+    await expect(litView(page)).toHaveAttribute("data-card-view", "stack");
+    await pressWindowKey(app, "Left", ["meta", "alt"]);
+    await expect(litView(page)).toHaveAttribute("data-card-view", "list");
+    await pressWindowKey(app, "Right", ["meta", "alt"]);
+    await expect(litView(page)).toHaveAttribute("data-card-view", "stack");
+    await pressWindowKey(app, "Right", ["meta", "alt"]);
+    await expect(litView(page)).toHaveAttribute("data-card-view", "conversation");
   } finally {
     await launched.close();
   }

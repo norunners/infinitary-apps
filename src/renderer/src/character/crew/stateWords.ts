@@ -10,8 +10,9 @@ import * as m from "@shared/i18n/messages.generated";
  * A word counts as taught only when it was shown in full: `shownMs` at full
  * strength with the stage visible. Anything that cuts a showing short (the
  * crewmate closes or leaves, its color changes, a card covers the stage, its
- * summary opens, the window is hidden) cancels it and writes nothing, and the
- * word is offered again on the next crewmate that qualifies.
+ * summary opens, the window is hidden, nobody is at the computer) cancels it
+ * and writes nothing, and the word is offered again on the next crewmate that
+ * qualifies.
  *
  * DOM-free and time-injected, like the character machine. The caller feeds
  * it the painted frames on a clock and reads the one word to draw.
@@ -56,7 +57,7 @@ export type StateWordInput = {
   crew: readonly StateWordCrew[];
   /** Words already taught on this profile. */
   taught: Readonly<Record<CrewWord, boolean>>;
-  /** The home stage is uncovered and the window is showing. */
+  /** The home stage is uncovered, the window is showing and someone is at the computer. */
   visible: boolean;
   /** The crewmate whose summary is open, if any. */
   summaryOf: string | null;

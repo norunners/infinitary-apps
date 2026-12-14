@@ -1,4 +1,3 @@
-import { BOARD_DELTA_TRIGGER } from "@shared/tasks";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
 import { type AppPaths, crewmateCardPicturesDir } from "../paths";
 import { readKeptValidationEvidence } from "../pi/validationEvidence";
@@ -6,7 +5,7 @@ import type { RecordReader } from "../recordReads/recordReader";
 import { modelChoiceOf } from "../routing/modelChoice";
 import { modelReasonOf } from "../routing/modelReason";
 import { servedSlots } from "../routing/router";
-import type { StandIns } from "../standIns";
+import { taskCardRowsWithHolds } from "../storage/cardHolds";
 import type { CardStore } from "../storage/cardStore";
 import type { DecisionStore } from "../storage/decisionStore";
 import type { SettingsStore } from "../storage/settingsStore";
@@ -34,8 +33,6 @@ export type LateTaskFacts = Partial<
  * The task protocol's emitter (P3): every committed TaskService write
  * becomes task_changed / task_event FmEvents through the event seam and
  * one coalesced inf:tasks board push, rebuilt from SQLite after the commit.
- * Dev/e2e may lower the delta trigger (P5) to drive the delta carrier on
- * a small fleet; a packaged build always measures against the design's.
  */
 export function startHomeTaskProtocol({
   tasks,
@@ -49,7 +46,6 @@ export function startHomeTaskProtocol({
   modelLabel,
   step,
   currentStep,
-  standIns,
   broadcastEvent,
   emit,
 }: {
@@ -65,7 +61,6 @@ export function startHomeTaskProtocol({
   modelLabel: (model: string) => string | undefined;
   step: NonNullable<TaskProtocolOptions["step"]>;
   currentStep?: TaskProtocolOptions["currentStep"];
-  standIns: Pick<StandIns, "taskDeltaRows">;
   broadcastEvent: TaskProtocolOptions["broadcastEvent"];
   emit: TaskProtocolOptions["emit"];
 }): { taskProtocol: TaskProtocol; late: LateTaskFacts } {
@@ -82,7 +77,7 @@ export function startHomeTaskProtocol({
       answerNoteForTask: (taskId) => late.cardStack?.cards.answerNoteForTask(taskId),
       shownAs: (cardId) => late.cardStack?.cards.shownAs(cardId) ?? cardId,
       snapshot: () => late.cardStack?.cards.taskSnapshot() ?? [],
-      forTask: (taskId, extraIds) => cardStore.forTask(taskId, extraIds),
+      forTask: (taskId, extraIds) => taskCardRowsWithHolds(cardStore, taskId, extraIds),
     },
     beforePush: () => late.cardStack?.cards.flushBroadcast(),
     step,
@@ -99,6 +94,7 @@ export function startHomeTaskProtocol({
       of: (record, events, closed, served) => crewTranscripts.of(record, events, closed, served),
       result: (record, ref) => crewTranscripts.result(record, ref),
       picture: (record, ref) => crewTranscripts.picture(record, ref),
+      tail: (transcript, base) => crewTranscripts.tail(transcript, base),
     },
     // And where a task runs, which the crew supervisor decides.
     cost: (record) => late.cost?.(record),
@@ -123,9 +119,6 @@ export function startHomeTaskProtocol({
     modelLabel,
     broadcastEvent,
     emit,
-    ...(standIns.taskDeltaRows !== undefined
-      ? { deltaTrigger: { rows: standIns.taskDeltaRows, bytes: BOARD_DELTA_TRIGGER.bytes } }
-      : {}),
   });
   return { taskProtocol, late };
 }

@@ -31,6 +31,7 @@ import {
 } from "./devices";
 import { dictationSettingsSchema } from "./dictation";
 import { fmEventSchema } from "./events";
+import { firstMatesViewSchema } from "./firstMates";
 import { forgesViewSchema } from "./forges";
 import { homeMoveProgressSchema } from "./homeMove";
 import { integrationsViewSchema } from "./integrations";
@@ -44,6 +45,7 @@ import {
 } from "./keyboard";
 import { keymapSnapshotSchema, nextKeysSchema } from "./keymap";
 import { keyRemindersSchema } from "./keyReminders";
+import { managedPolicySchema } from "./managedPolicy";
 import { nearbyMacsViewSchema } from "./nearbyMacs";
 import { lendAskSchema, lentDraftSchema } from "./overlayDraft";
 import { appPanelsSchema } from "./personal/appPanels";
@@ -56,6 +58,7 @@ import { computerResourcesSchema } from "./resources";
 import { sharingViewSchema } from "./sharing";
 import { deviceSignInEventSchema, deviceSignInsSchema } from "./signIns";
 import { standbyViewsSchema } from "./standby";
+import { deviceTailscaleSchema, tailscaleStatusSchema } from "./tailscale";
 import { taskBrowserFrameSchema } from "./taskBrowser";
 import { taskBoardDeltaSchema, taskBoardSchema } from "./tasks";
 import { voiceDownloadProgressSchema } from "./voice";
@@ -157,7 +160,7 @@ const appInfoSchema = z.object({
 });
 export type AppInfo = z.infer<typeof appInfoSchema>;
 
-export const invokeContract = {
+const healthcheckChannels = {
   "inf:app:healthcheck": {
     effect: "read",
     surface: "core",
@@ -165,6 +168,28 @@ export const invokeContract = {
     request: z.tuple([]),
     response: appInfoSchema,
   },
+} as const satisfies Record<string, ChannelDeclaration>;
+
+// Name the groups in the public type so declaration emit need not flatten every schema.
+type InvokeContract = typeof healthcheckChannels &
+  typeof talkChannels &
+  typeof deviceChannels &
+  typeof cardChannels &
+  typeof signInChannels &
+  typeof modelChannels &
+  typeof upkeepChannels &
+  typeof knowledgeChannels &
+  typeof taskChannels &
+  typeof settingsChannels &
+  typeof secretsChannels &
+  typeof shellChannels &
+  typeof activityChannels &
+  typeof panelChannels &
+  typeof ownWindowChannels &
+  typeof workChannels;
+
+export const invokeContract: InvokeContract = {
+  ...healthcheckChannels,
   ...talkChannels,
   ...deviceChannels,
   ...cardChannels,
@@ -365,9 +390,9 @@ export const pushContract = {
   // The live board, whole, rebuilt from SQLite after each commit and
   // coalesced like inf:cards; `seq` orders pushes (task-system P3).
   "inf:tasks": { payload: taskBoardSchema, surface: "core" },
-  // Above the measured trigger (task-system P5, design section 9.1) the
-  // board rides as deltas on the same seq: what changed since the last
-  // push, applied by the client, resynced from inf:tasks:board on a gap.
+  // After the first push the board rides as deltas on the same seq: what
+  // changed since the last push, applied by the client, resynced from
+  // inf:tasks:board on a gap.
   "inf:tasks:delta": { payload: taskBoardDeltaSchema, surface: "core" },
   // Personal extensions: the whole snapshot on any change (a file saved, a
   // presence key written, a task on an extension starting or ending), and
@@ -400,6 +425,11 @@ export const pushContract = {
   // Where devices find this Mac, whole, after it reads differently - the
   // captain's choice, or this Mac's network moving (docs/devices.md).
   "inf:devices:addresses": { payload: deviceAddressesSchema, surface: "core" },
+  // Built-in Tailscale device status, whole, after every state change.
+  "inf:devices:tailscale": { payload: tailscaleStatusSchema, surface: "core" },
+  // The first mate's computer's administrator policy changed (docs/managed-policy.md).
+  "inf:policy": { payload: managedPolicySchema, surface: "core" },
+  "inf:devices:tailscale:devices": { payload: z.array(deviceTailscaleSchema), surface: "core" },
   // Where moving the first mate to another computer stands, whole, at each
   // change (docs/devices.md, "Moving the first mate").
   "inf:home-move:progress": { payload: homeMoveProgressSchema, surface: "core" },
@@ -412,6 +442,9 @@ export const pushContract = {
   "inf:devices:sign-in": { payload: deviceSignInEventSchema, surface: "core" },
   // What this app is on its Mac, whole, after every change (docs/view.md).
   "inf:devices:this-mac": { payload: thisMacSchema, surface: "host" },
+  // The first mates this computer keeps, whole, after every change and check.
+  "inf:devices:first-mates": { payload: firstMatesViewSchema, surface: "host" },
+  "inf:devices:local-tailscale": { payload: tailscaleStatusSchema, surface: "host" },
   // A key this window heard for one of the shell's commands, by the command's id.
   "inf:keyboard:command": { payload: shellCommandSchema, surface: "host" },
   // A movement command's key for the frame holding focus, named by the

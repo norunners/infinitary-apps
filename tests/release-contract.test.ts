@@ -702,6 +702,31 @@ function plantAppGit(contents: string): void {
   chmodSync(join(shimDir, "git"), 0o755);
 }
 
+// Synthetic single-arch Mach-O stubs + license file for the bundled Tailscale helper.
+function plantAppTailscale(contents: string): void {
+  const srcFile = join(scratchDir("infinitary-ts-stub-"), "stub.c");
+  writeFileSync(
+    srcFile,
+    '#include <stdio.h>\nint main(void) { puts("infinitary-tailscale 1.106.4"); return 0; }\n',
+  );
+  for (const [arch, clangArch] of [
+    ["arm64", "arm64"],
+    ["x64", "x86_64"],
+  ] as const) {
+    const dir = join(contents, "Resources", "tailscale", `darwin-${arch}`);
+    mkdirSync(dir, { recursive: true });
+    const out = join(dir, "infinitary-tailscale");
+    execFileSync("clang", ["-arch", clangArch, "-O2", "-o", out, srcFile]);
+    chmodSync(out, 0o755);
+  }
+  const licensesDir = join(contents, "Resources", "licenses");
+  mkdirSync(licensesDir, { recursive: true });
+  writeFileSync(
+    join(licensesDir, "Tailscale-helper-LICENSES.txt"),
+    readFileSync(join(root, "tailscale-helper", "THIRD_PARTY_LICENSES.txt")),
+  );
+}
+
 describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
   const unpacked = "Contents/Resources/app.asar.unpacked/node_modules";
   const uncovered = (paths: string[]) =>
@@ -723,6 +748,8 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
       `${unpacked}/better-sqlite3/prebuilds/darwin-arm64/better_sqlite3.node`,
       "Contents/Resources/git/darwin-x64/libexec/git-core/git",
       "Contents/Resources/git/darwin-arm64/bin/git",
+      "Contents/Resources/tailscale/darwin-x64/infinitary-tailscale",
+      "Contents/Resources/tailscale/darwin-arm64/infinitary-tailscale",
     ];
     const mustBeUniversal = [
       "Contents/MacOS/Infinitary",
@@ -771,6 +798,7 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
     writeFileSync(askpass, readFileSync(join(root, "resources", "git-askpass")));
     chmodSync(askpass, 0o755);
     plantAppGit(contents);
+    plantAppTailscale(contents);
     buildFseventsdRestartHelper();
     mkdirSync(join(contents, "Resources", "load-bin"));
     const helper = join(contents, "Resources", "load-bin", "infinitary-fseventsd-restart");
@@ -808,8 +836,21 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
       const result = verifyApp(fixtureApp());
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
-      expect(result.stdout).toContain("8 Mach-O files, 4 single-arch under mac.x64ArchFiles");
+      expect(result.stdout).toContain("10 Mach-O files, 6 single-arch under mac.x64ArchFiles");
       expect(result.stdout).toMatch(/, git version \d+\.\d+\.\d+\)$/m);
+    },
+  );
+
+  it.skipIf(!darwin)(
+    "fails a bundle without the Tailscale helper's license file, naming it",
+    () => {
+      const app = fixtureApp();
+      rmSync(join(app, "Contents/Resources/licenses/Tailscale-helper-LICENSES.txt"));
+      const result = verifyApp(app);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "the built-in Tailscale helper's third-party license file (Contents/Resources/licenses/Tailscale-helper-LICENSES.txt) is missing or empty",
+      );
     },
   );
 
@@ -1325,7 +1366,7 @@ describe("the alpha (roadmap 1.2)", () => {
     // A paired phone's events go through its computer (INF-2631, the captain:
     // "update the notice, Settings summary, alpha notice and draft terms").
     expect(notice).toContain(
-      "from an iPhone or iPad paired to it, the phone app opening, being set up, sending a message and answering a card",
+      "from an iPhone, iPad or Android phone paired to it, the phone app opening, being set up, sending a message and answering a card",
     );
     expect(notice).toContain(
       "a random install ID that is tied to nothing about you and resets whenever Diagnostics is turned off and back on",

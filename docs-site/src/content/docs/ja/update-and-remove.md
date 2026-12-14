@@ -9,7 +9,7 @@ source:
   "#a-mac-copy-from-homebrew":
     "c6ad36d0920072a7"
   "#linux":
-    "584a86dc05deeb51"
+    "5bc654e57e7df6da"
   "#windows":
     "87eab9a58ad7fddf"
   "#stable-or-alpha":
@@ -78,7 +78,7 @@ Homebrew は置き換えの間 Infinitary を終了させるので、終わっ�
 
 ## Linux {#linux}
 
-- **Ubuntu、Debian、Fedora**（.deb または .rpm パッケージから入手した場合）：**インストール** を押します。
+- **Ubuntu、Debian、Fedora、openSUSE**（.deb または .rpm パッケージから入手した場合）：**インストール** を押します。
   Infinitary が新しいバージョンをダウンロードして確認し、乗組員の作業を保存してパスワードを求めたあと、再び起動します。
 - **AppImage**：**インストール** を押します。
   Infinitary が AppImage ファイルを新しいバージョンに置き換えて再び起動します。パスワードは不要です。

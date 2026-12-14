@@ -96,6 +96,16 @@ describe("the tasks query's named choices", () => {
     tasks.updateFields("effort", { reasoning: null }, "firstmate");
     expect(query({ key: "effort" }).rows[0]).not.toHaveProperty("reasoning");
   });
+
+  // Review INF-10247, F4: the first mate reads the branch a task goes into before an update_task.
+  it("reads back the branch a task's work goes into, and nothing once it is cleared", () => {
+    const { tasks, query } = setup();
+    tasks.create({ id: "hotfix", title: "Patch the export", prompt: "p", repoId: null });
+    tasks.updateFields("hotfix", { into: "release-2" }, "firstmate");
+    expect(query({ key: "hotfix" }).rows[0]).toMatchObject({ into: "release-2" });
+    tasks.updateFields("hotfix", { into: "" }, "firstmate");
+    expect(query({ key: "hotfix" }).rows[0]).not.toHaveProperty("into");
+  });
 });
 
 describe("the tasks query by key (Task B)", () => {
@@ -414,5 +424,26 @@ describe("task query pages (INF-1607)", () => {
     } finally {
       db.close();
     }
+  });
+});
+
+// Outside request #690, its approved plan's part backlog-filing-reason: the
+// first mate's tasks reader reads a crew filing's wait as the Tasks hover does.
+describe("a crew filing's wait in the tasks reader (#690)", () => {
+  it("reads unread until the first mate's verdict, then waits for the captain's Start", () => {
+    const { tasks, query } = setup();
+    tasks.create({ id: "origin", title: "Tidy the search page", prompt: "p", repoId: null });
+    tasks.create({
+      id: "filed",
+      title: "Keep the search field focused",
+      prompt: "p",
+      repoId: null,
+      startPolicy: "on-request",
+    });
+    tasks.graph.link("filed", "origin", "discovered-from", "crewmate");
+    const waiting = () => query({ text: "Keep the search" }).rows[0]?.waiting?.split(" · ")[0];
+    expect(waiting()).toBe("Your first mate has not looked at it yet");
+    tasks.updateFields("filed", { verdict: "Leave planned: it waits for your call." }, "firstmate");
+    expect(waiting()).toBe("Waits for your Start");
   });
 });

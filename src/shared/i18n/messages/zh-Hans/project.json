@@ -34,6 +34,8 @@
   "projectFilesMergeScopeRemoved": "合并后，此仓库的范围恢复为应用中保存的范围。",
   "projectFilesMergeSettings": "合并会更改项目的设置文件。",
   "projectFilesMergeTimes": "合并会更改规则“{rule}”的名称或时间。",
+  "projectFilesMergeWorkingBranch": "合并后，此仓库的工作分支设为{branch}。",
+  "projectFilesMergeWorkingBranchRemoved": "合并后，此仓库的工作分支恢复为应用中保存的分支。",
   "projectFilesPending": "文件在提交 {commit} 中被更改，该更改不是你合并的。在你应用此更改之前，自动化会运行你批准过的文本。",
   "projectFilesPendingRemoved": "文件在提交 {commit} 中被移除，该更改不是你合并的。应用会删除此自动化。",
   "projectFilesRuleDelete": "此自动化来自项目仓库中的 {json} 和 {md}。请从默认分支中移除这些文件来删除它。",
@@ -48,5 +50,19 @@
   "projectFilesSettingsWaitingLabel": "设置文件的更改待应用",
   "projectFilesSetup": "此自动化来自仓库的文件。要更改其名称、时间或提示词，请在默认分支上修改 {json} 和 {md}。",
   "projectFilesSource": "来自 {file}，提交 {commit}",
-  "projectFilesUpdateApp": "此自动化来自项目的文件，此版本的应用无法显示。请更新应用后再更改它。"
+  "projectFilesUpdateApp": "此自动化来自项目的文件，此版本的应用无法显示。请更新应用后再更改它。",
+  "projectSummaryIdle": {
+    "plural": "count",
+    "other": "{count} 个空闲"
+  },
+  "projectSummaryQuiet": "没有在等你或正在工作的任务",
+  "projectSummaryRepositories": "仓库",
+  "projectSummaryWaiting": {
+    "plural": "count",
+    "other": "{count} 个在等你"
+  },
+  "projectSummaryWorking": {
+    "plural": "count",
+    "other": "{count} 个正在工作"
+  }
 }

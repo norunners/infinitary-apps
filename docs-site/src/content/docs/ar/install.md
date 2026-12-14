@@ -5,7 +5,7 @@ source:
   "#on-a-mac":
     "41e34bebe6aafab9"
   "#on-linux":
-    "ecca2a66dbe6c87a"
+    "fde4398c6d62f791"
   "#on-windows":
     "58efc96df0345ded"
   "#on-iphone-and-ipad":
@@ -29,10 +29,11 @@ description: نزّل الإصدار المستقر من Infinitary لـ Mac أ�
 
 ## على Linux {#on-linux}
 
-اختر حزمة **.deb** لـ Ubuntu أو Debian، أو حزمة **.rpm** لـ Fedora، وافتحها بمثبّت البرامج في نظامك.
+اختر حزمة **.deb** لـ Ubuntu أو Debian، أو حزمة **.rpm** لـ Fedora أو openSUSE، وافتحها بمثبّت البرامج في نظامك.
+يسأل openSUSE قبل أن يثبّت حزمة لا تحمل توقيعًا، لذا ثبّت حزمة .rpm هناك من الطرفية بالأمر `sudo zypper install --allow-unsigned-rpm ./infinitary-*.rpm`.
 لـ Arch أو Omarchy، استخدم وصفة حزمة Arch؛ ولـ NixOS، استخدم وصفة Nix.
 على أنظمة Linux الأخرى بمعالج x64 أو ARM64، نزّل **AppImage**، واسمح بتشغيله كبرنامج من خصائص الملف، ثم افتحه.
-لا يتيح AppImage لحاسوبك التأكد من أنك أنت، لذا لا يمكن السماح باستخدام طاقمك للأسرار هناك إلا من هاتف أو Mac يوافق عليه؛ أما حزم .deb و.rpm وArch فتتأكد منك على الحاسوب نفسه.
+لا يتيح AppImage لحاسوبك التأكد من أنك أنت، لذا لا يمكن السماح باستخدام طاقمك للأسرار هناك إلا من هاتف أو Mac أو حاسوب Windows يوافق عليه؛ أما حزم .deb و.rpm وArch فتتأكد منك على الحاسوب نفسه.
 
 ## على Windows {#on-windows}
 

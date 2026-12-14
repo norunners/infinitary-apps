@@ -564,6 +564,40 @@ describe("a conversation held on a computer that runs work", () => {
     expect(readFileSync(join(folders.cards, `${id}.file`))).toEqual(letter);
   });
 
+  // The file viewer (outside issue #623): a home that reads a file's kind gets it, and an older one,
+  // whose card file schema is strict, gets the file without it (the case above).
+  it("sends what a card file's bytes say it is to a home that reads it", async () => {
+    const at = await placed({ homeChanges: ["card-file-kind"] });
+    await at.open();
+    const folders = placedTaskFolders(join(at.dataDir, "tasks"), TASK);
+    writeFileSync(
+      join(folders.temp, "boiler-service-report.pdf"),
+      readFileSync("tests/fixtures/pdf/boiler-service-report.pdf"),
+    );
+    model([
+      {
+        tools: [
+          {
+            name: "emit_card",
+            args: {
+              title: "The engineer's report is ready",
+              body: "<p>The engineer's report is below.</p>",
+              files: [join(folders.temp, "boiler-service-report.pdf")],
+            },
+          },
+        ],
+      },
+      { text: "Shown." },
+    ]);
+    await at.order("inf:session:prompt", [
+      { orderId: "rows:pdf-kind", task: TASK, text: "Hand it over." },
+    ]);
+    await at.ended(1);
+
+    const card = at.home.effects[0]?.request.card as { files?: { kind?: string }[] };
+    expect(card.files?.map((file) => file.kind)).toEqual(["pdf"]);
+  });
+
   // Major 16 folded `card-files` into the work major: a home that lists no name still shows a card's files.
   it("sends a card's file reference to a home that lists no retired name", async () => {
     const at = await placed({ homeChanges: [] });

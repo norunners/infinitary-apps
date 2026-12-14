@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-mac-lanes-on-github-macs",
+      "reason": "Moves the merge batch's and the alpha's Mac checks to GitHub's hosted Macs in twelve groups, keeping one desktop group of journeys that run too close to their limits there on the project's own Macs with the phone checks; how the project is checked, nothing in the app changes."
+    }
+  ]
+}

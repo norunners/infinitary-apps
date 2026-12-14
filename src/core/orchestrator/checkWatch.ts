@@ -101,6 +101,8 @@ export type WatchedReading =
       pending: WatchedCheck[];
       /** A complete reading where no check ran: none reported, or every one skipped. */
       noneStarted?: boolean;
+      /** The change is a pushed branch with no pull request of its own, which joins a batch. */
+      branch?: true;
       /** Red checks seen while others still run. Absent when none are red. */
       failing?: WatchedCheck[];
       /**
@@ -568,6 +570,7 @@ export class CheckWatcher {
               checks: read.pending,
               waitedMs: now - current.since,
               ...(read.noneStarted ? { noneStarted: true } : {}),
+              ...(read.branch ? { branch: true } : {}),
               ...(read.batch ? { batch: read.batch } : {}),
             },
             read.observationId,

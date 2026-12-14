@@ -15,7 +15,6 @@
     "plural": "count",
     "other": "脇に置いたカード {count}枚"
   },
-  "uiCardListBack": "リストに戻る",
   "uiCardListCount": {
     "plural": "count",
     "other": "{count}枚のカード"
@@ -39,7 +38,16 @@
   "uiCardStackPrevious": "前のカード",
   "uiCardStackShowNew": "次の新着カードを表示",
   "uiCardTaskRecord": "タスクの記録",
+  "uiCardViews": "表示",
   "uiConsentNotNow": "今はしない",
+  "uiFileViewerNextPage": "次のページ",
+  "uiFileViewerNotViewable": "このファイルは、ビューアで表示できる PDF、録画、画像、サウンドではありません。保存して開いてください。",
+  "uiFileViewerPage": "{page} / {pages} ページ",
+  "uiFileViewerPreviousPage": "前のページ",
+  "uiFileViewerTooLarge": "この PDF はビューアで表示するには大きすぎます。保存して開いてください。",
+  "uiFileViewerUnreadable": "このファイルを表示できませんでした。保存して開いてください。",
+  "uiFileViewerZoomIn": "拡大",
+  "uiFileViewerZoomOut": "縮小",
   "uiLogReaderClose": "ログを閉じる",
   "uiLogReaderDone": "完了",
   "uiLogReaderFrom": "{title} のログ",
@@ -92,6 +100,7 @@
   "uiTaskFactsAllDone": "すべて完了",
   "uiTaskFactsBetweenItems": "項目の合間",
   "uiTaskFactsBrowser": "ブラウザ",
+  "uiTaskFactsBudget": "予算：{spent}",
   "uiTaskFactsChecks": "チェック",
   "uiTaskFactsDifficulty": "難易度",
   "uiTaskFactsFoldedDone": {
@@ -111,6 +120,7 @@
     "plural": "count",
     "other": "· {count}件スキップ"
   },
+  "uiTaskFactsPriority": "優先度",
   "uiTaskFactsProgress": "進捗",
   "uiTaskFactsProject": "プロジェクト",
   "uiTaskFactsReadDaysBefore": "{days}日前に取得",
@@ -123,12 +133,18 @@
   "uiTaskFactsShowEarlier": "以前の項目を表示 · {count}",
   "uiTaskFactsSkipped": "スキップ",
   "uiTaskFactsTask": "タスク",
+  "uiTaskPriorityHigh": "高",
+  "uiTaskPriorityLow": "低",
+  "uiTaskPriorityUrgent": "緊急",
   "uiTaskResourceRun": "実行",
   "uiTaskResourceRunFree": {
     "plural": "processors",
     "other": "次に実行 · 空き {processors} プロセッサ・{memory} GB"
   },
+  "uiTaskResourceRunHigh": "優先度高",
+  "uiTaskResourceRunLow": "優先度低",
   "uiTaskResourceRunUnavailable": "{computer} の実行状況を取得できません",
+  "uiTaskResourceRunUrgent": "緊急",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "other": "{minutes} 分待機中"

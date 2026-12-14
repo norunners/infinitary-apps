@@ -38,6 +38,9 @@ import {
 import { GMAIL_MESSAGE_EVENT } from "./providers/google/gmail";
 import type { OutsideDue, PlacedOutsideVisit } from "./savedOutsideData";
 
+/** An agent's reason, which every call to Google carries (docs/integrations.md, "The rules"). */
+const CALL_REASON = "Find the invoice the captain asked about.";
+
 /**
  * INF-952: "A person can delete the Gmail and Calendar content Infinitary
  * saved without purging every task ... and Google-derived content is not
@@ -220,7 +223,9 @@ async function world() {
 
   const crewReads = async (taskId: string) => {
     const id = google.deliver(LENA);
-    return (await service.forTask(taskId).call("Google", "read_message", { id })).text;
+    return (
+      await service.forTask(taskId).call("Google", "read_message", { id }, undefined, CALL_REASON)
+    ).text;
   };
 
   /** A Pi session line pair: the shell call and its result. */
@@ -489,8 +494,9 @@ describe("words from outside in saved conversations", () => {
     const [delivered] = w.inbox.allFor(FIRSTMATE_RECIPIENT);
     expect(delivered && renderWake(delivered)).toContain(told);
 
-    const seat = (await w.service.call({ kind: "firstmate" }, "Google", "read_message", { id }))
-      .text;
+    const seat = (
+      await w.service.call({ kind: "firstmate" }, "Google", "read_message", { id }, CALL_REASON)
+    ).text;
     const firstmateFile = join(w.paths.firstmateSessionsDir, "2026-09-20T16-09-00-000Z_9c1d.jsonl");
     w.append(firstmateFile, w.piTurn("call-7", seat));
 
@@ -537,9 +543,15 @@ describe("words from outside in saved conversations", () => {
 
   it("follow a delete into a conversation that was working when the captain asked", async () => {
     const w = await world();
-    const seat = await w.service.call({ kind: "firstmate" }, "Google", "read_message", {
-      id: w.google.deliver(LENA),
-    });
+    const seat = await w.service.call(
+      { kind: "firstmate" },
+      "Google",
+      "read_message",
+      {
+        id: w.google.deliver(LENA),
+      },
+      CALL_REASON,
+    );
     const firstmateFile = join(w.paths.firstmateSessionsDir, "2026-09-20T16-09-00-000Z_9c1d.jsonl");
     w.append(firstmateFile, w.piTurn("call-7", seat.text));
     w.busy.add(FIRSTMATE_READER);

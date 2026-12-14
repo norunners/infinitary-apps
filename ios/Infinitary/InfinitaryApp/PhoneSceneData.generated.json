@@ -12431,6 +12431,33 @@
   "focus": {
     "outOfFocusLight": 0.25
   },
+  "largeFleet": {
+    "threshold": 48,
+    "innerRadiusPx": 92,
+    "outerRadiusPx": 272,
+    "sweepTurns": 0.725,
+    "armSteps": 240,
+    "tiltDeg": 40,
+    "node": -0.42,
+    "armStarts": [
+      0.4,
+      3.541592653589793
+    ],
+    "speedDegPerSec": 8,
+    "minGlyphShare": 0.44,
+    "roomGlyphs": 0.9,
+    "glideInMs": 1500,
+    "shimmer": 0.25,
+    "glideOutMs": 600,
+    "dust": {
+      "motes": 520,
+      "seed": 7,
+      "spreadRad": 0.1,
+      "spreadPx": 9,
+      "spreadGrowPx": 18,
+      "innerCutPx": 70
+    }
+  },
   "fixedStars": {
     "clearOfOrbitPx": 50,
     "edgePx": 240,

@@ -14,10 +14,10 @@ import { readStandIns } from "./standIns";
 const NAMED = {
   INFINITARY_EARLY_LAUNCH_MS: "2500",
   INFINITARY_INBOX_GRACE_MS: "40",
-  INFINITARY_TASK_DELTA_ROWS: "0",
   INFINITARY_QUOTA_FIXTURE_DIR: " /fixtures/quota ",
   INFINITARY_AWS_CLI: " /fixtures/aws ",
   INFINITARY_PLACED_CLAUDE_POLICY_FIXTURE: " /fixtures/policy.json ",
+  INFINITARY_MANAGED_POLICY_DIR: " /fixtures/managed-policy ",
   INFINITARY_CLAUDE_USAGE_URL: "http://127.0.0.1:9/claude",
   INFINITARY_GROK_USAGE_URL: "http://127.0.0.1:9/grok",
   INFINITARY_GROK_KEY_URL: "http://127.0.0.1:9/grok-key",
@@ -51,10 +51,10 @@ describe("readStandIns", () => {
     expect(readStandIns(false, NAMED)).toEqual({
       earlyLaunchMs: 2500,
       inboxGraceMs: 40,
-      taskDeltaRows: 0,
       quotaFixtureDir: "/fixtures/quota",
       awsCli: "/fixtures/aws",
       placedClaudePolicy: "/fixtures/policy.json",
+      policyDir: "/fixtures/managed-policy",
       quotaEndpoints: {
         claudeUsageUrl: "http://127.0.0.1:9/claude",
         grokUsageUrl: "http://127.0.0.1:9/grok",
@@ -98,7 +98,6 @@ describe("readStandIns", () => {
     const read = readStandIns(false, {
       INFINITARY_EARLY_LAUNCH_MS: "0",
       INFINITARY_INBOX_GRACE_MS: "soon",
-      INFINITARY_TASK_DELTA_ROWS: "-1",
       INFINITARY_CONNECTION_LOOPBACK_PORT: "65536",
       INFINITARY_STAND_IN_ADDRESSES: " , ",
       INFINITARY_JOINS_FROM_ANOTHER_MAC: "true",
@@ -107,7 +106,6 @@ describe("readStandIns", () => {
     });
     expect(read).not.toHaveProperty("earlyLaunchMs");
     expect(read).not.toHaveProperty("inboxGraceMs");
-    expect(read).not.toHaveProperty("taskDeltaRows");
     expect(read).not.toHaveProperty("loopbackPort");
     expect(read).not.toHaveProperty("addresses");
     expect(read.joinsFromAnotherMac).toBe(false);

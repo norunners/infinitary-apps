@@ -1,3 +1,4 @@
+import { takesBudget } from "@shared/budgetProviders";
 import { isCustomApiProvider } from "@shared/customApi";
 import type { CatalogModelView, ModelsCatalogView, QuotaProviderView } from "@shared/quota";
 import { allowanceProviderOf, answersOnCredits } from "@shared/quota";
@@ -114,7 +115,7 @@ function modelScope(
   return view.allModels;
 }
 
-/** When the window holding a model's least headroom on one account row resets. */
+/** When the least headroom resets, or when the last spent bound with a known future reset does. */
 export function limitingResetOf(
   provider: QuotaProviderView,
   nowMs: number,
@@ -122,8 +123,26 @@ export function limitingResetOf(
 ): number | undefined {
   const row = routingRow(provider, nowMs);
   if (!row) return undefined;
-  const id = modelScope(row, nowMs, modelId)?.limitingWindowId;
-  return row.windows.find((window) => window.id === id)?.resetsAtMs;
+  const scope = modelScope(row, nowMs, modelId);
+  if (!scope) return undefined;
+  if (scope.effectivePercentRemaining !== undefined && scope.effectivePercentRemaining <= 0) {
+    const bounds = new Set(scope.boundedBy);
+    let latest: number | undefined;
+    for (const { id, percentRemaining, resetsAtMs } of row.windows) {
+      if (
+        bounds.has(id) &&
+        percentRemaining !== undefined &&
+        percentRemaining <= 0 &&
+        resetsAtMs !== undefined &&
+        Number.isFinite(resetsAtMs) &&
+        resetsAtMs > (latest ?? nowMs)
+      ) {
+        latest = resetsAtMs;
+      }
+    }
+    return latest;
+  }
+  return row.windows.find((window) => window.id === scope.limitingWindowId)?.resetsAtMs;
 }
 
 /**
@@ -249,6 +268,15 @@ function effectiveAcrossAccounts(
   return rows.length > 0 ? effectiveFromProvider(rows[0], nowMs, modelId) : {};
 }
 
+/**
+ * The catalog's spend order without its last tiebreak, the id's A to Z
+ * order: 0 for models that read the same allowance alike, such as one
+ * provider's models on one shared reading.
+ */
+export function compareSpendOrder(a: CatalogModelView, b: CatalogModelView): number {
+  return compareSpendRank(a, b) || runwayRank(b) - runwayRank(a);
+}
+
 function runwayRank(model: CatalogModelView): number {
   if (typeof model.effectivePercentRemaining === "number") return model.effectivePercentRemaining;
   return -1;
@@ -280,18 +308,29 @@ export function markCredits(
 
 /**
  * The allowance row id a served provider's rows carry: its quota provider's,
- * or a custom connection's own provider id, whose only rows are its
- * allowance reader's (docs/custom-api.md, "An allowance reader").
+ * or the provider's own id for one Infinitary reads no allowance for - a
+ * custom connection, OpenRouter or Amazon Bedrock - whose only rows with
+ * windows are an allowance reader's or a spending budget's (docs/quota.md,
+ * "A spending budget").
  */
 export function allowanceRowProviderOf(provider: string): string | undefined {
-  return allowanceProviderOf(provider) ?? (isCustomApiProvider(provider) ? provider : undefined);
+  return allowanceProviderOf(provider) ?? (takesBudget(provider) ? provider : undefined);
 }
 
+/**
+ * `payPerUseAccounts` names the enabled accounts of an OpenRouter or Amazon
+ * Bedrock provider where they are known (the home's own). A provider with
+ * several accounts is measured only while every one of them has a budget
+ * reading, so an account without one keeps ranking as one no allowance is
+ * read for (docs/routing.md); a provider's models are one catalog row, so
+ * a measured row would carry the unread account too.
+ */
 export function buildModelsCatalog(
   models: QuotaCatalogModel[],
   providers: QuotaProviderView[],
   generatedAt: string,
   nowMs?: number,
+  payPerUseAccounts?: (provider: string) => readonly string[] | undefined,
 ): ModelsCatalogView {
   const at =
     nowMs ?? (Number.isFinite(Date.parse(generatedAt)) ? Date.parse(generatedAt) : Date.now());
@@ -301,12 +340,26 @@ export function buildModelsCatalog(
     rows.push(provider);
     byQuotaId.set(provider.provider, rows);
   }
+  const measured = (quotaId: string): boolean => {
+    const rows = byQuotaId.get(quotaId);
+    if (isCustomApiProvider(quotaId)) return rows !== undefined;
+    const read = new Set(
+      (rows ?? []).flatMap((row) =>
+        row.accountId && row.windows.length > 0 ? [row.accountId] : [],
+      ),
+    );
+    const accounts = payPerUseAccounts?.(quotaId);
+    if (accounts) return accounts.length > 0 && accounts.every((id) => read.has(id));
+    return rows?.some((row) => row.windows.length > 0) ?? false;
+  };
   const catalog: CatalogModelView[] = models.flatMap((model) => {
     const quotaId = allowanceRowProviderOf(model.provider);
     if (!quotaId) return [];
-    // A custom connection's model has a row only while its reader is set;
-    // without one it stays a model no allowance is read for (docs/routing.md).
-    if (isCustomApiProvider(quotaId) && !byQuotaId.has(quotaId)) return [];
+    // A pay-per-use model has a row only while a reader or a budget reads
+    // its account; without one it stays a model no allowance is read for
+    // (docs/routing.md). Amazon Bedrock always has a row, which says how it
+    // bills, so only one with windows counts.
+    if (takesBudget(quotaId) && !measured(quotaId)) return [];
     // When a held reading was measured is a routing record's fact, not the catalog's.
     const { heldReadingAt: _held, ...effective } = effectiveAcrossAccounts(
       byQuotaId.get(quotaId) ?? [],
@@ -328,12 +381,9 @@ export function buildModelsCatalog(
   // out (INF-898). Models without a measurable signal keep runway order
   // among themselves - unknown is not zero, and headroom is still real
   // evidence.
-  catalog.sort((a, b) => {
-    const order = compareSpendRank(a, b);
-    if (order !== 0) return order;
-    const rank = runwayRank(b) - runwayRank(a);
-    if (rank !== 0) return rank;
-    return `${a.provider}/${a.id}`.localeCompare(`${b.provider}/${b.id}`);
-  });
+  catalog.sort(
+    (a, b) =>
+      compareSpendOrder(a, b) || `${a.provider}/${a.id}`.localeCompare(`${b.provider}/${b.id}`),
+  );
   return { generatedAt, models: catalog };
 }

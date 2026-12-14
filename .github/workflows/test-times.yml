@@ -74,7 +74,7 @@ jobs:
                 kept.ids.push(artifact.id);
                 groups.set(group, kept);
               }
-              const complete = NEEDED.every(group => groups.get(group)?.shards.size === groups.get(group)?.of);
+              const complete = NEEDED.every(group => groups.has(group) && groups.get(group).shards.size === groups.get(group).of);
               if (!complete) continue;
               core.setOutput('run', run.id);
               core.setOutput('artifacts', NEEDED.flatMap(group => groups.get(group).ids).join(','));

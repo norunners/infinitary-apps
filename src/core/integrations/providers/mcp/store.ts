@@ -148,6 +148,15 @@ export class McpServerStore {
  */
 
 const SIGN_INS_FILE = "mcp-sign-ins.json";
+/**
+ * The sign-ins made with an app the person registered (`ownApp`), by server
+ * id: a file of its own, as `NO_RESOURCES_FILE` is, so a build that does not
+ * know the mark still reads `SIGN_INS_FILE` whole and renews every sign-in.
+ * A missing or unreadable mark file marks none, and Sign in again then looks
+ * for an app the server registers itself.
+ */
+const OWN_APPS_FILE = "mcp-sign-in-apps.json";
+const ownAppsSchema = z.object({ servers: z.array(z.string().min(1).max(48)) }).strict();
 
 const signInSchema = z
   .object({
@@ -173,7 +182,14 @@ const signInSchema = z
     signedInAt: z.number(),
   })
   .strict();
-export type McpSavedSignIn = z.infer<typeof signInSchema>;
+export type McpSavedSignIn = z.infer<typeof signInSchema> & {
+  /**
+   * Made with an app the person registered there, whose id is `clientId`
+   * and whose secret, if any, is `clientKey`: Sign in again uses it again.
+   * Kept in `OWN_APPS_FILE`, never in `SIGN_INS_FILE`.
+   */
+  ownApp?: true;
+};
 
 const signInsFileSchema = z.object({ signIns: z.array(signInSchema) }).strict();
 
@@ -188,19 +204,45 @@ export class McpSignInStore {
     } catch (error) {
       return (error as NodeJS.ErrnoException).code === "ENOENT" ? [] : undefined;
     }
+    let signIns: McpSavedSignIn[];
     try {
-      return signInsFileSchema.parse(JSON.parse(raw)).signIns;
+      signIns = signInsFileSchema.parse(JSON.parse(raw)).signIns;
     } catch {
       console.warn("[integrations] the MCP sign-ins file could not be read; using none");
       return undefined;
     }
+    const marked = this.readOwnApps();
+    return signIns.map((signIn) => (marked.has(signIn.id) ? { ...signIn, ownApp: true } : signIn));
   }
 
+  private readOwnApps(): Set<string> {
+    try {
+      const raw = readFileSync(join(this.root, OWN_APPS_FILE), "utf8");
+      return new Set(ownAppsSchema.parse(JSON.parse(raw)).servers);
+    } catch {
+      return new Set();
+    }
+  }
+
+  /**
+   * The sign-ins first, then the mark file (or its removal when none is
+   * marked), as `McpServerStore.write` does: a stop between them leaves the
+   * earlier mark file, which the next write replaces.
+   */
   write(signIns: readonly McpSavedSignIn[]): void {
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
-    const file = join(this.root, SIGN_INS_FILE);
+    const marked = signIns.filter((signIn) => signIn.ownApp).map((signIn) => signIn.id);
+    this.writeWhole(SIGN_INS_FILE, {
+      signIns: signIns.map(({ ownApp: _mark, ...signIn }) => signIn),
+    });
+    if (marked.length > 0) this.writeWhole(OWN_APPS_FILE, { servers: marked });
+    else rmSync(join(this.root, OWN_APPS_FILE), { force: true });
+  }
+
+  private writeWhole(name: string, value: unknown): void {
+    const file = join(this.root, name);
     const temp = `${file}.${process.pid}.tmp`;
-    writeFileSync(temp, `${JSON.stringify({ signIns })}\n`, { mode: 0o600 });
+    writeFileSync(temp, `${JSON.stringify(value)}\n`, { mode: 0o600 });
     renameSync(temp, file);
   }
 }

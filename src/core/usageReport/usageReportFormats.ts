@@ -80,16 +80,6 @@ function isClaudeClientRow(row: UsageRow): boolean {
   return row.provider === CLAUDE_PROVIDER_ID;
 }
 
-/** The rows a destination Claude's own client already reports to still needs. */
-export function withoutClaudeClient<Row extends UsageRow>(rows: readonly Row[]): Row[] {
-  return rows.filter((row) => !isClaudeClientRow(row));
-}
-
-/** The spans such a destination still needs: every turn, and each call but Claude's own client's. */
-export function withoutClaudeCalls(spans: readonly ReportedSpan[]): ReportedSpan[] {
-  return spans.filter((span) => span.attributes["gen_ai.provider.name"] !== CLAUDE_PROVIDER_ID);
-}
-
 function grouping(of: {
   role: UsageRole;
   workKind: UsageWorkKind | null;

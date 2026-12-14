@@ -15,12 +15,10 @@ import { regionShot } from "./pictures";
 import { served } from "./providerRequest";
 
 /**
- * Above the board's delta trigger (task-system P5: more than 500 rows or
- * 256 KiB) the core pushes what changed instead of the board, and the
- * stage's wait arrows and tasks with parts still follow every change
- * (INF-892: they listened to snapshots alone, so a large board froze them).
- * The dev override lowers the trigger to zero, so a small board takes the
- * path a large one takes. A review program is seeded as
+ * After its first push the core pushes what changed instead of the board, at
+ * any size (task-system P5, #356), and the stage's wait arrows and tasks with
+ * parts still follow every change (INF-892: they listened to snapshots alone,
+ * so a board on deltas froze them). A review program is seeded as
  * `program-constellation.spec.ts` seeds one, with a second verifier running
  * beside the first, next to two idle crewmates.
  * The first mate links the two crewmates by a wait and later unlinks them,
@@ -88,7 +86,7 @@ async function firstmateLinks(
   await expect.poll(() => turn.outcome().state).toBe("closed");
 }
 
-test("above the delta trigger, the stage's wait arrows and constellation follow every board change", async () => {
+test("through board deltas, the stage's wait arrows and constellation follow every board change", async () => {
   const userDataDir = scratchDir("infinitary-crew-board-delta-");
   const db = openDatabase(userDataDir);
   const tasks = new TaskService({ db });
@@ -161,7 +159,6 @@ test("above the delta trigger, the stage's wait arrows and constellation follow 
   const app = await launchApp({
     withMockProvider: true,
     userDataDir,
-    env: { INFINITARY_TASK_DELTA_ROWS: "0" },
   });
   try {
     const { page } = app;

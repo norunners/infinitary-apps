@@ -324,6 +324,7 @@ describe("the e2e Claude stub in turn mode", () => {
       HOME: home,
       CLAUDE_CONFIG_DIR: join(home, ".claude"),
       TMPDIR: join(home, ".claude-client-tmp"),
+      CLAUDE_CODE_TMPDIR: join(home, ".claude-client-tmp"),
       ANTHROPIC_API_KEY: MOCK_CLAUDE_API_KEY,
       ANTHROPIC_BASE_URL: "http://127.0.0.1:9",
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",

@@ -126,6 +126,7 @@
   "nowPanelBoardTileActions": "Acciones de {key}",
   "nowPanelBoardTileFoundOn": "encontrada en {key}",
   "nowPanelBoardTilePartOf": "parte de {key}",
+  "nowPanelBoardTileVerdict": "Primer oficial: {verdict}",
   "nowPanelBoardUnpinDetail": "Vuelve a listarla según su estado en Tareas · al instante",
   "nowPanelBoardUnqueueLabel": "Volver a pendientes",
   "nowPanelBoardViewBacklog": "Pendientes",

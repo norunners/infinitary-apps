@@ -5,13 +5,13 @@ source:
   "#add-a-subscription":
     "94df10e72b4de4bf"
   "#name-your-accounts":
-    "56bca856585f99c8"
+    "3efac4dd913976b8"
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "929b90bc58499424"
+    "28abd3412a9a3a92"
   "#read-your-plans-allowance":
-    "768b25fe184bdda6"
+    "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
     "d07234a332419e52"
   "#amazon-bedrock-through-your-organization":
@@ -27,11 +27,15 @@ source:
   "#sign-in-again":
     "8db1c0aa66b73938"
   "#custom-api":
-    "77daca82a3b2677b"
+    "2e1518e1d11daa32"
+  "#your-organizations-certificates":
+    "59b035e615342af2"
   "#reasoning-on-your-own-server":
-    "fda4c9a1d406c7f4"
+    "84555c2cd7666ab4"
   "#a-custom-apis-allowance":
     "cb66cde74bd78cbc"
+  "#a-spending-budget":
+    "36b179f2be217c30"
   "#connections-from-a-file":
     "db93c0184ee2b71b"
   "#on-your-other-computers":
@@ -79,6 +83,7 @@ Khi một tài khoản Claude hết hạn mức, các tác vụ trên tài kho�
 Thuyền phó của bạn cũng chuyển như vậy, nhưng chỉ sang tài khoản được đặt **Tất cả dự án**, và Hoạt động ghi lại mỗi lần chuyển; không có gì chuyển ngược lại khi tài khoản đầu tiên được đặt lại.
 Khi bạn chuyển thuyền phó sang nhà cung cấp khác từ một thẻ tạm dừng, một thẻ sẽ đề nghị chuyển về khi tài khoản ban đầu có thể phục vụ trở lại; nhấn **Ở lại trên nhà cung cấp hiện tại** để giữ nhà cung cấp hiện tại, và những lần khôi phục sau sẽ không hỏi nữa.
 Nếu không tài khoản nào mà dự án được phép dùng còn hạn mức, công việc sẽ chờ đến lúc đặt lại.
+Khi thuyền phó của bạn đề nghị trên một thẻ chuyển công việc Claude đang chờ sang tài khoản khác, thẻ đếm riêng các tác vụ dừng lại cho đến khi hạn mức đặt lại và các tác vụ đang rảnh, vốn cũng chuyển theo cùng một cú nhấp.
 
 ## Nhiều hơn một gói đăng ký Claude {#more-than-one-claude-subscription}
 
@@ -104,20 +109,28 @@ Mỗi tài khoản Claude phải là gói đăng ký của chính bạn.
 
 ## Gói Google AI của bạn qua Antigravity {#your-google-ai-plan-through-antigravity}
 
-Nếu Antigravity của Google đã được cài trên máy tính của bạn, **Thêm tài khoản** cũng có **Antigravity**, để các thủy thủ có thể làm việc trên các mô hình Gemini trong gói Google AI của bạn.
+Nếu Antigravity CLI (`agy`) của Google đã được cài trên máy tính của bạn, **Thêm tài khoản** cũng có **Antigravity**, để các thủy thủ có thể làm việc trên các mô hình Gemini trong gói Google AI của bạn.
+Infinitary chạy Antigravity CLI, thứ Google cài riêng với ứng dụng và IDE Antigravity.
+Nếu chưa có, nút **Antigravity** sẽ mờ đi với **hãy cài đặt Antigravity CLI trước**, và liên kết **Cài đặt Antigravity CLI** bên cạnh mở [trang cài đặt của Google](https://antigravity.google/docs/getting-started/?tab=cli).
+Trên máy Mac có ứng dụng hoặc IDE Antigravity nhưng chưa có Antigravity CLI, nút sẽ nói rõ điều đó khi bạn dừng con trỏ trên nó.
 
 Một máy tính đã ghép nối chạy công việc cũng có thể dùng bản cài Antigravity và đăng nhập Google của chính nó.
 Chọn **Antigravity** dưới các nút **Thêm tài khoản** của máy tính đó sau khi cập nhật cả hai máy tính.
 Mở liên kết Google trên máy tính chính và dán mã trở lại trong Cài đặt để đăng nhập tài khoản đó vào thư mục riêng của nó trên máy tính làm việc.
+Để đổi tài khoản Google của máy tính làm việc, hãy chọn **Đăng nhập bằng tài khoản Google khác** trong menu của tài khoản đó ở đó; thao tác này đăng nhập vào thư mục riêng của tài khoản đó và giữ nguyên Antigravity trong terminal của máy tính đó.
 Thuyền phó của bạn cũng có thể chạy trên đó: chọn một mô hình Gemini dưới **Mô hình của thuyền phó**.
 Trong lúc chạy trên Antigravity, thuyền phó không tự đọc Gmail, Lịch hay nội dung Google khác, vì Antigravity giữ bản sao cuộc trò chuyện của riêng nó, mà **Xóa nội dung Google** không thể chạm tới; các thủy thủ vẫn đọc nội dung đó.
 Trước khi bạn đăng nhập, Infinitary cho thấy điều khoản của Google nói gì: điều khoản cho phép một ứng dụng khác chạy Antigravity mà không sửa đổi, và nếu Google cho rằng một cách sử dụng vi phạm điều khoản, Google có thể tạm ngưng quyền truy cập Antigravity của bạn, và bạn có thể khiếu nại.
 Đăng nhập Google của chính Antigravity đăng nhập mỗi tài khoản vào thư mục riêng bên trong Infinitary, tách biệt với đăng nhập Antigravity mà terminal của bạn sử dụng, nên Infinitary không bao giờ thấy mật khẩu hay token của bạn.
+Bạn có thể kết nối nhiều tài khoản Antigravity (mỗi tài khoản phải là gói Google AI của chính bạn), và mỗi hàng hiển thị hạng gói của bạn cùng tên bạn đặt cho tài khoản đó, không bao giờ hiển thị địa chỉ Google của bạn.
+Trên mỗi máy tính, mỗi lúc chỉ có một tài khoản Antigravity đang dùng, và Infinitary không bao giờ tự xoay vòng giữa các tài khoản.
+Khi một máy tính có từ hai tài khoản trở lên, **Trí tuệ** trong Cài đặt vẽ chúng thành một nhóm ghi **mỗi lần một**, với một chấm sáng cạnh tài khoản đang dùng và **không dùng** ở các tài khoản còn lại.
+Để chuyển, nhấn vào chấm của một tài khoản khác hoặc chọn **Đặt làm đang dùng** trong menu của nó rồi xác nhận, hoặc nhấn vào thẻ chuyển tài khoản khi tài khoản đang dùng hết hạn mức.
 Các tài khoản Antigravity hiện có vẫn dùng đăng nhập của terminal cho đến khi bạn đăng nhập lại một lần trên thẻ Infinitary đưa ra.
-Infinitary hỏi Antigravity xem gói của bạn có những mô hình Gemini nào khi khởi động, vài giờ một lần và khi bạn mở **Trí tuệ** trong Cài đặt, mà không gửi tin nhắn nào, nên một mô hình Google thêm vào gói của bạn sẽ tự xuất hiện.
+Infinitary hỏi Antigravity xem gói đang dùng của bạn có những mô hình Gemini nào khi khởi động, vài giờ một lần và khi bạn mở **Trí tuệ** trong Cài đặt, mà không gửi tin nhắn nào, nên một mô hình Google thêm vào gói đang dùng của bạn sẽ tự xuất hiện; các hàng Antigravity khác kiểm tra khi bạn chọn **Kiểm tra mô hình mới** trong menu của chúng.
 Các mô hình Orchestrator của Antigravity không được đưa vào vì chúng chỉ hoạt động bên trong Antigravity.
-Để dùng một tài khoản Google khác, chọn **Đăng nhập bằng tài khoản Google khác** trong menu của tài khoản; tài khoản đó đăng nhập vào thư mục riêng của hàng đó và không động đến Antigravity trong terminal của bạn.
-Hạn mức của tài khoản được đọc mỗi năm phút trong lúc thủy thủ đoàn hoặc thuyền phó làm việc trên đó, và khi bạn mở **Trí tuệ**.
+Để dùng một tài khoản Google khác trên một hàng hiện có, chọn **Đăng nhập bằng tài khoản Google khác** trong menu của tài khoản; tài khoản đó đăng nhập vào thư mục riêng của hàng đó và không động đến Antigravity trong terminal của bạn.
+Hạn mức của tài khoản đang dùng được đọc mỗi năm phút trong lúc thủy thủ đoàn hoặc thuyền phó làm việc trên đó; các tài khoản Antigravity khác chỉ được đọc khi bạn mở **Trí tuệ** hoặc nhấn **Làm mới**, và một lần khi tài khoản đang dùng hết hạn mức để thẻ chuyển tài khoản có thể nêu tên một tài khoản còn hạn mức.
 
 ## Xem hạn mức gói của bạn {#read-your-plans-allowance}
 
@@ -140,7 +153,11 @@ Con số là phần còn lại.
 
 **Làm mới**, ở đầu danh sách, đọc lại mọi hạn mức.
 Infinitary không đọc hạn mức của OpenRouter, hay của một API tùy chỉnh không có trình đọc hạn mức, và hàng đó sẽ nói rõ điều này.
-Amazon Bedrock tính phí theo mức dùng trên tài khoản AWS của bạn; hàng của nó hiển thị ước tính tháng này từ công việc Infinitary đã ghi lại.
+Amazon Bedrock tính phí theo mức dùng trên tài khoản AWS của bạn.
+OpenRouter, Amazon Bedrock và mỗi API tùy chỉnh không có trình đọc hạn mức hiển thị số tiền đã chi trong tháng dương lịch này, theo ước tính của Infinitary từ công việc nó đã ghi lại trên bất kỳ máy tính nào của bạn.
+Dòng này đếm các câu trả lời không có giá hoặc không báo số token, và không bao giờ coi chúng là miễn phí.
+Khi một mô hình của API tùy chỉnh chưa có giá, dòng này nêu tên nó, và **Thêm giá** mở **Tên và giá** của mô hình đó trong **Sửa**.
+Ước tính chỉ để tham khảo, không phải hóa đơn: hóa đơn của nhà cung cấp mới là con số cuối cùng.
 
 ### Quyền truy cập Claude Code qua một hub {#claude-code-access-through-a-hub}
 
@@ -250,8 +267,18 @@ Thuyền phó của bạn cũng hỏi trên một thẻ, thẻ này nêu tên m�
 Nếu tổ chức của bạn chạy máy chủ AI riêng, hãy chọn **API tùy chỉnh** dưới **Thêm tài khoản**.
 Đặt cho nó một tên, địa chỉ của máy chủ, một khóa nếu cần, và các mô hình sẽ dùng.
 **Lấy từ máy chủ** liệt kê các mô hình của máy chủ: gõ vào **Lọc mô hình** để thu hẹp danh sách, nhấn một mô hình để thêm hoặc nhấn lần nữa để bỏ đi, hoặc nhấn **Thêm N mục đang hiện** để thêm mọi mô hình trò chuyện mà danh sách đang hiển thị.
+Mỗi mô hình bạn thêm từ danh sách sẽ nhận kích thước ngữ cảnh và đầu ra mà máy chủ nêu. Khi danh sách mô hình của máy chủ không nêu kích thước nào, như máy chủ LiteLLM, Infinitary đọc thêm thông tin mô hình của LiteLLM một lần để lấy kích thước; kích thước bạn tự nhập luôn được giữ nguyên.
+Khi máy chủ không nêu kích thước nào, mô hình có cấu hình suy luận nêu kích thước trong danh mục sẽ hiện **Dùng các kích thước này**, nút này điền cả hai để bạn thay đổi; giới hạn riêng của máy chủ bạn có thể thấp hơn của danh mục.
 **Lưu** kiểm tra từng mô hình trước khi thủy thủ đoàn có thể dùng.
 Sau đó bạn chọn trên bảng **Mô hình** xem thủy thủ đoàn có dùng các mô hình này hay không.
+
+### Chứng chỉ của tổ chức bạn {#your-organizations-certificates}
+
+Nếu máy chủ của tổ chức bạn dùng chứng chỉ do cơ quan cấp chứng chỉ riêng của tổ chức cấp, **Lưu** sẽ báo không xác minh được chứng chỉ của máy chủ và hiện **Chứng chỉ tổ chức**.
+Hãy chọn tệp chứng chỉ CA của tổ chức bạn ở đó: tệp `.pem`, `.crt` hoặc `.cer`, kể cả dạng nhị phân mà Windows xuất ra.
+Infinitary liệt kê từng chứng chỉ CA trong tệp và nêu tên từng chứng chỉ bị bỏ ra: chứng chỉ riêng của một máy chủ, chứng chỉ đã hết hạn hoặc một bản sao thứ hai.
+Đánh dấu **Tôi chỉ chấp thuận các chứng chỉ này cho kết nối riêng tư này** rồi nhấn **Lưu**: chỉ các chứng chỉ CA trong danh sách được lưu, và chỉ kết nối này tin cậy chúng.
+Nếu tệp bị từ chối, dòng dưới trường sẽ nói lý do, chẳng hạn tệp có khóa riêng tư hoặc là một gói PKCS #7.
 
 ### Suy luận trên máy chủ riêng của bạn {#reasoning-on-your-own-server}
 
@@ -263,6 +290,11 @@ Nếu không phản hồi nào cho thấy cài đặt làm thay đổi suy luậ
 Chọn **Của riêng mô hình · không gửi gì** để bỏ qua việc dò tìm. Nếu bạn chọn mục này hoặc Lưu không tìm thấy gì, Infinitary không gửi cài đặt suy luận nào.
 Khi đó bảng **Mô hình** hiển thị suy luận của mô hình là **Mặc định của mô hình**: mô hình suy luận hay không là do máy chủ của nó quyết định.
 Nếu **Lưu** thấy mô hình vẫn suy luận, dòng của nó hiển thị **Tự suy luận**.
+Nếu máy chủ của bạn từ chối các cài đặt mà **Cấu hình suy luận** của một mô hình gửi nhưng vẫn phản hồi khi không có chúng, **Lưu** sẽ báo điều đó dưới phần suy luận của mô hình ấy và giữ nguyên cấu hình bạn đã chọn.
+Nhấn **Tìm khi kiểm tra** ở đó để Lưu tìm một cài đặt mà máy chủ làm theo; khi đó **Lưu giữ bộ nhớ đệm** chuyển sang **Không**, vì yêu cầu được phản hồi không gửi cài đặt bộ nhớ đệm nào.
+
+**Lưu giữ bộ nhớ đệm** chỉ đưa ra những tùy chọn mà giao thức của mô hình và **Cấu hình suy luận** của nó cho phép, và một dòng bên dưới cho biết vì sao các tùy chọn còn lại bị tắt.
+Trên Chat Completions hoặc Responses, **Ngắn** và **Dài** cần một cấu hình có lưu bộ nhớ đệm ở đó, dù máy chủ vẫn có thể tự lưu bộ nhớ đệm; trên Anthropic Messages, **Dài** cần một cấu hình có bộ nhớ đệm một giờ; một cấu hình đã chọn thiếu tùy chọn nào thì sẽ nói rõ.
 
 ### Hạn mức của một API tùy chỉnh {#a-custom-apis-allowance}
 
@@ -273,6 +305,20 @@ Sau đó Infinitary chạy trình đọc mỗi năm phút, và kết nối hiể
 Khi đó thủy thủ đoàn cân nhắc các mô hình của kết nối đó theo hạn mức còn lại, giống như với một gói đăng ký.
 Khi máy chủ từ chối công việc vì quá nhiều yêu cầu, Infinitary chạy trình đọc ngay lập tức, và một hạn mức đọc được ở mức 0% sẽ tạm dừng kết nối cho đến khi hạn mức đó được đặt lại.
 Không có trình đọc, hạn mức của kết nối vẫn chưa biết.
+
+### Ngân sách chi tiêu {#a-spending-budget}
+
+OpenRouter, Amazon Bedrock và một API tùy chỉnh không có trình đọc hạn mức có thể dùng ngân sách chi tiêu thay thế: một số tiền bằng đô la Mỹ mỗi ngày, mỗi tuần hoặc mỗi tháng.
+Đặt ngân sách từ menu của tài khoản bằng **Ngân sách chi tiêu**, từ nút **Ngân sách** hoặc **Sửa** của một API tùy chỉnh, hoặc bằng **Đặt ngân sách chi tiêu** trong tìm kiếm lệnh.
+Một ngày bắt đầu lúc nửa đêm, một tuần vào thứ Hai và một tháng vào ngày 1, theo giờ của máy tính này.
+Infinitary tính số tiền tài khoản đã tiêu trong khoảng thời gian đó từ giá của từng mô hình, trên bất kỳ máy tính nào của bạn, và thủy thủ đoàn cân nhắc tài khoản đó giống như cân nhắc hạn mức của một gói đăng ký.
+Khi mức chi tiêu còn chậm hơn nhịp đều đến cuối kỳ, thủy thủ đoàn dùng tài khoản đó nhiều hơn; khi đã vượt nhịp, thủy thủ đoàn dùng các tài khoản khác trước.
+Khi ngân sách đã tiêu hết, tài khoản tạm dừng cho đến khi ngày, tuần hoặc tháng tiếp theo bắt đầu.
+Nếu có từ hai tài khoản OpenRouter hoặc Amazon Bedrock trở lên, hãy đặt ngân sách cho từng tài khoản: cho đến khi tài khoản nào cũng có ngân sách, tất cả đều được cân nhắc như khi không có ngân sách.
+Một API tùy chỉnh trước hết cần có giá hoặc **Miễn phí** trên mọi mô hình, và một API tùy chỉnh có toàn bộ mô hình **Miễn phí** thì không có gì để tính.
+Khi có câu trả lời không có giá hoặc không có số token, hàng sẽ ghi rằng số tiền ít nhất là con số đang hiển thị; khi chưa có câu trả lời nào có giá, tài khoản được cân nhắc như khi không có ngân sách.
+Nếu có trình đọc hạn mức, trình đọc hạn mức được ưu tiên hơn ngân sách.
+Mục **Vì sao chọn mô hình này** và thẻ báo hết hạn mức đều nêu tên ngân sách.
 
 ### Kết nối từ một tệp {#connections-from-a-file}
 

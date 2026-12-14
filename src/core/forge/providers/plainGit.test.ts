@@ -99,6 +99,30 @@ describe("PlainGitForge", () => {
     expect(await forge.defaultBranch()).toBe("main");
   });
 
+  it("puts a working-branch project in on that branch and leaves the host default where it was", async () => {
+    const { bare, repo, head } = plainHost();
+    const main = run(bare, "rev-parse", "refs/heads/main");
+    run(repo, "push", "origin", "HEAD:refs/heads/staging");
+    run(repo, "commit", "--allow-empty", "-m", "feat: only on staging");
+    const staging = run(repo, "rev-parse", "HEAD");
+    run(repo, "push", "origin", `HEAD:refs/heads/fm/task-1`);
+    run(repo, "push", "origin", `HEAD:refs/heads/staging`);
+    const forge = createForgeResolver({
+      github: () => expect.fail("not a GitHub project"),
+    })({
+      path: repo,
+      origin: "ssh://git@git.example.com/me/meter.git",
+      host: { kind: "git", name: "git.example.com" },
+      workingBranch: "staging",
+    });
+    const sent = await forge.changeFor("fm/task-1");
+    if (!sent) throw new Error("the branch was not sent");
+    await forge.putIn(sent, staging, undefined);
+    expect(run(bare, "rev-parse", "refs/heads/staging")).toBe(staging);
+    expect(run(bare, "rev-parse", "refs/heads/main")).toBe(main);
+    expect(staging).not.toBe(head);
+  });
+
   it("puts it in by fast-forwarding the host's default branch onto the checked head", async () => {
     const { bare, head, forge } = plainHost();
     const sent = await forge.openChange({ branch: "fm/task-1", title: "Fix", body: "" });

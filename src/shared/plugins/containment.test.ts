@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardTypefaceUrl } from "../cardPictures";
 import { PRODUCTION_CSP } from "../csp";
+import { fileViewFileUrl } from "../fileViewer";
 import {
   FORBIDDEN_SANDBOX_TOKENS,
   FRAME_ALLOW,
@@ -10,6 +11,7 @@ import {
   FRAME_IMAGE_SOURCE,
   FRAME_SANDBOX,
   FRAME_SANDBOX_TOKENS,
+  fileViewerCsp,
   frameCsp,
   NETWORK_CSP_DIRECTIVES,
   panelFrameCsp,
@@ -150,6 +152,34 @@ describe("the plugin frame boundary", () => {
       for (const source of directives(csp).get("script-src") ?? []) {
         expect(source).toMatch(/^'sha256-/);
       }
+    }
+  });
+
+  // The file viewer (outside issue #623): a card's file draws in a frame of
+  // its own whose policy admits only the viewer's pinned scripts and that
+  // one file; a PDF's bytes reach it over the bridge, at no address at all.
+  it("gives the file viewer's frame the viewer's own scripts and its one file, and nothing else", () => {
+    const file = fileViewFileUrl("0123456789abcdef0123456789abcdef");
+    const byKind = {
+      pdf: [],
+      video: [["media-src", file]],
+      sound: [["media-src", file]],
+      picture: [["img-src", file]],
+    } as const;
+    for (const [kind, reaches] of Object.entries(byKind)) {
+      const policy = directives(
+        fileViewerCsp("sha256-importmap", kind as keyof typeof byKind, file),
+      );
+      expect(Object.fromEntries(policy), kind).toEqual({
+        "default-src": ["'none'"],
+        "style-src": ["'unsafe-inline'"],
+        "script-src": ["'sha256-importmap'", "app-frame://lib/viewer/"],
+        ...Object.fromEntries(reaches.map(([directive, source]) => [directive, [source]])),
+      });
+      // No connection, no font or worker source, no frame of its own and no
+      // way to run a string as code: PDF.js runs with eval off, in this thread.
+      for (const directive of ["connect-src", "font-src", "worker-src", "frame-src", "child-src"])
+        expect(policy.has(directive), `${kind} ${directive}`).toBe(false);
     }
   });
 

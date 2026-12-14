@@ -101,8 +101,9 @@ function fixture() {
 // Intent: INF-7970's approved plan, part 1 - Settings -> Secrets in a window on
 // another computer at the same bar as the first mate's own (the captain's pick),
 // each window with its own question and status line, a feed line per change it
-// makes, and Unlock, Copy value, recovery, Start over and new approvers kept on
-// the first mate's computer (docs/secrets.md, "From a window on another computer").
+// makes, and Copy value, recovery, Start over and new approvers kept on the
+// first mate's computer (docs/secrets.md, "From a window on another computer").
+// Unlock from there is settings.keyringPassword.test.ts's.
 describe("Secrets from a window on another computer", () => {
   const AIR = "paired-macbook-air";
   const fromAir = <T>(work: () => T): T => asAView(work, { view: AIR });
@@ -125,7 +126,6 @@ describe("Secrets from a window on another computer", () => {
     const [entry] = (await settings.view()).entries;
     if (!entry) throw new Error("no row");
     const refused: SecretAction[] = [
-      { kind: "unlock" },
       { kind: "copy", ref: entry.ref, version: entry.version, revision: entry.revision },
       { kind: "backup-recovery" },
       { kind: "restore-recovery" },

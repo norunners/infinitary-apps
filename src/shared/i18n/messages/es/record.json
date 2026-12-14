@@ -44,6 +44,7 @@
   "recordFactComputerChoice": "Elección de computadora",
   "recordFactCrewmate": "Tripulante",
   "recordFactDelivery": "Entrega",
+  "recordFactGoesInto": "Rama de destino",
   "recordFactMerging": "Fusión",
   "recordFactOperation": "Operación",
   "recordFactPersonal": "Instrucciones y habilidades globales",
@@ -60,6 +61,23 @@
   "recordGoCaptain": "tu Iniciar le dio luz verde",
   "recordGoFirstmate": "tu primer oficial le dio luz verde",
   "recordGoQueued": "lo pusiste en cola, lo que le da luz verde cuando terminen sus esperas",
+  "recordHandoffCard": {
+    "plural": "count",
+    "one": "La ronda de revisión {round} en {head} encontró {count} pregunta para ti; la app se la envió al revisor para que te la haga en una tarjeta.",
+    "many": "La ronda de revisión {round} en {head} encontró {count} preguntas para ti; la app se las envió al revisor para que te las haga en una tarjeta.",
+    "other": "La ronda de revisión {round} en {head} encontró {count} preguntas para ti; la app se las envió al revisor para que te las haga en una tarjeta."
+  },
+  "recordHandoffDecided": "La app le envió al tripulante la elección hecha en la tarjeta del revisor, después de que terminó la revisión.",
+  "recordHandoffDecision": "La app le envió al tripulante la elección hecha en la tarjeta del revisor.",
+  "recordHandoffFix": {
+    "plural": "count",
+    "one": "La ronda de revisión {round} en {head} encontró {count} cosa que corregir; la app se la envió al tripulante.",
+    "many": "La ronda de revisión {round} en {head} encontró {count} cosas que corregir; la app se las envió al tripulante.",
+    "other": "La ronda de revisión {round} en {head} encontró {count} cosas que corregir; la app se las envió al tripulante."
+  },
+  "recordHandoffProof": "La ronda de revisión {round} en {head} aprobó el código; la app le pidió al tripulante la validación en vivo.",
+  "recordHandoffReread": "La app devolvió la versión {head} de {change} al revisor para la ronda de revisión {round}.",
+  "recordHandoffShip": "La ronda de revisión {round} en {head} se superó; la app le dijo al tripulante que entregue el cambio.",
   "recordHelperAskFirstMate": "Pídele a tu primer oficial que cambie esto para esta tarea.",
   "recordHelperClosed": "Esta tarea está cerrada. Sus políticas se conservan como historial.",
   "recordHelperLocalCare": "La fusión local usa el cuidado Predeterminado; para las solicitudes de incorporación de cambios se sigue pidiendo Cuidadoso.",
@@ -78,6 +96,7 @@
   "recordMoreBranch": "rama",
   "recordMoreComputerChoice": "la elección de computadora",
   "recordMoreDelivery": "entrega",
+  "recordMoreGoesInto": "rama de destino",
   "recordMoreKnowledge": {
     "plural": "count",
     "one": "conocimiento: {count}",

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "quiet-background",
+      "reason": "The background process at rest reads stop requests, force stops and panel folders when the system tells it of a change instead of on a clock, and reads the disk on a kept thread; the frame watchdog pauses while the window is hidden. Nothing a person sees or does changes; the processor use at rest drops."
+    }
+  ]
+}

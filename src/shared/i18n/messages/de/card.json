@@ -48,6 +48,7 @@
   "cardAskedChoseOn": "Du hast auf „{card}“ gewählt",
   "cardAskedFrom": "Von {key}",
   "cardAskedPicture": "Ein Bild",
+  "cardAskedRepliedOn": "Du hast auf „{card}“ geantwortet",
   "cardAskedShowAll": "Alles anzeigen",
   "cardAskedShowLess": "Weniger anzeigen",
   "cardAskedThrough": {
@@ -57,6 +58,7 @@
   },
   "cardAskedYouAsked": "Du hast gefragt",
   "cardAskedYouChose": "Du hast gewählt",
+  "cardAskedYouReplied": "Du hast geantwortet",
   "cardAskedYouSaid": "Du hast gesagt",
   "cardAsksMoreHow": "Sie erscheinen auf einer eigenen Karte, sobald du diese beantwortest. Keiner wird verworfen, bevor du ihn siehst.",
   "cardAsksMoreWaiting": {
@@ -108,6 +110,7 @@
   "cardBrowserReturnWordsTooLong": "Die Worte im Feld sind zu lang, um beim Zurückgeben der Kontrolle mitzugehen. Kürze sie zuerst.",
   "cardBrowserStop": "Browser stoppen",
   "cardBrowserSurface": "Aufgabenbrowser",
+  "cardBrowserToldApp": "{site} wollte eine andere App öffnen, was dieser Browser nie tut. Melde dich anders an, etwa mit einem Code.",
   "cardBrowserUnansweredAsked": "Unter {site} antwortet nichts, deshalb wurde das Crewmitglied gebeten, es neu zu starten. Die Seite erscheint hier, sobald es antwortet.",
   "cardBrowserUnansweredStarting": "Unter {site} antwortet nichts, deshalb startet Infinitary es neu. Die Seite erscheint hier, sobald es antwortet.",
   "cardBrowserUnansweredWorking": "Unter {site} antwortet nichts, und das Crewmitglied arbeitet gerade. Die Seite erscheint hier, sobald es antwortet.",
@@ -128,6 +131,8 @@
     "one": "{items} wird mit deiner Wahl gesendet",
     "other": "{items} werden mit deiner Wahl gesendet"
   },
+  "cardCheckChangedBody": "Das Crewmitglied hat geändert, was diese Prüfung tut, nutzt oder kostet, deshalb habe ich die Schaltflächen dieser Frage entfernt. Es fragt erneut nach der Prüfung, wie sie jetzt ist.",
+  "cardCheckChangedTitle": "Diese Prüfung hat sich vor deiner Antwort geändert",
   "cardChosenAutomaticallyByProject": "Die Einstellung Entscheidungskarten dieses Projekts hat „{label}“ gewählt.",
   "cardChosenAutomaticallyByTask": "Die Einstellung Entscheidungskarten dieser Aufgabe hat „{label}“ gewählt.",
   "cardChosenAutomaticallyReply": "Antworte hier, um den Kurs zu ändern; bis dahin geht die Arbeit mit dieser Wahl weiter.",
@@ -149,12 +154,22 @@
   "cardClaudeOwnFolderTitle": "Melde dich noch einmal bei {account} an",
   "cardClaudeOwnFolderTitleThere": "Melde dich {where} noch einmal bei {account} an",
   "cardClaudeOwnFolderWho": "Melde dich als {account} in {organization} an, damit das Konto dieselbe Anmeldung behält.",
-  "cardClaudeSwitchBody": "Das Kontingent von {from} ist aufgebraucht, daher wartet diese Arbeit, bis es zurückgesetzt wird:",
+  "cardClaudeSwitchBody": "Das Kontingent von {from} ist aufgebraucht. Diese Arbeit läuft darauf.",
+  "cardClaudeSwitchIdle": {
+    "plural": "count",
+    "one": "{count} ruhende Aufgabe, die mit dem Klick ebenfalls umzieht:",
+    "other": "{count} ruhende Aufgaben, die mit dem Klick ebenfalls umziehen:"
+  },
   "cardClaudeSwitchKeepWaiting": "Weiter warten",
   "cardClaudeSwitchMove": "Zu {to} verschieben",
   "cardClaudeSwitchNothingWaits": "Nichts wartet mehr darauf",
   "cardClaudeSwitchOutdated": "Dieses Umzugsangebot ist veraltet, daher wurde nichts verschoben. Eine neue Karte bietet den Umzug erneut an.",
   "cardClaudeSwitchRoom": "{to} hat jetzt Kontingent. Jede Unterhaltung geht dort weiter.",
+  "cardClaudeSwitchStopped": {
+    "plural": "count",
+    "one": "{count} Aufgabe bis zum Zurücksetzen angehalten:",
+    "other": "{count} Aufgaben bis zum Zurücksetzen angehalten:"
+  },
   "cardClaudeSwitchThere": "Diese Arbeit läuft {where}, und {to} ist dort ebenfalls angemeldet, daher bleibt die Arbeit auf diesem Computer.",
   "cardClaudeSwitchTitle": "Wartende Claude-Arbeit zu {to} verschieben?",
   "cardConsentChanges": "Ändert",
@@ -228,6 +243,7 @@
   "cardFileSave": "Sichern",
   "cardFileSaved": "in „Downloads“ als {savedAs} gesichert",
   "cardFileSaving": "Wird gesichert",
+  "cardFileView": "Ansehen",
   "cardFilesAll": {
     "plural": "count",
     "one": "{count} Datei",
@@ -244,6 +260,13 @@
   "cardFilesSavedAll": "in „Downloads“ im Ordner {folder} gesichert",
   "cardFilesShowAll": "Alle anzeigen",
   "cardFilesShowFewer": "Weniger anzeigen",
+  "cardHeadMoreProjects": "+{count}",
+  "cardHeadMoreProjectsLabel": {
+    "plural": "count",
+    "one": "{count} weiteres Projekt",
+    "other": "{count} weitere Projekte"
+  },
+  "cardHeadProject": "Projekt {key}",
   "cardHeadingAfter": "Nachher",
   "cardHeadingBefore": "Vorher",
   "cardHeadingWhatChanged": "Was sich geändert hat",
@@ -468,6 +491,7 @@
   "cardSpentStartAgain": "Manche angehaltene Arbeit ist hier nicht aufgeführt: Starte sie nach deiner Wahl erneut, dann läuft sie mit diesem Modell.",
   "cardSpentStartBody": "{provider} hat sein Kontingent für Aufgaben der Stufe {level} auf {where} aufgebraucht, daher konnten diese Aufgaben nicht starten:",
   "cardSpentStartBodyNone": "{provider} hat sein Kontingent für Aufgaben der Stufe {level} auf {where} aufgebraucht, daher konnte dort keine Arbeit starten.",
+  "cardSpentStartBudget": "Das Ausgabenbudget bei {provider} ist aufgebraucht: {spent}.",
   "cardSpentStartHere": "diesem Computer",
   "cardSpentStartLeave": "So lassen",
   "cardSpentStartMeta": "Crew-Arbeit",
@@ -485,6 +509,7 @@
   "cardSpentStartTitleNext": "Die nächste Arbeit auf {where} mit einem anderen Modell ausführen?",
   "cardSpentStartTitleNoRoom": "{provider} auf {where} hat kein Kontingent mehr für diese Arbeit",
   "cardSpentTryOnce": "Wenn dein erster Offizier {provider} über eine andere Anmeldung erreicht, etwa einen Token, den deine eigene Einrichtung übergibt, sendet ein neuer Versuch deine Nachrichten einmal; ist das Kontingent noch aufgebraucht, pausiert er wieder.",
+  "cardStallCrashHeld": "Die App wurde während ihres Zugs zweimal unerwartet beendet, deshalb gibt es kein Anstoßen: Dein erster Offizier entscheidet, ob er sie lenkt, neu startet oder verschiebt.",
   "cardStandingStripLead": "{button} bittet deinen ersten Offizier außerdem, dies als dauerhafte Vorgabe für dieses Projekt zu behalten",
   "cardStandingStripNote": "Spätere Schreibvorgänge, die es abdeckt, gehen ohne Rückfrage raus. Bitte deinen ersten Offizier, es zurückzunehmen.",
   "cardStandingYes": "Ja, und dauerhaft erlauben",

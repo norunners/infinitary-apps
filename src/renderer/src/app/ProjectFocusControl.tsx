@@ -7,6 +7,7 @@ import { IconButton } from "../design";
 import { useRestLabel } from "../design/core/restLabel";
 import { motionToken } from "../design/motion";
 import { type CommandKeys, useCommandKeys } from "./keyHints";
+import { idleMark, waitingMark, workingMark } from "./projectMarks";
 import "./projectFocus.css";
 import { projectFocus, useProjectFocus } from "./projectFocus";
 
@@ -48,23 +49,6 @@ type Placement = {
   /** Each drawn item's start, px from its place: "all", project ids, "more", "fold". */
   from: Readonly<Record<string, number>>;
 };
-
-const waitingMark = (
-  <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true" data-pf-mark="waiting">
-    <circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" strokeWidth="1.6" />
-    <circle cx="8" cy="8" r="3" fill="var(--accent)" />
-  </svg>
-);
-const workingMark = (
-  <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true" data-pf-mark="working">
-    <circle cx="8" cy="8" r="6" fill="var(--warn)" />
-  </svg>
-);
-const idleMark = (
-  <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true" data-pf-mark="idle">
-    <circle cx="8" cy="8" r="6" fill="var(--ok)" />
-  </svg>
-);
 
 function arrow(back: boolean) {
   return (

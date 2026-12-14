@@ -3,11 +3,25 @@ import type { KeptPutOff, PutOffUntil } from "@shared/putOff";
 import { cutText } from "@shared/textCut";
 import { appEventSource } from "../integrations/appEvents";
 import type { CardStore } from "../storage/cardStore";
+import type { InboxRow } from "../storage/inboxStore";
 import type { ScheduleRecord, ScheduleSpec } from "../storage/scheduleStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { closedIn } from "../tasks/taskCloses";
 import type { TaskService } from "../tasks/taskService";
+import { isStandingNotice } from "./crewFacts";
 import { lookOnClose, TASK_CLOSED_EVENT, TASK_EVENTS_ID } from "./taskEvents";
+
+/** Lane rows that carry on an earlier turn or conversation rather than start new work. */
+const CARRIES_ON_KINDS: ReadonlySet<string> = new Set(["conversation-restart", "turn-resumed"]);
+
+/** The card a captain's choice or thread reply row answers. */
+function rowCardId(row: InboxRow): string | undefined {
+  const facts = row.facts;
+  return facts?.kind === "card-choice" || facts?.kind === "thread-reply"
+    ? facts.card.id
+    : undefined;
+}
+
 import type { PutOffWait } from "./workPosture";
 
 /**
@@ -144,23 +158,68 @@ export class PutOffs {
   }
 
   /**
-   * How the task's put-offs wait, as its witness reads it: `word` when only
-   * the captain's word brings each back, `wait` when a rule raises one.
+   * The task's put-offs that still hold it as the captain's (outside report
+   * #346): each until the task moves on its own after its click. A move of
+   * its own is a check-back its crewmate reported, a steer that carried no
+   * put-off card's choice or reply (the first mate's, the captain's on a
+   * card not put off, a check-back's time coming, a turn that ended with its
+   * job still running), or another lane row that reached the task since
+   * (`moved`). The turns that hear the put-off choices themselves move
+   * nothing, so a crewmate that only answers them leaves the put-offs
+   * holding. A put-off that stops holding is still kept: its card comes
+   * back at its moment.
+   */
+  private holding(taskId: string): { card: Card; putOff: KeptPutOff }[] {
+    const entries = this.forTask(taskId);
+    const cards = entries.map(({ card }) => card.id);
+    return entries.filter(({ putOff }) => {
+      if (putOff.moved !== undefined) return false;
+      return (this.host.tasks.ownMovedAt(taskId, cards) ?? -1) <= putOff.at;
+    });
+  }
+
+  /**
+   * Lane rows go out to the task (`CrewTurns.deliverRows`): any but a put-off
+   * card's own choice or a thread reply under one, a standing notice, or a
+   * row carrying on an earlier turn or conversation - so a job's end, a
+   * batch's or a pull request's news, another's steer - is a move of the
+   * task's own, kept on each of the task's put-offs clicked before now,
+   * since a row no steer sent leaves nothing else on the record.
+   */
+  noteRowsOut(taskId: string, rows: readonly InboxRow[]): void {
+    const now = this.host.now();
+    const entries = this.forTask(taskId);
+    const cards = new Set(entries.map(({ card }) => card.id));
+    const moves = (row: InboxRow) =>
+      !cards.has(rowCardId(row) ?? "") &&
+      !isStandingNotice(row) &&
+      !CARRIES_ON_KINDS.has(row.facts?.kind ?? "");
+    if (!rows.some(moves)) return;
+    for (const { card, putOff } of entries)
+      if (putOff.moved === undefined && now > putOff.at)
+        this.host.cardStore.keepPutOff(card.id, { ...putOff, moved: now });
+  }
+
+  /**
+   * How the put-offs still holding the task wait, as its witness reads it:
+   * `word` when only the captain's word brings each back, `wait` when a rule
+   * raises one.
    */
   witness(taskId: string): "wait" | "word" | undefined {
-    const entries = this.forTask(taskId);
+    const entries = this.holding(taskId);
     if (entries.length === 0) return undefined;
     return entries.every(({ putOff }) => putOff.until.kind === "word") ? "word" : "wait";
   }
 
   /**
-   * What the task's put-offs wait for, as its posture reads them: the one
-   * nearest to coming back by itself - another task's close, then a time,
-   * then an event something connected tells - and the captain's word only
-   * when every one waits for it (INF-7344's plan, "Put-offs by kind").
+   * What the put-offs still holding the task wait for, as its posture reads
+   * them: the one nearest to coming back by itself - another task's close,
+   * then a time, then an event something connected tells - and the
+   * captain's word only when every one waits for it (INF-7344's plan,
+   * "Put-offs by kind").
    */
   postureOf(taskId: string): PutOffWait | undefined {
-    const kinds = this.forTask(taskId).map(({ putOff }) => putOff.until);
+    const kinds = this.holding(taskId).map(({ putOff }) => putOff.until);
     if (kinds.length === 0) return undefined;
     // An event the app tells itself, such as a task closing or shipping,
     // waits on another task, never on someone outside.
@@ -174,9 +233,13 @@ export class PutOffs {
       : { kind: "word" };
   }
 
-  /** The tasks the task's close put-offs wait to close, which count as its waits. */
+  /**
+   * The tasks the close put-offs still holding the task wait to close, which
+   * count as its waits: once the task moves on its own, the wait goes with
+   * the hold, so that work underway no longer reads as the task's.
+   */
   awaits(taskId: string): TaskRecord[] {
-    return this.forTask(taskId).flatMap(({ putOff }) => {
+    return this.holding(taskId).flatMap(({ putOff }) => {
       if (putOff.until.kind !== "close") return [];
       const task = this.host.tasks.resolve(putOff.until.task);
       return task ? [task] : [];

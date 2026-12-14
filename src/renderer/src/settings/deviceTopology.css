@@ -94,10 +94,59 @@
   stroke: var(--accent);
   stroke-width: 1.5;
 }
+.fm-topology-edge[data-tone="warn"] {
+  stroke: var(--warn);
+  stroke-width: 1.75;
+}
 .fm-topology-edge[data-contact="trying"] {
   stroke-dasharray: 1 5;
   stroke-linecap: round;
   stroke-width: 2;
+}
+.fm-topology-count [data-tone="warn"] {
+  color: var(--warn);
+}
+/* A line's words: a small box on the line, between its two tiles. */
+.fm-topology-line {
+  position: absolute;
+  /* physical: placed in the unmirrored SVG coordinates */
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-s);
+  background: var(--bg-0);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fm-topology-line[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--warn) 50%, transparent);
+}
+.fm-topology-line [data-tone="live"] {
+  color: var(--accent);
+}
+.fm-topology-line [data-tone="warn"],
+.fm-topology-mark[data-tone="warn"] {
+  color: var(--warn);
+}
+.fm-topology-mark {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+}
+.fm-topology-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .fm-topology-legend svg {
   inline-size: 22px;
@@ -197,13 +246,19 @@
   padding: 8px;
 }
 .fm-topology-stage[data-layout="list"] .fm-topology-node {
+  position: relative;
   text-align: start;
   padding-inline: 10px;
   gap: 10px;
 }
 .fm-topology-stage[data-layout="list"] .fm-topology-name {
   flex: 1;
-  overflow-wrap: anywhere;
+  /* A long status, its Tailscale words included, wraps before the name breaks inside a word. */
+  min-inline-size: auto;
+  overflow-wrap: break-word;
+}
+.fm-topology-stage[data-layout="list"] .fm-topology-state {
+  min-inline-size: 0;
 }
 .fm-topology-stage[data-layout="list"] .fm-topology-home {
   inline-size: 32px;

@@ -1,4 +1,10 @@
-import { type DeviceView, deviceLabel, deviceRunsWork, reachFrom } from "@shared/devices";
+import {
+  type DeviceView,
+  deviceLabel,
+  deviceRunsWork,
+  isPhoneSystem,
+  reachFrom,
+} from "@shared/devices";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
@@ -12,6 +18,7 @@ import {
 } from "react";
 import { focusWithRing } from "../design/focus";
 import "./deviceTopology.css";
+import { linkWithoutTailscale, onTailnet, type Tailnets, tailnetGap } from "./deviceTailnet";
 
 type Point = readonly [number, number];
 const center: Point = [0.5, 0.5];
@@ -80,6 +87,38 @@ function deviceStatus(device: DeviceView, contact: ReturnType<typeof deviceConta
   return contactWord(contact);
 }
 
+type Tone = "live" | "away" | "warn";
+type Line = { tone: Tone; words: readonly { text: string; tone: Tone }[] };
+
+/**
+ * One connection line (docs/devices.md, "Who is on Tailscale"): its shape
+ * says contact, and its words say it and whether the link can use
+ * Tailscale, in the warning color when it cannot.
+ */
+function lineOf(device: DeviceView, tailnets: Tailnets): Line {
+  const contact = deviceContact(device);
+  const warn = linkWithoutTailscale(tailnets, device);
+  const words: { text: string; tone: Tone }[] = [];
+  if (contact !== "live") words.push({ text: contactWord(contact), tone: "away" });
+  if (warn) words.push({ text: m.settingsDevicesMapNoTailscale(), tone: "warn" });
+  else if (contact === "live")
+    words.push({
+      text:
+        tailnets.of(device).state === "signing-in"
+          ? m.settingsDevicesMapSigningIn()
+          : contactWord(contact),
+      tone: "live",
+    });
+  return { tone: warn ? "warn" : contact === "live" ? "live" : "away", words };
+}
+
+/**
+ * Where a line's words sit, in the stage's own units: `x`, `y` is the point on
+ * the line a broken line breaks around, `half` half that break's length, and
+ * `label` where the words stand when they sit beside the line, not on it.
+ */
+type Placed = { x: number; y: number; half: number; label?: { x: number; y: number } };
+
 // An active retry exposes the missing work response, not a specific failure cause.
 function retryDetail(device: DeviceView): string | null {
   return deviceContact(device) === "trying" &&
@@ -89,18 +128,106 @@ function retryDetail(device: DeviceView): string | null {
     : null;
 }
 
+type Box = { left: number; right: number; top: number; bottom: number };
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+/**
+ * Where each line's words sit: halfway along the line's free run between its
+ * two tiles, in the stage's own units, on the line, or beside it when the run
+ * is too short for them, as between two tiles stacked close. Null when a
+ * line's words fit neither way, or would leave the stage or cover a tile or
+ * another line's words: the map then falls back to List, as it does when
+ * tiles collide.
+ */
+function placeWords(
+  bounds: DOMRect,
+  tiles: readonly DOMRect[],
+  nodes: readonly Element[],
+  labels: readonly HTMLElement[],
+  ring: number,
+): Record<string, Placed> | null {
+  const scale = bounds.height / height;
+  const tileOf = (id: string | null) =>
+    tiles[nodes.findIndex((node) => node.getAttribute("data-device-select") === id)];
+  const homeTile = tileOf("this-mac");
+  const placed: Record<string, Placed> = {};
+  if (!homeTile) return placed;
+  const taken: Box[] = [];
+  const cx = homeTile.left + homeTile.width / 2;
+  const cy = homeTile.top + homeTile.height / 2;
+  for (const label of labels) {
+    const id = label.getAttribute("data-topology-line");
+    const tile = tileOf(id);
+    if (!id || !tile) continue;
+    const dx = tile.left + tile.width / 2 - cx;
+    const dy = tile.top + tile.height / 2 - cy;
+    const length = Math.hypot(dx, dy) || 1;
+    const ux = Math.abs(dx) / length || 1e-6;
+    const uy = Math.abs(dy) / length || 1e-6;
+    // How far the line runs inside each tile before it leaves it.
+    const inHome = Math.min(homeTile.width / 2 / ux, homeTile.height / 2 / uy);
+    const inTile = Math.min(tile.width / 2 / ux, tile.height / 2 / uy);
+    const size = label.getBoundingClientRect();
+    const half = (ux * size.width + uy * size.height) / 2;
+    const run = length - inHome - inTile;
+    if (run < 2 * ring) return null;
+    const at = (inHome + length - inTile) / 2;
+    const x = cx + (dx / length) * at;
+    const y = cy + (dy / length) * at;
+    const boxAt = (bx: number, by: number) => ({
+      left: bx - size.width / 2,
+      right: bx + size.width / 2,
+      top: by - size.height / 2,
+      bottom: by + size.height / 2,
+    });
+    const free = (box: Box) =>
+      box.left >= bounds.left &&
+      box.right <= bounds.right &&
+      box.top >= bounds.top &&
+      box.bottom <= bounds.bottom &&
+      !tiles.some((other) => overlaps(other, box)) &&
+      !taken.some((other) => overlaps(other, box));
+    // Beside the line: off it by half the words' reach across it and the ring's room.
+    const across = (uy * size.width + ux * size.height) / 2 + ring;
+    const nx = -dy / length;
+    const ny = dx / length;
+    const spots =
+      run >= 2 * half + 2 * ring
+        ? [{ bx: x, by: y, on: true }]
+        : [
+            { bx: x + nx * across, by: y + ny * across, on: false },
+            { bx: x - nx * across, by: y - ny * across, on: false },
+          ];
+    const spot = spots.find(({ bx, by }) => free(boxAt(bx, by)));
+    if (!spot) return null;
+    taken.push(boxAt(spot.bx, spot.by));
+    placed[id] = {
+      x: (x - bounds.left) / scale,
+      y: (y - bounds.top) / scale,
+      half: (spot.on ? half + ring : Math.min(10 * scale, run / 4)) / scale,
+      ...(spot.on
+        ? {}
+        : { label: { x: (spot.bx - bounds.left) / scale, y: (spot.by - bounds.top) / scale } }),
+    };
+  }
+  return placed;
+}
+
 export function DeviceTopology({
   home,
   peers,
   selected,
   progressFor,
   onSelect,
+  tailnets,
 }: {
   home: string;
   peers: readonly DeviceView[];
   selected: string | null;
   progressFor: (device: DeviceView) => string | null;
   onSelect: (id: string | null) => void;
+  tailnets: Tailnets;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const mapButton = useRef<HTMLButtonElement>(null);
@@ -129,6 +256,7 @@ export function DeviceTopology({
   const [layout, setLayout] = useState<"map" | "list">("map");
   const [pageStart, setPageStart] = useState(0);
   const [turn, setTurn] = useState(false);
+  const [placed, setPlaced] = useState<Record<string, Placed>>({});
   useEffect(() => {
     const node = root.current;
     if (!node || typeof ResizeObserver === "undefined") return;
@@ -150,14 +278,17 @@ export function DeviceTopology({
     if (active >= 0) setPageStart(active);
   }, [active]);
   const pagePeers = peers.slice(page * size, (page + 1) * size);
+  const homeGap = tailnetGap(tailnets.home);
   const mapKey = JSON.stringify([
     width,
     home,
+    homeGap,
     pagePeers.map((device) => [
       device.id,
       deviceStatus(device, deviceContact(device)),
       retryDetail(device),
       progressFor(device),
+      lineOf(device, tailnets).words,
     ]),
   ]);
   const mapFits = (width === 0 || width >= 190) && blockedMap !== mapKey;
@@ -197,12 +328,15 @@ export function DeviceTopology({
     const plot = stage.current;
     if (!map || !plot || width === 0 || typeof ResizeObserver === "undefined") return;
     const nodes = Array.from(plot.querySelectorAll("[data-device-select]"));
+    const labels = Array.from(plot.querySelectorAll<HTMLElement>("[data-topology-line]"));
     const check = () => {
       const bounds = plot.getBoundingClientRect();
       // Include the focus outline (2 px) and offset (2 px), scaled with the stage.
       const ring = (4 * bounds.height) / height;
       const tiles = nodes.map((node) => node.getBoundingClientRect());
+      const words = placeWords(bounds, tiles, nodes, labels, ring);
       if (
+        !words ||
         tiles.some(
           (tile, i) =>
             tile.left - ring < bounds.left ||
@@ -222,11 +356,13 @@ export function DeviceTopology({
       ) {
         moveControlFocus(true);
         setBlockedMap(mapKey);
+        return;
       }
+      setPlaced((was) => (JSON.stringify(was) === JSON.stringify(words) ? was : words));
     };
     check();
     const observer = new ResizeObserver(check);
-    for (const node of nodes) observer.observe(node);
+    for (const node of [...nodes, ...labels]) observer.observe(node);
     return () => observer.disconnect();
   }, [blockedMap, map, mapKey, moveControlFocus, width]);
   const positions = seats[size] ?? wide;
@@ -254,7 +390,25 @@ export function DeviceTopology({
   const node = (device: DeviceView | null, point: Point) => {
     const contact = device ? deviceContact(device) : null;
     const label = device ? deviceLabel(device) : home;
-    const state = device && contact ? deviceStatus(device, contact) : m.settingsDevicesMapHome();
+    const status = device && contact ? deviceStatus(device, contact) : m.settingsDevicesMapHome();
+    const line = device ? lineOf(device, tailnets) : null;
+    // On the map the line carries contact, so a tile keeps only a longer status;
+    // a List row has no line, so it says the line's words after its name.
+    const state =
+      map && contact && status === contactWord(contact)
+        ? null
+        : map || !line
+          ? status
+          : [
+              status,
+              ...line.words
+                .filter(
+                  (word) =>
+                    word.tone === "warn" ||
+                    (word.tone === "live" && word.text !== contactWord("live")),
+                )
+                .map((word) => word.text),
+            ].join(" · ");
     const progress = device ? progressFor(device) : null;
     const waitingForWork = device ? retryDetail(device) : null;
     return (
@@ -266,26 +420,40 @@ export function DeviceTopology({
           { "--node-x": `${point[0] * 100}%`, "--node-y": `${point[1] * 100}%` } as CSSProperties
         }
         data-device-select={device?.id ?? "this-mac"}
+        data-line-tone={line?.tone}
+        data-tailscale-gap={(device ? line?.tone === "warn" : homeGap) || undefined}
         aria-pressed={selected === (device?.id ?? null)}
         title={label}
         onKeyDown={shiftFocus}
         onClick={() => select(device?.id ?? null)}
       >
         {device ? (
-          <DeviceGlyph phone={device.system === "ios"} />
+          <DeviceGlyph phone={isPhoneSystem(device.system)} />
         ) : (
           <HomeGlyph turning={turn} onEnd={() => setTurn(false)} />
         )}
         <span className="fm-topology-name" dir="auto">
           {label}
         </span>
-        <span className="fm-topology-state" data-contact={contact}>
-          {state}
-          {waitingForWork && <span className="fm-topology-progress">{waitingForWork}</span>}
-          {progress && progress !== state && (
-            <span className="fm-topology-progress">{progress}</span>
-          )}
-        </span>
+        {(state || waitingForWork || (progress && progress !== state)) && (
+          <span className="fm-topology-state" data-contact={contact}>
+            {state}
+            {waitingForWork && <span className="fm-topology-progress">{waitingForWork}</span>}
+            {progress && progress !== state && (
+              <span className="fm-topology-progress">{progress}</span>
+            )}
+          </span>
+        )}
+        {!device && homeGap && (
+          <span className="fm-topology-mark" data-tone="warn">
+            {m.settingsDevicesMapNoTailscale()}
+          </span>
+        )}
+        {map && line && (
+          <span className="fm-topology-hidden">
+            {line.words.map((word) => word.text).join(", ")}
+          </span>
+        )}
       </button>
     );
   };
@@ -297,6 +465,23 @@ export function DeviceTopology({
             count: formatNumber(peers.filter((device) => deviceContact(device) === "live").length),
             total: formatNumber(peers.length),
           })}
+          <span aria-hidden="true"> · </span>
+          <span
+            data-topology-tailscale=""
+            data-tone={
+              homeGap || peers.some((device) => tailnetGap(tailnets.of(device)))
+                ? "warn"
+                : undefined
+            }
+          >
+            {m.settingsDevicesMapTailscaleCount({
+              count: formatNumber(
+                [tailnets.home, ...peers.map((device) => tailnets.of(device))].filter(onTailnet)
+                  .length,
+              ),
+              total: formatNumber(peers.length + 1),
+            })}
+          </span>
         </span>
         <fieldset className="fm-topology-switch" aria-label={m.settingsDevicesMapLayout()}>
           <button
@@ -329,12 +514,40 @@ export function DeviceTopology({
                 width={width}
                 point={positions[i] ?? center}
                 contact={deviceContact(peer)}
+                tone={lineOf(peer, tailnets).tone}
+                placed={placed[peer.id]}
               />
             ))}
           </svg>
         )}
         {node(null, center)}
         {shown.map((peer, i) => node(peer, positions[i] ?? center))}
+        {map &&
+          width > 0 &&
+          shown.map((peer, i) => {
+            const line = lineOf(peer, tailnets);
+            const at = placed[peer.id];
+            const point = positions[i] ?? center;
+            return (
+              <span
+                key={peer.id}
+                className="fm-topology-line"
+                data-topology-line={peer.id}
+                data-tone={line.tone}
+                aria-hidden="true"
+                style={{
+                  left: at ? (at.label ?? at).x : ((point[0] + center[0]) / 2) * width,
+                  top: at ? (at.label ?? at).y : ((point[1] + center[1]) / 2) * height,
+                }}
+              >
+                {line.words.map((word) => (
+                  <span key={word.text} data-tone={word.tone}>
+                    {word.text}
+                  </span>
+                ))}
+              </span>
+            );
+          })}
       </div>
       {map && (
         <div className="fm-topology-foot">
@@ -342,11 +555,22 @@ export function DeviceTopology({
             {(["live", "trying", "away"] as const).map((contact) => (
               <span key={contact}>
                 <svg viewBox="0 0 22 8" aria-hidden="true">
-                  <LinkStroke end={[22, 4]} start={[0, 4]} contact={contact} />
+                  <LinkStroke
+                    end={[22, 4]}
+                    start={[0, 4]}
+                    contact={contact}
+                    tone={contact === "live" ? "live" : "away"}
+                  />
                 </svg>
                 {contactWord(contact)}
               </span>
             ))}
+            <span>
+              <svg viewBox="0 0 22 8" aria-hidden="true">
+                <LinkStroke end={[22, 4]} start={[0, 4]} contact="live" tone="warn" />
+              </svg>
+              {m.settingsDevicesMapNoTailscale()}
+            </span>
           </div>
           {last > 0 && (
             <div ref={bindPager} className="fm-topology-pager">
@@ -465,34 +689,43 @@ function Edge({
   width,
   point,
   contact,
+  tone,
+  placed,
 }: {
   width: number;
   point: Point;
   contact: ReturnType<typeof deviceContact>;
+  tone: Tone;
+  placed: Placed | undefined;
 }) {
   const start: Point = [width / 2, height / 2];
   const end: Point = [width * point[0], height * point[1]];
-  return <LinkStroke start={start} end={end} contact={contact} />;
+  return <LinkStroke start={start} end={end} contact={contact} tone={tone} placed={placed} />;
 }
 
+/** A link's stroke: solid, dots, or broken with a cap at each side of its words. */
 function LinkStroke({
   start,
   end,
   contact,
+  tone,
+  placed,
 }: {
   start: Point;
   end: Point;
   contact: ReturnType<typeof deviceContact>;
+  tone: Tone;
+  placed?: Placed | undefined;
 }) {
   const dx = end[0] - start[0];
   const dy = end[1] - start[1];
   const length = Math.hypot(dx, dy) || 1;
-  const gap = Math.min(10, length * 0.2);
-  const near: Point = [
-    (start[0] + end[0]) / 2 - (gap * dx) / length,
-    (start[1] + end[1]) / 2 - (gap * dy) / length,
-  ];
-  const far: Point = [near[0] + (2 * gap * dx) / length, near[1] + (2 * gap * dy) / length];
+  const gap = placed?.half ?? Math.min(10, length * 0.2);
+  const middle: Point = placed
+    ? [placed.x, placed.y]
+    : [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+  const near: Point = [middle[0] - (gap * dx) / length, middle[1] - (gap * dy) / length];
+  const far: Point = [middle[0] + (gap * dx) / length, middle[1] + (gap * dy) / length];
   const cap = ([x, y]: Point) =>
     line(
       [x - (2.6 * dy) / length, y + (2.6 * dx) / length],
@@ -502,6 +735,7 @@ function LinkStroke({
     <path
       className="fm-topology-edge"
       data-contact={contact}
+      data-tone={tone}
       d={
         contact === "away"
           ? line(start, near) + cap(near) + cap(far) + line(far, end)

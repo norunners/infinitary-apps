@@ -283,7 +283,8 @@ See [The crew's browser](/the-crews-browser/#signed-in-sites).
 ### Standing direction
 
 How you want your work run from now on, in your own words, which your first mate keeps and follows.
-It applies everywhere, or to one project.
+A direction for one project is read by your first mate and by every crewmate on that project's tasks.
+A **First mate only** direction is read by your first mate alone.
 See [Knowledge](/knowledge/#give-a-standing-direction).
 
 ### Subscription

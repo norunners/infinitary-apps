@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-store-one-yes-per-version",
+      "reason": "Records how this project submits its own phone app to the App Store: the ask to submit a version covers its listing record and all four steps with no further ask; nothing in the app changes."
+    }
+  ]
+}

@@ -16,6 +16,8 @@ import {
   type LoadSnapshot,
   loadDemandSchema,
   loadOrders,
+  loadPriority,
+  NORMAL_PRIORITY,
 } from "@shared/load";
 import {
   RESOURCE_MAX_AGE_MS,
@@ -23,6 +25,7 @@ import {
   type ResourceObservation,
 } from "@shared/resources";
 import { z } from "zod";
+import { type StepRunner, unstepped } from "../freeze/passSteps";
 import { hostPlatform } from "../platform";
 import { memoryUsedBytes } from "./memoryUsed";
 import { type ProcessReading, readProcesses, readReceiptProcess } from "./processResources";
@@ -57,6 +60,12 @@ export const JOURNAL_FILE = "journal.jsonl";
 /** The operating system's first process adopts a wrapper whose caller ended. */
 const ADOPTER_PID = 1;
 const CALLER_GONE = "The run's caller has ended, so the run left the line; nothing started.";
+// i18n-exempt: refusals the crewmate's command reads, served to a model in English
+const CANCELLED_GONE = {
+  waiting:
+    "This task cancelled the run while it waited in line, so it left the line; its program never started.",
+  running: "This task cancelled the run after its program started, so it left the line.",
+} as const;
 // i18n-exempt: a journal line for reading later, never shown in the window
 const MOVING_WHY = "its task is moving to another computer";
 const MIB = 1024 ** 2;
@@ -64,7 +73,10 @@ const MIB = 1024 ** 2;
  * How long a run that fits may start ahead of a bigger run first in line,
  * counted from when that run became first (INF-9271, the captain's 5 minutes).
  * After it nothing passes, so the bigger run waits at most this plus the
- * passing runs' lengths. In memory only: a restart never restarts a window.
+ * passing runs' lengths. Only a run of the first run's own priority passes it
+ * (INF-10591, the captain's "only runs of its own priority pass it"); a first
+ * run a more urgent arrival put back keeps the window time it used. In memory
+ * only: a restart never restarts a window.
  */
 export const PASSING_WINDOW_MS = 5 * 60_000;
 /**
@@ -109,6 +121,8 @@ export type LoadJournalEntry = {
   pressure?: string;
   running?: number;
   ahead?: number;
+  /** The run's task priority when it is not normal (2): 0 urgent, 1 high, 3 low. */
+  priority?: number;
   /** A passing admission: the hold first in line that it started ahead of. */
   passed?: string;
   residentBytes?: number;
@@ -136,11 +150,34 @@ export type LoadClaimAnswer =
  * `permitted` says whether the task still has its command once the wait ends.
  */
 export type ClaimHold = { signal?: AbortSignal; permitted?: () => boolean };
+/** A task's own run as its shell finds it: its hold, state and group leader's process number. */
+export type LoadGroup = { id: string; state: "waiting" | "running"; pid: number };
+/**
+ * What a cancel did: the run's state when it was stopped, and the last signal
+ * its group took, or none when its group had already ended.
+ */
+export type LoadCancel = {
+  id: string;
+  state: "waiting" | "running";
+  signal: "TERM" | "KILL" | "none";
+};
 export type TaskLoad = {
   receipt: (input: LoadReceipt, permitted?: () => boolean) => Promise<void>;
   claim: (input: LoadClaim, hold?: ClaimHold) => Promise<LoadClaimAnswer>;
   read: () => LoadSnapshot;
+  groups: () => LoadGroup[];
+  cancel: (hold: string) => Promise<LoadCancel>;
 };
+
+/**
+ * How long a cancelled run's group has to end after its termination signal
+ * before it is killed, and how long the kill has to take.
+ */
+export const CANCEL_GRACE_MS = 5_000;
+const CANCEL_KILL_MS = 2_000;
+const CANCEL_POLL_MS = 100;
+// i18n-exempt: the cancelled run's journal and release reason, never shown in the window
+const CANCELLED_WHY = "its task cancelled it";
 
 /**
  * Signal zero observes existence only. It never kills, pauses or changes scheduling.
@@ -161,7 +198,36 @@ export function loadGroupExists(group: number): boolean {
 export type LoadJobs = {
   lead: (pid: number, started: string) => string | undefined;
   adopt: (pid: number, started: string) => boolean;
+  /** Ends the programs in the job kept under `pid`: all but its leader, or every one. */
+  stop?: (pid: number, leaderToo: boolean) => boolean;
 };
+
+/**
+ * A cancel's signal to a run's whole group. Windows has no signals: a
+ * termination ends every program in the run's job but its leader, the
+ * wrapper. A running run's wrapper then exits with the status its program
+ * ended with; a waiting one asks the line again and ends on the cancel's
+ * refusal, or with the status of the request it was making. Git Bash
+ * started that wrapper from a stand-in program outside the job, which reports
+ * a wrapper ended from outside as exiting 0, so the outer wrapper could not
+ * say the run was cancelled. A kill ends the whole job, wrapper included.
+ */
+export function stopLoadGroup(
+  jobs: LoadJobs | undefined,
+): (group: number, signal: "SIGTERM" | "SIGKILL") => void {
+  return (group, signal) => {
+    if (hostPlatform() === "win32") {
+      jobs?.stop?.(group, signal === "SIGKILL");
+      return;
+    }
+    try {
+      process.kill(-group, signal);
+    } catch (error) {
+      // The group ended between the identity check and the signal.
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    }
+  };
+}
 
 /**
  * One line on a work computer. The native wrapper is its own process-group
@@ -194,12 +260,15 @@ export class LoadLine {
   /** Running holds whose admitted program has exited while other group members live on. */
   private exited = new Set<string>();
   private readonly journaledExits = new Set<string>();
-  /** Waiting groups that left because their caller ended; a later claim from one is refused. */
-  private readonly left = new Set<string>();
+  /**
+   * Groups that left because their caller ended or their task cancelled them,
+   * with the refusal a later claim from one reads.
+   */
+  private readonly left = new Map<string, string>();
   /**
    * Places of waiting runs that left because their group or caller ended, until
    * `until` on this host lifetime's clock: their join time, and their passing
-   * window's start when they were first in line.
+   * window's start when they had been first in line.
    */
   private kept: {
     taskId: string;
@@ -222,9 +291,26 @@ export class LoadLine {
    * admission and the line's front skip until their wrapper's next verified claim.
    */
   private readonly uncollected = new Set<string>();
+  /** Holds their task is cancelling: whichever pass sees the group end first, it keeps no place. */
+  private readonly cancelling = new Set<string>();
   private blocked: string | undefined;
-  /** The run first in line and when it became first, on this host lifetime's monotonic clock. */
+  /**
+   * The run first in line and when its passing window started, on this host
+   * lifetime's monotonic clock: when it became first, less the window time it
+   * used before a more urgent run put it back.
+   */
   private front: { id: string; since: number } | undefined;
+  /**
+   * Window time used by waiting runs that were first in line and are no longer,
+   * because a more urgent run joined ahead of them or their priority fell.
+   * Infinity is a window already over, as a restart leaves one.
+   */
+  private readonly used = new Map<string, number>();
+  /**
+   * The waiting runs this line restored from its saved holds, in saved order,
+   * until its priorities are known: the runs that could have been first in line.
+   */
+  private restored: readonly { id: string; taskId: string }[] | undefined;
   /** What the line had to give when it last compared the run first in line and it did not fit. */
   private room: { id: string; free: LoadDemand } | undefined;
   private failure: unknown;
@@ -250,6 +336,11 @@ export class LoadLine {
       jobs?: LoadJobs;
       overridden?: (taskId: string) => boolean;
       /**
+       * The task's priority, 0 urgent to 3 low, read on every pass: waiting runs
+       * start by it, then by join time. Unknown, or anything but 0 to 3, is normal (2).
+       */
+      priority?: (taskId: string) => number | undefined;
+      /**
        * Whether the task's move off this computer waits for a safe pause: its
        * waiting runs leave the line and its claims are refused, so the command
        * holding the move ends. A running run keeps its place.
@@ -262,6 +353,10 @@ export class LoadLine {
       journalFile?: string;
       /** How long a repeated claim waits for its run to change (`CLAIM_HOLD_MS`). */
       claimHoldMs?: number;
+      /** Times each pass of its watch for the freeze recorder (`PassSteps.run`), tallied. */
+      step?: StepRunner;
+      /** Sends a cancelled run's whole group a signal (`stopLoadGroup`). */
+      stopGroup?: (group: number, signal: "SIGTERM" | "SIGKILL") => void;
     },
   ) {
     try {
@@ -289,10 +384,44 @@ export class LoadLine {
         this.held = dated;
       }
     }
-    const first = this.held.find((held) => held.state === "waiting");
-    // Its window may already have passed before the restart; it gets no new one.
-    if (first) this.front = { id: first.id, since: -Infinity };
+    this.restored = this.held
+      .filter((held) => held.state === "waiting")
+      .map((held) => ({ id: held.id, taskId: held.taskId }));
+    this.spendRestoredWindows();
     this.watch();
+  }
+
+  /**
+   * The priorities this line reads are now its home's: a computer that runs work
+   * ranks every run as normal until its home's first order names them, so the
+   * restart rule runs again with the priorities it names, once.
+   */
+  prioritiesArrived(): void {
+    if (!this.restored) return;
+    this.spendRestoredWindows();
+    this.restored = undefined;
+  }
+
+  /**
+   * Any run that could have been first in line before the restart, the first
+   * restored waiting run of each priority, may already have used its window;
+   * none gets a new one. Each is picked among every restored run, including
+   * those that started or left since, so a run that only became first after
+   * the restart keeps the window it has.
+   */
+  private spendRestoredWindows(): void {
+    const levels = new Set<number>();
+    for (const { id, taskId } of this.restored ?? []) {
+      const level = this.priorityOf(taskId);
+      if (levels.has(level)) continue;
+      levels.add(level);
+      const held = this.held.find((other) => other.id === id);
+      if (held?.state !== "waiting") continue;
+      // markFront keeps the front's window as now less its start, so the front's start moves instead.
+      if (this.front?.id === held.id) this.front = { id: held.id, since: -Infinity };
+      else this.used.set(held.id, Infinity);
+    }
+    this.markFront();
   }
 
   get active(): boolean {
@@ -304,6 +433,13 @@ export class LoadLine {
       claim: (input, hold) => this.claim(taskId, input, hold),
       receipt: (input, permitted) => this.receipt(taskId, input, permitted),
       read: () => ({ runs: this.snapshot().runs.filter((run) => run.taskId === taskId) }),
+      groups: () => {
+        this.check();
+        return this.held
+          .filter((held) => held.taskId === taskId)
+          .map((held) => ({ id: held.id, state: held.state, pid: held.pid }));
+      },
+      cancel: (hold) => this.cancel(taskId, hold),
     };
   }
 
@@ -360,13 +496,13 @@ export class LoadLine {
         );
         // A waiter whose caller ended would start a run nobody reads (INF-2570).
         const orphaned = this.held.filter((held) => this.callerGone(held, byPid));
-        for (const held of orphaned) this.left.add(`${held.pid}:${held.started}`);
+        for (const held of orphaned) this.left.set(`${held.pid}:${held.started}`, CALLER_GONE);
         if (orphaned.length)
           this.commit(
             this.held.filter((held) => !orphaned.includes(held)),
             "its caller ended",
           );
-        for (const key of this.left)
+        for (const key of this.left.keys())
           if (!byPid.has(Number(key.slice(0, key.indexOf(":"))))) this.left.delete(key);
         this.exited = new Set(
           this.held.filter((held) => this.programExited(held, byPid)).map((held) => held.id),
@@ -434,13 +570,19 @@ export class LoadLine {
 
   snapshot(): LoadSnapshot {
     this.check();
-    let waiting = 0;
     const wall = this.wallNow();
     // A wall clock set back reads as no wait yet, never a negative one.
     const elapsed = (at: number) => Math.max(0, Math.floor(wall - at));
     const age = (held: Held) => (held.joined === undefined ? {} : { ageMs: elapsed(held.joined) });
     const unavailable = this.capacity();
     const memory = this.observation()?.value.memory;
+    const priorities = this.priorities();
+    const order = this.ordered(priorities);
+    const place = new Map(order.map((held, index) => [held.id, index]));
+    const level = (held: Held) => {
+      const priority = priorities.get(held.taskId) ?? NORMAL_PRIORITY;
+      return priority === NORMAL_PRIORITY ? {} : { priority };
+    };
     return {
       runs: this.held.map((held): LoadRun => {
         if (held.state === "running") {
@@ -450,6 +592,7 @@ export class LoadLine {
             demand: held.demand,
             state: held.state,
             ahead: 0,
+            ...level(held),
             ...age(held),
             ...(held.admitted === undefined ? {} : { runningMs: elapsed(held.admitted) }),
           };
@@ -461,17 +604,18 @@ export class LoadLine {
             taskId: held.taskId,
             demand: held.demand,
             state: held.state,
-            ahead: waiting,
+            ahead: order.filter((other) => this.ranksBefore(other, held, priorities)).length,
+            ...level(held),
             reason: "unavailable",
             ...age(held),
           };
-        const ahead = waiting++;
+        const ahead = place.get(held.id) ?? 0;
         const reason =
           memory && pressureBlocksAdmission(memory)
             ? "pressure"
             : unavailable === null
               ? "unavailable"
-              : waiting > 1
+              : ahead > 0
                 ? "line"
                 : "capacity";
         return {
@@ -480,6 +624,7 @@ export class LoadLine {
           demand: held.demand,
           state: held.state,
           ahead,
+          ...level(held),
           reason,
           ...(reason === "capacity" && this.room?.id === held.id ? { free: this.room.free } : {}),
           ...age(held),
@@ -648,7 +793,8 @@ export class LoadLine {
       throw new Error(
         "The run must ask from its own process group through infinitary-load-axi run. Run the command again through it; on Windows a run that asked that way may have taken a number whose earlier group is still running, and its next start gets another.",
       );
-    if (this.left.has(`${row.pid}:${row.started}`)) throw new Error(CALLER_GONE);
+    const gone = this.left.get(`${row.pid}:${row.started}`);
+    if (gone) throw new Error(gone);
     const byPid = new Map(rows?.map((row) => [row.pid, row]));
     // Only a leader with no parent the system can name takes the caller the wrapper names.
     const named =
@@ -669,7 +815,7 @@ export class LoadLine {
       )
         throw new Error("This process group already declared a different hold.");
       if (this.callerGone(existing, byPid)) {
-        this.left.add(`${row.pid}:${row.started}`);
+        this.left.set(`${row.pid}:${row.started}`, CALLER_GONE);
         this.commit(
           this.held.filter((held) => held.id !== existing.id),
           "its caller ended",
@@ -707,21 +853,22 @@ export class LoadLine {
                 other.joined !== undefined &&
                 other.joined > (place.joined ?? 0),
             );
-      this.commit(at < 0 ? [...others, held] : others.toSpliced(at, 0, held));
       // Its passing window goes on from where it stopped, never starting again.
-      if (
-        place?.since !== undefined &&
-        this.held.find((held) => held.state === "waiting")?.id === held.id
-      )
-        this.front = { id: held.id, since: place.since };
+      if (place?.since !== undefined) this.used.set(held.id, this.now() - place.since);
+      this.commit(at < 0 ? [...others, held] : others.toSpliced(at, 0, held));
+      const priority = this.priorityOf(taskId);
       this.journal({
         event: "wait",
         taskId,
         hold: held.id,
         demand,
-        ahead: this.held
-          .slice(0, this.held.indexOf(held))
-          .filter((other) => other.state === "waiting").length,
+        ...(priority === NORMAL_PRIORITY ? {} : { priority }),
+        ahead: this.held.filter(
+          (other) =>
+            other.state === "waiting" &&
+            !this.uncollected.has(other.id) &&
+            this.ranksBefore(other, held),
+        ).length,
         // i18n-exempt: a journal line for reading later, never shown in the window
         ...(place ? { why: "it took back the place its earlier wait kept" } : {}),
       });
@@ -789,6 +936,81 @@ export class LoadLine {
     return new Error(
       "This task is moving to another computer, so this run left the line before it started; nothing ran. End this turn and run it again once the task continues there.",
     );
+  }
+
+  /**
+   * Stops one of the task's own runs, waiting or running: its whole group takes
+   * a termination signal, then a kill if it is still there after
+   * `CANCEL_GRACE_MS`, and it leaves the line keeping no place. A hold of
+   * another task reads exactly as one that does not exist, so a task learns
+   * nothing about other tasks' runs and can never stop one.
+   */
+  private async cancel(taskId: string, hold: string): Promise<LoadCancel> {
+    this.check();
+    const find = () => this.held.find((held) => held.id === hold && held.taskId === taskId);
+    const held = find();
+    // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
+    if (!held)
+      throw new Error(
+        `This task has no run ${hold} in this computer's line; nothing was stopped. Run infinitary-load-axi to list this task's runs.`,
+      );
+    const rows = await (this.options.processes ?? readProcesses)();
+    this.check();
+    if (rows === null)
+      // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
+      throw new Error(
+        "This computer's process list could not be read, so the run's group could not be checked; nothing was stopped. Try again.",
+      );
+    const exists = this.options.groupExists ?? loadGroupExists;
+    const leader = rows.find((row) => row.pid === held.pid);
+    // The leader's birth is the group's identity: a reused number is another program's.
+    const same = leader
+      ? leader.started === held.started
+      : rows.some((row) => row.group === held.pid) || exists(held.pid);
+    const current = find();
+    if (!current) throw new Error(`The run ${hold} has already ended; nothing was stopped.`);
+    const state = current.state;
+    let signal: LoadCancel["signal"] = same ? "TERM" : "none";
+    this.cancelling.add(hold);
+    // A held claim from the ended wrapper may wake on a table read before the
+    // signal and would join the line again, as a caller-ended group's would;
+    // on Windows a waiting wrapper outlives the termination and reads this refusal.
+    this.left.set(`${held.pid}:${held.started}`, CANCELLED_GONE[state]);
+    try {
+      if (same) {
+        const stop = this.options.stopGroup ?? stopLoadGroup(this.jobs());
+        stop(held.pid, "SIGTERM");
+        if (!(await this.ended(held.pid, CANCEL_GRACE_MS))) {
+          signal = "KILL";
+          stop(held.pid, "SIGKILL");
+          if (!(await this.ended(held.pid, CANCEL_KILL_MS)))
+            // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
+            throw new Error(
+              `The run ${hold} took a kill signal and its group has not ended yet; run infinitary-load-axi again to see whether it left the line.`,
+            );
+        }
+      }
+      if (find())
+        this.commit(
+          this.held.filter((each) => each.id !== hold),
+          CANCELLED_WHY,
+          false,
+        );
+    } finally {
+      this.cancelling.delete(hold);
+    }
+    return { id: hold, state, signal };
+  }
+
+  /** Whether the run's group has ended within `ms`, looking every `CANCEL_POLL_MS`. */
+  private async ended(group: number, ms: number): Promise<boolean> {
+    const exists = this.options.groupExists ?? loadGroupExists;
+    const until = Date.now() + ms;
+    while (exists(group)) {
+      if (Date.now() >= until) return false;
+      await new Promise((resolve) => setTimeout(resolve, CANCEL_POLL_MS));
+    }
+    return true;
   }
 
   private async receipt(
@@ -967,14 +1189,18 @@ export class LoadLine {
     let room: { id: string; free: LoadDemand } | undefined;
     const entries: Omit<LoadJournalEntry, "at">[] = [];
     const pressure = this.observation()?.value.memory.memoryPressure;
+    const priorities = this.priorities();
+    let frontPriority = NORMAL_PRIORITY;
     const compared = (): LoadDemand | null =>
       remaining === null
         ? null
         : running === 0
           ? { cpu: round(remaining.cpu), memoryBytes: installed }
           : { cpu: round(remaining.cpu), memoryBytes: Math.floor(remaining.memoryBytes) };
-    const next = this.held.map((held): Held => {
-      if (held.state === "running" || this.uncollected.has(held.id)) return held;
+    const started = new Map<string, number>();
+    // Most urgent first, then in the order they joined; a running run is never in this order.
+    for (const held of this.ordered(priorities)) {
+      const priority = priorities.get(held.taskId) ?? NORMAL_PRIORITY;
       const overridden = this.options.overridden?.(held.taskId) === true;
       const measured =
         remaining !== null &&
@@ -982,10 +1208,11 @@ export class LoadLine {
         held.demand.cpu <= remaining.cpu &&
         held.demand.memoryBytes <= remaining.memoryBytes;
       // Behind a blocked front only measured room counts: the lone-run rule is the front's.
+      // Only a run of the front's own priority passes it; a less urgent one never does.
       const fits =
         remaining !== null &&
         (front !== undefined
-          ? frontPassing && measured
+          ? frontPassing && measured && priority === frontPriority
           : running === 0
             ? held.demand.memoryBytes <= installed
             : measured);
@@ -993,6 +1220,7 @@ export class LoadLine {
         taskId: held.taskId,
         hold: held.id,
         demand: held.demand,
+        ...(priority === NORMAL_PRIORITY ? {} : { priority }),
         capacity: compared(),
         ...(pressure ? { pressure } : {}),
         running,
@@ -1000,8 +1228,13 @@ export class LoadLine {
       if (!overridden && !fits) {
         if (front === undefined) {
           front = held.id;
+          frontPriority = priority;
+          // A run that becomes first in this pass, because the first started, has the
+          // window time it used before a more urgent run put it back, or none.
           frontPassing =
-            this.front?.id === held.id ? this.now() - this.front.since < PASSING_WINDOW_MS : true;
+            this.front?.id === held.id
+              ? this.now() - this.front.since < PASSING_WINDOW_MS
+              : (this.used.get(held.id) ?? 0) < PASSING_WINDOW_MS;
           const passingRule: "window" | "closed" = frontPassing ? "window" : "closed";
           // Uncovered startup charges can push the room below zero; none is free then.
           if (entry.capacity)
@@ -1021,7 +1254,7 @@ export class LoadLine {
               ...(entry.capacity !== null ? { passing: passingRule } : {}),
             });
         }
-        return held;
+        continue;
       }
       entries.push({
         ...entry,
@@ -1034,9 +1267,14 @@ export class LoadLine {
         remaining.memoryBytes -= held.demand.memoryBytes;
       }
       running++;
-      return { ...held, state: "running", admitted: this.wallNow() };
-    });
-    this.commit(next);
+      started.set(held.id, this.wallNow());
+    }
+    this.commit(
+      this.held.map((held): Held => {
+        const admitted = started.get(held.id);
+        return admitted === undefined ? held : { ...held, state: "running", admitted };
+      }),
+    );
     const now = this.now();
     for (const held of this.held) {
       if (held.state !== "running") continue;
@@ -1092,13 +1330,61 @@ export class LoadLine {
     }
   }
 
-  /** A run that became first in line starts its passing window now. */
+  /**
+   * A run that became first in line starts its passing window now, less any
+   * window time it used before a more urgent run put it back; a first run put
+   * back keeps the time it used until it is first again, starts or leaves.
+   */
   private markFront(): void {
-    const first = this.held.find(
-      (held) => held.state === "waiting" && !this.uncollected.has(held.id),
-    );
+    const order = this.ordered();
+    const waiting = new Set(order.map((held) => held.id));
+    for (const id of this.used.keys()) if (!waiting.has(id)) this.used.delete(id);
+    const first = order[0];
     if (first?.id === this.front?.id) return;
-    this.front = first ? { id: first.id, since: this.now() } : undefined;
+    const now = this.now();
+    if (this.front && waiting.has(this.front.id))
+      this.used.set(this.front.id, now - this.front.since);
+    if (!first) {
+      this.front = undefined;
+      return;
+    }
+    this.front = { id: first.id, since: now - (this.used.get(first.id) ?? 0) };
+    this.used.delete(first.id);
+  }
+
+  /** Each held task's priority, read once for one pass. */
+  private priorities(): Map<string, number> {
+    const priorities = new Map<string, number>();
+    for (const held of this.held)
+      if (!priorities.has(held.taskId)) priorities.set(held.taskId, this.priorityOf(held.taskId));
+    return priorities;
+  }
+
+  private priorityOf(taskId: string): number {
+    return loadPriority(this.options.priority?.(taskId));
+  }
+
+  /**
+   * The waiting runs in line, in the order they may start: most urgent first,
+   * then in their saved order, which is the order they joined.
+   */
+  private ordered(priorities = this.priorities()): Held[] {
+    return this.held
+      .filter((held) => held.state === "waiting" && !this.uncollected.has(held.id))
+      .map((held, index) => ({
+        held,
+        index,
+        priority: priorities.get(held.taskId) ?? NORMAL_PRIORITY,
+      }))
+      .sort((a, b) => a.priority - b.priority || a.index - b.index)
+      .map(({ held }) => held);
+  }
+
+  /** Whether `a` starts ahead of `b`: more urgent, or as urgent and saved earlier. */
+  private ranksBefore(a: Held, b: Held, priorities = this.priorities()): boolean {
+    const first = priorities.get(a.taskId) ?? this.priorityOf(a.taskId);
+    const second = priorities.get(b.taskId) ?? this.priorityOf(b.taskId);
+    return first < second || (first === second && this.held.indexOf(a) < this.held.indexOf(b));
   }
 
   /**
@@ -1126,14 +1412,22 @@ export class LoadLine {
       this.exited.delete(held.id);
       this.journaledExits.delete(held.id);
       this.baselines.delete(held.id);
-      if (keep && held.state === "waiting")
+      if (keep && held.state === "waiting" && !this.cancelling.has(held.id)) {
+        const usedBefore = this.used.get(held.id);
+        const since =
+          this.front?.id === held.id
+            ? this.front.since
+            : usedBefore === undefined
+              ? undefined
+              : now - usedBefore;
         this.kept.push({
           taskId: held.taskId,
           demand: held.demand,
           ...(held.joined === undefined ? {} : { joined: held.joined }),
-          ...(this.front?.id === held.id ? { since: this.front.since } : {}),
+          ...(since === undefined ? {} : { since }),
           until: this.now() + KEPT_PLACE_MS,
         });
+      }
       this.journal({
         event: "release",
         taskId: held.taskId,
@@ -1207,7 +1501,7 @@ export class LoadLine {
 
   private watch(): void {
     if (this.timer || this.stopped || !this.active) return;
-    this.timer = setInterval(() => {
+    const pass = () => {
       try {
         const exists = this.options.groupExists ?? loadGroupExists;
         this.commit(this.held.filter((held) => exists(held.pid)));
@@ -1219,7 +1513,11 @@ export class LoadLine {
       } catch (error) {
         this.failure = error;
       }
-    }, RESOURCE_REFRESH_MS);
+    };
+    this.timer = setInterval(
+      () => (this.options.step ?? unstepped)("load-line", pass, { tally: true }),
+      RESOURCE_REFRESH_MS,
+    );
     this.timer.unref();
   }
 
@@ -1252,19 +1550,21 @@ export function loadWaitWords(): string {
 }
 
 /**
- * The line of a computer that runs work, which keeps the overrides and moving
- * tasks its home sent in the last `inf:computer:load` order and answers that
+ * The line of a computer that runs work, which keeps the overrides, moving
+ * tasks and task priorities its home sent in the last `inf:computer:load` order and answers that
  * order with its line facts (src/core/helper/run.ts).
  */
 export function workLoadLine(
-  options: Omit<ConstructorParameters<typeof LoadLine>[0], "overridden" | "moving">,
+  options: Omit<ConstructorParameters<typeof LoadLine>[0], "overridden" | "moving" | "priority">,
 ): { line: LoadLine; answer: (args: unknown) => LoadSnapshot } {
   let overrides = new Set<string>();
   let moving = new Set<string>();
+  let priorities = new Map<string, number>();
   const line = new LoadLine({
     ...options,
     overridden: (taskId) => overrides.has(taskId),
     moving: (taskId) => moving.has(taskId),
+    priority: (taskId) => priorities.get(taskId),
   });
   return {
     line,
@@ -1273,6 +1573,9 @@ export function workLoadLine(
       overrides = new Set(request.overrides);
       // A home without the moving list sends none: nothing moves off here for it.
       moving = new Set(request.moving);
+      // A home without priorities sends none: every task here reads as normal.
+      priorities = new Map(Object.entries(request.priorities ?? {}));
+      line.prioritiesArrived();
       line.reconsider();
       return line.snapshot();
     },

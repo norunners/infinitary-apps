@@ -1,0 +1,134 @@
+/* A task record's Files tab (TaskFilesView; the design skill's TaskRecord,
+   "Files"): one group per card under its link, the card's file rows, its
+   thumbnails and its clips. */
+.fm-task-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-bottom: var(--space-2);
+}
+.fm-task-files-none {
+  margin: 0;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+.fm-task-files .group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.fm-task-files .card-link {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fm-task-files .card-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fm-task-files .card-link:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+.fm-task-files .files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.fm-task-files .thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.fm-task-files .thumb {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-s);
+  background: var(--bg-2);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.fm-task-files .thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fm-task-files .thumb:hover {
+  border-color: var(--line-2);
+}
+.fm-task-files .thumb:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+.fm-task-files .thumb .play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-1);
+}
+.fm-task-files .thumb .play svg {
+  padding: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg-0) 70%, transparent);
+  box-sizing: content-box;
+}
+.fm-task-files .thumb .length {
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-end: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--bg-0) 70%, transparent);
+  color: var(--fg-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.fm-task-files .sound {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.fm-task-files .sound-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  font-size: var(--text-xs);
+}
+.fm-task-files .sound-line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+}
+.fm-task-files .sound-line .caption {
+  color: var(--fg-1);
+  margin-inline-end: var(--space-2);
+}
+.fm-task-files .mono {
+  font-family: var(--font-mono);
+}

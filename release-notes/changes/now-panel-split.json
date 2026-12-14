@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "now-panel-split",
+      "reason": "Internal: the Tasks panel's group and row components move from its main file into files of their own; nothing a person sees changes."
+    }
+  ]
+}

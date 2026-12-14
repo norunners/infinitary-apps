@@ -1,13 +1,13 @@
 ---
 source:
   start:
-    "d1785812f089a99e"
+    "379d9c01cf531a7a"
   "#give-a-standing-direction":
-    "433204c10f890393"
+    "df4a995526148013"
   "#who-follows-a-direction":
-    "10975ebbe1544901"
+    "4aa1968b708d1d12"
   "#see-change-or-retire-a-direction":
-    "b18476d4286ac927"
+    "1713f965491c6b21"
   "#tell-your-first-mate-about-yourself":
     "9bd023e405ba11f3"
   "#save-a-source":
@@ -15,7 +15,7 @@ source:
   "#concepts-and-findings":
     "2ed5abcb78e5f680"
   "#open-knowledge":
-    "fe653d946272e3cf"
+    "c18bffdb0924177d"
   "#where-it-is-kept":
     "092b0ef4921aa357"
 title: Kiến thức
@@ -29,8 +29,8 @@ Nó chứa ba loại:
 - Ngữ cảnh cá nhân: những gì bạn kể với thuyền phó về bản thân.
 - Nguồn đã lưu: các bài viết và trang bạn đã nhờ thủy thủ đoàn giữ lại, cùng nội dung của chúng.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Thẻ Kiến thức ở thẻ mục Chỉ dẫn: ba chỉ dẫn bằng lời của chính bạn, một cho mọi nơi và mỗi cái một cho dự án harbor và website, với chỉ dẫn phát hành Harbor đang mở bên cạnh danh sách, hiện phiên bản, dấu Chỉ thị, dự án mà nó áp dụng và nơi nó đến từ." width="896" height="504" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Thẻ Kiến thức ở thẻ mục Chỉ dẫn: ba chỉ dẫn bằng lời của chính bạn, một cho mọi nơi và mỗi cái một cho dự án harbor và website, với chỉ dẫn phát hành Harbor đang mở bên cạnh danh sách, hiện phiên bản, dấu Chỉ thị, dự án mà nó áp dụng và nơi nó đến từ." width="896" height="504" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Thẻ Kiến thức ở thẻ mục Chỉ dẫn: ba chỉ dẫn bằng lời của chính bạn, một chỉ cho thuyền phó của bạn và mỗi cái một cho dự án harbor và website, với chỉ dẫn phát hành Harbor đang mở bên cạnh danh sách, hiện phiên bản, dấu Chỉ thị, dự án mà nó áp dụng và nơi nó đến từ." width="967" height="544" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Thẻ Kiến thức ở thẻ mục Chỉ dẫn: ba chỉ dẫn bằng lời của chính bạn, một chỉ cho thuyền phó của bạn và mỗi cái một cho dự án harbor và website, với chỉ dẫn phát hành Harbor đang mở bên cạnh danh sách, hiện phiên bản, dấu Chỉ thị, dự án mà nó áp dụng và nơi nó đến từ." width="967" height="544" />
 
 ## Đưa ra một chỉ dẫn cố định {#give-a-standing-direction}
 
@@ -39,7 +39,10 @@ Chẳng hạn, “từ nay, hãy hỏi tôi trước khi gộp bất cứ thứ 
 Thuyền phó quyết định khi nào lời bạn nói được dùng lâu dài, và giữ chúng thành một chỉ dẫn.
 Nó cũng có thể giữ một chỉ dẫn từ một lựa chọn bạn đưa ra trên thẻ, khi lựa chọn đó nên áp dụng cho công việc về sau.
 
-Một chỉ dẫn áp dụng cho mọi nơi, hoặc cho một dự án.
+Một chỉ dẫn dành cho một trong các loại sau, và loại đó cho biết ai đọc nó:
+
+- **Chỉ thuyền phó**: thuyền phó đọc nó, và không thủy thủ nào đọc.
+- Một dự án: thuyền phó đọc nó, và mọi thủy thủ làm tác vụ của dự án đó cũng đọc.
 
 Một quy tắc về cách viết, kiểm thử hoặc commit mã của chính một dự án không được giữ thành chỉ dẫn.
 Thuyền phó nhờ một thủy thủ viết nó vào tài liệu riêng của dự án, để nó đi cùng mã.
@@ -47,9 +50,8 @@ Thuyền phó nhờ một thủy thủ viết nó vào tài liệu riêng của 
 ## Ai làm theo một chỉ dẫn {#who-follows-a-direction}
 
 - Thuyền phó đọc mọi chỉ dẫn đang có hiệu lực, mỗi lần nó làm việc.
-- Một thủy thủ đọc các chỉ dẫn cho dự án của tác vụ mình, và không đọc chỉ dẫn nào khác.
-- Một chỉ dẫn cho mọi nơi chỉ ở với thuyền phó, và không thủy thủ nào đọc nó.
-  Kiến thức gọi những chỉ dẫn này là **Mọi nơi, chỉ thuyền phó**.
+- Một thủy thủ đọc các chỉ dẫn cho dự án của tác vụ mình.
+- Một chỉ dẫn **Chỉ thuyền phó** chỉ ở với thuyền phó, và không thủy thủ nào đọc nó.
 
 Một chỉ dẫn bằng lời của chính bạn được đánh dấu **Chỉ thị**, và thủy thủ đoàn làm theo nó như chỉ thị của bạn.
 Một chỉ dẫn được giữ từ bất kỳ nguồn nào khác được đánh dấu **Lời khuyên**, mà thủy thủ đoàn sẽ cân nhắc.
@@ -62,7 +64,8 @@ Sau khi cập nhật từ một phiên bản chưa ghi nhận điều này, thuy
 ## Xem, thay đổi hoặc ngừng dùng một chỉ dẫn {#see-change-or-retire-a-direction}
 
 Bảng **Kiến thức** nằm dưới **Tác vụ** ở bên phải cửa sổ, khi đã có nội dung trong Kiến thức.
-Bảng liệt kê tối đa bốn chỉ dẫn của bạn, mới nhất trước, với tên dự án bên cạnh mỗi chỉ dẫn dành cho một dự án.
+Bảng liệt kê tối đa bốn chỉ dẫn của bạn, mới nhất trước.
+Bên cạnh mỗi chỉ dẫn, bảng ghi chỉ dẫn đó dành cho ai, chẳng hạn tên một dự án hoặc **Chỉ thuyền phó**.
 Nhấn vào một chỉ dẫn để đọc nó, hoặc vào liên kết đếm chúng, chẳng hạn **Tất cả 6 chỉ dẫn**, để xem tất cả.
 
 Để thay đổi hoặc ngừng dùng một chỉ dẫn, hãy nói với thuyền phó, chẳng hạn “đừng hỏi tôi trước khi gộp trong website nữa”.
@@ -120,7 +123,7 @@ Nhấn **Mở Kiến thức** ở phần đầu của bảng **Kiến thức**, 
 Kiến thức mở trên thẻ riêng của nó, với bốn thẻ mục:
 
 - **Chỉ dẫn**: mọi chỉ dẫn.
-  **Dự án** thu hẹp danh sách về một dự án, hoặc về **Mọi nơi, chỉ thuyền phó**.
+  **Dự án** thu hẹp danh sách về một phạm vi, chẳng hạn một dự án hoặc **Chỉ thuyền phó**.
   **Tất cả dự án** hiện lại tất cả.
 - **Đồ thị**: các khái niệm của bạn, được vẽ trong ba chiều.
   Một mũi tên liền là một nhận định mà một phát hiện đưa ra từ ý tưởng này đến ý tưởng khác, và một đường nét đứt nối hai ý tưởng đáng đọc cùng nhau.

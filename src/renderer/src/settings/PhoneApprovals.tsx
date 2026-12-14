@@ -22,7 +22,7 @@ import { SecretQuestion } from "./SecretQuestion";
  */
 export type PhoneApproval =
   | { state: "off" }
-  | { state: "waiting" }
+  | { state: "waiting"; needs?: "windows-hello" }
   | { state: "comparing"; card?: string }
   | { state: "on"; device: string; code: string; stopping: boolean };
 
@@ -32,7 +32,7 @@ export function phoneApprovalOf(view: SecretsView, paired: string): PhoneApprova
   if (setup)
     return setup.state === "comparing"
       ? { state: "comparing", card: setup.card }
-      : { state: "waiting" };
+      : { state: "waiting", ...(setup.needs ? { needs: setup.needs } : {}) };
   if (enrolled)
     return {
       state: "on",
@@ -81,7 +81,7 @@ function useOpenSecrets(): [SecretsView | null, (action: SecretAction) => void, 
   return [view, act, busy];
 }
 
-/** The line under a paired phone's or Mac's summary and its switch, or nothing while Secrets are not open. */
+/** The line under a paired phone's, Mac's or Windows PC's summary and its switch, or nothing while Secrets are not open. */
 export function PhoneApprovals({ paired, name }: { paired: string; name: string }) {
   const [view, act, busy] = useOpenSecrets();
   // In a window on another computer the switch is that computer's own window's (docs/secrets.md).
@@ -123,14 +123,23 @@ export function PhoneApprovals({ paired, name }: { paired: string; name: string 
   const confirms = (view.allows ?? "here") === "here";
   const line =
     approval.state === "waiting"
-      ? SECRET_DEVICE_WORDS.waiting(name)
+      ? approval.needs === "windows-hello"
+        ? SECRET_DEVICE_WORDS.needsWindowsHello(name)
+        : SECRET_DEVICE_WORDS.waiting(name)
       : approval.state === "comparing"
         ? SECRET_DEVICE_WORDS.comparing(name)
         : approval.state === "on" && !question
           ? SECRET_DEVICE_WORDS.on(approval.code)
           : null;
   return (
-    <span ref={wrapper} className="fm-devices-approvals" data-phone-approvals={approval.state}>
+    <span
+      ref={wrapper}
+      className="fm-devices-approvals"
+      data-phone-approvals={approval.state}
+      {...(approval.state === "waiting" && approval.needs
+        ? { "data-phone-approvals-needs": approval.needs }
+        : {})}
+    >
       <Switch
         checked={checked}
         label={SECRET_DEVICE_WORDS.approves}

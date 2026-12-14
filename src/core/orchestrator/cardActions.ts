@@ -363,6 +363,7 @@ export class CardActions {
           ...this.captainFrom(),
           ...(this.browsers.browserHeldFor(card) ? { browserHeld: true as const } : {}),
           ...(card.author === "host" ? { appCard: true as const } : {}),
+          ...(this.core.cards.get(id) ? {} : { ended: true as const }),
           // A reply's files reach its crewmate apart from the captain's words.
           ...(given ? { files: given } : {}),
         },
@@ -1167,7 +1168,9 @@ export class CardActions {
             ...(effect.add ? { add: effect.add } : {}),
             ...(effect.addressForm ? { addressForm: effect.addressForm } : {}),
             ...(effect.update ? { update: effect.update } : {}),
+            ...(effect.ability ? { ability: effect.ability } : {}),
             ...(effect.updateNow ? { updateNow: effect.updateNow } : {}),
+            ...(typeof effect.tailscale === "boolean" ? { tailscale: effect.tailscale } : {}),
             ...(effect.privateSite ? { privateSite: effect.privateSite } : {}),
             ...(effect.signInOn ? { signInOn: effect.signInOn } : {}),
             ...(effect.forgeSignInOn ? { forgeSignInOn: effect.forgeSignInOn } : {}),

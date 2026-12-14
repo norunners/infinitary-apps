@@ -88,26 +88,22 @@ test("a commissioned crewmate starts, reports, and its task is on the board with
 });
 
 /**
- * The delta carrier (task-system P5, design section 9.1) through the real
- * window. A packaged build switches to deltas only above the design's
- * trigger; the dev override lowers it to zero so a one-task fleet takes
- * the path a large fleet takes, and the Tasks panel still paints the row.
+ * The delta carrier (task-system P5) through the real window: every board
+ * push after the first is a delta at any size (#356), so a one-task fleet
+ * takes the path a large fleet takes, and the Tasks panel still paints the row.
  */
-test.describe("the delta carrier above the trigger", () => {
+test.describe("the delta carrier", () => {
   let delta: LaunchedApp;
 
   test.beforeAll(async () => {
-    delta = await launchApp({
-      withMockProvider: true,
-      env: { INFINITARY_TASK_DELTA_ROWS: "0" },
-    });
+    delta = await launchApp({ withMockProvider: true });
   });
 
   test.afterAll(async () => {
     await delta.close();
   });
 
-  test("above the trigger, a commissioned task still reaches the Tasks panel", async () => {
+  test("through board deltas, a commissioned task still reaches the Tasks panel", async () => {
     const { page } = delta;
     const input = promptInput(page);
     await input.click();

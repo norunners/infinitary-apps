@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { settingFrom } from "@shared/envSettings";
 import { type BrowserWindow, powerMonitor, systemPreferences } from "electron";
+import { hostEnv } from "../core/hostEnv";
 import { hostPlatform } from "../core/platform";
 import { PresenceWatch } from "./presenceWatch";
 import { watchWindowsDisplay } from "./windowsDisplay";
@@ -24,6 +26,20 @@ export function choosePresenceReading(isolated: boolean): void {
   readsSystem = !isolated || settingFrom(process.env, "PRESENCE") === "system";
 }
 
+/**
+ * Whether `ioreg -n Root -d1` lists this user's console session as locked.
+ * `IOConsoleUsers` holds one entry per logged-in user, so with fast user
+ * switching another user's locked session sits beside this one.
+ */
+function ownSessionLocked(ioreg: string, uid: number | undefined): boolean {
+  if (uid === undefined) return false;
+  for (const entry of ioreg.match(/\{[^{}]*\}/g) ?? []) {
+    if (!new RegExp(`"kCGSSessionUserIDKey"\\s*=\\s*${uid}(?!\\d)`).test(entry)) continue;
+    return /"CGSSessionScreenIsLocked"\s*=\s*Yes/.test(entry);
+  }
+  return false;
+}
+
 export function presenceWatch(): PresenceWatch {
   if (watch) return watch;
   const platform = hostPlatform();
@@ -35,6 +51,26 @@ export function presenceWatch(): PresenceWatch {
   if (!started.watched) return started;
   powerMonitor.on("lock-screen", () => started.set("locked", true));
   powerMonitor.on("unlock-screen", () => started.set("locked", false));
+  // The events tell only a change: an app that starts on a locked screen
+  // reads the lock once here, or it would count someone as present until
+  // the next lock. On a Mac Electron's idle state reads such a lock as
+  // "idle", so there the session's own flag is read instead; an event that
+  // arrives first is newer than that answer.
+  if (platform === "darwin") {
+    let heard = false;
+    powerMonitor.once("lock-screen", () => (heard = true));
+    powerMonitor.once("unlock-screen", () => (heard = true));
+    // i18n-exempt: a system tool's arguments, read by no person
+    execFile(
+      "/usr/sbin/ioreg",
+      ["-n", "Root", "-d1"],
+      { env: hostEnv(), timeout: 5_000 },
+      (error, out) => {
+        if (!error && !heard && ownSessionLocked(String(out), process.getuid?.()))
+          started.set("locked", true);
+      },
+    );
+  } else if (powerMonitor.getSystemIdleState(1) === "locked") started.set("locked", true);
   if (platform === "darwin") {
     // Fast user switching: another person's session took the screen.
     powerMonitor.on("user-did-resign-active", () => started.set("other-session", true));

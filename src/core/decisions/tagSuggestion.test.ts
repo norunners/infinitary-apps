@@ -98,7 +98,7 @@ describe("Suggest tags", () => {
       if (typeof facts === "string") throw new Error(`refused: ${facts}`);
       const words = "Suggest tags for nimbus-api";
       const pressed = renderWake(captainTurn(words, false, undefined, undefined, undefined, facts));
-      expect(pressed).toContain(`[user]\n${words}\n\n[tag suggestion request]`);
+      expect(pressed).toContain(`[user]\n\u2064${words}\u2064\n\n[tag suggestion request]`);
       expect(pressed).toContain(`project nimbus-api (key ${facts.key}, id ${projectId})`);
       // With the use off, the card leaves the check question out.
       expect(pressed).toContain("Tag tasks automatically is off");

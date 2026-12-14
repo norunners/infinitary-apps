@@ -813,7 +813,7 @@ export function toolContent(output: ToolOutput) {
 /**
  * The Firstmate's tool set as the self-source map records it, in
  * registration order (`buildFirstmateTools`, which binds each entry
- * to the host; the host's own `emote` is not a tool the map indexes). The
+ * to the host). The
  * self-source generator reads it here, beside the crewmate tool spec, and
  * its test pins it against the live agent's tools on both runtimes, so a
  * change to the set stays deliberate.
@@ -828,8 +828,7 @@ export function toolContent(output: ToolOutput) {
  * personalize Step 1) applies the captain's preferences about the app
  * itself. install_plugin (one plugin vehicle, Phase A) stages a panel from
  * elsewhere behind the host's consent card. knowledge and record_knowledge
- * (docs/knowledge.md) serve every build; the host's `emote` is registered
- * separately.
+ * (docs/knowledge.md) serve every build.
  */
 export const FIRSTMATE_TOOLS: readonly { name: string; module: string }[] = [
   { name: "emit_card", module: "src/core/pi/cardTool.ts" },

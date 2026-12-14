@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "crash-held-turn",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate's turn that brings the app down twice stops running again",
+      "body": "When Infinitary, or another computer running work for it, stopped unexpectedly during a crewmate's turn, every launch ran that turn again, so a turn that used up the computer's memory could bring the app down again and again. Now the second unexpected stop in a row during the same turn holds that crewmate with its message kept, its status says the app stopped unexpectedly twice during its turn, and your first mate is told once so it can steer it, restart it or move it to another model. Quitting, updating and a computer going out of reach work as before.",
+      "picture": {
+        "dark": "crash-held-turn-dark.webp",
+        "light": "crash-held-turn-light.webp",
+        "alt": "A task's record opens with The app stopped unexpectedly twice during its turn, and says the app keeps its message while the first mate chooses the way on."
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

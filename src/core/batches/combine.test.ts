@@ -748,11 +748,78 @@ describe("a change rebuilt on an open batch's version", () => {
         repoDir: at.home,
         branch: entry.branch,
         head: entry.head,
+        defaultBranch: "main",
         versions: ["0".repeat(40), first.head],
       });
     expect(await ask(rebuilt)).toBe(first.head);
     expect(await ask(count)).toBeUndefined();
     expect(await ask({ ...rebuilt, head: "1".repeat(40) })).toBeNull();
+  });
+
+  it("uses only unmerged rebuilt-on versions after a batch reaches the default branch (INF-10709)", async () => {
+    const at = host();
+    const { first, rebuilt } = await openBatch(at);
+    const newer = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      onto: first.head,
+      changes: [rebuilt],
+      at: AT,
+    });
+    await pushBatch({ repoDir: at.home, branch: BATCH, head: newer.head, expected: first.head });
+    run(at.work, "push", "origin", `${first.head}:refs/heads/main`);
+    mainMoves(at);
+    const latest = change(at, { ...EXPORT, from: `origin/${BATCH}` });
+    const ask = (versions: string[]) =>
+      batchVersionIn({
+        repoDir: at.home,
+        defaultBranch: "main",
+        branch: latest.branch,
+        head: latest.head,
+        versions,
+      });
+
+    const candidates: { versions: string[]; unmerged?: string }[] = [
+      { versions: [first.head] },
+      { versions: [] },
+      { versions: [newer.head], unmerged: newer.head },
+      { versions: [first.head, newer.head], unmerged: newer.head },
+      { versions: [newer.head, first.head], unmerged: newer.head },
+    ];
+    for (const { versions, unmerged } of candidates) expect(await ask(versions)).toBe(unmerged);
+
+    run(at.work, "checkout", "--quiet", "main");
+    run(at.work, "merge", "--no-edit", `origin/${BATCH}`);
+    run(at.work, "push", "origin", "HEAD:refs/heads/main");
+    for (const { versions } of candidates) expect(await ask(versions)).toBeUndefined();
+  });
+
+  it("carries only the task's edit when a kept mark points to a merged batch (INF-10709)", async () => {
+    const at = host();
+    const { first, rows } = await openBatch(at);
+    run(at.work, "push", "origin", `${first.head}:refs/heads/main`);
+    mainMoves(at);
+    const docs = change(at, {
+      taskId: "task-docs",
+      title: "docs: explain the meter",
+      approvedAt: 1_000,
+      files: { "README.md": "# Meter\n\nReports show totals and zones.\n" },
+    });
+    const parser = {
+      ...change(at, { ...PARSER, approvedAt: 2_000 }),
+      onBatch: { head: first.head, members: [{ taskId: rows.taskId, head: rows.head }] },
+    };
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [docs, parser],
+      mergedWith: (taskId) => (taskId === rows.taskId ? rows.head : undefined),
+      at: AT,
+    });
+    expect(result.leftOut).toEqual([]);
+    expect(run(at.home, "diff", "--name-only", `${result.head}^`, result.head)).toBe(
+      "src/parser.ts",
+    );
   });
 
   it("tells a change waiting in line that clashes with the open batch's version, and not one that combines", async () => {
@@ -860,7 +927,153 @@ describe("a change rebuilt on an open batch's version", () => {
     );
   });
 
-  it("is left out, never carried with work that is not approved, once a change it was built on is neither ahead of it nor merged", async () => {
+  // Intent: INF-10199's fix 1, which the captain picked: a rebuilt change whose batch lost a
+  // change it carried goes onto the batch's new version by itself when its own difference still
+  // combines, without the work that left, and its crewmate rebuilds only on a real clash.
+  it("goes alone as its own difference once a change it was built on left the batch, without that change's work", async () => {
+    const at = host();
+    const rows = change(at, ROWS);
+    const exported = change(at, EXPORT);
+    const first = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [rows, exported],
+      at: AT,
+    });
+    await pushBatch({ repoDir: at.home, branch: BATCH, head: first.head, expected: null });
+    const rebuilt: BatchChange = {
+      ...change(at, {
+        ...COUNT,
+        files: { "src/count.ts": "export const count = (rows: string[]) => rows.length;\n" },
+        from: `origin/${BATCH}`,
+      }),
+      onBatch: {
+        head: first.head,
+        members: [
+          { taskId: rows.taskId, head: rows.head },
+          { taskId: exported.taskId, head: exported.head },
+        ],
+      },
+    };
+
+    // The export change left the batch: the batch now carries the rows change alone.
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [rows, rebuilt],
+      at: AT + 60_000,
+    });
+
+    expect(result.leftOut).toEqual([]);
+    expect(result.members.map((member) => member.taskId)).toEqual(["task-rows", "task-count"]);
+    const countCommit = result.members[1]?.commit as string;
+    expect(run(at.home, "diff", "--name-only", `${countCommit}^`, countCommit)).toBe(
+      "src/count.ts",
+    );
+    expect(run(at.home, "ls-tree", "-r", "--name-only", result.head)).not.toContain(
+      "src/export.ts",
+    );
+    expect(run(at.home, "show", `${result.head}:src/report.ts`)).toBe(
+      "export const rows = ['date', 'total', 'zone'];",
+    );
+  });
+
+  // The careful review's finding on INF-10199's fix 1: carrying a change whose batch version lost
+  // a change must not carry a later part onto a newer version of the part under it, which
+  // docs/forge.md ("Following the part under it") holds to the version it was built on.
+  it("holds a part rebuilt on a batch to the version of the part under it that batch carried, once that part moved", async () => {
+    const at = host();
+    const parser = change(at, PARSER);
+    const first = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [parser],
+      at: AT,
+    });
+    await pushBatch({ repoDir: at.home, branch: BATCH, head: first.head, expected: null });
+    const panel: BatchChange = {
+      ...change(at, {
+        taskId: "task-panel",
+        title: "feat(parser): show parsed dates in the panel",
+        files: { "src/panel.ts": "export const panel = 'dates';\n" },
+        from: `origin/${BATCH}`,
+        approvedAt: 3_000,
+      }),
+      after: PARSER.taskId,
+      onBatch: { head: first.head, members: [{ taskId: parser.taskId, head: parser.head }] },
+    };
+    const newer = change(at, {
+      ...PARSER,
+      files: { "src/parser.ts": "export const parse = (text: string) => new Date(text.trim());\n" },
+    });
+
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [newer, panel],
+      at: AT + 60_000,
+    });
+
+    expect(result.members.map((member) => member.taskId)).toEqual([PARSER.taskId]);
+    expect(result.leftOut).toEqual([
+      { change: panel, reason: LEFT_OUT_WORDS.behindBase(newer.head) },
+    ]);
+  });
+
+  // The careful review's finding on INF-10199's fix 1: the waiting-line probe reads a rebuilt
+  // change's own difference from its batch version, as the combine carries it.
+  it("reads a rebuilt change's own difference from its batch version against the open batch's new version", async () => {
+    const carried = host();
+    const rows = change(carried, ROWS);
+    const exported = change(carried, EXPORT);
+    const first = await combine({
+      repoDir: carried.home,
+      defaultBranch: "main",
+      changes: [rows, exported],
+      at: AT,
+    });
+    await pushBatch({ repoDir: carried.home, branch: BATCH, head: first.head, expected: null });
+    const alone = change(carried, {
+      ...COUNT,
+      files: { "src/count.ts": "export const count = (rows: string[]) => rows.length;\n" },
+      from: `origin/${BATCH}`,
+    });
+    const withoutExport = await combine({
+      repoDir: carried.home,
+      defaultBranch: "main",
+      changes: [rows],
+      at: AT + 60_000,
+    });
+    expect(
+      await clashesWithBatch({
+        repoDir: carried.home,
+        branch: alone.branch,
+        head: alone.head,
+        batch: withoutExport.head,
+        onBatch: first.head,
+      }),
+    ).toBe(false);
+
+    const clashing = host();
+    const { first: rowsBatch, rebuilt } = await openBatch(clashing);
+    const withoutRows = await combine({
+      repoDir: clashing.home,
+      defaultBranch: "main",
+      changes: [change(clashing, EXPORT)],
+      at: AT + 60_000,
+    });
+    expect(
+      await clashesWithBatch({
+        repoDir: clashing.home,
+        branch: rebuilt.branch,
+        head: rebuilt.head,
+        batch: withoutRows.head,
+        onBatch: rowsBatch.head,
+      }),
+    ).toBe(true);
+  });
+
+  it("is left out, never carried with work that is not approved, once a change it was built on is neither ahead of it nor merged and its own difference clashes without it", async () => {
     const at = host();
     const { rebuilt } = await openBatch(at);
     const exported = change(at, EXPORT);

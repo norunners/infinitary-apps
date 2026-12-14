@@ -103,6 +103,8 @@ export type CrewWindow = {
   /** The crewmate goes out and goes idle, as the core told the window. */
   arrive(): void;
   cancel(): void;
+  /** The window's bridge, for the answers and pushes a test adds to the story. */
+  bridge: FakeBridge;
 };
 
 /**
@@ -130,5 +132,6 @@ export async function openCrewWindow(): Promise<CrewWindow> {
   return {
     arrive: () => play(story.arrive, story.crewed),
     cancel: () => play(story.cancel, story.dropped),
+    bridge,
   };
 }

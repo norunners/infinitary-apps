@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import type { AgyCommandScenario } from "../../../tests/helpers/agyCommandStandIn";
 import type { AgyScenario } from "../../../tests/helpers/agyStandIn";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -261,14 +261,23 @@ describe("Antigravity's background offer check", () => {
         bridge,
       })
       .catch(() => {});
+    // The stand-in's sign-in never ends on its own, and the run's end sweep
+    // stops only programs holding the run's folders, which it does not: a
+    // failure or timeout before the abort below would leave it running.
+    onTestFinished(async () => {
+      controller.abort();
+      await login;
+    });
     await expect.poll(() => ranLogin(app.agy.log())).toBe(true);
+    // The sign-in's own starts: its version question and the program's sign-in.
+    const signIn = starts(app.agy.log()).length;
     await app.home.checkOffers();
-    expect(starts(app.agy.log())).toHaveLength(1);
+    expect(starts(app.agy.log())).toHaveLength(signIn);
     controller.abort();
     await login;
 
     await Promise.all([app.home.checkOffers(), app.home.checkOffers(), app.home.opened()]);
-    expect(starts(app.agy.log())).toHaveLength(2);
+    expect(starts(app.agy.log())).toHaveLength(signIn + 1);
     expect(app.listed()).toEqual([A.id]);
   });
 
@@ -398,5 +407,80 @@ describe("Check for new models on an Antigravity account", () => {
     expect(await app.home.checkModels("a-claude-account", modelListRead)).toBe("checked");
     expect(read).toEqual(["a-claude-account"]);
     expect(starts(app.agy.log())).toHaveLength(2);
+  });
+
+  // INF-9071 part 3: background offer check runs for the active Antigravity
+  // account only; inactive rows check only on their own Check for new models.
+  it("runs background offer checks for the active account only, while Check for new models checks an inactive row", async () => {
+    const agy = standIn({ models: [A], turns: [] });
+    const accountsDir = join(scratchDir("infinitary-agy-offers-two-"), "accounts");
+    mkdirSync(accountsDir, { recursive: true });
+    writeFileSync(
+      join(accountsDir, "registry.json"),
+      JSON.stringify({
+        version: 1,
+        accounts: [
+          {
+            id: "acct_agy_active",
+            providerId: ANTIGRAVITY_PROVIDER_ID,
+            kind: "subscription_oauth",
+            label: "Personal",
+            enabled: true,
+            createdAt: 3,
+          },
+          {
+            id: "acct_agy_other",
+            providerId: ANTIGRAVITY_PROVIDER_ID,
+            kind: "subscription_oauth",
+            label: "Work",
+            enabled: true,
+            createdAt: 4,
+          },
+        ],
+        pins: { [ANTIGRAVITY_PROVIDER_ID]: "acct_agy_active" },
+        oneActiveMigrated: [ANTIGRAVITY_PROVIDER_ID],
+      }),
+    );
+    const home = new AntigravityHome({
+      program: agy.program,
+      checkTimeoutMs: 5_000,
+      readUsage: async () => ({ status: "missing" }),
+    });
+    const { vault, served } = createAccountStore(
+      { accountsDir },
+      {
+        backends: [home.backend],
+        antigravityOffers: home.offers,
+        packaged: false,
+        claudeConfigDir: () => join(accountsDir, "no-claude"),
+        rail: { protectedIds: () => [] },
+      },
+    );
+    home.connect(
+      vault,
+      { record: () => {} },
+      { latest: () => undefined, refresh: async () => undefined },
+      (accountId, cutOff) => vault.noteCutOff(accountId, cutOff),
+      { served, accountsDir },
+    );
+
+    await home.checkOffers();
+    const afterBackground = starts(agy.log());
+    expect(afterBackground).toHaveLength(1);
+    expect(afterBackground[0]?.args).toEqual([
+      "acp",
+      "--gemini-dir",
+      join(accountsDir, ANTIGRAVITY_PROVIDER_ID, "acct_agy_active", "offer-check"),
+    ]);
+
+    // Checking the inactive row explicitly checks that row alone.
+    expect(await home.checkAccount("acct_agy_other")).toBe("checked");
+    const afterManual = starts(agy.log());
+    expect(afterManual).toHaveLength(2);
+    expect(afterManual[1]?.args).toEqual([
+      "acp",
+      "--gemini-dir",
+      join(accountsDir, ANTIGRAVITY_PROVIDER_ID, "acct_agy_other", "offer-check"),
+    ]);
   });
 });

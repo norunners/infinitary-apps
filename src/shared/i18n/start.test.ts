@@ -21,9 +21,9 @@ describe("the language the app speaks", () => {
     expect(chosenLanguage(undefined, computerLanguage(["zh-Hant-TW"]))).toBe(SOURCE_LANGUAGE);
   });
 
-  it("starts a process in English and answers the computer's language for the choice to weigh", () => {
+  it("starts a process in English and answers the computer's language for the choice to weigh", async () => {
     try {
-      expect(startLanguage(["de-DE"])).toBe("de");
+      expect(await startLanguage(["de-DE"])).toBe("de");
       expect(currentLanguage()).toBe(SOURCE_LANGUAGE);
     } finally {
       setCurrentLanguage(SOURCE_LANGUAGE);

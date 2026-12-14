@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "self-placing-runs-bare",
+      "reason": "A crewmate is now told to run bare a command that takes its own place in the computer's line; it changes only how long a crewmate's own checks wait, with no result a person sees."
+    }
+  ]
+}

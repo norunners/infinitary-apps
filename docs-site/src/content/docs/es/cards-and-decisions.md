@@ -4,8 +4,10 @@ source:
     "9d7e569be61670c2"
   "#the-stack":
     "708592d99e378612"
+  "#which-project-a-card-is-about":
+    "18593b55bd1241fb"
   "#the-list":
-    "849a894a786ac0a8"
+    "0e3838dbc6218dd8"
   "#notes-and-decisions":
     "bf6b3aee1900440d"
   "#answering-a-decision":
@@ -25,11 +27,11 @@ source:
   "#links-in-a-card":
     "258c94a7e72b5fe8"
   "#merge-cards":
-    "a40769bf23778a27"
+    "2d88f0eeb6edcf79"
   "#things-only-you-can-do":
     "57e2669030332ef6"
   "#past-cards":
-    "74377ec88be08c7d"
+    "db44c21a731ab8a2"
 title: Tarjetas y decisiones
 description: Cómo tu primer oficial y tu tripulación te traen respuestas y decisiones como tarjetas, y cómo responderlas.
 ---
@@ -53,12 +55,24 @@ Elige **Ir a una tarjeta** en la búsqueda de comandos para ver todas las tarjet
 Una tarea con una tarjeta que te espera aparece en Esperándote, en Tareas.
 Las teclas de esta página son las estándar; [Teclado](/es/keyboard/) enumera cada tecla, para cada conjunto de teclas que puedes elegir.
 
+## De qué proyecto es una tarjeta {#which-project-a-card-is-about}
+
+Una tarjeta sobre una tarea empieza su línea superior con la clave de la tarea, como `WEB-12`.
+Su parte de proyecto, `WEB`, es más brillante que su número, así que ves de un vistazo qué proyecto envió una tarjeta.
+Señala la parte de proyecto, o llega a ella con Tab, para ver el nombre del proyecto, cuántas de sus tareas te esperan, trabajan ahora o están inactivas, y sus repositorios cuando tiene más de uno.
+Señala el número para ver el resumen de la tarea.
+Hacer clic en cualquiera de las dos partes, o pulsar Enter sobre ella, abre la tarea.
+Una clave de tarea en las palabras de una tarjeta, en su conversación o en el panel Actividad se divide igual, y sus partes funcionan igual.
+Una tarjeta que escribe tu primer oficial no nombra ninguna tarea en su línea superior. En su lugar nombra los proyectos de las tareas sobre las que actúa o que menciona, como `APP · WEB · first mate`, y una cuenta como `+1` para los proyectos después de los dos primeros.
+Señala un proyecto, o llega a él con Tab, para ver su resumen; hacer clic en él abre la tarea de ese proyecto.
+
 ## La lista {#the-list}
 
-Para ver todas las tarjetas en espera a la vez, pulsa **Lista** a la izquierda de los números de tarjeta, o ⇧⌘U (Ctrl+Shift+U en Linux y Windows).
+Para ver todas las tarjetas en espera a la vez, pulsa **Lista** en el selector de vistas a la izquierda de los números de tarjeta, o ⇧⌘U (Ctrl+Shift+U en Linux y Windows).
+El selector tiene tres partes, **Lista**, **Pila** y **Conversación**, y resalta la vista que ves; ⌥⌘← y ⌥⌘→ muestran la vista de su izquierda o de su derecha.
 Cada tarjeta se convierte en una fila, en el mismo orden que la pila, con su tipo, la clave de su tarea, su título y cuándo llegó; un punto azul marca una tarjeta que no has leído y un punto naranja marca una en la que su tripulante está trabajando ahora (sustituye al punto azul mientras el título sigue brillante y en negrita).
 Pulsa una fila, o ve a ella con ↑ y ↓ y pulsa Enter, para abrir su tarjeta.
-Cuando respondes o apartas la tarjeta, vuelve la lista con la siguiente tarjeta seleccionada; Esc o **Volver a la lista** vuelve sin responder.
+Cuando respondes o apartas la tarjeta, vuelve la lista con la siguiente tarjeta seleccionada; Esc o **Lista** en el selector vuelve sin responder.
 Bajo el puntero, una fila ofrece **Apartar**, y una nota ofrece además su propia marca, para resolverla sin abrirla.
 El signo menos en la esquina superior derecha de la barra de título de la lista aparta todas las tarjetas a la vez, como hace ⌥⇧⌘M (Ctrl+Alt+Shift+M en Linux y Windows), para despejar el centro de la ventana.
 Las tarjetas que apartas quedan plegadas al pie de la lista.
@@ -224,6 +238,7 @@ No hay una puntuación global.
 Un cambio puede traerte archivos para conservar, como un documento que edita o una imagen hecha a partir de él.
 Cada uno tiene una fila con **Guardar**, y nada llega a tu computadora hasta que lo pulsas.
 Cuando las palabras de la tarjeta necesitan el espacio, dos o más archivos se pliegan en una sola fila que los nombra, con **Mostrar todo** y **Guardar todo**.
+Un PDF, una grabación, una imagen o un sonido tiene además **Ver**, que lo abre en el visor propio de la app sobre la ventana: pasa páginas o haz zoom en un PDF con las flechas y + o -, reproduce una grabación con Espacio, guárdalo desde ahí y pulsa Esc para cerrar.
 Un archivo del cambio sale de la versión que se ofrece, y la fila indica cuándo un archivo se hizo a partir de una versión anterior.
 
 **Los botones.**
@@ -257,4 +272,5 @@ Si no funcionó, pega lo que viste en su campo y elige **Falló**, y tu primer o
 Una tarjeta que respondiste se guarda.
 Abre su tarea y elige la pestaña **Tarjetas** para volver a leerla, con lo que elegiste.
 Si la tarjeta traía archivos, vuelven a aparecer debajo con **Guardar** (o **Abrir** una vez guardados) y **Guardar todo** cuando se pliegan, desde la última versión de la tarjeta; nada se copia hasta que los presionas.
+Un PDF, una grabación, una imagen o un sonido tiene ahí también **Ver**.
 [Toda la conversación](/es/the-first-mate/#the-whole-conversation) también enumera las tarjetas que respondiste, en su vista **Tarjetas**.

@@ -69,6 +69,7 @@ describe("the allowlist", () => {
     );
     // Widening what leaves means changing this expectation, the alpha
     // notice and docs/sharing.md together, in review.
+    const phones = ["iphone", "ipad", "android_phone", "android_tablet"];
     expect(shape).toEqual({
       app_launch: {},
       main_agent_turn_end: { trigger: ["captain", "operation"] },
@@ -96,13 +97,14 @@ describe("the allowlist", () => {
           "superseded",
         ],
       },
-      // INF-2631: a phone's events, handed to its computer.
-      ios_launch: { device: ["iphone", "ipad"] },
-      ios_opened: { device: ["iphone", "ipad"] },
-      ios_ftue_joined: { device: ["iphone", "ipad"] },
-      ios_ftue_first_message: { device: ["iphone", "ipad"] },
-      ios_message_sent: { device: ["iphone", "ipad"] },
-      ios_card_answered: { device: ["iphone", "ipad"] },
+      // INF-2631: a phone's events, handed to its computer; the Android
+      // kinds are the android-contract part's "Android phone kinds".
+      ios_launch: { device: phones },
+      ios_opened: { device: phones },
+      ios_ftue_joined: { device: phones },
+      ios_ftue_first_message: { device: phones },
+      ios_message_sent: { device: phones },
+      ios_card_answered: { device: phones },
     });
   });
 });

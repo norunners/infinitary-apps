@@ -78,7 +78,13 @@ export const DISPOSAL_OUTCOMES = [
   "superseded",
 ] as const;
 
-export const PHONE_DEVICES = ["iphone", "ipad"] as const;
+/**
+ * The kind of phone a phone event came from. An Android phone says one of the
+ * Android kinds only to a computer that lists `android-system`
+ * (`src/shared/contract-changes/android-system.md`), whose phone events keep
+ * their `ios_*` names; the kind alone tells the two apart.
+ */
+export const PHONE_DEVICES = ["iphone", "ipad", "android_phone", "android_tablet"] as const;
 export type PhoneDevice = (typeof PHONE_DEVICES)[number];
 
 const device = {

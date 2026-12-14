@@ -6,7 +6,7 @@ import { AmbientSoundControl } from "../ambient/AmbientSoundControl";
 import { IconButton } from "../design";
 import { thisDesktop, WINDOW_CONTROLS, WINDOW_CONTROLS_CLEARANCE } from "../design/core/desktop";
 import { fixedKeys } from "../design/core/fixedKeys";
-import { RemoteControlLine } from "../devices/RemoteControl";
+import { FirstMateLine } from "../devices/FirstMateSwitcher";
 import { useCommandKeys } from "./keyHints";
 import { type BarRoom, ProjectFocusControl } from "./ProjectFocusControl";
 import { ReducedMotionIndicator } from "./ReducedMotionIndicator";
@@ -196,8 +196,8 @@ export function TopBar({ view, onSettings, onBack, backButtonRef }: TopBarProps)
             {m.shellTopBarSettings()}
           </span>
         )}
-        {/* Which Mac this app controls, when it controls another (docs/view.md). */}
-        {view !== "settings" && <RemoteControlLine />}
+        {/* Which first mate the window shows, and the switcher while several are kept (docs/view.md). */}
+        {view !== "settings" && <FirstMateLine />}
         {/* The work notice put away with Not now, which reopens it (WorkSetupNotice). */}
         {view !== "settings" && <WorkSetupLine style={noDrag} />}
       </div>

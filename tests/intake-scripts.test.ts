@@ -1,6 +1,6 @@
 /**
  * Unit tests and fixed-seed property test for scripts/intake/ closed-check
- * scripts (INF-9438 part 2, incidents 6, 7, 9, 10, 11, 20, 21, 23).
+ * scripts (INF-9438 part 2, incidents 6, 7, 9, 11, 20, 21).
  *
  * Uses realistic fixtures: disposable git histories with real commits, merges
  * and tags, and the crew's own recorded drafts (with handles sanitized)
@@ -21,7 +21,6 @@ import {
   readMethodTemplates,
   renderThankYouBody,
 } from "../scripts/intake/draft-check.mjs";
-import { checkPriorRun } from "../scripts/intake/prior-run.mjs";
 import {
   compareVersionTags,
   DEFAULT_TAG_PATTERN,
@@ -34,7 +33,6 @@ const RELEASE_HOLDS_CLI = fileURLToPath(
 const DRAFT_CHECK_CLI = fileURLToPath(
   new URL("../scripts/intake/draft-check.mjs", import.meta.url),
 );
-const PRIOR_RUN_CLI = fileURLToPath(new URL("../scripts/intake/prior-run.mjs", import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const tempDirs: string[] = [];
@@ -591,153 +589,5 @@ describe("draft-check.mjs (incidents 7, 20, 21 and INF-8353 recorded drafts)", (
       { input: firstReply, encoding: "utf8" },
     );
     expect(JSON.parse(cliOk).ok).toBe(true);
-  });
-});
-
-describe("prior-run.mjs (incidents 10, 23)", () => {
-  it("qualifies only completed pull_request runs with success, failure or skipped and >= 1 job", () => {
-    const qualifying = checkPriorRun({
-      actor: "contributor-141",
-      runs: {
-        workflow_runs: [
-          {
-            id: 9001,
-            name: "ci",
-            actor: { login: "contributor-141" },
-            event: "pull_request",
-            status: "completed",
-            conclusion: "success",
-            jobs_count: 4,
-          },
-        ],
-      },
-    });
-    expect(qualifying).toEqual({
-      ok: true,
-      qualified: true,
-      qualifyingRuns: [{ id: 9001, name: "ci", conclusion: "success", jobsCount: 4 }],
-      missingJobCounts: [],
-    });
-
-    // failure and skipped with >= 1 job also qualify.
-    expect(
-      checkPriorRun({
-        actor: "contributor-141",
-        runs: [
-          {
-            id: 9002,
-            name: "ci",
-            actor: "contributor-141",
-            event: "pull_request",
-            status: "completed",
-            conclusion: "failure",
-            jobs: [{ id: 1 }],
-          },
-          {
-            id: 9003,
-            name: "docs",
-            actor: "contributor-141",
-            event: "pull_request",
-            status: "completed",
-            conclusion: "skipped",
-          },
-        ],
-        jobsMap: { "9003": { total_count: 1 } },
-      }).qualifyingRuns.map((r) => r.id),
-    ).toEqual([9002, 9003]);
-  });
-
-  it("rejects non-pull_request events, action_required, zero-job runs and missing job counts", () => {
-    const rejected = checkPriorRun({
-      actor: "contributor-99",
-      runs: [
-        // Non-approval-gated events must never qualify.
-        {
-          id: 1,
-          actor: { login: "contributor-99" },
-          event: "pull_request_target",
-          status: "completed",
-          conclusion: "success",
-          jobs_count: 2,
-        },
-        {
-          id: 2,
-          actor: { login: "contributor-99" },
-          event: "issue_comment",
-          status: "completed",
-          conclusion: "success",
-          jobs_count: 1,
-        },
-        // Waiting / cancelled / zero-job runs must never qualify.
-        {
-          id: 3,
-          actor: { login: "contributor-99" },
-          event: "pull_request",
-          status: "completed",
-          conclusion: "action_required",
-          jobs_count: 3,
-        },
-        {
-          id: 4,
-          actor: { login: "contributor-99" },
-          event: "pull_request",
-          status: "completed",
-          conclusion: "cancelled",
-          jobs_count: 2,
-        },
-        {
-          id: 5,
-          actor: { login: "contributor-99" },
-          event: "pull_request",
-          status: "completed",
-          conclusion: "success",
-          jobs_count: 0,
-        },
-        // Missing job count fails closed and reports its id.
-        {
-          id: 6,
-          actor: { login: "contributor-99" },
-          event: "pull_request",
-          status: "completed",
-          conclusion: "success",
-        },
-        // Different actor is ignored.
-        {
-          id: 7,
-          actor: { login: "someone-else" },
-          event: "pull_request",
-          status: "completed",
-          conclusion: "success",
-          jobs_count: 5,
-        },
-      ],
-    });
-    expect(rejected).toEqual({
-      ok: false,
-      qualified: false,
-      qualifyingRuns: [],
-      missingJobCounts: [6],
-    });
-
-    // CLI exits 1 when unqualified and 0 when qualified.
-    let exitCode = 0;
-    try {
-      execFileSync(process.execPath, [PRIOR_RUN_CLI, "--actor", "contributor-99"], {
-        input: JSON.stringify([
-          {
-            id: 5,
-            actor: "contributor-99",
-            event: "pull_request",
-            status: "completed",
-            conclusion: "success",
-            jobs_count: 0,
-          },
-        ]),
-        encoding: "utf8",
-      });
-    } catch (error: unknown) {
-      exitCode = (error as { status?: number }).status ?? 1;
-    }
-    expect(exitCode).toBe(1);
   });
 });

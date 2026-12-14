@@ -378,7 +378,10 @@ export class HostOps {
       case "continue-task":
         // The stall card's Continue: the ladder's nudge again, now with the
         // captain's authority - a new turn, which ends the episode.
-        if (effect.arg) this.continueStuckTask(effect.arg, "card");
+        if (effect.arg) {
+          const refused = this.continueStuckTask(effect.arg, "card");
+          if (refused) this.reportCardEffectFailure(effect.arg, new Error(refused));
+        }
         return {};
       case "backlog-task": {
         // The stall card's Back to backlog (INF-3143, direction A): the
@@ -507,8 +510,7 @@ export class HostOps {
       case "start-task":
         return this.startOnRequest(taskId, TASK_CARD_VIA, panel);
       case "continue-task":
-        this.continueStuckTask(taskId, TASK_CARD_VIA, panel);
-        return undefined;
+        return this.continueStuckTask(taskId, TASK_CARD_VIA, panel);
       case "stop-task":
         return this.dropStarted(taskId, TASK_CARD_VIA, panel);
     }
@@ -703,10 +705,13 @@ export class HostOps {
     panel?: string,
     handle = `${record.key || record.id} "${record.title}"`,
   ): string {
+    // The crash hold keeps the lane's rows back, so the left line waits too.
+    const crashHeld = this.core.options.inbox.stuck(record.id)?.crashes !== undefined;
     const left = this.core.options.tasks.starts.leaveBacklog(record.id, {
       actor,
       ...(from ? { via: from } : {}),
       ...(panel ? { panel } : {}),
+      crashHeld,
     });
     if (!left) return `${handle} is not in the backlog.`;
     this.core.steer.announceReach(record.id);
@@ -732,6 +737,9 @@ export class HostOps {
     }
     this.core.facts.broadcastCrewCounts();
     this.core.intake.graphChanged();
+    if (crashHeld)
+      // i18n-exempt: served to the first mate's start tools; the captain's Start reads nothing back
+      return `${handle} left the backlog. The app stopped unexpectedly twice during its turn, so the turn stays held until your first mate steers it, restarts it or moves it.`;
     return `Started ${handle} again from the backlog. Its crewmate carries on in the same conversation.`;
   }
 
@@ -1147,13 +1155,17 @@ export class HostOps {
   /**
    * The ladder's nudge with the captain's authority. The stall card's names
    * its card; the task card's names where it came from, so the two clicks
-   * read apart on the record and neither is listed twice.
+   * read apart on the record and neither is listed twice. It refuses a turn
+   * the app stopped under twice, whichever button sent it: Continue would run
+   * that turn again, and the first mate answers the hold (docs/inbox.md,
+   * "A turn the app stops under twice").
    */
   private continueStuckTask(
     taskId: string,
     from: "card" | typeof TASK_CARD_VIA,
     panel?: string,
-  ): void {
+  ): string | undefined {
+    if (this.core.options.inbox.stuck(taskId)?.crashes !== undefined) return m.taskMoveCrashHeld();
     void this.core.steer
       .steerCrewmate(
         taskId,
@@ -1164,6 +1176,7 @@ export class HostOps {
           : { via: from, ...(panel ? { panel } : {}) },
       )
       .catch((caught: unknown) => this.reportCardEffectFailure(taskId, caught));
+    return undefined;
   }
 
   /** A stall card's effect that could not run: one feed line, as a card choice's does. */

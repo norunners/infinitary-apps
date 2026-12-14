@@ -1,3 +1,4 @@
+import { budgetSpentWords } from "@shared/budgetWords";
 import { escapeHtml } from "@shared/cardBodyMarkup";
 import type { CardAction } from "@shared/cards";
 import { HERE } from "@shared/deviceNames";
@@ -59,7 +60,14 @@ function spentStartWords(facts: SpentStartFacts): string {
       ? `Signed in there with room: ${spent.room.map((model) => model.label).join(", ")}.`
       : "No other model signed in there has room.";
   // i18n-exempt: served to the first mate's model
-  return `${facts.who}'s ${providerNames(spent)} allowance for ${levelName(facts.bucket)} tasks is spent${resets}. ${room}`;
+  const budgets = Object.entries(spent.budgets ?? {})
+    .map(
+      ([provider, budget]) =>
+        ` ${catalogEntry(provider)?.name ?? spent.names?.[provider] ?? provider}'s allowance is its spending budget of ${budget.usd} US dollars a ${budget.period}, spent until the ${budget.period} ends.`,
+    )
+    .join("");
+  // i18n-exempt: served to the first mate's model
+  return `${facts.who}'s ${providerNames(spent)} allowance for ${levelName(facts.bucket)} tasks is spent${resets}.${budgets} ${room}`;
 }
 
 /** The typed failure for a start whose route a spent allowance left empty, or undefined for any other cause. */
@@ -502,6 +510,15 @@ export function spentStartCard(
             `<ul>${tasks.map((task) => `<li>${escapeHtml(task)}</li>`).join("")}</ul>`,
           ]
         : [`<p>${escapeHtml(m.cardSpentStartBodyNone({ provider, level, where }))}</p>`]),
+      ...Object.entries(spent.budgets ?? {}).map(
+        ([id, budget]) =>
+          `<p>${escapeHtml(
+            m.cardSpentStartBudget({
+              provider: catalogEntry(id)?.name ?? spent.names?.[id] ?? id,
+              spent: budgetSpentWords(budget),
+            }),
+          )}</p>`,
+      ),
       ...(resets ? [`<p>${escapeHtml(m.cardSpentStartResets({ time: resets }))}</p>`] : []),
       `<p>${escapeHtml(
         spent.room.length > 0

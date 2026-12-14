@@ -29,6 +29,7 @@ import { usePanelView } from "../plugins/panelPoint";
 import { panelRail } from "../plugins/panelRail";
 import { FRAME_PANEL_MAX_AUTO_HEIGHT } from "../plugins/Rail";
 import { usePanelCollapsed } from "../plugins/railStore";
+import { showPanelFile } from "./PanelFileViewer";
 import { PanelStatusMark } from "./PanelStatusMark";
 import { panelBodies } from "./panelBodies";
 import { PanelStoppedLine } from "./panelBoundary";
@@ -219,6 +220,11 @@ function usePage(
       ...(changes ? { settings: changes.split(",") } : {}),
       decides,
       ...(server ? { server: serverCall(id, draft) } : {}),
+      // The captain's own panel shows a kept file from its rail page and its cards;
+      // a draft is never pressed.
+      ...(server && personal && !draft
+        ? { showFile: (fileId: string) => showPanelFile(id, fileId, frame()) }
+        : {}),
       ...(own ? {} : { integrations: integrationsCall(id, draft) }),
       ...(onBody ? { onBody } : {}),
       ...(draft ? { draft: { id: personalDraftPanelId(id) } } : {}),

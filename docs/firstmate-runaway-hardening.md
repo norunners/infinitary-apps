@@ -108,6 +108,7 @@ Below a price step, Pi's trigger sits at that step less Pi's own reserve, which 
 Automatic takes the lowest step whose trigger sits a reserve above what a summary keeps (the instructions, tool schemas and Pi's kept turns); with none, or on Copilot, whose plan counts premium requests, only the 300,000 limit applies.
 Pi's check before a prompt's first request leaves the new prompt out of its count, so one prompt larger than the reserve can still reach past the step once.
 A large new message or tool result can still exceed a model's window, so both backends retain their own overflow compaction and retry first.
+A crewmate's Pi prompt is measured whole, the new prompt included, against its model's window before it is sent, and one that cannot fit even after a summary ends as the context limit with no request built (`docs/inbox.md`, "The honest retry").
 
 An exhausted backend context recovery carries `contextOverflow: true` on `turn_failed`: Claude reads the typed terminal reason, and Pi uses its runtime's overflow classifier after its recoverable attempt has settled.
 The first mate records that failed turn and its usage, keeps the old transcript, forgets only that backend's resume pointer, and opens a fresh conversation with the bounded seat digest.

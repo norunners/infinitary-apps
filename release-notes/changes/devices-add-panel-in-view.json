@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "devices-add-panel-in-view",
+      "kind": "fix",
+      "title": "Adding a device in Settings now shows what you chose",
+      "body": "When you press A phone, Running as another user, or a way under A computer at the bottom of Settings, Devices, the tab now scrolls up to the panel it opens and puts focus on its first button. Before, in a window too short to show the whole tab, the panel opened at the top out of sight.",
+      "area": "devices",
+      "noPicture": "The panel looks as before; the tab now scrolls to it and focuses it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

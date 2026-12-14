@@ -435,6 +435,36 @@ describe("where a task runs", () => {
     );
   });
 
+  // Intent: outside request #341 and docs/devices.md, "What a computer can
+  // do": a computer whose Can take work is off is offered no new task. The
+  // first mate's Runs on is refused with the way to turn it on, and a task
+  // whose own Runs on names it starts on this Mac instead.
+  it("places no new task on a computer whose Can take work is off", () => {
+    const machines = {
+      ...oneComputer().machines,
+      takesNewWork: (device: string) => device !== MINI,
+    } as unknown as CrewMachines;
+    const { supervisor, tasks } = setup(fakeCrewmate(), { machines });
+    seedTask(tasks, {
+      id: "t-asked",
+      title: "Asked",
+      status: "queued",
+      repoId: null,
+      shape: { kind: "unclear", runs_on_ask: MINI },
+    });
+    const refusal = `${MINI_NAME} takes no new work: its Can take work is off in Settings → Devices. Only the captain turns it on there.`;
+
+    expect(() => supervisor.placement.resolveRunsOn(MINI_NAME)).toThrow(refusal);
+    expect(supervisor.placement.runsOnRefusal("t-asked", MINI)).toBe(refusal);
+    expect(supervisor.placement.resolveRunsOn(RUNS_ON_THIS_MAC)).toBe(RUNS_ON_THIS_MAC);
+    const record = tasks.get("t-asked");
+    expect(record && supervisor.placement.placementOf(record)).toBeNull();
+    expect(record && supervisor.placement.runsOnFact(record)).toEqual({
+      label: HERE.This,
+      source: "task",
+    });
+  });
+
   // Intent: INF-4461, main's failing check - docs/helper.md, "A quit lifts no
   // more of these gates". A computer's new sign-in starts the tasks held for
   // it one after another; a quit during one of those starts, after which the

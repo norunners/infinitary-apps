@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-effort-chosen-model",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Gemini tasks through Antigravity start at the effort the chosen model offers",
+      "body": "A task on a Gemini model through Antigravity could fail to start when the effort was left at its default, with words such as: Thinking level \"xhigh\" is not offered for model \"Gemini 4 Carbon\". Infinitary read the thinking levels of the model Antigravity was already on, not the model the task asked for. It now reads the chosen model's own levels, starts at the nearest one it offers, and asks for no level when the model offers none. Picking High by hand is no longer needed.",
+      "noPicture": "This changes which thinking level reaches Antigravity, not how any view looks.",
+      "noDocsSite": "No docs site page describes how a Gemini model's thinking level is chosen.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

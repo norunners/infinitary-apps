@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "codex-web-search",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Codex crewmates search the web with Codex's own search",
+      "body": "Crewmates on a Codex plan now find pages with Codex's own web search instead of searching in the task's browser, so no browser window opens on your desktop and no search engine's check for people stops them. Each search answers up to ten pages: the ones Codex cited with their title and an excerpt, and the others it found by address. It counts on the same Codex plan as the crewmate's work.",
+      "noPicture": "Nothing on screen changes; a Codex crewmate's search runs without a window, and its activity line reads as a web search.",
+      "docsSite": ["the-crews-browser"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

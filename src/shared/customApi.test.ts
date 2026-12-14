@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { customApiInputSchema, customLimitsText, withListedLimits } from "./customApi";
+import {
+  customApiInputSchema,
+  customCacheReason,
+  customLimitsText,
+  withListedLimits,
+} from "./customApi";
 
 describe("custom API model limits", () => {
   it("words known limits and names an unknown one, never as zero", () => {
@@ -57,5 +62,42 @@ describe("custom API model limits", () => {
         })),
       }),
     ).toThrow();
+  });
+});
+
+// Intent: outside issue #352, claim 6 (INF-9929's plan, part cache-reasons): the
+// Cache retention field says why an option is off, from the format and the picked
+// profile. The retentions are the shapes a catalog profile's snapshot takes.
+describe("why a cache option is off", () => {
+  it("names a caching profile for both off options on the OpenAI formats with no profile", () => {
+    expect(customCacheReason("openai-completions", undefined)).toEqual({
+      kind: "needs-caching-profile",
+    });
+    expect(customCacheReason("openai-responses", undefined)).toEqual({
+      kind: "needs-caching-profile",
+    });
+  });
+  it("names a one-hour profile for Long on Messages with no profile", () => {
+    expect(customCacheReason("anthropic-messages", undefined)).toEqual({
+      kind: "needs-long-profile",
+    });
+  });
+  it("says a picked profile lacks the options it leaves out", () => {
+    expect(customCacheReason("openai-completions", ["none", "long"])).toEqual({
+      kind: "profile-lacks",
+      off: ["short"],
+    });
+    expect(customCacheReason("anthropic-messages", ["none", "short"])).toEqual({
+      kind: "profile-lacks",
+      off: ["long"],
+    });
+    expect(customCacheReason("openai-completions", ["none"])).toEqual({
+      kind: "profile-lacks",
+      off: ["short", "long"],
+    });
+  });
+  it("says nothing when a profile offers every option", () => {
+    expect(customCacheReason("anthropic-messages", ["none", "short", "long"])).toBeUndefined();
+    expect(customCacheReason("openai-completions", ["none", "short", "long"])).toBeUndefined();
   });
 });

@@ -17,6 +17,9 @@ import {
   homeFrameSchema,
   invokeArgs,
   listedChanges,
+  OWN_ABILITIES_LIVE,
+  type OwnAbilities,
+  ownAbilitiesSchema,
   REPLACED_PUSH_CHANNEL,
 } from "@shared/connection";
 import { type ContractAccess, FOLDED_INTO_16_SINCE, speaksSince } from "@shared/contractFeatures";
@@ -47,11 +50,13 @@ import {
   listsChange,
 } from "../connection/contractChanges";
 import { FramePartsReader } from "../connection/frameParts";
+import { HELD_ANSWERS, HeldAnswers, type HeldRead } from "../connection/heldAnswers";
 import { type LocalDoorRun, localDoorRunOf } from "../connection/localDoor";
 import { packInvokeFrames, STAGED_CHANNELS } from "../connection/stagedText";
 import { thisDeviceSystem } from "../platform";
 import { dialHome } from "./dial";
 import { FIRST_HOME_NUMBER, type HeardTakeOver } from "./homeNumber";
+import { keptRoutes } from "./reachAnother";
 
 /** A window tells each of two homes with one number of the other (`tellTwoHomes`). */
 const STANDBY_OTHER_HOME = "inf:standby:other-home";
@@ -124,6 +129,17 @@ export type HomeLinkState = {
   readonly heardAt: number | null;
   /** The home took this device off its list; it never dials again. */
   readonly removed: boolean;
+  /**
+   * What the home allows this computer, from the newest welcome or its push
+   * since (docs/devices.md, "What a computer can do"): only for a work whose
+   * home has the `device-abilities` change, null otherwise.
+   */
+  readonly abilities?: OwnAbilities | null;
+  /**
+   * The home refused this device's window because its Can control your
+   * first mate is off: it dials again only slowly, until a welcome clears it.
+   */
+  readonly controlOff?: boolean;
   /**
    * A second home answered with the number this device heard but another
    * takeover (docs/devices.md, "Two homes with one number"): the device
@@ -216,11 +232,21 @@ export type HomeLinkOptions = {
    */
   build?: BuildIdentity;
   /**
+   * How many answers, and how many bytes of their text, it keeps to name to its
+   * home (`HeldAnswers`). Defaults to `HELD_LIMITS`; a test reaches the bounds with smaller ones.
+   */
+  heldLimits?: { count: number; bytes: number };
+  /**
    * Opens the WebSocket; `dialHome` unless a test stands in its own. It is
    * told the grant's addresses as they stand, and tells `reached` the
-   * address that answered when it is not the grant's `at`.
+   * address that answered when it is not the grant's `at`. `signal` ends a
+   * dial still under way, as when `reachAt` gives it another address.
    */
-  dial?: (grant: DeviceGrant, reached: (at: string) => void) => Promise<WebSocket>;
+  dial?: (
+    grant: DeviceGrant,
+    reached: (at: string) => void,
+    signal?: AbortSignal,
+  ) => Promise<WebSocket>;
   /**
    * The addresses the home offered and the one that answered, once a welcome
    * makes them differ from the grant's (docs/devices.md, "Finding the home
@@ -325,6 +351,9 @@ const REFUSALS_TO_REMOVED = 2;
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
+/** A view's own request, and for a read the answer it holds to it (`held-answers`). */
+type Sent = Pending & { read?: HeldRead };
+
 /** A work request: asked again on each new connection until the home answers it. */
 type Asked = Pending & {
   readonly channel: string;
@@ -356,7 +385,7 @@ export class HomeLink {
   private readonly protocolVersion: string;
   /** The spelling its requests are written in to the home that welcomed it. */
   private spelling: Spelling = FIRST_SPELLING;
-  private readonly dial: (grant: DeviceGrant, reached: (at: string) => void) => Promise<WebSocket>;
+  private readonly dial: NonNullable<HomeLinkOptions["dial"]>;
   private readonly now: () => number;
   private readonly retryMs: readonly number[];
   private readonly pingMs: number;
@@ -385,6 +414,10 @@ export class HomeLink {
   /** Whether the welcoming home numbers every push of a replay, a replaced one included. */
   private wholeReplays = false;
   private attempting = false;
+  /** Ends the dial under way, which `reachAt` cuts short. */
+  private dialing: AbortController | null = null;
+  /** `reachAt` came during an attempt: the next one starts as that one ends, with no wait. */
+  private redial = false;
   /** The one attempt right after a drop, before the device says the home is out of reach. */
   private grace = false;
   private dropReason: "lost" | "closed" = "lost";
@@ -400,13 +433,17 @@ export class HomeLink {
    * waited for that close would read its removal late or as a lost home.
    */
   private readonly toldUnpaired = new WeakSet<WebSocket>();
+  /** A connection the home said it closes because this device may not control it. */
+  private readonly toldControlOff = new WeakSet<WebSocket>();
   private retryTimer: NodeJS.Timeout | undefined;
   private nextId = 1;
   /** The highest home number heard; a lower one is a home left behind by a move. */
   private homeNumber: number;
   /** The takeover heard with the newest number; another at the same number is a second home. */
   private heardTakeOver: HeardTakeOver | null;
-  private readonly pending = new Map<number, Pending>();
+  private readonly pending = new Map<number, Sent>();
+  /** The newest answer to each read, named to a home that lists `held-answers`. */
+  private readonly held: HeldAnswers;
   /** Work requests not yet answered, by the id they went under last. */
   private readonly asked = new Set<Asked>();
   private waiters: (() => void)[] = [];
@@ -419,13 +456,14 @@ export class HomeLink {
     this.grant = options.grant;
     this.reachedAt = options.grant.at;
     this.protocolVersion = options.protocolVersion ?? PROTOCOL_VERSION;
-    this.dial = options.dial ?? ((grant, reached) => dialHome(grant, { reached }));
+    this.dial = options.dial ?? ((grant, reached, signal) => dialHome(grant, { reached, signal }));
     this.now = options.now ?? Date.now;
     this.retryMs = options.retryMs?.length ? options.retryMs : DEFAULT_RETRY_MS;
     this.pingMs = options.pingMs ?? 10_000;
     this.welcomeTimeoutMs = options.welcomeTimeoutMs ?? HOME_WELCOME_TIMEOUT_MS;
     this.homeNumber = options.homeNumber ?? FIRST_HOME_NUMBER;
     this.heardTakeOver = options.heardTakeOver ?? null;
+    this.held = new HeldAnswers(options.heldLimits);
   }
 
   state(): HomeLinkState {
@@ -558,9 +596,15 @@ export class HomeLink {
       const canKeepCopy = this.options.canKeepCopy ? await this.options.canKeepCopy() : undefined;
       if (this.stopped) return;
       this.reachedAt = this.grant.at;
-      const socket = await this.dial(this.grant, (at) => {
-        this.reachedAt = at;
-      });
+      this.dialing = new AbortController();
+      const socket = await this.dial(
+        this.grant,
+        (at) => {
+          this.reachedAt = at;
+        },
+        this.dialing.signal,
+      );
+      this.dialing = null;
       if (this.stopped) {
         // Closed while the dial was under way: nobody reads this socket. Its
         // handshake is not finished, so ending it raises an error event, and
@@ -576,6 +620,7 @@ export class HomeLink {
       // the home is out of reach from here.
     } finally {
       this.attempting = false;
+      this.dialing = null;
       this.socket = null;
       this.open = null;
     }
@@ -583,6 +628,13 @@ export class HomeLink {
       this.refuseAll();
       return;
     }
+    if (this.redial && !ending.welcomed) {
+      this.redial = false;
+      this.failures = 0;
+      void this.attempt();
+      return;
+    }
+    this.redial = false;
     this.settle(ending);
   }
 
@@ -726,6 +778,9 @@ export class HomeLink {
           }
         } else if (frame.t === "live" && ownChannel(frame.channel) === HOME_MOVED_LIVE) {
           if (this.moved(frame.payload)) socket.close(CONNECTION_CLOSE.closing);
+        } else if (frame.t === "live" && ownChannel(frame.channel) === OWN_ABILITIES_LIVE) {
+          const abilities = ownAbilitiesSchema.safeParse(frame.payload);
+          if (abilities.success && this.open === socket) this.update({ abilities: abilities.data });
         } else if (frame.t === "live" && ownChannel(frame.channel) === HOME_ROUTES_LIVE) {
           // Where the home's copies would answer, as its welcome would say now.
           const routes = homeRoutesSchema.safeParse(frame.payload);
@@ -742,16 +797,20 @@ export class HomeLink {
             (entry) => entry.sentOn === socket && entry.wireId === id,
           );
           if (asked) this.asked.delete(asked);
-          const pending = asked ?? this.pending.get(id);
+          const sent = this.pending.get(id);
+          const pending = asked ?? sent;
           if (!pending) return;
           this.pending.delete(id);
-          if (frame.ok) pending.resolve(frame.value);
+          if (frame.ok)
+            pending.resolve(!asked && sent?.read ? sent.read.answered(frame) : frame.value);
           else pending.reject(new HomeRefusalError(frame.error));
         } else if (frame.t === "invoke") {
           void this.answer(socket, { ...frame, channel: ownChannel(frame.channel) });
         } else if (frame.t === "unpaired") {
           this.toldUnpaired.add(socket);
           socket.close();
+        } else if (frame.t === "control-off") {
+          this.toldControlOff.add(socket);
         }
       });
       socket.once("close", (code: number) => {
@@ -767,8 +826,16 @@ export class HomeLink {
           ...(second ? { second } : {}),
           ...(refusedStatus === undefined ? {} : { refusedStatus }),
           ...(welcomed
-            ? { closeCode: this.toldUnpaired.has(socket) ? CONNECTION_CLOSE.unpaired : code }
-            : {}),
+            ? {
+                closeCode: this.toldUnpaired.has(socket)
+                  ? CONNECTION_CLOSE.unpaired
+                  : this.toldControlOff.has(socket)
+                    ? CONNECTION_CLOSE.controlOff
+                    : code,
+              }
+            : code === CONNECTION_CLOSE.controlOff
+              ? { closeCode: code }
+              : {}),
         });
       });
     });
@@ -814,6 +881,8 @@ export class HomeLink {
       name: frame.name ?? this.current.name,
       takesWork: frame.takesWork ?? null,
       onHomeMac: frame.onHomeMac ?? this.current.onHomeMac,
+      abilities: frame.abilities ?? null,
+      controlOff: false,
     });
     try {
       this.options.onCaughtUp?.(frame.catchUp);
@@ -969,6 +1038,35 @@ export class HomeLink {
   }
 
   /**
+   * The person gave another address where the home answered with its key
+   * (docs/view.md, "Out of reach: another address"): the grant dials there
+   * first, the addresses it kept after it, and dials there at once: a dial
+   * under way is cut short, and a wait to try again ends. Nothing changes
+   * for a grant that reaches its home through the home's SSH, or while a
+   * connection is open.
+   */
+  reachAt(at: string): void {
+    if (this.stopped || this.grant.via === "ssh" || this.open) return;
+    this.grant = { ...this.grant, ...keptRoutes(this.grant, at) };
+    this.reachedAt = at;
+    if (this.attempting) {
+      this.redial = true;
+      this.dialing?.abort();
+      return;
+    }
+    if (!this.retryTimer) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    this.failures = 0;
+    void this.attempt();
+  }
+
+  /** Where the open connection reached the home; null while none is open. */
+  reachedAddress(): string | null {
+    return this.open ? this.reachedAt : null;
+  }
+
+  /**
    * The home moved to another computer (`inf:home:moved`): its number and
    * addresses are kept, and true says to close and dial there. A frame that
    * names no higher number than this device heard changes nothing.
@@ -1072,6 +1170,19 @@ export class HomeLink {
       else this.removeDevice();
       return;
     }
+    if (closeCode === CONNECTION_CLOSE.controlOff) {
+      // Still on the list, with its key: it asks again only at the slowest
+      // wait, so a switch turned back on lets it in with no new link.
+      this.grace = false;
+      this.update({ contact: "lost", controlOff: true });
+      const slowest = this.retryMs[this.retryMs.length - 1] ?? 60_000;
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = undefined;
+        if (!this.stopped) void this.attempt();
+      }, slowest);
+      this.retryTimer.unref?.();
+      return;
+    }
     if (refusedStatus === 401) {
       this.refusals += 1;
       if (this.refusals >= REFUSALS_TO_REMOVED) {
@@ -1113,15 +1224,21 @@ export class HomeLink {
     const id = this.nextId++;
     const canStage =
       STAGED_CHANNELS.has(channel) && listsChange(this.current.homeChanges, PICTURE_SETS);
+    const read =
+      invokeContract[channel as CoreInvokeChannel]?.effect === "read" &&
+      listsChange(this.current.homeChanges, HELD_ANSWERS)
+        ? this.held.read(channel, invokeArgs(args))
+        : undefined;
     const packed = packInvokeFrames(
       id,
       channelIn(channel, this.spelling),
       invokeArgs(args),
       canStage,
+      read?.digest,
     );
     if (!packed) return Promise.reject(new Error(FRAME_REFUSAL));
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, { resolve, reject, ...(read ? { read } : {}) });
       try {
         for (const frame of packed.frames) socket.send(frame);
       } catch {
@@ -1175,6 +1292,8 @@ export class HomeLink {
       next.onHomeMac === this.current.onHomeMac &&
       next.heardAt === this.current.heardAt &&
       next.removed === this.current.removed &&
+      sameAbilities(next.abilities, this.current.abilities) &&
+      (next.controlOff ?? false) === (this.current.controlOff ?? false) &&
       next.twoHomes?.name === this.current.twoHomes?.name &&
       (next.twoHomes === undefined) === (this.current.twoHomes === undefined)
     )
@@ -1182,6 +1301,15 @@ export class HomeLink {
     this.current = next;
     this.options.onState?.(next);
   }
+}
+
+function sameAbilities(
+  a: OwnAbilities | null | undefined,
+  b: OwnAbilities | null | undefined,
+): boolean {
+  return (
+    (a ?? null) === (b ?? null) || (!!a && !!b && a.control === b.control && a.work === b.work)
+  );
 }
 
 /**

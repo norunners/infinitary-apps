@@ -4,6 +4,8 @@ import {
   RESOURCE_DEMAND_LEASE_MS,
   RESOURCE_REFRESH_MS,
 } from "@shared/resources";
+import { type StepRunner, unstepped } from "../freeze/passSteps";
+import { ownInterval, type Repeat } from "../restClock";
 import type { ComputerResources } from "./computerResources";
 import type { DiskComputerSample } from "./diskWarning";
 
@@ -17,7 +19,7 @@ const IDLE_DISK_INTERVAL_MS = 5_000;
  */
 export class ComputerResourceFeed {
   private demandedUntil = 0;
-  private idleTimer?: ReturnType<typeof setInterval>;
+  private stopIdle?: () => void;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly refreshing = new Map<string | null, Promise<void>>();
   private readonly started = new Map<string | null, number>();
@@ -35,6 +37,8 @@ export class ComputerResourceFeed {
       idleDisk?: {
         poll: ComputerResources["pollDisk"];
         observe: (reading: DiskComputerSample) => void;
+        /** The clock the idle reading repeats on: the rest clock in the app, its own interval unless told. */
+        repeat?: Repeat;
       };
       /** Home first, then paired work computers; never control-only devices. */
       computers: () => { computerId: string | null; label: string }[];
@@ -53,6 +57,8 @@ export class ComputerResourceFeed {
       load?: (computerId: string | null) => ComputerLoadReading | undefined;
       refreshLoad?: (computerId: string | null) => Promise<unknown>;
       now?: () => number;
+      /** Times its rounds and their pushes for the freeze recorder (`PassSteps.run`), tallied. */
+      step?: StepRunner;
     },
   ) {
     const changed = () => {
@@ -78,16 +84,15 @@ export class ComputerResourceFeed {
     ];
     if (options.working?.()) this.tick();
     if (options.idleDisk) {
-      const { poll, observe } = options.idleDisk;
-      this.idleTimer = setInterval(() => {
+      const { poll, observe, repeat = ownInterval } = options.idleDisk;
+      this.stopIdle = repeat(IDLE_DISK_INTERVAL_MS, () => {
         if (this.demanded()) return;
         for (const computer of options.computers()) {
           poll(computer.computerId, (sample) => {
             if (!this.stopped && !this.demanded()) observe({ ...computer, sample });
           });
         }
-      }, IDLE_DISK_INTERVAL_MS);
-      this.idleTimer.unref();
+      });
     }
   }
 
@@ -155,7 +160,7 @@ export class ComputerResourceFeed {
   dispose(): void {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
-    if (this.idleTimer) clearInterval(this.idleTimer);
+    this.stopIdle?.();
     this.timer = undefined;
     this.started.clear();
     this.sampling.clear();
@@ -169,8 +174,15 @@ export class ComputerResourceFeed {
     // Re-publish ages even when a silent peer's request is still held single-flight.
     this.publish();
     this.refresh();
-    this.timer = setTimeout(() => this.tick(), RESOURCE_REFRESH_MS);
+    this.timer = setTimeout(
+      () => this.step("resource-feed", () => this.tick(), { tally: true }),
+      RESOURCE_REFRESH_MS,
+    );
     this.timer.unref();
+  }
+
+  private step(name: string, run: () => void, options: { tally: true }): void {
+    (this.options.step ?? unstepped)(name, run, options);
   }
 
   private refresh(): void {
@@ -199,9 +211,15 @@ export class ComputerResourceFeed {
         this.options.resources.refresh(computerId),
         this.options.refreshLoad?.(computerId),
       ])
-        .then(() => {
-          if (this.demanded()) this.publish();
-        })
+        .then(() =>
+          this.step(
+            "resource-feed",
+            () => {
+              if (this.demanded()) this.publish();
+            },
+            { tally: true },
+          ),
+        )
         .finally(() => {
           this.refreshing.delete(computerId);
           for (const answer of waiting) answer();

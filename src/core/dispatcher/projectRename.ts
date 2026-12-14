@@ -12,6 +12,6 @@ export function renameProject(
   name: string,
 ): { id: string; name: string; was: string } {
   const renamed = services.repos.renameProject(projectId, name);
-  services.tasks.invalidatePresentation();
+  services.tasks.invalidatePresentation("projects");
   return renamed;
 }

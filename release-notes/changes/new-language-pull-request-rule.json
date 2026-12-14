@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "new-language-pull-request-rule",
+      "reason": "Changes only how this repository brings an outside pull request that adds a language up to date; nothing changes for people using the app."
+    }
+  ]
+}

@@ -411,6 +411,8 @@ enum CharacterPainter {
         /// The color theme it was resolved in, so a pick between two themes on one base resolves it again.
         let theme: PhoneDrawnTheme?
         let acc, dim, hot, bg: RGB
+        /// The quiet foreground the large fleet's star dust mixes toward, as the desktop's `--fg-3`.
+        let quiet: RGB
         let boost, haloBoost: Double
         /// The scene's selection outline and the open summary's corner brackets.
         let accent, muted: PenColor
@@ -419,6 +421,7 @@ enum CharacterPainter {
             theme = environment.shownColorTheme
             acc = RGB(PhoneTheme.wire, in: environment); dim = RGB(PhoneTheme.wireDim, in: environment)
             hot = RGB(PhoneTheme.wireHot, in: environment); bg = RGB(PhoneTheme.background, in: environment)
+            quiet = RGB(PhoneTheme.muted, in: environment)
             boost = PhoneTheme.wireBoost(scheme); haloBoost = PhoneTheme.haloBoost(scheme)
             accent = PenColor(PhoneTheme.accent, in: environment); muted = PenColor(PhoneTheme.muted, in: environment)
         }

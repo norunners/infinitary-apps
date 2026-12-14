@@ -28,11 +28,12 @@ import {
   startStubApi,
 } from "./helpers/anthropicDialect";
 import { claudeFlagship } from "./helpers/claudeFlagship";
+import { holdsQueued } from "./helpers/claudeQueue";
 import {
   answerTool,
   type ClaudeSeatBox,
   claudeSeatBox,
-  clientRecords,
+  clientTranscript,
   seatBoxesFlushed,
 } from "./helpers/claudeSeatHarness";
 import { freshDatabase } from "./helpers/database";
@@ -314,13 +315,8 @@ describe("a Claude-served Firstmate session, recorded and replayed (W1 S11)", ()
     await statusRequested;
     const session = app.session();
     if (!session) throw new Error("the agent never attached the Claude seat");
-    const queued = clientRecords(
-      b,
-      session.sessionId,
-      (entry) =>
-        entry.type === "queue-operation" &&
-        entry.operation === "enqueue" &&
-        String(entry.content).includes(CAPTAIN.steer),
+    const queued = clientTranscript(b, session.sessionId, (entries) =>
+      holdsQueued(entries, CAPTAIN.steer),
     );
     await app.agent.converse(CAPTAIN.steer);
     await queued;

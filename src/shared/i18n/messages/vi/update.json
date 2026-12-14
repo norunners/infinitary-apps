@@ -10,6 +10,7 @@
   "updateLetGoFeedUnnamed": "Infinitary chưa được cập nhật: công việc vẫn đang chạy sau {minutes} phút. Công việc của bạn vẫn tiếp tục, và nút Cập nhật ngay trong bảng cập nhật sẽ cập nhật mà không chờ.",
   "updateLetGoLimit": "Bản cập nhật đã được tạm gác: {tasks} vẫn đang chạy sau {minutes} phút, và công việc của bạn vẫn tiếp tục. Cập nhật ngay sẽ dừng công việc đó để cập nhật; công việc sẽ tiếp tục sau khi khởi động lại.",
   "updateLetGoLimitUnnamed": "Bản cập nhật đã được tạm gác: công việc vẫn đang chạy sau {minutes} phút và vẫn tiếp tục. Cập nhật ngay sẽ dừng công việc đó để cập nhật; công việc sẽ tiếp tục sau khi khởi động lại.",
+  "updateLinuxInstallerNeeds": "Trình cài đặt của hệ thống đã dừng nên không có gì thay đổi. Nó không cài được những gì phiên bản này cần: {needs}.",
   "updateNow": "Cập nhật ngay",
   "updateSavingUntil": "Nếu công việc vẫn đang chạy lúc {time}, bản cập nhật sẽ được tạm gác và chờ bạn.",
   "updateSourceAhead": "Bản sao này có các commit mà {branch} chưa có, nên không thể tiến lên.",

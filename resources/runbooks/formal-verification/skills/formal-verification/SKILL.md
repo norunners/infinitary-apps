@@ -76,8 +76,11 @@ Name the method by its label and say what it covered in the words that match it,
 - Proof (method proof): proved for every input, only for a complete machine-checked proof of the real code; a proof run with a bound is a bounded check.
 
 Never write proved, verified or guaranteed for a sampled, bounded or spec check, and give no score, share or confidence level.
-On a change's merge card, give the change story's section formal-verification each rule as its data: the method with its cases, seed and eachCase or its bound; breaks, each bug you added on purpose that made the check fail, as a short phrase; unknown, each point the check did not reach, one line each; and where they apply, conditions when the rule says all of several hold, fixed for each bug the check found in your change and you fixed, and test for the committed check's path.
-The runbook's own templates draw each rule as a row under the label Formal verification, led by its method's label and what it covered, and write the found and covered words from the method.
-A section saved in the earlier shape, with breakCheck and unchecked sentences, still draws; give the shape above.
+On a change's merge card, give the change story's section formal-verification each rule as its data: the method with its cases, seed and eachCase or its bound; breaks, each bug you added on purpose that made the check fail, as a short phrase; unknown, each point the check did not reach, one line each; and where they apply, conditions when the rule says all of several hold, fixed, alsoCovers, and test for the committed check's path.
+fixed lists only a bug the check's own run showed on the real code before anyone or anything else named it, which you then fixed.
+A bug that a review, another test, the brief or your own reading of the code named first, and that the check now covers, goes in alsoCovers, which the card draws as Now also covers, never as found.
+When you are unsure which came first, it goes in alsoCovers.
+The runbook's own templates draw each rule as a row under the label Formal verification, led by its method's label and what it covered, write the found and covered words from the method, and say found and fixed only for the fixed list.
+A section saved in an earlier shape, with breakCheck and unchecked sentences or without alsoCovers, still draws; give the shape above.
 A change with no rule gives the section formal-verification-none instead, its reason one line on why.
 In the report, open each line about it with "Formal verification:".

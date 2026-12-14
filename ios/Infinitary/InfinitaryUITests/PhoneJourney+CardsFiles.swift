@@ -198,18 +198,18 @@ extension PhoneJourney {
     }
 
     /// What opened files left in the simulator's own app folder (`card-file-copies`, scripts/test-phone.ts).
-    private func copies() async throws -> [String] {
+    func copies() async throws -> [String] {
         let said = try await home("card-file-copies")
         return try XCTUnwrap(said["copies"] as? [String])
     }
 
     /// Each file's sha256 in that folder, by the same `<folder>/<name>` path.
-    private func copyDigests() async throws -> [String: String] {
+    func copyDigests() async throws -> [String: String] {
         let said = try await home("card-file-copies")
         return try XCTUnwrap(said["sha256"] as? [String: String])
     }
 
-    private func noCopies(_ why: String) async throws {
+    func noCopies(_ why: String) async throws {
         let deadline = Date().addingTimeInterval(10)
         var left = try await copies()
         while !left.isEmpty, Date() < deadline {

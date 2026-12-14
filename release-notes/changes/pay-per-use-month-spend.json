@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "pay-per-use-month-spend",
+      "kind": "improvement",
+      "title": "See what each pay-per-use account spent this month",
+      "body": "In Intelligence, OpenRouter, Amazon Bedrock and every custom API without an allowance reader now show about how much they spent this calendar month, including work run on your other computers. Replies with no price or no token counts are counted, never treated as free. When a custom API's model has no price, the line names it, and Add prices opens that model's Name and price in Edit. The amounts are estimates from Infinitary's own records; your provider's bill is final.",
+      "area": "subscriptions",
+      "picture": {
+        "dark": "pay-per-use-month-spend-dark.webp",
+        "light": "pay-per-use-month-spend-light.webp",
+        "alt": "A custom API's block in Intelligence with the line No estimate this month, the replies that had no price, operator-model has no price, and Add prices"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

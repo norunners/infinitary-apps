@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "arm64-linux-devices",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Add and join ARM64 Linux computers by address or command",
+      "body": "Adding a Linux computer by its SSH address, running the join command there, and updating a joined Linux computer over SSH now work on ARM64 Linux computers beside x64 ones, selecting the package or AppImage for the computer's chip. First launch on ARM64 Linux now also leads with Set up from your first mate's computer.",
+      "picture": {
+        "dark": "arm64-linux-devices-dark.webp",
+        "light": "arm64-linux-devices-light.webp",
+        "alt": "First launch under Your first mate is on another computer showing Set up from your first mate's computer before Paste its link and Join by its address"
+      },
+      "docsSite": ["your-other-computers", "first-launch"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

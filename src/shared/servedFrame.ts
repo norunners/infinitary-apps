@@ -20,6 +20,9 @@
  *   \n\n
  *   U+2063 FIRSTMATE_OP: v1 user captain: [user]\n<the captain's words>
  *
+ * The captain's words sit between two words marks (`SERVED_WORDS_MARK`),
+ * which only cut the model's text blocks and are no part of the frame.
+ *
  * The bodies keep the labels the prompts already speak of (`[fm-op]`,
  * `[user]`, `[wake]`, `[context]`); the header is the boundary, the label is
  * only wording. Nothing classifies by a label: who a segment came from is
@@ -73,6 +76,74 @@ export function segmentKindOf(origin: ServedOrigin): "user" | "wake" {
 }
 
 export const SERVED_FRAME_JOIN = "\n\n";
+
+/**
+ * U+2064 INVISIBLE PLUS: the cut around a person's typed words in a served
+ * input. The host writes one on each side of the words it renders
+ * (`typedWords`), and each backend, as it builds the model's message, cuts
+ * the text into text blocks at every mark and drops the marks
+ * (`servedTextBlocks`), so the words reach the model as a text block of
+ * their own. Everything that keeps the input - the frame, the inbox row,
+ * the session record, a read's hash, an order to another computer - keeps
+ * the one marked string. A cut says nothing about who wrote a block: the
+ * frame's headers alone carry provenance, so a mark that came in quoted
+ * text costs only an extra cut.
+ */
+export const SERVED_WORDS_MARK = String.fromCharCode(0x2064);
+
+/** The words between their two marks, with any mark of their own removed. */
+export function typedWords(words: string): string {
+  return `${SERVED_WORDS_MARK}${words.split(SERVED_WORDS_MARK).join("")}${SERVED_WORDS_MARK}`;
+}
+
+/** The text with every words mark removed: what a model reads, joined into one string. */
+export function withoutWordsMarks(text: string): string {
+  return text.includes(SERVED_WORDS_MARK) ? text.split(SERVED_WORDS_MARK).join("") : text;
+}
+
+/**
+ * A saved user entry's content as the text the host served, whichever backend kept it: Pi and
+ * Antigravity keep the one served string with its words marks, the Claude client the text blocks
+ * the marks cut it into (`servedTextBlocks`), so its text parts join with nothing between them and
+ * the marks drop. Every part that is not text, such as a picture, reads as nothing.
+ */
+export function userTextOf(content: unknown): string {
+  const parts = Array.isArray(content) ? content : [content];
+  return withoutWordsMarks(
+    parts
+      .map((part) => {
+        if (typeof part === "string") return part;
+        const typed = part as { type?: unknown; text?: unknown } | null;
+        return typed && typed.type === "text" && typeof typed.text === "string" ? typed.text : "";
+      })
+      .join(""),
+  );
+}
+
+/**
+ * A served text as the model's text blocks, cut at every words mark with
+ * the marks dropped: the blocks joined are `withoutWordsMarks(text)`. A
+ * piece holding only white space joins the block before it (the one after,
+ * when it leads), since a model's API refuses an empty text block; text
+ * with no mark is one block.
+ */
+export function servedTextBlocks(text: string): string[] {
+  if (!text.includes(SERVED_WORDS_MARK)) return [text];
+  const blocks: string[] = [];
+  let lead = "";
+  for (const piece of text.split(SERVED_WORDS_MARK)) {
+    if (piece.trim()) {
+      blocks.push(lead + piece);
+      lead = "";
+    } else if (blocks.length > 0) {
+      blocks[blocks.length - 1] += piece;
+    } else {
+      lead += piece;
+    }
+  }
+  if (blocks.length === 0) return [lead];
+  return blocks;
+}
 
 export type ServedSegmentInput =
   | { kind: "context"; body: string; origin?: never }

@@ -4,8 +4,10 @@ source:
     "9d7e569be61670c2"
   "#the-stack":
     "708592d99e378612"
+  "#which-project-a-card-is-about":
+    "18593b55bd1241fb"
   "#the-list":
-    "849a894a786ac0a8"
+    "0e3838dbc6218dd8"
   "#notes-and-decisions":
     "bf6b3aee1900440d"
   "#answering-a-decision":
@@ -25,11 +27,11 @@ source:
   "#links-in-a-card":
     "258c94a7e72b5fe8"
   "#merge-cards":
-    "a40769bf23778a27"
+    "2d88f0eeb6edcf79"
   "#things-only-you-can-do":
     "57e2669030332ef6"
   "#past-cards":
-    "74377ec88be08c7d"
+    "db44c21a731ab8a2"
 title: Thẻ và quyết định
 description: Cách thuyền phó và thủy thủ đoàn của bạn mang đến cho bạn câu trả lời và quyết định dưới dạng thẻ, và cách trả lời chúng.
 ---
@@ -53,12 +55,24 @@ Chọn **Đi tới một thẻ** trong tìm kiếm lệnh để liệt kê mọi
 Tác vụ có thẻ đang chờ bạn được liệt kê dưới Đang chờ bạn trong Tác vụ.
 Các phím trên trang này là phím tiêu chuẩn; [Bàn phím](/vi/keyboard/) liệt kê mọi phím, cho từng bộ phím bạn có thể chọn.
 
+## Thẻ thuộc về dự án nào {#which-project-a-card-is-about}
+
+Một thẻ về một tác vụ mở đầu dòng trên cùng bằng mã tác vụ, chẳng hạn `WEB-12`.
+Phần dự án của mã, `WEB`, sáng hơn phần số, nên bạn nhận ra ngay dự án nào đã gửi thẻ.
+Chỉ vào phần dự án, hoặc chuyển tới nó bằng Tab, để xem tên dự án, số tác vụ của dự án đang chờ bạn, đang làm hoặc đang nghỉ, và các kho lưu trữ của dự án khi nó có nhiều hơn một kho.
+Chỉ vào phần số để xem tóm tắt của tác vụ.
+Nhấp vào một trong hai phần, hoặc nhấn Enter trên phần đó, sẽ mở tác vụ.
+Mã tác vụ trong nội dung thẻ, trong chuỗi trao đổi của thẻ hoặc trong bảng Hoạt động cũng được chia như vậy, và các phần của nó hoạt động giống hệt.
+Thẻ do thuyền phó của bạn viết không ghi tác vụ nào ở dòng trên cùng. Thay vào đó, thẻ ghi các dự án của những tác vụ mà nó tác động hoặc nhắc đến, chẳng hạn `APP · WEB · first mate`, và một con số như `+1` cho các dự án sau hai dự án đầu.
+Chỉ vào một dự án, hoặc chuyển tới nó bằng Tab, để xem tóm tắt của dự án; nhấp vào nó sẽ mở tác vụ thuộc dự án đó.
+
 ## Danh sách {#the-list}
 
-Để xem mọi thẻ đang chờ cùng lúc, hãy nhấn **Danh sách** ở bên trái các số thứ tự thẻ, hoặc ⇧⌘U (Ctrl+Shift+U trên Linux và Windows).
+Để xem mọi thẻ đang chờ cùng lúc, hãy nhấn **Danh sách** trong bộ chuyển chế độ xem ở bên trái các số thứ tự thẻ, hoặc ⇧⌘U (Ctrl+Shift+U trên Linux và Windows).
+Bộ chuyển có ba phần, **Danh sách**, **Xếp chồng** và **Cuộc trò chuyện**, và làm sáng chế độ xem bạn đang thấy; ⌥⌘← và ⌥⌘→ hiện chế độ xem ở bên trái hoặc bên phải của nó.
 Mỗi thẻ trở thành một hàng, theo cùng thứ tự với chồng thẻ, với loại thẻ, mã tác vụ, tiêu đề và thời điểm thẻ đến; một chấm xanh lam đánh dấu thẻ bạn chưa đọc, và một chấm cam đánh dấu thẻ có thủy thủ đang làm việc lúc này (thay cho chấm xanh lam trong khi tiêu đề vẫn sáng và in đậm).
 Nhấn vào một hàng, hoặc di chuyển tới nó bằng ↑ và ↓ rồi nhấn Enter, để mở thẻ của hàng đó.
-Khi bạn trả lời hoặc đặt thẻ sang một bên, danh sách trở lại với thẻ tiếp theo được chọn; Esc hoặc **Quay lại danh sách** quay về mà không trả lời.
+Khi bạn trả lời hoặc đặt thẻ sang một bên, danh sách trở lại với thẻ tiếp theo được chọn; Esc hoặc **Danh sách** trong bộ chuyển quay về mà không trả lời.
 Khi con trỏ chuột nằm trên một hàng, hàng đó có **Đặt sang một bên**, và một ghi chú còn có dấu kiểm riêng của nó, để bạn xử lý mà không cần mở ra.
 Dấu trừ ở góc trên bên phải thanh tiêu đề của danh sách đặt mọi thẻ sang một bên cùng lúc, như ⌥⇧⌘M (Ctrl+Alt+Shift+M trên Linux và Windows), để dọn trống phần giữa cửa sổ.
 Các thẻ bạn đã đặt sang một bên được gấp lại ở cuối danh sách.
@@ -224,6 +238,7 @@ Không có điểm tổng.
 Một thay đổi có thể mang theo tệp để bạn giữ, chẳng hạn một tài liệu mà nó sửa hoặc một bức ảnh được tạo từ nó.
 Mỗi tệp có một hàng với **Lưu**, và không gì đến được máy tính của bạn cho đến khi bạn nhấn nút đó.
 Khi lời của thẻ cần thêm chỗ, từ hai tệp trở lên được gấp lại thành một hàng nêu tên chúng, với **Hiện tất cả** và **Lưu tất cả**.
+Một tệp PDF, bản ghi, ảnh hoặc âm thanh còn có **Xem**, mở tệp trong trình xem riêng của ứng dụng phủ lên cửa sổ: lật trang hoặc phóng to PDF bằng các phím mũi tên và + hoặc -, phát bản ghi bằng phím Space, lưu từ đó, và nhấn Esc để đóng.
 Một tệp trong thay đổi lấy từ phiên bản đang được đề xuất, và hàng của nó cho biết khi tệp được tạo từ một phiên bản trước đó.
 
 **Các nút.**
@@ -257,4 +272,5 @@ Nếu không được, hãy dán những gì bạn thấy vào ô của thẻ v�
 Một thẻ bạn đã trả lời được giữ lại.
 Mở tác vụ của nó và chọn thẻ mục **Thẻ** để đọc lại, kèm lựa chọn của bạn.
 Nếu thẻ mang theo tệp, chúng lại xuất hiện bên dưới với **Lưu** (hoặc **Mở** khi đã lưu) và **Lưu tất cả** khi chúng được gấp lại, lấy từ phiên bản mới nhất của thẻ; không gì được sao chép cho đến khi bạn nhấn chúng.
+Một tệp PDF, bản ghi, ảnh hoặc âm thanh ở đó cũng có **Xem**.
 [Toàn bộ cuộc trò chuyện](/vi/the-first-mate/#the-whole-conversation) cũng liệt kê các thẻ bạn đã trả lời, trong chế độ xem **Thẻ** của nó.

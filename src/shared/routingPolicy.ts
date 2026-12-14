@@ -354,6 +354,15 @@ export const workShapeSchema = z.object({
    */
   branch: z.string().optional(),
   /**
+   * The branch this task starts from and its change goes into, written by
+   * the first mate from the captain's words for this one piece of work
+   * (docs/forge.md, "A task's own branch"). It wins over the project's
+   * working branch and the host's default branch (`branchWorkGoesInto`),
+   * and a change going into a branch other than the project's working
+   * branch opens its own pull request and merges alone.
+   */
+  into: z.string().optional(),
+  /**
    * The program this task runs (INF-799 piece 2, docs/programs.md): a plain
    * JavaScript script the first mate declared, the args it reads, and the
    * upper bound it proposed on the script's task() calls. A task with a
@@ -537,6 +546,7 @@ export const CAPTAIN_OWNED_SHAPE_FIELDS = [
   "side_effect_moment",
   "side_effect_tag",
   "branch",
+  "into",
   "program",
 ] as const satisfies readonly (keyof WorkShape)[];
 
@@ -628,6 +638,7 @@ export const workShapeAskSchema = workShapeSchema
     side_effect_moment: true,
     side_effect_tag: true,
     branch: true,
+    into: true,
     program: true,
   })
   .extend({

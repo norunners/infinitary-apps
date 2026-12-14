@@ -482,18 +482,18 @@ export interface Forge {
   /** Read the pushed branch before opening a story-bound change. */
   branchHead?(branch: string): Promise<string>;
   /**
-   * The page that shows what the pushed branch adds to the default branch,
-   * for a change with no pull request of its own (INF-4196); absent where
-   * the host has no such page.
+   * The page that shows what the pushed branch adds to the branch work goes
+   * into, for a change with no pull request of its own (INF-4196); absent
+   * where the host has no such page.
    */
-  branchPage?(branch: string): Promise<string | null>;
+  branchPage?(branch: string, into?: string): Promise<string | null>;
   /**
-   * The default branch's own checks, and the commit they were read on
+   * Checks on the branch work goes into, and the commit they were read on
    * (INF-833 Fix 4). Absent where the host cannot read a branch's checks
    * apart from a proposed change; the close of the named task remains the
    * resume there.
    */
-  branchChecks?(): Promise<{ sha: string; checks: ForgeChecks }>;
+  branchChecks?(into?: string): Promise<{ sha: string; checks: ForgeChecks }>;
   /** The open proposed change for a branch, or null when there is none. */
   changeFor(branch: string): Promise<ForgeChange | null>;
   /** Host-owned readiness transition for this version, never the public write gateway. */

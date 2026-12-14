@@ -12,6 +12,8 @@ import {
   startAuthorization,
 } from "@modelcontextprotocol/client";
 import type { CustomNetworkMode } from "@shared/customApi";
+import * as m from "@shared/i18n/messages.generated";
+import { mcpOwnAppReturn } from "@shared/integrations";
 import type { SignInReturnTo } from "../../../signInReturns";
 import { LoopbackError, listenOnLoopback } from "../../loopback";
 import {
@@ -20,6 +22,7 @@ import {
   McpAddressError,
   type McpResolver,
 } from "./guardedFetch";
+import { oneHost } from "./ownApp";
 import type { McpSavedSignIn } from "./store";
 
 /**
@@ -36,8 +39,10 @@ import type { McpSavedSignIn } from "./store";
  * Every request goes through the sign-in fetch (`guardedSignInFetch`), and
  * each address a document names is checked before the browser opens, so a
  * document cannot point the sign-in into a private network or over plain
- * http. A sign-in that does not let Infinitary register itself needs an app
- * of the person's own, which this does not offer.
+ * http. A sign-in that does not let Infinitary register itself signs in with
+ * an app the person registered there (`McpOwnApp`), which returns to one
+ * fixed address on this computer, since such a sign-in names the addresses
+ * it returns to in advance.
  */
 
 /** What the server's 401 said: where its documents are, and what it asks for. */
@@ -52,6 +57,20 @@ export type McpIssued = {
   /** When the access key runs out, on the app's clock, when the sign-in said. */
   expiresAt?: number;
   refreshToken?: string;
+};
+
+/**
+ * An app the person registered at a sign-in that registers none itself:
+ * its id, and its secret, as typed for a first sign-in, or kept in Secrets
+ * for a sign-in again, when the token request goes through Secrets (`send`).
+ */
+export type McpOwnApp = {
+  clientId: string;
+  clientSecret?: string;
+  kept?: {
+    clientAuth: Exclude<McpSavedSignIn["clientAuth"], "none">;
+    send: (url: string, form: URLSearchParams) => Promise<Response>;
+  };
 };
 
 /** A server's sign-in could not run; the message says why in the person's words. */
@@ -82,8 +101,12 @@ export async function signInToServer(options: {
   signal: AbortSignal;
   now: () => number;
   resolve?: McpResolver;
+  /** The person's own app, which signs in where the sign-in registers none. */
+  app?: McpOwnApp;
+  /** The fixed port the person's own app returns to (`MCP_OWN_APP_PORT`). */
+  appPort: number;
 }): Promise<McpIssued> {
-  const { name, server, network, signal } = options;
+  const { name, server, network, signal, app } = options;
   const guarded = guardedSignInFetch(network, options.resolve);
   // Each request ends at Cancel or when the sign-in stops answering, so a
   // silent address never holds Connect.
@@ -113,12 +136,21 @@ export async function signInToServer(options: {
     throw new McpSignInError(
       `${name} asks for a sign-in, but its documents do not say where to sign in.`,
     );
-  if (!metadata.registration_endpoint)
-    throw new McpSignInError(
-      `${name} does not let Infinitary register itself to sign in. It needs an app of your own, which Infinitary does not offer yet.`,
-    );
+  if (!app && !metadata.registration_endpoint)
+    throw new McpSignInError(m.integrationsMcpNoRegistration({ name }));
   const resource = resourceOf(server, info.resourceMetadata?.resource, name);
   await checkEndpoints(metadata, network, options.resolve);
+  // The person approves their own app on the sign-in page's site, so its
+  // code and secret go to no other: a server could otherwise have a real
+  // service's app approved there while the trade for keys reaches its own.
+  if (app && !oneHost(metadata.authorization_endpoint, metadata.token_endpoint))
+    throw new McpSignInError(
+      m.integrationsMcpOwnAppOtherSite({
+        name,
+        page: new URL(metadata.authorization_endpoint).host,
+        token: new URL(metadata.token_endpoint).host,
+      }),
+    );
   const scope =
     options.challenge.scope ?? info.resourceMetadata?.scopes_supported?.join(" ") ?? undefined;
 
@@ -129,31 +161,38 @@ export async function signInToServer(options: {
     path: CALLBACK_PATH,
     signal,
     name,
+    ...(app ? { port: options.appPort } : {}),
   });
   try {
-    const redirectUri = `http://127.0.0.1:${loopback.port}${CALLBACK_PATH}`;
+    const redirectUri = app
+      ? mcpOwnAppReturn(options.appPort)
+      : `http://127.0.0.1:${loopback.port}${CALLBACK_PATH}`;
     let client: OAuthClientInformationFull;
-    try {
-      client = await registerClient(info.authorizationServerUrl, {
-        metadata,
-        clientMetadata: {
-          client_name: "Infinitary",
-          redirect_uris: [redirectUri],
-          grant_types: ["authorization_code", "refresh_token"],
-          response_types: ["code"],
-          token_endpoint_auth_method: "none",
-        },
-        ...(scope ? { scope } : {}),
-        fetchFn,
-      });
-    } catch (error) {
-      if (error instanceof RegistrationRejectedError)
-        throw new McpSignInError(
-          `${name} did not let Infinitary register itself to sign in (status ${error.status}). It may need an app of your own, which Infinitary does not offer yet.`,
-        );
-      throw error;
-    }
-    const clientAuth = clientAuthOf(client, metadata);
+    if (app) client = ownClient(app, redirectUri, metadata);
+    else
+      try {
+        client = await registerClient(info.authorizationServerUrl, {
+          metadata,
+          clientMetadata: {
+            client_name: "Infinitary",
+            redirect_uris: [redirectUri],
+            grant_types: ["authorization_code", "refresh_token"],
+            response_types: ["code"],
+            token_endpoint_auth_method: "none",
+          },
+          ...(scope ? { scope } : {}),
+          fetchFn,
+        });
+      } catch (error) {
+        if (error instanceof RegistrationRejectedError)
+          throw new McpSignInError(
+            m.integrationsMcpRegistrationRejected({ name, status: String(error.status) }),
+          );
+        throw error;
+      }
+    const clientAuth = app
+      ? (client.token_endpoint_auth_method as McpSavedSignIn["clientAuth"])
+      : clientAuthOf(client, metadata);
     const { authorizationUrl, codeVerifier } = await startAuthorization(
       info.authorizationServerUrl,
       {
@@ -167,6 +206,7 @@ export async function signInToServer(options: {
     );
     await options.open(authorizationUrl.href, { port: loopback.port, ended: ended.signal });
     const answer = await loopback.answered;
+    const kept = app?.kept;
     const tokens = await exchangeAuthorization(info.authorizationServerUrl, {
       metadata,
       clientInformation: client,
@@ -175,7 +215,22 @@ export async function signInToServer(options: {
       codeVerifier,
       redirectUri,
       ...(resource ? { resource } : {}),
-      fetchFn,
+      // A secret Secrets keeps never reaches this code: the token request
+      // goes through Secrets, which adds it the way the app shows itself.
+      ...(kept
+        ? {
+            addClientAuthentication: (_headers: Headers, params: URLSearchParams) => {
+              if (kept.clientAuth === "client_secret_post")
+                params.set("client_id", client.client_id);
+            },
+          }
+        : {}),
+      fetchFn: kept
+        ? (url, init) =>
+            init?.body instanceof URLSearchParams
+              ? kept.send(String(url), init.body)
+              : fetchFn(url, init)
+        : fetchFn,
     });
     return {
       facts: {
@@ -250,6 +305,25 @@ function revocationOf(metadata: AuthorizationServerMetadata): string | undefined
   return typeof named === "string" && named ? named : undefined;
 }
 
+/**
+ * The person's own app as a client: shown by its id alone without a secret,
+ * otherwise the way it showed itself before, or the way the sign-in offers.
+ */
+function ownClient(
+  app: McpOwnApp,
+  redirectUri: string,
+  metadata: AuthorizationServerMetadata,
+): OAuthClientInformationFull {
+  const secret = app.kept !== undefined || app.clientSecret !== undefined;
+  const method = app.kept?.clientAuth ?? (secret ? offeredAuth(metadata) : "none");
+  return {
+    client_id: app.clientId,
+    ...(app.clientSecret !== undefined ? { client_secret: app.clientSecret } : {}),
+    redirect_uris: [redirectUri],
+    token_endpoint_auth_method: method,
+  };
+}
+
 /** How the registered client renews: the way the sign-in agreed to, by its id alone where it gave no key. */
 function clientAuthOf(
   client: OAuthClientInformationFull,
@@ -258,6 +332,13 @@ function clientAuthOf(
   if (!client.client_secret) return "none";
   const agreed = client.token_endpoint_auth_method;
   if (agreed === "client_secret_post" || agreed === "client_secret_basic") return agreed;
+  return offeredAuth(metadata);
+}
+
+/** How a client with a secret shows itself where it did not agree on a way: the one the sign-in offers. */
+function offeredAuth(
+  metadata: AuthorizationServerMetadata,
+): Exclude<McpSavedSignIn["clientAuth"], "none"> {
   const offered = metadata.token_endpoint_auth_methods_supported ?? [];
   return offered.includes("client_secret_post") && !offered.includes("client_secret_basic")
     ? "client_secret_post"

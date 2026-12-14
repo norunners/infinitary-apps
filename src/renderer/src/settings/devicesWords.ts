@@ -12,6 +12,7 @@ import {
   deviceConnecting,
   deviceLabel,
   deviceRunsWork,
+  isPhoneSystem,
   LINK_SAY,
   namesInWords,
   reachFrom,
@@ -274,7 +275,7 @@ function seenWords(device: DeviceView, now: number): string {
  * project held to this computer's chip.
  */
 function whatDevice(device: DeviceView): string {
-  return device.chip && device.system !== "ios"
+  return device.chip && !isPhoneSystem(device.system)
     ? `${aDevice(device)} · ${chipWords(device.chip, device.system)}`
     : aDevice(device);
 }
@@ -304,8 +305,9 @@ export function deviceIdentity(device: DeviceView, now: number): string {
   }
   // A Mac added by its address is named by it (components/devices/DevicesTab).
   if (device.remoteLogin) return `${whatDevice(device)} · ${device.remoteLogin}${tail}`;
-  const reached =
-    device.reachedOn === "local"
+  const reached = device.tailscaleCaller
+    ? m.settingsDevicesReachedTailscaleAs({ name: device.tailscaleCaller })
+    : device.reachedOn === "local"
       ? WAYS_WORDS.reachedLocal
       : device.reachedOn === "private"
         ? WAYS_WORDS.reachedPrivate

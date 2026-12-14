@@ -17,7 +17,7 @@ import {
 import type { IntegrationsView } from "@shared/integrations";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import type { KeymapSnapshot } from "@shared/keymap";
-import type { KnowledgeDirectionHeard } from "@shared/knowledge";
+import type { KnowledgeDirectionChanged, KnowledgeDirectionHeard } from "@shared/knowledge";
 import { knownPanels } from "@shared/panelArrangement";
 import type { Layout } from "@shared/preferences";
 import { runbookGatesOf } from "@shared/surfaces";
@@ -51,6 +51,14 @@ export type AppToolsDelegate = {
   heard?: (
     change: DirectionCitation & { op: string; id?: string; text?: string; scope?: string },
   ) => { ok: true; heard?: KnowledgeDirectionHeard } | { ok: false; text: string };
+  /**
+   * For a direction change that cites no words of the captain's, read before
+   * it saves: the words its answer opens with once saved, when the turn
+   * carries words or a click it could have cited (`unheardDirectionNotice`).
+   */
+  unheard?: (
+    change: DirectionCitation & { op: string; id?: string; text?: string; scope?: string },
+  ) => ((saved: KnowledgeDirectionChanged) => string) | undefined;
   /** The home's system, for an offer whose words name its settings; a Mac's unless named. */
   platform?: string;
   /** The window's installed keys, which `keyboard.keys` reads; null or absent with no window open, which reads the saved keys. */
@@ -59,17 +67,24 @@ export type AppToolsDelegate = {
   runbooks?: ReadHost["runbooks"];
 };
 
-/** Where the captain's words a direction change cites were heard, as the delegate checks them. */
-function heardOf(
-  delegate: AppToolsDelegate,
+/** A direction change's value, as the delegate's checks read it. */
+function heardChange(
   value: unknown,
-): { ok: true; heard?: KnowledgeDirectionHeard } | { ok: false; text: string } {
-  const change = (value ?? {}) as DirectionCitation & {
+): DirectionCitation & { op: string; id?: string; text?: string; scope?: string } {
+  return (value ?? {}) as DirectionCitation & {
     op: string;
     id?: string;
     text?: string;
     scope?: string;
   };
+}
+
+/** Where the captain's words a direction change cites were heard, as the delegate checks them. */
+function heardOf(
+  delegate: AppToolsDelegate,
+  value: unknown,
+): { ok: true; heard?: KnowledgeDirectionHeard } | { ok: false; text: string } {
+  const change = heardChange(value);
   if (typeof change === "object" && change !== null && Object.hasOwn(change, "heard"))
     return { ok: false, text: DIRECTION_HEARD_FIELD_REFUSAL };
   if (change.from === undefined && change.task === undefined) return { ok: true };
@@ -348,6 +363,10 @@ export function createAppTools(delegate: AppToolsDelegate) {
           const cited =
             action === "direction" ? heardOf(delegate, params.value) : { ok: true as const };
           if (!cited.ok) return { text: cited.text };
+          const unheard =
+            action === "direction" && !cited.heard
+              ? delegate.unheard?.(heardChange(params.value))
+              : undefined;
           const actor = {
             ...delegate.actor(),
             action,
@@ -423,8 +442,12 @@ export function createAppTools(delegate: AppToolsDelegate) {
             window || action === "integration-settings"
               ? answer
               : await asked(line.current as CoreInvokeChannel, []);
+          // The notice is the answer's first field, before the long list of
+          // every direction, so it is read first and the answer stays JSON.
+          const notice = unheard?.(answer as KnowledgeDirectionChanged);
           return {
             text: JSON.stringify({
+              ...(notice ? { notice } : {}),
               action,
               ...(line.answers ? { answer: line.answers(answer) } : {}),
               ...(action === "integration-settings" && (result as IntegrationsView).refreshPending

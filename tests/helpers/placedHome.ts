@@ -77,7 +77,7 @@ import {
   PROTOCOL_VERSION,
   parseInvokeRequest,
 } from "../../src/shared/ipc";
-import { type CatalogModelView, servedProviderOf } from "../../src/shared/quota";
+import type { CatalogModelView } from "../../src/shared/quota";
 import { computerSelectors } from "./accountSelectors";
 import { STAND_IN_CLIENT_ID, STAND_IN_CLIENT_SECRET } from "./googleStandIn";
 import { integrationKeys } from "./integrationKeys";
@@ -294,17 +294,14 @@ export function startPlacedHome(options: {
   const latestModels = () =>
     routing && { generatedAt: new Date(now()).toISOString(), models: routing.catalog };
   // The slot record over this Mac's own models and each computer's models
-  // this Mac's catalog does not list, as `createServices` keeps it.
+  // no account on this Mac offers, as `createServices` keeps it.
   const slots = routing
     ? new ModelSlots({
         settings,
-        accounts: () => [
-          ...homeAccounts(routing.available),
-          ...computerBoardModels(
-            signIns.view(),
-            new Set(routing.catalog.map((model) => servedProviderOf(model.provider))),
-          ),
-        ],
+        accounts: () => {
+          const here = homeAccounts(routing.available);
+          return [...here, ...computerBoardModels(signIns.view(), here)];
+        },
         quotaModels: latestModels,
       })
     : undefined;
@@ -375,7 +372,7 @@ export function startPlacedHome(options: {
     log: options.log ?? (() => {}),
   });
   const backend = options.binding.backend;
-  const profile = options.profiles[backend];
+  const profile = options.profiles[backend as keyof typeof options.profiles];
   if (!profile) throw new Error(`No ${backend} control plane was named.`);
   const nothingHere = {
     backend,
@@ -666,6 +663,7 @@ export function startPlacedHome(options: {
   placed.serve({
     adopt: (taskId) => supervisor.adoptPlaced(taskId),
     caughtUp: (taskIds) => supervisor.placedCaughtUp(taskIds),
+    settled: (taskId) => supervisor.placedSettled(taskId),
     jobExit: (taskId, exit) =>
       supervisor.watch.deliverJobResult(taskId, jobExitWake(exit, "crewmate")),
     reopened: (taskId) => supervisor.placedReopened(taskId),
@@ -675,6 +673,7 @@ export function startPlacedHome(options: {
     letGo: (taskId, now) =>
       now ? supervisor.placedLetGo(taskId, undefined, now) : supervisor.placedLetGo(taskId),
     awayCopyKept: (taskId) => supervisor.moves.tellAwayCopies(taskId),
+    workHome: () => supervisor.placedWorkHome(),
     letGoUpdate: (deviceId) =>
       supervisor.updates.letGoReturned(deviceId, saveThereFor(devices, deviceId)),
   });

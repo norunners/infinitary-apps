@@ -116,6 +116,7 @@
   "nowPanelBoardTileActions": "{key} 동작",
   "nowPanelBoardTileFoundOn": "{key}에서 발견",
   "nowPanelBoardTilePartOf": "{key}의 부분",
+  "nowPanelBoardTileVerdict": "일등항해사: {verdict}",
   "nowPanelBoardUnpinDetail": "작업에서 다시 상태별로 표시 · 바로",
   "nowPanelBoardUnqueueLabel": "백로그로 되돌리기",
   "nowPanelBoardViewBacklog": "백로그",

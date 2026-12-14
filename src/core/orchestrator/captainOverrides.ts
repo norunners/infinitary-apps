@@ -679,6 +679,9 @@ export class CaptainOverrides {
         return directionRefused(DIRECTION_WHY.standingDirection(handle, standing.direction.id));
       return { ok: true, heard: { from: "standing", task: handle } };
     }
+    // A start of a direction's id names it as the change itself will (`StandingDirections.resolveId`).
+    const resolved = id ? this.options.knowledge?.directions.resolveId(id) : undefined;
+    const whole = resolved?.ok ? resolved.id : id;
     const card = this.host.cards.get(cited) ?? this.host.cards.stored(cited);
     if (!card) return directionRefused(DIRECTION_WHY.noCard(cited));
     const words = this.captainWordsOnCard(card);
@@ -700,10 +703,10 @@ export class CaptainOverrides {
       // A revision names no scope: it keeps the one of the direction it revises.
       const savedScope =
         saved.scope ??
-        (id && scope && card.taskId
+        (whole && scope && card.taskId
           ? this.options.knowledge?.directions
               .standing({ kind: "crewmate", taskId: card.taskId, repoId: scope })
-              .find((row) => row.id === id.replace(/^d:/, ""))?.scope
+              .find((row) => row.id === whole.replace(/^d:/, ""))?.scope
           : undefined);
       if (saved.text?.trim() !== covers || !scope || savedScope !== scope)
         return directionRefused(DIRECTION_WHY.standingWords(card.title, covers, scope));
@@ -712,7 +715,7 @@ export class CaptainOverrides {
         .filter((answer) => !answer.skipped)
         .flatMap((answer) => answer.values)
         .filter((value) => value.startsWith("d:"));
-      const bare = id?.replace(/^d:/, "");
+      const bare = whole?.replace(/^d:/, "");
       const asked = named.length > 0 || OFFERED_DIRECTION.test(card.body ?? "");
       if (asked && !(bare && named.includes(`d:${bare}`)))
         return directionRefused(DIRECTION_WHY.unticked(card.title, named, bare));

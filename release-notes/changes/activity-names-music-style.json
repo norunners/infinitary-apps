@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "activity-names-music-style",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Activity names the music style as Settings does",
+      "body": "When you or your first mate play, stop or change the ambient music, its line in Activity now names the style the way Settings and the sound button do: the default style reads Infinitary instead of cold-sleep, each other style by its name, and your own styles by the names you saved them under. The line also follows the app's language.",
+      "picture": {
+        "dark": "activity-names-music-style-dark.webp",
+        "light": "activity-names-music-style-light.webp",
+        "alt": "Activity's newest line reads First mate, ambient music on, volume 40%, style Infinitary"
+      },
+      "noDocsSite": "The docs site's ambient music page already names the default style Infinitary; only the Activity line's wording changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

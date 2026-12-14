@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "model-refusal-stops-retry",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A model your plan does not include no longer retries forever",
+      "body": "When a provider answers that a task's model is not available to your account, such as a model your ChatGPT plan does not include, the app now stops after the same answer three times, marks the task Stuck at its provider and lets your first mate move it to another model. Before, the app read that answer as an outage and asked again every 15 minutes for hours. A request too big for the provider's connection now starts the crewmate in a fresh conversation instead of being sent again.",
+      "noPicture": "No view changes: the task's existing Stuck at its provider status and feed line now appear for this answer too.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

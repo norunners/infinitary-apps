@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { HERE } from "@shared/deviceNames";
 import { cutText } from "@shared/textCut";
+import { appTool } from "../axi/appToolWords";
 import {
   type DownloadArtifactInput,
   type Forge,
@@ -132,7 +133,7 @@ export class WorkflowEvidenceService {
     const watches = task.delivery?.runWatches ?? [];
     const existing = watches.find((w) => w.runId === runId);
     if (!existing && watches.length >= RUN_WATCH_LIMIT)
-      return "The task already watches 5 runs; this run is not watched. No wake will come for it. Read it with read_workflow once a slot is free.";
+      return `The task already watches 5 runs; this run is not watched. No wake will come for it. Read it with ${appTool("read_workflow")} once a slot is free.`;
     const now = (this.options.now ?? Date.now)();
     const watch = existing ?? {
       runId,

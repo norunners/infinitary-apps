@@ -327,8 +327,8 @@ extension PhoneJourney {
     }
 
     /// INF-64 piece 5: native input and controls reach the real Mac as captain actions.
-    /// Data: a project-owned photo, a typed harbour ask, and an on-request task with a held mock-provider turn.
-    /// Completion: the Mac keeps the ask/photo, runs that task, records interruption/continuation and hears the steer.
+    /// Data: a project-owned photo, a pasted screenshot, a typed harbour ask, and an on-request task with a held mock-provider turn.
+    /// Completion: the Mac keeps the ask/photos, runs that task, records interruption/continuation and hears the steer.
     /// Resources: each talk test's own fresh simulator/home only; no phone signing, microphone or real account.
     /// INF-2125 direction C splits it in three: composeAndSend, tasksAndSteer and draftsAcrossHomes.
     private func composeAndSend() async throws {
@@ -343,6 +343,7 @@ extension PhoneJourney {
         let afterDraft = try await home("talk-state", method: "GET")
         XCTAssertEqual((afterDraft["writes"] as? [Any])?.count, (beforeDraft["writes"] as? [Any])?.count,
             "Command-Return behind the details sheet sends no hidden composer request")
+        try await pastePhoneJourneyScreenshot(app: app, words: words)
         // The completed keyboard/details interactions follow rotation's intermediate redraw.
         picture("draft-portrait-ready")
         tapOnPhone(app.buttons["send-message"])
@@ -356,7 +357,9 @@ extension PhoneJourney {
         XCTAssertNotNil(payload["visibleCardId"])
         XCTAssertNil(payload["pastCardId"])
         let images = try XCTUnwrap(payload["images"] as? [[String: Any]])
-        XCTAssertEqual(images.count, 1); XCTAssertGreaterThan(try XCTUnwrap(images.first?["bytes"] as? Int), 0)
+        // The picked photo and the pasted screenshot, in the order the box took them.
+        XCTAssertEqual(images.count, 2)
+        for image in images { XCTAssertGreaterThan(try XCTUnwrap(image["bytes"] as? Int), 0) }
         XCTAssertEqual((sent["lastTurn"] as? [String: Any])?["you"] as? String, words)
         XCTAssertTrue(app.staticTexts["last-turn-you"].waitForPresence(timeout: 10))
         XCTAssertEqual(app.buttons.matching(identifier: "photo-chip").count, 0)

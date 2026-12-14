@@ -1,4 +1,5 @@
 import { type CheckChangeInput, type CheckRepairLedger, failingRun } from "@shared/checkRepair";
+import { appTool } from "../axi/appToolWords";
 import { type ForgeCheck, isRedCheckState } from "../forge";
 import type { TaskDelivery, TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
@@ -201,11 +202,11 @@ export function declareRunCheck(
     ] as const
   ).filter((field) => input[field] !== undefined);
   if (other.length)
-    return `check_change refused: this task makes an effect and ships no change, so it records only a diagnosis, a rerun or a flake declaration of a run you read, not ${other.join(", ")}.`;
+    return `${appTool("check_change")} refused: this task makes an effect and ships no change, so it records only a diagnosis, a rerun or a flake declaration of a run you read, not ${other.join(", ")}.`;
   if (!input.diagnosis && !input.rerun && !input.declaration)
-    return "check_change here reads nothing: this task has no pull request. Read a run with read_workflow, then record its diagnosis, reserve its rerun with rerun, or declare a flake.";
+    return `${appTool("check_change")} here reads nothing: this task has no pull request. Read a run with ${appTool("read_workflow")}, then record its diagnosis, reserve its rerun with rerun, or declare a flake.`;
   if (input.declaration && input.declaration.verdict !== "flake")
-    return "check_change refused: this task has no repair to settle; declare only a flake.";
+    return `${appTool("check_change")} refused: this task has no repair to settle; declare only a flake.`;
   return declareCheckAction(tasks, taskId, input, at).text;
 }
 

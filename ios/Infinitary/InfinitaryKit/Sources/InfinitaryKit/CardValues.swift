@@ -48,9 +48,9 @@ public func phoneQuestionWords(_ text: String, open: Bool) -> String {
 }
 
 /// Where a card's work came from (INF-2326), as the Mac read it: the captain's message that filed or started it,
-/// a message of theirs aimed at that work alone, their click, an automation, or the nearest task it came from.
+/// a message of theirs aimed at that work alone, their click, a reply under a card, an automation, or the nearest task it came from.
 public enum PhoneAskedKind: String, Equatable, Sendable {
-    case asked, said, chose, automation, from
+    case asked, said, chose, replied, automation, from
 }
 
 public struct PhoneAsked: Equatable, Sendable {
@@ -59,19 +59,22 @@ public struct PhoneAsked: Equatable, Sendable {
     public var kind: PhoneAskedKind = .asked
     /// A click's button words.
     public var choice: String? = nil
-    /// The title of the card a click was on (INF-2744).
+    /// The title of the card a click or reply was on (INF-2744).
     public var card: String? = nil
+    /// The source card's id so the line can open it.
+    public var cardId: String? = nil
     /// The nearest task's key, for a line from a task.
     public var key: String? = nil
     /// How many tasks the source sits behind; nil on the card's own task.
     public var through: Int? = nil
 
-    public init(at: Date, text: String, kind: PhoneAskedKind = .asked, choice: String? = nil, card: String? = nil, key: String? = nil, through: Int? = nil) {
+    public init(at: Date, text: String, kind: PhoneAskedKind = .asked, choice: String? = nil, card: String? = nil, cardId: String? = nil, key: String? = nil, through: Int? = nil) {
         self.at = at
         self.text = text
         self.kind = kind
         self.choice = choice
         self.card = card
+        self.cardId = cardId
         self.key = key
         self.through = through
     }
@@ -94,6 +97,7 @@ public struct PhoneAsked: Equatable, Sendable {
         switch kind {
         case .said: name = PhoneMessages.phoneAskedSaid()
         case .chose: name = card.map { PhoneMessages.phoneAskedChoseOn(card: $0) } ?? PhoneMessages.phoneAskedChose()
+        case .replied: name = card.map { PhoneMessages.phoneAskedRepliedOn(card: $0) } ?? PhoneMessages.phoneAskedReplied()
         case .automation: name = PhoneMessages.phoneAskedAutomation()
         default: name = PhoneMessages.phoneAskedAsked()
         }
@@ -166,7 +170,7 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
         return PhoneAsked(
             at: Date(timeIntervalSince1970: at / 1000), text: text,
             kind: line["kind"].text.flatMap(PhoneAskedKind.init(rawValue:)) ?? .asked,
-            choice: line["choice"].text, card: line["card"].text, key: line["key"].text,
+            choice: line["choice"].text, card: line["card"].text, cardId: line["cardId"].text, key: line["key"].text,
             through: line["through"].numeric.map { Int($0) })
     }
     /// INF-1670: the Mac's stuck alert is the host's, and names the first mate as the one who answers it; the Mac's

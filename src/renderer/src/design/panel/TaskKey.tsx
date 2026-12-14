@@ -1,9 +1,12 @@
 import type { PanelPoint, PanelReads } from "@shared/personal/contracts";
-import { taskKeyParts, taskKeysIn } from "@shared/taskKeys";
+import { splitTaskKey, taskKeyParts, taskKeysIn } from "@shared/taskKeys";
 import {
+  type CSSProperties,
+  type FocusEvent,
   Fragment,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   type ReactNode,
   useEffect,
   useMemo,
@@ -37,81 +40,268 @@ export type TaskKeyProps = {
   lit?: boolean;
 };
 
+type KeyEvent = MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>;
+
+/**
+ * What makes an element a key's link: resting on it or focusing it reports
+ * it (`onRest`), and the pointer leaving, a press, Esc or focus leaving lets
+ * it go; a click or Enter opens (`onOpen`). `hot` is its own rest.
+ */
+function useKeyLink(onRest: (key: HTMLElement | null) => void, onOpen: (event: KeyEvent) => void) {
+  const [hot, setHot] = useState(false);
+  const rested = useRef(false);
+  const rest = (key: HTMLElement | null) => {
+    rested.current = key !== null;
+    onRest(key);
+  };
+  const handlers = {
+    role: "link",
+    tabIndex: 0,
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      setHot(true);
+      rest(event.currentTarget);
+    },
+    onPointerLeave: () => {
+      setHot(false);
+      rest(null);
+    },
+    onPointerDown: () => rest(null),
+    onFocus: (event: FocusEvent<HTMLElement>) => {
+      const key = event.currentTarget;
+      if (!key.matches(":focus-visible")) return;
+      setHot(true);
+      // Once the window has brought the key into view, where its summary goes.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (key.ownerDocument.activeElement === key) rest(key);
+        }),
+      );
+    },
+    onBlur: () => {
+      setHot(false);
+      rest(null);
+    },
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      rest(null);
+      onOpen(event);
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === "Escape" && rested.current) {
+        event.stopPropagation();
+        rest(null);
+        return;
+      }
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      event.stopPropagation();
+      rest(null);
+      onOpen(event);
+    },
+  } as const;
+  return { hot, handlers };
+}
+
+const UNDERLINED: CSSProperties = {
+  cursor: "pointer",
+  textDecoration: "underline",
+  textDecorationThickness: 1,
+  textUnderlineOffset: 2,
+  borderRadius: "var(--radius-s)",
+};
+
 /**
  * One task key as a link (FI3-1271): a Tab stop with the focus ring, whose
  * rest opens the task's summary and whose click or Enter opens the task.
  * It moves no words: it is the key, where the words write it.
  */
 export function TaskKey({ children, look = "prose", onRest, onOpen, lit = false }: TaskKeyProps) {
-  const [resting, setHot] = useState(false);
+  const { hot: resting, handlers } = useKeyLink(onRest, onOpen);
   const hot = resting || lit;
-  const rested = useRef(false);
-  const rest = (key: HTMLElement | null) => {
-    rested.current = key !== null;
-    onRest(key);
-  };
   return (
     <a
-      role="link"
-      tabIndex={0}
+      {...handlers}
       data-task-key={children}
       data-look={look}
       data-task-lit={lit ? "" : undefined}
       style={{
-        cursor: "pointer",
+        ...UNDERLINED,
         color: look === "prose" || hot ? "var(--accent)" : "inherit",
-        textDecoration: "underline",
-        textDecorationThickness: 1,
-        textUnderlineOffset: 2,
-        borderRadius: "var(--radius-s)",
         background: look === "prose" && hot ? "var(--bg-3)" : undefined,
-      }}
-      onPointerEnter={(event) => {
-        setHot(true);
-        rest(event.currentTarget);
-      }}
-      onPointerLeave={() => {
-        setHot(false);
-        rest(null);
-      }}
-      onPointerDown={() => rest(null)}
-      onFocus={(event) => {
-        const key = event.currentTarget;
-        if (!key.matches(":focus-visible")) return;
-        setHot(true);
-        // Once the window has brought the key into view, where its summary goes.
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            if (key.ownerDocument.activeElement === key) rest(key);
-          }),
-        );
-      }}
-      onBlur={() => {
-        setHot(false);
-        rest(null);
-      }}
-      // biome-ignore lint/a11y/useValidAnchor: a key is a link to a task in the app, which has no address of its own
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        rest(null);
-        onOpen(event);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && rested.current) {
-          event.stopPropagation();
-          rest(null);
-          return;
-        }
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        event.stopPropagation();
-        rest(null);
-        onOpen(event);
       }}
     >
       {children}
     </a>
+  );
+}
+
+/** Which part of a split key: its project's, or its task's number. */
+export type TaskKeyPartName = "project" | "number";
+
+export type SplitTaskKeyProps = {
+  /** The whole key, `INF-9854`. */
+  children: string;
+  look?: TaskKeyLook;
+  /** A part is rested on - its element, where its summary goes - or let go (null). */
+  onRest: (part: TaskKeyPartName, key: HTMLElement | null) => void;
+  /** A click or Enter on either part. */
+  onOpen: (part: TaskKeyPartName, event: KeyEvent) => void;
+  /** A rest elsewhere lights the key's task: its number part takes its rest look. */
+  lit?: boolean;
+  /** A rest elsewhere lights the key's project: its project part takes its rest look. */
+  projectLit?: boolean;
+  /** The number part is text: the key is on its own task's record. */
+  numberText?: boolean;
+};
+
+/**
+ * A task key the window draws, as two links in one key (#311; the design
+ * skill's core rule "Task keys", "Two parts"): the project part, `INF`,
+ * whose rest opens its project's summary, and the number part, `-9854`,
+ * whose rest opens the task's. Each is a Tab stop of its own. In a dense
+ * list the project part reads at full strength and the number stays dim,
+ * so the project reads at a glance; in words both are the body's links.
+ * A key that is not one whole key is drawn as one `TaskKey`.
+ */
+export function SplitTaskKey({
+  children,
+  look = "prose",
+  onRest,
+  onOpen,
+  lit = false,
+  projectLit = false,
+  numberText = false,
+}: SplitTaskKeyProps) {
+  const split = splitTaskKey(children);
+  const project = useKeyLink(
+    (key) => onRest("project", key),
+    (event) => onOpen("project", event),
+  );
+  const number = useKeyLink(
+    (key) => onRest("number", key),
+    (event) => onOpen("number", event),
+  );
+  if (!split) {
+    return (
+      <TaskKey
+        look={look}
+        lit={lit}
+        onRest={(key) => onRest("number", key)}
+        onOpen={(event) => onOpen("number", event)}
+      >
+        {children}
+      </TaskKey>
+    );
+  }
+  const partStyle = (hot: boolean, rest: CSSProperties): CSSProperties => ({
+    ...UNDERLINED,
+    ...(look === "prose"
+      ? {
+          color: "var(--accent)",
+          background: hot ? "var(--bg-3)" : undefined,
+        }
+      : hot
+        ? { ...rest, color: "var(--accent)" }
+        : rest),
+  });
+  const projectHot = project.hot || projectLit;
+  const numberHot = number.hot || lit;
+  return (
+    <span
+      data-task-key={children}
+      data-look={look}
+      data-task-lit={lit ? "" : undefined}
+      style={{ whiteSpace: "nowrap" }}
+    >
+      {/* Both parts are named by the whole key, so a screen reader hears "INF-9854" on
+          either Tab stop, never "INF" or "-9854". role repeats the handlers' own so the
+          linter sees the label on a link. */}
+      <a
+        {...project.handlers}
+        data-task-key-part="project"
+        data-task-key-lit={projectLit ? "" : undefined}
+        role="link"
+        aria-label={children}
+        style={partStyle(projectHot, { color: "var(--fg-1)", fontWeight: 500 })}
+      >
+        {split.project}
+      </a>
+      {numberText ? (
+        <span data-task-key-part="number">{split.number}</span>
+      ) : (
+        <a
+          {...number.handlers}
+          data-task-key-part="number"
+          data-task-key-lit={lit ? "" : undefined}
+          role="link"
+          aria-label={children}
+          style={partStyle(numberHot, { color: "inherit" })}
+        >
+          {split.number}
+        </a>
+      )}
+    </span>
+  );
+}
+
+/**
+ * A project's key alone, drawn as a split key's project part in the quiet
+ * look (#311): a first mate card's head names the projects of its tasks
+ * this way, before "first mate". Its rest opens the project's summary and
+ * a click or Enter runs `onOpen`, as a split key's project part does. Its
+ * caller names it in words, so a screen reader hears more than `INF`.
+ */
+export function ProjectKeyPart({
+  children,
+  label,
+  onRest,
+  onOpen,
+  lit = false,
+}: {
+  /** The project's key, `INF`. */
+  children: string;
+  label: string;
+  onRest: (key: HTMLElement | null) => void;
+  onOpen: (event: KeyEvent) => void;
+  /** A rest elsewhere lights this project. */
+  lit?: boolean;
+}) {
+  const { hot, handlers } = useKeyLink(onRest, onOpen);
+  return (
+    <a
+      {...handlers}
+      data-project-key-part={children}
+      data-task-key-lit={lit ? "" : undefined}
+      role="link"
+      aria-label={label}
+      style={{
+        ...UNDERLINED,
+        color: hot || lit ? "var(--accent)" : "var(--fg-1)",
+        fontWeight: 500,
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+/**
+ * A task key drawn as text in a split key's dense look (#311): a row that
+ * is itself one control, such as a Cards list row, keeps its key as words,
+ * yet its project reads at a glance as on the card's own head. Anything
+ * that is not one whole key, such as "first mate", stays as written.
+ */
+export function TaskKeyText({ children }: { children: string }) {
+  const split = splitTaskKey(children);
+  if (!split) return <>{children}</>;
+  return (
+    <span data-task-key-text={children}>
+      <span data-task-key-part="project" style={{ color: "var(--fg-1)", fontWeight: 500 }}>
+        {split.project}
+      </span>
+      <span data-task-key-part="number">{split.number}</span>
+    </span>
   );
 }
 
@@ -248,9 +438,11 @@ function boxOf(key: HTMLElement) {
 }
 
 /**
- * A panel's words with the task keys in them linked (FI3-1271): resting on
- * one opens the task's summary beside the panel (`point.peekTask`), and a
- * click or Enter opens the task’s record (`point.openRecord`).
+ * A panel's words with the task keys in them linked (FI3-1271), each in its
+ * two parts (#311): resting on the number part opens the task's summary
+ * beside the panel (`point.peekTask`), resting on the project part the
+ * summary of the project the app reads for that task (`part: "project"`),
+ * and a click or Enter on either opens the task’s record (`point.openRecord`).
  */
 export function PanelTaskKeyText({
   text,
@@ -273,14 +465,14 @@ export function PanelTaskKeyText({
         const taskId = taskOf(key);
         if (taskId === undefined) return undefined;
         return (
-          <TaskKey
+          <SplitTaskKey
             {...(look ? { look } : {})}
             lit={litTaskId === taskId}
-            onRest={(at) => point.peekTask(at ? { taskId, box: boxOf(at) } : null)}
+            onRest={(part, at) => point.peekTask(at ? { taskId, box: boxOf(at), part } : null)}
             onOpen={() => void point.openRecord(taskId).catch(() => {})}
           >
             {key}
-          </TaskKey>
+          </SplitTaskKey>
         );
       }}
     />

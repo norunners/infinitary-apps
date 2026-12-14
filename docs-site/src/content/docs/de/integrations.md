@@ -7,13 +7,15 @@ source:
   "#github-gitlab-github-enterprise-and-bitbucket":
     "aaf85f26d19f3420"
   "#google-gmail-calendar-drive-docs-and-sheets":
-    "fc0d3e6655c274bc"
+    "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
   "#a-server-that-asks-you-to-sign-in":
-    "a93aa6151a947df2"
+    "1a7eba7bde140bc3"
+  "#a-server-that-needs-an-app-of-your-own":
+    "6c3a81ca5eb21447"
   "#what-each-action-may-do-without-asking-you":
-    "158db82d08ae59c4"
+    "505f8c1832278ac2"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -134,13 +136,17 @@ Keine Aktion löscht einen Kalendertermin.
 In Drive können sie deine Dateien durchsuchen, eine Datei als Text lesen und eine Datei im Ordner einer Aufgabe speichern, ein Google-Dokument, eine Tabelle oder eine Präsentation als PDF oder als Office-Datei exportiert.
 In Docs können sie ein Dokument aus Text mit Überschriften, Listen, Fettdruck und Links erstellen, Text am Ende eines Dokuments anfügen und Wörter darin ersetzen.
 In Tabellen können sie die Tabellenblätter oder Zellen einer Tabelle lesen, eine Tabelle mit ihren Tabellenblättern und ersten Zeilen erstellen, Zellen setzen und Zeilen nach der letzten gefüllten anfügen.
-Jede dieser Änderungen wartet auf deine Zustimmung, und **Für diese Aufgabe erlauben** gilt für ein Dokument oder eine Tabelle.
 Keine Aktion löscht, verschiebt oder teilt eine Datei.
 
-Google kann einen Aufruf stoppen, um zuerst dich zu fragen, auch einen, den du erlaubt hast.
-Infinitary zeigt die Frage dann auf einer Karte, die Gmail, Kalender, Drive, Docs oder Tabellen als Fragenden nennt, mit jeder von Googles Antwortmöglichkeiten als eigener Schaltfläche, in Googles Worten.
+Google fragt dich selbst, bevor dein erster Offizier oder deine Crew liest oder ändert, was anderen gehört oder was andere sehen, etwa eine Mail von einem externen Absender, ein geteiltes Dokument oder einen Termin mit Gästen.
+Deshalb beginnen die Lese- und Änderungsaktionen von Google bei **Google fragt**: Infinitary fragt nicht, und die Frage von Google ist die einzige.
+Labels, Entwürfe und Änderungen an deinen eigenen Terminen, Dokumenten und Tabellen laufen dann ohne Rückfrage.
+Eine Nachricht zu senden beginnt weiterhin bei **Fragt dich**, also fragt Infinitary vor jedem Senden.
+Stell eine Aktion auf **Fragt dich**, damit auch Infinitary vorher fragt; **Für diese Aufgabe erlauben** gilt dann für ein Dokument oder eine Tabelle.
+
+Wenn Google fragt, zeigt Infinitary die Frage auf einer Karte, die Gmail, Kalender, Drive, Docs oder Tabellen als Fragenden nennt, mit dem Grund, den dein erster Offizier oder dein Crewmitglied angegeben hat, und mit jeder von Googles Antwortmöglichkeiten als eigener Schaltfläche, in Googles Worten.
 Nichts läuft, bis du eine drückst, und deine Auswahl beantwortet nur diesen einen Aufruf.
-Eine Auswahl, immer zu erlauben, speichert Google, nicht Infinitary.
+Eine Auswahl, immer zu erlauben, speichert Google, nicht Infinitary: Danach fragt niemand mehr vor einer Aktion bei **Google fragt**.
 
 Was dein erster Offizier und deine Crew lesen, bleibt 30 Tage in ihren gespeicherten Unterhaltungen.
 Danach tritt ein Vermerk an die Stelle.
@@ -198,7 +204,22 @@ Infinitary bewahrt die Anmeldung in [Geheimnisse](/de/secrets/) auf und erneuert
 Wenn der Dienst sie beendet, sagt die Zeile **muss neu angemeldet werden**, mit **Erneut anmelden** in der Zeile und in ihrem Menü.
 Beim erneuten Anmelden bleibt der Schalter jeder Aktion, wie er ist, und jede Aktion steht wieder auf **Fragt dich**.
 Wenn du den Server entfernst, vergisst Infinitary die Anmeldung und beendet sie beim Dienst, sofern der Dienst das zulässt.
-Ein Server, der eine eigene App von dir braucht, lässt sich noch nicht verbinden, und das Formular sagt das.
+
+#### Ein Server, der eine eigene App braucht {#a-server-that-needs-an-app-of-your-own}
+
+Manche Dienste, etwa Slack, Asana, HubSpot und GitHub, lassen Infinitary sich nicht selbst für die Anmeldung registrieren.
+Registriere für sie auf der Entwicklerseite des Dienstes eine eigene App und verbinde dich dann darüber:
+
+1. Gib im Formular für MCP-Server unter **Führt aus** die https-Adresse des Servers ein.
+2. Drück **Eigene App verwenden**.
+3. Registriere auf der Entwicklerseite des Dienstes eine App, deren Rücksprung- oder Weiterleitungsadresse die **Rücksprungadresse** ist, die das Formular zeigt, `http://localhost:47613/callback`; **Kopieren** kopiert sie.
+4. Gib die **App-ID** der App ein und, falls sie eins hat, ihr **App-Geheimnis**.
+5. Drück **Verbinden** und melde dich in deinem Browser an.
+
+Infinitary bewahrt das Geheimnis der App in [Geheimnisse](/de/secrets/) auf, und **Erneut anmelden** verwendet dieselbe App.
+Wenn du den Server entfernst, vergisst Infinitary auch das Geheimnis.
+Wenn ein anderes Programm auf diesem Computer Port 47613 belegt, sagt das Formular das; schließ es und verbinde dich erneut.
+Infinitary verwendet eine eigene App nur, wenn die Anmeldeseite des Dienstes und die Adresse, die Code und Geheimnis der App empfängt, auf derselben Website liegen; sonst nennt das Formular beide und verbindet nicht.
 
 Dein erster Offizier kann deinen Browser nicht öffnen.
 Für einen Server, der eine Anmeldung verlangt, bringt er dir eine Karte mit **Integrationen öffnen**; damit öffnet sich das Formular schon ausgefüllt.
@@ -208,8 +229,8 @@ Was ein Server unter einer Adresse antwortet, erreicht deinen ersten Offizier un
 ## Was jede Aktion ohne Rückfrage tun darf {#what-each-action-may-do-without-asking-you}
 
 Eine geöffnete Zeile listet jede Aktion mit dem, was sie tut: **liest**, **ändert** oder **sendet**.
-Jede Aktion beginnt bei **Fragt dich**, auch Leseaktionen.
-Drück auf ihre Regel, um zwischen **Fragt dich** und **Immer erlaubt** zu wechseln.
+Jede Aktion beginnt bei **Fragt dich**, auch Leseaktionen, außer den Lese- und Änderungsaktionen von Google, die bei **Google fragt** beginnen.
+Drück auf ihre Regel, um zwischen **Fragt dich** und **Immer erlaubt** zu wechseln, das in der Google-Zeile **Google fragt** heißt.
 Nur du kannst eine Regel ändern.
 Unter einer Aktion hat jeder Ort, für den du **Hier immer erlauben** gewählt hast, einen Knopf **Entfernen**, und die offenen Aufgaben, für die du **Für diese Aufgabe erlauben** gewählt hast, stehen nach Aufgabe darunter.
 Der Schalter neben einer Aktion schaltet sie aus, und dann kann niemand sie ausführen.

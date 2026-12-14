@@ -27,6 +27,20 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
         "An independent assessment of your repair at 4be7c1d90a2f found that your repair changed the work the captain approved, so the captain's kept merge approval ended and they decide again. Drive the checks green on the change as it is now and put up a new merge card that says what changed from the version they approved; do not declare the repair again.\n\nThe assessment's report:\nThe repair also renamed a served word.",
     },
     {
+      name: "changed work under the app's own approval, on a task that merges on its own (INF-9847)",
+      wake: {
+        facts: {
+          kind: "repair-assessed",
+          head: "4be7c1d90a2f",
+          verdict: "changed-work",
+          app: true,
+          selfMerging: true,
+        },
+      },
+      words:
+        "An independent assessment of your repair at 4be7c1d90a2f found that your repair changed the work the app approved, so the app's kept merge approval ended. This task merges on its own, so the app approves your new merge card once its checks pass, unless that card asks the captain first. Drive the checks green on the change as it is now and put up a new merge card that says what changed from the approved version; do not declare the repair again.",
+    },
+    {
       name: "unknown",
       wake: { facts: { kind: "repair-assessed", head: "4be7c1d90a2f", verdict: "unknown" } },
       words:
@@ -59,7 +73,7 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
         },
       },
       words:
-        'The default branch reports finished checks at 7820fd065a1b: [{"name":"typecheck-lint-build","state":"success"},{"name":"critical-path","state":"failure"}]. Judge whether this clears your declared wait; these facts do not declare your change ready.',
+        'The branch work goes into reports finished checks at 7820fd065a1b: [{"name":"typecheck-lint-build","state":"success"},{"name":"critical-path","state":"failure"}]. Judge whether this clears your declared wait; these facts do not declare your change ready.',
     },
     {
       name: "an older row naming one check",
@@ -72,7 +86,7 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
         },
       },
       words:
-        'The default branch reports typecheck-lint-build at 7820fd065a1b: [{"name":"typecheck-lint-build","state":"success"}]. Judge whether this clears your declared wait; these facts do not declare your change ready.',
+        'The branch work goes into reports typecheck-lint-build at 7820fd065a1b: [{"name":"typecheck-lint-build","state":"success"}]. Judge whether this clears your declared wait; these facts do not declare your change ready.',
     },
   ],
   "checks-settled": [
@@ -191,6 +205,25 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
       },
       words:
         "The checks on PR #1061 at 4be7c1d are still running after 2h: infinitary/queue (pending). The change waits in this project's batch of approved changes (In a batch; its checks are running). The app merges the batch once its checks pass, so nothing is needed from you. The app stopped watching them: read them with check_change, and report a blocker if they never finish.",
+    },
+    {
+      // Outside issue #355, INF-10303's plan spec 2: a pushed branch that joins a batch, where
+      // no check started, hears that its declaration covers that branch only.
+      name: "timed out with no check started on a pushed branch",
+      wake: {
+        facts: {
+          kind: "checks-settled",
+          outcome: "timed-out",
+          change: "the pushed branch fm/task-ab12cd34",
+          head: "4be7c1d90a2f",
+          checks: [],
+          waitedMs: 7_200_000,
+          noneStarted: true,
+          branch: true,
+        },
+      },
+      words:
+        "No check started on the pushed branch fm/task-ab12cd34 at 4be7c1d in 2h, and nothing declares that it has none. The app stopped watching it. If the project runs no checks on a pushed branch, declare that with check_change absentChecks (its version, the evidence and the local gate run at it). That declaration covers this branch only: its batch pull request runs the project's pull request checks. Add project true only when the evidence shows the project's pull requests run none either. If you have no such evidence, report that it has no checks and nothing to declare.",
     },
     {
       name: "timed out bare",

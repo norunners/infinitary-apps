@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "move-checks-new-computer-answers",
+      "kind": "fix",
+      "title": "Moving your first mate checks your devices can reach the new computer",
+      "body": "Before Move now, and again just before your first mate stops here, the move checks that the other computer answers at an address it would give your devices. When it answers at none, the list before the move says so, names each address it tried and why, with the firewall's command when that computer reports one, or what to allow on this Mac when macOS keeps Infinitary off your local network, and Move now stays off, so your first mate stays where your devices can reach it. When some addresses answer, your devices try those first after the move.",
+      "area": "devices",
+      "picture": {
+        "dark": "move-checks-new-computer-answers-dark.webp",
+        "light": "move-checks-new-computer-answers-light.webp",
+        "alt": "Settings, Devices, the list before moving your first mate to Mac mini: Mac mini answered at none of its addresses, the address 172.31.254.77 with why, and Move now off"
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

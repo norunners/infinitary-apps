@@ -189,3 +189,42 @@ it("names the task's project on the spec a computer opens, and keeps it when the
   });
   expect(routed.binding).toEqual({ backend: "pi", provider: "zai", project: "proj-acme" });
 });
+
+// INF-9584's approved plan, part 6 (`switch`): a crewmate served commands is
+// opened on a computer that runs work with every tool it binds there named,
+// and the ask for commands that keeps the bridged ones in its shell alone.
+it("asks a computer to bind a crewmate's commands for its shell alone when it is served commands", () => {
+  const held = {
+    binding: { backend: "pi", runtime: {} },
+    model: STARTER,
+    thinking: { level: "medium" },
+    instructions: { base: "Fix the footer." },
+    tools: [{ name: "web_read" }],
+    appCommands: [{ name: "report" }, { name: "emit_card" }],
+    shape: { turns: "rolling", record: {} },
+  } as unknown as HeldSpec;
+  const takes: OpenTakes = {
+    takesStops: () => false,
+    takesKeeps: () => undefined,
+    takesIntegrations: () => false,
+    takesFiles: () => false,
+    takesSecrets: () => false,
+    takesSecretUses: () => false,
+    takesSecretAsks: () => false,
+    takesSecretBrings: () => false,
+    listsChange: () => false,
+  };
+  const there = {
+    deviceId: "mac",
+    resume: undefined,
+    speed: false,
+    roster: { browsers: false },
+    takes,
+    project: null,
+  };
+  const opened = askedSpec("pi", held, there);
+  expect(opened.tools).toEqual(["web_read", "report", "emit_card"]);
+  expect(opened.appCommands).toBe(true);
+  const { appCommands: _, ...asTools } = held;
+  expect(askedSpec("pi", asTools as HeldSpec, there).appCommands).toBeUndefined();
+});

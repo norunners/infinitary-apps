@@ -120,10 +120,10 @@ const windowTouches: Touches = {
 /** Choose only a request the home advertised; legacy reports keep their two arguments. */
 export async function reportDrawnUpdate(
   card: Pick<Card, "id" | "offerId" | "lifecycleId" | "currentUpdateId">,
-  home: { protocolVersion?: string; changes?: readonly string[] },
+  readsUpdate: boolean,
   reporter: Pick<FirstmateApi["cards"], "seen" | "seenUpdate">,
 ): Promise<void> {
-  if (readsSeenUpdate(home.protocolVersion, home.changes)) {
+  if (readsUpdate) {
     if (card.lifecycleId && card.currentUpdateId)
       await reporter.seenUpdate(card.id, card.lifecycleId, card.currentUpdateId);
   } else if (card.offerId) {
@@ -140,6 +140,9 @@ export function useSeenReport(card: Card | undefined, drawn: boolean): void {
   const loaded = useShellStore((s) => s.cardsSnapshotLoaded);
   const mac = useShellStore((s) => s.thisMac);
   const reachable = mac?.role !== "view" || mac.contact === "in-reach";
+  // A view knows from its home's welcome (docs/view.md, "What the cards there read"), so a
+  // sighting there is one request; the first mate's own computer asks its own first mate.
+  const viewReads = mac?.role === "view" ? mac.seenUpdates === true : null;
   useEffect(() => {
     const update = () => setPresent(windowPresent());
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -170,21 +173,25 @@ export function useSeenReport(card: Card | undefined, drawn: boolean): void {
     if (!present || !drawn || !loaded || !reachable || !presenceRead || !id || !offerId) return;
     let cancelled = false;
     // The healthcheck reaches the owner, not this window's build. Older homes omit changes.
-    const report = () =>
-      void window.infinitary.app
+    const readsUpdate = async () =>
+      viewReads ??
+      window.infinitary.app
         .healthcheck()
-        .then(async (home) => {
+        .then((home) => readsSeenUpdate(home.protocolVersion, home.changes));
+    const report = () =>
+      void readsUpdate()
+        .then(async (reads) => {
           if (cancelled || !windowPresent()) return;
           // INF-4541: the sighting reads at once (the intent table's `seen`), so "N new" walks on
           // before the owner's mark comes back; one the owner did not take leaves the card new.
           const intent =
-            readsSeenUpdate(home.protocolVersion, home.changes) && lifecycleId && updateId
+            reads && lifecycleId && updateId
               ? useShellStore.getState().seeUpdate({ id, lifecycleId, currentUpdateId: updateId })
               : undefined;
           try {
             await reportDrawnUpdate(
               { id, offerId, lifecycleId, currentUpdateId: updateId },
-              home,
+              reads,
               window.infinitary.cards,
             );
           } catch (error) {
@@ -205,6 +212,7 @@ export function useSeenReport(card: Card | undefined, drawn: boolean): void {
     loaded,
     reachable,
     presenceRead,
+    viewReads,
     away,
     watched,
     id,

@@ -1,3 +1,4 @@
+import type { QuotaBudget } from "@shared/budget";
 import type { CatalogModelView, QuotaProviderView, QuotaSnapshotView } from "@shared/quota";
 import {
   allowanceSpent,
@@ -44,6 +45,8 @@ export type RankedModel = CatalogModelView & {
   resetsAtMs?: number;
   /** The ranking reading is a held Claude row's last one (`routingRow`), measured then. */
   heldReadingAt?: number;
+  /** The ranking reading is a spending budget's (docs/quota.md, "A spending budget"). */
+  budget?: QuotaBudget;
 };
 type Reading = { source: string; row: QuotaProviderView; at: number };
 type Cycle = Reading & { windowId: string; reset: number; initial: number; start: number };
@@ -471,6 +474,7 @@ export class PlacedWorkScores {
           ? { rawSpendPriority: best.raw.spendPriority }
           : {}),
         ...(best.row.accountId ? { accountId: best.row.accountId } : {}),
+        ...(best.row.budget ? { budget: best.row.budget } : {}),
         ...(measuredAt !== undefined ? { measuredAt } : {}),
         ...(resetsAtMs !== undefined ? { resetsAtMs } : {}),
       };

@@ -24,6 +24,11 @@ export type ResponseCardKind = "decision" | "note" | "attention" | "record" | "e
  */
 export type ResponseCardProps = {
   kind?: ResponseCardKind;
+  /**
+   * Whether the head draws the kind's chip; false for a view that is no card
+   * of any kind, such as the conversation (docs/composer.md "The conversation").
+   */
+  kindChip?: boolean;
   /** Host-owned record header on the same card surface. */
   chrome?: React.ReactNode;
   recordTaskId?: string;
@@ -245,6 +250,7 @@ const beforeChip: React.CSSProperties = { marginInlineEnd: `calc(${HEAD_GAP}px -
 
 export function ResponseCard({
   kind = "note",
+  kindChip = true,
   chrome,
   recordTaskId,
   title,
@@ -354,9 +360,11 @@ export function ResponseCard({
                     style={{ height: ICON_BUTTON_SIZE, marginInlineEnd: -HEAD_GAP }}
                   />
                 )}
-                <Badge tone={k.tone} dot style={{ flexShrink: 0 }}>
-                  {k.label}
-                </Badge>
+                {kindChip && (
+                  <Badge tone={k.tone} dot style={{ flexShrink: 0 }}>
+                    {k.label}
+                  </Badge>
+                )}
                 {reviewFinding && (
                   <Badge tone="warn" style={{ flexShrink: 0 }}>
                     {m.cardReviewFinding()}

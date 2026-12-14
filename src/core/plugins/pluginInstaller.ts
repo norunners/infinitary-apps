@@ -431,6 +431,8 @@ export class PluginInstaller {
     this.options.records.commit(id, staged);
     this.options.cards.withdraw(consentCardId(id), "superseded");
     if (staged.kind === "runbook") {
+      // An update keeps the same folder, so the kept scan would serve the replaced files.
+      this.options.runbooks?.reread();
       this.options.runbooks?.set(id, true);
       const manifest = checkRunbookFiles(target);
       const replacement = this.options.runbooks

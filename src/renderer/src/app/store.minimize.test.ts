@@ -2,6 +2,7 @@ import type { Card } from "@shared/cards";
 import type { ThisMac } from "@shared/devices";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { changesOffWords } from "../devices/viewWords";
+import { conversationShown, shownEntry } from "./stack";
 import { useShellStore } from "./store";
 import { card, DECIDE, resetShell, settle } from "./storeTestKit";
 
@@ -89,6 +90,20 @@ describe("bringing back a card that was put away", () => {
     expect(list).toHaveBeenCalledTimes(1);
     expect(state().cards.find((c) => c.id === "card-b")?.minimized).toBeUndefined();
     expect(state()).toMatchObject({ cardIndex: 1, cardFocusTarget: "card-b" });
+  });
+
+  // As main kept it: a tile for a card put away leaves the conversation in front until the card is back.
+  it("keeps the conversation in front while a tile's card put away comes back, then shows it", async () => {
+    stackThere = [WELCOME, FIX];
+    state().openConversation();
+
+    state().openCardFromConversation("card-b");
+    expect(conversationShown(state())).toBe(true);
+    await settle();
+
+    expect(conversationShown(state())).toBe(false);
+    expect(shownEntry(state())?.id).toBe("card-b");
+    expect(state().conversation?.opened).toBe("card-b");
   });
 
   it("says why on the card when its owner refuses to restore it", async () => {

@@ -33,6 +33,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | borderless (a game's display mode) | 无边框 | As games name it in their display settings. |
 | branch | 分支 | |
 | bring up to date | 更新到最新 | Used instead of rebase and conflict where the app speaks. |
+| budget (an account's spending budget) | 预算 / 支出预算 | An amount in US dollars per day, week or month; kept apart from 额度 (a plan's allowance). |
 | builder (the crewmate whose change a review reads) | 构建者 | The crewmate whose change a review reads; 服务商 as in 构建者的服务商. |
 | built in place | 就地构建 | |
 | Calendar, Drive, Docs, Sheets (Google's products) | 日历、云端硬盘、文档、表格 | Google's own Simplified Chinese names; Gmail stays Gmail. |
@@ -123,6 +124,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | Only this time (secrets approval button) | 仅此一次 | Gives the secret to one run. |
 | out of reach | 无法联系 | Used instead of offline or disconnected. |
 | Overruled (the Wrapped number) | 推翻建议 | |
+| pace (the crew's work, to a budget) | 控制工作节奏 | 按你设定的金额控制工作节奏. |
 | panel | 面板 | |
 | part (of a program or task) | 部分 / 组成部分 | |
 | passcode (iOS) | 密码 | iOS's word. |
@@ -132,6 +134,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | plan | 套餐 | A subscription plan, distinct from a task's 计划. |
 | plan (a task's list of steps) | 计划 | |
 | Point at | 指向 | The button and the verb alike. |
+| polkit authentication agent (Linux, the desktop program that asks for the password) | polkit 身份验证代理 | The technical name Linux guides use; never an AI agent (智能体). |
 | port (a computer's SSH port) | 端口 | |
 | PR #N | PR #N | Kept as is in mono. |
 | Premium / Hard / Normal / Simple (a task's level), Difficulty | 顶级 / 困难 / 普通 / 简单, 难度 | How hard the task is, never a reasoning word. |

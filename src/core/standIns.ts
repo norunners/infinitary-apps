@@ -24,8 +24,6 @@ export type StandIns = {
   inboxGraceMs?: number;
   /** How long a moved first mate's destination stays out of reach before Start here is offered (docs/devices.md). */
   homeMoveOfferMs?: number;
-  /** The rows that move the task board to its delta carrier. */
-  taskDeltaRows?: number;
   /** Fixture files the quota sensor reads instead of the live APIs. */
   quotaFixtureDir?: string;
   /**
@@ -44,6 +42,11 @@ export type StandIns = {
   bedrockUrl?: string;
   /** Absolute path of the disposable AWS CLI used by recovery journeys. */
   awsCli?: string;
+  /**
+   * A folder that stands in for every place an administrator's policy is read
+   * from (docs/managed-policy.md, "In a journey").
+   */
+  policyDir?: string;
   /** Disposable server-managed settings used to exercise placed Claude admission. */
   placedClaudePolicy?: string;
   /** The served starter list's address (docs/model-lists.md). */
@@ -103,7 +106,6 @@ export function readStandIns(
   const fseventsdFixture = isolatedResources ? text(env, "FSEVENTSD_FIXTURE") : undefined;
   const earlyLaunchMs = count(env, "EARLY_LAUNCH_MS");
   const inboxGraceMs = count(env, "INBOX_GRACE_MS");
-  const taskDeltaRows = count(env, "TASK_DELTA_ROWS");
   const homeMoveOfferMs = count(env, "HOME_MOVE_OFFER_MS");
   const loopbackPort = count(env, "CONNECTION_LOOPBACK_PORT");
   const ownSshPort = count(env, "STAND_IN_OWN_SSH_PORT");
@@ -114,7 +116,6 @@ export function readStandIns(
   return {
     ...(Number.isFinite(earlyLaunchMs) && earlyLaunchMs > 0 ? { earlyLaunchMs } : {}),
     ...(Number.isFinite(inboxGraceMs) && inboxGraceMs > 0 ? { inboxGraceMs } : {}),
-    ...(Number.isFinite(taskDeltaRows) && taskDeltaRows >= 0 ? { taskDeltaRows } : {}),
     ...(Number.isFinite(homeMoveOfferMs) && homeMoveOfferMs > 0 ? { homeMoveOfferMs } : {}),
     quotaFixtureDir: text(env, "QUOTA_FIXTURE_DIR"),
     quotaEndpoints: {
@@ -128,6 +129,7 @@ export function readStandIns(
     bedrockUrl: text(env, "BEDROCK_TEST_URL"),
     awsCli: text(env, "AWS_CLI"),
     placedClaudePolicy: text(env, "PLACED_CLAUDE_POLICY_FIXTURE"),
+    policyDir: text(env, "MANAGED_POLICY_DIR"),
     ...(isolatedResources ? { isolatedResources } : {}),
     ...(fseventsdFixture ? { fseventsdFixture } : {}),
     ...(settingFrom(env, "FSEVENTSD_FIXTURE_PROMPT") === "1"

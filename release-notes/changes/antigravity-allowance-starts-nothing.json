@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-allowance-starts-nothing",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Checking your Antigravity allowance no longer starts your own Antigravity tools or opens a sign-in page",
+      "body": "Infinitary checks your Antigravity allowance while work runs on Antigravity and when you open Intelligence in Settings. Before, a check could start the tools you set up in your own Antigravity, leave some of them running afterwards, and open Google's sign-in page in your browser when Antigravity was signed out. Each check now runs apart from your own Antigravity settings, stops everything it started when it ends, and skips the allowance quietly when Antigravity is signed out.",
+      "noPicture": "This changes what runs in the background while the allowance is read, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

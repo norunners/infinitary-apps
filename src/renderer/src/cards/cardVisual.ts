@@ -60,7 +60,11 @@ export function shownBodyFrame(): HTMLIFrameElement | null {
   const active = document.activeElement;
   if (active instanceof HTMLIFrameElement && entry.contains(active) && controllerOf(active))
     return active;
-  const body = entry.querySelector<HTMLIFrameElement>("[data-card-body] iframe");
+  // A frame kept mounted but unseen, such as the record's page under its Files
+  // tab, sits in an inert part and is no body on screen.
+  const body = Array.from(
+    entry.querySelectorAll<HTMLIFrameElement>("[data-card-body] iframe"),
+  ).find((frame) => !frame.closest("[inert]"));
   return body && controllerOf(body) ? body : null;
 }
 

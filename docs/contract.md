@@ -13,7 +13,7 @@ A view offers Highest cost only when its home lists that change, and otherwise s
 
 `card-current-update-seen` adds optional `currentUpdateId` and `currentUpdateSeen` snapshot fields and a separate `inf:cards:seen-update(cardId, lifecycleId, updateId)` request.
 The existing two-argument `inf:cards:seen` request and lifecycle-wide `Card.seen` retain their meanings; legacy reports cannot acknowledge an unidentifiable newer answer.
-Updated views use the new request with a home on `CARD_SEEN_UPDATE_SINCE` (major 13) or later, read from the healthcheck's `protocolVersion`, or with an older home that lists the named change through the connection welcome or the healthcheck's optional `changes` list (`readsSeenUpdate`, `src/shared/contractFeatures.ts`).
+Updated views use the new request with a home on `CARD_SEEN_UPDATE_SINCE` (major 13) or later, or with an older home that lists the named change, read from the connection welcome (a view's `thisMac.seenUpdates`) or, in the window on the first mate's own computer, from the healthcheck's `protocolVersion` and optional `changes` list (`readsSeenUpdate`, `src/shared/contractFeatures.ts`).
 Any other home keeps the legacy path, and an older phone ignores the new fields.
 Older desktop card decoders are strict, so the connection omits the added snapshot fields for a desktop on an earlier major that did not advertise the named change, on list replies, live pushes and replay alike.
 This compatibility projection changes neither permissions nor access.
@@ -199,7 +199,7 @@ A view's `inf:cards:minimize` changes saved stack visibility without resolving a
 The optional fourth boolean argument of `inf:cards:reply`, an older view's send-time decision that an ordinary card leaves the stack, is read no more (INF-770).
 Every replied-under card stays, and the home keeps the hold in the existing awaiting and reply-stamp fields; waiting stamped cards keep their place until answered.
 
-A card's files for the captain (`docs/card-authoring.md`, "Files for the captain") ride the card as references in its optional `files` (added before major 16 as `card-files`), and travel only by the `inf:cards:file` view read, a piece of 1 MB at a time, when the captain clicks Save on the desktop or Open on the phone.
+A card's files for the captain (`docs/card-authoring.md`, "Files for the captain") ride the card as references in its optional `files` (added before major 16 as `card-files`), and travel only by the `inf:cards:file` view read, a piece of 1 MB at a time, when the captain clicks Save or View on the desktop or Open on the phone.
 A preview's project fonts (`docs/card-authoring.md`, "Fonts by reference") travel by the `inf:cards:typeface` view read, which answers the home's own copy of a font by its minted name, and by the `inf:work:typeface` work request, which carries a kept font home before the card that names it.
 A card's data files (`docs/card-authoring.md`, "Data by reference"; added before major 16 as `card-data`) travel by the `inf:cards:data` view read, which answers the home's own copy of one as text by its minted name, and as a card's media by the `inf:work:media` work request before the card that names them.
 
@@ -267,7 +267,8 @@ The hello and the welcome carry the optional `spellings`, the channel-name spell
 A side that lists none reads only `fm` and is written Firstmate 3000's names, and the update, download and progress orders keep one name in every spelling (`FROZEN_CHANNELS`).
 The published file names channels in `inf:`, except those frozen orders, and a client written against it says it reads `inf`, as `scripts/contract-client.ts` does.
 
-The pair request (`POST /pair`, `docs/devices.md`, "Joining") takes an optional `system`, and a phone that says `ios` joins as a view whichever link it used.
+The pair request (`POST /pair`, `docs/devices.md`, "Joining") takes an optional `system`, and a phone that says `ios` or `android` joins as a view whichever link it used.
+A home refuses `android` as malformed unless its welcome lists `android-system` (`src/shared/contract-changes/android-system.md`).
 A phone always sends it, since a first join can read no version: the welcome comes after pairing and `/pair` exposes none.
 A phone reads a `malformed` answer to its pair request as a Mac that needs updating, and says so.
 

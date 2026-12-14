@@ -1,0 +1,7 @@
+{
+  "displayXvfbFailed": "Xvfb установлен на этом компьютере, но не запустился, а без него Infinitary не может работать без экрана.",
+  "displayXvfbFix": "Устраните то, что мешает Xvfb запуститься, и запустите эту команду снова.",
+  "displayXvfbSaid": "Xvfb сообщил: {said}",
+  "displayXvfbSilent": "Xvfb остановился, не сообщив причину.",
+  "displayXvfbSlow": "Xvfb ещё запускался, когда Infinitary перестал его ждать."
+}

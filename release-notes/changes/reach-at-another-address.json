@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "reach-at-another-address",
+      "kind": "feature",
+      "title": "Reach your first mate at an address you type",
+      "body": "When your first mate is out of reach from a computer that controls it, such as after it moved to a Linux system a Windows PC passes a port to, Settings → Devices now offers Reach at another address under its row. Type the address and press Try it: the computer keeps it only if your first mate answers there with its own key, then connects. Your first mate then offers that address to your other devices, and lists it in its own Devices with Remove.",
+      "area": "devices",
+      "picture": {
+        "dark": "reach-at-another-address-dark.webp",
+        "light": "reach-at-another-address-light.webp",
+        "alt": "Settings, Devices, on a computer that controls an out-of-reach first mate, with the Reach at another address field open under its row"
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

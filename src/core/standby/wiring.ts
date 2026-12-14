@@ -5,6 +5,7 @@ import { catalogEntry } from "@shared/providers";
 import {
   type OtherHome,
   STANDBY_CHANGE,
+  STANDBY_COPY_PACKS_CHANGE,
   STANDBY_SECRETS_CHANGE,
   STANDBY_SECRETS_HYBRID_CHANGE,
   STANDBY_TAKE_OVER_CHANGE,
@@ -126,6 +127,7 @@ export function standbyCopies(
     read: Promise<Awaited<ReturnType<OutgoingHomeMove["takeOverFacts"]>> | null>;
   } | null = null;
   const stream = new StandbyStream({
+    ...(services.step ? { step: services.step } : {}),
     userData,
     claudeDir: defaultClaudeConfigDir(hostEnv()),
     stagingDir: join(userData, STANDBY_STAGING),
@@ -143,6 +145,7 @@ export function standbyCopies(
       emit("inf:standby:views", views());
     },
     speaksCopy: (deviceId) => speaks(deviceId, STANDBY_CHANGE),
+    speaksPacks: (deviceId) => speaks(deviceId, STANDBY_COPY_PACKS_CHANGE),
     onReach: (listener) => workDevices.onWorkDevice((contact) => listener(contact.deviceId)),
     speaksTakeOver: (deviceId) =>
       workDevices.version(deviceId)?.changes?.includes(STANDBY_TAKE_OVER_CHANGE) ?? false,
@@ -188,9 +191,15 @@ export function standbyCopies(
   }
   // A computer no longer on the list keeps no copy: removed, or the
   // computer this first mate now runs on after a move.
+  // While what each computer may do cannot be read, a computer whose take
+  // work was off reads as one that only controls, so nothing listed is
+  // forgotten for its kind then (docs/devices.md, "What a computer can do").
   const sweep = () => {
-    for (const deviceId of stream.listed())
-      if (!computer(deviceId)?.runsWork) stream.forget(deviceId);
+    const kindsKnown = !services.devices.abilitiesUnreadable();
+    for (const deviceId of stream.listed()) {
+      const found = computer(deviceId);
+      if (!found || (kindsKnown && !found.runsWork)) stream.forget(deviceId);
+    }
     void secrets.sweep();
   };
   const views = (): StandbyViews => {

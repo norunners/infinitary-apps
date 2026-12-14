@@ -17,7 +17,7 @@ const board = {
   projects: [{ id: "p-site", key: "WEB" }],
   links: [],
   tasks: [
-    { id: "t-open", key: "FM-1", waitingCardId: null },
+    { id: "t-open", key: "FM-1", projectId: "p-fm", waitingCardId: null },
     { id: "t-waits", key: "FM-2", waitingCardId: "card-decide" },
   ],
 } as unknown as TaskBoard;
@@ -155,6 +155,32 @@ describe("point", () => {
     if (!inWindow || !("page" in inWindow))
       throw new Error("The window did not report its rested row");
     expect(panelPeekBox(inWindow)).toEqual(inWindow.box);
+    vi.unstubAllGlobals();
+  });
+
+  // #311, the captain's "the project key part hover previews the project".
+  it("rests on a key's project part as the project the board gives its task, never one the page names", () => {
+    const where = { isConnected: true } as HTMLElement;
+    vi.stubGlobal("CSS", { escape: (text: string) => text });
+    vi.stubGlobal("document", { querySelector: () => where });
+    const point = panelPoint("desk", page(false));
+    const box = { top: 10, right: 50, bottom: 30, left: 5 };
+    point.peekTask({ taskId: "t-open", box, part: "project" });
+    expect(taskPeek.get()).toEqual({
+      taskId: null,
+      projectId: "p-fm",
+      box,
+      page: where,
+      pageFrame: frameAt,
+    });
+    point.peekTask({ taskId: "t-open", box, part: "number" });
+    expect(taskPeek.get()).toEqual({ taskId: "t-open", box, page: where, pageFrame: frameAt });
+    expect(() =>
+      point.peekTask({ taskId: "t-open", box, part: "project", projectId: "p-site" } as never),
+    ).toThrow("point.peekTask");
+    expect(() => point.peekTask({ taskId: "t-open", box, part: "repo" } as never)).toThrow(
+      "point.peekTask",
+    );
     vi.unstubAllGlobals();
   });
 

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "crew-started-operation-quiet",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A step the crew starts on its own no longer leaves a note waiting for your Got it",
+      "body": "When the first mate starts a small step you did not ask for, such as fetching a pull request's latest version, its crewmate now tells the first mate what happened instead of showing you a note to acknowledge. You still see a card when the step needs your yes or a sign-in, or finds something you should know. Steps you ask for still show their result on a note.",
+      "noPicture": "No screen changes: fewer notes appear.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

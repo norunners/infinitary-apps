@@ -344,3 +344,26 @@ const HISTORY_WORDS = [
   "- revision 1 (publish) by task:t1 on 2026-10-14",
   "  Evidence: What a claim rests on.",
 ].join("\n");
+
+// INF-9366 finding 3: a crewmate read d:04f0b74c, the first 8 characters of a
+// direction's whole id, and was answered "No direction you can read."
+describe("reading a direction by a start of its id", () => {
+  it("reads the one direction a start names, and answers both ids for a shared start", async () => {
+    const h = harness();
+    const add = (id: string, text: string) =>
+      h.service.directions.change({ op: "add", id, scope: "repo-1", text, reason: "Kept." });
+    add("d:04f0b74c-f185-4633-a62e-8ee7c8be5bfe", "Run checks on self-hosted runners.");
+    const read = JSON.parse(await h.crew.read({ action: "get", ids: ["d:04f0b74c"] }));
+    expect(read).toMatchObject({
+      id: "d:04f0b74c-f185-4633-a62e-8ee7c8be5bfe",
+      text: "Run checks on self-hosted runners.",
+    });
+    add("d:04f0b74c-9a21-4e0b-8c55-3d1f6b2a7e90", "Post each release note.");
+    expect(await h.crew.read({ action: "get", ids: ["d:04f0b74c"] })).toBe(
+      "d:04f0b74c starts more than one direction: d:04f0b74c-9a21-4e0b-8c55-3d1f6b2a7e90, d:04f0b74c-f185-4633-a62e-8ee7c8be5bfe. Name the whole id.",
+    );
+    expect(await h.crew.read({ action: "get", ids: ["d:04f0b7"] })).toBe(
+      "No direction you can read.",
+    );
+  });
+});

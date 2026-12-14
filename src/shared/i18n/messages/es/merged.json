@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "Se fusionó {change} en {place}. {place} permitió a tu sesión omitir la revisión que se pidió a {who}",
   "mergedChangeSkippedReviewUnnamed": "Se fusionó {change} en {place}. {place} permitió a tu sesión omitir la revisión que exige",
   "mergedChangeWhereItLives": "Se fusionó {change} donde se aloja el proyecto",
+  "mergedFiledNoShownStep": "La tarjeta de fusión en la que hiciste clic indicaba pasos para después de fusionar, y la fusión no registró ninguno: {steps}. Se avisó a tu primer oficial.",
   "mergedInCommit": "Se fusionó en la confirmación {commit}",
   "mergedInPull": "Se fusionó en la solicitud de incorporación de cambios {change}",
   "mergedOn": "Se fusionó en {place}",

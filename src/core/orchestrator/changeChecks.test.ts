@@ -324,6 +324,31 @@ describe("ChangeChecks", () => {
     expect(service.checks.reading("ab12cd34")?.overall).toBe("green");
   });
 
+  // The approved plan for a project's working branch: the checks read as
+  // evidence for a red check, and a baseline wait's reading, are the working
+  // branch's own (docs/forge.md, "The working branch").
+  it("reads a red check's evidence and a baseline wait's checks on the working branch", async () => {
+    const forge = new FakeForge();
+    forge.states = ["failure"];
+    forge.names = ["unit-tests"];
+    const asked: (string | undefined)[] = [];
+    forge.branchChecks = async (into?: string) => {
+      asked.push(into);
+      return { sha: "57a9e001", checks: { items: [{ name: "unit-tests", state: "failure" }] } };
+    };
+    const { tasks, repos, service } = setup({ forge });
+    await insertDirectPrTask(tasks, repos);
+    const repoId = tasks.get("ab12cd34")?.repoId as string;
+    repos.configure(repoId, { workingBranch: "staging" });
+    await service.checkTool.checkForCrew("ab12cd34");
+    expect(asked).toEqual(["staging"]);
+    expect(await service.checks.readDefaultBranchChecks(repoId)).toMatchObject({
+      kind: "read",
+      sha: "57a9e001",
+    });
+    expect(asked).toEqual(["staging", "staging"]);
+  });
+
   it("names the change: check_change reads only this task's change by its id, and open_change opens only on a project the app manages, onto the base it names (INF-1873, INF-2510)", async () => {
     // INF-1868 piece 2: open_change takes a repository and base; checks name a change.
     // The captain's INF-1868 answer 2: "Only repositories the app manages as projects".

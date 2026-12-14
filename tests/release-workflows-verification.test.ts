@@ -5,9 +5,11 @@ import { basename, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import {
+  DESKTOP_GROUPS,
   JOURNEY_GROUPS,
   JOURNEY_LANES,
   MAIN_LANES,
+  PARALLEL_GROUPS,
   selectLanes,
   TEST_GROUPS,
 } from "../scripts/check-lanes.mjs";
@@ -126,19 +128,11 @@ describe("the signed channel workflow", () => {
     // INF-2779 (the captain's three Mac jobs): native tests and the package,
     // the parallel journeys, and the one-worker desktop journeys.
     // On GitHub's Macs, where no Mac queue of the project's own is named, the
-    // parallel journeys are four jobs (INF-6330's approved plan, option D).
+    // parallel journeys are six jobs and the desktop journeys six
+    // (INF-6330's approved plan, option D; the captain's pick on INF-9932).
     const own = { MAC_RUNNER: "mini-mac" };
     const all = ["linux-checks", "mac", "parallel", "desktop-1", "desktop-2"];
-    const hosted = [
-      "linux-checks",
-      "mac",
-      "parallel-1",
-      "parallel-2",
-      "parallel-3",
-      "parallel-4",
-      "desktop-1",
-      "desktop-2",
-    ];
+    const hosted = ["linux-checks", "mac", ...PARALLEL_GROUPS, ...DESKTOP_GROUPS];
     for (const profile of ["stable", undefined, "alpha"]) {
       expect(lanes(profile, own), profile).toEqual(all);
       expect(lanes(profile), profile).toEqual(hosted);
@@ -344,11 +338,12 @@ describe("the signed channel workflow", () => {
     });
     expect(linuxJourneys(checks)).toBe(false);
     // The project's own Mac, or GitHub's Macs when the project names none,
-    // where the parallel journeys are four jobs.
+    // where the parallel journeys are six jobs and the desktop journeys six.
     const placements = [{ MAC_RUNNER: "mini-mac" }, {}];
     const matrixLanes = (inputs: Record<string, unknown>, vars: Record<string, unknown>) =>
       workflowValue(lane.strategy?.matrix.lane ?? "", { inputs, vars }) as string[];
-    const hostedParallel = ["parallel-1", "parallel-2", "parallel-3", "parallel-4"];
+    const hostedParallel = [...PARALLEL_GROUPS];
+    const hostedDesktop = [...DESKTOP_GROUPS];
     expect(matrixLanes(checks, placements[0]!)).toEqual([
       "linux-checks",
       "mac",
@@ -360,8 +355,7 @@ describe("the signed channel workflow", () => {
       "linux-checks",
       "mac",
       ...hostedParallel,
-      "desktop-1",
-      "desktop-2",
+      ...hostedDesktop,
     ]);
     for (const vars of placements)
       for (const name of matrixLanes(checks, vars))
@@ -378,10 +372,10 @@ describe("the signed channel workflow", () => {
     const journeys = called({ part: "journeys" });
     expect(linuxJourneys(journeys)).toBe(true);
     expect(matrixLanes(journeys, placements[0]!)).toEqual(["parallel", "desktop-1", "desktop-2"]);
-    expect(matrixLanes(journeys, {})).toEqual([...hostedParallel, "desktop-1", "desktop-2"]);
+    expect(matrixLanes(journeys, {})).toEqual([...hostedParallel, ...hostedDesktop]);
     expect(verifyLinuxTests(journeys)).toEqual([]);
     expect(only(journeys)).toBe("");
-    for (const name of ["parallel", ...hostedParallel, "desktop-1", "desktop-2"])
+    for (const name of ["parallel", ...hostedParallel, ...hostedDesktop])
       expect(ran(name, journeys), name).toEqual([
         "install",
         "build",
@@ -1343,9 +1337,10 @@ describe("an alpha from a push a batch partly covered", () => {
       return {
         "linux-checks": [`${verifyLead}Code checks and build (Linux)`],
         mac: [`${verifyLead}Native tests, replay and package (Mac)`],
-        parallel: [1, 2, 3, 4].map((n) => `${verifyLead}Parallel journeys (Mac; group ${n}/4)`),
-        "desktop-1": [`${verifyLead}Desktop journeys (Mac; group 1/2)`],
-        "desktop-2": [`${verifyLead}Desktop journeys (Mac; group 2/2)`],
+        parallel: [1, 2, 3, 4, 5, 6].map(
+          (n) => `${verifyLead}Parallel journeys (Mac; group ${n}/6)`,
+        ),
+        desktop: [1, 2, 3, 4, 5, 6].map((n) => `${verifyLead}Desktop journeys (Mac; group ${n}/6)`),
         startup: [`${lead}Linux startup / Merge batch · Automatic startup checks (Linux)`],
       }[lane]!;
     };

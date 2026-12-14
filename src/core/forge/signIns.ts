@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
@@ -18,6 +19,8 @@ import {
   kindByName,
 } from "@shared/forge";
 import {
+  type CommitIdentity,
+  commitIdentitySchema,
   type ForgeBrowserSignIn,
   type ForgeCliSignInResult,
   type ForgeKeySignIn,
@@ -44,7 +47,9 @@ import {
  *   userData/forges/<host>/            0700
  *       sign-in.json                   0600 { token, scopes, login, createdAt,
  *                                             refreshToken?, expiresAt?, refreshExpiresAt?,
- *                                             kind?, gitUser?, way?, program? }
+ *                                             kind?, gitUser?, way?, program?,
+ *                                             generation?, attributionGeneration? }
+ *       commit-identity.json          0600 optional { generation, identity }
  *   userData/forges/health.log         0600 one dated line per change of health
  *
  * Two readers only: this file (for the forge's requests and the health
@@ -108,6 +113,8 @@ import {
  */
 
 export type ForgeSignInRecord = {
+  generation?: string;
+  attributionGeneration?: string;
   token: string;
   scopes: string[];
   login: string | null;
@@ -134,7 +141,21 @@ export const HEALTH_LOG_MAX_BYTES = 64 * 1024;
 /** A short-lived sign-in renews this long before it runs out: ten of the tick's minutes. */
 export const RENEW_LEAD_MS = 10 * 60_000;
 
-/** The files: one 0700 directory per host, one 0600 file in it. */
+function attributionGeneration(record: ForgeSignInRecord): string {
+  return record.attributionGeneration ?? generation(record);
+}
+
+function generation(record: ForgeSignInRecord): string {
+  return record.generation ?? `legacy:${record.createdAt}`;
+}
+
+export function commitIdentityRevision(record: ForgeSignInRecord): string {
+  return createHash("sha256")
+    .update(JSON.stringify([generation(record), record.login]))
+    .digest("hex");
+}
+
+/** A host’s private directory owns both its sign-in and optional attribution. */
 export class ForgeSignInStore {
   constructor(readonly root: string) {}
 
@@ -166,6 +187,10 @@ export class ForgeSignInStore {
         if (parsed.token !== undefined) return "unreadable";
       } else if (typeof parsed.token !== "string" || !parsed.token) return "unreadable";
       return {
+        ...(typeof parsed.generation === "string" ? { generation: parsed.generation } : {}),
+        ...(typeof parsed.attributionGeneration === "string"
+          ? { attributionGeneration: parsed.attributionGeneration }
+          : {}),
         token: cli ? "" : (parsed.token as string),
         scopes: Array.isArray(parsed.scopes)
           ? parsed.scopes.filter((s) => typeof s === "string")
@@ -191,6 +216,55 @@ export class ForgeSignInStore {
     } catch {
       return "unreadable";
     }
+  }
+
+  commitIdentity(host: string, current?: ForgeSignInRecord): CommitIdentity | null {
+    try {
+      const saved = JSON.parse(
+        readFileSync(join(this.dirFor(host), "commit-identity.json"), "utf8"),
+      );
+      const record = current ?? this.read(host);
+      if (!record || record === "unreadable" || typeof saved.generation !== "string")
+        throw new Error();
+      if (attributionGeneration(record) !== saved.generation) return null;
+      return commitIdentitySchema.parse(saved.identity);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw new Error(`Cannot read the commit identity for ${host}.`);
+    }
+  }
+
+  setCommitIdentity(host: string, identity: CommitIdentity | null, expected: string): void {
+    const record = this.read(host);
+    if (!record || record === "unreadable" || commitIdentityRevision(record) !== expected)
+      throw new Error(
+        `The connection to ${host} changed. Open its current settings before saving.`,
+      );
+    const file = join(this.dirFor(host), "commit-identity.json");
+    if (identity === null) rmSync(file, { force: true });
+    else {
+      const value = {
+        generation: attributionGeneration(record),
+        identity: commitIdentitySchema.parse(identity),
+      };
+      const temp = `${file}.${process.pid}.tmp`;
+      writeFileSync(temp, JSON.stringify(value), { mode: 0o600 });
+      renameSync(temp, file);
+    }
+  }
+
+  replace(host: string, record: ForgeSignInRecord): void {
+    const previous = this.read(host);
+    const sameAccount =
+      previous && previous !== "unreadable" && record.login && previous.login === record.login;
+    // A new sign-in invalidates outstanding editor and health reads, even when
+    // its verified account still owns the identity. Both changes publish atomically.
+    const { attributionGeneration: _oldOwner, ...fresh } = record;
+    this.write(host, {
+      ...fresh,
+      generation: randomUUID(),
+      ...(sameAccount ? { attributionGeneration: attributionGeneration(previous) } : {}),
+    });
   }
 
   /** Whether a sign-in file is here for a host, readable or not, without reading what it holds. */
@@ -420,6 +494,28 @@ export class ForgeSignIns {
         login: record && record !== "unreadable" ? record.login : null,
       });
     }
+    // The view's GitHub CLI line follows a program installed or removed while the app runs.
+    options.cli?.onFound?.(() => this.pushView());
+  }
+
+  commitIdentity(host: string): CommitIdentity | null {
+    return this.options.store.commitIdentity(host);
+  }
+
+  setCommitIdentity(host: string, identity: CommitIdentity | null, expected: string): void {
+    const kind = kindByName(host) ?? this.knownHosts().find((item) => item.host === host)?.kind;
+    if ((kind !== "github" && kind !== "gitlab") || !this.isSignedIn(host))
+      throw new Error(`No GitHub or GitLab connection for ${host}.`);
+    this.options.store.setCommitIdentity(host, identity, expected);
+    this.pushView();
+  }
+
+  private identityView(host: string, record: ForgeSignInRecord) {
+    try {
+      return this.options.store.commitIdentity(host, record);
+    } catch {
+      return "unreadable" as const;
+    }
   }
 
   view(): ForgesView {
@@ -431,6 +527,14 @@ export class ForgeSignIns {
         name: this.provider(host)?.name ?? host,
         login: health?.login ?? (record && record !== "unreadable" ? record.login : null),
         state: record === "unreadable" ? ("unknown" as const) : (health?.state ?? "unknown"),
+        ...(record &&
+        record !== "unreadable" &&
+        ["github", "gitlab"].includes(record.kind ?? kindByName(host) ?? "github")
+          ? {
+              commitIdentity: this.identityView(host, record),
+              identityRevision: commitIdentityRevision(record),
+            }
+          : {}),
         projects: this.options.projectsOn(host),
         since: record && record !== "unreadable" ? record.createdAt : 0,
         ...(record && record !== "unreadable" && record.applicationId
@@ -664,7 +768,7 @@ export class ForgeSignIns {
     this.onServers.set(host, provider);
     if (this.flight?.flow.host === host || this.starting?.host === host) this.cancel();
     const before = this.health.get(host)?.state ?? "none";
-    this.options.store.write(host, {
+    this.options.store.replace(host, {
       token: key,
       scopes: reading.scopes ?? [],
       login: reading.login,
@@ -726,7 +830,7 @@ export class ForgeSignIns {
     if (!offered) this.onServers.set(host, provider);
     if (this.flight?.flow.host === host || this.starting?.host === host) this.cancel();
     const before = this.health.get(host)?.state ?? "none";
-    this.options.store.write(host, {
+    this.options.store.replace(host, {
       token: "",
       scopes: reading.scopes ?? [],
       login: reading.login,
@@ -807,6 +911,12 @@ export class ForgeSignIns {
     return check;
   }
 
+  private identify(host: string, record: ForgeSignInRecord, login: string | null): void {
+    const next = { ...record, login };
+    if (record.login !== null && login !== record.login) this.options.store.replace(host, next);
+    else this.options.store.write(host, next);
+  }
+
   private async readHealth(host: string): Promise<void> {
     const provider = this.provider(host);
     const record = this.options.store.read(host);
@@ -838,13 +948,18 @@ export class ForgeSignIns {
       }
       // Signed out while the read was in flight: nothing to record.
       const latest = this.usable(host);
-      if (!latest) return;
+      if (
+        !latest ||
+        commitIdentityRevision(latest) !== commitIdentityRevision(record) ||
+        latest.token !== current.token
+      )
+        return;
       answer = `${answerOf(reading)}${renewalNote(renewal)}`;
       const login = before?.login ?? latest.login;
       if (reading.state === "ok") {
         next = { state: "ok", login: reading.login };
         if (reading.login !== latest.login) {
-          this.options.store.write(host, { ...latest, login: reading.login });
+          this.identify(host, latest, reading.login);
         }
       } else if (reading.state === "rejected" && renewal?.outcome !== "unavailable") {
         next = { state: "needs_reauth", login };
@@ -879,7 +994,8 @@ export class ForgeSignIns {
     this.cliTokens.delete(host);
     const asked = await this.askCli(host, record, true);
     const latest = this.usable(host);
-    if (latest?.way !== "cli") return undefined;
+    if (latest?.way !== "cli" || commitIdentityRevision(latest) !== commitIdentityRevision(record))
+      return undefined;
     const login = before?.login ?? latest.login;
     if (!("token" in asked)) {
       const state: ForgeSignInState =
@@ -892,11 +1008,11 @@ export class ForgeSignIns {
     }
     const reading = await whoAmI(provider, asked.token);
     const now = this.usable(host);
-    if (now?.way !== "cli") return undefined;
+    if (now?.way !== "cli" || commitIdentityRevision(now) !== commitIdentityRevision(record))
+      return undefined;
     const answer = `through GitHub CLI, ${answerOf(reading)}`;
     if (reading.state === "ok") {
-      if (reading.login !== now.login)
-        this.options.store.write(host, { ...now, login: reading.login });
+      if (reading.login !== now.login) this.identify(host, now, reading.login);
       return { next: { state: "ok", login: reading.login }, answer };
     }
     this.cliTokens.delete(host);
@@ -916,7 +1032,9 @@ export class ForgeSignIns {
     if (!fresh && kept && this.now() - kept.at < GITHUB_CLI_KEPT_MS) {
       return Promise.resolve({ token: kept.token });
     }
-    const running = this.cliAsking.get(host);
+    const revision = commitIdentityRevision(record);
+    const key = `${host}:${revision}`;
+    const running = this.cliAsking.get(key);
     if (running) return running;
     const cli = this.options.cli;
     const program = record.program;
@@ -931,13 +1049,16 @@ export class ForgeSignIns {
       .catch((caught): GitHubCliToken => ({ problem: "failed", reason: messageOf(caught) }))
       .then((answer) => {
         // Signed out, or signed in another way, while it answered: keep nothing.
-        if ("token" in answer && this.usable(host)?.way === "cli") {
+        const current = this.usable(host);
+        if (!current || commitIdentityRevision(current) !== revision)
+          return { problem: "failed" as const, reason: "superseded" };
+        if ("token" in answer && current.way === "cli") {
           this.cliTokens.set(host, { token: answer.token, at: this.now() });
         }
         return answer;
       })
-      .finally(() => this.cliAsking.delete(host));
-    this.cliAsking.set(host, asking);
+      .finally(() => this.cliAsking.delete(key));
+    this.cliAsking.set(key, asking);
     return asking;
   }
 
@@ -982,7 +1103,7 @@ export class ForgeSignIns {
     const server = provider.server ? this.serverFor(provider.server.kind) : undefined;
     const before = this.health.get(provider.host)?.state ?? "none";
     const lifetime = lifetimeOf(result, issuedAt);
-    this.options.store.write(provider.host, {
+    this.options.store.replace(provider.host, {
       token: result.token,
       scopes: result.scopes,
       login: reading.state === "ok" ? reading.login : null,
@@ -1064,7 +1185,8 @@ export class ForgeSignIns {
     // Signed out, or signed in afresh, while the host answered: the file is
     // no longer this sign-in's, and nothing here may overwrite it.
     const now = this.usable(host);
-    if (!now || now.refreshToken !== refreshToken) return { outcome: "superseded" };
+    if (!now || generation(now) !== generation(record) || now.refreshToken !== refreshToken)
+      return { outcome: "superseded" };
     const at = this.now();
     if (answer.outcome === "renewed") {
       const { refreshToken: _spent, expiresAt: _ended, refreshExpiresAt: _lapsed, ...kept } = now;

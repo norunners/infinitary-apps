@@ -652,6 +652,45 @@ import XCTest
         reveal(unsetDontBring); tapOnPhone(unsetDontBring, repeatDiscarded: false)
         XCTAssertTrue(cardHeading(keyTitle).waitForAbsence(timeout: 20), app.debugDescription)
 
+        // INF-9917, grown from outside report #347 ("on the phone without naming which device"): while the computer
+        // cannot confirm the person, the line under a use and under a key bring, and a press of Only this time or Bring,
+        // name the device set up to approve there and never send the person to that computer.
+        _ = try await home("secrets-cannot-confirm")
+        let onDevices = "Test Mac mini cannot confirm it is you, so allow this once on Planning iPad."
+        let headless = try await home("secrets-request")
+        let headlessTitle = try XCTUnwrap(headless["title"] as? String)
+        showCard(headlessTitle)
+        let headlessNote = app.staticTexts["approval-note"]
+        XCTAssertTrue(headlessNote.waitForPresence(timeout: 20), app.debugDescription)
+        XCTAssertEqual(headlessNote.label, onDevices)
+        let headlessAllow = passed("allow-once")
+        waitUntilEnabled(headlessAllow)
+        reveal(headlessAllow)
+        try await appearances("secrets-use-cannot-confirm", showing: headlessAllow)
+        tapOnPhone(headlessAllow, repeatDiscarded: false)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", onDevices)).element(boundBy: 1)
+            .waitForPresence(timeout: 10), app.debugDescription)
+        picture("secrets-use-cannot-confirm-pressed")
+        reveal(denyHere); tapOnPhone(denyHere, repeatDiscarded: false)
+        XCTAssertTrue(cardHeading(headlessTitle).waitForAbsence(timeout: 20), app.debugDescription)
+        let headlessKey = try await home("secrets-bring-key")
+        showCard(keyTitle)
+        waitForShownBodyRevealed()
+        XCTAssertTrue(keyNote.waitForPresence(timeout: 20), app.debugDescription)
+        XCTAssertEqual(keyNote.label, onDevices)
+        let headlessBring = app.buttons["card-action-\(try XCTUnwrap(headlessKey["go"] as? String))"]
+        reveal(headlessBring)
+        try await appearances("secret-bring-key-cannot-confirm", showing: headlessBring)
+        tapOnPhone(headlessBring, repeatDiscarded: false)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", onDevices)).element(boundBy: 1)
+            .waitForPresence(timeout: 10), app.debugDescription)
+        picture("secret-bring-key-cannot-confirm-pressed")
+        let headlessDontBring = app.buttons["card-action-\(try XCTUnwrap(headlessKey["dontBring"] as? String))"]
+        reveal(headlessDontBring); tapOnPhone(headlessDontBring, repeatDiscarded: false)
+        XCTAssertTrue(cardHeading(keyTitle).waitForAbsence(timeout: 20), app.debugDescription)
+        let confirming = try await home("secrets-can-confirm")
+        XCTAssertEqual(confirming["devices"] as? Int, 0, "Only this phone approves in the rest of the part")
+
         // Settings offers this phone's key when its Approves secret uses switch is turned on (INF-1690 piece 4); the
         // computer raises its card with the code this phone shows.
         openSettings()

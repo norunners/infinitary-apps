@@ -1056,11 +1056,11 @@ test("the Windows installer installs for this person, offers Git, starts the com
     }
   });
 
-  await test.step("the window joins a home by its pasted link and sets up the same Task Scheduler work, which leaves when the home removes it", async () => {
+  await test.step("the window joins a home by its pasted link and sets up the same Task Scheduler work, which leaves when the home removes it; asked to approve secret uses, it says it needs Windows Hello and keeps no key", async () => {
     const dataDir = join(appData, "infinitary");
     const workDir = join(dataDir, "work");
     const label = serviceLabel("release");
-    const home = await standInHome({ anotherComputer: true });
+    const home = await standInHome({ anotherComputer: true, asksApproval: true });
     const launched = await launchInstalled({ ownDataDir: dataDir });
     try {
       const { link } = home.pairing.invite({ kind: "mac", at: `127.0.0.1:${home.port}` });
@@ -1104,6 +1104,19 @@ test("the Windows installer installs for this person, offers Git, starts the com
         })
         .toBe(true);
       if (evidence) screenshot(join(evidence, "window-joined.png"));
+      // INF-10078's approved plan, part windows-hello-approver: the home asks this
+      // PC to approve secret uses; its Windows Hello bindings load and answer, and
+      // this check's machine has no Windows Hello set up, so the PC offers no key
+      // and says so rather than asking for the Windows password.
+      await expect.poll(() => home.enrolls.length, { timeout: 120_000 }).toBeGreaterThan(0);
+      keep("window-secret-approver.json", JSON.stringify(home.enrolls, null, 2));
+      // Each read while the home asks offers again, so the count is not fixed; every offer says why it keeps no key.
+      for (const offer of home.enrolls)
+        expect(offer).toEqual({
+          device: expect.any(String),
+          label: expect.any(String),
+          cannot: "windows-hello",
+        });
 
       home.pairing.remove(device?.id ?? "");
       await expect.poll(() => runTask(label), { timeout: 120_000 }).toBe(null);
@@ -1344,7 +1357,9 @@ async function jobPidsFile(git: string, repo: string): Promise<string> {
  * its own account is never this one unless `ownSid` names it. `reached` lists each computer that
  * reached it to take its work, once per contact.
  */
-async function standInHome(options: { ownSid?: string; anotherComputer?: boolean } = {}) {
+async function standInHome(
+  options: { ownSid?: string; anotherComputer?: boolean; asksApproval?: boolean } = {},
+) {
   const ownSid = options.ownSid ?? "S-1-5-21-1000000000-1000000000-1000000000-1999";
   const port = await claimedPort();
   const pairing = new DevicePairing({
@@ -1358,8 +1373,24 @@ async function standInHome(options: { ownSid?: string; anotherComputer?: boolean
     // runs work (`joinedKind`, docs/devices.md, "Joining").
     ...(options.anotherComputer ? { joinsFromAnotherMac: true } : {}),
   });
+  /** What a window offered `inf:secrets:enroll` while the home asked it to approve secret uses. */
+  const enrolls: unknown[] = [];
   const connection = startConnection({
-    dispatch: (async (channel) => {
+    dispatch: (async (channel, rawArgs) => {
+      // As the captain's switch on its Devices row does (`ask-phone`): the next read answers `asked`.
+      if (options.asksApproval && channel === "inf:secrets:approvals")
+        return {
+          availability: "available",
+          home: "stand-in-home",
+          device: null,
+          offered: false,
+          asked: true,
+          waiting: [],
+        };
+      if (options.asksApproval && channel === "inf:secrets:enroll") {
+        enrolls.push((rawArgs as unknown[])[0]);
+        return null;
+      }
       throw new Error(`Rejected ${channel}`);
     }) as CoreDispatch,
     events: new CoreEventBus(),
@@ -1376,6 +1407,7 @@ async function standInHome(options: { ownSid?: string; anotherComputer?: boolean
     port,
     pairing,
     reached,
+    enrolls,
     connection,
     close: async () => {
       await connection.close();

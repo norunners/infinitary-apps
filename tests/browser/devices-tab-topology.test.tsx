@@ -118,13 +118,17 @@ test("pages known peers and keeps their details and questions when switching lay
   for (const [id, contact, text] of [
     [MINI.id, "live", m.settingsDevicesMapNoNewWork()],
     [STUDIO.id, "trying", m.settingsDevicesMapReconnectingSsh()],
-    ["fleet-0", "away", m.settingsDevicesMapAway()],
     ["fleet-1", "live", m.settingsDevicesMapWorkNotReady()],
   ]) {
     expect(
       (await shown(`[data-device-select="${id}"] [data-contact="${contact}"]`)).textContent,
     ).toContain(text);
   }
+  // A status the line already says stands on the line, not again under the name.
+  expect((await shown('[data-topology-line="fleet-0"]')).textContent).toBe(
+    m.settingsDevicesMapAway(),
+  );
+  expect(document.querySelector('[data-device-select="fleet-0"] [data-contact]')).toBeNull();
   expect((await shown('[data-device-select="fleet-1"] .fm-topology-progress')).textContent).toBe(
     m.settingsDevicesSettingUp(),
   );
@@ -160,7 +164,10 @@ test("pages known peers and keeps their details and questions when switching lay
   bridge.push("inf:standby:views", { standbys: [] });
   await gone("[data-device-saved-addresses]");
   await page.viewport(730, 940);
-  await expect.poll(() => map.querySelectorAll("[data-device-select]").length).toBeLessThan(9);
+  // Too narrow for its lines' words, the map falls back to List with every device
+  // (the approved plan for the Tailscale marks: the fit check counts the words).
+  await expect.poll(() => map.getAttribute("data-layout")).toBe("list");
+  await expect.poll(() => map.querySelectorAll("[data-device-select]").length).toBe(13);
   await userEvent.click(await rowAction("mini", "remove"));
   await shown('[data-device-removing="mini"]');
   bridge.push(

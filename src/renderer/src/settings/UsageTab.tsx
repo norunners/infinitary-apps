@@ -568,7 +568,7 @@ function WhereItWent({
 
 /**
  * Where usage is also reported, or, while the collector of the person's own
- * setup keeps refusing, that Claude work is not reaching it and why.
+ * setup keeps refusing, that the crew's usage is not reaching it and why.
  */
 export function ReportingLine({ reporting }: { reporting: UsageReporting }) {
   const { refusal, host, claudeOnly } = reporting;

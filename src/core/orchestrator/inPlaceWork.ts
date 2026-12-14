@@ -94,7 +94,7 @@ export class InPlaceWork {
     return this.fileRepairFor(
       repo,
       facts,
-      `Another merge, ${merged.key || merged.id}, could not bring the folder up to date either: ${folderRefreshWords(facts.cause)}. The folder must now reach ${facts.reach ?? `origin's ${facts.branch ?? "default branch"}`}.`,
+      `Another merge, ${merged.key || merged.id}, could not bring the folder up to date either: ${folderRefreshWords(facts.cause)}. The folder must now reach ${facts.reach ?? `origin's ${facts.branch ?? "the branch work goes into"}`}.`,
     );
   }
 
@@ -130,7 +130,7 @@ export class InPlaceWork {
    * (INF-572, the captain's answers): every project with an address where it
    * lives is read once, in the background. A missing folder waits until work
    * needs it; a folder on another branch or on none is left alone; one that
-   * is behind and clean on its default branch is brought up to date, with
+   * is behind and clean on the branch work goes into is brought up to date, with
    * one Activity line; one behind with edits or its own commits gets the
    * repair, unless the captain closed one for that same version of where
    * the project lives. A read that fails changes nothing.
@@ -341,7 +341,7 @@ export class InPlaceWork {
   /**
    * The closing half of a task that works in place (INF-549): it closes as
    * settled, with a feed line, once the host reads what it was for done - a
-   * folder clean, on the default branch and at or past the merged version,
+   * folder clean, on the branch work goes into and at or past the merged version,
    * or a pull request closed where the project lives. A crewmate mid-turn,
    * or a card of the task's still up, keeps it open.
    */
@@ -400,7 +400,7 @@ export class InPlaceWork {
       if (pull?.state !== "closed") return undefined;
       return `The pull request ${facts.pull.label} is ${pull.merged ? "merged" : "closed"} where the project lives.`;
     }
-    // A repair that never read a default branch - the folder was missing,
+    // A repair that never read the branch work goes into - the folder was missing,
     // or named none - reads it from the folder as it stands now (INF-572).
     const branch =
       facts.branch ??

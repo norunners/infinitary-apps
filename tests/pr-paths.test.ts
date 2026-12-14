@@ -51,6 +51,19 @@ describe("what a pull request version's build check runs", () => {
         "release-notes/changes/docs-site.json",
       ],
     ],
+    // The Android app is its own Gradle project, built and checked by
+    // android.yml (INF-10335): the Android files of the change that started
+    // its check.
+    [
+      "ci(android): an Android lane in CI on free Linux runners",
+      [
+        "android/app/build.gradle.kts",
+        "android/app/src/androidTest/kotlin/com/getinfinitary/app/journeys/WordsOnDeviceJourney.kt",
+        "android/app/src/test/kotlin/com/getinfinitary/app/pictures/ScreenPicturesTest.kt",
+        "android/gradle.properties",
+        "android/gradle/libs.versions.toml",
+      ],
+    ],
   ])("skips the build, the critical path and the browser tests for %s", (_subject, paths) => {
     expect(prRuns(paths)).toEqual({ build: false, browser: false });
   });

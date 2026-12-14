@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "claude-switch-card-groups",
+      "kind": "improvement",
+      "title": "The Claude move card shows which work is stopped",
+      "body": "When a Claude account runs out of allowance and your first mate offers to move its work to another account, the card now counts the tasks stopped until the reset apart from idle tasks, which move with the same click.",
+      "area": "subscriptions",
+      "picture": {
+        "dark": "claude-switch-card-groups-dark.png",
+        "light": "claude-switch-card-groups-light.png",
+        "alt": "Move card listing two tasks stopped until the reset and four idle tasks that move with the click too"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

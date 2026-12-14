@@ -17,6 +17,12 @@ export type RowMenuItem =
       tone?: "danger";
       /** A trailing glyph, e.g. the ✱ pin. */
       trailing?: React.ReactNode;
+      /**
+       * A small mark before the label that says the item's state, such as a
+       * first mate's reach (design skill RowMenu): decorative, since its
+       * detail says the same in words.
+       */
+      leading?: React.ReactNode;
       /** A sub-line under the label: what it does, or why it cannot run. */
       detail?: string;
       /** Listed but dim: it cannot run now, and its detail says why. */
@@ -166,21 +172,22 @@ function MenuItem({ item, onPick }: { item: MenuAction; onPick: () => void }) {
         whiteSpace: "nowrap",
       }}
     >
-      {item.detail ? (
-        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-          {label}
+      {item.leading ? (
+        <span
+          style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-2)", minWidth: 0 }}
+        >
+          {/* As tall as one line, so the mark sits on the label's line above any detail. */}
           <span
-            data-menu-detail=""
-            style={{
-              color: "var(--fg-3)",
-              fontSize: "var(--text-xs)",
-              whiteSpace: "normal",
-              maxWidth: 260,
-            }}
+            data-menu-leading=""
+            aria-hidden="true"
+            style={{ display: "inline-flex", alignItems: "center", height: "1lh" }}
           >
-            {item.detail}
+            {item.leading}
           </span>
+          {item.detail ? <MenuDetail label={label} detail={item.detail} /> : label}
         </span>
+      ) : item.detail ? (
+        <MenuDetail label={label} detail={item.detail} />
       ) : (
         label
       )}
@@ -204,6 +211,26 @@ function MenuItem({ item, onPick }: { item: MenuAction; onPick: () => void }) {
         item.trailing
       )}
     </button>
+  );
+}
+
+/** A label with its sub-line under it: what the item does, or why it cannot run. */
+function MenuDetail({ label, detail }: { label: React.ReactNode; detail: string }) {
+  return (
+    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+      {label}
+      <span
+        data-menu-detail=""
+        style={{
+          color: "var(--fg-3)",
+          fontSize: "var(--text-xs)",
+          whiteSpace: "normal",
+          maxWidth: 260,
+        }}
+      >
+        {detail}
+      </span>
+    </span>
   );
 }
 

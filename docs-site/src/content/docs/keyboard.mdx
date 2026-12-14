@@ -22,6 +22,7 @@ Choose **Go to a card** to list open cards without a filter.
 
 Infinitary comes with sets of keys called presets: Vim, Emacs, VS Code, Tmux, Legacy.
 A new installation starts on Vim.
+Whichever preset you use, Infinitary opens with the cursor in the message box, so the first keys you type write your message.
 Legacy is offered only if you used Infinitary before presets existed.
 Choose a preset in **Settings**, under **Keyboard**.
 
@@ -83,10 +84,13 @@ Two keys with a space between them are pressed one after the other.
 | Next work computers | — | — |
 | Focus on a project | <kbd>G P</kbd> when not typing, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> when not typing, <kbd>Ctrl+Shift+P</kbd> |
 | Show all projects | — | — |
+| Switch first mate | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Show the previous card | <kbd>⇧H</kbd> when not typing, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> when not typing, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Show the next card | <kbd>⇧L</kbd> when not typing, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> when not typing, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Show the next new card | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Switch between the card stack and the card list | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Show the view on the left | <kbd>⌥⌘←</kbd> | — |
+| Show the view on the right | <kbd>⌥⌘→</kbd> | — |
 | Put card aside | <kbd>Q</kbd> when not typing, <kbd>⌃W C</kbd> when not typing, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> when not typing, <kbd>Ctrl+Shift+M</kbd> |
 | Put every card aside or bring them back | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Press the note's Done or Got it | — | — |
@@ -103,12 +107,13 @@ Two keys with a space between them are pressed one after the other.
 | Go to the previous question | <kbd>&#123;</kbd> when not typing, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> when not typing, <kbd>Ctrl+Shift+J</kbd> |
 | Go to the next unanswered question | — | — |
 | Point at a part of the card | <kbd>⇧V</kbd> when not typing, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> when not typing, <kbd>Ctrl+Shift+A</kbd> |
-| Save the picture | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Save what the viewer shows | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Show or hide the card's thread | <kbd>Z A</kbd> when not typing, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> when not typing, <kbd>Ctrl+&#92;</kbd> |
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
 | Show Cards | — | — |
+| Show Files | — | — |
 | Show Activity | — | — |
 | Show Crewmate | — | — |
 | Take or return browser control | — | — |
@@ -160,6 +165,7 @@ Two keys with a space between them are pressed one after the other.
 | Open Wrapped | — | — |
 | Recheck allowance | — | — |
 | Set an allowance reader | — | — |
+| Set a spending budget | — | — |
 | Check for new models | — | — |
 | Make everything larger | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Make everything smaller | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -219,10 +225,13 @@ Two keys with a space between them are pressed one after the other.
 | Next work computers | — | — |
 | Focus on a project | <kbd>⌃X P</kbd>, <kbd>⇧⌘P</kbd> | <kbd>Ctrl+X P</kbd> when not typing, <kbd>Ctrl+Shift+P</kbd> |
 | Show all projects | — | — |
+| Switch first mate | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Show the previous card | <kbd>⌃X ←</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+X ←</kbd> when not typing, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Show the next card | <kbd>⌃X →</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+X →</kbd> when not typing, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Show the next new card | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Switch between the card stack and the card list | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Show the view on the left | <kbd>⌥⌘←</kbd> | — |
+| Show the view on the right | <kbd>⌥⌘→</kbd> | — |
 | Put card aside | <kbd>⌃X 0</kbd>, <kbd>⌃X K</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+X 0</kbd> when not typing, <kbd>Ctrl+X K</kbd> when not typing, <kbd>Ctrl+Shift+M</kbd> |
 | Put every card aside or bring them back | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Press the note's Done or Got it | — | — |
@@ -239,12 +248,13 @@ Two keys with a space between them are pressed one after the other.
 | Go to the previous question | <kbd>⌃X ↑</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Ctrl+X ↑</kbd> when not typing, <kbd>Ctrl+Shift+J</kbd> |
 | Go to the next unanswered question | — | — |
 | Point at a part of the card | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Save the picture | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> when not typing |
+| Save what the viewer shows | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> when not typing |
 | Show or hide the card's thread | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
 | Show Cards | — | — |
+| Show Files | — | — |
 | Show Activity | — | — |
 | Show Crewmate | — | — |
 | Take or return browser control | — | — |
@@ -296,6 +306,7 @@ Two keys with a space between them are pressed one after the other.
 | Open Wrapped | — | — |
 | Recheck allowance | — | — |
 | Set an allowance reader | — | — |
+| Set a spending budget | — | — |
 | Check for new models | — | — |
 | Make everything larger | <kbd>⌃X ⌃+</kbd>, <kbd>⌃X ⌃=</kbd>, <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+X Ctrl+Plus</kbd> when not typing, <kbd>Ctrl+X Ctrl+=</kbd> when not typing, <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Make everything smaller | <kbd>⌃X ⌃-</kbd>, <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+X Ctrl+Minus</kbd> when not typing, <kbd>Ctrl+Minus</kbd> |
@@ -355,10 +366,13 @@ Two keys with a space between them are pressed one after the other.
 | Next work computers | — | — |
 | Focus on a project | <kbd>⌃R</kbd> | — |
 | Show all projects | — | — |
+| Switch first mate | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Show the previous card | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Show the next card | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Show the next new card | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Switch between the card stack and the card list | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Show the view on the left | <kbd>⌥⌘←</kbd> | — |
+| Show the view on the right | <kbd>⌥⌘→</kbd> | — |
 | Put card aside | <kbd>⌘K W</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+K W</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | Put every card aside or bring them back | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Press the note's Done or Got it | — | — |
@@ -375,12 +389,13 @@ Two keys with a space between them are pressed one after the other.
 | Go to the previous question | <kbd>⇧F8</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Shift+F8</kbd>, <kbd>Ctrl+Shift+J</kbd> |
 | Go to the next unanswered question | — | — |
 | Point at a part of the card | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Save the picture | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Save what the viewer shows | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Show or hide the card's thread | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
 | Show Cards | — | — |
+| Show Files | — | — |
 | Show Activity | — | — |
 | Show Crewmate | <kbd>⌃&#96;</kbd> | — |
 | Take or return browser control | — | — |
@@ -432,6 +447,7 @@ Two keys with a space between them are pressed one after the other.
 | Open Wrapped | — | — |
 | Recheck allowance | — | — |
 | Set an allowance reader | — | — |
+| Set a spending budget | — | — |
 | Check for new models | — | — |
 | Make everything larger | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Make everything smaller | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -491,10 +507,13 @@ Two keys with a space between them are pressed one after the other.
 | Next work computers | — | — |
 | Focus on a project | <kbd>G P</kbd> when not typing, <kbd>⌃B S</kbd>, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> when not typing, <kbd>Ctrl+B S</kbd>, <kbd>Ctrl+Shift+P</kbd> |
 | Show all projects | — | — |
+| Switch first mate | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Show the previous card | <kbd>⇧H</kbd> when not typing, <kbd>⌃B P</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> when not typing, <kbd>Ctrl+B P</kbd>, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Show the next card | <kbd>⇧L</kbd> when not typing, <kbd>⌃B N</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> when not typing, <kbd>Ctrl+B N</kbd>, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Show the next new card | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Switch between the card stack and the card list | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Show the view on the left | <kbd>⌥⌘←</kbd> | — |
+| Show the view on the right | <kbd>⌥⌘→</kbd> | — |
 | Put card aside | <kbd>Q</kbd> when not typing, <kbd>⌃W C</kbd> when not typing, <kbd>⌃B D</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> when not typing, <kbd>Ctrl+B D</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | Put every card aside or bring them back | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Press the note's Done or Got it | — | — |
@@ -511,12 +530,13 @@ Two keys with a space between them are pressed one after the other.
 | Go to the previous question | <kbd>&#123;</kbd> when not typing, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> when not typing, <kbd>Ctrl+Shift+J</kbd> |
 | Go to the next unanswered question | — | — |
 | Point at a part of the card | <kbd>⇧V</kbd> when not typing, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> when not typing, <kbd>Ctrl+Shift+A</kbd> |
-| Save the picture | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Save what the viewer shows | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Show or hide the card's thread | <kbd>Z A</kbd> when not typing, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> when not typing, <kbd>Ctrl+&#92;</kbd> |
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
 | Show Cards | — | — |
+| Show Files | — | — |
 | Show Activity | — | — |
 | Show Crewmate | — | — |
 | Take or return browser control | — | — |
@@ -568,6 +588,7 @@ Two keys with a space between them are pressed one after the other.
 | Open Wrapped | — | — |
 | Recheck allowance | — | — |
 | Set an allowance reader | — | — |
+| Set a spending budget | — | — |
 | Check for new models | — | — |
 | Make everything larger | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Make everything smaller | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -627,10 +648,13 @@ Two keys with a space between them are pressed one after the other.
 | Next work computers | — | — |
 | Focus on a project | <kbd>⇧⌘P</kbd> | <kbd>Ctrl+Shift+P</kbd> |
 | Show all projects | — | — |
+| Switch first mate | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Show the previous card | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Show the next card | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Show the next new card | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Switch between the card stack and the card list | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Show the view on the left | <kbd>⌥⌘←</kbd> | — |
+| Show the view on the right | <kbd>⌥⌘→</kbd> | — |
 | Put card aside | <kbd>⇧⌘M</kbd> | <kbd>Ctrl+Shift+M</kbd> |
 | Put every card aside or bring them back | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Press the note's Done or Got it | — | — |
@@ -647,12 +671,13 @@ Two keys with a space between them are pressed one after the other.
 | Go to the previous question | <kbd>⇧⌘J</kbd> | <kbd>Ctrl+Shift+J</kbd> |
 | Go to the next unanswered question | — | — |
 | Point at a part of the card | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Save the picture | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Save what the viewer shows | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Show or hide the card's thread | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
 | Show Cards | — | — |
+| Show Files | — | — |
 | Show Activity | — | — |
 | Show Crewmate | — | — |
 | Take or return browser control | — | — |
@@ -704,6 +729,7 @@ Two keys with a space between them are pressed one after the other.
 | Open Wrapped | — | — |
 | Recheck allowance | — | — |
 | Set an allowance reader | — | — |
+| Set a spending budget | — | — |
 | Check for new models | — | — |
 | Make everything larger | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Make everything smaller | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |

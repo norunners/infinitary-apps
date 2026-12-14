@@ -13,7 +13,12 @@ import { noSurfaceProof } from "../../../tests/helpers/liveValidation";
 import { pipelineAttestationSection } from "../forge/pipelineAttestation";
 import { presentationMarkdownText } from "../forge/presentationText";
 import { validationCard, validationMarkdown } from "../forge/presentationValidation";
-import { decideValidation, recordValidation, validationCodeClearance } from "./liveValidation";
+import {
+  decideValidation,
+  recordValidation,
+  retiredCheckAsks,
+  validationCodeClearance,
+} from "./liveValidation";
 
 // INF-125's accepted plan: proof is exact-version, while a captain's exception covers the unchanged gap.
 const head = "a".repeat(40);
@@ -209,7 +214,7 @@ describe("Careful's accepted live-validation contract", () => {
     );
     const observed = run(planned);
     expect(missing(observed)).toBe(
-      "No independent review of run 1 at this version is recorded; the reviewer supplies it, through the first mate.",
+      "No independent review of run 1 at this version is recorded; the reviewer supplies it once your report of the run reaches it: the host returns that report to your open review, and the first mate starts a review when none is open.",
     );
     expect(acceptedValidation(observed, later).missing).toContain(
       "The latest run is at another version",
@@ -1093,6 +1098,173 @@ describe("INF-1824: one approval per check and one card for a version's gaps", (
     });
     state = observed(state, later, "codex-at-repair", [claudeCheck.id]);
     expect(state.runs.at(-1)?.checkApprovals).toEqual(["codex-run"]);
+  });
+
+  // INF-9366 finding 2: on INF-8992 the crewmate reworded only its check's
+  // signal while the card waited, and the captain's Allow 37 minutes later
+  // was refused over words the card never showed.
+  it("INF-9366 finding 2: a check card's yes counts through a rewording of fields it did not show", () => {
+    let state = planned([claudeCheck]);
+    state = recordValidation(
+      ask(state, {
+        kind: "request",
+        request: { kind: "check", id: "claude-run", head, scenario: claudeCheck.id },
+      }),
+      { kind: "decision", request: "claude-run", card: "check-card", action: "accept" },
+      { ...ctx, decision: { offer: "check-card-offer" } },
+    );
+    const reworded = planned(
+      [
+        {
+          ...claudeCheck,
+          signal: "The saved sheet's picture matches the copied one.",
+          expected: "The copied sheet saves as a picture.",
+        },
+      ],
+      state,
+    );
+    expect(retiredCheckAsks(state, reworded)).toEqual([]);
+    state = decideValidation(reworded, {
+      card: "check-card",
+      offer: "check-card-offer",
+      action: "accept",
+      label: "Allow the check",
+      head,
+      at: 5,
+    });
+    expect(state.permissions.find((item) => item.request.id === "claude-run")).toMatchObject({
+      state: "approved",
+      yes: "check-card",
+    });
+    expect(observed(state, head, "after-rewording").runs.at(-1)?.checkApprovals).toEqual([
+      "claude-run",
+    ]);
+  });
+
+  it("INF-9366 finding 2: a plan that changes what a waiting check card showed, or drops the check, expires its ask then", () => {
+    let state = planned([claudeCheck, codexCheck]);
+    for (const [request, check, card] of [
+      ["claude-run", claudeCheck, "claude-card"],
+      ["codex-run", codexCheck, "codex-card"],
+    ] as const)
+      state = recordValidation(
+        ask(state, {
+          kind: "request",
+          request: { kind: "check", id: request, head, scenario: check.id },
+        }),
+        { kind: "decision", request, card, action: "accept" },
+        { ...ctx, decision: { offer: `${card}-offer` } },
+      );
+    const replanned = planned(
+      [{ ...claudeCheck, action: "Run two crewmate turns on a real Claude model." }],
+      state,
+    );
+    expect(retiredCheckAsks(state, replanned)).toEqual([
+      {
+        request: "claude-run",
+        scenario: claudeCheck.id,
+        card: { id: "claude-card", offer: "claude-card-offer" },
+        changed: ["action"],
+      },
+      {
+        request: "codex-run",
+        scenario: codexCheck.id,
+        card: { id: "codex-card", offer: "codex-card-offer" },
+        changed: [],
+      },
+    ]);
+    expect(replanned.permissions.map((item) => [item.request.id, item.state, item.answer])).toEqual(
+      [
+        ["claude-run", "expired", undefined],
+        ["codex-run", "expired", undefined],
+      ],
+    );
+    // A late click on the old card approves nothing.
+    const late = decideValidation(replanned, {
+      card: "claude-card",
+      offer: "claude-card-offer",
+      action: "accept",
+      label: "Allow the check",
+      head,
+      at: 5,
+    });
+    expect(late.permissions.find((item) => item.request.id === "claude-run")?.state).toBe(
+      "expired",
+    );
+    // A cost change is a shown field too.
+    const costlier = planned(
+      [{ ...claudeCheck, cost: "Two crewmate turns of your Claude plan's allowance" }, codexCheck],
+      state,
+    );
+    expect(retiredCheckAsks(state, costlier).map((item) => [item.request, item.changed])).toEqual([
+      ["claude-run", ["cost"]],
+    ]);
+  });
+
+  // Formal verification, bounded check: every subset of five fields reworded
+  // while the card waits, three the card shows and two it does not.
+  it("INF-9366 finding 2: a waiting check card's yes counts exactly when no field it showed changed", () => {
+    const rewordings: [keyof ValidationScenario, string][] = [
+      ["action", "Run two crewmate turns on a real Claude model."],
+      ["resources", "Your Claude and Codex sign-ins, through the app"],
+      ["cost", "Two crewmate turns of your Claude plan's allowance"],
+      ["signal", "The saved transcript names the typed request."],
+      ["expected", "The crewmate records the request on its first turn."],
+    ];
+    const shown = new Set(["action", "resources", "cost"]);
+    const asked = recordValidation(
+      ask(planned([claudeCheck]), {
+        kind: "request",
+        request: { kind: "check", id: "claude-run", head, scenario: claudeCheck.id },
+      }),
+      { kind: "decision", request: "claude-run", card: "check-card", action: "accept" },
+      { ...ctx, decision: { offer: "check-card-offer" } },
+    );
+    for (let mask = 0; mask < 1 << rewordings.length; mask++) {
+      const changed = rewordings.filter((_, bit) => mask & (1 << bit));
+      const reworded = planned(
+        [{ ...claudeCheck, ...Object.fromEntries(changed) } as ValidationScenario],
+        asked,
+      );
+      const changedShown = changed.map(([key]) => key).filter((key) => shown.has(key));
+      expect(retiredCheckAsks(asked, reworded).map((item) => item.changed)).toEqual(
+        changedShown.length ? [changedShown] : [],
+      );
+      const clicked = decideValidation(reworded, {
+        card: "check-card",
+        offer: "check-card-offer",
+        action: "accept",
+        label: "Allow the check",
+        head,
+        at: 5,
+      });
+      expect(clicked.permissions[0]?.state, `rewording ${changed.map(([key]) => key)}`).toBe(
+        changedShown.length ? "expired" : "approved",
+      );
+    }
+  });
+
+  it("INF-9366 finding 2: a gap's click still compares every field of its check", () => {
+    let state = observed(planned([claudeCheck]), head, "no-sign-in", [claudeCheck.id]);
+    state = recordValidation(
+      ask(state, gapRequest(state, claudeCheck.id, "claude-gap")),
+      { kind: "decision", request: "claude-gap", card: "gap-card", action: "accept" },
+      { ...ctx, decision: { offer: "gap-card-offer" } },
+    );
+    const reworded = planned(
+      [{ ...claudeCheck, signal: "The saved sheet's picture matches the copied one." }],
+      state,
+    );
+    expect(() =>
+      decideValidation(reworded, {
+        card: "gap-card",
+        offer: "gap-card-offer",
+        action: "accept",
+        label: "Accept",
+        head,
+        at: 5,
+      }),
+    ).toThrow("The validation scenario changed");
   });
 
   it("FIRS-3: four gaps of one version share one checklist and the next round's gap takes a second card", () => {

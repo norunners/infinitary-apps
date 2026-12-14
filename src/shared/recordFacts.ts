@@ -7,6 +7,7 @@ export type RecordFact =
   | "crewmate"
   | "project"
   | "branch"
+  | "into"
   | "delivery"
   | "merging"
   | "care"

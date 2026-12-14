@@ -500,30 +500,13 @@ describe("usageConnection", () => {
   it("sends nothing to a host the company setup already sends every model's work to", async () => {
     const { url, received } = await collector();
     const { connection, usage } = setup(undefined, {
-      company: { allWork: ["127.0.0.1"], claudeWork: "127.0.0.1" },
+      company: { allWork: ["127.0.0.1"] },
     });
     await save(connection, url, { headers: [] });
     usage.recordUsage(CODEX_CALL);
     await usage.usageReporter.flush();
     await connection.stop();
     expect(received).toEqual([]);
-  });
-
-  it("leaves out Claude's work where Claude's own client already reports to the same host", async () => {
-    const { url, received } = await collector();
-    const { connection, usage } = setup(undefined, {
-      company: { allWork: [], claudeWork: "127.0.0.1" },
-    });
-    await save(connection, url, { format: "claude-code", headers: [] });
-    usage.recordUsage(CODEX_CALL);
-    usage.recordUsage(CLAUDE_CALL);
-    await usage.usageReporter.flush();
-    await connection.stop();
-
-    const cost = metricsAt(received, "/v1/metrics").find(
-      (metric: any) => metric.name === "claude_code.cost.usage",
-    );
-    expect(modelsOf(cost)).toEqual(["gpt-5.5"]);
   });
 
   it("marks its kept headers as the reporting connection's, and offers Forget only on one it no longer names", async () => {

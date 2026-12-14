@@ -34,6 +34,8 @@
   "projectFilesMergeScopeRemoved": "Das Zusammenführen setzt den Umfang dieses Repositorys auf den in der App gespeicherten zurück.",
   "projectFilesMergeSettings": "Das Zusammenführen ändert die Einstellungsdatei des Projekts.",
   "projectFilesMergeTimes": "Das Zusammenführen ändert den Namen oder die Zeiten der Regel {rule}.",
+  "projectFilesMergeWorkingBranch": "Das Zusammenführen setzt den Arbeitsbranch dieses Repositorys auf {branch}.",
+  "projectFilesMergeWorkingBranchRemoved": "Das Zusammenführen setzt den Arbeitsbranch dieses Repositorys auf den in der App gespeicherten zurück.",
   "projectFilesPending": "Die Datei hat sich bei {commit} durch eine Änderung geändert, die du nicht zusammengeführt hast. Die Automatisierung läuft mit dem Text, den du freigegeben hast, bis du diese Änderung übernimmst.",
   "projectFilesPendingRemoved": "Die Dateien wurden bei {commit} durch eine Änderung entfernt, die du nicht zusammengeführt hast. Übernehmen löscht die Automatisierung.",
   "projectFilesRuleDelete": "Diese Automatisierung stammt aus {json} und {md} im Repository des Projekts. Entferne diese Dateien vom Standardbranch, um sie zu löschen.",
@@ -48,5 +50,22 @@
   "projectFilesSettingsWaitingLabel": "Änderung der Einstellungsdatei wartet",
   "projectFilesSetup": "Diese Automatisierung stammt aus den Dateien des Repositorys. Um Namen, Zeiten oder Prompt zu ändern, ändere {json} und {md} auf dem Standardbranch.",
   "projectFilesSource": "Aus {file} bei {commit}",
-  "projectFilesUpdateApp": "Diese Automatisierung stammt aus den Dateien eines Projekts, die diese Version der App nicht anzeigen kann. Aktualisiere die App, um sie zu ändern."
+  "projectFilesUpdateApp": "Diese Automatisierung stammt aus den Dateien eines Projekts, die diese Version der App nicht anzeigen kann. Aktualisiere die App, um sie zu ändern.",
+  "projectSummaryIdle": {
+    "plural": "count",
+    "one": "{count} untätig",
+    "other": "{count} untätig"
+  },
+  "projectSummaryQuiet": "Nichts wartet auf dich oder arbeitet",
+  "projectSummaryRepositories": "Repositorys",
+  "projectSummaryWaiting": {
+    "plural": "count",
+    "one": "{count} wartet auf dich",
+    "other": "{count} warten auf dich"
+  },
+  "projectSummaryWorking": {
+    "plural": "count",
+    "one": "{count} arbeitet",
+    "other": "{count} arbeiten"
+  }
 }

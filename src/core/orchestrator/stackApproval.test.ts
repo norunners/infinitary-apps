@@ -199,7 +199,6 @@ it.each(["unchanged", "changed", "clash"] as const)(
         firstmate: () => undefined,
         note: () => {},
         late: () => ({
-          checks: { declaredAbsent: () => false },
           settling: {
             approvals: { endAuthorization: vi.fn() },
             kept: { runMergeAuthorization: vi.fn() },

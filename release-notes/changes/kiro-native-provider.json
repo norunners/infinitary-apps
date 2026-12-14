@@ -4,7 +4,7 @@
       "id": "kiro-native-provider",
       "kind": "feature",
       "title": "Connect Kiro through its native account provider",
-      "body": "Kiro now has a native account provider that keeps credentials in Kiro's own data root while exposing account health, identity and available models to Infinitary.",
+      "body": "Kiro now has a native account provider and ACP session factory that keep credentials in Kiro's own data root while exposing account health, identity, available models, prompts, steers and session closure to Infinitary.",
       "area": "subscriptions",
       "noDocsSite": "The docs site does not yet document Kiro accounts or the Kiro command-line client.",
       "noPicture": "This backend change adds a provider contract but does not change a rendered view.",

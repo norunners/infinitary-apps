@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "custom-certificate-files",
+      "kind": "improvement",
+      "title": "Your organization's certificate file says why it is refused",
+      "body": "When a custom API connection asks for your organization's certificates, the field now says why a file is refused, such as a private key in it or every certificate expired, in your language. It also takes the files people export: the binary .cer form Windows saves, and files with attribute or comment lines. In a file with several certificates, a server's own certificate, an expired one or a second copy is left out and named, and only the CA certificates you approve are saved and trusted.",
+      "area": "subscriptions",
+      "picture": {
+        "dark": "custom-certificate-files-dark.webp",
+        "light": "custom-certificate-files-light.webp",
+        "alt": "Organization certificates listing Example Corp Root CA for approval, with a server's own certificate, an expired CA and a second copy listed as left out and not trusted"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

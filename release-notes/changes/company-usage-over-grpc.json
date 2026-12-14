@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "company-usage-over-grpc",
+      "kind": "improvement",
+      "title": "Your company's gRPC collector gets every model's work",
+      "body": "When your Claude Code settings report usage to your company over gRPC, Infinitary now sends every other model's work there too, such as Codex and custom API connections, each call once. A setup that asks for protobuf over HTTP now gets protobuf instead of JSON, so collectors that read only protobuf take it. Settings → Usage names where the crew's usage goes, and warns when that collector keeps turning it away.",
+      "area": "settings",
+      "picture": {
+        "dark": "company-usage-over-grpc-dark.webp",
+        "light": "company-usage-over-grpc-light.webp",
+        "alt": "Settings → Usage saying the crew's usage is also reported to a company collector at port 4317"
+      },
+      "docsSite": ["what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

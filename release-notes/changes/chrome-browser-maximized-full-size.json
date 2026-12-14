@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "chrome-browser-maximized-full-size",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A maximized task browser shows the page at full size in Google Chrome and Microsoft Edge",
+      "body": "When a task's browser runs in Google Chrome or Microsoft Edge and you maximize its card, the page now fills the card at its own size, and a click while you hold the browser lands where you pressed. Before, the page was laid out for the larger card but drawn at its earlier size, so its text looked small and a click could land beside the control you meant.",
+      "picture": {
+        "dark": "chrome-browser-maximized-full-size-dark.webp",
+        "light": "chrome-browser-maximized-full-size-light.webp",
+        "alt": "A maximized task card's Browser tab showing a sign-up page across the card's whole width at full size, its paragraph, Name field and Send button at ordinary reading size"
+      },
+      "noDocsSite": "The crew's browser page does not describe the maximized card's page size; this fix makes the maximized card behave on Chrome and Edge as it already did on the built-in engine.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

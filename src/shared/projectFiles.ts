@@ -3,6 +3,7 @@ import type { AutomationSpec } from "./automation";
 import { dateTimeFormat } from "./i18n/format";
 import { type Said, said } from "./i18n/said";
 import { rigorSchema } from "./rigor";
+import { workingBranchSchema } from "./workingBranch";
 
 /**
  * A project repository's own files (docs/project-files.md): a `.infinitary`
@@ -105,8 +106,9 @@ export const projectRuleFileSchema = z.strictObject({
 export type ProjectRuleFile = z.infer<typeof projectRuleFileSchema>;
 
 /**
- * The settings file: the repository's own scope, standing rigor and Require
- * pull request checks, each optional (docs/project-files.md, "Settings").
+ * The settings file: the repository's own scope, standing rigor, Require
+ * pull request checks and working branch, each optional
+ * (docs/project-files.md, "Settings").
  * Tags, delivery and every grant stay in the app, so a file naming one is
  * refused by name.
  */
@@ -115,10 +117,16 @@ export const projectSettingsFileSchema = z.strictObject({
   scope: z.string().trim().min(1).max(4000).optional(),
   rigor: rigorSchema.optional(),
   requireChecks: z.boolean().optional(),
+  workingBranch: workingBranchSchema.optional(),
 });
 
 /** The settings a file may set, in the order every surface lists them. */
-export const PROJECT_FILE_SETTING_KEYS = ["scope", "rigor", "requireChecks"] as const;
+export const PROJECT_FILE_SETTING_KEYS = [
+  "scope",
+  "rigor",
+  "requireChecks",
+  "workingBranch",
+] as const;
 export type ProjectFileSettingKey = (typeof PROJECT_FILE_SETTING_KEYS)[number];
 
 /** What a settings file sets; a key it leaves out keeps the app's own saved value. */
@@ -126,6 +134,7 @@ export const projectFileSettingsSchema = z.strictObject({
   scope: z.string().optional(),
   rigor: rigorSchema.optional(),
   requireChecks: z.boolean().optional(),
+  workingBranch: z.string().optional(),
 });
 export type ProjectFileSettings = z.infer<typeof projectFileSettingsSchema>;
 
@@ -176,12 +185,15 @@ const REMOVED_SAID = {
   scope: "projectFilesMergeScopeRemoved",
   rigor: "projectFilesMergeRigorRemoved",
   requireChecks: "projectFilesMergeChecksRemoved",
+  workingBranch: "projectFilesMergeWorkingBranchRemoved",
 } as const;
 
 /** The merge card's sentence for one setting a change sets or returns to the app's value. */
 export function projectSettingSaid(change: ProjectSettingChange): Said {
   if (change.change === "remove") return said(REMOVED_SAID[change.key]);
   if (change.key === "scope") return said("projectFilesMergeScope");
+  if (change.key === "workingBranch")
+    return said("projectFilesMergeWorkingBranch", { branch: String(change.to) });
   if (change.key === "requireChecks")
     return said(change.to === true ? "projectFilesMergeChecksOn" : "projectFilesMergeChecksOff");
   const rigor = rigorSchema.safeParse(change.to);
@@ -204,6 +216,8 @@ export const repoFileSettingsSchema = z.object({
     scope: z.string().nullable(),
     rigor: rigorSchema.nullable(),
     requireChecks: z.boolean(),
+    /** Absent from an older home, which kept no working branch. */
+    workingBranch: z.string().nullable().optional(),
   }),
   pending: z.object({ commit: z.string(), settings: projectFileSettingsSchema }).optional(),
 });

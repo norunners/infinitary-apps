@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-generators",
+      "reason": "Starts the Android app's Gradle project and has the phone generators write its contract, words, theme, web bundles and fixtures beside the iPhone app's; no Android app ships yet, so nothing a person sees changes."
+    }
+  ]
+}

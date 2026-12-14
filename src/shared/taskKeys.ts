@@ -44,3 +44,17 @@ export function taskKeyParts(text: string, linked: (key: string) => boolean): Ta
   if (at < text.length) parts.push({ text: text.slice(at) });
   return parts;
 }
+
+/** A task key's two parts as the window draws them: `INF` and `-9854`. */
+export type TaskKeySplit = { project: string; number: string };
+
+/**
+ * `key` cut before its hyphen into its project part and its number part,
+ * the number keeping the hyphen so the two read back as the key; null for
+ * anything that is not one whole key.
+ */
+export function splitTaskKey(key: string): TaskKeySplit | null {
+  if (!TASK_KEY_EXACT.test(key)) return null;
+  const at = key.indexOf("-");
+  return { project: key.slice(0, at), number: key.slice(at) };
+}

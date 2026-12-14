@@ -264,6 +264,38 @@ describe("a put-off choice the app keeps (Not until…)", () => {
     expect(h.shown()?.id).toBe(card.id);
   });
 
+  it("still raises a put-off on its date after the task moved on its own (#346)", async () => {
+    const h = await crewmateWithQuestion();
+    const at = new Date(clock.now + minutes(90)).toISOString();
+    await h.emitCard.run({
+      ...STORAGE_QUESTION,
+      actions: [
+        { id: "yes", label: "Turn it on", default: true },
+        { id: "later", label: "Not until later today", until: { kind: "date", at } },
+      ],
+    });
+    await h.endTurn();
+    const card = h.shown() as Card;
+    h.supervisor.cardActions.act(card.id, "later");
+    await settle();
+    await h.endTurn();
+    clock.now += minutes(10);
+    await h.supervisor.steer.steerCrewmate(h.taskId, "Write the migration's test meanwhile.");
+    await settle();
+    await h.endTurn();
+    // The task moved on its own: the put-off no longer holds it, but stays kept.
+    expect(h.supervisor.waits.witnesses(h.taskId, clock.now).putOff).toBeUndefined();
+    expect(h.supervisor.cards.putOffs.forTask(h.taskId)).toHaveLength(1);
+
+    clock.now += minutes(79);
+    await h.tick();
+    expect(h.shown()?.id).not.toBe(card.id);
+    clock.now += minutes(1);
+    await h.tick();
+    expect(h.shown()?.id).toBe(card.id);
+    expect(h.supervisor.cards.putOffs.forTask(h.taskId)).toEqual([]);
+  });
+
   it("keeps a put-off until the captain's word, which the first mate passes on", async () => {
     const h = await crewmateWithQuestion();
     await h.emitCard.run({

@@ -1,0 +1,6 @@
+{
+  "closedDropped": "Задача {key} снята",
+  "closedFinished": "Задача {key} завершена",
+  "closedMerged": "Задача {key} слита",
+  "closedReleased": "Задача {key} вошла в релиз"
+}

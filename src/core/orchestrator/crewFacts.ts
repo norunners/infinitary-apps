@@ -24,7 +24,7 @@ import { LOCAL_MACHINE_ID } from "../session/session";
 import { INBOX_ATTEMPT_MAX, INBOX_PENDING_LIMIT, type InboxRow } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { alreadyAllowed } from "../tasks/alreadyAllowed";
-import { hasStartQueueWait, queueWaitOf } from "../tasks/queueWait";
+import { crewFilingStateOf, hasStartQueueWait, queueWaitOf } from "../tasks/queueWait";
 import { TaskService } from "../tasks/taskService";
 import { crewTally } from "../tasks/workPresentation";
 import { ciFactOf } from "./ciFact";
@@ -356,7 +356,9 @@ export class CrewFacts {
     const sessionFile = task ? undefined : this.core.options.tasks.get(taskId)?.sessionFile;
     const waited = (row: InboxRow) =>
       row.facts?.kind === "conversation-restart" &&
-      (row.facts.restart.changed === "context" || row.facts.restart.changed === "refused") &&
+      (row.facts.restart.changed === "context" ||
+        row.facts.restart.changed === "refused" ||
+        row.facts.restart.changed === "crashed") &&
       sessionFile !== undefined &&
       row.facts.restart.from === sessionFile;
     const rest = rows.filter(
@@ -656,6 +658,11 @@ export class CrewFacts {
                 this.core.options.tasks.graph.children(record.id),
                 this.core.options.tasks.graph.awaitsFirstmateGo(record),
                 this.core.options.tasks.graph.awaitingTag(record),
+                crewFilingStateOf(
+                  record,
+                  this.core.options.tasks.crewFilingOrigin(record.id) !== undefined,
+                  () => this.core.options.tasks.starts.stoppedByCaptain(record),
+                ),
               ),
             );
       // A started task in the backlog (INF-2062) waits for start_now, with how long it has.
@@ -696,7 +703,7 @@ export class CrewFacts {
       // saying "local-only" here would be a posture the Firstmate could
       // act on. The brief omits the line for the same reason.
       const delivery =
-        repo?.kind === "personal" ? undefined : deliveryForRecord(record, repo?.delivery);
+        repo?.kind === "personal" ? undefined : deliveryForRecord(record, repo?.delivery, repo);
       // Where its proposed change goes, in the person's word for the host
       // (git integration PR 1.3) - only where one goes somewhere.
       const goesIn =
@@ -907,7 +914,7 @@ export class CrewFacts {
     const record = this.core.options.tasks.get(taskId);
     if (!record) return undefined;
     const repo = record.repoId ? this.core.options.repos.get(record.repoId) : undefined;
-    return deliveryForRecord(record, repo?.delivery);
+    return deliveryForRecord(record, repo?.delivery, repo);
   }
 
   /**
@@ -925,8 +932,11 @@ export class CrewFacts {
     }, active);
   }
 
+  /** The crew changed: the presentation's pass announces the counts when the home has one. */
   broadcastCrewCounts(): void {
-    this.core.options.broadcastEvent({ type: "crew_counts", ...this.crewCounts() });
+    const pass = this.core.options.crewCountsPass;
+    if (pass) pass();
+    else this.core.options.broadcastEvent({ type: "crew_counts", ...this.crewCounts() });
   }
 
   /** When the crewmate's running turn began; null while none runs (the Crewmate tab's clock). */

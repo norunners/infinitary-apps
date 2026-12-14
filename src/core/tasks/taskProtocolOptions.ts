@@ -1,6 +1,11 @@
 import type { Card } from "@shared/cards";
 import type { TaskCostView } from "@shared/costLimit";
-import type { CrewPicture, CrewResultText, CrewTranscript } from "@shared/crewTranscript";
+import type {
+  CrewPicture,
+  CrewResultText,
+  CrewTranscript,
+  CrewTranscriptTail,
+} from "@shared/crewTranscript";
 import type { FmEvent } from "@shared/events";
 import type { ValidationEvidence } from "@shared/liveValidation";
 import type { ModelChoice } from "@shared/modelChoice";
@@ -68,6 +73,8 @@ export type TaskProtocolOptions = {
       closed: boolean,
       servedBrief: (receipt: TaskEvent) => string,
     ): CrewTranscript;
+    /** `transcript`, which `of` just answered, as a tail to a reader holding `base`; null when it cannot be. */
+    tail(transcript: CrewTranscript, base: string): CrewTranscriptTail | null;
     result(record: TaskRecord, ref: string): CrewResultText | null;
     picture(record: TaskRecord, ref: string): CrewPicture | null;
   };
@@ -121,8 +128,6 @@ export type TaskProtocolOptions = {
   emit: CoreEventSink;
   now?: () => number;
   coalesceMs?: number;
-  /** The live-set size above which pushes are deltas; the design's trigger by default. */
-  deltaTrigger?: { rows: number; bytes: number };
   /**
    * Runs a part of a board pushed from nothing on the main thread's next
    * turn (`setImmediate` by default) and answers how to call it off.

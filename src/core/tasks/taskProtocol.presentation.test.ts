@@ -277,7 +277,6 @@ describe("the task protocol (task-system P3)", () => {
     let posture: WorkPosture = { state: "idle", reason: "captain" };
     const f = taskProtocolFixture({
       workPosture: () => posture,
-      deltaTrigger: { rows: 0, bytes: 0 },
     });
     f.tasks.create({ id: "t", title: "Work", prompt: "p", repoId: "r1" });
     f.protocol.refreshPresentation();

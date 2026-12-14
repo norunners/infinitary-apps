@@ -16,7 +16,12 @@ import {
 } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import * as m from "@shared/i18n/messages.generated";
-import { INTEGRATION_KIND_NAMES, integrationMcpAddSchema } from "@shared/integrations";
+import {
+  INTEGRATION_KIND_NAMES,
+  integrationMcpAddSchema,
+  MCP_OWN_APP_PORT,
+  mcpOwnAppReturn,
+} from "@shared/integrations";
 import { cutText, cutTextEnd } from "@shared/textCut";
 import { z } from "zod";
 import { type HttpCredential, httpSecretBroker } from "../../../secrets/httpBroker";
@@ -44,6 +49,7 @@ import {
   type McpResolver,
   readMcpDestination,
 } from "./guardedFetch";
+import { addClient, exchangeForm, ownAppOf } from "./ownApp";
 import { type McpRuns, McpRunsError, parseRuns, runsWithKeys, STAYS_ON_LINE } from "./runs";
 import {
   expiryOf,
@@ -123,6 +129,8 @@ export type McpIntegrationOptions = {
    */
   open?: (url: string, to: SignInReturnTo) => Promise<void>;
   now?: () => number;
+  /** The port the person's own app returns to; tests pass one of their own. */
+  ownAppPort?: number;
 };
 
 export const MCP_RESOURCE_EVENT = "resource_changed";
@@ -193,6 +201,7 @@ export function mcpIntegration(
   const editing = new Map<string, string>();
   const idleMs = options.idleMs ?? IDLE_MS;
   const now = options.now ?? Date.now;
+  const ownAppPort = options.ownAppPort ?? MCP_OWN_APP_PORT;
   const signInStore = new McpSignInStore(options.root);
   // Undefined when the file is there but not read whole: then no sign-in is
   // forgotten for seeming to have no server.
@@ -211,6 +220,12 @@ export function mcpIntegration(
     string,
     { signIn: McpSavedSignIn; name: string; network: NonNullable<McpSavedServer["network"]> }
   >();
+  /**
+   * Sign-ins again with the person's own app whose code the broker trades
+   * for keys, adding the app's secret kept in Secrets: the sign-in it
+   * replaces, and the token address the server's documents name now.
+   */
+  const exchanging = new Map<string, { signIn: McpSavedSignIn; token: string }>();
   /** The network class each sign-in address the broker sends to was reached under. */
   const brokerNetworks = new Map<string, NonNullable<McpSavedServer["network"]>>();
 
@@ -386,15 +401,24 @@ export function mcpIntegration(
     return undefined;
   };
 
+  /** Two servers sending to one sign-in address under different classes: the strictest. */
+  const sendsUnder = (url: string, network: NonNullable<McpSavedServer["network"]>) => {
+    const href = new URL(url).href;
+    const sent = brokerNetworks.get(href);
+    brokerNetworks.set(href, sent && sent !== network ? "public" : network);
+  };
+
   let signInRegistered = false;
   /**
    * The sign-in broker: a server's lasting key, in the renewal's
    * refresh_token field or the revocation's token field, sent to the token
    * or revocation address its sign-in named and nowhere else, with the
-   * client's own key where the sign-in gave one. Signing in to the server
-   * in Settings is the consent, so it declares the app's own sign-in and
-   * Secrets runs each renewal, and the revoke at removal, without asking
-   * (docs/secrets.md, "App sign-ins").
+   * client's own key where the sign-in gave one; and, signing in again with
+   * the person's own app, that app's kept secret added to the code's trade
+   * for keys, sent only to the token address saved with the sign-in.
+   * Signing in to the server in Settings is the consent, so it declares the
+   * app's own sign-in and Secrets runs each renewal, each such trade and the
+   * revoke at removal without asking (docs/secrets.md, "App sign-ins").
    */
   const registerSignIn = (keys: IntegrationKeys) => {
     if (signInRegistered) return;
@@ -407,7 +431,9 @@ export function mcpIntegration(
         resolve: (input) => {
           if (!input || typeof input !== "object" || Array.isArray(input)) return undefined;
           const { server: id, op } = input;
-          if (typeof id !== "string" || (op !== "renew" && op !== "revoke")) return undefined;
+          if (typeof id !== "string") return undefined;
+          if (op === "exchange") return exchangeRequest(id, input.form);
+          if (op !== "renew" && op !== "revoke") return undefined;
           // Only a sign-in this binding holds; never a reference a caller made up.
           const held = forgetting.get(id);
           const signIn = op === "renew" ? signInOf(id) : held?.signIn;
@@ -427,23 +453,9 @@ export function mcpIntegration(
               delivery: { kind: "form", name: op === "renew" ? "refresh_token" : "token" },
             },
           };
-          if (signIn.clientAuth === "client_secret_basic" && signIn.clientKey)
-            credentials.client = {
-              ref: signIn.clientKey,
-              // i18n-exempt: the HTTP authorization scheme's own name
-              delivery: { kind: "header", name: "authorization", prefix: "Basic " },
-            };
-          else form.client_id = signIn.clientId;
-          if (signIn.clientAuth === "client_secret_post" && signIn.clientKey)
-            credentials.client = {
-              ref: signIn.clientKey,
-              delivery: { kind: "form", name: "client_secret" },
-            };
+          addClient(signIn, form, credentials);
           const network = op === "renew" ? networkOf(id) : (held?.network ?? "public");
-          const href = new URL(url).href;
-          // Two servers sending to one sign-in address under different classes: the strictest.
-          const sent = brokerNetworks.get(href);
-          brokerNetworks.set(href, sent && sent !== network ? "public" : network);
+          sendsUnder(url, network);
           return {
             url,
             method: "POST",
@@ -468,6 +480,68 @@ export function mcpIntegration(
           }),
       }),
     );
+  };
+
+  /**
+   * The code a sign-in again with the person's own app brought back, traded
+   * for keys with the app's secret from Secrets: only for a sign-in again
+   * this binding is making, only the fields such a trade sends, only back to
+   * its own return address, and only at the token address saved with the
+   * sign-in it replaces, whatever the server's documents name now.
+   */
+  const exchangeRequest = (id: string, sent: unknown) => {
+    const held = exchanging.get(id);
+    const form = held && exchangeForm(sent, held.signIn, mcpOwnAppReturn(ownAppPort), held.token);
+    if (!held || !form) return undefined;
+    const credentials: Record<string, HttpCredential> = {};
+    addClient(held.signIn, form, credentials);
+    const name = nameOf(id);
+    sendsUnder(held.token, networkOf(id));
+    return {
+      url: held.token,
+      method: "POST",
+      headers: { accept: "application/json" },
+      form,
+      credentials,
+      operation: m.integrationsMcpSignInOperation({ name }),
+      read: false,
+      result: m.integrationsMcpSignInResult({ name }),
+    };
+  };
+
+  /**
+   * A sign-in again with the person's own app: its code traded for keys
+   * through Secrets, which adds the app's secret the person gave at first.
+   */
+  const exchangeKept = async (
+    id: string,
+    name: string,
+    held: { signIn: McpSavedSignIn; token: string },
+    form: URLSearchParams,
+  ): Promise<Response> => {
+    const keys = options.keys;
+    if (!keys?.shown())
+      throw new McpSignInError(
+        `${name} keeps its app's secret in Secrets, which this computer does not offer.`,
+      );
+    registerSignIn(keys);
+    exchanging.set(id, held);
+    try {
+      const used = await keys.use({
+        id: randomUUID(),
+        reason: m.integrationsMcpSignInReason({ name }),
+        broker: SIGN_IN_BROKER,
+        input: { server: id, op: "exchange", form: Object.fromEntries(form) },
+      });
+      if (used.state === "completed" && used.result instanceof Response) return used.result;
+      throw new McpSignInError(
+        used.state === "unavailable"
+          ? `${name} could not finish its sign-in: Secrets is locked. Unlock it in Settings → Secrets.`
+          : `${name} could not finish its sign-in with your app's secret.`,
+      );
+    } finally {
+      if (exchanging.get(id) === held) exchanging.delete(id);
+    }
   };
 
   /** Trade a server's lasting key for a new access key, inside Secrets; one renewal at a time. */
@@ -584,8 +658,18 @@ export function mcpIntegration(
     }
     if (keys)
       for (const ref of [signIn.key, signIn.clientKey])
-        if (ref) await keys.forgetHidden(ref).catch(() => false);
+        if (ref && !stillNamed(ref)) await keys.forgetHidden(ref).catch(() => false);
   };
+
+  /**
+   * A Secrets entry a kept or pending sign-in still names, such as the
+   * person's own app's secret, which a sign-in again shares with the one
+   * it replaces.
+   */
+  const stillNamed = (ref: string) =>
+    [...signIns, ...pendingSignIns.values()].some(
+      (entry) => entry.key === ref || entry.clientKey === ref,
+    );
 
   /**
    * Sign in to a server at `url` in the person's browser, keep its keys -
@@ -600,6 +684,8 @@ export function mcpIntegration(
     network: NonNullable<McpSavedServer["network"]>,
     challenge: McpChallenge,
     handle: IntegrationSignInHandle,
+    /** The sign-in with the person's own app this one replaces, whose app it uses again. */
+    earlier?: McpSavedSignIn,
   ): Promise<PendingSignIn> => {
     const open = options.open;
     const keys = options.keys;
@@ -607,6 +693,10 @@ export function mcpIntegration(
       throw new McpConnectError(
         `${name} asks for a sign-in, which Infinitary keeps in Secrets. Secrets is not offered on this computer.`,
       );
+    const again = earlier?.ownApp ? earlier : undefined;
+    const app = ownAppOf(handle.app, again, (signIn, token, form) =>
+      exchangeKept(id, name, { signIn, token }, form),
+    );
     const issued = await signInToServer({
       name,
       server: url,
@@ -615,6 +705,8 @@ export function mcpIntegration(
       signal: handle.signal,
       now,
       ...(options.resolve ? { resolve: options.resolve } : {}),
+      ...(app ? { app } : {}),
+      appPort: ownAppPort,
       open: async (page, to) => {
         await open(page, to);
         handle.opened({ page, again: () => open(page, to) });
@@ -639,12 +731,15 @@ export function mcpIntegration(
             : issued.clientSecret,
         )
       : undefined;
+    // A sign-in again with the person's app shares its secret's entry with the one it replaces.
+    const appKey = app?.kept ? again?.clientKey : clientKey;
     const record: McpSavedSignIn = {
       id,
       ...issued.facts,
-      ...(clientKey ? { clientKey } : {}),
+      ...(appKey ? { clientKey: appKey } : {}),
       ...(key ? { key } : {}),
       signedInAt: now(),
+      ...(app ? { ownApp: true as const } : {}),
     };
     if ((issued.refreshToken && !key) || (issued.clientSecret && !clientKey)) {
       for (const ref of kept) await keys.forgetHidden(ref).catch(() => false);
@@ -1208,7 +1303,7 @@ export function mcpIntegration(
       access.delete(id);
       let mine: PendingSignIn | undefined;
       try {
-        mine = await signInFor(id, server.name, url, network, challenge, handle);
+        mine = await signInFor(id, server.name, url, network, challenge, handle, earlier);
         const link = await connectSignedIn(server);
         try {
           handle.signal.throwIfAborted();

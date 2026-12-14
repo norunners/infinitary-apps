@@ -3,9 +3,10 @@ import { dateTimeFormat, formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { wordSaid } from "@shared/i18n/said";
 import { providerLabel } from "@shared/modelSlots";
+import { assignedToFirstmate } from "@shared/routingPolicy";
 import type { TaskView } from "@shared/tasks";
 import type { TaskRecord } from "../storage/taskRecords";
-import { waitedTaskWords } from "./taskWaits";
+import { type CrewFilingState, crewFilingWaitWords, waitedTaskWords } from "./taskWaits";
 
 /**
  * What an unstarted part's start waits for when it waits for an outside
@@ -18,6 +19,25 @@ export function eventStartWait(record: Pick<TaskRecord, "status" | "gate">): str
   return gate?.kind === "at-time" && gate.until === undefined && gate.reason
     ? gate.reason
     : undefined;
+}
+
+/**
+ * A crew filing's state: open, unstarted work on request that a crewmate
+ * filed (`TaskService.crewFilingOrigin`), which the
+ * captain did not stop, the first mate was not assigned and no merge waits
+ * on as a side-effect task. Any other row has none and keeps its own wait.
+ * `stoppedByCaptain` reads the timeline, so it runs only once the record's
+ * own fields qualify.
+ */
+export function crewFilingStateOf(
+  record: Pick<TaskRecord, "status" | "kind" | "startPolicy" | "shape" | "verdict">,
+  crewFiled: boolean,
+  stoppedByCaptain: () => boolean,
+): CrewFilingState | undefined {
+  if (!crewFiled || record.status !== "open" || record.kind !== "work") return undefined;
+  if (record.startPolicy !== "on-request" || assignedToFirstmate(record)) return undefined;
+  if (record.shape?.side_effect || stoppedByCaptain()) return undefined;
+  return record.verdict?.trim() ? "yours" : "unread";
 }
 
 /** Only unstarted work reads a start wait; callers can avoid fetching its unused inputs. */
@@ -65,6 +85,8 @@ export function queueWaitOf(
    * hold (`TaskGraph.awaitingTag`).
    */
   untagged: readonly TaskRecord[] = [],
+  /** Its crew filing state (`crewFilingStateOf`), which words an on-request wait. */
+  filing?: CrewFilingState,
 ): TaskView["queueWait"] {
   if (!hasStartQueueWait(record)) return undefined;
   const dated = (reason: string, since?: number): NonNullable<TaskView["queueWait"]> => ({
@@ -137,6 +159,14 @@ export function queueWaitOf(
     ...blockers.map((task) => task.closedAt ?? record.createdAt),
     ...parts.map((part) => part.closedAt ?? record.createdAt),
   );
+  if (filing) {
+    // Saved with its fact, so the phone words it in its own language (`PhoneTask.QueueWait`).
+    return {
+      line: m.taskQueueWaitSince({ wait: crewFilingWaitWords(filing), since: sinceWords(since) }),
+      said: { m: filing === "unread" ? "taskQueueWaitFilingUnread" : "taskQueueWaitFilingYours" },
+      since,
+    };
+  }
   if (record.startPolicy === "on-request" || awaitsGo)
     return dated("Waiting for the first mate’s go", since);
   const placement = record.shape?.placement_wait;

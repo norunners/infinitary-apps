@@ -28,7 +28,7 @@ The exact released update counts as seen only after it actually draws in a foreg
 A released revision or final author answer is new again, even with the same body and offer; redraws and ordinary pushes are not.
 Selection alone and a prepared successor never count, and reading changes neither membership nor another view's selection.
 No animation on the badge; the page number slides only when an arrow pages, and a change of count is immediate.
-While cards are up the character frame is hidden, so the pager’s dot and count are the notice; loops continue unseen.
+While cards are up the character frame is hidden, so the pager’s dot and count are the notice; once the fade ends the figures' animation loops stop until it shows again.
 
 Notes never hide automatically after reading, elapsed time or paging away.
 Close, Put aside, restoration, author withdrawal and ordinary task lifecycle rules retain their meanings.
@@ -41,7 +41,7 @@ A revision, resize or unread push never restarts it, and the shared reduced-moti
 
 Replacing one shown entry with another is one move, never an empty card (FI3-596; the moves are FI3-747's).
 While the captain reads, the stage prepares the card a close would bring up - invisibly, at its final width, its body only - and a close promotes that same drawn body in place.
-Any other destination is drawn first while the previous card stays in sight, inert, in exactly the rectangle it had; a click on that leaving drawing does nothing.
+Any other destination is drawn first while the previous card stays in sight, inert, in exactly the rectangle it had, its corner buttons as they were; a click on that leaving drawing does nothing.
 During that hold, the numerator previews the selected position at 40% opacity, while the total stays full strength and the dots and New badge describe the visible card.
 At reveal the numerator returns to full opacity and the unread cues use the incoming card's position.
 Once the incoming card has drawn, it appears by the move that took the previous card away, and the shell height eases to the incoming card's natural height over `--dur-med` / `--ease-out`, centre fixed:
@@ -107,15 +107,15 @@ Cards about no task stay, and so does anything the captain opened: a task record
 The pill's tail is the one notice: it counts what waits on the captain in other projects, held cards among them.
 A card that arrives while held back stirs nothing; picking its project or All projects returns it to its place, unread if it arrived while held, seen if it had been seen.
 A pointed-at card returns at the front without moving the focus, and stays until the focus changes.
+The Conversation's Waiting on you holds back the same cards, and its rounds keep to the focus too (`components/cards/Conversation`, "Under a project focus").
 Holding is this window's view, never saved; another Mac's view and the phone's Home hold by their own focus, the phone's from its Filter.
 
 ## The list view
 
 The stage shows the waiting cards as a stack (the default) or as a list (`appearance.cardView`, `docs/renderer.md`, "The list view").
-The switch is a 28 px quiet icon button (`IconButton` tone `quiet`) hung left of the centred pager, outside its flow as the New badge is on the other side: `--fg-3` at rest with no track, fill, border or accent, brightening with its label under the pointer or keyboard focus.
-It reads List in the stack, Stack on the resting list, and Back to list on an entry opened from the list; its label carries ⇧⌘U, or Esc for Back to list.
+The view switch ("The view switch" below) changes it.
 On the resting list the pager's arrows and number give way to the count of cards in mono `--text-xs` `--fg-3`, drawn in the same cell so the switch and the New badge never move, and the New badge is a plain count.
-With one entry waiting both views show it open, and the switch hides with the pager.
+With one entry waiting both views show it open, and the switch offers no List segment.
 The list is one acrylic surface, the card's own (`--acrylic-bg`, `--acrylic-border`, `--radius-l`, `--acrylic-shadow`), 800 px wide, 1,040 px when cards open full or maximized, giving way to the docks as a lone card does.
 At its top sits a fixed 48 px head (`20 px` inline-start, `12 px` inline-end, matching `ResponseCard`'s head) over a 1 px `--line-1` hairline: "Waiting on you" on the left (`--text-md`, weight 500, `--fg-1`, `--tracking-display`, single line with ellipsis) and a 32 px neutral `IconButton` minus on the right (the card corner's 16 px Lucide minus, labelled "Put every card aside" with rest words "Put every card aside · each waits in Tasks, back when it changes" and the installed `cards.minimize-all` key).
 The rows scroll under the head past `min(60vh, 528px) - 48px`, so the surface never grows taller than 528 px or 60% of the window.
@@ -125,6 +125,20 @@ Under the pointer the time fades out over `--dur-fast` and the quick actions fad
 A held view's row shows its own heading as its title, with no chip, new dot or time (a task's record, crewmate tab or browser still shows the orange working dot while its crewmate works); its quick action is its own minus, named Hide.
 Cards put aside fold at the list's foot under one "N put aside" line and still show the orange working dot while their crewmate works; a press on one brings it back.
 A card opened from the list stands alone: no peeks, the arrows again.
-Moves are Depth: opening, the list steps back to `--scale-stack` and fades while the card comes forward from it, both over `--dur-page`; going back is the reverse, and a handled card leaves at once as the list comes forward.
+Opening a row and Esc back are Depth: opening, the list steps back to `--scale-stack` and fades while the card comes forward from it, both over `--dur-page`; going back is the reverse, and a handled card leaves at once as the list comes forward.
 The card keeps its place under the list, so it comes forward where it was, and zero durations make each move a cut.
+The switch and its keys slide instead (below).
+
+## The view switch
+
+The stage has three views in one row, List, Stack and Conversation (`components/cards/Conversation`; `docs/renderer.md`, "The center views").
+The switch is one small segmented track hung left of the centred pager, outside its flow as the New badge is on the other side: a 1 px `--line-1` border, `--bg-0` fill and `--radius-pill`, holding a 24 px icon button (`IconButton`) per view offered, in the row's order.
+The lit segment, the view on the stage, is `--accent` on `--accent-dim` and pressed (`aria-pressed`); the others are `quiet`, `--fg-3` at rest, brightening with their label under the pointer or keyboard focus.
+Each segment's label is its view's name; an unlit List or Stack segment carries ⇧⌘U where that key goes, and Conversation carries Open the conversation's key.
+List leaves with fewer than two entries; the switch shows whenever the stage is up, the conversation alone included.
+A card opened in front of the list or the conversation lights Stack; its List or Conversation segment goes back to the view it came from.
+A change by the switch, ⌥⌘← and ⌥⌘→, the strip or Esc out of the conversation slides by the row's order, `--move-page` over `--dur-page`, as paging does: the view on the right comes in from the right.
+A card a conversation tile opens comes forward by Depth, and Esc returns the same way.
+While the conversation is on the stage the pager shows the count of cards, and its arrows step to the stack.
+Reduced motion makes every move a cut.
 

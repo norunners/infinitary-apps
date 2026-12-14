@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-filing-rows",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A merge card no longer says a follow-up waiting for your Start starts once it merges",
+      "body": "A follow-up a crewmate filed that waits for this merge and then for your Start now reads \"after this merges, waits for your Start\" on the merge card, instead of saying it starts once the change merges. Resting on a filed follow-up's row also shows your first mate's reason, or that your first mate has not looked at it yet.",
+      "picture": {
+        "dark": "merge-card-filing-rows-dark.webp",
+        "light": "merge-card-filing-rows-light.webp",
+        "alt": "A merge card's Filed while working on this rows: one follow-up reads after this merges, waits for your Start, one reads starts once this merges, and two read backlog"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

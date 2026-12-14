@@ -48,8 +48,12 @@ const PROCESS_VM_READ = 0x0010;
 const PROCESS_SET_QUOTA = 0x0100;
 const PROCESS_SUSPEND_RESUME = 0x0800;
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
-/** `JOB_OBJECT_QUERY | JOB_OBJECT_ASSIGN_PROCESS | JOB_OBJECT_SET_ATTRIBUTES`. */
-const JOB_ACCESS = 0x0004 | 0x0001 | 0x0010;
+/** `JOB_OBJECT_TERMINATE`, so a task can cancel its own run's job. */
+const JOB_OBJECT_TERMINATE = 0x0008;
+/** `JOB_OBJECT_QUERY | JOB_OBJECT_ASSIGN_PROCESS | JOB_OBJECT_SET_ATTRIBUTES | JOB_OBJECT_TERMINATE`. */
+const JOB_ACCESS = 0x0004 | 0x0001 | 0x0010 | JOB_OBJECT_TERMINATE;
+/** A cancelled run's programs exit as a shell program ended by SIGTERM reports: 128 + 15. */
+const CANCELLED_EXIT = 143;
 /** `JobObjectBasicProcessIdList`. */
 const JOB_PROCESS_IDS = 3;
 /** `PROCESS_BASIC_INFORMATION`'s size and its `PebBaseAddress`. */
@@ -220,6 +224,8 @@ type Native = {
   openJob: (access: number, inherit: number, name: string) => Handle;
   assign: (job: Handle, process: Handle) => number;
   queryJob: (job: Handle, kind: number, info: Buffer, size: number, returned: number[]) => number;
+  terminateJob: (job: Handle, exitCode: number) => number;
+  terminateProcess: (process: Handle, exitCode: number) => number;
 };
 
 let native: Native | undefined;
@@ -266,6 +272,14 @@ function system(): Native {
     assign: kernel32.func("int32_t __stdcall AssignProcessToJobObject(void *job, void *process)"),
     queryJob: kernel32.func(
       "int32_t __stdcall QueryInformationJobObject(void *job, int32_t kind, _Out_ void *info, uint32_t size, _Out_ uint32_t *returned)",
+    ),
+    // i18n-exempt: a native function signature, never shown to a person.
+    terminateJob: kernel32.func(
+      "int32_t __stdcall TerminateJobObject(void *job, uint32_t exitCode)",
+    ),
+    // i18n-exempt: a native function signature, never shown to a person.
+    terminateProcess: kernel32.func(
+      "int32_t __stdcall TerminateProcess(void *process, uint32_t exitCode)",
     ),
   } as Native;
   return native;
@@ -515,13 +529,14 @@ function jobMembers(job: Handle): number[] | null {
 
 /**
  * The Windows job objects the app makes in place of process groups: one for
- * each crewmate shell, each Claude crewmate's command and each heavy run,
- * led by the program the app put in it first. Every program a program in a
+ * each crewmate shell, each Claude crewmate's command, each heavy run and
+ * each run of the Antigravity allowance read, led by the program the app put in it first. Every program a program in a
  * job starts is in the job too, after the program that started it ends; no
  * program in it may leave, since Git Bash's programs leave every job that
  * lets them. A job is named after its leader's number and birth (`jobName`),
  * so the app finds a heavy run's job again after it restarts (`adopt`). A
- * job sets no limit: nothing in it is slowed, capped or ended for being in it.
+ * job sets no limit: nothing in it is slowed, capped or ended for being in
+ * it, until the app ends its programs (`end`, `stop`).
  */
 export class WindowsJobs {
   private readonly jobs = new Map<number, { handle: Handle; started: string }>();
@@ -605,9 +620,54 @@ export class WindowsJobs {
     return lists;
   }
 
+  /**
+   * End every program still in the job kept under `pid` whose leader had the
+   * birth `started`, by force, and let the job go: what a job's leader
+   * started is found here even after the leader has ended, where `taskkill
+   * /T` no longer reaches it. A job under that number with another birth is
+   * another owner's, and is left alone. False when no such job is kept or
+   * Windows would not end it; a job it would not end stays kept.
+   */
+  end(pid: number, started: string): boolean {
+    const held = this.jobs.get(pid);
+    if (!held || held.started !== started) return false;
+    try {
+      const { terminateJob, closeHandle } = system();
+      if (terminateJob(held.handle, 1) === 0) return false;
+      closeHandle(held.handle);
+      this.jobs.delete(pid);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** The birth of the program the app made lead the job kept under `pid`. */
   started(pid: number): string | undefined {
     return this.jobs.get(pid)?.started;
+  }
+
+  /**
+   * Ends the programs in the job kept under `pid`, for a task cancelling its
+   * own run: every one but the leader, or with `leaderToo` the whole job. The
+   * exit status is the one a terminated shell program reports.
+   */
+  stop(pid: number, leaderToo: boolean): boolean {
+    const held = this.jobs.get(pid);
+    if (!held) return false;
+    try {
+      if (leaderToo) return system().terminateJob(held.handle, CANCELLED_EXIT) !== 0;
+      const members = jobMembers(held.handle);
+      if (!members) return false;
+      for (const member of members)
+        if (member !== pid)
+          withProcess(member, PROCESS_TERMINATE, (process) =>
+            system().terminateProcess(process, CANCELLED_EXIT),
+          );
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   exists(pid: number): boolean {

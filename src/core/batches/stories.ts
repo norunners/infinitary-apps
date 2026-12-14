@@ -74,12 +74,15 @@ export class BatchStories {
   async openRequest(
     open: OpenBatch,
     forge: Forge,
+    /** The branch the batch is offered onto; absent, the host's default branch. */
+    into?: string,
   ): Promise<{ change: ForgeChange; comments: string[]; missing: BatchMember[] }> {
     const { body, comments, missing } = await this.body(open, forge);
     const change = await forge.openChange({
       branch: open.branch,
       title: this.title(open.members),
       body,
+      ...(into ? { base: into } : {}),
     });
     return { change, comments, missing };
   }

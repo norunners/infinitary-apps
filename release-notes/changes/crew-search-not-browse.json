@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "crew-search-not-browse",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Crewmates search the web with a search tool instead of their browser",
+      "body": "Claude and Antigravity crewmates now find pages with their own search tool and read them without opening a browser window, and open the task's browser only to use a page, such as to sign in, click or fill in a form. Crewmates with no search tool yet still search in the task's browser, and try another search engine when one asks whether they are a person. When a search engine asks a crewmate with a search tool whether it is a person, it searches with that tool instead; a page the task needs still comes to you.",
+      "noPicture": "Nothing on screen changes; crewmates are told how to find pages, and the browser's answer to a check for people names the way on.",
+      "docsSite": ["the-crews-browser"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

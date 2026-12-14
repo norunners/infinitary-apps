@@ -28,6 +28,7 @@ import {
   SENT_FILES,
   SENT_PICTURES,
   threadLinesFor,
+  withoutFileKinds,
 } from "./cardCompatibility";
 
 /** Intent: the approved desktop annotation must not break strict older desktop readers or leave phone replies blank. */
@@ -282,6 +283,112 @@ describe("crewmate answerer compatibility", () => {
       JSON.parse(cardPushFor(entry, OWN_SPELLING, { ...reads, answeredByCrewmate })).payload;
     expect(sent(false)[0]).not.toHaveProperty("answeredBy");
     expect(sent(true)).toEqual([card]);
+  });
+
+  // Issue #618 / card-asked-replied.md: an older desktop view decodes CardAsked
+  // strictly, so it gets plain asked without kind/card/cardId for replied, and
+  // chose without cardId.
+  it("strips cardId and downgrades replied asked lines for views without card-asked-replied", () => {
+    const repliedCard = cardSchema.parse({
+      id: "card-replied-origin",
+      author: "crewmate",
+      priority: 10,
+      title: "Updated the draft",
+      meta: "crewmate",
+      body: "<p>Done.</p>",
+      actions: [],
+      status: "ready",
+      createdAt: 1,
+      asked: {
+        at: 2_000,
+        text: "update this",
+        kind: "replied",
+        card: "Release notes draft is ready",
+        cardId: "card-draft",
+      },
+    });
+    const choseCard = cardSchema.parse({
+      id: "card-chose-origin",
+      author: "crewmate",
+      priority: 10,
+      title: "Published the draft",
+      meta: "crewmate",
+      body: "<p>Done.</p>",
+      actions: [],
+      status: "ready",
+      createdAt: 1,
+      asked: {
+        at: 2_000,
+        text: "",
+        kind: "chose",
+        choice: "Publish",
+        card: "Release notes draft is ready",
+        cardId: "card-draft",
+      },
+    });
+    const fullReads = {
+      ...reads,
+      answeredByCrewmate: true,
+      fseventsd: true,
+      fseventsdAutomatic: true,
+      askedReplied: true,
+    };
+    const olderAskedSchema = z.strictObject({
+      at: z.number(),
+      text: z.string(),
+      kind: z.enum(["asked", "said", "chose", "automation", "from"]).optional(),
+      choice: z.string().optional(),
+      card: z.string().optional(),
+      key: z.string().optional(),
+      through: z.number().int().positive().optional(),
+    });
+    const olderCardWithAskedSchema = cardSchema.extend({ asked: olderAskedSchema.optional() });
+    const legacy = legacyCardSnapshot([repliedCard, choseCard], {
+      ...fullReads,
+      askedReplied: false,
+    }) as { asked: Record<string, unknown> }[];
+    expect(olderCardWithAskedSchema.parse(legacy[0]).asked).toEqual({
+      at: 2_000,
+      text: "update this",
+    });
+    expect(olderCardWithAskedSchema.parse(legacy[1]).asked).toEqual({
+      at: 2_000,
+      text: "",
+      kind: "chose",
+      choice: "Publish",
+      card: "Release notes draft is ready",
+    });
+    expect(legacyCardSnapshot([repliedCard, choseCard], fullReads)).toEqual([
+      repliedCard,
+      choseCard,
+    ]);
+
+    const entry = {
+      seq: 1,
+      channel: "inf:cards",
+      frame: JSON.stringify({
+        t: "push",
+        seq: 1,
+        channel: "inf:cards",
+        payload: [repliedCard, choseCard],
+      }),
+    };
+    const pushedLegacy = JSON.parse(
+      cardPushFor(entry, OWN_SPELLING, { ...fullReads, askedReplied: false }),
+    ).payload as unknown[];
+    expect(olderCardWithAskedSchema.parse(pushedLegacy[0]).asked).toEqual({
+      at: 2_000,
+      text: "update this",
+    });
+    expect(olderCardWithAskedSchema.parse(pushedLegacy[1]).asked).toEqual({
+      at: 2_000,
+      text: "",
+      kind: "chose",
+      choice: "Publish",
+      card: "Release notes draft is ready",
+    });
+    const pushedCurrent = JSON.parse(cardPushFor(entry, OWN_SPELLING, fullReads)).payload;
+    expect(pushedCurrent).toEqual([repliedCard, choseCard]);
   });
 });
 
@@ -755,5 +862,83 @@ describe("automatic fseventsd restart compatibility", () => {
     expect(actions(true, true)).toEqual(["restart", "restart-automatic", "later"]);
     expect(actions(true, false)).toEqual(["restart", "later"]);
     expect(actions(false, false)).toEqual(["later"]);
+  });
+});
+
+// The file viewer (outside issue #623): the host records what a card file's
+// bytes say it is (`card-file-kind.md`), which an older desktop's strict card
+// file schema refuses, so a view that does not list the change gets every
+// card file without it, wherever the file sits; one that lists it keeps it.
+describe("what a card file's bytes said it is", () => {
+  const report = {
+    id: `t1-${"b".repeat(32)}`,
+    name: "boiler-service-report.pdf",
+    bytes: 32_118,
+    sha256: "b".repeat(64),
+    path: `/home/crew/t1/cards/t1-${"b".repeat(32)}.file`,
+    kind: "pdf",
+  };
+  const card = cardSchema.parse({
+    id: "card-t1-visit",
+    taskId: "t1",
+    author: "crewmate",
+    priority: 30,
+    title: "The boiler visit's papers and recordings",
+    meta: "now",
+    body: "<p>The engineer's report is below.</p>",
+    actions: [],
+    status: "ready",
+    createdAt: 1,
+    files: [report],
+  });
+  const reads = {
+    updates: true,
+    ended: true,
+    annotations: true,
+    files: true,
+    fileOrigins: true,
+    through: true,
+    skipped: true,
+    places: true,
+    liveReads: true,
+    answeredByCrewmate: true,
+    sent: true,
+    planSteps: true,
+  };
+  const olderFile = cardFileSchema.omit({ kind: true });
+
+  it("leaves the kind out of a pushed card for a view without the change and keeps it for one with it", () => {
+    const entry = {
+      seq: 1,
+      channel: "inf:cards",
+      frame: JSON.stringify({ t: "push", seq: 1, channel: "inf:cards", payload: [card] }),
+    };
+    const sent = (fileKinds: boolean) =>
+      JSON.parse(cardPushFor(entry, OWN_SPELLING, { ...reads, fileKinds })).payload;
+    // The older view's own strict file shape, as it read cards before the change.
+    const { kind: _kind, ...withoutKind } = report;
+    expect(olderFile.parse(sent(false)[0].files[0])).toEqual(withoutKind);
+    expect(sent(false)[0].files[0]).not.toHaveProperty("kind");
+    expect(sent(true)).toEqual([card]);
+  });
+
+  it("leaves it out of a task's cards in a pushed task detail", () => {
+    const detail = { task: { key: "INF-1" }, cards: [card], past: [{ ...card, files: [report] }] };
+    const entry = {
+      seq: 2,
+      channel: "inf:tasks:detail",
+      frame: JSON.stringify({ t: "push", seq: 2, channel: "inf:tasks:detail", payload: detail }),
+    };
+    const older = JSON.parse(
+      cardPushFor(entry, OWN_SPELLING, { ...reads, fileKinds: false }),
+    ).payload;
+    expect(older.cards[0].files[0]).not.toHaveProperty("kind");
+    expect(older.past[0].files[0]).not.toHaveProperty("kind");
+    expect(older.cards[0].files[0].name).toBe(report.name);
+  });
+
+  it("touches nothing else named kind, and hands back a value with no card file as it was", () => {
+    const thread = { notes: [{ kind: "paragraph", excerpt: "The gauge reads 1.2 bar." }] };
+    expect(withoutFileKinds(thread)).toBe(thread);
   });
 });

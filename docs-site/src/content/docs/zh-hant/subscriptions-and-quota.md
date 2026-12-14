@@ -5,13 +5,13 @@ source:
   "#add-a-subscription":
     "94df10e72b4de4bf"
   "#name-your-accounts":
-    "56bca856585f99c8"
+    "3efac4dd913976b8"
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "929b90bc58499424"
+    "28abd3412a9a3a92"
   "#read-your-plans-allowance":
-    "768b25fe184bdda6"
+    "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
     "d07234a332419e52"
   "#amazon-bedrock-through-your-organization":
@@ -27,11 +27,15 @@ source:
   "#sign-in-again":
     "8db1c0aa66b73938"
   "#custom-api":
-    "77daca82a3b2677b"
+    "2e1518e1d11daa32"
+  "#your-organizations-certificates":
+    "59b035e615342af2"
   "#reasoning-on-your-own-server":
-    "fda4c9a1d406c7f4"
+    "84555c2cd7666ab4"
   "#a-custom-apis-allowance":
     "cb66cde74bd78cbc"
+  "#a-spending-budget":
+    "36b179f2be217c30"
   "#connections-from-a-file":
     "db93c0184ee2b71b"
   "#on-your-other-computers":
@@ -79,6 +83,7 @@ Claude 帳號不太一樣。
 大副也會這樣移動，但只會移到設為 **所有專案** 的帳號，每次動態裡都會說明；第一個帳號重設後不會移回去。
 當你從暫停卡片把大副移到另一個提供方後，原帳號恢復可用時會出現一張詢問是否移回的卡片；點 **留在** 即可維持目前提供方，之後的恢復不會再詢問。
 如果專案可以使用的帳號都沒有額度，工作會等待重設。
+當大副在卡片上提議把等待中的 Claude 工作移到另一個帳號時，卡片會把停止等待重設的任務和閒置任務分開計數，閒置任務也會隨同一次點擊移動。
 
 ## 多個 Claude 訂閱方案 {#more-than-one-claude-subscription}
 
@@ -104,20 +109,28 @@ Anthropic 的條款不允許共用登入，其方案限額也以一般的個人�
 
 ## 透過 Antigravity 使用 Google AI 方案 {#your-google-ai-plan-through-antigravity}
 
-如果你的電腦上安裝了 Google 的 Antigravity，**新增帳號** 也會提供 **Antigravity**，讓你的船員使用你 Google AI 方案裡的 Gemini 模型工作。
+如果你的電腦上安裝了 Google 的 Antigravity CLI（`agy`），**新增帳號** 也會提供 **Antigravity**，讓你的船員使用你 Google AI 方案裡的 Gemini 模型工作。
+Infinitary 執行的是 Antigravity CLI，Google 將它與 Antigravity 應用程式和 IDE 分開安裝。
+沒有它時，**Antigravity** 按鈕會顯示為灰色並標示 **請先安裝 Antigravity CLI**，旁邊的 **安裝 Antigravity CLI** 連結會開啟 [Google 的安裝頁面](https://antigravity.google/docs/getting-started/?tab=cli)。
+在裝有 Antigravity 應用程式或 IDE 但沒有 Antigravity CLI 的 Mac 上，將指標停在按鈕上即可看到這項說明。
 
 配對的工作電腦也可以使用自己安裝的 Antigravity 和自己的 Google 登入。
 更新兩台電腦後，在該電腦的新增帳號選項中選擇 **Antigravity**。
 在主電腦上開啟 Google 連結並將代碼貼回設定，即可在工作電腦上將該帳號登入到它自己的資料夾。
+要切換工作電腦的 Google 帳號，請在它的帳號選單中選擇 **使用其他 Google 帳號登入**；這會登入到該帳號自己的資料夾，該電腦終端機中的 Antigravity 維持不變。
 你的大副也可以用它工作：在 **大副的模型** 裡選一個 Gemini 模型。
 大副在 Antigravity 上執行時，不會自己讀取 Gmail、日曆或其他 Google 內容，因為 Antigravity 會保留自己的一份對話副本，**刪除 Google 內容** 無法觸及；你的船員仍然可以讀取。
 登入之前，Infinitary 會顯示 Google 條款的內容：條款允許其他應用程式不加修改地執行 Antigravity；如果 Google 認定某種用法違反條款，可以暫停你的 Antigravity 存取權，你可以提出申訴。
 Antigravity 自己的 Google 登入會將每個帳號登入到 Infinitary 內各自的專用資料夾，與終端機中的 Antigravity 登入分開，因此 Infinitary 絕不會看到你的密碼或權杖。
+你可以連線多個 Antigravity 帳號——每個都必須是你自己的 Google AI 方案——每列只顯示方案等級與你取的名字，從不顯示你的 Google 位址。
+每台電腦同一時間只有一個 Antigravity 帳號處於目前狀態，Infinitary 從不自動在帳號之間輪換。
+一台電腦有兩個或更多帳號時，設定中的 **智慧等級** 會把它們顯示為標著 **一次一個** 的一組，正在使用的帳號旁邊的圓點亮起，其他帳號顯示 **非目前**。
+要切換，請按另一個帳號的圓點，或在它的選單中選擇 **設為目前** 並確認；也可以在目前帳號額度用盡時點擊切換卡片。
 既有的 Antigravity 帳號會繼續使用終端機的登入，直到你在 Infinitary 顯示的卡片上再登入一次。
-Infinitary 會在啟動時、每隔幾小時以及你在設定中開啟 **智慧等級** 時詢問 Antigravity 你的方案提供哪些 Gemini 模型，不傳送任何訊息，所以 Google 為你的方案新增的模型會自動出現。
+Infinitary 會在啟動時、每隔幾小時以及你在設定中開啟 **智慧等級** 時詢問 Antigravity 你的使用中方案提供哪些 Gemini 模型，不傳送任何訊息，所以 Google 為使用中方案新增的模型會自動出現；其他 Antigravity 列只會在你從其選單選擇 **檢查新模型** 時檢查。
 Antigravity 的 Orchestrator 模型只能在 Antigravity 內使用，因此不包含在內。
-要使用其他 Google 帳號，請在帳號選單中選擇 **使用其他 Google 帳號登入**；它會登入到該列自己的資料夾，不影響終端機中的 Antigravity。
-船員或大副用它工作時，它的額度每五分鐘讀取一次；你打開 **智慧等級** 時也會讀取。
+要在既有列上使用其他 Google 帳號，請在帳號選單中選擇 **使用其他 Google 帳號登入**；它會登入到該列自己的資料夾，不影響終端機中的 Antigravity。
+船員或大副使用中帳號工作時，它的額度每五分鐘讀取一次；其他 Antigravity 帳號只在你開啟 **智慧等級** 或按下 **重新整理** 時讀取，以及在使用中帳號用盡時讀取一次，以便切換卡片列出仍有餘量的帳號。
 
 ## 查看方案額度 {#read-your-plans-allowance}
 
@@ -140,7 +153,11 @@ Antigravity 的 Orchestrator 模型只能在 Antigravity 內使用，因此不�
 
 清單頂端的 **重新整理** 會重新讀取每一項額度。
 Infinitary 不會讀取 OpenRouter 或沒有額度讀取器的自訂 API 的額度，那一列也會說明這件事。
-Amazon Bedrock 依用量向你的 AWS 帳號計費；它那一列會根據 Infinitary 記錄的工作，顯示本月的估計金額。
+Amazon Bedrock 依用量向你的 AWS 帳號計費。
+OpenRouter、Amazon Bedrock 以及每個沒有額度讀取器的自訂 API，都會顯示本月(以日曆月計)的花費，由 Infinitary 根據它在你任何一台電腦上記錄的工作估算。
+這一列會計算沒有價格或未回報 token 數的回覆，絕不把它們當作免費。
+自訂 API 的模型沒有價格時，這一列會寫出它的名稱，**新增價格** 會在 **編輯** 中開啟該模型的 **名稱和價格**。
+估算只是參考，不是帳單：以供應商的帳單為準。
 
 ### 透過中轉服務使用 Claude Code 存取 {#claude-code-access-through-a-hub}
 
@@ -250,8 +267,18 @@ ChatGPT 可以給 Codex 帳號一些已儲存的重設。
 如果你的組織自己執行 AI 伺服器，請在 **新增帳號** 底下選擇 **自訂 API**。
 為它取一個名稱，填入伺服器的位址、需要的話再填入金鑰，以及要使用的模型。
 **從伺服器取得** 會列出伺服器的模型：在 **篩選模型** 輸入文字可縮小清單，按一個模型就能加入，再按一次就能移除，按 **加入顯示的 N 個** 則加入清單顯示的每個聊天模型。
+從清單加入的每個模型都會採用伺服器標明的上下文與輸出大小。當伺服器的模型清單沒有標明任何大小時（例如 LiteLLM 伺服器），Infinitary 還會讀取一次 LiteLLM 的模型資訊來取得大小；你輸入的大小一律優先。
+當伺服器完全沒有提供大小時，若模型的推理設定檔在目錄中列出了大小，就會顯示 **使用這些大小**，按下即可填入兩項，之後仍可修改；你的伺服器本身的上限可能低於目錄中的數值。
 **儲存** 會在船員能使用之前檢查每個模型。
 接著你可以在 **模型** 看板上，選擇船員是否使用這些模型。
+
+### 你組織的憑證 {#your-organizations-certificates}
+
+如果你組織的伺服器使用組織自己的憑證授權單位簽發的憑證，**儲存** 會提示無法驗證伺服器的憑證，並顯示 **組織憑證**。
+在那裡選擇你組織的 CA 憑證檔案：`.pem`、`.crt` 或 `.cer` 檔案，包括 Windows 匯出的二進位格式。
+Infinitary 會列出檔案中的每個 CA 憑證，並說明它排除的每個憑證：伺服器自己的憑證、已過期的憑證或重複的副本。
+勾選 **我核准這些憑證只用於這個私人連線** 並按 **儲存**：只有列出的 CA 憑證會被儲存，也只有這個連線信任它們。
+如果檔案被拒絕，欄位下方的一行會說明原因，例如檔案中含有私密金鑰，或它是 PKCS #7 憑證包。
 
 ### 你自己伺服器上的推理 {#reasoning-on-your-own-server}
 
@@ -263,6 +290,11 @@ ChatGPT 可以給 Codex 帳號一些已儲存的重設。
 選擇 **模型預設 · 不傳送任何設定** 可略過尋找。選擇它或未找到設定時，Infinitary 都不會傳送推理設定。
 這時 **模型** 看板會把它的推理顯示為 **模型預設**：模型是否推理由它的伺服器決定。
 如果 **儲存** 時看到模型仍在推理，它那一行會顯示 **自行推理**。
+如果你的伺服器拒絕了模型的 **推理設定檔** 傳送的設定，但去掉這些設定後有回覆，**儲存** 會在該模型的推理下方說明這一點，並保留你選的設定檔。
+在那裡按 **檢查時尋找**，讓儲存改為尋找伺服器遵循的設定；由於有回覆的那次請求沒有傳送快取設定，**快取保留** 隨之變為 **無**。
+
+**快取保留** 只提供模型的通訊協定和 **推理設定檔** 允許的選項，下方的一行會說明其他選項為何無法使用。
+在 Chat Completions 或 Responses 上，**短** 和 **長** 需要在該協定上快取的設定檔，不過伺服器仍可能自行快取；在 Anthropic Messages 上，**長** 需要支援一小時快取的設定檔；所選設定檔缺少某個選項時，也會說明。
 
 ### 自訂 API 的額度 {#a-custom-apis-allowance}
 
@@ -273,6 +305,20 @@ ChatGPT 可以給 Codex 帳號一些已儲存的重設。
 你的船員接著會像對待訂閱方案一樣，依剩餘額度權衡這個連線的模型。
 當伺服器因請求過多而拒絕工作時，Infinitary 會立即執行讀取器；若讀到額度為 0%，就會暫停該連線，直到這份額度重設。
 沒有讀取器時，連線的額度仍為未知。
+
+### 支出預算 {#a-spending-budget}
+
+OpenRouter、Amazon Bedrock 以及沒有額度讀取器的自訂 API 可以改為設定支出預算：每天、每週或每月的美元金額。
+可以在帳號的選單中選擇 **支出預算**，在自訂 API 的 **預算** 按鈕或 **編輯** 中設定，或在指令搜尋中使用 **設定支出預算**。
+以這台電腦的時間計，一天從午夜開始，一週從週一開始，一個月從 1 日開始。
+Infinitary 會依各模型的價格計算該帳號在這段期間內的支出，無論在你的哪台電腦上，你的船員會像權衡訂閱方案的額度一樣權衡這個帳號。
+當支出慢於到週期結束為止的平均節奏時，船員會更多地使用這個帳號；一旦超前，船員會先使用其他帳號。
+預算用完後，帳號會暫停，直到下一天、下一週或下一個月開始。
+如果有兩個或更多 OpenRouter 或 Amazon Bedrock 帳號，請為每個帳號都設定預算：在每個帳號都有預算之前，它們都按沒有預算時的方式衡量。
+自訂 API 需要先為每個模型填寫價格或 **免費**，而模型全是 **免費** 的自訂 API 沒有可計算的內容。
+當有回覆沒有價格或 token 數時，該列會說明金額至少是顯示的數值；還沒有附價格的回覆時，這個帳號會像沒有預算一樣被權衡。
+設定了額度讀取器時，額度讀取器優先於預算。
+**Why this model** 和額度用盡的卡片會說明這個預算。
 
 ### 來自檔案的連線 {#connections-from-a-file}
 

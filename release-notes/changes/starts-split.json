@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "starts-split",
+      "reason": "Internal: starting a task on request, and the starts that run behind the first mate's answer, move unchanged out of the crew's starts into files of their own; nothing a person sees changes."
+    }
+  ]
+}

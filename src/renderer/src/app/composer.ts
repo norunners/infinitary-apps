@@ -82,6 +82,12 @@ export type ComposerSlice = {
   /** Monotonic counter; each sent turn plays the character's intake. */
   submitted: number;
   /**
+   * A send pressed while the first read of the gate was out
+   * (`firstRunUnread`): the words stay in the box, and the send goes once the
+   * read settles with the input open, or is dropped when the gate is up.
+   */
+  sendWaiting: boolean;
+  /**
    * Incremented when a card closes, voice text arrives, a turn is sent, or
    * the captain goes to the main message, so HomePrompt can focus the input.
    */
@@ -140,12 +146,28 @@ export type ComposerSlice = {
 
 /**
  * Whether the main input takes nothing - no typing, files, focus or
- * hold-to-talk (docs/first-launch.md): while the first-launch gate is up,
- * and before the first read of it settles, when nobody knows yet whether a
- * fresh profile's gate is up.
+ * hold-to-talk (docs/first-launch.md): while the first-launch gate is up.
+ * Before the first read of the gate settles the input takes all of them,
+ * so letters typed at launch land in it; only a send waits (`mainSendWaits`).
  */
-export function mainInputHeld(s: Pick<ShellState, "firstRun" | "firstRunSettled">): boolean {
-  return !s.firstRunSettled || s.firstRun?.gateOpen === true;
+export function mainInputHeld(s: Pick<ShellState, "firstRun">): boolean {
+  return s.firstRun?.gateOpen === true;
+}
+
+/**
+ * Whether the window's first read of the gate is out: asked and not yet
+ * settled, when nobody knows yet whether a fresh profile's gate is up and a
+ * message sent then would skip its welcome.
+ */
+export function firstRunUnread(s: Pick<ShellState, "firstRunAsked" | "firstRunSettled">): boolean {
+  return s.firstRunAsked && !s.firstRunSettled;
+}
+
+/** Whether a message sent now would wait: while the input is held or the first read is out. */
+export function mainSendWaits(
+  s: Pick<ShellState, "firstRun" | "firstRunAsked" | "firstRunSettled">,
+): boolean {
+  return firstRunUnread(s) || mainInputHeld(s);
 }
 
 /**
@@ -154,12 +176,11 @@ export function mainInputHeld(s: Pick<ShellState, "firstRun" | "firstRunSettled"
  * held main input (`mainInputHeld`) hold the keys.
  */
 export function mainMessageRefusal(
-  s: Pick<ShellState, "recording" | "pickingDictationKey" | "firstRun" | "firstRunSettled">,
+  s: Pick<ShellState, "recording" | "pickingDictationKey" | "firstRun">,
 ): string | null {
   if (s.pickingDictationKey) return m.shellMainMessagePickingKey();
   if (s.recording) return m.shellMainMessageRecording();
-  if (s.firstRun?.gateOpen === true) return m.shellMainMessageConnectFirst();
-  if (mainInputHeld(s)) return m.shellMainMessageStarting();
+  if (mainInputHeld(s)) return m.shellMainMessageConnectFirst();
   return null;
 }
 
@@ -263,6 +284,7 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
     replacing: null,
     kick: 0,
     submitted: 0,
+    sendWaiting: false,
     focusRequest: 0,
     focusCaret: null,
     focusYields: null,
@@ -404,6 +426,10 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
             }))
           : undefined;
         if (!text && !imgs && !pastes.length && !attachedFiles.length) return undefined;
+        if (firstRunUnread(get())) {
+          set({ inputText: draft, sendWaiting: true });
+          return undefined;
+        }
         if (isPreparing(MAIN_FILES_KEY)) {
           set({ inputText: draft, composerNotice: "files-preparing" });
           return undefined;

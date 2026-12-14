@@ -37,6 +37,12 @@ async function runRelease(failure = "", overrides: Partial<Record<string, string
     "phone-certificates.ts",
   ])
     copyFileSync(resolve("scripts", file), join(root, "scripts", file));
+  // Stand-in libtailscale builder so the release command exercises its real link flags without Go or network.
+  writeFileSync(
+    join(root, "scripts", "build-phone-tailscale.sh"),
+    `#!/bin/bash\nset -euo pipefail\nout=""\nwhile [[ $# -gt 0 ]]; do\n  case "$1" in\n    --out) out="$2"; shift 2 ;;\n    --target) shift 2 ;;\n    *) shift ;;\n  esac\ndone\nmkdir -p "$out"\ntouch "$out/libtailscale_ios.a"\n`,
+    { mode: 0o755 },
+  );
   // Exercise the original project's numbering even after the source configuration moves.
   const repository = "infinitary-labs/infinitary";
   const releaseSource = JSON.parse(readFileSync("packaging/release-source.json", "utf8"));
@@ -283,6 +289,15 @@ describe("the TestFlight release command", () => {
       upload: "accepted",
       app: "Infinitary",
     });
+    const archiveCall = result.trace.find(
+      (entry) => entry.tool === "xcodebuild" && entry.args[0] === "archive",
+    );
+    expect(archiveCall?.args.some((arg: string) => arg.includes("-ltailscale_ios -lresolv"))).toBe(
+      true,
+    );
+    expect(archiveCall?.args.some((arg: string) => arg.includes("INFINITARY_LIBTAILSCALE"))).toBe(
+      true,
+    );
   });
   it("lists the eligible certificate after upload through the real cleanup entry point without a delete", async () => {
     const certificates = phoneCertificateFixture();

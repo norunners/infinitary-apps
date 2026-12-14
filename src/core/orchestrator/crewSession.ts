@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import { isAbsolute } from "node:path";
 import { HERE } from "@shared/deviceNames";
+import { crewSearchFor } from "@shared/providers";
+import { appCommandsNote, appToolWordsFor, splitAppCommands } from "../axi/appToolSwitch";
+import { appTool, withAppToolWords } from "../axi/appToolWords";
 import { type AppPaths, crewmateSessionsDir } from "../paths";
-import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
+import { crewmateToolsFor } from "../pi/crewmateTaskTools";
 import {
   buildCrewmateSystemPrompt,
   type CrewmateComputers,
@@ -59,6 +62,10 @@ export type CrewmateSpec = CrewmateToolDelegate & {
   openReads?: OpenReads;
   /** The task worktree the crewmate operates in. */
   cwd: string;
+  /** The branch work goes into, when named; the prompt names it instead of the default branch. */
+  workBranch?: string;
+  /** `workBranch` is the task's own, not the project's working branch. */
+  ownBranch?: boolean;
   /**
    * The captain's computers and the one it runs on (INF-992); absent while
    * no computer that runs work is listed.
@@ -97,8 +104,20 @@ export type CrewmateSpec = CrewmateToolDelegate & {
    * shell, web, browser or subagent.
    */
   fenced?: true;
+  /**
+   * The computer it runs on was built before the app's own crewmate search
+   * (`codex-web-search.md`), so a Pi session there has no such tool and is
+   * told it has none.
+   */
+  noAppSearch?: true;
   /** What its shell carries: its task's commands (docs/axi-commands.md). */
   shell?: TaskShell;
+  /**
+   * Its runtime's switch serves it the bridged app tools as task commands in
+   * its shell instead of tools (docs/axi-commands.md, "The switch"); the
+   * opener sets it only where its shell is granted them.
+   */
+  appCommands?: true;
   /** This computer supports the declared heavy-run command. */
   load?: boolean;
   /** Its shell has `infinitary-stops-axi`, here or on the computer it runs on (docs/leftover-programs.md). */
@@ -142,6 +161,10 @@ export function crewmateResume(
       : "";
     return sessionId ? { backend: "antigravity", sessionId } : undefined;
   }
+  if (backend === "kiro") {
+    const sessionId = token.startsWith("kiro:") ? token.slice("kiro:".length) : "";
+    return sessionId ? { backend: "kiro", sessionId } : undefined;
+  }
   return CLAUDE_SESSION_ID.test(token) ? { backend: "claude", sessionId: token } : undefined;
 }
 
@@ -149,6 +172,7 @@ export function crewmateResume(
 export function crewmateResumeToken(resume: SessionResume | undefined): string | undefined {
   if (!resume) return undefined;
   if (resume.backend === "antigravity") return `${ANTIGRAVITY_TOKEN}${resume.sessionId}`;
+  if (resume.backend === "kiro") return `kiro:${resume.sessionId}`;
   return resume.backend === "pi" ? resume.sessionFile : resume.sessionId;
 }
 
@@ -191,6 +215,11 @@ export type CrewmateRestart =
   | { from: string; changed: "context" }
   /** The provider kept refusing its requests the same way, and the first mate restarted it (`CrewRenewals.unstick`). */
   | { from: string; changed: "refused" }
+  /**
+   * The app, or the computer that runs work it ran on, stopped unexpectedly
+   * twice in a row under its turn, and the first mate restarted it (`CrewRenewals.unstick`).
+   */
+  | { from: string; changed: "crashed" }
   | { from: string; changed: "moved"; to: string }
   /**
    * The task moved to another computer (docs/helper.md, "Moving a started
@@ -240,18 +269,21 @@ export function crewmateRestartText(input: {
         ? "your earlier conversation reached the model's context limit, so you continue in a new one."
         : restart.changed === "refused"
           ? "the provider refused your earlier conversation's requests the same way several times in a row, so the first mate restarted you in a new one."
-          : restart.changed === "moved"
-            ? `your task moved to ${restart.to}, which cannot reopen a conversation another provider held, so you continue in a new one.`
-            : restart.changed === "computer" && restart.leftBehind
-              ? `your task moved to ${restart.to} while ${restart.leftBehind.on}, where it ran, was out of reach, so nothing came from ${restart.leftBehind.on}. Your working copy starts at commit ${restart.leftBehind.head.slice(0, 7)}, the newest of your commits that the computer the first mate lives on held, and your task folders hold only what that computer had of them. What only ${restart.leftBehind.on} held stays there: commits after that one, edits you had not committed, files git did not track, and the evidence and card bodies you wrote there. Check your working copy against your record before you act, and redo what it lacks. When ${restart.leftBehind.on} is back, the app keeps that copy and tells you where it is. Paths in your earlier messages and your brief name the folders on ${restart.leftBehind.on}, so use the ones your instructions name now.`
-              : restart.changed === "computer"
-                ? `your task moved to ${restart.to}, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your instructions name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your instructions name now.`
-                : restart.changed.includes("prompt")
-                  ? `the app was updated, and the instructions and tools you started this task under changed. ${kept}`
-                  : `${HERE.this}'s own instructions and skills changed since your earlier conversation began. ${kept}`;
+          : restart.changed === "crashed"
+            ? // i18n-exempt: served to the crewmate, never shown to a person
+              "the app stopped unexpectedly twice in a row while your earlier conversation's turn ran, so the first mate restarted you in a new one. That turn may have started what brought it down, such as a build or test that used up the computer's memory: check what it ran before you run it again."
+            : restart.changed === "moved"
+              ? `your task moved to ${restart.to}, which cannot reopen a conversation another provider held, so you continue in a new one.`
+              : restart.changed === "computer" && restart.leftBehind
+                ? `your task moved to ${restart.to} while ${restart.leftBehind.on}, where it ran, was out of reach, so nothing came from ${restart.leftBehind.on}. Your working copy starts at commit ${restart.leftBehind.head.slice(0, 7)}, the newest of your commits that the computer the first mate lives on held, and your task folders hold only what that computer had of them. What only ${restart.leftBehind.on} held stays there: commits after that one, edits you had not committed, files git did not track, and the evidence and card bodies you wrote there. Check your working copy against your record before you act, and redo what it lacks. When ${restart.leftBehind.on} is back, the app keeps that copy and tells you where it is. Paths in your earlier messages and your brief name the folders on ${restart.leftBehind.on}, so use the ones your instructions name now.`
+                : restart.changed === "computer"
+                  ? `your task moved to ${restart.to}, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your instructions name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your instructions name now.`
+                  : restart.changed.includes("prompt")
+                    ? `the app was updated, and the instructions and tools you started this task under changed. ${kept}`
+                    : `${HERE.this}'s own instructions and skills changed since your earlier conversation began. ${kept}`;
   return [
     `Your conversation has restarted: ${why} Your earlier conversation is not in this one.`,
-    `You are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key ${input.taskKey}) before you act, and do not redo work it shows done.${input.earlier ? ` If you need more, the transcript of your earlier conversation is saved at ${input.earlier}; read only the parts you need.` : ""}`,
+    `You are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with ${appTool("tasks")} (key ${input.taskKey}) before you act, and do not redo work it shows done.${input.earlier ? ` If you need more, the transcript of your earlier conversation is saved at ${input.earlier}; read only the parts you need.` : ""}`,
     ...(input.brief
       ? [
           input.reviewRest
@@ -274,7 +306,33 @@ export function crewmateSessionSpec(
   spec: CrewmateSpec,
   binding: SessionBinding,
 ): SessionSpec {
+  // An unsafe data reader has no shell, so it is never served commands.
+  const commands = spec.appCommands === true && !spec.fenced;
+  return withAppToolWords(appToolWordsFor(commands), () =>
+    servedCrewmateSpec(paths, spec, binding, commands),
+  );
+}
+
+function servedCrewmateSpec(
+  paths: AppPaths,
+  spec: CrewmateSpec,
+  binding: SessionBinding,
+  commands: boolean,
+): SessionSpec {
   const resume = crewmateResume(spec.resumeToken, binding.backend);
+  // Every tool it binds, wrapped as it is answered, before the prompt names
+  // the commands it holds; the words mode names them in each description.
+  const bound = bindTools(crewmateToolsFor(), spec);
+  const served = spec.openReads ? spec.openReads.serve(bound) : bound;
+  // An answer too long to read whole goes to a file beside the crewmate's
+  // shell; a computer that runs work saves its own (`SessionHost`).
+  const answered =
+    spec.tempDir !== undefined && spec.machineId === LOCAL_MACHINE_ID
+      ? serveAnswerFiles(served, spec.tempDir)
+      : served;
+  const split = commands ? splitAppCommands(answered) : undefined;
+  const tools = split ? split.kept : answered;
+  const commandsNote = split ? appCommandsNote(split.commands) : undefined;
   // The captain's zone as this Mac reads it when the session opens.
   const instructions =
     buildCrewmateSystemPrompt(
@@ -316,18 +374,18 @@ export function crewmateSessionSpec(
       spec.stops === true && (spec.shell !== undefined || spec.machineId !== LOCAL_MACHINE_ID),
       // The captain's language as this Mac's app speaks it when the session opens.
       crewmateLanguage(),
+      spec.workBranch,
+      spec.fenced
+        ? undefined
+        : spec.noAppSearch && binding.backend === "pi"
+          ? null
+          : crewSearchFor(spec.model?.provider, binding.backend),
+      spec.ownBranch,
     ) +
+    (commandsNote ? `\n\n${commandsNote}` : "") +
     (spec.machineId === LOCAL_MACHINE_ID
       ? `\n${sourceContext(spec.source, spec.source && sourceIdentity(spec.source))}`
       : "\nThe executing computer supplies its own Infinitary source facts separately. If absent, its source is unknown; never reuse a path from another computer.");
-  const bound = bindTools(CREWMATE_TOOLS, spec);
-  const served = spec.openReads ? spec.openReads.serve(bound) : bound;
-  // An answer too long to read whole goes to a file beside the crewmate's
-  // shell; a computer that runs work saves its own (`SessionHost`).
-  const tools =
-    spec.tempDir !== undefined && spec.machineId === LOCAL_MACHINE_ID
-      ? serveAnswerFiles(served, spec.tempDir)
-      : served;
   return {
     ...(spec.source ? { homeSource: sourceIdentity(spec.source) } : {}),
     machine: spec.machineId,
@@ -351,6 +409,7 @@ export function crewmateSessionSpec(
     builtins: "coding",
     ...(spec.fenced ? { fenced: true as const } : {}),
     tools,
+    ...(split ? { appCommands: split.commands } : {}),
     ...(spec.shell ? { shell: spec.shell } : {}),
     ...(spec.load ? { load: true } : {}),
     ...(spec.stops ? { stops: true } : {}),

@@ -300,6 +300,8 @@ describe("the Claude seat's options (the contract test)", () => {
     // the person's Claude notes.
     expect(options.env?.CLAUDE_CODE_DISABLE_ATTACHMENTS).toBe("1");
     expect(options.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY).toBe("1");
+    // INF-10096: no session-title request beside the captain's hello.
+    expect(options.env?.CLAUDE_CODE_DISABLE_TERMINAL_TITLE).toBe("1");
     expect(options.cwd).toBe("/tmp/firstmate/home");
     expect(options.settingSources).toEqual([]);
     // The byte-stable prompt is the cached prefix; the captain's words follow the boundary.

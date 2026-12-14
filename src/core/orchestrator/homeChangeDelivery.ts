@@ -1,9 +1,11 @@
+import type { BatchHoldRow } from "@shared/batches";
 import type { PresentationFile } from "@shared/changePresentation";
 import type { FmEvent } from "@shared/events";
 import { englishOf, saidLine } from "@shared/i18n/said";
 import { PULL_REQUEST_COMMENTS_WAKE } from "@shared/pullComments";
 import { fileSettingsSaid, noChecksSaid, repoConfiguredEvent } from "@shared/repos";
 import { pushBatch } from "../batches/combine";
+import { batchesViewOf } from "../batches/viewSources";
 import type { StepRunner } from "../freeze/passSteps";
 import type { StandingDirections } from "../knowledge/directions";
 import {
@@ -51,6 +53,7 @@ export function startHomeChangeDelivery({
   beforeAct,
   later,
   step,
+  boardRows,
 }: {
   tasks: TaskService;
   repos: RepoRegistry;
@@ -69,6 +72,8 @@ export function startHomeChangeDelivery({
   step: StepRunner;
   broadcastEvent: (event: FmEvent) => void;
   beforeAct: () => Promise<void>;
+  /** The board's rows, which the stuck rule reads of a held batch's repair (`batchHoldFactsOf`). */
+  boardRows: () => readonly BatchHoldRow[];
   /** Owners built after this one, read when a callback runs. */
   later: {
     supervisor: () => Pick<CrewSupervisor, "settling" | "reportIntake">;
@@ -111,7 +116,6 @@ export function startHomeChangeDelivery({
     presentations,
     inbox,
     late: () => ({
-      checks: changeDelivery.checks,
       comments: changeDelivery.comments,
       settling: later.supervisor().settling,
     }),
@@ -120,6 +124,10 @@ export function startHomeChangeDelivery({
     // The Batches panel reads the project again (docs/forge.md, "The Batches panel").
     checksRead: (repoId) => broadcastEvent({ type: "batch_checks", repoId }),
     namingRule,
+    stalled: {
+      view: (own) => batchesViewOf({ repos, batches: own, tasks }),
+      rows: boardRows,
+    },
     git: {
       push: async (input) => {
         await beforeAct();

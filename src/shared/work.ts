@@ -19,6 +19,7 @@ import {
 import { privateSiteSchema } from "./privateSites";
 import {
   PROJECT_FILE_CHANGES_KEPT,
+  PROJECT_FILE_SETTING_KEYS,
   projectFileChangeSchema,
   projectSettingChangeSchema,
 } from "./projectFiles";
@@ -176,7 +177,7 @@ const controlProfileSchema = z.object({
  */
 export const placedStateSchema = z.object({
   sessionId: z.string(),
-  backend: z.enum(["pi", "claude", "antigravity"]),
+  backend: z.enum(["pi", "claude", "antigravity", "kiro"]),
   controlProfile: controlProfileSchema,
   streaming: z.boolean(),
   /** Where it resumes from on the computer: its record file, or its Claude session id. */
@@ -222,7 +223,7 @@ export const placedSpecSchema = z.object({
   /** Resolve the home’s saved speed before each request; eligibility stays on this computer. */
   speed: z.boolean().optional(),
   binding: z.object({
-    backend: z.enum(["pi", "claude", "antigravity"]),
+    backend: z.enum(["pi", "claude", "antigravity", "kiro"]),
     accountId: z.string().min(1).max(256).optional(),
     provider: z.string().min(1).max(256).optional(),
     /**
@@ -242,6 +243,13 @@ export const placedSpecSchema = z.object({
   personalResources: z.boolean().optional(),
   runbookSkills: z.array(runbookSkillFilesSchema).optional(),
   tools: z.array(z.string().min(1).max(64)).max(64),
+  /**
+   * The bridged app tools among `tools` reach the crewmate as task commands
+   * in its shell there, and the model is served only the rest
+   * (docs/axi-commands.md, "The switch"). The home sends it only to a
+   * computer that lists `app-tool-commands` and keeps task browsers.
+   */
+  appCommands: z.boolean().optional(),
   /** The conversation to reopen, as the computer named it in an earlier state. */
   resume: z.string().min(1).max(4096).optional(),
   /** The provider's retries before a turn fails. */
@@ -376,6 +384,12 @@ export const placedEventSchema = z.union([
       type: z.literal("turn_ended"),
       turn: z.number().int().positive(),
       outcome: z.enum(["done", "failed", "interrupted"]),
+      /**
+       * Beside `interrupted`: the computer's last run ended without its stop,
+       * a crash, a kill or a power loss, while this turn ran
+       * (`unexpected-end.md`). Absent from an older computer, which reads as a stop.
+       */
+      unexpected: z.literal(true).optional(),
       error: z.string().optional(),
       /** A failed turn its model never took, stopped by an update's save: its words go again. */
       unstarted: z.literal(true).optional(),
@@ -700,6 +714,8 @@ export const workRequests = {
           site: z.string(),
           after: z.string().optional(),
           saved: z.literal(true).optional(),
+          // The kept sign-in chosen when it is not the page's site (`saved-sign-in-kept-site.md`).
+          kept: z.string().min(1).optional(),
           once: z.string().min(1).max(512),
         }),
         // Nothing answers at a task's page there (`page-unanswered.md`).
@@ -1130,6 +1146,11 @@ export const workOrders = {
        * `fm/task-<task>` without one. The answer's `branch` is the one made.
        */
       branch: taskBranchSchema.optional(),
+      /**
+       * The branch new work starts from, when the project names one
+       * (`working-branch-prepare.md`). An older computer never receives it.
+       */
+      workingBranch: z.string().min(1).max(250).optional(),
     }),
     response: z.union([
       z.object({ refused: z.literal("preparation-unknown") }),
@@ -1222,6 +1243,12 @@ export const workOrders = {
          * to date first when it may be stale. Absent, read as last fetched.
          */
         freshReading: z.boolean().optional(),
+        /**
+         * The project's working branch, which the review measures from in
+         * place of the default branch (`working-branch-prepare.md`). An
+         * older computer never receives it.
+         */
+        workingBranch: z.string().min(1).max(250).optional(),
       }),
     ]),
     response: z.object({
@@ -1229,9 +1256,11 @@ export const workOrders = {
       /** The approved version the changed files were read from; absent when read from the default branch. */
       builtOn: commitSchema.optional(),
       /**
-       * The default branch read in place of the clone's `origin`'s, as a full
-       * ref: a task that followed its project to a new address reads that
-       * address's. Absent when read from `origin`'s, or from an older computer.
+       * The branch read in place of the default branch the clone's `origin`
+       * names, as a full ref: the project's working branch when the order
+       * named one, or for a task that followed its project to a new address,
+       * that address's default branch. Absent when read from `origin`'s
+       * default branch, or from an older computer.
        */
       base: z.string().min(1).max(512).optional(),
       changedFiles: z.array(z.string()),
@@ -1244,7 +1273,10 @@ export const workOrders = {
           /** What the change does under `.infinitary/`; absent from an older computer. */
           projectFiles: z.array(projectFileChangeSchema).max(PROJECT_FILE_CHANGES_KEPT).optional(),
           /** What it does to each setting `settings.json` sets; absent from an older computer. */
-          projectSettings: z.array(projectSettingChangeSchema).max(3).optional(),
+          projectSettings: z
+            .array(projectSettingChangeSchema)
+            .max(PROJECT_FILE_SETTING_KEYS.length)
+            .optional(),
         })
         .optional(),
       /**

@@ -99,7 +99,7 @@ export class MainCheckWatcher {
           continue;
         this.host.tasks.note(
           taskId,
-          `The default branch's checks cannot be read: ${read.problem}`,
+          `The checks of the branch work goes into cannot be read: ${read.problem}`,
           {
             news: true,
             feed: false,

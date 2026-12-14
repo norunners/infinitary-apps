@@ -53,6 +53,7 @@ An answer given while the first mate handles a crewmate's report saves that repo
    Their tool calls still write the task-side records.
 
 Turn scope is the asks whose inputs the backend witnessed with `input_read`: Pi when the user message enters context, Claude at its acknowledgement.
+Pi shrinks a picture past the model's size (2000 pixels a side by default) and adds a line saying so after the message's words, so its read names the words the input was given with whenever the served words are those plus only such lines (`givenWords` in `src/core/pi/session.ts`): a message with a phone screenshot is read like any other.
 A captain steer opens its ask immediately, but an in-flight action keeps its selected source even when the steer is read.
 New actions can name any message this turn has read, or any open one a finished reply has read; unrelated operational actions select no message rather than inheriting the turn's captain words.
 An unread ask stays open without a task attachment or reply from the earlier turn, and its parked captain turn supplies its own read witness later.
@@ -84,7 +85,7 @@ What the first mate did is recorded where the call succeeds (a typed result, nev
 - a line the first mate writes in the thread of its own card with a write that leaves the card as it was (`emit_card` with that card's id and `reply`, named or not; `OwnCardWrite` in `cardEmit.ts`), as a reply with the card's id (INF-5202), which includes its answer on a required-action card, where the host keeps the app's own body and controls and writes only the thread line, and a call that leaves `body` out, which writes the line alone (`onReplyAlone` in `firstmateTools.ts`, INF-6128);
 - work started, steered, stopped or settled (`spawn_crewmate`, `steer_crewmate` - including a steer the app only saved because the crewmate's account is held, which FI3-592 owns the status of - `interrupt_crewmate`, `settle_task`, a task dropped or started, a link changed);
 - a setting or operation recorded (`create_task`, `update_task`, `schedule_prompt`, `remember`, `forget`, a `record_knowledge` write that changed the collection, `personalize`, `install_plugin`, a flag, an applied `app_change`, which `cancel_schedule` is, a `use_integration` change or send that ran);
-- a card closed (`close_card`), and a reaction (`emote`).
+- a card closed (`close_card`), and a reaction (an emote mark in the turn's words, `src/core/orchestrator/emoteMarks.ts`).
 
 Never recorded: a refused or thrown call, a lookup (`crew_status`, `tasks`, `locate_project`, `app_state`, `supervision_log`, `knowledge`, `integrations`, a `use_integration` read), a `record_knowledge` call repeating an earlier request, and a graph refusal returned as text.
 A refused `emit_card` is saved as an attempt with its typed reason, `crewmate-owns` or `card-refused`, and voids a later reaction.
@@ -100,7 +101,7 @@ The check runs at the turn's end, after reply capture and the first mate's close
 2. A followed message is `covered` while its own work runs, while a request asked for it waits for its answer ("Waiting for an answer" above), while a card that can answer it is up, or once its answer is accepted; a message with none of these is missing its answer.
 3. A missing answer gets one retry: the typed `answer-missing` wake (`docs/inbox.md`), once-name `answer-repair:<askId>`, served alone at the captain thinking level.
    For a reply under the first mate's own card whose card was not refused, the wake names one place, that card's thread, with the card's id and the captain's message number, and says to change the card only when the answer changes what it says (INF-5202): a wake naming two places had one answer written in both.
-   During it every tool that starts, steers, stops or closes work or changes a setting answers with a refusal as text (`ANSWER_ONLY_REFUSED_TOOLS`); `emit_card`, `close_card`, `emote`, `link_tasks` and the lookups stay.
+   During it every tool that starts, steers, stops or closes work or changes a setting answers with a refusal as text (`ANSWER_ONLY_REFUSED_TOOLS`); `emit_card`, `close_card`, `link_tasks` and the lookups stay, and an emote mark still plays.
 4. A retry that still leaves the answer missing raises one task-less host notice, `card-ask-<askId>`, titled "Your first mate may have missed your message": the host reads only typed facts, so an answer the captain took from a card's thread can escape it.
    It shows the captain's own words escaped, in a lit quote labelled with when they sent it, then one reason line from typed facts: the newest card shown for the message when its own author closed it before the captain chose (named by title), else a typed refusal, else, with no card or reply at all, that the app saw none; a message with other cards or replies gets no reason line.
    Its words are saved facts (`docs/i18n.md`, "Saved facts"), so each window and the phone word them in their own language.
@@ -169,7 +170,7 @@ One module owns the walk (`src/core/tasks/askThreads.ts`, `AskThreads`): the thr
   A click on a card and words a report passed on continue the thread of the card's task, or the reporting task: the task joins the thread once that task is in it, and a click on a card the record never raised on a task continues none.
   The host's own delivery child, a review or a repair assessment, has no origin: it is always part of the work it checks, whatever turn filed it.
   Starting queued work (`update_task` `start_now`) is never an origin: the task stays in the thread that filed it.
-  The You asked line reads the same origin, so the line and the thread agree, apart from the report and follow-up routes, which the line follows and a thread never does.
+  The You asked line reads the same origin, so the line and the thread agree, apart from the report and follow-up routes, which the line follows and a thread never does; past a follow-up a crewmate found, the line names the task it was found on and quotes no message (`docs/card-authoring.md`, "The You asked line").
 - **Its own thread.**
   Two messages about the same work each keep their own thread and each end on their own; they can end on the same card.
   An answer once recorded never moves: work linked afterwards belongs to the newer message.

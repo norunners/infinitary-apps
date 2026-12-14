@@ -1,12 +1,15 @@
+import { projectSummaryOf } from "@shared/projectFocus";
 import type { TaskDetail, TaskView } from "@shared/tasks";
 import {
   type CSSProperties,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
+import { projectFocus } from "../../app/projectFocus";
 import { useModelNames } from "../../app/useModelNames";
 import { CrewSummary } from "../../character/crew/CrewSummary";
 import {
@@ -24,11 +27,12 @@ import {
   useSummaryFade,
   useSummaryPresence,
 } from "../../character/crew/summaryMotion";
-import { useBoardTasks } from "../../character/crew/useCrewBoard";
+import { useBoardProjects, useBoardTasks } from "../../character/crew/useCrewBoard";
 import { RAIL_CONTENTS_SELECTOR } from "../railRoom";
 import { appReadExecutor } from "../reads/appExecutor";
 import { LineSummary } from "./LineSummary";
-import { panelPeekBox, type TaskPeek, taskPeek, useTaskPeek } from "./taskPeek";
+import { ProjectSummary } from "./ProjectSummary";
+import { panelPeekBox, projectOfPeek, type TaskPeek, taskPeek, useTaskPeek } from "./taskPeek";
 
 /**
  * The summary beside a task a panel rests on, or a task key
@@ -143,12 +147,33 @@ export function PeekSummary() {
   const rested = useRestedTask(pointed?.taskId ?? peek?.taskId ?? null);
   const modelName = useModelNames();
   const task = peek && rested?.id === peek.taskId ? rested : undefined;
+  // A key's project part opens its project's summary, counted from the same board.
+  const projectId = projectOfPeek(peek);
+  const boardProjects = useBoardProjects();
+  const boardTasks = useBoardTasks();
+  const project = useMemo(
+    () =>
+      projectId
+        ? projectSummaryOf({ projects: boardProjects, tasks: boardTasks }, projectId)
+        : null,
+    [projectId, boardProjects, boardTasks],
+  );
 
   const feedLine = peek && "page" in peek ? peek.line : undefined;
-  const open = peek !== null && (feedLine !== undefined || task !== undefined);
+  const open = peek !== null && (feedLine !== undefined || task !== undefined || project !== null);
   const openRef = useRef(open);
   openRef.current = open;
   const resting = pointed === null ? null : kindOf(pointed);
+  // Resting on a project part lights that project's crew on the stage, as a
+  // project pill's rest does, from the instant the rest begins to its end.
+  const litProject = projectOfPeek(pointed);
+  useEffect(() => {
+    if (litProject === null) return;
+    projectFocus.setRest(litProject);
+    return () => {
+      if (projectFocus.state().rest === litProject) projectFocus.setRest(null);
+    };
+  }, [litProject]);
   // How far everything around the task's holder was scrolled when its box
   // was measured, read in the same task that set it. The window hears a
   // scroll at its next frame, after the scroll itself: a frame whose key the
@@ -327,10 +352,10 @@ export function PeekSummary() {
   useLayoutEffect(() => {
     const panel = panelRef.current;
     const line = lineRef.current;
-    if (!peek || (!task && !("page" in peek && peek.line)) || !panel || !line) return;
+    if (!peek || (!task && !project && !("page" in peek && peek.line)) || !panel || !line) return;
     const from = poseOf(panel, line);
     place();
-    const target = `${kindOf(peek)}:${peek.taskId}:${"page" in peek && peek.line ? `${peek.line.at}:${peek.line.text}` : ""}`;
+    const target = `${kindOf(peek)}:${peek.taskId}:${projectOfPeek(peek) ?? ""}:${"page" in peek && peek.line ? `${peek.line.at}:${peek.line.text}` : ""}`;
     const before = placedFor.current?.panel === panel ? placedFor.current.target : null;
     if (before === null) openSummary(panel, line, angleRef.current);
     else if (before !== target) moveSummary(panel, line, from, true);
@@ -341,7 +366,7 @@ export function PeekSummary() {
     // Read the frame's current origin, rather than keeping the old window-space anchor.
     if ("page" in peek && peek.pageFrame) observer.observe(peek.pageFrame);
     return () => observer.disconnect();
-  }, [peek, task, place]);
+  }, [peek, task, project, place]);
   useSummaryFade(layerRef, leaving);
 
   if (!open) return null;
@@ -350,7 +375,8 @@ export function PeekSummary() {
     <div
       ref={layerRef}
       className="fm-row-summary-layer"
-      data-key-summary={kind === "key" ? peek.taskId : undefined}
+      data-key-summary={kind === "key" && !projectId ? peek.taskId : undefined}
+      data-project-summary={projectId ?? undefined}
       data-point-summary={kind === "page" && !feedLine ? peek.taskId : undefined}
       data-line-summary={feedLine ? String(feedLine.at) : undefined}
       aria-hidden={leaving || undefined}
@@ -364,7 +390,9 @@ export function PeekSummary() {
         aria-hidden="true"
       />
       <div ref={panelRef}>
-        {feedLine ? (
+        {project ? (
+          <ProjectSummary summary={project} />
+        ) : feedLine ? (
           <LineSummary line={feedLine} task={task} />
         ) : (
           task && <CrewSummary taskId={task.id} facts={{ task, modelName }} />

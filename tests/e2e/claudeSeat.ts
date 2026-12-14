@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import type { AccountRecord } from "../../src/core/pi/accountVault";
 import { FIRSTMATE_PERSONA } from "../../src/core/pi/piResources";
+import { entriesOf, holdsQueued } from "../helpers/claudeQueue";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
 import { type ClaudeLoginChoice, launchSignedInClaude } from "./claudeAccount";
@@ -289,8 +290,7 @@ export function otherSeatRequests(mockProvider: MockProviderServer): string[] {
 /**
  * Whether the Claude client has queued `text` into its session: the
  * client's own transcript in any Claude Code folder under the run's HOME
- * records an enqueue for a message pushed while a turn runs, before the
- * turn takes it in.
+ * holds a message pushed while a turn runs (`holdsQueued`).
  */
 export function claudeQueued(homeDir: string, text: string): boolean {
   return claudeLoginFolders(homeDir).some((folder) => queuedIn(join(folder, "projects"), text));
@@ -311,21 +311,7 @@ function queuedIn(projects: string, text: string): boolean {
       return false;
     }
     return files.some((file) =>
-      readFileSync(join(projects, dir, file), "utf8")
-        .split("\n")
-        .some((line) => {
-          let entry: { type?: unknown; operation?: unknown; content?: unknown };
-          try {
-            entry = JSON.parse(line);
-          } catch {
-            return false;
-          }
-          return (
-            entry.type === "queue-operation" &&
-            entry.operation === "enqueue" &&
-            String(entry.content).includes(text)
-          );
-        }),
+      holdsQueued(entriesOf(readFileSync(join(projects, dir, file), "utf8")), text),
     );
   });
 }

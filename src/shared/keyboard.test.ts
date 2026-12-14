@@ -92,6 +92,7 @@ describe("the command catalog", () => {
       "cards.sound", // INF-4543's plan: the sound strip's Play or Pause, chosen by name.
       "cards.show-info",
       "cards.show-cards",
+      "cards.show-files", // INF-9315's plan: the record's Files tab, chosen by name.
       "cards.show-activity",
       "cards.show-crewmate",
       "browser.control",
@@ -130,6 +131,7 @@ describe("the command catalog", () => {
       "usage.wrapped",
       "allowance.recheck",
       "allowance.reader",
+      "allowance.budget",
       "models.check",
       "devices.update-now", // INF-7992: Update now on Devices is chosen by name.
       "devices.try-again",
@@ -183,10 +185,15 @@ describe("the command catalog", () => {
       "computers.next",
       "project-focus.open",
       "project-focus.clear",
+      // The approved plan for several first mates on a desktop: the top line's switcher.
+      "first-mates.open",
       "cards.previous",
       "cards.next",
       "cards.next-new",
       "cards.view",
+      // INF-10197's approved plan: the conversation is the center's third view, stepped to by ⌥⌘← and ⌥⌘→.
+      "views.left",
+      "views.right",
       "cards.minimize",
       "cards.minimize-all",
       "cards.done",
@@ -215,6 +222,8 @@ describe("the command catalog", () => {
       "cards.sound",
       "cards.show-info",
       "cards.show-cards",
+      // INF-9315's plan: a Show Files command reaches the record's Files tab.
+      "cards.show-files",
       "cards.show-activity",
       "cards.show-crewmate",
       "browser.control",
@@ -257,6 +266,7 @@ describe("the command catalog", () => {
       "usage.wrapped",
       "allowance.recheck",
       "allowance.reader",
+      "allowance.budget",
       "models.check",
       "devices.update-now",
       "devices.try-again",
@@ -607,5 +617,19 @@ describe("menu accelerators", () => {
     expect(menuAccelerator("size.reset", { ...DEFAULT_BINDINGS, "size.reset": [] })).toBe(
       undefined,
     );
+  });
+});
+
+describe("commandFor: the center views on ⌥⌘ arrows", () => {
+  // INF-10197's approved plan: ⌥⌘← and ⌥⌘→ walk List · Stack · Conversation on a
+  // Mac. As Ctrl+Alt and an arrow they would be a Linux desktop's workspace keys,
+  // so on a Ctrl system those presses reach no command.
+  it("walks the views on a Mac and leaves Ctrl+Alt arrows to the desktop elsewhere", () => {
+    expect(commandFor(press("ArrowLeft", { meta: true, alt: true }), {})).toBe("views.left");
+    expect(commandFor(press("ArrowRight", { meta: true, alt: true }), {})).toBe("views.right");
+    const ctrl = catalogBindings("ctrl");
+    for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
+      expect(commandFor(press(key, { ctrl: true, alt: true }), {}, ctrl), key).toBeUndefined();
+    }
   });
 });

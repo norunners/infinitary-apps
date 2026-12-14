@@ -6,7 +6,14 @@ import type { CorePushChannel } from "@shared/ipc";
 import type { PanelFeedLine } from "@shared/personal/contracts";
 import { panelQuotaSnapshot, type QuotaSnapshotView } from "@shared/quota";
 import { type ComputerResourcesView, panelComputerResources } from "@shared/resources";
-import type { ProjectView, TaskBoard, TaskBoardDelta, TaskDetail, TaskView } from "@shared/tasks";
+import {
+  applyTaskBoardDelta,
+  type ProjectView,
+  type TaskBoard,
+  type TaskBoardDelta,
+  type TaskDetail,
+  type TaskView,
+} from "@shared/tasks";
 import { presentBoard, presentProjects, presentTask } from "@shared/taskWaiting";
 import { useShellStore } from "../../app/store";
 import { type ReadApi, ReadExecutor } from "./executor";
@@ -42,6 +49,8 @@ const PUSHES: Record<Exclude<CorePushChannel, "inf:event">, ReadApi["onPush"]> =
   // Settings -> Devices subscribes directly to where each copy stands.
   "inf:standby:views": (_channel, listener) => window.infinitary.devices.standby.onViews(listener),
   "inf:quota": (_channel, listener) => window.infinitary.quota.onSnapshot(listener),
+  // Settings -> General subscribes directly to the administrator policy.
+  "inf:policy": (_channel, listener) => window.infinitary.policy.onChange(listener),
   "inf:models:changed": (_channel, listener) =>
     window.infinitary.models.onChanged(() => listener({ ok: true })),
   "inf:cards": (_channel, listener) => window.infinitary.cards.onCards(listener),
@@ -117,6 +126,9 @@ const PUSHES: Record<Exclude<CorePushChannel, "inf:event">, ReadApi["onPush"]> =
   "inf:computers:presence": (_channel, listener) =>
     window.infinitary.devices.onDevices((list) => listener(computerPresenceOf(list))),
   "inf:devices:addresses": (_channel, listener) => window.infinitary.devices.onAddresses(listener),
+  "inf:devices:tailscale": (_channel, listener) => window.infinitary.devices.onTailscale(listener),
+  "inf:devices:tailscale:devices": (_channel, listener) =>
+    window.infinitary.devices.onTailscaleDevices(listener),
   "inf:devices:nearby": (_channel, listener) => window.infinitary.devices.onNearby(listener),
   "inf:devices:sign-in": (_channel, listener) => window.infinitary.devices.onSignIn(listener),
 };
@@ -187,6 +199,27 @@ export function firstmateReadApi(): ReadApi {
       board = next;
     return board;
   };
+  // The board a project read counts against: what the window's own
+  // `tasks.board` reading last held, kept current by the pushes this window
+  // hears anyway, so a project re-run after each push reads no board of its
+  // own (#356: about 29 KiB a re-run over a slow link). A gap, or a resync
+  // after the other Mac could not replay what this one missed, leaves none
+  // held, and the next project read reads it.
+  let following = false;
+  const followBoard = () => {
+    if (following) return;
+    following = true;
+    onResync(() => {
+      board = undefined;
+    });
+    boardPushes((next) => rememberBoard(next));
+    boardDeltaPushes((delta) => {
+      if (!board) return;
+      const next = applyTaskBoardDelta(board, delta);
+      if (next) rememberBoard(next);
+      else board = undefined;
+    });
+  };
   let projected: { raw: TaskBoard; cards: unknown; value: TaskBoard } | undefined;
   const projectBoard = (raw: TaskBoard) => {
     const { cards } = useShellStore.getState();
@@ -197,15 +230,18 @@ export function firstmateReadApi(): ReadApi {
     return value;
   };
   return {
-    read: async (name, args, grant) => {
+    read: async (name, args, grant, held) => {
       if (name === "tasks.board" && (args as { closed?: false }).closed === false) {
         // An older home refuses the lesser read: the whole board answers it.
         return window.infinitary.plugins
           .read(name, args as never, grant)
           .catch(() => window.infinitary.plugins.read(name, {}, grant));
       }
-      const value = await window.infinitary.plugins.read(name, args as never, grant);
-      if (name === "projects.list") rememberBoard(await readBoardWithoutClosed());
+      const value = await window.infinitary.plugins.read(name, args as never, grant, held);
+      if (name === "projects.list") {
+        followBoard();
+        if (!board) rememberBoard(await readBoardWithoutClosed());
+      }
       return value;
     },
     present: (name, value) => {

@@ -22,6 +22,7 @@ type SignInActionChannel = Extract<
   | "inf:forges:sign-in-key"
   | "inf:forges:sign-in-cli"
   | "inf:forges:cancel"
+  | "inf:forges:commit-identity"
   | "inf:forges:sign-out"
 >;
 
@@ -108,6 +109,10 @@ export function signInActionHandlers(
     "inf:forges:sign-in-cli": (address, deviceId) => at(deviceId).forges.signInCli(address),
     "inf:forges:cancel": async (deviceId) => {
       await at(deviceId).forges.cancel();
+      return services.forges.view();
+    },
+    "inf:forges:commit-identity": async (host, identity, revision, deviceId) => {
+      await at(deviceId).forges.setCommitIdentity(host, identity, revision);
       return services.forges.view();
     },
     "inf:forges:sign-out": async (host, deviceId) => {

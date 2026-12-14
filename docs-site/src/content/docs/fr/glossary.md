@@ -117,7 +117,7 @@ source:
   "#signed-in-sites":
     "2351c3627608cfc8"
   "#standing-direction":
-    "5affcc95f6955429"
+    "adca11ae507d09d7"
   "#subscription":
     "d90a3416b6a35fd7"
   "#t":
@@ -422,7 +422,8 @@ Voir [Le navigateur de l’équipage](/fr/the-crews-browser/#signed-in-sites).
 ### Consigne permanente {#standing-direction}
 
 La façon dont vous voulez que votre travail soit mené désormais, dans vos propres mots, que votre second garde et suit.
-Elle s’applique partout, ou à un seul projet.
+Une consigne pour un projet est lue par votre second et par chaque équipier sur les tâches de ce projet.
+Une consigne **Second uniquement** est lue par votre second seul.
 Voir [Connaissances](/fr/knowledge/#give-a-standing-direction).
 
 ### Abonnement {#subscription}

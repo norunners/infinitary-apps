@@ -129,6 +129,8 @@ A `--dur-med` (360 ms) `--ease-drift` fade in and out; none at all under reduced
 **Theme.**
 Dark and light through the tokens alone.
 
+A card's files - a PDF, a recording, a picture or a sound handed over on its rows - open in its twin, the file viewer (`FileViewer.prompt.md`).
+
 In the app this is `src/renderer/src/design/cards/PictureViewer.tsx`, opened by the card layer (`src/renderer/src/app/stage/CardLayer.tsx`) from the frame bridge's `image` message (`src/shared/plugins/bridge.ts`).
 The viewer shows only what the host accepts (`viewablePictures` in `src/shared/cardPictures.ts`): the host's own `app-frame://images/` copies, `data:` PNG, JPEG, GIF or WebP pictures, and a diagram the bridge wrote out as an SVG picture (`isDrawingSource`), nothing else.
 A diagram's typefaces go inside it before it opens (`withDrawingFaces`), since a picture loads nothing.

@@ -125,6 +125,96 @@ describe("the strip's rounds", () => {
     expect(strip.at(-1)).toMatchObject({ kind: "reply", you: "thanks, looks right", id: line.id });
   });
 
+  // Intent: the captain's ask that a project focus scope the conversation
+  // history, the strip above the message box among it (docs/project-focus.md).
+  // The page is read for the focused project; the window still holds every
+  // message, the newest one about another project's task.
+  const elsewhere = {
+    you: "how far along is the pricing page?",
+    reply: { text: "The website crewmate is on it." },
+    sentAt: 3_000,
+  };
+  const backlog = {
+    you: "can a panel track my backlog?",
+    reply: { text: "Yes. I started a plan for it." },
+    sentAt: asked.at,
+  };
+
+  it("leaves out a window message the page read for one project left out", () => {
+    const strip = stripRounds({
+      turn: { ...elsewhere, previous: backlog },
+      seq: 2,
+      page: { rounds: [approved, asked], seq: 2 },
+      limit: 2,
+    });
+    expect(shown(strip)).toEqual(["message:m:1:", `choice:${approved.id}:${BACKLOG_CARD.title}`]);
+    expect(strip[0]).toMatchObject({ id: asked.id, round: backlog });
+  });
+
+  it("draws a message of the page the window no longer holds from the page", () => {
+    const strip = stripRounds({
+      turn: { ...elsewhere, previous: { ...elsewhere, sentAt: 2_500 } },
+      seq: 2,
+      page: { rounds: [approved, asked], seq: 2 },
+      limit: 2,
+    });
+    expect(shown(strip)).toEqual([
+      `message:${asked.id}:`,
+      `choice:${approved.id}:${BACKLOG_CARD.title}`,
+    ]);
+    expect(strip[0]).toMatchObject({
+      id: asked.id,
+      round: { you: backlog.you, reply: backlog.reply },
+    });
+  });
+
+  // Intent: docs/composer.md, "Files you sent": the strip shows the captain's
+  // own words and a row per text file, never the preview the first mate read.
+  // A round the strip takes from the window, a card line and a message only
+  // the page holds each keep them.
+  it("keeps the words and file row of a pasted log, whether the window or only the page holds it", () => {
+    const words = "Here is the build log";
+    const files = [{ name: "pasted-text.txt", bytes: 4_669, pasted: true as const }];
+    const preview = `${words}\n2026-11-29 12:00:07 vite: transformed module src/renderer/page0.tsx in 40 ms`;
+    const pasted: ConversationRound = {
+      id: "a:0000000000000000044",
+      at: 4_000,
+      kind: "message",
+      you: preview,
+      words,
+      files,
+      reply: { text: "Most of the build goes to page59." },
+    };
+    const cardLine: ConversationRound = {
+      id: "m:0000000000000000010",
+      at: 7_000,
+      kind: "reply",
+      card: { id: "card-crew", title: "Why is the build slow?", presentation: "decision" },
+      you: `${words}\n[attached pasted-text.txt]`,
+      words,
+      files,
+      answer: null,
+    };
+    const held = stripRounds({
+      turn: { you: preview, words, files, reply: pasted.reply, sentAt: pasted.at, previous: null },
+      seq: 1,
+      page: { rounds: [cardLine, pasted], seq: 1 },
+      limit: 2,
+    });
+    expect(held).toMatchObject([
+      { key: "m:1", id: pasted.id, round: { words, files } },
+      { id: cardLine.id, kind: "reply", you: words, files },
+    ]);
+    // Two later messages about the pricing page fill the window, and the page read for this project leaves them out.
+    const pageOnly = stripRounds({
+      turn: { ...elsewhere, sentAt: 6_000, previous: { ...elsewhere, sentAt: 5_000 } },
+      seq: 3,
+      page: { rounds: [pasted, approved], seq: 3 },
+      limit: 2,
+    });
+    expect(pageOnly[1]).toMatchObject({ key: pasted.id, round: { words, files } });
+  });
+
   it("keeps to messages on a home that refuses the read", () => {
     expect(shown(stripRounds({ turn, seq: 2, page: null, limit: 2 }))).toEqual([
       "message:m:1:",

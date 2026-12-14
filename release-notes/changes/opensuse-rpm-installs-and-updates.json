@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "opensuse-rpm-installs-and-updates",
+      "kind": "fix",
+      "area": "updates",
+      "title": "The .rpm package installs and updates on openSUSE",
+      "body": "On openSUSE, the .rpm package asked for a graphics library by Fedora's name, so it would not install without ignoring that requirement, and updating from inside Infinitary failed. The package now accepts openSUSE's own name for it, and Infinitary updates through openSUSE's installer, zypper. When an update cannot install, the notice now lists everything the system's installer was missing instead of only the last line it printed, and its command to install by hand names zypper on openSUSE.",
+      "noPicture": "The change is in how the package installs and in the words of the update notice's existing error line; no view changed shape.",
+      "docsSite": ["install", "update-and-remove"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -20,6 +20,7 @@ import { riskAssessmentSchema } from "./risk";
 import { deliverableSchema } from "./routingPolicy";
 import { projectTagViewSchema, taskTagViewSchema } from "./tags";
 import { taskBrowserFactSchema } from "./taskBrowser";
+import { taskCardHoldsShape } from "./taskFiles";
 import { taskPlanSchema } from "./taskPlan";
 import { effectiveTaskPoliciesSchema, taskRunsOnSchema } from "./taskPolicies";
 import { taskWaitSchema } from "./taskWaits";
@@ -31,7 +32,8 @@ import { workPostureSchema } from "./workPosture";
  *
  * Everything a client learns about tasks crosses in these shapes: the
  * board (`inf:tasks` push, `inf:tasks:board` invoke) is the bounded LIVE set
- * rebuilt from SQLite after every commit and pushed whole, coalesced;
+ * rebuilt from SQLite after every commit and pushed, coalesced, as what
+ * changed (`inf:tasks:delta`) after its first push;
  * `inf:tasks:detail` is one record in full; `inf:projects:list` is the
  * project index with counts. Two FmEvents ride beside them
  * (`src/shared/events.ts`): `task_changed` for per-task invalidation and
@@ -492,7 +494,18 @@ export const taskViewSchema = z.object({
    * as the crewmate's solid.
    */
   tier: slotSchema.nullable(),
-  repo: z.object({ name: z.string(), branch: z.string() }).nullable(),
+  repo: z
+    .object({
+      name: z.string(),
+      branch: z.string(),
+      /**
+       * The branch this task's work goes into when it is not the project's
+       * own (docs/forge.md, "A task's own branch"); absent while the task
+       * follows its project.
+       */
+      into: z.string().optional(),
+    })
+    .nullable(),
   delivery: taskDeliveryViewSchema.nullable(),
   /**
    * The latest report's one-line headline: the summary its crewmate gave,
@@ -539,6 +552,15 @@ export const taskViewSchema = z.object({
   foundOn: z.string().optional(),
   /** Crew-filed, and the captain has not opened the record yet. */
   filingNew: z.boolean().optional(),
+  /**
+   * A crew filing waiting in the backlog (docs/task-graph.md, "The quiet
+   * ledger"), derived at read: `unread` before the first mate's verdict,
+   * `yours` after it, with that verdict. Absent on any other row, and from
+   * an older home.
+   */
+  crewFiling: z
+    .object({ state: z.enum(["unread", "yours"]), verdict: z.string().optional() })
+    .optional(),
   /** Accepted start, not yet a running crewmate. Absent otherwise. */
   startAttempt: startAttemptSchema.optional(),
   /** Confirmed manual start failure. Absent once cleared. */
@@ -824,6 +846,11 @@ export const taskCardRowSchema = z.strictObject({
   ending: z.string().optional(),
   /** When it ended, or when an open card was raised. */
   at: z.number(),
+  /**
+   * What its latest version holds for the task's Files tab (`./taskFiles`,
+   * `task-card-files`): absent from an older home, and on a card holding none.
+   */
+  ...taskCardHoldsShape,
 });
 export type TaskCardRow = z.infer<typeof taskCardRowSchema>;
 
@@ -973,23 +1000,14 @@ export const taskDetailSchema = taskViewSchema.extend({
 export type TaskDetail = z.infer<typeof taskDetailSchema>;
 
 /**
- * The live set above which the core pushes deltas instead of snapshots
- * (design section 9.1: "a snapshot over 256 KB or a live set over 500").
- * Below the trigger the snapshot stays: it is simplest and provably
- * consistent. Above it, one `inf:tasks:delta` per coalescing window carries
- * only what changed since the last push, on the same `seq`.
- */
-export const BOARD_DELTA_TRIGGER = Object.freeze({
-  rows: 500,
-  /** Serialized snapshot size, in bytes of JSON. */
-  bytes: 256 * 1024,
-});
-
-/**
- * What changed between two boards. `baseSeq` is the seq of the board the
- * delta applies to; a client whose board carries any other seq has missed
- * a push and resyncs from `inf:tasks:board`. `projects` ride whole: the
- * index is one row per managed repo, and its counts move on most writes.
+ * What changed between two boards: every board push after the first, at any
+ * size, rides `inf:tasks:delta`; the first push and the first after rows
+ * vanish ride `inf:tasks` whole. No size keeps a board whole: a whole board
+ * of thirty rows is about 30 KiB, and a view on a slow link that takes it on
+ * every write has its clicks wait behind it (#356). `baseSeq` is the seq of the board
+ * the delta applies to; a client whose board carries any other seq has
+ * missed a push and resyncs from `inf:tasks:board`. `projects` ride whole:
+ * the index is one row per managed repo, and its counts move on most writes.
  */
 export const taskBoardDeltaSchema = z.object({
   /** The seq the client's board must carry for this delta to apply. */

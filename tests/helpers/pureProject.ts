@@ -2,6 +2,10 @@ import { afterAll, afterEach, expect } from "vitest";
 
 // Shared-code unit and contract/math tests are allowed to reuse module loading, not mutate
 // process state. Report changed names only: environment values can be secrets.
+// The Claude SDK sets NoDefaultCurrentDirectoryInExePath=1 on import, and crew shells already
+// hold that value, so the write would change nothing there and pass locally while failing on
+// CI. Clearing it first makes the guard see the write on every computer.
+delete process.env.NoDefaultCurrentDirectoryInExePath;
 const environment = { ...process.env };
 const globals = { Date, dateNow: Date.now, random: Math.random, setTimeout, setInterval };
 

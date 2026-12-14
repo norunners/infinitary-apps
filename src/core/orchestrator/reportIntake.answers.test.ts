@@ -5,6 +5,7 @@
  * Each case drives a real CrewSupervisor through the crew harness
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
   endTurn,
@@ -368,6 +369,61 @@ describe("INF-2214 reliable requested answers", () => {
     expect(snapshot).toContain(consumed.id);
     expect(snapshot).not.toContain(unread.id);
     expect(snapshot).toContain(PENDING_RESPONSES_END);
+    expect(h.inbox.pendingResponses(taskId)).toHaveLength(2);
+    h.supervisor.disposeAll();
+  });
+
+  // Issue #703: every retry of a provider-failed turn re-added the snapshot to a conversation that
+  // already held it (docs/inbox.md, "The honest retry").
+  it("serves the pending-requests snapshot once to a conversation that read it, through a provider's failures", async () => {
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate);
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Find remover",
+      intent: intentOf("Find the full path"),
+    });
+    await tick();
+    await h.supervisor.steer.steerCrewmate(taskId, "What is its full path?", "firstmate", {
+      response: { mode: "expected" },
+    });
+    const asked = h.inbox.pendingResponses(taskId)[0]!;
+    crewmate.holdSteers();
+    await h.supervisor.steer.steerCrewmate(taskId, "Did the tests finish?", "firstmate", {
+      response: { mode: "expected" },
+    });
+    await h.specs[0]?.onReport?.("The checks are still running.");
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await tick();
+    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2));
+    expect(crewmate.promptCalls[1]).toContain(PENDING_RESPONSES_OPENING);
+    expect(crewmate.promptCalls[1]).toContain(asked.id);
+    const readAndFail = async (calls: number) => {
+      const text = crewmate.promptCalls.at(-1) ?? "";
+      const order = crewmate.promptOrders.at(-1);
+      crewmate.emit({
+        type: "input_read",
+        textSha256: createHash("sha256").update(text).digest("hex"),
+        ...(order ? { order } : {}),
+      });
+      crewmate.emit({
+        type: "turn_failed",
+        taskId,
+        error: "Codex error: An error occurred while processing your request. Please try again.",
+      });
+      crewmate.emit({ type: "turn_end", taskId });
+      crewmate.finishPrompt();
+      await tick();
+      await vi.advanceTimersByTimeAsync(16 * 60_000);
+      await h.supervisor.watch.sweepInbox(Date.now());
+      await tick();
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(calls));
+    };
+    await readAndFail(3);
+    await readAndFail(4);
+    expect(
+      crewmate.promptCalls.slice(2).filter((p) => p.includes(PENDING_RESPONSES_OPENING)),
+    ).toEqual([]);
     expect(h.inbox.pendingResponses(taskId)).toHaveLength(2);
     h.supervisor.disposeAll();
   });

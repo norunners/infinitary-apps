@@ -20,6 +20,7 @@ export function startHomeClaudeCards({
   selectors,
   tasks,
   boundAccount,
+  waitsToRun,
   router,
   supervisor,
   ticker,
@@ -31,6 +32,7 @@ export function startHomeClaudeCards({
   selectors: Deps["selectors"];
   tasks: TaskService;
   boundAccount: Deps["boundAccount"];
+  waitsToRun: Deps["waitsToRun"];
   router: Pick<Router, "servedChoice">;
   supervisor: Pick<CrewSupervisor, "moves" | "cards">;
   ticker: Deps["ticker"];
@@ -43,6 +45,7 @@ export function startHomeClaudeCards({
     selectors,
     tasks,
     boundAccount,
+    waitsToRun,
     servedModel: (taskId) => router.servedChoice(taskId)?.model,
     switchAccount: (taskId, accountId, ranOut) =>
       supervisor.moves.switchAccount(taskId, accountId, ranOut),

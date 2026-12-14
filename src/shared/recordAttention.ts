@@ -56,7 +56,10 @@ export function recordAttentionOf(task: AttentionDetail, now: number): RecordAtt
   let urgent = false;
   let danger = false;
   const parent = partsAttentionOf(task);
-  if (task.closedReason === "failed" || (live && task.activity === "interrupted")) {
+  // A lane held after the app stopped under its turn twice was left interrupted
+  // by the second stop, and the hold is the fact that says why (docs/inbox.md).
+  const crashHeld = live && task.workPosture?.crashHeld === true;
+  if (task.closedReason === "failed" || (live && task.activity === "interrupted" && !crashHeld)) {
     title = task.closedReason === "failed" ? "Task failed" : "Work was interrupted";
     guidance = task.problem ?? "Ask your first mate how to continue.";
     urgent = true;
@@ -84,6 +87,12 @@ export function recordAttentionOf(task: AttentionDetail, now: number): RecordAtt
     // the first mate chooses the way on, so the captain has nothing to do.
     title = AT_PROVIDER_WORDS.stuck;
     guidance = STUCK_GUIDANCE;
+    urgent = true;
+  } else if (crashHeld) {
+    // Held after the app stopped under its turn twice (docs/inbox.md): the
+    // first mate chooses the way on, so the captain has nothing to do.
+    title = m.taskPostureCrashHeld();
+    guidance = m.taskRecordCrashHeldGuidance();
     urgent = true;
   } else if (live && task.workPosture?.state === "active") {
     // Checks, jobs and replies still move without the captain. A declared

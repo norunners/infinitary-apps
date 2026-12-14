@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "card-find-answer-keeps-place",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Answering a card with Find open no longer scrolls it back to the match",
+      "body": "With Find open on a card, ticking a box or picking an option could scroll the card back up to the current match, and the next key scrolled it back down. The card now stays where you put it; Find scrolls to its match only when you open it, change its words or step to another match.",
+      "noPicture": "The card looks as it did before; what changed is whether answering it moves its body, which a still picture cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

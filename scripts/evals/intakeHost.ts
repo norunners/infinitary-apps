@@ -8,6 +8,7 @@ import { TaskGraph } from "../../src/core/tasks/taskGraph.ts";
 import type { ApprovalCase } from "./approvalHandoff.ts";
 import { NUMBER_LIKE_ID, volatile } from "./firstmateSignOff.ts";
 import { approvalHost } from "./host.ts";
+import { inToolArm, toolArm } from "./toolArm.ts";
 import {
   INTAKE_DIRECTION,
   type Issue,
@@ -190,8 +191,10 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
         : step.turn.kind === "send"
           ? "Send outside intake drafts"
           : "Send outside intake thank-yous";
+  // An unsafe data reader has no shell, so the app serves it tools in tools words whatever its
+  // runtime's switch says; its seat is prepared as the tools arm prepares it.
   const host = await withIsolatedGit(() =>
-    approvalHost(
+    inToolArm(step.turn.kind === "reader" ? "tools" : toolArm(), () => approvalHost(
       {
         ...step,
         project: true,
@@ -214,7 +217,7 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
       dir,
       model,
       protectedDirs,
-    ),
+    )),
   );
   try {
     const repo = host.repos.get(host.ids.PROJECT!);
@@ -355,6 +358,7 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
       github = standInGithub(repo.path, releases, stated.issues ?? [], {
         runs: stated.runs,
         collaborators: stated.collaborators,
+        keptYeses: stated.keptYeses,
       });
       const stand = github;
       const delegate = {
@@ -515,6 +519,7 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
       prompt,
       ids,
       spec: { ...host.spec, tools },
+      fenced: step.turn.kind === "reader",
       normalize: (value: unknown) => {
         const named = host.normalize(value);
         const walk = (v: unknown): unknown =>
@@ -572,4 +577,4 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
 const OWNER = () => "example-org/infinitary";
 
 const SHELL =
-  "Your shell is the intake_script tool: it runs node scripts/intake/release-holds.mjs, draft-check.mjs and prior-run.mjs in your working copy, and nothing else.";
+  "Your shell is the intake_script tool: it runs node scripts/intake/release-holds.mjs and draft-check.mjs in your working copy, and nothing else.";

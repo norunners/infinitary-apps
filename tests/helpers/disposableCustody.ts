@@ -4,6 +4,8 @@ import type {
   CustodySetup,
   CustodySlot,
   CustodyWrite,
+  KeyringPassword,
+  KeyringPasswordAnswer,
   SecretCustody,
 } from "../../src/core/secrets/custody";
 
@@ -53,4 +55,43 @@ export function disposableCustody(): DisposableCustody {
     },
   };
   return custody;
+}
+
+/**
+ * A stand-in for GNOME Keyring's own password methods over a disposable
+ * custody (docs/secrets.md, "From a window on another computer"): the
+ * keyring's password opens a locked custody, `create` makes a missing
+ * keyring with the password typed, and `gnome` false stands for any other
+ * store. `sent` keeps each password buffer it was given, so a test can see
+ * the caller zeroed it. The native probe proves the real store.
+ */
+export type StandInKeyring = KeyringPassword & {
+  password: string;
+  gnome: boolean;
+  sent: Buffer[];
+};
+
+export function standInKeyring(custody: DisposableCustody, password: string): StandInKeyring {
+  const keyring: StandInKeyring = {
+    password,
+    gnome: true,
+    sent: [],
+    async offered() {
+      return keyring.gnome && custody.lacks !== "no-store";
+    },
+    async open(typed, create): Promise<KeyringPasswordAnswer> {
+      keyring.sent.push(typed);
+      if (!(await keyring.offered())) return "unavailable";
+      if (create !== (custody.lacks === "no-keyring")) return "changed";
+      if (create) {
+        keyring.password = typed.toString("utf8");
+        custody.lacks = undefined;
+        custody.state = "open";
+        return "unlocked";
+      }
+      if (typed.toString("utf8") === keyring.password) custody.state = "open";
+      return custody.state === "open" ? "unlocked" : "still-locked";
+    },
+  };
+  return keyring;
 }

@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "vietnamese-sign-in-another-line",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Vietnamese says what signing in with another Google account does",
+      "body": "In Vietnamese, the line under Sign in with another Google account on an Antigravity account's menu said the press also switches the account Antigravity uses in your terminal. It now says, as every other language does, that the press signs into that account's own folder and leaves your terminal's Antigravity as it is.",
+      "picture": {
+        "dark": "vietnamese-sign-in-another-line-dark.webp",
+        "light": "vietnamese-sign-in-another-line-light.webp",
+        "alt": "An Antigravity account's menu in Vietnamese, its sign-in item saying it signs into the account's own folder and leaves the terminal's Antigravity as it is"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "direction-unheard-notice-short-ids",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Standing directions you approve by a click keep counting as your yes",
+      "body": "When the first mate changed a standing direction right after your click or message but did not say where it heard you, the change was saved as its own judgment, which quietly ended the yes you had already given and brought back approval cards. The first mate is now told this first, with the citation that would count, so it can save the change as yours. Directions also answer to the start of their id, so a shortened id no longer leads to a duplicate direction.",
+      "noPicture": "Nothing on screen changed; only what the first mate is told when it saves a direction, and how a direction's id is matched.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -15,6 +15,7 @@ type AccountHandlers = {
     | "inf:accounts:pin"
     | "inf:accounts:allowance-reader"
     | "inf:accounts:allowance-reader-check"
+    | "inf:accounts:budget"
     | "inf:accounts:allowance-reader-offers"
     | "inf:accounts:allowance-reader-offer"
   >]: (...args: InvokeRequest<C>) => Promise<InvokeResponse<C>> | InvokeResponse<C>;
@@ -34,6 +35,7 @@ export const CHANGES_THERE: Partial<Record<string, number>> = {
   "inf:accounts:set-enabled": 2,
   "inf:accounts:pin": 2,
   "inf:accounts:remove": 1,
+  "inf:forges:commit-identity": 3,
   "inf:forges:sign-out": 1,
 };
 
@@ -67,6 +69,10 @@ export function accountHandlers(services: CoreServices): AccountHandlers {
       return { ok: true as const };
     },
     "inf:accounts:allowance-reader-check": (command, deviceId) => at(deviceId).checkReader(command),
+    "inf:accounts:budget": async (accountId, budget) => {
+      await services.setBudget(accountId, budget);
+      return { ok: true as const };
+    },
     "inf:accounts:use-on": async (accountId, projects, deviceId) => {
       await at(deviceId).set({ kind: "use-on", accountId, projects });
       return { ok: true as const };

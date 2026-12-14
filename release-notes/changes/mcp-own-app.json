@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "mcp-own-app",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Connect MCP servers that need an app of your own",
+      "body": "Some services, such as Slack, Asana, HubSpot and GitHub, do not let Infinitary register itself to sign in to their MCP servers. The MCP server form now offers Use an app of your own: register an app there with the return address the form shows, enter its ID and secret, and sign in. Infinitary keeps the secret in Secrets, and Sign in again uses the same app.",
+      "picture": {
+        "dark": "mcp-own-app-dark.webp",
+        "light": "mcp-own-app-light.webp",
+        "alt": "Settings, Integrations, the MCP server form with Use an app of your own open: the return address http://localhost:47613/callback with Copy, an App ID filled in, an empty App secret field, and the note that the server does not let Infinitary register itself."
+      },
+      "docsSite": [
+        "integrations"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

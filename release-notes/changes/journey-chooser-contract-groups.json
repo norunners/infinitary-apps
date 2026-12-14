@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-chooser-contract-groups",
+      "reason": "Test tooling only: the journey chooser follows a group of channels the window contract declares in its own module, so a change to the healthcheck channel still chooses the journeys that call it; nothing a person uses changes."
+    }
+  ]
+}

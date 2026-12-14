@@ -2,16 +2,20 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import type { CustomModelCost } from "../../src/shared/customApi";
+import * as m from "../../src/shared/i18n/messages.generated";
+import type { AccountSpend } from "../../src/shared/quota";
 import { waitForFirstmateIdle } from "./crew";
+import { customApiForm } from "./customApi";
 import { startCustomApiFixture } from "./customApiFixture";
 import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { ANSWER_PROMPT_MARKER, MOCK_ANSWER_TITLE, startMockProvider } from "./mockProvider";
 import { heroShot, regionShot } from "./pictures";
 import { promptInput } from "./prompt";
+import { settingsSection } from "./settings";
 import { starterFor } from "./starters";
 import { usageSummary, usageTab } from "./usage";
-import { runFromSearch } from "./windowKeys";
+import { pressKey, runFromSearch } from "./windowKeys";
 
 /** Saves a checked no-key connection, makes it the first mate's, and has it answer one prompt. */
 async function answerThrough(
@@ -170,6 +174,76 @@ test("a custom model's stated prices estimate its turns, and Free counts them at
   } finally {
     await launched.close();
     await requested.close();
+    await mock.close();
+  }
+});
+
+// INF-9941's plan, part 1: a connection with no allowance reader says what it
+// spent this month on its block in Intelligence, counts replies with no price
+// or no counts, and its Add prices opens Edit at the model's Name and price.
+test("a connection's block says its month and Add prices opens the model's Name and price", async () => {
+  const mock = await startMockProvider();
+  const requested = await startCustomApiFixture(mock.port, undefined, undefined, "requested");
+  const silent = await startCustomApiFixture(mock.port, undefined, undefined, "silent");
+  const launched = await launchApp({ reuseMockProvider: mock });
+  try {
+    const { page, app } = launched;
+    await resizeWindow(app, page, { width: 1200, height: 1000 });
+    await answerThrough(page, requested.baseUrl, "Local model", "operator-model");
+    await answerThrough(page, silent.baseUrl, "Lab server", starterFor("openai-codex", "medium"));
+    await runFromSearch(app, page, "settings.open");
+    await page.getByRole("tab", { name: "Intelligence", exact: true }).click();
+    const block = (label: string) =>
+      settingsSection(page, "subscriptions")
+        .locator("[data-custom-account]")
+        .filter({ has: page.getByRole("heading", { name: label, exact: true }) })
+        .locator("[data-account-spend]");
+    // The mock answers each prompt with more than one reply, so each count is
+    // the home's own reading, checked here to be at least one.
+    const spend = async (label: string) => {
+      const accountId = await block(label).getAttribute("data-account-spend");
+      // The month is stamped when the snapshot is, and a reply's usage is
+      // booked after its answer shows, so each read refreshes it.
+      let row: AccountSpend | undefined;
+      await expect
+        .poll(async () => {
+          row = (await page.evaluate(() => window.infinitary.quota.refresh()))?.spend?.find(
+            (entry) => entry.accountId === accountId,
+          );
+          return row?.records ?? 0;
+        })
+        .toBeGreaterThan(0);
+      if (!row) throw new Error(`${label} has no month in the home's snapshot`);
+      return row;
+    };
+    const local = await spend("Local model");
+    expect(local).toMatchObject({ cost: null, uncounted: 0 });
+    expect(local.unpriced).toBeGreaterThan(0);
+    await expect(block("Local model")).toHaveText(
+      [
+        m.settingsSpendNoEstimate(),
+        m.settingsSpendNoPrice({ count: local.unpriced }),
+        m.settingsSpendModelNoPrice({ model: "operator-model" }),
+        m.settingsSpendAddPrices(),
+      ].join(" · "),
+    );
+    const lab = await spend("Lab server");
+    expect(lab).toMatchObject({ cost: null, unpriced: 0 });
+    expect(lab.uncounted).toBeGreaterThan(0);
+    await expect(block("Lab server")).toHaveText(
+      [m.settingsSpendNoEstimate(), m.settingsSpendNoCounts({ count: lab.uncounted })].join(" · "),
+    );
+    await pressKey(
+      block("Local model").getByRole("button", { name: m.settingsSpendAddPrices() }),
+      "Enter",
+    );
+    const price = customApiForm(page).row("operator-model").locator("[data-custom-price]");
+    await expect(price).toHaveAttribute("open", "");
+    await expect(price.getByLabel(m.accountsCustomApiPriceInput(), { exact: true })).toBeFocused();
+  } finally {
+    await launched.close();
+    await requested.close();
+    await silent.close();
     await mock.close();
   }
 });

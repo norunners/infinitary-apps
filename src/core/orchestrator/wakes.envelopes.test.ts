@@ -6,6 +6,7 @@
  * installed record holds; the words themselves are pinned in
  * `wakes.words.*.test.ts`.
  */
+import { SERVED_WORDS_MARK } from "@shared/servedFrame";
 import { describe, expect, it } from "vitest";
 import type { InboxRow } from "../storage/inboxStore";
 import {
@@ -394,7 +395,7 @@ describe("guidance wrapped for its delivery", () => {
     expect(renderWake(reply).slice(replySpan?.from, replySpan?.to)).toBe(
       "Also pin the saved rows.",
     );
-    expect(renderWake(reply).slice(replySpan?.to)).toBe("");
+    expect(renderWake(reply).slice(replySpan?.to)).toBe(SERVED_WORDS_MARK);
     const line = { facts: TAB_LINE };
     const lineSpan = replyWordsSpan(line);
     expect(renderWake(line).slice(lineSpan?.from, lineSpan?.to)).toBe("Match this screenshot.");
@@ -426,6 +427,8 @@ function row(id: number, body: Pick<WakeEnvelope, "facts" | "text">, cuts = 0): 
     cuts,
     refusals: 0,
     stuckAt: null,
+    crashes: 0,
+    stuckCrashes: null,
   };
 }
 

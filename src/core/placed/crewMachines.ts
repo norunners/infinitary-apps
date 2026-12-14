@@ -100,6 +100,13 @@ export type PlacedHost = {
   adopt(taskId: string): Promise<void>;
   /** These tasks' computer is in reach and caught up: their lanes go on, and a waiting start may start. */
   caughtUp(taskIds: readonly string[]): void;
+  /**
+   * The task's conversation opened here, or its reopen there at a turn's
+   * end settled: what waited on its lane for that open goes now, once its
+   * computer is caught up. It puts back no row in flight, which the sweep
+   * that asked for the open may still be delivering.
+   */
+  settled(taskId: string): void;
   /** A background job the crewmate's shell started there ended. */
   jobExit(taskId: string, exit: JobExit): void;
   /**
@@ -115,6 +122,11 @@ export type PlacedHost = {
    * a version-gated tool without this Mac restarting.
    */
   toolsNow?(taskId: string): readonly string[] | undefined;
+  /**
+   * How the task's conversation names the app's tools, which the home's
+   * answers to its tool calls there speak in (docs/axi-commands.md, "The switch").
+   */
+  appToolWordsOf?(taskId: string): import("../axi/appToolWords").AppToolWordsMode;
   /**
    * The model a conversation that opens on `machine` again - after that
    * computer restarted, or a turn ended that an open found running there -
@@ -175,6 +187,11 @@ export type PlacedHost = {
    * of reach"): the task's crewmate is told where, once.
    */
   awayCopyKept?(taskId: string): void;
+  /**
+   * A closed task's work there is saved home and its working copy there is
+   * gone (`PlacedCopies.retire`): a task waiting to branch from it can start.
+   */
+  workHome?(taskId: string): void;
   /**
    * That computer is back in reach: a save there for an update this Mac no
    * longer follows - it restarted, or lost that computer or its release - is
@@ -466,6 +483,12 @@ export type CrewMachines = {
   unpushed?(taskId: string, pushed: string): Promise<Unpushed | undefined | null>;
   /** The computers that run work on the list, by device id. */
   computers(): readonly string[];
+  /**
+   * Whether the captain's Can take work is on for a listed computer
+   * (docs/devices.md, "What a computer can do"): off, no new task, Runs on
+   * or move goes there, while tasks already there finish there.
+   */
+  takesNewWork?(machine: string): boolean;
   /** The computer's name, as Devices lists it. */
   nameOf(machine: string): string;
   /** Its own name while the person chose another (`nameOf`), which selects it too. */

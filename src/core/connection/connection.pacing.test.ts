@@ -6,9 +6,10 @@ import { FETCH_SOURCE_PATH } from "@shared/connection";
 import type { DeviceGrant } from "@shared/devices";
 import { describe, expect, it } from "vitest";
 import { connectClient } from "../../../tests/helpers/connectionClient";
-import { home } from "../../../tests/helpers/connectionHome";
+import { home, standInCore } from "../../../tests/helpers/connectionHome";
 import { pausedDevice } from "../../../tests/helpers/pausedDevice";
 import { fetchFromHome } from "../devices/dial";
+import type { CoreDispatch } from "../dispatcher";
 import type { ViewDeviceContact } from "./connection";
 import { FRAME_PARTS } from "./frameParts";
 
@@ -87,13 +88,13 @@ function heavyCard(bytes: number) {
 // INF-2669: the home's ping waited behind everything it was sending, so a device on a slow link was cut while it
 // was still receiving.
 describe("pacing and liveness", () => {
-  // This home pings every 100 ms and lets nothing go ahead of an answer (`aheadMs: 0`), so it writes one 1 KiB
+  // This home pings every 100 ms and lets nothing go ahead of an answer (`aheadTrips: 0`), so it writes one 1 KiB
   // piece and its ping at a time. The relay passes a little more than that each 20 ms step, so the device answers
   // every step, and the 20 KiB push takes about half a second: over four heartbeats. Were the ping behind the whole
   // push, the device would answer nothing for over two heartbeats and be cut. Letting more go ahead spaces the
   // answers nearly a heartbeat this short apart (INF-2984); the outbox's own tests cover how much goes ahead.
   it("keeps a device that receives a long push slowly, and delivers it whole on one connection", async () => {
-    const at = await home({ heartbeatMs: 100, pieceBytes: 1024, aheadMs: 0 });
+    const at = await home({ heartbeatMs: 100, pieceBytes: 1024, aheadTrips: 0 });
     const grant = await at.join();
     const link = await slowLink(at.at, 64 * 1024);
     try {
@@ -120,9 +121,9 @@ describe("pacing and liveness", () => {
 
   // INF-2832: a phone hears a message only once it has arrived whole, so a long one came to it as one long silence.
   // A piece's length follows the rate the device's answers measure, so this home lets nothing go ahead of an
-  // answer (`aheadMs: 0`): every piece stays one `pieceBytes` long on any link, and the push spans 96 of them.
+  // answer (`aheadTrips: 0`): every piece stays one `pieceBytes` long on any link, and the push spans 96 of them.
   it("sends a long push in parts to a device that reads them, and as one message to one that does not", async () => {
-    const at = await home({ heartbeatMs: 250, pieceBytes: 1024, aheadMs: 0 });
+    const at = await home({ heartbeatMs: 250, pieceBytes: 1024, aheadTrips: 0 });
     // INF-3042: current peers need no retired name; older views still negotiate it.
     const reads = await connectClient(await at.join());
     const named = await connectClient(await at.join("view", "Named older view"), {
@@ -153,8 +154,45 @@ describe("pacing and liveness", () => {
     await older.close();
   });
 
+  // #356 (INF-10325's part E): on a 190 ms link with 2% loss a 44 B card answer waited 5,794 ms behind long reads.
+  // Here a long card list is being sent when the view asks a 121 KiB read and then one whose answer is 44 B: the
+  // long read has not begun, so the short answer goes ahead of it, after the card list ends whole.
+  it("answers a short read ahead of a long one that has not begun, behind the push being sent", async () => {
+    const long = heavyCard(121 * 1024);
+    let reads = 0;
+    const core = standInCore();
+    const dispatch = (async (channel, args, actor) => {
+      if (channel !== "inf:cards:list") return core.dispatch(channel, args, actor);
+      reads++;
+      return reads === 1 ? [long] : [];
+    }) as CoreDispatch;
+    const at = await home({ dispatch, heartbeatMs: 1_000, pieceBytes: 1024 });
+    const grant = await at.join();
+    // Fast enough that the 217 KiB it carries crosses in about a second, within the test's limit on a busy
+    // runner, and slow enough that the card list is still being sent when both reads arrive.
+    const link = await slowLink(at.at, 256 * 1024);
+    try {
+      const device = await connectClient(grant, { dial: link.dial });
+      const arrived: string[] = [];
+      at.events.emit("inf:cards", [heavyCard(96 * 1024)]);
+      const pushed = device.push((received) => received.channel === "inf:cards");
+      const longRead = device.invoke("inf:cards:list", []).then((cards) => {
+        arrived.push(`read of ${cards.length} card`);
+      });
+      const shortRead = device.invoke("inf:cards:list", []).then((cards) => {
+        arrived.push(`read of ${cards.length} cards`);
+      });
+      await pushed.then(() => arrived.push("card list pushed"));
+      await Promise.all([longRead, shortRead]);
+      expect(arrived).toEqual(["card list pushed", "read of 0 cards", "read of 1 card"]);
+      await device.close();
+    } finally {
+      await link.close();
+    }
+  });
+
   it("still cuts a device that stops reading, though the home has more to send it", async () => {
-    const at = await home({ heartbeatMs: 100, pieceBytes: 1024, aheadMs: 50 });
+    const at = await home({ heartbeatMs: 100, pieceBytes: 1024 });
     const grant = await at.join();
     const heard: ViewDeviceContact[] = [];
     at.connection.onViewDevice((contact) => heard.push(contact));

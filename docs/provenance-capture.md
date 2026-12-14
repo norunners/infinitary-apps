@@ -43,6 +43,15 @@ ship it
 - Text that does not open with the header is pre-frame history: readers keep their legacy rules for it and say so (`kind_basis`).
 - The first mate prompt names the frame (contract v2.7): only a `user` part is the captain speaking.
 
+### The typed words' own text block
+
+The words a person typed reach the model as a text block of their own, after the context: the captain's message to the first mate (`captain-turn`), and a line typed to a crewmate in its Crewmate tab (`crewmate-tab-line`) or under its card (`thread-reply`).
+The one renderer (`renderWake`) writes U+2064 (INVISIBLE PLUS) on each side of those words (`typedWords`), and each backend, as it builds the model's message, cuts the text into text blocks at every U+2064 and drops it (`servedTextBlocks`): Pi where it turns its record into the request (`typedWordsBlocks`, `src/core/pi/typedWordsBlocks.ts`), Claude's client in `userMessage` and Antigravity in its prompt's blocks.
+So the captain's turn reaches the model as `…v1 user captain: [user]\n` and then `ship it` alone, and a note the host adds after the words, such as pictures that could not be kept, follows in a block of its own.
+The blocks joined are the served text without its U+2064s, so the frame keeps its meaning; the frame, the inbox row, a read's hash, an order to another computer and a Pi or Antigravity session record keep the one marked string, while a Claude session record keeps the text blocks it sent.
+The Crewmate transcript reads a user entry alike from either: its text blocks joined with nothing between them, the marks dropped, and a prompt's digest taken without its marks (`promptDigest`).
+A cut carries no provenance: the frame's headers alone say who wrote a segment, so a U+2064 that arrived in quoted text costs only an extra cut, and readers drop the marks before reading words (Observe, the dispatch extractor and the replay engine).
+
 Readers: Observe (`src/core/observe/transcript.ts`), the dispatch extractor (`kind_basis: "structural-frame"`), and the replay engine (`firstmatePromptParts`).
 
 ## 2. The decision record (`decided` events)

@@ -85,6 +85,13 @@ export type ProtectedSecretsOptions = {
    * (docs/secrets.md, "A decision that follows the project"); absent, keys stay folder-bound. */
   workingCopy?: (task: string) => WorkingCopy | undefined;
   /**
+   * Whether the paired device an enrolled key came from may still approve
+   * (`approvesSecretUses`): a computer whose Can control your first mate is
+   * off keeps its key but its window is refused, so it is never named as where
+   * to allow (docs/secrets.md, "Saved decisions"). Absent, every key counts.
+   */
+  approves?: (paired: string) => boolean;
+  /**
    * Create the root key when nothing was ever sealed here. Only the trusted
    * controller's first Add sets it; an ordinary start never creates custody.
    */
@@ -114,7 +121,8 @@ export type UseDescription = {
   /**
    * The task Allow for this task would cover, when the card may offer it
    * (docs/secrets.md, "Allow for this task"): a task asked, the program runs
-   * on this computer, and no saved Ask covers the run.
+   * on this computer or on a computer that runs a covered run in place, and
+   * no saved Ask covers the run.
    */
   forTask?: string;
   /** The task allowance this use ran under, with no card. */
@@ -366,7 +374,7 @@ export class ProtectedSecrets implements SecretsBackend {
     let recipient = await recipientFor(holds);
     let allowance: TaskUse | undefined;
     if (holds && recipient && !("refused" in recipient)) {
-      allowance = this.allowanceFor(ready, asker, entries, recipient);
+      allowance = this.allowanceFor(ready, asker, entries, recipient, undefined);
       if (!allowance) {
         await recipient.dispose().catch(() => undefined);
         recipient = await recipientFor(false);
@@ -392,15 +400,16 @@ export class ProtectedSecrets implements SecretsBackend {
 
   /**
    * The task allowance that covers this run (docs/secrets.md, "Allow for this
-   * task"): the asking task's, for the program that runs and these exact
-   * secrets, and only where no saved decision covers the run, so Never and Ask
-   * still win.
+   * task"): the asking task's, on the computer the program runs on (absent
+   * for this one), for the program that runs and these exact secrets, and
+   * only where no saved decision covers the run, so Never and Ask still win.
    */
   private allowanceFor(
     ready: Ready,
     asker: UseAsker | undefined,
     entries: VaultEntry[],
-    recipient: PreparedRecipient,
+    recipient: Pick<PreparedRecipient, "facts" | "operations">,
+    computer: string | undefined,
   ): TaskUse | undefined {
     if (!asker) return undefined;
     const saved = ready.authority.evaluate(
@@ -411,6 +420,7 @@ export class ProtectedSecrets implements SecretsBackend {
     const program = recipient.facts.interpreter ?? recipient.facts.executable;
     return this.taskUses.find(
       asker.task,
+      computer,
       { path: program.path, sha256: program.sha256 },
       entries.map(({ ref, version, revision }) => ({ ref, version, revision })),
     );
@@ -423,9 +433,17 @@ export class ProtectedSecrets implements SecretsBackend {
    * operation key that names the computer too, journals the use, raises the
    * same approval, and at the start hands the values to that computer once,
    * after its last authorization check. The computer checks its bound facts
-   * again right before the program starts.
+   * again right before the program starts. A run the asking task's allowance
+   * covers there runs with no card, and that computer binds it again in place
+   * (docs/secrets.md, "Allow for this task"); only a computer that does so
+   * (`inPlace`) is offered or covered by one.
    */
-  async prepareElsewhere(use: ElsewhereUse, request: string, _expires: number): Promise<Prepared> {
+  async prepareElsewhere(
+    use: ElsewhereUse,
+    request: string,
+    _expires: number,
+    asker?: UseAsker,
+  ): Promise<Prepared> {
     if (this.recovering || this.retired) return undefined;
     const ready = this.ready;
     const input = elsewhereInjection(use);
@@ -444,7 +462,22 @@ export class ProtectedSecrets implements SecretsBackend {
         authorized() ? use.hand(request, values, authorized, launched) : "changed",
       dispose: async () => {},
     };
-    return this.offerUse(ready, request, input, entries, recipient, {}, use.computer);
+    const allowance =
+      asker && use.computer.inPlace
+        ? this.allowanceFor(ready, asker, entries, recipient, use.computer.id)
+        : undefined;
+    return this.offerUse(
+      ready,
+      request,
+      input,
+      entries,
+      recipient,
+      {},
+      use.computer,
+      false,
+      asker,
+      allowance,
+    );
   }
 
   /** Every secret a crew request names, each one the crew may use; nothing when any is not. */
@@ -481,9 +514,16 @@ export class ProtectedSecrets implements SecretsBackend {
     const refs = entries.map((entry) => entry.ref);
     const authority = ready.authority.authority;
     const saved = ready.authority.evaluate(refs, recipient.operations);
-    // Only a run here that no saved decision covers can be allowed for its task.
+    // Only a run that no saved decision covers can be allowed for its task:
+    // here, or on a computer that binds a covered run again in place. One
+    // without that change keeps today's card, since it would run the next
+    // run from private copies, where the files beside a script are missing.
     const forTask =
-      asker && !computer && !freshOnly && saved.effect === "ask" && saved.matched.length === 0
+      asker &&
+      (!computer || computer.inPlace) &&
+      !freshOnly &&
+      saved.effect === "ask" &&
+      saved.matched.length === 0
         ? asker.task
         : undefined;
     const covered = forTask && allowance?.task === forTask ? allowance : undefined;
@@ -534,7 +574,7 @@ export class ProtectedSecrets implements SecretsBackend {
       operation: recipient.operation,
       operations: [...recipient.operations],
       facts: recipient.facts,
-      ...(computer ? { computer: { ...computer } } : {}),
+      ...(computer ? { computer: { id: computer.id, label: computer.label } } : {}),
       secrets: entries.map(preparedSecret),
       reason: input.reason,
       evaluation,
@@ -910,6 +950,8 @@ export class ProtectedSecrets implements SecretsBackend {
         return false;
       this.taskUses.grant({
         task: script.forTask,
+        // A run on a computer that runs work is allowed there only.
+        ...(script.computer ? { computer: { ...script.computer } } : {}),
         program: { path: program.path, sha256: program.sha256 },
         secrets: records,
       });
@@ -1114,6 +1156,14 @@ export class ProtectedSecrets implements SecretsBackend {
     return this.ready?.authority.authority;
   }
 
+  /** The enrolled devices that can sign a decision now; a key with no paired device always can. */
+  approvers(): Authority["devices"] {
+    const approves = this.options.approves;
+    return (this.authority()?.devices ?? []).filter(
+      (device) => device.paired === undefined || !approves || approves(device.paired),
+    );
+  }
+
   /** The next revision and the digest the captain approves before it is saved. */
   proposeAuthority(
     next: Pick<Authority, "rules" | "devices">,
@@ -1199,9 +1249,13 @@ export class ProtectedSecrets implements SecretsBackend {
       if ("refused" in recipient) return { problem: recipient.refused };
       const { facts } = recipient;
       const refs = entries.map((entry) => entry.ref);
-      const decision = ready.authority.evaluate(refs, recipient.operations).effect;
-      const held = decision !== "ask" || this.allowanceFor(ready, asker, entries, recipient);
-      if (!held && (await secretAllowsWhere(this)) === "nowhere")
+      const saved = ready.authority.evaluate(refs, recipient.operations).effect;
+      // A run the asking task's allowance covers answers allow, as its use runs with no card.
+      const decision =
+        saved === "ask" && this.allowanceFor(ready, asker, entries, recipient, undefined)
+          ? "allow"
+          : saved;
+      if (decision === "ask" && (await secretAllowsWhere(this)) === "nowhere")
         return { problem: "confirmation" };
       return {
         decision,
@@ -1219,9 +1273,15 @@ export class ProtectedSecrets implements SecretsBackend {
    * The crew's pre-check for a run on a computer that runs work: that
    * computer checked the folder, program and files and bound their facts;
    * this owner checks each named secret and the saved decision the exact run
-   * there meets, without journaling, approving or running anything.
+   * there meets, without journaling, approving or running anything. A run
+   * the asking task's allowance covers there answers allow, as its use would
+   * run with no card, where that computer runs a covered run in place.
    */
-  async checkElsewhere(computer: string, facts: RecipientFacts): Promise<ElsewhereCheck> {
+  async checkElsewhere(
+    computer: UseComputer,
+    facts: RecipientFacts,
+    asker?: UseAsker,
+  ): Promise<ElsewhereCheck> {
     if (this.recovering || this.retired) return { problem: "unavailable" };
     const ready = this.ready;
     if (!ready || !(await this.custodyCurrent())) return { problem: "unavailable" };
@@ -1229,14 +1289,26 @@ export class ProtectedSecrets implements SecretsBackend {
       id: "check",
       reason: "Check before asking",
       facts,
-      computer: { id: computer, label: computer },
+      computer,
       hand: async () => "undeliverable",
     });
     if (!input) return { problem: "unavailable" };
     const refs = [...new Set(Object.values(input.env))].sort();
-    for (const ref of refs)
-      if (!(await ready.vault.entry(ref))?.discoverable) return { problem: "secret" };
-    return { decision: ready.authority.evaluate(refs, elsewhereOperation(computer, facts)).effect };
+    const entries: VaultEntry[] = [];
+    for (const ref of refs) {
+      const entry = await ready.vault.entry(ref);
+      if (!entry?.discoverable) return { problem: "secret" };
+      entries.push(entry);
+    }
+    const operations = [elsewhereOperation(computer.id, facts)];
+    const decision = ready.authority.evaluate(refs, operations).effect;
+    if (
+      decision === "ask" &&
+      computer.inPlace &&
+      this.allowanceFor(ready, asker, entries, { facts, operations }, computer.id)
+    )
+      return { decision: "allow" };
+    return { decision };
   }
 
   /**

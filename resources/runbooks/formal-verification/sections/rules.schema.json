@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Formal verification: the rules a change checked by machine",
-  "description": "Each rule takes the list shape (breaks and unknown, with optional conditions, fixed and test) or the earlier sentence shape (breakCheck and unchecked), never both. The earlier shape stays accepted for stories from older builds and draws in the same layout.",
+  "description": "Each rule takes the list shape (breaks and unknown, with optional conditions, fixed, alsoCovers and test) or the earlier sentence shape (breakCheck and unchecked), never both. The earlier shape stays accepted for stories from older builds and draws in the same layout, as does a list-shape rule saved before alsoCovers existed.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -55,6 +55,9 @@
               "fixed": {
                 "$ref": "#/$defs/phrases"
               },
+              "alsoCovers": {
+                "$ref": "#/$defs/covers"
+              },
               "unknown": {
                 "$ref": "#/$defs/unknown"
               },
@@ -94,6 +97,9 @@
               },
               "fixed": {
                 "$ref": "#/$defs/phrases"
+              },
+              "alsoCovers": {
+                "$ref": "#/$defs/covers"
               },
               "unknown": {
                 "$ref": "#/$defs/unknown"
@@ -135,6 +141,9 @@
               "fixed": {
                 "$ref": "#/$defs/phrases"
               },
+              "alsoCovers": {
+                "$ref": "#/$defs/covers"
+              },
               "unknown": {
                 "$ref": "#/$defs/unknown"
               },
@@ -168,6 +177,9 @@
               },
               "fixed": {
                 "$ref": "#/$defs/phrases"
+              },
+              "alsoCovers": {
+                "$ref": "#/$defs/covers"
               },
               "unknown": {
                 "$ref": "#/$defs/unknown"
@@ -281,7 +293,19 @@
       "pattern": "\\S"
     },
     "phrases": {
-      "description": "Each a short phrase: a bug added on purpose to test the check (breaks), or a bug the check found in the change and the change fixed (fixed).",
+      "description": "Each a short phrase: a bug added on purpose to test the check (breaks), or a bug the check's own run showed on the real code before a review, another test, the brief or anyone else named it, which the change fixed (fixed).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300,
+        "pattern": "\\S"
+      }
+    },
+    "covers": {
+      "description": "Each a short phrase: a bug a review, another test, the brief or anyone else named before the check's own run, which the check now covers. The card draws these as Now also covers, never as found.",
       "type": "array",
       "minItems": 1,
       "maxItems": 8,

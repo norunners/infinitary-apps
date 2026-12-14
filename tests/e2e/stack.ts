@@ -253,7 +253,8 @@ export async function stageAtRest(page: Page): Promise<void> {
   await page.waitForFunction(
     () => {
       // An animation on what carries the card layer moves every card with
-      // it, as the overlay panel's entrance does (`card-overlay-in`).
+      // it, as the overlay panel's entrance does (`card-overlay-in`); the
+      // list slides on a wrapper of its own as the center view changes.
       const carriers: Element[] = [];
       for (
         let part = document.querySelector("[data-card-layer]")?.parentElement;
@@ -263,7 +264,7 @@ export async function stageAtRest(page: Page): Promise<void> {
         carriers.push(part);
       return [
         ...document.querySelectorAll(
-          "[data-card-layer] :is([data-stage-entry], [data-card-peek], [data-card-presentation])",
+          "[data-card-layer] :is([data-stage-entry], [data-card-peek], [data-card-presentation], [data-card-list-stage])",
         ),
         ...carriers,
       ].every((moving) =>

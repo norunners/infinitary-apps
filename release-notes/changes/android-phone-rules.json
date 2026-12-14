@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-phone-rules",
+      "reason": "Extends the captain's phone principles in docs/principles.md and their AGENTS.md lines to the planned Android app, and adds docs/android.md with its phases, architecture and parity ledger; how the project itself is developed, documentation only, nothing a person notices."
+    }
+  ]
+}

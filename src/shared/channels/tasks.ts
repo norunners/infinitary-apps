@@ -3,7 +3,7 @@ import {
   crewLiveSchema,
   crewPictureSchema,
   crewResultTextSchema,
-  crewTranscriptSchema,
+  crewTranscriptReadSchema,
 } from "../crewTranscript";
 import { crewCountsSchema } from "../events";
 import { feedLineSchema } from "../feed";
@@ -85,12 +85,15 @@ export const taskChannels = {
   // tab"): the crewmate's sessions read as a transcript, its running turn's
   // words that its session does not hold yet, and one call's whole result
   // or one picture it holds, read when the tab opens or shows it.
+  // The second argument is the revision the reader holds, as long as its
+  // sessions make it; when the transcript has not moved since, the answer
+  // carries no lines (`crewmate-transcript-held.md`).
   "inf:tasks:crewmate": {
     effect: "read",
     surface: "core",
     reach: "views",
-    request: z.tuple([z.string().min(1).max(64)]),
-    response: crewTranscriptSchema,
+    request: z.tuple([z.string().min(1).max(64), z.string().optional()]),
+    response: crewTranscriptReadSchema,
   },
   "inf:tasks:crewmate:live": {
     effect: "read",

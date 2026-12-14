@@ -1,6 +1,6 @@
 import type { PushPayload } from "@shared/ipc";
 import { DECISION_RECORD_SCHEMA, type DecisionRecord } from "@shared/provenance";
-import { DATA_TERMS, DEFAULT_SHARING } from "@shared/sharing";
+import { DATA_TERMS, DEFAULT_SHARING, phoneDiagnosticSchema } from "@shared/sharing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openInMemoryDatabase } from "../storage/db";
 import { SettingsStore } from "../storage/settingsStore";
@@ -464,6 +464,35 @@ describe("SharingService - a phone's events", () => {
       [PHONE]: { installId: installId(2), milestones: [] },
       [IPAD]: { installId: installId(3), milestones: [] },
     });
+  });
+
+  // The android-contract part: diagnostics gain Android phone kinds, still anonymous.
+  it("an Android phone's event goes under its own ID with only its kind and version", async () => {
+    const { service, raw } = setup();
+    service.start();
+    service.markViewed("diagnostics");
+    await drain();
+    const computerSent = raw.sent.length;
+    const pixel = { name: "ios_launch", data: { device: "android_phone" } } as const;
+    expect(phoneDiagnosticSchema.parse({ ...pixel, version: "0.1.0", at: 1 })).toMatchObject(pixel);
+    service.recordPhone("device-pixel", pixel, "0.1.0", 10_000);
+    await drain();
+    expect(raw.sent.slice(computerSent).map(payloadOf)).toEqual([
+      expect.objectContaining({
+        hostname: "ios",
+        url: "app://infinitary-ios/ios_launch",
+        data: { device: "android_phone", version: "0.1.0" },
+        id: installId(2),
+      }),
+    ]);
+    expect(
+      phoneDiagnosticSchema.safeParse({
+        name: "ios_launch",
+        data: { device: "Pixel 9" },
+        version: "0.1.0",
+        at: 1,
+      }).success,
+    ).toBe(false);
   });
 
   it("off, untold or with nowhere to send, a phone's event is not built or kept, nor its ID", async () => {

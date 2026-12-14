@@ -3,13 +3,13 @@ source:
   start:
     "806201a37b5f0720"
   "#where-a-task-stands":
-    "dd7d3b13d856fb59"
+    "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "5aef6f4313035048"
+    "031faab8fbe2762e"
   "#the-task-board":
     "dcf26d19e2edd05a"
   "#a-tasks-card":
-    "f3501052d94b114e"
+    "997a51cc0eb237c2"
   "#a-task-split-into-parts":
     "426aecd18febc4fa"
   "#tags":
@@ -19,7 +19,7 @@ source:
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "808a9743d8084b73"
+    "ec0584cf67df91ec"
   "#which-model-reviews":
     "aafa49e9940f1417"
   "#asking-before-merging":
@@ -44,6 +44,7 @@ Tarefas, à direita da janela, lista suas tarefas conforme onde cada uma está:
 - **Aguardando você**: um cartão da tarefa precisa da sua decisão.
 - **Trabalhando**: um tripulante está nela agora.
   Uma tarefa que só outra pessoa pode mover, como os mantenedores de outro projeto, aparece por último em **aguardando outras pessoas**, e uma que você adiou até dizer aparece em **adiado por você**; nenhuma conta como trabalhando.
+  Uma tarefa que você adiou sai de **adiado por você** assim que volta a trabalhar por conta própria.
 - **Na fila**: ela começa sozinha assim que aquilo que ela aguarda estiver concluído, como outra tarefa.
 - **Backlog**: ela espera você iniciá-la.
   Pressione **Iniciar** na linha dela quando quiser que ela comece.
@@ -62,6 +63,7 @@ Cada linha em Tarefas começa com uma pequena marca.
 O formato dela diz onde a tarefa está, e a cor reforça isso.
 
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg> **Backlog**: ela espera você pressionar **Iniciar**.
+  Uma tarefa que um tripulante criou enquanto trabalhava em outra mostra, quando você para o ponteiro sobre ela ou sobre o cartão dela no quadro de tarefas, se o seu imediato já olhou para ela e, depois que ele olha, por que ela espera por você.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg> **Na fila**: ela começa sozinha quando puder.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle class="task-mark-track" cx="8" cy="8" r="5" fill="none" stroke-width="1.5"/><path class="task-mark-ring" d="M8 3a5 5 0 1 1-5 5" fill="none" stroke-width="1.5"/></svg> **Iniciando**: o Infinitary está preparando o tripulante dela.
 - <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg> **Trabalhando**: um tripulante está trabalhando nela agora.
@@ -118,6 +120,7 @@ Embaixo do título fica uma fileira de abas:
 
 - **Info**: o que você pediu, onde ela está, as etiquetas dela e como ela é entregue.
 - **Cartões**: os cartões que a tarefa mostrou a você, com a quantidade.
+- **Arquivos**: cada arquivo, imagem, gravação e clipe de som dos cartões da tarefa, cada um uma vez, com a quantidade. Salve ou abra os arquivos, salve todos de uma vez e abra as imagens e gravações no visualizador de imagens. Um arquivo que é um PDF, uma gravação, uma imagem ou um som tem **Ver**, que o abre no visualizador do próprio app.
 - **Atividade**: cada linha que a tarefa escreveu, em ordem.
 - **Tripulante**: a conversa do próprio tripulante, linha por linha, enquanto ele trabalha.
 - **Navegador**: uma página que o tripulante abriu no próprio navegador, quando ele tem uma.
@@ -192,6 +195,7 @@ O dado **Revisão** da tarefa mostra então “mesmos arquivos desta versão”.
 Um envio que atualiza a tarefa com o ramo principal mantém a revisão do código quando a mudança em si é lida da mesma forma, e quem revisa julga se a prova ainda vale.
 Um envio que refaz a mudança sobre outras mudanças aprovadas que entram junto com ela mantém a revisão do código do mesmo jeito: só contam as linhas da própria mudança, e ficam de fora os arquivos que o projeto marca como gerados.
 Um envio que muda arquivos recebe uma revisão do que mudou, e o tripulante roda de novo as verificações que essa mudança alcança.
+Cada passo entre a revisão e o tripulante aparece na **Atividade** da tarefa como uma linha, como "A rodada de revisão 2 em 7551832 encontrou 8 pontos a corrigir; o app os enviou ao tripulante.", e as palavras enviadas ao tripulante ficam na aba **Tripulante**.
 
 ### Qual modelo revisa {#which-model-reviews}
 

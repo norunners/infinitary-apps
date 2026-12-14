@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "ended-card-clarification-check",
+      "reason": "Internal: the thread test checks the refusal for an older question on a closed card without changing app behavior. The change that allows an answer to the newest reply has its own release note."
+    }
+  ]
+}

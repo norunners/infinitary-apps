@@ -193,6 +193,8 @@ export const BATCH_HOLD_WORDS = {
         return m.settingsProjectsBatchHeldTitleRule();
       case "none":
         return m.settingsProjectsBatchHeldTitleNone();
+      case "stalled":
+        return m.settingsProjectsBatchHeldTitleStalled();
     }
   },
   /**
@@ -220,6 +222,8 @@ export const BATCH_HOLD_WORDS = {
         return m.settingsProjectsBatchHeldWhoApprove({ key });
       case "card":
         return m.settingsProjectsBatchHeldWhoCard({ key });
+      case "stalled":
+        return m.settingsProjectsBatchHeldWhoStalled({ key });
       default:
         return null;
     }

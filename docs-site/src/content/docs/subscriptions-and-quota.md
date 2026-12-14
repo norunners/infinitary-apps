@@ -38,6 +38,7 @@ When a Claude account runs out of allowance, the tasks on it move by themselves,
 Your first mate moves the same way, only to an account set to **All projects**, and Activity says so each time; nothing moves back when the first account resets.
 When you move your first mate to another provider from a pause card, a card offers to move back once the original account can serve again; press **Stay on** to keep your current provider so later recoveries stop asking.
 If no account the project may use has allowance, the work waits for the reset.
+When your first mate offers on a card to move waiting Claude work to another account, the card counts the tasks stopped until the reset apart from idle tasks, which move with the same click.
 
 ## More than one Claude subscription
 
@@ -63,20 +64,28 @@ Anthropic's terms don't allow sharing a sign-in, and its plan limits assume ordi
 
 ## Your Google AI plan through Antigravity
 
-If Google's Antigravity is installed on your computer, **Add account** also offers **Antigravity**, so your crewmates can work on the Gemini models in your Google AI plan.
+If Google's Antigravity CLI (`agy`) is installed on your computer, **Add account** also offers **Antigravity**, so your crewmates can work on the Gemini models in your Google AI plan.
+Infinitary runs Antigravity CLI, which Google installs separately from its Antigravity app and IDE.
+Without it, the **Antigravity** chip is greyed out with **install Antigravity CLI first**, and the **Install Antigravity CLI** link beside it opens [Google's install page](https://antigravity.google/docs/getting-started/?tab=cli).
+On a Mac with the Antigravity app or IDE but no Antigravity CLI, resting on the chip says so.
 
 A paired computer that runs work can also use its own Antigravity installation and Google sign-in.
 Choose **Antigravity** under that computer’s **Add account** controls after updating both computers.
 Open the Google link at the home and paste the code back in Settings to sign that account into its own folder on the work computer.
+To switch the work computer's Google account, choose **Sign in with another Google account** in its account's menu there; it signs into that account's own folder and leaves that computer's terminal Antigravity as it is.
 Your first mate can run on it too: pick a Gemini model under **First mate model**.
 While it runs on Antigravity, your first mate does not read Gmail, Calendar or other Google content itself, because Antigravity keeps its own copy of the conversation, which **Delete Google content** cannot reach; your crewmates still read it.
 Before you sign in, Infinitary shows what Google's terms say: they let another app run Antigravity unchanged, and if Google decides a use breaks its terms, it can suspend your Antigravity access, which you can appeal.
 Antigravity's own Google sign-in signs each account into its own folder inside Infinitary, separate from the Antigravity sign-in your terminal uses, so Infinitary never sees your password or tokens.
+You can connect more than one Antigravity account—each must be your own Google AI plan—and each row shows your plan tier and the name you give it, never your Google address.
+Only one Antigravity account is active at a time on each computer, and Infinitary never rotates between accounts by itself.
+Once a computer has two or more, **Intelligence** in Settings draws them as one group marked **one at a time**, with a lit dot beside the account in use and **not active** on the others.
+To switch, press another account's dot or choose **Make active** in its menu and confirm, or click the switch card when the active account runs out.
 Existing Antigravity accounts keep using your terminal's sign-in until you sign in once more on the card Infinitary raises.
-Infinitary asks Antigravity which Gemini models your plan offers when it starts, every few hours and when you open **Intelligence** in Settings, without sending a message, so a model Google adds to your plan shows up on its own.
+Infinitary asks Antigravity which Gemini models your active plan offers when it starts, every few hours and when you open **Intelligence** in Settings, without sending a message, so a model Google adds to your active plan shows up on its own; other Antigravity rows check when you choose **Check for new models** in their menu.
 Antigravity's Orchestrator models are left out because they work only inside Antigravity.
-To use another Google account, choose **Sign in with another Google account** in the account's menu; it signs into that row's own folder and leaves your terminal's Antigravity untouched.
-Its allowance is read every five minutes while your crew or first mate works on it, and when you open **Intelligence**.
+To use another Google account on an existing row, choose **Sign in with another Google account** in the account's menu; it signs into that row's own folder and leaves your terminal's Antigravity untouched.
+The active account's allowance is read every five minutes while your crew or first mate works on it; other Antigravity accounts are read only when you open **Intelligence** or press **Refresh**, and once when the active account runs out so the switch card can name one with room.
 
 ## Read your plan's allowance
 
@@ -99,7 +108,11 @@ Rest the pointer on a meter to see when it resets.
 
 **Refresh**, at the top of the list, reads every allowance again.
 Infinitary does not read an allowance for OpenRouter, or for a custom API without an allowance reader, and the row says so.
-Amazon Bedrock is billed by use on your AWS account; its row shows this month’s estimate from work Infinitary recorded.
+Amazon Bedrock is billed by use on your AWS account.
+OpenRouter, Amazon Bedrock and each custom API without an allowance reader show what they spent this calendar month, as Infinitary estimates it from the work it recorded on any of your computers.
+The line counts replies that had no price or reported no tokens, and never reads them as free.
+When a custom API's model has no price, the line names it, and **Add prices** opens that model's **Name and price** in **Edit**.
+The estimate is a guide, not a bill: your provider's bill is final.
 
 ### Claude Code access through a hub
 
@@ -209,8 +222,18 @@ Your first mate also asks on a card, which names the computer when the account i
 If your organization runs its own AI server, choose **Custom API** under **Add account**.
 Give it a name, the server's address, a key if it needs one, and the models to use.
 **Fetch from server** lists the server's models: type in **Filter models** to narrow the list, press a model to add it or press it again to take it away, or press **Add N shown** to add every chat model the list shows.
+Each model added from the list takes the context and output sizes the server states. When its model list states none, as a LiteLLM server's does, Infinitary also reads LiteLLM's model info once for the sizes; a size you type always stands.
+When the server states no sizes at all, a model whose reasoning profile lists them in the catalog offers **Use these sizes**, which fills in both for you to change; your server's own limits may be lower than the catalog's.
 **Save** checks each model before your crew can use it.
 You then choose on the **Models** board whether your crew uses these models.
+
+### Your organization's certificates
+
+If your organization's server uses a certificate from its own certificate authority, **Save** says the server's certificate could not be verified and shows **Organization certificates**.
+Choose your organization's CA certificate file there: a `.pem`, `.crt` or `.cer` file, the binary form Windows exports included.
+Infinitary lists each CA certificate in the file, and names each certificate it leaves out: a server's own certificate, an expired one or a second copy.
+Tick **I approve these certificates only for this private connection** and press **Save**: only the listed CA certificates are saved, and only this connection trusts them.
+If the file is refused, the line under the field says why, such as a private key in the file or a PKCS #7 bundle.
 
 ### Reasoning on your own server
 
@@ -222,6 +245,11 @@ If no reply shows the setting change the model's reasoning, as on a server that 
 Choose **Model's own · nothing sent** to skip discovery. If you choose it or Save finds nothing, Infinitary sends no reasoning setting.
 The **Models** board then shows its reasoning as **Model's own**: the model reasons, or not, as its server decides.
 If **Save** sees the model reason anyway, its line shows **Reasons on its own**.
+If your server refuses the settings a model's **Reasoning profile** sends but answers without them, **Save** says so under that model's reasoning and keeps the profile you chose.
+Press **Find when checking** there to let Save look for a setting the server follows instead; **Cache retention** then turns to **None**, since the answered request sent no cache setting.
+
+**Cache retention** offers only the options the model's protocol and **Reasoning profile** allow, and a line under it says why the others are off.
+On Chat Completions or Responses, **Short** and **Long** need a profile that caches there, though the server may still cache on its own; on Anthropic Messages, **Long** needs a profile with a one-hour cache; a picked profile that lacks an option says so.
 
 ### A custom API's allowance
 
@@ -232,6 +260,20 @@ Infinitary then runs it every five minutes, and the connection shows what it rea
 Your crew then weighs that connection's models by the allowance left, as it does a subscription's.
 When the server refuses work as too many requests, Infinitary runs the reader at once, and an allowance it reads at 0% pauses the connection until that allowance resets.
 Without a reader, the connection's allowance stays unknown.
+
+### A spending budget
+
+OpenRouter, Amazon Bedrock and a custom API without an allowance reader can have a spending budget instead: an amount in US dollars per day, week or month.
+Set it from the account's menu with **Spending budget**, from a custom API's **Budget** button or **Edit**, or with **Set a spending budget** in command search.
+A day starts at midnight, a week on Monday and a month on the 1st, in this computer's time.
+Infinitary counts what the account spent in that period from each model's price, on any of your computers, and your crew weighs the account as it weighs a subscription's allowance.
+While spending is behind an even pace to the end of the period, the crew uses the account more; once it is ahead, the crew uses other accounts first.
+When the budget is spent, the account pauses until the next day, week or month starts.
+With two or more OpenRouter or Amazon Bedrock accounts, give each one a budget: until every one has one, they are all weighed as they are without a budget.
+A custom API needs a price or **Free** on every model first, and a custom API whose models are all **Free** has nothing to count.
+When replies had no price or no token counts, the row says its amount is at least what it shows; with no priced reply yet, the account is weighed as it is without a budget.
+An allowance reader, when set, wins over a budget.
+**Why this model** and the card for a spent allowance name the budget.
 
 ### Connections from a file
 

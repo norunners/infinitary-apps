@@ -32,7 +32,6 @@
   "batchesPanelCombining": "wird zusammengestellt",
   "batchesPanelEmpty": "Keine Bündel in diesem Projekt",
   "batchesPanelEndedTook": "{time} · Dauer {took}",
-  "batchesPanelFailed": "Fehlgeschlagen: {names}",
   "batchesPanelFailedNames": "Fehlgeschlagene Überprüfungen: {names}",
   "batchesPanelFix": "Korrektur {keys}",
   "batchesPanelHeld": "seit {duration} angehalten",
@@ -59,11 +58,6 @@
     "plural": "count",
     "one": "{count} Min.",
     "other": "{count} Min."
-  },
-  "batchesPanelMore": {
-    "plural": "count",
-    "one": "+{count} weitere",
-    "other": "+{count} weitere"
   },
   "batchesPanelNeedsYou": "braucht dich seit {duration}",
   "batchesPanelNewBatchTitle": {
@@ -98,27 +92,12 @@
   "batchesPanelOpenSettings": "In den Einstellungen öffnen",
   "batchesPanelOpenTask": "{key} öffnen",
   "batchesPanelOpening": "wird geöffnet",
+  "batchesPanelPassedOnRerun": "Bei Wiederholung bestanden: {names}",
   "batchesPanelPause": "Pausieren",
   "batchesPanelPausedFor": "pausiert seit {duration}",
   "batchesPanelPausedHeading": "Neue Bündel pausiert",
   "batchesPanelPausedLine": "Du hast neue Bündel um {time} pausiert.",
-  "batchesPanelPracticeFits": {
-    "plural": "count",
-    "one": "{count} passt",
-    "other": "{count} passen"
-  },
   "batchesPanelPracticeHeldNote": "Auf einem Schnappschuss von angehaltenem #{number} geprüft. Wartende Änderungen bleiben außerhalb der Reparatur.",
-  "batchesPanelPracticeOnHeld": "auf angehaltenem Stand",
-  "batchesPanelPracticeRebuilding": {
-    "plural": "count",
-    "one": "{count} baut neu",
-    "other": "{count} bauen neu"
-  },
-  "batchesPanelPracticeWaitingRepair": {
-    "plural": "count",
-    "one": "{count} wartet auf Reparatur",
-    "other": "{count} warten auf Reparatur"
-  },
   "batchesPanelRepairing": "wird seit {duration} repariert",
   "batchesPanelRerunPassed": "Wiederholung bestanden",
   "batchesPanelResume": "Fortsetzen",
@@ -182,5 +161,6 @@
   "batchesPanelWhoRepairing": "{key} korrigiert die fehlgeschlagenen Überprüfungen. Du musst nichts tun.",
   "batchesPanelWhoRule": "Eine Regel dort, wo dein Projekt liegt, hält es an, zum Beispiel ein erforderliches Review.",
   "batchesPanelWhoSentBack": "{key} hat die fehlgeschlagenen Änderungen herausgenommen und korrigiert den Rest.",
+  "batchesPanelWhoStalled": "Nichts bringt dieses Bündel voran: {key} hat angehalten, und keine Überprüfungen laufen.",
   "batchesReadWords": "deine Bündel freigegebener Änderungen"
 }

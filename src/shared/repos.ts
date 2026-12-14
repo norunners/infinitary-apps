@@ -11,6 +11,7 @@ import { englishOf, type Said, type SaidPart, said } from "./i18n/said";
 import { placementRequirementsSchema } from "./placement";
 import { repoFileSettingsSchema } from "./projectFiles";
 import { rigorSchema } from "./rigor";
+import { goesIntoOwnBranch, type WorkingBranchProject, workingBranchSchema } from "./workingBranch";
 
 /**
  * Managed work repos (decision D-8, fleet-root revision). Every repo is set
@@ -135,19 +136,32 @@ export function deliveryFor(input: DeliveryInput): DeliveryDecision {
   };
 }
 
+/**
+ * The delivery a task ships at: its ask over its project's. A batched
+ * change going into a branch other than its project's working branch opens
+ * its own pull request instead, since a batch lands on one branch
+ * (`goesIntoOwnBranch`). Without the project's working branch, a task's own
+ * branch reads as differing.
+ */
 export function deliveryForRecord(
   record: {
-    shape?: { delivery_ask?: RepoDelivery; policies?: { delivery?: RepoDelivery | null } } | null;
+    shape?: {
+      delivery_ask?: RepoDelivery;
+      policies?: { delivery?: RepoDelivery | null };
+      into?: string;
+    } | null;
   },
   repo?: RepoDelivery,
+  project?: WorkingBranchProject,
 ): RepoDelivery {
-  return deliveryFor({
+  const delivery = deliveryFor({
     repo,
     ask:
       record.shape?.policies?.delivery === undefined
         ? record.shape?.delivery_ask
         : (record.shape.policies.delivery ?? undefined),
   }).delivery;
+  return delivery === "queue-pr" && goesIntoOwnBranch(record, project) ? "direct-pr" : delivery;
 }
 
 /**
@@ -363,11 +377,18 @@ export const repoPolicyPatchSchema = z
      * and the app records nothing more on its own.
      */
     reviewGate: z.boolean().optional(),
+    /**
+     * Settings → Projects' Working branch: the branch new work starts from,
+     * is brought up to date with, and is offered onto. Null clears it, and
+     * an empty setting keeps the host's default branch.
+     */
+    workingBranch: workingBranchSchema.nullable().optional(),
   })
   .strict()
   .refine((patch) => Object.values(patch).some((value) => value !== undefined), {
+    // i18n-exempt: a tool answer served to the first mate
     message:
-      "pass delivery, autonomy, decisionCards, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, contributorDisclosure, reviewGate, or several",
+      "pass delivery, autonomy, decisionCards, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, contributorDisclosure, reviewGate, workingBranch, or several",
   });
 export type RepoPolicyPatch = z.infer<typeof repoPolicyPatchSchema>;
 
@@ -521,6 +542,11 @@ export const repoViewSchema = z.object({
    * found (`reviewGateRecordSchema`); absent while nothing says so.
    */
   reviewGate: reviewGateRecordSchema.optional(),
+  /**
+   * The branch new work starts from, is brought up to date with, and is
+   * offered onto; absent, the host's default branch.
+   */
+  workingBranch: workingBranchSchema.optional(),
   /**
    * Whether a runbook that is on at the home offers batched pull requests,
    * so the project may newly choose them (`deliveryChoices`); absent from an

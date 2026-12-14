@@ -318,4 +318,86 @@ describe("queued task wait facts (nightly audit finding 4)", () => {
       f.db.close();
     }
   });
+  // Outside request #690, its approved plan's part backlog-filing-reason: a
+  // follow-up a crewmate filed says, wherever its wait is read, whether the
+  // first mate has looked at it, and once it has, that it waits for the
+  // captain's Start with that verdict beside it.
+  describe("a crew filing's wait (#690)", () => {
+    const VERDICT =
+      "Leave planned: it changes the settings page, so it waits for your call on the old layout.";
+    const file = (f: ReturnType<typeof fixture>, id: string) => {
+      f.create("origin", "when-ready");
+      f.create(id);
+      f.tasks.graph.link(id, "origin", "discovered-from", "crewmate");
+    };
+    const words = (id: string, f: ReturnType<typeof fixture>) => {
+      const shown = f.view(id);
+      return {
+        line: shown.queueWait?.line.split(" · ")[0],
+        said: shown.queueWait?.said,
+        tile: shown.waits?.find((wait) => wait.kind === "backlog")?.label,
+        filing: shown.crewFiling,
+      };
+    };
+
+    it("reads unread until the first mate's verdict, then waits for the captain's Start", () => {
+      const f = fixture();
+      try {
+        file(f, "filed");
+        const unread = f.line("filed");
+        expect(words("filed", f)).toEqual({
+          line: "Your first mate has not looked at it yet",
+          said: { m: "taskQueueWaitFilingUnread" },
+          tile: "Your first mate has not looked at it yet",
+          filing: { state: "unread" },
+        });
+        f.tick();
+        f.tasks.updateFields("filed", { verdict: VERDICT }, "firstmate");
+        expect(words("filed", f)).toEqual({
+          line: "Waits for your Start",
+          said: { m: "taskQueueWaitFilingYours" },
+          tile: "Waits for your Start",
+          filing: { state: "yours", verdict: VERDICT },
+        });
+        // The verdict moves the words, never the time the wait began.
+        expect(f.line("filed")?.since).toBe(unread?.since);
+        f.tasks.updateFields("filed", { verdict: "" }, "firstmate");
+        expect(words("filed", f).filing).toEqual({ state: "unread" });
+      } finally {
+        f.protocol.dispose();
+        f.db.close();
+      }
+    });
+
+    it("keeps the first mate's go for work the captain asked for, stopped or gave the first mate", () => {
+      const f = fixture();
+      try {
+        f.create("asked");
+        f.create("origin", "when-ready");
+        f.create("by-first-mate");
+        f.tasks.graph.link("by-first-mate", "origin", "discovered-from", "firstmate");
+        f.create("stopped", "when-ready");
+        f.tasks.graph.link("stopped", "origin", "discovered-from", "crewmate");
+        f.tasks.updateFields("stopped", { startPolicy: "on-request" }, "captain");
+        f.tasks.create({
+          id: "assigned",
+          title: "assigned",
+          prompt: "",
+          repoId: null,
+          startPolicy: "on-request",
+          shape: { kind: "implement", doer: "firstmate" },
+        });
+        f.tasks.graph.link("assigned", "origin", "discovered-from", "crewmate");
+        for (const id of ["asked", "by-first-mate", "stopped", "assigned"]) {
+          expect(f.view(id).crewFiling, id).toBeUndefined();
+          expect(words(id, f).said, id).toBeUndefined();
+        }
+        expect(f.line("asked")?.line).toContain("Waiting for the first mate’s go");
+        expect(f.line("stopped")?.line).toContain("Waiting for the first mate’s go");
+      } finally {
+        f.protocol.dispose();
+        f.db.close();
+      }
+    });
+  });
 });

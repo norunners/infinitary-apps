@@ -3,13 +3,13 @@ source:
   start:
     "806201a37b5f0720"
   "#where-a-task-stands":
-    "dd7d3b13d856fb59"
+    "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "5aef6f4313035048"
+    "031faab8fbe2762e"
   "#the-task-board":
     "dcf26d19e2edd05a"
   "#a-tasks-card":
-    "f3501052d94b114e"
+    "997a51cc0eb237c2"
   "#a-task-split-into-parts":
     "426aecd18febc4fa"
   "#tags":
@@ -19,7 +19,7 @@ source:
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "808a9743d8084b73"
+    "ec0584cf67df91ec"
   "#which-model-reviews":
     "aafa49e9940f1417"
   "#asking-before-merging":
@@ -44,6 +44,7 @@ Tác vụ, ở bên phải cửa sổ, liệt kê các tác vụ của bạn the
 - **Đang chờ bạn**: một thẻ trên tác vụ cần bạn quyết định.
 - **Đang làm**: một thủy thủ đang làm nó lúc này.
   Một tác vụ mà chỉ người khác mới đẩy tiếp được, chẳng hạn những người bảo trì của một dự án khác, được liệt kê cuối cùng dưới **đang chờ người khác**, và một tác vụ bạn đã hoãn cho đến khi bạn lên tiếng được liệt kê dưới **bạn đã hoãn**; cả hai đều không được tính là đang làm.
+  Một tác vụ bạn đã hoãn sẽ rời khỏi **bạn đã hoãn** ngay khi nó tự quay lại làm việc.
 - **Đang xếp hàng**: nó tự bắt đầu khi thứ nó chờ đã xong, chẳng hạn một tác vụ khác.
 - **Kho chờ**: nó chờ bạn bắt đầu.
   Nhấn **Bắt đầu** trên hàng của nó khi bạn muốn nó bắt đầu.
@@ -62,6 +63,7 @@ Mỗi hàng trong Tác vụ bắt đầu bằng một dấu nhỏ.
 Hình dạng của dấu cho biết tác vụ đang ở đâu, và màu sắc củng cố điều đó.
 
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg> **Kho chờ**: nó chờ bạn nhấn **Bắt đầu**.
+  Một tác vụ mà thành viên thủy thủ đoàn tạo ra khi đang làm tác vụ khác sẽ cho bạn biết, khi bạn trỏ vào nó hoặc vào ô của nó trên bảng tác vụ, thuyền phó của bạn đã xem qua chưa, và sau khi đã xem, vì sao nó đang chờ bạn.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg> **Đang xếp hàng**: nó tự bắt đầu khi có thể.
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle class="task-mark-track" cx="8" cy="8" r="5" fill="none" stroke-width="1.5"/><path class="task-mark-ring" d="M8 3a5 5 0 1 1-5 5" fill="none" stroke-width="1.5"/></svg> **Đang khởi chạy**: Infinitary đang chuẩn bị thủy thủ cho nó.
 - <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg> **Đang làm**: một thủy thủ đang làm nó lúc này.
@@ -118,6 +120,7 @@ Dưới tiêu đề là một hàng thẻ mục:
 
 - **Thông tin**: những gì bạn đã yêu cầu, tác vụ đang ở đâu, các nhãn của nó, và cách nó được bàn giao.
 - **Thẻ**: các thẻ mà tác vụ đã cho bạn xem, kèm số lượng.
+- **Tệp**: mọi tệp, ảnh, bản ghi và đoạn âm thanh trên các thẻ của tác vụ, mỗi thứ một lần, kèm số lượng. Lưu hoặc mở các tệp, lưu tất cả cùng lúc, và mở ảnh cùng bản ghi trong trình xem ảnh. Một tệp là PDF, bản ghi, ảnh hoặc âm thanh có **Xem**, mở tệp trong trình xem riêng của ứng dụng.
 - **Hoạt động**: mọi dòng mà tác vụ đã viết, theo thứ tự.
 - **Thủy thủ**: cuộc trò chuyện riêng của thủy thủ, từng dòng một, trong khi nó làm việc.
 - **Trình duyệt**: một trang mà thủy thủ đã mở trong trình duyệt riêng của nó, khi có.
@@ -192,6 +195,7 @@ Khi đó, thông tin **Rà soát** của tác vụ ghi “cùng tệp với phi�
 Một lần đẩy lên để cập nhật tác vụ theo nhánh chính của nó giữ nguyên lượt rà soát mã khi bản thân thay đổi đọc vẫn như cũ, và người rà soát đánh giá xem bằng chứng có còn đúng không.
 Một lần đẩy lên dựng lại thay đổi trên các thay đổi đã phê duyệt khác đang được gộp cùng nó cũng giữ lượt rà soát mã theo cách đó: chỉ các dòng của chính thay đổi được tính, và các tệp mà dự án đánh dấu là được tạo tự động bị bỏ ra.
 Một lần đẩy lên làm thay đổi tệp sẽ được rà soát phần đã thay đổi, và thủy thủ chạy lại các kiểm tra mà thay đổi đó chạm tới.
+Mỗi bước giữa rà soát và thủy thủ hiện trong **Hoạt động** của tác vụ thành một dòng, chẳng hạn "Vòng rà soát 2 ở 7551832 tìm thấy 8 điểm cần sửa; ứng dụng đã gửi chúng cho thủy thủ.", còn những lời đã gửi cho thủy thủ vẫn nằm trong thẻ **Thủy thủ**.
 
 ### Mô hình nào rà soát {#which-model-reviews}
 

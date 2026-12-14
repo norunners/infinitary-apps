@@ -1,6 +1,6 @@
 import { isAuthFailureMessage } from "@shared/authFailure";
 import type { ObserveTurn } from "@shared/observe";
-import { parseServedInput } from "@shared/servedFrame";
+import { parseServedInput, withoutWordsMarks } from "@shared/servedFrame";
 import { cutText } from "@shared/textCut";
 import { usageFromMessage } from "../pi/piEvents";
 import { redactObserveText } from "./redact";
@@ -240,7 +240,9 @@ function turnsFromMessage(
   return { turns: [], model: null, error: null, at };
 }
 
-export function userTurns(id: string, at: number, rawText: string): ObserveTurn[] {
+export function userTurns(id: string, at: number, served: string): ObserveTurn[] {
+  // The words marks only cut the model's text blocks (`servedTextBlocks`).
+  const rawText = withoutWordsMarks(served);
   // A framed input (R2) says what each part is; nothing is read from labels.
   const framed = parseServedInput(rawText);
   if (framed) {

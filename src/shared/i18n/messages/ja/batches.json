@@ -31,7 +31,6 @@
   "batchesPanelCombining": "まとめ中",
   "batchesPanelEmpty": "このプロジェクトに一括プルリクエストはありません",
   "batchesPanelEndedTook": "{time} · 所要時間 {took}",
-  "batchesPanelFailed": "失敗: {names}",
   "batchesPanelFailedNames": "失敗したチェック：{names}",
   "batchesPanelFix": "修正：{keys}",
   "batchesPanelHeld": "保留中 {duration}",
@@ -56,10 +55,6 @@
   "batchesPanelMinutes": {
     "plural": "count",
     "other": "{count}分"
-  },
-  "batchesPanelMore": {
-    "plural": "count",
-    "other": "+{count}件"
   },
   "batchesPanelNeedsYou": "あなたの対応待ち {duration}",
   "batchesPanelNewBatchTitle": {
@@ -93,24 +88,12 @@
   "batchesPanelOpenSettings": "設定で開く",
   "batchesPanelOpenTask": "{key} を開く",
   "batchesPanelOpening": "作成中",
+  "batchesPanelPassedOnRerun": "再実行で合格: {names}",
   "batchesPanelPause": "一時停止",
   "batchesPanelPausedFor": "一時停止中 {duration}",
   "batchesPanelPausedHeading": "新しい一括プルリクエストは一時停止中",
   "batchesPanelPausedLine": "{time} に新しい一括プルリクエストを一時停止しました。",
-  "batchesPanelPracticeFits": {
-    "plural": "count",
-    "other": "{count} 件適合"
-  },
   "batchesPanelPracticeHeldNote": "保留中の #{number} のスナップショットで確認済みです。待機中の変更は修復に含まれません。",
-  "batchesPanelPracticeOnHeld": "保留スナップショット上",
-  "batchesPanelPracticeRebuilding": {
-    "plural": "count",
-    "other": "{count} 件再構築中"
-  },
-  "batchesPanelPracticeWaitingRepair": {
-    "plural": "count",
-    "other": "{count} 件修復待ち"
-  },
   "batchesPanelRepairing": "修復中 {duration}",
   "batchesPanelRerunPassed": "再実行で合格",
   "batchesPanelResume": "再開",
@@ -170,5 +153,6 @@
   "batchesPanelWhoRepairing": "{key} が失敗したチェックを修正しています。あなたの操作は不要です。",
   "batchesPanelWhoRule": "プロジェクトの保管先のルール（必須のレビューなど）により保留されています。",
   "batchesPanelWhoSentBack": "{key} が失敗した変更を外し、残りを修正しています。",
+  "batchesPanelWhoStalled": "このバッチを進めているものはありません。{key} は止まっていて、実行中のチェックもありません。",
   "batchesReadWords": "承認済みの変更をまとめた一括プルリクエスト"
 }

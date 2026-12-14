@@ -10,6 +10,7 @@ import {
   customListedModelSchema,
   customNetworkModeSchema,
 } from "../customApi";
+import { abilityAnswerSchema, deviceAbilitySchema } from "../deviceAbilities";
 import { deviceRestartResultSchema } from "../deviceRestart";
 import {
   computerPresenceSchema,
@@ -20,11 +21,14 @@ import {
   deviceInviteSchema,
   deviceRemoveWhenSchema,
   deviceViewSchema,
+  dialAddressSchema,
   joinOutcomeSchema,
   ownComputerNamesSchema,
   PAIRING_LINK_ALSO_MAX,
+  reachAtAnswerSchema,
   thisMacSchema,
 } from "../devices";
+import { firstMatesViewSchema } from "../firstMates";
 import {
   forgeBrowserSignInSchema,
   forgeCliSignInResultSchema,
@@ -40,6 +44,7 @@ import {
   setUpHereSchema,
   setUpReadsSchema,
 } from "../joinByAddress";
+import { managedPolicySchema } from "../managedPolicy";
 import { nearbyMacsViewSchema } from "../nearbyMacs";
 import { phonePushAnswerSchema, phonePushRegistrationSchema } from "../phonePush";
 import {
@@ -66,6 +71,7 @@ import {
   standbyReadySchema,
   standbyViewsSchema,
 } from "../standby";
+import { computerNetworkSchema, deviceTailscaleSchema, tailscaleStatusSchema } from "../tailscale";
 import { windowAnswerSchema, windowAskSchema } from "../windowAsks";
 import { workSetupReportSchema } from "../workSetup";
 import { type ChannelDeclaration, okSchema } from "./common";
@@ -296,6 +302,16 @@ export const deviceChannels = {
     request: z.tuple([z.string().min(1).max(64), z.string().max(256).nullable()]),
     response: okSchema,
   },
+  // The captain turning one of a computer's switches, Can control your first
+  // mate or Can take work (docs/devices.md, "What a computer can do"); the
+  // last one left, or one the device lacks the part for, is refused.
+  "inf:devices:set-ability": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(64), deviceAbilitySchema, z.boolean()]),
+    response: abilityAnswerSchema,
+  },
   // This computer's own name and the one chosen for it, which its row in
   // Settings -> Devices renames (docs/devices.md, "A name the person chooses").
   "inf:devices:own-name": {
@@ -304,6 +320,65 @@ export const deviceChannels = {
     reach: "views",
     request: z.tuple([]),
     response: ownComputerNamesSchema,
+  },
+  // Built-in Tailscale device (INF-9620 part 1): off by default, toggled from
+  // Settings -> Devices (for the home or any connected computer) or via the
+  // first mate's consent card.
+  "inf:devices:tailscale:get": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: tailscaleStatusSchema,
+  },
+  "inf:devices:tailscale:devices": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: z.array(deviceTailscaleSchema),
+  },
+  "inf:devices:tailscale:set": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([
+      z.strictObject({
+        enabled: z.boolean(),
+        deviceId: z.string().min(1).max(64).optional(),
+      }),
+    ]),
+    response: tailscaleStatusSchema,
+  },
+  "inf:devices:tailscale:logout": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.strictObject({ deviceId: z.string().min(1).max(64) }).optional()]),
+    response: tailscaleStatusSchema,
+  },
+  "inf:work:tailscale": {
+    effect: "read",
+    surface: "core",
+    reach: "work",
+    request: z.tuple([tailscaleStatusSchema, computerNetworkSchema.optional()]),
+    response: z.strictObject({ ok: z.literal(true) }),
+  },
+  // A computer that runs work says its administrator's policy whole as it
+  // reaches the home and on each change (docs/managed-policy.md, "On every computer").
+  "inf:work:policy": {
+    effect: "change",
+    surface: "core",
+    reach: "work",
+    request: z.tuple([managedPolicySchema]),
+    response: z.strictObject({ ok: z.literal(true) }),
+  },
+  "inf:view:tailscale": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([tailscaleStatusSchema, computerNetworkSchema.optional()]),
+    response: z.strictObject({ ok: z.literal(true) }),
   },
   // A computer that runs work out of reach is removed when it is back, or
   // now, as the captain chose; with neither it is refused, so he is asked
@@ -474,6 +549,27 @@ export const deviceChannels = {
     surface: "core",
     reach: "views",
     request: z.tuple([z.string().min(1).max(64).nullable()]),
+    response: deviceAddressesSchema,
+  },
+  // An address a window reached this home at with the home's own key, which
+  // the window sends once its connection there is welcomed (docs/devices.md,
+  // "An address a window gave"). Only a paired window asks it, never the
+  // home's own window or a computer that runs work; the home keeps at most
+  // two and offers them after its own.
+  "inf:devices:added-address:add": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([dialAddressSchema]),
+    response: deviceAddressesSchema,
+  },
+  // Remove on an address a window gave, in Settings -> Devices: links and
+  // welcomes stop offering it.
+  "inf:devices:added-address:remove": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([dialAddressSchema]),
     response: deviceAddressesSchema,
   },
   // Where a project's next task starts (docs/helper.md, "Runs on"): a paired
@@ -665,9 +761,48 @@ export const deviceChannels = {
     request: z.tuple([]),
     response: thisMacSchema,
   },
-  // Joins Firstmate on another Mac with a link its person pasted at this
-  // app's first launch, after they confirmed it. On success the shell stops
-  // this Mac's own Firstmate and the window starts over as the other Mac's.
+  // The first mates this computer keeps and which one its window shows
+  // (docs/view.md, "Several first mates"), each with whether it answers
+  // from here as its live link says, and whether a join keeps the others.
+  "inf:devices:first-mates": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([]),
+    response: firstMatesViewSchema,
+  },
+  // Shows another kept first mate, or this computer's own: the window starts
+  // over on it, and this computer's own first mate keeps running.
+  "inf:devices:show-first-mate": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([z.string().min(1).max(64)]),
+    response: z.object({ shown: z.boolean() }),
+  },
+  // Built-in Tailscale controls for THIS controlling computer's own device
+  // (separate from the home's switch in `inf:devices:tailscale:*`).
+  "inf:devices:local-tailscale:get": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([]),
+    response: tailscaleStatusSchema,
+  },
+  "inf:devices:local-tailscale:set": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([z.strictObject({ enabled: z.boolean() })]),
+    response: tailscaleStatusSchema,
+  },
+  "inf:devices:local-tailscale:logout": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([]),
+    response: tailscaleStatusSchema,
+  },
+  // Joins Firstmate on another Mac with a link its person pasted, after they
+  // confirmed it. On success the window starts over as the other Mac's; this
+  // Mac's own Firstmate and every kept first mate stay, except at a first
+  // launch where nothing was done yet, where its own Firstmate stops
+  // (docs/view.md, "Several first mates").
   "inf:devices:join": {
     effect: "change",
     surface: "host",
@@ -709,6 +844,15 @@ export const deviceChannels = {
     request: z.tuple([]),
     response: okSchema,
   },
+  // Control it from here, in a computer's own window once the first mate its
+  // work runs for turned its Can control back on (docs/view.md, "A computer
+  // that cannot control"): false when nothing waits to be followed.
+  "inf:devices:control-from-here": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([]),
+    response: z.strictObject({ followed: z.boolean() }),
+  },
   "inf:devices:follow-added": {
     effect: "change",
     surface: "host",
@@ -737,13 +881,24 @@ export const deviceChannels = {
     request: z.tuple([remoteLoginAddressSchema, joinAtOptionsSchema.optional()]),
     response: linkAtAnswerSchema,
   },
-  // Leave: this Mac stops controlling the other one and returns to its own
-  // first launch, telling that Mac first when it is in reach.
+  // Leave: this Mac stops controlling the shown first mate, telling its
+  // computer first when it is in reach, and shows the one shown before it,
+  // else its own, else its own first launch.
   "inf:devices:leave": {
     effect: "change",
     surface: "host",
     request: z.tuple([]),
     response: okSchema,
+  },
+  // Try it under the Controlling row while the first mate is out of reach
+  // (docs/view.md, "Out of reach: another address"): this computer dials the
+  // typed address pinned to the first mate's key, and keeps it only when the
+  // first mate answered there.
+  "inf:devices:reach-at": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([z.string().min(1).max(260)]),
+    response: reachAtAnswerSchema,
   },
   // Try again on the notice of a Mac whose work is not set up (docs/view.md,
   // "A Mac that runs work"): the window checks its work half and sets it up

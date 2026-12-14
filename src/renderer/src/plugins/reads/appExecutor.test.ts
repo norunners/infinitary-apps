@@ -120,6 +120,8 @@ describe("the shell's shared task projection", () => {
             new Promise<TaskBoard>((resolve) => {
               finish = resolve;
             }),
+          onBoardJson: () => () => {},
+          onBoardDelta: () => () => {},
         },
       },
     });
@@ -133,6 +135,125 @@ describe("the shell's shared task projection", () => {
     expect(projects[0]?.counts.waitingOnYou).toBe(0);
     expect(projects[0]?.counts.needsYou).toBe(0);
     expect(api.present?.("tasks.board", older)).toMatchObject({ seq: 3, tasks: [] });
+  });
+});
+
+/**
+ * #356: a view on a slow link read the whole board again after every
+ * project re-run, and the project list re-runs on every board push.
+ */
+describe("the project list's board", () => {
+  const project = {
+    id: "p",
+    counts: { needsYou: 0, waitingOnYou: 0, open: 1, active: 0, doneRecent: 0 },
+  } as ProjectView;
+  const row = (waitingCardId: string | null) =>
+    ({ id: "t", projectId: "p", status: "active", waitingCardId }) as TaskView;
+  const held = (seq: number, waitingCardId: string | null) =>
+    ({ seq, at: seq, projects: [project], tasks: [row(waitingCardId)], links: [] }) as TaskBoard;
+  const change = (baseSeq: number, seq: number, waitingCardId: string | null) =>
+    ({
+      baseSeq,
+      seq,
+      at: seq,
+      upserts: [row(waitingCardId)],
+      removed: [],
+      projects: [project],
+      links: { added: [], removed: [] },
+    }) as TaskBoardDelta;
+
+  async function viewWithBoard({ boardReader }: { boardReader: boolean }) {
+    const { useShellStore } = await import("../../app/store");
+    useShellStore.setState({
+      cards: [
+        {
+          id: "card-route",
+          taskId: "t",
+          status: "ready",
+          actions: [{ id: "go", label: "Go" }],
+        } as Card,
+      ],
+    });
+    const deltas = new Set<(delta: TaskBoardDelta) => void>();
+    let home = held(1, null);
+    const boardReads = vi.fn(async () => home);
+    vi.stubGlobal("window", {
+      infinitary: {
+        plugins: {
+          read: async (name: string) => (name === "projects.list" ? [project] : home),
+        },
+        tasks: {
+          board: boardReads,
+          onBoardJson: () => () => {},
+          onBoardDelta: (listener: (delta: TaskBoardDelta) => void) => {
+            deltas.add(listener);
+            return () => deltas.delete(listener);
+          },
+        },
+        events: { on: () => () => {} },
+      },
+    });
+    const { appReadExecutor } = await import("./appExecutor");
+    const executor = appReadExecutor();
+    const boards: TaskBoard[] = [];
+    const lists: ProjectView[][] = [];
+    if (boardReader) {
+      executor.subscribe(
+        "tasks.board",
+        {},
+        { onValue: (value) => boards.push(value as TaskBoard), onError: () => {} },
+      );
+      await vi.waitFor(() => expect(boards).toHaveLength(1));
+    }
+    executor.subscribe(
+      "projects.list",
+      {},
+      { onValue: (value) => lists.push(value as ProjectView[]), onError: () => {} },
+    );
+    await vi.waitFor(() => expect(lists).toHaveLength(1));
+    const push = (delta: TaskBoardDelta) => {
+      home = held(delta.seq, delta.upserts[0]?.waitingCardId ?? null);
+      for (const listener of deltas) listener(delta);
+    };
+    const miss = (seq: number, waitingCardId: string | null) => {
+      home = held(seq, waitingCardId);
+    };
+    return { boardReads, lists, push, miss };
+  }
+
+  it("counts a pushed change on the board the window holds, reading no board", async () => {
+    const view = await viewWithBoard({ boardReader: true });
+    view.push(change(1, 2, "card-route"));
+    await vi.waitFor(() => expect(view.lists).toHaveLength(2));
+    expect(view.lists[1]?.[0]?.counts.waitingOnYou).toBe(1);
+    view.push(change(2, 3, null));
+    await vi.waitFor(() => expect(view.lists).toHaveLength(3));
+    expect(view.lists[2]?.[0]?.counts.waitingOnYou).toBe(0);
+    expect(view.boardReads).not.toHaveBeenCalled();
+  });
+
+  it("with no board reader, follows pushed changes and reads the board again only after a gap", async () => {
+    const view = await viewWithBoard({ boardReader: false });
+    expect(view.boardReads).toHaveBeenCalledTimes(1);
+    view.push(change(1, 2, "card-route"));
+    await vi.waitFor(() => expect(view.lists).toHaveLength(2));
+    expect(view.lists[1]?.[0]?.counts.waitingOnYou).toBe(1);
+    expect(view.boardReads).toHaveBeenCalledTimes(1);
+    view.push(change(4, 5, null));
+    await vi.waitFor(() => expect(view.lists).toHaveLength(3));
+    expect(view.boardReads).toHaveBeenCalledTimes(2);
+    expect(view.lists[2]?.[0]?.counts.waitingOnYou).toBe(0);
+  });
+
+  it("reads the board again on a resync, when the other computer could not replay what this window missed", async () => {
+    const view = await viewWithBoard({ boardReader: false });
+    expect(view.boardReads).toHaveBeenCalledTimes(1);
+    view.miss(7, "card-route");
+    const { resyncReads } = await import("./resync");
+    resyncReads();
+    await vi.waitFor(() => expect(view.lists).toHaveLength(2));
+    expect(view.boardReads).toHaveBeenCalledTimes(2);
+    expect(view.lists[1]?.[0]?.counts.waitingOnYou).toBe(1);
   });
 });
 

@@ -8,7 +8,11 @@ import type { ProviderView } from "@shared/providers";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import { AuthMethodChoice, asksFirst } from "../../src/renderer/src/accounts/ConnectChips";
+import {
+  AuthMethodChoice,
+  asksFirst,
+  ProviderChips,
+} from "../../src/renderer/src/accounts/ConnectChips";
 import { fakeBridge } from "./bridge";
 import { button, shown } from "./devicesTab";
 
@@ -78,6 +82,65 @@ test("an Antigravity chip shows Google's terms first, and only Sign in with Goog
 
     await userEvent.click(button(step, ANTIGRAVITY_SIGN_IN_WORDS.go));
     expect(picks).toEqual(["oauth"]);
+  } finally {
+    root.unmount();
+    mount.remove();
+  }
+});
+
+// Intent: INF-9071 part 3 — Add account offers Antigravity again after one
+// account is connected here; an older work computer without `antigravityLogin`
+// keeps the chip disabled.
+test("Add account offers Antigravity again here when one account is connected, and disables it on older work computers", async () => {
+  const bridge = fakeBridge({});
+  Object.defineProperty(window, "infinitary", { configurable: true, value: bridge.api });
+  const mount = document.createElement("div");
+  document.body.append(mount);
+  const root = createRoot(mount);
+  const connectedRow = {
+    id: "acct_agy_1",
+    providerId: ANTIGRAVITY_PROVIDER_ID,
+    kind: "subscription_oauth" as const,
+    label: "Personal",
+    enabled: true,
+    connected: true,
+    pinned: true,
+    createdAt: 1_700_000_000_000,
+    antigravityLogin: "own-folder" as const,
+  };
+  const clicked: string[] = [];
+  try {
+    root.render(
+      <ProviderChips
+        providers={[ANTIGRAVITY]}
+        accounts={[connectedRow]}
+        busyProviderId={null}
+        variant="foot"
+        place="here"
+        onConnect={(provider) => clicked.push(provider.id)}
+      />,
+    );
+    const chip = (await shown(
+      `[data-connect-provider="${ANTIGRAVITY_PROVIDER_ID}"]`,
+    )) as HTMLButtonElement;
+    expect(chip.getAttribute("aria-disabled")).toBeNull();
+    expect(chip.getAttribute("aria-label")).toBe("Add another Antigravity account");
+    await userEvent.click(chip);
+    expect(clicked).toEqual([ANTIGRAVITY_PROVIDER_ID]);
+
+    // Older work computer whose row omits `antigravityLogin` keeps the chip disabled.
+    const { antigravityLogin: _omitted, ...legacyRow } = connectedRow;
+    root.render(
+      <ProviderChips
+        providers={[ANTIGRAVITY]}
+        accounts={[legacyRow]}
+        busyProviderId={null}
+        variant="foot"
+        place="there"
+        onConnect={(provider) => clicked.push(provider.id)}
+      />,
+    );
+    await expect.poll(() => chip.getAttribute("aria-disabled")).toBe("true");
   } finally {
     root.unmount();
     mount.remove();

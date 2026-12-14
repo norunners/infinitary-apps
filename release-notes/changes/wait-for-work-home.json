@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "wait-for-work-home",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task that continues finished work on another computer waits for that work",
+      "body": "A program's next step, or a task you continue from one that finished on another computer, could fail to start because that computer had not yet sent the finished work back. Such a task now waits, and its tile says whose work it waits for and from which computer. It starts by itself at that work once it is saved, and keeps waiting while that computer is out of reach.",
+      "picture": {
+        "dark": "wait-for-work-home-dark.webp",
+        "light": "wait-for-work-home-light.webp",
+        "alt": "A waiting task's tile saying it waits for another task's work to come back from Mac mini"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

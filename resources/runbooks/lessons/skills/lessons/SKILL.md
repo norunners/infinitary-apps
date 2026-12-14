@@ -74,7 +74,7 @@ A question typed under the card arrives as a reply: answer in the thread in a se
 The next id in the subject's count, `holds_place: true`. Title: `Welcome back to <subject>`. First sentence: the learner's goal. Then a list of skill chips drawn from `progress.md`: `✓ learned`, `practising`, or `next`. Actions: `Start today's lesson` (default) and `Stop these lessons`.
 
 - `Start today's lesson`: open with the mixed review, then the next round.
-- `Stop these lessons`: leave `lessons/` as it is, then report with finished true. The task closes and the records stay for next time.
+- `Stop these lessons`: leave `lessons/` as it is, then {{tool:report}} with finished true. The task closes and the records stay for next time.
 
 Until the learner chooses, the card stays up. Do not nudge or re-ask.
 

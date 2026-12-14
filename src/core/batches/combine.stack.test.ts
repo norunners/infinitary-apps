@@ -365,15 +365,24 @@ describe("mixed-base child descending from an older batch and its approved paren
     });
     expect(conflictsAt(pos24.head, cleanParent.head)).toHaveLength(10);
 
-    // Unmet carrier constraint (m0 neither ahead nor merged) still refuses the child as batchChanged.
+    // An unmet carrier constraint (m0 neither ahead nor merged) no longer refuses the child when
+    // its own difference from the parent still combines (INF-10199): it goes as that difference
+    // alone, carrying nothing of m0's.
     const missingCarrier = await combine({
       repoDir: at.home,
       defaultBranch: "main",
       at: AT,
       changes: [cleanParent, childOnCleanParent],
     });
-    expect(missingCarrier.leftOut).toHaveLength(1);
-    expect(missingCarrier.leftOut[0]?.reason).toContain(oldBatch.head);
+    expect(missingCarrier.leftOut).toEqual([]);
+    expect(missingCarrier.members.map((member) => member.taskId)).toEqual([
+      cleanParent.taskId,
+      childOnCleanParent.taskId,
+    ]);
+    const carriedChild = missingCarrier.members[1]?.commit as string;
+    expect(
+      run(at.home, "diff", "--name-only", `${carriedChild}^`, carriedChild).split("\n").sort(),
+    ).toEqual(Object.keys(childFiles).sort());
   });
 
   it("refuses the narrower parent range when oldBatch and parent are incomparable", async () => {

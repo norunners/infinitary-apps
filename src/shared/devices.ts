@@ -2,12 +2,21 @@ import { z } from "zod";
 import { appFollowReportSchema } from "./appFollow";
 import { shortCommit } from "./buildIdentity";
 import { commandNoticeSchema } from "./commandNotice";
-import { COMPUTER, HERE } from "./deviceNames";
+import {
+  type DeviceAbilities,
+  deviceAbilitiesSchema,
+  kindHasControl,
+  kindHasWork,
+} from "./deviceAbilities";
+import { COMPUTER, HERE, isPhoneSystem } from "./deviceNames";
+import { dialAddressSchema, splitDialAddress } from "./dialAddress";
 import { inLanguage } from "./i18n/current.ts";
 import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { updateLetGoSchema, updateWorkSchema } from "./update";
 import { deviceWorkSetupSchema } from "./workSetup";
+
+export { dialAddressSchema, splitDialAddress, typedDialAddress } from "./dialAddress";
 
 /**
  * Devices and pairing (docs/devices.md): what a device is, the link that
@@ -31,12 +40,28 @@ export type DeviceKind = z.infer<typeof deviceKindSchema>;
 
 /** Whether a device of this kind may control this Firstmate. */
 export function deviceControls(kind: DeviceKind): boolean {
-  return kind !== "work";
+  return kindHasControl(kind);
 }
 
-/** Whether a device of this kind may run work: a project may be set to run on it. */
+/**
+ * Whether a device of this kind has the background part that runs work:
+ * what updating, restarting, sign-ins, kept files and keeping a copy read.
+ * Whether the first mate may give it a task is `deviceTakesWork`.
+ */
 export function deviceRunsWork(kind: DeviceKind): boolean {
-  return kind !== "view";
+  return kindHasWork(kind);
+}
+
+/**
+ * Whether the first mate may place a new task on a device (docs/devices.md,
+ * "What a computer can do"): it has the background part and its Can take
+ * work is on. A row with no switches, from a home before them, reads on.
+ */
+export function deviceTakesWork(device: {
+  kind: DeviceKind;
+  abilities?: DeviceAbilities | undefined;
+}): boolean {
+  return deviceRunsWork(device.kind) && device.abilities?.work.on !== false;
 }
 
 /**
@@ -64,16 +89,18 @@ export function deviceMayBe(kind: DeviceKind, role: DeviceRole): boolean {
 /**
  * What system a device runs (docs/devices.md, "What a device is"): the
  * device's own word, said in each hello and kept beside its kind, never a
- * kind of its own. A phone is a view whose system is `ios`. The words a
+ * kind of its own. A phone is a view whose system is `ios` or `android`. The words a
  * person reads name the device by it (`src/shared/deviceNames.ts`); a
  * device that never said one is a computer.
  */
-export const deviceSystemSchema = z.enum(["macos", "linux", "windows", "ios"]);
+export const deviceSystemSchema = z.enum(["macos", "linux", "windows", "ios", "android"]);
 export type DeviceSystem = z.infer<typeof deviceSystemSchema>;
 
-/** Whether a device is a phone: its system is `ios` (docs/devices.md, "What a device is"). */
+export { isPhoneSystem };
+
+/** Whether a device is a phone: its system is a phone's (docs/devices.md, "What a device is"). */
 export function isPhone(device: { system?: DeviceSystem | undefined }): boolean {
-  return device.system === "ios";
+  return isPhoneSystem(device.system);
 }
 
 /**
@@ -83,7 +110,7 @@ export function isPhone(device: { system?: DeviceSystem | undefined }): boolean 
  * PC may, and so may a device that never said its system.
  */
 export function systemRunsWork(system: DeviceSystem | undefined): boolean {
-  return system !== "ios";
+  return !isPhoneSystem(system);
 }
 
 /**
@@ -103,14 +130,21 @@ export function installItThereWords(label: string): string {
 
 /**
  * Whether a device may approve Secrets uses with a key of its own
- * (docs/secrets.md, "Remote decisions"): a phone, or a Mac that may control
- * this Firstmate, which signs with its own Touch ID or password.
+ * (docs/secrets.md, "Remote decisions"): a phone or a controlling Mac or
+ * Windows PC. A desktop signs with Touch ID, a password or Windows Hello;
+ * it cannot sign here when Can control your first mate is off. Linux Secret
+ * Service does not bind the key to a confirmation of the person.
  */
 export function approvesSecretUses(device: {
   kind: DeviceKind;
   system?: DeviceSystem | undefined;
+  abilities?: DeviceAbilities | undefined;
 }): boolean {
-  return isPhone(device) || (device.system === "macos" && deviceControls(device.kind));
+  if (device.abilities?.control.on === false) return false;
+  return (
+    isPhone(device) ||
+    ((device.system === "macos" || device.system === "windows") && deviceControls(device.kind))
+  );
 }
 
 /** The chip a device runs on, as its system names it: Apple silicon and Arm are `arm64`. */
@@ -163,29 +197,6 @@ export const deviceNameSchema = z
   .min(1)
   .max(64)
   .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u);
-
-const hostLabel = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
-const HOST_NAME = new RegExp(`^(?=.{1,253}$)${hostLabel}(?:\\.${hostLabel})*$`, "i");
-const IPV6 = /^[0-9a-f:.]{2,45}$/i;
-
-/**
- * Where a device dials, as `host:port`: an IPv4 address, a bracketed IPv6
- * address, or a name the device resolves. It is what a link advertises,
- * which is separate from where the connection listens.
- */
-export const dialAddressSchema = z.string().refine((text) => splitDialAddress(text) !== null, {
-  message: "Expected host:port",
-});
-
-export function splitDialAddress(text: string): { host: string; port: number } | null {
-  const match = /^(?:\[([^\]]+)\]|([^:[\]]+)):(\d{1,5})$/.exec(text);
-  if (!match) return null;
-  const [, v6, name, portText] = match;
-  const port = Number(portText);
-  if (!Number.isInteger(port) || port < 1 || port > 65_535) return null;
-  if (v6 !== undefined) return IPV6.test(v6) && v6.includes(":") ? { host: v6, port } : null;
-  return name !== undefined && HOST_NAME.test(name) ? { host: name, port } : null;
-}
 
 /**
  * How a device reaches its home (docs/devices.md, "Through the home's SSH"):
@@ -246,6 +257,13 @@ export function linkNamesPrivateToo(link: {
  * on a computer and on the phone, refuses a link with more.
  */
 export const PAIRING_LINK_ALSO_MAX = 8;
+
+/**
+ * The most addresses a home keeps that windows gave it (docs/devices.md, "An
+ * address a window gave"): its saved file and every answer that lists them
+ * refuse more, so this is their one bound.
+ */
+export const ADDED_ADDRESSES_MAX = 2;
 
 /** A link's parts (docs/devices.md, "The link"). */
 export const pairingLinkSchema = z.strictObject({
@@ -647,6 +665,13 @@ export const deviceViewSchema = z.strictObject({
   /** When it joined, in milliseconds since the epoch. */
   pairedAt: z.number().int().nonnegative(),
   /**
+   * What the captain allows it (docs/devices.md, "What a computer can do"):
+   * Can control your first mate and Can take work. A view that does not
+   * list `device-abilities` is sent the row without it, with the narrower
+   * kind the saved list keeps.
+   */
+  abilities: deviceAbilitiesSchema.optional(),
+  /**
    * The macOS user a computer that runs work runs as, as it said when it
    * joined; absent for a view.
    */
@@ -792,6 +817,11 @@ export const deviceViewSchema = z.strictObject({
    * reached this computer itself.
    */
   reachedOn: z.enum(["local", "private"]).optional(),
+  /**
+   * Caller Tailscale device name when this device reached the home over the
+   * computer's built-in Tailscale device. Display-only; never decides admission.
+   */
+  tailscaleCaller: z.string().min(1).max(255).optional(),
   /** How many tasks run there now. */
   tasks: z.number().int().nonnegative().optional(),
   /** The projects whose Runs on names it. */
@@ -838,6 +868,11 @@ export const deviceViewSchema = z.strictObject({
 });
 export type DeviceView = z.infer<typeof deviceViewSchema>;
 
+/** What placement reads of a listed computer beside its name: its own name, user and switches. */
+export type ListedDevice = Partial<
+  Pick<DeviceView, "ownName" | "user" | "onThisMac" | "abilities">
+>;
+
 /**
  * What Carry its tasks on answered (docs/devices.md, "Joined again"): how
  * many started tasks began moving, and one line for each that stayed, with
@@ -858,7 +893,7 @@ export const computerPresenceSchema = deviceViewSchema.pick({
 export type ComputerPresence = z.infer<typeof computerPresenceSchema>;
 export function computerPresenceOf(devices: readonly DeviceView[]): ComputerPresence[] {
   return devices
-    .filter((device) => deviceRunsWork(device.kind))
+    .filter((device) => deviceTakesWork(device))
     .map(({ id, name, inReach }) => ({ id, name, inReach }));
 }
 
@@ -1048,8 +1083,43 @@ export const deviceAddressesSchema = z.strictObject({
    * form. Absent where it can.
    */
   addsByAddress: z.literal(false).optional(),
+  /**
+   * Addresses a window gave this home after it reached the home there with
+   * the home's own key (docs/devices.md, "An address a window gave"),
+   * newest first: who gave each, by id and the name Devices shows, and
+   * when. Links and welcomes offer them after this computer's own; the
+   * connection never listens on them. Absent while there are none.
+   */
+  added: z
+    .array(
+      z.strictObject({
+        address: dialAddressSchema,
+        by: z.string().min(1).max(64),
+        byName: z.string().min(1).max(128).optional(),
+        at: z.number().int().nonnegative(),
+      }),
+    )
+    .max(ADDED_ADDRESSES_MAX)
+    .optional(),
 });
 export type DeviceAddresses = z.infer<typeof deviceAddressesSchema>;
+export type AddedAddress = NonNullable<DeviceAddresses["added"]>[number];
+
+/**
+ * What Try it found at the address typed under the Controlling row
+ * (docs/view.md, "Out of reach: another address"): `reached` when the first
+ * mate's computer answered there with its own key, which this computer then
+ * keeps and dials; `other-key` when another computer answered; `no-answer`
+ * when nothing did; `not-an-address` for text that names no address; and
+ * `no-route` when this computer reaches that first mate only another way,
+ * such as through its SSH. Only `reached` keeps anything. `at` is the
+ * address dialed.
+ */
+export const reachAtAnswerSchema = z.strictObject({
+  outcome: z.enum(["reached", "other-key", "no-answer", "not-an-address", "no-route"]),
+  at: dialAddressSchema.optional(),
+});
+export type ReachAtAnswer = z.infer<typeof reachAtAnswerSchema>;
 
 /**
  * What a device keeps after joining, private to itself (0600 in its own data
@@ -1223,6 +1293,14 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      */
     command: commandNoticeSchema.optional(),
     /**
+     * This computer's work takes work for the first mate on `name`, which
+     * turned off its Can control your first mate (docs/view.md, "A computer
+     * that cannot control"): with `control` false the window says so; once
+     * it is turned back on while this window runs, `control` is true and the
+     * window offers Control it from here, with no new link.
+     */
+    workFor: z.strictObject({ name: z.string().min(1).max(256), control: z.boolean() }).optional(),
+    /**
      * The window stands beside Infinitary started by a command, which runs
      * the first mate in a program of its own (docs/run.md, "Quit and Stop"):
      * quitting closes only the window, and Settings → General offers Stop.
@@ -1231,11 +1309,18 @@ export const thisMacSchema = z.discriminatedUnion("role", [
   }),
   z.strictObject({
     role: z.literal("view"),
+    deviceId: z.string().min(1).max(128).optional(),
     name: z.string().min(1).max(128),
     address: z.string().min(1).max(256),
     joinedAt: z.number().int().nonnegative(),
     contact: viewContactSchema,
     readOnly: z.enum(["newer-there", "older-there"]).nullable(),
+    /**
+     * The first mate there refused this computer's window because its Can
+     * control your first mate is off (docs/devices.md, "What a computer can
+     * do"): the window says so, and is let in again once it is on.
+     */
+    controlOff: z.literal(true).optional(),
     /**
      * While `readOnly`, the first mate there still hears this Mac's
      * plain-text messages (the `messages-while-reading` contract change), so
@@ -1281,7 +1366,28 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * Integrations may cancel or reopen one attempt alone (docs/integrations.md).
      */
     signInAttempts: z.literal(true).optional(),
+    /**
+     * The first mate's computer takes the person's own app for an MCP
+     * server's sign-in (the `mcp-own-app` contract change), so Settings →
+     * Integrations offers its fields (docs/integrations.md, "An app of your own").
+     */
+    mcpOwnApps: z.literal(true).optional(),
     homeUsageTaskSort: z.literal(true).optional(),
+    /**
+     * What this Mac's cards ask of the first mate there, read from its latest
+     * welcome so showing, seeing or answering a card asks nothing more
+     * (docs/view.md, "What the cards there read"): notes on a card
+     * (`card-annotations`), a note's place (`card-note-places`), a button
+     * that carries the field (`choice-attachments`), the Crewmate tab's
+     * files (`crewmate-tab-files`), the exact update seen
+     * (`card-current-update-seen`) and shared card drafts (`card-drafts`).
+     */
+    cardAnnotations: z.literal(true).optional(),
+    notePlaces: z.literal(true).optional(),
+    choiceAttachments: z.literal(true).optional(),
+    crewmateFiles: z.literal(true).optional(),
+    seenUpdates: z.literal(true).optional(),
+    cardDrafts: z.literal(true).optional(),
     heardAt: z.number().int().nonnegative().nullable(),
     caughtUp: z.number().int().nonnegative(),
     /**
@@ -1328,6 +1434,14 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * waits for an update there (docs/view.md, "A first mate on an older version").
      */
     devicesNeedUpdateThere: z.literal(true).optional(),
+    /**
+     * This computer dials the first mate at addresses it keeps, rather than
+     * only through that computer's own SSH, so while it is out of reach
+     * Settings -> Devices offers Reach it at another address (docs/view.md,
+     * "Out of reach: another address"). Absent when Can control your first
+     * mate is off: the home refuses this window's hello at every address.
+     */
+    reachesAnother: z.literal(true).optional(),
     /**
      * The first mate there does not answer Settings -> Secrets from a view
      * (the `secrets-from-a-view` contract change), so Secrets says to update

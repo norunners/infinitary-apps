@@ -9,6 +9,8 @@ import { type ComputerResourcesView, panelComputerResources } from "../../../src
 import type { ProjectView, TaskBoard, TaskDetail } from "../../../src/shared/tasks";
 import { presentBoard, presentProjects, presentTask } from "../../../src/shared/taskWaiting";
 import { type ReadApi, ReadExecutor } from "../../../src/renderer/src/plugins/reads/executor";
+import type { FrameStoreDeps } from "../../../src/renderer/src/plugins/frames/frameController";
+import type { PersonalStoreChange, PersonalStoreRequest, PersonalStoreResponse } from "../../../src/shared/personal/manifest";
 
 /**
  * The reads a page on the phone runs (docs/ios.md, "Panels" and "Cards on the phone"): the desktop window's read api
@@ -23,8 +25,10 @@ export type PhoneReads = {
   listen(channel: string, listener: (payload: unknown) => void): () => void;
   /** A push from the computer, handed on by native code. */
   push(channel: string, payload: unknown): void;
-  /** The phone reloaded what it held: every read runs again. */
+  /** The phone reloaded what it held: every read runs again, and each listener hears it. */
   resync(): void;
+  /** Hears each reload of what the phone held, until the returned stop. */
+  onResync(listener: () => void): () => void;
 };
 
 /** Asks the computer on one channel through the page's native host. */
@@ -33,6 +37,10 @@ export type PhoneAsk = (channel: string, args: unknown[]) => Promise<unknown>;
 export function phoneReads(ask: PhoneAsk): PhoneReads {
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
   const resyncs = new Set<() => void>();
+  function onResync(listener: () => void): () => void {
+    resyncs.add(listener);
+    return () => { resyncs.delete(listener); };
+  }
   function listen(channel: string, listener: (payload: unknown) => void): () => void {
     let set = listeners.get(channel);
     if (!set) { set = new Set(); listeners.set(channel, set); }
@@ -97,7 +105,7 @@ export function phoneReads(ask: PhoneAsk): PhoneReads {
     onPresentation: (listener) => { presentations.add(listener); return () => { presentations.delete(listener); }; },
     onEvent: (listener) => listen("inf:event", (payload) => listener(payload as FmEvent)),
     onPush: (channel: Exclude<CorePushChannel, "inf:event">, listener) => listen(channel, listener),
-    onResync: (listener) => { resyncs.add(listener); return () => { resyncs.delete(listener); }; },
+    onResync,
   };
 
   return {
@@ -109,5 +117,19 @@ export function phoneReads(ask: PhoneAsk): PhoneReads {
     resync() {
       for (const listener of [...resyncs]) listener();
     },
+    onResync,
+  };
+}
+
+/**
+ * A panel page's store (docs/ios.md, "Panels"): each request asks the computer, each change is the computer's
+ * `inf:plugins:db` push, and each reload of what the phone held tells the frame controller to catch its frame up on
+ * the changes no push brought meanwhile.
+ */
+export function phonePanelStore(ask: PhoneAsk, reads: PhoneReads): FrameStoreDeps {
+  return {
+    request: (request: PersonalStoreRequest) => ask("inf:plugins:db", [request]) as Promise<PersonalStoreResponse>,
+    onChange: (listener) => reads.listen("inf:plugins:db", (payload) => listener(payload as PersonalStoreChange)),
+    onResync: reads.onResync,
   };
 }

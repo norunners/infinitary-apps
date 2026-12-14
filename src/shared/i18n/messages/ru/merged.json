@@ -1,0 +1,18 @@
+{
+  "mergedAt": "Слито в {at}",
+  "mergedChangeNewerOn": "Слит {change} на {place}, вместе с отправкой, сделанной после одобренной версии",
+  "mergedChangeOn": "Слит {change} на {place}",
+  "mergedChangeOnHost": "Слит {change} на хостинге проекта",
+  "mergedChangeSkippedReview": "Слит {change} на {place}. {place} позволил вашему входу обойти ревью, запрошенное у ревьюера {who}",
+  "mergedChangeSkippedReviewUnnamed": "Слит {change} на {place}. {place} позволил вашему входу обойти обязательное ревью",
+  "mergedChangeWhereItLives": "Слит {change} там, где размещён проект",
+  "mergedFiledNoShownStep": "На карточке слияния, которую вы нажали, были шаги на после слияния, но слияние не отложило в бэклог ни одного из них: {steps}. Вашему старпому сообщено.",
+  "mergedInCommit": "Слито в коммите {commit}",
+  "mergedInPull": "Слито в пул-реквесте {change}",
+  "mergedOn": "Слито на {place}",
+  "mergedOnItsOwnAt": "Слито автоматически в {at}",
+  "mergedOutsideNewerOpen": "На {place} слита одобренная версия {change}; пул-реквест остаётся открытым с более поздней отправкой, которой нужно новое ревью",
+  "mergedWhereItLives": "Слито там, где размещён проект",
+  "mergedWithBatchOn": "Слито в составе пакета {change} на {place}",
+  "mergedWithBatchWhereItLives": "Слито в составе пакета {change} там, где размещён проект"
+}

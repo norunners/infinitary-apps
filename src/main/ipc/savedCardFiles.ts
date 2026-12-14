@@ -16,6 +16,12 @@ const recordSchema = z.object({
 });
 type RecordOnDisk = z.infer<typeof recordSchema>;
 
+/**
+ * A task's Save all record lives beside its cards' records, under a key no
+ * card's takes: a card's key starts with its id, which never holds a line break.
+ */
+const taskKey = (taskId: string): string => `\n${taskId}`;
+
 /** This window host's private record; it never follows a path named by the renderer. */
 export class SavedCardFileStore {
   private pending: Promise<void> = Promise.resolve();
@@ -63,6 +69,22 @@ export class SavedCardFileStore {
       record.files = [...record.files.filter((file) => !ids.has(file.id)), ...files];
       if (batch) record.batch = batch;
     });
+  }
+
+  /** Save all on a task's Files tab: the folder it made, for exactly the files it named. */
+  rememberTask(taskId: string, batch: NonNullable<RecordOnDisk["batch"]>): Promise<void> {
+    return this.remember(taskKey(taskId), [], batch);
+  }
+
+  taskSnapshot(taskId: string, keys: string[]): Promise<SavedCardFiles> {
+    return this.snapshot(taskKey(taskId), keys);
+  }
+
+  openTask(
+    taskId: string,
+    system: Parameters<SavedCardFileStore["open"]>[2],
+  ): Promise<OpenCardFileResult> {
+    return this.open(taskKey(taskId), null, system);
   }
 
   async snapshot(cardId: string, ids: string[]): Promise<SavedCardFiles> {

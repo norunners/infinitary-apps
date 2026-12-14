@@ -9,9 +9,10 @@ import { IconButton } from "../core/IconButton";
  * (design skill `components/cards/ResponseCard.prompt.md`, "Find in this
  * card"): whether the find field is open, the magnifying glass's press, and
  * the field the head draws in place of its meta line while it is open. A
- * card the stage prepares or keeps drawn while it leaves, a card drawn off
- * the stage, a panel's card and a task's browser get none, so they draw no
- * magnifying glass.
+ * card the stage keeps drawn while it leaves gets its glass as it was shown,
+ * pressing nothing and with no field. A card the stage prepares, a card drawn
+ * off the stage, a panel's card and a task's browser get none, so they draw
+ * no magnifying glass.
  */
 export type CardFind = {
   open: boolean;

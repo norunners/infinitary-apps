@@ -22,12 +22,24 @@ Choose **Go to a card** in command search to list all open cards without typing 
 A task with a card waiting for you is listed under Waiting on you in Tasks.
 The keys on this page are the standard ones; [Keyboard](/keyboard/) lists every key, for each set of keys you can choose.
 
+## Which project a card is about
+
+A card about a task leads its top line with the task's key, such as `WEB-12`.
+Its project part, `WEB`, is brighter than its number, so you can tell which project sent a card at a glance.
+Point at the project part, or move to it with Tab, to see the project's name, how many of its tasks wait on you, work now or sit idle, and its repositories when it has more than one.
+Point at the number to see the task's summary.
+Clicking either part, or pressing Enter on it, opens the task.
+A task key in a card's words, in its thread or in the Activity panel splits the same way, and its parts work the same.
+A card your first mate writes names no task in its top line. It names the projects of the tasks it acts on or mentions instead, such as `APP · WEB · first mate`, and a count such as `+1` for any projects past the first two.
+Point at a project, or move to it with Tab, to see its summary; clicking it opens the task from that project.
+
 ## The list
 
-To see every waiting card at once, press **List** to the left of the card numbers, or ⇧⌘U (Ctrl+Shift+U on Linux and Windows).
+To see every waiting card at once, press **List** in the switch to the left of the card numbers, or ⇧⌘U (Ctrl+Shift+U on Linux and Windows).
+The switch has three parts, **List**, **Stack** and **Conversation**, and lights the view you see; ⌥⌘← and ⌥⌘→ show the view on its left or right.
 Each card becomes one row, in the same order as the stack, with its kind, its task key, its title and when it arrived; a blue dot marks a card you have not read, and an orange dot marks one whose crewmate is working now (replacing the blue dot while its title stays bright and bold).
 Press a row, or move to it with ↑ and ↓ and press Enter, to open its card.
-Once you answer or put the card aside, the list comes back with the next card selected; Esc or **Back to list** returns without answering.
+Once you answer or put the card aside, the list comes back with the next card selected; Esc or **List** in the switch returns without answering.
 Under the pointer, a row offers **Put aside**, and a note also offers its own check, so you can handle it without opening it.
 The minus at the top right of the list's title bar puts every card aside at once, as ⌥⇧⌘M (Ctrl+Alt+Shift+M on Linux and Windows) does, to clear the middle of the window.
 Cards you put aside are folded at the foot of the list.
@@ -193,6 +205,7 @@ There is no overall score.
 A change can bring files for you to keep, such as a document it edits or a picture made from it.
 Each has a row with **Save**, and nothing reaches your computer until you press it.
 When the card's words need the room, two or more files fold to one row that names them, with **Show all** and **Save all**.
+A PDF, a recording, a picture or a sound also has **View**, which opens it in the app's own viewer over the window: page or zoom a PDF with the arrow keys and + or -, play a recording with Space, save it from there, and press Esc to close.
 A file in the change comes from the version on offer, and the row says when a file was made from an earlier version.
 
 **The buttons.**
@@ -226,4 +239,5 @@ If it did not work, paste what you saw into its field and choose **It failed**, 
 A card you answered is kept.
 Open its task and choose the **Cards** tab to read it again, with what you chose.
 If the card carried files, they appear under it again with **Save** (or **Open** once saved) and **Save all** when they fold, from the card's latest version; nothing is copied until you press them.
+A PDF, a recording, a picture or a sound there has **View** as well.
 [The whole conversation](/the-first-mate/#the-whole-conversation) lists the cards you answered too, in its **Cards** view.

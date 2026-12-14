@@ -1,7 +1,7 @@
 import type { MachineLoginOutcome } from "@shared/accounts";
 import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import { REFRESH_TOKEN_LAPSED } from "@shared/credentialHealth";
-import type { BackendId } from "@shared/providers";
+import type { BackendId, ProviderUnavailable } from "@shared/providers";
 import type { AuthInteractionBridge } from "../pi/piAuth";
 import type { CredentialHealth, RenewalOutcome, RenewReason } from "./credentialHealth";
 
@@ -143,7 +143,7 @@ export interface AccountBackend {
    * the person has to install, in the one sentence a chip shows. A backend
    * with nothing to say is simply not listed.
    */
-  unavailable?(providerId: string): { note: string; detail: string } | undefined;
+  unavailable?(providerId: string): ProviderUnavailable | undefined;
   /** Run the harness's own login INTO the account's store. */
   login(request: AccountLoginRequest): Promise<void>;
   /**

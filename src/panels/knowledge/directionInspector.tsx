@@ -4,7 +4,7 @@ import { AskButton, Block, Words } from "./inspector";
 import { Pager } from "./lists";
 import * as m from "./messages.generated";
 import type { Section } from "./place";
-import { directionHeard, directionOrigin, OP_WORDS, whenOf } from "./words";
+import { directionHeard, directionOrigin, directionScopeName, OP_WORDS, whenOf } from "./words";
 
 export function DirectionInspector({
   read,
@@ -98,7 +98,7 @@ export function DirectionInspector({
         {tab === "overview" ? (
           <>
             <Block title={m.knowledgePanelAppliesTo()}>
-              <p>{note.scopeName}</p>
+              <p>{directionScopeName(note)}</p>
               <p className="fm-kb-count">{note.scope}</p>
             </Block>
             <Block title={m.knowledgePanelRecordedOrigin()}>

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { antigravityAvailableModels } from "../../src/core/antigravity/antigravityModels";
@@ -25,7 +25,7 @@ import { resizeWindow } from "./layout";
 import { heroShot, regionShot } from "./pictures";
 import { endRunWork, homes, ME, pairings, user, work } from "./runWork";
 import { shownCard } from "./stack";
-import { pressKey } from "./windowKeys";
+import { focusOn, pressKey } from "./windowKeys";
 
 const COMPUTER = "Mac mini";
 const LINK = "https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=agy";
@@ -82,13 +82,12 @@ test("a paired computer receives Google's code from home for its Antigravity fol
               clock: false,
               antigravity: {
                 program,
-                readUsage: () =>
+                readUsage: (account) =>
                   readUsageReport({
                     env: hostEnv({ HOME: worker.homeDir }),
-                    launch: () => ({
-                      ...program(),
-                      args: ["-p", "/usage", "--output-format", "json"],
-                    }),
+                    launch: program,
+                    ...(account?.geminiDir ? { geminiDir: account.geminiDir } : {}),
+                    ...(account?.readHome ? { readHome: account.readHome } : {}),
                   }),
               },
             }),
@@ -142,6 +141,38 @@ test("a paired computer receives Google's code from home for its Antigravity fol
         .toEqual([["seven_day", 98]]);
       const dir = process.env.INFINITARY_ANTIGRAVITY_EVIDENCE;
       if (dir) await heroShot(app, page, { region: group, name: "antigravity-on-computers", dir });
+      // Approved work-computer plan, part 2: the row's menu signs in with another
+      // Google account there. The program now answers as signed in, so the folder's
+      // check would end the sign-in; only a press that skips it runs Google's sign-in.
+      writeFileSync(
+        agy.scenarioPath,
+        JSON.stringify({
+          ...JSON.parse(readFileSync(agy.scenarioPath, "utf8")),
+          acp: { turns: [] },
+        }),
+      );
+      const kebab = group.locator("[data-account-row]").getByRole("button", {
+        name: m.settingsSubscriptionsRowActions({ account: "Personal" }),
+      });
+      await focusOn(kebab);
+      await pressKey(kebab, "Enter");
+      const another = page.getByRole("menuitem", {
+        name: new RegExp(m.settingsSubscriptionsMenuSignInAnother()),
+      });
+      await expect(another).toContainText(
+        m.settingsSubscriptionsMenuSignInAnotherDetailThere({ here: "Builder" }),
+      );
+      await regionShot(page.getByRole("menu"), test.info().outputPath("antigravity-menu.png"));
+      await focusOn(another);
+      await pressKey(another, "Enter");
+      const again = group.getByPlaceholder(m.settingsDevicesSignInsPasteCode());
+      await expect(again).toBeVisible();
+      await group.getByRole("button", { name: m.settingsDevicesSignInsOpenLink() }).click();
+      await expect.poll(opened).toEqual([LINK, LINK]);
+      await again.fill(CODE);
+      await pressKey(again, "Enter");
+      await expect.poll(() => agy.log().flatMap((entry) => entry.code ?? [])).toEqual([CODE, CODE]);
+      expect(agy.log().filter((entry) => entry.args?.includes("--login"))).toHaveLength(2);
       await regionShot(group, test.info().outputPath("antigravity-account.png"));
     } finally {
       await started.run.stop();

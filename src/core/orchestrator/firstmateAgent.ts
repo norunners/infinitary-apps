@@ -18,6 +18,7 @@ import {
 } from "@shared/servedFrame";
 import type { TakeBackResult } from "@shared/takeBack";
 import { AttachmentUnavailableError, keepImages, loadImages } from "../attachments";
+import { withAppToolWords } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import type { CoreDispatch } from "../dispatcher";
 import type { KnowledgeOrigin } from "../knowledge/origin";
@@ -138,6 +139,10 @@ export class FirstmateAgent {
   /** The text each accepted steer went to the session as, which it hands back unread. */
   private readonly steerTexts = new WeakMap<AcceptedSteer, string>();
   private readonly now: () => number;
+  /** The level a captain turn runs at: the home's own, or medium. */
+  private get captainThinking(): FirstmateThinkingLevel {
+    return this.options.captainThinking ?? FIRSTMATE_CAPTAIN_THINKING_LEVEL;
+  }
   /** The watchdog over the orchestrator's own turn (`firstmateQuiet.ts`). */
   private readonly quiet: FirstmateQuiet;
   /** One fresh-conversation recovery until a turn succeeds; never an automatic reset loop. */
@@ -344,6 +349,11 @@ export class FirstmateAgent {
       contextRecoveryAttempted: () => this.contextRecoveryAttempted,
       servedOrigins: () => this.lane.servedOrigins,
       appSteer: (input, first) => this.appSteer(input, first),
+      emote: (emote) => {
+        this.turn.delivered = true;
+        this.noteDelivery({ outcome: "action", kind: "reaction", tool: "emote" });
+        this.options.broadcastEvent({ type: "firstmate_emote", emote });
+      },
     });
     this.takeBacks.ended(stranded);
     options.supervisor.setFirstmateHooks({
@@ -549,7 +559,7 @@ export class FirstmateAgent {
       // captain is now waiting, so the rest of the turn runs at the captain
       // level even when it began as a low operational drain (WI-13).
       if (images && this.pictures.holds(session, () => this.park(accepted))) return;
-      session.setThinkingLevel(FIRSTMATE_CAPTAIN_THINKING_LEVEL);
+      session.setThinkingLevel(this.captainThinking);
       await this.steerRecorded(session, captainOnly(contextNow()), accepted, riding);
       return;
     }
@@ -569,7 +579,7 @@ export class FirstmateAgent {
     }
     if (admitted.isStreaming() || this.running) {
       if (images && this.pictures.holds(admitted, () => this.park(accepted))) return;
-      admitted.setThinkingLevel(FIRSTMATE_CAPTAIN_THINKING_LEVEL);
+      admitted.setThinkingLevel(this.captainThinking);
       await this.steerRecorded(admitted, captainOnly(contextNow()), accepted, riding);
       return;
     }
@@ -583,7 +593,7 @@ export class FirstmateAgent {
     this.beginOriginTurn("captain-turn", true);
     this.turn.appWake = "captain";
     // WI-13 (captain ruling D5): judgment where the captain is watching.
-    admitted.setThinkingLevel(FIRSTMATE_CAPTAIN_THINKING_LEVEL);
+    admitted.setThinkingLevel(this.captainThinking);
     // The wake diet: a captain turn is never delayed and carries the pending
     // operational wakes with it (before the user segment so they read as
     // context, not the question), so a coalesced op drain does not fire
@@ -614,7 +624,7 @@ export class FirstmateAgent {
     void this.runTurn(
       admitted,
       input,
-      FIRSTMATE_CAPTAIN_THINKING_LEVEL,
+      this.captainThinking,
       turnImages.length > 0 ? turnImages : undefined,
       pending.length > 0
         ? pending.map((row) => ({ id: row.id, attempts: row.attempts }))
@@ -1041,7 +1051,8 @@ export class FirstmateAgent {
     );
   }
 
-  private async runTurn(
+  /** The first mate's turn: its text and its tools' answers always name the app's tools as tools. */
+  private runTurn(
     session: ModelSession,
     input: ServedInput,
     thinkingLevel: FirstmateThinkingLevel,
@@ -1049,6 +1060,20 @@ export class FirstmateAgent {
     inboxRows?: { id: number; attempts: number }[],
     asked: readonly string[] = [],
     typed = false,
+  ): Promise<void> {
+    return withAppToolWords("tools", () =>
+      this.turnInWords(session, input, thinkingLevel, images, inboxRows, asked, typed),
+    );
+  }
+
+  private async turnInWords(
+    session: ModelSession,
+    input: ServedInput,
+    thinkingLevel: FirstmateThinkingLevel,
+    images: Array<{ mimeType: string; data: string }> | undefined,
+    inboxRows: { id: number; attempts: number }[] | undefined,
+    asked: readonly string[],
+    typed: boolean,
   ): Promise<void> {
     this.running = true;
     beginTurn(this.turn, asked, typed);

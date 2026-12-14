@@ -40,12 +40,14 @@ export type PanelCardEntry = {
 };
 
 /**
- * The conversation the window holds (docs/composer.md "The conversation"):
- * which round it opens at - the newest, the round the strip was pressed on
- * (`round`, its id), or the older message of the two the strip shows on a
- * home whose rounds carry no id (`at`) - which of its views it shows, and
- * the live card it opened, whose leaving brings the conversation back up.
- * An entry with neither a view nor an opened card is a fresh open.
+ * The conversation the window holds (docs/composer.md "The conversation"),
+ * a view of the stage beside the list and the stack, never an entry of the
+ * stack: which round it opens at - the newest, the round the strip was
+ * pressed on (`round`, its id), or the older message of the two the strip
+ * shows on a home whose rounds carry no id (`at`) - which of its views it
+ * shows, and the entry covering it (`opened`), whose Esc or leaving brings
+ * the conversation back. `listOpen` is the list's own state when that entry
+ * opened, given back with the conversation.
  */
 export type ConversationView = "everything" | "cards";
 export type ConversationEntry = {
@@ -53,23 +55,35 @@ export type ConversationEntry = {
   round?: string;
   view?: ConversationView;
   opened?: string;
+  listOpen?: boolean;
 };
+
+/**
+ * The stage's three views in their one fixed order (docs/renderer.md, "The
+ * center views"): the list, the stack, the conversation. `views.left` and
+ * `views.right` walk it, and a move between two of them slides by it.
+ */
+export const CENTER_VIEWS = ["list", "stack", "conversation"] as const;
+export type CenterView = (typeof CENTER_VIEWS)[number];
 
 /**
  * Shell-held views at the front of the stack; never persisted or emitted as
  * cards. A task's record, a closed card read again as a past card
- * (FI3-579), the conversation (docs/composer.md "The conversation"), a task's own browser (docs/task-browser.md, "The view"), a
+ * (FI3-579), a task's own browser (docs/task-browser.md, "The view"), a
  * task's Crewmate tab (docs/task-card-tabs.md), or a panel's card - the
  * task board is the Tasks panel's (docs/task-board.md): one entry per task,
- * whichever of its tabs it shows, one per saved card, one conversation, and
- * any number of each panel's cards, one per card id.
+ * whichever of its tabs it shows, one per saved card, and any number of each
+ * panel's cards, one per card id. The conversation is no entry of the stack:
+ * it is a view of its own (`ConversationEntry`).
  */
-/** The views of a task's record entry: Info, Cards and Activity share its one frame (INF-2261). */
-export type RecordView = "info" | "cards" | "activity";
+/**
+ * The views of a task's record entry: Info, Cards, Files and Activity share
+ * its one frame (INF-2261; the Files tab, docs/task-card-tabs.md).
+ */
+export type RecordView = "info" | "cards" | "files" | "activity";
 export type OpenRecord =
   | { taskId: string; from?: EntryFrom; view?: RecordView }
   | { pastCardId: string; from?: EntryFrom }
-  | { conversation: ConversationEntry }
   | { browserTaskId: string; from?: EntryFrom | BrowserViewFrom; arrived?: string }
   | { crewmateTaskId: string; from?: EntryFrom }
   | { panelCard: PanelCardEntry };
@@ -87,10 +101,14 @@ export type EntryFrom = { cardId: string };
  * browser is no longer the task's, and Hide returns to the card.
  */
 export type BrowserViewFrom = EntryFrom & { session: string; generation: number };
-/** A local presentation entry reuses card sizing, paging and reconciliation. */
+/**
+ * A local presentation entry reuses card sizing, paging and reconciliation.
+ * The conversation is drawn on the stage as one too (`conversationStageEntry`),
+ * though the stack never holds it.
+ */
 export type StackEntry = Card & {
   recordTaskId?: string;
-  /** Which of the record's views it shows: Info, Cards or Activity (INF-2261); absent is Info. */
+  /** Which of the record's views it shows: Info, Cards, Files or Activity (INF-2261); absent is Info. */
   recordView?: RecordView;
   pastCardId?: string;
   conversation?: ConversationEntry;
@@ -134,7 +152,6 @@ function heldEntry(held: OpenRecord): HeldEntry {
       ...(held.view ? { recordView: held.view } : {}),
     };
   if ("pastCardId" in held) return { id: `past:${held.pastCardId}`, pastCardId: held.pastCardId };
-  if ("conversation" in held) return { id: CONVERSATION_ENTRY_ID, conversation: held.conversation };
   if ("browserTaskId" in held)
     // The page is 1280 wide: the view takes the stage's full width.
     return {
@@ -163,6 +180,30 @@ function heldEntry(held: OpenRecord): HeldEntry {
 
 export const heldEntryId = (held: OpenRecord): string => heldEntry(held).id;
 
+/** A stage entry's empty card fields: a held view draws its own, never a card's. */
+const NO_CARD = {
+  title: "",
+  meta: "",
+  body: "",
+  actions: [],
+  status: "ready",
+  createdAt: 0,
+  author: "host",
+  priority: 0,
+} as const satisfies Omit<Card, "id">;
+
+/** The conversation as the stage draws it while it is the shown view. */
+export function conversationStageEntry(entry: ConversationEntry): StackEntry {
+  return { ...NO_CARD, actions: [], id: CONVERSATION_ENTRY_ID, conversation: entry };
+}
+
+/**
+ * Whether the conversation is open without another entry in front of it.
+ */
+export function conversationShown(s: Partial<Pick<StackState, "conversation">>): boolean {
+  return s.conversation != null && s.conversation.opened === undefined;
+}
+
 /**
  * Whether words are found in a stage entry: a card, a past card, or a task's
  * record or Crewmate tab, or the conversation (docs/keyboard.md, "Finding in
@@ -175,6 +216,7 @@ export function cardFindable(entry: {
   return !entry.panelCard && !entry.browserTaskId;
 }
 
+/** Whether a stage entry is a view the shell holds, not a card: the conversation among them. */
 export const isHeldEntry = (entry: StackEntry | undefined): boolean =>
   entry?.recordTaskId !== undefined ||
   entry?.pastCardId !== undefined ||
@@ -233,19 +275,7 @@ export function visibleStack(
   records: OpenRecord[] = [],
 ): StackEntry[] {
   return [
-    ...records.map(
-      (held): StackEntry => ({
-        ...heldEntry(held),
-        title: "",
-        meta: "",
-        body: "",
-        actions: [],
-        status: "ready",
-        createdAt: 0,
-        author: "host",
-        priority: 0,
-      }),
-    ),
+    ...records.map((held): StackEntry => ({ ...NO_CARD, actions: [], ...heldEntry(held) })),
     ...visibleCards(cards, aside),
   ];
 }
@@ -265,10 +295,57 @@ export function stackOf(
   return visibleStack(s.cards, s.heldBackCardIds, s.records);
 }
 
+/**
+ * The entry the stage shows: the conversation while it is the shown view,
+ * else the stack's own (`stackEntry`).
+ */
 export function shownEntry(
+  s: Pick<StackState, "cards" | "cardIndex" | "heldBackCardIds" | "records"> &
+    Partial<Pick<StackState, "conversation">>,
+): StackEntry | undefined {
+  if (s.conversation && conversationShown(s)) return conversationStageEntry(s.conversation);
+  return stackEntry(s);
+}
+
+/** The stack's shown entry, the pager's, whatever view is on the stage. */
+export function stackEntry(
   s: Pick<StackState, "cards" | "cardIndex" | "heldBackCardIds" | "records">,
 ): StackEntry | undefined {
   return shownCard(s.cards, s.cardIndex, s.heldBackCardIds, s.records);
+}
+
+/**
+ * The view on the stage (docs/renderer.md, "The center views"): the
+ * conversation while it is shown, the list while it rests, else the stack,
+ * which an entry open in front of the list is too.
+ */
+export function centerView(
+  s: Pick<StackState, "cards" | "heldBackCardIds" | "records"> &
+    Partial<Pick<StackState, "conversation" | "cardView" | "listOpen">>,
+): CenterView {
+  if (conversationShown(s)) return "conversation";
+  return listRests(s) && stackOf(s).length > 0 ? "list" : "stack";
+}
+
+/**
+ * The views the row offers now, in its order: the list only with the
+ * fewest entries it draws (`LIST_LEAST`), the stack and the conversation
+ * always.
+ */
+export function offeredViews(
+  s: Pick<StackState, "cards" | "heldBackCardIds" | "records">,
+): CenterView[] {
+  return CENTER_VIEWS.filter((view) => view !== "list" || stackOf(s).length >= LIST_LEAST);
+}
+
+/** The view beside `from` in the row, `dir` of it; undefined past either end. */
+export function viewBeside(
+  offered: readonly CenterView[],
+  from: CenterView,
+  dir: 1 | -1,
+): CenterView | undefined {
+  const at = offered.indexOf(from);
+  return at < 0 ? undefined : offered[at + dir];
 }
 
 export function shownCard(
@@ -400,6 +477,11 @@ export type StackState = {
   listOpen?: boolean;
   /** Which view the stage takes (the appearance's `cardView`); absent is the stack. */
   cardView?: CardView;
+  /**
+   * The conversation while it is open (docs/composer.md "The conversation"):
+   * window memory, never saved, so a restart opens none.
+   */
+  conversation?: ConversationEntry | null;
 };
 
 /** The fewest entries the list draws: with one waiting, both views show that one, open. */
@@ -407,10 +489,12 @@ export const LIST_LEAST = 2;
 
 /**
  * Whether the list rests on the stage: in the list view with no entry open
- * in front of it. Its lit row is not shown, so lighting one marks nothing seen.
+ * in front of it, and the conversation not shown over it. Its lit row is not
+ * shown, so lighting one marks nothing seen.
  */
-export const listRests = (s: Pick<StackState, "cardView" | "listOpen">): boolean =>
-  s.cardView === "list" && !(s.listOpen ?? false);
+export const listRests = (
+  s: Pick<StackState, "cardView" | "listOpen"> & Partial<Pick<StackState, "conversation">>,
+): boolean => s.cardView === "list" && !(s.listOpen ?? false) && !conversationShown(s);
 
 /** First card, skipping held entries; only those left falls back to the first. */
 function firstCardIndex(shown: StackEntry[]): number {
@@ -438,9 +522,9 @@ export function neighboursOf(ids: readonly string[], left: string | undefined): 
  * card was (`neighbours`, from `neighboursOf`), else the nearest before it,
  * else the first card; a task record or past card only when no card is
  * left. A reply never moves a card (INF-770). The one rule for the stack
- * and for the successor the stage prepares (`dismissalSuccessor`), but for
- * a live card the conversation opened, whose leaving brings the
- * conversation up instead (`ConversationEntry.opened`). Hide instead uses
+ * and for the successor the stage prepares (`dismissalSuccessor`); a card
+ * the conversation opened brings the conversation back as it leaves
+ * (`ConversationEntry.opened`), over the stack this rule left. Hide instead uses
  * the first live card regardless of unread state, then the first held entry.
  */
 export function departureIndex(
@@ -470,12 +554,14 @@ export function dismissalSuccessor(
   shown: StackEntry[],
   index: number,
   unread: readonly string[],
+  conversation: ConversationEntry | null = null,
 ): StackEntry | undefined {
   const leaving = shown[index];
+  // A card or past card a tile opened gives the stage back to the conversation.
+  if (conversation && leaving && conversation.opened === leaving.id)
+    return conversationStageEntry(conversation);
   const rest = shown.filter((entry) => entry !== leaving);
   if (leaving && isHeldEntry(leaving)) return rest[departureIndex(rest, unread, "hide")];
-  const opener = rest.find((entry) => entry.conversation?.opened === leaving?.id);
-  if (opener) return opener;
   const order = shown.map((entry) => entry.id);
   return rest[departureIndex(rest, unread, "depart", neighboursOf(order, leaving?.id))];
 }
@@ -503,37 +589,41 @@ function sameIds(prev: string[], next: string[]): string[] {
   return prev.length === next.length && prev.every((id, i) => id === next[i]) ? prev : next;
 }
 
-/** The conversation entry with the live card it opened let go: that card's return is spent. */
-function spentOpener({ at, view }: ConversationEntry): ConversationEntry {
-  return { ...(at ? { at } : {}), ...(view ? { view } : {}) };
-}
-
-/** Where the conversation that opened `cardId` sits on the stack; -1 when none did. */
-function openerOf(shown: readonly StackEntry[], cardId: string): number {
-  return shown.findIndex((entry) => entry.conversation?.opened === cardId);
+/**
+ * The conversation resumes its reading visit and restores the list as it
+ * stood before the covering entry opened.
+ */
+export function returnedConversation(
+  entry: ConversationEntry,
+): Pick<StackState, "conversation"> & Partial<Pick<StackState, "listOpen">> {
+  return {
+    conversation: { ...(entry.view ? { view: entry.view } : {}), opened: undefined },
+    ...(entry.listOpen !== undefined ? { listOpen: entry.listOpen } : {}),
+  };
 }
 
 /**
  * The list view's return rule (docs/renderer.md, "The list view"): the list
  * rests on the stage, and an entry open in front of it stays open until it
  * leaves the stack, when the list shows again with the entry the stack would
- * bring up (`departureIndex`) as its lit row. A live card the conversation
- * opened returns to the conversation instead, which stays open. A lit row
- * leaving the resting list opens nothing, and cards arriving or leaving
- * elsewhere move nothing: an open entry stays open, and the list stays at rest.
- * A lone entry shows open, as the stack shows it, and stays open when a
- * second one arrives (`LIST_LEAST`).
+ * bring up (`departureIndex`) as its lit row. A lit row leaving the resting
+ * list opens nothing, and cards arriving or leaving elsewhere move nothing:
+ * an open entry stays open, and the list stays at rest. A lone entry shows
+ * open, as the stack shows it, and stays open when a second one arrives
+ * (`LIST_LEAST`). An entry a conversation tile opened gives the list back
+ * as it stood when the tile was pressed (`returned`, `returnedConversation`).
  */
 export function listOpenAfter(
   prev: Pick<StackState, "listOpen" | "cardsSeeded">,
   stays: boolean,
-  toOpener: boolean,
   count: number,
+  returned?: boolean,
 ): boolean {
   if (count < LIST_LEAST) return true;
   if (!prev.cardsSeeded) return false;
+  if (returned !== undefined) return returned;
   if (stays) return prev.listOpen ?? false;
-  return (prev.listOpen ?? false) && toOpener;
+  return false;
 }
 
 /** The lines of the list view: the stack's entries in its order, then the cards put aside. */
@@ -569,12 +659,12 @@ export function reconcileStack(
     StackState,
     "cardIndex" | "unreadCardIds" | "heldBackCardIds" | "cardsSeeded" | "listOpen"
   > &
-    Partial<Pick<StackState, "records">>;
+    Partial<Pick<StackState, "records" | "conversation">>;
   noticed: number;
   lostCard: boolean;
 } {
   const byId = new Map(cards.map((card) => [card.id, card]));
-  const active = shownEntry(prev);
+  const active = stackEntry(prev);
   const prevShownIds = stackOf(prev).map((card) => card.id);
   const heldBack = sameIds(
     prev.heldBackCardIds,
@@ -631,9 +721,13 @@ export function reconcileStack(
       : prev.cardsSeeded
         ? departureIndex(shown, unseen, "depart", neighboursOf(prevShownIds, active?.id))
         : firstCardIndex(shown);
-  // A live card the conversation opened returns to it as it leaves, once.
-  const opener = stays < 0 && active ? openerOf(shown, active.id) : -1;
-  if (opener >= 0) cardIndex = opener;
+  // An entry a conversation tile opened gives the stage back to the
+  // conversation as it leaves (`ConversationEntry.opened`).
+  const conversation = prev.conversation ?? null;
+  const returned =
+    conversation?.opened !== undefined && stays < 0 && active?.id === conversation.opened
+      ? returnedConversation(conversation)
+      : undefined;
   // A card the task raises while its browser view is shown arrives in the
   // view's column, beside the page, and the view keeps the stage
   // (docs/task-browser.md, "A card beside the page").
@@ -645,11 +739,7 @@ export function reconcileStack(
           ? { ...held, arrived: docking.id }
           : held,
       )
-    : opener >= 0
-      ? prev.records.map((held) =>
-          "conversation" in held ? { conversation: spentOpener(held.conversation) } : held,
-        )
-      : undefined;
+    : undefined;
   // A declared continuity card may take the stage only when it arrives,
   // never on an unrelated push or a revision while the reader paged away,
   // and never from a shown entry a person is typing in: it waits as new.
@@ -661,12 +751,24 @@ export function reconcileStack(
       arrived.includes(card.id) &&
       !prevShownIds.includes(card.id),
   );
-  if (forward >= 0 && !(typing && stays >= 0)) cardIndex = forward;
+  // It takes the stage from the conversation too, which then closes; typing
+  // in the conversation's message box is not typing in the stage entry.
+  const forwards = forward >= 0 && !(typing && stays >= 0 && !conversationShown(prev));
+  if (forwards) cardIndex = forward;
   const activeCard = shown[cardIndex];
   const activeId = activeCard?.id;
-  const listOpen = listOpenAfter(prev, stays >= 0, opener >= 0, shown.length);
-  // A lit row of the resting list is not shown: it stays new (`listRests`).
-  const resting = listRests({ cardView: prev.cardView, listOpen });
+  const listOpen = listOpenAfter(
+    prev,
+    stays >= 0,
+    shown.length,
+    returned ? (returned.listOpen ?? prev.listOpen ?? false) : undefined,
+  );
+  const nextConversation = forwards ? null : (returned?.conversation ?? conversation);
+  // Neither a lit row of the resting list nor the stack's entry behind the
+  // conversation is shown: it stays new (`listRests`).
+  const resting =
+    listRests({ cardView: prev.cardView, listOpen }) ||
+    conversationShown({ conversation: nextConversation });
   // A docked arrival is in view: news only once the owner says it was not seen.
   const unread = unseen.filter(
     (id) =>
@@ -685,6 +787,7 @@ export function reconcileStack(
       cardsSeeded: true,
       listOpen,
       ...(records ? { records } : {}),
+      ...(nextConversation !== conversation ? { conversation: nextConversation } : {}),
     },
     noticed: prev.cardsSeeded
       ? shown.filter(
@@ -699,7 +802,7 @@ export function reconcileStack(
       : 0,
     // Whether the shown entry really departed: a project hold is not a loss, and
     // a question can close behind its retained record.
-    lostCard: active !== undefined && !kept.has(active.id),
+    lostCard: active !== undefined && !kept.has(active.id) && !conversationShown(prev),
   };
 }
 

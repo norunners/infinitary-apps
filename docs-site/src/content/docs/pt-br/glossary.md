@@ -117,7 +117,7 @@ source:
   "#signed-in-sites":
     "2351c3627608cfc8"
   "#standing-direction":
-    "5affcc95f6955429"
+    "adca11ae507d09d7"
   "#subscription":
     "d90a3416b6a35fd7"
   "#t":
@@ -422,7 +422,8 @@ Veja [O navegador da tripulação](/pt-br/the-crews-browser/#signed-in-sites).
 ### Diretriz permanente {#standing-direction}
 
 Como você quer que o seu trabalho seja conduzido daqui em diante, com as suas palavras, que o seu imediato guarda e segue.
-Ela vale para tudo ou para um projeto.
+Uma diretriz para um projeto é lida pelo seu imediato e por todo tripulante nas tarefas desse projeto.
+Uma diretriz **Só o imediato** é lida apenas pelo seu imediato.
 Veja [Conhecimento](/pt-br/knowledge/#give-a-standing-direction).
 
 ### Assinatura {#subscription}

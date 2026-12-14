@@ -11,11 +11,13 @@ import {
   atRest,
   dockRegion,
   expandDock,
+  projectSummary,
   reportLine,
   restOnTaskKey,
   rowSummary,
   startedLine,
   taskKeyLinks,
+  taskKeyPart,
 } from "./rails";
 import { pressKey } from "./windowKeys";
 
@@ -87,8 +89,14 @@ test("every Activity line reads in full beside the panel; keys and collapsed hea
     await expect(summary).toHaveCount(0);
     await page.mouse.move(700, 400);
     const scroller = activityFrame(page).locator("[data-feed-scroller]");
+    // A key is two Tab stops (#311): its project part opens the project's
+    // summary, its number part the task's.
+    const firstKey = taskKeyLinks(activityFrame(page)).first();
     await pressKey(scroller, "Tab");
-    await expect(taskKeyLinks(activityFrame(page)).first()).toBeFocused();
+    await expect(taskKeyPart(firstKey, "project")).toBeFocused();
+    await expect(projectSummary(page)).toHaveAttribute("data-project-summary", project.id);
+    await page.keyboard.press("Tab");
+    await expect(taskKeyPart(firstKey, "number")).toBeFocused();
     await expect(rowSummary(page)).toHaveAttribute("data-point-summary", task.id);
 
     await dockRegion(page, "activity").getByRole("button", { name: "Collapse Activity" }).click();

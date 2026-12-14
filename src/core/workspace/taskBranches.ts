@@ -185,11 +185,19 @@ export async function markTaskBranch(
  * each marked branch, and each `fm/task-<id>` branch by its name. A mark
  * whose branch is gone is not one. Empty when the folder is no repository.
  */
-export async function taskBranches(repoDir: string): Promise<{ branch: string; taskId: string }[]> {
+export async function taskBranches(
+  repoDir: string,
+  signal?: AbortSignal,
+): Promise<{ branch: string; taskId: string }[]> {
   let heads: string;
   try {
-    heads = await git(repoDir, ["for-each-ref", "--format=%(refname)", "refs/heads"]);
-  } catch {
+    heads = await git(
+      repoDir,
+      ["for-each-ref", "--format=%(refname)", "refs/heads"],
+      signal ? { signal } : {},
+    );
+  } catch (error) {
+    if (signal) throw error;
     return [];
   }
   const found = new Map<string, string>();
@@ -201,7 +209,7 @@ export async function taskBranches(repoDir: string): Promise<{ branch: string; t
     if (branch.startsWith(TASK_BRANCH_PREFIX))
       found.set(branch, branch.slice(TASK_BRANCH_PREFIX.length));
   }
-  for (const [branch, taskId] of await marks(repoDir))
+  for (const [branch, taskId] of await marks(repoDir, signal))
     if (existing.has(branch)) found.set(branch, taskId);
   return [...found].map(([branch, taskId]) => ({ branch, taskId }));
 }
@@ -216,17 +224,24 @@ export async function taskOfBranch(repoDir: string, branch: string): Promise<str
 }
 
 /** The branch the repository holds for a task: its marked branch, or `fm/task-<id>`. */
-export async function branchOfTask(repoDir: string, taskId: string): Promise<string> {
-  const found = (await taskBranches(repoDir)).find((entry) => entry.taskId === taskId);
+export async function branchOfTask(
+  repoDir: string,
+  taskId: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const found = (await taskBranches(repoDir, signal)).find((entry) => entry.taskId === taskId);
   return found?.branch ?? defaultTaskBranch(taskId);
 }
 
-async function marks(repoDir: string): Promise<Map<string, string>> {
+async function marks(repoDir: string, signal?: AbortSignal): Promise<Map<string, string>> {
   const out = await git(
     repoDir,
     ["config", "--null", "--get-regexp", `^branch\\..*\\.${MARK.toLowerCase()}$`],
-    { trim: false },
-  ).catch(() => "");
+    { trim: false, ...(signal ? { signal } : {}) },
+  ).catch((error: unknown) => {
+    if (signal && (error as { code?: number }).code !== 1) throw error;
+    return "";
+  });
   const found = new Map<string, string>();
   const suffix = `.${MARK.toLowerCase()}`;
   for (const entry of out.split("\0")) {

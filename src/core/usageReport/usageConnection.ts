@@ -203,10 +203,7 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
     if (saved === connection) refusal = failed;
   };
 
-  const destination = (
-    connection: SavedConnection,
-    withoutClaude: boolean,
-  ): UsageReportDestination => ({
+  const destination = (connection: SavedConnection): UsageReportDestination => ({
     id: "person-connection",
     format: connection.format,
     endpoints: Object.fromEntries(
@@ -217,11 +214,7 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
     resource: {},
     ...personOf(deps.email?.()),
     ...(connection.words ? { words: true as const } : {}),
-    ...(withoutClaude
-      ? { withoutClaude: true as const }
-      : connection.format === "claude-code"
-        ? { claudeFromLedger: true as const }
-        : {}),
+    ...(connection.format === "claude-code" ? { claudeFromLedger: true as const } : {}),
     post: (signal, body) => {
       const entries = (body as Record<string, unknown>)[OTLP_ARRAY[signal]];
       if (Array.isArray(entries) && entries.length > 0) {
@@ -243,7 +236,7 @@ export function usageConnection(deps: UsageConnectionDeps): UsageConnection {
       if (!saved) return [];
       const host = hostnameOf(saved.endpoint);
       if (company?.allWork.includes(host)) return [];
-      return [destination(saved, company?.claudeWork === host)];
+      return [destination(saved)];
     },
     stop: send,
     async save(input) {

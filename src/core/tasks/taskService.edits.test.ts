@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { seedProject } from "../workspace/seedProject";
 import { seedTask } from "./seedTask";
 import { TaskService } from "./taskService";
 
@@ -15,7 +16,7 @@ function setup() {
   const db = freshDatabase();
   let now = 1_000;
   const tasks = new TaskService({ db, now: () => now, strict: true });
-  return { tasks, tick: (ms = 1) => (now += ms) };
+  return { db, tasks, tick: (ms = 1) => (now += ms) };
 }
 
 const requirements = { systems: ["macos" as const], tools: ["xcodebuild"] };
@@ -155,6 +156,20 @@ describe("editing an unstarted task's shape", () => {
   });
 });
 
+// Part 2 of the working-branch plan: update_task sets into before the start, and empty clears it.
+describe("the branch unstarted work goes into", () => {
+  it("records it and clears it", () => {
+    const { tasks } = setup();
+    unstarted(tasks);
+    expect(tasks.updateFields("build", { into: "hotfix" }, "firstmate")).toEqual([
+      "goes into hotfix",
+    ]);
+    expect(tasks.get("build")?.shape?.into).toBe("hotfix");
+    expect(tasks.updateFields("build", { into: "" }, "firstmate")).toEqual(["into cleared"]);
+    expect(tasks.get("build")?.shape?.into).toBeUndefined();
+  });
+});
+
 describe("editing a started task's shape", () => {
   function started(tasks: TaskService) {
     return seedTask(tasks, {
@@ -179,6 +194,7 @@ describe("editing a started task's shape", () => {
       { branchFrom: "base" },
       "A result shape, branch_from or branch can only change on open work that has not started.",
     ],
+    [{ into: "hotfix" }, "into can only change on open work that has not started."],
     [{ internalStep: true }, "internal_step can only change on open work that has not started."],
     [
       { startAtApproval: "base" },
@@ -245,5 +261,84 @@ describe("moving a task by update", () => {
     expect(() => tasks.updateFields("build", { parent: "missing" }, "firstmate")).toThrow(
       'Unknown parent "missing".',
     );
+  });
+});
+
+// A task's own branch was checked only in its first repository (review INF-10247, F3).
+describe("moving work that names its own branch", () => {
+  it("refuses another repository until into is cleared", () => {
+    const { db, tasks } = setup();
+    seedProject(db, {
+      id: "r-app",
+      name: "harbor-ledger",
+      path: "/fleet/harbor-ledger",
+      key: "HBL",
+      addedAt: 2,
+    });
+    seedProject(db, {
+      id: "r-api",
+      name: "harbor-ledger-api",
+      path: "/fleet/harbor-ledger-api",
+      project: "proj-r-app",
+      addedAt: 3,
+    });
+    tasks.create({ id: "hotfix", title: "HOTFIX", prompt: "p", repoId: "r-app" });
+    tasks.updateFields("hotfix", { into: "release-2" }, "firstmate");
+    const before = tasks.get("hotfix");
+
+    expect(() =>
+      tasks.updateFields("hotfix", { repository: "harbor-ledger-api" }, "firstmate"),
+    ).toThrow(
+      "Refused: HBL-1 goes into the branch release-2 of the harbor-ledger repository, so it cannot move to another repository; clear its into first.",
+    );
+    expect(tasks.get("hotfix")).toEqual(before);
+
+    tasks.updateFields("hotfix", { into: "" }, "firstmate");
+    tasks.updateFields("hotfix", { repository: "harbor-ledger-api" }, "firstmate");
+    expect(tasks.get("hotfix")?.repoId).toBe("r-api");
+  });
+
+  // Review INF-10247, G1: a move to another project, and into named with a move, are refused too.
+  it("refuses another project until into is cleared, and into set in the same update as a move", () => {
+    const { db, tasks } = setup();
+    seedProject(db, {
+      id: "r-app",
+      name: "harbor-ledger",
+      path: "/fleet/harbor-ledger",
+      key: "HBL",
+      addedAt: 2,
+    });
+    seedProject(db, {
+      id: "r-api",
+      name: "harbor-ledger-api",
+      path: "/fleet/harbor-ledger-api",
+      project: "proj-r-app",
+      addedAt: 3,
+    });
+    seedProject(db, {
+      id: "r-web",
+      name: "harbor-web",
+      path: "/fleet/harbor-web",
+      key: "WEB",
+      addedAt: 4,
+    });
+    tasks.create({ id: "hotfix", title: "HOTFIX", prompt: "p", repoId: "r-app" });
+    tasks.updateFields("hotfix", { into: "release-2" }, "firstmate");
+    const named = tasks.get("hotfix");
+
+    expect(() => tasks.updateFields("hotfix", { project: "WEB" }, "firstmate")).toThrow(
+      "Refused: HBL-1 goes into the branch release-2 of its own repository, so it cannot move to the harbor-web project; clear its into first.",
+    );
+    expect(tasks.get("hotfix")).toEqual(named);
+
+    tasks.updateFields("hotfix", { into: "" }, "firstmate");
+    const cleared = tasks.get("hotfix");
+    for (const move of [{ repository: "harbor-ledger-api" }, { project: "WEB" }])
+      expect(() =>
+        tasks.updateFields("hotfix", { ...move, into: "release-2" }, "firstmate"),
+      ).toThrow(
+        "into is checked in the repository the task is in, so it cannot be set in the same update as a move; move the task first, then set into.",
+      );
+    expect(tasks.get("hotfix")).toEqual(cleared);
   });
 });

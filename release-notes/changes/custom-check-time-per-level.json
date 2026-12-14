@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "custom-check-time-per-level",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Save gives each reasoning level of a custom API model its own time",
+      "body": "Save no longer runs out of time checking a custom API model with several reasoning levels on a slow server: each level gets its own minute. When one level is still too slow, the model's line names that level and how far the check got. A reply also ends as soon as the server says it is done, even when the server keeps the connection open, and the picture check now works on servers that require signed reasoning.",
+      "picture": {
+        "dark": "custom-check-time-per-level-dark.webp",
+        "light": "custom-check-time-per-level-light.webp",
+        "alt": "A custom API model line saying the model took too long to answer the test at the High reasoning level, level 3 of 5"
+      },
+      "noDocsSite": "The help site says only that Save checks each model; it names no check time.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

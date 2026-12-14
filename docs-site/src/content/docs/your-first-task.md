@@ -31,6 +31,7 @@ Every ask gets a record in Tasks, on the right of the window.
 
 The crewmate works in its own working copy of your project, so your own files stay as they are.
 While it works, it orbits your first mate in the middle of the window.
+With more than 48 crewmates, their two orbits unwind into a slowly turning galaxy.
 Short lines about what it is doing appear in Activity, on the left.
 
 You do not need to watch.

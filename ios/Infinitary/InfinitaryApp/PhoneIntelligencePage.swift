@@ -87,10 +87,23 @@ private struct PhoneAccountRow: View {
     let row: PhoneIntelligencePage.Row
 
     var body: some View {
+        HStack(alignment: .top, spacing: PhoneTheme.space3) {
+            if let seat = row.group { PhoneOneActiveRail(seat: seat).accessibilityIdentifier("intelligence-stop-\(row.id)") }
+            facts
+        }
+        // The rail fills the row's height, so the row takes its facts' own height first.
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, PhoneTheme.space4).padding(.vertical, PhoneTheme.space3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A row after the first of a one-at-a-time group names its provider dimmed, and one not in use is dimmed.
+    private var facts: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
                 PhoneDot(tone: row.dot).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
-                Text(row.provider).font(PhoneFont.body).foregroundStyle(PhoneTheme.text)
+                Text(row.provider).font(PhoneFont.body)
+                    .foregroundStyle(row.group.map { $0.place != "first" } == true ? PhoneTheme.muted : PhoneTheme.text)
                 ForEach(row.marks, id: \.self) { mark in PhoneAccountMark(mark: mark) }
                 Spacer(minLength: PhoneTheme.space2)
                 if let verdict = row.verdict {
@@ -98,9 +111,16 @@ private struct PhoneAccountRow: View {
                         .multilineTextAlignment(.trailing).accessibilityIdentifier("intelligence-verdict-\(row.id)")
                 }
             }
-            Text([row.name, row.sub].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(PhoneFont.data).foregroundStyle(PhoneTheme.secondary).lineLimit(2)
-            ForEach(row.meters) { meter in PhoneAllowanceMeter(meter: meter) }
+            if let caption = row.group?.caption {
+                Text(caption).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
+                    .accessibilityIdentifier("intelligence-caption-\(row.id)")
+            }
+            Group {
+                Text([row.name, row.sub].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(PhoneFont.data).foregroundStyle(PhoneTheme.secondary).lineLimit(2)
+                ForEach(row.meters) { meter in PhoneAllowanceMeter(meter: meter) }
+            }
+            .opacity(row.group?.dimmed == true ? 0.62 : 1)
             if let state = row.state {
                 Text(state.text).font(PhoneFont.callout).foregroundStyle(state.danger ? PhoneTheme.danger : PhoneTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("intelligence-state-\(row.id)")
@@ -110,8 +130,6 @@ private struct PhoneAccountRow: View {
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("intelligence-sign-in-\(row.id)")
             }
         }
-        .padding(.horizontal, PhoneTheme.space4).padding(.vertical, PhoneTheme.space3)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     static func tone(_ tone: String) -> Color {
@@ -121,6 +139,31 @@ private struct PhoneAccountRow: View {
         case "danger": PhoneTheme.danger
         default: PhoneTheme.secondary
         }
+    }
+}
+
+/// An account's stop on its provider's rail, as the computer draws it (design skill `OneAtATime.prompt.md`): lit in
+/// the accent for the account in use, hollow for another, and the rail running through the row's padding and the
+/// list's hairline to the next row's stop. It only shows; switching stays on the computer.
+private struct PhoneOneActiveRail: View {
+    let seat: PhoneIntelligencePage.Seat
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(seat.place == "first" ? Color.clear : PhoneTheme.lineStrong)
+                .frame(width: 2, height: PhoneTheme.space3 + 4)
+            Circle()
+                .strokeBorder(seat.inUse ? PhoneTheme.accent : PhoneTheme.muted, lineWidth: 2)
+                .background(Circle().fill(seat.inUse ? PhoneTheme.accent : PhoneTheme.panel))
+                .frame(width: 14, height: 14)
+                .background(Circle().fill(seat.inUse ? PhoneTheme.accentDim : Color.clear).frame(width: 20, height: 20))
+            Rectangle().fill(seat.place == "last" ? Color.clear : PhoneTheme.lineStrong)
+                .frame(width: 2).frame(maxHeight: .infinity)
+        }
+        .frame(width: 20)
+        .padding(.top, -(PhoneTheme.space3 + 1)).padding(.bottom, -PhoneTheme.space3)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(seat.stop)
     }
 }
 

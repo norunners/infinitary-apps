@@ -52,6 +52,25 @@ export const forgeServerViewSchema = z
   .strict();
 export type ForgeServerView = z.infer<typeof forgeServerViewSchema>;
 
+export const commitIdentitySchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[^<>\p{Cc}]+$/u)
+      .refine((name) => !/^[.,:;"']|[.,:;"']$/.test(name)),
+    email: z.string().trim().max(254).email(),
+  })
+  .strict();
+export const connectionIdentityViewSchema = z.union([
+  commitIdentitySchema,
+  z.literal("unreadable"),
+  z.null(),
+]);
+export type CommitIdentity = z.infer<typeof commitIdentitySchema>;
+
 export const forgeSignInViewSchema = z
   .object({
     /** The host name the sign-in is for, lower case ("github.com"). */
@@ -61,6 +80,8 @@ export const forgeSignInViewSchema = z
     /** Who the host says the person is; null until it has answered once. */
     login: z.string().max(100).nullable(),
     state: forgeSignInStateSchema,
+    commitIdentity: connectionIdentityViewSchema.optional(),
+    identityRevision: z.string().length(64).optional(),
     /** How many of the person's projects live on this host. */
     projects: z.number().int().nonnegative(),
     /** When the sign-in was made. */

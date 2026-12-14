@@ -12,6 +12,8 @@ source:
     "8f105bc859d03d84"
   "#panels-your-first-mate-builds-for-you":
     "9364095e5ee5a5d7"
+  "#files-a-panel-shows":
+    "6168c3b263e83377"
   "#turn-your-panels-off":
     "eb9704164cae1067"
 title: Paneles
@@ -104,6 +106,16 @@ Un panel que pediste aparece en la parte superior de la barra izquierda a menos 
 Lo mueves como cualquier otro panel.
 Para cambiarlo, dile a tu primer oficial lo que quieres distinto.
 Para retirarlo, quítalo como dice [Quitar un panel](#remove-a-panel), o pide a tu primer oficial que lo quite.
+
+## Archivos que muestra un panel {#files-a-panel-shows}
+
+Un panel que pediste puede mostrarte un PDF, un video, una imagen o un sonido, como un informe que obtuvo para ti.
+Pulsa el botón del panel para verlo, como **Mostrar**, y el archivo se abre en el visor propio de Infinitary sobre la ventana.
+Pasa las páginas y haz zoom en un PDF con las flechas y + o -, reproduce un video con la barra espaciadora y pulsa Esc para volver al panel.
+**Guardar** copia el archivo en tu carpeta Descargas.
+El panel guarda su propia copia de cada archivo, hasta 2 GB, y suelta primero las más antiguas.
+Sus copias se van cuando quitas el panel.
+En tu iPhone o iPad, el archivo se abre en el visor de tu teléfono, como [los archivos de una tarjeta](/es/iphone-and-ipad/#open-a-cards-files).
 
 ## Desactivar tus paneles {#turn-your-panels-off}
 

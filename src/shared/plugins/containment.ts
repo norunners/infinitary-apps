@@ -1,4 +1,6 @@
 import { APP_FRAME_SCHEME } from "../csp";
+import { FILE_VIEWER_LIB_DIR } from "../fileViewer";
+import type { ViewableKind } from "../viewableFiles";
 import { FRAME_LIB_HOST } from "./frameLib";
 import { FRAME_BRIDGE_SHA256 } from "./frameScript";
 
@@ -151,6 +153,27 @@ export function panelFrameCsp(
     ...panelScriptSources(mountHost, libHost),
   ].join(" ");
   return `default-src 'none'; style-src 'unsafe-inline'; font-src ${FRAME_FONT_SOURCE}; img-src ${FRAME_IMAGE_SOURCE}; script-src ${scripts}`;
+}
+
+/**
+ * The policy of the app's own file viewer's frame (docs/live-prototype-security.md,
+ * "The file viewer's frame"): nothing by default; scripts only by the
+ * document's own import map's hash and from the viewer's folder of the frame
+ * lib, where the host serves only the pinned bytes and the import map pins
+ * them again; and the one file its view opened, at its exact address - as a
+ * picture for a picture, as media for a recording or a sound. A PDF reaches no
+ * address at all: its bytes come over the message bridge. No connect, font,
+ * frame or worker source, and no `'unsafe-eval'`: PDF.js runs with eval off
+ * and in the frame's own thread.
+ */
+export function fileViewerCsp(importMapHash: string, kind: ViewableKind, fileUrl: string): string {
+  const file =
+    kind === "picture"
+      ? `; img-src ${fileUrl}`
+      : kind === "video" || kind === "sound"
+        ? `; media-src ${fileUrl}`
+        : "";
+  return `default-src 'none'; style-src 'unsafe-inline'; script-src '${importMapHash}' ${APP_FRAME_SCHEME}://${FRAME_LIB_HOST}/${FILE_VIEWER_LIB_DIR}/${file}`;
 }
 
 /**

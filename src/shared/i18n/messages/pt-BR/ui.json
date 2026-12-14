@@ -17,7 +17,6 @@
     "many": "{count} deixados de lado",
     "other": "{count} deixados de lado"
   },
-  "uiCardListBack": "Voltar à lista",
   "uiCardListCount": {
     "plural": "count",
     "one": "{count} cartão",
@@ -45,7 +44,16 @@
   "uiCardStackPrevious": "Cartão anterior",
   "uiCardStackShowNew": "Mostrar o próximo cartão novo",
   "uiCardTaskRecord": "Registro da tarefa",
+  "uiCardViews": "Visualizações",
   "uiConsentNotNow": "Agora não",
+  "uiFileViewerNextPage": "Próxima página",
+  "uiFileViewerNotViewable": "Este arquivo não é um PDF, gravação, imagem ou som que o visualizador consiga mostrar. Salve-o para abri-lo.",
+  "uiFileViewerPage": "Página {page} de {pages}",
+  "uiFileViewerPreviousPage": "Página anterior",
+  "uiFileViewerTooLarge": "Este PDF é grande demais para o visualizador. Salve-o para abri-lo.",
+  "uiFileViewerUnreadable": "Não foi possível mostrar este arquivo. Salve-o para abri-lo.",
+  "uiFileViewerZoomIn": "Ampliar",
+  "uiFileViewerZoomOut": "Reduzir",
   "uiLogReaderClose": "Fechar o log",
   "uiLogReaderDone": "Concluído",
   "uiLogReaderFrom": "Log de {title}",
@@ -98,6 +106,7 @@
   "uiTaskFactsAllDone": "Tudo concluído",
   "uiTaskFactsBetweenItems": "Entre itens",
   "uiTaskFactsBrowser": "Navegador",
+  "uiTaskFactsBudget": "Orçamento: {spent}",
   "uiTaskFactsChecks": "Verificações",
   "uiTaskFactsDifficulty": "Dificuldade",
   "uiTaskFactsFoldedDone": {
@@ -123,6 +132,7 @@
     "many": "· {count} pulados",
     "other": "· {count} pulados"
   },
+  "uiTaskFactsPriority": "Prioridade",
   "uiTaskFactsProgress": "Progresso",
   "uiTaskFactsProject": "Projeto",
   "uiTaskFactsReadDaysBefore": "lido {days} d antes",
@@ -135,6 +145,9 @@
   "uiTaskFactsShowEarlier": "Mostrar anteriores · {count}",
   "uiTaskFactsSkipped": "pulado",
   "uiTaskFactsTask": "Tarefa",
+  "uiTaskPriorityHigh": "Alta",
+  "uiTaskPriorityLow": "Baixa",
+  "uiTaskPriorityUrgent": "Urgente",
   "uiTaskResourceRun": "Execução",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -142,7 +155,10 @@
     "many": "primeiro da fila · {processors} processadores e {memory} GB livres",
     "other": "primeiro da fila · {processors} processadores e {memory} GB livres"
   },
+  "uiTaskResourceRunHigh": "prioridade alta",
+  "uiTaskResourceRunLow": "prioridade baixa",
   "uiTaskResourceRunUnavailable": "Status da execução indisponível em {computer}",
+  "uiTaskResourceRunUrgent": "urgente",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "one": "esperando há {minutes} minuto",

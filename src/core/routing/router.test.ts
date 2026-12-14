@@ -860,6 +860,80 @@ describe("Router", () => {
       withRoom: ["anthropic-claude/claude-haiku-5-5"],
     });
   });
+  // INF-10658: the failed start named older Codex generations kept by name
+  // only. It names models on the person's list, by their placements.
+  it("names only listed models with room, the person's level nearest the spent one first", () => {
+    const db = openInMemoryDatabase();
+    const settings = new SettingsStore(db);
+    const opus = { provider: "anthropic-claude", id: "claude-opus-5-5" };
+    // GPT-5.6 Luna and Sol are older generations of GPT-6 Luna and GPT-6.2 Sol.
+    const codex = ["gpt-5.6-luna", "gpt-5.6-sol", "gpt-6-luna", "gpt-6.2-astra", "gpt-6.2-sol"].map(
+      (id) => ({ provider: "openai-codex", id }),
+    );
+    const slots = new ModelSlots({
+      settings,
+      accounts: () => [
+        {
+          accountId: "acct-claude",
+          accountLabel: "personal",
+          providerId: "anthropic-claude",
+          models: [opus],
+        },
+        {
+          accountId: "acct-codex",
+          accountLabel: "work",
+          providerId: "openai-codex",
+          models: codex,
+        },
+      ],
+      quotaModels: () => undefined,
+    });
+    slots.reconcile();
+    const placed: Record<string, string> = {
+      "anthropic-claude/claude-opus-5-5": "high",
+      "openai-codex/gpt-6.2-astra": "premium",
+      "openai-codex/gpt-6.2-sol": "low",
+    };
+    for (const key of [`${opus.provider}/${opus.id}`, ...codex.map((m) => `${m.provider}/${m.id}`)])
+      for (const slot of ["premium", "high", "medium", "low"] as const)
+        slots.setSlotMembership(key, slot, placed[key] === slot);
+    const router = new Router({
+      decisions: new DecisionStore(db),
+      settings,
+      quota: fakeQuota({
+        generatedAt: "now",
+        models: [
+          {
+            provider: "claude",
+            id: opus.id,
+            label: "Claude Opus 5.5",
+            effectivePercentRemaining: 0,
+          },
+          // One shared Codex reading, in the catalog's id order.
+          ...codex.map((model) => ({
+            provider: "codex",
+            id: model.id,
+            label: model.id,
+            effectivePercentRemaining: 72,
+          })),
+        ],
+      }),
+      availableModels: () => [opus, ...codex],
+      slots,
+    });
+    const result = router.decide(
+      "task-1",
+      "rework the sync engine",
+      { ...UNCLEAR, intelligence: "high" },
+      { placed: { work: [], samples: [], charges: {} } },
+    );
+    expect(result?.choice).toBeUndefined();
+    expect(result?.spent?.room.map((model) => model.model)).toEqual([
+      "openai-codex/gpt-6.2-astra",
+      "openai-codex/gpt-6.2-sol",
+      "openai-codex/gpt-6-luna",
+    ]);
+  });
   // INF-9287 F33: a custom connection with an allowance reader can be the
   // spent one, and its provider id is an internal one, so the failed start
   // names it by the label the person gave the connection.

@@ -12,6 +12,7 @@ import { isDevObserveEnabled } from "../src/core/observe/gate.ts";
 import { type DecisionAnswer, type DecisionQuestion, decisionQuestionSchema } from "../src/shared/decisions.ts";
 import type { FmUsage } from "../src/shared/events.ts";
 import { detectPackaged } from "./export-corpus.ts";
+import { ownClaudeClientScratch } from "./claudeClientScratch.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 
 const verdict = z.enum(["review", "ordinary", "unclear"]);
@@ -244,6 +245,7 @@ async function main(): Promise<void> {
       "/src/shared/decisions.ts",
     );
     let cutOff = false;
+    ownClaudeClientScratch();
     const adapted = new AdaptedDecisionModel({
       homeDir: home,
       availableModels: () => pool.models,

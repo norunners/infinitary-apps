@@ -16,6 +16,8 @@ import type { Slot } from "@shared/modelSlots";
 import { REVIEW_VERDICT_OF_CODE, renderFinding } from "@shared/rigor";
 import { RISK_DIMENSIONS, RISK_WORDS } from "@shared/risk";
 import { shortTaskTitle } from "@shared/taskTitle";
+import { branchWorkGoesInto } from "@shared/workingBranch";
+import { keepAppToolMentions, renderKeptAppToolMentions } from "../axi/appToolWords";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { capWithOverflow } from "../overflow";
 import { crewmateCardPicturesDir, crewmateEvidenceDir, crewmateSourceCardsDir } from "../paths";
@@ -51,7 +53,7 @@ import {
   parseRepairAssessment,
   standingAuthorization,
 } from "./mergeAuthorization";
-import type { ReviewVerdictFacts } from "./reportWakes";
+import type { ReviewReturn, ReviewVerdictFacts } from "./reportWakes";
 import { readingBasesOf, reviewCoversHead, sameFilesOf } from "./reviewCarry";
 import { earlierHistory, isCaptainAnswer, reviewHistory } from "./reviewHistory";
 import { type ReviewPick, reviewPick, reviewPickLine } from "./reviewPick";
@@ -59,6 +61,9 @@ import type { SettleOwners } from "./settleOwners";
 import { decideHeld } from "./spentStarts";
 import type { TypedWake } from "./wakes";
 import { withBasisVerdict } from "./workShape";
+
+/** The once name prefix of a builder's answer returned to its reviewer at an unchanged version. */
+const ANSWER_ONCE = "review-answer:";
 
 /** What reviews and repair assessments reach of the supervisor beyond its options. */
 export type ReviewsHost = {
@@ -125,7 +130,7 @@ export class Reviews {
     // The approved version the builder started on, named only where the read used it.
     let builtOn = this.options.tasks.graph.startedOn(builder);
     let builtOnHead: string | undefined;
-    // The default branch read in place of origin's, named only where that computer read one.
+    // The branch read in place of origin's default branch, named only where the read used one.
     let base: string | undefined;
     // The reading measures from the batch or practice version a rebuild was built on (INF-8988).
     const readingBases = readingBasesOf(this.options.repos, builder);
@@ -159,23 +164,34 @@ export class Reviews {
         await followBase(this.options.tasks, builder.id, headSha);
         builtOn = this.options.tasks.graph.startedOn(this.options.tasks.get(builder.id));
       }
+      // A task's own branch is read in place of the project's (docs/forge.md, "A task's own branch").
+      const ownBase = await this.options.workspace.taskReviewBase(
+        builder.repoDir,
+        builder.id,
+        true,
+      );
       // Only while the head still builds on it and took in nothing newer from the default branch.
       builtOnHead =
         headSha && builtOn
-          ? await this.options.workspace.builtOnAt(builder.repoDir, builtOn.head, headSha)
+          ? await this.options.workspace.builtOnAt(
+              builder.repoDir,
+              builtOn.head,
+              headSha,
+              ...(ownBase ? [ownBase] : []),
+            )
           : undefined;
       changedFiles = headSha
         ? await this.options.workspace.reviewChangedFiles(
             builder.repoDir,
             headSha,
-            ...(builtOnHead ? [builtOnHead] : []),
+            ...(ownBase ? [builtOnHead, ownBase] : builtOnHead ? [builtOnHead] : []),
           )
         : null;
       changeReading = headSha
         ? ((await this.options.workspace.reviewChangeReading(
             builder.repoDir,
             headSha,
-            undefined,
+            ownBase,
             readingBases,
           )) ?? undefined)
         : undefined;
@@ -183,6 +199,12 @@ export class Reviews {
         ? ((await this.options.workspace.filesTree(builder.repoDir, headSha)) ?? undefined)
         : undefined;
       evidenceDir = crewmateEvidenceDir(this.options.paths, builder.id);
+      // The reading above measured from the branch work goes into; the brief names the same ref.
+      const working = builder.repoId
+        ? branchWorkGoesInto(builder, this.options.repos.get(builder.repoId))
+        : undefined;
+      if (working)
+        base = await this.options.workspace.workingReviewBase(builder.repoDir, working, false);
     }
     if (!headSha)
       throw new Error(
@@ -358,9 +380,9 @@ export class Reviews {
           },
         });
 
-        brief = renderRepairAssessmentBrief(
-          await this.repairFacts(builder, authorization, undecided),
-        );
+        const facts = await this.repairFacts(builder, authorization, undecided);
+        // Kept for its reader, whose words are known only once it opens.
+        brief = keepAppToolMentions(() => renderRepairAssessmentBrief(facts));
         // The host establishes the kind, the way it does a review's: never
         // classified, its basis the builder, delivery machinery under it.
         const asked = withBasisVerdict(this.options.tasks, {
@@ -386,7 +408,7 @@ export class Reviews {
           {
             builder,
             reviewId: assessorId,
-            brief,
+            brief: renderKeptAppToolMentions(brief, "tools"),
             shape: asked,
             route: { ...(avoidProvider ? { avoidProvider } : {}), images },
             started: "repair",
@@ -411,8 +433,13 @@ export class Reviews {
             return;
           routed =
             router && prepared
-              ? decideHeld(router, assessorId, brief, shape, prepared, (bucket) =>
-                  this.host.heldModel(LOCAL_MACHINE_ID, bucket),
+              ? decideHeld(
+                  router,
+                  assessorId,
+                  renderKeptAppToolMentions(brief, "tools"),
+                  shape,
+                  prepared,
+                  (bucket) => this.host.heldModel(LOCAL_MACHINE_ID, bucket),
                 )
               : undefined;
           this.options.tasks.create({
@@ -600,8 +627,9 @@ export class Reviews {
   /**
    * An independent assessment's verdict on its builder's undecided repair
    * (FI3-663). Accepted, the kept merge runs again under every gate; any
-   * other verdict ended the approval with a hold, and the builder is told
-   * so once, to put up a new completion card - the captain decides again.
+   * other verdict ended the approval, and the builder is told so once, to
+   * put up a new completion card: the captain decides again unless the task
+   * merges on its own (INF-9847).
    */
   private repairDecided(
     builderId: string,
@@ -628,7 +656,8 @@ export class Reviews {
         });
       return;
     }
-    // The task's other approvals end with it, and its crewmate hears which (INF-2746).
+    // An end that holds ends the task's other approvals, and its crewmate hears which;
+    // one without a hold lets the next stand in its place (INF-2746, INF-9847).
     if (decided.decided === "ended") this.host.settling.approvals.promoteQueued(builderId);
     if (decided.decided !== "ended" || verdict === "none") return;
     const wake: TypedWake = {
@@ -636,6 +665,8 @@ export class Reviews {
         kind: "repair-assessed",
         head: decided.head,
         verdict,
+        ...(decided.app ? { app: true as const } : {}),
+        ...(decided.holds ? {} : { selfMerging: true as const }),
         ...(excerpt ? { excerpt } : {}),
       },
       once: `repair-assessed:${assessorId}`,
@@ -867,7 +898,14 @@ export class Reviews {
       ) {
         this.options.tasks.delivery.recordChangeEvidence(task.id, { passedHead: sha });
         await this.deliverToBuilder(builder, {
-          facts: { kind: "review-handoff", from: task.key, head: sha, stage: "proof", excerpt },
+          facts: {
+            kind: "review-handoff",
+            from: task.key,
+            head: sha,
+            stage: "proof",
+            excerpt,
+            round: this.roundsOf(builder),
+          },
           once: `review-proof:${task.id}:${sha}:${typed.revision}`,
         });
         return;
@@ -893,7 +931,14 @@ export class Reviews {
         }
       }
       await this.deliverToBuilder(builder, {
-        facts: { kind: "review-handoff", from: task.key, head: sha, stage: "ship", excerpt },
+        facts: {
+          kind: "review-handoff",
+          from: task.key,
+          head: sha,
+          stage: "ship",
+          excerpt,
+          round: this.roundsOf(builder),
+        },
         once: `review-pass:${task.id}:${sha}:${typed.revision}`,
       });
       return;
@@ -932,6 +977,7 @@ export class Reviews {
           excerpt,
           findings: fixes,
           history,
+          round: this.roundsOf(builder),
         },
         once: `review-fix:${task.id}:${sha}:${typed.revision}`,
       });
@@ -955,6 +1001,7 @@ export class Reviews {
           excerpt: `Your review of "${builder.title}" holds ${asks.length === 1 ? "a finding" : `${asks.length} findings`} for the captain.${goal ? ` The builder's goal: ${JSON.stringify(goal)}` : ""}`,
           findings: asks,
           history,
+          round: this.roundsOf(builder),
         },
         once: `review-card:${task.id}:${sha}:${typed.revision}`,
       });
@@ -1011,6 +1058,18 @@ export class Reviews {
     };
   }
 
+  /**
+   * How many review verdicts the change's record holds (`reviewHistory`'s
+   * rounds): the round a handoff's record line names, for reading only.
+   * Nothing holds, caps or routes by it, and it is not the retired
+   * `reviewRounds` count.
+   */
+  private roundsOf(builder: TaskRecord): number {
+    return reviewHistory(this.options.tasks, this.options.tasks.get(builder.id) ?? builder).filter(
+      (entry) => entry.kind === "round",
+    ).length;
+  }
+
   /** A failed delivery is a decision for the first mate, never a lost verdict. */
   private async deliverToBuilder(builder: TaskRecord, wake: TypedWake): Promise<void> {
     await this.deliverTo(builder, builder.id, wake);
@@ -1039,12 +1098,83 @@ export class Reviews {
     }
   }
 
-  /** Return a builder's new facts to its existing reader, once per assignment. */
-  async returnToReview(builder: TaskRecord, excerpt: string): Promise<boolean> {
-    const review = this.options.tasks.graph
-      .openChildren(builder.id)
+  /**
+   * The once name of a builder's answer returned at the version its open
+   * review's findings verdict read: one per review and verdict, the verdict
+   * named by when it was recorded. None for a blocked or passed verdict, or
+   * one another review recorded.
+   */
+  private answerOnce(review: TaskRecord, builder: TaskRecord): string | undefined {
+    const at = builder.delivery?.reviewedAt;
+    if (builder.delivery?.reviewVerdict !== "findings" || !at) return undefined;
+    if (this.options.tasks.graph.verdictReviewOf(builder)?.id !== review.id) return undefined;
+    return `${ANSWER_ONCE}${review.id}:${at}`;
+  }
+
+  /**
+   * Whether a builder's report made now is due to return to its open
+   * review at the version its findings verdict read (INF-9867): `spent`
+   * once one report against that verdict was returned. A report that is
+   * no `answer` - a check-back or closing words while its work still
+   * moves - is not returned. It is the captain's turn, not the reviewer's,
+   * while that verdict holds an ask-user finding (from the verdict on, so
+   * a report landing before the reviewer's card turn is not read early),
+   * the reviewer's own Review finding card is up, or the builder's merge
+   * card is; and once the captain's merge click came after the verdict,
+   * or the builder closed: the
+   * captain's answer or click decides, and a reread then would re-review
+   * a version the captain holds.
+   */
+  answerReturn(builder: TaskRecord, answer: boolean): "due" | "spent" | "captain" | undefined {
+    const review = this.openReviewOf(builder.id);
+    if (!review || !answer) return undefined;
+    const once = this.answerOnce(review, builder);
+    if (!once) return undefined;
+    if (this.captainDecides(review, builder)) return "captain";
+    return this.options.inbox.woken(review.id, once) ? "spent" : "due";
+  }
+
+  private captainDecides(review: TaskRecord, builder: TaskRecord): boolean {
+    const delivery = builder.delivery;
+    const verdict = delivery?.liveValidation?.reviews.findLast(
+      (entry) => entry.reviewer === review.id,
+    );
+    if (verdict?.findings?.some((finding) => finding.action === "ask-user")) return true;
+    if (this.reviewCardOpen(review.id) || this.host.cards.openMergeAction(builder.id) !== undefined)
+      return true;
+    // The captain already decided once their merge click came after the
+    // verdict, or the builder closed: the merge card is down by then, so its
+    // being up alone left a window (batch #805 sent back a same-version
+    // re-review recorded after the merge click). An override is no such
+    // decision: its words may pass only holds the review never touches.
+    if (builder.status === "done" || builder.status === "dropped") return true;
+    const since = delivery?.reviewedAt ?? 0;
+    const merge = delivery?.mergeAuthorization;
+    return (
+      merge !== undefined &&
+      merge.at > since &&
+      (merge.status === "standing" || merge.status === "consumed")
+    );
+  }
+
+  private openReviewOf(builderId: string): TaskRecord | undefined {
+    return this.options.tasks.graph
+      .openChildren(builderId)
       .find((child) => child.shape?.kind === "review" && !isRepairAssessment(child.shape));
-    if (!review || !builder.delivery?.reviewedAt) return false;
+  }
+
+  /**
+   * Return a builder's report to its existing reader: once per assignment
+   * when its head, evidence revision or validation state changed or the
+   * captain answered the reviewer's card, and otherwise once per findings
+   * verdict as an answer at the same version (`answerReturn`; INF-9867: on
+   * Dec 6 a builder's no-commit answer to a finding waited on a reviewer
+   * that never heard it). `spent` says an answer against this verdict
+   * already went and nothing changed since.
+   */
+  async returnToReview(builder: TaskRecord, excerpt: string, answer = true): Promise<ReviewReturn> {
+    const review = this.openReviewOf(builder.id);
+    if (!review || !builder.delivery?.reviewedAt) return "none";
     const facts = await this.reviewFacts(builder);
     this.lostReturns.delete(builder.id);
     const validation = builder.delivery?.liveValidation;
@@ -1054,20 +1184,21 @@ export class Reviews {
     // new to the reviewer too, even when the builder changed nothing (an
     // As built answer): the reviewer reads it at the same version.
     const read = this.lastRead(review, builder);
-    const answer = this.options.tasks
+    const answered = this.options.tasks
       .timeline(review.id)
       .findLast(
         (event) => isCaptainAnswer(event) && event.at > (builder.delivery?.reviewedAt ?? 0),
       );
-    if (
-      !answer &&
-      // What the last verdict read: a card or reply turn takes the builder's
-      // newest commit and evidence as its assignment without reading them.
-      facts.headSha === read.head &&
-      revision === read.revision &&
-      state === read.stateRevision
-    )
-      return false;
+    // What the last verdict read: a card or reply turn takes the builder's
+    // newest commit and evidence as its assignment without reading them.
+    const unchanged =
+      facts.headSha === read.head && revision === read.revision && state === read.stateRevision;
+    let once = `review-return:${review.id}:${facts.headSha}:${revision}:${state}${answered ? `:${answered.id}` : ""}`;
+    if (!answered && unchanged) {
+      const due = this.answerReturn(builder, answer);
+      if (due !== "due") return due ?? "none";
+      once = this.answerOnce(review, builder) ?? once;
+    }
     await this.host.steer(review.id, {
       facts: {
         kind: "review-handoff",
@@ -1075,10 +1206,12 @@ export class Reviews {
         head: facts.headSha,
         stage: "reread",
         excerpt,
+        // The round this read makes: one past the verdicts already recorded.
+        round: this.roundsOf(builder) + 1,
       },
-      once: `review-return:${review.id}:${facts.headSha}:${revision}:${state}${answer ? `:${answer.id}` : ""}`,
+      once,
     });
-    return true;
+    return "returned";
   }
 
   /**

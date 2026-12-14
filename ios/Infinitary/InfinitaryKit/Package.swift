@@ -22,9 +22,11 @@ let package = Package(
     ],
     targets: [
         // INF-7419: the notification part writes the widget's record from each push, so InfinitaryPush carries it.
+        .target(name: "CLibtailscale"),
         .target(name: "InfinitaryPush", dependencies: ["InfinitaryGlance"]),
         .target(name: "InfinitaryGlance"),
         .target(name: "InfinitaryKit", dependencies: [
+            "CLibtailscale",
             "InfinitaryPush",
             "InfinitaryGlance",
             .product(name: "X509", package: "swift-certificates"),

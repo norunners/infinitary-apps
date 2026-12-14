@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "linux-no-polkit-agent-cannot-confirm",
+      "kind": "fix",
+      "area": "settings",
+      "title": "A Linux session with no password prompt no longer offers secret allows it cannot confirm",
+      "body": "When Infinitary's .deb, .rpm or Arch package runs in a local session that has no polkit authentication agent, such as a console or a desktop that runs none, nothing can ask for your password. Secrets now counts that computer as unable to confirm you, as it already did for a remote or SSH start, and Settings says to start polkit and your desktop's authentication agent. Before, a secret's card offered Only this time and Always allow, and each press came back with the same card.",
+      "noPicture": "The Settings notice and the card's cannot-confirm state already exist; this changes when a Linux package install shows them, and one sentence of the notice.",
+      "noDocsSite": "The docs site does not describe when Linux can confirm a secret use.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

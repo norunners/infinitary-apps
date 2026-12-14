@@ -1,0 +1,10 @@
+Infinitary für Android hält dich mit Infinitary auf deinem Computer in Verbindung. Dort arbeiten ein erster Offizier und eine Crew aus KI-Agenten mit deinen eigenen Modell-Abos an deinen Projekten.
+
+Auf deinem Telefon kannst du:
+- Die Karten beantworten, die dir dein erster Offizier vorlegt: eine Auswahl, einen Plan zum Freigeben, eine Änderung zum Zusammenführen.
+- Deinem ersten Offizier Nachrichten und Fotos schicken und Aufgaben starten, fortsetzen, lenken oder anhalten.
+- Jede Aufgabe sehen und was jedes Crewmitglied gerade tut, und die Aktivität deines Computers live verfolgen.
+
+Deine Arbeit bleibt deine. Deine Nachrichten und Antworten gehen nur an deinen eigenen Computer, über eine verschlüsselte Verbindung, die nur dem Schlüssel deines Computers vertraut. Es sendet nichts an KI-Anbieter, braucht kein Konto und zeigt keine Werbung.
+
+So startest du: Installiere Infinitary auf deinem Mac-, Windows- oder Linux-Computer von getinfinitary.com, öffne dann Einstellungen, Geräte, Ein Telefon und scanne den Code mit dieser App.

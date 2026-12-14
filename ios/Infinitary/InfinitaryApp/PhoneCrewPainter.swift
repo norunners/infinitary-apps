@@ -7,6 +7,10 @@ enum PhoneCrewPainter {
     }
     static func draw(_ frame: PhoneSceneMotion.Frame, roster: PhoneSceneRoster, now: Double, still: Bool,
                      in context: inout ScenePen, palette: CharacterPainter.Palette) {
+        // The large fleet's star dust lies under everything else, each grain its own mix of the accent and the quiet foreground.
+        for grain in frame.dust where grain.alpha > 0.005 {
+            context.fill(circle(grain.point, grain.size), with: .color(palette.acc.mix(palette.quiet, grain.tint).color(grain.alpha * palette.boost)))
+        }
         // As on the desktop, no orbit is outlined and another computer's group has no ring at its center.
         for (from, to, review) in frame.links {
             var path = Path(); path.move(to: from); path.addLine(to: to)

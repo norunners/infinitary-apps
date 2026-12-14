@@ -85,9 +85,11 @@ function answersEveryPrompt(message: SDKUserMessage, emit: (message: unknown) =>
   emit(claudeSays.idle);
 }
 
+/** The text a client input carries: its text blocks joined, as the model reads them. */
 function inputText(message: SDKUserMessage | undefined): string {
   const content = message?.message.content;
-  return typeof content === "string" ? content : JSON.stringify(content ?? "");
+  if (typeof content === "string") return content;
+  return (content ?? []).flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
 }
 
 describe("FirstmateAgent flagship binding (broker phase 6)", () => {

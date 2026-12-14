@@ -26,6 +26,7 @@ import {
   merged,
   pruned,
   rebuildTold,
+  rebuildVersions,
   release,
   reopened,
   repaired,
@@ -1064,6 +1065,21 @@ describe("a change rebuilt while it waits", () => {
     expect(standing(left, LEGEND.taskId, LEGEND.head)).not.toHaveProperty("rebuild");
     const open = { ...(batch.open as NonNullable<BatchRecord["open"]>), number: 32 };
     expect(merged({ ...batch, open }, new Map(), 9_000).rebuilds?.[0]?.merged).toBe(undefined);
+  });
+
+  it("does not offer default-branch tells as batch marks, even after a retell (INF-10709)", () => {
+    const onMain = (record: BatchRecord) =>
+      toldPractice(record, LEGEND, { on: BASE, branch: "main", members: [] }, 7_000).record;
+    const mainFirst = onMain(EMPTY_BATCH_RECORD);
+    expect(rebuildVersions(mainFirst, LEGEND.taskId)).toEqual([]);
+    const practiceNext = toldPractice(
+      mainFirst,
+      LEGEND,
+      { on: PRACTICE, branch: BRANCH, members },
+      8_000,
+    ).record;
+    expect(rebuildVersions(practiceNext, LEGEND.taskId)).toEqual([PRACTICE]);
+    expect(rebuildVersions(onMain(waiting()), LEGEND.taskId)).toEqual([PRACTICE]);
   });
 
   it("keeps every version its crewmate was told, so a version rebuilt on an earlier one still goes behind its changes", () => {

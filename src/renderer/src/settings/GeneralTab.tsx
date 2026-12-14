@@ -22,6 +22,7 @@ import { HomeUpdateRow } from "./HomeUpdateRow";
 import { KeptFilesRow } from "./KeptFilesRow";
 import { LocalSeatSection } from "./LocalSeatSection";
 import { OffPanelList } from "./OffPanelList";
+import { OrganizationSection } from "./OrganizationSection";
 import { ResetRow } from "./ResetRow";
 import { SharingSection } from "./SharingSection";
 import { ROW_GAP, SECTION_GAP, SectionLabel, SettingRow } from "./settingRows";
@@ -686,6 +687,7 @@ export function GeneralTab() {
         {/* On a computer that controls another's first mate, the row resets both (docs/reset.md). */}
         {!remote ? <ResetRow /> : thisMac.homeResets && <ResetRow home={thisMac.name} />}
       </div>
+      <OrganizationSection />
       <SharingSection />
       {/* In Secrets wherever this window offers it (WebsiteSignInsSection.tsx). */}
       {!signInsInSecrets && <WebsiteSignInsSection />}

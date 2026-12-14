@@ -153,6 +153,40 @@ describe("a started task's move", () => {
     });
   });
 
+  // Intent: outside request #341 and docs/devices.md, "What a computer can
+  // do": Move to offers no computer whose Can take work is off, and says how
+  // to turn it on.
+  it("refuses a move to a computer whose Can take work is off", async () => {
+    const { machines } = computers();
+    const h = setup(fakeCrewmate(), {
+      machines: { ...machines, takesNewWork: (id: string) => id !== MINI } as CrewMachines,
+    });
+    seedProject(h.db, {
+      id: "meter",
+      name: "meter",
+      path: join(h.paths.fleetDir, "meter"),
+      setupKind: "init",
+    });
+    seedTask(h.tasks, {
+      id: "t1",
+      title: "Fix the meter",
+      repoId: "meter",
+      branch: "fm/task-t1",
+      worktreeDir: "/work/t1",
+      sessionFile: "/sessions/t1.jsonl",
+      model: CODEX,
+      status: "completed",
+    });
+
+    const read = await h.supervisor.moves.moveOptions("t1");
+    expect(read.ok && read.destinations[0]).toEqual({
+      id: MINI,
+      name: "Studio Mac mini",
+      unavailable:
+        "Studio Mac mini takes no new work: its Can take work is off in Settings → Devices. Only the captain turns it on there.",
+    });
+  });
+
   // INF-7295's plan, the captain's "why do we have tasks that can't be read?":
   // the home move's Ready list reads which refusal is a computer that did not
   // answer, while the window's list stays as it was.

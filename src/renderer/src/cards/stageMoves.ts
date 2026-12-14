@@ -13,13 +13,26 @@ import { motionEase, motionToken } from "../design/motion";
  *   Its drawing drops away over `--dur-quick` while the next entry comes
  *   forward from the stack's edge over `--dur-page`, the peeks behind it
  *   moving up one place. The last card drops away the same way.
+ * - `depth`: an entry a conversation tile opened, and the conversation
+ *   coming back over it (docs/renderer.md, "The center views"). The
+ *   drawing steps back to the stack's scale as it fades, and the next entry
+ *   comes forward from that scale, both over `--dur-page`, as the list and
+ *   an entry opened from it do.
+ * - `cut`: the drawing was out of sight behind the resting list, which
+ *   moves on its own: it goes at once.
  * - `swap`: anything else (a reply sending it back, a jump to a record):
  *   one crossfade over `--dur-fast`.
  *
- * The stack's own state never waits: the leaving drawing is inert and only
- * drawn. Reduced motion zeroes the durations, so each is a cut.
+ * A change between the stage's views slides as paging does, by their row
+ * order (`page`). The stack's own state never waits: the leaving drawing is
+ * inert and only drawn. Reduced motion zeroes the durations, so each is a cut.
  */
-export type StageMove = { kind: "page"; dir: 1 | -1 } | { kind: "close" } | { kind: "swap" };
+export type StageMove =
+  | { kind: "page"; dir: 1 | -1 }
+  | { kind: "close" }
+  | { kind: "depth" }
+  | { kind: "cut" }
+  | { kind: "swap" };
 
 /** The last arrow press: which way, and the entry it was pressed on. */
 export type PageStep = { from: string; dir: 1 | -1 };
@@ -75,6 +88,36 @@ export function playStageMove(
   const stop = () => {
     for (const cancel of running) cancel();
   };
+  if (move.kind === "cut") {
+    done();
+    if (incoming) running.push(playIncoming(move, incoming, incomingDone));
+    else incomingDone?.();
+    return stop;
+  }
+  if (move.kind === "depth") {
+    const duration = motionToken(drawing, "--dur-page");
+    if (duration <= 0) {
+      done();
+      incomingDone?.();
+      return stop;
+    }
+    const behind = motionToken(drawing, "--scale-stack") || 1;
+    if (incoming) running.push(playIncoming(move, incoming, incomingDone));
+    else incomingDone?.();
+    const out = drawing.animate(
+      [
+        { opacity: 1, transform: at("scale(1)") },
+        { opacity: 0, transform: at(`scale(${behind})`) },
+      ],
+      { duration, easing, fill: "forwards" },
+    );
+    out.onfinish = () => {
+      flushSync(done);
+      out.cancel();
+    };
+    running.push(() => out.cancel());
+    return stop;
+  }
   if (move.kind === "close") {
     const duration = motionToken(drawing, "--dur-quick");
     if (duration <= 0) {
@@ -187,6 +230,30 @@ export function playIncoming(
           }),
         ),
       );
+    return stop;
+  }
+  if (move.kind === "cut") {
+    finish();
+    return stop;
+  }
+  if (move.kind === "depth") {
+    const forward = motionToken(incoming, "--dur-page");
+    if (forward <= 0) {
+      finish();
+      return stop;
+    }
+    const behind = motionToken(incoming, "--scale-stack") || 1;
+    running.push(
+      whenDone(
+        incoming.animate(
+          [
+            { opacity: 0, transform: `scale(${behind})` },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: forward, easing },
+        ),
+      ),
+    );
     return stop;
   }
   const duration = motionToken(incoming, move.kind === "page" ? "--dur-page" : "--dur-fast");

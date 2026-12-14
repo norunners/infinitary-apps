@@ -7,6 +7,7 @@ import {
   checkChangedLanes,
   checkChangedNeeds,
   ciJourneyWorkers,
+  FEW_LINT_FILES,
   HEAVY_RUN_NEEDS,
   heavyRunWords,
   journeyRunNeeds,
@@ -201,7 +202,7 @@ describe("a local heavy run in this computer's load line", () => {
         "--input-type=module",
         "-e",
         `
-import { takeHeavyRunPlace } from ${JSON.stringify(module)};
+import { passHold, takeHeavyRunPlace } from ${JSON.stringify(module)};
 await takeHeavyRunPlace("journeys");
 setInterval(() => {}, 60000);
 `,
@@ -230,7 +231,7 @@ setInterval(() => {}, 60000);
         "--input-type=module",
         "-e",
         `
-import { takeHeavyRunPlace } from ${JSON.stringify(module)};
+import { passHold, takeHeavyRunPlace } from ${JSON.stringify(module)};
 await takeHeavyRunPlace("journeys", { log: (line) => console.log(line) });
 setInterval(() => {}, 60000);
 `,
@@ -254,7 +255,7 @@ setInterval(() => {}, 60000);
     const { line, shell, runs } = await computerLine();
     line.observe(reading, null);
     const program = `
-import { takeHeavyRunPlace } from ${JSON.stringify(module)};
+import { passHold, takeHeavyRunPlace } from ${JSON.stringify(module)};
 const quiet = { log: () => {} };
 const journeys = await takeHeavyRunPlace("journeys", quiet);
 const phone = await takeHeavyRunPlace("phone", quiet).then(() => "admitted", (error) => error.message);
@@ -402,9 +403,14 @@ function checkChangedRepo() {
 describe("repo checks and local Vitest runs in this computer's load line", () => {
   it("sizes check:changed scopes and Vitest workers within 4 processors", () => {
     expect(LOCAL_RUN_MAX_PROCESSORS).toBe(4);
-    expect(checkChangedNeeds("none")).toBeUndefined();
-    expect(checkChangedNeeds("typecheck")).toEqual({ processors: 2, memoryMib: 2048 });
-    expect(checkChangedNeeds("full")).toEqual({ processors: 4, memoryMib: 4096 });
+    expect(checkChangedNeeds("none", 0)).toBeUndefined();
+    expect(checkChangedNeeds("typecheck", 0)).toEqual({ processors: 2, memoryMib: 2048 });
+    // INF-10790 (INF-10719 fix 1): a full check linting few files asks one lane's place, so it
+    // fits beside the runs a batch merge starts; a wide change keeps the 2-lane place.
+    expect(FEW_LINT_FILES).toBe(40);
+    expect(checkChangedNeeds("full", 1)).toEqual({ processors: 2, memoryMib: 2048 });
+    expect(checkChangedNeeds("full", 40)).toEqual({ processors: 2, memoryMib: 2048 });
+    expect(checkChangedNeeds("full", 41)).toEqual({ processors: 4, memoryMib: 4096 });
     expect(checkChangedLanes({ processors: 2, memoryMib: 2048 })).toBe(1);
     expect(checkChangedLanes({ processors: 4, memoryMib: 4096 })).toBe(2);
     expect(vitestRunNeeds(1)).toEqual({
@@ -449,9 +455,7 @@ describe("repo checks and local Vitest runs in this computer's load line", () =>
     repo.commit("chore: main moves");
     repo.git("checkout", "-q", "work");
     repo.git("rebase", "-q", "main");
-    const needs = checkChangedNeeds("typecheck");
-    expect(needs).toBeDefined();
-    if (!needs) return;
+    const needs = { processors: 2, memoryMib: 2048 };
     const run = start(
       process.execPath,
       [join(repoRoot, "scripts", "check-changed.ts")],
@@ -475,33 +479,41 @@ describe("repo checks and local Vitest runs in this computer's load line", () =>
     }
   });
 
-  it("check:changed --full asks its full place (up to 4 processors) and leaves the line when stopped", async () => {
-    const { shell, runs } = await computerLine();
-    const repo = checkChangedRepo();
-    const needs = checkChangedNeeds("full");
-    expect(needs).toBeDefined();
-    if (!needs) return;
-    const run = start(
-      process.execPath,
-      [join(repoRoot, "scripts", "check-changed.ts"), "--full"],
-      shell("check-full"),
-      false,
-      repo.dir,
-    );
-    try {
-      await expect
-        .poll(runs)
-        .toEqual([
-          { taskId: "check-full", state: "waiting", demand: declared("check-changed", needs) },
-        ]);
-      expect(run.output()).toContain(heavyRunWords.asking("check-changed", needs));
-      run.child.kill("SIGKILL");
-      await run.exited;
-      await expect.poll(runs).toEqual([]);
-    } finally {
-      run.child.kill("SIGKILL");
-    }
-  });
+  // INF-10790 (INF-10719 fix 1): the place follows the files the check lints, counted by the script.
+  it.each([
+    { branchFiles: 1, needs: { processors: 2, memoryMib: 2048 } },
+    { branchFiles: 41, needs: { processors: 4, memoryMib: 4096 } },
+  ])(
+    "check:changed --full linting $branchFiles file(s) asks $needs.processors processors and leaves the line when stopped",
+    async ({ branchFiles, needs }) => {
+      const { shell, runs } = await computerLine();
+      const repo = checkChangedRepo();
+      for (let file = 1; file < branchFiles; file++)
+        repo.write(`src/wide${file}.ts`, `export const w = ${file};\n`);
+      if (branchFiles > 1) repo.commit("feat: wide change");
+      const run = start(
+        process.execPath,
+        [join(repoRoot, "scripts", "check-changed.ts"), "--full"],
+        shell("check-full"),
+        false,
+        repo.dir,
+      );
+      try {
+        await expect
+          .poll(runs)
+          .toEqual([
+            { taskId: "check-full", state: "waiting", demand: declared("check-changed", needs) },
+          ]);
+        expect(run.output()).toContain(`check:changed: ${branchFiles} changed file(s)`);
+        expect(run.output()).toContain(heavyRunWords.asking("check-changed", needs));
+        run.child.kill("SIGKILL");
+        await run.exited;
+        await expect.poll(runs).toEqual([]);
+      } finally {
+        run.child.kill("SIGKILL");
+      }
+    },
+  );
 
   it("a local vitest run asks the line sized to its files before workers start and releases on exit", {
     timeout: COLD_VITEST_BUDGET_MS,
@@ -532,16 +544,19 @@ describe("repo checks and local Vitest runs in this computer's load line", () =>
     }
   });
 
-  it("a nested repo check or vitest run rides INFINITARY_LOAD_HOLD without asking the line", async () => {
+  it("a nested repo check or vitest run rides INFINITARY_LOAD_HOLD without asking the line, saying when an outside wrapper holds it", async () => {
     const { line, shell, runs } = await computerLine();
     line.observe(reading, null);
     const program = `
-import { takeHeavyRunPlace } from ${JSON.stringify(module)};
+import { passHold, takeHeavyRunPlace } from ${JSON.stringify(module)};
 const told = [];
 const log = (line) => told.push(line);
 const check = await takeHeavyRunPlace("check-changed", { log });
 const repeats = await takeHeavyRunPlace("unit-repeats", { log });
 const vitest = await takeHeavyRunPlace("vitest", { log });
+Object.assign(process.env, passHold(process.env.INFINITARY_LOAD_HOLD));
+const passed = await takeHeavyRunPlace("vitest", { log });
+passed.close();
 console.log(JSON.stringify({
   hold: process.env.INFINITARY_LOAD_HOLD,
   holds: [check.hold, repeats.hold, vitest.hold],
@@ -575,13 +590,59 @@ vitest.close();
       expect(answer.holds).toEqual([answer.hold, answer.hold, answer.hold]);
       expect(answer.needs).toEqual([null, null, null]);
       expect(answer.told).toEqual([
-        heavyRunWords.held(answer.hold),
-        heavyRunWords.held(answer.hold),
+        heavyRunWords.wrapped("check-changed"),
+        heavyRunWords.wrapped("unit-repeats"),
+        heavyRunWords.wrapped("vitest"),
         heavyRunWords.held(answer.hold),
       ]);
       await expect.poll(runs).toEqual([]);
     } finally {
       outer.child.kill("SIGKILL");
+    }
+  });
+  // INF-9323's approved plan, part repo-checks-unwrapped: a crewmate who wraps
+  // check:changed in a larger declaration sees in its output that the check
+  // takes its own, smaller place.
+  it("a check:changed wrapped in infinitary-load-axi run says it takes its own place and names its size", async () => {
+    const { line, shell, runs } = await computerLine();
+    line.observe(reading, null);
+    const repo = checkChangedRepo();
+    repo.git("checkout", "-q", "main");
+    repo.write("src/other.ts", "export const a = 2;\n");
+    repo.commit("chore: main moves");
+    repo.git("checkout", "-q", "work");
+    repo.git("rebase", "-q", "main");
+    const run = start(
+      join(axiBin, LOAD_COMMAND),
+      [
+        "run",
+        "--processors",
+        "6",
+        "--memory-mib",
+        "8192",
+        "--",
+        process.execPath,
+        join(repoRoot, "scripts", "check-changed.ts"),
+      ],
+      shell("wrapped-check"),
+      false,
+      repo.dir,
+    );
+    try {
+      await run.exited;
+      expect(run.output()).toContain("only the typecheck runs");
+      const said = run
+        .output()
+        .split("\n")
+        .filter((text) => text.includes("takes its own place"));
+      expect(said).toEqual([
+        "pnpm check:changed takes its own place in this computer's load line (2 processors and 2048 MiB at most); " +
+          `run it directly, without ${LOAD_COMMAND} run, whose hold it rides now and which declares more than it needs.`,
+      ]);
+      expect(run.output()).not.toContain("Asking this computer's load line");
+      await expect.poll(runs).toEqual([]);
+    } finally {
+      run.child.kill("SIGKILL");
     }
   });
 });

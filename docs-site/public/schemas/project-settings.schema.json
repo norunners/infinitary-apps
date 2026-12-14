@@ -20,6 +20,11 @@
     },
     "requireChecks": {
       "type": "boolean"
+    },
+    "workingBranch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
     }
   },
   "additionalProperties": false

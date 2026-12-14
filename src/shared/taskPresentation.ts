@@ -247,7 +247,9 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
     task.waitChain &&
     (dependency
       ? waits.length === 1 && waits[0] === task.waitChain.on
-      : task.workPosture?.reason === "inactive" && !task.workPosture.atProvider)
+      : task.workPosture?.reason === "inactive" &&
+        !task.workPosture.atProvider &&
+        !task.workPosture.crashHeld)
       ? task.waitChain
       : undefined;
   const reason = chain

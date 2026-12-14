@@ -124,6 +124,61 @@ describe("served state (R2 provenance)", () => {
     }
   });
 
+  // INF-10513: a captain's message with a pasted phone screenshot never closed. Pi shrinks a picture
+  // past 2000 pixels a side and adds a line saying so after the words it serves; the read still names
+  // the words the owner gave, which is how its turn knows the message reached the model.
+  it("reads a prompt whose picture Pi shrank under the words it was given", {
+    timeout: 60_000,
+  }, async () => {
+    const provider = await startMockProvider();
+    const root = scratchDir("infinitary-served-picture-");
+    const home = join(root, "home");
+    const sessionsDir = join(root, "sessions");
+    mkdirSync(home, { recursive: true });
+    mkdirSync(sessionsDir, { recursive: true });
+    const store = join(root, "store");
+    mkdirSync(store, { recursive: true });
+    writeFileSync(join(store, "models.json"), mockModelsJson(provider.port));
+    // A real iPhone screenshot, 1320 by 2868 pixels.
+    const screenshot = readFileSync(
+      join(import.meta.dirname, "../../../packaging/app-store/pictures/iphone-hero.png"),
+    ).toString("base64");
+    try {
+      const runtime = await ModelRuntime.create({
+        authPath: join(store, "auth.json"),
+        modelsPath: join(store, "models.json"),
+      });
+      const session = await createPiSessionFactory({ agentDir: join(root, "pi-agent") }).open(
+        seatSpec({
+          cwd: home,
+          sessionsDir,
+          binding: { backend: "pi", runtime: runtime },
+          model: { provider: "fm-mock", id: "mock-1" },
+          tools: [],
+        }),
+      );
+      const reads: [string, string | undefined][] = [];
+      session.subscribe((event) => {
+        if (event.type === "input_read") reads.push([event.textSha256, event.order]);
+      });
+      await session.prompt(
+        "Read my harbour note",
+        [{ mimeType: "image/png", data: screenshot }],
+        "order-one",
+      );
+      const served = session.servedState?.();
+      session.dispose();
+      expect(provider.requestBodies().at(-1)).toContain(
+        "Read my harbour note\\n\\n[Image: original 1320x2868, displayed at 921x2000.",
+      );
+      expect(reads).toEqual([[sha256("Read my harbour note"), "order-one"]]);
+      expect(served?.prompt?.textSha256).toBe(sha256("Read my harbour note"));
+    } finally {
+      await provider.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   // A prompt Pi could not save never reaches the model, so its session reads no input for it: the
   // owner leaves its line waiting, and the next prompt's read names that prompt's own entry.
   it("reads no input for a prompt whose save failed, and names the next prompt's own entry", {

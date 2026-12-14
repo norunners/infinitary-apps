@@ -2,6 +2,7 @@ import type { ElementHandle, FrameLocator, Locator, Page } from "@playwright/tes
 import { GESTURE_FOCUS_FRAMES } from "../../src/renderer/src/plugins/frames/gestureFocusFrames";
 import { inLanguage } from "../../src/shared/i18n/current";
 import * as m from "../../src/shared/i18n/messages.generated";
+import "../helpers/everyLanguage";
 
 /**
  * Waits out messages a frame sent while focus was elsewhere before a

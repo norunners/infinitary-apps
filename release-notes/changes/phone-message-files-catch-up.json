@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-message-files-catch-up",
+      "reason": "Internal: the Android app's message files and the iPhone and iPad Russian strings are regenerated from the catalog, so they carry the words four changes merged with this one added or renamed there, and the Android parity ledger gains rows for the iPhone's swipe to decide and panel files checks; each of those changes carries its own note, and nothing else a person sees changes."
+    }
+  ]
+}

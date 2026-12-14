@@ -6,6 +6,7 @@ import { assignedToFirstmate } from "@shared/routingPolicy";
 import type { ProjectTagView } from "@shared/tags";
 import { cardMerges, taskMovesOf } from "@shared/taskMoves";
 import { BOARD_RECENT_MS, type ProjectView, type TaskPlace, type TaskView } from "@shared/tasks";
+import { goesIntoOwnBranch } from "@shared/workingBranch";
 import type { WorkPosture } from "@shared/workPosture";
 import { reviewCoversHead, reviewSameFilesAt } from "../orchestrator/reviewCarry";
 import type { ProjectRecord } from "../storage/projectStore";
@@ -14,7 +15,7 @@ import type { PartCounts, TaskRecord } from "../storage/taskRecords";
 import { deliveryViewOf } from "./deliveryView";
 import { standingDependencyWaits } from "./dependencyWaits";
 import { holdingWaits, waitsSince } from "./holdingWaits";
-import { queueWaitOf } from "./queueWait";
+import { crewFilingStateOf, queueWaitOf } from "./queueWait";
 import { reportHeadline } from "./recordActivity";
 import type { TaskProtocolOptions } from "./taskProtocolOptions";
 import { TaskService } from "./taskService";
@@ -298,6 +299,9 @@ export function viewOf(
       gateCard !== null ||
       (open && record.gate?.kind === "captain") ||
       deadBlocker);
+  const filing = crewFilingStateOf(record, crewFilingOrigin(record, graph) !== undefined, () =>
+    options.tasks.starts.stoppedByCaptain(record),
+  );
   const delivery = deliveryViewOf(record.delivery);
   // Whether a pass covers the version on offer, so a screen that shows
   // "passed" can say when it covers only an earlier one (INF-3141).
@@ -338,6 +342,7 @@ export function viewOf(
         waitingCardId !== null || gateCard !== null || graph.durableDecisions.has(record.id),
       parts: (graph.children.get(record.id)?.total ?? 0) > 0,
       handed: assignedToFirstmate(record) && options.tasks.starts.handedToFirstmate(record.id),
+      ...(filing ? { filing } : {}),
     }),
     closedReason: record.closedReason,
     ...(replaced(record) ? { replacedBy: graph.replacedBy.get(record.id) } : {}),
@@ -351,6 +356,7 @@ export function viewOf(
           graph.parts.get(record.id) ?? [],
           awaitsGo,
           untagged,
+          filing,
         ),
     flags: {
       blocked,
@@ -366,7 +372,13 @@ export function viewOf(
     assignee: record.assignee,
     model: record.model,
     tier: tiers.get(record.id) ?? null,
-    repo: repo ? { name: repo.name, branch: record.branch } : null,
+    repo: repo
+      ? {
+          name: repo.name,
+          branch: record.branch,
+          ...(goesIntoOwnBranch(record, repo) ? { into: record.shape?.into?.trim() } : {}),
+        }
+      : null,
     delivery,
     // A summary stored before reports skipped their Intent section reads
     // again from the report (the popup audit, A2).
@@ -397,6 +409,9 @@ export function viewOf(
     startedAt: record.startedAt,
     closedAt: record.closedAt,
     ...filingMarks(record, graph),
+    ...(filing
+      ? { crewFiling: { state: filing, ...(record.verdict ? { verdict: record.verdict } : {}) } }
+      : {}),
   });
 }
 

@@ -55,6 +55,10 @@ async function placeOnBoard(page: Page, model: string, level: "medium") {
   ).toBeVisible();
 }
 
+/** The subjects customApiCaFixture gives its synthetic CA and the gateway's own certificate. */
+const SYNTHETIC_CA_SUBJECT = "CN=Firstmate synthetic CA";
+const SYNTHETIC_GATEWAY_SUBJECT = "CN=gateway.example.test";
+
 let launched: LaunchedApp | undefined;
 let api: Awaited<ReturnType<typeof startCustomApiFixture>> | undefined;
 let model: Awaited<ReturnType<typeof startMockProvider>> | undefined;
@@ -1084,11 +1088,24 @@ for (const mode of [
       // The organization's own certificate is asked for once Save finds the server untrusted.
       expect(await saveCustomApi(page)).toBe("failed");
       await expect(f.error("address")).toBeVisible();
-      await f.form.getByLabel("Choose a local PEM CA file").setInputFiles({
-        name: "synthetic-ca.pem",
+      // A bundle as an export tool writes it (outside issue #352): attribute
+      // and comment lines, the gateway's own certificate and the CA twice.
+      // Only the CA is offered and saved; the rest is named as left out.
+      await f.form.getByLabel(m.accountsCustomApiChooseCertificate()).setInputFiles({
+        name: "synthetic-bundle.pem",
         mimeType: "application/x-pem-file",
-        buffer: Buffer.from(ca.ca),
+        buffer: Buffer.from(
+          `Bag Attributes\n    friendlyName: gateway\n${ca.leaf}# Firstmate synthetic CA\n${ca.ca}${ca.ca}`,
+        ),
       });
+      const field = f.form.locator("[data-custom-certificates]");
+      await expect(field.locator("[data-custom-certificate-reviewed]")).toHaveText([
+        new RegExp(`^${SYNTHETIC_CA_SUBJECT}`),
+      ]);
+      await expect(field.locator("[data-custom-certificate-skipped]")).toHaveText([
+        `${SYNTHETIC_GATEWAY_SUBJECT}${m.accountsCustomApiCertificateSkippedServer()}`,
+        `${SYNTHETIC_CA_SUBJECT}${m.accountsCustomApiCertificateSkippedDuplicate()}`,
+      ]);
       await f.form.getByLabel(/I approve these certificates/).check();
     }
     expect(await saveCustomApi(page)).toBe("saved");

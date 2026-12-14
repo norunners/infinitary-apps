@@ -36,6 +36,19 @@
   margin-top: 6px;
 }
 
+/* Add another first mate sits under the first mates box, at its left edge: the box's own edge
+   separates them, so the first launch's centered group under a hairline would float beside it. */
+[data-first-mates-add] .fm-join-group {
+  width: 100%;
+  align-items: flex-start;
+  padding-top: 0;
+  border-top: 0;
+}
+
+[data-first-mates-add] .fm-join-row {
+  justify-content: flex-start;
+}
+
 .fm-devices-box > .fm-devices-row:first-child {
   border-top: 0;
 }
@@ -55,6 +68,23 @@
 
 .fm-devices-dot[data-tone="warn"] {
   background: var(--warn);
+}
+
+.fm-devices-tailscale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 6px;
+}
+
+.fm-devices-tailscale-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 6px;
+  font-size: var(--text-sm);
+  color: var(--warn);
 }
 
 .fm-devices-text {
@@ -78,6 +108,21 @@
   color: var(--fg-3);
 }
 
+/* Your first mates (components/devices/DevicesTab, "Your first mates"): the window shows one at a
+   time, so the shown row keeps the full look and the one glowing dot, and every other row is gray -
+   its name in --fg-3 and its dot --idle. A first mate that does not answer from here keeps its
+   --warn dot, the one fact about a row not shown that still needs color. */
+[data-first-mates] .fm-devices-row:not([data-first-mate-shown]) .fm-devices-name {
+  color: var(--fg-3);
+}
+
+[data-first-mates]
+  .fm-devices-row:not([data-first-mate-shown])
+  .fm-devices-dot:not([data-tone="warn"]) {
+  background: var(--idle);
+  box-shadow: none;
+}
+
 /* Each part of the detail line moves to the next line whole; a part wider than the row wraps inside itself. */
 .fm-devices-detail-part {
   display: inline-block;
@@ -87,6 +132,9 @@
 .fm-devices-summary {
   font-size: var(--text-sm);
   color: var(--fg-2);
+}
+.fm-devices-summary[data-tone="warn"] {
+  color: var(--warn);
 }
 
 /* A paired phone's Approves secret uses switch (components/devices/DevicesTab,
@@ -202,6 +250,41 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
+}
+
+/* Addresses your devices gave, under the home's own ways (design skill DevicesTab). */
+.fm-devices-added {
+  border-top: 1px solid var(--line-1);
+  padding-top: 12px;
+}
+
+.fm-devices-added-label {
+  padding: 0 18px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg-1);
+}
+
+.fm-devices-added > .fm-devices-aside-say {
+  padding: 0 18px;
+}
+
+/* Reach <name> at another address, under the Controlling row while out of reach (design skill RemoteControl). */
+.fm-devices-reach {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.fm-devices-reach.fm-devices-box {
+  align-items: stretch;
+  padding: 14px 18px;
+}
+
+.fm-devices-reach > .fm-devices-aside-say {
+  margin-top: 0;
 }
 
 /* Macs nearby, under the address field (components/devices/AddAMac,
@@ -476,6 +559,27 @@ select.fm-runs-on {
   margin-block: var(--space-3);
 }
 
+/* Get the app with two stores (components/devices/PhoneView): each code over its store's name, side by side. */
+.fm-devices-stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.fm-devices-store {
+  margin: 0;
+}
+
+.fm-devices-store figcaption {
+  font-size: var(--text-xs);
+  color: var(--fg-2);
+  margin-block-end: var(--space-3);
+}
+
+.fm-devices-store .inf-phone-code {
+  margin-block-end: var(--space-2);
+}
+
 /* The Ready list for moving your first mate (components/devices/DevicesTab,
    "Moving your first mate"): one line per gap, a gap that blocks in warn. */
 .fm-devices-move-gaps {
@@ -491,6 +595,33 @@ select.fm-runs-on {
 
 .fm-devices-move-gaps li[data-level="blocks"] {
   color: var(--warn);
+}
+
+/* Under the line saying the computer answered at none of its addresses: each
+   address dialed in mono with why in --fg-2, and the firewall's command in its
+   own box, as Devices shows a home's firewall. */
+.fm-devices-move-tried {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-2);
+}
+
+.fm-devices-move-tried-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.fm-devices-move-address {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-1);
+  overflow-wrap: anywhere;
+}
+
+.fm-devices-move-gaps .fm-devices-firewall-way {
+  margin-top: 6px;
 }
 
 .fm-devices-move-count {
@@ -597,4 +728,88 @@ select.fm-runs-on {
 
 .fm-devices-notice[data-tone="warn"] .fm-devices-notice-text {
   color: var(--warn);
+}
+
+.fm-devices-tailscale-peer {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line-1);
+}
+
+.fm-devices-tailscale-peer > .fm-devices-row {
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+
+/* What it can do: the row's two switches in view, under its facts (docs/devices.md, "What a computer can do"). */
+.fm-device-abilities {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  margin-inline-start: calc(7px + var(--space-3));
+  margin-inline-end: 0;
+  margin-bottom: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* The home's own switches sit above its Ways panel, which draws no top margin of its own. */
+.fm-device-abilities[data-device-abilities="this"] {
+  margin-bottom: var(--space-3);
+}
+
+.fm-device-abilities-label {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+}
+
+.fm-device-ability {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+}
+
+.fm-device-ability-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fm-device-ability-title {
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+}
+
+.fm-device-ability-line {
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+
+.fm-device-ability-question {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-m);
+  background: var(--bg-1);
+}
+
+.fm-device-ability-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.fm-device-ability-problem {
+  font-size: var(--text-sm);
+  color: var(--danger);
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-request-mac-on-github-macs",
+      "reason": "Runs a journey request's Mac part on GitHub's hosted Macs unless it holds a journey that runs too close to its limits there, which keeps the project's own Mac; how the project is checked, nothing in the app changes."
+    }
+  ]
+}

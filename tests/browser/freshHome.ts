@@ -116,6 +116,23 @@ function homeAnswers({ plain, asked }: FreshHomeAnswers): Answers {
       pastes: true,
       outside: false,
     },
+    // A home keeps only its own first mate (src/main/shell.ts, firstMatesView), so the
+    // window draws no switcher; at a first launch a join replaces it, as joining always has.
+    "inf:devices:first-mates": {
+      shown: "own",
+      rows: [
+        {
+          id: "own",
+          name: "Sam's Mac mini",
+          own: true,
+          reach: "shown",
+          runsWork: false,
+          listedAsWork: false,
+        },
+      ],
+      joinsByAddress: true,
+      keeps: false,
+    },
     // A Mac opens its Sharing settings (src/main/ipc/index.ts).
     "inf:devices:open-sharing": { ok: true },
     "inf:voice:recognizer": { where: "window" },

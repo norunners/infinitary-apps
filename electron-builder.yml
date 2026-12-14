@@ -77,10 +77,16 @@ extraResources:
     to: licenses/Infinitary-NOTICE.txt
   - from: ios/Infinitary/InfinitaryApp/Fonts/Font-licenses.txt
     to: licenses/Font-licenses.txt
+  - from: tailscale-helper/THIRD_PARTY_LICENSES.txt
+    to: licenses/Tailscale-helper-LICENSES.txt
   # The Claude Agent SDK's JavaScript ships in the archive, but `files`
   # drops every .md file, its license with them; its terms ride here instead.
   - from: node_modules/@anthropic-ai/claude-agent-sdk/LICENSE.md
     to: licenses/claude-agent-sdk-LICENSE.md
+  # PDF.js is bundled into the file viewer's scripts, which keep no license
+  # text; the Apache License asks for its copy beside the app's licenses.
+  - from: node_modules/pdfjs-dist/LICENSE
+    to: licenses/pdfjs-LICENSE.txt
   - from: vendor/load-bin
     to: load-bin
     filter: [infinitary-load-supervisor, infinitary-fseventsd-restart]
@@ -119,6 +125,11 @@ extraResources:
   # universal merge takes it as it is.
   - from: vendor/git-bin
     to: git-bin
+  # The computer app's built-in Tailscale helper (INF-9620 part 1): Go program
+  # on tsnet built by scripts/build-tailscale.ts, shipped outside app.asar
+  # beside bundled git and signed with the app.
+  - from: vendor/tailscale
+    to: tailscale
   # The task commands' launcher (docs/axi-commands.md): one shell script and
   # its infinitary-<tool>-axi links, put first on the search path of a task's shell
   # that has the tool (src/core/axi/channel.ts). A shell runs it by path, so
@@ -162,6 +173,7 @@ mac:
     - ja
     - ko
     - pt_BR
+    - ru
     - vi
     - zh_CN
     - zh_TW
@@ -216,7 +228,7 @@ mac:
   # merge.
   # The app's own git ships both architectures' trees side by side in each
   # slice (Contents/Resources/git/darwin-{arm64,x64}), the same shape.
-  x64ArchFiles: "Contents/Resources/{app.asar.unpacked/node_modules/{koffi,@koromix/koffi-darwin-arm64,@koromix/koffi-darwin-x64,@earendil-works/pi-tui/native,@mariozechner/clipboard-darwin-arm64,@mariozechner/clipboard-darwin-x64,better-sqlite3/prebuilds,onnxruntime-node/bin},git/darwin-arm64,git/darwin-x64}/**"
+  x64ArchFiles: "Contents/Resources/{app.asar.unpacked/node_modules/{koffi,@koromix/koffi-darwin-arm64,@koromix/koffi-darwin-x64,@earendil-works/pi-tui/native,@mariozechner/clipboard-darwin-arm64,@mariozechner/clipboard-darwin-x64,better-sqlite3/prebuilds,onnxruntime-node/bin},git/darwin-arm64,git/darwin-x64,tailscale/darwin-arm64,tailscale/darwin-x64}/**"
 
 dmg:
   writeUpdateInfo: false

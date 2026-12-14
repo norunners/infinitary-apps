@@ -242,7 +242,14 @@ test.skipIf(!runsHere)(
 // INF-7973: descriptor checks run on 15-second deadlines, not 15 seconds after discovery finishes.
 test("brake deadlines do not drift with discovery latency", async () => {
   const dir = scratchDir("infinitary-disk-brake-clock-");
-  const brake = new DiskBrake({ tasks: () => [], pauses: new DiskPauses(dir) });
+  // A computer with no task active here and no pause to reconcile reads nothing for a scan.
+  const task = {
+    taskId: "build-task",
+    root: dir,
+    temp: join(dir, "temp"),
+    evidence: join(dir, "evidence"),
+  };
+  const brake = new DiskBrake({ tasks: () => [task], pauses: new DiskPauses(dir) });
   vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
   try {
     const started: number[] = [];
@@ -481,7 +488,13 @@ describe.skipIf(!runsHere)("a log its holders share", { timeout: 30_000 }, () =>
       release();
       // Every holder of the log, stopped or not, ends with the case.
       for (const holder of await lsofHolders(log)) {
-        process.kill(holder, "SIGKILL");
+        try {
+          process.kill(holder, "SIGKILL");
+        } catch (error) {
+          // Killing the wrapper first lets its supervisor end the payload below it
+          // before this loop reaches it; on GitHub's macos-15 that race lost often.
+          if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+        }
       }
       if (client.exitCode === null && client.signalCode === null) {
         const exit = once(client, "exit");

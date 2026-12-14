@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { requestJobs } from "../scripts/affected-phone";
+import { DESKTOP_GROUPS, PARALLEL_GROUPS } from "../scripts/check-lanes.mjs";
 import { legacyJobName } from "../scripts/ci-job-names.mjs";
 import { PHONE_PART_TIMES, PHONE_PARTS } from "../scripts/phone-test-plan";
 import { hostEnv } from "../src/core/hostEnv";
@@ -602,10 +603,10 @@ describe("explicit manual verification scope (INF-2374)", () => {
     expect(lanes(full)).toEqual(["linux-checks", "mac", "parallel", "desktop-1", "desktop-2"]);
     expect(Object.keys(verify.jobs).filter((id) => runs(id, mac))).toEqual(["request", "lane"]);
     expect(lanes(mac)).toEqual(["mac", "parallel", "desktop-1", "desktop-2"]);
-    // On GitHub's Macs the parallel journeys are four jobs.
-    const hosted = ["parallel-1", "parallel-2", "parallel-3", "parallel-4"];
-    expect(lanes(full, {})).toEqual(["linux-checks", "mac", ...hosted, "desktop-1", "desktop-2"]);
-    expect(lanes(mac, {})).toEqual(["mac", ...hosted, "desktop-1", "desktop-2"]);
+    // On GitHub's Macs the parallel journeys are six jobs and the desktop journeys six.
+    const hosted = [...PARALLEL_GROUPS, ...DESKTOP_GROUPS];
+    expect(lanes(full, {})).toEqual(["linux-checks", "mac", ...hosted]);
+    expect(lanes(mac, {})).toEqual(["mac", ...hosted]);
 
     const ran = (lane: string, inputs: Record<string, unknown>) => {
       const outcomes: Record<string, { outcome: string }> = {};

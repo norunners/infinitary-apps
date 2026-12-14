@@ -1010,6 +1010,32 @@ export function antigravityOwnFolderCard(input: {
   });
 }
 
+/**
+ * The switch card's work in two counted groups: what the spent account
+ * stopped, then idle work that moves along with the click. A group with
+ * nothing in it is left out.
+ */
+function switchGroups(tasks: readonly { title: string; stopped?: boolean }[]): string[] {
+  const list = (group: readonly { title: string }[]) =>
+    `<ul>${group.map((task) => `<li>${escapeHtml(task.title)}</li>`).join("")}</ul>`;
+  const stopped = tasks.filter((task) => task.stopped === true);
+  const idle = tasks.filter((task) => task.stopped !== true);
+  return [
+    ...(stopped.length > 0
+      ? [
+          `<p><strong>${escapeHtml(m.cardClaudeSwitchStopped({ count: stopped.length }))}</strong></p>`,
+          list(stopped),
+        ]
+      : []),
+    ...(idle.length > 0
+      ? [
+          `<p><strong>${escapeHtml(m.cardClaudeSwitchIdle({ count: idle.length }))}</strong></p>`,
+          list(idle),
+        ]
+      : []),
+  ];
+}
+
 /** The switch card for work waiting on one Claude account (`claudeSwitchCard`). */
 export function claudeSwitchCardId(fromAccountId: string): string {
   return `card-claude-switch-${fromAccountId}`;
@@ -1034,8 +1060,12 @@ export function claudeSwitchChoices(to: string, tasks: readonly string[]): strin
 export function claudeSwitchCard(input: {
   from: { id: string; label: string };
   to: { id: string; label: string };
-  /** The work the card names, and the only work its click moves. */
-  tasks: readonly { id: string; title: string }[];
+  /**
+   * The work the card names, and the only work its click moves; `stopped`
+   * marks work the spent account stopped, which the card counts apart from
+   * idle work that moves along with the click.
+   */
+  tasks: readonly { id: string; title: string; stopped?: boolean }[];
   /** Where a computer that runs work holds both accounts ("on Mac mini"); absent for this Mac's own. */
   where?: string;
   /** Optional explicit card id (used for one per-provider card when no account is active). */
@@ -1075,7 +1105,7 @@ export function claudeSwitchCard(input: {
     meta: FIRSTMATE_CARD_META,
     body: [
       `<p>${escapeHtml(intro)}</p>`,
-      `<ul>${input.tasks.map((task) => `<li>${escapeHtml(task.title)}</li>`).join("")}</ul>`,
+      ...switchGroups(input.tasks),
       ...(input.where !== undefined
         ? [`<p>${escapeHtml(m.cardClaudeSwitchThere({ where: input.where, to }))}</p>`]
         : []),

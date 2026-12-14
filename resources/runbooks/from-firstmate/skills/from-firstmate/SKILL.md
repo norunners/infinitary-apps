@@ -31,7 +31,7 @@ These hold from your first command to your last.
 6. **Never open a file that holds a secret.** `.env`, `config/t3code-token`, `config/cmux-socket-password`, and any file whose name says token, key, password or credential. Check only that it exists (`test -f`). Keys move by name through the bring-secrets skill, in a task of its own.
 7. **Never stop, steer or tidy kunchenguid/firstmate.** Do not close its session, kill its watcher, answer its crewmates, tear down its tasks or clean its worktrees. Stopping kunchenguid/firstmate is the captain's own step, and your card names it as one.
 8. **Their private records stay private.** Everything under `data/`, `state/` and `config/` is the captain's own. It may go in a task's goal, your card and your report. It never goes in a commit, a pull request, an issue, a comment or any request to an outside service.
-9. **Move nothing twice.** Before you propose a project or a task, check what Infinitary already has (`tasks` with `projects: true`, then `tasks` with `text`). A project with the same folder or the same origin is already here. A task whose goal names the same kunchenguid/firstmate item is already filed.
+9. **Move nothing twice.** Before you propose a project or a task, check what Infinitary already has (`{{tool:tasks}}` with `projects: true`, then `{{tool:tasks}}` with `text`). A project with the same folder or the same origin is already here. A task whose goal names the same kunchenguid/firstmate item is already filed.
 10. **Say what you did not reach.** A home on another computer, a backlog kept in a store you could not read, a file you could not open: name each one and why. Never fill a gap from what kunchenguid/firstmate usually does.
 
 When a rule and the captain's words disagree, the captain's words win for what they name; ask on your card before anything that would change or delete something in the folder, and do it only as a step the card names.
@@ -96,11 +96,11 @@ A reply that changes the list revises the card; it brings nothing over.
 
 ## After the captain chooses
 
-Save each ticked fact about the captain yourself with `record_knowledge` (`lane: "personal"`, citing your card's id).
+Save each ticked fact about the captain yourself with `{{tool:record_knowledge}}` (`lane: "personal"`, citing your card's id).
 Report once, in full, what the captain chose: the parts to file, each kept direction with its `d:<id>` id from its tick box, its exact words, its scope and your card's id, each personal fact you saved, each secrets file to bring, each project scope to set, and each `hold-until` schedule to set.
 The first mate does the rest; you do none of those.
 Say what stays in kunchenguid/firstmate and that its folder is as it was.
-Then report finished.
+Then {{tool:report}} finished.
 
 ## When it is not what you expected
 

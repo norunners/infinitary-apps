@@ -69,12 +69,14 @@ export const PROBES = [
       "src/core/helper/connect.test.ts",
       "src/core/helper/fromHome.test.ts",
       "src/core/helper/workingCopies.test.ts",
+      "src/main/shell.signIn.test.ts",
     ],
     paths: [
       "src/core/devices/",
       "src/core/helper/",
       "src/core/connection/",
       "src/core/placed/workDevices.ts",
+      "src/main/shell.ts",
       "src/shared/connection.ts",
       "src/shared/devices.ts",
       "src/shared/nearbyMacs.ts",
@@ -90,6 +92,7 @@ export const PROBES = [
       "tests/helpers/socketForward.ts",
       "tests/helpers/sshServer.ts",
       "tests/helpers/standInFirstmate.ts",
+      "tests/helpers/viewShell.ts",
     ],
   },
   {
@@ -156,6 +159,10 @@ export const PROBES = [
     files: [
       "tests/account-eval.test.ts",
       "tests/account-eval-claude-account.test.ts",
+      "tests/account-eval-claude-client.test.ts",
+      "tests/account-eval-claude-usage.test.ts",
+      "tests/account-eval-answer-ownership.test.ts",
+      "tests/account-eval-accepted-plan.test.ts",
       "tests/task-restart-run.test.ts",
       "tests/bench-attempt.test.ts",
     ],

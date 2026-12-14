@@ -265,6 +265,16 @@ export function placementUseOnWait(project: string): PlacementWait {
   const fact = saidPart("placeUseOnWait", { project });
   return { kind: "model", words: englishOf(fact), said: fact };
 }
+/**
+ * A task that branches from another whose crewmate closed while its work
+ * is still on the computer that ran it: it waits for that work to come
+ * home and be saved (docs/task-record.md, "A typed result and where a
+ * working copy starts"), saved as a fact beside its English.
+ */
+export function placementSourceHomeWait(task: string, computer: string): PlacementWait {
+  const fact = saidPart("placeSourceHomeWait", { task, computer });
+  return { kind: "other", words: englishOf(fact), said: fact };
+}
 export const PLACEMENT_HELD_WAIT = `Waiting for room set aside for other tasks that are starting. ${STAYS}`;
 
 /**
@@ -283,7 +293,7 @@ export const placementWaitSchema = z.object({
   words: z.string(),
   /**
    * The words as a fact, worded where they are shown; `words` is its English
-   * (docs/i18n.md, "Saved facts"). Only the premium-model and Use on waits carry one yet.
+   * (docs/i18n.md, "Saved facts"). Only the premium-model, Use on and source-home waits carry one yet.
    */
   said: saidPartSchema.optional(),
   /** When this kind of placement wait began; unchanged by fresh resource readings. */

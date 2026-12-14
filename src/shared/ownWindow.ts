@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONNECTION_MAX_FRAME_BYTES } from "./connection";
 import { updateStatusSchema } from "./update";
 
 /**
@@ -26,6 +27,16 @@ export const ownWindowAskSchema = z.discriminatedUnion("kind", [
     /** Install with Update now, after a save let the update go (`update-save-limit.md`). */
     now: z.literal(true).optional(),
   }),
+  /**
+   * A picture of one panel as this computer's window draws it, in one token
+   * theme (`window-panel-capture.md`): the window is the only program that
+   * draws the panels, so a crewmate's `capture_panel` is taken there.
+   */
+  z.strictObject({
+    kind: z.literal("capture-panel"),
+    panelId: z.string().min(1).max(200),
+    theme: z.enum(["dark", "light"]),
+  }),
 ]);
 export type OwnWindowAsk = z.infer<typeof ownWindowAskSchema>;
 
@@ -34,6 +45,22 @@ export const ownWindowAnswerSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("choose-files"), paths: z.array(z.string().min(1)) }),
   /** The window's own update status, after the step it was asked. */
   z.strictObject({ kind: z.literal("update"), status: updateStatusSchema }),
+  /**
+   * The window's picture: the PNG as base64, or `no-panel` when it draws no
+   * such panel, or `no-window` when this program has no window open to draw it in.
+   */
+  z.strictObject({
+    kind: z.literal("capture-panel"),
+    picture: z.union([
+      z.strictObject({
+        // Sent ahead in a frame of its own, so a frame's length is its most.
+        png: z.string().min(1).max(CONNECTION_MAX_FRAME_BYTES),
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+      }),
+      z.enum(["no-panel", "no-window"]),
+    ]),
+  }),
   /** The window could not do it; `message` says why in plain words. */
   z.strictObject({ kind: z.literal("failed"), message: z.string().min(1).max(400) }),
 ]);

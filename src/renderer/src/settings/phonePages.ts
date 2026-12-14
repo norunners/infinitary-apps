@@ -27,7 +27,7 @@ import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationsView } from "@shared/integrations";
 import { catalogEntry, isOneActiveProvider, type ProviderView } from "@shared/providers";
-import type { QuotaSnapshotView } from "@shared/quota";
+import type { AccountSpend, QuotaSnapshotView } from "@shared/quota";
 import { hostTakesBatches, projectDeliveryChoices, type RepoView } from "@shared/repos";
 import type { RunbookView } from "@shared/runbooks";
 import { runbooksSummary } from "@shared/runbookWords";
@@ -47,6 +47,7 @@ import {
   RIGOR_LABELS,
   RIGOR_WORDS,
 } from "@shared/vocabulary";
+import { rowSaysMonth, spendParts } from "../accounts/accountSpendWords";
 import { orderedAccounts } from "../accounts/signInFlow";
 import { quotaMicroMeterLook } from "../design/quota/quotaMeterLook";
 import { accountsSummary, awayNote, clockOf, DEVICE_SIGN_INS_WORDS, rowView } from "./accountRows";
@@ -64,6 +65,12 @@ import {
   runStateWords,
   runWords,
 } from "./automationWords";
+import {
+  type OneActiveSeat,
+  oneActiveCaption,
+  oneActiveSeats,
+  saysNotActive,
+} from "./oneActiveGroup";
 import { projectAccountNames } from "./projectAccountsWords";
 import { PROJECT_COST_WORDS } from "./projectCostWords";
 import { projectEntries } from "./projectGroups";
@@ -175,6 +182,19 @@ export type PhoneAccountRow = {
   state?: { text: string; danger: boolean };
   /** Where to sign in, on a row that waits for one: the phone starts no sign-in. */
   signIn?: string;
+  /**
+   * Its place in its provider's one-at-a-time group, as the computer draws
+   * it (`oneActiveSeats`): the rail's stop, lit for the account in use and
+   * named in `stop`, and the group's caption on its first row; `dimmed`
+   * where it says "not active" in its verdict's place. Read only.
+   */
+  group?: {
+    place: OneActiveSeat["place"];
+    inUse: boolean;
+    stop: string;
+    caption?: string;
+    dimmed: boolean;
+  };
 };
 
 export type PhoneAccountGroup = {
@@ -213,27 +233,33 @@ function accountRow(
   place: { who: string; where: string },
   firstmate: boolean,
   now: number,
+  /** The home's month for every account (`QuotaSnapshotView.spend`): it books a computer's turns too. */
+  spend: readonly AccountSpend[] | undefined,
+  seat?: OneActiveSeat,
 ): PhoneAccountRow {
   const row = quota?.providers.find((entry) => entry.accountId === account.id);
   const view = rowView(account, row, now);
+  const dimmed = saysNotActive(seat, view);
+  if (dimmed) view.verdict = { text: m.settingsSubscriptionsNotActive(), tone: "neutral" };
+  const provider = providerName(account.providerId);
+  const month =
+    spend && rowSaysMonth(account)
+      ? spendParts(spend.find((entry) => entry.accountId === account.id)).join(" · ")
+      : undefined;
+  const stateText = [view.stateText, month].filter(Boolean).join(" ");
   const stale = view.kind === "stale";
   // The first-run sentence already says where to sign in; every other waiting row gets the line.
   const saysWhere = view.stateText === SUBSCRIPTIONS_WORDS.claudeFirstRun;
   return {
     id: account.id,
-    provider: providerName(account.providerId),
+    provider,
     name: account.label,
     sub: view.sub,
     dot: view.dot,
     dotLabel: view.dotLabel,
     marks: [
-      ...(account.pinned
-        ? [
-            isOneActiveProvider(account.providerId)
-              ? m.settingsSubscriptionsActiveTag()
-              : CREW_PREFERRED_MARK,
-          ]
-        : []),
+      // A one-at-a-time provider's account in use shows by its lit stop, in a group.
+      ...(account.pinned && !isOneActiveProvider(account.providerId) ? [CREW_PREFERRED_MARK] : []),
       ...(firstmate ? [SUBSCRIPTIONS_WORDS.firstmateAccountTag] : []),
       // Use on's quiet tag, as the computer's row shows it: absent on All projects.
       ...(account.useOn
@@ -260,16 +286,29 @@ function accountRow(
       };
     }),
     ...(view.verdict ? { verdict: view.verdict } : {}),
-    ...(view.stateText
+    ...(stateText
       ? {
           state: {
-            text: hereAs(view.stateText, place.who),
+            text: hereAs(stateText, place.who),
             danger: view.stateTone === "danger",
           },
         }
       : {}),
     ...(view.signIn && !saysWhere
       ? { signIn: PHONE_SETTINGS_WORDS.signIn(place.where, view.signInLabel) }
+      : {}),
+    ...(seat
+      ? {
+          group: {
+            place: seat.place,
+            inUse: seat.inUse,
+            stop: seat.inUse
+              ? m.settingsSubscriptionsStopActive({ account: account.label, provider })
+              : m.settingsSubscriptionsStopNotActive({ account: account.label }),
+            ...(seat.place === "first" ? { caption: oneActiveCaption(seat) } : {}),
+            dimmed,
+          },
+        }
       : {}),
   };
 }
@@ -282,7 +321,9 @@ export function intelligencePage(input: IntelligenceInput): PhoneIntelligence {
     providers.find((provider) => provider.id === id)?.name ??
     catalogEntry(id)?.name ??
     (isCustomApiProvider(id) ? m.settingsGeneralCustomApi() : id);
-  const homeRows = orderedAccounts(accounts, providers).map((account) =>
+  const homeListed = orderedAccounts(accounts, providers);
+  const homeSeats = oneActiveSeats(homeListed);
+  const homeRows = homeListed.map((account) =>
     accountRow(
       account,
       snapshot,
@@ -290,6 +331,8 @@ export function intelligencePage(input: IntelligenceInput): PhoneIntelligence {
       { who: home, where: m.placeOn({ computer: home }) },
       input.firstmateAccount === account.id,
       now,
+      snapshot?.spend,
+      homeSeats.get(account.id),
     ),
   );
   const groups: PhoneAccountGroup[] = [
@@ -302,10 +345,12 @@ export function intelligencePage(input: IntelligenceInput): PhoneIntelligence {
     ...devices.map((device): PhoneAccountGroup => {
       const place = wordedPlace(signInPlace(device));
       const note = awayNote(device);
-      const rows = orderedAccounts(
+      const listed = orderedAccounts(
         device.signIns?.accounts ?? [],
         device.signIns?.providers ?? [],
-      ).map((account) =>
+      );
+      const seats = oneActiveSeats(listed);
+      const rows = listed.map((account) =>
         accountRow(
           account,
           device.signIns?.quota,
@@ -313,6 +358,8 @@ export function intelligencePage(input: IntelligenceInput): PhoneIntelligence {
           place,
           false,
           now,
+          snapshot?.spend,
+          seats.get(account.id),
         ),
       );
       return {

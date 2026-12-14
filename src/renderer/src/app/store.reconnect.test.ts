@@ -5,6 +5,7 @@ import type { TaskBoard, TaskView } from "@shared/tasks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { catchUpOf, changesOffWords } from "../devices/viewWords";
 import { onResync } from "../plugins/reads/resync";
+import { cardSearchRows } from "./cardSearchRows";
 import { useShellStore } from "./store";
 import { card, DECIDE, resetShell, settle } from "./storeTestKit";
 
@@ -268,6 +269,27 @@ describe("reading everything again after a gap (docs/view.md)", () => {
     expect(infinitary.conversation.lastTurn).toHaveBeenCalledTimes(1);
     // An unreadable first-run answer still settles the input.
     expect(state().firstRunSettled).toBe(true);
+  });
+
+  // Intent: outside request #341 and docs/view.md, "A computer that cannot
+  // control": a window whose control is turned off stops showing the first
+  // mate at once, its command search and Settings included, and needs no new
+  // link once control is back on.
+  it("forgets the first mate's cards and leaves Settings while its control is off, and reads the cards again once it is back", async () => {
+    vi.stubGlobal("window", { infinitary: { ...onceReads(), ...infinitary } });
+    useShellStore.setState({ view: "settings" });
+
+    state().applyThisMac({ ...view("lost", 2), controlOff: true });
+
+    expect(state().view).toBe("home");
+    expect(state().cards).toEqual([]);
+    expect(cardSearchRows(state(), "welcome", () => ({}))).toEqual([]);
+    expect(infinitary.cards.list).not.toHaveBeenCalled();
+
+    state().applyThisMac(view("in-reach", 2));
+    await settle();
+
+    expect(state().cards.map((c) => c.id)).toEqual(["card-b"]);
   });
 
   // INF-4207 piece 2: live waits until what was missed is applied.

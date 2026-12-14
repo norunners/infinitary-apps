@@ -31,7 +31,6 @@
   "batchesPanelCombining": "đang kết hợp",
   "batchesPanelEmpty": "Chưa có lô nào trong dự án này",
   "batchesPanelEndedTook": "{time} · mất {took}",
-  "batchesPanelFailed": "Thất bại: {names}",
   "batchesPanelFailedNames": "Các kiểm tra thất bại: {names}",
   "batchesPanelFix": "bản sửa {keys}",
   "batchesPanelHeld": "đang tạm giữ {duration}",
@@ -56,10 +55,6 @@
   "batchesPanelMinutes": {
     "plural": "count",
     "other": "{count} phút"
-  },
-  "batchesPanelMore": {
-    "plural": "count",
-    "other": "+{count} nữa"
   },
   "batchesPanelNeedsYou": "đang chờ bạn {duration}",
   "batchesPanelNewBatchTitle": {
@@ -93,24 +88,12 @@
   "batchesPanelOpenSettings": "Mở trong Cài đặt",
   "batchesPanelOpenTask": "Mở {key}",
   "batchesPanelOpening": "đang mở",
+  "batchesPanelPassedOnRerun": "Đạt khi chạy lại: {names}",
   "batchesPanelPause": "Tạm dừng",
   "batchesPanelPausedFor": "tạm dừng {duration}",
   "batchesPanelPausedHeading": "Các lô mới đang tạm dừng",
   "batchesPanelPausedLine": "Bạn đã tạm dừng các lô mới lúc {time}.",
-  "batchesPanelPracticeFits": {
-    "plural": "count",
-    "other": "{count} khớp"
-  },
   "batchesPanelPracticeHeldNote": "Đã kiểm tra trên ảnh chụp của lô đang tạm giữ #{number}. Các thay đổi đang chờ vẫn nằm ngoài bản sửa của lô đó.",
-  "batchesPanelPracticeOnHeld": "trên ảnh chụp lô đang tạm giữ",
-  "batchesPanelPracticeRebuilding": {
-    "plural": "count",
-    "other": "{count} đang xây dựng lại"
-  },
-  "batchesPanelPracticeWaitingRepair": {
-    "plural": "count",
-    "other": "{count} đang chờ sửa chữa"
-  },
   "batchesPanelRepairing": "đang sửa {duration}",
   "batchesPanelRerunPassed": "chạy lại đã đạt",
   "batchesPanelResume": "Tiếp tục",
@@ -170,5 +153,6 @@
   "batchesPanelWhoRepairing": "{key} đang sửa các kiểm tra thất bại. Bạn không cần làm gì.",
   "batchesPanelWhoRule": "Một quy tắc tại nơi lưu trữ dự án đang giữ lô này, chẳng hạn yêu cầu rà soát.",
   "batchesPanelWhoSentBack": "{key} đã rút các thay đổi thất bại ra và đang sửa phần còn lại.",
+  "batchesPanelWhoStalled": "Không có gì đang xử lý lô này: {key} đã dừng và không có kiểm tra nào đang chạy.",
   "batchesReadWords": "các lô thay đổi đã duyệt của bạn"
 }

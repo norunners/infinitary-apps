@@ -16,6 +16,7 @@ import {
   integrationApprovalsTitle,
   integrationApprovalTitle,
   MCP_RUNS_MAX,
+  mcpOwnAppReturn,
   NOT_ALLOWED_WHY,
 } from "../../src/shared/integrations";
 import { serveSignInNotes } from "../helpers/mcpSignInStandIn";
@@ -645,6 +646,125 @@ test("an MCP server that asks for a sign-in signs in from Settings by keys", asy
         .join("\n");
       for (const key of [...stand.lasting, ...stand.access]) expect(written).not.toContain(key);
       expect(JSON.stringify(view)).not.toContain([...stand.lasting][0]);
+    });
+  } finally {
+    await launched?.close();
+    launched = undefined;
+    await stand.close();
+  }
+});
+
+/**
+ * A web MCP server whose sign-in lets no app register itself, connected
+ * with an app the person registered there (docs/integrations.md, "An app of
+ * the person's own"; the goal: "let the person enter their own app's ID and
+ * secret, kept in Secrets, and sign in with it").
+ *
+ * - Promised result: Connect is refused before the browser opens, naming
+ *   "Use an app of your own"; that button, by keys, shows the fixed return
+ *   address and takes the app's ID and secret; Connect then opens the
+ *   sign-in page for that app and its return address, and once the browser
+ *   comes back the row opens with the secret in no file or view.
+ * - Data: the stand-in notes server behind a sign-in with no registration
+ *   address, which knows one app returning to the fixed address
+ *   (`tests/helpers/mcpSignInStandIn.ts`), both on this computer.
+ * - Completion signal: the row's tools, and the stand-in's record of that
+ *   one app and one lasting key.
+ * - Platform prerequisites: the fixed return port free on this computer;
+ *   the system browser is a recorder, and the test follows the page itself.
+ * - Shared resources: the fixed return port, for the sign-in's few seconds.
+ */
+test("an MCP server that needs an app of your own signs in with its ID and secret by keys", async () => {
+  const userDataDir = scratchDir("infinitary-mcp-own-app-");
+  const appId = "1234567890.0987654321";
+  const appSecret = "own-app-secret-5f1c9e";
+  const stand = await serveSignInNotes("modern", {
+    register: false,
+    clientAuth: "client_secret_post",
+    ownApp: { id: appId, redirect: mcpOwnAppReturn(), secret: appSecret },
+  });
+  try {
+    launched = await launchSecrets({ userDataDir });
+    const { app, page } = launched;
+    await app.evaluate(({ shell }) => {
+      const opened: string[] = [];
+      (globalThis as { __fmOpened?: string[] }).__fmOpened = opened;
+      shell.openExternal = async (url: string) => {
+        opened.push(url);
+      };
+    });
+    const opened = () =>
+      app.evaluate(() => (globalThis as { __fmOpened?: string[] }).__fmOpened ?? []);
+    const tab = settingsSection(page, "integrations");
+    const form = tab.locator("[data-integration-mcp-form]");
+
+    await test.step("Connect is refused before the browser opens, naming the app of your own", async () => {
+      await runFromSearch(app, page, "settings.integrations");
+      await pressKey(tab.locator('[data-integration-add="mcp"] button'), "Enter");
+      const name = form.getByLabel(INTEGRATIONS_MCP_WORDS.name);
+      await untilFocused(name);
+      await typeInto(name, MCP_NOTES_NAME);
+      await pressKey(name, "Tab");
+      const runsField = form.getByLabel(INTEGRATIONS_MCP_WORDS.runs);
+      await untilFocused(runsField);
+      await typeInto(runsField, stand.url, { insert: true });
+      await pressKey(runsField, "Enter");
+      await expect(form.locator("[data-integration-mcp-problem]")).toContainText(
+        m.integrationsMcpNoRegistration({ name: MCP_NOTES_NAME }),
+        { timeout: 30_000 },
+      );
+      expect(await opened()).toEqual([]);
+    });
+
+    await test.step("the app's fields take its ID and secret by keys, and Connect signs in with it", async () => {
+      const toggle = form.getByRole("button", { name: m.integrationsMcpOwnApp(), exact: true });
+      await pressKey(toggle, "Enter");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect(form.locator("[data-integration-mcp-own-app-return]")).toHaveText(
+        mcpOwnAppReturn(),
+      );
+      const copy = form.getByRole("button", { name: m.integrationsMcpOwnAppCopy(), exact: true });
+      await pressKey(toggle, "Tab");
+      await pressKey(copy, "Tab");
+      const idField = form.getByLabel(m.integrationsMcpOwnAppId(), { exact: true });
+      await untilFocused(idField);
+      await typeInto(idField, appId);
+      await pressKey(idField, "Tab");
+      const secretField = form.getByLabel(m.integrationsMcpOwnAppSecret(), { exact: true });
+      await untilFocused(secretField);
+      await typeInto(secretField, appSecret);
+      await pressKey(secretField, "Enter");
+
+      await expect(
+        tab.locator(`[data-integration-mcp-signing-in="${MCP_NOTES_NAME}"]`),
+      ).toContainText(INTEGRATIONS_BROWSER_SIGN_IN_WORDS.waiting(MCP_NOTES_NAME), {
+        timeout: 30_000,
+      });
+      await expect.poll(async () => (await opened()).length).toBe(1);
+      const [signInPage = ""] = await opened();
+      const asked = new URL(signInPage);
+      expect(asked.searchParams.get("client_id")).toBe(appId);
+      expect(asked.searchParams.get("redirect_uri")).toBe(mcpOwnAppReturn());
+      expect(await stand.browse(signInPage)).toContain(
+        m.integrationsSignInPageSignedIn({ name: MCP_NOTES_NAME }),
+      );
+    });
+
+    await test.step("the row opens, the secret in no file or view", async () => {
+      const row = tab.locator('[data-integration-row="mcp-notes"]');
+      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      expect([...stand.clients.keys()]).toEqual([appId]);
+      expect(stand.lasting.size).toBe(1);
+      const view = await page.evaluate(() => window.infinitary.integrations.list());
+      expect(view.integrations.map((entry) => [entry.id, entry.signIn, entry.health])).toEqual([
+        ["mcp-notes", true, "ok"],
+      ]);
+      const written = ["mcp.json", "mcp-sign-ins.json", "mcp-sign-in-apps.json"]
+        .map((file) => readFileSync(join(userDataDir, "integrations", file), "utf8"))
+        .join("\n");
+      for (const secret of [appSecret, ...stand.lasting, ...stand.access])
+        expect(written).not.toContain(secret);
+      expect(JSON.stringify(view)).not.toContain(appSecret);
     });
   } finally {
     await launched?.close();

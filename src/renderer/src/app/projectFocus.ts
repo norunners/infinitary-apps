@@ -141,6 +141,17 @@ export function heldProjectFocus(): string | null {
 }
 
 /**
+ * The project the conversation's reads ask for (`inf:conversation:thread`,
+ * docs/project-focus.md): the focus that holds, once the board is read.
+ * Before then the saved focus may name a project that lost its pill, and
+ * as the stack holds nothing back until the board is read, the
+ * conversation shows every project too.
+ */
+export function conversationFocus(state: ProjectFocusState = snapshot): string | null {
+  return state.pills ? state.focus : null;
+}
+
+/**
  * The project filter a message to the first mate carries
  * (docs/project-focus.md, "The first mate"): the focused project, or All
  * projects while the pill shows; nothing while there is no choice to make.

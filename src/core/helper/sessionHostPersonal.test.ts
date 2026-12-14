@@ -206,6 +206,52 @@ describe("the home's personal instructions on a computer that runs work", () => 
     );
   });
 
+  it("lets a version go once no conversation opened from it, even when the commit name could not be read", async () => {
+    computerHome();
+    const home = scratchDir("infinitary-personal-home-");
+    put(join(home, "AGENTS.md"), "The home's first rule.\n");
+    const commitName = vi.fn(async () => {
+      throw new Error("The saved commit identity could not be read.");
+    });
+    const at = await placed({ homeChanges: ["personal-sync"], personal: true, commitName });
+    let saved: { version: string; since: number } | undefined;
+    const set = new HomePersonalSet({
+      enabled: () => true,
+      saved: { get: () => saved, set: (seen) => (saved = seen) },
+      now: () => Date.now(),
+      home,
+    });
+    const keep = async () => {
+      const { version, files } = await set.read();
+      await at.order("inf:session:personal", [
+        {
+          version: version.version,
+          since: version.since,
+          files: files.map((file) => ({
+            path: file.path,
+            data: file.data.toString("base64"),
+          })),
+        },
+      ]);
+      return version.version;
+    };
+    const personal = join(at.dataDir, "personal");
+    const first = await keep();
+    await expect(
+      at.order("inf:session:open", [
+        { orderId: `open:${TASK}:1`, task: TASK, spec: { ...at.spec, personalResources: true } },
+      ]),
+    ).rejects.toThrow("The saved commit identity could not be read.");
+    expect(commitName).toHaveBeenCalledTimes(1);
+
+    put(join(home, "AGENTS.md"), "The home's edited rule.\n");
+    const second = await keep();
+    expect(second).not.toBe(first);
+    expect(readdirSync(personal).sort()).toEqual(
+      ["current", `v-${second}`, `v-${second}.json`].sort(),
+    );
+  });
+
   it("reads the computer's own files for a home that sends no set", async () => {
     computerHome();
     const at = await placed({ personal: true });

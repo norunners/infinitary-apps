@@ -16,7 +16,6 @@
     "one": "{count} put aside",
     "other": "{count} put aside"
   },
-  "uiCardListBack": "Back to list",
   "uiCardListCount": {
     "plural": "count",
     "one": "{count} card",
@@ -42,7 +41,16 @@
   "uiCardStackPrevious": "Previous card",
   "uiCardStackShowNew": "Show the next new card",
   "uiCardTaskRecord": "Task record",
+  "uiCardViews": "Views",
   "uiConsentNotNow": "Not now",
+  "uiFileViewerNextPage": "Next page",
+  "uiFileViewerNotViewable": "This file is not a PDF, recording, picture or sound the viewer can show. Save it to open it.",
+  "uiFileViewerPage": "Page {page} of {pages}",
+  "uiFileViewerPreviousPage": "Previous page",
+  "uiFileViewerTooLarge": "This PDF is too large for the viewer. Save it to open it.",
+  "uiFileViewerUnreadable": "This file could not be shown. Save it to open it.",
+  "uiFileViewerZoomIn": "Zoom in",
+  "uiFileViewerZoomOut": "Zoom out",
   "uiLogReaderClose": "Close the log",
   "uiLogReaderDone": "Done",
   "uiLogReaderFrom": "Log from {title}",
@@ -95,6 +103,7 @@
   "uiTaskFactsAllDone": "All done",
   "uiTaskFactsBetweenItems": "Between items",
   "uiTaskFactsBrowser": "Browser",
+  "uiTaskFactsBudget": "Budget: {spent}",
   "uiTaskFactsChecks": "Checks",
   "uiTaskFactsDifficulty": "Difficulty",
   "uiTaskFactsFoldedDone": {
@@ -117,6 +126,7 @@
     "one": "· {count} skipped",
     "other": "· {count} skipped"
   },
+  "uiTaskFactsPriority": "Priority",
   "uiTaskFactsProgress": "Progress",
   "uiTaskFactsProject": "Project",
   "uiTaskFactsReadDaysBefore": "read {days}d before",
@@ -129,13 +139,19 @@
   "uiTaskFactsShowEarlier": "Show earlier · {count}",
   "uiTaskFactsSkipped": "skipped",
   "uiTaskFactsTask": "Task",
+  "uiTaskPriorityHigh": "High",
+  "uiTaskPriorityLow": "Low",
+  "uiTaskPriorityUrgent": "Urgent",
   "uiTaskResourceRun": "Run",
   "uiTaskResourceRunFree": {
     "plural": "processors",
     "one": "first in line · {processors} processor and {memory} GB free",
     "other": "first in line · {processors} processors and {memory} GB free"
   },
+  "uiTaskResourceRunHigh": "high priority",
+  "uiTaskResourceRunLow": "low priority",
   "uiTaskResourceRunUnavailable": "Run status unavailable on {computer}",
+  "uiTaskResourceRunUrgent": "urgent",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "one": "waited {minutes} minute",

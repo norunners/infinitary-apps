@@ -60,7 +60,7 @@ import { focusOn, pressKey, runFromSearch, typeInto } from "./windowKeys";
  *   notice (INF-949) and opens nothing until its accept; the accept, by keys,
  *   opens Google's consent page in the browser and says to finish there; once the browser
  *   comes back the Google row shows who it is signed in as, with its Gmail
- *   all actions asking; a rule listening for "A message
+ *   reads and changes at Google asks and its send asking; a rule listening for "A message
  *   arrives" then reaches the first mate naming the conversation that got it;
  *   the delete in Settings → Integrations' Data section, by keys (the
  *   captain: "maybe all data deletion stuff gets put into another "Data"
@@ -530,9 +530,16 @@ test("one Google sign-in from Settings by keys, and a message arriving fires a r
     await expect(row).toContainText(`as ${STAND_IN_ACCOUNT}`);
     await expect(tab.locator('[data-integration-signing-in="google"]')).toHaveCount(0);
     const actions = tab.locator('[data-integration-actions="google"]');
-    await expect(
-      actions.locator('[data-integration-action="search_mail"] [data-integration-rule]'),
-    ).toHaveText(INTEGRATION_RULE_WORDS.ask);
+    // INF-10361, the captain's answer "Reads and changes: Infinitary asks only before sends":
+    // Gmail's reads and changes start at Google asks, under the line saying Infinitary does not
+    // ask there, and its send stays at Asks you.
+    await expect(tab.locator('[data-integration-asker-line="google"]')).toHaveText(
+      m.settingsIntegrationsAskerLine({ asker: "Google" }),
+    );
+    for (const name of ["search_mail", "label_message"])
+      await expect(
+        actions.locator(`[data-integration-action="${name}"] [data-integration-rule]`),
+      ).toHaveText(m.settingsIntegrationsRuleAsker({ asker: "Google" }));
     await expect(
       actions.locator('[data-integration-action="send_message"] [data-integration-rule]'),
     ).toHaveText(INTEGRATION_RULE_WORDS.ask);
@@ -707,7 +714,7 @@ test("one Google sign-in from Settings by keys, and a message arriving fires a r
  * - Promised result: a sign-in with Drive's box unticked on Google's page is
  *   kept; the row says quietly that Drive, Docs and Sheets were not added,
  *   with Sign in again, and lists Drive's, Docs' and Sheets' actions at
- *   Asks you; Sign in
+ *   Google asks; Sign in
  *   again by keys shows Google's notice, and a sign-in with every box
  *   ticked clears the line.
  * - Data: the stand-in Google, whose consent page grants what the test ticks.
@@ -766,7 +773,8 @@ test("a sign-in that leaves Drive out keeps the row, says so quietly, and Sign i
     await expect(state).toHaveAttribute("data-tone", "quiet");
     await expect(detail).toHaveText(m.integrationsGoogleWithoutDriveDetail());
     const actions = tab.locator('[data-integration-actions="google"]');
-    // INF-7010: Docs' and Sheets' actions are on the row at Asks you too, waiting for Drive.
+    // INF-7010: Docs' and Sheets' actions are on the row, waiting for Drive; they are reads and
+    // changes, which start at Google asks (INF-10361).
     for (const name of [
       "search_files",
       "read_file",
@@ -781,7 +789,7 @@ test("a sign-in that leaves Drive out keeps the row, says so quietly, and Sign i
     ])
       await expect(
         actions.locator(`[data-integration-action="${name}"] [data-integration-rule]`),
-      ).toHaveText(INTEGRATION_RULE_WORDS.ask);
+      ).toHaveText(m.settingsIntegrationsRuleAsker({ asker: "Google" }));
   });
 
   await test.step("Sign in again by keys shows Google's notice, and every box ticked clears the line", async () => {
@@ -844,7 +852,12 @@ test("Calendar shares the Google row and a calendar selected by keys fires Autom
   for (const action of CALENDAR_ACTIONS) {
     await expect(
       actions.locator(`[data-integration-action="${action.name}"] [data-integration-rule]`),
-    ).toHaveText(INTEGRATION_RULE_WORDS.ask);
+    ).toHaveText(
+      // INF-10361: Calendar's reads and changes start at Google asks.
+      action.effect === "sends"
+        ? INTEGRATION_RULE_WORDS.ask
+        : m.settingsIntegrationsRuleAsker({ asker: "Google" }),
+    );
   }
   await expect(
     actions.locator(`[data-integration-event="${CALENDAR_CHANGED_EVENT.name}"]`),

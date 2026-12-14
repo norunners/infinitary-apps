@@ -1,7 +1,12 @@
 import { sign, X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type DeviceFold, type DeviceGrant, deviceFoldText } from "@shared/devices";
+import {
+  type DeviceFold,
+  type DeviceGrant,
+  deviceFoldText,
+  splitDialAddress,
+} from "@shared/devices";
 import { keyPin } from "../devices/identity";
 import { type Joined, JoinedHome } from "../devices/joinedHome";
 import { FolderBusyError, lockFolder } from "./lock";
@@ -63,18 +68,52 @@ export async function workFromWindow(options: WorkFromWindowOptions): Promise<Wo
 }
 
 /**
+ * Whether this computer's work keeps a grant its window would follow: one
+ * neither left nor kept beside its own first mate (`JoinedHome.keepOwn`).
+ */
+export function grantFollowed(workDir: string, joined: JoinedHome): boolean {
+  const found = windowFromWork(workDir, joined.leftDeviceId());
+  return Boolean(found && found.grant.deviceId !== joined.keptOwnDeviceId());
+}
+
+/**
  * The grant a Mac's work keeps, for its window to control the same home
  * with (`Shell`): only a grant of kind `mac`, never one that only runs work,
  * never the device this app last left or was removed as, and never the
  * first mate this app's own data folder holds, which a move brought here
- * (docs/devices.md, "Moving the first mate").
+ * (docs/devices.md, "Moving the first mate"), nor one whose home said this
+ * computer may not control it.
  */
 export function windowFromWork(dataDir: string, leftDeviceId: string | null): Joined | null {
-  const joined = new JoinedHome(dataDir, () => {}).read();
+  const store = new JoinedHome(dataDir, () => {});
+  const joined = store.read();
   if (!joined || joined.grant.kind !== "mac") return null;
+  // Its home said this computer may not control it (docs/devices.md, "What a computer can do").
+  if (store.readOwnAbilities(joined.grant.deviceId)?.control === false) return null;
   if (joined.grant.deviceId === leftDeviceId) return null;
   if (ownHomePin(dirname(dataDir)) === joined.grant.homeKey) return null;
   return joined;
+}
+
+/**
+ * What the home this computer's work runs for last said of this computer's
+ * Can control your first mate (docs/devices.md, "What a computer can do";
+ * `own-abilities.json`), for the `mac` grant its window follows otherwise:
+ * that home's name and whether it may control it now. Null when no such
+ * grant is kept or its home said nothing, as a home from before switches.
+ */
+export function controlSaidThere(
+  dataDir: string,
+  leftDeviceId: string | null,
+): { name: string; control: boolean } | null {
+  const store = new JoinedHome(dataDir, () => {});
+  const joined = store.read();
+  if (joined?.grant.kind !== "mac" || joined.grant.deviceId === leftDeviceId) return null;
+  if (ownHomePin(dirname(dataDir)) === joined.grant.homeKey) return null;
+  const said = store.readOwnAbilities(joined.grant.deviceId);
+  if (!said) return null;
+  const name = joined.name ?? splitDialAddress(joined.grant.at)?.host ?? joined.grant.at;
+  return { name, control: said.control };
 }
 
 /**

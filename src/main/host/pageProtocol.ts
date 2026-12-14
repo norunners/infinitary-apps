@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { BROWSER_SCHEMES } from "@core/browser/destinations";
 import type { BrowserKey } from "@core/browser/keys";
 import {
   applyMarks,
@@ -23,6 +24,7 @@ import {
   type HostPageStorage,
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
+import { cropPng } from "./pngCrop";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 import { type ProtocolSend, wheelScroll } from "./wheelScroll";
 
@@ -96,6 +98,12 @@ const CHOOSE_OPTION = `function (wanted) {
  * for a passkey to be picked (`mediation: "conditional"`) is left to wait,
  * and the page is told the browser offers no such request, so a site asks
  * through its own passkey button instead.
+ * A document's own move to an address only another app could open - a
+ * link, a script's move, a refresh tag, a form sent there or a frame a
+ * script points there - is cancelled before the browser hands it on, and
+ * told to the host (docs/task-browser.md, "Where a page may go"). A form is
+ * stopped as it is sent, since Chrome acts on a form's move before the
+ * page's navigate event.
  * This runs in every document, a frame's too, before the page's own script,
  * tells the host through a binding whose name it removes at once, and hears
  * the host's answer through a function only the host knows the name of.
@@ -205,6 +213,57 @@ function pickerGuard(binding: string, answerName: string): string {
     if (isColor(this)) { say("color"); return; }
     return showPicker.call(this);
   };
+  const loads = new RegExp(${JSON.stringify(`^(?:${BROWSER_SCHEMES.join("|")}):`)}, "i");
+  const appAddress = (value) => {
+    try {
+      const href = new URL(String(value), document.baseURI).href;
+      return loads.test(href) ? "" : href;
+    } catch { return ""; }
+  };
+  const refuseApp = (where, href) => say("app " + where + " " + href);
+  const place = window.top === window ? "top" : "frame";
+  if (globalThis.navigation) {
+    navigation.addEventListener("navigate", (event) => {
+      const href = appAddress(event.destination.url);
+      if (!href || !event.cancelable) return;
+      event.preventDefault();
+      refuseApp(place, href);
+    });
+  }
+  // A field named action or method hides the form's own, so the form's getters
+  // are read as they were before the page's script ran.
+  const formReads = {
+    action: Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get,
+    method: Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "method").get,
+  };
+  addEventListener("submit", (event) => {
+    const form = event.target, by = event.submitter;
+    if (!(form instanceof HTMLFormElement)) return;
+    const pick = (attribute, byName, formName) =>
+      by && by.hasAttribute && by.hasAttribute(attribute) ? by[byName] : formReads[formName].call(form);
+    if (String(pick("formmethod", "formMethod", "method")).toLowerCase() === "dialog") return;
+    const href = appAddress(pick("formaction", "formAction", "action"));
+    if (!href) return;
+    event.preventDefault();
+    refuseApp(place, href);
+  }, true);
+  const frame = globalThis.HTMLIFrameElement && HTMLIFrameElement.prototype;
+  const src = frame && Object.getOwnPropertyDescriptor(frame, "src");
+  if (src && src.set) {
+    Object.defineProperty(frame, "src", { ...src, set(value) {
+      const href = appAddress(value);
+      if (href) { refuseApp("frame", href); return; }
+      src.set.call(this, value);
+    } });
+  }
+  replace(globalThis.Element && Element.prototype, "setAttribute", (own) =>
+    function setAttribute(name, value) {
+      if (this instanceof HTMLIFrameElement && String(name).toLowerCase() === "src") {
+        const href = appAddress(value);
+        if (href) { refuseApp("frame", href); return; }
+      }
+      return own.apply(this, arguments);
+    });
 })();`;
 }
 
@@ -343,6 +402,8 @@ export type ProtocolPage = {
   events: HostPageEvents;
   /** The browser's refusals: a certificate that did not verify is one. */
   onRefused: HostBrowserOpen["onRefused"];
+  /** The core's policy, asked about a move the page's guard refused, so the core hears of it. */
+  allow: HostBrowserOpen["allow"];
   /** What this page's browser was let use: an ask a site already holds is answered yes at once. */
   grants: AskGrants;
   alive: () => boolean;
@@ -383,6 +444,8 @@ export type ProtocolState = {
   /** The captain's last input to reach the page, which the next one waits for. */
   inputs: Promise<void>;
   frames: PageFrames;
+  /** A picture's stream (`streamPicture`): every frame goes to it, none to the watcher. */
+  picture?: (png: Buffer) => void;
 };
 
 /**
@@ -515,7 +578,16 @@ export function protocolMessage(
       state.copying.copied += 1;
       state.copying.settled?.();
     } else if (payload === "menu") state.copying.menu = true;
-    else if (payload.startsWith("ask ")) {
+    else if (payload.startsWith("app ")) {
+      // A move to another app the guard cancelled: the core's no is already the page's.
+      const [, where = "", ...address] = payload.split(" ");
+      const url = page.url();
+      page.allow({
+        url: address.join(" "),
+        topLevel: where === "top" && !sessionId,
+        ...(url ? { page: url } : {}),
+      });
+    } else if (payload.startsWith("ask ")) {
       pageAsked(page, state, payload, Number(params.executionContextId), sessionId);
     } else if (payload.startsWith("done ")) {
       endAsk(state, `${sessionId ?? ""} ${payload.slice("done ".length)}`);
@@ -549,6 +621,12 @@ export function protocolMessage(
     // Acknowledged at once, so the stream never stalls on a slow window:
     // the window keeps only the newest picture it has not drawn yet.
     void sendTo("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => undefined);
+    // Every frame is the picture's until its stream has stopped; streamCapture
+    // starts the watcher's stream again once the page is back at its own size.
+    if (state.picture) {
+      state.picture(Buffer.from(String(params.data ?? ""), "base64"));
+      return true;
+    }
     const metadata = params.metadata as { deviceWidth?: number; deviceHeight?: number };
     state.watcher?.({
       data: String(params.data ?? ""),
@@ -720,6 +798,162 @@ export function screencast(send: ProtocolSend, state: ProtocolState): void {
     maxWidth: state.size.width,
     maxHeight: state.size.height,
   }).catch(() => undefined);
+}
+
+/**
+ * Ask a watched page's picture stream again at the page's size now, as a
+ * resize needs. Chrome refuses a second stream while one runs and goes on
+ * drawing at the old size, so the running one stops first. A picture being
+ * taken holds the stream until it is taken, then starts the watcher's again
+ * at the size of that moment.
+ */
+export async function restream(send: ProtocolSend, state: ProtocolState): Promise<void> {
+  const watcher = state.watcher;
+  if (!watcher || state.picture) return;
+  await send("Page.stopScreencast").catch(() => undefined);
+  // A watcher that left or came anew during the stop, or a picture begun in
+  // it, already has the stream it needs.
+  if (state.watcher === watcher && !state.picture) screencast(send, state);
+}
+
+/** How long a wait for the page to draw lasts before it goes on anyway, since a page Chrome stopped drawing never answers. */
+const FRAME_WAIT_MS = 1_000;
+
+/** Two frames: the one in flight, then one drawn with the document as it is now. */
+export function pageDrawn(send: ProtocolSend): Promise<unknown> {
+  return Promise.race([
+    send("Runtime.evaluate", {
+      // i18n-exempt: a script the page runs
+      expression:
+        "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))",
+      awaitPromise: true,
+    }).catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, FRAME_WAIT_MS)),
+  ]);
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/**
+ * One PNG of the page as it is laid out now, from its picture stream, which
+ * it stops once the picture is taken. The first PNG frame at the page's size
+ * is the picture: a watched page's JPEG frame still on its way, or one drawn
+ * before the page took its new size, is passed over. Every frame stays the
+ * picture's until Chrome has answered the stop, so none reaches a watcher.
+ */
+async function streamPicture(
+  send: ProtocolSend,
+  state: ProtocolState,
+  signal: AbortSignal,
+): Promise<Buffer> {
+  const size = { ...state.size };
+  let taken = false;
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      const abandon = (): void => reject(new Error("the page sent no picture"));
+      if (signal.aborted) {
+        abandon();
+        return;
+      }
+      signal.addEventListener("abort", abandon, { once: true });
+      state.picture = (png) => {
+        if (taken || !png.subarray(0, 8).equals(PNG_SIGNATURE)) return;
+        const drawn = pngSize(png);
+        if (drawn.width !== size.width || drawn.height !== size.height) return;
+        taken = true;
+        signal.removeEventListener("abort", abandon);
+        resolve(png);
+      };
+      // Chrome refuses a second stream while one runs, so a watched page's stops first.
+      void send("Page.stopScreencast")
+        .catch(() => undefined)
+        .then(() =>
+          send("Page.startScreencast", {
+            format: "png",
+            maxWidth: size.width,
+            maxHeight: size.height,
+          }),
+        )
+        .catch(reject);
+    });
+  } finally {
+    await send("Page.stopScreencast").catch(() => undefined);
+    state.picture = undefined;
+  }
+}
+
+/**
+ * A picture taken from the page's picture stream rather than the browser's
+ * screenshot, which Chrome on Linux never answers for a minimized window
+ * (docs/task-browser.md, "Installed browser engines"). The visible page is
+ * one frame; an element is cut from one; a whole page is scrolled to its
+ * top, laid out at its picture's size for one frame, then put back at its
+ * own size and scroll position. Nothing brings the window onto the screen,
+ * and a watched page's stream starts again once the page is as it was.
+ */
+export async function streamCapture(
+  send: ProtocolSend,
+  state: ProtocolState,
+  box: (target: number) => Promise<HostBrowserBox | null>,
+  options: { fullPage: boolean; target?: number },
+  signal: AbortSignal,
+): Promise<{ png: Buffer; width: number; height: number } | null> {
+  const answer = (png: Buffer) => ({ png, ...pngSize(png) });
+  try {
+    if (options.target !== undefined) {
+      const at = await box(options.target);
+      if (!at) return null;
+      // The stream starts with the last frame Chrome drew, so the scroll
+      // that brought the element into view is drawn first.
+      await pageDrawn(send);
+      return answer(cropPng(await streamPicture(send, state, signal), at));
+    }
+    if (!options.fullPage) {
+      // As above, for a scroll asked for just before the picture.
+      await pageDrawn(send);
+      return answer(await streamPicture(send, state, signal));
+    }
+    // A whole page waits for no drawing: it is scrolled before it takes the
+    // picture's size, and only a frame at that size is taken.
+    return answer(await wholePage(send, state, signal));
+  } finally {
+    if (state.watcher) screencast(send, state);
+  }
+}
+
+async function wholePage(
+  send: ProtocolSend,
+  state: ProtocolState,
+  signal: AbortSignal,
+): Promise<Buffer> {
+  const own = { ...state.size };
+  const metrics = await send<{
+    cssContentSize?: { width: number; height: number };
+    cssVisualViewport: { pageX: number; pageY: number };
+  }>("Page.getLayoutMetrics");
+  const scrolled = { x: metrics.cssVisualViewport.pageX, y: metrics.cssVisualViewport.pageY };
+  const whole = fullPageClip(own, metrics.cssContentSize ?? own, FULL_PAGE_MAX_HEIGHT);
+  try {
+    // A whole-page picture starts at the top, and a page taller than the
+    // picture's cap would keep its scroll inside the larger layout.
+    if (scrolled.x !== 0 || scrolled.y !== 0) {
+      await send("Runtime.evaluate", {
+        expression: 'window.scrollTo({ left: 0, top: 0, behavior: "instant" })',
+      });
+    }
+    state.size = whole;
+    await layOut(send, state);
+    return await streamPicture(send, state, signal);
+  } finally {
+    // A resize the core asked for meanwhile is the page's size now.
+    if (state.size === whole) state.size = own;
+    await layOut(send, state).catch(() => undefined);
+    if (scrolled.x !== 0 || scrolled.y !== 0) {
+      await send("Runtime.evaluate", {
+        expression: `window.scrollTo({ left: ${scrolled.x}, top: ${scrolled.y}, behavior: "instant" })`,
+      }).catch(() => undefined);
+    }
+  }
 }
 
 /** The commands a task page answers the same way on every engine. */

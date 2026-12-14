@@ -41,6 +41,7 @@
   "recordFactComputerChoice": "Computer choice",
   "recordFactCrewmate": "Crewmate",
   "recordFactDelivery": "Delivery",
+  "recordFactGoesInto": "Goes into",
   "recordFactMerging": "Merging",
   "recordFactOperation": "Operation",
   "recordFactPersonal": "Global instructions and skills",
@@ -56,6 +57,21 @@
   "recordGoCaptain": "your Start gave it the go",
   "recordGoFirstmate": "your first mate gave it the go",
   "recordGoQueued": "you queued it, which gives it the go once its waits end",
+  "recordHandoffCard": {
+    "plural": "count",
+    "one": "Review round {round} at {head} found {count} question for you; the app sent it to the reviewer to ask on a card.",
+    "other": "Review round {round} at {head} found {count} questions for you; the app sent them to the reviewer to ask on a card."
+  },
+  "recordHandoffDecided": "The app sent the choice on the reviewer's card to the crewmate after the review closed.",
+  "recordHandoffDecision": "The app sent the choice on the reviewer's card to the crewmate.",
+  "recordHandoffFix": {
+    "plural": "count",
+    "one": "Review round {round} at {head} found {count} thing to fix; the app sent it to the crewmate.",
+    "other": "Review round {round} at {head} found {count} things to fix; the app sent them to the crewmate."
+  },
+  "recordHandoffProof": "Review round {round} at {head} passed the code; the app asked the crewmate for live validation.",
+  "recordHandoffReread": "The app returned version {head} of {change} to the reviewer for review round {round}.",
+  "recordHandoffShip": "Review round {round} at {head} passed; the app told the crewmate to deliver the change.",
   "recordHelperAskFirstMate": "Ask your first mate to change these for this task.",
   "recordHelperClosed": "This task is closed. Its policies are kept as history.",
   "recordHelperLocalCare": "Local merge uses Default rigor; Careful remains requested for pull requests.",
@@ -74,6 +90,7 @@
   "recordMoreBranch": "branch",
   "recordMoreComputerChoice": "the computer's choice",
   "recordMoreDelivery": "delivery",
+  "recordMoreGoesInto": "goes into",
   "recordMoreKnowledge": {
     "plural": "count",
     "one": "knowledge {count}",

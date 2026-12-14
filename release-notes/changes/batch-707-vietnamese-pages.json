@@ -1,0 +1,13 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-707-vietnamese-pages",
+      "reason": "Brings three Vietnamese documentation pages up to date with English edits made beside them (commit identity per connection, the conversation following the project focus, stopped and idle work on the Claude move card, several Antigravity accounts, and a changed fix merging on its own), which the Vietnamese documentation site's own exclusion covers; nothing in the app changes."
+    },
+    {
+      "id": "batch-707-confirm-lanes",
+      "reason": "Keeps the merge batch's confirm of failed Linux unit tests out of a checks call that names its lanes, now that the workflow input is called lanes, and has the batch checks test name that input; this changes only how the project is checked, and nothing in the app changes."
+    }
+  ]
+}

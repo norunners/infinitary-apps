@@ -21,6 +21,9 @@ const WIDE = { path: "shots/wide.png", alt: "The whole meter row", width: 2800, 
 
 test("a very wide picture shows whole inside its card at the smallest window", async () => {
   const bridge = fakeBridge(await seededHome({ title: TITLE, picture: WIDE }));
+  // The window holds the focus from launch (docs/keyboard.md, "Where focus
+  // lands"), so the card it draws is reported as seen.
+  bridge.answer("inf:cards:seen-update", { ok: true });
   await page.viewport(SMALLEST_WINDOW.width, SMALLEST_WINDOW.height);
   await openWindow(bridge);
   await expect.element(page.getByRole("region", { name: TITLE, exact: true })).toBeVisible();

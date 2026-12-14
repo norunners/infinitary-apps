@@ -65,5 +65,7 @@
   "projectsSetupWorkSuggested": "提案された設定 · {delivery} · {autonomy} · {care}",
   "projectsSetupWorkTitleClone": "{name} のクローンで「{work}」を始めますか？",
   "projectsSetupWorkTitleFolder": "{name} で「{work}」を始めますか？",
-  "projectsSetupWorkTitleNew": "新しいプロジェクトで「{work}」を始めますか？"
+  "projectsSetupWorkTitleNew": "新しいプロジェクトで「{work}」を始めますか？",
+  "projectsWorkingBranchMissing": "{branch} はこのプロジェクトがある場所のブランチではないため、そこから作業を始められません。",
+  "projectsWorkingBranchUpdate": "新しい作業を {branch} から始める前に、{name} を更新する必要があります。"
 }

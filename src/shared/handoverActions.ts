@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ActionLine, HandoverOffer } from "./actions";
+import { deviceAbilityLines } from "./deviceAbilityActions";
 import { offersAddressChange, offersHomeMove, offersStandby } from "./deviceActs";
 import { COMPUTER, HERE, HOME } from "./deviceNames";
 import { GITHUB_HOST } from "./deviceSetup";
@@ -362,4 +363,5 @@ export const handoverLines = {
       };
     },
   },
+  ...deviceAbilityLines,
 } as const satisfies Record<string, ActionLine>;

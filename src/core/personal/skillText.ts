@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { renderAppToolMentions } from "../axi/appToolWords";
 import { type AUTHORING_SKILL_IDS, WORKSPACE_SKILLS_DIR } from "./workspaceSkills";
 
 /**
@@ -17,7 +18,9 @@ const AUTHORING_SKILLS_SOURCE = join("resources", "personal-workspace", "skills"
 export type AuthoringSkillId = (typeof AUTHORING_SKILL_IDS)[number];
 
 export function readAuthoringSkill(selfSourceDir: string, id: AuthoringSkillId): string {
-  return readFileSync(join(selfSourceDir, AUTHORING_SKILLS_SOURCE, id, "SKILL.md"), "utf8");
+  return renderAppToolMentions(
+    readFileSync(join(selfSourceDir, AUTHORING_SKILLS_SOURCE, id, "SKILL.md"), "utf8"),
+  );
 }
 
 export function readWorkspaceSkill(workspaceDir: string, id: AuthoringSkillId): string {

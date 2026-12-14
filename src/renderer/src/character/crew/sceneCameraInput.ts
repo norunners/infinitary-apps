@@ -141,18 +141,14 @@ export function followSceneCamera(input: CameraInput): () => void {
     },
     { signal, capture: true },
   );
-  window.addEventListener(
-    "pointerover",
-    (e) => {
-      root.toggleAttribute("data-crew-grab", input.stage(e.target));
-    },
-    { signal },
-  );
+  // Outside the window the system draws the pointer, so the closed hand goes
+  // with it; a press still held when it comes back marks it again on its next
+  // move, and one let go outside ends on that move.
+  document.addEventListener("pointerleave", () => delete root.dataset.crewDragging, { signal });
   const invalidate = () => input.invalidate();
   window.addEventListener("resize", invalidate, { signal });
   return () => {
     end();
-    delete root.dataset.crewGrab;
     scope.abort();
   };
 }

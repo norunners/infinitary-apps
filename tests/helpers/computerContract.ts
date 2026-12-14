@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AllowanceReaderCheck } from "@shared/allowanceReader";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
@@ -37,6 +38,10 @@ export type ComputerWorld = {
   loginControl: LoginFlowControl;
   /** Number of times forge cancellation ran on that computer. */
   forgeCancels?: () => number;
+  /** The stand-in folder that computer's own policy owner reads (docs/managed-policy.md, "In a journey"). */
+  policyFolder: string;
+  /** Has that computer read its policy again now, and the home hear what it says. */
+  policyRead: () => Promise<void>;
   /** Takes the computer out of reach; absent for one that never leaves it (the home). */
   drop?: () => void;
   close: () => Promise<void> | void;
@@ -178,6 +183,38 @@ export function computerContract(
       closes.push(opened.world.close);
       return opened;
     };
+
+    // The approved enterprise controls plan (docs/managed-policy.md, "On every
+    // computer"): each computer's administrator policy, from its own sources,
+    // through the same port as its sign-ins.
+    it("says the administrator policy its own sources hold, and follows a change either way", async () => {
+      const { world: opened } = await world();
+      expect(opened.computer.policy()).toEqual({
+        sources: [],
+        effective: { disableBrowser: false, disableRemoteAccess: false },
+      });
+      const file = join(opened.policyFolder, "managed-policy.json");
+      writeFileSync(file, JSON.stringify({ disableBrowser: true, extra: 1 }));
+      await opened.policyRead();
+      expect(opened.computer.policy()).toEqual({
+        sources: [
+          {
+            kind: "file",
+            location: file,
+            state: "read",
+            values: { disableBrowser: true },
+            unknownKeys: ["extra"],
+          },
+        ],
+        effective: { disableBrowser: true, disableRemoteAccess: false },
+      });
+      writeFileSync(file, JSON.stringify({ disableBrowser: false }));
+      await opened.policyRead();
+      expect(opened.computer.policy()?.effective).toEqual({
+        disableBrowser: false,
+        disableRemoteAccess: false,
+      });
+    });
 
     it("says its store's rows, whole, after it was asked", async () => {
       const { world: w, accounts } = await world();

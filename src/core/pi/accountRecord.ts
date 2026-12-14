@@ -1,5 +1,6 @@
 import type { CredentialKind } from "@shared/accounts";
-import type { CutOffClass } from "@shared/authFailure";
+import { CUT_OFF_CLASSES, type CutOffClass } from "@shared/authFailure";
+import type { AccountBudget } from "@shared/budget";
 import type { CredentialStamp } from "../accounts/credentialHealth";
 import type { ModelHold } from "./modelHolds";
 
@@ -77,6 +78,13 @@ export type AccountRecord = {
    * it. Absent is none, as on an older row.
    */
   allowanceReader?: string;
+  /**
+   * The spending budget the person set for an account billed by use
+   * (docs/quota.md, "A spending budget"). Only their Save writes it; it is
+   * read through `accountBudgetSchema`, so a hand-edited one that does not
+   * parse is none. Absent is none, as on an older row.
+   */
+  budget?: AccountBudget;
 };
 
 /** A saved allowance wait (`AccountRecord.quotaWait`). */
@@ -121,3 +129,41 @@ export type AccountCutOff = {
 
 /** What the sensor showed when a spent allowance was held (`noteCutOff`). */
 export type HoldSeen = { leftPercent?: number; creditsLeft?: number };
+
+/**
+ * How strict each cut-off's way back is: a refusal clears only on the
+ * captain's word or a changed login or client, a lost sign-in also on a
+ * rewritten store, a spent allowance at a time. A looser one never replaces
+ * a stricter one that stands.
+ */
+export const CUT_OFF_RANK: Record<CutOffClass, number> = {
+  no_headroom: 0,
+  signed_out: 1,
+  refused: 2,
+};
+
+/**
+ * A row as read from disk, its cut-off kept only in a shape this build
+ * knows. A row from before the field has none, which is no cut-off.
+ */
+export function withReadableCutOff(account: AccountRecord): AccountRecord {
+  const { cutOff, ...rest } = account;
+  if (cutOff === undefined) return account;
+  const known =
+    cutOff !== null &&
+    typeof cutOff === "object" &&
+    CUT_OFF_CLASSES.includes(cutOff.class) &&
+    typeof cutOff.since === "number" &&
+    (cutOff.resetsAt === undefined || typeof cutOff.resetsAt === "number") &&
+    (cutOff.leftPercent === undefined || typeof cutOff.leftPercent === "number") &&
+    (cutOff.credits === undefined || cutOff.credits === true) &&
+    cutOff.stamp !== null &&
+    typeof cutOff.stamp === "object";
+  if (!known) return rest;
+  const stamp: CredentialStamp = {};
+  for (const part of ["login", "written", "client"] as const) {
+    const value = cutOff.stamp[part];
+    if (typeof value === "string") stamp[part] = value;
+  }
+  return { ...rest, cutOff: { ...cutOff, stamp } };
+}

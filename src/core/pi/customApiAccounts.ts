@@ -16,7 +16,6 @@ import {
   customApiConnectInputSchema,
   customApiInputSchema,
   customDefaultCacheRetention,
-  customExactProfile,
   withListedLimits,
 } from "@shared/customApi";
 import type { CustomFileDefinition, CustomHomeConnection } from "@shared/customApiFile";
@@ -24,6 +23,7 @@ import { customCheckRetry, customChecksAtOnce, runCustomChecks } from "@shared/c
 import type { AccountRef } from "../accounts/accountBackend";
 import {
   approvedCustomApiCertificates,
+  reviewCustomApiCertificateChoice,
   reviewCustomApiCertificates,
 } from "./customApiCertificates";
 import {
@@ -280,12 +280,12 @@ export class CustomApiAccountOwner {
   }
 
   review(baseUrl: string, mode: CustomApiInput["mode"], pem?: string): CustomApiReview {
-    const certificates = pem?.trim() ? reviewCustomApiCertificates(pem) : [];
+    const file = pem?.trim() ? reviewCustomApiCertificateChoice(pem) : { certificates: [] };
     try {
-      return { destination: normalizeCustomApiBase(baseUrl, mode).baseUrl, certificates };
+      return { destination: normalizeCustomApiBase(baseUrl, mode).baseUrl, ...file };
     } catch (error) {
       if (error instanceof CustomApiError && error.baseSuggestion)
-        return { destination: "", certificates, suggestion: error.baseSuggestion };
+        return { destination: "", ...file, suggestion: error.baseSuggestion };
       throw error;
     }
   }
@@ -419,7 +419,7 @@ export class CustomApiAccountOwner {
       proofs,
       capabilities: Object.fromEntries(
         input.models.flatMap((model) => {
-          const snapshot = capabilitiesOf(input.protocol, model, catalog);
+          const snapshot = capabilitiesOf(input, model, catalog);
           return snapshot ? [[model.id, snapshot]] : [];
         }),
       ),
@@ -471,12 +471,13 @@ export class CustomApiAccountOwner {
     try {
       const candidate = this.candidate(draft, modelId);
       const model = draft.input.models.find((entry) => entry.id === modelId);
+      // Find on a line whose model has an exact profile is the person's own
+      // pick: the form never makes it the default there.
       const findReasoning =
         model?.reasoningChoice === "find" &&
         !candidate.capabilities &&
         !draft.input.file &&
-        !draft.input.home &&
-        !customExactProfile(customCapabilityProfiles(this.catalog()), candidate.protocol, modelId);
+        !draft.input.home;
       const listedLevels = findReasoning ? draft.listedLevels?.get(modelId) : undefined;
       const { discoveredReasoning, ...proof } = await checkCustomApiModel(
         { ...candidate, findReasoning, ...(listedLevels ? { listedLevels } : {}) },
@@ -793,7 +794,7 @@ export class CustomApiAccountOwner {
       try {
         const snapshot = sameReasoning
           ? live.stored.capabilities?.[model.id]
-          : capabilitiesOf(input.protocol, model, catalog);
+          : capabilitiesOf(input, model, catalog);
         const retention = model.cacheRetention ?? customDefaultCacheRetention(input.protocol);
         if (
           !(snapshot?.cacheRetentions ?? customCacheRetentions(input.protocol)).includes(retention)
@@ -1061,6 +1062,14 @@ export class CustomApiAccountOwner {
     const input = stored.input;
     const followedState = () =>
       (accountId ? this.live.get(accountId)?.followed : undefined) ?? "current";
+    const catalog = this.catalog();
+    const unpriced = (model: CustomApiInput["models"][number]) => {
+      const cost = customModelCost(
+        model.cost,
+        catalog.find((entry) => entry.id === model.id)?.cost,
+      );
+      return !Number.isFinite(cost?.input) || !Number.isFinite(cost?.output);
+    };
     return {
       ...(draft ? { draftId: draft.id } : {}),
       ...(accountId ? { accountId } : {}),
@@ -1100,6 +1109,7 @@ export class CustomApiAccountOwner {
           ...(checked && stored.proofs[model.id]?.checkedOn === "home"
             ? { checkedOnHome: true }
             : {}),
+          ...(unpriced(model) ? { unpriced: true } : {}),
           state: draft?.checking.has(model.id)
             ? "checking"
             : failure
@@ -1115,6 +1125,8 @@ export class CustomApiAccountOwner {
           ...(failure?.status !== undefined ? { status: failure.status } : {}),
           ...(failure?.reason ? { reason: failure.reason } : {}),
           ...(failure?.retryAfterMs !== undefined ? { retryAfterMs: failure.retryAfterMs } : {}),
+          ...(failure?.settingsRefused ? { settingsRefused: true as const } : {}),
+          ...(failure?.timedOutAt ? { timedOutAt: { ...failure.timedOutAt } } : {}),
         };
       }),
     };
@@ -1209,15 +1221,15 @@ function namedLinesOf(input: CustomApiInput): string {
     ]),
   ]);
 }
-/** A capability snapshot for a model line: its catalog profile's, the file's stated reasoning, or none. */
+/** A capability snapshot for a model line: its catalog profile's for the connection's address, the file's stated reasoning, or none. */
 function capabilitiesOf(
-  protocol: CustomApiInput["protocol"],
+  { protocol, baseUrl }: Pick<CustomApiInput, "protocol" | "baseUrl">,
   model: CustomApiInput["models"][number],
   catalog: ReturnType<typeof customCatalog>,
 ): CustomCapabilities | undefined {
   const retention = model.cacheRetention ?? customDefaultCacheRetention(protocol);
   const snapshot = model.reasoningProfile
-    ? customCapabilities(protocol, model.reasoningProfile, catalog)
+    ? customCapabilities(protocol, model.reasoningProfile, catalog, baseUrl)
     : model.statedReasoning
       ? customStatedCapabilities(protocol, model.statedReasoning)
       : undefined;

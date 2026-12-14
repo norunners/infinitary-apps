@@ -85,6 +85,9 @@ FSEVENTSD_HELPER="$APP_DIR/Contents/Resources/load-bin/infinitary-fseventsd-rest
 # The app's own git (docs/forge.md): scripts/check-bundled-git.sh, the one
 # check the package smoke (verify.yml) runs on the dev bundle too.
 BUNDLED_GIT_VERSION="$("$SCRIPT_DIR/check-bundled-git.sh" "$APP_DIR")" || exit 1
+# The app's built-in Tailscale helper (docs/devices.md): both slices outside
+# app.asar, checked on the dev bundle too.
+BUNDLED_TAILSCALE_VERSION="$("$SCRIPT_DIR/check-bundled-tailscale.sh" "$APP_DIR")" || exit 1
 
 # ---- Architecture: universal (D-1) ----
 # Every Mach-O must carry both arm64 and x86_64, except the files the

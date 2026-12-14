@@ -65,6 +65,7 @@ extension PhoneJourney {
         XCTAssertTrue(tally(42).waitForPresence(timeout: 20), app.debugDescription)
         let pressed = try await home("panel-state", method: "GET")
         XCTAssertEqual(pressed["tally"] as? Int, 42, "One press, one call on the computer")
+        try await verifyPanelAfterReread(tally: tally, add: add)
 
         tapOnPhone(header, repeatDiscarded: false)
         XCTAssertTrue(tally(42).waitForAbsence(timeout: 10), "Folded, the panel's body leaves the column")
@@ -370,5 +371,24 @@ extension PhoneJourney {
         picture("panel-opens-settings")
         tapOnPhone(app.buttons["close-phone-settings"])
         XCTAssertTrue(app.buttons["close-phone-settings"].waitForAbsence(timeout: 10), app.debugDescription)
+    }
+
+    /// INF-10410: a phone that comes back to a computer whose connection started again reads everything again instead
+    /// of hearing what it missed, and a panel's store changes come only as those updates. The drawn panel still shows the
+    /// tally the computer wrote while the phone was away (41, over the 42 the press left), with no further write.
+    /// Completion: the home read the board again (a re-read, not a replay) and the panel shows Tally 41; a press brings
+    /// it back to 42 for the steps after.
+    func verifyPanelAfterReread(tally: @escaping (Int) -> XCUIElement, add: XCUIElement) async throws {
+        _ = try await home("offline")
+        _ = try await home("panel-write")
+        let before = try await home("routing-state", method: "GET")
+        let boardsBefore = try XCTUnwrap(before["readings"] as? [String: Any])["boards"] as? Int
+        _ = try await home("online")
+        XCTAssertTrue(tally(41).waitForPresence(timeout: 30), app.debugDescription)
+        let after = try await home("routing-state", method: "GET")
+        let boardsAfter = try XCTUnwrap(after["readings"] as? [String: Any])["boards"] as? Int
+        XCTAssertGreaterThan(try XCTUnwrap(boardsAfter), try XCTUnwrap(boardsBefore), "The phone came back with a re-read, not a replay")
+        tapOnPhone(add, repeatDiscarded: false)
+        XCTAssertTrue(tally(42).waitForPresence(timeout: 20), app.debugDescription)
     }
 }

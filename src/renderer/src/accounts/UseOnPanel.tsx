@@ -94,13 +94,14 @@ export function UseOnPanel({
   useOn,
   offer,
   onClose,
-  newAccount = false,
+  framed = false,
 }: {
   account: string;
   useOn: readonly string[] | undefined;
   offer: UseOnOffer;
   onClose: () => void;
-  newAccount?: boolean;
+  /** Its row's frame draws its box and indent (`.fm-subs-panel`), so it draws none of its own. */
+  framed?: boolean;
 }) {
   const [selected, setSelected] = useState(useOn !== undefined);
   const [chosen, setChosen] = useState<string[]>(() => [...(useOn ?? [])]);
@@ -147,17 +148,21 @@ export function UseOnPanel({
         display: "flex",
         flexDirection: "column",
         gap: "var(--space-2)",
-        padding: "8px 18px 12px",
-        background: "var(--bg-1)",
+        ...(framed ? {} : { padding: "8px 18px 12px", background: "var(--bg-1)" }),
         fontSize: "var(--text-sm)",
         color: "var(--fg-1)",
       }}
     >
       <fieldset style={{ margin: 0, padding: 0, border: "none", display: "flex", gap: 16 }}>
-        <legend style={{ padding: 0, paddingBottom: "var(--space-1)", color: "var(--fg-2)" }}>
-          {newAccount
-            ? m.settingsSubscriptionsUseThisAccountOn()
-            : m.settingsSubscriptionsUseOnLegend({ account })}
+        <legend
+          style={{
+            padding: 0,
+            paddingBottom: "var(--space-1)",
+            fontWeight: 500,
+            color: "var(--fg-1)",
+          }}
+        >
+          {m.settingsSubscriptionsUseOnLegend({ account })}
         </legend>
         <label style={label}>
           <input

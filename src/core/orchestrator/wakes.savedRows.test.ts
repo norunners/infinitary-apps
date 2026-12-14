@@ -115,7 +115,7 @@ describe("saved rows of wakes the host no longer queues", () => {
         },
       }),
     ).toBe(
-      "The default branch's own run of typecheck-lint-build passed at 7820fd0. Bring your change up to date and read the checks again.",
+      "The own run of typecheck-lint-build on the branch work goes into passed at 7820fd0. Bring your change up to date and read the checks again.",
     );
   });
 });

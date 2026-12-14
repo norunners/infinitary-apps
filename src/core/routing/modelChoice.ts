@@ -1,3 +1,4 @@
+import { quotaBudgetSchema } from "@shared/budget";
 import { crewBandSchema, type ModelChoice, type ModelChoiceCandidate } from "@shared/modelChoice";
 import { compareBandRank } from "@shared/quotaSignals";
 import type { DecisionStore } from "../storage/decisionStore";
@@ -34,6 +35,8 @@ export function modelChoiceOf(
         0,
       );
       const measuredAt = fact.measuredAt ?? fact.charge?.measuredAt;
+      // A saved row is read, never trusted: an older or damaged one names no budget.
+      const budget = quotaBudgetSchema.safeParse(fact.budget);
       return {
         model: `${fact.provider}/${fact.model}`,
         picked: `${fact.provider}/${fact.model}` === served,
@@ -47,6 +50,7 @@ export function modelChoiceOf(
         ...(points ? { placedWorkPoints: points } : {}),
         ...(measuredAt !== undefined ? { measuredAt } : {}),
         ...(fact.resetsAtMs !== undefined ? { resetsAtMs: fact.resetsAtMs } : {}),
+        ...(budget.success ? { budget: budget.data } : {}),
         ...(`${fact.provider}/${fact.model}` === reviewer?.passedOver
           ? { passedOver: true as const }
           : {}),

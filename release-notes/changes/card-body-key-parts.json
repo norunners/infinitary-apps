@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "card-body-key-parts",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Every task key in a card's words splits into its project and its number",
+      "body": "A task key written in a card's words, its thread or the Activity panel is now two links, like the key in a card's head. Point at the project part, such as INF, or reach it with Tab, to see that project's summary; the number part still shows the task's summary. A click or Enter on either part opens the task's record.",
+      "picture": {
+        "dark": "card-body-key-parts-dark.webp",
+        "light": "card-body-key-parts-light.webp",
+        "alt": "A card whose words mention a task key, with the pointer on the key's project part and that project's summary beside the card"
+      },
+      "docsSite": ["cards-and-decisions", "projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

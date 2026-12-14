@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "linux-listing-off-main-thread",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A busy Linux computer keeps its resource readings fresh and starts crew shells quickly",
+      "body": "On a Linux computer running many crewmates, the app now reads its programs in one pass on a thread of its own, so the reading no longer waits behind the crew's own work. Resource readings stay fresh instead of showing as stale, and crew shell commands start without waiting seconds. Shell starts that arrive together now share one reading.",
+      "noPicture": "No screen changes: the computer's readings stop showing as stale and shell commands start sooner.",
+      "noDocsSite": "The docs site does not describe how the app reads a computer's programs; nothing it says changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

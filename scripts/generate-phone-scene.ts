@@ -8,6 +8,19 @@ import { BATCH_GATE } from "../src/shared/batchGate.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 import type { PanelTaskBoard, PanelTaskRow } from "../src/shared/personal/contracts.ts";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { ANDROID_APP_FIXTURES, ANDROID_ASSETS, ANDROID_KIT_FIXTURES, keepGenerated } from "./phone-android.ts";
+
+/**
+ * Where the Android app keeps each file (docs/android-build.md, "Generated files"): the scene's data the app draws
+ * from, and the same readings for the Android tests, the app's beside the app and the kit's beside the kit.
+ */
+function androidCopy(file: string): string {
+  const name = file.slice(file.lastIndexOf("/") + 1);
+  if (file.startsWith("ios/Infinitary/InfinitaryApp/")) return `${ANDROID_ASSETS}/${name}`;
+  if (file.startsWith("ios/Infinitary/InfinitaryTests/")) return `${ANDROID_APP_FIXTURES}/${name}`;
+  if (file.startsWith("ios/Infinitary/InfinitaryKit/Tests/")) return `${ANDROID_KIT_FIXTURES}/${name}`;
+  throw new Error(`No Android place for ${file}`);
+}
 
 /** The parts of the Mac's Tasks panel (src/panels/now/rows.ts) this reads; that module builds with the renderer, not here. */
 type NowBoard = PanelTaskBoard;
@@ -41,8 +54,9 @@ try {
   const { FM_STATES } = await runner.import<typeof import("../src/renderer/src/character/targets.ts")>(join(character, "targets.ts"));
   const { EMOTE_DURATION_MS, FIDGET_DURATION_MS } = await runner.import<typeof import("../src/renderer/src/character/machine.ts")>(join(character, "machine.ts"));
   const { CAPTAIN_LIGHT, GEM_WIRES, TIER_SOLIDS, WAIT_LIGHT } = await runner.import<typeof import("../src/renderer/src/character/crew/crewmate.ts")>(join(character, "crew/crewmate.ts"));
-  const { CROWDED_PLANES, GROWING_RING, outerPlaneRadius, planeRadius } = await runner.import<typeof import("../src/renderer/src/character/crew/orbitalPlanes.ts")>(join(character, "crew/orbitalPlanes.ts"));
-  const { CLUSTER_LAYOUT } = await runner.import<typeof import("../src/renderer/src/character/crew/computers.ts")>(join(character, "crew/computers.ts"));
+  const { CROWDED_PLANES, GALAXY_ARM, GALAXY_DUST, GROWING_RING, LARGE_FLEET, formationRadius, planeRadius } = await runner.import<typeof import("../src/renderer/src/character/crew/orbitalPlanes.ts")>(join(character, "crew/orbitalPlanes.ts"));
+  const { FleetLook } = await runner.import<typeof import("../src/renderer/src/character/crew/largeFleet.ts")>(join(character, "crew/largeFleet.ts"));
+  const { CLUSTER_LAYOUT, ComputerOrbits } = await runner.import<typeof import("../src/renderer/src/character/crew/computers.ts")>(join(character, "crew/computers.ts"));
   const { OUT_OF_FOCUS_LIGHT, lightFrame, restedLight } = await runner.import<typeof import("../src/renderer/src/character/crew/focusLight.ts")>(join(character, "crew/focusLight.ts"));
   const { groupOf, groupPlanOf } = await runner.import<typeof import("../src/renderer/src/character/crew/crewGroups.ts")>(join(character, "crew/crewGroups.ts"));
   const { ORION, BIG_DIPPER } = await runner.import<typeof import("../src/renderer/src/character/constellations.ts")>(join(character, "constellations.ts"));
@@ -90,6 +104,7 @@ try {
     taskTabFactsOf: (task: TaskDetail) => unknown;
     taskTabsOf: (browser: null, facts: unknown) => Array<{ kind: string; label: string; count?: number }>;
   }>(join(REPO_ROOT, "src/renderer/src/cards/taskTabs.ts"));
+  const { taskFilesOf } = await runner.import<typeof import("../src/shared/taskFiles.ts")>(join(REPO_ROOT, "src/shared/taskFiles.ts"));
   const { crewStateOf } = await runner.import<typeof import("../src/renderer/src/cards/crewmateState.ts")>(join(REPO_ROOT, "src/renderer/src/cards/crewmateState.ts"));
   const { recordAsksOf, recordWordsFoldName } = await runner.import<{
     recordAsksOf: (task: TaskDetail) => Array<{ id: string }>;
@@ -120,6 +135,7 @@ try {
       wait: { ...WAIT_LIGHT, arcRate: WAIT_ARC_RATE },
       batch: BATCH_GATE,
       focus: { outOfFocusLight: OUT_OF_FOCUS_LIGHT },
+      largeFleet: LARGE_FLEET,
       fixedStars: { ...FIXED_STARS, corners: CORNERS, rho: RHO, jitter: JITTER, stepDeg: STEP_DEG, narrowStepDeg: NARROW_STEP_DEG, roomPx: ROOM_PX, reachDeg: REACH_DEG },
     },
     "ios/Infinitary/InfinitaryTests/PhoneSceneTraces.generated.json": REPLY_EMOTES.flatMap((emote) =>
@@ -131,6 +147,7 @@ try {
     "ios/Infinitary/InfinitaryTests/PhoneMeteorsTraces.generated.json": meteorsTraces(),
     "ios/Infinitary/InfinitaryTests/PhoneOrbitSeats.generated.json": orbitSeats(),
     "ios/Infinitary/InfinitaryTests/PhoneFixedStars.generated.json": fixedStarReadings(),
+    "ios/Infinitary/InfinitaryTests/PhoneLargeFleet.generated.json": largeFleetReadings(),
     "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneTaskFacts.generated.json": taskFactReadings(),
     "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneTaskList.generated.json": taskListReadings(),
     "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneTaskRecord.generated.json": taskRecordReadings(),
@@ -189,6 +206,14 @@ try {
       const known = new Set(panels.map((panel) => panel.id));
       return { name, layout, panels, column: RAIL_SLOTS.flatMap((slot) => arranged[slot.x][slot.y]).filter((id) => known.has(id)) };
     });
+  }
+  /** The Files tab's list as `taskFilesOf` reads a task's cards: each item by its identity and the card naming it. */
+  function filesReading(row: TaskDetail) {
+    const list = taskFilesOf(row.cards);
+    return { files: list.files.map(({ file, card }) => ({ id: file.id, card: card.id })),
+      pictures: list.pictures.map(({ picture, card }) => ({ src: picture.src, card: card.id })),
+      recordings: list.recordings.map(({ picture, card }) => ({ src: picture.src, card: card.id })),
+      sounds: list.sounds.map(({ sound, card }) => ({ src: sound.src, card: card.id })), count: list.count };
   }
   /** INF-3155: the card the Mac's stack brings up when the shown card leaves, for the phone's to replay. */
   function departureReadings() {
@@ -440,6 +465,7 @@ try {
       ["paused in a batch", { ...read, workPosture: { state: "active", reason: "checks", batch: "paused" } }],
       ["retrying at its provider", { ...read, workPosture: { state: "active", reason: "guidance", atProvider: "retrying" } }],
       ["stuck at its provider", { ...read, workPosture: { state: "idle", reason: "inactive", atProvider: "stuck" } }],
+      ["held after the app stopped twice", { ...read, activity: "interrupted", workPosture: { state: "idle", reason: "inactive", crashHeld: true } }],
       ["waiting for its checks", { ...read, workPosture: { state: "active", reason: "checks" }, delivery: { ...pr, ci: "red", ciStartedAt: now - 50 * min, ciFinishedAt: now - 38 * min,
         checks: checks(["failure", "success", "success"]) } }],
       ["background work", { workPosture: { state: "active", reason: "job" } }],
@@ -783,6 +809,36 @@ try {
       { id: "card-3001-a", kind: "note", title: "The chart so far", state: "closed", ending: "You pressed Got it", at: now - 3 * 60 * min },
     ];
     const log = [{ id: 1, at: now - 80 * min, kind: "dispatched", text: "The crewmate started." }];
+    // INF-9315's plan, part files-place-phone: what two cards hold for the Files tab, as the detail read sends it. The
+    // letter is on both cards, the gauge picture too, which lists once by its digest, and the valve picture, kept before
+    // pictures carried one, lists once by its copy; the form and the label picture share their bytes, which list once as a file and once as a
+    // picture; the knock is on both cards by its copy.
+    const digest = (n: number) => n.toString(16).padStart(2, "0").repeat(32);
+    const kept = (n: number, name: string, bytes: number) =>
+      ({ id: `t-3001-${digest(n).slice(0, 32)}`, name, bytes, sha256: digest(n), path: `/cards/t-3001/${name}` });
+    // Each kept copy has a served name of its own (`verifyCardImages`), so the same picture on two cards has two names.
+    const shot = (n: number, copy: number, alt: string, sha = true) => ({ src: `app-frame://images/t-3001-${digest(copy).slice(0, 32)}.png`,
+      alt, width: 1280, height: 720, ...(sha ? { sha256: digest(n) } : {}) });
+    const knock = { src: `app-frame://media/t-3001-${digest(9).slice(0, 32)}.m4a`, caption: "The knock before it stops", durationMs: 4_000 };
+    const holdingCards = [
+      { id: "card-3001-d", kind: "note", title: "The letter and the form", state: "open", at: now - 5 * min,
+        files: [kept(1, "landlord-letter.txt", 182), kept(2, "repair-form.pdf", 48_210)],
+        pictures: [shot(3, 0x31, "The gauge reading zero"), shot(2, 0x32, "The model label"),
+          { ...shot(4, 0x33, "The boiler starting"), demo: { src: `app-frame://media/t-3001-${digest(5).slice(0, 32)}.mp4`, kind: "mp4",
+            durationMs: 6_500, sha256: digest(5), caption: "The boiler lights after the reset.", sound: true } }],
+        sounds: [knock] },
+      { id: "card-3001-c", kind: "decision", title: "Which papers to send?", state: "closed", ending: "You picked Both", at: now - 60 * min,
+        files: [kept(1, "landlord-letter.txt", 182), kept(6, "gauge-note.txt", 77)],
+        pictures: [shot(3, 0x41, "The gauge again"), shot(7, 0x42, "The radiator valve", false), shot(7, 0x42, "The radiator valve", false)],
+        sounds: [knock, { ...knock, src: `app-frame://media/t-3001-${digest(8).slice(0, 32)}.m4a`, caption: "" }] },
+      { id: "card-3001-a", kind: "note", title: "The chart so far", state: "closed", ending: "You pressed Got it", at: now - 3 * 60 * min },
+    ];
+    // A newer card holding only a picture comes before an older one holding only a file.
+    const lateCards = [
+      { id: "card-3001-f", kind: "note", title: "A picture of the reef", state: "open", at: now - 2 * min, pictures: [shot(10, 0x51, "")] },
+      { id: "card-3001-e", kind: "note", title: "The survey", state: "closed", ending: "You pressed Got it", at: now - 9 * min,
+        files: [kept(11, "survey.csv", 2_048)] },
+    ];
     const effects = (parts: { key: string; title: string; started: boolean }[], waiting: string[], underway: string[]) => ({ parts,
       waiting: waiting.map((key) => ({ key, title: `Wait for ${key}` })), underway: underway.map((key) => ({ key, title: `Work on ${key}` })) });
     // A parent's parts as its record sends them (INF-6805): each as its Tasks row reads it.
@@ -794,7 +850,11 @@ try {
     const openPart = (seq: number, patch: Record<string, unknown>) => part(seq, "Mark the reef", patch);
     const cases: Array<[string, Record<string, unknown>, { since: number } | null]> = [
       ["working with its cards and activity", { cards, activityLog: log }, null],
+      ["working, its cards holding files, pictures, a recording and clips", { cards: holdingCards, activityLog: log }, null],
+      ["working, a newer card holding only a picture", { cards: lateCards }, null],
       ["working between turns, its live words still coming", { activity: "idle", workPosture: { state: "idle", reason: "inactive" } }, { since: now - 2 * min }],
+      // INF-9997: a turn held after the app stopped under it twice - its attention words, and no Continue on its bar.
+      ["held after the app stopped twice", { activity: "interrupted", workPosture: { state: "idle", reason: "inactive", crashHeld: true } }, null],
       ["backlog, never started", { ...unstarted, startPolicy: "on-request", dropEffects: effects([], ["INF-3002"], ["INF-3003", "INF-3004"]) }, null],
       ["queued behind other work, held by a gate", { ...unstarted, queueWait: { line: "Waiting for a free crewmate · since 9:40 AM", since: now - 20 * min },
         hold: { title: "Held until the allowance resets", text: "It starts once your plan's allowance resets." } }, null],
@@ -864,7 +924,50 @@ try {
         skippedPlanBecause: "A one-line fix.", intent: null, asks: [ask("a-3", 50, "go ahead")] }, null],
       ["a first mate's own operation", { kind: "operation", intent: null }, null],
     ];
-    return { now, cases: cases.map(([name, patch, live]) => {
+    // The Files tab's bound: every way two cards can each hold at most two items of a small pool that has each way two
+    // items can be the same content or not - a file on both cards, a file and a picture of the same bytes, two copies of
+    // one picture by digest, two pictures with no digest by their copies, two copies of one recording, each with its own
+    // poster and recording copy, by the recording's digest, and two clips by their copies. A card holds its items in the
+    // pool's order.
+    const recording = (poster: number, copy: number, alt: string) => ({ ...shot(poster, copy, alt), demo: {
+      src: `app-frame://media/t-3001-${digest(copy + 0x80).slice(0, 32)}.mp4`, kind: "mp4", durationMs: 6_500, sha256: digest(5),
+      caption: "The boiler lights after the reset.", sound: true } });
+    const pool = [
+      { kind: "files", item: kept(1, "landlord-letter.txt", 182) },
+      { kind: "files", item: kept(3, "gauge.png", 9_000) },
+      { kind: "pictures", item: shot(3, 0x31, "The gauge reading zero") },
+      { kind: "pictures", item: shot(3, 0x41, "The gauge again") },
+      { kind: "pictures", item: shot(7, 0x42, "The radiator valve", false) },
+      { kind: "pictures", item: shot(12, 0x43, "The pipe under the valve", false) },
+      { kind: "pictures", item: recording(4, 0x33, "The boiler starting") },
+      { kind: "pictures", item: recording(13, 0x44, "The boiler starting again") },
+      { kind: "sounds", item: knock },
+      { kind: "sounds", item: { ...knock, src: `app-frame://media/t-3001-${digest(8).slice(0, 32)}.m4a` } },
+    ];
+    const holdings = [[] as number[]];
+    for (let a = 0; a < pool.length; a++) {
+      holdings.push([a]);
+      for (let b = a + 1; b < pool.length; b++) holdings.push([a, b]);
+    }
+    const boundCard = (id: string, at: number, held: number[]) => {
+      const card: Record<string, unknown> = { id, kind: "note", title: id, state: "open", at };
+      pool.forEach(({ kind, item }, index) => {
+        if (held.includes(index)) card[kind] = [...((card[kind] as unknown[] | undefined) ?? []), item];
+      });
+      return card;
+    };
+    // Each case and its reading on one line, which keeps the fixture small: "newer/older|files|pictures|recordings|sounds|
+    // count", a card's holding as its pool places, "0,2", and each item `taskFilesOf` lists as its pool place and its
+    // card, "2n" for the newer card's and "2o" for the older's.
+    const named = (identity: string | undefined) => pool.findIndex(({ item }) => ("id" in item ? item.id : item.src) === identity);
+    const words = (items: { id?: string; src?: string; card: string }[]) =>
+      items.map((entry) => `${named(entry.id ?? entry.src)}${entry.card === "card-n" ? "n" : "o"}`).join(" ");
+    const filesBound = { pool, cases: holdings.flatMap((newer) => holdings.map((older) => {
+      const read = filesReading({ cards: [boundCard("card-n", now - min, newer), boundCard("card-o", now - 60 * min, older)] } as unknown as TaskDetail);
+      return [`${newer.join(",")}/${older.join(",")}`, words(read.files), words(read.pictures), words(read.recordings), words(read.sounds),
+        read.count].join("|");
+    })) };
+    return { now, filesBound, cases: cases.map(([name, patch, live]) => {
       const given = { ...base, ...patch } as unknown as TaskDetail;
       // The host's own fact on a parent: its open parts' most pressing word (`settlePartsStatus`).
       const partsStatus = given.parts ? partsStatusOf(given, given.parts) : undefined;
@@ -881,6 +984,7 @@ try {
       return { name, row, live: live ? { text: "", since: live.since } : null, bar, pillTone: recordPillToneOf(row),
         status: { mark: read.mark, word: read.word, reason }, notice: start.notice,
         tabs: taskTabsOf(null, taskTabFactsOf(row)).map((tab) => ({ kind: tab.kind, label: tab.label, count: tab.count })),
+        files: filesReading(row),
         crew: crewStateOf(row, live ? { taskId: row.id, text: "", since: live.since } : null),
         attention: recordAttentionOf(row, now),
         closed: closed ? `${closed.lead}${closed.at !== null ? checksFinishedAgo(closed.at, now) : ""}${closed.change ? ` as ${closed.change.noun} ${closed.change.label}` : ""}${closed.tail}` : null,
@@ -928,6 +1032,9 @@ try {
       ["handed to the first mate", row(3128, "Draft the harbour notice", { startPolicy: "on-request", assignee: "firstmate", firstmate: "handed" })],
       ["working", row(3113, "Survey the floor", { ...started(30), activity: "running", workPosture: { state: "active", reason: "turn" } })],
       ["working, interrupted", row(3114, "Haul the nets", { ...started(40), activity: "interrupted", problem: "The model stopped answering." })],
+      // INF-9997: a turn held after the app stopped under it twice offers no Continue.
+      ["working, held after the app stopped twice", row(3129, "Haul the traps", { ...started(45), activity: "interrupted",
+        workPosture: { state: "idle", reason: "inactive", crashHeld: true } })],
       ["working, a part of a working parent", row(3115, "Mend the nets", { ...started(20), activity: "running",
         workPosture: { state: "active", reason: "turn" }, parentId: "t-3114" })],
       ["waiting on its decision", row(3116, "Pick the channel", { ...started(70), activity: "idle",
@@ -1007,6 +1114,46 @@ try {
     });
     return { places, stages };
   }
+  /**
+   * INF-10492's pick C, the large fleet's galaxy: the desktop's arm table, star dust, glyph sizes and switch,
+   * for the phone's twin (PhoneLargeFleet.swift) to read back.
+   */
+  function largeFleetReadings() {
+    const round = (n: number) => Math.round(n * 1e6) / 1e6;
+    const drawn = (c: { size: number; depth: number }) => round(c.size / (0.84 + 0.32 * c.depth));
+    const counts = [48, 49, 72, 96, 144];
+    const home = Object.fromEntries(counts.map((n) => {
+      const orbit = new CrewOrbit(0, undefined, () => 0.5, "adaptive");
+      for (let i = 0; i < n; i++) orbit.spawn(`crew-${i}`, "working", 0, true);
+      orbit.settleBootRoster(0);
+      const crew = orbit.update(0, true).crew;
+      return [n, CROWDED_PLANES.map((_, plane) => drawn(crew.find((c) => c.plane === plane) ?? { size: 0, depth: 0 }))];
+    }));
+    const cluster = Object.fromEntries(counts.map((n) => {
+      const model = new ComputerOrbits(0, () => 0.5);
+      model.configure([{ id: "studio", kind: "work", name: "Studio", pairedAt: 1, inReach: true }]);
+      for (let i = 0; i < n; i++) { model.setPlacement(`crew-${i}`, "studio"); model.spawn(`crew-${i}`, "working", 0, true); }
+      model.settleBootRoster(0);
+      const crew = model.update(0, true).crew.filter((c) => c.computerId === "studio");
+      return [n, CROWDED_PLANES.map((_, plane) => drawn(crew.find((c) => c.plane === plane) ?? { size: 0, depth: 0 }))];
+    }));
+    // The switch over a crossing: the glide in from the moment it may start, then back.
+    const look = new FleetLook({ px: PLANES_GLYPH_PX, share: 1 });
+    look.step(48, false, 0, true);
+    const switching: number[][] = [];
+    for (const [count, landing, at] of [[49, true, 0], [49, false, 100], [49, false, 475], [49, false, 850], [49, false, 1225], [49, false, 1600],
+      [48, false, 2000], [48, false, 2150], [48, false, 2300], [48, false, 2600], [48, false, 2700]] as const) {
+      look.step(count, landing, at, false);
+      switching.push([count, landing ? 1 : 0, at, round(look.blend), round(look.shimmer)]);
+    }
+    return {
+      arm: { length: round(GALAXY_ARM.length), turnAt: [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1].map((along) => [along, round(GALAXY_ARM.turnAt(along))]) },
+      dust: GALAXY_DUST.slice(0, 8).map((m) => [m.arm, round(m.u), round(m.turn), round(m.offsetPx), round(m.sizePx), round(m.alpha), round(m.twinkle), round(m.tint)]),
+      home,
+      cluster,
+      switching,
+    };
+  }
   /** INF-1325: the desktop's own seat choices through arrivals and departures, for the phone to replay. */
   function orbitSeats() {
     type Step = { arrive?: string[]; leave?: string[]; program?: { id: string; parts: string[] }; read?: boolean };
@@ -1044,7 +1191,9 @@ try {
         if (read === false) return change;
         const crew = Object.fromEntries(frame.crew.filter((c) => !parts.includes(c.id)).map((c) => [c.id, [c.plane, round(c.x), round(c.y)]]));
         const marks = Object.fromEntries(frame.programs.filter((p) => p.alpha > 0).map((p) => [p.id, [round(p.x), round(p.y)]]));
-        return { ...change, crew, marks, outer: round(outerPlaneRadius(present.size)) };
+        // Past 48 crew the formation's edge is the galaxy's outer rim.
+        const outer = formationRadius(present.size);
+        return { ...change, crew, marks, outer: round(outer) };
       })];
     }));
   }
@@ -1054,5 +1203,6 @@ try {
     if (process.argv.includes("--check")) {
       if (readFileSync(path, "utf8") !== text) throw staleGeneratedFile(file, "node scripts/generate-phone-scene.ts");
     } else writeFileSync(path, text);
+    keepGenerated(androidCopy(file), text, "node scripts/generate-phone-scene.ts");
   }
 } finally { await runner.close(); }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { quotaBudgetSchema } from "./budget";
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 
@@ -59,6 +60,11 @@ export const modelChoiceCandidateSchema = z.object({
   placedWorkPoints: z.number().optional(),
   measuredAt: z.number().optional(),
   resetsAtMs: z.number().optional(),
+  /**
+   * Its reading was its account's spending budget then (docs/quota.md, "A
+   * spending budget"): the amount, period and what it had spent.
+   */
+  budget: quotaBudgetSchema.optional(),
   /** The model the reviewer placement passed over (`ModelChoice.reviewer`). */
   passedOver: z.literal(true).optional(),
 });

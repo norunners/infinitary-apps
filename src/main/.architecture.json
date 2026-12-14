@@ -20,7 +20,7 @@
     {
       "name": "frames",
       "path": "src/main/frames",
-      "about": "Serves the frames that cards and panels draw in"
+      "about": "Serves the frames that cards, panels and the file viewer draw in"
     },
     {
       "name": "view",

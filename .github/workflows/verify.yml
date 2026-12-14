@@ -61,6 +61,13 @@ on:
         description: Optional Mac runner label for the native tests and parallel journeys alone, ahead of the native kind; unset keeps the project's runner
         required: false
         type: string
+      # Where the desktop lane splits across GitHub's Macs, its last group,
+      # the freeze journey, keeps one of the project's own: the batch names
+      # its release split kind and a publishing alpha its release queue.
+      project_mac_runner:
+        description: Optional Mac runner label for the desktop journeys' group that stays on the project's Mac; unset keeps the split kind
+        required: false
+        type: string
       # Only a call takes it: main.yml and release.yml set it, and a request
       # keeps LINUX_RUNNER (docs/testing.md, "A release's hosted machines").
       hosted:
@@ -92,7 +99,7 @@ on:
         default: true
       # Only the swept batch's call takes it (batch-checks.yml).
       confirm:
-        description: Confirm each failed Linux test group's failed test files, three rounds, once the test groups end
+        description: Confirm each failed Linux test group's failed test files, three rounds, as soon as that group ends
         required: false
         type: boolean
         default: false
@@ -344,20 +351,22 @@ jobs:
         if: ${{ !cancelled() && steps.lanes-checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: *lanes-checkout
-      # The parallel journeys run as the lane matrix below splits them: four
-      # jobs on GitHub's Macs, one on the project's.
+      # The parallel and desktop journeys run as the lane matrix below splits
+      # them: six and six jobs where GitHub's Macs take them, one and two on
+      # the project's.
       - id: lanes
         name: Select the named lanes
         if: inputs.lanes != ''
         env:
           LANES: ${{ inputs.lanes }}
-          PARALLEL: ${{ startsWith(inputs.native_runner || fromJSON(vars.MAC_QUEUES || '{}').native || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && '["parallel-1","parallel-2","parallel-3","parallel-4"]' || '["parallel"]' }}
+          PARALLEL: ${{ startsWith(inputs.native_runner || fromJSON(vars.MAC_QUEUES || '{}').native || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && '["parallel-1","parallel-2","parallel-3","parallel-4","parallel-5","parallel-6"]' || '["parallel"]' }}
+          DESKTOP: ${{ startsWith(inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && '["desktop-1","desktop-2","desktop-3","desktop-4","desktop-5","desktop-6"]' || '["desktop-1","desktop-2"]' }}
         run: |
           node --input-type=module <<'JS'
           import { appendFileSync } from 'node:fs';
           import { pathToFileURL } from 'node:url';
           const { selectLanes } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/check-lanes.mjs`).href);
-          const selected = selectLanes(JSON.parse(process.env.LANES), JSON.parse(process.env.PARALLEL));
+          const selected = selectLanes(JSON.parse(process.env.LANES), JSON.parse(process.env.PARALLEL), JSON.parse(process.env.DESKTOP));
           const lines = Object.entries(selected).map(([key, value]) => `${key}=${JSON.stringify(value)}`);
           appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
           console.log(`Lanes: ${process.env.LANES}\n${lines.join('\n')}`);
@@ -420,11 +429,13 @@ jobs:
   # measured time, the mac job taking fewer for its own work, so the three
   # end together (INF-2987, scripts/journey-groups.ts); the journeys part,
   # with no mac job, runs them all in the parallel job. On GitHub's own Macs
-  # (INF-6330's approved plan, option D), which run them about three times
-  # slower, the parallel job is four, parallel-1 to parallel-4, so the mac
-  # job and those four are five groups of about equal time; the desktop
-  # groups stay on the project's Macs. Each step names the lanes it belongs
-  # to. The journeys part runs the journey lanes alone, a Mac-only request
+  # (INF-6330's approved plan, option D), which run them about 2.4 times
+  # slower, the parallel job is six, parallel-1 to parallel-6, beside the mac
+  # job, and the desktop lane six groups, desktop-1 to desktop-6, so each
+  # ends near the Linux lanes (docs/testing.md, "Journey groups by measured
+  # time"). desktop-6 holds the journeys that grade the Mac's own processor
+  # time and runs on the project's Mac (PROJECT_MAC_JOURNEYS,
+  # tests/e2e/lanes.ts). Each step names the lanes it belongs to. The journeys part runs the journey lanes alone, a Mac-only request
   # the Mac lanes, and a Linux-only request the code checks alone.
   lane:
     needs: request
@@ -435,20 +446,22 @@ jobs:
     # enters it.
     concurrency:
       group: ${{ format('batch-stop-{0}-{1}-verify-lane-{2}', github.run_id, github.run_attempt, matrix.lane) }}
-    name: ${{ format('{0} · {1}', inputs.trigger || 'Manual request', matrix.lane == 'linux-checks' && 'Code checks and build (Linux)' || matrix.lane == 'mac' && 'Native tests, replay and package (Mac)' || matrix.lane == 'parallel' && 'Parallel journeys (Mac)' || startsWith(matrix.lane, 'parallel-') && format('Parallel journeys (Mac; group {0}/4)', matrix.lane == 'parallel-1' && 1 || matrix.lane == 'parallel-2' && 2 || matrix.lane == 'parallel-3' && 3 || 4) || format('Desktop journeys (Mac; group {0}/2)', matrix.lane == 'desktop-1' && 1 || 2)) }}
+    name: ${{ format('{0} · {1}', inputs.trigger || 'Manual request', matrix.lane == 'linux-checks' && 'Code checks and build (Linux)' || matrix.lane == 'mac' && 'Native tests, replay and package (Mac)' || matrix.lane == 'parallel' && 'Parallel journeys (Mac)' || startsWith(matrix.lane, 'parallel-') && format('Parallel journeys (Mac; group {0}/6)', matrix.lane == 'parallel-1' && 1 || matrix.lane == 'parallel-2' && 2 || matrix.lane == 'parallel-3' && 3 || matrix.lane == 'parallel-4' && 4 || matrix.lane == 'parallel-5' && 5 || 6) || format('Desktop journeys (Mac; group {0}/{1})', matrix.lane == 'desktop-1' && 1 || matrix.lane == 'desktop-2' && 2 || matrix.lane == 'desktop-3' && 3 || matrix.lane == 'desktop-4' && 4 || matrix.lane == 'desktop-5' && 5 || 6, startsWith(inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && 6 || 2)) }}
     strategy:
       fail-fast: false
       matrix:
-        lane: ${{ fromJSON(inputs.lanes != '' && needs.request.outputs.lanes || format(inputs.part == 'journeys' && '[{0},"desktop-1","desktop-2"]' || inputs.mac_only && '["mac",{0},"desktop-1","desktop-2"]' || inputs.linux_only && '["linux-checks"]' || '["linux-checks","mac",{0},"desktop-1","desktop-2"]', startsWith(inputs.native_runner || fromJSON(vars.MAC_QUEUES || '{}').native || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && '"parallel-1","parallel-2","parallel-3","parallel-4"' || '"parallel"')) }}
+        lane: ${{ fromJSON(inputs.lanes != '' && needs.request.outputs.lanes || format(inputs.part == 'journeys' && '[{0},{1}]' || inputs.mac_only && '["mac",{0},{1}]' || inputs.linux_only && '["linux-checks"]' || '["linux-checks","mac",{0},{1}]', startsWith(inputs.native_runner || fromJSON(vars.MAC_QUEUES || '{}').native || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && '"parallel-1","parallel-2","parallel-3","parallel-4","parallel-5","parallel-6"' || '"parallel"', startsWith(inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && '"desktop-1","desktop-2","desktop-3","desktop-4","desktop-5","desktop-6"' || '"desktop-1","desktop-2"')) }}
     # Every Mac lane asks for the split kind, a size each Mac place can
     # take, so the lanes run side by side; until MAC_QUEUES names it, the
     # journeys kind's size, then the full check's old kind (docs/testing.md,
     # "Each Mac job's kind and size"). The mac and parallel lanes ask for the
     # native kind first, GitHub's Mac once MAC_QUEUES names it, even in a
     # release that names its own queue for the desktop lanes; a caller's
-    # native_runner comes before it (the batch passes release_split so every
-    # batch Mac lane runs on the project's compute Macs).
-    runs-on: ${{ matrix.lane == 'linux-checks' && (inputs.hosted && 'ubuntu-24.04' || fromJSON(vars.LINUX_QUEUES || '{}').checks || vars.LINUX_RUNNER || 'ubuntu-24.04') || startsWith(matrix.lane, 'desktop-') && (inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15') || inputs.native_runner || fromJSON(vars.MAC_QUEUES || '{}').native || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15' }}
+    # native_runner comes before it (the batch and the alpha pass GitHub's
+    # Mac as both inputs, so every one of their Mac lanes runs there but
+    # desktop-6, which keeps the project's Mac: its journeys run too near
+    # a fixed line on GitHub's, PROJECT_MAC_JOURNEYS in tests/e2e/lanes.ts).
+    runs-on: ${{ matrix.lane == 'linux-checks' && (inputs.hosted && 'ubuntu-24.04' || fromJSON(vars.LINUX_QUEUES || '{}').checks || vars.LINUX_RUNNER || 'ubuntu-24.04') || matrix.lane == 'desktop-6' && (inputs.project_mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15') || startsWith(matrix.lane, 'desktop-') && (inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15') || inputs.native_runner || fromJSON(vars.MAC_QUEUES || '{}').native || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15' }}
     # Every crewmate works under "Application Support". The gate here does
     # too, so a check that only fails from a path with a space fails here
     # instead of only in a working copy (FI3-152).
@@ -532,15 +545,25 @@ jobs:
       # red stage leaves every independent stage's result on the run, and the
       # job still ends red on any failure, which keeps release.yml from signing.
       #
-      # linux-checks: the typecheck, lints and build of ci.yml's jobs, in one
-      # job on hosted Linux; linux-tests runs their tests. Each needs only the
-      # install; its build is the shared one below.
+      # linux-checks: the typecheck, lints, Go Tailscale helper tests and license
+      # check, and build of ci.yml's jobs, in one job on hosted Linux; linux-tests
+      # runs their tests. Each needs only the install; its build is the shared one
+      # below.
       - if: ${{ !cancelled() && matrix.lane == 'linux-checks' && steps.install.outcome == 'success' }}
         run: pnpm typecheck
       - if: ${{ !cancelled() && matrix.lane == 'linux-checks' && steps.install.outcome == 'success' }}
         run: pnpm check
       - if: ${{ !cancelled() && matrix.lane == 'linux-checks' && steps.install.outcome == 'success' }}
         run: pnpm lint:adherence
+      - name: Set up Go for Tailscale helper tests
+        if: ${{ !cancelled() && matrix.lane == 'linux-checks' && steps.install.outcome == 'success' }}
+        uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
+        with:
+          go-version-file: Application Support/firstmate/tailscale-helper/go.mod
+          cache-dependency-path: Application Support/firstmate/tailscale-helper/go.sum
+      - name: Test built-in Tailscale helper
+        if: ${{ !cancelled() && matrix.lane == 'linux-checks' && steps.install.outcome == 'success' }}
+        run: (cd tailscale-helper && GOTOOLCHAIN=auto go test -v -tags ts_omit_logtail -count=1 ./...) && node scripts/generate-tailscale-licenses.ts --check
       # linux-tests runs every Vitest file on Linux, every probe included. Mac repeats
       # only files with Mac-specific cases/readings; keep mixed files whole so
       # none of their Mac-only cases is lost (scripts/mac-unit-tests.ts).
@@ -619,10 +642,17 @@ jobs:
             workers="--workers=$(( cores > 1 ? cores - 1 : 1 ))"
           fi
           if [ "${LANE#desktop-}" != "$LANE" ]; then
-            node scripts/journey-groups.ts --platform "$platform" --lane desktop --group "${LANE#desktop-}/2" -- --no-deps --project=desktop "$workers"
+            # desktop-6 exists only where the lane splits across GitHub's
+            # Macs: it is that split's last group, run on the project's Mac.
+            desktop=2
+            if [ "$platform" = mac-hosted ] || [ "$LANE" = desktop-6 ]; then
+              desktop=6
+              platform=mac-hosted
+            fi
+            node scripts/journey-groups.ts --platform "$platform" --lane desktop --group "${LANE#desktop-}/$desktop" -- --no-deps --project=desktop "$workers" --pass-with-no-tests
           else
             parallel=1
-            [ "$LANE" = parallel ] || [ "$platform" = mac ] || parallel=4
+            [ "$LANE" = parallel ] || [ "$platform" = mac ] || parallel=6
             case "$LANE" in
               parallel) index=1 ;;
               parallel-*) index="${LANE#parallel-}" ;;
@@ -760,9 +790,19 @@ jobs:
       # against Electron's bundled checksums first
       # (.github/actions/electron-download/zips.mjs), so electron-builder
       # reads them there and downloads no checksum file.
+      - name: Set up Go for built-in Tailscale helper
+        if: ${{ !cancelled() && matrix.lane == 'mac' && steps.build.outcome == 'success' && steps.dev-signing.outcome == 'success' }}
+        uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
+        with:
+          go-version-file: Application Support/firstmate/tailscale-helper/go.mod
+          cache-dependency-path: Application Support/firstmate/tailscale-helper/go.sum
+      - id: build-tailscale
+        name: Build built-in Tailscale helper
+        if: ${{ !cancelled() && matrix.lane == 'mac' && steps.build.outcome == 'success' && steps.dev-signing.outcome == 'success' }}
+        run: node scripts/build-tailscale.ts
       - id: package
         name: Package the universal app
-        if: ${{ !cancelled() && matrix.lane == 'mac' && steps.build.outcome == 'success' && steps.dev-signing.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.lane == 'mac' && steps.build.outcome == 'success' && steps.dev-signing.outcome == 'success' && steps.build-tailscale.outcome == 'success' }}
         run: |
           node .github/actions/electron-download/zips.mjs darwin arm64 x64
           pnpm exec electron-builder --mac dir --universal --config electron-builder.dev.yml \
@@ -785,6 +825,9 @@ jobs:
       - id: bundled-git
         if: ${{ !cancelled() && matrix.lane == 'mac' && steps.package.outcome == 'success' }}
         run: scripts/check-bundled-git.sh "dist/mac-universal/Infinitary Dev.app"
+      - id: bundled-tailscale
+        if: ${{ !cancelled() && matrix.lane == 'mac' && steps.package.outcome == 'success' }}
+        run: scripts/check-bundled-tailscale.sh "dist/mac-universal/Infinitary Dev.app"
       # The app runs work for another Mac with no window (docs/helper.md):
       # started as `<app> work`, on the runner's own architecture and on
       # Intel through Rosetta when the runner has it.
@@ -814,10 +857,12 @@ jobs:
             claude-client=${{ steps.claude-client.outcome }}
             replay=${{ steps.replay.outcome }}
             dev-signing=${{ steps.dev-signing.outcome }}
+            build-tailscale=${{ steps.build-tailscale.outcome }}
             package=${{ steps.package.outcome }}
             codesign=${{ steps.codesign.outcome }}
             data-folder=${{ steps.data-folder.outcome }}
             bundled-git=${{ steps.bundled-git.outcome }}
+            bundled-tailscale=${{ steps.bundled-tailscale.outcome }}
             helper=${{ steps.helper.outcome }}
         run: |
           first_failed=none
@@ -1052,17 +1097,28 @@ jobs:
           retention-days: 14
 
   # A merge batch's confirm of each Linux test group (docs/testing.md, "The
-  # swept batch"; INF-4382): once the test groups ended and one failed, each
-  # group's own confirm reads that group's failed job's log for the test files
-  # it names as failed (scripts/batch-failures.mjs) and runs them three rounds
-  # on the same version on hosted Linux (.github/actions/batch-confirm), while
-  # the journeys and the Mac lanes run on. A group that did not fail passes
-  # it; a failed group whose log names no test file fails it. Only the swept
-  # batch's call asks for it, and its failures job leaves the jobs these took
-  # out of the later confirm. Each group is named as linux-tests names it.
+  # swept batch"; INF-4382): each group's own confirm starts beside its group
+  # and waits for that group's job alone, not the whole matrix, since a needs
+  # on linux-tests held a group that failed in ten minutes behind one that
+  # ran fifty (batch run 47394474350). Once its group failed, it reads that
+  # job's log for the test files it names as failed
+  # (scripts/batch-failures.mjs) and runs them three rounds on the same
+  # version on hosted Linux (.github/actions/batch-confirm), while the other
+  # groups, the journeys and the Mac lanes run on. A group that did not fail
+  # passes it; a failed group whose log names no test file fails it. Only the
+  # swept batch's call asks for it, and its failures job leaves the jobs
+  # these took out of the later confirm. Each group is named as linux-tests
+  # names it. It runs whenever linux-tests does, needing what that needs.
+  # A call naming `lanes` asks for none: its matrix lists every group, and a
+  # confirm whose group never runs would wait out its limit.
   linux-tests-confirm:
-    needs: linux-tests
-    if: ${{ !cancelled() && inputs.confirm && needs.linux-tests.result == 'failure' }}
+    needs: request
+    if: ${{ inputs.confirm && inputs.lanes == '' && !inputs.installer_only && !inputs.installer_reuse && !inputs.mac_only && inputs.part != 'journeys' }}
+    # Each confirm's own, which a merge batch's stop after failed code checks
+    # enters to cancel it with its group (batch-checks.yml's stop), so a
+    # cancelled group leaves no red confirm of its own beside the real failure.
+    concurrency:
+      group: ${{ format('batch-stop-{0}-{1}-verify-confirm-{2}', github.run_id, github.run_attempt, strategy.job-index) }}
     name: ${{ format('{0} · Confirm failed {1}', inputs.trigger || 'Manual request', matrix.group) }}
     strategy:
       fail-fast: false
@@ -1077,7 +1133,9 @@ jobs:
           - Environment checks (Linux; group 2/2)
           - Browser tests (Linux)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Its group's wait for a Linux place and its tests' own 60-minute limit,
+    # then the three rounds' 60.
+    timeout-minutes: 150
     steps:
       # A refused checkout waits until GitHub takes the job's token again,
       # then runs once more (docs/testing.md, "GitHub refusing a job's token").

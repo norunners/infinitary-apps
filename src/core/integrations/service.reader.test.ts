@@ -213,7 +213,7 @@ describe("an unsafe data reader's integrations", () => {
         "Notes",
         [
           { name: "list_notes", rule: "ask" },
-          { name: "add_note", rule: "ask" },
+          { name: "add_note", rule: "ask", required: ["text"] },
         ],
       ],
       [

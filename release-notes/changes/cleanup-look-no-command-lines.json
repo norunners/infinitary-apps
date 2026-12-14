@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "cleanup-look-no-command-lines",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A computer cleanup look no longer copies programs’ command lines into its record",
+      "body": "When a crewmate looks into a computer short on memory, it now tells programs apart by their number, start time, short name and folder. Before, it read each program’s full command line, so a program started with a key or token in it left that key in the look’s saved conversation.",
+      "noPicture": "No screen changes: the look’s readings leave out what each program was started with.",
+      "noDocsSite": "The docs site says only that a cleanup look reads after you agree, never which details of a program it reads.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

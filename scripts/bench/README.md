@@ -101,8 +101,10 @@ pnpm bench:attempt --task <harbor-task-dir> --task-id <id> \
   --repo <git-source> --base <sha> --care quick|default|careful \
   [--pin <provider>/<model>] [--mirror <url>] \
   --bridge "<command prefix the crew builds and tests through>" \
-  --verifier <command> --out <new-dir>
+  --verifier <command> --out <new-dir> [--tool-arm tools|commands]
 ```
+
+`--tool-arm` names how the crew reaches the app's tools: `tools` (the default) or `commands`, with the switch's environment setting on for every runtime (`docs/account-evaluation.md`, "Tools or commands"). Both arms give the core its task-command process, so a crewmate's shell holds the task commands as it does in the app. The row records the arm as `tool_arm`.
 
 `--out` must be a new directory. It holds the following:
 

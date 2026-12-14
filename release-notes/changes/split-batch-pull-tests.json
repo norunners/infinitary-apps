@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-batch-pull-tests",
+      "reason": "Splits the batch pull request tests by owner without changing what they check."
+    }
+  ]
+}

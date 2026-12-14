@@ -32,6 +32,7 @@ Reading rewrites nothing; the next save of the look writes it off and removes th
 `ambientPaused` stays in the look's shape so an older build's look still parses, and the panels' `ambient-music` value keeps its `paused` key, now always false.
 On a Mac or a Windows PC the group's last row is a Pause when you're away switch, on until turned off ("When nobody is at the computer" below).
 The first mate turns it on or off, sets its volume or picks its style when asked, through its `ambient-music` setting (`src/shared/ambientActions.ts`), and turns Pause when you're away on or off through `ambient-away` (`src/shared/appearanceActions.ts`), with no tool of its own.
+Each change to the music, the captain's own or the first mate's, leaves one Activity line naming the style as Settings names it, an own style by its saved name, in the reader's language (`docs/i18n.md`, "Saved facts").
 
 ## The styles
 
@@ -134,6 +135,7 @@ It does not take the keyboard's media keys or show in the system's Now Playing.
 It is INF-5528's answer and the captain's choice: by default the music stops while nobody is at the computer and starts again once someone is back, and turning off the Pause when you're away switch in Settings → Appearance keeps it playing instead.
 Nobody is there while the screen is off or locked, the screen saver runs, or another person's session is in front; someone is back only once every one of those ended, so on a computer that asks for a password the music comes back at the unlock, not when the screen wakes.
 `src/main/presence.ts` hears it in the main process and tells the window over `inf:window:presence`, `{ away, watched }`; `src/main/presenceWatch.ts` combines the reasons.
+The lock and unlock arrive only as changes, so at start the app reads a lock already in place once: on a Mac from the console session's own flag (`CGSSessionScreenIsLocked` in `ioreg -n Root -d1`), because Electron's idle state reads such a lock as idle there, and elsewhere from that idle state.
 The same reasons, with the time since the keyboard or mouse was last touched (`inf:window:idle`), decide when a card counts as seen (`docs/card-authoring.md`, "Seen"); the music never reads that time, so it plays on while someone reads without touching anything.
 An isolated run reads no presence, as Linux reads none, so a journey's music and seen marks behave as on a computer that cannot tell; `INFINITARY_PRESENCE=system` reads the computer's own there.
 

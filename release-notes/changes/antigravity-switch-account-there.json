@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-switch-account-there",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "Switch a work computer's Antigravity Google account from Settings",
+      "body": "A paired work computer's Antigravity account now offers Sign in with another Google account in its menu, as your own computer's does. It runs Antigravity's Google sign-in into that account's own folder on that computer, with the link opened and the code pasted here, and leaves the account Antigravity uses in that computer's terminal as it is.",
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" },
+      "picture": {
+        "dark": "antigravity-switch-account-there-dark.webp",
+        "light": "antigravity-switch-account-there-light.webp",
+        "alt": "A paired work computer's Antigravity account menu in Settings, with Sign in with another Google account and its line naming that computer."
+      }
+    }
+  ],
+  "exclusions": []
+}

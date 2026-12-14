@@ -9,7 +9,7 @@ source:
   "#a-mac-copy-from-homebrew":
     "c6ad36d0920072a7"
   "#linux":
-    "584a86dc05deeb51"
+    "5bc654e57e7df6da"
   "#windows":
     "87eab9a58ad7fddf"
   "#stable-or-alpha":
@@ -78,7 +78,7 @@ Homebrew 在替换 Infinitary 时会退出它，所以完成后请再次打开 I
 
 ## Linux {#linux}
 
-- **Ubuntu、Debian 和 Fedora**，使用 .deb 或 .rpm 软件包：点击 **安装**。
+- **Ubuntu、Debian、Fedora 和 openSUSE**，使用 .deb 或 .rpm 软件包：点击 **安装**。
   Infinitary 会下载新版本，检查它，保存你的船员的工作并请求你的密码，然后重新启动。
 - **AppImage**：点击 **安装**。
   Infinitary 会用新版本替换 AppImage 文件并重新启动，不需要密码。

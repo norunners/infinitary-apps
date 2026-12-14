@@ -40,15 +40,18 @@ const JOURNEY_CONFIG = "playwright.windows.config.ts";
 /**
  * The Windows check's own files, read from the checkout rather than listed,
  * so a new step or helper is never missed: its workflow and the composite
- * actions that workflow uses, its installer config, this script, and its
- * journey's config and every test file the journey reaches by its imports.
+ * actions that workflow uses, each test file a `vitest run` step names, its
+ * installer config, this script, and its journey's config and every test
+ * file the journey reaches by its imports.
  */
 export function windowsCheckFiles(root = ROOT): { files: Set<string>; folders: string[] } {
   const files = new Set([WORKFLOW, "electron-builder.win.yml", "scripts/windows-paths.ts"]);
-  const uses = readFileSync(join(root, WORKFLOW), "utf8").matchAll(
+  const workflow = readFileSync(join(root, WORKFLOW), "utf8");
+  const uses = workflow.matchAll(
     /uses:\s*\.\/(?:\.release-tooling\/)?(\.github\/actions\/[\w-]+)/g,
   );
   const folders = [...new Set([...uses].map((use) => `${use[1]}/`))];
+  for (const test of workflow.matchAll(/vitest run\s+([\w./-]+\.test\.tsx?)/g)) files.add(test[1] as string);
   const journey = readdirSync(join(root, "tests/windows")).map((name) => `tests/windows/${name}`);
   const queue = [JOURNEY_CONFIG, ...journey];
   while (queue.length > 0) {

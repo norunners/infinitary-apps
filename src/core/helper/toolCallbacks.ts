@@ -15,6 +15,7 @@ import { HOME } from "@shared/deviceNames";
 import type { WorkInvokeChannel } from "@shared/ipc";
 import { PLACED_COPY_CHUNK_BYTES, placedCardAnswerSchema, placedSecretsSchema } from "@shared/work";
 import { toolTextSchema, WORK_TOOL_REQUESTS, type WorkToolChannel } from "@shared/workTools";
+import { appTool } from "../axi/appToolWords";
 import { contractChange, listsChange } from "../connection/contractChanges";
 import { filesAskedOfHome, type TaskFiles } from "../files/taskFiles";
 import { PLACED_RELEASE_FILE_REFUSAL } from "../forge";
@@ -89,6 +90,22 @@ const GITHUB_READ_FIELDS = contractChange("github-read-fields");
 
 /** A story's files for its merge card (`merge-card-files.md`). */
 const MERGE_CARD_FILES = contractChange("merge-card-files");
+
+/** What a card file's bytes said it is (`card-file-kind.md`). */
+const CARD_FILE_KIND = contractChange("card-file-kind");
+
+/**
+ * Files as a home reads them: one without `card-file-kind` reads a card's
+ * and a story's files strictly, so they go without their kind, and its
+ * windows offer Save alone.
+ */
+function filesForHome<File extends { kind?: unknown }>(
+  files: readonly File[] | undefined,
+  homeChanges: readonly string[] | null,
+): File[] | undefined {
+  if (!files || listsChange(homeChanges, CARD_FILE_KIND)) return files as File[] | undefined;
+  return files.map(({ kind: _kind, ...file }) => file as File);
+}
 
 /** A story's card sections (`story-sections.md`). */
 const STORY_SECTIONS = contractChange("story-sections");
@@ -225,7 +242,16 @@ export function toolCallbacks(
             );
           }
           const answer = placedCardAnswerSchema.parse(
-            await asks.call("inf:work:card", { callId: randomUUID(), card }, signal),
+            await asks.call(
+              "inf:work:card",
+              {
+                callId: randomUUID(),
+                card: card.files
+                  ? { ...card, files: filesForHome(card.files, options.homeChanges?.() ?? null) }
+                  : card,
+              },
+              signal,
+            ),
           );
           if ("refused" in answer)
             throw new CardRefusedError(
@@ -287,7 +313,7 @@ export function toolCallbacks(
       declared?.waitsOn?.length && !listsChange(options.homeChanges?.() ?? null, REPORT_WAITS_ON)
         ? Promise.resolve(
             // i18n-exempt: served to the crewmate as a tool answer
-            `Refused: ${HOME.the} runs an older Infinitary that cannot keep a report's waits_on. Nothing was reported; report again without waits_on and name the tasks in your text.`,
+            `Refused: ${HOME.the} runs an older Infinitary that cannot keep a ${appTool("report")}'s waits_on. Nothing was reported; ${appTool("report")} again without waits_on and name the tasks in your text.`,
           )
         : asks.withDeadline(
             "inf:work:report",
@@ -382,9 +408,13 @@ export function toolCallbacks(
     },
     // The home opens, checks and merges with its own sign-in, once it has
     // brought the branch home; an artifact is written here before it answers.
-    onPrepareChange: (story, toolSignal) => {
-      const refused = olderHomeStoryRefusal(story, options.homeChanges?.() ?? null);
+    onPrepareChange: (drafted, toolSignal) => {
+      const homeChanges = options.homeChanges?.() ?? null;
+      const refused = olderHomeStoryRefusal(drafted, homeChanges);
       if (refused) return Promise.resolve(refused);
+      const story = drafted.files
+        ? { ...drafted, files: filesForHome(drafted.files, homeChanges) }
+        : drafted;
       return asks.withDeadline(
         "inf:work:prepare-change",
         (signal) =>
@@ -396,9 +426,16 @@ export function toolCallbacks(
     },
     // show_merge_card walks the steps at the home, which work admission
     // puts on this major; the story's pictures travel first.
-    onShowMergeCard: (input, toolSignal) => {
-      const refused = olderHomeStoryRefusal(input.story, options.homeChanges?.() ?? null);
+    onShowMergeCard: (asked, toolSignal) => {
+      const homeChanges = options.homeChanges?.() ?? null;
+      const refused = olderHomeStoryRefusal(asked.story, homeChanges);
       if (refused) return Promise.resolve(refused);
+      const input = asked.story?.files
+        ? {
+            ...asked,
+            story: { ...asked.story, files: filesForHome(asked.story.files, homeChanges) },
+          }
+        : asked;
       return asks.withDeadline(
         "inf:work:show-merge-card",
         (signal) =>

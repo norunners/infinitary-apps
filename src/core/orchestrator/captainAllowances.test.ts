@@ -448,13 +448,53 @@ describe("a yes the captain gave on a crewmate's card", () => {
     });
   });
 
+  // INF-9366 finding 2: on INF-8992 the crewmate reworded only how it would
+  // see its check worked while the card waited, and the captain's Allow was
+  // refused over words the card never showed.
+  it("counts the captain's yes to a check after the crewmate rewords a field its card did not show", async () => {
+    const h = await startedTask([], true);
+    const live = await plannedChecks(h, [OWN_ACCOUNT]);
+    await live.check("own-account-ask", OWN_ACCOUNT.id);
+    const card = await checkCard(h, "own-account-ask");
+    const receipt = await h.specs[0]?.onReport?.(
+      "The check's signal is worded better.",
+      undefined,
+      {
+        validation: {
+          kind: "plan",
+          previousRevision: 1,
+          reason: "Say how the check shows it worked.",
+          scenarios: [{ ...OWN_ACCOUNT, signal: "The sign-in transcript names the account." }],
+        },
+      },
+    );
+    expect(receipt).not.toContain("expired");
+    expect(h.supervisor.cards.shown(card.id)?.actions.map((action) => action.id)).toContain(
+      "approve",
+    );
+    h.supervisor.cardActions.act(card.id, "approve", "chrome");
+    await tick();
+    expect(h.tasks.get(h.taskId)?.delivery?.captainAllowances?.map((yes) => yes.card)).toEqual([
+      card.id,
+    ]);
+    expect(
+      h.tasks
+        .get(h.taskId)
+        ?.delivery?.liveValidation?.permissions.find(
+          (item) => item.request.id === "own-account-ask",
+        ),
+    ).toMatchObject({ state: "approved", yes: card.id });
+  });
+
   it("lets the crewmate renew a check card under its own id after the captain closes the note a changed check left", async () => {
     const h = await startedTask([], true);
     const live = await plannedChecks(h, [OWN_ACCOUNT]);
     await live.check("own-account-ask", OWN_ACCOUNT.id);
     const card = await checkCard(h, "own-account-ask");
     const changed = { ...OWN_ACCOUNT, cost: "Two sign-ins to your own GitHub account" };
-    await h.specs[0]?.onReport?.("The check now signs in twice.", undefined, {
+    // INF-9366 finding 2: a change to what the card showed takes its buttons
+    // away when the plan is recorded, and the plan's answer says so.
+    const receipt = await h.specs[0]?.onReport?.("The check now signs in twice.", undefined, {
       validation: {
         kind: "plan",
         previousRevision: 1,
@@ -462,12 +502,12 @@ describe("a yes the captain gave on a crewmate's card", () => {
         scenarios: [changed],
       },
     });
-    expect(() => h.supervisor.cardActions.act(card.id, "approve", "chrome")).toThrow();
+    expect(receipt).toContain(
+      `This plan changes the cost of one run for check ${OWN_ACCOUNT.id}, so its unanswered request own-account-ask expired; the app removed the buttons of card ${card.id}`,
+    );
     const note = h.supervisor.cards.shown(card.id);
-    expect(note).toMatchObject({
-      title: "This validation question needs a new answer",
-      actions: [],
-    });
+    expect(note).toMatchObject({ title: "This check changed before you answered", actions: [] });
+    expect(note?.body).toContain(card.body);
     expect(h.supervisor.cards.pressNote(note as Card)).toBe("got-it");
     expect(h.supervisor.cards.shown(card.id)).toBeUndefined();
     await live.check("own-account-ask-again", OWN_ACCOUNT.id);

@@ -2,6 +2,7 @@ import type { AttachmentRef, SentFile } from "@shared/attachments";
 import type { CutOff } from "@shared/authFailure";
 import type { KeptValidationInput } from "@shared/liveValidation";
 import type { InterruptEventData, SteerEventData } from "@shared/provenance";
+import { type AppToolWordsMode, withAppToolWords } from "../axi/appToolWords";
 import type { OrderTooLongError } from "../connection/orderFrame";
 import type { OpenReads } from "../session/openReads";
 import type { BackgroundJobName, ModelSession } from "../session/session";
@@ -91,6 +92,8 @@ export type SteerSource = {
   filesBlock?: string;
   /** The text files the captain sent with it, by name and size, which its timeline event names. */
   files?: readonly SentFile[];
+  /** A review handoff's typed facts, which its timeline event keeps for the record's sentence. */
+  handoff?: SteerEventData["handoff"];
   /** The captain's messages a first mate steer names, accepted on the task as its row is recorded (`TaskCapture.acceptAsks`). */
   named?: {
     asks: readonly string[];
@@ -153,6 +156,11 @@ export type MoveAsk = {
   model?: string;
   from?: string;
   offered?: string;
+  /**
+   * An account switch handed it on (`switchTaskAccount`), not a move asked
+   * for this task: a crash hold stays (`InboxStore.movedProvider`).
+   */
+  keepCrashHold?: true;
 };
 
 export type MoveTarget = {
@@ -164,6 +172,19 @@ export type MoveTarget = {
   fresh?: true;
 };
 
+/**
+ * Runs `work` in the words the task's open conversation names the app's
+ * tools in (`TaskRuntime.appToolWords`): tools when it has none. Every path
+ * that serves a crewmate text sets them, so a call that began in another
+ * conversation's words never carries them over.
+ */
+export function inTaskWords<T>(
+  task: Pick<TaskRuntime, "appToolWords"> | undefined,
+  work: () => T,
+): T {
+  return withAppToolWords(task?.appToolWords ?? "tools", work);
+}
+
 export type TaskRuntime = {
   id: string;
   title: string;
@@ -172,6 +193,12 @@ export type TaskRuntime = {
   crewmate: string;
   /** The backend serving the open conversation, a fact the runbook selectors read. */
   backend?: string;
+  /**
+   * How the open conversation's served text names the app's tools: as task
+   * commands where its runtime's switch served them, otherwise as tools
+   * (docs/axi-commands.md, "The switch"). Its wakes render in the same words.
+   */
+  appToolWords?: AppToolWordsMode;
   workspace?: TaskWorkspace;
   session?: ModelSession;
   /** Why the current conversation opened, including ids minted on its first turn. */
@@ -286,6 +313,8 @@ export type TaskRuntime = {
    * (`CrewSteer.readInput`), oldest first.
    */
   handedInputs?: HandedInput[];
+  /** The lane rows of this turn's inputs its session said it read (`CrewSteer.readInput`). */
+  heardRows?: Set<number>;
   /** How many prompts its session was handed (`CrewSteer.handPrompt`). */
   handedTurns?: number;
   /**
@@ -311,6 +340,13 @@ export type TaskRuntime = {
    * current set. Kept in memory, so a restart of this app sends them once.
    */
   directions?: HeldDirections;
+  /**
+   * The review assignment and the pending-requests snapshot this conversation holds, held the same
+   * way: a turn sends each again only when it changed, or the conversation never read it, started
+   * over or folded (issue #703: every retry re-added both).
+   */
+  heldAssignment?: HeldDirections;
+  heldPending?: HeldDirections;
   /** A fold of this conversation its next input still tells (`crewFolds.ts`). */
   fold?: FoldToTell;
   /** The fold line steered into the running turn, which a turn's end never hands back as guidance. */
@@ -347,6 +383,8 @@ export type TaskRuntime = {
   lastTurnBypassWithheld?: true;
   /** `lastTurnError` is the stop or crash of the computer that ran the turn (`turn_failed`'s `cut`). */
   lastTurnCut?: true;
+  /** Beside `lastTurnCut`: that computer ended without its stop (`turn_failed`'s `unexpected`). */
+  lastTurnUnexpected?: true;
   /**
    * This conversation is the one fresh conversation a context-limit failure
    * opened (`CrewRenewals.recoverContext`), and no turn in it has ended clean

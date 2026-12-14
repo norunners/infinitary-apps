@@ -67,8 +67,20 @@ export type HostNotifications = {
   supported: () => boolean;
   /** True while a host window has focus - focused means stay quiet. */
   focused: () => boolean;
-  /** Shows one; a click opens the window with `cardId`'s card in front. */
-  show: (notification: { title: string; body: string; cardId?: string }) => void;
+  /**
+   * Shows one; a click opens the window with `cardId`'s card in front. A
+   * click runs `opening` first, which answers true when the windows start
+   * over, as they do for a switch to another first mate: each takes the card
+   * as it starts (docs/view.md, "Several first mates").
+   */
+  show: (notification: {
+    title: string;
+    /** Which first mate it is from, while this computer keeps more than one (docs/view.md, "Notifications"). */
+    subtitle?: string;
+    body: string;
+    cardId?: string;
+    opening?: () => Promise<boolean>;
+  }) => void;
 };
 
 /** Login item and dock: presence the shell owns and the core only toggles. */
@@ -142,18 +154,22 @@ export const absentKeychain: HostKeychain = {
   readGenericPassword: async () => ({ kind: "absent" }),
 };
 
+export type HostPanelShot = { png: Buffer; width: number; height: number };
+
 /**
  * A picture of one docked side panel as the captain sees it (talk-to-
  * personalize Step 4, `capture_panel`): the host finds `[data-side-panel]`
  * with that id and photographs a hidden copy in the asked-for token theme.
- * The live window's theme is not changed. Null when no such panel is
- * docked. An effect, not a policy: what to capture and when is the core's.
+ * The live window's theme is not changed. Null when the window draws no such
+ * panel; `no-window` when there is no window to look in, such as a first mate
+ * a command started with no window open beside it. An effect, not a policy:
+ * what to capture and when is the core's.
  */
 export type HostPanelCapture = {
   capturePanel: (input: {
     panelId: string;
     theme: "dark" | "light";
-  }) => Promise<{ png: Buffer; width: number; height: number } | null>;
+  }) => Promise<HostPanelShot | null | "no-window">;
 };
 
 /**
@@ -655,6 +671,18 @@ export type HostCapabilities = {
     authentication?: FreshAuthentication;
     /** The person's explicit Unlock gesture; ordinary reads must never prompt. */
     unlock?: () => Promise<boolean>;
+    /**
+     * GNOME Keyring's own password methods (docs/secrets.md, "From a window
+     * on another computer"), which Unlock and Set up keyring use with a
+     * password typed in a window on another computer; only Linux composes it.
+     */
+    keyringPassword?: import("./secrets/custody").KeyringPassword;
+    /**
+     * Whether the store's prompt has a screen to show on now, asked at each
+     * Unlock and ask card: on Linux, whether this user's desktop session has
+     * a display. Absent where there always is one.
+     */
+    screen?: () => Promise<boolean>;
     recovery?: HostSecretsRecovery;
     /**
      * The private clipboard writer Copy value uses (docs/secrets.md, "Copying

@@ -34,6 +34,8 @@
   "projectFilesMergeScopeRemoved": "الدمج يعيد نطاق هذا المستودع إلى النطاق المحفوظ في التطبيق.",
   "projectFilesMergeSettings": "الدمج يغيّر ملف إعدادات المشروع.",
   "projectFilesMergeTimes": "الدمج يغيّر اسم القاعدة {rule} أو أوقاتها.",
+  "projectFilesMergeWorkingBranch": "الدمج يضبط فرع العمل لهذا المستودع على {branch}.",
+  "projectFilesMergeWorkingBranchRemoved": "الدمج يعيد فرع العمل لهذا المستودع إلى الفرع المحفوظ في التطبيق.",
   "projectFilesPending": "تغيّر الملف عند الإيداع {commit} في تغيير لم تدمجه أنت. تعمل الأتمتة بالنص الذي وافقت عليه حتى تطبّق هذا التغيير.",
   "projectFilesPendingRemoved": "أُزيلت الملفات عند الإيداع {commit} في تغيير لم تدمجه أنت. التطبيق يحذف الأتمتة.",
   "projectFilesRuleDelete": "تأتي هذه الأتمتة من {json} و{md} في مستودع المشروع. لحذفها، أزل هذين الملفين من فرعه الافتراضي.",
@@ -48,5 +50,34 @@
   "projectFilesSettingsWaitingLabel": "تغيير في ملف الإعدادات بانتظار التطبيق",
   "projectFilesSetup": "تأتي هذه الأتمتة من ملفات المستودع. لتغيير اسمها أو أوقاتها أو موجّهها، غيّر {json} و{md} في الفرع الافتراضي.",
   "projectFilesSource": "من {file} عند الإيداع {commit}",
-  "projectFilesUpdateApp": "تأتي هذه الأتمتة من ملفات مشروع لا يستطيع هذا الإصدار من التطبيق عرضها. حدّث التطبيق لتغييرها."
+  "projectFilesUpdateApp": "تأتي هذه الأتمتة من ملفات مشروع لا يستطيع هذا الإصدار من التطبيق عرضها. حدّث التطبيق لتغييرها.",
+  "projectSummaryIdle": {
+    "plural": "count",
+    "zero": "{count} خامل",
+    "one": "{count} خامل",
+    "two": "{count} خامل",
+    "few": "{count} خامل",
+    "many": "{count} خامل",
+    "other": "{count} خامل"
+  },
+  "projectSummaryQuiet": "لا شيء ينتظرك أو قيد العمل",
+  "projectSummaryRepositories": "المستودعات",
+  "projectSummaryWaiting": {
+    "plural": "count",
+    "zero": "{count} ينتظرك",
+    "one": "{count} ينتظرك",
+    "two": "{count} ينتظرك",
+    "few": "{count} ينتظرك",
+    "many": "{count} ينتظرك",
+    "other": "{count} ينتظرك"
+  },
+  "projectSummaryWorking": {
+    "plural": "count",
+    "zero": "{count} قيد العمل",
+    "one": "{count} قيد العمل",
+    "two": "{count} قيد العمل",
+    "few": "{count} قيد العمل",
+    "many": "{count} قيد العمل",
+    "other": "{count} قيد العمل"
+  }
 }

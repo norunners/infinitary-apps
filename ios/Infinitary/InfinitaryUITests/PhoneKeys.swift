@@ -91,8 +91,9 @@ let englishPhone = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
 /// sends goes through here: the test home reads backboardd's own lines for it, and a second tap goes once, only when
 /// they prove the first was ignored; delivered or unknown sends nothing more.
 /// INF-1541 piece 1: each tap first waits for its target to hold still (waitForSteadyTarget), since XCTest no longer waits
-/// for the app's animations. A crewmate in the scene orbits on the display clock and never holds still; its taps pass
-/// `orbiting`, and revealCrew reads its frame against the scene's instead.
+/// for the app's animations. A crewmate in the scene orbits on the display clock and the Swipe to decide Undo capsule
+/// redraws its draining ring at 30 fps for the whole 4-second hold, so neither holds still; those taps pass `orbiting`,
+/// and revealCrew reads a crewmate's frame against the scene's instead.
 /// INF-1735's single-press regression passes repeatDiscarded: false: even a proven discarded tap fails, never repeats.
 /// A tap at a point waits on the element the point is read against, or on `steady` when that element holds moving
 /// drawings the tap does not touch, such as a window behind a sheet.

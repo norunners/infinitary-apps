@@ -36,7 +36,7 @@ export type OutsideReach = {
   host(): PlacedHost | undefined;
   /** The task's state, kept from the first ask on (`loadPlaced`). */
   load(task: string, deviceId: string): Placed;
-  /** Opens the conversation there again for the session this Mac holds (`PlacedSessions.reopen`). */
+  /** Opens the conversation there again for the session this Mac holds (`PlacedOpens.reopen`). */
   reopen(placed: Placed, session: PlacedSession, deviceId: string): Promise<void>;
 };
 

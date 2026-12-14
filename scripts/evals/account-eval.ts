@@ -19,6 +19,7 @@ const { values } = parseArgs({
     "builder-account": { type: "string" },
     "builder-provider": { type: "string" },
     "builder-model": { type: "string" },
+    arm: { type: "string", default: "tools" },
     help: { type: "boolean", default: false },
   },
 });
@@ -28,6 +29,9 @@ if (values.help) {
   --firstmate-account ID --firstmate-provider PROVIDER --firstmate-model MODEL
     Omit all three to read only the two Firstmate settings rows.
   --builder-account ID --builder-provider PROVIDER --builder-model MODEL
+  --arm tools|commands
+    How the crew reaches the app's tools: as typed tools, or as task commands with the switch on.
+    The arm is part of the run sheet.
   --live --approved-hash HASH
     Only after the captain approves that exact sheet. Never permission to merge.
   --claude-crew-turn
@@ -67,6 +71,10 @@ Review responses.json independently, then use approval-handoff.ts --responses.`)
       if (path === ".." || path.startsWith(`..${sep}`))
         throw new Error("Evaluation modules must belong to the committed version");
     }
+    const { toolArmOf } = await runner.import<typeof import("./toolArm.ts")>(
+      join(REPO_ROOT, "scripts/evals/toolArm.ts"),
+    );
+    const arm = toolArmOf(values.arm);
     const evaluation = values.module
       ? (await runner.import<{ evaluation: Eval.EvaluationModule }>(resolve(values.module)))
           .evaluation
@@ -81,6 +89,7 @@ Review responses.json independently, then use approval-handoff.ts --responses.`)
         live: values.live,
         approvedHash: values["approved-hash"],
         claudeCrewTurn: values["claude-crew-turn"],
+        arm,
       },
       { module: evaluation },
     );

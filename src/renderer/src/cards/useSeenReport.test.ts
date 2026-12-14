@@ -1,3 +1,4 @@
+import { readsSeenUpdate } from "@shared/contractFeatures";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reportDrawnUpdate, reportWhileHere, type Touches } from "./useSeenReport";
@@ -16,12 +17,11 @@ describe("drawn update request compatibility", () => {
     const seenUpdate = vi.fn(async () => {
       throw new Error("Unsupported request");
     });
-    await reportDrawnUpdate(drawn, {}, { seen, seenUpdate });
-    await reportDrawnUpdate(
-      drawn,
-      { protocolVersion: "12.0.0", changes: ["another-change"] },
-      { seen, seenUpdate },
-    );
+    await reportDrawnUpdate(drawn, readsSeenUpdate(undefined, undefined), { seen, seenUpdate });
+    await reportDrawnUpdate(drawn, readsSeenUpdate("12.0.0", ["another-change"]), {
+      seen,
+      seenUpdate,
+    });
     expect(seen.mock.calls).toEqual([
       [drawn.id, drawn.offerId],
       [drawn.id, drawn.offerId],
@@ -33,23 +33,18 @@ describe("drawn update request compatibility", () => {
     const seen = vi.fn(async () => ({ ok: true as const }));
     const seenUpdate = vi.fn(async () => ({ ok: true as const }));
     // An older home names the change; a home on major 13 or later folds the name in.
-    await reportDrawnUpdate(
-      drawn,
-      { protocolVersion: "12.0.0", changes: ["card-current-update-seen"] },
-      { seen, seenUpdate },
-    );
-    await reportDrawnUpdate(
-      drawn,
-      { protocolVersion: PROTOCOL_VERSION, changes: [] },
-      { seen, seenUpdate },
-    );
+    await reportDrawnUpdate(drawn, readsSeenUpdate("12.0.0", ["card-current-update-seen"]), {
+      seen,
+      seenUpdate,
+    });
+    await reportDrawnUpdate(drawn, readsSeenUpdate(PROTOCOL_VERSION, []), { seen, seenUpdate });
     expect(seenUpdate.mock.calls).toEqual([
       [drawn.id, drawn.lifecycleId, drawn.currentUpdateId],
       [drawn.id, drawn.lifecycleId, drawn.currentUpdateId],
     ]);
     await reportDrawnUpdate(
       { ...drawn, currentUpdateId: undefined },
-      { protocolVersion: PROTOCOL_VERSION },
+      readsSeenUpdate(PROTOCOL_VERSION, undefined),
       { seen, seenUpdate },
     );
     expect(seenUpdate).toHaveBeenCalledTimes(2);

@@ -85,6 +85,8 @@ export function resetDeps(services: CoreServices): ResetPrepareDeps {
     signOut: (id) => services.vault.remove(id),
     integrations: () => services.integrations.view().integrations,
     removeIntegration: (id) => services.integrations.remove(id),
+    logoutTailscale: () =>
+      services.tailscale.status().enabled ? services.tailscale.logout() : Promise.resolve(),
     openTasks: () => services.tasks.listLive(),
     discardTask: (id) =>
       services.supervisor.settling.closing.closeTask(id, {

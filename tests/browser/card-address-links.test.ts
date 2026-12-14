@@ -126,7 +126,7 @@ test("a card body's addresses written as words become links whose press posts th
   // A recorded task's key inside an address stays part of it; the key in the words beside it links to the task.
   expect(
     await inFrame("addresses-card", () =>
-      [...document.querySelectorAll("#tracked a[data-inf-task]")].map((key) => key.textContent),
+      [...document.querySelectorAll("#tracked [data-inf-key]")].map((key) => key.textContent),
     ),
   ).toEqual(["INF-12"]);
 

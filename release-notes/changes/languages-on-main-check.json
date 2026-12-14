@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "languages-on-main-check",
+      "reason": "The branch check also runs the language checks on the branch merged onto main's current version; how the project is checked, with no app change."
+    }
+  ]
+}

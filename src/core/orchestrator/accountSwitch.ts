@@ -156,7 +156,7 @@ export async function switchTaskAccount(
       }
       if (rerouted.kind === "cross") {
         // Hand cross-provider reroutes to TaskMoves.runMove after releasing `moving`.
-        crossProviderMove = { by: "captain", model: rerouted.model };
+        crossProviderMove = { by: "captain", model: rerouted.model, keepCrashHold: true };
         return { ok: true, said: said("crewmateSwitchDone", { task, account: label }) };
       }
       targetModel = rerouted.model;
@@ -187,7 +187,10 @@ export async function switchTaskAccount(
     host.clearSignInCard(taskId);
     // What waits was held to the account it left: its spent allowance's
     // reset, and the attempts it spent there. The new account takes it now.
-    options.inbox.movedProvider(taskId);
+    // Every account switch is the host's own or account-wide (a card naming
+    // the tasks on a spent account, a pin, a queued switch), so it keeps a
+    // crash hold: only a move asked for this task (`TaskMoves.requestMove`) answers it.
+    options.inbox.movedProvider(taskId, { keepCrashHold: true });
     const resumed = await host.resumeTask(taskId, {
       model: targetModel,
       accountId: there?.accountId ?? accountId,

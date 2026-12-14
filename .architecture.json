@@ -53,6 +53,12 @@
       "group": "Desktop app"
     },
     {
+      "name": "tailscale helper",
+      "path": "tailscale-helper",
+      "about": "Small Go tsnet program that joins Tailscale as this computer's own device and forwards raw streams",
+      "group": "Desktop app"
+    },
+    {
       "name": "ios",
       "path": "ios",
       "about": "The phone app that reads a paired Mac",
@@ -129,6 +135,10 @@
     {
       "name": "usage collectors",
       "about": "The OpenTelemetry collectors a company or a person points the usage report at"
+    },
+    {
+      "name": "Tailscale",
+      "about": "Tailscale's coordination server, relays and certificate authority, reached only while built-in Tailscale is on"
     }
   ],
   "links": [
@@ -308,6 +318,11 @@
       "why": "asks for a grant so its computer's cards reach this phone"
     },
     {
+      "from": "ios",
+      "to": "Tailscale",
+      "why": "joins the person's Tailscale network when Tailscale in this app is turned on"
+    },
+    {
       "from": "core",
       "to": "push relay",
       "why": "posts each new card sealed for a paired phone"
@@ -321,6 +336,16 @@
       "from": "main",
       "to": "Installed browsers",
       "why": "opens task browsers with a private pipe and isolated profiles"
+    },
+    {
+      "from": "core",
+      "to": "tailscale helper",
+      "why": "starts built-in Tailscale, forwards incoming streams, dials out and fetches HTTPS certificates"
+    },
+    {
+      "from": "tailscale helper",
+      "to": "Tailscale",
+      "why": "joins the person's Tailscale network and routes peer connections while enabled"
     }
   ]
 }

@@ -45,6 +45,7 @@
   "cardAskedChoseOn": "你在「{card}」上選擇",
   "cardAskedFrom": "來自 {key}",
   "cardAskedPicture": "一張圖片",
+  "cardAskedRepliedOn": "你在「{card}」上回覆",
   "cardAskedShowAll": "全部顯示",
   "cardAskedShowLess": "顯示較少",
   "cardAskedThrough": {
@@ -53,6 +54,7 @@
   },
   "cardAskedYouAsked": "你問了",
   "cardAskedYouChose": "你選了",
+  "cardAskedYouReplied": "你回覆了",
   "cardAskedYouSaid": "你說了",
   "cardAsksMoreHow": "你回答這張卡片後，它們會出現在一張單獨的卡片上。在你看到之前，不會捨棄任何一個。",
   "cardAsksMoreWaiting": {
@@ -103,6 +105,7 @@
   "cardBrowserReturnWordsTooLong": "欄位中的文字太長，無法在交還控制時一起送出。請先縮短。",
   "cardBrowserStop": "停止瀏覽器",
   "cardBrowserSurface": "任務瀏覽器",
+  "cardBrowserToldApp": "{site} 嘗試開啟另一個 App，而這個瀏覽器從不這麼做。請換一種方式登入，例如使用驗證碼。",
   "cardBrowserUnansweredAsked": "{site} 沒有回應，已請船員重新啟動。它一回應，頁面就會顯示在這裡。",
   "cardBrowserUnansweredStarting": "{site} 沒有回應，Infinitary 正在重新啟動它。它一回應，頁面就會顯示在這裡。",
   "cardBrowserUnansweredWorking": "{site} 沒有回應，船員正在工作。它一回應，頁面就會顯示在這裡。",
@@ -120,6 +123,8 @@
     "plural": "count",
     "other": "將隨你的選擇一起送出：{items}"
   },
+  "cardCheckChangedBody": "船員變更了這項檢查要做的事、使用的資源或費用，所以我移除了這個問題的按鈕。船員會依檢查現在的樣子重新詢問。",
+  "cardCheckChangedTitle": "這項檢查在你回答前已變更",
   "cardChosenAutomaticallyByProject": "此專案的決定卡片設定選擇了「{label}」。",
   "cardChosenAutomaticallyByTask": "此任務的決定卡片設定選擇了「{label}」。",
   "cardChosenAutomaticallyReply": "在這裡回覆即可改變方向；在那之前，工作會照這個選擇繼續。",
@@ -141,12 +146,20 @@
   "cardClaudeOwnFolderTitle": "再登入一次 {account}",
   "cardClaudeOwnFolderTitleThere": "再次登入{where}的 {account}",
   "cardClaudeOwnFolderWho": "請以 {organization} 中的 {account} 登入，讓該帳號保持同一登入。",
-  "cardClaudeSwitchBody": "{from} 的額度已用完，所以這些工作在等待額度重設：",
+  "cardClaudeSwitchBody": "{from} 的額度已用完。這些工作在它上面執行。",
+  "cardClaudeSwitchIdle": {
+    "plural": "count",
+    "other": "{count} 個閒置任務，也會隨這次點擊一起移動："
+  },
   "cardClaudeSwitchKeepWaiting": "繼續等待",
   "cardClaudeSwitchMove": "移到 {to}",
   "cardClaudeSwitchNothingWaits": "現在沒有工作在等待它",
   "cardClaudeSwitchOutdated": "這個移動提議已過時，因此沒有移動任何內容。新的卡片會再次提出移動。",
   "cardClaudeSwitchRoom": "{to} 現在有額度。每個對話都會在那裡繼續。",
+  "cardClaudeSwitchStopped": {
+    "plural": "count",
+    "other": "{count} 個任務停止，等待額度重設："
+  },
   "cardClaudeSwitchThere": "這項工作{where}執行，{to} 也已在那裡登入，因此工作留在那台電腦上。",
   "cardClaudeSwitchTitle": "把等待中的 Claude 工作移到 {to}？",
   "cardConsentChanges": "更改",
@@ -215,6 +228,7 @@
   "cardFileSave": "儲存",
   "cardFileSaved": "已儲存到「下載」，名稱為 {savedAs}",
   "cardFileSaving": "正在儲存",
+  "cardFileView": "檢視",
   "cardFilesAll": {
     "plural": "count",
     "other": "{count} 個檔案"
@@ -229,6 +243,12 @@
   "cardFilesSavedAll": "已儲存到「下載」中的檔案夾 {folder}",
   "cardFilesShowAll": "全部顯示",
   "cardFilesShowFewer": "顯示較少",
+  "cardHeadMoreProjects": "+{count}",
+  "cardHeadMoreProjectsLabel": {
+    "plural": "count",
+    "other": "另外 {count} 個專案"
+  },
+  "cardHeadProject": "專案 {key}",
   "cardHeadingAfter": "變更後",
   "cardHeadingBefore": "變更前",
   "cardHeadingWhatChanged": "變更內容",
@@ -441,6 +461,7 @@
   "cardSpentStartAgain": "有些停下的工作沒有列在這裡：選擇之後請重新開始，它會在那個模型上執行。",
   "cardSpentStartBody": "{where} 上的 {provider} 已用完 {level} 任務的額度，所以這些任務沒能開始：",
   "cardSpentStartBodyNone": "{where} 上的 {provider} 已用完 {level} 任務的額度，所以那裡的工作沒能開始。",
+  "cardSpentStartBudget": "{provider} 的支出預算已用完：{spent}。",
   "cardSpentStartHere": "這台電腦",
   "cardSpentStartLeave": "保持原樣",
   "cardSpentStartMeta": "船員的工作",
@@ -458,6 +479,7 @@
   "cardSpentStartTitleNext": "用另一個模型執行 {where} 上接下來的工作？",
   "cardSpentStartTitleNoRoom": "{where} 上的 {provider} 已沒有可用於這些工作的額度",
   "cardSpentTryOnce": "如果你的大副透過另一個登入（例如你自己的設定傳入的權杖）連到 {provider}，再試一次會把你的訊息送出一次；如果額度仍已用完，它會再次暫停。",
+  "cardStallCrashHeld": "應用程式在它的回合中意外停止了兩次，所以沒有「催促」：由你的大副決定是引導它、重新開始還是移走它。",
   "cardStandingStripLead": "{button}還會請你的大副把這句話保存為此專案的長期指引",
   "cardStandingStripNote": "之後它涵蓋的寫入會直接送出，不再問你。要收回，請告訴你的大副。",
   "cardStandingYes": "同意，並長期有效",

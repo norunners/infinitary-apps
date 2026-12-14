@@ -239,6 +239,8 @@ describe("the connection serves the core to paired devices", () => {
         onThisMac: true,
         inReach: false,
         controlling: false,
+        // A Mac that joined only to control has no part that takes work.
+        abilities: { control: { on: true }, work: { on: false, fixed: "same-computer" } },
       });
 
       // Firstmate opens there: in reach and controlling, pushed to the window.
@@ -718,6 +720,8 @@ describe("the connection serves the core to paired devices", () => {
         inReach: false,
         tasks: 0,
         runs: [],
+        // Another user on this computer runs work only: it never controls.
+        abilities: { control: { on: false, fixed: "another-user" }, work: { on: true } },
       },
     ]);
     const look = JSON.parse((await state.run({ area: "general" })).text) as {

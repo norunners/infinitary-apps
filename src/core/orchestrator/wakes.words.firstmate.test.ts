@@ -100,7 +100,8 @@ const CASES: WordsCases<FirstmateOtherWakeKind> = {
           askId: "ask-9",
         },
       },
-      words: "[user]\nApprove and build\n\n[image attachments could not be kept - ask to resend]",
+      words:
+        "[user]\n\u2064Approve and build\u2064\n\n[image attachments could not be kept - ask to resend]",
     },
     {
       name: "plain",
@@ -111,7 +112,7 @@ const CASES: WordsCases<FirstmateOtherWakeKind> = {
           imagesDropped: false,
         },
       },
-      words: "[user]\nWhat is left on the wakes split?",
+      words: "[user]\n\u2064What is left on the wakes split?\u2064",
     },
   ],
 };

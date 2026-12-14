@@ -17,6 +17,7 @@ import { useShellStore } from "../app/store";
 import { Badge, Button, RowMenu, StatusDot, type StatusDotTone } from "../design";
 import { useOverflowTitle } from "../design/core/overflowTitle";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
+import { CommitIdentity } from "./CommitIdentity";
 import { SignInNeedsUpdate } from "./DeviceSignIns";
 import { deviceSignInWaitLine } from "./DeviceSignInWait";
 import { DEVICE_FORGE_WORDS } from "./deviceForgeWords";
@@ -294,6 +295,13 @@ export function DeviceForgeRows({ onAny }: { onAny?: (any: boolean) => void } = 
                       void window.infinitary.forges.signOut(row.host, row.deviceId).catch(() => {})
                     }
                   />
+                  {row.signIn && (
+                    <CommitIdentity
+                      key={`${row.signIn.identityRevision}:${JSON.stringify(row.signIn.commitIdentity)}`}
+                      connection={row.signIn}
+                      deviceId={row.deviceId}
+                    />
+                  )}
                   {!flows && <SignInNeedsUpdate />}
                   {step && flow && (
                     <SignInStep

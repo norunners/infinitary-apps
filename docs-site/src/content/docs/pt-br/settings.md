@@ -11,7 +11,7 @@ source:
   "#fonts":
     "1aabbfb466bd221d"
   "#language":
-    "7af8f07f49c88f79"
+    "525df963d359e5a4"
   "#sound":
     "ce8c318fad843683"
   "#runbooks":
@@ -118,7 +118,7 @@ Cada uma oferece a fonte própria do Infinitary, **Fonte deste computador** ou u
 
 **Idioma** define as palavras que o Infinitary mostra e o idioma em que seu imediato e sua tripulação escrevem para você.
 Inglês é o padrão.
-Os outros são chinês simplificado, chinês tradicional, japonês, coreano, espanhol, francês, alemão, português do Brasil, vietnamita e árabe, cada um com o nome no próprio idioma.
+Os outros são chinês simplificado, chinês tradicional, japonês, coreano, espanhol, francês, alemão, português do Brasil, vietnamita, árabe e russo, cada um com o nome no próprio idioma.
 Algumas partes do Infinitary ainda aparecem em inglês.
 
 ### Som {#sound}

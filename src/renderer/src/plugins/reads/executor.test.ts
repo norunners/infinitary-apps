@@ -148,6 +148,85 @@ describe("ReadExecutor", () => {
     expect(read).toHaveBeenLastCalledWith("observe.sessions", {}, {});
   });
 
+  // Intent: the captain's choice that the Crewmate tab re-reads its lines only
+  // when the transcript changed, so its per-second read carries none otherwise.
+  it("names the transcript it holds on each re-read and keeps it when the answer says it still stands", async () => {
+    const { fake, read, set } = api();
+    const first = { taskId: "t1", earlier: 0, lines: [], revision: "a.jsonl:3|s0:0|r0|i0|open" };
+    set(first);
+    const values: unknown[] = [];
+    new ReadExecutor(fake).subscribe(
+      "tasks.crewmate",
+      { id: "t1" },
+      { onValue: (v) => values.push(v), onError: () => {} },
+    );
+    await flush();
+    expect(read).toHaveBeenLastCalledWith("tasks.crewmate", { id: "t1" }, {});
+    set({ taskId: "t1", revision: first.revision, unchanged: true });
+    await vi.advanceTimersByTimeAsync(1_000 + COALESCE_MS * 2);
+    expect(read).toHaveBeenLastCalledWith("tasks.crewmate", { id: "t1" }, {}, first.revision);
+    expect(values).toEqual([first]);
+    const moved = { ...first, revision: "a.jsonl:4|s0:0|r0|i0|open" };
+    set(moved);
+    await vi.advanceTimersByTimeAsync(1_000 + COALESCE_MS * 2);
+    expect(values).toEqual([first, moved]);
+    expect(read).toHaveBeenLastCalledWith("tasks.crewmate", { id: "t1" }, {}, first.revision);
+    await vi.advanceTimersByTimeAsync(1_000 + COALESCE_MS * 2);
+    expect(read).toHaveBeenLastCalledWith("tasks.crewmate", { id: "t1" }, {}, moved.revision);
+  });
+
+  // Intent (INF-10325 part transcript-tails, #356): a working crewmate's new line costs a view
+  // about its own bytes, so the window applies the lines from the first one that moved to the
+  // transcript it holds, and reads it whole again when they do not fit.
+  it("applies a transcript's tail to the one it holds, and reads it whole when the tail does not fit", async () => {
+    const { fake, read, set } = api();
+    const brief = { id: "brief", kind: "brief", at: 1, text: "Add a Theme toggle." };
+    const said = { id: "said-1", kind: "said", at: 2, text: "I'll read the Settings code first." };
+    const call = { id: "call-1", kind: "tool", at: 3, name: "Read", target: "Appearance.tsx" };
+    const first = { taskId: "t1", earlier: 0, lines: [brief, said], revision: "a.jsonl:3|open" };
+    set(first);
+    const values: unknown[] = [];
+    new ReadExecutor(fake).subscribe(
+      "tasks.crewmate",
+      { id: "t1" },
+      { onValue: (v) => values.push(v), onError: () => {} },
+    );
+    await flush();
+    set({
+      taskId: "t1",
+      base: first.revision,
+      earlier: 0,
+      from: 2,
+      lines: [call],
+      revision: "a.jsonl:4|open",
+    });
+    await vi.advanceTimersByTimeAsync(1_000 + COALESCE_MS * 2);
+    const second = {
+      taskId: "t1",
+      earlier: 0,
+      lines: [brief, said, call],
+      revision: "a.jsonl:4|open",
+    };
+    expect(values).toEqual([first, second]);
+    // A tail of a transcript it does not hold is dropped, and the next read names none.
+    const third = { taskId: "t1", earlier: 0, lines: [brief], revision: "a.jsonl:10|open" };
+    set(third);
+    read.mockResolvedValueOnce({
+      taskId: "t1",
+      base: "a.jsonl:9|open",
+      earlier: 0,
+      from: 1,
+      lines: [],
+      revision: "a.jsonl:10|open",
+    });
+    await vi.advanceTimersByTimeAsync(1_000 + COALESCE_MS * 3);
+    expect(read.mock.calls.slice(-2)).toEqual([
+      ["tasks.crewmate", { id: "t1" }, {}, second.revision],
+      ["tasks.crewmate", { id: "t1" }, {}],
+    ]);
+    expect(values).toEqual([first, second, third]);
+  });
+
   it("takes a push declared as the value without a window or a read, and drops a stale read", async () => {
     const { fake, push } = api();
     let resolveRead: (value: unknown) => void = () => {};

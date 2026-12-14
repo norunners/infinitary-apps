@@ -7,11 +7,15 @@ import {
   ownStore,
   readerCheck,
 } from "../../../tests/helpers/computerContract";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/connection";
 import { CONTRACT_CHANGES, contractChange } from "../connection/contractChanges";
 import { DeviceSignIns } from "../devices/deviceSignIns";
 import type { HeldForges } from "../helper/forges";
 import { SignInHost } from "../helper/signIns";
+import { SaidPolicies } from "../policy/computerPolicies";
+import { createManagedPolicy } from "../policy/managedPolicy";
+import { reportPolicy } from "../policy/reportPolicy";
 import { openInMemoryDatabase } from "../storage/db";
 import { SettingsStore } from "../storage/settingsStore";
 import { ComputerPort } from "./computers";
@@ -44,7 +48,10 @@ async function homeWorld(prefix: string) {
   const db = openInMemoryDatabase();
   const settings = new SettingsStore(db);
   const told = { modelsChanged: 0, forgeCancels: 0 };
+  const policyFolder = scratchDir("infinitary-computer-port-policy-");
+  const policy = await createManagedPolicy({ standIns: { policyDir: policyFolder } });
   const computer = homeComputer({
+    policy,
     providers: () => [],
     forges: {
       view: () => ({ ...GITHUB_FORGES, flow: null, ended: null }),
@@ -65,6 +72,7 @@ async function homeWorld(prefix: string) {
       cancel: () => {
         told.forgeCancels += 1;
       },
+      setCommitIdentity: () => {},
       signOut: () => {},
     },
     vault,
@@ -100,18 +108,36 @@ async function homeWorld(prefix: string) {
     copies: NO_COPIES,
   });
   const close = async () => {
+    policy.stop();
     await vault.swept();
     db.close();
   };
-  return { computer, vault, settings, told, accounts, loginControl, close };
+  return {
+    computer,
+    vault,
+    settings,
+    told,
+    accounts,
+    loginControl,
+    policyFolder,
+    policyRead: () => policy.refresh(),
+    close,
+  };
 }
 
 computerContract("the home's own", async () => {
-  const { computer, vault, told, accounts, loginControl, close } = await homeWorld(
-    "infinitary-computer-port-home-",
-  );
+  const { computer, vault, told, accounts, loginControl, policyFolder, policyRead, close } =
+    await homeWorld("infinitary-computer-port-home-");
   return {
-    world: { computer, vault, loginControl, forgeCancels: () => told.forgeCancels, close },
+    world: {
+      computer,
+      vault,
+      loginControl,
+      forgeCancels: () => told.forgeCancels,
+      policyFolder,
+      policyRead,
+      close,
+    },
     accounts,
   };
 });
@@ -200,9 +226,20 @@ async function remoteWorld(prefix: string) {
     broadcastEvent: () => {},
   });
   const there = signIns;
+  // That computer's own policy owner, saying what it reads to the home's
+  // record of it as the helper does over inf:work:policy.
+  const policyFolder = scratchDir("infinitary-computer-port-policy-there-");
+  const ownPolicy = await createManagedPolicy({ standIns: { policyDir: policyFolder } });
+  const policies = new SaidPolicies();
+  const policyReport = reportPolicy(ownPolicy, {
+    say: async (policy) => policies.heard(MINI.id, policy),
+    heard: () => inReach,
+  });
+  policyReport.reached();
   const computer = deviceComputer(
     {
       signIns: there,
+      policies,
       reachOf: () => (inReach ? "in-reach" : "out-of-reach"),
       versions: { version: () => SAID_HELLO },
       copies: { copiesOn: () => NO_COPIES },
@@ -219,7 +256,11 @@ async function remoteWorld(prefix: string) {
       drop: () => {
         inReach = false;
       },
+      policyFolder,
+      policyRead: () => ownPolicy.refresh(),
       close: async () => {
+        policyReport.stop();
+        ownPolicy.stop();
         there.dispose();
         await host.close();
       },

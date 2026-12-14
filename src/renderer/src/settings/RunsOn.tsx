@@ -3,7 +3,7 @@ import { type RepoView, runsHereOnly } from "@shared/repos";
 import { type DeviceSignIns, signInPlace, wordedPlace } from "@shared/signIns";
 import { useEffect, useState } from "react";
 import "./devices.css";
-import { awayWord } from "@shared/devices";
+import { awayWord, type DeviceView, deviceTakesWork } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
 
@@ -21,6 +21,7 @@ import { useFirstMatePlace } from "../devices/useFirstMatePlace";
  */
 export function useWorkComputers(): DeviceSignIns[] | null {
   const [computers, setComputers] = useState<DeviceSignIns[] | null>(null);
+  const [noWork, setNoWork] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     let live = true;
     let shown = false;
@@ -30,17 +31,29 @@ export function useWorkComputers(): DeviceSignIns[] | null {
         if (!live || !offered) return;
         shown = true;
         void window.infinitary.devices.signIns().then((next) => live && setComputers(next));
+        void window.infinitary.devices
+          .list()
+          .then((next) => live && setNoWork(noWorkOf(next)))
+          .catch(() => {});
       })
       .catch(() => {});
     const off = window.infinitary.devices.onSignIns((next) => {
       if (shown) setComputers(next);
     });
+    const offDevices = window.infinitary.devices.onDevices((next) => setNoWork(noWorkOf(next)));
     return () => {
       live = false;
       off();
+      offDevices();
     };
   }, []);
-  return computers;
+  // A computer whose Can take work is off is offered for no new task
+  // (docs/devices.md, "What a computer can do"); the one a project names stays as its own option.
+  return computers && computers.filter((computer) => !noWork.has(computer.deviceId));
+}
+
+function noWorkOf(devices: readonly DeviceView[]): ReadonlySet<string> {
+  return new Set(devices.filter((device) => !deviceTakesWork(device)).map((device) => device.id));
 }
 
 /** Why a computer cannot take work now, after a middle dot, or nothing. */

@@ -183,10 +183,14 @@ async function httpCollector(
   return { url, received };
 }
 
-/** A gRPC collector: one unary Export per call, answered OK with an empty response. */
+/**
+ * A gRPC collector: one unary Export per call, answered with response
+ * headers, an empty message and `grpcStatus` in the trailers (0 takes it).
+ */
 async function grpcCollector(
   tls?: CollectorTls,
   asks = false,
+  grpcStatus = 0,
 ): Promise<{ url: string; received: Received[] }> {
   const received: Received[] = [];
   const handle = (stream: ServerHttp2Stream, headers: Http2Headers) => {
@@ -205,7 +209,7 @@ async function grpcCollector(
         { ":status": 200, "content-type": "application/grpc" },
         { waitForTrailers: true },
       );
-      stream.on("wantTrailers", () => stream.sendTrailers({ "grpc-status": "0" }));
+      stream.on("wantTrailers", () => stream.sendTrailers({ "grpc-status": String(grpcStatus) }));
       stream.end(Buffer.from([0, 0, 0, 0, 0]));
     });
   };
@@ -589,5 +593,72 @@ describe("a secure collector without the setup's certificate authority", () => {
     await send();
     expect(collector.received).toEqual([]);
     expect(lastingRefusal(company)?.reason).toBe("secure-connection");
+  });
+});
+
+describe("a company collector over gRPC", () => {
+  const LOGS = Buffer.alloc(0);
+
+  function forwardTo(url: string, keys: Record<string, string>, clock = { at: Date.now() }) {
+    const company = companyReportingFrom({
+      CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+      OTEL_LOGS_EXPORTER: "otlp",
+      OTEL_EXPORTER_OTLP_PROTOCOL: "grpc",
+      OTEL_EXPORTER_OTLP_ENDPOINT: url,
+      ...keys,
+    });
+    if (!company) throw new Error("the setup reads as a setup");
+    const notes: string[] = [];
+    const forward = companyForward(company, {}, (line) => notes.push(line), {
+      now: () => clock.at,
+    });
+    return {
+      company,
+      notes,
+      send: () => forward.send("logs", LOGS, "application/x-protobuf"),
+    };
+  }
+
+  // A refusal sent after the collector's response headers, as a collector
+  // that streams its answer does, is the collector's own answer: the
+  // client drops the batch, and Usage names the host as refusing it.
+  it("answers a refusal sent after its response headers as refused, not unreachable", async () => {
+    const collector = await grpcCollector(undefined, false, 16);
+    const clock = { at: 1_000_000 };
+    const { company, send } = forwardTo(collector.url, {}, clock);
+    expect((await send()).status, "the client drops it rather than send it again").toBe(400);
+    clock.at += REFUSAL_LASTS_MS;
+    await send();
+    expect(collector.received).toHaveLength(2);
+    expect(lastingRefusal(company)).toEqual({
+      host: new URL(collector.url).host,
+      reason: "refused",
+    });
+  });
+
+  // INF-10595's plan: a header gRPC cannot carry is left out with one log
+  // line naming it, never its value, and the batch still goes.
+  it("leaves out a header gRPC cannot carry, naming it once and never its value", async () => {
+    const collector = await grpcCollector();
+    const secret = "Ünïcode-team-secret";
+    const { send, notes } = forwardTo(collector.url, {
+      OTEL_EXPORTER_OTLP_HEADERS: `Authorization=Bearer ${COMPANY_TOKEN},Connection=keep-alive,X-Team=${secret}`,
+    });
+    expect((await send()).status).toBe(200);
+    expect((await send()).status).toBe(200);
+    expect(collector.received).toHaveLength(2);
+    expect(collector.received[0]?.headers.authorization).toBe(`Bearer ${COMPANY_TOKEN}`);
+    expect(collector.received[0]?.headers["x-team"]).toBeUndefined();
+    expect(collector.received[0]?.headers.connection).toBeUndefined();
+    const dropped = notes.filter((line) => line.includes("cannot go over gRPC"));
+    expect(dropped).toEqual([
+      "the reporting setup's connection header cannot go over gRPC; sending without it",
+      "the reporting setup's x-team header cannot go over gRPC; sending without it",
+    ]);
+    for (const line of notes) {
+      expect(line).not.toContain(secret);
+      expect(line).not.toContain(COMPANY_TOKEN);
+      expect(line).not.toContain("keep-alive");
+    }
   });
 });

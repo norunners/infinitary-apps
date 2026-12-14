@@ -5,7 +5,7 @@ source:
   "#add-a-project":
     "090669ea089c0625"
   "#your-github-gitlab-or-bitbucket-sign-in":
-    "b100558eb59d9466"
+    "6c6452e7d2e1708f"
   "#several-repositories-in-one-project":
     "32a59e372a5d527f"
   "#move-a-repository-to-another-project":
@@ -15,11 +15,11 @@ source:
   "#working-copies":
     "d41ec02a271c0d74"
   "#focus-on-one-project":
-    "58fa9c4d1d0c5fd9"
+    "063e21dd28f4633a"
   "#how-changes-reach-your-project":
-    "b97e98bc7c182292"
+    "1400a986f2161dcd"
   "#settings-from-a-projects-files":
-    "db63456d6390a9f5"
+    "0a8db2ad1713381e"
   "#the-accounts-a-project-uses":
     "a5e960276b4c3c6e"
   "#remove-a-project":
@@ -92,6 +92,10 @@ Trên một dự án Bitbucket, thủy thủ đoàn của bạn cũng có thể 
 Nếu một lần đăng nhập ngừng hoạt động, một thẻ sẽ yêu cầu bạn đăng nhập lại.
 Công việc cần đến nó sẽ chờ cho đến khi bạn đăng nhập lại.
 
+Trong **Cài đặt → Tích hợp**, mở **Danh tính commit** trên một kết nối GitHub hoặc GitLab để đặt tên và email cho các commit mới của tác vụ.
+Chọn **Dùng cài đặt của Git** để giữ mặc định.
+Việc này không thay đổi đăng nhập của bạn hay các commit trước đó.
+
 ## Nhiều kho lưu trữ trong một dự án {#several-repositories-in-one-project}
 
 Một dự án bắt đầu với một kho lưu trữ và có thể chứa thêm.
@@ -162,6 +166,7 @@ Trong khi một dự án đang được tập trung:
 - Hoạt động chỉ hiển thị những dòng về dự án đó, và những dòng không thuộc tác vụ nào.
 - Các thẻ về dự án khác sẽ chờ cho đến khi bạn đổi tiêu điểm.
   Không có gì bị đóng, và mọi dự án vẫn gửi thông báo.
+- Các dòng phía trên ô tin nhắn và [toàn bộ cuộc trò chuyện](/vi/the-first-mate/#the-whole-conversation) chỉ hiển thị tin nhắn và thẻ của dự án đó, cùng những tin nhắn và thẻ không thuộc dự án nào.
 - Một dòng ngắn bên cạnh nút cho biết có bao nhiêu tác vụ đang chờ bạn ở nơi khác, chẳng hạn “2 đang chờ nơi khác”.
 - Thuyền phó của bạn được biết tiêu điểm này với mỗi tin nhắn bạn gửi.
   Trừ khi bạn nêu tên một dự án khác, nó sẽ đặt công việc mới vào dự án đó, và các câu trả lời cũng như các hành động trên nhiều tác vụ của nó chỉ bao gồm dự án đó và cho biết những gì đã bỏ ra ngoài.
@@ -169,6 +174,8 @@ Trong khi một dự án đang được tập trung:
 Để xem công việc của một dự án đang chạy ở đâu mà không cần tập trung, hãy chỉ vào một thủy thủ ở giữa cửa sổ, hoặc chạm vào thủy thủ đó trên điện thoại.
 Trong khi phần tóm tắt của thủy thủ đang mở, mọi thủy thủ của dự án khác sẽ mờ xuống còn một phần tư độ sáng, trên mọi máy tính, và không ai di chuyển.
 Đóng phần tóm tắt thì độ sáng trở lại.
+
+Mỗi mã tác vụ ở dòng đầu của thẻ, nội dung, tiêu đề và chuỗi trao đổi của thẻ, trang của một tác vụ, bảng Hoạt động và Cài đặt đều có phần dự án, chẳng hạn `WEB` trong `WEB-12`: chỉ vào đó để xem số liệu và các kho lưu trữ của dự án ấy.
 
 Nhấn **×** bên cạnh nút (**Hiện tất cả dự án**), hoặc chọn **Tất cả dự án** trong hàng, để xem lại mọi thứ.
 Infinitary ghi nhớ tiêu điểm của bạn khi bạn khởi động lại.
@@ -181,6 +188,16 @@ Như trên máy tính, các thẻ về dự án khác sẽ chờ bên ngoài **T
 ## Cách các thay đổi đến với dự án của bạn {#how-changes-reach-your-project}
 
 Mở một dự án trong **Cài đặt → Dự án** để chọn cách gộp công việc đã hoàn thành của dự án.
+
+**Nhánh làm việc** là nhánh mà công việc mới bắt đầu từ đó, được cập nhật theo và được đề xuất vào.
+Thư mục của dự án được cập nhật trên nhánh đó sau mỗi lần gộp.
+Một máy tính đã ghép nối được yêu cầu cập nhật trước khi công việc mới của dự án đó bắt đầu ở đó.
+Để trống để dùng nhánh mặc định của dự án.
+Một tên không phải là nhánh tại nơi lưu trữ dự án sẽ bị từ chối, và công việc không bắt đầu từ một nhánh khác thay thế.
+Một pull request bạn nhắm vào một nhánh khác vẫn được nhắm vào nhánh đó.
+Khi bạn chỉ định một nhánh cho một phần việc, tác vụ đó bắt đầu từ nhánh ấy và thay đổi của nó đi vào nhánh ấy.
+Thay đổi đó mở pull request riêng và được gộp riêng khi bạn duyệt, kể cả khi dự án gộp theo lô.
+Phần chi tiết của tác vụ và thẻ gộp của nó ghi tên nhánh đó.
 **Nơi chuyển các thay đổi** có các lựa chọn:
 
 - **Pull request**: mỗi thay đổi được đề xuất dưới dạng một pull request trên GitHub, GitLab hoặc Bitbucket.
@@ -198,9 +215,13 @@ Trên một dự án dùng pull request theo lô, bảng **Lô** cho phép bạn
 **Tạm dừng** giữ lại các lô mới, kể cả khi đã quá thời gian chờ đó và sau khi khởi động lại, cho đến khi bạn nhấn **Tiếp tục**.
 **Dừng** đóng lô đang được kiểm tra sau khi hỏi bạn: các thay đổi của lô quay về đầu hàng, giữ nguyên sự chấp thuận, và chờ ở trạng thái tạm dừng cho đến khi bạn bắt đầu chúng.
 Các kiểm tra của lô còn đang chạy tại nơi lưu trữ dự án sẽ bị hủy, trừ trên Bitbucket Data Center, nơi các kiểm tra do một dịch vụ khác chạy.
-**Thử lại** xuất hiện đầu tiên trên một lô đang tạm giữ khi một cài đặt chặn việc gộp hoặc không có tác vụ sửa chữa nào đang xử lý lô; nút này kết hợp lại lô và chạy lại mọi kiểm tra từ đầu.
+**Thử lại** xuất hiện đầu tiên trên một lô đang tạm giữ khi một cài đặt chặn việc gộp, không có tác vụ sửa chữa nào đang xử lý lô, hoặc không có gì đang đẩy lô tiến lên (tác vụ sửa chữa đã dừng, không có kiểm tra nào đang chạy và không có bản sửa nào đang đến); nút này kết hợp lại lô và chạy lại mọi kiểm tra từ đầu.
+Khi không có gì đang đẩy một lô đang tạm giữ tiến lên, thuyền phó của bạn được báo một lần và làm cho lô chạy lại: nhắc tác vụ sửa chữa, thử lại lô, hoặc cho bạn biết điều gì đang chặn nó.
+Một lô chờ các kiểm tra mà pull request của chính nó chạy, kể cả khi nhánh của từng thay đổi không chạy kiểm tra nào.
+Khi một lô chờ hai giờ mà không có kiểm tra nào bắt đầu, thuyền phó của bạn được báo một lần và đưa ra một lối ra, chẳng hạn tắt **Yêu cầu các kiểm tra pull request** cho một dự án mà pull request không chạy kiểm tra nào.
 Trong khi một tác vụ sửa chữa đang xử lý hoặc một bản sửa đang chờ bạn phê duyệt, bảng **Lô** chỉ hiển thị trạng thái (với **Xem bản sửa** hoặc **Mở thẻ** khi có một thẻ đang chờ bạn), và các thao tác can thiệp bằng tay vẫn nằm trong **Cài đặt → Dự án** dưới **Tự can thiệp**.
-Trong khi các thay đổi chờ lô tiếp theo, bảng **Lô** cũng cho biết có bao nhiêu thay đổi vừa lô và những thay đổi nào đang được dựng lại vì không khớp với công việc mới hơn, kể cả khi được kiểm tra với ảnh chụp của một lô đang tạm giữ mà không trộn công việc đang chờ vào phần sửa chữa của lô đó.
+Bảng cho biết điều đang diễn ra, như **đang sửa 14 phút** hoặc **đang chờ bạn 14 phút**, ai giữ bước tiếp theo và dòng báo cáo mới nhất của tác vụ sửa chữa, và chỉ hiện thanh kiểm tra trong khi các bước kiểm tra đang chạy.
+Thẻ chi tiết của bảng, mở từ nút trên đầu bảng hoặc từ hàng của một lô, mở ngay tại lô đó, liệt kê từng bước kiểm tra thất bại, bản sửa và các thay đổi trong lô, cùng cách từng thay đổi đang chờ vừa với lô tiếp theo, kể cả khi được kiểm tra với ảnh chụp của một lô đang tạm giữ mà không trộn công việc đang chờ vào phần sửa chữa của lô đó.
 
 **Hỏi trước khi gộp** quyết định ai gộp.
 Tùy chọn này bật với một dự án mới, nên công việc đã hoàn thành sẽ chờ lời của bạn.
@@ -227,23 +248,26 @@ Hãy sửa dòng đó và nhấn **Lưu**, hoặc tắt công tắc để bỏ d
 
 ## Cài đặt từ các tệp của dự án {#settings-from-a-projects-files}
 
-Một kho lưu trữ có thể tự đặt **Phạm vi**, **Độ kỹ lưỡng** và **Yêu cầu các kiểm tra pull request** trong `.infinitary/settings.json` trên nhánh mặc định của nó.
+Một kho lưu trữ có thể tự đặt **Phạm vi**, **Độ kỹ lưỡng**, **Yêu cầu các kiểm tra pull request** và **Nhánh làm việc** trong `.infinitary/settings.json` trên nhánh mặc định của nó.
 
 ```json
 {
   "$schema": "https://docs.getinfinitary.com/schemas/project-settings.schema.json",
   "scope": "The website and its blog.",
   "rigor": "reviewed",
-  "requireChecks": true
+  "requireChecks": true,
+  "workingBranch": "staging"
 }
 ```
 
 `rigor` là `quick`, `standard` hoặc `reviewed`, tương ứng với **Nhanh**, **Mặc định** hoặc **Cẩn thận**.
+`workingBranch` nêu tên nhánh mà công việc mới đi vào, như **Nhánh làm việc** vẫn làm; bản thân tệp vẫn được đọc từ nhánh mặc định.
 
 - Một cài đặt mà tệp nêu ra sẽ hiển thị trên trang của dự án trong **Cài đặt → Dự án** cùng với tệp và phiên bản mà nó lấy từ đó, và chỉ thay đổi được trong tệp.
 - Một cài đặt mà tệp bỏ qua vẫn do bạn thay đổi trong Cài đặt, và việc gỡ một cài đặt khỏi tệp sẽ đưa lại giá trị mà Cài đặt đã giữ.
 - Trong một dự án gồm nhiều kho lưu trữ, mỗi tệp chỉ đặt cho kho lưu trữ của chính nó.
-- Một thay đổi do chính bạn gộp có hiệu lực ngay.
+- Một thay đổi do chính bạn gộp có hiệu lực khi nó đã ở trên nhánh mặc định.
+  Nếu nó đến nhánh mặc định từ nhánh làm việc trong một commit gộp duy nhất, nó sẽ chờ **Áp dụng**.
   Mọi thay đổi khác sẽ chờ trên trang của kho lưu trữ với **Trước**, **Sau** và **Áp dụng**.
 - Nhãn, **Nơi chuyển các thay đổi**, **Hỏi trước khi gộp**, **Thẻ quyết định** và giới hạn chi phí vẫn nằm trong Cài đặt.
 

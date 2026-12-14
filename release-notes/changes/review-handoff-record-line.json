@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "review-handoff-record-line",
+      "kind": "improvement",
+      "title": "A task's Activity says what each review step sent",
+      "body": "Each step between an independent review and the crewmate now reads on the task's Activity as one sentence in your language, such as Review round 2 at 7551832 found 8 things to fix; the app sent them to the crewmate. Before, the line showed the start of the whole message the crewmate was sent, which could run to thousands of characters. The full message is still in the task's Crewmate tab.",
+      "area": "tasks",
+      "picture": {
+        "dark": "review-handoff-record-line-dark.webp",
+        "light": "review-handoff-record-line-light.webp",
+        "alt": "A finished task's Activity tab with the line Review round 2 at 7551832 found 3 things to fix; the app sent them to the crewmate"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

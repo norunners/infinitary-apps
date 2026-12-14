@@ -48,6 +48,7 @@
   "cardAskedChoseOn": "You chose on “{card}”",
   "cardAskedFrom": "From {key}",
   "cardAskedPicture": "A picture",
+  "cardAskedRepliedOn": "You replied on “{card}”",
   "cardAskedShowAll": "Show all",
   "cardAskedShowLess": "Show less",
   "cardAskedThrough": {
@@ -57,6 +58,7 @@
   },
   "cardAskedYouAsked": "You asked",
   "cardAskedYouChose": "You chose",
+  "cardAskedYouReplied": "You replied",
   "cardAskedYouSaid": "You said",
   "cardAsksMoreHow": "They come up on a card of their own once you answer this one. None is dropped before you see it.",
   "cardAsksMoreWaiting": {
@@ -108,6 +110,7 @@
   "cardBrowserReturnWordsTooLong": "The words in the field are too long to go with Return control. Shorten them first.",
   "cardBrowserStop": "Stop browser",
   "cardBrowserSurface": "Task browser",
+  "cardBrowserToldApp": "{site} tried to open another app, which this browser never does. Sign in another way, such as a code.",
   "cardBrowserUnansweredAsked": "Nothing answers at {site}, so its crewmate was asked to start it again. The page shows here once it answers.",
   "cardBrowserUnansweredStarting": "Nothing answers at {site}, so Infinitary is starting it again. The page shows here once it answers.",
   "cardBrowserUnansweredWorking": "Nothing answers at {site}, and its crewmate is working now. The page shows here once it answers.",
@@ -128,6 +131,8 @@
     "one": "{items} goes with your choice",
     "other": "{items} go with your choice"
   },
+  "cardCheckChangedBody": "The crewmate changed what this check does, uses or costs, so I removed this question's buttons. It will ask again about the check as it is now.",
+  "cardCheckChangedTitle": "This check changed before you answered",
   "cardChosenAutomaticallyByProject": "This project's Decision cards setting chose “{label}”.",
   "cardChosenAutomaticallyByTask": "This task's Decision cards setting chose “{label}”.",
   "cardChosenAutomaticallyReply": "Reply here to change course; work goes on with this choice meanwhile.",
@@ -149,12 +154,22 @@
   "cardClaudeOwnFolderTitle": "Sign in to {account} once more",
   "cardClaudeOwnFolderTitleThere": "Sign in to {account} {where} once more",
   "cardClaudeOwnFolderWho": "Sign in as {account} in {organization}, so the account keeps the same login.",
-  "cardClaudeSwitchBody": "{from} ran out of allowance, so this work waits for it to reset:",
+  "cardClaudeSwitchBody": "{from} ran out of allowance. This work runs on it.",
+  "cardClaudeSwitchIdle": {
+    "plural": "count",
+    "one": "{count} idle task, which moves with the click too:",
+    "other": "{count} idle tasks, which move with the click too:"
+  },
   "cardClaudeSwitchKeepWaiting": "Keep waiting",
   "cardClaudeSwitchMove": "Move to {to}",
   "cardClaudeSwitchNothingWaits": "Nothing waits on it now",
   "cardClaudeSwitchOutdated": "This move offer is outdated, so nothing moved. A new card offers the move again.",
   "cardClaudeSwitchRoom": "{to} has allowance now. Each conversation carries on there.",
+  "cardClaudeSwitchStopped": {
+    "plural": "count",
+    "one": "{count} task stopped until the reset:",
+    "other": "{count} tasks stopped until the reset:"
+  },
   "cardClaudeSwitchThere": "This work runs {where}, and {to} is signed in there too, so the work stays on that computer.",
   "cardClaudeSwitchTitle": "Move waiting Claude work to {to}?",
   "cardConsentChanges": "Changes",
@@ -228,6 +243,7 @@
   "cardFileSave": "Save",
   "cardFileSaved": "saved in Downloads as {savedAs}",
   "cardFileSaving": "Saving",
+  "cardFileView": "View",
   "cardFilesAll": {
     "plural": "count",
     "one": "{count} file",
@@ -244,6 +260,13 @@
   "cardFilesSavedAll": "saved in Downloads in the folder {folder}",
   "cardFilesShowAll": "Show all",
   "cardFilesShowFewer": "Show fewer",
+  "cardHeadMoreProjects": "+{count}",
+  "cardHeadMoreProjectsLabel": {
+    "plural": "count",
+    "one": "{count} more project",
+    "other": "{count} more projects"
+  },
+  "cardHeadProject": "Project {key}",
   "cardHeadingAfter": "After",
   "cardHeadingBefore": "Before",
   "cardHeadingWhatChanged": "What changed",
@@ -361,7 +384,7 @@
   "cardReaderOfferIssue": "Issue #{number}",
   "cardReaderOfferWhy": "Why",
   "cardReaderOffersFile": "File as picked",
-  "cardReaderOffersLead": "The crewmate on “{task}” reads words anyone can write, so each task it proposes waits for you, unless its automation already answers that kind of offer. Each row shows the goal and why its task would get.",
+  "cardReaderOffersLead": "The crewmate on “{task}” reads words anyone can write, so each task it proposes waits for you, unless its automation already answers that kind of offer. Each row shows the goal and reason its task would be given.",
   "cardReaderOffersTitle": "File tasks from {place} issues?",
   "cardReaderPagesHow": "Every row comes ticked; untick any you do not want opened. Each ticked page opens once, signed out, and after that the crewmate may read that address again.",
   "cardReaderPagesLead": "The crewmate on “{task}” reads words anyone can write and now holds something of yours, so each new web address it opens waits for you: an address can carry what it read to whoever runs the site. Each row is one page, with its whole address.",
@@ -468,6 +491,7 @@
   "cardSpentStartAgain": "Some stopped work is not listed here: start it again after you choose, and it runs on that model.",
   "cardSpentStartBody": "{provider} has used up its allowance for {level} tasks on {where}, so these tasks could not start:",
   "cardSpentStartBodyNone": "{provider} has used up its allowance for {level} tasks on {where}, so work could not start there.",
+  "cardSpentStartBudget": "The spending budget on {provider} is used up: {spent}.",
   "cardSpentStartHere": "this computer",
   "cardSpentStartLeave": "Leave them",
   "cardSpentStartMeta": "Crew work",
@@ -485,6 +509,7 @@
   "cardSpentStartTitleNext": "Run the next work on {where} on another model?",
   "cardSpentStartTitleNoRoom": "{provider} on {where} has no allowance left for this work",
   "cardSpentTryOnce": "If your first mate reaches {provider} on another sign-in, such as a token your own setup passes, trying again sends your messages once; if the allowance is still used up, it pauses again.",
+  "cardStallCrashHeld": "The app stopped unexpectedly twice during its turn, so there is no Nudge: your first mate chooses whether to steer it, restart it or move it.",
   "cardStandingStripLead": "{button} also asks your first mate to keep this as a standing direction for this project",
   "cardStandingStripNote": "Later writes it covers go without asking you. Ask your first mate to take it back.",
   "cardStandingYes": "Yes, and make it standing",

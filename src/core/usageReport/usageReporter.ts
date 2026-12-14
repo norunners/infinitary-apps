@@ -3,9 +3,17 @@ import type { Agent } from "node:http";
 import { resolve as resolvePath } from "node:path";
 import type { FmEvent } from "@shared/events";
 import { isProgressTool } from "@shared/events";
-import type { UsageWorkKind } from "@shared/usage";
-import { type CertificateFiles, collectorAgent, postOtlpHttp } from "../claude/claudeReporting";
+import type { UsageReportingRefusalReason, UsageWorkKind } from "@shared/usage";
+import {
+  type CertificateFiles,
+  collectorAgent,
+  collectorChannel,
+  postOtlpHttp,
+  type ReportingProtocol,
+} from "../claude/claudeReporting";
+import type { GrpcCollector } from "../claude/otlpGrpc";
 import type { UsageRow } from "../storage/usageStore";
+import { otlpProtobuf } from "./otlpProtobuf";
 import type { TurnWords } from "./sessionWords";
 import {
   callSpan,
@@ -20,8 +28,6 @@ import {
   standardBodies,
   type UsageReportFormat,
   type UsageRole,
-  withoutClaudeCalls,
-  withoutClaudeClient,
   wordsAttributes,
 } from "./usageReportFormats";
 
@@ -34,8 +40,19 @@ export type UsageReportDestination = {
   /** Stable while the destination is unchanged; names it in log lines with its host. */
   id: string;
   format: UsageReportFormat;
-  /** Full OTLP/HTTP URL per signal; a signal without one is not sent there. */
+  /**
+   * Where each signal goes: the full OTLP/HTTP URL, or the collector's origin
+   * for a signal sent over gRPC. A signal without one is not sent there.
+   */
   endpoints: Partial<Record<OtlpSignal, string>>;
+  /**
+   * How each signal is sent, as its source names it: OTLP/HTTP with JSON (the
+   * default), OTLP/HTTP with protobuf, or OTLP/gRPC. A destination with its
+   * own `post` sends its own way and reads none of this.
+   */
+  protocols?: Partial<Record<OtlpSignal, UsageReportProtocol>>;
+  /** Each signal's time limit, as its source names it; ten seconds otherwise. */
+  timeoutsMs?: Partial<Record<OtlpSignal, number>>;
   /**
    * The certificate files a secure signal is sent with, as Claude's client
    * sends its own reports; a secure signal the reporter posts itself without
@@ -59,12 +76,6 @@ export type UsageReportDestination = {
    */
   claudeFromLedger?: true;
   /**
-   * Claude's own client already reports Claude work to this destination's
-   * host (a company setup over gRPC there), so no Claude work goes from the
-   * ledger in either format.
-   */
-  withoutClaude?: true;
-  /**
    * The person turned on prompts and replies for this destination (a
    * connection the person adds; never a company setup): each turn it
    * receives carries the words its session records hold
@@ -76,7 +87,11 @@ export type UsageReportDestination = {
    * destination whose headers stay in Secrets; answers the HTTP status.
    */
   post?(signal: OtlpSignal, body: unknown): Promise<number>;
+  /** Hears each send's outcome: nothing when the batch was taken, or why it was not. */
+  answered?(signal: OtlpSignal, failure: UsageReportingRefusalReason | undefined): void;
 };
+
+export type UsageReportProtocol = ReportingProtocol;
 
 export type UsageReporterOptions = {
   destinations(): readonly UsageReportDestination[];
@@ -135,8 +150,9 @@ type Turn = {
 /**
  * Infinitary's own usage report (docs/usage-report.md): every ledger row and
  * every heard turn, batched, projected per destination into its one format
- * and posted as OTLP/HTTP JSON. Reporting never blocks a turn: a refused or
- * unreachable destination drops its batch with one log line.
+ * and sent in each signal's protocol: OTLP/HTTP with JSON or protobuf, or
+ * OTLP/gRPC. Reporting never blocks a turn: a refused or unreachable
+ * destination drops its batch with one log line, and nothing is retried.
  */
 export class UsageReporter {
   private rows: ReportedRow[] = [];
@@ -151,7 +167,9 @@ export class UsageReporter {
    * is read, and a file that cannot be read is logged, once per change
    * rather than per batch.
    */
-  private readonly connections = new Map<string, { made: string; agent: Agent }>();
+  private readonly agents = new Map<string, { made: string; kept: Agent }>();
+  /** Each gRPC signal's kept channel, made again on the same changes. */
+  private readonly channels = new Map<string, { made: string; kept: GrpcCollector }>();
   /**
    * Since when a destination has had prompts and replies on, unbroken:
    * nothing written before it is ever read for words.
@@ -403,20 +421,18 @@ export class UsageReporter {
     const wordsSpans = [...spans.filter((span) => !held.has(span.spanId)), ...turnSpans];
     await Promise.all(
       destinations.map(async (destination) => {
-        const sent = destination.withoutClaude ? withoutClaudeClient(rows) : rows;
-        const allSpans = destination.words ? wordsSpans : spans;
-        const sentSpans = destination.withoutClaude ? withoutClaudeCalls(allSpans) : allSpans;
+        const sentSpans = destination.words ? wordsSpans : spans;
         const bodies: OtlpBodies =
           destination.format === "claude-code"
             ? claudeCodeBodies(
-                sent,
+                rows,
                 destination.resource,
                 since,
                 destination.person,
                 destination.claudeFromLedger,
                 destination.words ? words : [],
               )
-            : standardBodies(sent, sentSpans, destination.resource, since, destination.person);
+            : standardBodies(rows, sentSpans, destination.resource, since, destination.person);
         await Promise.all(
           (Object.keys(bodies) as OtlpSignal[]).map((signal) =>
             this.send(destination, signal, bodies[signal]),
@@ -433,48 +449,85 @@ export class UsageReporter {
   ): Promise<void> {
     const url = destination.endpoints[signal];
     if (!url) return;
+    const protocol = destination.protocols?.[signal] ?? "http/json";
+    const timeoutMs = destination.timeoutsMs?.[signal] ?? POST_TIMEOUT_MS;
+    let failure: UsageReportingRefusalReason | undefined;
     try {
-      const answer = destination.post
-        ? refusalOf(await destination.post(signal, body))
-        : await postOtlpHttp(
-            url,
-            this.connection(destination, signal, url),
-            Buffer.from(JSON.stringify(body)),
-            "application/json",
-            await destination.headers(signal),
-            POST_TIMEOUT_MS,
+      if (!destination.post && protocol === "grpc") {
+        const answer = await this.connection(
+          this.channels,
+          destination,
+          signal,
+          url,
+          collectorChannel,
+        ).send(signal, otlpProtobuf(signal, body), await destination.headers(signal), timeoutMs);
+        failure = answer.failure;
+        if (answer.failure === "refused")
+          console.warn(
+            `[usage report] ${hostOf(url)} refused a ${signal} batch (gRPC ${answer.code}); dropped`,
           );
-      if (answer.failure === "refused")
-        console.warn(
-          `[usage report] ${hostOf(url)} refused a ${signal} batch (HTTP ${answer.status}); dropped`,
-        );
-      else if (answer.failure)
-        console.warn(
-          `[usage report] ${hostOf(url)} unreachable for a ${signal} batch (${answer.failure}); dropped`,
-        );
+        else if (answer.failure)
+          console.warn(
+            `[usage report] ${hostOf(url)} unreachable for a ${signal} batch (${answer.failure}, gRPC ${answer.code}); dropped`,
+          );
+      } else {
+        const protobuf = !destination.post && protocol === "http/protobuf";
+        const answer = destination.post
+          ? refusalOf(await destination.post(signal, body))
+          : await postOtlpHttp(
+              url,
+              this.connection(this.agents, destination, signal, url, collectorAgent),
+              protobuf ? otlpProtobuf(signal, body) : Buffer.from(JSON.stringify(body)),
+              protobuf ? "application/x-protobuf" : "application/json",
+              await destination.headers(signal),
+              timeoutMs,
+            );
+        failure = answer.failure;
+        if (answer.failure === "refused")
+          console.warn(
+            `[usage report] ${hostOf(url)} refused a ${signal} batch (HTTP ${answer.status}); dropped`,
+          );
+        else if (answer.failure)
+          console.warn(
+            `[usage report] ${hostOf(url)} unreachable for a ${signal} batch (${answer.failure}); dropped`,
+          );
+      }
     } catch (caught) {
+      failure = "unreachable";
       const reason = caught instanceof Error ? caught.name : "error";
       console.warn(
         `[usage report] ${hostOf(url)} unreachable for a ${signal} batch (${reason}); dropped`,
       );
     }
+    destination.answered?.(signal, failure);
   }
 
-  private connection(destination: UsageReportDestination, signal: OtlpSignal, url: string): Agent {
+  private connection<T>(
+    connections: Map<string, { made: string; kept: T }>,
+    destination: UsageReportDestination,
+    signal: OtlpSignal,
+    url: string,
+    make: (
+      url: string,
+      files: CertificateFiles | undefined,
+      cwd: string,
+      note: (line: string) => void,
+    ) => T,
+  ): T {
     const files = destination.certificates?.[signal];
     // A relative certificate path resolves against the folder the app runs in.
     const cwd = process.cwd();
     const made = JSON.stringify([url, files ?? null, changedAt(files, cwd)]);
     const id = `${destination.id} ${signal}`;
-    const held = this.connections.get(id);
-    if (held?.made === made) return held.agent;
+    const held = connections.get(id);
+    if (held?.made === made) return held.kept;
     // The replaced connections are left to close once idle, not destroyed:
     // a batch still in flight on one finishes.
-    const agent = collectorAgent(url, files, cwd, (line) =>
+    const kept = make(url, files, cwd, (line) =>
       console.warn(`[usage report] ${hostOf(url)}: ${line}`),
     );
-    this.connections.set(id, { made, agent });
-    return agent;
+    connections.set(id, { made, kept });
+    return kept;
   }
 }
 

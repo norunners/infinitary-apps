@@ -251,7 +251,8 @@ function readingOf(call: SessionToolCall, worktree: string): string {
       const url = firstLine(args.url);
       return url ? `Read ${url}` : "Read a web page";
     }
-    case "websearch": {
+    case "websearch":
+    case "web_search": {
       const query = firstLine(args.query);
       return query ? `Searched the web for "${query}"` : "Searched the web";
     }

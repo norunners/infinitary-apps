@@ -210,6 +210,8 @@ test("pictures and files given to the Crewmate tab's box every way leave as a li
       readOnly: null,
       heardAt: 2_000,
       caughtUp: 0,
+      // A view offers the box's files only when its home's welcome said it reads them.
+      crewmateFiles: true,
     },
   });
   chosen = [0, 1, 2].map(step);

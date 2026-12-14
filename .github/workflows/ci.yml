@@ -123,10 +123,21 @@ jobs:
     name: ${{ github.event_name == 'pull_request' && 'Pull request · Code checks (Linux)' || github.event_name == 'push' && 'Branch push · Code checks (Linux)' || 'Manual request · Code checks (Linux)' }}
     # An outside contributor's pull request takes hosted Ubuntu before any variable.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || fromJSON(vars.LINUX_QUEUES || '{}').typecheck || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    # The workflow's reads, and the success the journeys step posts for a proof that still holds.
+    permissions:
+      contents: read
+      actions: read
+      statuses: write
     outputs:
       # The parts of the tests a change reaches past REACH_PARTS_AT_ONCE,
       # which reached-tests-wide-parts runs; empty when they take no more.
       reach-parts: ${{ steps.reach-parts.outputs.later }}
+      # How many journeys the change requests with no proof yet, and at which
+      # version, for hold-for-journeys; empty when the list is empty, when an
+      # earlier proof holds, or when the step skips on a batch's or a practice
+      # version.
+      journeys: ${{ steps.journeys.outputs.hold }}
+      journeys-head: ${{ steps.journeys.outputs.head }}
     steps:
       # A pull request's merge commit and its base parent, for the notes
       # step, and a request's version and its parent.
@@ -253,10 +264,50 @@ jobs:
         id: reach-parts
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
         run: node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --later-parts
+      # Holds a pushed branch until the journeys its chooser lists pass at its
+      # version (INF-10224's weekly audit, the captain's pick "Hold a change
+      # until the journeys its chooser names pass"): ten faults in a week were
+      # listed journeys that never ran at the version that joined the batch.
+      # It reads the list and names it to hold-for-journeys, which posts the
+      # commit status "Journeys the change requests" failed once the other
+      # jobs pass, and journeys.yml posts it success once a passing request
+      # holds them all; an earlier version's proof that still holds posts
+      # success here (scripts/journey-status.ts; docs/testing.md, "What a task
+      # branch requests"). A branch on a batch's or a practice version
+      # requests none, as a held batch's fix does, so it posts nothing. A few
+      # seconds.
+      - name: Journeys the change requests
+        id: journeys
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch' && inputs.branch_check) && steps.base.outputs.batch == '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/journey-status.ts branch --base "$CHANGE_BASE"
       - run: pnpm typecheck
         if: ${{ steps.base.outputs.batch == '' }}
       - run: pnpm check
         if: ${{ steps.base.outputs.batch == '' }}
+      # The catalog, Keyboard page and docs site languages checks again, on
+      # the branch merged onto main's current version, as the batch will
+      # read them, so a language main gained after the branch left it fails
+      # here rather than holding the batch (INF-10199's velocity review, the
+      # captain's pick "check language words and pages against main's
+      # current version"). After the install, which the Keyboard page check
+      # imports through; about ten seconds, and none when the version
+      # already holds main.
+      - name: Languages on main
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
+        env:
+          MAIN: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+        run: bash scripts/languages-on-main.sh "$MAIN"
+      - name: Set up Go for Tailscale helper tests
+        if: ${{ steps.base.outputs.batch == '' }}
+        uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
+        with:
+          go-version-file: tailscale-helper/go.mod
+          cache-dependency-path: tailscale-helper/go.sum
+      - name: Test built-in Tailscale helper
+        if: ${{ steps.base.outputs.batch == '' }}
+        run: (cd tailscale-helper && GOTOOLCHAIN=auto go test -v -tags ts_omit_logtail -count=1 ./...) && node scripts/generate-tailscale-licenses.ts --check
       # The adherence lint caught nothing on 372 pull request runs (INF-2915's
       # plan), so it runs on a request, as main's check does, and before each
       # push in pnpm check:changed, never on a pull request, a pushed branch
@@ -398,10 +449,11 @@ jobs:
   # The parts past the first of the tests a change reaches, one machine per
   # part (INF-5493): a change to the shared orchestrator and forge files
   # reached 334 files, which one machine ran in about 20 minutes and, on a
-  # slower one, not inside the step's 30. Parts 2 to 4
+  # slower one, not inside the step's 30. Parts 2 to 8
   # (scripts/unit-repeats.ts, REACH_PARTS_AT_ONCE) start beside the first,
   # with no `needs` (INF-8593's velocity review, the captain's pick "Start
-  # later test parts together with part 1"): each finds the change's base,
+  # later test parts together with part 1", and INF-10719's, "start
+  # branch-check parts 5 to 8 with 2 to 4"): each finds the change's base,
   # installs and counts the parts itself, and ends there when the version
   # needs fewer, about a minute, as a change whose tests hold under 240
   # measured seconds does (REACH_PART_FLOOR). It skips with
@@ -416,7 +468,7 @@ jobs:
       # Every part runs, so one push shows each failing reader.
       fail-fast: false
       matrix:
-        part: [2, 3, 4]
+        part: [2, 3, 4, 5, 6, 7, 8]
     steps:
       # The code checks' two checkout steps, which say why.
       - *pull-request-checkout
@@ -621,6 +673,48 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 3
+
+  # Holds a pushed branch whose journeys have no proof yet: it posts the
+  # commit status "Journeys the change requests" failed, naming how many, only
+  # once every other branch check job passed, so the check watch wakes a
+  # waiting crewmate once, when the journey request is due (INF-10364's
+  # review, the captain's picks "Show the status red until the journeys pass"
+  # and "Turn it red from a last job once checks pass"). A failed job already
+  # holds the change, and the crewmate's repair pushes a new version. It reads
+  # the status again first, so a covering request's success stays.
+  hold-for-journeys:
+    needs: [code-checks, reached-tests, reached-tests-parts, reached-tests-wide-parts, browser-tests, build]
+    if: ${{ !cancelled() && needs.code-checks.outputs.journeys != '' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    name: ${{ github.event_name == 'push' && 'Branch push · Hold for the journeys the change requests' || 'Manual request · Hold for the journeys the change requests' }}
+    # Two API calls with no checkout, as journeys.yml's mark job.
+    runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').light_gate || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    permissions:
+      statuses: write
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        env:
+          JOURNEYS: ${{ needs.code-checks.outputs.journeys }}
+          HEAD: ${{ needs.code-checks.outputs.journeys-head }}
+        with:
+          retries: 3
+          script: |
+            const status = 'Journeys the change requests';
+            const { data } = await github.rest.repos.getCombinedStatusForRef({
+              ...context.repo,
+              ref: process.env.HEAD,
+              per_page: 100,
+            });
+            if (data.statuses.find((found) => found.context === status)?.state === 'success') {
+              core.info(`"${status}" already reads success on ${process.env.HEAD}.`);
+              return;
+            }
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: process.env.HEAD,
+              state: 'failure',
+              context: status,
+              description: `Request journeys.yml for the ${process.env.JOURNEYS} journeys affected-journeys.ts --request lists at this version`,
+            });
 
   # The in-memory cohorts and the browser layer (docs/test-cohorts.md).
   unit-tests:

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "mac-installer-check-tailscale-helper",
+      "reason": "The signed Mac installer check now builds the built-in Tailscale helper before packaging its test copies, as the release's own packaging already does; this changes only how the release is checked."
+    }
+  ]
+}

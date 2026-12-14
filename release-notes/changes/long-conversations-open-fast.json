@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "long-conversations-open-fast",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Long crewmate conversations open at once and keep their whole history",
+      "body": "A task's Crewmate tab now opens at its newest line straight away, even after thousands of lines, and keeps up to 10,000 lines instead of 1,500. Typing in its message box stays smooth while crewmates are writing, and the conversation with your first mate scrolls through long histories without slowing down.",
+      "noPicture": "The tab and the conversation look as before; what changed is how fast they open and type, which a still picture cannot show.",
+      "noDocsSite": "The docs site describes the Crewmate tab and the conversation without their line limit or speed, so nothing it says changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

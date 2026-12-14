@@ -67,6 +67,11 @@ describe("whether a combined batch runs the Windows installer check", () => {
     // The Windows check's own files, though they are tests and workflows.
     ["a change to the Windows check's journey", ["tests/windows/installed-windows.spec.ts"]],
     ["a change to the Windows check's workflow", [".github/workflows/windows.yml"]],
+    // The build job runs this test against the real registry.
+    [
+      "a change to the registry policy test",
+      ["src/core/policy/readPolicy.registry.integration.test.ts"],
+    ],
     // What the Windows check runs, though it is a shared action or helper.
     ["a change to the pnpm action the Windows jobs use", [".github/actions/pnpm/action.yml"]],
     ["a change to the installed-app launcher", ["tests/installed/installedApp.ts"]],

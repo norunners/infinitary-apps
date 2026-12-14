@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { type CardNote, MARKED_PICTURES_LINE } from "@shared/cardNotes";
 import type { TurnImage } from "@shared/cards";
+import { SERVED_WORDS_MARK } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -130,7 +131,7 @@ describe("captain input from the Crewmate tab", () => {
       pointed,
       MARKED_PICTURES_LINE,
     ]);
-    expect(said?.to).toBe(alone.length);
+    expect(alone.slice(said?.to)).toBe(SERVED_WORDS_MARK);
     expect(crewmate.steer).toHaveBeenLastCalledWith(
       alone,
       [expect.objectContaining({ mimeType: "image/png", data: picture.data })],

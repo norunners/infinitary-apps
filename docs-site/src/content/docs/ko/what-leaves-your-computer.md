@@ -11,7 +11,7 @@ source:
   "#integrations-you-connect":
     "dd7b886dec3befd4"
   "#your-companys-usage-reporting":
-    "7e3bbdd67c387beb"
+    "66757e1c14178b2d"
   "#your-own-usage-reporting":
     "713d7c8295a794cf"
   "#update-checks":
@@ -19,7 +19,7 @@ source:
   "#dictation":
     "50cb335e9e7c664b"
   "#diagnostics-the-one-switch-that-sends-to-us":
-    "dc4c93e934515f49"
+    "c520daaae0b35be9"
   "#feedback-you-send":
     "76ea584a5bb6d80a"
   "#secrets":
@@ -73,9 +73,9 @@ Claude의 작업은 Claude Code가 직접 그곳에 보낼 기록 그대로 가�
 다른 모델의 작업은 같은 이름으로, 모델, 제공자, 토큰, 예상 비용, 일등항해사와 크루원 중 누가 했는지, 작업 종류, Claude Code 로그인 이메일과 함께 가요.
 내가 쓴 말, 작업 제목, 프로젝트 이름은 보내지 않아요.
 설정 → **사용량**에서 어디로 가는지 알려 줘요.
-그곳에서 Claude의 작업을 계속 거부하거나 그곳에 닿지 않으면, 그 줄이 대신 그 사실을 알려 줘요.
+그곳에서 크루의 사용량을 계속 거부하거나 그곳에 닿지 않으면, 그 줄이 대신 그 사실을 알려 줘요.
 회사 관리자가 컴퓨터 전체에 관리하는 설정은 지금처럼 Claude Code에 바로 닿고, Infinitary는 다른 모델의 작업도 같은 방식으로 그곳에 보내요.
-어느 쪽 설정이든 사용량을 gRPC로 보내면 Claude의 작업만 가고, 그때는 설정 → **사용량**에서도 그렇게 알려 줘요.
+설정이 사용량을 어떤 방식으로 보내든 마찬가지예요. HTTP로 JSON이나 protobuf를 보내든, gRPC로 보내든요.
 
 ## 직접 설정하는 사용량 보고 {#your-own-usage-reporting}
 
@@ -118,7 +118,7 @@ Infinitary는 몇 시간마다 릴리스가 게시되는 곳에서 새 버전이
 - 앱이 열림,
 - 일등항해사가 차례를 마치거나 실패함, 실패의 종류만 포함,
 - 처음 설정이 어디까지 진행됐는지,
-- 그리고 추가한 iPhone이나 iPad에서는 앱이 열림, 설정됨, 메시지를 보냄, 카드에 답함.
+- 그리고 추가한 iPhone, iPad 또는 Android 휴대폰에서는 앱이 열림, 설정됨, 메시지를 보냄, 카드에 답함.
 
 각 이벤트에는 앱 버전과 무작위 설치 ID가 붙어요.
 이 ID는 선장님이나 컴퓨터에 대한 어떤 것과도 연결되지 않고, 진단을 껐다가 다시 켤 때마다 바뀌어요.

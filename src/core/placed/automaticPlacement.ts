@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { speaksSince } from "@shared/contractFeatures";
 import { chipWords, HERE, SYSTEM_WORDS } from "@shared/deviceNames";
-import { type ComputerReach, type DeviceView, deviceLabel, deviceRunsWork } from "@shared/devices";
+import { type ComputerReach, type DeviceView, deviceLabel, deviceTakesWork } from "@shared/devices";
 import { forgeOf, forgePlace, type KnownForgeHost } from "@shared/forge";
 import { namesOffering, offeringKey } from "@shared/modelSlots";
 import {
@@ -138,6 +138,8 @@ export class AutomaticPlacement {
       catalog: () => readonly QuotaCatalogModel[];
       /** This Mac's rail, which narrows a computer's Codex and Grok lists (`narrowServedThere`). */
       protectedIds?: (providerId: string) => readonly string[];
+      /** What this Mac lays over what a computer said (`DeviceSignInsOptions.laid`). */
+      laid?: (signIns: ComputerSignIns | null) => ComputerSignIns | null;
       /** Every computer's account selector: a computer's pool binds by the one rule over the facts it answered (`choiceThere`). */
       selectors: () => Pick<AccountSelectors, "over">;
       /** The resource receiver's clock: a witness is compared with when its samples began. */
@@ -331,7 +333,7 @@ export class AutomaticPlacement {
       },
       ...this.options
         .devices()
-        .filter((device) => deviceRunsWork(device.kind))
+        .filter(deviceTakesWork)
         .map((device) => ({
           computerId: device.id,
           name: deviceLabel(device),
@@ -813,7 +815,10 @@ export class AutomaticPlacement {
     const reading = id
       ? this.options.work.ask(id, PLACEMENT_FACTS_ORDER, [request]).then((raw) => {
           const answer = placementFactsAnswerSchema.parse(raw);
-          const signIns = narrowServedThere(answer.signIns, this.options.protectedIds);
+          const signIns = narrowServedThere(
+            this.options.laid ? this.options.laid(answer.signIns) : answer.signIns,
+            this.options.protectedIds,
+          );
           const pool = actualComputerPool(
             id,
             signIns,

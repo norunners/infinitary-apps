@@ -215,6 +215,16 @@
       "launches": 3
     }
   },
+  "panels-files": {
+    "iphone": {
+      "reads": 716,
+      "launches": 1
+    },
+    "ipad": {
+      "reads": 273,
+      "launches": 1
+    }
+  },
   "pick": {
     "iphone": {
       "reads": 94,
@@ -345,6 +355,16 @@
       "launches": 2
     }
   },
+  "task-files": {
+    "iphone": {
+      "reads": 378,
+      "launches": 1
+    },
+    "ipad": {
+      "reads": 367,
+      "launches": 1
+    }
+  },
   "task-updates-bottom": {
     "iphone": {
       "reads": 766,
@@ -391,6 +411,22 @@
     "iphone": {
       "reads": 105,
       "launches": 1
+    }
+  },
+  "tailscale": {
+    "iphone": {
+      "reads": 599,
+      "launches": 2
+    }
+  },
+  "cards-swipe": {
+    "iphone": {
+      "reads": 444,
+      "launches": 2
+    },
+    "ipad": {
+      "reads": 403,
+      "launches": 2
     }
   }
 }

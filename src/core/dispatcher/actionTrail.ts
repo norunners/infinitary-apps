@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { ACTIONS, type ActionActor, type ActionName, runsOnDoneSaid } from "@shared/actions";
+import { byWho } from "@shared/feed";
 import { type RepoView, repoConfiguredEvent } from "@shared/repos";
 import type { CoreServices } from "../coreServices";
 import { fromAnotherWindow } from "../secrets/fromAWindow";
@@ -62,7 +63,13 @@ export function createActionTrail(
     const run = runOf(name, step.target, { kind: "captain", panel });
     const named = panel ? { panel } : {};
     const from = (run ? run.from : step.from) as Record<string, unknown>;
-    const text = ACTIONS[name].settled?.(from, value) ?? ACTIONS[name].done(value);
+    const settledText = ACTIONS[name].settled?.(from, value);
+    const text = settledText ?? ACTIONS[name].done(value);
+    const said =
+      settledText === undefined
+        ? ACTIONS[name].doneSaid?.(value, { who: byWho("captain", panel) })
+        : undefined;
+    const lineSaid = said ? { said } : {};
     const at = services.ticker.now();
     if (run && isDeepStrictEqual(run.from, step.to)) {
       openRun = null;
@@ -82,6 +89,7 @@ export function createActionTrail(
       services.broadcastEvent({
         type: "personalized",
         text,
+        ...lineSaid,
         actor: "captain",
         ...named,
         run: { id: run.id },
@@ -107,6 +115,7 @@ export function createActionTrail(
     services.broadcastEvent({
       type: "personalized",
       text,
+      ...lineSaid,
       actor: "captain",
       ...named,
       run: { id: openRun.id },
@@ -124,7 +133,12 @@ export function createActionTrail(
       return;
     }
     // A change asked of another computer's window names that computer.
-    const text = `${ACTIONS[name].done(value)}${actor.kind === "firstmate" && actor.window ? ` on ${actor.window.name}` : ""}`;
+    const computer = actor.kind === "firstmate" ? actor.window?.name : undefined;
+    const text = `${ACTIONS[name].done(value)}${computer ? ` on ${computer}` : ""}`;
+    const said = ACTIONS[name].doneSaid?.(value, {
+      who: byWho(actor.kind, actor.kind === "captain" ? actor.panel : undefined),
+      ...(computer ? { computer } : {}),
+    });
     const row = services.tasks.capture.fileOperation({
       id: randomUUID().slice(0, 8),
       title:
@@ -194,6 +208,7 @@ export function createActionTrail(
       services.broadcastEvent({
         type: "personalized",
         text,
+        ...(said ? { said } : {}),
         actor: actor.kind,
         ...(actor.kind === "captain" && actor.panel ? { panel: actor.panel } : {}),
       });

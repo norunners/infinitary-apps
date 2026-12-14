@@ -1,0 +1,49 @@
+{
+  "provenance": "Captain clicked Approve and build on INF-10492 (Plan app change: elevate orbit rendering for large fleets) and submitted these settings and answers",
+  "captainWords": [
+    "when there are too many crewmates, this is becoming messy. i'd like some prototypes for how else we can elevate the rendering when crewmates exceed two full orbits.",
+    "i want it to feel like a reward when a user has a large fleet so the rendering needs to be delightful when a user triggers it."
+  ],
+  "answers": {
+    "look": "galaxy",
+    "moment_repeat": "every"
+  },
+  "plan": {
+    "galaxy": "both orbits blend into two arms of one spiral, crew sit evenly along the arms and shrink only once the arms are full, down to 44% of the glyph",
+    "glyphPxAtHome": { "49": 25, "72": 20, "96": 15, "120": 12, "144": 11 },
+    "glyphPxOnACluster": { "49": 14.5, "144": 7.9 },
+    "back": "glide 0.6 s with no light"
+  },
+  "large_fleet": {
+    "version": 1,
+    "threshold": 48,
+    "galaxy": {
+      "dust": true,
+      "innerPx": 92,
+      "outerPx": 272,
+      "sweepTurns": 0.725,
+      "tiltDeg": 40,
+      "degPerS": 8
+    },
+    "moment": {
+      "style": "glide",
+      "durationS": 1.5,
+      "startsWhen": "the 49th crewmate lands",
+      "back": "glide 0.6 s"
+    }
+  },
+  "demoOnly": {
+    "note": "The preview's other looks (lanes, beads) and its demo values were never picked; the build carries none of them.",
+    "lanes": { "style": "side", "halfGapGlyph": 0.7, "twistsPerTurn": 8, "windRadPerS": 0.55 },
+    "beads": { "who": "everyone", "glyphShare": 0.56, "lens": true, "lensPx": 84 },
+    "demo": {
+      "viewing": "galaxy",
+      "crew": 49,
+      "where": "home",
+      "workingPct": 50,
+      "waitingOnYouPct": 12,
+      "batchPct": 14,
+      "arrows": false
+    }
+  }
+}

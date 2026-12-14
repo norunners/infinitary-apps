@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { deviceAbilitySchema } from "./deviceAbilities.ts";
 import { deviceMakeSchema } from "./deviceArrival.ts";
 import { HOST_OPS } from "./hostOps.ts";
 
@@ -155,9 +156,21 @@ export const openEffectSchema = z.object({
   // (docs/devices.md, "Asking the first mate").
   addressForm: z.literal(true).optional(),
   update: z.string().min(1).max(64).optional(),
+  // A computer's switch the first mate offered to turn (docs/devices.md, "What
+  // a computer can do"): Devices opens that row, and turning off asks there
+  // first. A view without the `device-abilities` change opens Devices only.
+  ability: z
+    .strictObject({
+      deviceId: z.string().min(1).max(64),
+      ability: deviceAbilitySchema,
+      on: z.boolean(),
+    })
+    .optional(),
   // Update now on the card the host raises when a computer's update by itself
   // was let go at its save's limit (docs/devices.md, "Saving work before an update").
   updateNow: z.string().min(1).max(64).optional(),
+  // Settings -> Devices turns built-in Tailscale on or off on arrival; older views ignore it.
+  tailscale: z.boolean().optional(),
   privateSite: z.string().min(1).max(253).optional(),
   signInOn: signInOnSchema.optional(),
   forgeSignInOn: forgeSignInOnSchema.optional(),

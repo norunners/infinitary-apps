@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "keyring-journey-reopens-settings",
+      "reason": "The window keyring journey opens Settings again after its stand-in store locks, so the window reads the locked store instead of racing the save's own change notice; nothing a person sees changes."
+    }
+  ]
+}

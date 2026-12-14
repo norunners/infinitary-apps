@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "lost-payment-journey-restart-shapes",
+      "reason": "Test-only fix: the lost-payment journey's scripted crewmate now recognises a restart by its first answer that finds the browser gone, and its shell reader ends a job the quit stopped, so a slow runner whose browser commands outlast the shell's cap no longer leaves it watching a gone browser until the journey times out. No app behavior changes."
+    }
+  ]
+}

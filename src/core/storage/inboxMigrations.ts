@@ -90,6 +90,19 @@ export function addProviderRefusals(db: AppDatabase): void {
   addColumn(db, "inbox", "stuck_at", "INTEGER");
 }
 
+/**
+ * A task lane held after the app stopped under its turn (INF-9988 part 6,
+ * docs/inbox.md "A turn the app stops under twice"): how many unexpected
+ * ends in a row cut a turn serving the row (`crashes`), and, beside
+ * `stuck_at`, how many held the lane (`stuck_crashes`, null for a lane stuck
+ * at its provider). `InboxStore` is the only writer and no published view
+ * reads either; dropping both columns reverses it.
+ */
+export function addCrashCounts(db: AppDatabase): void {
+  addColumn(db, "inbox", "crashes", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "inbox", "stuck_crashes", "INTEGER");
+}
+
 /** The inbox owns these additive records; worker closure never cascades into them. */
 export function addCrewResponses(db: AppDatabase): void {
   db.exec(`

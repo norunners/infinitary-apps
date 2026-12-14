@@ -236,6 +236,8 @@ export async function loadKeyboardModules(): Promise<{ modules: KeyboardModules;
     panelCards: await runner.import("/src/shared/plugins/panelCards.ts"),
     current: await runner.import("/src/shared/i18n/current.ts"),
   };
+  // The page is worded in every shipped language, so every language's words load first.
+  await (await runner.import<typeof import("../src/shared/i18n/load.ts")>("/src/shared/i18n/load.ts")).loadEveryLanguage();
   return { modules, close: runner.close };
 }
 

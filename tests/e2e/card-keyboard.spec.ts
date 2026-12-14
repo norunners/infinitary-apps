@@ -12,9 +12,9 @@ import { INLINE_PNG } from "./crewCards";
 import { hintOf } from "./desktop";
 import { cardBody, cardBodySelector, frameGesturesDecided } from "./frames";
 import { launchApp } from "./launch";
-import { pressPointer, resizeWindow } from "./layout";
+import { pressPointer, resizeWindow, settled } from "./layout";
 import { promptInput } from "./prompt";
-import { keySummary, linkedTaskKeys, recordCard } from "./rails";
+import { framedKeyPart, keySummary, linkedTaskKeys, recordCard } from "./rails";
 import {
   cardLeave,
   cardReply,
@@ -239,6 +239,10 @@ test("page keys read the shown card from either draft, and keep their native job
     const { app, page } = launched;
     await resizeWindow(app, page, { width: 1280, height: 820 });
     await showCard(page, TITLE);
+    // A card on an empty stage shows before its body's page has drawn, and the
+    // body reaches its full height only from that drawing: read earlier, it has
+    // nothing to page.
+    await expect(cardBody(page, TITLE).locator("body")).toBeVisible();
     const body = shownEntry(page).locator("[data-card-body]");
     const draft = [
       "Confirm the launch window with support.",
@@ -259,12 +263,15 @@ test("page keys read the shown card from either draft, and keep their native job
         (element: HTMLTextAreaElement, at) => element.setSelectionRange(at, at),
         CARET,
       );
-      // Use the viewport after typing: a multi-line reply can change the body’s height.
-      const box = await body.evaluate((element) => ({
-        top: element.scrollTop,
-        height: element.clientHeight,
-        scrollHeight: element.scrollHeight,
-      }));
+      // Use the viewport after typing, once it holds still as the key will find
+      // it: a multi-line reply can change the body’s height.
+      const box = await settled(page, () =>
+        body.evaluate((element) => ({
+          top: element.scrollTop,
+          height: element.clientHeight,
+          scrollHeight: element.scrollHeight,
+        })),
+      );
       const nextPage = readingScrollTop("PageDown", false, box);
       expect(nextPage).toBeGreaterThan(0);
       for (const [key, expectedTop] of [
@@ -491,14 +498,15 @@ test("focus that leaves a card's field or picture comes back to it, caret and al
     });
 
     await test.step("a task key the keyboard rests on opens its summary, and Escape lets it go", async () => {
-      // Back up the body: the first picture, the note, the question, the key.
+      // Back up the body: the first picture, the note, the question, the key's number part.
       for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+Tab");
-      await expect(linkedTaskKeys(frame).first()).toBeFocused();
+      const number = framedKeyPart(linkedTaskKeys(frame).first(), "number");
+      await expect(number).toBeFocused();
       await expect(keySummary(page)).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(keySummary(page)).toBeHidden();
       // That Escape let the summary go, and nothing more.
-      await expect(linkedTaskKeys(frame).first()).toBeFocused();
+      await expect(number).toBeFocused();
     });
 
     await test.step("Escape in the body leaves it for the card, and Tab goes back in", async () => {
@@ -751,7 +759,7 @@ test("a task key the keyboard brings into view opens its summary when the window
 
     try {
       await page.keyboard.press("Shift+Tab");
-      await expect(key).toBeFocused();
+      await expect(framedKeyPart(key, "number")).toBeFocused();
       await expect.poll(async () => (await held()).released).toBe(true);
       expect((await held()).held).toBeGreaterThan(0);
       await expect(keySummary(page)).toBeVisible();

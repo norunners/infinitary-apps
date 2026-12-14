@@ -1,6 +1,7 @@
 import { repairTrialOf } from "@shared/batches";
 import type { CheckChangeInput } from "@shared/checkRepair";
 import { checksThatRan } from "@shared/checkSnapshot";
+import { appTool } from "../axi/appToolWords";
 import { type BatchPassedRefusal, NO_DECLARED_FIX_REFUSAL } from "../batches/batches";
 import { type Forge, type ForgeChange, isSignInForgeFailure } from "../forge";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -69,16 +70,18 @@ export const BATCH_DECLARATION_WORDS = {
   passedRecorded: (fix: boolean, trial = false) =>
     trial
       ? `Recorded: the early run passed on its rerun. Its failed checks are answered at that version while the held version stays held; once every other check passes and the fix is approved at that version and words, that commit merges as it is. If a check fails that you did not answer, the early run fails again.`
-      : `Recorded: the held version passed on its rerun. Its failed checks are answered at that version, and the batch merges once every other check passes.${fix ? " This task's change is declared its fix too: it goes to the next batch with the changes waiting in line, so push it, confirm its story with open_change and show its merge card as usual." : ""} If a check fails that you did not answer, the batch holds again.`,
+      : `Recorded: the held version passed on its rerun. Its failed checks are answered at that version, and the batch merges once every other check passes.${fix ? ` This task's change is declared its fix too: it goes to the next batch with the changes waiting in line, so push it, confirm its story with ${appTool("open_change")} and show its merge card as usual.` : ""} If a check fails that you did not answer, the batch holds again.`,
   reason: (task: string) =>
     `Batch declaration refused: ${task} has no reason. Its crewmate reads the reason, so say what its change broke.`,
   notMember: (task: string, members: readonly string[]) =>
     `Batch declaration refused: ${task} is not in the held batch. It carries ${members.join(", ")}.`,
-  fix: "Recorded: this task's change is the held batch's fix. Push it, confirm its story with open_change and show its merge card as usual. Once its story is confirmed, the batch runs its checks at its held version plus the fix, and you hear if they fail. Approved at that version once they passed, the batch merges as it is, and changes approved meanwhile wait for the next batch. Otherwise, once approved, it joins the held batch behind the changes already there, the batch is combined again with nothing else, and its checks run again; changes approved meanwhile wait for the next batch.",
+  get fix() {
+    return `Recorded: this task's change is the held batch's fix. Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual. Once its story is confirmed, the batch runs its checks at its held version plus the fix, and you hear if they fail. Approved at that version once they passed, the batch merges as it is, and changes approved meanwhile wait for the next batch. Otherwise, once approved, it joins the held batch behind the changes already there, the batch is combined again with nothing else, and its checks run again; changes approved meanwhile wait for the next batch.`;
+  },
   fixApproved:
     "Recorded: this task's change is the held batch's fix, and its approved version already waits in line, so it joins the held batch now behind the changes already there, and changes approved meanwhile wait for the next batch. The batch is combined again and its checks run again; show no new merge card for this version.",
   fixAndSentBack: (count: number) =>
-    `Sent back ${count === 1 ? "one change" : `${count} changes`}: each lost its approval and its crewmate was told the reason. Recorded: this task's change is the held batch's fix, and the batch stays held at its version, combining nothing, until it is approved. Push it, confirm its story with open_change and show its merge card as usual, unless its approved version already waits in line: then it joins at once. Once its story is confirmed, the batch runs its checks at its held version plus the fix, without the changes sent back; approved at that version once they passed, the batch merges as it is. Otherwise the batch is combined again with the fix and the remaining changes alone, and its checks run again; changes waiting in line go up in the next batch.`,
+    `Sent back ${count === 1 ? "one change" : `${count} changes`}: each lost its approval and its crewmate was told the reason. Recorded: this task's change is the held batch's fix, and the batch stays held at its version, combining nothing, until it is approved. Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual, unless its approved version already waits in line: then it joins at once. Once its story is confirmed, the batch runs its checks at its held version plus the fix, without the changes sent back; approved at that version once they passed, the batch merges as it is. Otherwise the batch is combined again with the fix and the remaining changes alone, and its checks run again; changes waiting in line go up in the next batch.`,
   sentBack: (count: number) =>
     `Sent back ${count === 1 ? "one change" : `${count} changes`}: each one's crewmate was told the reason, with its earlier send-backs and the batch's checks that never ran on it, and a kept approval waits for its repair. The rest of the batch is being combined again, with nothing from the line, and its checks run again; with no change left, the batch ends and the line forms the next one.`,
 } as const;
@@ -160,10 +163,10 @@ export class CheckChangeTool {
     if (input.change !== undefined) {
       const changes = this.options.tasks.changesFor(taskId.trim());
       if (changes.length === 0)
-        return "check_change refused: this task has no change record yet; leave change out.";
+        return `${appTool("check_change")} refused: this task has no change record yet; leave change out.`;
       const named = changes.find((change) => change.id === input.change?.trim());
       if (!named)
-        return `check_change refused: "${input.change}" is not one of this task's changes; its changes are ${changes.map((change) => change.id).join(", ")}.`;
+        return `${appTool("check_change")} refused: "${input.change}" is not one of this task's changes; its changes are ${changes.map((change) => change.id).join(", ")}.`;
       const record = this.options.tasks.get(taskId.trim());
       const repo = named.repoId ? this.options.repos.get(named.repoId) : undefined;
       if (
@@ -193,10 +196,10 @@ export class CheckChangeTool {
         // Its review is no longer kept: the change is read again by its
         // number, never swapped for the current one.
         if (named.handle?.number === undefined)
-          return `check_change refused: change "${named.id}" names no pull request to read; pass pull with its number.`;
+          return `${appTool("check_change")} refused: change "${named.id}" names no pull request to read; pass pull with its number.`;
         const beside = DECLARATIONS.filter((field) => input[field] !== undefined);
         if (beside.length)
-          return `check_change refused: change "${named.id}" is not the current change; read it first with change alone, then send ${beside.join(", ")}.`;
+          return `${appTool("check_change")} refused: change "${named.id}" is not the current change; read it first with change alone, then send ${beside.join(", ")}.`;
         if (input.absentChecks?.project) return PROJECT_ABSENCE_WORDS.withPull;
         return this.reviews.prepareReview(taskId, named.handle.number, input.absentChecks, {
           repoId: named.repoId,
@@ -375,7 +378,7 @@ export class CheckChangeTool {
       return this.declareProjectAbsence(located, checked, absent, answer);
     }
     if (!change || change.number === undefined)
-      return "Absence declaration refused: this task has no open pull request for its branch yet. Open it with open_change first, or name the pull request with pull.";
+      return `Absence declaration refused: this task has no open pull request for its branch yet. Open it with ${appTool("open_change")} first, or name the pull request with pull.`;
     if (absent.headSha !== change.headSha)
       return `Absence declaration refused: it names ${absent.headSha}, but this task's pull request ${forge.label(change)} is at ${change.headSha}. Declare that version, with the evidence and the local gate run at it.`;
     const answer = await this.reviews.prepareReview(taskId, change.number, absent, {});

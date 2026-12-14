@@ -12,6 +12,8 @@ source:
     "8f105bc859d03d84"
   "#panels-your-first-mate-builds-for-you":
     "9364095e5ee5a5d7"
+  "#files-a-panel-shows":
+    "6168c3b263e83377"
   "#turn-your-panels-off":
     "eb9704164cae1067"
 title: Panneaux
@@ -104,6 +106,16 @@ Un panneau que vous avez demandé se place en haut de la colonne de gauche, sauf
 Vous le déplacez comme n’importe quel autre panneau.
 Pour le changer, dites à votre second ce que vous voulez de différent.
 Pour l’enlever, retirez-le comme l’explique [Retirer un panneau](#remove-a-panel), ou demandez à votre second de le retirer.
+
+## Les fichiers qu’un panneau affiche {#files-a-panel-shows}
+
+Un panneau que vous avez demandé peut vous montrer un PDF, une vidéo, une image ou un son, comme un rapport qu’il est allé chercher pour vous.
+Appuyez sur son bouton prévu pour cela, comme **Afficher**, et le fichier s’ouvre dans la visionneuse d’Infinitary, au-dessus de la fenêtre.
+Tournez les pages et zoomez dans un PDF avec les flèches et + ou -, lisez une vidéo avec Espace, et appuyez sur Esc pour revenir au panneau.
+**Enregistrer** copie le fichier dans votre dossier Téléchargements.
+Le panneau garde sa propre copie de chaque fichier, jusqu’à 2 Go, et laisse partir les plus anciennes en premier.
+Ses copies partent quand vous retirez le panneau.
+Sur votre iPhone ou iPad, le fichier s’ouvre plutôt dans le visualiseur de votre téléphone, comme [les fichiers d’une carte](/fr/iphone-and-ipad/#open-a-cards-files).
 
 ## Désactiver vos panneaux {#turn-your-panels-off}
 

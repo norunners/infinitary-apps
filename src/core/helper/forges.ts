@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { hostOfAddress, type KnownForgeHost } from "@shared/forge";
 import {
+  type CommitIdentity,
   type ForgeBrowserSignIn,
   type ForgeCliSignInResult,
   type ForgeKeySignIn,
@@ -92,6 +93,7 @@ export type HeldForges = {
   signInWithCli: (host: string) => Promise<ForgeCliSignInResult>;
   /** Stops the flow running here, if any; its end goes to its `step` as cancelled. */
   cancel: () => void;
+  setCommitIdentity: (host: string, identity: CommitIdentity | null, revision: string) => void;
   /** Forgets a host's sign-in here: its folder is deleted. */
   signOut: (host: string) => void;
   /** Reads every sign-in's health now, renewing one that is ending. */
@@ -157,6 +159,10 @@ function endStep(ending: ForgeSignInEnding, name: string, why?: string): SignInS
   }
 }
 
+function toldOf(view: ComputerForges): string {
+  return JSON.stringify({ signIns: view.signIns, githubCli: view.githubCli === true });
+}
+
 export function startComputerForges(options: ComputerForgesOptions): HeldForges {
   const log = options.log ?? (() => {});
   const providers = options.providers ?? forgeSignInProviders({ packaged: options.packaged });
@@ -180,9 +186,10 @@ export function startComputerForges(options: ComputerForgesOptions): HeldForges 
     cli: options.cli ?? githubCliFor({ packaged: options.packaged }),
     // No project lives here: the home keeps the record of them.
     projectsOn: () => 0,
-    // A code on screen is a step of its own; the home hears the rows only when they change.
+    // A code on screen is a step of its own; the home hears the rows, and
+    // whether GitHub CLI is here, only when they change.
     push: () => {
-      const now = JSON.stringify(view().signIns);
+      const now = toldOf(view());
       if (now === told) return;
       told = now;
       options.onChange();
@@ -190,7 +197,7 @@ export function startComputerForges(options: ComputerForgesOptions): HeldForges 
     log,
     ...(options.now ? { now: options.now } : {}),
   });
-  told = JSON.stringify(view().signIns);
+  told = toldOf(view());
   const nameOf = (host: string) => signIns.nameOf(host) ?? host;
 
   /**
@@ -257,6 +264,8 @@ export function startComputerForges(options: ComputerForgesOptions): HeldForges 
     // address; the service refuses one that is not GitHub's.
     signInWithCli: (host) => signIns.signInWithCli(`https://${host}`),
     cancel: () => signIns.cancel(),
+    setCommitIdentity: (host, identity, revision) =>
+      signIns.setCommitIdentity(host, identity, revision),
     signOut: (host) => {
       if (!signIns.nameOf(host)) throw new Error(`This computer offers no sign-in to ${host}.`);
       signIns.signOut(host);

@@ -10,6 +10,7 @@
   "updateLetGoFeedUnnamed": "O Infinitary não foi atualizado: havia trabalho rodando depois de {minutes} minutos. Seu trabalho continua, e Atualizar agora no painel de atualização atualiza sem esperar.",
   "updateLetGoLimit": "A atualização foi deixada de lado: {tasks} ainda rodava depois de {minutes} minutos, e seu trabalho continua. Atualizar agora para esse trabalho e atualiza; ele continua depois do reinício.",
   "updateLetGoLimitUnnamed": "A atualização foi deixada de lado: havia trabalho rodando depois de {minutes} minutos, e ele continua. Atualizar agora para esse trabalho e atualiza; ele continua depois do reinício.",
+  "updateLinuxInstallerNeeds": "O instalador do sistema parou, então nada mudou. Ele não conseguiu instalar o que esta versão precisa: {needs}.",
   "updateNow": "Atualizar agora",
   "updateSavingUntil": "Se ainda houver trabalho rodando às {time}, a atualização é deixada de lado e espera por você.",
   "updateSourceAhead": "Esta cópia tem commits que o {branch} não tem, então não pode avançar.",

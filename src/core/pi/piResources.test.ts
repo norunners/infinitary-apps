@@ -142,7 +142,10 @@ describe("selective filing reaches every agent that acts on it", () => {
   it("has the Firstmate weed out repeats, keep a filing with a reason, offer optional ideas together, and check what a merge covered", () => {
     const core = FIRSTMATE_PROMPT_CORE;
     expect(core).toContain("Search tasks first; drop a repeat as covered");
-    expect(core).toContain("leave planned with a verdict and priority");
+    // #690's plan, part 2: a filing stays planned only for the captain's call.
+    expect(core).toContain(
+      "start or queue one you would start yourself (update_task start_now, or start_policy when-ready with blocked_by), leave one planned with a verdict and priority only for the captain's call",
+    );
     expect(core).toContain("Optional ideas stay unfiled unless the captain picks them");
     expect(core).toContain("offer worthwhile choices on one decision card.");
     // A captain's merge wakes the first mate only when it fails or frees work
@@ -154,7 +157,7 @@ describe("selective filing reaches every agent that acts on it", () => {
     expect(core).toContain("removing blocks links first. Partial or unsure tasks stay");
     expect(core).toContain("naming each key checked, its fate and those unchecked");
     expect(updateParameters.properties.verdict?.description).toContain(
-      "what waiting costs, who pays it and what would start it",
+      "why it waits for their Start and what waiting costs. The captain reads it on its Backlog row.",
     );
     expect(updateParameters.properties.reason?.description).toContain("covered by its key");
   });
@@ -812,9 +815,10 @@ it("keeps the full authoring and handoff sources word for word", () => {
   // INF-8777's approved plan makes a named control a question on every card: no preview exemption from the Something else row,
   // and a preview's own settings stay unnamed, in a hidden field or inf.stage.
   // INF-9666's answer puts a tradeoff table inside its question's fieldset, after its options.
+  // INF-9858 (the captain's yes) opens a card finishing or resuming an ask on a later turn with that ask and when they made it.
   const hash = (text: string) => createHash("sha256").update(text).digest("hex");
   expect(hash(CARD_AUTHORING)).toBe(
-    "d84ef5168c95ffa0c553fd26a6dcd8093744c6874dfd608023568cc82f032556",
+    "8805734800d95185c6d0048979427dcf969b502d6325f89cf93e2608d1e725f1",
   );
   // INF-416 piece H drops HANDOFF's restatement of reading the saved plan by key; the core still says it.
   // INF-976 widens the first mate's check before a start to filing, read off the built-on work.

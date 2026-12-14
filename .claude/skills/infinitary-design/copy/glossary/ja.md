@@ -141,6 +141,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | plan | プラン | Standard billing word. |
 | plugin / extension (avoided) | パネル | Vocabulary rule. |
 | Point at | 指し示す | The button, in dictionary form. |
+| polkit authentication agent (Linux, the desktop program that asks for the password) | polkit認証エージェント | The technical name Linux guides use; never an AI agent. |
 | PR #N | PR #N | Kept as the identifier, in mono. |
 | Premium / Hard / Normal / Simple (a task's level), Difficulty | プレミアム / 難しい / 普通 / 簡単, 難易度 | How hard the task is, never a reasoning word. |
 | private network | プライベートネットワーク | A network that joins computers wherever they are. |
@@ -180,6 +181,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | server (a custom API's) | サーバー | Long-vowel mark, as for コンピューター. |
 | Settings | 設定 | macOS Japanese. |
 | sign-in / sign in | サインイン / サインインする | Apple and GitHub Japanese use サインイン; never トークン or 認証情報. |
+| spending budget (a pay-per-use account's own amount per day, week or month) | 支出予算 | 「予算」 alone on the button, the row and the task's facts; the crew paces its work to it (作業ペースを配分). |
 | standing reply (your words kept on a task, which pass its holds) | 有効な返信 | |
 | start | 開始 | Standard. |
 | starter | 書き出し | The welcome's sentence starters. |

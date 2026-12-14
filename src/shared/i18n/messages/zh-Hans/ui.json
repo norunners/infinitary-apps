@@ -15,7 +15,6 @@
     "plural": "count",
     "other": "已搁置 {count} 张"
   },
-  "uiCardListBack": "返回列表",
   "uiCardListCount": {
     "plural": "count",
     "other": "{count} 张卡片"
@@ -39,7 +38,16 @@
   "uiCardStackPrevious": "上一张卡片",
   "uiCardStackShowNew": "显示下一张新卡片",
   "uiCardTaskRecord": "任务记录",
+  "uiCardViews": "视图",
   "uiConsentNotNow": "暂不",
+  "uiFileViewerNextPage": "下一页",
+  "uiFileViewerNotViewable": "这个文件不是查看器能显示的 PDF、录制内容、图片或声音。请保存后再打开。",
+  "uiFileViewerPage": "第 {page} 页，共 {pages} 页",
+  "uiFileViewerPreviousPage": "上一页",
+  "uiFileViewerTooLarge": "这个 PDF 太大，查看器无法显示。请保存后再打开。",
+  "uiFileViewerUnreadable": "无法显示这个文件。请保存后再打开。",
+  "uiFileViewerZoomIn": "放大",
+  "uiFileViewerZoomOut": "缩小",
   "uiLogReaderClose": "关闭日志",
   "uiLogReaderDone": "完成",
   "uiLogReaderFrom": "来自 {title} 的日志",
@@ -92,6 +100,7 @@
   "uiTaskFactsAllDone": "全部完成",
   "uiTaskFactsBetweenItems": "两项之间",
   "uiTaskFactsBrowser": "浏览器",
+  "uiTaskFactsBudget": "预算：{spent}",
   "uiTaskFactsChecks": "检查",
   "uiTaskFactsDifficulty": "难度",
   "uiTaskFactsFoldedDone": {
@@ -111,6 +120,7 @@
     "plural": "count",
     "other": "· 已跳过 {count} 项"
   },
+  "uiTaskFactsPriority": "优先级",
   "uiTaskFactsProgress": "进度",
   "uiTaskFactsProject": "项目",
   "uiTaskFactsReadDaysBefore": "提前 {days} 天读取",
@@ -123,12 +133,18 @@
   "uiTaskFactsShowEarlier": "显示更早的 · {count}",
   "uiTaskFactsSkipped": "已跳过",
   "uiTaskFactsTask": "任务",
+  "uiTaskPriorityHigh": "高",
+  "uiTaskPriorityLow": "低",
+  "uiTaskPriorityUrgent": "紧急",
   "uiTaskResourceRun": "运行",
   "uiTaskResourceRunFree": {
     "plural": "processors",
     "other": "排在最前 · 空闲 {processors} 个处理器和 {memory} GB"
   },
+  "uiTaskResourceRunHigh": "高优先级",
+  "uiTaskResourceRunLow": "低优先级",
   "uiTaskResourceRunUnavailable": "无法获取 {computer} 上的运行状态",
+  "uiTaskResourceRunUrgent": "紧急",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "other": "已等待 {minutes} 分钟"

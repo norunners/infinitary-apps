@@ -2,6 +2,7 @@ import type { AllowanceReaderCheck } from "@shared/allowanceReader";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import { isCustomApiProvider } from "@shared/customApi";
 import type {
+  CommitIdentity,
   ForgeBrowserSignIn,
   ForgeCliSignInResult,
   ForgeKeySignIn,
@@ -13,6 +14,7 @@ import type { ProviderView } from "@shared/providers";
 import { CLAUDE_PROVIDER_ID, isOneActiveProvider } from "@shared/providers";
 import type { QuotaSnapshotView, RoutingSettings } from "@shared/quota";
 import type { AccountVault } from "../pi/accountVault";
+import type { ManagedPolicyOwner } from "../policy/managedPolicy";
 import type { AccountChange, Computer, SignInBridge, SignInsNow } from "./computers";
 import type { ComputerCopiesSide } from "./copies";
 import { computerForgesOf, type ServedLists, servedLists, signInsReport } from "./signInsReport";
@@ -56,6 +58,7 @@ export type HomeForges = {
   signInWithKey: (input: ForgeKeySignIn) => Promise<ForgeKeySignInResult>;
   signInWithCli: (address: string) => Promise<ForgeCliSignInResult>;
   cancel: () => void;
+  setCommitIdentity: (host: string, identity: CommitIdentity | null, revision: string) => void;
   signOut: (host: string) => void;
 };
 
@@ -77,6 +80,8 @@ export type HomeComputerOptions = {
   now: () => number;
   /** Its own working copies (`homeCopies`). */
   copies: ComputerCopiesSide;
+  /** Its own administrator's policy, read where it lives. */
+  policy: Pick<ManagedPolicyOwner, "current">;
 };
 
 /** The home through the computer port (`./computers.ts`): its own store, called directly. */
@@ -129,9 +134,12 @@ export function homeComputer(options: HomeComputerOptions): Computer {
         signInKey: (input) => options.forges.signInWithKey(input),
         signInCli: (address) => options.forges.signInWithCli(address),
         cancel: () => options.forges.cancel(),
+        setCommitIdentity: (host, identity, revision) =>
+          options.forges.setCommitIdentity(host, identity, revision),
         signOut: (host) => options.forges.signOut(host),
       },
     },
+    policy: () => options.policy.current(),
     copies: options.copies,
   };
 }

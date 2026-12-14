@@ -611,6 +611,7 @@ export class PlacedSession implements ModelSession {
           taskId: this.link.task,
           error: error as string,
           ...(unheard ? {} : { cut: true as const }),
+          ...(!unheard && event.unexpected ? { unexpected: true as const } : {}),
         });
       this.unreadPrompt = event.promptUnread === true;
       asked.resolve(this.unreadPrompt ? "unread" : undefined);

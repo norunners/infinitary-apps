@@ -54,6 +54,7 @@ import {
   STANDBY_PEERS_ORDER_CHANNELS,
   standbyPeersOrders,
 } from "./standbyPeers";
+import { COMPUTER_TAILNET_CHANGE, TAILSCALE_ORDER_CHANNELS, tailscaleOrders } from "./tailscale";
 import { WORK_ORDER_CHANNELS, workOrders } from "./work";
 import { BROWSER_ORDER_CHANNELS, browserOrders } from "./workBrowsers";
 import {
@@ -163,7 +164,7 @@ export const VERSION_RULE = {
   major:
     "Anything a client written against an older version could not survive: a request, push or field removed or renamed, a field made required, or a meaning changed.",
   window:
-    "A home answers every request of a computer that runs work only on its own major or one of the majorsBehind before it. A view (hello as view) changes things from the home's viewFloor up to the home's major, and on an older home when the viewFloor its own hello says reaches that home's major. A computer viewing whose hello says no viewFloor is answered as work is; a phone (system ios) that says none is measured against the home's viewFloor. A client outside its window is answered its reads (effect read) and sent every push, and each change (effect change) is refused until the older side is updated. The welcome's access says which the client got.",
+    "A home answers every request of a computer that runs work only on its own major or one of the majorsBehind before it. A view (hello as view) changes things from the home's viewFloor up to the home's major, and on an older home when the viewFloor its own hello says reaches that home's major. A computer viewing whose hello says no viewFloor is answered as work is; a phone (system ios or android) that says none is measured against the home's viewFloor. A client outside its window is answered its reads (effect read) and sent every push, and each change (effect change) is refused until the older side is updated. The welcome's access says which the client got.",
   reading:
     "A client ignores fields, pushes and capabilities it does not know, so what the home sends is published open. A value the home sends from one of the openLists that the client's file does not list is read as that list's unknown. The home ignores envelope fields it does not know; a request's arguments are read as published.",
   // The closed sets a view reads that a newer home may add to (src/shared/openLists.ts).
@@ -171,6 +172,25 @@ export const VERSION_RULE = {
   refusals:
     "The home checks more than these shapes can say, such as sizes in bytes and rules across fields. Its refusal comes back as the result's error.",
 } as const;
+
+function orderRequests<C extends string>(
+  channels: readonly C[],
+  orders: Record<C, { effect: string; request: z.ZodType; response: z.ZodType }>,
+) {
+  return Object.fromEntries(
+    channels.map((channel) => {
+      const declared = orders[channel];
+      return [
+        channel,
+        {
+          effect: declared.effect,
+          request: received(`The ${channel} order`, declared.request),
+          response: sent(`The ${channel} answer`, declared.response),
+        },
+      ];
+    }),
+  );
+}
 
 /** The whole published contract, as the object docs/contract.json holds. */
 export function publishedContract() {
@@ -324,24 +344,19 @@ export function publishedContract() {
         }),
       ),
     },
+    // What a home asks a connected work computer for its own built-in Tailscale
+    // device (`src/shared/tailscale.ts`, docs/devices.md, "Built-in Tailscale"),
+    // from the `computer-tailnet` change on.
+    tailscaleOrders: {
+      change: COMPUTER_TAILNET_CHANGE,
+      requests: orderRequests(TAILSCALE_ORDER_CHANNELS, tailscaleOrders),
+    },
     // What a home asks a computer that keeps a copy of its record
     // (`src/shared/standby.ts`, docs/devices.md, "Keeping a copy on another
     // computer"), from the `standby-copy` change on.
     standbyOrders: {
       change: STANDBY_CHANGE,
-      requests: Object.fromEntries(
-        STANDBY_ORDER_CHANNELS.map((channel) => {
-          const declared = standbyOrders[channel];
-          return [
-            channel,
-            {
-              effect: declared.effect,
-              request: received(`The ${channel} order`, declared.request),
-              response: sent(`The ${channel} answer`, declared.response),
-            },
-          ];
-        }),
-      ),
+      requests: orderRequests(STANDBY_ORDER_CHANNELS, standbyOrders),
     },
     // What a home asks a computer that keeps a copy about the other copies
     // (`src/shared/standbyPeers.ts`, docs/devices.md, "Copies that reach each

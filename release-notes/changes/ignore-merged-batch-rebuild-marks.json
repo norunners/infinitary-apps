@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "ignore-merged-batch-rebuild-marks",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Merged batches no longer cause false conflicts",
+      "body": "When the branch a batch will merge into already contains an earlier batch, the app no longer counts changes from that earlier batch as part of a waiting change.",
+      "noPicture": "The fix changes how batches detect conflicts, not how they look.",
+      "noDocsSite": "The Projects guide already describes rebuilds for conflicts and does not describe how their starting points are chosen.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

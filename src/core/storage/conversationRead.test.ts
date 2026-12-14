@@ -5,6 +5,7 @@ import { freshDatabase } from "../../../tests/helpers/database";
 import { CardService } from "../orchestrator/cardService";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { seedProject } from "../workspace/seedProject";
 import { CardStore } from "./cardStore";
 import { readConversation } from "./conversationRead";
 
@@ -42,10 +43,10 @@ function fixture() {
     tasks.capture.openAsk({ id, text, at: tick() });
     if (reply) tasks.capture.setAskReply(id, { text: reply });
   };
-  const crewCard = (id: string, title: string): Card => {
+  const crewCard = (id: string, title: string, taskId = "panel"): Card => {
     tick();
     const emitted = cards.emitCrewmateCard(
-      "panel",
+      taskId,
       {
         id,
         title,
@@ -57,7 +58,7 @@ function fixture() {
       },
       "model",
     );
-    cards.closeOut({ kind: "crewmate", taskId: "panel" }, "report");
+    cards.closeOut({ kind: "crewmate", taskId }, "report");
     return cards.shown(emitted) as Card;
   };
   return { db, cards, tasks, message, crewCard, tick };
@@ -177,6 +178,75 @@ describe("the conversation's read", () => {
       round.kind === "message" ? round.you : "",
     );
     expect(said).toEqual(Array.from({ length: 35 }, (_, i) => `message ${35 - i}`));
+  });
+
+  // The captain's ask that a project focus scope the conversation history,
+  // pending decisions and answered cards (docs/project-focus.md).
+  it("reads a page for one project with its rounds and those about no project, reading on past the rest", () => {
+    const { db, cards, tasks, message, crewCard, tick } = fixture();
+    seedProject(db, { id: "repo-app", name: "app", path: "/projects/app", key: "APP" });
+    seedProject(db, { id: "repo-site", name: "site", path: "/projects/site", key: "SITE" });
+    seedTask(tasks, {
+      id: "app",
+      title: "Fix the sign-in loop",
+      status: "running",
+      repoId: "repo-app",
+    });
+    seedTask(tasks, {
+      id: "site",
+      title: "Refresh the pricing page",
+      status: "running",
+      repoId: "repo-site",
+    });
+    seedTask(tasks, {
+      id: "beta",
+      kind: "question",
+      title: "When does the beta ship?",
+      status: "running",
+    });
+    const signIn = crewCard("sign-in", "Keep the old sign-in page?", "app");
+    const pricing = crewCard("pricing", "Merge the new pricing page?", "site");
+    tick();
+    cards.addMessage(signIn.id, "captain", "keep it for a week");
+    message("about-site", "how far along is the pricing page?");
+    tasks.capture.attachAsk("about-site", "site", "tool:send_to_crewmate");
+    // The host files a message no tool tied as a question in Scratch.
+    message("about-nothing", "when does the beta ship?");
+    tasks.capture.attachAsk("about-nothing", "beta", "host:fallback");
+    tick();
+    cards.addMessage(pricing.id, "captain", "use the blue banner");
+    tick();
+    cards.resolve(pricing, "defer", "defer");
+    tick();
+    cards.resolve(signIn, "build", "build");
+    // A closed task's card keeps its project, though the board no longer lists the task.
+    tasks.close("site", { status: "done", reason: "merged", actor: "host" });
+    const app = tasks.get("app")?.projectId as string;
+
+    const first = readConversation(db, { projectId: app, limit: 2 });
+    expect(first.rounds.map(summary)).toEqual([
+      "choice Keep the old sign-in page?: Approve and build",
+      "message when does the beta ship? -> none",
+    ]);
+    expect(first.more).toBe(true);
+    const oldest = first.rounds.at(-1) as ConversationRound;
+    const second = readConversation(db, {
+      projectId: app,
+      limit: 2,
+      before: { at: oldest.at, id: oldest.id },
+    });
+    expect(second.rounds.map(summary)).toEqual([
+      "reply Keep the old sign-in page?: keep it for a week -> none",
+    ]);
+    expect(second.more).toBe(false);
+    expect(readConversation(db).rounds.map(summary)).toEqual([
+      "choice Keep the old sign-in page?: Approve and build",
+      "choice Merge the new pricing page?: Save and defer",
+      "reply Merge the new pricing page?: use the blue banner -> none",
+      "message when does the beta ship? -> none",
+      "message how far along is the pricing page? -> none",
+      "reply Keep the old sign-in page?: keep it for a week -> none",
+    ]);
   });
 
   // INF-6763's approved plan, part 2: the conversation shows a taken-back

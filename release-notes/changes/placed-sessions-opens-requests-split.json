@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-sessions-opens-requests-split",
+      "reason": "The placed sessions' opens and reopens on a computer that runs work, and the work requests it answers, moved unchanged into their own files so the file stays under the size warning; nothing a person sees changes."
+    }
+  ]
+}

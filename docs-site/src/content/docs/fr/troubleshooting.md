@@ -11,7 +11,7 @@ source:
   "#a-crewmate-is-waiting":
     "cc82fce1890bbc60"
   "#the-checks-failed-on-a-pull-request":
-    "da68e82a774f3378"
+    "d463089ee3437801"
   "#another-computer-is-out-of-reach":
     "d9438a4e80f53599"
   "#a-computer-is-listed-twice":
@@ -89,6 +89,7 @@ Quand les vérifications échouent, l’équipier qui a fait la demande de tirag
 Une carte de fusion propose alors **Fusionner après correction des erreurs**.
 Si vous appuyez dessus, votre fusion est gardée : « Votre fusion attend une correction : ses vérifications ont échoué. »
 Elle a lieu une fois les vérifications de la correction réussies, ou l’équipier vous redemande sur une nouvelle carte si la correction a changé le travail.
+Pour une tâche qui fusionne seule, une correction qui a changé le travail est fusionnée une fois ses vérifications réussies, sans vous redemander.
 
 ## Un autre ordinateur est hors de portée {#another-computer-is-out-of-reach}
 

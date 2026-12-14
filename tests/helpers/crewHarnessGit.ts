@@ -278,6 +278,9 @@ export async function approved(
     routedModel?: import("./crewHarness").SetupExtras["routedModel"];
     reviewerChooser?: import("./crewHarness").SetupExtras["reviewerChooser"];
     reviewerModels?: import("./crewHarness").SetupExtras["reviewerModels"];
+    /** Each runtime's app-tool commands switch, and the task channel that grants them (INF-9584 part 6). */
+    appToolCommands?: import("./crewHarness").SetupExtras["appToolCommands"];
+    taskCommands?: import("./crewHarness").SetupExtras["taskCommands"];
     /** What the merge card asks the captain to do after the merge (INF-5396 finding 1). */
     requiredActions?: import("@shared/requiredActions").RequiredAction[];
     /**
@@ -324,6 +327,8 @@ export async function approved(
     ...(where.routedModel ? { routedModel: where.routedModel } : {}),
     ...(where.reviewerChooser ? { reviewerChooser: where.reviewerChooser } : {}),
     ...(where.reviewerModels ? { reviewerModels: where.reviewerModels } : {}),
+    ...(where.appToolCommands ? { appToolCommands: where.appToolCommands } : {}),
+    ...(where.taskCommands ? { taskCommands: where.taskCommands } : {}),
     checkCi: (id) => service().checks.readForOffer(id),
     mergePullRequest: (id, guard, beforeDispatch) =>
       service().merges.merge(id, guard, beforeDispatch),

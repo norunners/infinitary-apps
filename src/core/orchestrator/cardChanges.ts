@@ -7,6 +7,7 @@ import {
   type CardChanges,
   isPreviewBody,
 } from "@shared/cards";
+import { appTool } from "../axi/appToolWords";
 
 export { cardParts } from "@shared/cardParts";
 
@@ -109,5 +110,5 @@ export function revisionNotice(changes: (CardChanges & { preview: boolean }) | u
   if (changes.preview) return ` ${counts}`;
   if (!changes.rewritten)
     return ` ${counts} The captain will see a change bar beside each new part.`;
-  return ` ${counts} More than half is new, so they will see "Rewritten" with no change bars. That is fine when the answer itself changed shape. If you meant to change only a few parts, you can still edit those in place and call emit_card again before you close out.`;
+  return ` ${counts} More than half is new, so they will see "Rewritten" with no change bars. That is fine when the answer itself changed shape. If you meant to change only a few parts, you can still edit those in place and call ${appTool("emit_card")} again before you close out.`;
 }

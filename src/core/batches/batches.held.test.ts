@@ -445,6 +445,14 @@ describe("a held batch", () => {
     expect(home.open().head).toBe(held.head);
     expect(home.heard.combinedOn).toHaveLength(combines);
     expect(home.host.merges).toEqual([]);
+    // Its checks are still read while it waits (INF-9564 part 2: "a check still runs" holds
+    // only while one does), so the reading says the rerun finished with none running.
+    expect(home.batches.checksReading(REPO)).toMatchObject({
+      head: held.head,
+      passed: 3,
+      failed: 0,
+      running: 0,
+    });
 
     // The fix approved: one combine without the change sent back, given the version that held.
     home.approve(FIX);

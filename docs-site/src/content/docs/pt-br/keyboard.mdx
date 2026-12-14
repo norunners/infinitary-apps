@@ -22,6 +22,7 @@ Escolha **Ir para um cartão** para listar os cartões abertos sem filtro.
 
 O Infinitary vem com conjuntos de teclas chamados predefinições: Vim, Emacs, VS Code, Tmux, Legacy.
 Uma instalação nova começa em Vim.
+Com qualquer predefinição, o Infinitary abre com o cursor na caixa de mensagem, então as primeiras teclas que você digita escrevem sua mensagem.
 Legacy só aparece se você usava o Infinitary antes de as predefinições existirem.
 Escolha uma predefinição em **Ajustes**, em **Teclado**.
 
@@ -83,10 +84,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Próximos computadores de trabalho | — | — |
 | Focar em um projeto | <kbd>G P</kbd> quando você não está digitando, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> quando você não está digitando, <kbd>Ctrl+Shift+P</kbd> |
 | Mostrar todos os projetos | — | — |
+| Trocar de imediato | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Mostrar o cartão anterior | <kbd>⇧H</kbd> quando você não está digitando, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> quando você não está digitando, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Mostrar o próximo cartão | <kbd>⇧L</kbd> quando você não está digitando, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> quando você não está digitando, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Mostrar o próximo cartão novo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Alternar entre a pilha de cartões e a lista de cartões | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Mostrar a visualização à esquerda | <kbd>⌥⌘←</kbd> | — |
+| Mostrar a visualização à direita | <kbd>⌥⌘→</kbd> | — |
 | Deixar o cartão de lado | <kbd>Q</kbd> quando você não está digitando, <kbd>⌃W C</kbd> quando você não está digitando, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> quando você não está digitando, <kbd>Ctrl+Shift+M</kbd> |
 | Deixar todos os cartões de lado ou trazê-los de volta | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Pressionar Concluído ou Entendi da nota | — | — |
@@ -103,12 +107,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Ir para a pergunta anterior | <kbd>&#123;</kbd> quando você não está digitando, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> quando você não está digitando, <kbd>Ctrl+Shift+J</kbd> |
 | Ir para a próxima pergunta sem resposta | — | — |
 | Apontar para uma parte do cartão | <kbd>⇧V</kbd> quando você não está digitando, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> quando você não está digitando, <kbd>Ctrl+Shift+A</kbd> |
-| Salvar a imagem | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Salvar o que o visualizador mostra | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Mostrar ou ocultar a conversa do cartão | <kbd>Z A</kbd> quando você não está digitando, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> quando você não está digitando, <kbd>Ctrl+&#92;</kbd> |
 | Ir para as mensagens novas da conversa | — | — |
 | Tocar ou pausar o som do cartão | — | — |
 | Mostrar Informações | — | — |
 | Mostrar Cartões | — | — |
+| Mostrar Arquivos | — | — |
 | Mostrar Atividade | — | — |
 | Mostrar Tripulante | — | — |
 | Assumir ou devolver o controle do navegador | — | — |
@@ -160,6 +165,7 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Abrir Wrapped | — | — |
 | Verificar a franquia de novo | — | — |
 | Definir um leitor de franquia | — | — |
+| Definir um orçamento de gastos | — | — |
 | Verificar novos modelos | — | — |
 | Aumentar tudo | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Diminuir tudo | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -219,10 +225,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Próximos computadores de trabalho | — | — |
 | Focar em um projeto | <kbd>⌃X P</kbd>, <kbd>⇧⌘P</kbd> | <kbd>Ctrl+X P</kbd> quando você não está digitando, <kbd>Ctrl+Shift+P</kbd> |
 | Mostrar todos os projetos | — | — |
+| Trocar de imediato | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Mostrar o cartão anterior | <kbd>⌃X ←</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+X ←</kbd> quando você não está digitando, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Mostrar o próximo cartão | <kbd>⌃X →</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+X →</kbd> quando você não está digitando, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Mostrar o próximo cartão novo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Alternar entre a pilha de cartões e a lista de cartões | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Mostrar a visualização à esquerda | <kbd>⌥⌘←</kbd> | — |
+| Mostrar a visualização à direita | <kbd>⌥⌘→</kbd> | — |
 | Deixar o cartão de lado | <kbd>⌃X 0</kbd>, <kbd>⌃X K</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+X 0</kbd> quando você não está digitando, <kbd>Ctrl+X K</kbd> quando você não está digitando, <kbd>Ctrl+Shift+M</kbd> |
 | Deixar todos os cartões de lado ou trazê-los de volta | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Pressionar Concluído ou Entendi da nota | — | — |
@@ -239,12 +248,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Ir para a pergunta anterior | <kbd>⌃X ↑</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Ctrl+X ↑</kbd> quando você não está digitando, <kbd>Ctrl+Shift+J</kbd> |
 | Ir para a próxima pergunta sem resposta | — | — |
 | Apontar para uma parte do cartão | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Salvar a imagem | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> quando você não está digitando |
+| Salvar o que o visualizador mostra | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> quando você não está digitando |
 | Mostrar ou ocultar a conversa do cartão | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Ir para as mensagens novas da conversa | — | — |
 | Tocar ou pausar o som do cartão | — | — |
 | Mostrar Informações | — | — |
 | Mostrar Cartões | — | — |
+| Mostrar Arquivos | — | — |
 | Mostrar Atividade | — | — |
 | Mostrar Tripulante | — | — |
 | Assumir ou devolver o controle do navegador | — | — |
@@ -296,6 +306,7 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Abrir Wrapped | — | — |
 | Verificar a franquia de novo | — | — |
 | Definir um leitor de franquia | — | — |
+| Definir um orçamento de gastos | — | — |
 | Verificar novos modelos | — | — |
 | Aumentar tudo | <kbd>⌃X ⌃+</kbd>, <kbd>⌃X ⌃=</kbd>, <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+X Ctrl+Plus</kbd> quando você não está digitando, <kbd>Ctrl+X Ctrl+=</kbd> quando você não está digitando, <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Diminuir tudo | <kbd>⌃X ⌃-</kbd>, <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+X Ctrl+Minus</kbd> quando você não está digitando, <kbd>Ctrl+Minus</kbd> |
@@ -355,10 +366,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Próximos computadores de trabalho | — | — |
 | Focar em um projeto | <kbd>⌃R</kbd> | — |
 | Mostrar todos os projetos | — | — |
+| Trocar de imediato | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Mostrar o cartão anterior | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Mostrar o próximo cartão | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Mostrar o próximo cartão novo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Alternar entre a pilha de cartões e a lista de cartões | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Mostrar a visualização à esquerda | <kbd>⌥⌘←</kbd> | — |
+| Mostrar a visualização à direita | <kbd>⌥⌘→</kbd> | — |
 | Deixar o cartão de lado | <kbd>⌘K W</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+K W</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | Deixar todos os cartões de lado ou trazê-los de volta | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Pressionar Concluído ou Entendi da nota | — | — |
@@ -375,12 +389,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Ir para a pergunta anterior | <kbd>⇧F8</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Shift+F8</kbd>, <kbd>Ctrl+Shift+J</kbd> |
 | Ir para a próxima pergunta sem resposta | — | — |
 | Apontar para uma parte do cartão | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Salvar a imagem | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Salvar o que o visualizador mostra | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Mostrar ou ocultar a conversa do cartão | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Ir para as mensagens novas da conversa | — | — |
 | Tocar ou pausar o som do cartão | — | — |
 | Mostrar Informações | — | — |
 | Mostrar Cartões | — | — |
+| Mostrar Arquivos | — | — |
 | Mostrar Atividade | — | — |
 | Mostrar Tripulante | <kbd>⌃&#96;</kbd> | — |
 | Assumir ou devolver o controle do navegador | — | — |
@@ -432,6 +447,7 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Abrir Wrapped | — | — |
 | Verificar a franquia de novo | — | — |
 | Definir um leitor de franquia | — | — |
+| Definir um orçamento de gastos | — | — |
 | Verificar novos modelos | — | — |
 | Aumentar tudo | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Diminuir tudo | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -491,10 +507,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Próximos computadores de trabalho | — | — |
 | Focar em um projeto | <kbd>G P</kbd> quando você não está digitando, <kbd>⌃B S</kbd>, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> quando você não está digitando, <kbd>Ctrl+B S</kbd>, <kbd>Ctrl+Shift+P</kbd> |
 | Mostrar todos os projetos | — | — |
+| Trocar de imediato | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Mostrar o cartão anterior | <kbd>⇧H</kbd> quando você não está digitando, <kbd>⌃B P</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> quando você não está digitando, <kbd>Ctrl+B P</kbd>, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Mostrar o próximo cartão | <kbd>⇧L</kbd> quando você não está digitando, <kbd>⌃B N</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> quando você não está digitando, <kbd>Ctrl+B N</kbd>, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Mostrar o próximo cartão novo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Alternar entre a pilha de cartões e a lista de cartões | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Mostrar a visualização à esquerda | <kbd>⌥⌘←</kbd> | — |
+| Mostrar a visualização à direita | <kbd>⌥⌘→</kbd> | — |
 | Deixar o cartão de lado | <kbd>Q</kbd> quando você não está digitando, <kbd>⌃W C</kbd> quando você não está digitando, <kbd>⌃B D</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> quando você não está digitando, <kbd>Ctrl+B D</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | Deixar todos os cartões de lado ou trazê-los de volta | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Pressionar Concluído ou Entendi da nota | — | — |
@@ -511,12 +530,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Ir para a pergunta anterior | <kbd>&#123;</kbd> quando você não está digitando, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> quando você não está digitando, <kbd>Ctrl+Shift+J</kbd> |
 | Ir para a próxima pergunta sem resposta | — | — |
 | Apontar para uma parte do cartão | <kbd>⇧V</kbd> quando você não está digitando, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> quando você não está digitando, <kbd>Ctrl+Shift+A</kbd> |
-| Salvar a imagem | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Salvar o que o visualizador mostra | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Mostrar ou ocultar a conversa do cartão | <kbd>Z A</kbd> quando você não está digitando, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> quando você não está digitando, <kbd>Ctrl+&#92;</kbd> |
 | Ir para as mensagens novas da conversa | — | — |
 | Tocar ou pausar o som do cartão | — | — |
 | Mostrar Informações | — | — |
 | Mostrar Cartões | — | — |
+| Mostrar Arquivos | — | — |
 | Mostrar Atividade | — | — |
 | Mostrar Tripulante | — | — |
 | Assumir ou devolver o controle do navegador | — | — |
@@ -568,6 +588,7 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Abrir Wrapped | — | — |
 | Verificar a franquia de novo | — | — |
 | Definir um leitor de franquia | — | — |
+| Definir um orçamento de gastos | — | — |
 | Verificar novos modelos | — | — |
 | Aumentar tudo | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Diminuir tudo | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -627,10 +648,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Próximos computadores de trabalho | — | — |
 | Focar em um projeto | <kbd>⇧⌘P</kbd> | <kbd>Ctrl+Shift+P</kbd> |
 | Mostrar todos os projetos | — | — |
+| Trocar de imediato | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Mostrar o cartão anterior | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Mostrar o próximo cartão | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Mostrar o próximo cartão novo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Alternar entre a pilha de cartões e a lista de cartões | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Mostrar a visualização à esquerda | <kbd>⌥⌘←</kbd> | — |
+| Mostrar a visualização à direita | <kbd>⌥⌘→</kbd> | — |
 | Deixar o cartão de lado | <kbd>⇧⌘M</kbd> | <kbd>Ctrl+Shift+M</kbd> |
 | Deixar todos os cartões de lado ou trazê-los de volta | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Pressionar Concluído ou Entendi da nota | — | — |
@@ -647,12 +671,13 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Ir para a pergunta anterior | <kbd>⇧⌘J</kbd> | <kbd>Ctrl+Shift+J</kbd> |
 | Ir para a próxima pergunta sem resposta | — | — |
 | Apontar para uma parte do cartão | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Salvar a imagem | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Salvar o que o visualizador mostra | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Mostrar ou ocultar a conversa do cartão | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Ir para as mensagens novas da conversa | — | — |
 | Tocar ou pausar o som do cartão | — | — |
 | Mostrar Informações | — | — |
 | Mostrar Cartões | — | — |
+| Mostrar Arquivos | — | — |
 | Mostrar Atividade | — | — |
 | Mostrar Tripulante | — | — |
 | Assumir ou devolver o controle do navegador | — | — |
@@ -704,6 +729,7 @@ Duas teclas com um espaço entre elas são pressionadas uma depois da outra.
 | Abrir Wrapped | — | — |
 | Verificar a franquia de novo | — | — |
 | Definir um leitor de franquia | — | — |
+| Definir um orçamento de gastos | — | — |
 | Verificar novos modelos | — | — |
 | Aumentar tudo | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Diminuir tudo | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |

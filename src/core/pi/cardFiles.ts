@@ -1,7 +1,8 @@
-import { chmod, copyFile, mkdir, realpath, rename, rm, stat } from "node:fs/promises";
+import { chmod, copyFile, mkdir, open, realpath, rename, rm, stat } from "node:fs/promises";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { type CardFile, cardFileId, cardFileStoredName } from "@shared/cardFiles";
 import type { PresentationFile, PresentationFileDraft } from "@shared/changePresentation";
+import { type CardFileKind, VIEWABLE_HEAD_BYTES, viewableType } from "@shared/viewableFiles";
 import { isProtectedFile } from "../files/fileReach";
 import { HANDOVER_FILE_BYTES, sha256OfFile } from "../tasks/handoverFiles";
 import { git, writeGitBlob } from "../workspace/git";
@@ -158,7 +159,22 @@ async function keepCopy(
     }
     await rename(part, to);
   }
-  return { id, name, bytes: size, sha256, path: to };
+  return { id, name, bytes: size, sha256, path: to, kind: await keptKind(to) };
+}
+
+/**
+ * What the kept copy's own first bytes say it is (`viewableType`), so its row
+ * offers View only for a file the viewer shows; the name is never the judge.
+ */
+async function keptKind(path: string): Promise<CardFileKind> {
+  const handle = await open(path, "r");
+  try {
+    const head = Buffer.alloc(VIEWABLE_HEAD_BYTES);
+    const { bytesRead } = await handle.read(head, 0, head.length, 0);
+    return viewableType(head.subarray(0, bytesRead))?.kind ?? "other";
+  } finally {
+    await handle.close();
+  }
 }
 
 /** A project path is a file's own name to git, never a pattern: `[`, `*` and `:` match only themselves. */

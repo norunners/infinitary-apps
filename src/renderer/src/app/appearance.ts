@@ -17,7 +17,9 @@ import {
 import { DEFAULT_USAGE_UNIT, type UsageUnit } from "@shared/usage";
 import type { UsageWrappedSaved } from "@shared/wrappedPicture";
 import { SettingSave } from "../settings/settingSave";
+import { forgetConversationVisit } from "./conversationVisit";
 import { LIST_LEAST, stackOf } from "./stack";
+import { moveTo } from "./stackActions";
 import type { ShellGet, ShellSet, ShellState } from "./store";
 
 /** One appearance choice, named as the control that writes it. */
@@ -321,10 +323,21 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
       set({ crewGrouping });
       saveAppearance("crewGrouping", { crewGrouping });
     },
-    // A switch to the list shows it, whatever was open in front of it.
+    // A switch to the list shows it, whatever was open in front of it,
+    // the conversation included, sliding by the views' row order.
     setCardView: (cardView) => {
+      if (get().conversation) forgetConversationVisit();
       // A lone entry stays open in front of the list (`LIST_LEAST`).
-      set((s) => ({ cardView, listOpen: stackOf(s).length < LIST_LEAST }));
+      set((s) => ({
+        cardView,
+        listOpen: stackOf(s).length < LIST_LEAST,
+        conversation: null,
+        viewMove: moveTo(
+          s,
+          cardView === "list" && stackOf(s).length >= LIST_LEAST ? "list" : "stack",
+          "slide",
+        ),
+      }));
       saveAppearance("cardView", { cardView });
     },
     setAmbientMusic: (ambientMusic) => {

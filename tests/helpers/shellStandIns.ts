@@ -9,12 +9,15 @@ import type { Core } from "@core/index";
 import { SomeoneHere } from "@core/someoneHere";
 import { buildUpdateTarget } from "@core/update/updateChannels";
 import { createUpdateChecker, type UpdateChecker } from "@core/update/updateChecker";
+import { APP_UPDATE_LIVE } from "@shared/appFollow";
 import type { Card } from "@shared/cards";
 import type { DeviceKind } from "@shared/devices";
 import { HOME_CAPABILITIES } from "@shared/ipc";
 import { DEFAULT_SAVED_KEYMAP, type SavedKeymap } from "@shared/keymap";
 import type { PanelFiles } from "@shared/personal/panelFiles";
 import { DEFAULT_SHELL_PREFERENCES, type ShellPreferences } from "@shared/preferences";
+import { DEFAULT_TAILSCALE_STATUS, type TailscaleStatus } from "@shared/tailscale";
+import { WINDOW_ASK_LIVE, type WindowChannel } from "@shared/windowAsks";
 import { WORK_SETUP_LIVE } from "@shared/workSetup";
 import { afterEach, type Mock, vi } from "vitest";
 import { claimedPort } from "./claimedPort";
@@ -92,8 +95,22 @@ export async function otherMac(
   const returns: unknown[] = [];
   /** What each Mac's window said of its work half, by the Mac the connection named. */
   const workSetups: { view: string | undefined; report: unknown }[] = [];
+  /** What each computer's window said of itself, newest last: whether it is in front and whether someone is there. */
+  const windowSaid: { channel: "inf:window:front" | "inf:window:someone-here"; said: unknown }[] =
+    [];
+  /** Each window's answer to an ask this Mac sent it, by the ask's id. */
+  const windowAnswers: { id: string; answer: unknown }[] = [];
   const dispatch = (async (channel, args, actor, viewer) => {
     asked.push(channel);
+    if (channel === "inf:view:answer") {
+      const [id, answer] = args as [string, unknown];
+      windowAnswers.push({ id, answer });
+      return { ok: true };
+    }
+    if (channel === "inf:window:front" || channel === "inf:window:someone-here") {
+      windowSaid.push({ channel, said: (args as unknown[])[0] });
+      return { ok: true };
+    }
     if (channel === "inf:devices:work-setup") {
       workSetups.push({
         view: actor?.kind === "captain" ? actor.view : undefined,
@@ -167,12 +184,29 @@ export async function otherMac(
     pages,
     returns,
     workSetups,
+    windowSaid,
+    windowAnswers,
+    /** The newest word a window said on `channel`, or undefined while none has. */
+    lastSaid: (channel: "inf:window:front" | "inf:window:someone-here") =>
+      windowSaid.filter((each) => each.channel === channel).at(-1)?.said,
     events,
     pairing,
     at,
     /** Fix it on a Mac's row: that Mac's window, connected now, checks its work again. */
     fixWork: (deviceId: string) =>
       connection?.liveToView(deviceId, WORK_SETUP_LIVE, { deviceId }) ?? false,
+    /** Update app on a Mac's row: that Mac's window, connected now, catches up to this one's version. */
+    updateApp: (deviceId: string) =>
+      connection?.liveToView(deviceId, APP_UPDATE_LIVE, { deviceId }) ?? false,
+    /** An ask of a Mac's window, as Settings -> Devices here sends one: true once sent to its window, connected now. */
+    askWindow: (id: string, deviceId: string, channel: WindowChannel, args: unknown[] = []) =>
+      connection?.liveToView(
+        deviceId,
+        WINDOW_ASK_LIVE,
+        { id, deviceId, channel, args },
+        undefined,
+        true,
+      ) ?? false,
     show: (cards: Card[]) => {
       stage.cards = cards;
       events.emit("inf:cards", cards);
@@ -211,6 +245,8 @@ export type OwnCore = {
   unfollow: Mock;
   /** The goodbye each device hears before this Mac sleeps. */
   goodbye: Mock<() => Promise<void>>;
+  /** This Mac's own built-in Tailscale: what another computer's Settings -> Devices switched. */
+  tailscale: { setEnabled: Mock<(enabled: boolean) => Promise<TailscaleStatus>>; logout: Mock };
 };
 
 /** This Mac's own core, as far as the shell reads it. */
@@ -239,7 +275,23 @@ export function ownCore(): OwnCore {
   const unfollow = vi.fn();
   const follow = vi.fn(() => unfollow);
   const goodbye = vi.fn(async () => {});
-  const dispatch = vi.fn((async (channel) => ({ ownCore: channel })) as CoreDispatch);
+  // A first mate just started, with nothing done yet (`FirstRunView.untouched`), as at a first launch.
+  const dispatch = vi.fn((async (channel) =>
+    channel === "inf:app:first-run"
+      ? { gateOpen: true, firstTurnAt: null, untouched: true }
+      : { ownCore: channel }) as CoreDispatch);
+  const tailscale = {
+    status: () => DEFAULT_TAILSCALE_STATUS,
+    setEnabled: vi.fn(
+      async (enabled: boolean): Promise<TailscaleStatus> => ({
+        ...DEFAULT_TAILSCALE_STATUS,
+        enabled,
+      }),
+    ),
+    logout: vi.fn(async () => DEFAULT_TAILSCALE_STATUS),
+    subscribe: () => () => {},
+    dial: vi.fn(),
+  };
   const core = {
     services: {
       preferences,
@@ -253,13 +305,27 @@ export function ownCore(): OwnCore {
       personal: { framePanelDir: () => "/own/panels" },
       // What this program's window reads of its computer, for the phone (src/main/attendance.ts).
       someoneHere: new SomeoneHere(),
+      // This Mac's own built-in Tailscale, which another computer's Settings -> Devices can switch.
+      tailscale,
     },
     paths: { crewmatesDir: "/own/crewmates" },
     events: new CoreEventBus(),
     dispatch,
     dispose,
   } as unknown as Core;
-  return { core, dispatch, dispose, attach, unreach, ssh, stopSsh, follow, unfollow, goodbye };
+  return {
+    core,
+    dispatch,
+    dispose,
+    attach,
+    unreach,
+    ssh,
+    stopSsh,
+    follow,
+    unfollow,
+    goodbye,
+    tailscale,
+  };
 }
 
 /** The version the public tap offers this Mac's alpha installation. */

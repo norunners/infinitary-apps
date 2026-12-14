@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-round-sends-on-picks",
+      "reason": "Changes only how this repository's outside intake round sends the replies and run approvals the maintainer picked on its card; nothing changes for people using the app."
+    }
+  ]
+}

@@ -20,7 +20,10 @@ export async function showResetHeld(): Promise<void> {
   const profile = mkdtempSync(join(tmpdir(), "infinitary-reset-"));
   app.setPath("userData", profile);
   await app.whenReady();
-  startLanguage(app.getPreferredSystemLanguages(), languageOverride(process.env, app.isPackaged));
+  await startLanguage(
+    app.getPreferredSystemLanguages(),
+    languageOverride(process.env, app.isPackaged),
+  );
   let answer = 1;
   try {
     app.focus({ steal: true });

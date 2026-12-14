@@ -5,13 +5,13 @@ source:
   "#add-a-subscription":
     "94df10e72b4de4bf"
   "#name-your-accounts":
-    "56bca856585f99c8"
+    "3efac4dd913976b8"
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "929b90bc58499424"
+    "28abd3412a9a3a92"
   "#read-your-plans-allowance":
-    "768b25fe184bdda6"
+    "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
     "d07234a332419e52"
   "#amazon-bedrock-through-your-organization":
@@ -27,11 +27,15 @@ source:
   "#sign-in-again":
     "8db1c0aa66b73938"
   "#custom-api":
-    "77daca82a3b2677b"
+    "2e1518e1d11daa32"
+  "#your-organizations-certificates":
+    "59b035e615342af2"
   "#reasoning-on-your-own-server":
-    "fda4c9a1d406c7f4"
+    "84555c2cd7666ab4"
   "#a-custom-apis-allowance":
     "cb66cde74bd78cbc"
+  "#a-spending-budget":
+    "36b179f2be217c30"
   "#connections-from-a-file":
     "db93c0184ee2b71b"
   "#on-your-other-computers":
@@ -79,6 +83,7 @@ Ist das Kontingent eines Claude-Kontos aufgebraucht, wechseln die Aufgaben darau
 Dein erster Offizier wechselt genauso, nur zu einem Konto mit **Alle Projekte**, und Aktivität sagt es jedes Mal; nichts wechselt zurück, wenn das erste Konto zurückgesetzt wird.
 Wenn du deinen ersten Offizier über eine Pause-Karte zu einem anderen Anbieter verschiebst, bietet eine Karte die Rückkehr an, sobald das ursprüngliche Konto wieder dient; wähle **Bleiben**, um beim aktuellen Anbieter zu bleiben, damit spätere Erholungen nicht erneut fragen.
 Hat kein Konto, das das Projekt nutzen darf, noch Kontingent, wartet die Arbeit auf das Zurücksetzen.
+Bietet dein erster Offizier auf einer Karte an, wartende Claude-Arbeit auf ein anderes Konto zu verschieben, zählt die Karte die bis zum Zurücksetzen angehaltenen Aufgaben getrennt von ruhenden Aufgaben, die mit demselben Klick umziehen.
 
 ## Mehr als ein Claude-Abo {#more-than-one-claude-subscription}
 
@@ -104,20 +109,28 @@ Die Bedingungen von Anthropic erlauben nicht, eine Anmeldung zu teilen, und sein
 
 ## Dein Google-AI-Tarif über Antigravity {#your-google-ai-plan-through-antigravity}
 
-Wenn Googles Antigravity auf deinem Computer installiert ist, bietet **Konto hinzufügen** auch **Antigravity** an, damit deine Crewmitglieder mit den Gemini-Modellen deines Google-AI-Tarifs arbeiten können.
+Wenn Googles Antigravity CLI (`agy`) auf deinem Computer installiert ist, bietet **Konto hinzufügen** auch **Antigravity** an, damit deine Crewmitglieder mit den Gemini-Modellen deines Google-AI-Tarifs arbeiten können.
+Infinitary führt Antigravity CLI aus, das Google getrennt von seiner Antigravity-App und -IDE installiert.
+Ohne es ist der Chip **Antigravity** ausgegraut mit **zuerst Antigravity CLI installieren**, und der Link **Antigravity CLI installieren** daneben öffnet [Googles Installationsseite](https://antigravity.google/docs/getting-started/?tab=cli).
+Auf einem Mac mit der Antigravity-App oder -IDE, aber ohne Antigravity CLI, sagt der Chip das, wenn du darauf verweilst.
 
 Ein gekoppelter Arbeitscomputer kann auch seine eigene Antigravity-Installation und Google-Anmeldung verwenden.
 Aktualisiere beide Computer und wähle dann **Antigravity** unter den Optionen zum Hinzufügen eines Kontos für diesen Computer.
 Öffne den Google-Link auf dem Hauptcomputer und füge den Code in den Einstellungen ein, um dieses Konto in einem eigenen Ordner auf dem Arbeitscomputer anzumelden.
+Um das Google-Konto des Arbeitscomputers zu wechseln, wähle dort im Menü seines Kontos **Mit einem anderen Google-Konto anmelden**; das meldet sich im eigenen Ordner dieses Kontos an und lässt Antigravity im Terminal dieses Computers unverändert.
 Auch dein erster Offizier kann damit arbeiten: Wähle unter **Modell des ersten Offiziers** ein Gemini-Modell.
 Solange er über Antigravity läuft, liest dein erster Offizier Gmail, Kalender und andere Google-Inhalte nicht selbst, weil Antigravity eine eigene Kopie des Gesprächs behält, die **Google-Inhalte löschen** nicht erreicht; deine Crewmitglieder lesen sie weiterhin.
 Bevor du dich anmeldest, zeigt Infinitary, was Googles Bedingungen sagen: Sie erlauben einer anderen App, Antigravity unverändert auszuführen, und wenn Google entscheidet, dass eine Nutzung gegen die Bedingungen verstößt, kann es deinen Zugang zu Antigravity sperren, wogegen du Einspruch einlegen kannst.
 Antigravitys eigene Google-Anmeldung meldet jedes Konto in einem eigenen Ordner in Infinitary an, getrennt von der Antigravity-Anmeldung deines Terminals, sodass Infinitary dein Passwort oder deine Tokens nie sieht.
+Du kannst mehr als ein Antigravity-Konto verbinden — jedes muss dein eigener Google-AI-Tarif sein — und jede Zeile zeigt die Tarifstufe und den von dir gewählten Namen, niemals deine Google-Adresse.
+Auf jedem Computer ist immer nur ein Antigravity-Konto aktiv, und Infinitary wechselt niemals von selbst zwischen Konten.
+Sobald ein Computer zwei oder mehr hat, zeigt **Intelligenz** in den Einstellungen sie als eine Gruppe mit **jeweils eines**, mit einem leuchtenden Punkt neben dem Konto in Gebrauch und **nicht aktiv** bei den anderen.
+Zum Wechseln drücke den Punkt eines anderen Kontos oder wähle in seinem Menü **Als aktiv festlegen** und bestätige, oder klicke auf die Wechselkarte, wenn das aktive Konto aufgebraucht ist.
 Bestehende Antigravity-Konten nutzen weiter die Anmeldung deines Terminals, bis du dich auf der Karte von Infinitary einmal neu anmeldest.
-Infinitary fragt Antigravity beim Start, alle paar Stunden und wenn du in den Einstellungen **Intelligenz** öffnest, welche Gemini-Modelle dein Tarif anbietet, ohne eine Nachricht zu senden, sodass ein Modell, das Google deinem Tarif hinzufügt, von selbst erscheint.
+Infinitary fragt Antigravity beim Start, alle paar Stunden und wenn du in den Einstellungen **Intelligenz** öffnest, welche Gemini-Modelle dein aktiver Tarif anbietet, ohne eine Nachricht zu senden, sodass ein Modell, das Google deinem aktiven Tarif hinzufügt, von selbst erscheint; andere Antigravity-Zeilen prüfen erst, wenn du in ihrem Menü **Nach neuen Modellen suchen** wählst.
 Die Orchestrator-Modelle von Antigravity werden ausgelassen, weil sie nur in Antigravity funktionieren.
-Um ein anderes Google-Konto zu nutzen, wähle im Menü des Kontos **Mit einem anderen Google-Konto anmelden**; es meldet sich im eigenen Ordner dieser Zeile an und lässt dein Antigravity im Terminal unverändert.
-Sein Kontingent wird alle fünf Minuten gelesen, solange deine Crew oder dein erster Offizier damit arbeitet, und wenn du **Intelligenz** öffnest.
+Um in einer bestehenden Zeile ein anderes Google-Konto zu nutzen, wähle im Menü des Kontos **Mit einem anderen Google-Konto anmelden**; es meldet sich im eigenen Ordner dieser Zeile an und lässt dein Antigravity im Terminal unverändert.
+Das Kontingent des aktiven Kontos wird alle fünf Minuten gelesen, solange deine Crew oder dein erster Offizier damit arbeitet; andere Antigravity-Konten werden nur gelesen, wenn du **Intelligenz** öffnest oder auf **Aktualisieren** drückst, sowie einmal, wenn das aktive Konto aufgebraucht ist, damit die Wechselkarte ein Konto mit freiem Kontingent vorschlagen kann.
 
 ## Das Kontingent deines Tarifs ablesen {#read-your-plans-allowance}
 
@@ -140,7 +153,11 @@ Halt den Zeiger auf eine Anzeige, um zu sehen, wann sie zurückgesetzt wird.
 
 **Aktualisieren** oben in der Liste liest jedes Kontingent erneut.
 Infinitary liest kein Kontingent für OpenRouter oder eine eigene API ohne Kontingent-Leser, und die Zeile sagt das.
-Amazon Bedrock wird nach Nutzung über dein AWS-Konto abgerechnet; seine Zeile zeigt die Schätzung dieses Monats aus der Arbeit, die Infinitary erfasst hat.
+Amazon Bedrock wird nach Nutzung über dein AWS-Konto abgerechnet.
+OpenRouter, Amazon Bedrock und jede eigene API ohne Kontingent-Leser zeigen, was sie in diesem Kalendermonat ausgegeben haben, so wie Infinitary es aus der auf deinen Computern erfassten Arbeit schätzt.
+Die Zeile zählt Antworten ohne Preis oder ohne gemeldete Tokens und wertet sie nie als kostenlos.
+Hat ein Modell einer eigenen API keinen Preis, nennt die Zeile es, und **Preise eintragen** öffnet **Name und Preis** dieses Modells unter **Bearbeiten**.
+Die Schätzung ist ein Richtwert, keine Rechnung: Maßgeblich ist die Rechnung deines Anbieters.
 
 ### Claude-Code-Zugang über einen Hub {#claude-code-access-through-a-hub}
 
@@ -250,8 +267,18 @@ Dein erster Offizier fragt auch auf einer Karte, die den Computer nennt, wenn da
 Betreibt deine Organisation einen eigenen KI-Server, wähl unter **Konto hinzufügen** die **Eigene API**.
 Gib ihr einen Namen, die Adresse des Servers, einen Schlüssel, falls er einen braucht, und die Modelle, die genutzt werden sollen.
 **Vom Server abrufen** listet die Modelle des Servers auf: Tipp in **Modelle filtern**, um die Liste einzugrenzen, drück ein Modell, um es hinzuzufügen, oder drück es noch einmal, um es wieder zu entfernen, oder drück **N angezeigte hinzufügen**, um jedes Chatmodell der Liste hinzuzufügen.
+Jedes Modell, das du aus der Liste hinzufügst, übernimmt die Kontext- und Ausgabegrößen, die der Server angibt. Nennt seine Modellliste keine, wie bei einem LiteLLM-Server, liest Infinitary für die Größen zusätzlich einmal die Modellinformationen von LiteLLM; eine Größe, die du eintippst, gilt immer.
+Nennt der Server gar keine Größen, bietet ein Modell, dessen Denkaufwand-Profil im Katalog Größen nennt, **Diese Größen verwenden** an: Das füllt beide Felder aus, und du kannst sie ändern; die eigenen Grenzen deines Servers können niedriger sein als die des Katalogs.
 **Speichern** prüft jedes Modell, bevor deine Crew es nutzen kann.
 Danach wählst du auf der **Modelltafel**, ob deine Crew diese Modelle nutzt.
+
+### Die Zertifikate deiner Organisation {#your-organizations-certificates}
+
+Nutzt der Server deiner Organisation ein Zertifikat ihrer eigenen Zertifizierungsstelle, meldet **Speichern**, dass das Zertifikat des Servers nicht überprüft werden konnte, und zeigt **Zertifikate der Organisation**.
+Wähl dort die CA-Zertifikatsdatei deiner Organisation: eine `.pem`-, `.crt`- oder `.cer`-Datei, auch in der binären Form, die Windows exportiert.
+Infinitary listet jedes CA-Zertifikat der Datei auf und nennt jedes Zertifikat, das es auslässt: das eigene Zertifikat eines Servers, ein abgelaufenes oder eine zweite Kopie.
+Setz das Häkchen bei **Ich gebe diese Zertifikate nur für diese private Verbindung frei** und drück **Speichern**: Nur die aufgelisteten CA-Zertifikate werden gespeichert, und nur diese Verbindung vertraut ihnen.
+Wird die Datei abgelehnt, sagt die Zeile unter dem Feld, warum, etwa weil die Datei einen privaten Schlüssel enthält oder ein PKCS-#7-Paket ist.
 
 ### Denkaufwand auf deinem eigenen Server {#reasoning-on-your-own-server}
 
@@ -263,6 +290,11 @@ Zeigt keine Antwort, dass die Einstellung das Denken des Modells ändert, etwa w
 Mit **Modellstandard · nichts gesendet** überspringst du die Suche. Bei dieser Wahl oder ohne Treffer sendet Infinitary keine Einstellung.
 Die **Modelltafel** zeigt seinen Denkaufwand dann als **Modellstandard**: Ob und wie viel das Modell denkt, entscheidet sein Server.
 Sieht **Speichern** das Modell trotzdem denken, zeigt seine Zeile **Denkt von sich aus**.
+Lehnt dein Server die Einstellungen ab, die das **Denkaufwand-Profil** eines Modells sendet, antwortet aber ohne sie, sagt **Speichern** das beim Denkaufwand dieses Modells und behält das gewählte Profil.
+Drück dort **Beim Prüfen ermitteln**, damit Speichern stattdessen eine vom Server beachtete Einstellung sucht; die **Cache-Aufbewahrung** steht dann auf **Keine**, weil die beantwortete Anfrage keine Cache-Einstellung gesendet hat.
+
+**Cache-Aufbewahrung** bietet nur die Optionen an, die das Protokoll des Modells und sein **Denkaufwand-Profil** erlauben, und eine Zeile darunter sagt, warum die übrigen aus sind.
+Auf Chat Completions oder Responses brauchen **Kurz** und **Lang** ein Profil, das dort zwischenspeichert, wobei der Server trotzdem von sich aus zwischenspeichern kann; auf Anthropic Messages braucht **Lang** ein Profil mit einem Cache von einer Stunde; ein gewähltes Profil, dem eine Option fehlt, sagt das.
 
 ### Das Kontingent einer eigenen API {#a-custom-apis-allowance}
 
@@ -273,6 +305,20 @@ Infinitary führt ihn dann alle fünf Minuten aus, und die Verbindung zeigt, was
 Deine Crew gewichtet die Modelle dieser Verbindung dann nach dem übrigen Kontingent, wie bei einem Abo.
 Wenn der Server Arbeit wegen zu vieler Anfragen ablehnt, führt Infinitary den Leser sofort aus, und ein Kontingent, das er mit 0 % abliest, pausiert die Verbindung, bis dieses Kontingent zurückgesetzt wird.
 Ohne Leser bleibt das Kontingent der Verbindung unbekannt.
+
+### Ein Ausgabenbudget {#a-spending-budget}
+
+OpenRouter, Amazon Bedrock und eine eigene API ohne Kontingent-Leser können stattdessen ein Ausgabenbudget haben: einen Betrag in US-Dollar pro Tag, Woche oder Monat.
+Leg es im Menü des Kontos mit **Ausgabenbudget** fest, über die Schaltfläche **Budget** oder **Bearbeiten** einer eigenen API, oder mit **Ausgabenbudget festlegen** in der Befehlssuche.
+Ein Tag beginnt um Mitternacht, eine Woche am Montag und ein Monat am 1., in der Zeit dieses Computers.
+Infinitary zählt anhand des Preises jedes Modells, was das Konto in diesem Zeitraum ausgegeben hat, auf jedem deiner Computer, und deine Crew gewichtet das Konto so, wie sie das Kontingent eines Abos gewichtet.
+Solange die Ausgaben hinter einem gleichmäßigen Tempo bis zum Ende des Zeitraums liegen, nutzt die Crew das Konto mehr; sobald sie voraus sind, nutzt die Crew zuerst andere Konten.
+Ist das Budget aufgebraucht, pausiert das Konto, bis der nächste Tag, die nächste Woche oder der nächste Monat beginnt.
+Bei zwei oder mehr Konten von OpenRouter oder Amazon Bedrock gib jedem ein Budget: Bis jedes eines hat, werden alle gewichtet wie ohne Budget.
+Eine eigene API braucht zuerst bei jedem Modell einen Preis oder **Kostenlos**, und bei einer eigenen API, deren Modelle alle **Kostenlos** sind, gibt es nichts zu zählen.
+Hatten Antworten keinen Preis oder keine Token-Zahlen, sagt die Zeile, dass ihr Betrag mindestens das Gezeigte ist; gibt es noch keine Antwort mit Preis, wird das Konto gewichtet wie ohne Budget.
+Ein Kontingent-Leser, falls festgelegt, hat Vorrang vor einem Budget.
+**Why this model** und die Karte für ein aufgebrauchtes Kontingent nennen das Budget.
 
 ### Verbindungen aus einer Datei {#connections-from-a-file}
 

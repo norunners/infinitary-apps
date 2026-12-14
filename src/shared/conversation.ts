@@ -112,6 +112,11 @@ export const conversationPageRequestSchema = z.object({
   /** Rounds strictly older than this one; absent reads from the newest. */
   before: conversationCursorSchema.optional(),
   limit: z.number().int().min(1).max(CONVERSATION_PAGE_MAX).optional(),
+  /**
+   * Only the rounds about this project and those about no project: the
+   * window's project focus (docs/project-focus.md). Absent reads every project.
+   */
+  projectId: z.string().max(200).optional(),
 });
 export type ConversationPageRequest = z.infer<typeof conversationPageRequestSchema>;
 
@@ -172,67 +177,81 @@ export type StripInput = {
 };
 
 /**
- * The strip's rounds, oldest first: the newest `limit` of the window's
- * messages and the page's card rounds, by time.
+ * The strip's rounds, oldest first: the messages sent since the page was
+ * read, then the page's rounds, the newest `limit` of them.
  *
- * A message's time comes from the page: the page's messages, newest first,
- * are the window's messages after the ones sent since it was read (`seq`
- * past the page's). A message sent since is newer than every round the page
- * holds; a message the page does not reach is older than all of them.
+ * The page decides which rounds show, so a page read for one project (the
+ * project focus) leaves the strip that project's rounds and those about no
+ * project. A page message keeps the window's live round - its reply line
+ * and take-back - when the window holds it: the same `sentAt`, or for a
+ * core that sends none, the window's next message in order, since such a
+ * core reads every project. A window message the page left out is about
+ * another project and does not show; a message sent since the read is
+ * newer than every round the page holds and shows first.
  */
 export function stripRounds(input: StripInput): StripRound[] {
   const { turn, seq, page, limit } = input;
   const messages = turn ? [turn, ...(turn.previous ? [turn.previous] : [])] : [];
-  const lag = page ? seq - page.seq : 0;
-  const sent = page ? page.rounds.filter(sentAsMessage) : [];
-  const timed: { at: number; order: number; round: StripRound }[] = messages.map((said, i) => {
-    const round: LastRound = {
-      you: said.you,
-      reply: said.reply,
-      ...(said.files ? { files: said.files } : {}),
-      ...(said.words !== undefined ? { words: said.words } : {}),
-      ...(said.through ? { through: said.through } : {}),
-      ...(said.askId ? { askId: said.askId } : {}),
-      ...(said.sentAt !== undefined ? { sentAt: said.sentAt } : {}),
-      ...(said.takenBack ? { takenBack: true as const } : {}),
-    };
-    const key = `m:${seq - i}`;
-    if (!page) return { at: -i, order: i, round: { key, kind: "message", round } };
-    const read = i - lag < 0 ? undefined : sent[i - lag];
-    const at = i - lag < 0 ? Number.POSITIVE_INFINITY : read ? read.at : Number.NEGATIVE_INFINITY;
+  const lag = page ? Math.max(0, seq - page.seq) : messages.length;
+  const live = (i: number, extra: { id?: string; card?: ConversationCard } = {}): StripRound => {
+    const said = messages[i] as LastRound;
     return {
-      at,
-      order: i,
+      key: `m:${seq - i}`,
+      kind: "message",
+      ...extra,
       round: {
-        key,
-        kind: "message",
-        round,
-        ...(read ? { id: read.id } : {}),
-        ...(read?.kind === "reply" ? { card: read.card } : {}),
+        you: said.you,
+        reply: said.reply,
+        ...(said.files ? { files: said.files } : {}),
+        ...(said.words !== undefined ? { words: said.words } : {}),
+        ...(said.through ? { through: said.through } : {}),
+        ...(said.askId ? { askId: said.askId } : {}),
+        ...(said.sentAt !== undefined ? { sentAt: said.sentAt } : {}),
+        ...(said.takenBack ? { takenBack: true as const } : {}),
       },
     };
-  });
-  if (page)
-    page.rounds.forEach((read, order) => {
-      if (read.kind === "message" || sentAsMessage(read)) return;
-      const base = { key: read.id, id: read.id, card: read.card };
-      timed.push({
-        at: read.at,
-        order,
-        round:
-          read.kind === "choice"
-            ? { ...base, kind: "choice", label: read.label }
-            : {
-                ...base,
-                kind: "reply",
-                you: read.words ?? read.you,
-                ...(read.files ? { files: read.files } : {}),
-              },
+  };
+  const newest = messages.slice(0, lag).map((_, i) => live(i));
+  let next = lag;
+  for (const read of page?.rounds ?? []) {
+    const card = read.kind === "message" ? {} : { card: read.card };
+    if (read.kind === "choice") {
+      newest.push({ key: read.id, id: read.id, ...card, kind: "choice", label: read.label });
+      continue;
+    }
+    if (read.kind === "reply" && !sentAsMessage(read)) {
+      newest.push({
+        key: read.id,
+        id: read.id,
+        ...card,
+        kind: "reply",
+        you: read.words ?? read.you,
+        ...(read.files ? { files: read.files } : {}),
       });
+      continue;
+    }
+    const held = messages.findIndex((said, i) =>
+      said.sentAt === undefined ? i === next : i >= next && said.sentAt === read.at,
+    );
+    if (held >= 0) {
+      next = held + 1;
+      newest.push(live(held, { id: read.id, ...card }));
+      continue;
+    }
+    newest.push({
+      key: read.id,
+      id: read.id,
+      ...card,
+      kind: "message",
+      round: {
+        you: read.you,
+        reply: read.reply ?? null,
+        ...(read.files ? { files: read.files } : {}),
+        ...(read.words !== undefined ? { words: read.words } : {}),
+        ...(read.kind === "message" && read.through ? { through: read.through } : {}),
+        ...(read.kind === "message" && read.takenBack ? { takenBack: true as const } : {}),
+      },
     });
-  timed.sort((a, b) => b.at - a.at || a.order - b.order);
-  return timed
-    .slice(0, limit)
-    .reverse()
-    .map((entry) => entry.round);
+  }
+  return newest.slice(0, limit).reverse();
 }

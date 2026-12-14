@@ -12,8 +12,12 @@ source:
     "9d8c6a349f2d62d9"
   "#what-it-shows":
     "d188846b2dd4392d"
+  "#swipe-to-decide":
+    "0471042bc2c0f218"
   "#open-a-cards-files":
-    "4587eb2ada3869a4"
+    "97fd70c6ffe7b5f2"
+  "#a-tasks-files-in-one-place":
+    "d9a763349f0e0c7a"
   "#your-phones-own-theme":
     "30937530742d2a87"
   "#read-a-card-on-an-open-foldable-iphone":
@@ -28,6 +32,8 @@ source:
     "7ff5290fa5aced0a"
   "#when-your-computer-is-out-of-reach":
     "a7f9c33d0dd52724"
+  "#tailscale-in-this-app":
+    "92123e0341046ac6"
   "#leave-or-remove":
     "059e1311ef9c76b1"
 title: iPhone et iPad
@@ -97,6 +103,18 @@ La barre du haut comporte **Accueil**, **Tâches** et **Activité**.
 
 Quand vos panneaux sont activés, un quatrième onglet, **Panneaux**, les affiche les uns sous les autres.
 
+## Balayer pour décider {#swipe-to-decide}
+
+Activez **Balayer pour décider** dans Réglages → **Apparence** pour transformer **Accueil** en pile à laquelle vous répondez par balayage.
+Il est désactivé par défaut et enregistré uniquement sur cet iPhone ou cet iPad.
+
+- Balayez une carte vers son bouton principal pour choisir l’action par défaut ou le bouton d’une note.
+- Balayez dans l’autre sens pour mettre une note de côté, appuyer sur l’unique autre bouton de la carte ou ouvrir un menu au-dessus des flèches lorsque la carte comporte plusieurs autres boutons ou un choix rouge.
+- Un balayage seul n’appuie jamais sur un choix rouge, un choix traité sur votre ordinateur, une action de Secrets ou un choix par défaut dont une question obligatoire reste sans réponse.
+- Un tampon indique le choix avant que vous relâchiez, et **Annuler** retient une réponse balayée sur votre téléphone pendant 4 secondes avant de l’envoyer.
+
+Lorsque **Balayer pour décider** est activé, utilisez les flèches sous la carte ou le menu du compteur pour passer d’une carte à l’autre sans y répondre.
+
 ## Ouvrir les fichiers d’une carte {#open-a-cards-files}
 
 Quand un équipier vous remet des fichiers sur une carte, chacun s’affiche sous la carte avec son nom, sa taille et **Ouvrir**.
@@ -105,6 +123,13 @@ Quand un équipier vous remet des fichiers sur une carte, chacun s’affiche sou
 Le fichier s’ouvre ensuite dans le lecteur de votre téléphone, où **Partager** l’envoie vers une autre app, vers Fichiers ou, pour une image ou une vidéo, vers Photos.
 Votre téléphone ne garde le fichier que tant que le lecteur l’affiche.
 Une carte passée à laquelle vous avez déjà répondu garde les mêmes lignes de sa dernière version, pour que vous puissiez rouvrir ses fichiers plus tard.
+Un panneau qui vous montre un fichier, comme un rapport qu’il a récupéré, fait de même : appuyez sur son bouton, comme **Show**, et le fichier arrive de votre ordinateur avec **Annuler** sous le panneau, puis s’ouvre dans le visualiseur de votre téléphone avec **Partager**.
+
+## Les fichiers d’une tâche au même endroit {#a-tasks-files-in-one-place}
+
+Dans la fiche d’une tâche, **Fichiers** suit **Cartes** et rassemble chaque fichier, image, enregistrement et extrait sonore des cartes de la tâche, une seule fois chacun, avec leur nombre à côté.
+Ils se rangent sous la carte d’où ils viennent, la plus récente d’abord ; touchez le titre d’une carte pour l’afficher.
+**Ouvrir** ouvre un fichier comme sur sa carte, touchez une image pour parcourir toutes les images de la tâche, touchez un enregistrement pour le lire et appuyez sur **Écouter** pour entendre un extrait sonore.
 
 ## Le thème propre à votre téléphone {#your-phones-own-theme}
 
@@ -183,6 +208,11 @@ Tant que vous êtes devant un ordinateur qui affiche votre second, votre télép
 Avec plus d’un ordinateur gardé, chacun envoie les siennes, et la notification nomme l’ordinateur d’où elle vient ; la toucher affiche cet ordinateur et ouvre la carte.
 Chaque ordinateur continue de les envoyer pendant que vous en affichez un autre : votre téléphone lui laisse une note scellée par le relais d’Infinitary chaque fois que son autorisation de notifications se renouvelle, et seul cet ordinateur peut la lire.
 
+## Tailscale dans cette app {#tailscale-in-this-app}
+
+Si votre iPhone ou iPad utilise déjà une autre app VPN, iOS n’autorise qu’une seule app VPN active à la fois. Ouvrez **Réglages → Appareils** dans Infinitary et activez **Tailscale dans cette app** (désactivé par défaut) pour rejoindre votre réseau Tailscale directement dans Infinitary, sans installer l’app Tailscale et sans occuper l’emplacement VPN d’iOS. Si votre première connexion par lien échoue avant que votre ordinateur réponde et que le lien contient une adresse Tailscale alors que Tailscale est désactivé, l’erreur propose **Activer Tailscale dans cette app** afin de vous connecter et de réessayer le lien dès que Tailscale tourne.
+
+Connectez-vous sur la page Tailscale dans le navigateur intégré ; un compte Tailscale gratuit est nécessaire, et Infinitary rejoint le réseau sous le nom `infinitary-` suivi du nom de votre appareil avec l’envoi des journaux Tailscale désactivé ; le serveur de coordination de Tailscale connaît toujours les noms des appareils, leurs adresses et leurs périodes de connexion. Infinitary essaie d’abord les adresses directes enregistrées de votre ordinateur et lance son adresse Tailscale 1,5 seconde plus tard dans la même manche afin que la première ouverte l’emporte, puis revient au direct d’abord à la reconnexion suivante. Les Raccourcis, plusieurs ordinateurs et la connexion par lien passent par là ; **Prendre le relais** reste direct. Dans ce cas, la ligne d’état affiche **En direct via Tailscale**, et une clé expirée affiche **Se reconnecter**.
 ## Quitter ou retirer {#leave-or-remove}
 
 Pour ne plus afficher votre ordinateur, ouvrez Réglages sur le téléphone, touchez **Votre ordinateur** et choisissez **Quitter** suivi du nom de votre ordinateur.

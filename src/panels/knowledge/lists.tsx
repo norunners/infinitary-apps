@@ -7,7 +7,14 @@ import { Button, focusWithRing } from "@infinitary/ui";
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useRef } from "react";
 import * as m from "./messages.generated";
 import type { Filter, Selection } from "./place";
-import { directionOrigin, rangeOf, STANDING_WORDS, standingWarns, whenOf } from "./words";
+import {
+  directionOrigin,
+  directionScopeName,
+  rangeOf,
+  STANDING_WORDS,
+  standingWarns,
+  whenOf,
+} from "./words";
 
 /**
  * The knowledge browser's two lists (the design skill's
@@ -364,7 +371,7 @@ export function DirectionList({
               <span className="fm-kb-row-main">
                 <span className="fm-kb-row-name">{row.text}</span>
                 <span className="fm-kb-row-detail">
-                  {row.scopeName} · {directionOrigin(row.origin)} ·{" "}
+                  {directionScopeName(row)} · {directionOrigin(row.origin)} ·{" "}
                   {row.authority === "instruction"
                     ? m.knowledgePanelInstruction()
                     : m.knowledgePanelAdvice()}

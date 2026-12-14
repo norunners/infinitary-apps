@@ -18,7 +18,7 @@ import { hostPlatform } from "../platform";
  * Per-account Antigravity folders (INF-9071 part 2; docs/antigravity-client.md):
  * each folder account keeps its agy directory at `<accountDir>/home/.gemini`
  * (mode 0700), and every agy run for it carries `--gemini-dir` (or `HOME` /
- * `USERPROFILE` for `agy -p /usage`) and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`,
+ * `USERPROFILE` for the allowance read's sign-in check and report) and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`,
  * so no run can fall back to or overwrite the person's Terminal Keychain sign-in.
  */
 
@@ -48,7 +48,7 @@ export const AGY_LAUNCHER_KINDS = [
 
 export type AgyLauncherKind = (typeof AGY_LAUNCHER_KINDS)[number];
 
-/** The account's isolated home directory (`<accountDir>/home`), used as HOME for `agy -p /usage`. */
+/** The account's isolated home directory (`<accountDir>/home`), used as HOME for the allowance read's sign-in check and report. */
 export function antigravityAccountHome(accountDir: string): string {
   return join(accountDir, "home");
 }
@@ -125,6 +125,54 @@ export function writeAntigravityFolder(accountDir: string): string {
  */
 export function usageEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return { ...env, AGY_CLI_DISABLE_AUTO_UPDATE: "true", AGY_CLI_HIDE_ACCOUNT_INFO: "true" };
+}
+
+/**
+ * The folder inside a Terminal-sign-in account's vault folder that its
+ * allowance read takes as its home, so the program finds none of the
+ * person's own Antigravity settings or tool servers (`~/.gemini`).
+ */
+export const ANTIGRAVITY_READ_HOME = "usage-home";
+
+// i18n-exempt: macOS folder names under a home folder
+const LIBRARY = "Library";
+// i18n-exempt: macOS folder names under a home folder
+const KEYCHAINS = "Keychains";
+
+/**
+ * Makes a Terminal-sign-in account's read home afresh. That sign-in lives in
+ * the person's login keychain, which macOS finds under the home folder's
+ * `Library/Keychains`, so on macOS the home links that one folder to the
+ * person's own; Windows and Linux keep the sign-in outside the home folder.
+ */
+export function prepareAntigravityReadHome(
+  readHome: string,
+  personHome: string,
+  platform: NodeJS.Platform = hostPlatform(),
+): void {
+  removeAntigravityReadHome(readHome);
+  mkdirSync(readHome, { recursive: true, mode: 0o700 });
+  if (platform === "win32") return;
+  chmodSync(readHome, 0o700);
+  if (platform !== "darwin") return;
+  const library = join(readHome, LIBRARY);
+  mkdirSync(library, { mode: 0o700 });
+  symlinkSync(join(personHome, LIBRARY, KEYCHAINS), join(library, KEYCHAINS), "dir");
+}
+
+/**
+ * Removes a read home and whatever the program wrote in it. The keychain
+ * link goes first, by itself, so nothing can reach the person's keychains
+ * through it.
+ */
+export function removeAntigravityReadHome(readHome: string): void {
+  try {
+    const link = join(readHome, LIBRARY, KEYCHAINS);
+    if (lstatSync(link).isSymbolicLink()) unlinkSync(link);
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+  }
+  rmSync(readHome, { recursive: true, force: true });
 }
 
 function isNotFound(error: unknown): boolean {
@@ -237,7 +285,6 @@ export type AgyFolderLaunchInput =
       kind: "usage";
       baseArgs: readonly string[];
       geminiDir: string;
-      printTimeout: string;
       env: NodeJS.ProcessEnv;
       platform?: NodeJS.Platform;
     };
@@ -253,7 +300,7 @@ export type AgyFolderLaunch = {
  * The single launch builder for every agy run on a folder account.
  * Guarantees that every launcher kind carries the account's folder (via
  * `--gemini-dir`, an `antigravity-oauth-token` link for seat/crewmate, or
- * `HOME`/`USERPROFILE` for print-mode usage), `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`,
+ * `HOME`/`USERPROFILE` for the allowance read, which adds its own arguments), `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`,
  * and `usageEnv`'s auto-update/account-info switches.
  */
 export function buildAgyFolderLaunch(input: AgyFolderLaunchInput): AgyFolderLaunch {
@@ -302,18 +349,7 @@ export function buildAgyFolderLaunch(input: AgyFolderLaunchInput): AgyFolderLaun
         // On Windows, agy is a Go binary and reads its home folder from USERPROFILE.
         ...(platform === "win32" ? { USERPROFILE: accountHome } : {}),
       };
-      return {
-        args: [
-          ...input.baseArgs,
-          "-p",
-          "/usage",
-          "--output-format",
-          "json",
-          "--print-timeout",
-          input.printTimeout,
-        ],
-        env: envWithHome,
-      };
+      return { args: [...input.baseArgs], env: envWithHome };
     }
   }
 }

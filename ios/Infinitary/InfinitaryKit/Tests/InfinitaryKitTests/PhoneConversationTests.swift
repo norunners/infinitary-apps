@@ -89,6 +89,18 @@ struct PhoneConversationTests {
         #expect(after.map(\.you) == ["and chart the open tasks too", "use bars, not lines"])
     }
 
+    /// The captain's ask that a project focus scope the conversation (docs/project-focus.md): a page read for one
+    /// project left out the newest message, about another project. The strip shows the page's rounds alone, and the
+    /// page's message is the last turn's earlier one, sent at its time, with its id for a take back.
+    @Test func aPageReadForOneProjectLeavesTheLastTurnsOtherMessageOut() {
+        let whole = reading.whole.rounds
+        let page = [whole[1], whole[2]]
+        let strip = PhoneConversation.strip(turn: reading.lastTurn, page: page, readAt: reading.lastTurn)
+        #expect(strip.map(\.you) == ["Got it", "move it to Monday"])
+        #expect(strip[1].askId == "under-card")
+        #expect(strip[1].reply?.text == "Moved to Monday.")
+    }
+
     @Test func withoutCardRoundsTheStripShowsMessagesAlone() {
         let strip = PhoneConversation.strip(turn: reading.lastTurn, page: reading.whole.rounds, readAt: reading.lastTurn, cardRounds: false)
         #expect(strip.map(\.you) == ["also remind me to check usage on friday", "move it to Monday"])

@@ -28,8 +28,9 @@ import { type AttachmentRef, attachmentWords } from "@shared/attachments";
 import { ATTACHMENTS_DROPPED_NOTE, TURN_IMAGES_MAX } from "@shared/cards";
 import { isFeedbackRequest } from "@shared/feedback";
 import { ridingAndMore } from "@shared/pictureSets";
-import type { ServedOrigin } from "@shared/servedFrame";
+import { SERVED_WORDS_MARK, type ServedOrigin, typedWords } from "@shared/servedFrame";
 import type { Through } from "@shared/through";
+import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import { FROM_THE_COMMAND } from "../integrations/commandWords";
 import type { InboxRow, WAKE_ENVELOPE_VERSION } from "../storage/inboxStore";
@@ -70,7 +71,11 @@ import { TURN_WORDS, type TurnFacts } from "./turnWakes";
  * merge approval stands (FI3-662), followed by the mark; a scripted stand-in
  * reads the mark after them.
  */
-export const GUIDANCE_MARK_WORDS = "check_change captainGuidance with mark";
+export function guidanceMarkWords(mode?: AppToolWordsMode): string {
+  return `${appTool("check_change", mode)} captainGuidance with mark`;
+}
+
+export const GUIDANCE_MARK_WORDS = guidanceMarkWords("tools");
 
 /** The line under the captain's words his own command sent (INF-3898 piece 2). */
 export const CAPTAIN_WORDS_FROM_THE_COMMAND = `Sent ${FROM_THE_COMMAND}.`;
@@ -84,7 +89,7 @@ export const FEEDBACK_REQUEST_NOTE =
   "[feedback request] The captain's message starts with /feedback: a report of a problem or an idea for Infinitary's maker, to become an issue on Infinitary's own public project after the captain reviews it. Follow the Feedback runbook now. Where they typed it is the visible card or open task in your context; with neither, it came from the message box.";
 
 function guidanceMarkNote(mark: number): string {
-  return `[kept merge] The captain's merge approval on this task stands, so these words of theirs hold its merge until you declare their impact: ${GUIDANCE_MARK_WORDS} ${mark} - none if they leave the approved work as it was, changed-work if they change it (then put up a new merge card when the work is ready).`;
+  return `[kept merge] The captain's merge approval on this task stands, so these words of theirs hold its merge until you declare their impact: ${guidanceMarkWords()} ${mark} - none if they leave the approved work as it was, changed-work if they change it (then put up a new merge card when the work is ready).`;
 }
 
 /** The task a hold-shaped wake is about, as its ways block names it. */
@@ -231,6 +236,9 @@ export type WakeEnvelope = {
   text?: string;
 };
 
+type WakeRenderOptions = { timeZone?: string };
+type RenderableWake = string | Pick<WakeEnvelope, "facts" | "ways" | "text">;
+
 /**
  * One family's words: for each kind of its facts, the function that words
  * it from those facts and the wake's ways and text. The compiler holds a
@@ -241,6 +249,7 @@ export type KindWords<F extends { kind: string }> = {
   [K in F["kind"]]: (
     facts: Extract<F, { kind: K }>,
     wake: Pick<WakeEnvelope, "ways" | "text">,
+    options?: WakeRenderOptions,
   ) => string;
 };
 
@@ -305,22 +314,25 @@ export function replyWordsSpan(wake: WakeBody): { from: number; to: number } | u
   const words =
     wake.facts.kind === "crewmate-tab-line" ? crewmateTabLine(wake.facts) : wake.facts.words;
   if (words === undefined) return undefined;
-  const from = lead.length + 1;
+  // The words sit between their marks (`typedWords`), after the lead's line.
+  const from = lead.length + 1 + SERVED_WORDS_MARK.length;
   const to = from + words.length;
   return renderWake(wake).slice(from, to) === words ? { from, to } : undefined;
 }
 
 /**
  * The one renderer: a wake's prose, from its facts and ways, or its text
- * when the row holds prose. Pure and deterministic, so the
- * ledger's copy and the served copy are the same bytes.
+ * when the row holds prose. Deterministic for a given time zone, so the
+ * ledger and the served copy use the same words.
  */
-export function renderWake(wake: string | Pick<WakeEnvelope, "facts" | "ways" | "text">): string {
+export function renderWake(wake: RenderableWake, options?: WakeRenderOptions): string;
+export function renderWake(wake: RenderableWake): string;
+export function renderWake(wake: RenderableWake, options: WakeRenderOptions = {}): string {
   if (typeof wake === "string") return wake;
   const facts = wake.facts;
   if (!facts) return wake.text ?? "";
   try {
-    return renderFacts(facts, wake);
+    return renderFacts(facts, wake, options);
   } catch {
     // A known kind whose facts are not the shape this build words - a row
     // an older build queued, or a malformed one - is served as data, never
@@ -330,12 +342,12 @@ export function renderWake(wake: string | Pick<WakeEnvelope, "facts" | "ways" | 
 }
 
 const CARRIER_WORDS: KindWords<CarrierFacts> = {
-  "responses-cancelled": (facts, wake) =>
-    `${typeof facts.guidance === "string" ? facts.guidance : renderWake({ facts: facts.guidance, ways: wake.ways })}\n\nThe first mate cancelled response requests ${facts.requests.join(", ")}. Their history remains; do not submit new answers for those requests.`,
-  "response-request": (facts, wake) =>
-    `${typeof facts.guidance === "string" ? facts.guidance : renderWake({ facts: facts.guidance, ways: wake.ways })}\n\nResponse requested: ${facts.requestId}. In report.responses name request_id, a stable response_id, and status answered or not-yet-answered. The report text is your exact response. Submission saves it and queues the first mate immediately, even while work continues. Ordinary reports do not answer this request. When the answer belongs in your card's thread, write it there with reply and response instead: that line is your response and the captain's answer, which the first mate does not repeat; an interim line is neither.`,
+  "responses-cancelled": (facts, wake, options) =>
+    `${typeof facts.guidance === "string" ? facts.guidance : renderWake({ facts: facts.guidance, ways: wake.ways }, options)}\n\nThe first mate cancelled response requests ${facts.requests.join(", ")}. Their history remains; do not submit new answers for those requests.`,
+  "response-request": (facts, wake, options) =>
+    `${typeof facts.guidance === "string" ? facts.guidance : renderWake({ facts: facts.guidance, ways: wake.ways }, options)}\n\nResponse requested: ${facts.requestId}. In ${appTool("report")}.responses name request_id, a stable response_id, and status answered or not-yet-answered. The report text is your exact response. Submission saves it and queues the first mate immediately, even while work continues. Ordinary reports do not answer this request. When the answer belongs in your card's thread, write it there with ${appTool("reply")} and response instead: that line is your response and the captain's answer, which the first mate does not repeat; an interim line is neither.`,
   "captain-turn": (facts) =>
-    `[user]\n${facts.words}${facts.imagesDropped ? `\n\n${ATTACHMENTS_DROPPED_NOTE}` : ""}${
+    `[user]\n${typedWords(facts.words)}${facts.imagesDropped ? `\n\n${ATTACHMENTS_DROPPED_NOTE}` : ""}${
       facts.through ? `\n\n(${CAPTAIN_WORDS_FROM_THE_COMMAND})` : ""
     }${isFeedbackRequest(facts.words) ? `\n\n${FEEDBACK_REQUEST_NOTE}` : ""}${
       facts.tagSuggestion ? `\n\n${tagSuggestionNote(facts.tagSuggestion)}` : ""
@@ -344,11 +356,11 @@ const CARRIER_WORDS: KindWords<CarrierFacts> = {
         ? `\n\n${morePicturesFirstmateHint((facts.attachments?.length ?? 0) - TURN_IMAGES_MAX)}`
         : ""
     }`,
-  "attachments-kept": (facts, wake) =>
+  "attachments-kept": (facts, wake, options) =>
     `${
       typeof facts.guidance === "string"
         ? facts.guidance
-        : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) })
+        : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) }, options)
     }${
       // A steer whose every picture's copy was gone keeps only the line saying so.
       facts.attachments.length ? `\n\n[attached: ${attachmentWords(facts.attachments)}]` : "\n"
@@ -365,17 +377,17 @@ const CARRIER_WORDS: KindWords<CarrierFacts> = {
         ? `\n${referencedFilesLines(facts.referencedFiles, facts.taskMachine)}`
         : ""
     }`,
-  "kept-merge-guidance": (facts, wake) =>
+  "kept-merge-guidance": (facts, wake, options) =>
     `${
       typeof facts.guidance === "string"
         ? facts.guidance
-        : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) })
+        : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) }, options)
     }\n\n${guidanceMarkNote(facts.mark)}`,
-  "attachments-dropped": (facts, wake) =>
+  "attachments-dropped": (facts, wake, options) =>
     `${ATTACHMENTS_DROPPED_NOTE}\n\n${
       typeof facts.guidance === "string"
         ? facts.guidance
-        : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) })
+        : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) }, options)
     }`,
 };
 
@@ -393,15 +405,20 @@ const WAKE_WORDS: KindWords<WakeFacts> = {
   ...NOTICE_WORDS,
 };
 
-function renderFacts(facts: WakeFacts, wake: Pick<WakeEnvelope, "ways" | "text">): string {
+function renderFacts(
+  facts: WakeFacts,
+  wake: Pick<WakeEnvelope, "ways" | "text">,
+  options: WakeRenderOptions,
+): string {
   // A kind this build does not know - a row a newer build queued - is
   // still served: its text if it carries one, else its facts as data.
   if (!Object.hasOwn(WAKE_WORDS, facts.kind)) return wake.text ?? unknownWake(facts, wake.ways);
   const words = WAKE_WORDS[facts.kind] as (
     facts: WakeFacts,
     wake: Pick<WakeEnvelope, "ways" | "text">,
+    options: WakeRenderOptions,
   ) => string;
-  return words(facts, wake);
+  return words(facts, wake, options);
 }
 
 export type DrainedWake = {
@@ -433,6 +450,16 @@ export function drainWakes(rows: readonly InboxRow[]): DrainedWake[] {
  */
 export const RESTART_REPLAY_NOTE =
   "Delivered again after a restart: the app closed - a quit or a crash - while your turn on the message below was running, so that turn may already have done part of it. Before you repeat a step, check what already took effect - your working copy and branch, a push, a pull request, a job or workflow you started, a card you showed - and carry on from there rather than doing it twice.";
+
+/**
+ * What a crewmate's retry says in place of the words its conversation
+ * already holds from the turn its provider failed (docs/inbox.md, "The
+ * honest retry", `HeldWords`): sending them again would only add a second
+ * copy to the conversation on every retry.
+ */
+// i18n-exempt: served to the crewmate's model
+export const PROVIDER_FAILED_RETRY_LINE =
+  "Your provider failed an earlier turn before it finished, so the app is sending its message again. That message is already above in this conversation and is not repeated here: carry on from it. Before you repeat a step, check what already took effect.";
 
 /**
  * How a crewmate's turn opens when its last turn called report and then

@@ -389,7 +389,7 @@ export type BoardMenuEntry =
 /**
  * A tile's ⋯ menu, the pointer's and the keyboard's way to do what a drag
  * does: Open record; Show the card while a decision waits; Continue on
- * interrupted work; Queue it or Back to backlog and Start now on open work;
+ * interrupted work that is not held after the app stopped under it twice; Queue it or Back to backlog and Start now on open work;
  * Back to backlog on started work, and Start now on started work in the
  * backlog (INF-2062); Pin or Unpin, which keeps the task at the top of
  * Tasks (INF-3127); then Drop task, last, in danger. An entry that cannot run stays listed,
@@ -405,7 +405,13 @@ export function boardMenuOf(
   const entries: BoardMenuEntry[] = [{ id: "open", label: m.nowPanelBoardMenuOpenRecord() }];
   if (lane === "waiting" && (task.waitingCardId || task.minimizedCardId))
     entries.push({ id: "card", label: m.nowPanelBoardMenuShowCard() });
-  if (lane === "working" && taskStatusOf(task).mark === "interrupted") {
+  // The row's own Continue says no where its record offers none, such as a turn held
+  // after the app stopped under it twice (recordBarOf).
+  if (
+    lane === "working" &&
+    taskStatusOf(task).mark === "interrupted" &&
+    task.moves?.["continue-task"].ok !== false
+  ) {
     entries.push({
       id: "continue",
       label: m.nowPanelBoardMenuContinue(),

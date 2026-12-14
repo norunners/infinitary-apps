@@ -1,3 +1,4 @@
+import { emoteMark } from "../../../src/core/orchestrator/emoteMarks";
 import { captainTurn, renderWake } from "../../../src/core/orchestrator/wakes";
 import { checkSnapshotSummary } from "../../../src/shared/checkSnapshot";
 import { fixedHoldWords, type OverridableHold } from "../../../src/shared/holds";
@@ -176,11 +177,10 @@ function firstmateMove({ body }: ScenarioRequest): ScenarioAnswer | undefined {
           },
         ],
       };
-    // The emote is motion only; the closing words are the reply line (INF-772).
-    if (results[1]?.includes(fixedHoldWords("host-rules"))) {
-      if (results.length === 2) return { calls: [{ name: "emote", args: { emote: "confused" } }] };
-      if (results.length === 3) return { text: REACH_RULE_REPLY };
-    }
+    // The emote is motion only, a mark the host strips; the closing words
+    // are the reply line (INF-772, INF-10096).
+    if (results[1]?.includes(fixedHoldWords("host-rules")))
+      return { text: `${emoteMark("confused")} ${REACH_RULE_REPLY}` };
     return { text: "The merge did not go through." };
   }
 

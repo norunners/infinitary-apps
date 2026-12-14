@@ -96,6 +96,45 @@ extension PhoneJourney {
         XCTAssertEqual(waitForPhonePredicate(refolded, object: nil, timeout: 10), .completed, app.debugDescription)
         tapOnPhone(app.buttons["put-aside-card"])
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)
+
+        // Issue #618: a reply under a card names that source card and tapping either a replied or
+        // chose line opens its source card (bringing forward an open card or opening a closed one).
+        let origins = try await home("asked-origin-cards")
+        let replyTitle = try XCTUnwrap(origins["replyTitle"] as? String)
+        let openSourceTitle = try XCTUnwrap(origins["openSourceTitle"] as? String)
+        let choseTitle = try XCTUnwrap(origins["choseTitle"] as? String)
+        let closedSourceTitle = try XCTUnwrap(origins["closedSourceTitle"] as? String)
+
+        showCard(replyTitle)
+        let replyOrigin = app.buttons["card-asked-label"]
+        XCTAssertTrue(replyOrigin.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(replyOrigin.label.hasPrefix("You replied on “\(openSourceTitle)” · "), replyOrigin.label)
+        waitForShownBodyRevealed()
+        picture("card-asked-replied")
+        tapOnPhone(replyOrigin)
+        XCTAssertTrue(cardHeading(openSourceTitle).waitForPresence(timeout: 10), app.debugDescription)
+        waitForShownBodyRevealed()
+        picture("card-asked-replied-opened-live")
+        tapOnPhone(app.buttons["put-aside-card"])
+        XCTAssertTrue(cardHeading(openSourceTitle).waitForAbsence(timeout: 10), app.debugDescription)
+        showCard(replyTitle)
+        tapOnPhone(app.buttons["put-aside-card"])
+        XCTAssertTrue(cardHeading(replyTitle).waitForAbsence(timeout: 10), app.debugDescription)
+
+        showCard(choseTitle)
+        let choseOrigin = app.buttons["card-asked-label"]
+        XCTAssertTrue(choseOrigin.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(choseOrigin.label.hasPrefix("You chose on “\(closedSourceTitle)” · "), choseOrigin.label)
+        tapOnPhone(choseOrigin)
+        XCTAssertTrue(cardHeading(closedSourceTitle).waitForPresence(timeout: 10), app.debugDescription)
+        waitForShownBodyRevealed()
+        XCTAssertEqual(app.buttons["card-action-file"].value as? String, "Chosen", "The closed source card opens as a past card with its chosen action marked")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "card-pager").firstMatch.label, "Past card")
+        picture("card-asked-chose-opened-past")
+        tapOnPhone(app.buttons["put-aside-card"])
+        XCTAssertTrue(cardHeading(choseTitle).waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(app.buttons["put-aside-card"])
+        XCTAssertTrue(cardHeading(choseTitle).waitForAbsence(timeout: 10), app.debugDescription)
     }
 
     /// INF-1558 / INF-1557: only cards on the desktop stage reach the phone's stage and pager.

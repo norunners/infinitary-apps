@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { createKeyIdentity, loadOrCreateHomeIdentity } from "../devices/identity";
 import { JoinedHome } from "../devices/joinedHome";
-import { windowFromWork, workFromWindow } from "./fromWindow";
+import { controlSaidThere, windowFromWork, workFromWindow } from "./fromWindow";
 import { lockFolder } from "./lock";
 
 /**
@@ -71,5 +71,26 @@ describe("a Mac's window and its work", () => {
       1_000,
     );
     expect(windowFromWork(dataDir, null)).toBeNull();
+  });
+
+  // Intent: outside request #341, docs/view.md "A computer that cannot
+  // control": Infinitary opened on a computer whose Can control is off is its
+  // own app with a note naming the first mate's computer, and offers to
+  // control it again once the switch is back on.
+  it("tells its own window what the home last said of its control, and nothing before it said", () => {
+    const dataDir = workDir();
+    const joined = new JoinedHome(dataDir);
+    joined.join(grantFor("mini"), 1_000);
+    joined.name("MacBook Pro");
+    expect(controlSaidThere(dataDir, null)).toBeNull();
+
+    joined.ownAbilities({ control: false, work: true });
+    expect(windowFromWork(dataDir, null)).toBeNull();
+    expect(controlSaidThere(dataDir, null)).toEqual({ name: "MacBook Pro", control: false });
+    expect(controlSaidThere(dataDir, "mini")).toBeNull();
+
+    joined.ownAbilities({ control: true, work: true });
+    expect(windowFromWork(dataDir, null)?.grant.deviceId).toBe("mini");
+    expect(controlSaidThere(dataDir, null)).toEqual({ name: "MacBook Pro", control: true });
   });
 });

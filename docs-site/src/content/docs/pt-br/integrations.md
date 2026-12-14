@@ -7,13 +7,15 @@ source:
   "#github-gitlab-github-enterprise-and-bitbucket":
     "aaf85f26d19f3420"
   "#google-gmail-calendar-drive-docs-and-sheets":
-    "fc0d3e6655c274bc"
+    "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
   "#a-server-that-asks-you-to-sign-in":
-    "a93aa6151a947df2"
+    "1a7eba7bde140bc3"
+  "#a-server-that-needs-an-app-of-your-own":
+    "6c3a81ca5eb21447"
   "#what-each-action-may-do-without-asking-you":
-    "158db82d08ae59c4"
+    "505f8c1832278ac2"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -134,13 +136,17 @@ Nenhuma ação exclui um evento da agenda.
 No Drive, eles podem buscar seus arquivos, ler um arquivo como texto e salvar um arquivo na pasta de uma tarefa, com um documento, uma planilha ou uma apresentação do Google exportados como PDF ou como arquivo do Office.
 No Documentos, eles podem criar um documento a partir de um texto com títulos, listas, negrito e links, adicionar texto no fim de um documento e substituir palavras nele.
 No Planilhas, eles podem ler as abas ou as células de uma planilha, criar uma planilha com suas abas e primeiras linhas, definir células e adicionar linhas depois da última preenchida.
-Cada uma dessas alterações espera a sua aprovação, e **Permitir nesta tarefa** vale para um documento ou uma planilha.
 Nenhuma ação exclui, move ou compartilha um arquivo.
 
-O Google pode parar uma chamada para perguntar a você primeiro, mesmo uma que você permitiu.
-Então o Infinitary mostra a pergunta em um cartão que diz que é o Gmail, a Agenda, o Drive, o Documentos ou o Planilhas que pergunta, com cada opção do Google como um botão próprio, nas palavras do Google.
+O próprio Google pergunta a você antes que seu imediato ou sua tripulação leiam ou alterem o que outras pessoas possuem ou veem, como um e-mail de um remetente externo, um documento compartilhado ou um evento com convidados.
+Por isso as leituras e alterações do Google começam em **Google pergunta**: o Infinitary não pergunta, e a pergunta do Google é a única.
+Marcadores, rascunhos e alterações nos seus próprios eventos, documentos e planilhas então seguem sem pergunta.
+Enviar uma mensagem continua começando em **Pergunta a você**, então o Infinitary pergunta antes de cada envio.
+Coloque qualquer ação em **Pergunta a você** para o Infinitary perguntar antes também; aí **Permitir nesta tarefa** vale para um documento ou uma planilha.
+
+Quando o Google pergunta, o Infinitary mostra a pergunta em um cartão que diz que é o Gmail, a Agenda, o Drive, o Documentos ou o Planilhas que pergunta, com o motivo que seu imediato ou tripulante deu, e com cada opção do Google como um botão próprio, nas palavras do Google.
 Nada é executado até você apertar um deles, e sua escolha responde só a essa chamada.
-Uma escolha de sempre permitir fica guardada pelo Google, não pelo Infinitary.
+Uma escolha de sempre permitir fica guardada pelo Google, não pelo Infinitary: depois dela, nada pergunta antes de uma ação em **Google pergunta**.
 
 O que seu imediato e sua tripulação leem fica nas conversas salvas deles por 30 dias.
 Depois, uma nota toma o lugar disso.
@@ -198,7 +204,22 @@ O Infinitary guarda o login em [Segredos](/pt-br/secrets/) e o renova sozinho.
 Quando o serviço o encerra, a linha diz **precisa fazer login de novo**, com **Fazer login de novo** na linha e no menu dela.
 Fazer login de novo mantém o botão de cada ação como estava e volta todas as ações para **Pergunta a você**.
 Remover o servidor esquece o login e o encerra no serviço, quando o serviço permite isso.
-Um servidor que precisa de um app seu ainda não pode ser conectado, e o formulário avisa isso.
+
+#### Um servidor que precisa de um app seu {#a-server-that-needs-an-app-of-your-own}
+
+Alguns serviços, como Slack, Asana, HubSpot e GitHub, não deixam o Infinitary se registrar sozinho para fazer login.
+Para esses, registre um app seu no site para desenvolvedores do serviço e depois conecte com ele:
+
+1. No formulário de servidor MCP, digite o endereço https do servidor em **Executa**.
+2. Aperte **Usar um app seu**.
+3. No site para desenvolvedores do serviço, registre um app cujo endereço de retorno ou de redirecionamento seja o **Endereço de retorno** que o formulário mostra, `http://localhost:47613/callback`; **Copiar** copia esse endereço.
+4. Digite o **ID do app** e, se tiver, o **Segredo do app**.
+5. Aperte **Conectar** e faça login no seu navegador.
+
+O Infinitary guarda o segredo do app em [Segredos](/pt-br/secrets/), e **Fazer login de novo** usa o mesmo app.
+Remover o servidor também esquece o segredo.
+Se outro programa usar a porta 47613 neste computador, o formulário avisa isso; feche esse programa e conecte de novo.
+O Infinitary só usa um app seu quando a página de entrada do serviço e o endereço que recebe o código e o segredo do app estão no mesmo site; senão, o formulário mostra os dois e não conecta.
 
 Seu imediato não pode abrir seu navegador.
 Para um servidor que pede login, ele traz um cartão com **Abrir Integrações**, que abre o formulário já preenchido.
@@ -208,8 +229,8 @@ O que um servidor em um endereço responde chega ao seu imediato e à sua tripul
 ## O que cada ação pode fazer sem perguntar a você {#what-each-action-may-do-without-asking-you}
 
 Uma linha aberta lista cada ação com o que ela faz: **lê**, **altera** ou **envia**.
-Toda ação começa em **Pergunta a você**, inclusive as leituras.
-Aperte a regra dela para alternar entre **Pergunta a você** e **Sempre permitida**.
+Toda ação começa em **Pergunta a você**, inclusive as leituras, exceto as leituras e alterações do Google, que começam em **Google pergunta**.
+Aperte a regra dela para alternar entre **Pergunta a você** e **Sempre permitida**, que na linha do Google aparece como **Google pergunta**.
 Só você pode mudar uma regra.
 Sob uma ação, cada lugar para o qual você escolheu **Sempre permitir aqui** tem um botão **Remover**, e as tarefas abertas para as quais você escolheu **Permitir nesta tarefa** aparecem por tarefa.
 A chave ao lado de uma ação a desativa, e aí ninguém pode executá-la.

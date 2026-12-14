@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { cutText, cutTextEnd } from "@shared/textCut";
 import { hostEnv, SHELL_CAP_ENV, SHELL_ID_ENV, SHELL_STARTED_ENV, withTaskShell } from "../hostEnv";
 import type { TypedWake, WakeLane } from "../orchestrator/wakes";
@@ -14,6 +14,7 @@ import type { JobRowStore } from "../session/conversationRules";
 import type { TaskShell } from "../session/session";
 import type { AppDatabase } from "../storage/db";
 import { JobStore } from "../storage/jobStore";
+import { isExecutable } from "../userBin";
 import { atUtilityQos } from "../utilityQos";
 
 /**
@@ -108,6 +109,11 @@ export type JobManagerOptions = {
   /** On Windows, the bash its commands run in (tests); absent asks Pi (`windowsBash`). */
   windowsBash?: () => string | undefined;
   /**
+   * Elsewhere, the bash its commands run in, given the search path they run
+   * with (tests); absent asks `posixBash`.
+   */
+  posixBash?: (searchPath: string | undefined) => string | undefined;
+  /**
    * Where each shell's own process group is kept for its owner, after the
    * shell ends, so a program it left running is still known as the crew's
    * (docs/axi-commands.md, "Never the crew's"). The home keeps them, where
@@ -122,6 +128,34 @@ export type JobManagerOptions = {
  */
 export const NO_GIT_BASH =
   "This command did not run: crewmates' commands on Windows run in Git Bash, so install Git for Windows (https://gitforwindows.org) and run it again.";
+
+/**
+ * What a command on a Mac or Linux answers when the computer has no bash,
+ * neither at `/bin/bash` nor on the search path, without starting anything.
+ */
+// i18n-exempt: the command's output, served to the crewmate's model, which stays English
+export const NO_BASH =
+  "This command did not run: crewmates' commands run in bash, and this computer has none at /bin/bash or on its search path, so install bash and run it again.";
+
+/**
+ * The bash a crewmate's commands run in on a Mac or Linux: `/bin/bash`
+ * where it exists, so a Mac keeps the system's bash even when Homebrew's
+ * comes first on the search path, and otherwise the first `bash` on the
+ * search path the command runs with. NixOS has no `/bin/bash`: its bash
+ * is in the system profile (`/run/current-system/sw/bin`), which the
+ * person's login search path names (INF-10275). Absent: there is none.
+ */
+export function posixBash(
+  searchPath: string | undefined,
+  runs: (path: string) => boolean = isExecutable,
+): string | undefined {
+  if (runs("/bin/bash")) return "/bin/bash";
+  return (searchPath ?? "")
+    .split(delimiter)
+    .filter((dir) => dir.startsWith("/"))
+    .map((dir) => join(dir, "bash"))
+    .find(runs);
+}
 
 export class JobManager {
   private readonly jobs = new Map<string, RunningJob>();
@@ -186,25 +220,27 @@ export class JobManager {
     if (windows && !gitBash) {
       return Promise.resolve({ kind: "done", exitCode: 127, output: NO_GIT_BASH });
     }
+    // The person's search path, so node, pnpm and gh are there from a Dock
+    // launch, the session's own shell over it, and the cap this command
+    // answers within, counted from this start, which a task command keeps
+    // to (docs/axi-commands.md). Pi's own timer below counts from the spawn.
+    const env = withTaskShell(
+      hostEnv({
+        [SHELL_CAP_ENV]: String(input.background ? 0 : (input.capMs ?? SYNC_CAP_MS)),
+        [SHELL_STARTED_ENV]: String(shellStartedAt),
+        [SHELL_ID_ENV]: shellId,
+      }),
+      input.shell,
+    );
+    const bash = gitBash ? "/usr/bin/bash" : (this.options.posixBash ?? posixBash)(env.PATH);
+    if (!bash) return Promise.resolve({ kind: "done", exitCode: 127, output: NO_BASH });
     const sh = gitBash ?? "/bin/sh";
-    const bash = gitBash ? "/usr/bin/bash" : "/bin/bash";
     const shell = ["-c", 'exec "$@" 2>&1', "sh", bash, "-c", input.command];
     const command =
       this.options.belowUi === false ? { file: sh, args: shell } : atUtilityQos(sh, shell);
     const child = spawn(command.file, command.args, {
       cwd: input.cwd,
-      // The person's search path, so node, pnpm and gh are there from a Dock
-      // launch, the session's own shell over it, and the cap this command
-      // answers within, counted from this start, which a task command keeps
-      // to (docs/axi-commands.md). Pi's own timer below counts from the spawn.
-      env: withTaskShell(
-        hostEnv({
-          [SHELL_CAP_ENV]: String(input.background ? 0 : (input.capMs ?? SYNC_CAP_MS)),
-          [SHELL_STARTED_ENV]: String(shellStartedAt),
-          [SHELL_ID_ENV]: shellId,
-        }),
-        input.shell,
-      ),
+      env,
       // Its own process group, so killing a job kills what it spawned. On
       // Windows, detached keeps it out of the job the app's process library
       // puts its other children in, which ends them when the app exits, so

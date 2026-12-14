@@ -206,6 +206,7 @@ export function conversationRestartOnce(restart: CrewmateRestart): string {
     restart.changed === "unopenable" ||
     restart.changed === "context" ||
     restart.changed === "refused" ||
+    restart.changed === "crashed" ||
     restart.changed === "moved" ||
     restart.changed === "computer"
       ? restart.changed
@@ -228,6 +229,7 @@ export function conversationRestartWake(input: {
     input.restart.changed === "unopenable" ||
     input.restart.changed === "context" ||
     input.restart.changed === "refused" ||
+    input.restart.changed === "crashed" ||
     input.restart.changed === "moved" ||
     input.restart.changed === "computer"
       ? input.restart

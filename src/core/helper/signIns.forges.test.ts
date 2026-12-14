@@ -51,6 +51,8 @@ describe("a computer that runs work signs in to its own subscriptions from its h
           name: "GitHub",
           login: "octo-mini",
           state: "ok",
+          commitIdentity: null,
+          identityRevision: expect.stringMatching(/^[0-9a-f]{64}$/),
           since: expect.any(Number),
         },
       ]);
@@ -132,6 +134,8 @@ describe("a computer that runs work signs in to its own subscriptions from its h
           name: "GitHub",
           login: "octo-mini",
           state: "ok",
+          commitIdentity: null,
+          identityRevision: expect.stringMatching(/^[0-9a-f]{64}$/),
           since: expect.any(Number),
           way: "cli",
         },
@@ -164,6 +168,39 @@ describe("a computer that runs work signs in to its own subscriptions from its h
       host: "github.com",
     });
     expect(existsSync(join(forges, "github.com"))).toBe(false);
+  });
+
+  // A connection's commit identity (docs/forge.md, "Commit identity on a
+  // connection"): set at home for a computer's own sign-in, kept in that
+  // computer's store beside it, and refused for a revision a newer sign-in replaced.
+  it("keeps a commit identity set at home in the computer's own store beside its GitHub sign-in", async () => {
+    standInGitHub();
+    const world = await joined();
+    world.signIns.read();
+    await expect.poll(() => world.group()?.signIns?.forges?.signIns).toEqual([]);
+    const { signInId } = await world.signIns.startForge(world.deviceId, "github.com");
+    expect(await world.ended(signInId)).toEqual({ kind: "ended", outcome: "signed-in" });
+    await expect.poll(() => world.group()?.signIns?.forges?.signIns[0]?.commitIdentity).toBeNull();
+    const revision = world.group()?.signIns?.forges?.signIns[0]?.identityRevision ?? "";
+    const identity = { name: "Mini Example", email: "mini@example.invalid" };
+
+    await world.signIns.setCommitIdentity(world.deviceId, "github.com", identity, revision);
+    expect(world.group()?.signIns?.forges?.signIns[0]?.commitIdentity).toEqual(identity);
+    const forges = join(world.dataDir, "forges");
+    expect(new ForgeSignInStore(forges).commitIdentity("github.com")).toEqual(identity);
+    expect(statSync(join(forges, "github.com", "commit-identity.json")).mode & 0o777).toBe(0o600);
+    expect(savedText(world.homeDir).filter(({ text }) => text.includes(identity.email))).toEqual(
+      [],
+    );
+
+    await expect(
+      world.signIns.setCommitIdentity(world.deviceId, "github.com", null, "d".repeat(64)),
+    ).rejects.toThrow("The connection to github.com changed.");
+    expect(new ForgeSignInStore(forges).commitIdentity("github.com")).toEqual(identity);
+
+    await world.signIns.setCommitIdentity(world.deviceId, "github.com", null, revision);
+    expect(world.group()?.signIns?.forges?.signIns[0]?.commitIdentity).toBeNull();
+    expect(existsSync(join(forges, "github.com", "commit-identity.json"))).toBe(false);
   });
 
   // INF-4280's audit item 7: a computer signs in to GitHub Enterprise and
@@ -377,6 +414,27 @@ describe("a computer that runs work signs in to its own subscriptions from its h
     await expect(world.signIns.forgeWithCli(world.deviceId, "github.com")).rejects.toThrow(
       "does not offer GitHub CLI's sign-in there",
     );
+  });
+
+  // INF-10087's finding on the kept GitHub CLI lookup: a GitHub CLI installed on a
+  // computer while it runs reaches its home's offer without waiting for another report.
+  it("tells its home when GitHub CLI is found there while it runs", async () => {
+    let found: string | undefined;
+    let heard: (() => void) | undefined;
+    const githubCli: GitHubCli = {
+      find: () => found,
+      token: async () => ({ problem: "none", reason: "GitHub CLI holds no sign-in" }),
+      onFound: (listener) => {
+        heard = listener;
+      },
+    };
+    const world = await joined({ githubCli });
+    world.signIns.read();
+    await expect.poll(() => world.group()?.signIns?.forges).toBeDefined();
+    expect(world.group()?.signIns?.forges?.githubCli).toBeUndefined();
+    found = "/opt/homebrew/bin/gh";
+    heard?.();
+    await expect.poll(() => world.group()?.signIns?.forges?.githubCli).toBe(true);
   });
 
   it("stops a GitHub sign-in when the home stops it, and says when its code ran out", async () => {

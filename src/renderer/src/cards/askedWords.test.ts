@@ -34,6 +34,11 @@ describe("askedWords", () => {
     expect(askedLabel({ at, kind: "chose", card: "Merge the meter fix" }, later)).toBe(
       `You chose on “Merge the meter fix” · ${time}`,
     );
+    // Issue #618: a reply typed under a card names the card it was on.
+    expect(askedLabel({ at, kind: "replied" }, later)).toBe(`You replied · ${time}`);
+    expect(askedLabel({ at, kind: "replied", card: "Release notes draft is ready" }, later)).toBe(
+      `You replied on “Release notes draft is ready” · ${time}`,
+    );
     expect(askedLabel({ at, kind: "automation" }, later)).toBe(`Run by an automation · ${time}`);
     expect(askedLabel({ at, kind: "from", key: "INF-2081" }, later)).toBe("From INF-2081");
   });
@@ -42,6 +47,8 @@ describe("askedWords", () => {
     expect(askedInBubble({ kind: "automation" })).toBe(false);
     expect(askedInBubble({ kind: "from" })).toBe(false);
     expect(askedInBubble({ kind: "chose" })).toBe(true);
+    expect(askedInBubble({ kind: "replied" })).toBe(true);
+    expect(askedText({ kind: "replied", text: "update this" })).toBe("update this");
     expect(
       askedText({ kind: "chose", choice: "File the picked improvements", text: "later" }),
     ).toBe("File the picked improvements · later");

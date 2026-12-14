@@ -330,7 +330,7 @@ public enum PhoneIntentFold {
                                   summary: nil, from: "captain", name: nil, target: nil, reading: nil, result: nil)
         }
         guard !lines.isEmpty else { return synced }
-        return PhoneCrew(taskId: synced.taskId, earlier: synced.earlier, lines: synced.lines + lines)
+        return PhoneCrew(taskId: synced.taskId, earlier: synced.earlier, lines: synced.lines + lines, revision: synced.revision)
     }
 }
 

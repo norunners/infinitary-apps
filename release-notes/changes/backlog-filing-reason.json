@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "backlog-filing-reason",
+      "kind": "improvement",
+      "title": "Backlog says why a filed follow-up waits",
+      "body": "A follow-up a crewmate files while working now says whether your first mate has looked at it yet. Once it has, the follow-up says it waits for your Start, and its board tile and the summary when you rest on it show your first mate's reason.",
+      "area": "tasks",
+      "picture": {
+        "dark": "backlog-filing-reason-dark.webp",
+        "light": "backlog-filing-reason-light.webp",
+        "alt": "Backlog tiles on the task board: a filed follow-up reads Waits for your Start with the start of the first mate's reason under it, and another reads Your first mate has not looked at it yet, wrapped onto two lines"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

@@ -82,12 +82,31 @@ export const ANTIGRAVITY_SIGN_IN_WARNING: SignInWarning = {
   },
 };
 
+/**
+ * Google's install page for the Antigravity CLI (`agy`), opened on its CLI
+ * tab: the program Infinitary runs, which Google installs apart from its
+ * Antigravity desktop app and IDE.
+ */
+export const ANTIGRAVITY_CLI_INSTALL_URL =
+  "https://antigravity.google/docs/getting-started/?tab=cli";
+
 /** The note beside the disabled Antigravity chip while no program is installed. */
 export function antigravityChipInstallNote(): string {
   return m.accountsAntigravityInstallFirst();
 }
 
-/** The one sentence a computer with no Antigravity program shows. */
-export function antigravityMissingText(here: string = HERE.this): string {
-  return m.accountsAntigravityMissing({ here });
+/**
+ * The one sentence a computer with no Antigravity program shows; with
+ * `appFound`, the one that says Google's Antigravity app or IDE is there
+ * but its command-line program, which Infinitary runs, is not.
+ */
+export function antigravityMissingText(here: string = HERE.this, appFound = false): string {
+  return appFound
+    ? m.accountsAntigravityMissingApp({ here })
+    : m.accountsAntigravityMissing({ here });
+}
+
+/** The link beside the disabled chip, to Google's install page for the program. */
+export function antigravityInstallLink(): { label: string; url: string } {
+  return { label: m.accountsAntigravityInstallLink(), url: ANTIGRAVITY_CLI_INSTALL_URL };
 }

@@ -402,6 +402,33 @@ jobs:
           path: ${{ runner.temp }}/swift-packages
           key: swift-packages-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Application Support/firstmate/ios/Infinitary/InfinitaryKit/Package.resolved', 'Application Support/firstmate/ios/Infinitary/Infinitary.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: swift-packages-${{ runner.os }}-${{ runner.arch }}-
+      # INF-9620 part 2: compile and link the real INFINITARY_LIBTAILSCALE backend unsigned in CI on whichever dealt
+      # job owns the tailscale pass (or the single undealt job on a release call / explicit tailscale part), so a
+      # breakage never waits for the signed TestFlight archive.
+      - name: Provision Go for the embedded Tailscale build
+        if: ${{ steps.scope.outputs.gate == 'true' && (contains(toJSON(matrix.passes), '"tailscale"') || (!matrix.passes && (inputs.source_commit != '' || contains(inputs.parts, 'tailscale')))) }}
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Build the phone app with embedded libtailscale (unsigned)
+        if: ${{ steps.scope.outputs.gate == 'true' && (contains(toJSON(matrix.passes), '"tailscale"') || (!matrix.passes && (inputs.source_commit != '' || contains(inputs.parts, 'tailscale')))) }}
+        timeout-minutes: 15
+        run: |
+          ts_out="$RUNNER_TEMP/libtailscale-sim"
+          bash scripts/build-phone-tailscale.sh --target ios-sim --out "$ts_out"
+          xcodebuild build \
+            -project ios/Infinitary/Infinitary.xcodeproj \
+            -scheme Infinitary \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/swift-packages" \
+            -derivedDataPath "$RUNNER_TEMP/tailscale-build-dd" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) INFINITARY_LIBTAILSCALE' \
+            LIBRARY_SEARCH_PATHS="\$(inherited) \"$ts_out\"" \
+            OTHER_LDFLAGS='$(inherited) -ltailscale_ios_sim -lresolv'
       # test-phone owns a fresh HOME, real fixture and simulators, and disables signing.
       # It checks Swift trust, native recovery and the published client; pnpm check checks generated files.
       # INF-662: one gate checks and builds once, its device on one simulator it starts

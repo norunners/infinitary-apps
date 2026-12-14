@@ -155,7 +155,7 @@ function keptChecks(stored: ChangeChecks | null, fresh: ChangeChecks | null): Ch
   return { ...reading, ...(lines ? { lines } : {}) };
 }
 
-/** The story's revisions accumulate, because the slot keeps only the newest and the published one. */
+/** The story's revisions accumulate, because the slot keeps only the newest, the published one and the clicked card's. */
 function keptStory(stored: ChangeStory | null, fresh: ChangeStory | null): ChangeStory | null {
   const merged = kept(stored, fresh);
   if (!stored || !fresh || !merged) return merged;

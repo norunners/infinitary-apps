@@ -45,9 +45,26 @@ if [ "$#" -eq 1 ] && [ -n "$version" ]; then
 fi
 
 # The load wrapper must keep the caller's streams, working directory and
-# environment, and exec its program in its own group after admission.
+# environment, and exec its program in its own group after admission. It runs
+# in /bin/bash where there is one, and otherwise in the bash on the search
+# path: NixOS keeps its bash in the system profile, never at /bin/bash.
 if [ "$tool" = infinitary-load-axi ] && [ "${1:-}" = run ]; then
-  exec /bin/bash "${0%/*}/infinitary-load-run" "$@"
+  bash=/bin/bash
+  [ -x "$bash" ] || bash=$(command -v bash) || bash=
+  if [ -z "$bash" ]; then
+    printf 'error: nothing started: infinitary-load-axi run needs bash, and this computer has none at /bin/bash or on its search path\ncode: NO_BASH\n' >&2
+    exit 127
+  fi
+  exec "$bash" "${0%/*}/infinitary-load-run" "$@"
+fi
+# The bare load command adds each run's command and folder, read here from
+# this task's own run groups, so no program or argument crosses the channel.
+# The wrapper sets INFINITARY_LOAD_LISTING for its own requests to the app.
+# Without any bash the app's own listing answers, without commands and folders.
+if [ "$tool" = infinitary-load-axi ] && [ "$#" -eq 0 ] && [ -z "${INFINITARY_LOAD_LISTING:-}" ]; then
+  bash=/bin/bash
+  [ -x "$bash" ] || bash=$(command -v bash) || bash=
+  [ -z "$bash" ] || exec "$bash" "${0%/*}/infinitary-load-run" _list
 fi
 
 address=${INFINITARY_AXI_ADDRESS:-${FM3000_AXI_ADDRESS:-}}

@@ -1,0 +1,10 @@
+Infinitary cho Android giữ bạn kết nối với Infinitary trên máy tính của bạn, nơi một thuyền phó và thủy thủ đoàn các tác nhân AI làm việc trên dự án của bạn bằng chính gói đăng ký mô hình của bạn.
+
+Từ điện thoại, bạn có thể:
+- Trả lời các thẻ thuyền phó đưa đến bạn: một lựa chọn, một kế hoạch cần chấp thuận, một thay đổi cần hợp nhất.
+- Gửi tin nhắn và ảnh cho thuyền phó, và bắt đầu, tiếp tục, định hướng hoặc dừng tác vụ.
+- Xem mọi tác vụ và việc mỗi thủy thủ đang làm, và theo dõi hoạt động trên máy tính của bạn ngay khi nó diễn ra.
+
+Công việc của bạn vẫn là của bạn. Tin nhắn và câu trả lời của bạn chỉ đến máy tính của chính bạn, qua một kết nối được mã hóa chỉ tin cậy khóa của máy tính đó. Ứng dụng không gửi gì đến nhà cung cấp AI, không cần tài khoản và không có quảng cáo.
+
+Bắt đầu: cài Infinitary trên máy tính Mac, Windows hoặc Linux của bạn từ getinfinitary.com, rồi mở Cài đặt, Thiết bị, Một điện thoại, và quét mã bằng ứng dụng này.

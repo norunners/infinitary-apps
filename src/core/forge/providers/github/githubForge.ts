@@ -458,8 +458,8 @@ export class GitHubForge implements Forge {
     });
   }
 
-  async branchChecks(): Promise<{ sha: string; checks: ForgeChecks }> {
-    const branch = await this.defaultBranch();
+  async branchChecks(into?: string): Promise<{ sha: string; checks: ForgeChecks }> {
+    const branch = into ?? (await this.defaultBranch());
     const sha = await this.readBranchHead(branch, this.repoPath());
     return { sha, checks: await this.checks({ branch, headSha: sha, url: null }) };
   }
@@ -1302,7 +1302,7 @@ export class GitHubForge implements Forge {
     return change.url;
   }
 
-  async branchPage(branch: string): Promise<string | null> {
+  async branchPage(branch: string, into?: string): Promise<string | null> {
     const { owner, name, source } = this.location;
     // A contributor's fork names no branch of its own project here.
     if (source || !owner || !name) return null;
@@ -1311,7 +1311,7 @@ export class GitHubForge implements Forge {
       host: this.location.host ?? GITHUB_COM,
       owner,
       name,
-      base: await this.defaultBranch(),
+      base: into ?? (await this.defaultBranch()),
       branch,
     });
   }

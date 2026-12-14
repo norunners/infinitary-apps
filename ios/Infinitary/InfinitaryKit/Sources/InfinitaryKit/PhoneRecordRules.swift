@@ -79,7 +79,8 @@ public enum PhoneRecord {
             : mark == "starting" ? .starting
             : !work ? nil
             : startable ? (task.startNotice != nil ? .tryAgain : .start)
-            : mark == "interrupted" ? .continue : nil
+            // A held turn crashed the app twice: Continue would replay it, as the Mac's `recordBarOf` says.
+            : mark == "interrupted" && task.workPosture?.crashHeld != true ? .continue : nil
         return Bar(end: mark == "starting" ? nil : end, next: next,
                    blocked: next == .starting || ((next == .start || next == .tryAgain) && blocked))
     }
@@ -198,11 +199,12 @@ public enum PhoneRecord {
     // MARK: The tabs
 
     public enum Tab: Hashable, Sendable {
-        case info, cards(Int), activity, crewmate
+        case info, cards(Int), files(Int), activity, crewmate
         public var label: String {
             switch self {
             case .info: PhoneRecordWords.info
             case .cards: PhoneRecordWords.cards
+            case .files: PhoneMessages.taskTabFiles()
             case .activity: PhoneRecordWords.activity
             case .crewmate: PhoneRecordWords.crewmate
             }
@@ -211,17 +213,27 @@ public enum PhoneRecord {
             switch self {
             case .info: "info"
             case .cards: "cards"
+            case .files: "files"
             case .activity: "activity"
             case .crewmate: "crewmate"
             }
         }
+        /// The number beside a tab's name: Cards' and Files'.
+        public var count: Int? {
+            switch self {
+            case .cards(let count), .files(let count): count
+            default: nil
+            }
+        }
     }
 
-    /// Info, then Cards with its count once the task showed one, Activity once it has a line, Crewmate once a crewmate
-    /// ran it; none while there is only Info.
+    /// Info, then Cards with its count once the task showed one, Files with its count once a card held a file,
+    /// picture, recording or sound clip, Activity once it has a line, Crewmate once a crewmate ran it; none while there
+    /// is only Info. The captain placed Files on INF-9315: "Info, Cards, Files, Activity, Crewmate, Browser".
     public static func tabs(_ task: PhoneTask) -> [Tab] {
         var tabs: [Tab] = [.info]
         if let count = task.cards?.count, count > 0 { tabs.append(.cards(count)) }
+        if case let count = PhoneTaskFiles.list(task.cards ?? []).count, count > 0 { tabs.append(.files(count)) }
         if !(task.activityLog ?? []).isEmpty { tabs.append(.activity) }
         if task.startedAt != nil { tabs.append(.crewmate) }
         return tabs.count > 1 ? tabs : []
@@ -241,7 +253,10 @@ public enum PhoneRecord {
     public static func attention(_ task: PhoneTask, now: Double, zone: TimeZone = .current) -> Attention? {
         let live = task.status != "done" && task.status != "dropped"
         var title = "", guidance = "", urgent = false, danger = false
-        if task.closedReason == "failed" || (live && task.activity == "interrupted") {
+        // As the Mac's `recordAttentionOf`: a lane held after the app stopped under
+        // its turn twice was left interrupted by the second stop, and the hold says why.
+        let crashHeld = live && task.workPosture?.crashHeld == true
+        if task.closedReason == "failed" || (live && task.activity == "interrupted" && !crashHeld) {
             title = task.closedReason == "failed" ? PhoneMessages.phoneRecordAttentionFailed() : PhoneMessages.phoneRecordAttentionInterrupted()
             guidance = task.problem ?? PhoneMessages.phoneRecordAttentionInterruptedGuidance()
             urgent = true
@@ -261,6 +276,10 @@ public enum PhoneRecord {
         } else if task.status == "open" && task.flags?.blocked == true {
             title = PhoneMessages.phoneRecordAttentionDependencyDropped()
             guidance = PhoneMessages.phoneRecordAttentionDependencyDroppedGuidance()
+        } else if crashHeld {
+            title = PhoneMessages.taskPostureCrashHeld()
+            guidance = PhoneMessages.taskRecordCrashHeldGuidance()
+            urgent = true
         } else if live && task.workPosture?.state == "active" {
             // Checks, jobs and replies still move without the captain.
         } else if live, let hold = task.hold {
@@ -456,6 +475,7 @@ public enum PhoneRecord {
                  task.modelLabel.map { PhoneMessages.phoneRecordFactCrewmateOn(crewmate: assignee, model: $0) } ?? assignee)
         }
         if let branch = task.repo?.branch, !branch.isEmpty { fact("branch", PhoneMessages.phoneRecordFactBranch(), branch) }
+        if let into = task.repo?.into, !into.isEmpty { fact("into", PhoneMessages.recordFactGoesInto(), into) }
         let lands = (task.delivery?.mode.map { [modeWords[$0] ?? $0] } ?? [])
             + (task.delivery?.landedMode != nil ? [PhoneMessages.phoneRecordLandsMerged()] : [])
             + (task.rigor.map { [PhoneMessages.phoneRecordLandsRigor(care: PhoneRecordWords.care[$0] ?? $0)] } ?? [])

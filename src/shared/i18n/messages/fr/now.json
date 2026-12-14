@@ -126,6 +126,7 @@
   "nowPanelBoardTileActions": "Actions de {key}",
   "nowPanelBoardTileFoundOn": "trouvée sur {key}",
   "nowPanelBoardTilePartOf": "partie de {key}",
+  "nowPanelBoardTileVerdict": "Second : {verdict}",
   "nowPanelBoardUnpinDetail": "La range de nouveau sous son état dans Tâches · immédiatement",
   "nowPanelBoardUnqueueLabel": "Remettre en réserve",
   "nowPanelBoardViewBacklog": "Réserve",

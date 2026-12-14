@@ -11,7 +11,7 @@ source:
   "#with-commands":
     "786a954212f936e8"
   "#if-your-first-mate-already-lives-on-another-computer":
-    "a92cf625979f9165"
+    "999b1884e79f89f8"
   "#the-diagnostics-notice":
     "1391c90b9f61dd6d"
   "#what-greets-you-after-sign-in":
@@ -137,7 +137,7 @@ Xem [Máy tính không có màn hình](/vi/a-computer-with-no-screen/) cho máy 
 Chọn **Máy đang chạy sẵn**.
 Một nhóm ghi “Thuyền phó của bạn đang ở trên máy tính khác” và đưa ra các cách vào sau:
 
-- **Thiết lập từ máy tính của thuyền phó**, trên Mac hoặc máy tính Linux x64, đứng đầu tiên.
+- **Thiết lập từ máy tính của thuyền phó**, trên Mac hoặc máy tính Linux x64 hoặc ARM64, đứng đầu tiên.
   Lựa chọn này hiển thị địa chỉ của máy tính này để nhập trên máy tính nơi thuyền phó của bạn hoạt động.
   Khi máy tính đó thêm máy này, cửa sổ này tự mở thuyền phó của bạn, miễn là chưa có gì được thiết lập trong cửa sổ, chẳng hạn một lần đăng nhập hay một dự án.
 - **Dán liên kết**: dán một liên kết được tạo trên máy tính nơi thuyền phó của bạn hoạt động, trong Cài đặt → Thiết bị hoặc bằng cách hỏi thuyền phó, rồi nhấn **Tiếp tục**.
@@ -149,7 +149,7 @@ Infinitary hỏi một lần có điều khiển thuyền phó của bạn từ 
 Một cửa sổ mà bạn đã thiết lập gì đó sẽ giữ thuyền phó riêng của nó: dùng **Dán liên kết** hoặc **Tham gia bằng địa chỉ** để điều khiển thuyền phó kia từ đây.
 Nếu Infinitary đang đóng khi máy tính đó thêm máy này, ứng dụng sẽ mở thuyền phó của bạn ở lần khởi chạy tiếp theo, bất kể đã thiết lập gì trong đó.
 Một cửa sổ bên cạnh một Infinitary bạn tự khởi chạy từ Terminal sẽ giữ thuyền phó của Infinitary đó và không đưa ra cách nào trong hai cách trên; hãy dừng Infinitary đó trước để dùng chúng.
-Một máy tính Windows và một máy tính Linux Arm chỉ hiển thị **Dán liên kết** và **Tham gia bằng địa chỉ**.
+Một máy tính Windows chỉ hiển thị **Dán liên kết** và **Tham gia bằng địa chỉ**.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
 
 ## Thông báo về Chẩn đoán {#the-diagnostics-notice}

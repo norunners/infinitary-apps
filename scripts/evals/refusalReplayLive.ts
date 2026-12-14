@@ -1,4 +1,5 @@
-import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { claudeEnvFor, resolveClaudeExecutable } from "../../src/core/claude/claudeCli.ts";
@@ -36,7 +37,7 @@ export type ReplayAnswer = {
 };
 
 /** The client's folder name for a working directory under an account's projects folder. */
-const projectFolder = (cwd: string) => cwd.replace(/[^a-zA-Z0-9]/g, "-");
+export const projectFolder = (cwd: string) => cwd.replace(/[^a-zA-Z0-9]/g, "-");
 
 /** Remove every forked transcript a run under `scratchRoot` left in the account's projects folder. */
 export function sweepForks(configDir: string, scratchRoot: string): void {
@@ -107,6 +108,9 @@ export async function replayOnce(
     },
   }));
   let readBacks = 0;
+  // The client keeps its own scratch, which it never removes, in /tmp/claude-<uid> unless
+  // CLAUDE_CODE_TMPDIR names a folder; outside the case's folder, the model never sees it.
+  const clientTmp = mkdtempSync(join(tmpdir(), "refusal-replay-claude-"));
   async function* prompt(): AsyncGenerator<SDKUserMessage> {
     yield { type: "user", message: { role: "user", content: NUDGE }, parent_tool_use_id: null };
   }
@@ -124,6 +128,7 @@ export async function replayOnce(
         ...claudeEnvFor(hostEnv(), input.configDir),
         ...CLAUDE_SESSION_ENV,
         CLAUDE_CODE_MAX_RETRIES: "0",
+        CLAUDE_CODE_TMPDIR: clientTmp,
       },
       settingSources: [],
       strictMcpConfig: true,
@@ -186,6 +191,7 @@ export async function replayOnce(
     delivered = carriesRefusal(fork, folder, sessionId);
   } finally {
     rmSync(folder, { recursive: true, force: true });
+    rmSync(clientTmp, { recursive: true, force: true });
   }
   const ended: ReplayAnswer["ended"] = blocks.length > 0 && !failure && delivered ? "answered" : "failed";
   const { step, detail } = classify(blocks as never);

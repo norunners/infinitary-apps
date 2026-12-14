@@ -10,6 +10,7 @@
   "updateLetGoFeedUnnamed": "Infinitary는 업데이트되지 않았어요. {minutes}분이 지나도 작업이 실행 중이었어요. 작업은 계속되고, 업데이트 패널의 지금 업데이트로 기다리지 않고 업데이트할 수 있어요.",
   "updateLetGoLimit": "업데이트를 미뤘어요. {minutes}분이 지나도 {tasks}이 실행 중이었고, 작업은 계속되고 있어요. 지금 업데이트는 그 작업을 멈추고 업데이트하며, 작업은 다시 시작한 뒤에 이어져요.",
   "updateLetGoLimitUnnamed": "업데이트를 미뤘어요. {minutes}분이 지나도 작업이 실행 중이었고, 계속되고 있어요. 지금 업데이트는 그 작업을 멈추고 업데이트하며, 작업은 다시 시작한 뒤에 이어져요.",
+  "updateLinuxInstallerNeeds": "시스템 설치 프로그램이 멈춰서 아무것도 바뀌지 않았어요. 이 버전에 필요한 다음 항목을 설치하지 못했어요: {needs}.",
   "updateNow": "지금 업데이트",
   "updateSavingUntil": "{time}에도 작업이 실행 중이면 업데이트는 미뤄지고 당신을 기다려요.",
   "updateSourceAhead": "이 사본에는 {branch}에 없는 커밋이 있어 앞으로 옮길 수 없어요.",

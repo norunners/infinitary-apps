@@ -432,6 +432,17 @@ export class AskStore {
     return row ? { text: row.text, at: row.at } : undefined;
   }
 
+  /** A card's saved title for naming a reply's source card on a task's origin line. */
+  cardTitle(cardId: string): string | undefined {
+    const row = this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown to a person
+        "SELECT title FROM cards WHERE id = ?",
+      )
+      .get(cardId) as { title: string } | undefined;
+    return row?.title;
+  }
+
   /**
    * The followed messages that have not ended, oldest first, each its own
    * thread (INF-6115). `running` also selects messages whose reply has not

@@ -178,10 +178,18 @@ export const pairRequestSchema = z.strictObject({
   window: z.literal(true).optional(),
   /**
    * The system the device runs (docs/devices.md, "What a device is").
-   * A phone (`ios`) joins as a `view` whichever link it used, so it is never
+   * A phone (`ios` or `android`) joins as a `view` whichever link it used, so it is never
    * a computer that runs work (docs/devices.md, "Joining").
    */
   system: deviceSystemSchema.optional(),
+  /**
+   * A computer that already hosts its own first mate, or runs work for
+   * another, joins as one that only controls, whatever the link was made for
+   * (docs/devices.md, "A computer that only controls"). An older home refuses
+   * the field as malformed before spending the link, and the computer then
+   * joins as before and sets no work up for it.
+   */
+  controls: z.literal(true).optional(),
 });
 export type PairRequest = z.infer<typeof pairRequestSchema>;
 
@@ -319,6 +327,16 @@ export const CATCH_UP_SHOWN = "catch-up-shown";
  * the close arrives. A device that lists nothing hears only the close.
  */
 export const REMOVAL_NOTICE = "removal-notice";
+/** Per-computer switches, a window's control-off refusal and the work's own switches (`device-abilities.md`). */
+export const DEVICE_ABILITIES = "device-abilities";
+/**
+ * The live push that tells a computer's work its own switches again when
+ * either changes (`device-abilities`), as its welcome's `abilities` did.
+ */
+export const OWN_ABILITIES_LIVE = "inf:devices:own-abilities";
+/** A computer's own switches, as its work hears them: may it control, and may it be given work. */
+export const ownAbilitiesSchema = z.strictObject({ control: z.boolean(), work: z.boolean() });
+export type OwnAbilities = z.infer<typeof ownAbilitiesSchema>;
 
 /** A place in the numbered pushes: the journal's run and the last push seen. */
 export const connectionCursorSchema = z.strictObject({
@@ -386,6 +404,11 @@ const invokeFrameSchema = z.object({
    * long strings came first in `stage` frames naming its id. Absent, the request is read as it came.
    */
   staged: z.literal(true).optional(),
+  /**
+   * A view's read names the digest of the answer it holds to the same read (`held-answers`;
+   * docs/connection.md, "A read the view already holds"). Absent, the home answers whole.
+   */
+  held: z.string().min(1).max(64).optional(),
 });
 
 /**
@@ -410,6 +433,8 @@ const resultFrameSchemas = [
     id: requestIdSchema,
     ok: z.literal(true),
     value: z.unknown().optional(),
+    /** The answer the read named by its digest stands, and no value crosses (`held-answers`). */
+    held: z.literal(true).optional(),
   }),
   z.object({
     t: z.literal("result"),
@@ -594,6 +619,12 @@ export const homeFrameSchema = z.union([
      */
     onHomeMac: z.boolean().optional(),
     /**
+     * For a computer's work whose hello listed `device-abilities`: its own
+     * switches (docs/devices.md, "What a computer can do"), which it keeps
+     * beside its grant for its window to read. Absent otherwise.
+     */
+    abilities: ownAbilitiesSchema.optional(),
+    /**
      * Sent only to a view from before one rule for every view
      * (`every-view-asks`), which waits to hear it before it asks what every
      * view now may. No build on this major reads it; a major that breaks
@@ -637,6 +668,13 @@ export const homeFrameSchema = z.union([
    * device answered for this frame, if it has not.
    */
   z.object({ t: z.literal("unpaired") }),
+  /**
+   * To a window whose hello listed `device-abilities`, once its computer's
+   * Can control your first mate went off (docs/devices.md, "What a computer
+   * can do"): the last frame it is sent, before the `controlOff` close. It
+   * stays on the list and stops dialing as a window until told control is on.
+   */
+  z.object({ t: z.literal("control-off") }),
   ...resultFrameSchemas,
   invokeFrameSchema,
 ]);
@@ -651,6 +689,12 @@ export type HomeFrame = z.infer<typeof homeFrameSchema>;
 export const CONNECTION_CLOSE = {
   protocol: 4400,
   unpaired: 4401,
+  /**
+   * A window of a computer that may no longer control this first mate, to a
+   * window whose hello listed `device-abilities`; an older one gets
+   * `protocol`. Neither is `unpaired`, which makes a computer forget its key.
+   */
+  controlOff: 4403,
   behind: 4408,
   closing: 1001,
 } as const;

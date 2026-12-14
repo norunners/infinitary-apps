@@ -90,6 +90,16 @@ You move it like any other panel.
 To change it, tell your first mate what you want different.
 To take it away, remove it as [Remove a panel](#remove-a-panel) says, or ask your first mate.
 
+## Files a panel shows
+
+A panel you asked for can show you a PDF, a video, a picture or a sound, such as a report it fetched for you.
+Press the panel's button for it, such as **Show**, and the file opens in Infinitary's own viewer over the window.
+Page and zoom a PDF with the arrow keys and + or -, play a video with Space, and press Esc to go back to the panel.
+**Save** copies the file into your Downloads folder.
+The panel keeps its own copy of each file, up to 2 GB, and lets the oldest go first.
+Its copies go when you remove the panel.
+On your iPhone or iPad, the file opens in your phone's own viewer instead, as [a card's files](/iphone-and-ipad/#open-a-cards-files) do.
+
 ## Turn your panels off
 
 **Settings**, **General**, **Your panels** turns off every panel your first mate built for you at once.

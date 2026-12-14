@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { formatUsd } from "./i18n/format";
+import { quotaBudgetSchema } from "./budget";
 import type {
   PanelQuotaProvider,
   PanelQuotaSnapshot,
@@ -47,11 +47,8 @@ export function formatResetText(resetsAtMs: number, now: number): string | undef
   return `resets ${days[reset.getDay()]}`;
 }
 
-export function formatBedrockSpend(cost: number | null, partial: boolean): string {
-  return cost === null
-    ? "Billed by use on your AWS account. No estimate for this month yet."
-    : `Billed by use on your AWS account. About ${formatUsd(cost, 2)} this month (${partial ? "partial estimate" : "estimate"}).`;
-}
+/** What an Amazon Bedrock row says about its bill; the month's spend follows as every pay-per-use row's (`accountSpendSchema`). */
+export const BEDROCK_BILLED = "Billed by use on your AWS account.";
 
 /**
  * Quota views (decision D-7): percent remaining, pace, and resets with
@@ -252,6 +249,12 @@ export const quotaProviderViewSchema = z.object({
    * here has established.
    */
   detail: z.string().optional(),
+  /**
+   * The row is a spending budget's reading, not a reader's or a vendor's
+   * (docs/quota.md, "A spending budget"): the budget and what was counted
+   * against it this period. Absent on every other row and from an older home.
+   */
+  budget: quotaBudgetSchema.optional(),
 });
 export type QuotaProviderView = z.infer<typeof quotaProviderViewSchema>;
 
@@ -335,10 +338,32 @@ export function isKeychainValueFailure(reason: string | undefined): reason is Ke
   return reason !== undefined && (KEYCHAIN_VALUE_FAILURES as readonly string[]).includes(reason);
 }
 
+/**
+ * One account's spend this calendar month, local time, from the home's own
+ * usage ledger (docs/usage.md, "A pay-per-use account's month"). `cost` sums
+ * the priced records and is null when none is priced; a record with no price
+ * (`unpriced`) or with no token counts at all (`uncounted`) is never read as
+ * free. An estimate, never the provider's bill.
+ */
+export const accountSpendSchema = z.object({
+  accountId: z.string(),
+  cost: z.number().nullable(),
+  records: z.number().int().nonnegative(),
+  unpriced: z.number().int().nonnegative(),
+  uncounted: z.number().int().nonnegative(),
+});
+export type AccountSpend = z.infer<typeof accountSpendSchema>;
+
 export const quotaSnapshotViewSchema = z.object({
   generatedAt: z.string(),
   fetchedAt: z.number(),
   providers: z.array(quotaProviderViewSchema),
+  /**
+   * Each account's spend this month, read by the home that books every
+   * turn's usage, a computer's placed turns included; a computer's own
+   * snapshot leaves it out. Absent from an older home.
+   */
+  spend: z.array(accountSpendSchema).optional(),
 });
 export type QuotaSnapshotView = z.infer<typeof quotaSnapshotViewSchema>;
 

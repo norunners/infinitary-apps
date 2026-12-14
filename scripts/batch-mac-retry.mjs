@@ -20,8 +20,8 @@ function laneOf(name, sweep) {
   if (!name.startsWith(sweep)) return undefined;
   const label = name.slice(sweep.length);
   if (label === "Native tests, replay and package (Mac)") return "mac";
-  const parallel = /^Parallel journeys \(Mac; group ([1-4])\/4\)$/.exec(label);
-  return parallel ? `parallel-${parallel[1]}` : undefined;
+  const group = /^(Parallel|Desktop) journeys \(Mac; group (\d+)\/\d+\)$/.exec(label);
+  return group ? `${group[1].toLowerCase()}-${group[2]}` : undefined;
 }
 
 const attemptJobs = (github, context, attempt) =>

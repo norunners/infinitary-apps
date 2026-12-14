@@ -94,7 +94,6 @@
   "shellMainMessageConnectFirst": "请先连接一个订阅",
   "shellMainMessagePickingKey": "设置正在等待听写按键",
   "shellMainMessageRecording": "正在录音",
-  "shellMainMessageStarting": "Infinitary 仍在启动",
   "shellNextKeysHint": "Esc 取消 · 其他按键照常生效",
   "shellNextKeysLabel": "后续按键",
   "shellNextKeysThen": "然后",

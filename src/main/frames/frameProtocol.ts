@@ -12,6 +12,7 @@ import {
   parseCardTypefaceFileName,
 } from "@shared/cardPictures";
 import { APP_FRAME_SCHEME } from "@shared/csp";
+import { fileViewIdOfHost } from "@shared/fileViewer";
 import { CARD_MOUNT_HOST_PREFIX, PANEL_MOUNT_HOST_PREFIX } from "@shared/plugins/frameDocument";
 import {
   FRAME_LIB_HOST,
@@ -20,7 +21,8 @@ import {
   isFrameLibPath,
 } from "@shared/plugins/frameLib";
 import { protocol } from "electron";
-import { bytesHash, type FrameMountRegistry, type ServedFrameDocument } from "./frameMounts";
+import type { FileViews } from "./fileViews";
+import { bytesHash, type FrameMountRegistry, servedDocument } from "./frameMounts";
 import { mediaResponse, requestedRange } from "./mediaResponse";
 
 /**
@@ -64,6 +66,10 @@ import { mediaResponse, requestedRange } from "./mediaResponse";
  *   another version, for a panel built for it (docs/view.md, "Panels in
  *   every window"): exactly the files the mount registry checked against
  *   their pins and holds in memory while a mount draws from it.
+ * - `app-frame://view-<32 hex>/`: one open view of the app's own file viewer
+ *   (`./fileViews`), minted when the captain pressed View and gone on Close:
+ *   its document at the root, and at `file` the one recording, sound or
+ *   picture it shows, a byte range at a time. No other path under it exists.
  *
  * Its privileges (`standard`, `secure`, `corsEnabled`, `stream`) live in
  * `./frameScheme`, so the work mode can register them without loading this
@@ -101,6 +107,8 @@ export type FrameHosts = {
   pictures: () => PictureSource;
   /** The frame realm's lib: where its files are, and the pins they must match. */
   lib?: { dir: string; pins: FrameLibPins };
+  /** The file viewer's open views. */
+  views?: Pick<FileViews, "answer">;
 };
 
 const FONT_CONTENT_TYPES: Record<string, string> = {
@@ -122,19 +130,6 @@ function moduleResponse(bytes: Uint8Array): Response {
       // A panel document has an opaque origin, and a module script is a
       // CORS fetch: without this no frame could load one.
       "access-control-allow-origin": "*",
-      "x-content-type-options": "nosniff",
-      "cache-control": "no-store",
-    },
-  });
-}
-
-function servedDocument(document: ServedFrameDocument | undefined): Response {
-  if (!document) return new Response(null, { status: 404 });
-  return new Response(document.body, {
-    status: 200,
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "content-security-policy": document.csp,
       "x-content-type-options": "nosniff",
       "cache-control": "no-store",
     },
@@ -192,7 +187,7 @@ export type FrameRequestDetails = { method?: string; range?: string | null };
 /** Resolves one request against the frame hosts; exported for the unit test. */
 export async function answerFrameRequest(
   url: string,
-  { mounts, fonts, pictures, lib }: FrameHosts,
+  { mounts, fonts, pictures, lib, views }: FrameHosts,
   read: (path: string) => Promise<Uint8Array> = (path) => readFile(path),
   details: FrameRequestDetails = {},
 ): Promise<Response> {
@@ -203,6 +198,13 @@ export async function answerFrameRequest(
     return new Response(null, { status: 400 });
   }
   const segments = parsed.pathname.split("/").filter(Boolean);
+  const viewId = fileViewIdOfHost(parsed.host);
+  if (viewId !== undefined) {
+    if (!views || parsed.search !== "") return new Response(null, { status: 404 });
+    // The path as asked, never with empty segments dropped: a view answers its root and `file` alone.
+    const path = parsed.pathname.slice(1);
+    return views.answer(viewId, path, details.range ?? null, details.method ?? "GET");
+  }
   if (parsed.host === "mount" && segments.length === 1) {
     return servedDocument(mounts.document(segments[0] ?? ""));
   }

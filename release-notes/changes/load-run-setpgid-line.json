@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "load-run-setpgid-line",
+      "reason": "An agent's declared heavy run no longer prints bash's stray \"child setpgid ... Operation not permitted\" line in its command output on a Mac; the run already worked, and nothing a person sees or receives changes."
+    }
+  ]
+}

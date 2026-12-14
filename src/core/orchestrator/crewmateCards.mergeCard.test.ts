@@ -211,7 +211,10 @@ describe("show_merge_card's card steps (INF-3717 piece 2)", () => {
     );
     expect(answer).toContain("Did: Prepared story revision 1 at the committed version.");
     expect(answer).toContain("Missing (proof): No independent review at this version.");
-    expect(answer).toContain("Supplied by: the independent reviewer, through the first mate");
+    // INF-9867: the host returns the builder's report to its open review.
+    expect(answer).toContain(
+      "Supplied by: the independent reviewer: report the gap; the host returns your report to your open review",
+    );
     expect(at.cards()).toHaveLength(before);
   });
 

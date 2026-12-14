@@ -113,6 +113,14 @@ import { usePlacesHome } from "./useAnnotationHome";
  * that size, and goes back to its own once the view is restored.
  */
 
+/**
+ * The page's own size for the picture each canvas draws, as the page was laid
+ * out when it was taken. A press maps by it, never by the picture's pixels:
+ * an engine may send a picture smaller than the page, as Chrome does with a
+ * stream asked at an older size, and its pixels are then not the page's.
+ */
+const pageSizes = new WeakMap<HTMLCanvasElement, { width: number; height: number }>();
+
 const CHROME_HEIGHT = 44;
 const FOOT_HEIGHT = 36;
 /** A single notice line, before its hairline. */
@@ -272,16 +280,16 @@ function useCaptainInput(taskId: string, enabled: boolean) {
   );
 
   /**
-   * A point on the picture, as the page's own pixels at the size of the
-   * picture drawn now; null off the page, unless `edge` holds it to the
-   * page's edge (a button let go off it).
+   * A point on the picture, as the page's own pixels at the size the page
+   * was laid out at when the picture drawn now was taken; null off the page,
+   * unless `edge` holds it to the page's edge (a button let go off it).
    */
   const pointOf = useCallback((clientX: number, clientY: number, edge = false) => {
     const canvas = area.current?.querySelector("canvas");
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
-    const { width, height } = canvas;
+    const { width, height } = pageSizes.get(canvas) ?? canvas;
     const x = ((clientX - rect.left) * width) / rect.width;
     const y = ((clientY - rect.top) * height) / rect.height;
     const off = x < 0 || y < 0 || x > width || y > height;
@@ -586,6 +594,7 @@ function useWatchedPage(taskId: string): WatchedPage {
           if (target.height !== bitmap.height) target.height = bitmap.height;
           target.getContext("2d")?.drawImage(bitmap, 0, 0);
           bitmap.close();
+          pageSizes.set(target, { width: next.width, height: next.height });
           painted.current += 1;
           // Typed hooks a check reads: how many pictures, at what size.
           target.dataset.browserFrames = String(painted.current);
@@ -1190,9 +1199,16 @@ export function TaskBrowserView({
     );
   const question = captain && !fact.own;
   const sharingHeight = !question ? 0 : kept ? QUESTION_HEIGHT : CHROME_HEIGHT;
-  // What the page asks the captain now, and a passkey it told no to while its site shows.
+  // What the page asks the captain now, and a passkey or another app it told no to while its site shows.
   const ask = captain ? fact.ask : undefined;
   const told = captain && !ask && fact.told?.site === fact.site ? fact.told : undefined;
+  const toldApp =
+    captain && !ask && !told && fact.toldApp?.site === fact.site ? fact.toldApp : undefined;
+  const toldLine = told
+    ? toldWords(told)
+    : toldApp
+      ? m.cardBrowserToldApp({ site: toldApp.site })
+      : undefined;
   const answerAsk = async (answer: TaskBrowserAskAnswer) => {
     if (!handle || !ask) return;
     setAnswering(answer);
@@ -1206,7 +1222,7 @@ export function TaskBrowserView({
       setAnswering(null);
     }
   };
-  const asksHeight = (ask ? ASK_HEIGHT + 1 : 0) + (told ? NOTICE_HEIGHT + 1 : 0);
+  const asksHeight = (ask ? ASK_HEIGHT + 1 : 0) + (toldLine ? NOTICE_HEIGHT + 1 : 0);
   // Use passkey answers "show", which a computer without the ask-first change also takes.
   const askButtons =
     ask?.kind === "passkey"
@@ -1265,11 +1281,11 @@ export function TaskBrowserView({
           ))}
         </fieldset>
       )}
-      {told && (
+      {toldLine && (
         <div
           role="status"
-          data-browser-told={told.where}
-          title={toldWords(told)}
+          data-browser-told={told ? told.where : "app"}
+          title={toldLine}
           style={{
             ...LINE,
             height: NOTICE_HEIGHT,
@@ -1281,7 +1297,7 @@ export function TaskBrowserView({
             flexShrink: 0,
           }}
         >
-          {toldWords(told)}
+          {toldLine}
         </div>
       )}
     </>

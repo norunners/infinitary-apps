@@ -17,7 +17,15 @@ import { type LaunchedApp, launchApp } from "./launch";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { served } from "./providerRequest";
-import { expandDock, linkedTaskKeys, nowRow, recordCard, recordFrame, recordTab } from "./rails";
+import {
+  expandDock,
+  framedKeyPart,
+  linkedTaskKeys,
+  nowRow,
+  recordCard,
+  recordFrame,
+  recordTab,
+} from "./rails";
 import { completionAction } from "./stack";
 import { focusOn, pressKey, pressWindowKey, typeInto, untilFocused } from "./windowKeys";
 
@@ -184,8 +192,9 @@ test("a task's record lists its follow-up's drop for a replacement and that repl
     await pressKey(recordTab(page, "activity"), "Enter");
     await expect(body.locator(`[data-record-from="${hang}"]`)).toBeVisible();
     const merged = body.locator(`[data-record-from="${fix}"][data-record-event="merged"]`);
-    // The line's key is a link to that task, as every task key in the record is (FI3-1271).
-    const key = linkedTaskKeys(merged.locator("[data-record-from-key]"));
+    // The line's key is a link to that task, as every task key in the record is
+    // (FI3-1271): its number part is the task's (#311).
+    const key = framedKeyPart(linkedTaskKeys(merged.locator("[data-record-from-key]")), "number");
     await focusOn(key);
     await untilFocused(key);
     // Work goes on while the captain reads: a push keeps this unchanged

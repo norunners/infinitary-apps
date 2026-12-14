@@ -1,6 +1,7 @@
 import { currentCheckState, currentCheckSummary } from "./checkSnapshot";
 import { type ChecksSpan, checksSpanOf, runChecksSpanOf } from "./checksSpan";
 import type { FactDotState } from "./factDot";
+import * as m from "./i18n/messages.generated.ts";
 import { type ModelChoice, type ModelChoiceCandidate, modelChoiceLine } from "./modelChoice";
 import { type ModelReason, modelReasonLine } from "./modelReason";
 import type { Slot } from "./modelSlots";
@@ -402,4 +403,18 @@ function deliveryOf(task: Pick<TaskView, "status" | "delivery">): TaskDelivery |
       }
     : null;
   return change || checks || review ? { change, checks, review } : null;
+}
+
+/**
+ * A task's priority for the record's facts row, in words; none for normal (2),
+ * the default most tasks keep. Nothing in the window sets it (INF-10591).
+ */
+export function taskPriorityWords(priority: number): string | undefined {
+  return priority === 0
+    ? m.uiTaskPriorityUrgent()
+    : priority === 1
+      ? m.uiTaskPriorityHigh()
+      : priority === 3
+        ? m.uiTaskPriorityLow()
+        : undefined;
 }

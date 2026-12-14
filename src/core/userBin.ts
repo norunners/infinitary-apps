@@ -1,5 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
+import { access, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join, posix, win32 } from "node:path";
 import { hostPlatformProfile } from "./platform";
@@ -65,6 +66,72 @@ export function findOnPath(name: string, env: NodeJS.ProcessEnv): string | undef
     if (isExecutable(candidate)) return candidate;
   }
   return undefined;
+}
+
+async function isExecutableLater(path: string): Promise<boolean> {
+  try {
+    await access(path, constants.X_OK);
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** `findOnPath` without holding the thread while each folder is checked. */
+export async function findOnPathLater(
+  name: string,
+  env: NodeJS.ProcessEnv,
+): Promise<string | undefined> {
+  for (const entry of (env.PATH ?? "").split(delimiter)) {
+    if (!entry) continue;
+    const candidate = join(entry, name);
+    if (await isExecutableLater(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+/** How long a kept lookup's answer stands before a read checks it again in the background. */
+export const PROGRAM_LOOKUP_KEPT_MS = 60_000;
+
+/**
+ * `findOnPath` for a program a view asks about on every build, such as the
+ * sign-in list asking for GitHub CLI. Its synchronous checks of each search
+ * path folder run on the core's main thread, where a busy disk once held
+ * them for seconds, so the answer is kept: looked up again at once only
+ * when PATH changes, and otherwise checked again off the thread once it is
+ * `PROGRAM_LOOKUP_KEPT_MS` old, so a program installed or removed later is
+ * seen by a read after that check ends; `changed` hears when that check
+ * answers differently, so a view that asked can be drawn again.
+ */
+export function keptProgramLookup(
+  name: string,
+  options: { now?: () => number; changed?: () => void } = {},
+): (env: NodeJS.ProcessEnv) => string | undefined {
+  const now = options.now ?? Date.now;
+  let kept: { path: string; found: string | undefined; at: number } | undefined;
+  let checking = false;
+  return (env) => {
+    const path = env.PATH ?? "";
+    if (kept?.path !== path) {
+      kept = { path, found: findOnPath(name, env), at: now() };
+      return kept.found;
+    }
+    if (!checking && now() - kept.at >= PROGRAM_LOOKUP_KEPT_MS) {
+      checking = true;
+      const asked = now();
+      void findOnPathLater(name, env)
+        .then((found) => {
+          if (kept?.path !== path) return;
+          const before = kept.found;
+          kept = { path, found, at: asked };
+          if (found !== before) options.changed?.();
+        })
+        .finally(() => {
+          checking = false;
+        });
+    }
+    return kept.found;
+  };
 }
 
 /**

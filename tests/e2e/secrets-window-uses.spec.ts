@@ -9,8 +9,10 @@ import { ACTIONS } from "../../src/shared/actions";
 import * as m from "../../src/shared/i18n/messages.generated";
 import {
   SECRET_APPROVAL_CARD_WORDS,
+  SECRET_ASK_CARD_WORDS,
   SECRET_DEVICE_WORDS,
   SECRET_QUESTION_WORDS,
+  SECRETS_KEYRING_WORDS,
   SECRETS_RECOVERY_WORDS,
   SECRETS_WORDS,
   type SecretAction,
@@ -520,7 +522,7 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
         await phone.close();
       }
 
-      // Locked storage: Unlock is the first mate's computer's own.
+      // Locked storage: a store other than GNOME Keyring opens only on that computer's screen.
       await page.keyboard.press("Escape");
       await pro.app.evaluate(() => {
         (globalThis as SecretsJourneyGlobal).secretsJourney.custody.state = "locked";
@@ -532,7 +534,8 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
         exact: true,
       });
       await expect(unlock).toHaveAttribute("aria-disabled", "true");
-      await expect(unlock).toHaveAttribute("aria-description", there);
+      const screenThere = SECRETS_KEYRING_WORDS.screenThere(PRO);
+      await expect(unlock).toHaveAttribute("aria-description", screenThere);
       await pro.app.evaluate(() => {
         (globalThis as SecretsJourneyGlobal).secretsJourney.custody.state = "open";
       });
@@ -549,8 +552,14 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
 
       const entry = (await homeView()).entries.find((one) => one.label === CALENDAR);
       if (!entry) throw new Error("no row");
+      expect(
+        (
+          await page.evaluate((input) => window.infinitary.secrets.action(input), {
+            kind: "unlock",
+          } as SecretAction)
+        ).message,
+      ).toBe(screenThere);
       const refused: SecretAction[] = [
-        { kind: "unlock" },
         { kind: "copy", ref: entry.ref, version: entry.version, revision: entry.revision },
         { kind: "clear-copy" },
         { kind: "backup-recovery" },
@@ -592,6 +601,129 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
         for (const file of filesUnder(dir))
           for (const typed of [TYPED_VALUE, REPLACED_VALUE])
             expect(readFileSync(file).includes(typed), `${typed} in ${file}`).toBe(false);
+    });
+  } finally {
+    await air?.close();
+    await pro.close();
+  }
+});
+
+// The approved plan for a first mate's computer with no screen (part 4, keyring-from-window;
+// docs/secrets.md, "From a window on another computer"): where the first mate's store is GNOME
+// Keyring, a window on another computer sets up its login keyring with the password typed twice,
+// and unlocks it with the password, saying so when it is wrong; the password reaches no
+// diagnostics or saved file of either app. Data: the first mate on `launchSecrets`' disposable
+// custody with a stand-in for GNOME Keyring's password methods, and a second app joined as a
+// window. Completion: the window's form, notice and rows, and the stand-in store's state.
+test("a window on another computer sets up and unlocks a GNOME Keyring there with its password", async () => {
+  test.setTimeout(180_000);
+  const FIRST = "invented-keyring-first";
+  const CHOSEN = "invented-keyring-chosen";
+  const pro = await launchSecrets({
+    keyringPassword: FIRST,
+    env: { INFINITARY_DEVICE_NAME: PRO },
+  });
+  let air: LaunchedApp | undefined;
+  try {
+    const store = () =>
+      pro.app.evaluate(() => {
+        const { custody, keyring } = (globalThis as SecretsJourneyGlobal).secretsJourney;
+        return { lacks: custody.lacks, state: custody.state, password: keyring?.password };
+      });
+    await pro.app.evaluate(() => {
+      (globalThis as SecretsJourneyGlobal).secretsJourney.custody.lacks = "no-keyring";
+    });
+    const invite = await pro.page.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }));
+    air = await launchSecrets({ env: { INFINITARY_DEVICE_NAME: AIR } });
+    const { page } = air;
+    await page.evaluate((link) => {
+      void window.infinitary.devices.join(link);
+    }, invite.link);
+    // Joining starts the window over, which takes longer than one look.
+    await expect(page.locator("[data-remote-control]")).toHaveAttribute(
+      "data-remote-control",
+      "in-reach",
+      { timeout: 30_000 },
+    );
+    await openSettingsOn(page);
+    const section = settingsSection(page, "secrets");
+    const form = section.locator("form[data-secrets-keyring]");
+    const password = form.getByLabel(SECRETS_KEYRING_WORDS.password, { exact: true });
+    const again = form.getByLabel(SECRETS_KEYRING_WORDS.passwordAgain, { exact: true });
+
+    await test.step("Set up keyring takes the password twice and refuses two that differ", async () => {
+      await expect(form).toHaveAttribute("data-secrets-keyring", "create");
+      await expect(form).toContainText(SECRETS_KEYRING_WORDS.how(PRO, true));
+      const setUp = form.getByRole("button", {
+        name: SECRET_ASK_CARD_WORDS.setup("no-keyring", false).button,
+        exact: true,
+      });
+      await password.fill(CHOSEN);
+      await again.fill(`${CHOSEN}-typo`);
+      await expect(setUp).toHaveAttribute("aria-disabled", "true");
+      await expect(setUp).toHaveAttribute("aria-description", SECRETS_KEYRING_WORDS.differ);
+      await expect(form.locator("[data-secrets-keyring-differ]")).toHaveText(
+        SECRETS_KEYRING_WORDS.differ,
+      );
+      await again.fill(CHOSEN);
+      await expect(setUp).not.toHaveAttribute("aria-disabled", "true");
+      await pressKey(setUp, "Enter");
+      await expect(form).toHaveCount(0);
+      await expect(section.locator("[data-secret-add]")).toBeVisible();
+      expect(await store()).toEqual({ lacks: undefined, state: "open", password: CHOSEN });
+    });
+
+    await test.step("Unlock says so when the password is wrong, and opens with the right one", async () => {
+      await pro.app.evaluate(async () => {
+        const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+        await fixture.core.services.secrets.put({
+          label: "Deploy token",
+          value: "invented-deploy-token",
+          expectedVersion: 0,
+          expectedRevision: null,
+          environment: "",
+        });
+        fixture.custody.state = "locked";
+      });
+      // The stand-in locks without a change notice, and the window may already have read Secrets
+      // again on the save's own notice, before the lock; opening Settings reads the locked store.
+      await page.keyboard.press("Escape");
+      await openSettingsOn(page);
+      await expect(form).toHaveAttribute("data-secrets-keyring", "unlock");
+      await expect(form).toContainText(SECRETS_KEYRING_WORDS.how(PRO, false));
+      await expect(again).toHaveCount(0);
+      const unlock = form.getByRole("button", { name: SECRET_ASK_CARD_WORDS.unlock, exact: true });
+      await password.fill("invented-not-the-password");
+      await pressKey(unlock, "Enter");
+      await expect(
+        section.getByRole("status").filter({ hasText: SECRETS_KEYRING_WORDS.wrong(PRO) }),
+      ).toBeVisible();
+      // The field empties as it sends.
+      await expect(password).toHaveValue("");
+      expect((await store()).state).toBe("locked");
+      await password.fill(CHOSEN);
+      await pressKey(unlock, "Enter");
+      await expect(form).toHaveCount(0);
+      await expect(
+        section.locator("li[data-secret-row]", { hasText: "Deploy token" }),
+      ).toBeVisible();
+      expect((await store()).state).toBe("open");
+    });
+
+    await test.step("the typed passwords reach no diagnostics or saved file of either app", async () => {
+      const launched = air;
+      if (!launched) throw new Error("no window");
+      await launched.close();
+      air = undefined;
+      for (const dir of [
+        launched.userDataDir,
+        launched.diagnosticsDir,
+        pro.userDataDir,
+        pro.diagnosticsDir,
+      ])
+        for (const file of filesUnder(dir))
+          for (const typed of [CHOSEN, "invented-not-the-password"])
+            expect(readFileSync(file).includes(typed), `password in ${file}`).toBe(false);
     });
   } finally {
     await air?.close();

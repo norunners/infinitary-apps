@@ -1,0 +1,265 @@
+import { type FirstMateRow, type FirstMatesView, switches } from "@shared/firstMates";
+import * as m from "@shared/i18n/messages.generated";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useCommandKeys } from "../app/keyHints";
+import { useShellStore } from "../app/store";
+import { StatusDot, type StatusDotTone } from "../design";
+import {
+  EDGE,
+  MENU_ITEMS,
+  MenuPanel,
+  type RowMenuItem,
+  stepMenuFocus,
+} from "../design/core/MenuPanel";
+import { usePopoverPresence } from "../design/motion";
+import { RemoteControlLineView, useCatchUp } from "./RemoteControl";
+import { isView } from "./viewWords";
+import "./remoteControl.css";
+
+/**
+ * The top line while this computer keeps more than one first mate (design
+ * skill `components/devices/RemoteControl`, "Several first mates";
+ * docs/view.md): it names the one the window shows and is their switcher. A
+ * press or its key opens a menu in place with each first mate, how it
+ * answers from here and the shown one marked, then Add another first mate
+ * and Manage first mates. With one kept it is today's line.
+ */
+
+/** Space between the line and its menu. */
+const GAP = 4;
+
+/** What a row's line under its name says: where it is, or how it answers from here. */
+export function reachWords(row: FirstMateRow): string {
+  if (row.reach === "shown") return m.devicesFirstMatesShownNow();
+  if (row.own) return m.devicesFirstMatesThisComputer();
+  if (row.reach === "answers") return m.devicesFirstMatesAnswers();
+  if (row.reach === "not-answering") return m.devicesFirstMatesNotAnswering();
+  if (row.reach === "cannot-control") return m.devicesFirstMatesCannotControl();
+  return m.devicesFirstMatesChecking();
+}
+
+/**
+ * The dot beside a first mate: answering or shown, not answering from here,
+ * still checking, or idle where it does not let this computer control it.
+ */
+export function reachTone(row: FirstMateRow): StatusDotTone {
+  if (row.reach === "not-answering") return "warn";
+  if (row.reach === "cannot-control") return "idle";
+  if (row.reach === "checking") return "ring";
+  return "ok";
+}
+
+/** The menu's items: each first mate with its reach, the shown one checked, then the two ways on. */
+export function switcherItems(
+  view: FirstMatesView,
+  actions: { show: (id: string) => void; add: () => void; manage: () => void },
+): RowMenuItem[] {
+  return [
+    ...view.rows.map(
+      (row): RowMenuItem => ({
+        id: `first-mate-${row.id}`,
+        label: row.name,
+        detail: reachWords(row),
+        leading: <StatusDot tone={reachTone(row)} label={reachWords(row)} nativeTitle={false} />,
+        chosen: row.id === view.shown,
+        disabled: row.reach === "cannot-control",
+        onSelect: () => actions.show(row.id),
+      }),
+    ),
+    { separator: true },
+    { id: "first-mate-add", label: m.devicesFirstMatesAdd(), onSelect: actions.add },
+    { id: "first-mate-manage", label: m.devicesFirstMatesManage(), onSelect: actions.manage },
+  ];
+}
+
+/** Settings -> Devices, at its first mates, or at Add another first mate's ways. */
+export function openFirstMatesSettings(at: "list" | "add"): void {
+  useShellStore.setState({ view: "settings", settingsSection: "devices", firstMatesOpen: false });
+  const place = at === "add" ? "[data-first-mates-add] button" : "[data-first-mates]";
+  // Drawn a frame or two after the section opens.
+  let tries = 0;
+  const find = () => {
+    const found = document.querySelector<HTMLElement>(place);
+    if (found) {
+      found.scrollIntoView({ block: "nearest" });
+      if (at === "add") found.focus();
+      return;
+    }
+    if (++tries < 60) requestAnimationFrame(find);
+  };
+  requestAnimationFrame(find);
+}
+
+/** The top bar's left line: the switcher while more than one first mate is kept, else today's line. */
+export function FirstMateLine() {
+  const view = useShellStore((s) => s.firstMates);
+  const thisMac = useShellStore((s) => s.thisMac);
+  const catchUp = useCatchUp(isView(thisMac) ? thisMac : null);
+  if (!switches(view) || !view) {
+    if (!isView(thisMac)) return null;
+    return <RemoteControlLineView mac={thisMac} catchUp={catchUp} />;
+  }
+  const shown = view.rows.find((row) => row.id === view.shown);
+  return (
+    <FirstMateSwitcher view={view}>
+      {isView(thisMac) && !shown?.own ? (
+        <RemoteControlLineView mac={thisMac} catchUp={catchUp} />
+      ) : (
+        <OwnLine name={shown?.name ?? ""} />
+      )}
+    </FirstMateSwitcher>
+  );
+}
+
+/** This computer's own first mate, shown: "Your first mate on Mac mini". */
+function OwnLine({ name }: { name: string }) {
+  return (
+    <div className="fm-remote-line" data-first-mate-own="">
+      <StatusDot tone="ok" label={m.devicesFirstMatesLineOwnNamed({ name })} />
+      <span className="fm-remote-lead">{m.devicesFirstMatesLineOwn()}</span>
+      <span className="fm-remote-name">{name}</span>
+    </div>
+  );
+}
+
+function FirstMateSwitcher({
+  view,
+  children,
+}: {
+  view: FirstMatesView;
+  children: React.ReactNode;
+}) {
+  const open = useShellStore((s) => s.firstMatesOpen);
+  const setOpen = useCallback(
+    (value: boolean) => useShellStore.setState({ firstMatesOpen: value }),
+    [],
+  );
+  const keys = useCommandKeys("first-mates.open");
+  const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const drawn = usePopoverPresence(open, menu, trigger);
+  const place = useCallback(() => {
+    const rect = trigger.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = menu.current?.offsetWidth ?? 0;
+    const left = Math.max(EDGE, Math.min(rect.left, window.innerWidth - width - EDGE));
+    const top = rect.bottom + GAP;
+    setAnchor((prev) => (prev?.top === top && prev.left === left ? prev : { top, left }));
+  }, []);
+  // Focus lands on the shown first mate as the menu mounts.
+  const mountMenu = useCallback(
+    (node: HTMLDivElement | null) => {
+      menu.current = node;
+      if (!node) return;
+      place();
+      (
+        node.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]') ??
+        node.querySelector<HTMLButtonElement>(MENU_ITEMS)
+      )?.focus();
+    },
+    [place],
+  );
+  // Opening reads the list fresh, each one's reach from its live link.
+  useEffect(() => {
+    if (!open) return;
+    void window.infinitary.devices
+      .firstMates()
+      .then((firstMates) => useShellStore.setState({ firstMates }))
+      .catch(() => {});
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    place();
+    const inside = (target: Node) =>
+      trigger.current?.contains(target) || menu.current?.contains(target);
+    const onDown = (event: PointerEvent) => {
+      if (!inside(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        // The menu owns this Escape; the shell's own must not also hear it.
+        event.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+        return;
+      }
+      stepMenuFocus(menu.current, event);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", place);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, place, setOpen]);
+  const items = switcherItems(view, {
+    show: (id) => {
+      setOpen(false);
+      if (id === view.shown) {
+        trigger.current?.focus();
+        return;
+      }
+      void window.infinitary.devices.showFirstMate(id).catch(() => undefined);
+    },
+    add: () => openFirstMatesSettings("add"),
+    manage: () => openFirstMatesSettings("list"),
+  });
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="fm-first-mate-switcher"
+        data-first-mate-switcher=""
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={m.devicesFirstMatesSwitchNamed({
+          name: view.rows.find((row) => row.id === view.shown)?.name ?? "",
+        })}
+        aria-keyshortcuts={keys["aria-keyshortcuts"]}
+        title={
+          keys.keys ? `${m.devicesFirstMatesSwitch()} ${keys.keys}` : m.devicesFirstMatesSwitch()
+        }
+        onClick={() => setOpen(!open)}
+      >
+        {children}
+        <svg
+          className="fm-first-mate-chevron"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {drawn &&
+        createPortal(
+          <div data-first-mate-menu="">
+            <MenuPanel
+              ref={mountMenu}
+              label={m.devicesFirstMatesMenu()}
+              items={items}
+              style={{
+                top: anchor?.top ?? 0,
+                left: anchor?.left ?? 0,
+                visibility: anchor ? "visible" : "hidden",
+                minWidth: 240,
+              }}
+              onPick={(item) => item.onSelect?.()}
+            />
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}

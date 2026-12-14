@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "crew-stage-arrow-at-rest",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "The pointer is an arrow again on the home window",
+      "body": "Empty space around your crew shows the normal arrow again. The hand appears only while you drag to move the crew view, and goes away when you let go. Before, the hand showed on every empty spot of the home window, even far from your crew.",
+      "noPicture": "A screenshot does not capture the pointer, so there is no picture that shows the change.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

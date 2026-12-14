@@ -34,6 +34,8 @@
   "projectFilesMergeScopeRemoved": "マージすると、このリポジトリの範囲がアプリに保存されたものに戻ります。",
   "projectFilesMergeSettings": "マージするとプロジェクトの設定ファイルが変わります。",
   "projectFilesMergeTimes": "マージするとルール「{rule}」の名前または時刻が変わります。",
+  "projectFilesMergeWorkingBranch": "マージすると、このリポジトリの作業ブランチが{branch}になります。",
+  "projectFilesMergeWorkingBranchRemoved": "マージすると、このリポジトリの作業ブランチがアプリに保存されたものに戻ります。",
   "projectFilesPending": "あなたがマージしていない変更で、コミット {commit} でファイルが変わりました。この変更を適用するまで、自動化はあなたが承認したテキストで実行されます。",
   "projectFilesPendingRemoved": "あなたがマージしていない変更で、コミット {commit} でファイルが削除されました。適用すると自動化が削除されます。",
   "projectFilesRuleDelete": "この自動化はプロジェクトのリポジトリにある {json} と {md} から来ています。削除するには、デフォルトブランチからこれらのファイルを削除してください。",
@@ -48,5 +50,19 @@
   "projectFilesSettingsWaitingLabel": "設定ファイルの変更が保留中",
   "projectFilesSetup": "この自動化はリポジトリのファイルから来ています。名前、時刻、プロンプトを変更するには、デフォルトブランチの {json} と {md} を変更してください。",
   "projectFilesSource": "{file}（コミット {commit}）から",
-  "projectFilesUpdateApp": "この自動化はプロジェクトのファイルから来ていて、このバージョンのアプリでは表示できません。変更するにはアプリをアップデートしてください。"
+  "projectFilesUpdateApp": "この自動化はプロジェクトのファイルから来ていて、このバージョンのアプリでは表示できません。変更するにはアプリをアップデートしてください。",
+  "projectSummaryIdle": {
+    "plural": "count",
+    "other": "待機中{count}件"
+  },
+  "projectSummaryQuiet": "あなたを待っているものも作業中のものもありません",
+  "projectSummaryRepositories": "リポジトリ",
+  "projectSummaryWaiting": {
+    "plural": "count",
+    "other": "あなたを待っているもの{count}件"
+  },
+  "projectSummaryWorking": {
+    "plural": "count",
+    "other": "作業中{count}件"
+  }
 }

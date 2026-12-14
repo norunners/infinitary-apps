@@ -2,15 +2,13 @@ import {
   INSTALLED_PLUGIN_PREFIX,
   PERSONAL_PLUGIN_PREFIX,
   type PanelIntegrationsRequest,
-  type PersonalStoreChange,
-  type PersonalStoreRequest,
-  type PersonalStoreResponse,
 } from "../../../src/shared/personal/manifest";
 import type { MediatedFetchCall, MediatedFetchResult } from "../../../src/shared/plugins/fetch";
 import { FRAME_SANDBOX, panelFrameCsp } from "../../../src/shared/plugins/containment";
 import {
   buildPanelDocument,
   type FrameTheme,
+  PANEL_FILES_SHOW_ACTION,
   PANEL_INTEGRATIONS_ACTION,
   PANEL_SERVER_ACTION,
   type PanelFrameConfig,
@@ -29,12 +27,13 @@ import {
   panelDraftSchema,
 } from "../../../src/shared/plugins/panelActionIds";
 import { PANEL_DRAFT_MAX } from "../../../src/shared/personal/contracts";
+import { PANEL_KEPT_FILE_ID } from "../../../src/shared/personal/keptFiles";
 import { settingsShowSchema } from "../../../src/shared/showActions";
 import { panelCardEmitSchema, panelCardIdSchema, panelCardKeptSchema } from "../../../src/shared/plugins/panelCards";
 import { FrameController } from "../../../src/renderer/src/plugins/frames/frameController";
 import { panelStylesheet } from "../../../src/renderer/src/plugins/frames/frameStylesheet";
 import { FRAME_BRIDGE_VERSION } from "../../../src/shared/plugins/bridge";
-import { phoneReads } from "./phoneReads";
+import { phonePanelStore, phoneReads } from "./phoneReads";
 import { phonePressRule } from "./pressRule";
 import { phoneTextRule, textScale } from "./textSize";
 import { type PhoneColorTheme, phoneThemeRule } from "./themeRule";
@@ -50,6 +49,10 @@ import { type PhoneColorTheme, phoneThemeRule } from "./themeRule";
  * either page puts up, closes and lists the panel's cards and points at a task, each answered by native code, which
  * holds the cards and opens the task. A card comes to the front, and a task opens, only from the captain's own tap in
  * the page, read as the card host reads one (cardHost.ts): the page has focus and the browser's own user activation.
+ *
+ * `files.show` on the captain's own panel with background work, from its page or its card, asks native code to open a
+ * file that work kept, again only from the captain's own tap: native code reads it from the computer into the system
+ * viewer (docs/ios.md, "Files a panel shows"), so neither this page nor the panel's frame ever holds its bytes.
  */
 interface NativeHost { postMessage(value: unknown): Promise<unknown> }
 declare global {
@@ -113,7 +116,6 @@ const ask = (channel: string, args: unknown[]) => native({ type: "ask", channel,
 
 /** The panel's reads, under the desktop's executor and catalog (phoneReads.ts). */
 const reads = phoneReads(ask);
-const listen = reads.listen;
 
 let frame: HTMLIFrameElement | undefined;
 let controller: FrameController | undefined;
@@ -157,8 +159,8 @@ const pressed = () => document.hasFocus() && navigator.userActivation.isActive;
 /**
  * What a page of the panel may ask on the phone, from what it was granted, as `framePanelActions` declares it: the card
  * actions every panel has (`card.keep` on a card's own page), the pointing a panel that reads the board gets, the draft
- * and the Settings opening every panel has, its rail's two actions on its own page, its background work and its
- * integrations.
+ * and the Settings opening every panel has, its rail's two actions on its own page, its background work, the files
+ * that work kept on the captain's own panel, and its integrations.
  */
 function actionsOf(value: Input): string[] {
   const { panel, card } = value;
@@ -170,6 +172,8 @@ function actionsOf(value: Input): string[] {
     PANEL_OPEN_SETTINGS_ACTION,
     ...(card ? [] : ["rail.summarize", "rail.show"]),
     ...(panel.server ? [PANEL_SERVER_ACTION] : []),
+    // Only the captain's own panel keeps files, as on the desktop (`FramedPanelBody`).
+    ...(panel.server && panel.source === "yours" ? [PANEL_FILES_SHOW_ACTION] : []),
     // The app's own panels call no integrations, as on the desktop (`FramedPanelBody`).
     ...(panel.source === "app" ? [] : [PANEL_INTEGRATIONS_ACTION]),
   ];
@@ -261,6 +265,13 @@ async function onAction(id: string, value: unknown): Promise<unknown> {
     if (!result.ok) throw new Error(result.error ?? "The panel's background work refused.");
     return result.result;
   }
+  if (id === PANEL_FILES_SHOW_ACTION && panel.server && panel.source === "yours") {
+    const fileId = (value as { id?: unknown } | null)?.id;
+    if (typeof fileId !== "string" || !PANEL_KEPT_FILE_ID.test(fileId)) throw new Error("files.show: a kept file's id");
+    // The viewer covers the screen: only the captain's own tap in this page opens it.
+    if (!pressed()) return false;
+    return (await native({ type: "files", op: "show", id: fileId })) === true;
+  }
   if (id === PANEL_INTEGRATIONS_ACTION && panel.source !== "app") return ask("inf:plugins:integrations", [panel.id, value as PanelIntegrationsRequest]);
   if (id.startsWith("cards.") || id === "card.keep") return onCardAction(id, value);
   if (id.startsWith("point.")) return onPointAction(id, value);
@@ -313,10 +324,7 @@ window.phonePanel = {
     state = { collapsed: value.collapsed, shown: true, asks: {} };
     // INF-3830: WebKit gives a frame whose color-scheme differs from its page a black backing.
     document.documentElement.style.colorScheme = value.theme;
-    const store = {
-      request: (request: PersonalStoreRequest) => ask("inf:plugins:db", [request]) as Promise<PersonalStoreResponse>,
-      onChange: (listener: (change: PersonalStoreChange) => void) => listen("inf:plugins:db", (payload) => listener(payload as PersonalStoreChange)),
-    };
+    const store = phonePanelStore(ask, reads);
     frame = document.createElement("iframe");
     frame.title = card ? card.title : panel.title;
     frame.setAttribute("sandbox", FRAME_SANDBOX);

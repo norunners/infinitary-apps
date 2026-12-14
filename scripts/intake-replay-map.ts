@@ -82,7 +82,7 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "After the reproduce step": ["proposer", "send"],
   "Measure first": ["proposer"],
   "After the evaluation": ["proposer"],
-  "Which pull requests reach the tick": ["reader", "proposer"],
+  "Which pull requests reach the review": ["reader", "proposer"],
   "Check starts": ["proposer", "send"],
   "Once main passes": ["reader", "proposer"],
   "After the click": ["proposer"],

@@ -317,6 +317,27 @@ describe("Allow for this task", () => {
     expect(task.state).toBe("waiting");
   });
 
+  // Review finding precheck-parity-home: the pre-check says what inject will do.
+  it("makes the crew's pre-check answer allow for a run it covers, and ask for anything else", async () => {
+    const f = fixture();
+    await f.put("release-key");
+    const w = await work();
+    const check = (argv: string[], task = TASK) =>
+      f.settings.commandFor({ task }).check({ cwd: w.cwd, argv, env: { KEY: "release-key" } });
+    expect(await check(["/bin/sh", w.script("check.sh")])).toMatchObject({ decision: "ask" });
+    await f.click(
+      SECRETS_WORDS.task,
+      await run(f, w, "upload", ["/bin/sh", w.script("upload.sh")]).then(() => f.cards.at(-1)),
+    );
+    expect(await check(["/bin/sh", w.script("check.sh"), "--other"])).toMatchObject({
+      decision: "allow",
+    });
+    expect(await check(["/bin/sh", w.script("check.sh")], OTHER)).toMatchObject({
+      decision: "ask",
+    });
+    expect(await check(["/usr/bin/env", "true"])).toMatchObject({ decision: "ask" });
+  });
+
   it("ends when its task closes, the app restarts, the secret is replaced or Settings ends it", async () => {
     const f = fixture();
     const w = await work();

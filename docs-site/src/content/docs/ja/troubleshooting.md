@@ -11,7 +11,7 @@ source:
   "#a-crewmate-is-waiting":
     "cc82fce1890bbc60"
   "#the-checks-failed-on-a-pull-request":
-    "da68e82a774f3378"
+    "d463089ee3437801"
   "#another-computer-is-out-of-reach":
     "d9438a4e80f53599"
   "#a-computer-is-listed-twice":
@@ -89,6 +89,7 @@ Claude と Codex では、**クレジットで続ける** を使うと、プロ�
 するとマージカードに **エラーを修正してからマージ** が表示されます。
 これを押すと、マージの承認はそのまま残ります：「マージは修正待ちです：チェックに失敗しました。」
 修正のチェックに合格するとマージが実行されます。修正で作業が変わった場合は、乗組員が新しいカードで改めて確認します。
+自動でマージするタスクでは、作業を変えた修正も、チェックに合格すれば改めて確認せずにマージされます。
 
 ## 別のコンピューターと連絡がつかない {#another-computer-is-out-of-reach}
 

@@ -1,16 +1,17 @@
 # The task card's tabs
 
-A task's card has tabs: Info first, then Cards once the task showed a card, Activity once it has a line, Crewmate once a crewmate has run the task, then one Browser tab for each page the task's browser holds.
-The captain chose that order on INF-2261: "Info, Cards, Activity, Crewmate, then Browser".
+A task's card has tabs: Info first, then Cards once the task showed a card, Files once a card held a file, picture, recording or sound clip, Activity once it has a line, Crewmate once a crewmate has run the task, then one Browser tab for each page the task's browser holds.
+The captain chose that order on INF-2261 ("Info, Cards, Activity, Crewmate, then Browser") and placed Files on INF-9315: "Info, Cards, Files, Activity, Crewmate, Browser".
 The captain chose the direction on the prototype card FI3-1419: one card per task, a strip under its title, the stage's existing surfaces re-homed rather than a new one, and a Crewmate tab that reads like a CLI agent's session and whose typing steers the crewmate.
 
 ## What is on the strip
 
 `TaskTabStrip` (`src/renderer/src/cards/TaskTabStrip.tsx`) draws a tablist under the task's title on the record, the Crewmate tab and the browser view.
-Its tabs come from the task's browser fact and its tab facts: how many cards it showed, whether its record holds an Activity line, and whether a crewmate has run it (`taskTabsOf`, `taskTabFactsOf`, `hasCrewmateTab`, `src/renderer/src/cards/taskTabs.ts`):
+Its tabs come from the task's browser fact and its tab facts: how many cards it showed, how many items its Files tab lists, whether its record holds an Activity line, and whether a crewmate has run it (`taskTabsOf`, `taskTabFactsOf`, `hasCrewmateTab`, `src/renderer/src/cards/taskTabs.ts`):
 
 - `Info` is the record's overview, shaped like the crew summary a task's circle shows on hover (`docs/task-record.md`, "The Info tab"), with the Pull requests line on a task with more than one (INF-2490).
 - `Cards` is the cards the task showed, with how many beside its name in mono (`data-task-tab-count`).
+- `Files` is every file, picture, demo recording and sound clip the task's cards hold (below, "The Files tab"), with how many beside its name in mono.
 - `Activity` is the task's Activity, with no count.
 - `Crewmate` is the crewmate's own session (below, "The Crewmate tab"), on every task a crewmate started (`startedAt`), open or closed.
 - `Browser · <page title>` is the browser view; a page with no title reads `Browser`, and a stopped browser's tab reads `Browser` and says it stopped as the view does ("The view" in `docs/task-browser.md`).
@@ -22,7 +23,7 @@ A task with nothing but Info - no card, no Activity line, no crewmate and no bro
 ## One entry per task
 
 The record, the Crewmate tab and the browser view are three shell-held stack entries that replace each other, so a task has one entry on the stack.
-Info, Cards and Activity are three views of the one record entry (`OpenRecord.view`, `src/renderer/src/app/stack.ts`): switching among them keeps the record's one sandboxed body and only tells it which view to show.
+Info, Cards, Files and Activity are four views of the one record entry (`OpenRecord.view`, `src/renderer/src/app/stack.ts`): switching among them keeps the record's one sandboxed body and only tells it which view to show.
 `openRecord`, `openCrewmateView` and `openBrowserView` each take the task's other tabs out of the stack (`src/renderer/src/app/stackActions.ts`).
 The tabs, the record's `Open`, the view's `Task record` link, a card's door to the browser and a task row on the Tasks panel all go through them.
 Info keeps its populated document while another tab of that same task is selected, so returning does not recreate its sandbox or repeat its initial reads and readiness frames.
@@ -39,12 +40,29 @@ While the captain only watches, those tabs are disabled and the current page's t
 
 ## From a card
 
-A card about a task is another way in (INF-358): the task's key in its head opens the record in front of the card (`docs/card-authoring.md`, "Task keys"), Show Info does the same by name, and Show Cards, Show Activity, Show Crewmate and Show Browser open the task's other tabs from the card where it has them; a card about no task refuses them with "This card is not about a task".
+A card about a task is another way in (INF-358): the task's key in its head opens the record in front of the card (`docs/card-authoring.md`, "Task keys"), Show Info does the same by name, and Show Cards, Show Files, Show Activity, Show Crewmate and Show Browser open the task's other tabs from the card where it has them; a card about no task refuses them with "This card is not about a task".
 A card's live attachment opens the browser view the same way (`docs/task-browser.md`, "From a card").
 The entry carries the card it came from (`EntryFrom` on the record, the Crewmate tab and the browser view, `src/renderer/src/app/stack.ts`), and the task's next tab keeps it (`goToTab`), so Hide or Esc on any of its tabs returns to that card while it is still shown; once the card is gone, Hide reveals as any record does.
 A tab opened from a Tasks row, a board tile or a key in a body names no card.
 A browser view opened from a request card's open-browser action docks that card beside the page while it is still up, with its thread and its one field (`docs/task-browser.md`, "The request beside the page").
 A browser view opened from a card's own door docks that card the same way, its choices behind Back to the card, and a card the task's crewmate puts up while the view shows arrives in that column (`docs/task-browser.md`, "A card beside the page").
+
+## The Files tab
+
+The Files tab (`TaskFilesView`, `src/renderer/src/cards/TaskFilesView.tsx`) gathers what the task's cards hold now in one list (INF-9315's plan, the captain's place: a tab).
+It reads only what the cards already keep and stores or copies nothing new: each card's latest version, open and past, as the detail read's card rows carry it (`cardHolds`, `src/core/storage/cardHolds.ts`; `docs/contract.md`).
+A row holds its card's files, a merge card's from its saved story; its pictures with their served address, size and digest; a demo recording's caption beside its poster; and its sound clips with their caption and length.
+`taskFilesOf` (`src/shared/taskFiles.ts`) lists them newest card first, each once: a file and a recording by their sha256, a picture by its sha256 where it keeps one and otherwise by its own copy, and a sound clip, which keeps no digest, by its own copy.
+The count on the tab is that list's length, and a task whose cards held none of them draws no Files tab.
+
+Items sit in one group per card, newest first, under a link with the card's title that opens it as a Cards row does: an open card comes up, a past card opens as a past card.
+A group shows its files as the card's own rows, with View for a file the viewer shows, Save and then Open, read from and saved into that card's own saved-files record as on the card (`CardFileStrip`, `useCardFileSaves`, `inf:cards:saved-files`; `docs/card-authoring.md`, "Files for the captain").
+Two files or more across the task add the card's counting row at the top with Save all, which saves every file into one Downloads folder named for the task and then offers Open folder (`inf:cards:save-task-files`, `inf:cards:open-task-folder`).
+Only that folder is kept under the task in the saved-files record (`inf:cards:saved-task-files`); each file it saved is also recorded on its own card, so the file's row reads Open there and here.
+Pictures and recordings are thumbnails; one opens the picture viewer, whose arrows step through every picture in the list, and a recording opens playing.
+A sound clip is a row with its caption and length and a Listen button that plays it in a strip under the row; leaving the tab, or the record leaving the front, stops it, as a card's clip stops.
+The record's sandboxed body stays mounted but drawn at no height while Files shows, so returning to Info, Cards or Activity does not reload it.
+The iPhone and iPad record has the same tab in the same place, with Open in place of Save and no Save all (`docs/ios.md`, "Talk and tasks").
 
 ## The Crewmate tab
 
@@ -60,6 +78,10 @@ It reads three things and stores nothing:
 
 - `tasks.crewmate` (`inf:tasks:crewmate`) is the transcript: `CrewTranscripts` (`src/core/tasks/crewTranscript.ts`) reads every session in `crewmates/<task>/sessions/` through the one session reader, following each as it grows (`SessionFollower`, `src/core/storage/sessionReader.ts`), with the Claude client's own file standing in for the app's copy while it holds a turn's tail, as Activity does (`docs/task-record.md`, "A crewmate's actions").
   A transcript whose sessions and record did not move is the same one, and the read is not delivered again (`revision`); it re-reads on the task's events, on each call's start and end and at each turn's end, and each second while it shows, since a call's result lands in the session after the call's own event.
+  Each re-read names the revision it holds, and the core answers a transcript that did not move with `{ taskId, revision, unchanged: true }` and no lines, so a long tab carries its lines across only when they changed (`crewmate-transcript-held.md`); a view on a computer whose welcome does not list that change reads without the revision and drops the whole answer as the same one.
+  For each task it follows, the core keeps a print of each line of its latest few transcripts by revision (`TranscriptTails`, `src/core/tasks/crewTranscriptTails.ts`), so a re-read naming one of them after the transcript moved gets `{ taskId, base, earlier, from, lines, revision }`: the index of the first line that differs and the lines from there, and the reader keeps the lines it holds before it (`withTail`, `src/shared/crewTranscript.ts`; `crewmate-transcript-tails.md`).
+  A working crewmate's new line then costs a view about its own bytes; the window on the home takes these answers, a paired view or phone only when its hello lists that change, and any other reader, or one naming an older revision, gets the whole transcript.
+  A reader whose tail does not fit what it holds reads the whole transcript again.
   The revision names each session by its file's name and its follower's generation, which no other follower shares, because the client's own file and the app's copy share a name: when one stands in for the other, the transcript moves too, and never keeps lines from before the swap.
 - `tasks.crewmate.live` (`inf:tasks:crewmate:live`) is what the crewmate is writing now that its session does not hold yet, and when its running turn began: `CrewLiveText`, fed at the `broadcastEvent` seam and cleared at each call and each turn's end, and the supervisor's own turn clock.
   It is the product's own buffer, in every build: Observe's stays behind Observe's own gate (`docs/dev-observe.md`).
@@ -90,8 +112,11 @@ The transcript's lines (`CrewLine`, `src/shared/crewTranscript.ts`):
 - Where a turn was stopped and who stopped it, from the record's `interrupted` events, a compacted conversation, and a turn the model could not finish.
 
 It never shows the crewmate's thinking, a system prompt, sign-ins, usage or token counts, nor the client's own notices (a background command finishing, `[Request interrupted by user]`); every string is redacted as an Observe line is (`redactObserveText`).
-The transcript keeps its newest 1,500 lines and counts the rest.
+The transcript keeps its newest 10,000 lines and counts the rest.
+It draws only the lines near its visible box, each measured as it draws, with the lines above and below standing as space of their height (`useWindowedRows`, [`docs/renderer.md`](renderer.md), "Long lists"), so a long session opens at its newest line as fast as a short one.
 It follows its end while the captain reads at its end, and stays where the captain scrolled otherwise.
+The message box under it is drawn apart from the transcript, so a streamed word never redraws the box a letter is typed into.
+A fold's whole result and a call's pictures are read when shown and let go when the tab closes, so an idle task keeps none of them in the window.
 
 The status line reads where the crewmate stands, from the task's typed state (`crewStateOf`, `src/renderer/src/cards/crewmateState.ts`): Working with the running turn's age, `⌃C to interrupt` and Stop; Paused while the captain holds its browser; Waiting on you while a card of its waits on the captain; Idle; or nothing on a closed task, which keeps its Crewmate tab as a read-only replay with no prompt.
 
@@ -147,14 +172,17 @@ The one slash command is `/feedback`, which goes to the first mate, never to the
 
 The strip is one Tab stop: the selected tab holds it, the arrows, Home and End move focus between tabs, and Enter or Space shows the focused one.
 A tab a key chose takes focus again on the strip the swap draws, with its ring (`askTabFocus`).
-Seven window commands in the catalog drive it, with command search and no default key (`docs/keyboard.md`): `cards.show-info` (Show Info), `cards.show-cards` (Show Cards), `cards.show-activity` (Show Activity), `cards.show-crewmate` (Show Crewmate), `cards.show-browser` (Show Browser), `cards.next-tab` (Next tab) and `cards.previous-tab` (Previous tab).
+Eight window commands in the catalog drive it, with command search and no default key (`docs/keyboard.md`): `cards.show-info` (Show Info), `cards.show-cards` (Show Cards), `cards.show-files` (Show Files), `cards.show-activity` (Show Activity), `cards.show-crewmate` (Show Crewmate), `cards.show-browser` (Show Browser), `cards.next-tab` (Next tab) and `cards.previous-tab` (Previous tab).
 Each view lends its strip while it is mounted (`lendTaskTabs`), keyed by the tab it draws, and the commands act on the shown entry's own strip (`shownTaskTabs`).
 While the shown view's own read has not answered it has no strip yet, so they take the task's tabs from another view's strip, including one that left a moment ago, and work out the place and the way to a tab from the shown view; an outgoing view's strip never speaks for the shown one.
 They refuse in words when the shown card has no strip, no such tab, or no other tab to go to (`tabRefusal`, `src/renderer/src/app/commandRefusals.ts`).
 On a card about a task, each Show command opens that task's tab in front of the card ("From a card"); Show Crewmate refuses while no crewmate has run the task, and a card about no task refuses them all.
+A card does not know what the task's other cards hold, so Show Files from a card opens the record's Files view, which says when no card holds anything yet; on the task's own strip it refuses with "This card has no such tab" until a card held something.
+While the record shows a view the strip has no tab for, no tab reads as selected, the first tab holds the strip's Tab stop, and every tab, Info included, shows its view.
+Inside the Files tab each card link, file row button, thumbnail and Listen button is a Tab stop, and Enter or Space acts on it.
 Inside the Crewmate tab the transcript is one Tab stop that scrolls by keys, each fold, Show the card and Stop are Tab stops, and the prompt takes Enter to send and ⌃C to interrupt.
 
 ## Tests
 
-`src/core/tasks/crewTranscript.test.ts` holds the transcript to both dialects, the senders, the queued line, redaction, pictures and diffs; `crewmateState.test.ts`, `taskTabs.test.ts` and `stackActions.test.ts` the window's side, `taskTabs.test.ts` the tab order and the Cards count; `crewSteer.lanes.test.ts` the steer and the interrupt.
-`tests/e2e/task-crewmate.spec.ts` replays a closed task's session by keys (folds, a diff, a picture, the blocks, Show Info and Show Crewmate), types a line a mock Claude crewmate takes mid-turn and reports on, and stops a turn with ⌃C; `tests/e2e/task-browser-view.spec.ts` walks the three kinds of tab.
+`src/core/tasks/crewTranscript.test.ts` holds the transcript to both dialects, the senders, the queued line, redaction, pictures and diffs; `crewmateState.test.ts`, `taskTabs.test.ts` and `stackActions.test.ts` the window's side, `taskTabs.test.ts` the tab order, the Cards count and Show Files; `src/shared/taskFiles.test.ts` the Files list's rule across every combination of what up to three cards hold, and `src/core/storage/cardHolds.test.ts` what a card row carries for it; `crewSteer.lanes.test.ts` the steer and the interrupt.
+`tests/e2e/task-crewmate.spec.ts` replays a closed task's session by keys (folds, a diff, a picture, the blocks, Show Info and Show Crewmate), types a line a mock Claude crewmate takes mid-turn and reports on, and stops a turn with ⌃C; `tests/e2e/task-browser-view.spec.ts` walks the three kinds of tab; `tests/e2e/task-files-tab.spec.ts` walks the Files tab by keys from Show Files: the count, each item once under its card's link, the viewer's arrows, a recording playing, a clip's Listen, Save, Open and Save all across both cards, an open and a past card's link, Move a cursor and Select words refused on Files, and a task with no Files tab.

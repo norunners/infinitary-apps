@@ -8,9 +8,11 @@ import {
   ownStyleId,
   ownStyleSchema,
 } from "./ambientOwn";
+import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said";
 import type { OwnList } from "./ownList";
 import {
   AMBIENT_STYLES,
+  type AmbientStyle,
   type Appearance,
   ambientStyleIn,
   ambientStyleSchema,
@@ -19,6 +21,55 @@ import {
   DEFAULT_AMBIENT_VOLUME,
 } from "./preferences";
 import { ambientMusicValue, ambientOwnStylesValue } from "./settingValues";
+
+/**
+ * Each shipped style by the name Settings and the sound button show it under
+ * (`STYLE_WORDS`), so a saved id such as cold-sleep reads as that name.
+ */
+const SHIPPED_STYLE_SAID = {
+  "deep-drift": saidPart("settingsSoundStyleDeepDrift"),
+  "star-cruise": saidPart("settingsSoundStyleStarCruise"),
+  "cold-sleep": saidPart("settingsSoundStyleColdSleep"),
+  "quiet-cove": saidPart("settingsSoundStyleQuietCove"),
+  "tavern-embers": saidPart("settingsSoundStyleTavernEmbers"),
+  "moonlit-deck": saidPart("settingsSoundStyleMoonlitDeck"),
+  "harbor-dawn": saidPart("settingsSoundStyleHarborDawn"),
+  "fair-winds": saidPart("settingsSoundStyleFairWinds"),
+  "wayfinder-night": saidPart("settingsSoundStyleWayfinderNight"),
+  "island-morning": saidPart("settingsSoundStyleIslandMorning"),
+} satisfies Record<AmbientStyle, SaidPart>;
+
+/**
+ * The music's value as its Activity line reads it: the value the first mate
+ * reads, with an own style's saved name, which that value leaves out.
+ */
+export function ambientMusicTrailValue(value: Record<string, unknown>, current: unknown) {
+  const own = (current as Appearance | null)?.ambientOwnStyles?.find(
+    (style) => style.id === value.style,
+  );
+  return own ? { ...value, styleName: own.name } : value;
+}
+
+/**
+ * The music's Activity line as a fact (docs/i18n.md, "Saved facts"), led by
+ * who changed it and naming the computer whose window it changed: a shipped
+ * style by its catalog name, an own style by its saved name, else its id.
+ */
+function ambientMusicSaid(
+  v: Record<string, unknown>,
+  lead: { who: string | SaidPart; computer?: string },
+): Said {
+  const id = String(v.style);
+  const style =
+    (v.styleName as string | undefined) ??
+    (Object.hasOwn(SHIPPED_STYLE_SAID, id) ? SHIPPED_STYLE_SAID[id as AmbientStyle] : id);
+  const fills = { who: lead.who, volume: String(v.volume), style };
+  if (lead.computer !== undefined) {
+    const there = { ...fills, computer: lead.computer };
+    return v.on ? said("feedAmbientMusicOnThere", there) : said("feedAmbientMusicOffThere", there);
+  }
+  return v.on ? said("feedAmbientMusicOn", fills) : said("feedAmbientMusicOff", fills);
+}
 
 /** The ambient music's lines in the app action catalog (docs/ambient-music.md). */
 export const ambientLines = {
@@ -61,7 +112,10 @@ export const ambientLines = {
     },
     readValue: ambientMusicValue,
     done: (v) =>
-      `ambient music ${v.on ? "on" : "off"}, volume ${v.volume}%${v.style ? `, style ${v.style}` : ""}`,
+      v.style
+        ? englishOf(ambientMusicSaid(v, { who: "" }))
+        : `ambient music ${v.on ? "on" : "off"}, volume ${v.volume}%`,
+    doneSaid: (v, lead) => (v.style ? ambientMusicSaid(v, lead) : undefined),
   },
   // A person's own ambient styles (docs/ambient-music.md, "Your own styles"),
   // one list every computer's window shows. The style is settings the app

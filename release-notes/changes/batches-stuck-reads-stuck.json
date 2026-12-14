@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batches-stuck-reads-stuck",
+      "kind": "fix",
+      "title": "A held batch that nothing is moving shows as stuck",
+      "body": "The Batches panel and Settings no longer say a held batch is being handled when its repair stopped, no checks are running and no fix is on its way. It shows in red, names the repair that stopped and puts Try again first. A rerun counts as passed only when it covers every failed check.",
+      "area": "projects",
+      "picture": {
+        "dark": "batches-stuck-reads-stuck-dark.webp",
+        "light": "batches-stuck-reads-stuck-light.webp",
+        "alt": "The Batches panel showing a held batch whose repair stopped, with a red failed check, a sentence saying nothing is moving it, and Try again first."
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

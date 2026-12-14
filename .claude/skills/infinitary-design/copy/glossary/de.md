@@ -136,6 +136,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | plan (a task's steps) | Plan | |
 | plan (subscription) | Tarif | Kept apart from a task's "Plan". |
 | Point at | Zeigen auf | The button; in a sentence "zeig darauf". |
+| polkit authentication agent (Linux, the desktop program that asks for the password) | polkit-Authentifizierungsagent | The technical name Linux guides use; never an AI agent ("KI-Agent"). |
 | port (a computer's SSH port) | Port | Masculine: "seinen Port, falls er nicht 22 ist". |
 | PR #N | PR #N | Stays as is, in mono. |
 | Premium / Hard / Normal / Simple (a task's level), Difficulty | Premium / Schwer / Normal / Einfach, Schwierigkeit | How hard the task is, never a reasoning word. |
@@ -174,6 +175,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | send back (a change out of a batch) | zurückschicken | "Mit Begründung zurückschicken"; the change "geht zurück" to its crewmate. |
 | Settings | Einstellungen | Plural, so "Die Einstellungen sind offen". |
 | sign-in / sign in | Anmeldung / anmelden | "sich erneut anmelden". |
+| spending budget (a pay-per-use account's own amount per day, week or month) | Ausgabenbudget | "Budget" alone on the button, the row and the task's facts; the crew "teilt ihre Arbeit ein" (paces) to it. |
 | standing reply (your words kept on a task, which pass its holds) | stehende Antwort | |
 | start | starten | |
 | starter | Einstieg | A button that begins a sentence in the message box. |

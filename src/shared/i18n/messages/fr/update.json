@@ -10,6 +10,7 @@
   "updateLetGoFeedUnnamed": "Infinitary n’a pas été mis à jour : du travail tournait encore après {minutes} minutes. Votre travail continue, et Mettre à jour maintenant dans le panneau de mise à jour met à jour sans attendre.",
   "updateLetGoLimit": "La mise à jour a été abandonnée : {tasks} tournait encore après {minutes} minutes, et votre travail continue. Mettre à jour maintenant arrête ce travail et met à jour ; il reprend après le redémarrage.",
   "updateLetGoLimitUnnamed": "La mise à jour a été abandonnée : du travail tournait encore après {minutes} minutes, et il continue. Mettre à jour maintenant arrête ce travail et met à jour ; il reprend après le redémarrage.",
+  "updateLinuxInstallerNeeds": "L’installateur du système s’est arrêté, donc rien n’a changé. Il n’a pas pu installer ce dont cette version a besoin : {needs}.",
   "updateNow": "Mettre à jour maintenant",
   "updateSavingUntil": "Si du travail tourne encore à {time}, la mise à jour est abandonnée et vous attend.",
   "updateSourceAhead": "Cette copie a des commits que {branch} n’a pas ; elle ne peut donc pas avancer.",

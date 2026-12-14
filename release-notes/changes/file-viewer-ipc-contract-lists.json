@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "file-viewer-ipc-contract-lists",
+      "reason": "Brings the request contract test's lists of shell and paired-view requests up to date with the file viewer's new requests for card files and panel files; tests only, nothing a person sees changes."
+    }
+  ]
+}

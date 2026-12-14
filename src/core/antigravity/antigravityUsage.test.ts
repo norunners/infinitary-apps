@@ -154,4 +154,61 @@ describe("the Antigravity allowance", () => {
     world.subject.onTurn(true);
     expect(world.read).toHaveBeenCalledTimes(2);
   });
+
+  // INF-9071 part 3: working reads touch only the active account; press reads
+  // all enabled signed-in accounts sequentially; active run-out reads other
+  // accounts once per episode.
+  it("reads only the active account during turns, all enabled accounts on press, and others once on active run-out", async () => {
+    const called: string[] = [];
+    const recorded: [string, PushedWindow][] = [];
+    const onWorkingRead = vi.fn();
+    let active: string | undefined = "acct_a";
+    const subject = new AntigravityAllowance({
+      accounts: antigravityAccounts(
+        () => [
+          { id: "acct_a", providerId: ANTIGRAVITY_PROVIDER_ID, enabled: true },
+          { id: "acct_b", providerId: ANTIGRAVITY_PROVIDER_ID, enabled: true },
+          { id: "acct_c", providerId: ANTIGRAVITY_PROVIDER_ID, enabled: false },
+        ],
+        () => false,
+      ),
+      activeAccountId: () => active,
+      record: (id, window) => recorded.push([id, window]),
+      onWorkingRead,
+      read: async (account) => {
+        if (account) called.push(account.id);
+        return { status: "ok", windows: [WEEKLY] };
+      },
+      every: () => () => {},
+    });
+
+    // Working turn reads only the active account.
+    subject.onTurn(true);
+    await vi.waitFor(() => expect(onWorkingRead).toHaveBeenCalledTimes(1));
+    expect(called).toEqual(["acct_a"]);
+    subject.onTurn(false);
+
+    // Active run-out reads other enabled accounts once for the episode.
+    called.length = 0;
+    expect(await subject.onActiveRunOut("acct_a")).toBe(true);
+    expect(called).toEqual(["acct_b"]);
+    expect(onWorkingRead).toHaveBeenCalledTimes(2);
+
+    // Repeating run-out in the same episode does not re-read.
+    called.length = 0;
+    expect(await subject.onActiveRunOut("acct_a")).toBe(false);
+    expect(called).toEqual([]);
+
+    // After the cut-off clears, a new run-out reads once more.
+    subject.clearRunOut("acct_a");
+    expect(await subject.onActiveRunOut("acct_a")).toBe(true);
+    expect(called).toEqual(["acct_b"]);
+
+    // Person's press reads all enabled signed-in accounts, active first.
+    called.length = 0;
+    active = "acct_b";
+    expect(await subject.onPress()).toBe(true);
+    expect(called).toEqual(["acct_b", "acct_a"]);
+    expect(recorded.filter(([id]) => id === "acct_c")).toEqual([]);
+  });
 });

@@ -59,7 +59,6 @@ export type TaskProtocolFixture = {
 
 export function taskProtocolFixture(
   options: {
-    deltaTrigger?: { rows: number; bytes: number };
     workPosture?: ConstructorParameters<typeof TaskProtocol>[0]["workPosture"];
     place?: (
       record: import("../../src/core/storage/taskRecords").TaskRecord,
@@ -118,7 +117,6 @@ export function taskProtocolFixture(
     now: () => now,
     coalesceMs: 0,
     nextTurn: options.nextTurn ?? afterThisTurn,
-    ...(options.deltaTrigger ? { deltaTrigger: options.deltaTrigger } : {}),
     ...(options.boardPage ? { boardPage: options.boardPage } : {}),
     ...(options.modelLabel ? { modelLabel: options.modelLabel } : {}),
     ...(options.actions ? { actions: options.actions } : {}),

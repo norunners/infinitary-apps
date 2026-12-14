@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "home-move-picks-up",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Moving your first mate waits for a computer that drops out, and picks up where it stopped",
+      "body": "When the computer your first mate moves to goes out of reach during the copy, the move now waits for it and carries on once it is back, instead of failing. From this version on, a move that stopped part way leaves what arrived there, so the next move sends only what is missing; what a move of an earlier version left is copied again. A move that arrives or that you cancel removes what earlier moves left there.",
+      "picture": {
+        "dark": "home-move-picks-up-dark.webp",
+        "light": "home-move-picks-up-light.webp",
+        "alt": "The move's step line saying Mac mini is out of reach and the copy waits for it, with Cancel the move"
+      },
+      "noDocsSite": "The docs site's section on moving your first mate says nothing about a computer going out of reach during the copy or about what a stopped move leaves behind.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

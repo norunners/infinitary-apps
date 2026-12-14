@@ -257,10 +257,8 @@ export const APPLICATION_SUITES = [
 /**
  * Journeys whose far computer is this one: they reach it over its own SSH
  * server, or run the command for another computer on it. On Linux that far
- * computer needs an SSH server and an x64 chip, the one chip Infinitary for
- * Linux runs on (`LINUX` in src/core/devices/farSystems.ts), and a compute
- * Mac's arm64 Linux guest has neither. So a journey request's Linux part that
- * holds one (scripts/journey-budget.ts), and the full sweep's Linux group of
+ * computer needs an SSH server, which a compute Mac's arm64 Linux guest
+ * lacks. So a journey request's Linux part that holds one (scripts/journey-budget.ts), and the full sweep's Linux group of
  * each lane that holds them all (FAR_LINUX_GROUP, scripts/journey-groups.ts),
  * run where LINUX_RUNNER sends them, never on the journeys kind's queue
  * (docs/testing.md, "Each Linux job's kind").
@@ -272,6 +270,27 @@ export const FAR_LINUX_JOURNEYS = [
   "join-by-address.spec.ts",
   "run-work-command.spec.ts",
   "run-work-ssh.spec.ts",
+];
+
+/**
+ * Desktop journeys that GitHub's Mac, a three-processor guest, runs too close
+ * to a fixed line; where the desktop lane splits across GitHub's Macs, these
+ * run in its last group, on the project's Mac (scripts/journey-groups.ts,
+ * docs/testing.md, "Journey groups by measured time").
+ * - The freeze journey grades the main thread's own processor time, which
+ *   GitHub's Mac about doubles: it reached its 250 ms line on about one batch
+ *   run in three with no app change (batch #796).
+ * - The others took at least nine tenths of their 60-second test limit there
+ *   in a trial or batch, against about half of it on the project's Mac; the
+ *   quiet messages journey reached the limit in batch #805. A serial desktop
+ *   journey on a guest that is not overloaded gets no load-clock allowance.
+ */
+export const PROJECT_MAC_JOURNEYS = [
+  "agent-hover-sidebar.spec.ts",
+  "ambient-music.spec.ts",
+  "bedrock-provider.spec.ts",
+  "main-thread-freeze.spec.ts",
+  "quiet-messages.spec.ts",
 ];
 
 /** Shared by execution and INF-658's measured Mac placement. */

@@ -62,6 +62,7 @@ The words "extension" and "plugin" never reach a user surface.
 - Cards on the main stack through `PanelProps.cards` ([cards-and-consent.md](cards-and-consent.md)), and pointing at tasks through `point` with `tasks.board`.
 - Task moves (`tasks.run`) on the captain's click or key for a panel whose manifest asks for `moves` ([tasks.md](tasks.md)).
 - Services outside your projects through `context.integrations` and `props.integrations` ([integrations.md](integrations.md)), and their events through the store keys the app writes them to.
+- A PDF, video, picture or sound its `server.ts` kept with `context.files.keep`, shown in the app's file viewer with `props.files.show` ([personal-panels](../docs/personal-panels.md), "Files a panel shows").
 - Commands in command search as `panel:<panel>/<command>` ([keyboard](../docs/keyboard.md), "A panel's commands").
 - The personal workspace as a project kind that builds in place ([projects-and-working-copies.md](projects-and-working-copies.md)).
 

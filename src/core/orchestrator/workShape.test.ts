@@ -29,7 +29,7 @@ import { seedProject } from "../workspace/seedProject";
 import { isCardClosedSteer } from "./captainWakes";
 import type { CrewmateSpec } from "./crewSession";
 import { renderWake } from "./wakes";
-import { branchFromSource } from "./workShape";
+import { branchFromSource, handOffShape, sourceComingHome } from "./workShape";
 
 fakeCrewTimersEachTest();
 
@@ -1099,5 +1099,109 @@ describe("branch_from work on another computer (INF-3718)", () => {
     expect(refused).toEqual({
       refused: `branch_from ${source.key}'s working copy is on another computer, so nothing here can branch from it yet. What works now: leave branch_from out and name its branch fm/task-away1, if it pushed it, in the brief for the new crewmate to start from. Or call again with branch_from once ${source.key}'s work is home and saved.`,
     });
+  });
+});
+
+/**
+ * A program part's record closes before its work there is saved home
+ * (`PlacedCopies.retire`), so a chained part filed in that gap names a
+ * closed source whose working copy is still on another computer. The
+ * approved plan's answer on work not yet home: it waits for that work
+ * instead of being refused (INF-10622, part wait-for-work-home).
+ */
+describe("branch_from a closed task whose work is still on another computer", () => {
+  it("files a task naming a closed source there, and still refuses a running one", () => {
+    const { tasks } = setup(fakeCrewmate());
+    const closed = seedTask(tasks, {
+      id: "part1",
+      title: "First step",
+      status: "idle",
+      repoId: "repo-1",
+      worktreeDir: "/work/part1",
+      branch: "inf/first-step",
+      deviceId: "mini-1",
+    });
+    tasks.close(closed.id, { status: "done", reason: "landed", actor: "host" });
+    expect(tasks.get(closed.id)).toMatchObject({ workspaceState: "present", deviceId: "mini-1" });
+    expect(handOffShape(tasks, { branch_from: closed.key }, "repo-1")).toEqual({
+      branch_from: closed.key,
+    });
+    const running = seedTask(tasks, {
+      id: "part2",
+      title: "Second step",
+      status: "running",
+      repoId: "repo-1",
+      worktreeDir: "/work/part2",
+      branch: "inf/second-step",
+      deviceId: "mini-1",
+    });
+    const refused = handOffShape(tasks, { branch_from: running.key }, "repo-1");
+    expect(refused).toEqual({
+      refused: `branch_from ${running.key}'s working copy is on another computer, so nothing here can branch from it yet. What works now: leave branch_from out and name its branch inf/second-step, if it pushed it, in the brief for the new crewmate to start from. Or call again with branch_from once ${running.key}'s work is home and saved.`,
+    });
+  });
+
+  /**
+   * The formal-verification rule, as the plan states it: a task that starts
+   * from another starts only once that task's work is saved home. Bounded
+   * check over every source state the record can hold - status, working
+   * copy, the computer holding it, a branch and a saved ref - on the real
+   * record and the real start decision (`branchFromSource`) and its wait
+   * (`sourceComingHome`).
+   */
+  it("starts only from work home: every combination of a source's state", () => {
+    const statuses = ["queued", "running", "done", "dropped"] as const;
+    let cases = 0;
+    for (const status of statuses)
+      for (const removed of [false, true])
+        for (const elsewhere of [false, true])
+          for (const hasBranch of [false, true])
+            for (const saved of [false, true]) {
+              if (status === "queued" && (removed || saved)) continue;
+              const { tasks } = setup(fakeCrewmate());
+              const id = `src-${cases}`;
+              seedTask(tasks, {
+                id,
+                title: "Source",
+                status: status === "queued" ? "queued" : "idle",
+                repoId: "repo-1",
+                ...(status === "queued" ? {} : { worktreeDir: `/work/${id}` }),
+                ...(hasBranch ? { branch: `inf/source-${cases}` } : {}),
+                ...(elsewhere ? { deviceId: "mini-1" } : {}),
+              });
+              const keptRef = `refs/infinitary/kept/${id}`;
+              if (saved)
+                tasks.note(id, "working copy removed - work saved first", {
+                  news: false,
+                  data: { saved: { ref: keptRef, sha: "a".repeat(40) } },
+                });
+              if (status === "done")
+                tasks.close(id, { status: "done", reason: "landed", actor: "host" });
+              if (status === "dropped")
+                tasks.close(id, { status: "dropped", reason: "cancelled", actor: "host" });
+              if (removed) tasks.placement.markWorkspaceRemoved(id);
+              cases++;
+              const record = tasks.get(id) as TaskRecord;
+              const present = status !== "queued" && !removed;
+              const closed = status === "done" || status === "dropped";
+              const start = branchFromSource(tasks, record.key, "repo-1", "next");
+              const waits = sourceComingHome(tasks, record.key, "repo-1", "next");
+              const where = JSON.stringify({ status, removed, elsewhere, hasBranch, saved });
+              // A start begins at a branch on this Mac or at work saved here, never elsewhere.
+              const home = present && !elsewhere && hasBranch;
+              expect("refused" in start, where).toBe(!(home || saved));
+              if (!("refused" in start))
+                expect(start.ref, where).toBe(home ? `inf/source-${cases - 1}` : keptRef);
+              // Closed with its work only on another computer: it waits, never starts.
+              const onItsWay = closed && present && elsewhere && !saved;
+              expect(waits !== undefined, where).toBe(onItsWay);
+              // Filing takes what starts, what waits and work not started yet;
+              // open or running work there is refused, not waited for.
+              const filed = handOffShape(tasks, { branch_from: record.key }, "repo-1", "next");
+              const unstarted = status === "queued";
+              expect("refused" in filed, where).toBe(!(home || saved || onItsWay || unstarted));
+            }
+    // Unstarted work has no copy and no save: 4 of its 16 combinations exist.
+    expect(cases).toBe(4 + 3 * 16);
   });
 });

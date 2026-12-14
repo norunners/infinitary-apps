@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "linux-browser-pictures-stay-hidden",
+      "kind": "fix",
+      "title": "A crewmate's pictures no longer flash a browser window on Linux",
+      "body": "On Linux, when a task's browser runs in the browser installed on your computer, a crewmate taking a picture of the page no longer brings that browser's window onto your screen for a moment. The window stays minimized.",
+      "area": "crewmates",
+      "noPicture": "The fix removes a window that flashed onto the screen for a fraction of a second, which a still picture cannot show.",
+      "docsSite": ["the-crews-browser"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

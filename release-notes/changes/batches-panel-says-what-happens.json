@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batches-panel-says-what-happens",
+      "kind": "improvement",
+      "title": "The Batches panel says what is happening and leaves the details to its card",
+      "body": "A held batch now shows who is handling it and the repair's latest report, with the time beside it saying what is happening, such as repairing 14m or needs you 14m. The checks bar shows only while checks are running. Failed check names, fix lines, change chips and the waiting row's practice line moved to the details card, which also says when the checks run with a fix before its approval.",
+      "area": "projects",
+      "picture": {
+        "dark": "batches-panel-says-what-happens-dark.webp",
+        "light": "batches-panel-says-what-happens-light.webp",
+        "alt": "The Batches panel showing a held batch that reads repairing, a sentence naming the repair at work, its latest report line, and the waiting row, with no failed check list or change chips."
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

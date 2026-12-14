@@ -5,9 +5,14 @@ import { litTask } from "./litTask";
 
 /**
  * A task key the pointer rests on in a card body (FI3-594): the key's box
- * and its card's, in window coordinates, and the frame the key is in.
+ * and its card's, in window coordinates, and the frame the key is in. On
+ * the key's project part (#311) it names the project the window read for
+ * that key's task, and no task.
  */
-export type KeyPeek = { taskId: string; key: Box; card: Box; frame: HTMLIFrameElement };
+export type KeyPeek = { key: Box; card: Box; frame: HTMLIFrameElement } & (
+  | { taskId: string }
+  | { taskId: null; projectId: string }
+);
 
 /**
  * A task a panel's page rests on (`point.peekTask`, docs/ui-plugins.md "A
@@ -24,6 +29,11 @@ export type PanelPeek = {
   pageFrame: HTMLIFrameElement | null;
   /** A recorded feed line; taskId is null when it names no known task. */
   line?: PanelFeedLine;
+  /**
+   * A task key's project part the page rests on (#311): the project the
+   * window read for that task, whose summary opens; taskId is then null.
+   */
+  projectId?: string;
 };
 
 /** The row's box in the window now, including a frame resized since the page reported it. */
@@ -47,8 +57,24 @@ export function panelPeekBox(peek: PanelPeek): Box {
  */
 export type AnchorPeek = { taskId: string; key: Box; card: Box; anchor: HTMLElement };
 
+/**
+ * A task key's project part the window draws (#311): the project's summary
+ * opens beside it, as a key's task summary does, and names no task.
+ */
+export type ProjectPeek = {
+  taskId: null;
+  projectId: string;
+  key: Box;
+  card: Box;
+  anchor: HTMLElement;
+};
+
 /** What the summary beside a key or a panel's task reads: one at a time, or none. */
-export type TaskPeek = KeyPeek | PanelPeek | AnchorPeek | null;
+export type TaskPeek = KeyPeek | PanelPeek | AnchorPeek | ProjectPeek | null;
+
+/** The project a peek rests on, when it is a key's project part. */
+export const projectOfPeek = (peek: TaskPeek): string | null =>
+  (peek && "projectId" in peek ? peek.projectId : null) ?? null;
 
 /**
  * The task the pointer rests on: a task key in a card body, written by that
@@ -68,6 +94,7 @@ const sameBox = (a: Box, b: Box) =>
 const same = (a: TaskPeek, b: TaskPeek): boolean => {
   if (a === b) return true;
   if (a === null || b === null || a.taskId !== b.taskId) return false;
+  if (projectOfPeek(a) !== projectOfPeek(b)) return false;
   if ("page" in a) {
     return (
       "page" in b &&

@@ -1,8 +1,9 @@
-import { copyFile, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { extname, join, relative } from "node:path";
 import retiredSkillIds from "../../../resources/personal-workspace/retired-skills.json" with {
   type: "json",
 };
+import { renderAppToolMentions } from "../axi/appToolWords";
 
 /**
  * The app-owned skills in the personal workspace (talk-to-personalize Step
@@ -121,6 +122,14 @@ async function syncTree(source: string, target: string): Promise<boolean> {
     [...wanted].map(async (file) => {
       const from = join(source, file);
       const to = join(target, file);
+      if (extname(file).toLowerCase() === ".md") {
+        const raw = await readFile(from, "utf8");
+        const rendered = Buffer.from(renderAppToolMentions(raw), "utf8");
+        if (present.has(file) && rendered.equals(await readFile(to))) return false;
+        await mkdir(join(to, ".."), { recursive: true });
+        await writeFile(to, rendered);
+        return true;
+      }
       if (present.has(file) && (await sameBytes(from, to))) return false;
       await mkdir(join(to, ".."), { recursive: true });
       await copyFile(from, to);

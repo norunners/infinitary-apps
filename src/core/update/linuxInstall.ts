@@ -3,8 +3,11 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { chmod, mkdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
+import { formatList } from "@shared/i18n/format";
+import * as m from "@shared/i18n/messages.generated";
 import { cutTextEnd } from "@shared/textCut";
 import type { UpdateChannel } from "@shared/update";
+import { onSearchPath } from "../userBin";
 import { type BuildDownload, isLinuxPackage, type LinuxPackage } from "./releaseBuilds";
 import { ROOT_INSTALL_MISMATCH, rootInstallScript } from "./rootInstall";
 import { downloadChecked, rememberUpdateChannel, UpdateInstallProblem } from "./updateDownload";
@@ -28,6 +31,9 @@ import { downloadChecked, rememberUpdateChannel, UpdateInstallProblem } from "./
  */
 export const PACKAGE_TYPE_FILE = "package-type";
 
+/** The program that installs an rpm here, in the order the root install tries them (`rootInstallScript`). */
+export type RpmInstaller = "dnf" | "zypper";
+
 /** This installation, as the update reader keys the builds file. */
 export type LinuxInstallation = {
   /** `x64` or `arm64`: the builds file's chip. */
@@ -35,7 +41,20 @@ export type LinuxInstallation = {
   /** Which package installed the app; null when it is none Firstmate knows. */
   package: LinuxPackage | null;
   appImage?: string;
+  /** For an rpm, the installer on the search path: zypper on openSUSE, which has no dnf. */
+  rpmInstaller?: RpmInstaller;
 };
+
+/** dnf where it is, else zypper where it is, as the root install chooses. */
+export function readRpmInstaller(env: NodeJS.ProcessEnv): RpmInstaller | undefined {
+  return (["dnf", "zypper"] as const).find((name) => onSearchPath(name, env, "linux"));
+}
+
+function withInstaller(installation: LinuxInstallation, env: NodeJS.ProcessEnv): LinuxInstallation {
+  if (installation.package !== "rpm") return installation;
+  const rpmInstaller = readRpmInstaller(env);
+  return rpmInstaller ? { ...installation, rpmInstaller } : installation;
+}
 
 /**
  * Which Linux package this app was installed from. The AppImage runtime
@@ -64,12 +83,15 @@ export function readLinuxInstallation(options: {
     if (named === "appimage") {
       return runsFromAppImage ? { chip, package: "appimage", appImage } : { chip, package: null };
     }
-    return { chip, package: isLinuxPackage(named) ? named : null };
+    return withInstaller({ chip, package: isLinuxPackage(named) ? named : null }, env);
   }
   if (runsFromAppImage) return { chip, package: "appimage", appImage };
   try {
     const named = readFileSync(join(options.resourcesDir, PACKAGE_TYPE_FILE), "utf8").trim();
-    return { chip, package: isLinuxPackage(named) && named !== "appimage" ? named : null };
+    return withInstaller(
+      { chip, package: isLinuxPackage(named) && named !== "appimage" ? named : null },
+      env,
+    );
   } catch {
     return { chip, package: null };
   }
@@ -92,7 +114,9 @@ export function shellWord(word: string): string {
  * The selectable command that installs an offered build by hand: what an
  * Arch or NixOS notice shows, and what a deb, rpm or AppImage notice shows
  * when installing from the app could not finish. Every command checks the
- * build's published checksum before anything installs it.
+ * build's published checksum before anything installs it. An rpm names
+ * zypper where this system has it and no dnf; the published rpm carries no
+ * signature, which zypper refuses from a local file unless told.
  */
 export function linuxUpdateCommand(
   installation: LinuxInstallation,
@@ -105,7 +129,10 @@ export function linuxUpdateCommand(
     case "deb":
       return `cd "$(mktemp -d)" && curl -fLO ${url} && ${check(`./${name}`)} && sudo apt-get install -y ./${name}`;
     case "rpm":
-      return `cd "$(mktemp -d)" && curl -fLO ${url} && ${check(`./${name}`)} && sudo dnf install -y ./${name}`;
+      return installation.rpmInstaller === "zypper"
+        ? // i18n-exempt: a shell command a person runs, the same in every language
+          `cd "$(mktemp -d)" && curl -fLO ${url} && ${check(`./${name}`)} && sudo zypper install -y --allow-unsigned-rpm ./${name}`
+        : `cd "$(mktemp -d)" && curl -fLO ${url} && ${check(`./${name}`)} && sudo dnf install -y ./${name}`;
     case "appimage": {
       if (!installation.appImage) return null;
       const next = shellWord(`${installation.appImage}.new`);
@@ -135,6 +162,40 @@ export type LinuxInstallPlan = {
   /** The file an AppImage installation replaces. */
   appImage?: string;
 };
+
+/**
+ * What the system's installer could not find for the package, each once, in
+ * the order it named them. rpm says `X is needed by P` on a line of its own
+ * for each; dnf and zypper say `nothing provides X needed by P`, zypper with
+ * X in quotes; apt says `Depends: X but it is not installable`. Each names
+ * every requirement it could not meet, where the last line names one.
+ */
+export function unmetRequirements(said: string): string[] {
+  const found: string[] = [];
+  for (const raw of said.split("\n")) {
+    const line = raw.trim();
+    const named =
+      /^(.+?) is needed by \S+$/.exec(line)?.[1] ??
+      /nothing provides '?(.+?)'? needed by /.exec(line)?.[1] ??
+      /\bDepends: (.+?) but /.exec(line)?.[1];
+    if (named && !found.includes(named)) found.push(named);
+  }
+  return found;
+}
+
+/** What a stopped installer's notice says: every requirement it could not meet, else its last line. */
+export function stoppedInstallerProblem(stdout: string, stderr: string): string {
+  const unmet = unmetRequirements(`${stdout}\n${stderr}`);
+  if (unmet.length > 0) {
+    return m.updateLinuxInstallerNeeds({ needs: formatList(unmet) });
+  }
+  const said = stderr
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .at(-1);
+  return `The system's installer stopped, so nothing changed.${said ? ` It said: ${said}` : ""}`;
+}
 
 /** pkexec's own exit codes: the person dismissed the prompt, or no prompt could be shown. */
 const PROMPT_DISMISSED = 126;
@@ -179,11 +240,16 @@ export function createLinuxInstaller(
           plan.download.sha256,
           plan.package,
         ],
-        { env: options.env(), stdio: ["ignore", "ignore", "pipe"] },
+        // zypper names what it could not install on its output, not its errors.
+        { env: options.env(), stdio: ["ignore", "pipe", "pipe"] },
       );
+      let stdout = "";
       let stderr = "";
+      child.stdout?.on("data", (chunk: Buffer) => {
+        stdout = cutTextEnd(`${stdout}${chunk.toString("utf8")}`, 8000);
+      });
       child.stderr?.on("data", (chunk: Buffer) => {
-        stderr = cutTextEnd(`${stderr}${chunk.toString("utf8")}`, 4000);
+        stderr = cutTextEnd(`${stderr}${chunk.toString("utf8")}`, 8000);
       });
       child.once("error", (caught: NodeJS.ErrnoException) => {
         reject(
@@ -215,16 +281,7 @@ export function createLinuxInstaller(
             ),
           );
         }
-        const said = stderr
-          .split("\n")
-          .map((line) => line.trim())
-          .filter(Boolean)
-          .at(-1);
-        reject(
-          new UpdateInstallProblem(
-            `The system's installer stopped, so nothing changed.${said ? ` It said: ${said}` : ""}`,
-          ),
-        );
+        reject(new UpdateInstallProblem(stoppedInstallerProblem(stdout, stderr)));
       });
     });
   }

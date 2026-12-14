@@ -9,7 +9,7 @@ source:
   "#a-mac-copy-from-homebrew":
     "c6ad36d0920072a7"
   "#linux":
-    "584a86dc05deeb51"
+    "5bc654e57e7df6da"
   "#windows":
     "87eab9a58ad7fddf"
   "#stable-or-alpha":
@@ -78,7 +78,7 @@ Homebrew sẽ thoát Infinitary trong lúc thay thế ứng dụng, nên hãy m�
 
 ## Linux {#linux}
 
-- **Ubuntu, Debian và Fedora**, cài từ gói .deb hoặc .rpm: nhấn **Cài đặt**.
+- **Ubuntu, Debian, Fedora và openSUSE**, cài từ gói .deb hoặc .rpm: nhấn **Cài đặt**.
   Infinitary tải phiên bản mới xuống, kiểm tra nó, lưu công việc của thủy thủ đoàn và hỏi mật khẩu của bạn, rồi khởi chạy lại.
 - **Một AppImage**: nhấn **Cài đặt**.
   Infinitary thay tệp AppImage bằng phiên bản mới rồi khởi chạy lại, không cần mật khẩu.

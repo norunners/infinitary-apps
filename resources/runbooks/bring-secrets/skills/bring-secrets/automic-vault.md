@@ -15,7 +15,7 @@ This recipe follows Automic Vault's published documents; it has not been tried a
 3. Names with the value used everywhere: that same `av list --project-directory=/ --json`.
    It prints an array of `name`, `source` (`global`, `project` or `missing`) and, for a project value, `projectDirectory`; never a value.
    Keep the names whose `source` is `global`.
-4. For each Infinitary project, by its folder from the `tasks` tool: `av list --project-directory='<project folder>' --json`.
+4. For each Infinitary project, by its folder from the `{{tool:tasks}}` tool: `av list --project-directory='<project folder>' --json`.
    Keep the names whose `source` is `project`: they are that project's values.
    A `projectDirectory` above the project's folder is a value several folders share; it is still the value this project uses, so bring it with this project's place.
 

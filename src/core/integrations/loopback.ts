@@ -6,8 +6,9 @@ import { cutText } from "@shared/textCut";
 /**
  * The browser's way back to a sign-in an installed app started
  * (docs/integrations.md, "Google" and "MCP servers that sign in"): the app
- * listens on this computer's loopback address, at a port the system picks,
- * and takes the code the browser brings back with this sign-in's state;
+ * listens on this computer's loopback address, at a port the system picks
+ * or, for an app whose return address was registered in advance, the one
+ * port it names, and takes the code the browser brings back with this sign-in's state;
  * anything else that reaches the listener is turned away. It closes as soon
  * as the browser answers, or the sign-in ends. PKCE, which ties the code to
  * the app that began the sign-in, is the caller's.
@@ -21,7 +22,10 @@ import { cutText } from "@shared/textCut";
 export type LoopbackAnswer = { code: string; iss?: string };
 
 /** The listener could not listen, the sign-in ended, or the place sent no code: its words say which. */
-export class LoopbackError extends Error {}
+export class LoopbackError extends Error {
+  /** Another program holds the port it was to listen on. */
+  taken?: true;
+}
 
 export type Loopback = {
   port: number;
@@ -47,34 +51,64 @@ export async function listenOnLoopback(options: {
   path: string;
   signal: AbortSignal;
   name: string;
+  /**
+   * The one port to listen on, at both loopback addresses, since a return
+   * registered as `localhost` may reach either; absent, the system picks.
+   */
+  port?: number;
 }): Promise<Loopback> {
-  const server = createServer();
+  const servers = [createServer()];
   const close = () => {
-    server.close();
-    server.closeAllConnections();
+    for (const server of servers) {
+      server.close();
+      server.closeAllConnections();
+    }
   };
   let port: number;
   try {
-    port = await listen(server, options.signal, options.name);
+    port = await listen(servers[0] as Server, options.signal, options.name, options.port);
+    if (options.port !== undefined) {
+      const second = createServer();
+      servers.push(second);
+      // A computer without IPv6 loopback still returns on 127.0.0.1.
+      await listen(second, options.signal, options.name, options.port, "::1").catch((error) => {
+        if (!(error instanceof LoopbackError) || error.taken) throw error;
+      });
+    }
   } catch (error) {
     close();
     throw error;
   }
-  const answered = waitForCode(server, options);
-  // A cancel while the page is still opening is read by the caller, not lost.
-  answered.catch(() => {});
+  const waits = servers.map((server) => waitForCode(server, options));
+  const answered = Promise.race(waits);
+  // A cancel while the page is still opening is read by the caller, not lost;
+  // the listener that did not answer settles unread.
+  for (const wait of [answered, ...waits]) wait.catch(() => {});
   return { port, answered, close };
 }
 
-function listen(server: Server, signal: AbortSignal, name: string): Promise<number> {
+function listen(
+  server: Server,
+  signal: AbortSignal,
+  name: string,
+  port = 0,
+  host = "127.0.0.1",
+): Promise<number> {
   const noListen = () => new LoopbackError(`Could not listen on this computer for ${name}.`);
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(new LoopbackError("The sign-in was cancelled."));
       return;
     }
-    server.once("error", () => reject(noListen()));
-    server.listen(0, "127.0.0.1", () => {
+    server.once("error", (error: NodeJS.ErrnoException) => {
+      if (error.code !== "EADDRINUSE") return reject(noListen());
+      const taken = new LoopbackError(
+        `Port ${port} on this computer, where ${name}'s sign-in returns, is in use by another program or sign-in. Close it, then connect again.`,
+      );
+      taken.taken = true;
+      reject(taken);
+    });
+    server.listen(port, host, () => {
       const address = server.address();
       if (address && typeof address === "object") resolve(address.port);
       else reject(noListen());

@@ -1,6 +1,14 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { once } from "node:events";
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { createConnection } from "node:net";
 import { join, resolve } from "node:path";
 import { loadSnapshotSchema } from "@shared/load";
@@ -14,7 +22,7 @@ import { hostEnv } from "../hostEnv";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { ComputerLoads } from "./computerLoads";
 import { LoadLine, type LoadReceipt } from "./loadLine";
-import { ProcessAttribution, readProcesses } from "./processResources";
+import { ProcessAttribution, readProcesses, readProcessPass } from "./processResources";
 import { processRoots } from "./processRoots";
 import { ResourceSampler } from "./resourceSampler";
 
@@ -284,8 +292,7 @@ describe("the declared heavy-run line through its native command", () => {
     const waiting = run(
       channel.grant("timeout", {
         load: {
-          read: load.read,
-          receipt: load.receipt,
+          ...load,
           claim: (input) => {
             identities.push(input.pid);
             const work = load.claim(input);
@@ -754,6 +761,95 @@ describe("the declared heavy-run line through its native command", () => {
     }
   });
 
+  // INF-10591, the captain's plan and passing answer: waiting runs start by their task's
+  // priority, then join time; only runs of the first run's own priority pass it.
+  it("starts a more urgent waiting run first, names its priority to its crewmate, and lets no less urgent run pass", async () => {
+    const dir = scratchDir("infinitary-load-priority-");
+    const priorities = new Map([
+      ["C", 0],
+      ["D", 3],
+    ]);
+    const line = new LoadLine({
+      stateFile: join(dir, "load.json"),
+      now: stillClock,
+      priority: (taskId) => priorities.get(taskId),
+    });
+    lines.push(line);
+    // The recorded reading gives 6.16 processors: A takes 4, so neither B's nor C's 4 fits.
+    line.observe(reading, null);
+    const channel = await AxiChannel.open({
+      spawner: forkChildProcess(entry),
+      binDir: bin,
+      version: "9.9.9-test",
+      keysDir: join(dir, "keys"),
+    });
+    channels.push(channel);
+    const program = `console.log('started');process.stdin.resume();process.stdin.on('end',()=>{})`;
+    const start = (task: string, processors: string) =>
+      run(
+        channel.grant(task, { load: line.forTask(task) }),
+        dir,
+        [process.execPath, "-e", program],
+        {
+          processors,
+          memoryMiB: "64",
+        },
+      );
+    const states = () => line.snapshot().runs.map((row) => [row.taskId, row.state, row.ahead]);
+    const started: ReturnType<typeof run>[] = [];
+    try {
+      const a = start("A", "4");
+      started.push(a);
+      await expect.poll(a.output).toContain("started");
+      const b = start("B", "4");
+      started.push(b);
+      await expect.poll(states).toEqual([
+        ["A", "running", 0],
+        ["B", "waiting", 0],
+      ]);
+      // C is urgent and joins later: it waits first in line, and its crewmate is told its priority.
+      const c = start("C", "4");
+      started.push(c);
+      await expect.poll(states).toEqual([
+        ["A", "running", 0],
+        ["B", "waiting", 1],
+        ["C", "waiting", 0],
+      ]);
+      await expect.poll(c.errors).toContain("priority: 0");
+      // D is low and fits the 2.16 processors beside A, but never passes C.
+      const d = start("D", "1");
+      started.push(d);
+      await expect.poll(states).toEqual([
+        ["A", "running", 0],
+        ["B", "waiting", 1],
+        ["C", "waiting", 0],
+        ["D", "waiting", 2],
+      ]);
+      await expect.poll(d.errors).toContain("priority: 3");
+      expect(b.errors()).not.toContain("priority:");
+      // A finishes: C starts before B, which joined first; D, less urgent, still waits behind B.
+      a.child.stdin.end();
+      expect(await a.ended).toBe(0);
+      await expect.poll(c.output).toContain("started");
+      await expect.poll(states).toEqual([
+        ["B", "waiting", 0],
+        ["C", "running", 0],
+        ["D", "waiting", 1],
+      ]);
+      expect(b.output()).toBe("");
+      expect(d.output()).toBe("");
+      // C finishes: B starts alone, then D fits beside it.
+      c.child.stdin.end();
+      expect(await c.ended).toBe(0);
+      await expect.poll(b.output).toContain("started");
+      await expect.poll(d.output).toContain("started");
+    } finally {
+      for (const each of started) each.child.stdin.end();
+      channel.close();
+      await Promise.all(started.map((each) => each.ended));
+    }
+  });
+
   // INF-7916 part 1: the waiting wrapper says how long its run has waited, counted on
   // the line's own clock, again at each five minutes, without repeating the whole answer.
   it("tells a waiting crewmate how many minutes its run has waited, every five minutes", async () => {
@@ -913,7 +1009,7 @@ describe("the declared heavy-run line through its native command", () => {
       expect(reader.read(null)).toEqual({ ...before, status: "unknown" });
       const sampler = new ResourceSampler({
         memory: () => reading.memory,
-        processes: readProcesses,
+        processes: readProcessPass,
         observed: (observation, processes, started, window, cpuWindow) =>
           line.observe(observation, processes, started, window, cpuWindow),
       });
@@ -953,7 +1049,7 @@ describe("the declared heavy-run line through its native command", () => {
     const first = run(
       channel.grant("receipt", {
         load: {
-          read: load.read,
+          ...load,
           claim: async (input) => {
             claims++;
             const answer = await load.claim(input);
@@ -1227,5 +1323,94 @@ describe("the declared heavy-run line through its native command", () => {
       channel.close();
       await first.ended;
     }
+  });
+});
+
+/**
+ * INF-10643: job control moves the wrapper's waiting child into a group of its own from both
+ * sides of the fork, and on macOS the child's side can lose that race, about one run in 75 on
+ * a Mac mini, so bash printed "child setpgid (N to N): Operation not permitted" on the caller's
+ * error output. Fixture: the real wrapper and native supervisor, behind a launcher stand-in
+ * that admits every claim at once, since the race is in the fork before any claim. At that
+ * rate 400 runs let the old fork pass about once in 190 runs of this test on a Mac.
+ * Failure: any run whose error output is not the program's own, or whose program loses the
+ * caller's descriptor 3 or gains the wrapper's spare descriptor 4.
+ */
+describe("the load wrapper's fork into a group of its own", () => {
+  it("leaves the caller's error output and descriptors to the program, run after run", async () => {
+    const dir = scratchDir("infinitary-load-fork-");
+    const packagedBin = join(dir, "resources/axi-bin");
+    mkdirSync(packagedBin, { recursive: true });
+    cpSync(join(bin, "infinitary-load-run"), join(packagedBin, "infinitary-load-run"));
+    writeFileSync(
+      join(packagedBin, "infinitary-load-axi"),
+      "#!/bin/sh\ncase $1 in claim) printf 'state: running\\nhold: stand-in\\n' ;; esac\n",
+      { mode: 0o755 },
+    );
+    mkdirSync(join(dir, "resources/load-bin"));
+    cpSync(
+      resolve(bin, "../../vendor/load-bin/infinitary-load-supervisor"),
+      join(dir, "resources/load-bin/infinitary-load-supervisor"),
+    );
+    // The program outlasts the started signal by 0.2 seconds. A wrapper that takes that signal
+    // only as bash reaps the run loses the program's status (INF-10840), a separate race that
+    // ended one of 400 instant runs 255 on a hosted Linux runner.
+    const program =
+      "echo said >&2; echo three >&3; if (: >&4) 2>/dev/null; then echo four >&3; fi; sleep 0.2";
+    const runOnce = () =>
+      new Promise<{ code: number | null; output: string; errors: string; extra: string }>(
+        (done, fail) => {
+          const child = spawn(
+            "/bin/bash",
+            [
+              join(packagedBin, "infinitary-load-run"),
+              ...["run", "--processors", "1", "--memory-mib", "64", "--", "/bin/sh", "-c", program],
+            ],
+            {
+              cwd: dir,
+              env: hostEnv({ INFINITARY_LOAD_HOLD: "" }),
+              stdio: ["ignore", "pipe", "pipe", "pipe"],
+            },
+          );
+          const [, output, errors, extra] = child.stdio;
+          if (!output || !errors || !extra) throw new Error("spawn opened fewer pipes than asked");
+          const read = { output: "", errors: "", extra: "" };
+          output.on("data", (chunk) => {
+            read.output += chunk;
+          });
+          errors.on("data", (chunk) => {
+            read.errors += chunk;
+          });
+          extra.on("data", (chunk) => {
+            read.extra += chunk;
+          });
+          child.once("error", fail);
+          child.once("close", (code) => done({ code, ...read }));
+        },
+      );
+    const runs: Awaited<ReturnType<typeof runOnce>>[] = [];
+    let started = 0;
+    // Eight at a time: on a Mac the race came about as often in parallel as one run at a time.
+    await Promise.all(
+      Array.from({ length: 8 }, async () => {
+        while (started < 400) {
+          started += 1;
+          runs.push(await runOnce());
+        }
+      }),
+    );
+    expect(runs).toHaveLength(400);
+    // Every differing run, not only the first, so a failure says how often the race came.
+    expect(
+      runs.filter(
+        (run) =>
+          !(
+            run.code === 0 &&
+            run.output === "" &&
+            run.errors === "said\n" &&
+            run.extra === "three\n"
+          ),
+      ),
+    ).toEqual([]);
   });
 });

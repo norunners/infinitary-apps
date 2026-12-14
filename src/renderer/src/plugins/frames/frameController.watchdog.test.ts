@@ -59,8 +59,10 @@ describe("the watchdog", () => {
     paused?: () => boolean,
     askMain?: () => Promise<unknown>,
     onSteady?: () => void,
+    page?: { hidden: () => boolean; onShown: (listener: () => void) => () => void },
   ) {
     let tick: () => void = () => {};
+    let running = false;
     const cleared: unknown[] = [];
     const posted: HostMessage[] = [];
     const controller = new FrameController(
@@ -78,15 +80,18 @@ describe("the watchdog", () => {
         fetch: vi.fn(),
         ...(paused ? { paused } : {}),
         ...(askMain ? { askMain } : {}),
+        ...(page ? { page } : {}),
         timers: {
           setInterval: (callback, ms) => {
             expect(ms).toBe(FRAME_WATCHDOG_INTERVAL_MS);
             tick = callback;
+            running = true;
             return "handle";
           },
           clearInterval: (handle) => {
             cleared.push(handle);
             tick = () => {};
+            running = false;
           },
         },
       },
@@ -97,7 +102,7 @@ describe("the watchdog", () => {
       const last = pings().at(-1);
       return last?.type === "ping" ? last.seq : 0;
     };
-    return { controller, tick: () => tick(), cleared, pings, lastPing };
+    return { controller, tick: () => tick(), cleared, pings, lastPing, running: () => running };
   }
 
   /** A main process that answers the questions it was asked when the test says. */
@@ -232,6 +237,65 @@ describe("the watchdog", () => {
     expect(onUnresponsive).not.toHaveBeenCalled();
     tick();
     expect(onUnresponsive).toHaveBeenCalledTimes(1);
+  });
+
+  // INF-10094: a window at rest out of sight wakes for no watchdog tick, and a wedged frame is still
+  // stopped once the window shows again.
+  it("stops its clock while the window's page is hidden, and starts it again once the page shows", () => {
+    let hidden = false;
+    let shown: (() => void) | null = null;
+    const page = {
+      hidden: () => hidden,
+      onShown: (listener: () => void) => {
+        shown = listener;
+        return () => {
+          shown = null;
+        };
+      },
+    };
+    const onUnresponsive = vi.fn();
+    const { controller, tick, pings, running } = armed(
+      onUnresponsive,
+      () => hidden,
+      undefined,
+      undefined,
+      page,
+    );
+    controller.receive({ fm: 2, type: "ready" });
+    tick();
+    expect(pings()).toHaveLength(1);
+    hidden = true;
+    tick();
+    expect(running()).toBe(false);
+    expect(shown).not.toBeNull();
+    hidden = false;
+    (shown as unknown as () => void)();
+    expect(shown).toBeNull();
+    expect(running()).toBe(true);
+    // The frame never answers: the streak counts from the page showing, and the frame is stopped.
+    for (let round = 1; round < FRAME_WATCHDOG_STOP_INTERVALS; round++) tick();
+    expect(onUnresponsive).not.toHaveBeenCalled();
+    tick();
+    expect(onUnresponsive).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops waiting for the page to show once the frame is disposed", () => {
+    let shown: (() => void) | null = null;
+    const page = {
+      hidden: () => true,
+      onShown: (listener: () => void) => {
+        shown = listener;
+        return () => {
+          shown = null;
+        };
+      },
+    };
+    const { controller, tick } = armed(vi.fn(), () => true, undefined, undefined, page);
+    controller.receive({ fm: 2, type: "ready" });
+    tick();
+    expect(shown).not.toBeNull();
+    controller.dispose();
+    expect(shown).toBeNull();
   });
 
   it("does not count an unborn document while the page is hidden", () => {

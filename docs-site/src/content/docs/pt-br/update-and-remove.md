@@ -9,7 +9,7 @@ source:
   "#a-mac-copy-from-homebrew":
     "c6ad36d0920072a7"
   "#linux":
-    "584a86dc05deeb51"
+    "5bc654e57e7df6da"
   "#windows":
     "87eab9a58ad7fddf"
   "#stable-or-alpha":
@@ -78,7 +78,7 @@ O Homebrew fecha o Infinitary enquanto o substitui, então abra o Infinitary de 
 
 ## Linux {#linux}
 
-- **Ubuntu, Debian e Fedora**, a partir do pacote .deb ou .rpm: aperte **Instalar**.
+- **Ubuntu, Debian, Fedora e openSUSE**, a partir do pacote .deb ou .rpm: aperte **Instalar**.
   O Infinitary baixa a nova versão, verifica-a, salva o trabalho da sua tripulação e pede sua senha, depois inicia de novo.
 - **Um AppImage**: aperte **Instalar**.
   O Infinitary substitui o arquivo AppImage pela nova versão e inicia de novo, sem senha.

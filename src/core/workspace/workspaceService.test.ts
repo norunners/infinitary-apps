@@ -1150,6 +1150,37 @@ describe("refreshManagedCheckout", () => {
       expect(await git(local, ["status", "--porcelain"])).toContain("draft.txt");
     });
 
+    it("fast-forwards the working branch and does not treat a folder on it as another branch", async () => {
+      const userData = scratchDir("infinitary-ws-staging-");
+      const workspace = new WorkspaceService(appPathsFor(userData), {
+        namingRule: () => BUNDLED_NAMING,
+        workingBranch: () => "staging",
+      });
+      const remote = join(scratchDir("infinitary-refresh-staging-"), "remote.git");
+      await git(dirname(remote), ["init", "--bare", remote]);
+      const local = await workspace.ensureDefaultRepo();
+      await git(local, ["remote", "add", "origin", remote]);
+      await git(local, ["push", "-u", "origin", "main"]);
+      await git(local, ["checkout", "-b", "staging"]);
+      await git(local, [
+        "-c",
+        "user.name=test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "feat: on staging",
+      ]);
+      await git(local, ["push", "-u", "origin", "staging"]);
+      const staging = await git(local, ["rev-parse", "HEAD"]);
+      const main = await git(local, ["rev-parse", "main"]);
+      await git(local, ["reset", "--hard", "HEAD~1"]);
+      expect(await workspace.refreshManagedCheckout(local)).toEqual({ refreshed: true });
+      expect(await git(local, ["rev-parse", "HEAD"])).toBe(staging);
+      expect(await git(local, ["rev-parse", "main"])).toBe(main);
+    });
+
     it("another branch, and no branch", async () => {
       const { workspace, local } = await behindOrigin();
       await git(local, ["checkout", "-b", "spike"]);

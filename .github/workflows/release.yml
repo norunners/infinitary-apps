@@ -765,10 +765,13 @@ jobs:
       # (docs/testing.md, "A release's hosted machines").
       hosted: true
       profile: ${{ needs.resolve.outputs.channel }}
-      # A publishing run's Mac lanes take the release_split queue once
-      # MAC_QUEUES names it (docs/testing.md, "Each Mac job's kind and size");
-      # a dry run takes the split kind's, as any other full Mac check.
-      mac_runner: ${{ needs.resolve.outputs.dry_run == 'false' && fromJSON(vars.MAC_QUEUES || '{}').release_split || '' }}
+      # The Mac lanes, a dry run's too, run in the groups a merge batch's do:
+      # on GitHub's Macs, and the sixth desktop group on the project's, in the
+      # release_split queue for a publishing run (docs/testing.md, "Each Mac
+      # job's kind and size").
+      mac_runner: &cut-mac macos-15
+      native_runner: *cut-mac
+      project_mac_runner: &cut-project-mac ${{ needs.resolve.outputs.dry_run == 'false' && fromJSON(vars.MAC_QUEUES || '{}').release_split || '' }}
 
   # GitHub's own Macs run the desktop checks' native lanes, and GitHub cancels
   # one it finds no Mac for without running it (docs/testing.md, "A job GitHub
@@ -838,7 +841,9 @@ jobs:
       part: ${{ needs.resolve.outputs.main_run != '' && 'journeys' || 'all' }}
       hosted: true
       profile: ${{ needs.resolve.outputs.channel }}
-      mac_runner: ${{ needs.resolve.outputs.dry_run == 'false' && fromJSON(vars.MAC_QUEUES || '{}').release_split || '' }}
+      mac_runner: *cut-mac
+      native_runner: *cut-mac
+      project_mac_runner: *cut-project-mac
       lanes: ${{ needs.read-mac-retry.outputs.lanes }}
 
   # The Linux packages of this release (docs/linux-packages.md), for both
@@ -881,8 +886,10 @@ jobs:
   # The phone goes first (INF-1649; docs/alpha.md, "The phone goes first"): an
   # alpha waits for a phone build on TestFlight that keeps changing things on
   # it, and a stable for such a build live in the App Store once any version
-  # of Infinitary is live there. It runs from the workflow's own commit and
-  # reads each contract from git; a rehearsal says what it would wait for.
+  # of Infinitary is live there. The Android app goes first the same way, on
+  # Play's internal track and in production (docs/android.md, "Releases on
+  # Google Play"). It runs from the workflow's own commit and reads each
+  # contract from git; a rehearsal says what it would wait for.
   phone:
     environment: desktop-release
     name: ${{ format('{0} · Check compatible phone release', needs.resolve.outputs.trigger) }}
@@ -1203,6 +1210,15 @@ jobs:
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: *release-tooling
+
+      - name: Set up Go for built-in Tailscale helper
+        uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
+        with:
+          go-version-file: tailscale-helper/go.mod
+          cache-dependency-path: tailscale-helper/go.sum
+
+      - name: Build built-in Tailscale helper
+        run: node scripts/build-tailscale.ts
 
       - name: Package and sign the universal app
         id: package
@@ -1759,13 +1775,18 @@ jobs:
         job:
           - verify-lane-linux-checks
           - verify-lane-mac
-          - verify-lane-parallel
           - verify-lane-parallel-1
           - verify-lane-parallel-2
           - verify-lane-parallel-3
           - verify-lane-parallel-4
+          - verify-lane-parallel-5
+          - verify-lane-parallel-6
           - verify-lane-desktop-1
           - verify-lane-desktop-2
+          - verify-lane-desktop-3
+          - verify-lane-desktop-4
+          - verify-lane-desktop-5
+          - verify-lane-desktop-6
           - verify-tests-Unit tests-1
           - verify-tests-Unit tests-2
           - verify-tests-Unit tests-3
@@ -1794,6 +1815,8 @@ jobs:
           - linux-packages-check-ubuntu-ubuntu:24.04
           - linux-packages-check-ubuntu-ubuntu:26.04
           - linux-packages-check-fedora-fedora:latest
+          - linux-packages-check-opensuse-opensuse/tumbleweed:latest
+          - linux-packages-check-opensuse-opensuse/leap:16.0
           - linux-packages-check-arch-archlinux:latest
           - linux-packages-check-appimage-fedora:latest
           - linux-packages-check-nix-ubuntu-24.04
@@ -1801,6 +1824,7 @@ jobs:
           - linux-packages-check-arm64-ubuntu-ubuntu:24.04
           - linux-packages-check-arm64-ubuntu-ubuntu:26.04
           - linux-packages-check-arm64-fedora-fedora:latest
+          - linux-packages-check-arm64-opensuse-opensuse/tumbleweed:latest
           - linux-packages-check-arm64-arch-menci/archlinuxarm:latest
           - linux-packages-check-arm64-appimage-fedora:latest
           - linux-packages-check-arm64-nix-ubuntu-24.04-arm

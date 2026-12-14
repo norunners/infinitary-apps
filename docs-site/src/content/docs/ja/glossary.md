@@ -117,7 +117,7 @@ source:
   "#signed-in-sites":
     "2351c3627608cfc8"
   "#standing-direction":
-    "5affcc95f6955429"
+    "adca11ae507d09d7"
   "#subscription":
     "d90a3416b6a35fd7"
   "#t":
@@ -422,7 +422,8 @@ Infinitary がその値を再び表示することはなく、一等航海士も
 ### 方針 {#standing-direction}
 
 これからの作業をどう進めてほしいかを、あなた自身の言葉で伝えたもので、一等航海士が保持して従います。
-すべてに適用するか、1 つのプロジェクトに適用します。
+1 つのプロジェクト向けの方針は、一等航海士と、そのプロジェクトのタスクを担当するすべての乗組員が読みます。
+**一等航海士のみ** の方針は、一等航海士だけが読みます。
 [ナレッジ](/ja/knowledge/#give-a-standing-direction)を参照してください。
 
 ### サブスクリプション {#subscription}

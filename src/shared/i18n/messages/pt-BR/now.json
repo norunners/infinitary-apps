@@ -126,6 +126,7 @@
   "nowPanelBoardTileActions": "Ações de {key}",
   "nowPanelBoardTileFoundOn": "encontrada em {key}",
   "nowPanelBoardTilePartOf": "parte de {key}",
+  "nowPanelBoardTileVerdict": "Imediato: {verdict}",
   "nowPanelBoardUnpinDetail": "Lista de novo sob o estado dela em Tarefas · na hora",
   "nowPanelBoardUnqueueLabel": "Voltar ao backlog",
   "nowPanelBoardViewBacklog": "Backlog",

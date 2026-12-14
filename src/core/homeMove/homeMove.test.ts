@@ -1,8 +1,23 @@
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { HOME_RECEIVE_ORDER, type HomeMoveOrderChannel } from "@shared/homeMove";
+import { deflateSync } from "node:zlib";
+import {
+  FILES_PER_ORDER,
+  HOME_ABANDON_ORDER,
+  HOME_ARRIVE_ORDER,
+  HOME_MOVE_MANIFEST_LINES,
+  HOME_MOVE_ORDERS_IN_FLIGHT,
+  HOME_PACK_ORDER,
+  HOME_REACH_ORDER,
+  type HomeMoved,
+  type HomeMoveOrderChannel,
+  type HomeReachAnswer,
+  homeMoveProgressSchema,
+  type RecordFile,
+} from "@shared/homeMove";
+import * as m from "@shared/i18n/messages.generated";
 import { moveOutOfReach } from "@shared/recordBar";
 import { describe, expect, it, vi } from "vitest";
 import { setup as cardServiceSetup } from "../../../tests/helpers/cardServiceHarness";
@@ -10,21 +25,28 @@ import {
   destination,
   filesUnder,
   finished,
+  listensEverywhere,
+  MINI_PIN,
   move,
   oldHome,
   ownRecord,
+  ROOMY,
   sh,
   VERSION,
 } from "../../../tests/helpers/homeMoveHarness";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { DeviceOutOfReachError } from "../connection/connection";
 import type { CoreServices } from "../coreServices";
+import { HomeKeyMismatchError } from "../devices/dial";
 import { readHomeNumber } from "../devices/homeNumber";
 import { DevicePairing } from "../devices/pairing";
 import type { CoreEventSink } from "../events";
 import { openDatabase } from "../storage/db";
 import { TaskService } from "../tasks/taskService";
-import { HOME_ARRIVING_DIR } from "./arriving";
+import { HOME_ARRIVING_DIR, IncomingHomeMove } from "./arriving";
 import { movePending, START_HERE_OFFER_MS } from "./outgoing";
+import { PACK_BYTES, packBytes, readLines, readManifest } from "./packs";
+import type { ReachResult } from "./reach";
 import { MOVED_AWAY_DIR, restoreAside, setAsideRecord } from "./record";
 import {
   askSignInsAgain,
@@ -276,7 +298,10 @@ describe("moving the first mate to a computer that runs work", () => {
       ok: false,
       text: HOME_MOVE_WORDS.version("Mac mini", VERSION, "0.8.0-alpha.599"),
     });
-    expect(orders.filter((order) => order !== "inf:home:ready")).toEqual([]);
+    // It only read that computer: what it says of itself, and whether its addresses answer.
+    expect(
+      orders.filter((order) => order !== "inf:home:ready" && order !== HOME_REACH_ORDER),
+    ).toEqual([]);
   });
 
   it("names a host's own sign-in once: GitHub's integration row is not signed in here only as well", async () => {
@@ -854,7 +879,7 @@ describe("moving the first mate to a computer that runs work", () => {
       text: HOME_MOVE_WORDS.started("Mac mini"),
     });
     // The Ready list shows this step from the click on, however long the project and the record take to cross.
-    expect(orders).not.toContain(HOME_RECEIVE_ORDER);
+    expect(orders).not.toContain(HOME_PACK_ORDER);
     expect(progress).toEqual([
       {
         deviceId: "mini",
@@ -911,9 +936,9 @@ describe("moving the first mate to a computer that runs work", () => {
     let cancel = () => ({ ok: false, text: "" });
     const { outgoing, progress, held } = move(old, to, {
       ask: async (_id, channel, args) => {
-        if (channel === HOME_RECEIVE_ORDER) {
-          const [{ path, offset }] = args as [{ path: string; offset: number }];
-          pieces.push({ path, offset });
+        if (channel === HOME_PACK_ORDER) {
+          const [{ piece }] = args as [{ piece?: { path: string; offset: number } }];
+          if (piece) pieces.push({ path: piece.path, offset: piece.offset });
           if (pieces.length === 1) answers.push(cancel());
         }
         const answer = await to.incoming.answer(
@@ -939,31 +964,44 @@ describe("moving the first mate to a computer that runs work", () => {
   });
 
   // A record file written after the stop's list was made (INF-9142's reproduction):
-  // the list says one size, the copy that crosses holds more.
+  // the list says one size, the bytes that cross hold more.
   it("moves a conversation that grew after the stop's list was made, carrying the bytes that crossed", async () => {
     const old = oldHome();
     mkdirSync(join(old.userData, "knowledge"), { recursive: true });
-    const notes = join(old.userData, "knowledge", "notes.md");
+    // Nine files of a whole piece each, listed before the conversation: each
+    // crosses in pieces as an order of its own, and the stop holds eight of
+    // them on their way, so the conversation is read only once one is answered.
+    const big = (n: number, fill: string) =>
+      writeFileSync(join(old.userData, "knowledge", `big-${n}.md`), fill.repeat(PACK_BYTES));
+    for (let n = 1; n <= 9; n++) big(n, "a");
     const growing = join(old.userData, "crewmates", "task-1", "sessions", "growing.jsonl");
-    writeFileSync(notes, "# Notes\n");
     writeFileSync(growing, '{"turn":1}\n');
     const to = destination();
     let stopped = false;
-    let grewAtStop = false;
+    let grewWith = 0;
+    const held: (() => void)[] = [];
     const { outgoing, progress, handOvers } = move(old, to, {
-      // The stop changes both files, so both cross again and the list holds the conversation's size at the stop.
+      // The stop changes every one of them, so each crosses again and the list holds the conversation's size at the stop.
       quiesce: async () => {
-        writeFileSync(notes, "# Notes\n- the footer\n");
+        for (let n = 1; n <= 9; n++) big(n, "b");
         writeFileSync(growing, '{"turn":1}\n{"turn":2}\n');
         stopped = true;
       },
-      // While the notes, listed before the conversation, cross at the stop, the conversation grows again.
       ask: async (_id, channel, args) => {
-        if (channel === HOME_RECEIVE_ORDER && stopped && !grewAtStop) {
-          const [{ path }] = args as [{ path: string }];
-          if (path === "knowledge/notes.md") {
-            writeFileSync(growing, '{"turn":1}\n{"turn":2}\n{"turn":3}\n');
-            grewAtStop = true;
+        const piece =
+          channel === HOME_PACK_ORDER
+            ? (args as [{ piece?: { path: string; offset: number } }])[0].piece
+            : undefined;
+        if (stopped && piece?.path.startsWith("knowledge/big-")) {
+          if (piece.offset === 0 && grewWith === 0) {
+            await new Promise<void>((release) => {
+              held.push(release);
+              if (held.length < HOME_MOVE_ORDERS_IN_FLIGHT) return;
+              // Eight on their way: the conversation, listed after the ninth, is not read yet.
+              writeFileSync(growing, '{"turn":1}\n{"turn":2}\n{"turn":3}\n');
+              grewWith = held.length;
+              for (const each of held) each();
+            });
           }
         }
         const answer = await to.incoming.answer(
@@ -975,12 +1013,15 @@ describe("moving the first mate to a computer that runs work", () => {
     });
     await outgoing.start("mini");
     expect(await finished(progress)).toMatchObject({ stage: "moved" });
-    expect(grewAtStop).toBe(true);
+    expect(grewWith).toBe(8);
     expect(handOvers).toEqual([expect.objectContaining({ name: "Mac mini" })]);
     expect(to.started).toEqual([to.homeData]);
     expect(
       readFileSync(join(to.homeData, "crewmates", "task-1", "sessions", "growing.jsonl"), "utf8"),
     ).toBe('{"turn":1}\n{"turn":2}\n{"turn":3}\n');
+    expect(readFileSync(join(to.homeData, "knowledge", "big-9.md"), "utf8")).toBe(
+      "b".repeat(PACK_BYTES),
+    );
   });
 
   it("raises the new home's real sign-in cards only for what is missing, counting a host sign-in it cannot read now as present", () => {
@@ -1038,5 +1079,637 @@ describe("moving the first mate to a computer that runs work", () => {
     accounts.push({ providerId: "claude" });
     for (const sink of sinks) sink("inf:quota", {} as never);
     expect(up()).toEqual([`${SIGN_IN_AGAIN_CARD}forge-codeberg.org`]);
+  });
+});
+
+const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+
+/** A pack order of these files as the old home sends one. */
+async function packOf(
+  move: string,
+  files: { path: string; bytes: Buffer }[],
+  listed?: RecordFile[],
+) {
+  const raw = Buffer.concat(files.map((file) => file.bytes));
+  return {
+    move,
+    files:
+      listed ??
+      files.map((file) => ({
+        path: file.path,
+        size: file.bytes.length,
+        sha256: sha256(file.bytes),
+      })),
+    ...(await packBytes(raw)),
+  };
+}
+
+/** The same seeded sequence on every run, so a failing case names its seed and comes back. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// The record-packs part of INF-9988's plan: a record of 1.39 million small
+// files took 12.7 hours to reach 88%, one file per round trip.
+describe("the record crossing in packs", () => {
+  it("sends many small files to an order, each landing whole, with eight orders at most on their way and progress said once per order", async () => {
+    const old = oldHome();
+    // Evidence files of a crewmate as a record holds them: a thousand of 40 KB, and five thousand short ones.
+    const evidence = join(old.userData, "crewmates", "task-1", "evidence");
+    mkdirSync(evidence, { recursive: true });
+    const written = new Map<string, Buffer>();
+    for (let n = 0; n < 1000; n++)
+      written.set(`report-${n}.txt`, Buffer.from(`line ${n} of the run's log\n`.repeat(1600)));
+    for (let n = 0; n < 5000; n++) written.set(`note-${n}.json`, Buffer.from(`{"n":${n}}\n`));
+    for (const [name, bytes] of written) writeFileSync(join(evidence, name), bytes);
+    const to = destination();
+    const packs: { files: number; bytes: number; deflated: boolean }[] = [];
+    let onTheirWay = 0;
+    let most = 0;
+    let released = false;
+    const held: (() => void)[] = [];
+    const { outgoing, progress } = move(old, to, {
+      ask: async (_id, channel, args) => {
+        if (channel === HOME_PACK_ORDER) {
+          const [order] = args as [{ files?: RecordFile[]; deflated: boolean }];
+          if (order.files)
+            packs.push({
+              files: order.files.length,
+              bytes: order.files.reduce((sum, file) => sum + file.size, 0),
+              deflated: order.deflated,
+            });
+          onTheirWay += 1;
+          most = Math.max(most, onTheirWay);
+          // The first orders are held on their way until no more would start.
+          if (order.files && !released)
+            await new Promise<void>((release) => {
+              held.push(release);
+              if (onTheirWay < HOME_MOVE_ORDERS_IN_FLIGHT) return;
+              released = true;
+              setTimeout(() => {
+                for (const each of held) each();
+              }, 50);
+            });
+        }
+        try {
+          const answer = await to.incoming.answer(
+            channel as HomeMoveOrderChannel,
+            JSON.parse(JSON.stringify(args)),
+          );
+          return JSON.parse(JSON.stringify(answer));
+        } finally {
+          if (channel === HOME_PACK_ORDER) onTheirWay -= 1;
+        }
+      },
+    });
+    await outgoing.start("mini");
+    expect(await finished(progress)).toMatchObject({ stage: "moved" });
+    const differing = [...written].filter(
+      ([name, bytes]) =>
+        !readFileSync(join(to.homeData, "crewmates", "task-1", "evidence", name)).equals(bytes),
+    );
+    expect(differing.map(([name]) => name)).toEqual([]);
+    // 40 MB and 5,000 more files cross in a few dozen orders, never 6,000.
+    const recordBytes = [...written.values()].reduce((sum, bytes) => sum + bytes.length, 0);
+    const firstPass =
+      Math.ceil(recordBytes / PACK_BYTES) + Math.ceil(written.size / FILES_PER_ORDER);
+    expect(packs.length).toBeLessThanOrEqual(2 * firstPass + 2);
+    for (const pack of packs) {
+      expect(pack.files).toBeLessThanOrEqual(FILES_PER_ORDER);
+      expect(pack.bytes).toBeLessThanOrEqual(PACK_BYTES);
+    }
+    expect(packs.some((pack) => pack.files === FILES_PER_ORDER)).toBe(true);
+    // Text compresses: each pack of it crossed deflated.
+    expect(packs.every((pack) => pack.deflated)).toBe(true);
+    expect(most).toBe(HOME_MOVE_ORDERS_IN_FLIGHT);
+    const counted = progress.filter((step) => step.done !== undefined);
+    expect(counted.length).toBeLessThanOrEqual(packs.length + 2 * 2);
+  });
+
+  it("keeps nothing of a pack whose bytes did not arrive whole, and its arrive refuses a file it never kept whole", async () => {
+    const to = destination();
+    const move = randomUUID();
+    const files = join(to.homeData, "work", HOME_ARRIVING_DIR, move, "files");
+    const notes = { path: "knowledge/notes.md", bytes: Buffer.from("# Notes\n") };
+    const turns = { path: "crewmates/task-1/sessions/one.jsonl", bytes: Buffer.from('{"a":1}\n') };
+    const damaged = await packOf(
+      move,
+      [notes, turns],
+      [
+        { path: notes.path, size: notes.bytes.length, sha256: sha256(notes.bytes) },
+        { path: turns.path, size: turns.bytes.length, sha256: sha256(Buffer.from('{"a":2}\n')) },
+      ],
+    );
+    await expect(to.incoming.answer(HOME_PACK_ORDER, [damaged])).rejects.toThrow(
+      `${turns.path} did not arrive whole.`,
+    );
+    expect(filesUnder(files)).toEqual([]);
+    // Bytes that inflate past one order are refused before they are held.
+    const swollen = {
+      move,
+      files: [{ path: notes.path, size: 0, sha256: sha256(Buffer.alloc(0)) }],
+      deflated: true,
+      data: deflateSync(Buffer.alloc(PACK_BYTES + 1)).toString("base64"),
+    };
+    await expect(to.incoming.answer(HOME_PACK_ORDER, [swollen])).rejects.toThrow(
+      "The move's bytes did not arrive whole.",
+    );
+    expect(await to.incoming.answer(HOME_PACK_ORDER, [await packOf(move, [notes, turns])])).toEqual(
+      {
+        kept: 2,
+      },
+    );
+    // The conversation is sent again and cut short at its old length: its bytes
+    // on disk changed, so the note kept of it no longer counts.
+    const resent = Buffer.from('{"a":9}\n');
+    expect(resent.length).toBe(turns.bytes.length);
+    await to.incoming.answer(HOME_PACK_ORDER, [
+      {
+        move,
+        piece: { path: turns.path, size: PACK_BYTES + 1, offset: 0 },
+        ...(await packBytes(resent)),
+      },
+    ]);
+    const manifest = [
+      JSON.stringify({
+        version: 1,
+        projects: [],
+        from: { userData: "/old", homeDir: "/home" },
+        name: "MacBook Pro",
+      }),
+      JSON.stringify({ path: notes.path, size: notes.bytes.length, sha256: sha256(notes.bytes) }),
+      JSON.stringify({ path: turns.path, size: turns.bytes.length, sha256: sha256(turns.bytes) }),
+    ].join("\n");
+    writeFileSync(join(files, HOME_MOVE_MANIFEST_LINES), `${manifest}\n`);
+    await expect(
+      to.incoming.answer(HOME_ARRIVE_ORDER, [
+        { move, homeNumber: 2, manifestSha256: sha256(Buffer.from(`${manifest}\n`)) },
+      ]),
+    ).rejects.toThrow(`${turns.path} did not arrive whole.`);
+    expect(to.started).toEqual([]);
+  });
+
+  it("reads back a manifest's lines whole when a character of several bytes falls across a megabyte read, and leaves no file open", () => {
+    const folder = destination().homeData;
+    const file = join(folder, "lines.jsonl");
+    // The first line ends so that the "é" of the second begins one byte before the first megabyte ends.
+    const second = '{"path":"knowledge/café.md"}';
+    const first = "m".repeat(1024 * 1024 - 1 - 1 - second.indexOf("é"));
+    writeFileSync(file, `${first}\n${second}\n`);
+    expect(readFileSync(file).indexOf(Buffer.from("é"))).toBe(1024 * 1024 - 1);
+    expect([...readLines(file)]).toEqual([first, second]);
+    // Reading only a manifest's head closes it, so its folder may go after.
+    const lines = join(folder, HOME_MOVE_MANIFEST_LINES);
+    const head = {
+      version: 1,
+      projects: [],
+      from: { userData: "/old", homeDir: "/home" },
+      name: "MacBook Pro",
+    };
+    writeFileSync(
+      lines,
+      `${JSON.stringify(head)}\n${JSON.stringify({ path: "knowledge/café.md", size: 5, sha256: sha256(Buffer.from("café")) })}\n`,
+    );
+    const open = () => readdirSync("/dev/fd").length;
+    const before = open();
+    for (let n = 0; n < 5; n++)
+      expect(readManifest(lines, join(folder, "absent.json"))?.head.name).toBe("MacBook Pro");
+    // An earlier test's database may close as it is collected meanwhile; a leak still adds five.
+    expect(open()).toBeLessThanOrEqual(before);
+  });
+
+  it("lets the packs on their way end before the destination's folder goes when the move is cancelled during the record copy", async () => {
+    const old = oldHome();
+    // Forty files of a quarter order each: more packs than may be on their way at once.
+    const evidence = join(old.userData, "crewmates", "task-1", "evidence");
+    mkdirSync(evidence, { recursive: true });
+    for (let n = 0; n < 40; n++)
+      writeFileSync(join(evidence, `run-${n}.log`), randomBytes(PACK_BYTES / 4 - 1));
+    const to = destination();
+    const arriving = join(to.homeData, "work", HOME_ARRIVING_DIR);
+    let onTheirWay = 0;
+    let cancelled = false;
+    let startedAfter = 0;
+    let unanswered = 0;
+    const abandonedWith: number[] = [];
+    const held: (() => void)[] = [];
+    let everHeld = 0;
+    const releaseRest = () => {
+      for (const each of held.splice(0)) each();
+    };
+    const { outgoing, progress } = move(old, to, {
+      ask: async (_id, channel, args) => {
+        if (channel === HOME_ABANDON_ORDER) {
+          abandonedWith.push(unanswered);
+          releaseRest();
+        }
+        const pack = channel === HOME_PACK_ORDER && !!(args as [{ files?: RecordFile[] }])[0].files;
+        if (pack) unanswered += 1;
+        if (pack) {
+          if (cancelled) startedAfter += 1;
+          onTheirWay += 1;
+          await new Promise<void>((release) => {
+            held.push(release);
+            everHeld += 1;
+            if (onTheirWay < HOME_MOVE_ORDERS_IN_FLIGHT) return;
+            cancelled = true;
+            outgoing.cancel();
+            // One pack is answered at once, which frees a place; the rest stay on
+            // their way a while, or until the destination is told to drop the move.
+            held.shift()?.();
+            setTimeout(releaseRest, 300);
+          });
+        }
+        try {
+          const answer = await to.incoming.answer(
+            channel as HomeMoveOrderChannel,
+            JSON.parse(JSON.stringify(args)),
+          );
+          return JSON.parse(JSON.stringify(answer));
+        } finally {
+          if (pack) unanswered -= 1;
+        }
+      },
+    });
+    await outgoing.start("mini");
+    expect(await finished(progress)).toMatchObject({ stage: "cancelled" });
+    expect(everHeld).toBe(HOME_MOVE_ORDERS_IN_FLIGHT);
+    expect(startedAfter).toBe(0);
+    // The destination is told to drop the move only once every pack on its way was answered.
+    await vi.waitFor(() => expect(abandonedWith.length).toBeGreaterThan(0));
+    expect(abandonedWith).toEqual(abandonedWith.map(() => 0));
+    await vi.waitFor(() => expect(filesUnder(arriving)).toEqual([]));
+    // Nothing lands later either.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(filesUnder(arriving)).toEqual([]);
+  });
+
+  // Formal verification, property test: reading back a pack gives exactly the
+  // bytes that were packed, and a pack with any byte changed keeps nothing.
+  it("keeps exactly the bytes each file of a pack names, and nothing of a pack with any byte changed", async () => {
+    const seed = 9988;
+    const random = seeded(seed);
+    const pick = (n: number) => Math.floor(random() * n);
+    const to = destination();
+    for (let index = 0; index < 150; index++) {
+      const move = randomUUID();
+      const count = 1 + pick(24);
+      const files: { path: string; bytes: Buffer }[] = [];
+      let total = 0;
+      for (let n = 0; n < count; n++) {
+        // Empty, one byte, a short line, or up to 200 KB; text that compresses, or bytes that do not.
+        const size = [0, 1, 1 + pick(2_000), pick(200_000)][pick(4)] as number;
+        if (total + size > PACK_BYTES) break;
+        total += size;
+        const bytes =
+          random() < 0.5
+            ? randomBytes(size)
+            : Buffer.from(`{"turn":${n},"text":"the footer"}\n`.repeat(1 + size / 16)).subarray(
+                0,
+                size,
+              );
+        files.push({ path: `crewmates/task-${pick(4)}/evidence/${n}-${pick(1e6)}.bin`, bytes });
+      }
+      expect(await to.incoming.answer(HOME_PACK_ORDER, [await packOf(move, files)])).toEqual({
+        kept: files.length,
+      });
+      const kept = join(to.homeData, "work", HOME_ARRIVING_DIR, move, "files");
+      const differing = files.filter(
+        (file) => !readFileSync(join(kept, ...file.path.split("/"))).equals(file.bytes),
+      );
+      expect(
+        differing.map((file) => file.path),
+        `seed ${seed} case ${index}`,
+      ).toEqual([]);
+      if (total === 0) continue;
+      const other = randomUUID();
+      const listed = files.map((file) => ({
+        path: file.path,
+        size: file.bytes.length,
+        sha256: sha256(file.bytes),
+      }));
+      const raw = Buffer.concat(files.map((file) => file.bytes));
+      const at = pick(raw.length);
+      raw[at] = (raw[at] as number) ^ (1 + pick(255));
+      const changed = { move: other, files: listed, ...(await packBytes(raw)) };
+      await expect(
+        to.incoming.answer(HOME_PACK_ORDER, [changed]),
+        `seed ${seed} case ${index} byte ${at}`,
+      ).rejects.toThrow("did not arrive whole");
+      expect(filesUnder(join(to.homeData, "work", HOME_ARRIVING_DIR, other, "files"))).toEqual([]);
+    }
+  });
+});
+
+/**
+ * Outside request #386: after a move to a computer whose only offered address
+ * the old Mac could not reach, the Mac's window was left with nothing. A move
+ * checks the new computer answers, with the key it joined with, at an address
+ * it would offer, before Move now and again before the stop.
+ */
+describe("the reach check before a move", () => {
+  /** The destination's reach answer, and whether each address answers with its key, as a stand-in dial reads them. */
+  function reaching(
+    answer: HomeReachAnswer,
+    answers: (address: string) => "key" | "other" | "none",
+  ) {
+    return {
+      ask:
+        (to: ReturnType<typeof destination>) =>
+        async (_id: string, channel: string, args: unknown) =>
+          channel === HOME_REACH_ORDER
+            ? answer
+            : JSON.parse(
+                JSON.stringify(
+                  await to.incoming.answer(
+                    channel as HomeMoveOrderChannel,
+                    JSON.parse(JSON.stringify(args)),
+                  ),
+                ),
+              ),
+      dial: async (address: string, pin: string) => {
+        const said = answers(address);
+        if (said === "other" || pin !== MINI_PIN) throw new HomeKeyMismatchError();
+        if (said === "none") throw new Error("connect ECONNREFUSED");
+      },
+    };
+  }
+
+  it("keeps Move now off when that computer answers at none of its addresses, naming each address and why, with its firewall's command", async () => {
+    const old = oldHome();
+    const to = destination();
+    const stand = reaching(
+      {
+        addresses: [
+          { address: "172.31.254.77:47623", failure: "not-here" },
+          { address: "10.0.0.5:47623" },
+        ],
+        firewall: { name: "ufw", port: 47623 },
+      },
+      // Nothing answers where it could not listen; another computer holds its other address.
+      (address) => (address.startsWith("172.") ? "none" : "other"),
+    );
+    const { outgoing, orders } = move(old, to, { ask: stand.ask(to), dial: stand.dial });
+
+    const ready = await outgoing.ready("mini");
+    const line = {
+      id: "reach",
+      level: "blocks",
+      text: `${m.devicesMoveReachNone({ computer: "Mac mini" })} ${m.devicesHomeFirewall({ computer: "Mac mini" })} To let them in, run this once in a terminal:`,
+      tried: [
+        {
+          address: "172.31.254.77:47623",
+          why: m.devicesMoveReachNotHere({ computer: "Mac mini" }),
+        },
+        { address: "10.0.0.5:47623", why: m.devicesMoveReachOtherKey() },
+      ],
+      way: "sudo ufw allow 47623/tcp",
+    };
+    expect(ready.gaps.filter((gap) => gap.level === "blocks")).toEqual([line]);
+    expect(await outgoing.start("mini")).toEqual({ ok: false, text: line.text });
+    expect(orders).not.toContain(HOME_PACK_ORDER);
+  });
+
+  // The review's question, answered by the captain: tell macOS's block on this Mac apart and say what to allow.
+  it("says what to allow on this Mac when macOS kept it off the local network, and asks only when a local-network address failed", async () => {
+    const old = oldHome();
+    const to = destination();
+    const stand = reaching(
+      {
+        addresses: [
+          { address: "192.168.1.30:47623" },
+          { address: "172.31.254.77:47623", failure: "not-here" },
+        ],
+      },
+      () => "none",
+    );
+    let asked = 0;
+    const { outgoing } = move(old, to, {
+      ask: stand.ask(to),
+      dial: stand.dial,
+      localNetworkRefused: async () => {
+        asked += 1;
+        return true;
+      },
+    });
+    const [line] = (await outgoing.ready("mini")).gaps.filter((gap) => gap.id === "reach");
+    expect(line?.text).toBe(
+      `${m.devicesMoveReachNone({ computer: "Mac mini" })} ${m.devicesMoveReachLocalNetwork({ computer: "Mac mini" })}`,
+    );
+    expect(asked).toBe(1);
+
+    // Where only another computer answered, or nothing it offers is on the local network, macOS holds nothing.
+    for (const [address, answers] of [
+      ["192.168.1.30:47623", "other"],
+      ["100.101.102.103:47623", "none"],
+    ] as const) {
+      const elsewhere = reaching({ addresses: [{ address }] }, () => answers);
+      const { outgoing: again } = move(old, to, {
+        ask: elsewhere.ask(to),
+        dial: elsewhere.dial,
+        localNetworkRefused: async () => {
+          asked += 1;
+          return true;
+        },
+      });
+      const [said] = (await again.ready("mini")).gaps.filter((gap) => gap.id === "reach");
+      expect(said?.text).toBe(m.devicesMoveReachNone({ computer: "Mac mini" }));
+    }
+    expect(asked).toBe(1);
+  });
+
+  it("fails the move before the stop when no address answers any more, keeping what arrived there", async () => {
+    const old = oldHome();
+    const to = destination();
+    let reads = 0;
+    const answer = { addresses: [{ address: "192.168.1.30:47213" }] };
+    const stand = reaching(answer, () => "key");
+    const orders: string[] = [];
+    const { outgoing, progress, held, handOvers } = move(old, to, {
+      speaksResume: () => true,
+      ask: async (id, channel, args) => {
+        orders.push(channel);
+        // The click's check reaches it; by the stop its address went.
+        if (channel === HOME_REACH_ORDER && ++reads > 1)
+          return { addresses: [{ address: "192.168.1.30:47213", failure: "not-here" }] };
+        return stand.ask(to)(id, channel, args);
+      },
+      dial: async (address, pin) => {
+        if (reads > 1) throw new Error("connect ECONNREFUSED");
+        await stand.dial(address, pin);
+      },
+    });
+    expect((await outgoing.start("mini")).ok).toBe(true);
+    const tried: Omit<ReachResult, "answered"> = {
+      tried: [{ address: "192.168.1.30:47213", why: { kind: "listen", failure: "not-here" } }],
+    };
+    expect(await finished(progress)).toMatchObject({
+      stage: "failed",
+      text: HOME_MOVE_WORDS.failed("Mac mini", HOME_MOVE_WORDS.reachNoneSaid("Mac mini", tried)),
+    });
+    expect(HOME_MOVE_WORDS.reachNoneSaid("Mac mini", tried)).toBe(
+      `${m.devicesMoveReachNone({ computer: "Mac mini" })} ${m.devicesMoveReachAt({ address: "192.168.1.30:47213", why: m.devicesMoveReachNotHere({ computer: "Mac mini" }) })}`,
+    );
+    // The first mate never stopped, and that computer keeps what arrived for the next move.
+    expect(held).toEqual([]);
+    expect(handOvers).toEqual([]);
+    expect(orders).not.toContain(HOME_ABANDON_ORDER);
+    expect(orders.filter((order) => order === HOME_REACH_ORDER)).toHaveLength(2);
+    expect(filesUnder(join(to.homeData, "work", HOME_ARRIVING_DIR)).length).toBeGreaterThan(0);
+  });
+
+  it("says why a move failed before the stop in words a window reads, keeping the firewall's command, however many addresses it tried", async () => {
+    const old = oldHome();
+    const to = destination();
+    let reads = 0;
+    const stand = reaching({ addresses: [{ address: "192.168.1.30:47623" }] }, () => "key");
+    // Every address a computer may offer, each held by another program, behind ufw.
+    const late: HomeReachAnswer = {
+      addresses: Array.from({ length: 9 }, (_, index) => ({
+        address: `192.168.${index + 1}.30:47623`,
+        failure: "in-use" as const,
+      })),
+      firewall: { name: "ufw", port: 47623 },
+    };
+    const { outgoing, progress } = move(old, to, {
+      speaksResume: () => true,
+      ask: async (id, channel, args) =>
+        channel === HOME_REACH_ORDER && ++reads > 1 ? late : stand.ask(to)(id, channel, args),
+      dial: async (address, pin) => {
+        if (reads > 1) throw new Error("connect ECONNREFUSED");
+        await stand.dial(address, pin);
+      },
+    });
+    expect((await outgoing.start("mini")).ok).toBe(true);
+    const failed = await finished(progress);
+    // The window's preload drops a step its schema refuses, which would leave Settings saying nothing.
+    expect(homeMoveProgressSchema.safeParse(failed).success).toBe(true);
+    expect(failed.stage).toBe("failed");
+    expect(failed.text).toContain("sudo ufw allow 47623/tcp");
+    expect(failed.text).toContain(m.devicesMoveReachNone({ computer: "Mac mini" }));
+  });
+
+  it("puts the addresses that answered first in the new grant and in what every device is told", async () => {
+    const old = oldHome();
+    const to = destination();
+    const offered = ["172.31.254.77:47623", "192.168.1.30:47623"];
+    to.incoming = new IncomingHomeMove({
+      homeData: to.homeData,
+      arrivingDir: join(to.homeData, "work", HOME_ARRIVING_DIR),
+      homeDir: to.homeDir,
+      claudeDir: null,
+      appVersion: VERSION,
+      addresses: () => offered,
+      reach: listensEverywhere(() => offered),
+      background: true,
+      free: () => ROOMY,
+      startHome: async () => true,
+      log: () => {},
+    });
+    const told: HomeMoved[] = [];
+    const { outgoing, progress, handOvers } = move(old, to, {
+      dial: async (address) => {
+        if (address !== "192.168.1.30:47623") throw new Error("connect ETIMEDOUT");
+      },
+      tellMoved: async (moved) => {
+        told.push(moved);
+      },
+    });
+    expect((await outgoing.ready("mini")).gaps.map((gap) => gap.id)).not.toContain("reach");
+    expect((await outgoing.start("mini")).ok).toBe(true);
+    expect(await finished(progress)).toMatchObject({ stage: "moved" });
+    expect(handOvers).toEqual([
+      expect.objectContaining({
+        grant: expect.objectContaining({ at: "192.168.1.30:47623", also: ["172.31.254.77:47623"] }),
+      }),
+    ]);
+    expect(told.map((moved) => moved.addresses)).toEqual([
+      ["192.168.1.30:47623", "172.31.254.77:47623"],
+    ]);
+  });
+});
+
+/**
+ * Formal verification, bounded check (#386): Move now starts, and the stop
+ * comes, only after an address answered with that computer's own key. Every
+ * case up to two addresses in both checks, and up to three in the click's
+ * check, each address answering with that computer's key, with another key,
+ * or not at all, runs through the real `OutgoingHomeMove`; the expected
+ * answer is read from the case itself.
+ */
+describe("Move now and the stop wait for an address that answered with that computer's key", () => {
+  type Said = "key" | "other" | "none";
+  const SAID: readonly Said[] = ["key", "other", "none"];
+  function every(length: number): Said[][] {
+    if (length === 0) return [[]];
+    return every(length - 1).flatMap((rest) => SAID.map((said) => [...rest, said]));
+  }
+  const cases: { click: Said[]; stop: Said[] }[] = [];
+  for (const length of [1, 2])
+    for (const click of every(length))
+      for (const stop of every(length)) cases.push({ click, stop });
+  for (const click of every(3)) cases.push({ click, stop: click });
+
+  // Five times its fastest measured run (4.4 s), rounded up (docs/test-cohorts.md).
+  it(`holds for each of the ${cases.length} cases`, { timeout: 25_000 }, async () => {
+    const userData = scratchDir("infinitary-home-move-reach-cases-");
+    mkdirSync(join(userData, "devices"), { recursive: true });
+    writeFileSync(join(userData, "devices", "devices.json"), "[]\n");
+    const old = oldHome();
+    const to = destination();
+    for (const { click, stop } of cases) {
+      const addresses = click.map((_, index) => `10.0.0.${index + 1}:47623`);
+      let checks = 0;
+      let stopped = false;
+      // A record of one file and no project, so each case is quick to copy.
+      const { outgoing } = move(old, to, {
+        userData,
+        projects: () => [],
+        providers: () => [],
+        stagingDir: join(userData, "home-moving"),
+        ask: async (_id, channel) => {
+          if (channel === "inf:home:ready")
+            return {
+              appVersion: VERSION,
+              freeBytes: ROOMY,
+              addresses,
+              ownRecord: false,
+              firstMateRunning: false,
+              background: true,
+            };
+          if (channel === HOME_REACH_ORDER) {
+            checks++;
+            return { addresses: addresses.map((address) => ({ address })) };
+          }
+          if (channel === HOME_ABANDON_ORDER) return { dropped: true };
+          return { kept: 1 };
+        },
+        dial: async (address, pin) => {
+          const said = (checks > 1 ? stop : click)[addresses.indexOf(address)];
+          if (said === "other" || pin !== MINI_PIN) throw new HomeKeyMismatchError();
+          if (said === "none") throw new Error("connect ECONNREFUSED");
+        },
+        quiesce: async () => {
+          stopped = true;
+          // The stop is what this check reads: the move ends there.
+          throw new Error("stopped");
+        },
+      });
+      const started = await outgoing.start("mini");
+      if (started.ok) await vi.waitFor(() => expect(outgoing.moving()).toBe(false));
+      expect({ click, stop, started: started.ok, stopped }).toEqual({
+        click,
+        stop,
+        started: click.includes("key"),
+        stopped: click.includes("key") && stop.includes("key"),
+      });
+    }
   });
 });

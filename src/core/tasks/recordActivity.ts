@@ -1,7 +1,7 @@
 import { checkSnapshotSchema, checkSnapshotSummary } from "@shared/checkSnapshot";
 import { reportSummary } from "@shared/feed";
-import { type Said, said, saidLine } from "@shared/i18n/said";
-import { CREWMATE_TAB_VIA } from "@shared/provenance";
+import { type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
+import { CREWMATE_TAB_VIA, reviewHandoffDataSchema } from "@shared/provenance";
 import { DROP_BEFORE_START, DROPPED_BEFORE_START_ACTIVITY } from "@shared/recordDrop";
 import { withoutIntentLead } from "@shared/rigor";
 import {
@@ -286,11 +286,16 @@ export function condenseActivity(
         break;
       }
       case "steered": {
-        const words = replyWords(event, cardTitle) ?? event.text;
+        const handoff = handoffSaid(data.handoff);
+        const words = handoff ?? replyWords(event, cardTitle) ?? event.text;
         if (waiting.has(event.id)) {
           const shown = saidLine(said("recordWaitingDelivery", { words }));
           show(shown.text, shown.said);
-        } else show(words);
+        } else if (typeof words === "string") show(words);
+        else {
+          const shown = saidLine(words);
+          show(shown.text, shown.said);
+        }
         break;
       }
       case "replied": {
@@ -533,6 +538,37 @@ function replyWords(
   const title = typeof cardId === "string" ? cardTitle(cardId) : undefined;
   const under = title ? ` under "${title}"` : " under a card";
   return words ? `You replied${under}: ${words}` : `You replied${under}.`;
+}
+
+/**
+ * A review handoff the host sent, as one sentence from its typed facts
+ * (`SteerEventData.handoff`; docs/delivery-rigor.md, "A review handoff on
+ * the record"), never the words the crewmate was sent, which the Crewmate
+ * tab keeps. Undefined for any other steer, or one recorded before handoffs
+ * kept their facts.
+ */
+function handoffSaid(value: unknown): SaidPart | undefined {
+  const parsed = reviewHandoffDataSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const { stage, head, from, findings = 0, round } = parsed.data;
+  const version = /^[0-9a-f]{40}$/.test(head) ? head.slice(0, 7) : head;
+  const count = String(round ?? 1);
+  switch (stage) {
+    case "fix":
+      return saidPart("recordHandoffFix", { round: count, head: version, count: findings });
+    case "proof":
+      return saidPart("recordHandoffProof", { round: count, head: version });
+    case "ship":
+      return saidPart("recordHandoffShip", { round: count, head: version });
+    case "reread":
+      return saidPart("recordHandoffReread", { round: count, head: version, change: from });
+    case "card":
+      return saidPart("recordHandoffCard", { round: count, head: version, count: findings });
+    case "decision":
+      return saidPart("recordHandoffDecision");
+    case "decided":
+      return saidPart("recordHandoffDecided");
+  }
 }
 
 /**

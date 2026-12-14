@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { ANTIGRAVITY_PROVIDER_ID } from "../../src/shared/antigravity";
 import { type ModelSlotsView, offeringKey } from "../../src/shared/modelSlots";
 import type { ModelsCatalogView } from "../../src/shared/quota";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -329,10 +330,12 @@ test("Claude shows its allowance like any subscription, with no sign of its clie
     await expect(meters.filter({ hasText: percent })).toBeVisible();
   }
 
-  // The standing product rule (AGENTS.md): the user connects "Claude" and
-  // never meets the machinery that reaches it. This is the assertion that
-  // enforces it - each term is one the implementation could easily leak -
-  // and no internal account id reaches the surface either.
+  // The standing product rule (AGENTS.md): connecting Claude exposes no client machinery.
+  // Antigravity has an explicit CLI-install step; only its chip and link may name the CLI.
+  const agyInstall = `:is([data-connect-provider="${ANTIGRAVITY_PROVIDER_ID}"], [data-connect-install="${ANTIGRAVITY_PROVIDER_ID}"])`;
+  const cli = /\bCLI\b/;
+  const outsideAgyInstall = page.locator(`:not(${agyInstall}, ${agyInstall} *)`);
+  await expect(page.getByText(cli).and(outsideAgyInstall)).toHaveCount(0);
   for (const machinery of [
     /harness/i,
     /runtime/i,
@@ -343,7 +346,6 @@ test("Claude shows its allowance like any subscription, with no sign of its clie
     /config dir/i,
     /backend/i,
     /transport/i,
-    /\bCLI\b/,
     /anthropic-claude/i,
     /acct_/,
   ]) {

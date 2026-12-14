@@ -50,9 +50,16 @@ export function useProjectFact(
   );
 }
 
+const NO_ROWS: readonly TaskView[] = [];
+
 /** The rows of the same sequenced board the Tasks panel paints. */
 export function useBoardTasks(): readonly TaskView[] {
-  const [tasks, setTasks] = useState<readonly TaskView[]>([]);
+  return useBoardRows() ?? NO_ROWS;
+}
+
+/** The board's open rows, or null until the board is first read. */
+export function useBoardRows(): readonly TaskView[] | null {
+  const [tasks, setTasks] = useState<readonly TaskView[] | null>(null);
   useEffect(
     () =>
       appReadExecutor().subscribe(

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-store-listing-vietnamese",
+      "reason": "Release work: the App Store listing gains its Vietnamese text, sent to Apple with the next App Store version, and its test reads the languages from the catalog; nothing in the desktop or phone app changes."
+    }
+  ]
+}

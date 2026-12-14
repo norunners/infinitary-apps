@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { Batches, type BatchHeld } from "../../src/core/batches/batches";
-import { type Combined, type CombineInput, LEFT_OUT_WORDS } from "../../src/core/batches/combine";
+import {
+  type Combined,
+  type CombineInput,
+  LEFT_OUT_WORDS,
+  type MergedBase,
+} from "../../src/core/batches/combine";
 import type {
   Forge,
   ForgeChange,
@@ -106,6 +111,8 @@ function standInHost(ways: MergeWays) {
   const host = {
     ways,
     branches: new Map<string, string>([["main", MAIN_AT_START]]),
+    /** The branch each opened pull request was offered onto. */
+    offeredOnto: [] as (string | undefined)[],
     /** What each pushed version carries above the default branch: its commits, in order. */
     carried: new Map<string, Commit[]>(),
     /** The default branch's commits as merges wrote or kept them. */
@@ -256,7 +263,8 @@ function standInHost(ways: MergeWays) {
       );
       return pull ? asChange(pull) : null;
     },
-    openChange: async (input: { branch: string; title: string; body: string }) => {
+    openChange: async (input: { branch: string; title: string; body: string; base?: string }) => {
+      host.offeredOnto.push(input.base);
       refuseTooLong(input.body, presentationBodyLimit("github.com"), "opening the pull request");
       const pull: StandInPull = {
         number: 31 + host.pulls.size,
@@ -430,6 +438,8 @@ export function setup(
     rebuilding?: boolean;
     /** Batch branch names after the first two, for a test whose batches open more than twice. */
     moreBranchNames?: readonly string[];
+    /** The project lives on a host that runs no checks, as a plain Git host. */
+    hostWithoutChecks?: boolean;
   } = {},
 ) {
   const db = openInMemoryDatabase();
@@ -442,11 +452,11 @@ export function setup(
     delivery: "queue-pr",
   });
   const { host, forge } = standInHost(ways);
+  if (opts.hostWithoutChecks) Object.assign(forge, { hasChecks: false });
   /** Each task's standing merge approval: the version the captain approved. */
   const approvals = new Map<string, string>();
   const approvedOrigins = new Map<string, string | null>();
   const closedTasks = new Set<string>();
-  const declaredNoChecks = new Set<string>();
   /** Changes whose branch no longer combines with what is ahead of it. */
   const conflicting = new Set<string>();
   /** Changes that combine with the default branch but clash with the named change, when it is ahead of them. */
@@ -461,6 +471,15 @@ export function setup(
   const unmergedBases = new Map<string, string>();
   /** The versions whose branch still carries the work they were built on. */
   const carryingBase = new Set<string>();
+  /** The approved version each task's work merged at, once it closed done (`BatchesOptions.merged`). */
+  const mergedTasks = new Map<string, string>();
+  /** What the app knows of a merged task each change was built on (`BatchesOptions.mergedBase`). */
+  const mergedBases = new Map<string, MergedBase>();
+  /**
+   * Versions built on a task that merged since, whose branch was brought up to date with the
+   * default branch: it holds the commit that landed that task's work, not the version that merged.
+   */
+  const broughtUp = new Set<string>();
   /** A version and the held or open batch version its branch builds on, as git reads its history. */
   const builtOn = new Map<string, string>();
   /** Versions waiting in line whose branch no longer combines with the open batch's version, as `merge-tree` reads it. */
@@ -478,6 +497,8 @@ export function setup(
     held: [] as BatchHeld[],
     /** Each failure of a held batch's early run with its fix: the fix's task and the checks that failed. */
     trialFailed: [] as { task: string; failed: string[] | undefined }[],
+    /** Each early run with a confirmed fix that did not start, though nothing was left out. */
+    trialNotStarted: [] as { taskId: string; head: string; reason: string }[],
     /** Each stop-rule refusal on a held batch's fix or member (INF-5323). */
     repairRefused: [] as {
       kind: "fix" | "member";
@@ -541,12 +562,13 @@ export function setup(
           : approvedOrigins.has(taskId) && approvedOrigins.get(taskId) !== repo.origin
             ? "former-address"
             : true,
-      runsNoChecks: (taskId) => declaredNoChecks.has(taskId),
       live: (taskId) => !closedTasks.has(taskId),
       unmergedBase: (change) => {
         const version = unmergedBases.get(change.taskId);
         return version ? [version] : undefined;
       },
+      merged: (taskId) => mergedTasks.get(taskId),
+      mergedBase: (change) => mergedBases.get(change.taskId),
       story: async (member) => storyOf(member),
       settle: (taskIds) => heard.settled.push(taskIds),
       // As the app does it: a change sent back keeps its approval, and its crewmate hears why.
@@ -557,6 +579,8 @@ export function setup(
       held: (held) => heard.held.push(held),
       trialFailed: ({ trial }) =>
         heard.trialFailed.push({ task: trial.task, failed: trial.failed }),
+      trialNotStarted: ({ taskId, head, reason }) =>
+        heard.trialNotStarted.push({ taskId, head, reason }),
       repairRefused: ({ kind, taskId, head, reason, base, trial }) =>
         heard.repairRefused.push({
           kind,
@@ -611,6 +635,14 @@ export function setup(
                 change,
                 reason: LEFT_OUT_WORDS.baseClosed(unmerged),
               });
+              continue;
+            }
+            // As git answers it (combine.test.ts, "goes as a change of its own once brought onto
+            // the default branch"): a branch that holds the commit that landed its base's work and
+            // not the version that merged goes whole only where the combine knows that commit.
+            const mergedAt = input.merged?.(change.after);
+            if (mergedAt && broughtUp.has(change.head) && !input.mergedBase?.(change)?.landed) {
+              leftOut.push({ change, reason: LEFT_OUT_WORDS.behindBase(mergedAt) });
               continue;
             }
           }
@@ -726,7 +758,6 @@ export function setup(
     heard,
     approvals,
     closedTasks,
-    declaredNoChecks,
     conflicting,
     clashing,
     clashingOpen,
@@ -736,6 +767,9 @@ export function setup(
     storyOf,
     unmergedBases,
     carryingBase,
+    mergedTasks,
+    mergedBases,
+    broughtUp,
     builtOn,
     credits,
     lostCredit,

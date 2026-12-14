@@ -95,7 +95,15 @@ export const placedSecretUseAnswerSchema = z.union([
       z.strictObject({ decision: z.enum(["never", "ask", "allow"]) }),
     ]),
   }),
-  z.strictObject({ receipt: placedSecretReceiptSchema.nullable() }),
+  z.strictObject({
+    receipt: placedSecretReceiptSchema.nullable(),
+    /**
+     * The asking task's allowance covers this run: bind it again in place and
+     * start the script where it is (docs/secrets.md, "Allow for this task"),
+     * only to a computer listing `secret-task-yes-elsewhere`.
+     */
+    inPlace: z.literal(true).optional(),
+  }),
   z.strictObject({ ok: z.literal(true) }),
 ]);
 export type PlacedSecretUseAnswer = z.infer<typeof placedSecretUseAnswerSchema>;

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "task-files-tab",
+      "kind": "feature",
+      "area": "cards",
+      "title": "A task's Files tab gathers every file, picture, recording and sound clip its cards hold",
+      "body": "A task's record now has a Files tab after Cards, with a count, once any of its cards carried a file, picture, demo recording or sound clip. It lists them all in one place, open and past cards alike, newest card first and each only once, under a link to the card it came from. Save, open or save all the files at once, step through every picture in the picture viewer, play the recordings and listen to the clips. Show Files in search opens it from a card about the task.",
+      "picture": {
+        "dark": "task-files-tab-dark.webp",
+        "light": "task-files-tab-light.webp",
+        "alt": "A task record's Files tab, counted 7, listing two files with Save all, three thumbnails including a recording and a sound clip under the newest card, and a picture under an older card"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

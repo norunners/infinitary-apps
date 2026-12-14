@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { BatchChange, BatchRecord } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
+import { resolvedWorkBranch } from "@shared/workingBranch";
 import { gitFailure } from "../workspace/git";
 import type { BatchesOptions } from "./batches";
 import {
@@ -231,7 +232,7 @@ export class BatchPractice {
       return;
     }
     const forge = this.host.options.forgeFor(repo);
-    const defaultBranch = await forge.defaultBranch();
+    const defaultBranch = await resolvedWorkBranch(repo.workingBranch, () => forge.defaultBranch());
     const remote = repo.origin ? { remote: repo.origin } : {};
     const main = await fetchDefault({
       repoDir: repo.path,

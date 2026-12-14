@@ -30,10 +30,23 @@ git-lfs programs it also carries.
 This product includes dugite (https://github.com/desktop/dugite),
 Copyright (c) 2016 GitHub and contributors, licensed under the MIT License.
 
+This product bundles infinitary-tailscale, a separate Go program built with
+Tailscale's tsnet library (https://github.com/tailscale/tailscale, pinned to
+tailscale.com v1.106.4), Copyright (c) Tailscale Inc & AUTHORS, licensed under
+the BSD 3-Clause License, shipped outside the app archive under
+Contents/Resources/tailscale. The full license texts for Tailscale and all
+statically linked Go modules (including wireguard-go and gVisor) ship with the
+app as licenses/Tailscale-helper-LICENSES.txt and are kept in
+tailscale-helper/THIRD_PARTY_LICENSES.txt in source.
+
 JetBrains Mono and Space Grotesk are licensed under the SIL Open Font License,
 version 1.1. Their full notice accompanies the fonts in the app bundles and
 is in ios/Infinitary/InfinitaryApp/Fonts/Font-licenses.txt in source.
 The Swift package notices are in ios/Infinitary/InfinitaryApp/Notices/.
+This product includes PDF.js (https://github.com/mozilla/pdf.js) 4.10.38,
+Copyright Mozilla Foundation, licensed under the Apache License, Version 2.0,
+bundled into the file viewer's scripts. Its license ships with the app as
+licenses/pdfjs-LICENSE.txt.
 Electron and Chromium carry their own bundled license files.
 The Claude Agent SDK is separately licensed under its accompanying terms, which
 ship with the app as licenses/claude-agent-sdk-LICENSE.md.
@@ -74,3 +87,42 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+-------------------------------------------------------------------------------
+
+libtailscale / TailscaleKit (https://github.com/tailscale/libtailscale)
+Pinned to da5e102031f151a30e3534766ac23a903cc6f79d (tailscale.com v1.106.3).
+Statically links tailscale.com (BSD-3-Clause), wireguard-go (MIT), gVisor (Apache-2.0),
+the Go runtime (BSD-3-Clause), and the other Go modules linked into the iOS archive
+(-tags ios,ts_omit_logtail); their full copyright and license texts ship in
+ios/Infinitary/InfinitaryApp/Notices/libtailscale-NOTICE.txt.
+
+BSD 3-Clause License
+
+Copyright (c) 2023 Tailscale & AUTHORS.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

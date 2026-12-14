@@ -106,6 +106,7 @@ export function PastCardColumn({
   theme,
   width,
   size,
+  maximized = false,
   surface = true,
   onDrawn,
   onInteraction,
@@ -115,6 +116,8 @@ export function PastCardColumn({
   theme: "dark" | "light";
   width: number | string;
   size: CardWidth;
+  /** The card is maximized, told to its body's document with its size. */
+  maximized?: boolean;
   surface?: boolean;
   onDrawn?: () => void;
   onInteraction?: () => void;
@@ -337,6 +340,7 @@ export function PastCardColumn({
           // Nothing a past body raises is declared, so the bridge refuses it.
           declaredActionIds={[]}
           width={size}
+          maximized={maximized}
           {...(risk
             ? { inset: { from: asideRef, until: riskBodyInset(), gap: RISK_CHART_GAP } }
             : {})}
@@ -347,7 +351,7 @@ export function PastCardColumn({
             onPicture as
               | ((
                   set: { index: number; pictures: FramePicture[] },
-                  opener: HTMLIFrameElement | null,
+                  opener: HTMLElement | null,
                 ) => void)
               | undefined
           }

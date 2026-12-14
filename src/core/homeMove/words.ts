@@ -1,6 +1,9 @@
 import { HERE } from "@shared/deviceNames";
+import { firewallWords, type HomeFirewall } from "@shared/devices";
+import { homeMoveText } from "@shared/homeMove";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import type { ReachResult, ReachWhy } from "./reach";
 
 /** A size as the Ready list writes it: gigabytes of 1024 cubed bytes to one place, megabytes below one. */
 function size(bytes: number): string {
@@ -17,6 +20,65 @@ function spaceFigures(free: number, needs: number) {
 function list(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? "";
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+function reachWhy(name: string, why: ReachWhy): string {
+  switch (why.kind) {
+    case "no-answer":
+      return m.devicesMoveReachNoAnswer();
+    case "refused":
+      return m.devicesMoveReachRefused();
+    case "other-key":
+      return m.devicesMoveReachOtherKey();
+    case "listen":
+      return why.failure === "not-here"
+        ? m.devicesMoveReachNotHere({ computer: name })
+        : why.failure === "in-use"
+          ? m.devicesMoveReachInUse({ computer: name })
+          : m.devicesMoveReachFailed({ computer: name });
+  }
+}
+
+/** The firewall's two lines, as Devices says them of a computer the first mate started on (`homeConnectLines`), and its command. */
+function reachFirewall(name: string, firewall: HomeFirewall): { lines: string; way: string } {
+  const said = firewallWords(firewall);
+  return { lines: `${m.devicesHomeFirewall({ computer: name })} ${said.lines[1]}`, way: said.way };
+}
+
+/**
+ * The Ready list's line when the destination answered at none of its
+ * addresses (docs/devices.md, "The Ready list"): what it means, then what to
+ * allow on this Mac when macOS kept this app off the local network, then the
+ * firewall that may keep devices out when it reported one; each address with
+ * why, and the firewall's command, go beside it in mono.
+ */
+function reachNone(name: string, reach: Omit<ReachResult, "answered">) {
+  const firewall = reach.firewall ? reachFirewall(name, reach.firewall) : null;
+  return {
+    text: homeMoveText(
+      [
+        m.devicesMoveReachNone({ computer: name }),
+        ...(reach.localNetworkRefused ? [m.devicesMoveReachLocalNetwork({ computer: name })] : []),
+        ...(firewall ? [firewall.lines] : []),
+      ].join(" "),
+    ),
+    tried: reach.tried.map(({ address, why }) => ({ address, why: reachWhy(name, why) })),
+    ...(firewall ? { way: firewall.way } : {}),
+  };
+}
+
+/**
+ * The same words in one line, as a move that fails before the stop says
+ * them: the firewall and its command before the addresses, so a line cut to
+ * what a window reads loses addresses, never the command.
+ */
+function reachNoneSaid(name: string, reach: Omit<ReachResult, "answered">): string {
+  const said = reachNone(name, reach);
+  return [
+    said.text,
+    ...(said.way ? [said.way] : []),
+    ...said.tried.map(({ address, why }) => m.devicesMoveReachAt({ address, why })),
+  ].join(" ");
 }
 
 /**
@@ -39,6 +101,10 @@ export const HOME_MOVE_WORDS = {
     `${name} cannot start your first mate in the background. Open Infinitary there once and try again.`,
   noAddresses: (name: string) =>
     `${name} has no network address your other devices could reach it at.`,
+  /** The destination answered at none of its addresses: the Ready list's line, and its tried addresses and firewall command. */
+  reachNone,
+  /** The same, said in one line by a move that fails before the stop. */
+  reachNoneSaid,
   space: (name: string, free: number, needs: number) =>
     m.devicesMoveSpace({ computer: name, ...spaceFigures(free, needs) }),
   /** `name` is this computer's own, which stages the move. */
@@ -46,6 +112,8 @@ export const HOME_MOVE_WORDS = {
     m.devicesMoveSpaceHere({ computer: name, ...spaceFigures(free, needs) }),
   /** The destination stopped answering while each started task was read against it. */
   stoppedAnswering: (name: string) => m.devicesMoveStoppedAnswering({ computer: name }),
+  /** The destination went out of reach before the stop: the copy waits for it (docs/devices.md, "Out of reach before the stop"). */
+  waitingInCopy: (name: string) => m.devicesMoveWaitingInCopy({ computer: name }),
   lookStarted: (name: string) => m.devicesMoveLookStarted({ computer: name }),
   lookRoom: (name: string) => m.devicesMoveLookRoom({ computer: name }),
   lookOff: () => m.devicesMoveLookOff(),

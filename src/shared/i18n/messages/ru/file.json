@@ -1,0 +1,16 @@
+{
+  "fileAdd": "Добавить файлы",
+  "fileCancel": "Отменить подготовку файла {name}",
+  "fileDropHere": "Отпустите файлы, чтобы добавить их",
+  "filePathsAnnounce": {
+    "plural": "count",
+    "one": "Добавлен {count} путь к файлу в виде текста",
+    "few": "Добавлено {count} пути к файлам в виде текста",
+    "many": "Добавлено {count} путей к файлам в виде текста",
+    "other": "Добавлено {count} пути к файлам в виде текста"
+  },
+  "filePreparing": "Подготовка",
+  "fileReady": "Готово",
+  "fileReadyAnnounce": "Файл {name} готов",
+  "fileStaysOnComputer": "Остаётся на этом компьютере"
+}

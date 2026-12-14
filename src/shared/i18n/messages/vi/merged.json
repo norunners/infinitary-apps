@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "Đã gộp {change} trên {place}. {place} cho phép tài khoản đăng nhập của bạn bỏ qua lượt rà soát đã yêu cầu {who}",
   "mergedChangeSkippedReviewUnnamed": "Đã gộp {change} trên {place}. {place} cho phép tài khoản đăng nhập của bạn bỏ qua lượt rà soát bắt buộc",
   "mergedChangeWhereItLives": "Đã gộp {change} tại nơi lưu trữ dự án",
+  "mergedFiledNoShownStep": "Thẻ gộp bạn đã bấm có liệt kê các bước sau khi gộp, nhưng lần gộp không tạo bước nào: {steps}. Thuyền phó của bạn đã được báo.",
   "mergedInCommit": "Đã gộp trong commit {commit}",
   "mergedInPull": "Đã gộp trong pull request {change}",
   "mergedOn": "Đã gộp trên {place}",

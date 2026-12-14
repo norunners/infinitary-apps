@@ -26,6 +26,8 @@ import SwiftUI
     private(set) var readingEarlier = false
     /// The last turn as the newest page was read (`PhoneConversation.sentSince`).
     private(set) var readAt: PhoneLastTurn?
+    /// The project the rounds were read for (`ReadOnlySession.conversationFocus`).
+    private var readFor: String?
 
     /// What Everything draws, newest first: the pages read, with the last turn's live reply and a message sent since
     /// the newest page was read; the last turn alone until the first page arrives or when the computer cannot read it.
@@ -33,19 +35,22 @@ import SwiftUI
         PhoneConversation.strip(turn: turn, page: read && !partial ? rounds : nil, readAt: readAt, count: .max)
     }
 
-    /// The newest page again; rounds read earlier stay, and how many remain keeps the deepest page's word.
+    /// The newest page again; rounds read earlier for the same focus stay, and how many remain keeps the deepest
+    /// page's word.
     func readNewest(_ session: ReadOnlySession) async {
         let turn = session.lastTurn
+        let focus = session.conversationFocus
         do {
-            let page = try await session.readConversation(limit: Self.pageSize)
+            let page = try await session.readConversation(limit: Self.pageSize, projectId: focus)
             // A page read across a message sent meanwhile cannot say which messages it holds; the strip's next read
-            // moves `conversationRevision`, which reads it again.
-            guard PhoneConversation.sentSince(turn, session.lastTurn) == 0 else { return }
+            // moves `conversationRevision`, which reads it again. A focus moved meanwhile reads again by itself.
+            guard PhoneConversation.sentSince(turn, session.lastTurn) == 0, focus == session.conversationFocus else { return }
             readAt = session.lastTurn
-            let deeper = read && !partial && rounds.count > page.rounds.count
-            rounds = read && !partial ? PhoneConversation.merged(rounds, page.rounds) : page.rounds
+            let kept = read && !partial && readFor == focus
+            let deeper = kept && rounds.count > page.rounds.count
+            rounds = kept ? PhoneConversation.merged(rounds, page.rounds) : page.rounds
             if !deeper { more = page.more }
-            read = true; partial = false
+            read = true; partial = false; readFor = focus
         } catch PhoneError.refused, PhoneError.invalidReply {
             // Only a computer that never answered is one from before the Conversation; a later refusal keeps what was read.
             guard !read || partial else { return }
@@ -56,9 +61,11 @@ import SwiftUI
     /// The page before the oldest round read.
     func readEarlier(_ session: ReadOnlySession) async {
         guard read, !partial, more, !readingEarlier, let oldest = rounds.last else { return }
+        let focus = readFor
         readingEarlier = true
         defer { readingEarlier = false }
-        guard let page = try? await session.readConversation(before: oldest, limit: Self.pageSize) else { return }
+        guard let page = try? await session.readConversation(before: oldest, limit: Self.pageSize, projectId: focus),
+              readFor == focus else { return }
         rounds = PhoneConversation.merged(rounds, page.rounds)
         more = page.more
     }
@@ -116,10 +123,11 @@ struct PhoneConversationSheet: View {
             position = landing ?? model.place ?? model.shown(session.lastTurn).first?.id
         }
         .onDisappear { model.place = position }
-        // Read on opening, again whenever the newest rounds changed, once the computer is back in reach after a read
-        // that could not finish, and for a reading the composer started afresh while the sheet stayed up.
-        .task(id: ReadKey(revision: session.conversationRevision, inReach: session.contact == "in-reach",
-                          model: ObjectIdentifier(model))) {
+        // Read on opening, again whenever the newest rounds changed or the project focus moved, once the computer is
+        // back in reach after a read that could not finish, and for a reading the composer started afresh while the
+        // sheet stayed up.
+        .task(id: ReadKey(revision: session.conversationRevision, focus: session.conversationFocus,
+                          inReach: session.contact == "in-reach", model: ObjectIdentifier(model))) {
             await model.readNewest(session)
             if let pending { await model.reach(pending, session) }
         }
@@ -127,6 +135,7 @@ struct PhoneConversationSheet: View {
 
     private struct ReadKey: Equatable {
         let revision: Int
+        let focus: String?
         let inReach: Bool
         let model: ObjectIdentifier
     }
@@ -173,7 +182,7 @@ struct PhoneConversationSheet: View {
     }
 
     private var cards: some View {
-        let waiting = PhoneConversation.waiting(session.cards)
+        let waiting = PhoneConversation.waiting(session.cards, focus: session.projectFocus, board: session.board)
         let answered = PhoneConversation.answered(model.shown(session.lastTurn), waiting: Set(waiting.map(\.id)))
         return ScrollView {
             VStack(alignment: .leading, spacing: PhoneTheme.space5) {

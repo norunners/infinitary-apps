@@ -8,8 +8,8 @@ import { openSize, openWindow } from "./window";
 
 /**
  * A Windows PC's first launch keeps its two chips (INF-4931's plan, round 3): only a Mac or an
- * x64 Linux computer can be added by its address, so it offers no Set up from your first mate's
- * computer. The Mac's view is join-set-up.test.tsx.
+ * x64 or ARM64 Linux computer can be added by its address, so it offers no Set up from your
+ * first mate's computer. The Mac's view is join-set-up.test.tsx.
  */
 
 test("a Windows PC keeps the two chips, with no set up from the first mate's computer", async () => {

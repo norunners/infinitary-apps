@@ -64,6 +64,7 @@ const APP_SECRET_PLACES = [
   "forges",
   "integrations",
   "devices",
+  "sign-in",
   "web-sign-ins",
   "task-channel",
   PHONE_DOOR_FOLDER,
@@ -274,34 +275,8 @@ export class FileReach {
     return { id, path: file, size, sha256, ...(database ? { database: true } : {}) };
   }
 
-  /**
-   * Sets one checked file aside (`setAsideFile`): in a process of its own
-   * when this one has `setAsideProcess`, which is started for the one file
-   * and stopped once it answers.
-   */
   private setAside(order: SetAsideOrder): Promise<SetAsideAnswer> {
-    const spawner = this.options.setAsideProcess;
-    if (!spawner) return setAsideFile(order);
-    return new Promise((resolve, reject) => {
-      const child = spawner.spawn();
-      let answered = false;
-      child.onMessage((raw) => {
-        if (answered) return;
-        answered = true;
-        child.kill();
-        const message = raw as SetAsideChildMessage;
-        if (message.type === "set") resolve({ database: message.database });
-        else if (message.type === "refused") reject(new FileRefusal(message.words));
-        else reject(new Error(message.message));
-      });
-      child.onExit(() => {
-        if (answered) return;
-        answered = true;
-        reject(new Error("the process copying it stopped before it finished"));
-      });
-      const message: SetAsideParentMessage = { type: "set-aside", order };
-      child.postMessage(message);
-    });
+    return setAsideThrough(this.options.setAsideProcess, order);
   }
 
   /** Where a set-aside copy is on this computer, for the home's own copies. */
@@ -449,6 +424,39 @@ export class FileReach {
       if (now - copy.touched > QUIET_COPY_MS) await this.release(id);
     }
   }
+}
+
+/**
+ * Sets one checked file aside (`setAsideFile`): in a process of its own
+ * when `spawner` is given, which is started for the one file and stopped
+ * once it answers. A process that holds a database opens no file a caller
+ * names but through here (`FileReachOptions.setAsideProcess`).
+ */
+export function setAsideThrough(
+  spawner: HostChildSpawner | undefined,
+  order: SetAsideOrder,
+): Promise<SetAsideAnswer> {
+  if (!spawner) return setAsideFile(order);
+  return new Promise((resolve, reject) => {
+    const child = spawner.spawn();
+    let answered = false;
+    child.onMessage((raw) => {
+      if (answered) return;
+      answered = true;
+      child.kill();
+      const message = raw as SetAsideChildMessage;
+      if (message.type === "set") resolve({ database: message.database });
+      else if (message.type === "refused") reject(new FileRefusal(message.words));
+      else reject(new Error(message.message));
+    });
+    child.onExit(() => {
+      if (answered) return;
+      answered = true;
+      reject(new Error("the process copying it stopped before it finished"));
+    });
+    const message: SetAsideParentMessage = { type: "set-aside", order };
+    child.postMessage(message);
+  });
 }
 
 /**

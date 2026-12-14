@@ -183,7 +183,9 @@ public struct PhoneTaskFacts: Sendable {
         let reason = dependency ? dependencyWaitWords(waits)
             : task.workPosture.map { posture in
                 restWords(posture) ?? (posture.reason == "checks" && posture.batch != nil ? PhoneMessages.phoneTaskFactsWaitingBatchCheck()
-                    : posture.atProvider.flatMap { atProviderWords[$0] } ?? postureWords[posture.reason] ?? "")
+                    : posture.atProvider.flatMap { atProviderWords[$0] }
+                    ?? (posture.crashHeld == true ? PhoneMessages.taskPostureCrashHeld() : nil)
+                    ?? postureWords[posture.reason] ?? "")
             }
             ?? (running ? PhoneMessages.phoneTaskFactsStatusWorking() : task.activity == "interrupted" ? PhoneMessages.phoneTaskFactsWorkInterrupted()
                 : PhoneMessages.phoneTaskFactsPostureInactive())

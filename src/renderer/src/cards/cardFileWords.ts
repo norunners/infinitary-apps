@@ -20,6 +20,9 @@ export const CARD_FILE_WORDS = {
   get open() {
     return m.cardFileOpen();
   },
+  get view() {
+    return m.cardFileView();
+  },
   get openFolder() {
     return m.cardFilesOpenFolder();
   },

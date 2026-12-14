@@ -1,0 +1,13 @@
+{
+  "i18n.untranslatedContent": "Эта страница пока недоступна на вашем языке.",
+  "pagefind.clear_search": "Очистить",
+  "pagefind.load_more": "Показать ещё результаты",
+  "pagefind.search_label": "Поиск по сайту",
+  "pagefind.filters_label": "Фильтры",
+  "pagefind.zero_results": "По запросу «[SEARCH_TERM]» ничего не найдено",
+  "pagefind.many_results": "Результаты по запросу «[SEARCH_TERM]»: [COUNT]",
+  "pagefind.one_result": "Результаты по запросу «[SEARCH_TERM]»: 1",
+  "pagefind.alt_search": "По запросу «[SEARCH_TERM]» ничего не найдено. Показаны результаты по запросу «[DIFFERENT_TERM]»",
+  "pagefind.search_suggestion": "По запросу «[SEARCH_TERM]» ничего не найдено. Попробуйте один из этих запросов:",
+  "pagefind.searching": "Поиск по запросу «[SEARCH_TERM]»…"
+}

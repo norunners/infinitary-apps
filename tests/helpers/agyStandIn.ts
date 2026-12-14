@@ -126,6 +126,12 @@ export type AgyScenario = {
   models?: { id: string; name: string }[];
   currentModel?: string;
   thoughtLevels?: string[];
+  /**
+   * Each model's own thinking levels, over `thoughtLevels`; with it, a level
+   * the current model does not offer is refused in the words Antigravity
+   * used for #634.
+   */
+  thoughtLevelsByModel?: Record<string, string[]>;
   /** How many model changes it refuses, counted across every process the log holds. */
   refuseModelSets?: number;
   /** How many model changes it answers as done while keeping its current model. */
@@ -187,6 +193,8 @@ const agentName = flag("--agent");
 const scenario = JSON.parse(readFileSync(fixturePath, "utf8")) as AgyScenario;
 const models = scenario.models ?? [{ id: "gemini-3-pro", name: "Gemini 3 Pro" }];
 let currentModel = scenario.currentModel ?? models[0]?.id ?? "";
+const levelsOf = (model: string) =>
+  scenario.thoughtLevelsByModel?.[model] ?? scenario.thoughtLevels;
 
 function log(entry: Record<string, unknown>): void {
   appendFileSync(logPath as string, `${JSON.stringify(entry)}\n`);
@@ -290,14 +298,15 @@ function configOptions(): unknown[] {
       options: models.map((model) => ({ value: model.id, name: model.name })),
     },
   ];
-  if (scenario.thoughtLevels) {
+  const levels = levelsOf(currentModel);
+  if (levels) {
     options.push({
       id: "thinking",
       name: "Thinking",
       category: "thought_level",
       type: "select",
-      currentValue: scenario.thoughtLevels[0],
-      options: scenario.thoughtLevels.map((level) => ({ value: level, name: level })),
+      currentValue: levels[0],
+      options: levels.map((level) => ({ value: level, name: level })),
     });
   }
   return options;
@@ -675,6 +684,22 @@ async function handle(message: Message): Promise<void> {
       return;
     }
     case "session/set_config_option":
+      if (
+        params.configId === "thinking" &&
+        scenario.thoughtLevelsByModel &&
+        !(levelsOf(currentModel) ?? []).includes(String(params.value))
+      ) {
+        const name = models.find((model) => model.id === currentModel)?.name ?? currentModel;
+        log({ refusedLevel: params.value, model: currentModel });
+        send({
+          id: message.id,
+          error: {
+            code: -32603,
+            message: `Thinking level "${String(params.value)}" is not offered for model "${name}"`,
+          },
+        });
+        return;
+      }
       if (
         scenario.configCall &&
         (scenario.configCall.value ?? params.value) === params.value &&

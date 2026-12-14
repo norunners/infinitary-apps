@@ -448,3 +448,11 @@
 .fm-integrations-command .fm-forges-aside-actions {
   margin-block-start: var(--space-2);
 }
+
+/* Where the place asks itself (Google), one line over the actions says Infinitary does not ask. */
+.fm-integrations-asker-line {
+  margin: 0;
+  padding: 4px var(--space-4) 0 calc(var(--space-4) + 20px);
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}

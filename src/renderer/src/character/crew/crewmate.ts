@@ -42,6 +42,7 @@ import { noise1, TAU } from "../face";
 import { FLICKER_TUNING, filamentWaver } from "../flicker";
 import { CONSTELLATION } from "./constellation";
 import { FIXED_STARS } from "./fixedStars";
+import type { DustMote } from "./largeFleet";
 import type { CrewmateFrame, DependencyLink, PacketFrame, ProgramFrame } from "./orbit";
 
 export type Rgb = [number, number, number];
@@ -423,6 +424,28 @@ function drawGlint(
     ctx.lineTo(tx, ty);
     ctx.lineTo(px + dy * w, py - dx * w);
     ctx.closePath();
+    ctx.fill();
+  }
+}
+
+/**
+ * The large fleet's star dust (./largeFleet.ts): faint motes along the
+ * galaxy's arms, each its own mix of the accent and the quiet foreground,
+ * under the crew on the far layer.
+ */
+export function drawGalaxyDust(
+  ctx: CanvasRenderingContext2D,
+  dust: readonly DustMote[],
+  cx: number,
+  cy: number,
+  colors: CrewColors,
+): void {
+  const quiet = colors.quiet ?? colors.accent;
+  for (const mote of dust) {
+    if (mote.alpha <= 0.005) continue;
+    ctx.fillStyle = rgba(mix(colors.accent, quiet, mote.tint), mote.alpha * colors.boost);
+    ctx.beginPath();
+    ctx.arc(cx + mote.x, cy + mote.y, mote.size, 0, TAU);
     ctx.fill();
   }
 }

@@ -7,6 +7,7 @@ import {
   allowanceReaderOfferStateSchema,
   allowanceReaderOffersSchema,
 } from "../allowanceReader";
+import { accountBudgetSchema } from "../budget";
 import {
   customApiAddressSchema,
   customApiConnectInputSchema,
@@ -20,6 +21,7 @@ import {
 } from "../customApi";
 import { customApiFileViewSchema } from "../customApiFile";
 import {
+  commitIdentitySchema,
   forgeBrowserSignInSchema,
   forgeChangesViewSchema,
   forgeCliSignInResultSchema,
@@ -276,6 +278,16 @@ export const signInChannels = {
     request: z.tuple([z.string(), allowanceReaderCommandSchema.nullable(), DEVICE]),
     response: okSchema,
   },
+  // An account's spending budget (docs/quota.md, "A spending budget"): US
+  // dollars per day, week or month on one of the first mate's computer's
+  // own pay-per-use accounts, or null for Remove.
+  "inf:accounts:budget": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(256), accountBudgetSchema.nullable()]),
+    response: okSchema,
+  },
   // Check now in the reader's sheet: runs the command once on the computer
   // the account is on and answers what it read. It saves nothing.
   "inf:accounts:allowance-reader-check": {
@@ -412,6 +424,18 @@ export const signInChannels = {
     surface: "core",
     reach: "views",
     request: z.tuple([DEVICE]),
+    response: forgesViewSchema,
+  },
+  "inf:forges:commit-identity": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([
+      z.string().min(1).max(253),
+      commitIdentitySchema.nullable(),
+      z.string().length(64),
+      DEVICE,
+    ]),
     response: forgesViewSchema,
   },
   // A second element signs a computer that runs work out of its own sign-in

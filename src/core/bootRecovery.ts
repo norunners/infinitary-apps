@@ -2,6 +2,7 @@ import type { FmEvent } from "@shared/events";
 import { cutText } from "@shared/textCut";
 import { type JobExit, jobExitWake } from "./jobs/jobManager";
 import type { CrewSupervisor } from "./orchestrator/crewSupervisor";
+import type { CrewTurns } from "./orchestrator/crewTurns";
 import type { CrewWatch } from "./orchestrator/crewWatch";
 import type { TypedWake } from "./orchestrator/wakes";
 import { PANELS_SAFE_MODE_NOTE } from "./personal/panelLines";
@@ -71,6 +72,7 @@ export function recoverAtBoot(options: {
   jobs: Pick<JobEnds, "recover">;
   supervisor: Pick<CrewSupervisor, "reconcileCutOffs"> & {
     watch: Pick<CrewWatch, "announceCarryOn" | "sweepInbox" | "reconcileIdle">;
+    turns: Pick<CrewTurns, "tellCrashHolds">;
   };
   inbox: Pick<InboxStore, "allFor" | "reassign">;
   now: () => number;
@@ -90,6 +92,10 @@ export function recoverAtBoot(options: {
   // sweep delivers each lane's kept guidance as one turn.
   supervisor.reconcileCutOffs();
   supervisor.watch.announceCarryOn();
+  // A lane the last run's unexpected end held carries nothing on: the
+  // first mate hears it, once per hold (docs/inbox.md, "A turn the app
+  // stops under twice").
+  supervisor.turns.tellCrashHolds();
   void supervisor.watch.sweepInbox(now());
   // The idle reconciler's boot sweep (docs/report-sort.md): a record the
   // ladder should already have acted on while the app was closed acts now,

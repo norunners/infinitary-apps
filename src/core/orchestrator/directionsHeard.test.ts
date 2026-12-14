@@ -192,13 +192,14 @@ describe("where the captain's words for a direction were heard", () => {
       await tick();
     }
     const rule = "Review every direction once a week.";
-    expect(
-      await direction(
-        h,
-        { op: "add", id: "weekly", text: rule },
-        "The first mate's own judgment on a scheduled check.",
-      ),
-    ).not.toContain(DIRECTION_REFUSED);
+    const weekly = await direction(
+      h,
+      { op: "add", id: "weekly", text: rule },
+      "The first mate's own judgment on a scheduled check.",
+    );
+    expect(weekly).not.toContain(DIRECTION_REFUSED);
+    // A scheduled wake carries no words of the captain's, so nothing could have been cited.
+    expect(weekly).not.toContain("Not heard:");
     const saved = readDirection(knowledge, "weekly");
     expect(saved.heard).toBeUndefined();
     expect(saved.history[0]?.heard).toBeUndefined();
@@ -211,6 +212,69 @@ describe("where the captain's words for a direction were heard", () => {
         ),
       ).toContain(DIRECTION_REFUSED);
     expect(readDirection(knowledge, "weekly")).toMatchObject({ revision: 1, text: rule });
+  });
+});
+
+describe("what a change that cites none of the turn's words is told first", () => {
+  // INF-9366 finding 1, the captain's pick "Start a task now to build it": a
+  // direction widened after the captain's click was saved unheard, and only
+  // a list field said so, which ended the yes it already gave.
+
+  it("says first that a revision with no citation in a typed turn is not heard and ended the heard yes", async () => {
+    const h = setup({ silent: true });
+    const knowledge = h.knowledge as KnowledgeService;
+    bindDirections(h.agent, knowledge);
+    await h.agent.converse("From now on, squash-merge every pull request.");
+    await direction(
+      h,
+      { op: "add", id: "squash", text: "Squash-merge every pull request.", from: "turn" },
+      "The captain said it in this turn.",
+    );
+    const answer = await direction(
+      h,
+      { op: "revise", id: "d:squash", text: "Squash-merge every pull request and branch." },
+      "The first mate widened it.",
+    );
+    expect(JSON.parse(answer).notice).toBe(
+      "Not heard: this change cited no words of the captain's, though this turn carries words the captain typed. " +
+        "Revision 2 of d:squash is saved on your judgment alone, so no crewmate can use it as the captain's yes. " +
+        "It replaced revision 1, heard from words the captain typed, so the yes that revision gave has ended. " +
+        'To save it heard, revise d:squash again with the same text and from "turn".',
+    );
+    // The change still saves on the first mate's judgment, as built.
+    expect(readDirection(knowledge, "squash")).toMatchObject({ revision: 2 });
+    expect(readDirection(knowledge, "squash").heard).toBeUndefined();
+  });
+
+  it("names the clicked card as the citation that passes, and that citation hears it", async () => {
+    const h = setup({ silent: true });
+    const knowledge = h.knowledge as KnowledgeService;
+    bindDirections(h.agent, knowledge);
+    const runners = card(h, "Allow hosted runners too?");
+    h.supervisor.cardActions.act(runners, "keep", "chrome");
+    await tick();
+    const text = "Run checks on self-hosted and hosted runners without asking.";
+    const answer = await direction(
+      h,
+      { op: "add", id: "runners", scope: "captain", text },
+      "The captain chose Keep it.",
+    );
+    expect(JSON.parse(answer).notice).toBe(
+      `Not heard: this change cited no words of the captain's, though this turn carries the captain's click on card "Allow hosted runners too?". ` +
+        "Revision 1 of d:runners is saved on your judgment alone, so no crewmate can use it as the captain's yes. " +
+        `To save it heard, revise d:runners again with the same text and from "${runners}".`,
+    );
+    expect(
+      await direction(
+        h,
+        { op: "revise", id: "d:runners", text, from: runners },
+        "The captain chose Keep it.",
+      ),
+    ).not.toContain("Not heard:");
+    expect(readDirection(knowledge, "runners")).toMatchObject({
+      revision: 2,
+      heard: { from: "card", card: runners },
+    });
   });
 });
 

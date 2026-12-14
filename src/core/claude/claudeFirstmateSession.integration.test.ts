@@ -172,7 +172,7 @@ describe("the Claude seat on the real client", () => {
     expect(served?.body.tools?.map((tool) => tool.name).sort()).toEqual(
       tools.map((tool) => `mcp__infinitary__${tool.name}`).sort(),
     );
-    expect(tools).toHaveLength(FIRSTMATE_TOOLS.length + 1);
+    expect(tools).toHaveLength(FIRSTMATE_TOOLS.length);
     const system = (served?.body.system ?? []).map((block) => block.text ?? "").join("\n");
     expect(system).toContain(buildFirstmateSystemPrompt("claude"));
     expect(system).toContain("Answer in one line.");

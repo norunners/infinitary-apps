@@ -1,0 +1,17 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "waiting-run-board-push",
+      "reason": "While a heavy run on a work computer waits for room, the room its line has free no longer counts as the runs moving, so the home stops re-reading every live task every two seconds; the task list and the resource view show the same as before, and the pushes it removes rarely took the main thread past the 50 ms a person feels."
+    },
+    {
+      "id": "freeze-tally-own-thread",
+      "reason": "The alpha-only freeze recorder keeps and writes its per-version tally on a worker thread of its own instead of the main thread; it changes where a local diagnostic file is written from, and nothing a person sees or does."
+    },
+    {
+      "id": "freeze-recorder-names-timers",
+      "reason": "The alpha-only freeze recorder now times the heavy-run line, the resource feed, the standby look-over, allowance readings and the daily model list and sign-in timers as steps, and names who invalidated the task list in each board push's triggers; it changes what the local diagnostic record holds, and nothing a person sees or does."
+    }
+  ]
+}

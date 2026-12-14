@@ -44,6 +44,7 @@
   "recordFactComputerChoice": "Escolha do computador",
   "recordFactCrewmate": "Tripulante",
   "recordFactDelivery": "Entrega",
+  "recordFactGoesInto": "Branch de destino",
   "recordFactMerging": "Mesclagem",
   "recordFactOperation": "Operação",
   "recordFactPersonal": "Instruções e habilidades globais",
@@ -60,6 +61,23 @@
   "recordGoCaptain": "seu Iniciar deu sinal verde",
   "recordGoFirstmate": "seu imediato deu sinal verde",
   "recordGoQueued": "você a colocou na fila, o que dá sinal verde quando as esperas terminarem",
+  "recordHandoffCard": {
+    "plural": "count",
+    "one": "A rodada de revisão {round} em {head} encontrou {count} pergunta para você; o app a enviou ao revisor para perguntar em um cartão.",
+    "many": "A rodada de revisão {round} em {head} encontrou {count} perguntas para você; o app as enviou ao revisor para perguntar em um cartão.",
+    "other": "A rodada de revisão {round} em {head} encontrou {count} perguntas para você; o app as enviou ao revisor para perguntar em um cartão."
+  },
+  "recordHandoffDecided": "O app enviou ao tripulante a escolha feita no cartão do revisor, depois que a revisão terminou.",
+  "recordHandoffDecision": "O app enviou ao tripulante a escolha feita no cartão do revisor.",
+  "recordHandoffFix": {
+    "plural": "count",
+    "one": "A rodada de revisão {round} em {head} encontrou {count} ponto a corrigir; o app o enviou ao tripulante.",
+    "many": "A rodada de revisão {round} em {head} encontrou {count} pontos a corrigir; o app os enviou ao tripulante.",
+    "other": "A rodada de revisão {round} em {head} encontrou {count} pontos a corrigir; o app os enviou ao tripulante."
+  },
+  "recordHandoffProof": "A rodada de revisão {round} em {head} aprovou o código; o app pediu ao tripulante a validação ao vivo.",
+  "recordHandoffReread": "O app devolveu a versão {head} de {change} ao revisor para a rodada de revisão {round}.",
+  "recordHandoffShip": "A rodada de revisão {round} em {head} foi aprovada; o app disse ao tripulante para entregar a mudança.",
   "recordHelperAskFirstMate": "Peça ao seu imediato para mudar isso nesta tarefa.",
   "recordHelperClosed": "Esta tarefa está fechada. Suas políticas ficam guardadas como histórico.",
   "recordHelperLocalCare": "A mesclagem local usa o cuidado Padrão; para solicitações de pull, o pedido continua sendo Cuidadoso.",
@@ -78,6 +96,7 @@
   "recordMoreBranch": "branch",
   "recordMoreComputerChoice": "a escolha do computador",
   "recordMoreDelivery": "entrega",
+  "recordMoreGoesInto": "branch de destino",
   "recordMoreKnowledge": {
     "plural": "count",
     "one": "conhecimento {count}",

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intent-brief-split",
+      "reason": "Internal: the reviewer's and repair assessment's briefs, the folder and pull request repair briefs, and the lines they share move out of the crewmate brief's file into their own modules; every brief reads word for word as before, so nothing a person sees changes."
+    }
+  ]
+}

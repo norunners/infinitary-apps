@@ -26,6 +26,7 @@ import { seedTask } from "../tasks/seedTask";
 import { taskResolutionBody } from "../tasks/taskQuery";
 import { ANSWER_NOTICE_TITLE, ANSWER_ONLY_REFUSAL } from "./answerDelivery";
 import { ANSWER_MISSING_OPENING } from "./captainWakes";
+import { emoteMark } from "./emoteMarks";
 import { requiredActionCard } from "./requiredActionCard";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -378,7 +379,7 @@ describe("FirstmateAgent answer delivery", () => {
         related: ["t58"],
       }),
     ).rejects.toThrow(/emit_card with id card-t58-1/);
-    await tools.get("emote")?.execute("e1", { emote: "nod" });
+    f.session.emitDelta(emoteMark("nod"));
     await finish(f, "SECRET closing words <script>alert(1)</script>");
     await drained(f.session, 2);
     expect(states(f)).toEqual(["retrying"]);
@@ -1192,7 +1193,7 @@ describe("FirstmateAgent answer delivery", () => {
     await drained(f.session, 2);
     expect(f.session.prompts[1]).toContain("[user]\nsecond question");
     expect(retries(f)).toEqual([]);
-    await toolsOf(f.specs).get("emote")?.execute("e1", { emote: "nod" });
+    f.session.emitDelta(emoteMark("nod"));
     await finish(f);
     expect(states(f)).toEqual(["covered", "covered"]);
   });
@@ -1211,7 +1212,7 @@ describe("FirstmateAgent answer delivery", () => {
       ?.execute("c1", { ...note("promote", "Promoting the alpha"), ask_id: second?.id });
     expect(shown?.content[0]?.text).not.toContain("waits for its own step");
     f.session.readSteers();
-    await toolsOf(f.specs).get("emote")?.execute("e1", { emote: "nod" });
+    f.session.emitDelta(emoteMark("nod"));
     await finish(f);
     expect(states(f)).toEqual(["covered", "covered"]);
     expect(f.session.prompts).toHaveLength(1);
@@ -1227,7 +1228,7 @@ describe("FirstmateAgent answer delivery", () => {
     await toolsOf(f.specs)
       .get("emit_card")
       ?.execute("c1", { ...note("second", "Second answer"), ask_id: second?.id });
-    await toolsOf(f.specs).get("emote")?.execute("e1", { emote: "nod" });
+    f.session.emitDelta(emoteMark("nod"));
     await finish(f);
     expect(f.tasks.capture.getAsk(second?.id ?? "")).toMatchObject({
       delivery: "pending",
@@ -1584,7 +1585,7 @@ describe("FirstmateAgent answer delivery", () => {
     await f.agent.converse("tell the crew to use cursors");
     expect(f.session.steers).toEqual([]);
     expect(new InboxStore(f.db).allFor(FIRSTMATE_RECIPIENT)).toHaveLength(1);
-    await toolsOf(f.specs).get("emote")?.execute("e1", { emote: "nod" });
+    f.session.emitDelta(emoteMark("nod"));
     await finish(f);
     expect(states(f)).toEqual(["covered", "pending"]);
     // Still open: the turn that serves it attaches it to the work it acts on.

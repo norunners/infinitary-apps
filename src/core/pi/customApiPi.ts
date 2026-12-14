@@ -107,7 +107,7 @@ export async function readCustomApiWithPi(
           ),
           input.sessionId,
         );
-        return guardFrames(response, FRAME_ALLOWANCE + 4 * output, remember);
+        return guardFrames(response, FRAME_ALLOWANCE + 4 * output, remember, operation);
       } catch (error) {
         throw remember(error);
       }
@@ -392,16 +392,28 @@ function combinedSignal(
   return AbortSignal.any(signals);
 }
 
+/**
+ * Counts a reply's frames against its allowance and ends the reply at its end
+ * event: Chat's `[DONE]`, or its finish reason once the usage it was asked for
+ * arrived; Messages' `message_stop`. A gateway that keeps the connection open
+ * after it would otherwise hold a check until its bound and a turn until its
+ * five silent minutes. The reply ends there only when nothing but blank lines
+ * follows the end event in what has arrived, so no frame is cut in half.
+ */
 function guardFrames(
   response: Response,
   maxFrames: number,
   remember: (error: unknown) => unknown,
+  operation: CustomOperation,
 ): Response {
   if (!response.body) return response;
   const source = response.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: false });
   let held = "";
   let frames = 0;
+  let finished = false;
+  let usage = false;
+  let ended = false;
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
@@ -415,6 +427,10 @@ function guardFrames(
         }
         if (chunk.value) controller.enqueue(chunk.value);
         if (chunk.done) controller.close();
+        else if (ended && !held.trim()) {
+          controller.close();
+          await source.cancel().catch(() => undefined);
+        }
       } catch (error) {
         const refusal = remember(error);
         controller.error(refusal);
@@ -439,11 +455,54 @@ function guardFrames(
     while (boundary >= 0) {
       frames++;
       if (frames > maxFrames) return new CustomApiError("oversized");
+      if (!ended) ended = endsReply(text.slice(0, boundary));
       text = text.slice(boundary + 2);
       boundary = text.indexOf("\n\n");
     }
     held = text + held;
     if (done && held.trim()) return new CustomApiError("malformed");
+    return undefined;
+  }
+
+  function endsReply(frame: string): boolean {
+    let event = "";
+    const data: string[] = [];
+    for (const line of frame.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+    }
+    const payload = data.join("\n");
+    if (operation === "messages")
+      return (
+        event === "message_stop" ||
+        (payload.includes('"message_stop"') && typeOf(payload) === "message_stop")
+      );
+    if (operation !== "chat/completions") return false;
+    if (payload.trim() === "[DONE]") return true;
+    if (!payload.includes("finish_reason") && !payload.includes("usage")) return false;
+    let chunk: Record<string, unknown>;
+    try {
+      chunk = record(JSON.parse(payload));
+    } catch {
+      return false;
+    }
+    const choices = Array.isArray(chunk.choices) ? chunk.choices.map(record) : [];
+    if (choices.some((choice) => typeof choice.finish_reason === "string" && choice.finish_reason))
+      finished = true;
+    // Pi asks for usage in the stream; some servers send it inside the choice.
+    if (isObject(chunk.usage) || choices.some((choice) => isObject(choice.usage))) usage = true;
+    return finished && usage;
+  }
+}
+
+function isObject(value: unknown): boolean {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function typeOf(payload: string): unknown {
+  try {
+    return record(JSON.parse(payload)).type;
+  } catch {
     return undefined;
   }
 }

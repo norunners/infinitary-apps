@@ -13,6 +13,23 @@ export const DOWNLOADS_PAGE = "https://getinfinitary.com/downloads/";
  * Apple sends each visitor to their own country's store.
  */
 export const APP_STORE_PAGE = "https://apps.apple.com/app/infinitary/id6838484382";
+/**
+ * Infinitary for Android phones on Google Play, which the desktop's phone panel draws beside the App Store's code and
+ * `infinitary link --phone` prints. It stays null until the listing is live, since a code for an app Google Play does
+ * not list opens its "not found" page; the listing's address is `https://play.google.com/store/apps/details?id=` and
+ * the Android app's package name.
+ */
+export const GOOGLE_PLAY_PAGE: string | null = null;
+
+/** Where each phone gets Infinitary, in the order the phone panel and the link command show them. */
+export function phoneAppStores(
+  googlePlay: string | null = GOOGLE_PLAY_PAGE,
+): readonly { store: "app-store" | "google-play"; page: string }[] {
+  return [
+    { store: "app-store", page: APP_STORE_PAGE },
+    ...(googlePlay ? [{ store: "google-play" as const, page: googlePlay }] : []),
+  ];
+}
 /** Where the docs site is published; its own pages and the app's links to them name it. */
 export const DOCS_SITE = "https://docs.getinfinitary.com";
 /**

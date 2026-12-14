@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "local-scoreboard",
+      "reason": "This change adds a local measuring script for developers; it does not change the app."
+    }
+  ]
+}

@@ -11,7 +11,7 @@ source:
   "#with-commands":
     "786a954212f936e8"
   "#if-your-first-mate-already-lives-on-another-computer":
-    "a92cf625979f9165"
+    "999b1884e79f89f8"
   "#the-diagnostics-notice":
     "1391c90b9f61dd6d"
   "#what-greets-you-after-sign-in":
@@ -137,7 +137,7 @@ Siehe [Ein Computer ohne Bildschirm](/de/a-computer-with-no-screen/) für einen 
 Wähl **Einer, der schon läuft**.
 Eine Gruppe mit der Überschrift „Dein erster Offizier ist auf einem anderen Computer“ bietet diese Wege an:
 
-- **Vom Computer deines ersten Offiziers einrichten**, auf einem Mac oder einem x64-Linux-Computer, steht an erster Stelle.
+- **Vom Computer deines ersten Offiziers einrichten**, auf einem Mac oder einem x64- oder ARM64-Linux-Computer, steht an erster Stelle.
   Es zeigt die Adresse dieses Computers, die du auf dem Computer eintippst, auf dem dein erster Offizier lebt.
   Sobald jener Computer diesen hinzufügt, öffnet dieses Fenster deinen ersten Offizier von selbst, solange darin noch nichts eingerichtet wurde, etwa eine Anmeldung oder ein Projekt.
 - **Link einfügen**: Füge einen Link ein, der auf dem Computer erstellt wurde, auf dem dein erster Offizier lebt, in Einstellungen → Geräte oder indem du deinen ersten Offizier darum bittest, und drück dann **Weiter**.
@@ -149,7 +149,7 @@ Infinitary fragt einmal, ob du deinen ersten Offizier von dort aus steuern wills
 Ein Fenster, in dem du schon etwas eingerichtet hast, behält seinen eigenen ersten Offizier: Steuere dann mit **Link einfügen** oder **Über die Adresse beitreten** stattdessen jenen ersten Offizier von hier aus.
 War Infinitary geschlossen, als jener Computer diesen hinzugefügt hat, öffnet es beim nächsten Start deinen ersten Offizier, egal was darin eingerichtet wurde.
 Ein Fenster neben einem Infinitary, das du selbst im Terminal gestartet hast, behält dessen ersten Offizier und bietet keinen der beiden Wege an; beende zuerst jenes Infinitary, um sie zu nutzen.
-Ein Windows-PC und ein Arm-Linux-Computer zeigen nur **Link einfügen** und **Über die Adresse beitreten**.
+Ein Windows-PC zeigt nur **Link einfügen** und **Über die Adresse beitreten**.
 Siehe [Deine anderen Computer](/de/your-other-computers/).
 
 ## Der Hinweis zur Diagnose {#the-diagnostics-notice}

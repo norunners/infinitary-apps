@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "device-abilities",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Choose whether each computer can control your first mate and take work",
+      "body": "Each computer on your list now has two switches on its row in Settings → Devices: Can control your first mate and Can take work. Turn off control for a computer that should only run work: Infinitary open there stops showing your first mate at once, and its work keeps running. Turn off take work, and no new task starts there while the tasks already there finish. Turning a switch off asks first, and turning off a computer's last one asks to remove it. Computers you already added keep doing both.",
+      "picture": {
+        "dark": "device-abilities-dark.webp",
+        "light": "device-abilities-light.webp",
+        "alt": "Mac mini's row in Settings, Devices, reading Takes work only, with What it can do over two switches: Can control your first mate turned off and Can take work turned on"
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

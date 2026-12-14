@@ -12,7 +12,7 @@ import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
  */
 describe("the board without its closed rows (INF-3750, option B)", () => {
   function record() {
-    const f = taskProtocolFixture({ deltaTrigger: { rows: 0, bytes: 0 } });
+    const f = taskProtocolFixture();
     const { tasks, tick } = f;
     const work = (id: string, extra: { parentId?: string; repoId?: string | null } = {}) => {
       tasks.create({ id, title: id, prompt: "p", repoId: extra.repoId ?? "r1", ...extra });

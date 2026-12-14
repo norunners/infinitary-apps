@@ -22,6 +22,7 @@ Wähle **Zu einer Karte wechseln**, um offene Karten ohne Filter aufzulisten.
 
 Infinitary bringt Tastensätze mit, die Vorlagen heißen: Vim, Emacs, VS Code, Tmux, Legacy.
 Eine neue Installation beginnt mit Vim.
+Mit jeder Vorlage öffnet sich Infinitary mit dem Cursor im Nachrichtenfeld, sodass deine ersten Tasten deine Nachricht schreiben.
 Legacy wird nur angeboten, wenn du Infinitary schon verwendet hast, bevor es Vorlagen gab.
 Wähl eine Vorlage in den **Einstellungen** unter **Tastatur**.
 
@@ -83,10 +84,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Nächste Arbeitscomputer | — | — |
 | Auf ein Projekt konzentrieren | <kbd>G P</kbd> wenn du nicht schreibst, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+P</kbd> |
 | Alle Projekte anzeigen | — | — |
+| Ersten Offizier wechseln | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Vorherige Karte anzeigen | <kbd>⇧H</kbd> wenn du nicht schreibst, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Nächste Karte anzeigen | <kbd>⇧L</kbd> wenn du nicht schreibst, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Nächste neue Karte anzeigen | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Zwischen Kartenstapel und Kartenliste wechseln | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Die Ansicht links zeigen | <kbd>⌥⌘←</kbd> | — |
+| Die Ansicht rechts zeigen | <kbd>⌥⌘→</kbd> | — |
 | Karte beiseitelegen | <kbd>Q</kbd> wenn du nicht schreibst, <kbd>⌃W C</kbd> wenn du nicht schreibst, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+M</kbd> |
 | Alle Karten beiseitelegen oder zurückholen | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | &#8222;Fertig&#8220; oder &#8222;Verstanden&#8220; der Notiz drücken | — | — |
@@ -103,12 +107,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Zur vorherigen Frage gehen | <kbd>&#123;</kbd> wenn du nicht schreibst, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+J</kbd> |
 | Zur nächsten unbeantworteten Frage gehen | — | — |
 | Auf einen Teil der Karte zeigen | <kbd>⇧V</kbd> wenn du nicht schreibst, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+A</kbd> |
-| Bild sichern | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Sichern, was der Betrachter zeigt | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Verlauf der Karte ein- oder ausblenden | <kbd>Z A</kbd> wenn du nicht schreibst, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> wenn du nicht schreibst, <kbd>Ctrl+&#92;</kbd> |
 | Zu den neuen Nachrichten im Verlauf gehen | — | — |
 | Ton der Karte abspielen oder anhalten | — | — |
 | Info anzeigen | — | — |
 | Karten anzeigen | — | — |
+| Dateien anzeigen | — | — |
 | Aktivität anzeigen | — | — |
 | Crewmitglied anzeigen | — | — |
 | Browser übernehmen oder zurückgeben | — | — |
@@ -160,6 +165,7 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Wrapped öffnen | — | — |
 | Kontingent erneut prüfen | — | — |
 | Kontingent-Leser festlegen | — | — |
+| Ausgabenbudget festlegen | — | — |
 | Nach neuen Modellen suchen | — | — |
 | Alles größer machen | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Alles kleiner machen | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -219,10 +225,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Nächste Arbeitscomputer | — | — |
 | Auf ein Projekt konzentrieren | <kbd>⌃X P</kbd>, <kbd>⇧⌘P</kbd> | <kbd>Ctrl+X P</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+P</kbd> |
 | Alle Projekte anzeigen | — | — |
+| Ersten Offizier wechseln | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Vorherige Karte anzeigen | <kbd>⌃X ←</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+X ←</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Nächste Karte anzeigen | <kbd>⌃X →</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+X →</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Nächste neue Karte anzeigen | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Zwischen Kartenstapel und Kartenliste wechseln | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Die Ansicht links zeigen | <kbd>⌥⌘←</kbd> | — |
+| Die Ansicht rechts zeigen | <kbd>⌥⌘→</kbd> | — |
 | Karte beiseitelegen | <kbd>⌃X 0</kbd>, <kbd>⌃X K</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+X 0</kbd> wenn du nicht schreibst, <kbd>Ctrl+X K</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+M</kbd> |
 | Alle Karten beiseitelegen oder zurückholen | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | &#8222;Fertig&#8220; oder &#8222;Verstanden&#8220; der Notiz drücken | — | — |
@@ -239,12 +248,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Zur vorherigen Frage gehen | <kbd>⌃X ↑</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Ctrl+X ↑</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+J</kbd> |
 | Zur nächsten unbeantworteten Frage gehen | — | — |
 | Auf einen Teil der Karte zeigen | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Bild sichern | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> wenn du nicht schreibst |
+| Sichern, was der Betrachter zeigt | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> wenn du nicht schreibst |
 | Verlauf der Karte ein- oder ausblenden | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Zu den neuen Nachrichten im Verlauf gehen | — | — |
 | Ton der Karte abspielen oder anhalten | — | — |
 | Info anzeigen | — | — |
 | Karten anzeigen | — | — |
+| Dateien anzeigen | — | — |
 | Aktivität anzeigen | — | — |
 | Crewmitglied anzeigen | — | — |
 | Browser übernehmen oder zurückgeben | — | — |
@@ -296,6 +306,7 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Wrapped öffnen | — | — |
 | Kontingent erneut prüfen | — | — |
 | Kontingent-Leser festlegen | — | — |
+| Ausgabenbudget festlegen | — | — |
 | Nach neuen Modellen suchen | — | — |
 | Alles größer machen | <kbd>⌃X ⌃+</kbd>, <kbd>⌃X ⌃=</kbd>, <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+X Ctrl+Plus</kbd> wenn du nicht schreibst, <kbd>Ctrl+X Ctrl+=</kbd> wenn du nicht schreibst, <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Alles kleiner machen | <kbd>⌃X ⌃-</kbd>, <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+X Ctrl+Minus</kbd> wenn du nicht schreibst, <kbd>Ctrl+Minus</kbd> |
@@ -355,10 +366,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Nächste Arbeitscomputer | — | — |
 | Auf ein Projekt konzentrieren | <kbd>⌃R</kbd> | — |
 | Alle Projekte anzeigen | — | — |
+| Ersten Offizier wechseln | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Vorherige Karte anzeigen | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Nächste Karte anzeigen | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Nächste neue Karte anzeigen | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Zwischen Kartenstapel und Kartenliste wechseln | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Die Ansicht links zeigen | <kbd>⌥⌘←</kbd> | — |
+| Die Ansicht rechts zeigen | <kbd>⌥⌘→</kbd> | — |
 | Karte beiseitelegen | <kbd>⌘K W</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+K W</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | Alle Karten beiseitelegen oder zurückholen | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | &#8222;Fertig&#8220; oder &#8222;Verstanden&#8220; der Notiz drücken | — | — |
@@ -375,12 +389,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Zur vorherigen Frage gehen | <kbd>⇧F8</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Shift+F8</kbd>, <kbd>Ctrl+Shift+J</kbd> |
 | Zur nächsten unbeantworteten Frage gehen | — | — |
 | Auf einen Teil der Karte zeigen | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Bild sichern | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Sichern, was der Betrachter zeigt | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Verlauf der Karte ein- oder ausblenden | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Zu den neuen Nachrichten im Verlauf gehen | — | — |
 | Ton der Karte abspielen oder anhalten | — | — |
 | Info anzeigen | — | — |
 | Karten anzeigen | — | — |
+| Dateien anzeigen | — | — |
 | Aktivität anzeigen | — | — |
 | Crewmitglied anzeigen | <kbd>⌃&#96;</kbd> | — |
 | Browser übernehmen oder zurückgeben | — | — |
@@ -432,6 +447,7 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Wrapped öffnen | — | — |
 | Kontingent erneut prüfen | — | — |
 | Kontingent-Leser festlegen | — | — |
+| Ausgabenbudget festlegen | — | — |
 | Nach neuen Modellen suchen | — | — |
 | Alles größer machen | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Alles kleiner machen | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -491,10 +507,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Nächste Arbeitscomputer | — | — |
 | Auf ein Projekt konzentrieren | <kbd>G P</kbd> wenn du nicht schreibst, <kbd>⌃B S</kbd>, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> wenn du nicht schreibst, <kbd>Ctrl+B S</kbd>, <kbd>Ctrl+Shift+P</kbd> |
 | Alle Projekte anzeigen | — | — |
+| Ersten Offizier wechseln | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Vorherige Karte anzeigen | <kbd>⇧H</kbd> wenn du nicht schreibst, <kbd>⌃B P</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> wenn du nicht schreibst, <kbd>Ctrl+B P</kbd>, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Nächste Karte anzeigen | <kbd>⇧L</kbd> wenn du nicht schreibst, <kbd>⌃B N</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> wenn du nicht schreibst, <kbd>Ctrl+B N</kbd>, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Nächste neue Karte anzeigen | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Zwischen Kartenstapel und Kartenliste wechseln | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Die Ansicht links zeigen | <kbd>⌥⌘←</kbd> | — |
+| Die Ansicht rechts zeigen | <kbd>⌥⌘→</kbd> | — |
 | Karte beiseitelegen | <kbd>Q</kbd> wenn du nicht schreibst, <kbd>⌃W C</kbd> wenn du nicht schreibst, <kbd>⌃B D</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> wenn du nicht schreibst, <kbd>Ctrl+B D</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | Alle Karten beiseitelegen oder zurückholen | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | &#8222;Fertig&#8220; oder &#8222;Verstanden&#8220; der Notiz drücken | — | — |
@@ -511,12 +530,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Zur vorherigen Frage gehen | <kbd>&#123;</kbd> wenn du nicht schreibst, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+J</kbd> |
 | Zur nächsten unbeantworteten Frage gehen | — | — |
 | Auf einen Teil der Karte zeigen | <kbd>⇧V</kbd> wenn du nicht schreibst, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> wenn du nicht schreibst, <kbd>Ctrl+Shift+A</kbd> |
-| Bild sichern | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Sichern, was der Betrachter zeigt | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Verlauf der Karte ein- oder ausblenden | <kbd>Z A</kbd> wenn du nicht schreibst, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> wenn du nicht schreibst, <kbd>Ctrl+&#92;</kbd> |
 | Zu den neuen Nachrichten im Verlauf gehen | — | — |
 | Ton der Karte abspielen oder anhalten | — | — |
 | Info anzeigen | — | — |
 | Karten anzeigen | — | — |
+| Dateien anzeigen | — | — |
 | Aktivität anzeigen | — | — |
 | Crewmitglied anzeigen | — | — |
 | Browser übernehmen oder zurückgeben | — | — |
@@ -568,6 +588,7 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Wrapped öffnen | — | — |
 | Kontingent erneut prüfen | — | — |
 | Kontingent-Leser festlegen | — | — |
+| Ausgabenbudget festlegen | — | — |
 | Nach neuen Modellen suchen | — | — |
 | Alles größer machen | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Alles kleiner machen | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -627,10 +648,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Nächste Arbeitscomputer | — | — |
 | Auf ein Projekt konzentrieren | <kbd>⇧⌘P</kbd> | <kbd>Ctrl+Shift+P</kbd> |
 | Alle Projekte anzeigen | — | — |
+| Ersten Offizier wechseln | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Vorherige Karte anzeigen | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Nächste Karte anzeigen | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Nächste neue Karte anzeigen | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Zwischen Kartenstapel und Kartenliste wechseln | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Die Ansicht links zeigen | <kbd>⌥⌘←</kbd> | — |
+| Die Ansicht rechts zeigen | <kbd>⌥⌘→</kbd> | — |
 | Karte beiseitelegen | <kbd>⇧⌘M</kbd> | <kbd>Ctrl+Shift+M</kbd> |
 | Alle Karten beiseitelegen oder zurückholen | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | &#8222;Fertig&#8220; oder &#8222;Verstanden&#8220; der Notiz drücken | — | — |
@@ -647,12 +671,13 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Zur vorherigen Frage gehen | <kbd>⇧⌘J</kbd> | <kbd>Ctrl+Shift+J</kbd> |
 | Zur nächsten unbeantworteten Frage gehen | — | — |
 | Auf einen Teil der Karte zeigen | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Bild sichern | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Sichern, was der Betrachter zeigt | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Verlauf der Karte ein- oder ausblenden | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Zu den neuen Nachrichten im Verlauf gehen | — | — |
 | Ton der Karte abspielen oder anhalten | — | — |
 | Info anzeigen | — | — |
 | Karten anzeigen | — | — |
+| Dateien anzeigen | — | — |
 | Aktivität anzeigen | — | — |
 | Crewmitglied anzeigen | — | — |
 | Browser übernehmen oder zurückgeben | — | — |
@@ -704,6 +729,7 @@ Zwei Tasten mit einem Leerzeichen dazwischen werden nacheinander gedrückt.
 | Wrapped öffnen | — | — |
 | Kontingent erneut prüfen | — | — |
 | Kontingent-Leser festlegen | — | — |
+| Ausgabenbudget festlegen | — | — |
 | Nach neuen Modellen suchen | — | — |
 | Alles größer machen | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Alles kleiner machen | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |

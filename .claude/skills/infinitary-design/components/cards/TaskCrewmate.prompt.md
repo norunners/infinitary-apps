@@ -35,7 +35,8 @@ A mark is `--fg-3`; it takes `--hot` on a call that is running and on the words 
 - The words the crewmate is writing now, last, a `--hot` dot, in the face of its words, ending in a still `--hot` block a half `em` wide.
 
 Nothing else shows: never its thinking, a system prompt, a sign-in, usage or token counts, or the client's own notices.
-Past 1,500 lines the earliest are counted in one quiet line at the top.
+Past 10,000 lines the earliest are counted in one quiet line at the top.
+It draws only the lines near its visible box, the rest standing as space of their height, and every line while Find in this card is open.
 It follows its end while the captain reads there, and stays where the captain scrolled otherwise; opening a fold keeps the captain's place.
 
 **Under the transcript**, a `--line-1` hairline, then:

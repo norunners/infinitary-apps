@@ -510,6 +510,29 @@ describe("a closed task's files on a computer that runs work", () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
+  // INF-9323's plan, part open-tasks-in-memory: the computer's resource sample
+  // reads its open tasks from memory, so a close the conversations save there
+  // must reach that list at once, and a restart finds it again from the folders.
+  it("takes a closed task off the open tasks its resource sample reads, and finds the same after a restart", async () => {
+    const at = await world();
+    const home = at.home();
+    model([{ text: "Started on the footer." }, { text: "Started on the header." }]);
+    await at.start("t-first");
+    await expect.poll(() => home.tasks.get("t-first")?.activity).toBe("idle");
+    // The first read scans the folders; the next task joins the list as its folder is made.
+    expect(at.openTasks()).toEqual(["t-first"]);
+    await at.start("t-open");
+    await expect.poll(() => home.tasks.get("t-open")?.activity).toBe("idle");
+    expect(at.openTasks()).toEqual(["t-first", "t-open"]);
+
+    home.tasks.close("t-open", { status: "dropped", reason: "cancelled", actor: "host" });
+
+    await expect.poll(() => at.openTasks()).toEqual(["t-first"]);
+    await at.restartComputer();
+    await expect.poll(() => at.openTasks()).toEqual(["t-first"]);
+    expect(at.holds().tasks).toEqual(["t-first", "t-open"]);
+  });
+
   // INF-8658's plan, part 2: while the person keeps working files longer, the same orders carry a
   // keep, the computer moves the files into its own kept folder, and they leave only on the
   // home's order once the chosen time after the close ends.

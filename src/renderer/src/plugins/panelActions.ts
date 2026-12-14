@@ -1,10 +1,12 @@
 import { PANEL_COMMAND_ID_MAX } from "@shared/keyboard";
+import { PANEL_KEPT_FILE_ID } from "@shared/personal/keptFiles";
 import {
   type PanelIntegrationsRequest,
   panelIntegrationsRequestSchema,
 } from "@shared/personal/manifest";
 import {
   PANEL_BODY_ACTION,
+  PANEL_FILES_SHOW_ACTION,
   PANEL_INTEGRATIONS_ACTION,
   PANEL_SERVER_ACTION,
   type PanelBodySaid,
@@ -34,7 +36,7 @@ import { frameTasksAction, PANEL_TASKS_ACTIONS, panelTasks } from "./panelTasks"
  * panel has, `tasks.run` for one the captain agreed may move his tasks,
  * `settings.change` for one he agreed may change named settings, the
  * rail actions and `panel.body` on the panel's own page, and
- * `server.invoke` for one with background work of its own,
+ * `server.invoke` and `files.show` for one with background work of its own,
  * `integrations` for a panel the captain added or made, whose calls the core
  * checks against its own manifest, and `keys.clicked`, a mouse click on one
  * of its controls marked with one of its own commands, for the key reminder
@@ -61,6 +63,12 @@ export type FramePanelPage = {
   decides: boolean;
   /** Its background work, which `invoke` reaches; absent for a panel with none. */
   server?: (action: string, input: unknown) => Promise<unknown>;
+  /**
+   * Shows a file its background work kept in the app's own viewer
+   * (`files.show`), false when it keeps no such file; absent for a panel
+   * with none, which keeps no file.
+   */
+  showFile?: (fileId: string) => Promise<boolean>;
   /**
    * Its calls on the captain's integrations (docs/integrations.md,
    * "Panels"); absent for one of the app's own, which reaches none.
@@ -89,6 +97,9 @@ const serverCallSchema = z.strictObject({
   action: z.string().min(1).max(64),
   input: z.unknown().optional(),
 });
+
+/** What `files.show` takes: the kept file's id. */
+const fileShowSchema = z.strictObject({ id: z.string().regex(PANEL_KEPT_FILE_ID) });
 
 /** A draft's cards: what it would put up reaches no stack. */
 async function draftCardAction(id: string, value: unknown): Promise<unknown> {
@@ -126,7 +137,7 @@ export function framePanelActions(page: FramePanelPage): {
   const changes = (page.settings?.length ?? 0) > 0;
   const settings = frameSettingsAction(panelSettings(panel, gate));
   const rail = frameRailAction(drawn, page.decides);
-  const { server, onBody, integrations } = page;
+  const { server, onBody, integrations, showFile } = page;
   const onPage = card === undefined;
   const actions = [
     ...(card === undefined ? PANEL_CARD_ACTIONS : PANEL_CARD_VIEW_ACTIONS),
@@ -139,6 +150,7 @@ export function framePanelActions(page: FramePanelPage): {
     ...(onPage ? PANEL_RAIL_ACTIONS : []),
     ...(onPage && onBody ? [PANEL_BODY_ACTION] : []),
     ...(server ? [PANEL_SERVER_ACTION] : []),
+    ...(showFile ? [PANEL_FILES_SHOW_ACTION] : []),
     ...(integrations ? [PANEL_INTEGRATIONS_ACTION] : []),
     // A draft is out of the captain's sight: no click of the captain's is ever on it.
     ...(draft ? [] : [PANEL_KEY_CLICK_ACTION]),
@@ -149,6 +161,12 @@ export function framePanelActions(page: FramePanelPage): {
       if (id === PANEL_SERVER_ACTION && server) {
         const call = serverCallSchema.parse(value);
         return server(call.action, call.input);
+      }
+      if (id === PANEL_FILES_SHOW_ACTION && showFile) {
+        const { id: fileId } = fileShowSchema.parse(value);
+        // The viewer covers the window: only the captain's own click or key in this page opens it.
+        if (!(await gate())) return false;
+        return showFile(fileId);
       }
       if (id === PANEL_INTEGRATIONS_ACTION && integrations) {
         return integrations(panelIntegrationsRequestSchema.parse(value));

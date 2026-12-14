@@ -5,7 +5,7 @@ import type { IncomingMessage } from "node:http";
 import { createServer, type Server } from "node:https";
 import { join, resolve, sep } from "node:path";
 import type { Duplex } from "node:stream";
-import { PAIRING_LINK_ALSO_MAX } from "@shared/devices";
+import { isPhoneSystem, PAIRING_LINK_ALSO_MAX } from "@shared/devices";
 import {
   COPY_FILES_ORDER,
   COPY_FILES_PAGE,
@@ -496,7 +496,7 @@ export class StandbyPeers {
 
   /**
    * Whether the copy's record lists a phone with this key's pin: a device
-   * on the list whose hello said `ios` (`devices/systems.json`).
+   * on the list whose hello said `ios` or `android` (`devices/systems.json`).
    */
   private listsPhone(pin: string | null): boolean {
     if (!pin) return false;
@@ -508,7 +508,7 @@ export class StandbyPeers {
         JSON.parse(readFileSync(this.recordFile("devices/systems.json"), "utf8")),
       );
       return listed.devices.some(
-        (device) => device.keyPin === pin && systems.devices[device.id]?.system === "ios",
+        (device) => device.keyPin === pin && isPhoneSystem(systems.devices[device.id]?.system),
       );
     } catch {
       return false;

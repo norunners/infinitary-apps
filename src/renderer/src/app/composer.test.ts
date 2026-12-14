@@ -494,8 +494,6 @@ describe("going to the main message", () => {
       { recording: true },
       { pickingDictationKey: true, view: "settings" as const },
       { firstRun, view: "settings" as const },
-      // Before the first read of the gate settles, nobody knows yet whether it is up.
-      { firstRunSettled: false, view: "settings" as const },
     ]) {
       useShellStore.setState({ view: "home", firstRunSettled: true, ...holder });
       const { view, focusRequest } = state();
@@ -506,6 +504,9 @@ describe("going to the main message", () => {
   });
 });
 
+// The window opens ready to type (docs/first-launch.md): before the first read
+// of the gate settles the box takes letters, focus and hold-to-talk, and only
+// a send waits for the read.
 describe("the main input before the first read of the gate (docs/first-launch.md)", () => {
   const state = () => useShellStore.getState();
   type View = {
@@ -519,6 +520,7 @@ describe("the main input before the first read of the gate (docs/first-launch.md
   let answers: { resolve: (v: View) => void; reject: (e: Error) => void }[];
   let answer!: (typeof answers)[number];
   let fence!: Mock<() => Promise<void>>;
+  let send!: Mock<(turn: unknown) => Promise<{ ok: true }>>;
 
   beforeEach(() => {
     const micAccess = vi.fn(async () => ({ access: "granted" as const }));
@@ -532,7 +534,14 @@ describe("the main input before the first read of the gate (docs/first-launch.md
     );
     // The window's fence, here with no push left ahead of it.
     fence = vi.fn(async () => {});
-    vi.stubGlobal("window", { infinitary: { app: { firstRun, fence }, voice: { micAccess } } });
+    send = vi.fn(async (_turn: unknown) => ({ ok: true as const }));
+    vi.stubGlobal("window", {
+      infinitary: {
+        app: { firstRun, fence },
+        voice: { micAccess },
+        conversation: { send, lastTurn: async () => null },
+      },
+    });
     vi.spyOn(voiceController, "start").mockResolvedValue();
     // A launch with everything hold-to-talk needs, but no answer about the gate yet.
     useShellStore.setState({
@@ -562,15 +571,43 @@ describe("the main input before the first read of the gate (docs/first-launch.md
     return took;
   };
 
-  it("takes nothing until the read settles, and stays held when it says the gate is up", async () => {
-    expect(mainInputHeld(state())).toBe(true);
+  it("takes focus and hold-to-talk while the read is out, and holds them once it says the gate is up", async () => {
     const reading = state().loadFirstRun();
-    expect(tryInput()).toEqual({ recording: false, focused: false });
+    expect(mainInputHeld(state())).toBe(false);
+    expect(tryInput()).toEqual({ recording: true, focused: true });
     answer.resolve(view(true));
     await reading;
     expect(state()).toMatchObject({ firstRunSettled: true, firstRun: { gateOpen: true } });
     expect(mainInputHeld(state())).toBe(true);
     expect(tryInput()).toEqual({ recording: false, focused: false });
+  });
+
+  it("keeps a send pressed while the read is out, and sends it once the read opens the input", async () => {
+    const reading = state().loadFirstRun();
+    useShellStore.setState({ inputText: "hi there" });
+    state().submit();
+    expect(send).not.toHaveBeenCalled();
+    expect(state().inputText).toBe("hi there");
+    answer.resolve(view(false));
+    await reading;
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("hi there");
+    expect(state().inputText).toBe("");
+  });
+
+  it("drops a send pressed while the read is out when the gate is up, keeping the words", async () => {
+    const reading = state().loadFirstRun();
+    useShellStore.setState({ inputText: "hi there" });
+    state().submit();
+    answer.resolve(view(true));
+    await reading;
+    expect(send).not.toHaveBeenCalled();
+    expect(state().inputText).toBe("hi there");
+    // Once setup opens the input, nothing goes until the person sends again.
+    const opening = state().loadFirstRun();
+    answers[1]?.resolve(view(false));
+    await opening;
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("opens once the read says a model can answer", async () => {

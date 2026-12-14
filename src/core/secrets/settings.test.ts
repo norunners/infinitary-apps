@@ -74,6 +74,7 @@ function fixture() {
   const ended: { task: string; receipt: EndedUseReceipt }[] = [];
   let confirmation: () => boolean | Promise<boolean> = () => true;
   let confirms = 0;
+  let canConfirm = true;
   let now = 1000;
   const sent: string[] = [];
   const broker = httpSecretBroker({
@@ -108,7 +109,7 @@ function fixture() {
       environment: () => ({}),
       now: () => now,
       authentication: {
-        available: async () => true,
+        available: async () => canConfirm,
         confirm: async () => {
           confirms += 1;
           return confirmation();
@@ -196,6 +197,10 @@ function fixture() {
       return protectedOwner;
     },
     confirms: () => confirms,
+    /** Whether the system can confirm the person at all, as `FreshAuthentication.available` answers. */
+    canConfirm: (value: boolean) => {
+      canConfirm = value;
+    },
     confirmation: (value: boolean | (() => Promise<boolean>)) => {
       confirmation = typeof value === "boolean" ? () => value : value;
     },
@@ -377,6 +382,41 @@ describe("trusted Secrets settings", () => {
     );
     expect(f.confirms()).toBe(asked + 2);
     expect((await settings.put(INPUT)).entries.map((entry) => entry.label)).toEqual([INPUT.label]);
+  });
+
+  it("where storage needs recovery and nothing can confirm the person, Restore and Start over answer so and ask nothing", async () => {
+    // INF-10063, from outside issue #451: on a Linux home polkit cannot ask, both
+    // asked the system for a certain no and answered "Confirmation was not accepted".
+    const f = fixture();
+    await f.settings.put(INPUT);
+    await rm(f.dir, { recursive: true });
+    let chosen = 0;
+    const settings = f.make(true, {
+      chooseSave: async () => undefined,
+      chooseRestore: async () => {
+        chosen += 1;
+        return undefined;
+      },
+    });
+    f.canConfirm(false);
+    const needing = await settings.view();
+    expect(needing.availability).toBe("tampered");
+    expect(needing.allows).toBe("nowhere");
+    const asked = f.confirms();
+
+    const restore = await settings.action({ kind: "restore-recovery" });
+    expect(restore.message).toBe(SECRETS_RECOVERY_WORDS.cannotConfirmRefused);
+    expect(chosen).toBe(0);
+    const startOver = await settings.action({ kind: "start-over" });
+    expect(startOver.message).toBe(SECRETS_RECOVERY_WORDS.cannotConfirmRefused);
+    expect(startOver.availability).toBe("tampered");
+    expect(f.confirms()).toBe(asked);
+
+    // Once this computer can confirm again, Start over works as before.
+    f.canConfirm(true);
+    const started = await settings.action({ kind: "start-over" });
+    expect(started.message).toBe(SECRETS_RECOVERY_WORDS.startOver.started);
+    expect(f.confirms()).toBe(asked + 1);
   });
 
   it("a data folder that comes back while Settings is open is used, never started over", async () => {
@@ -1476,7 +1516,7 @@ describe("a phone's Secrets approvals", () => {
     expect(f.confirms()).toBe(0);
   });
 
-  it("offers nothing before Secrets are set up, or for a key that is not a P-256 approval key", async () => {
+  it("offers nothing before Secrets are set up, or for a key that is not an approval key", async () => {
     const f = fixture();
     const early = await f.settings.enroll({
       device: PHONE,
@@ -1487,7 +1527,8 @@ describe("a phone's Secrets approvals", () => {
     expect(f.cards).toHaveLength(0);
     await f.settings.put(INPUT);
     const raised = f.cards.length;
-    const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 })
+    // A Windows PC's RSA-2048 key is an approval key (INF-10078); a 1024-bit one is not.
+    const rsa = generateKeyPairSync("rsa", { modulusLength: 1024 })
       .publicKey.export({ format: "der", type: "spki" })
       .toString("base64");
     for (const key of [rsa, "bm90IGEga2V5"]) {

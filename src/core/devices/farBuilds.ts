@@ -96,8 +96,8 @@ export class FarBuilds {
    * could be read.
    */
   async linuxPackageDownload(
-    chip: DeviceChip = "x64",
-    kind: SystemPackageKind = "deb",
+    chip: DeviceChip,
+    kind: SystemPackageKind,
   ): Promise<{ url: string; sha256: string } | null> {
     try {
       return (await this.options.published?.downloadFor({ system: "linux", chip, kind })) ?? null;

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { BatchHoldRow } from "@shared/batches";
 import type { MergeReview } from "@shared/mergeReview";
 import { describe, expect, it, vi } from "vitest";
 import { BatchHostForge, commitId, standInGit } from "../../../tests/helpers/batchHost";
@@ -9,6 +10,7 @@ import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { Batches, BatchesOptions } from "../batches/batches";
 import { type CombineInput, LEFT_OUT_WORDS, type MergedBase } from "../batches/combine";
+import { batchesViewOf } from "../batches/viewSources";
 import { BATCH_WORDS } from "../batches/words";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import type { MergeAuthorization, QueueApprovalRemoval } from "../storage/taskRecordTypes";
@@ -78,6 +80,8 @@ function home(
     | ReturnType<typeof standInGit>
     | ((forge: BatchHostForge) => ReturnType<typeof standInGit>)
     | undefined = undefined,
+  /** Whether the start reads the stuck rule's sources, as the app's wiring does. */
+  options: { stalled?: true } = {},
 ) {
   const db = freshDatabase();
   const tasks = new TaskService({ db, strict: true });
@@ -109,6 +113,8 @@ function home(
     regions: [] as string[],
     ticks: [] as { name: string; period: number; run: (now: number) => void }[],
   };
+  /** The board's rows as the task protocol lists them, for the stuck rule. */
+  const board: BatchHoldRow[] = [];
   /** One run of the app: the wiring as the app builds it when it starts. */
   const start = () =>
     createOwnBatches({
@@ -143,7 +149,6 @@ function home(
         },
       },
       late: () => ({
-        checks: { declaredAbsent: () => false },
         settling: {
           kept: {
             runMergeAuthorization: async (taskId) => {
@@ -164,6 +169,14 @@ function home(
       }),
       note: () => {},
       git: typeof git === "function" ? git(forge) : (git ?? standInGit(forge)),
+      ...(options.stalled
+        ? {
+            stalled: {
+              view: (own: Batches) => batchesViewOf({ repos, batches: own, tasks }),
+              rows: () => board,
+            },
+          }
+        : {}),
     });
   let batches = start();
   /** A change whose merge card the captain approved, put in line as the merge does. */
@@ -184,10 +197,15 @@ function home(
     repos,
     forge,
     heard,
+    board,
     approvals,
     approve,
     enqueue: (change: Parameters<Batches["enqueue"]>[1]) => batches.enqueue(REPO, change),
     pass: () => batches.pass(REPO),
+    /** Time passes on the batches' clock. */
+    advance(ms: number) {
+      clock += ms;
+    },
     members: () => batches.record(REPO).open?.members.map((member) => member.taskId),
     record: () => batches.record(REPO),
     batches: () => batches,
@@ -384,6 +402,98 @@ describe("the batches of a person's own, wired to the task record", () => {
       repair: at.tasks.get(EXPORT.id)?.key,
     });
     expect(at.tasks.get(EXPORT.id)?.key).toMatch(/^[A-Z]+-\d+$/);
+  });
+
+  // Intent: INF-9564's plan, part stuck-batch-wakes-first-mate, with the captain's stuck_wake
+  // answer "Show it in red and tell your first mate once": a held version that nothing moves
+  // reaches the first mate once, naming the hold's checks and the repair's key and state.
+  it("tells the first mate once when a held batch's repair stops and nothing else moves it", async () => {
+    const at = home(undefined, { stalled: true });
+    at.approve(PARSER);
+    at.approve(EXPORT);
+    await at.pass();
+    at.forge.report([
+      { name: "build", state: "success" },
+      { name: "unit-tests", state: "failure" },
+    ]);
+    await at.pass();
+    const repair = "task-repair";
+    insertTask(at.tasks, { id: repair, repoId: REPO });
+    expect(await at.batches().markRepair(REPO, repair)).toBeUndefined();
+    const look = () => at.heard.ticks.find((tick) => tick.name === "batches-stalled")?.run(0);
+    const stalled = () =>
+      at.heard.told.filter((told) => told.wake.facts.kind === "batch-stalled").map((t) => t.wake);
+    const row = { id: repair, status: "active", waits: [], waitingCardId: null };
+    at.board.push({ ...row, activity: "running" });
+    look();
+    look();
+    expect(stalled()).toEqual([]);
+    // Its crewmate ends its turn with no wait: the next look sees it stopped, the one after tells.
+    at.board.splice(0, 1, { ...row, activity: "idle" });
+    look();
+    expect(stalled()).toEqual([]);
+    look();
+    look();
+    const head = at.forge.batchHead;
+    expect(stalled()).toEqual([
+      {
+        facts: {
+          kind: "batch-stalled",
+          project: { id: REPO, name: "meter" },
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+          head,
+          checks: ["unit-tests"],
+          repair: { task: at.tasks.get(repair)?.key, status: "active", activity: "idle" },
+        },
+        once: `batch-stalled:${REPO}:${head}`,
+      },
+    ]);
+    // A restart forgets its looks, and the inbox's once rule still holds that version.
+    at.restart();
+    at.heard.ticks.find((tick) => tick.name === "batches-stalled")?.run(0);
+    at.heard.ticks.find((tick) => tick.name === "batches-stalled")?.run(0);
+    expect(stalled()).toHaveLength(1);
+  });
+
+  // Intent: outside issue #355, INF-10303's plan spec 3: a batch version no check started on two
+  // hours after its push wakes the first mate once, beside batch-stalled, so a project whose
+  // pull requests run no checks, or a pull request the host never started runs for, never waits
+  // in silence.
+  it("tells the first mate once when no check has started on a batch version two hours after its push", async () => {
+    const at = home();
+    at.approve(PARSER);
+    at.approve(EXPORT);
+    await at.pass();
+    at.forge.report([], "clean");
+    await at.pass();
+    const told = () =>
+      at.heard.told.filter((t) => t.wake.facts.kind === "batch-no-checks").map((t) => t.wake);
+    at.advance(2 * 60 * 60_000 - 1_000);
+    await at.pass();
+    expect(told()).toEqual([]);
+    at.advance(1_000);
+    await at.pass();
+    await at.pass();
+    const head = at.forge.batchHead;
+    expect(told()).toEqual([
+      {
+        facts: {
+          kind: "batch-no-checks",
+          project: { id: REPO, name: "meter" },
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+          head,
+          waitedMs: expect.any(Number),
+          members: [at.tasks.get(PARSER.id)?.key, at.tasks.get(EXPORT.id)?.key],
+        },
+        once: `batch-no-checks:${REPO}:${head}`,
+      },
+    ]);
+    expect(
+      Number((told()[0]?.facts as { waitedMs?: number } | undefined)?.waitedMs),
+    ).toBeGreaterThanOrEqual(7_200_000);
+    expect(at.forge.calls.filter((call) => call.startsWith("putIn"))).toEqual([]);
   });
 
   it("wakes the one change's own task when a batch of one fails, and tells the first mate nothing", async () => {
@@ -637,6 +747,52 @@ describe("the batches of a person's own, wired to the task record", () => {
       { taskId: LEGEND.id, wake: { facts } },
       { taskId: "repair04", wake: { facts: { ...facts, fix: at.tasks.get(LEGEND.id)?.key } } },
     ]);
+    expect(at.record().open).toMatchObject({ head: held, hold: { head: held } });
+  });
+
+  // Intent: INF-9970. A confirmed fix whose early run cannot start, though its combine left
+  // nothing out, tells its crewmate and the batch's repair why, once, instead of returning silently.
+  it("tells the fix's crewmate and the batch's repair once why the fix's early run did not start", async () => {
+    const at = home();
+    at.approve(PARSER);
+    at.approve(EXPORT);
+    await at.pass();
+    at.forge.report([{ name: "unit-tests", state: "failure" }]);
+    await at.pass();
+    const held = at.forge.batchHead;
+    insertTask(at.tasks, { id: "repair04", repoId: REPO, branch: "fm/task-repair04" });
+    insertTask(at.tasks, { id: LEGEND.id, repoId: REPO, branch: branchOf(LEGEND) });
+    expect(await at.batches().declareFix(REPO, LEGEND.id, LEGEND.head)).toBeUndefined();
+    expect(await at.batches().markRepair(REPO, "repair04")).toBeUndefined();
+    const steered = at.heard.steered.length;
+    const confirm = async () => {
+      await at.batches().revise(REPO, {
+        taskId: LEGEND.id,
+        branch: branchOf(LEGEND),
+        head: LEGEND.head,
+        title: LEGEND.title,
+        body: "",
+      });
+      await at.pass();
+    };
+
+    // As git reads it: the fix's branch does not build on the held version.
+    await confirm();
+    await confirm();
+
+    const facts = {
+      kind: "batch-trial-not-started",
+      head: LEGEND.head,
+      held,
+      reason: BATCH_WORDS.trialOffHeld(held),
+      change: "#31",
+      url: expect.any(String),
+    };
+    expect(at.heard.steered.slice(steered)).toEqual([
+      { taskId: LEGEND.id, wake: { facts } },
+      { taskId: "repair04", wake: { facts: { ...facts, fix: at.tasks.get(LEGEND.id)?.key } } },
+    ]);
+    expect(at.forge.batchHead).toBe(held);
     expect(at.record().open).toMatchObject({ head: held, hold: { head: held } });
   });
 

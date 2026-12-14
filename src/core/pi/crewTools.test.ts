@@ -104,6 +104,32 @@ describe("crew tools", () => {
     });
   });
 
+  // Part 2 of the working-branch plan, review INF-10247 F8: spawn_crewmate keeps
+  // only the branch its checker kept, and refuses into when none is wired.
+  it("spawns into the branch the checker kept, and refuses into with no checker", async () => {
+    const checked = toolset({ checkInto: async () => ({ into: "hotfix" }) });
+    await checked.byName.get("spawn_crewmate")?.execute("into1", {
+      title: "Patch the export",
+      goal: "The export reads right",
+      user_words: "patch it on hotfix",
+      into: " hotfix ",
+    });
+    expect(checked.delegate.commission).toHaveBeenCalledWith(
+      expect.objectContaining({ shape: { into: "hotfix" } }),
+    );
+    const { delegate, byName } = toolset();
+    const refused = await byName.get("spawn_crewmate")?.execute("into2", {
+      title: "Patch the export",
+      goal: "The export reads right",
+      user_words: "patch it on hotfix",
+      into: "hotfix",
+    });
+    expect(refused?.content[0]?.text).toBe(
+      "Nothing was spawned. into cannot be checked here. Leave into out.",
+    );
+    expect(delegate.commission).not.toHaveBeenCalled();
+  });
+
   // Intent: INF-1177 piece 2, declared facts replace a lesson-only spawn path.
   it.each([true, false])(
     "carries ongoing %s and requested intelligence through the spawn adapter",
@@ -861,9 +887,9 @@ describe("spawn_crewmate's groups (contract v4.12, primitives P7)", () => {
     return tools.find((tool) => tool.name === "spawn_crewmate")?.parameters as Schema;
   };
 
-  it("serves seventeen top-level parameters, the two groups one level deep", () => {
+  it("serves eighteen top-level parameters, the two groups one level deep", () => {
     const properties = spawnSchema().properties ?? {};
-    expect(Object.keys(properties)).toHaveLength(17);
+    expect(Object.keys(properties)).toHaveLength(18);
     expect(Object.keys(properties.shape?.properties ?? {})).toEqual([
       "ongoing",
       "intelligence",

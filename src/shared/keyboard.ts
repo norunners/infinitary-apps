@@ -272,11 +272,14 @@ export function keysOf(bindings: Bindings, id: AnyCommandId): readonly KeyBindin
  * Mac writes them: on a Ctrl system Ctrl takes ⌘'s place, and a chord a Mac
  * holds ⌃ for has no place there, since Ctrl already holds ⌘'s - so the
  * message box's Mac-style Control keys have none, and the size keys keep
- * their ⌘ chords as Ctrl ones.
+ * their ⌘ chords as Ctrl ones. A ⌥⌘ arrow, with ⇧ or without, has none
+ * either: as Ctrl+Alt and an arrow it is a desktop's own key
+ * (`DESKTOP_ARROW_CHORDS`).
  */
 export function systemChord(chord: KeyChord, system: KeySystem): KeyChord | null {
   if (system === "mac" || (!chord.meta && !chord.ctrl)) return chord;
   if (chord.ctrl) return null;
+  if (chord.alt && DESKTOP_ARROWS.has(chord.key)) return null;
   return {
     key: chord.key,
     ctrl: true,
@@ -284,6 +287,20 @@ export function systemChord(chord: KeyChord, system: KeySystem): KeyChord | null
     ...(chord.shift ? { shift: true } : {}),
   };
 }
+
+const DESKTOP_ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
+/**
+ * Ctrl+Alt and an arrow: the workspace keys of
+ * Linux desktops such as GNOME, Xfce and Cinnamon, which the desktop
+ * answers before any app, and the screen rotation of some Windows graphics
+ * drivers. No catalog key lands on them (`systemChord`).
+ */
+export const DESKTOP_ARROW_CHORDS: readonly KeyChord[] = [...DESKTOP_ARROWS].map((key) => ({
+  key,
+  ctrl: true,
+  alt: true,
+}));
 
 /** Keys as this system presses them (`systemChord`), each once; the Mac's are the keys as written. */
 export function systemKeys(keys: readonly KeyBinding[], system: KeySystem): readonly KeyBinding[] {

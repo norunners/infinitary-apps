@@ -3,7 +3,7 @@
  * The caller reads the run and its latest job executions from GitHub, not artifacts.
  */
 import { batchMacReplacements, BATCH_PULL_CHECKS, isBatchPullRun, isConfirmJob } from "./batch-pull.mjs";
-import { JOURNEY_LANES, lanesPassed, MAIN_LANES } from "./check-lanes.mjs";
+import { DESKTOP_GROUPS, JOURNEY_LANES, lanesPassed, MAIN_LANES, PARALLEL_GROUPS } from "./check-lanes.mjs";
 import { legacyJobName } from "./ci-job-names.mjs";
 
 // Main runs no phone check (INF-2492), so every job of the run is the
@@ -92,11 +92,13 @@ export function linuxChecksPassed(jobs, prefix = "verify / ") {
 // desktop journeys, each a job of its own. A run from before then ran them all
 // in its one `mac` job, whose name the trigger-first rename reads back.
 const MAC_NATIVE = "Native tests, replay and package (Mac)";
-// The desktop journeys are two jobs, one per group of equal measured time; a run
-// from before that split ran them in one job of the first name.
-const MAC_DESKTOP = [["Desktop journeys (Mac)"], ["Desktop journeys (Mac; group 1/2)", "Desktop journeys (Mac; group 2/2)"]];
-// The parallel journeys are four jobs on GitHub's Macs (INF-6330's plan).
-const MAC_PARALLEL = [["Parallel journeys (Mac)"], [1, 2, 3, 4].map((group) => `Parallel journeys (Mac; group ${group}/4)`)];
+// Each journey lane is one job or a set of groups of equal measured time: on
+// the project's Macs one parallel job and two desktop groups, on GitHub's
+// Macs DESKTOP_GROUPS and PARALLEL_GROUPS (scripts/check-lanes.mjs), and in
+// runs from before those splits the single job or four parallel groups.
+const split = (title, count) => Array.from({ length: count }, (_, at) => `${title} (Mac; group ${at + 1}/${count})`);
+const MAC_DESKTOP = [["Desktop journeys (Mac)"], split("Desktop journeys", 2), split("Desktop journeys", DESKTOP_GROUPS.length)];
+const MAC_PARALLEL = [["Parallel journeys (Mac)"], split("Parallel journeys", 4), split("Parallel journeys", PARALLEL_GROUPS.length)];
 const MAC_JOURNEYS = [MAC_PARALLEL, MAC_DESKTOP];
 
 /** Whether `jobs` hold verify.yml's Mac lanes, called as job `prefix`, each

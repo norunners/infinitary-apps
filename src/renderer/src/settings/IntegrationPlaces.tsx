@@ -7,13 +7,21 @@ import {
   placeWords,
 } from "@shared/integrations";
 import { Button } from "../design";
+import { ruleWords } from "./IntegrationRule";
 
 /**
  * The Always choice the place keeps for the call this action is named for
  * (INF-9048), under the action: that the place stopped asking, and what that
  * means under the action's rule now. The place keeps it, so it has no Remove.
  */
-export function ActionPlaceKept({ action }: { action: IntegrationActionView }) {
+export function ActionPlaceKept({
+  action,
+  asker,
+}: {
+  action: IntegrationActionView;
+  /** The connection's place that asks itself, whose name Always allowed takes. */
+  asker?: string;
+}) {
   const kept = action.placeKept;
   if (!kept) return null;
   const said = {
@@ -25,7 +33,10 @@ export function ActionPlaceKept({ action }: { action: IntegrationActionView }) {
     action.rule === "ask"
       ? m.settingsIntegrationsPlaceKeptAsks(said)
       : action.rule === "allow"
-        ? m.settingsIntegrationsPlaceKeptAllowed(said)
+        ? m.settingsIntegrationsPlaceKeptAllowed({
+            ...said,
+            rule: ruleWords("allow", asker),
+          })
         : m.settingsIntegrationsPlaceKeptOff(said);
   return (
     <li

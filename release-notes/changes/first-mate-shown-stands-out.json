@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "first-mate-shown-stands-out",
+      "kind": "improvement",
+      "title": "The first mate the window shows stands out in Settings",
+      "body": "In Settings → Devices, under Your first mates, the first mate the window shows keeps its bright name and the only glowing dot, and every other one is grayed out. A first mate that does not answer from here keeps its amber dot, and the button that brings another one into the window now says Switch.",
+      "area": "devices",
+      "picture": {
+        "dark": "first-mate-shown-stands-out-dark.webp",
+        "light": "first-mate-shown-stands-out-light.webp",
+        "alt": "Your first mates in Settings, Devices: the MacBook Pro row, shown now, has a bright name and a glowing dot, and the Mac mini row above it is gray, with Switch beside it"
+      },
+      "noDocsSite": "The docs site does not describe how the rows of the first mates list in Settings look.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

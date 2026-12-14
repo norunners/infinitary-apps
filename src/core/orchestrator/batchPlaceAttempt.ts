@@ -59,7 +59,7 @@ export function batchPlaceAttempt(
   if (place?.state === "left-out" && place.ahead)
     return {
       ok: false,
-      text: `Cannot merge yet: the change was left out of its batch because ${place.reason}. Nothing can be done yet, since the default branch does not hold that change; the merge goes on once that batch merges or that change leaves it.`,
+      text: `Cannot merge yet: the change was left out of its batch because ${place.reason}. Nothing can be done yet, since the branch work goes into does not hold that change; the merge goes on once that batch merges or that change leaves it.`,
       plain: place.reason,
       stop: "queue",
     };

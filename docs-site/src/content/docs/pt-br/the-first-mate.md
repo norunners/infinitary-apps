@@ -17,7 +17,7 @@ source:
   "#answer-it-on-a-card":
     "82d07dfd17f22414"
   "#the-whole-conversation":
-    "263cf06d77e02559"
+    "4b139bdd46dd4da0"
   "#choosing-its-model":
     "72df05391e84e110"
   "#keep-its-computer-on":
@@ -100,8 +100,8 @@ Veja [Cartões e decisões](/pt-br/cards-and-decisions/).
 
 ### A conversa inteira {#the-whole-conversation}
 
-Pressione as linhas acima da caixa de mensagem para abrir o cartão **Conversa**.
-**Abrir a conversa** na busca de comandos também o abre.
+Pressione as linhas acima da caixa de mensagem para abrir a visualização **Conversa**, ao lado da lista e da pilha de cartões.
+**Conversa** no seletor à esquerda dos números dos cartões, ou **Abrir a conversa** na busca de comandos, também a abre.
 
 Ela se lê como um chat, com o mais antigo no alto e uma linha para cada dia:
 
@@ -110,13 +110,13 @@ Ela se lê como um chat, com o mais antigo no alto e uma linha para cada dia:
 - cada linha que você digitou embaixo de um cartão, com a primeira resposta do autor.
 
 Role para cima para ler mensagens anteriores.
-O cartão tem duas visualizações, **Tudo** e **Cartões**.
+Ela mostra **Tudo** ou **Cartões**.
 **Cartões** lista os cartões que aguardam você e depois os que você respondeu, do mais recente para o mais antigo.
-Pressione a miniatura de um cartão para abrir esse cartão.
-Quando você responde ou o deixa de lado, a conversa volta para onde você estava lendo.
+Pressione a miniatura de um cartão, ou vá até ela com ↑ e ↓ e pressione Enter, para abrir esse cartão.
+Quando você responde, o deixa de lado ou pressiona Esc, a conversa volta para onde você estava lendo.
 
 Uma mensagem que você envia com a conversa aberta entra nela, e a resposta vem em seguida.
-Escape tira a conversa da frente.
+Escape fecha a conversa e mostra seus cartões de novo.
 Abrir e ler a conversa não diz nada ao seu imediato.
 
 ## Escolher o modelo dele {#choosing-its-model}

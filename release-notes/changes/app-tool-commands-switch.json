@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "app-tool-commands-switch",
+      "reason": "Adds a per-runtime switch that serves a crewmate's app tools as shell commands; every setting starts off, so crewmates are served exactly what they had and nobody notices a change."
+    }
+  ]
+}

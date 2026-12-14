@@ -42,10 +42,11 @@ function repositoryOf(worktree: string): string {
 }
 
 /** A project of two repositories, and a task started in the app one, idle after its first turn. */
-async function startedInAppRepository() {
+async function startedInAppRepository(into?: string) {
   const crewmate = fakeCrewmate();
   const harness = setup(crewmate, { realWorkspace: true });
   const app = gitRepo("harbor-app");
+  if (into) execFileSync("git", ["-C", app.dir, "branch", into]);
   const relay = gitRepo("harbor-relay");
   const { repo: appRepo } = await harness.repos.setup({
     kind: "adopt",
@@ -63,6 +64,7 @@ async function startedInAppRepository() {
     title: "Send card pushes to the new phone app",
     intent: intentOf("Send card pushes to the new phone app."),
     repoId: appRepo.id,
+    ...(into ? { shape: { into } } : {}),
   });
   const first = await vi.waitFor(() => {
     const current = harness.tasks.get(taskId);
@@ -157,6 +159,19 @@ describe("a started task moves to another repository of its project", () => {
         `^Refused: ${project?.name} holds no repository "harbor-infra"; its repositories are `,
       ),
     );
+    expect(tasks.get(taskId)).toMatchObject({ repoId: appRepo.id, status: "active" });
+  });
+
+  // Review INF-10247, G2: into cannot change once work started, so a started task naming it keeps its repository.
+  it("keeps a started task that goes into its own branch in its repository", async () => {
+    const { supervisor, tasks, taskId, first, appRepo } = await startedInAppRepository("hotfix");
+
+    const outcome = await supervisor.repositoryMoves.move(taskId, "harbor-relay", "firstmate");
+
+    expect(outcome).toEqual({
+      ok: false,
+      text: `${first.key} goes into the branch hotfix of its own repository, so it keeps that repository.`,
+    });
     expect(tasks.get(taskId)).toMatchObject({ repoId: appRepo.id, status: "active" });
   });
 });

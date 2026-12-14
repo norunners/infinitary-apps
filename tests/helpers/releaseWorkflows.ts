@@ -220,7 +220,8 @@ export function recordedWorkflowCall(
 
 /** verify.yml's full Mac e2e command: half the job's cores on the project's own Macs, whose
  * runner slots share a processor, and every core but one on GitHub's (scripts/job-cores.ts); the
- * job's group of the desktop lane alone, or the job's group of the parallel lanes
+ * job's group of the desktop lane alone, two groups there and five on GitHub's, or the job's
+ * group of the parallel lanes, six parallel groups beside the mac job on GitHub's
  * (scripts/journey-groups.ts, INF-2987). */
 export const VERIFY_E2E_RUN = [
   'cores="$(node scripts/job-cores.ts)"',
@@ -231,10 +232,17 @@ export const VERIFY_E2E_RUN = [
   '  workers="--workers=$(( cores > 1 ? cores - 1 : 1 ))"',
   "fi",
   'if [ "${LANE#desktop-}" != "$LANE" ]; then',
-  '  node scripts/journey-groups.ts --platform "$platform" --lane desktop --group "${LANE#desktop-}/2" -- --no-deps --project=desktop "$workers"',
+  "  # desktop-6 exists only where the lane splits across GitHub's",
+  "  # Macs: it is that split's last group, run on the project's Mac.",
+  "  desktop=2",
+  '  if [ "$platform" = mac-hosted ] || [ "$LANE" = desktop-6 ]; then',
+  "    desktop=6",
+  "    platform=mac-hosted",
+  "  fi",
+  '  node scripts/journey-groups.ts --platform "$platform" --lane desktop --group "${LANE#desktop-}/$desktop" -- --no-deps --project=desktop "$workers" --pass-with-no-tests',
   "else",
   "  parallel=1",
-  '  [ "$LANE" = parallel ] || [ "$platform" = mac ] || parallel=4',
+  '  [ "$LANE" = parallel ] || [ "$platform" = mac ] || parallel=6',
   '  case "$LANE" in',
   "    parallel) index=1 ;;",
   '    parallel-*) index="${LANE#parallel-}" ;;',

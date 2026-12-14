@@ -1,0 +1,70 @@
+.fm-budget-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 8px 18px 12px;
+  background: var(--bg-1);
+  min-width: 0;
+}
+/* Under an account row the panel draws the frame and padding; a custom
+   connection's sheet, beside its own unframed panels, keeps its own. */
+.fm-subs-panel > .fm-budget-sheet {
+  padding: 0;
+  background: none;
+}
+.fm-budget-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg-1);
+}
+.fm-budget-intro,
+.fm-budget-hint,
+.fm-budget-refusal {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+.fm-budget-hint {
+  color: var(--fg-3);
+}
+.fm-budget-refusal {
+  color: var(--warn);
+}
+.fm-budget-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.fm-budget-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.fm-budget-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.fm-budget-field label {
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+}
+.fm-budget-field select {
+  color: var(--fg-1);
+  background: var(--surface-input);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-m);
+  padding: 9px 14px;
+  font: inherit;
+  font-size: var(--text-base);
+}
+.fm-budget-field select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.fm-budget-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

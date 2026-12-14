@@ -123,6 +123,16 @@
   border-top: 1px solid var(--line-1);
 }
 
+.fm-forges-identity-fields,
+.fm-forges-identity-fields label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.fm-forges-identity-fields {
+  gap: var(--space-3);
+}
+
 .fm-forges-aside-actions {
   display: flex;
   gap: var(--space-2);

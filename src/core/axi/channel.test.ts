@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   readdirSync,
   readFileSync,
@@ -38,6 +39,7 @@ import { type Injection, SECRETS_COMMAND, SecretRequests } from "../secrets/requ
 import type { BoundTool } from "../session/tools";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { isBridgedAppTool } from "./appToolRegistry";
+import { appTool, withAppToolWords } from "./appToolWords";
 import { BROWSER_COMMANDS } from "./browserCommands";
 import {
   AXI_BASH_ENV,
@@ -427,6 +429,8 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     );
     for (const name of ["infinitary-load-axi", "infinitary-browser-axi"])
       writeFileSync(join(dir, name), launcher, { mode: 0o700 });
+    // The bare load command lists through the native wrapper, which asks the launcher beside it.
+    copyFileSync(join(BIN_DIR, "infinitary-load-run"), join(dir, "infinitary-load-run"));
     const channel = await openChannel();
     const granted = channel.grant("transport", { browser: standIn("Sign up") });
     const fixture = { ...granted, path: [dir] };
@@ -504,6 +508,10 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
           receipts.push(input);
         },
         read: () => ({ runs: [] }),
+        groups: () => [],
+        cancel: async (hold) => {
+          throw new Error(`This task has no run ${hold} in this computer's line.`);
+        },
       },
     });
     const load = (args: string[]) => shell(granted, args, {}, "infinitary-load-axi");
@@ -1710,5 +1718,38 @@ describe("the Secrets command's disposable operation proof", () => {
     const noPanel = await shell(remoteGrant, ["lint", "--id", "p1"], {}, "infinitary-panel-axi");
     expect(noPanel.exitCode).toBe(1);
     expect(noPanel.stdout).toContain("code: NO_TOOL");
+
+    // A grant recorded under commands mode delivers that mode to command processes outside the ALS scope.
+    const commandsGrant = withAppToolWords("commands", () =>
+      channel.grant("commands-mode-task", { browser: standIn("Commands") }),
+    );
+    const cmdHelp = await shell(commandsGrant, ["click", "--help"], {}, "infinitary-browser-axi");
+    expect(cmdHelp.exitCode).toBe(0);
+    expect(cmdHelp.stdout).toContain("infinitary-card-axi emit");
+    expect(cmdHelp.stdout).not.toContain("emit_card");
+  });
+});
+
+// Intent: INF-9584's approved plan, part 6 (`switch`), and its review: a
+// command's answer names the app's tools in the words its task's grant
+// records, wherever in the call the browser words it.
+describe("a browser command's words", () => {
+  it("names the app's tools in its grant's words", async () => {
+    const channel = await openChannel();
+    const withdrawing = (): CrewmateBrowser => ({
+      ...standIn("Sign in"),
+      close: async () => ({
+        text: `Withdrew your request. Close your request card with ${appTool("close_card")} if it is still up.`,
+      }),
+    });
+    const tools = channel.grant("tools-task", { browser: withdrawing() });
+    const commands = withAppToolWords("commands", () =>
+      channel.grant("commands-task", { browser: withdrawing() }),
+    );
+    const inTools = await shell(tools, ["stop"]);
+    const inCommands = await shell(commands, ["stop"]);
+    expect(inTools.stdout).toContain("with close_card if");
+    expect(inCommands.stdout).toContain("with infinitary-card-axi close if");
+    expect(inCommands.stdout).not.toContain("close_card");
   });
 });

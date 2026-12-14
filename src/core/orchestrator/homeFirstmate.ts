@@ -42,6 +42,7 @@ import { runningComputerVersions } from "./computerFacts";
 import type { CrewSupervisor } from "./crewSupervisor";
 import { askToConfirmDirections } from "./directionsToConfirm";
 import { FirstmateAgent, type FirstmateAgentOptions } from "./firstmateAgent";
+import { readFirstmateEffort } from "./firstmateEffort";
 import type { Flagship } from "./flagship";
 import type { Scheduler } from "./scheduler";
 import type { Ticker } from "./ticker";
@@ -172,6 +173,7 @@ export function startHomeFirstmate({
 }): FirstmateAgent {
   const firstmate = new FirstmateAgent({
     step,
+    captainThinking: readFirstmateEffort(paths.userData),
     correctionCase: (request) => corrections.cases.handle(request),
     computerVersions: () =>
       runningComputerVersions({

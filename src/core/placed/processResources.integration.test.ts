@@ -15,6 +15,7 @@ import {
   type ProcessReading,
   processResources,
   readProcesses,
+  readProcessPass,
 } from "./processResources";
 import { processRoots } from "./processRoots";
 import { type ProcessWindow, ResourceSampler } from "./resourceSampler";
@@ -77,7 +78,7 @@ describe("live task process observation", () => {
       const before = performance.now();
       const windows: { processes: ProcessReading[] | null; window?: ProcessWindow }[] = [];
       const sampler = new ResourceSampler({
-        processes: readProcesses,
+        processes: readProcessPass,
         memory: () => ({ totalBytes: totalmem(), freeBytes: freemem() }),
         observed: (_observation, processes, _started, window) =>
           windows.push({ processes, window }),
@@ -161,7 +162,7 @@ describe("live task process observation", () => {
       const sampler = new ResourceSampler({
         processes: async () => {
           readings++;
-          return readProcesses();
+          return readProcessPass();
         },
         memory: () => ({ totalBytes: totalmem(), freeBytes: freemem() }),
         // Between the first and last process reads, the task starts its new process.
@@ -213,7 +214,7 @@ describe("live task process observation", () => {
     try {
       const sample = (taskFolders?: () => DiskTaskFolders[]) =>
         new ResourceSampler({
-          processes: readProcesses,
+          processes: readProcessPass,
           memory: () => ({ totalBytes: totalmem(), freeBytes: freemem() }),
           ...(taskFolders ? { disk: { roots: [], tasks: taskFolders } } : {}),
         }).read();

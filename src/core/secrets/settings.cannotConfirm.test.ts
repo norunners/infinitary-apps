@@ -7,6 +7,7 @@ import { placedSecretUseAnswerSchema } from "@shared/workSecrets";
 import { describe, expect, it } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { asAView } from "../askedFromAView";
 import { CONTRACT_CHANGES, listsChange } from "../connection/contractChanges";
 import { SecretUsesThere } from "../helper/secretUses";
 import { usesForComputer } from "../orchestrator/crewToolHooks";
@@ -29,6 +30,9 @@ import { SecretsSettings } from "./settings";
 // still run, an ask or bring already waiting still waits, a computer that runs
 // work hears the same reason (or the older answer, built before it), and an
 // enrolled phone keeps every use allowable once from there.
+// INF-9917, grown from outside report #347 ("on the phone without naming which
+// device"): where only an enrolled phone or Mac can allow, the card names each
+// by its label and the approvals answer lists them for the views' notes.
 // Custody and the system confirmation are disposable stand-ins; the program is
 // a real /bin/sh script and the phone's key and signature are real P-256 ones.
 
@@ -41,12 +45,14 @@ function fixture() {
   const cards: Raised[] = [];
   let canConfirm = true;
   let confirms = 0;
+  const controlOff = new Set<string>();
   const settings = new SecretsSettings({
     open: (initialize) =>
       ProtectedSecrets.open({
         dir,
         custody,
         initialize,
+        approves: (paired) => !controlOff.has(paired),
         environment: () => ({}),
         authentication: {
           available: async () => canConfirm,
@@ -109,6 +115,9 @@ function fixture() {
     confirms: () => confirms,
     cannotConfirm: () => {
       canConfirm = false;
+    },
+    turnOffControl: (paired: string) => {
+      controlOff.add(paired);
     },
   };
 }
@@ -181,9 +190,10 @@ describe("a use card on a computer that cannot confirm the person", () => {
     expect(f.confirms()).toBe(enrolling);
     expect(await use.state()).toBe("waiting");
     expect((await f.settings.view()).message).toBe(
-      "This computer cannot confirm it is you, so allow this once from a phone or Mac that approves secret uses.",
+      "This computer cannot confirm it is you, so allow this once from Kun’s iPhone.",
     );
     expect(use.labels()).toEqual([SECRETS_WORDS.once, SECRETS_WORDS.deny]);
+    expect(use.card()?.body).toContain("allow this once from Kun’s iPhone.");
 
     // The phone carries out the Only this time this card kept.
     const approvals = await f.settings.approvals(PHONE);
@@ -265,7 +275,9 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     await f.click(SECRETS_WORDS.task, first.card());
     await expect.poll(first.state).toBe("completed");
     f.cannotConfirm();
-    expect(await f.command.check(run)).toMatchObject({ decision: "ask" });
+    // The pre-check answers allow for a run the allowance covers, as the run needs no card
+    // (docs/secrets.md, "The crew's pre-check").
+    expect(await f.command.check(run)).toMatchObject({ decision: "allow" });
     const raised = f.cards.length;
     const again = await f.deploy(run, "deploy-again");
     await expect.poll(again.state).toBe("completed");
@@ -423,6 +435,60 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
 });
 
 describe("Secrets on a computer that cannot confirm the person, with an approving phone", () => {
+  it("names every enrolled phone and Mac on the card and to the views, and none while it can confirm", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    const enroll = async (device: string, label: string) => {
+      const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+        .publicKey.export({ format: "der", type: "spki" })
+        .toString("base64");
+      await f.settings.enroll({ device, label, key });
+      await f.click(SECRET_DEVICE_WORDS.confirm);
+    };
+    await enroll(PHONE, "Kun’s iPhone");
+    await enroll("8F2C6A14-3D5B-4E97-A1C0-7B9D2E4F6A83", "Studio Mac");
+    expect((await f.settings.approvals("unenrolled")).approvers).toBeUndefined();
+
+    f.cannotConfirm();
+    const use = await f.deploy(await f.deployRun());
+    expect(use.card()?.body).toContain(
+      "This computer cannot confirm it is you, so allow this once from Kun’s iPhone or Studio Mac.",
+    );
+    expect((await f.settings.approvals("unenrolled")).approvers).toEqual([
+      "Kun’s iPhone",
+      "Studio Mac",
+    ]);
+  });
+
+  // INF-9920's approved plan: "A computer approves secret uses only while it
+  // can control." A Mac whose Can control your first mate is off keeps its key,
+  // but its window is refused, so the card never sends the person there.
+  it("leaves out a Mac whose control is off, and reads nowhere when it was the only one", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    const STUDIO = "studio-mac-paired";
+    const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+      .publicKey.export({ format: "der", type: "spki" })
+      .toString("base64");
+    await asAView(
+      () =>
+        f.settings.enroll({
+          device: "8F2C6A14-3D5B-4E97-A1C0-7B9D2E4F6A83",
+          label: "Studio Mac",
+          key,
+        }),
+      { view: STUDIO },
+    );
+    await f.click(SECRET_DEVICE_WORDS.confirm);
+    f.cannotConfirm();
+    expect((await f.settings.view()).allows).toBe("elsewhere");
+    expect((await f.settings.approvals("unenrolled")).approvers).toEqual(["Studio Mac"]);
+
+    f.turnOffControl(STUDIO);
+    expect((await f.settings.view()).allows).toBe("nowhere");
+    expect((await f.settings.approvals("unenrolled")).approvers).toEqual([]);
+  });
+
   it("reads elsewhere and keeps a new secret, the crew's check and its ask on", async () => {
     const f = fixture();
     await f.keepDeployment();

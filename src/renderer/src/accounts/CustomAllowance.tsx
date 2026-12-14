@@ -25,7 +25,9 @@ export function CustomReaderTag({ view }: { view: CustomApiView }) {
 /**
  * What a connection's allowance reader last read, on the computer that keeps
  * the connection: its windows with their age, or why the last run read none,
- * drawn as an account row draws them (`rowView`). Nothing without a reader.
+ * drawn as an account row draws them (`rowView`). A connection with a
+ * spending budget and no reader draws its budget's window the same way
+ * (docs/custom-api.md, "A spending budget"). Nothing without either.
  */
 export function CustomAllowance({
   view,
@@ -36,9 +38,13 @@ export function CustomAllowance({
   account: AccountView | undefined;
   row: QuotaProviderView | undefined;
 }) {
-  if (!view.allowanceReader || !account) return null;
+  if (!account || (!view.allowanceReader && !row?.budget)) return null;
   const now = Date.now();
-  const reading = rowView({ ...account, allowanceReader: view.allowanceReader }, row, now);
+  const reading = rowView(
+    view.allowanceReader ? { ...account, allowanceReader: view.allowanceReader } : account,
+    row,
+    now,
+  );
   return (
     <div className="fm-custom-allowance" data-custom-allowance="">
       {reading.meters.map((meter) => (

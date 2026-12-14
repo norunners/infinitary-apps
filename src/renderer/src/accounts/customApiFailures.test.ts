@@ -1,4 +1,9 @@
-import { customApiFailureCategorySchema, customNetworkLabel } from "@shared/customApi";
+import {
+  type CustomCertificateRefusal,
+  customApiFailureCategorySchema,
+  customCertificateRefusalSchema,
+  customNetworkLabel,
+} from "@shared/customApi";
 import { describe, expect, it } from "vitest";
 import { placeCustomApiFailure } from "./customApiFailures";
 
@@ -77,6 +82,21 @@ describe("where a custom connection's failure is told", () => {
     expect(row("server").at).toBe("save");
   });
 
+  // #352, claim 4: a check that runs out of time says which reasoning level it reached.
+  it("names the reasoning level a check ran out of time at", () => {
+    expect(
+      placeCustomApiFailure("timeout", {
+        address,
+        stage: "check",
+        model: "claude-opus-5-5",
+        timedOutAt: { level: "xhigh", reached: 4, levels: 5 },
+      }),
+    ).toEqual({
+      at: "row",
+      text: "claude-opus-5-5 took too long to answer the test at the Extra high reasoning level, level 4 of 5.",
+    });
+  });
+
   // INF-6842: a provider's refusal said "Try again in a moment", which never helps.
   it("tells a refusal above Save with the server's reason and no retry", () => {
     const reason = "Turn on the Global region setting in your console to use it.";
@@ -98,6 +118,42 @@ describe("where a custom connection's failure is told", () => {
       });
   });
 
+  // #328 and #352: a gateway that refuses a Claude profile's settings answers the same request without them.
+  it("tells a refusal of the profile's settings at the line's Reasoning field, naming the profile", () => {
+    const profiles = [
+      {
+        id: "anthropic/claude-opus-5-5",
+        label: "Claude Opus 5.5 · anthropic",
+        protocol: "anthropic-messages" as const,
+        cacheRetentions: ["none" as const],
+      },
+    ];
+    const refused = {
+      address,
+      stage: "check" as const,
+      status: 400,
+      settingsRefused: true,
+      profile: "anthropic/claude-opus-5-5",
+      profiles,
+    };
+    expect(
+      placeCustomApiFailure("server", {
+        ...refused,
+        reason: "thinking: Extra inputs are not permitted",
+      }),
+    ).toEqual({
+      at: "row",
+      reasoning: true,
+      text: "The server refused the settings Claude Opus 5.5 · anthropic sends, and answered without them. It said: “thinking: Extra inputs are not permitted”",
+    });
+    // A profile the form no longer lists is named by its id.
+    expect(placeCustomApiFailure("server", { ...refused, profiles: [] })).toEqual({
+      at: "row",
+      reasoning: true,
+      text: "The server refused the settings anthropic/claude-opus-5-5 sends, and answered without them.",
+    });
+  });
+
   it("offers an organization's certificate only on an organization network", () => {
     expect(
       placeCustomApiFailure("certificate", { address, stage: "list", network: "private" }),
@@ -106,6 +162,40 @@ describe("where a custom connection's failure is told", () => {
       placeCustomApiFailure("certificate", { address, stage: "list", network: "public" })
         .askCertificate,
     ).toBeUndefined();
+  });
+
+  // Outside issue #352, claim 1: a refused certificate file says why, under the field.
+  it("words each certificate file refusal under the certificates field", () => {
+    const words: [CustomCertificateRefusal, string][] = [
+      [
+        "unreadable",
+        "This file holds no certificate that can be read. Choose a CA certificate saved as PEM or DER.",
+      ],
+      ["private-key", "This file holds a private key. Choose a file with only the CA certificate."],
+      [
+        "pkcs7",
+        "This is a PKCS #7 bundle. Export the CA certificate on its own as a .cer or .pem file.",
+      ],
+      [
+        "server-only",
+        "This file holds only a server's own certificate. Choose the CA certificate that issued it.",
+      ],
+      ["expired", "Every CA certificate in this file has expired or is not valid yet."],
+      [
+        "too-many",
+        "This file holds more than 8 CA certificates. Choose a file with only the ones this server needs.",
+      ],
+      ["duplicate", "This file holds the same certificate more than once."],
+      ["too-large", "Choose a public CA file no larger than 64 KiB."],
+    ];
+    expect(words.map(([reason]) => reason).sort()).toEqual(
+      [...customCertificateRefusalSchema.options].sort(),
+    );
+    for (const [certificate, text] of words)
+      expect([
+        certificate,
+        placeCustomApiFailure("certificate-policy", { address, stage: "address", certificate }),
+      ]).toEqual([certificate, { at: "certificates", text }]);
   });
 
   it("names each network in the person's words", () => {

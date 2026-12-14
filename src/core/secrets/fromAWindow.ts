@@ -35,14 +35,17 @@ export function fromAnotherWindow(): boolean {
 
 /**
  * What only the first mate's own window does (INF-7970's approved plan, part
- * 1): Unlock shows the system's dialog on that computer's screen, Copy value
- * writes that computer's clipboard, backup, restore and Start over replace the
- * whole store under its own confirmation, and a phone's switch can add authority.
+ * 1): Copy value writes that computer's clipboard, backup, restore and Start
+ * over replace the whole store under its own confirmation, and a phone's
+ * switch can add authority. Unlock is not here: a window elsewhere sends it
+ * with the keyring password to a GNOME Keyring home, and the controller
+ * refuses any other Unlock from there itself, since only that computer's
+ * screen shows the store's prompt (docs/secrets.md, "From a window on
+ * another computer").
  */
 export const ONLY_IN_ITS_OWN_WINDOW: ReadonlySet<SecretAction["kind"]> = new Set<
   SecretAction["kind"]
 >([
-  "unlock",
   "copy",
   "clear-copy",
   "backup-recovery",

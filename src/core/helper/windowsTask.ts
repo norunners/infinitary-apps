@@ -1,8 +1,18 @@
 import { execFile } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  type FSWatcher,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  watch,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { writePrivate } from "../devices/identity";
 import { hostEnv } from "../hostEnv";
+import { ownInterval, type Repeat } from "../restClock";
 import { encodedCommand, windowsPowerShell } from "../storage/ownerOnly";
 import type { Launchctl, Launcher } from "./serviceLifecycle";
 
@@ -481,19 +491,35 @@ export function requestRunStop(
   }
 }
 
-/** How often a run reads whether a stop was asked of it through its folder. */
+/**
+ * How often a run reads whether a stop was asked of it through its folder
+ * where the system cannot tell it of a change there.
+ */
 export const RUN_STOP_READ_MS = 1_000;
 
 /**
- * A run reads whether a stop was asked of it through its folder once a
- * second and stops once one written after its own start is there: with
+ * How often a run reads its folder while the system tells it of changes
+ * there: a Mac's file change service can drop a change, as when it starts
+ * again, and tells the watch nothing of it, so a stop written then is still
+ * read within ten seconds.
+ */
+export const RUN_STOP_BACKUP_READ_MS = 10_000;
+
+/**
+ * A run reads whether a stop was asked of it through its folder as it
+ * starts, at each change the system tells it of there and every ten seconds
+ * besides (`RUN_STOP_BACKUP_READ_MS`), or once a second (`every`) while the
+ * system cannot tell it, and stops once one written
+ * after its own start is there: with
  * `anyRun`, on Windows, where no signal asks it, one for whichever
  * runs here (`RUN_STOP_FILE`), and everywhere one naming this run, `run`, by
  * its process and start (`RUN_STOP_FOR_FILE`). On a Mac or Linux a signal
  * asks a stop of whichever runs, so the file for any run is never read
  * there. A request left from before it started, one
  * naming another run, one naming a run when this one knows no identity, and
- * a file that holds no request are taken away. Answers what ends the reading.
+ * a file that holds no request are taken away. The ten-second read repeats
+ * on `backup`: the app's rest clock in a run, its own interval unless told.
+ * Answers what ends the reading.
  */
 export function watchRunStop(
   dataDir: string,
@@ -502,6 +528,7 @@ export function watchRunStop(
   every: number = RUN_STOP_READ_MS,
   run?: RunInstance,
   anyRun = true,
+  backup: Repeat = ownInterval,
 ): () => void {
   /** The request in `name`, taken away once read; null where there is none. */
   const take = (name: string): Record<string, unknown> | null => {
@@ -539,11 +566,54 @@ export function watchRunStop(
     stop();
     return () => {};
   }
-  const timer = setInterval(() => {
-    if (!asked()) return;
-    clearInterval(timer);
+  let ended = false;
+  let watcher: FSWatcher | null = null;
+  let stopReads = () => {};
+  let polling = false;
+  const clock = (repeat: Repeat, ms: number) => {
+    stopReads();
+    stopReads = repeat(ms, read);
+  };
+  const end = () => {
+    ended = true;
+    watcher?.close();
+    stopReads();
+  };
+  const read = () => {
+    if (ended || !asked()) return;
+    end();
     stop();
-  }, every);
-  timer.unref?.();
-  return () => clearInterval(timer);
+  };
+  // A run at rest wakes only for its backup read: the folder's changes are
+  // told to it, and only where the system cannot tell them is the folder read
+  // once a second.
+  const poll = () => {
+    watcher?.close();
+    watcher = null;
+    if (ended || polling) return;
+    polling = true;
+    clock(ownInterval, every);
+  };
+  const names = anyRun ? [RUN_STOP_FILE, RUN_STOP_FOR_FILE] : [RUN_STOP_FOR_FILE];
+  try {
+    // A request is written beside the folder's other files under a passing
+    // name and then renamed (`writePrivate`), and a system may tell either
+    // name, or none, so any of them is read as a possible request.
+    watcher = watch(dataDir, { persistent: false }, (_event, name) => {
+      if (name === null || names.some((stopName) => String(name).startsWith(stopName))) read();
+    });
+    watcher.on("error", poll);
+    if (!polling) clock(backup, RUN_STOP_BACKUP_READ_MS);
+  } catch {
+    poll();
+  }
+  // A Mac tells a watch only of changes from a moment after it is made, so a
+  // request written meanwhile is read once more when that moment is surely past.
+  read();
+  const settle = setTimeout(read, every);
+  settle.unref?.();
+  return () => {
+    clearTimeout(settle);
+    end();
+  };
 }

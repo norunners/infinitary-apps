@@ -12,6 +12,7 @@ import { REPLY_SETTINGS_HEAD } from "@shared/cardAnswerLines";
 import { DECLINE_ACTION_ID } from "@shared/cardLeave";
 import { CARD_ANSWERS_TOO_LONG, type Card } from "@shared/cards";
 import { PLAIN_PROBLEM_FALLBACK } from "@shared/plainProblem";
+import { typedWords } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
 import {
   answersPastBound,
@@ -1217,7 +1218,7 @@ describe("CrewSupervisor: the card thread", () => {
     // author still reads them together, permission wording included.
     expect(thread.messages.at(-1)).toMatchObject({ who: "captain", text: "revise this", answers });
     expect(vi.mocked(crew.steer).mock.calls.at(-1)?.[0]).toContain(
-      `revise this\n${REPLY_SETTINGS_HEAD}\n- look: {"tiltDeg":57} (JSON), changed`,
+      `${typedWords("revise this")}\n${REPLY_SETTINGS_HEAD}\n- look: {"tiltDeg":57} (JSON), changed`,
     );
     expect(
       harness.tasks.timeline(taskId).find((event) => event.kind === "steered")?.data,
@@ -1701,7 +1702,9 @@ describe("CrewSupervisor: the card thread", () => {
     writeFileSync(file, bytes);
     await harness.supervisor.watch.sweepInbox(Date.now() + 60_000);
     await tick();
-    expect(crewmate.promptCalls.at(-1)).toContain("see this\n\n[attached: 1 picture: shot.png]");
+    expect(crewmate.promptCalls.at(-1)).toContain(
+      `${typedWords("see this")}\n\n[attached: 1 picture: shot.png]`,
+    );
     expect(crewmate.promptImageCalls.at(-1)).toEqual([expect.objectContaining(pngImage)]);
   });
 });

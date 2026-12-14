@@ -37,7 +37,7 @@ fakeClockEachTest();
 describe("FirstmateAgent", () => {
   // Intent: the approved sole-detector design adds typed case handling, never direct file or shell reading.
   it("exposes only orchestration and typed lookup tools, with no direct reading tool", async () => {
-    const { agent, specs, selfSourceDir, events } = setup();
+    const { agent, specs, selfSourceDir } = setup();
     await agent.converse("hello");
     expect(decodeContext(agent.buildContextBlock()).self_source).toBe(selfSourceDir);
     const tools = piToolsOf(specs[0]?.tools ?? []) as unknown as Array<{
@@ -58,7 +58,6 @@ describe("FirstmateAgent", () => {
       "create_task",
       "crew_status",
       "emit_card",
-      "emote",
       "flag_duplicate",
       "interrupt_crewmate",
       "knowledge",
@@ -78,10 +77,6 @@ describe("FirstmateAgent", () => {
       "update_task",
     ]);
     expect(tools.some((tool) => tool.name === "consult")).toBe(false);
-    const emote = tools.find((tool) => tool.name === "emote");
-    const emoteResult = await emote?.execute("c3", { emote: "ponder" }, undefined, undefined, {});
-    expect(emoteResult?.content[0]?.text).toContain("Emote requested: ponder");
-    expect(events).toContainEqual({ type: "firstmate_emote", emote: "ponder" });
   });
 
   it("lists surfaces for catalog actions", async () => {
@@ -613,6 +608,26 @@ describe("FirstmateAgent", () => {
     );
     await tick();
     expect(session.thinkingLevels).toEqual(["medium", "low"]);
+  });
+
+  // The approved plan's harness-fit part: a home whose settings file names an
+  // effort runs the captain's turns there; operational drains stay low.
+  it("thinks at the home's own level for a captain turn, and still low for an operational drain", async () => {
+    const { agent, db, session } = setup({ captainThinking: "high" });
+    await agent.converse("should we ship?");
+    expect(session.thinkingLevels).toEqual(["high"]);
+    session.emitTurnEnd("Asked.");
+    session.resolveNextPrompt();
+    await tick();
+    notifyProse(
+      db,
+      agent,
+      "[fm-op] crewmate 1 reported on task t1: done.",
+      "crewmate-report",
+      "t1",
+    );
+    await tick();
+    expect(session.thinkingLevels).toEqual(["high", "low"]);
   });
 
   it("tells the next turn what the captain resolved, once, and a dismissal alone wakes nobody (Q4a)", async () => {

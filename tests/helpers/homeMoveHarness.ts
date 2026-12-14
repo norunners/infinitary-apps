@@ -21,6 +21,21 @@ import { scratchDir } from "./scratchDirs";
 
 export const VERSION = "0.8.0-alpha.600";
 
+/** The pin of the key the destination joined with, as the old home keeps it. */
+export const MINI_PIN = "pin-of-the-mini";
+
+/**
+ * A destination's reach listener that listens at every address it offers
+ * (`home-move-reach`), for the tests whose network is not what they check;
+ * the reach check's own tests dial a real listener (`reach.test.ts`).
+ */
+export function listensEverywhere(addresses: () => string[]) {
+  return {
+    answer: async () => ({ addresses: addresses().map((address) => ({ address })) }),
+    close: () => {},
+  };
+}
+
 export function sh(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
@@ -78,6 +93,7 @@ export function destination(startHome?: () => Promise<boolean>, free: () => numb
       claudeDir: null,
       appVersion: VERSION,
       addresses: () => ["192.168.1.30:47213"],
+      reach: listensEverywhere(() => ["192.168.1.30:47213"]),
       background: true,
       free,
       startHome:
@@ -140,6 +156,9 @@ export function move(
     },
     speaksMove: () => true,
     inReach: () => false,
+    pinOf: (id) => (id === "mini" ? MINI_PIN : undefined),
+    // Every address the destination offers answers with its key, unless a test dials otherwise.
+    dial: async () => {},
     homeNumber: () => 1,
     raiseHomeNumber: () => {},
     homeKey: () => "pin-of-the-home",

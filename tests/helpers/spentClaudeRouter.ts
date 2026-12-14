@@ -80,6 +80,8 @@ export function spentClaudeRouter(db: AppDatabase, reading: SpentReading) {
         note: "",
       }),
       slotsOf,
+      listedAmong: (served: { provider: string; id: string }[]) =>
+        new Set(served.map((model) => `${model.provider}/${model.id}`)),
       namedSlots: (named: string) => slots()[named] ?? [],
       reasoningChoice: () => undefined,
       nameOf: () => undefined,

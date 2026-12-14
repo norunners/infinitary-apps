@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { type ProcessResources, RESOURCE_READ_TIMEOUT_MS } from "@shared/resources";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
+import { readProcTable } from "./linuxProcesses";
 import type { ProcessGroupOwner } from "./processRoots";
+import { SharedPass } from "./sharedPass";
 import { readWindowsProcesses } from "./windowsProcesses";
 
 const exec = promisify(execFile);
@@ -120,20 +121,33 @@ export async function readReceiptProcess(pid: number): Promise<ProcessReading | 
   }
 }
 
-let linuxClockTicks: Promise<number | undefined> | undefined;
+const linuxConfig = new Map<string, Promise<number | undefined>>();
 
-async function clockTicks(): Promise<number | undefined> {
-  linuxClockTicks ??= exec("getconf", ["CLK_TCK"], {
-    env: hostEnv(),
-    encoding: "utf8",
-    timeout: RESOURCE_READ_TIMEOUT_MS,
-  })
-    .then(({ stdout }) => {
-      const value = Number(stdout.trim());
-      return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+/**
+ * A positive whole number of the host's configuration, read once it reads;
+ * a failed read is asked again at the next pass, since PAGESIZE decides
+ * whether the table can be read at all.
+ */
+function linuxConfigValue(name: "CLK_TCK" | "PAGESIZE"): Promise<number | undefined> {
+  let value = linuxConfig.get(name);
+  if (!value) {
+    value = exec("getconf", [name], {
+      env: hostEnv(),
+      encoding: "utf8",
+      timeout: RESOURCE_READ_TIMEOUT_MS,
     })
-    .catch(() => undefined);
-  return linuxClockTicks;
+      .then(({ stdout }) => {
+        const number = Number(stdout.trim());
+        return Number.isSafeInteger(number) && number > 0 ? number : undefined;
+      })
+      .catch(() => undefined)
+      .then((number) => {
+        if (number === undefined) linuxConfig.delete(name);
+        return number;
+      });
+    linuxConfig.set(name, value);
+  }
+  return value;
 }
 
 /** /proc/PID/stat uses the host's clock ticks, not ps's whole-second Linux TIME. */
@@ -162,23 +176,119 @@ export function linuxProcessTime(
   return { cpuMs: ((user + system) * 1000) / ticks, started: `linux:${born}` };
 }
 
-/** Linux birth ticks count from boot; /proc/uptime places boot on the wall clock. */
-async function linuxBootMs(): Promise<number | undefined> {
-  try {
-    const uptime = Number((await readFile("/proc/uptime", "utf8")).split(/\s+/)[0]);
-    return Number.isFinite(uptime) && uptime >= 0 ? Date.now() - uptime * 1000 : undefined;
-  } catch {
+/**
+ * One program's row from its /proc/PID/stat and /proc/PID/statm, with the
+ * meanings `ps -axo pid,ppid,pgid,time,rss,lstart,stat` gives: resident pages
+ * from statm, as ps reads them (stat's own count can read lower on a recent
+ * kernel), at the host's page size; and its birth as the boot-relative tick (`linux:<tick>`),
+ * placed on the wall clock through `bootMs`. Without the host's clock ticks
+ * its processor time and wall-clock birth are unknown; a stat it cannot parse
+ * leaves the program out.
+ */
+export function linuxProcess(
+  pid: number,
+  stat: string,
+  statm: string,
+  pageSize: number,
+  ticks: number | undefined,
+  bootMs: number | undefined,
+): ProcessReading | undefined {
+  const end = stat.lastIndexOf(")");
+  if (end < 0) return undefined;
+  const fields = stat
+    .slice(end + 1)
+    .trim()
+    .split(/\s+/);
+  const state = fields[0] ?? "";
+  const parent = Number(fields[1]);
+  const group = Number(fields[2]);
+  const born = fields[19];
+  const pages = Number(statm.trim().split(/\s+/)[1]);
+  if (
+    !Number.isSafeInteger(pid) ||
+    pid <= 0 ||
+    !Number.isSafeInteger(parent) ||
+    parent < 0 ||
+    !Number.isSafeInteger(group) ||
+    group < 0 ||
+    !born ||
+    !/^\d+$/.test(born) ||
+    !Number.isSafeInteger(pages) ||
+    pages < 0
+  )
     return undefined;
-  }
+  const time = ticks === undefined ? undefined : linuxProcessTime(stat, ticks);
+  return {
+    pid,
+    parent,
+    group,
+    started: `linux:${born}`,
+    residentBytes: pages * pageSize,
+    ...(time
+      ? {
+          cpuMs: time.cpuMs,
+          ...(bootMs === undefined || ticks === undefined
+            ? {}
+            : { bornMs: bootMs + (Number(born) * 1000) / ticks }),
+        }
+      : {}),
+    ...(state.includes("Z") || state.includes("X") ? { exited: true } : {}),
+    ...(state.includes("T") || state.includes("t") ? { stopped: true } : {}),
+  };
 }
 
-export async function readProcesses(): Promise<ProcessReading[] | null> {
-  // Windows lists its programs itself; each one's group is the job the app put it in.
-  if (hostPlatform() === "win32") return readWindowsProcesses();
-  if (hostPlatform() !== "darwin" && hostPlatform() !== "linux") return null;
+/**
+ * One reading of the process table: its rows, or null when it could not be
+ * read, and when it began and ended. A process window is measured between
+ * passes from these, not from when a caller asked or heard back, since a
+ * shared pass may begin after the caller asked (`SharedPass`).
+ */
+export type ProcessPass = {
+  rows: ProcessReading[] | null;
+  /** Monotonic, on `performance.now()`'s scale. */
+  began: number;
+  ended: number;
+  /** Wall clock when it began, which process births compare against. */
+  beganWall: number;
+  /** Linux only: each readable program's working folder, read in the same pass. */
+  folders?: Map<number, string>;
+};
+
+async function linuxPass(): Promise<ProcessPass> {
+  const pageSize = await linuxConfigValue("PAGESIZE");
+  const ticks = await linuxConfigValue("CLK_TCK");
+  const asked = performance.now();
+  const askedWall = Date.now();
+  const table = pageSize === undefined ? undefined : await readProcTable(RESOURCE_READ_TIMEOUT_MS);
+  if (!table || pageSize === undefined)
+    return { rows: null, began: asked, ended: performance.now(), beganWall: askedWall };
+  // Linux birth ticks count from boot; /proc/uptime, read as the pass began, places boot on the wall clock.
+  const uptime = Number(table.uptime?.split(/\s+/)[0]);
+  const bootMs =
+    table.uptime !== undefined && Number.isFinite(uptime) && uptime >= 0
+      ? table.beganWall - uptime * 1000
+      : undefined;
+  const rows: ProcessReading[] = [];
+  const folders = new Map<number, string>();
+  for (const [name, stat, statm, cwd] of table.entries) {
+    const row = linuxProcess(Number(name), stat, statm, pageSize, ticks, bootMs);
+    if (!row) continue;
+    rows.push(row);
+    if (cwd) folders.set(row.pid, cwd.replace(/ \(deleted\)$/, ""));
+  }
+  return {
+    rows: rows.length ? rows : null,
+    began: table.began,
+    ended: table.ended,
+    beganWall: table.beganWall,
+    folders,
+  };
+}
+
+async function psPass(): Promise<ProcessReading[] | null> {
   try {
     const { stdout } = await exec(
-      hostPlatform() === "darwin" ? "/bin/ps" : "ps",
+      "/bin/ps",
       ["-axo", "pid=,ppid=,pgid=,time=,rss=,lstart=,stat="],
       {
         env: hostEnv({ LC_ALL: "C" }),
@@ -188,36 +298,39 @@ export async function readProcesses(): Promise<ProcessReading[] | null> {
         maxBuffer: 16 * 1024 * 1024,
       },
     );
-    const rows = processesFromPs(stdout);
-    if (!rows || hostPlatform() !== "linux") return rows;
-    const ticks = await clockTicks();
-    const boot = ticks === undefined ? undefined : await linuxBootMs();
-    const living: ProcessReading[] = [];
-    // Serial asynchronous reads cannot exhaust the app's file descriptors or
-    // block its drawing thread. An unparsable stat has unknown CPU.
-    for (const row of rows) {
-      delete row.cpuMs;
-      if (ticks === undefined) {
-        living.push(row);
-        continue;
-      }
-      try {
-        const text = await readFile(`/proc/${row.pid}/stat`, "utf8");
-        const time = linuxProcessTime(text, ticks);
-        if (time) {
-          Object.assign(row, time);
-          const born = Number(time.started.slice("linux:".length));
-          row.bornMs = boot === undefined ? undefined : boot + (born * 1000) / ticks;
-        }
-        living.push(row);
-      } catch {
-        // The process exited between the listing and its stat: it is no longer running.
-      }
-    }
-    return living.length ? living : null;
+    return processesFromPs(stdout);
   } catch {
     return null;
   }
+}
+
+async function onePass(): Promise<ProcessPass> {
+  const platform = hostPlatform();
+  if (platform === "linux") return linuxPass();
+  const began = performance.now();
+  const beganWall = Date.now();
+  // Windows lists its programs itself; each one's group is the job the app put it in.
+  const rows =
+    platform === "win32" ? readWindowsProcesses() : platform === "darwin" ? await psPass() : null;
+  return { rows, began, ended: performance.now(), beganWall };
+}
+
+const passes = new SharedPass<ProcessPass>(onePass, (pass) => ({
+  ...pass,
+  rows: pass.rows?.map((row) => ({ ...row })) ?? null,
+  ...(pass.folders ? { folders: new Map(pass.folders) } : {}),
+}));
+
+/**
+ * The process table, shared: a caller receives the next pass that begins
+ * after it asked, with every other caller that asked before that pass began.
+ */
+export function readProcessPass(): Promise<ProcessPass> {
+  return passes.read();
+}
+
+export async function readProcesses(): Promise<ProcessReading[] | null> {
+  return (await readProcessPass()).rows;
 }
 
 /**

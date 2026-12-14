@@ -41,6 +41,7 @@
   "recordFactComputerChoice": "Wahl des Computers",
   "recordFactCrewmate": "Crewmitglied",
   "recordFactDelivery": "Lieferung",
+  "recordFactGoesInto": "Ziel-Branch",
   "recordFactMerging": "Zusammenführen",
   "recordFactOperation": "Vorgang",
   "recordFactPersonal": "Globale Anweisungen und Skills",
@@ -56,6 +57,21 @@
   "recordGoCaptain": "dein Starten hat es freigegeben",
   "recordGoFirstmate": "dein erster Offizier hat es freigegeben",
   "recordGoQueued": "du hast es eingereiht, das gibt es frei, sobald seine Wartezeiten enden",
+  "recordHandoffCard": {
+    "plural": "count",
+    "one": "Review-Runde {round} bei {head} fand {count} Frage an dich; die App hat sie an den Reviewer geschickt, der sie dir auf einer Karte stellt.",
+    "other": "Review-Runde {round} bei {head} fand {count} Fragen an dich; die App hat sie an den Reviewer geschickt, der sie dir auf einer Karte stellt."
+  },
+  "recordHandoffDecided": "Die App hat die Wahl auf der Karte des Reviewers an das Crewmitglied geschickt, nachdem das Review abgeschlossen war.",
+  "recordHandoffDecision": "Die App hat die Wahl auf der Karte des Reviewers an das Crewmitglied geschickt.",
+  "recordHandoffFix": {
+    "plural": "count",
+    "one": "Review-Runde {round} bei {head} fand {count} Punkt zum Beheben; die App hat ihn an das Crewmitglied geschickt.",
+    "other": "Review-Runde {round} bei {head} fand {count} Punkte zum Beheben; die App hat sie an das Crewmitglied geschickt."
+  },
+  "recordHandoffProof": "Review-Runde {round} bei {head} hat den Code bestanden; die App hat das Crewmitglied um die Live-Prüfung gebeten.",
+  "recordHandoffReread": "Die App hat Version {head} von {change} für Review-Runde {round} an den Reviewer zurückgegeben.",
+  "recordHandoffShip": "Review-Runde {round} bei {head} ist bestanden; die App hat dem Crewmitglied gesagt, die Änderung auszuliefern.",
   "recordHelperAskFirstMate": "Bitte deinen ersten Offizier, sie für diese Aufgabe zu ändern.",
   "recordHelperClosed": "Diese Aufgabe ist geschlossen. Ihre Regeln bleiben zur Nachverfolgung erhalten.",
   "recordHelperLocalCare": "Lokales Zusammenführen nutzt die Sorgfalt „Standard“; für Pull Requests bleibt „Sorgfältig“ angefordert.",
@@ -74,6 +90,7 @@
   "recordMoreBranch": "Branch",
   "recordMoreComputerChoice": "Wahl des Computers",
   "recordMoreDelivery": "Lieferung",
+  "recordMoreGoesInto": "Ziel-Branch",
   "recordMoreKnowledge": {
     "plural": "count",
     "one": "Wissen {count}",

@@ -42,7 +42,7 @@ Infinitary's own JetBrains Mono needs no measuring.
 
 ## Letters in other scripts
 
-A chosen font, like Infinitary's own, may lack Chinese, Japanese, Korean or Arabic letters.
+A chosen font, like Infinitary's own, may lack Chinese, Japanese, Korean, Arabic or Cyrillic letters.
 The stack names this computer's typeface for each such script after the chosen face, so those letters take the script's face rather than whichever face the browser guesses.
 The app's own language comes first, by the document's `lang` (`:lang()` in `tokens/typography.css`).
 After it come the scripts of the computer's own languages, in the order the computer prefers them (`scriptOrder`): the main process passes every preferred language to the window (`computerLanguagesArgument`), and its preload marks them on the document.

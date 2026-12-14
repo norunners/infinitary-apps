@@ -217,7 +217,7 @@ export function resolveMove(root = "."): { carried: string[]; overlaps: string[]
     const now = bytesOf(root, path);
     return now !== undefined && !stopped.get(path)?.equals(now);
   };
-  const toStage = git(root, ["ls-files", "--modified", "--others", "--exclude-standard", "--", "ios", CATALOG_DIR])
+  const toStage = git(root, ["ls-files", "--modified", "--others", "--exclude-standard", "--", "ios", "android", CATALOG_DIR])
     .split("\n")
     .filter((path) => path && (!unmerged.has(path) || rewritten(path)));
   if (!problems && toStage.length) git(root, ["add", "-A", "--", ...new Set(toStage)]);

@@ -19,7 +19,7 @@ import { cleanUp } from "../../src/core/helper/cleanUp";
 import { computerKnownHosts, type HeldForges } from "../../src/core/helper/forges";
 import { joinHome } from "../../src/core/helper/join";
 import { PersonalCopy } from "../../src/core/helper/personalCopy";
-import { PlacedTasks } from "../../src/core/helper/placedTasks";
+import type { PlacedTasks } from "../../src/core/helper/placedTasks";
 import { type HelperRun, startHelper } from "../../src/core/helper/run";
 import { SessionHost } from "../../src/core/helper/sessionHost";
 import { startSignIns } from "../../src/core/helper/signIns";
@@ -27,7 +27,6 @@ import { WorkingCopies } from "../../src/core/helper/workingCopies";
 import { JobManager } from "../../src/core/jobs/jobManager";
 import type { AccountVault } from "../../src/core/pi/accountVault";
 import { CREWMATE_TOOLS } from "../../src/core/pi/crewmateTaskTools";
-import { catalogRefreshesSettled } from "../../src/core/pi/modelRuntime";
 import { createPiSessionFactory } from "../../src/core/pi/sessionFactory";
 import type { ModelRuntime } from "../../src/core/pi/types";
 import type { CrewmateTool } from "../../src/core/session/tools";
@@ -48,6 +47,7 @@ import {
 import { claimedPort } from "./claimedPort";
 import { piStubRuntime } from "./piStubRuntime";
 import { type PlacedHome, startPlacedHome } from "./placedHome";
+import { stopPlacedWorld, stops } from "./placedWorldStops";
 import { scratchDir } from "./scratchDirs";
 import type { ContractWorld } from "./sessionContract";
 import { moveWorkFolder, olderWorkFolder } from "./workFolderMove";
@@ -77,8 +77,7 @@ const BUILDER = { name: "builder", uid: 502 };
 export let api: StubApi;
 export let runtime: ModelRuntime;
 
-/** What each case started, stopped in reverse order after it. */
-export const stops: (() => Promise<void> | void)[] = [];
+export { stops } from "./placedWorldStops";
 
 /** Computers a test calls out of reach only because their connection is being made. */
 export const connectingNow = new Set<string>();
@@ -99,13 +98,12 @@ export function placedWorldHooks(file: { now: () => number; reset: () => void })
   beforeAll(startPlacedModel);
   afterAll(stopPlacedModel);
   afterEach(async () => {
-    for (const stop of stops.splice(0).reverse()) await stop();
-    // A computer's catalog refresh reads Pi's sign-in file in its work folder
-    // as it lands, and Pi writes that file back, folder and all, when it is
-    // missing: the folder is removed at the file's end, after this.
-    await catalogRefreshesSettled();
-    file.reset();
-    vi.unstubAllEnvs();
+    try {
+      await stopPlacedWorld();
+    } finally {
+      file.reset();
+      vi.unstubAllEnvs();
+    }
   });
 }
 
@@ -353,6 +351,9 @@ export function signedInTo(
     // No GitHub CLI there.
     signInWithCli: async (host) => ({ ok: false, problem: "missing", host }),
     cancel: () => {},
+    setCommitIdentity: () => {
+      throw new Error("No hosted connection here.");
+    },
     signOut: () => {},
     checkHealth: async () => {},
     close: () => {},
@@ -500,6 +501,8 @@ export async function world(
   const deviceId = joined.grant.deviceId;
 
   let run: HelperRun | undefined;
+  /** The run's own task folders' writer, which it hands the conversations and its resource sample reads. */
+  let runTasks: PlacedTasks | undefined;
   /** The computer refuses to open a conversation, as one with no sign-in for its provider does. */
   let refusing = false;
   let workOrderRefusal: Error | undefined;
@@ -518,6 +521,8 @@ export async function world(
     tools: readonly CrewmateTool[] | undefined = options.tools,
     version = protocolVersion,
   ) => {
+    // A new run hands its conversations a PlacedTasks of its own, later; until then none is read.
+    runTasks = undefined;
     const started = startHelper({
       dataDir,
       say: () => {},
@@ -546,7 +551,8 @@ export async function world(
         : {}),
       // Removed, it removes what Firstmate set up here; no agent was set up.
       cleanUp: () => cleanUp({ dataDir, background: null }),
-      conversations: async ({ dataDir: dir, ask, tell, homeChanges, homeVersion }) => {
+      conversations: async ({ dataDir: dir, tasks, ask, tell, homeChanges, homeVersion }) => {
+        runTasks = tasks;
         const copies = new WorkingCopies(dir, { pool: false });
         if (options.refuseClone) {
           // GitHub refuses the clone for want of this computer's own sign-in,
@@ -571,7 +577,6 @@ export async function world(
             return prepare(task, project, seed);
           };
         }
-        const tasks = new PlacedTasks(dir, copies.worktreesDir);
         let host: SessionHost | undefined;
         const jobs = options.jobs
           ? new JobManager({
@@ -795,6 +800,8 @@ export async function world(
     refuseWorkOrders: (reason: string) => {
       workOrderRefusal = new Error(reason);
     },
+    /** The open tasks the computer's resource sample reads, once its conversations started. */
+    openTasks: () => runTasks?.open(),
     /** What the computer holds: a folder per task, and a working copy per task. */
     holds: () => ({
       tasks: listed(join(dataDir, "tasks")),

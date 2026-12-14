@@ -32,7 +32,7 @@ import { type RepoView, RUNS_ON_THIS_MAC, runsHereOnly } from "@shared/repos";
 import type { WorkShape } from "@shared/routingPolicy";
 import { RUNS_ON_SOURCE_WORDS, type TaskRunsOn } from "@shared/taskPolicies";
 import type { TaskPlace } from "@shared/tasks";
-import { resolveWorkComputer } from "@shared/workComputer";
+import { resolveWorkComputer, takesNoNewWorkWords } from "@shared/workComputer";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
 import type { RouteOptions, RouteResult, Router } from "../routing/router";
 import type { PiModelRef } from "../routing/routingEngine";
@@ -362,7 +362,15 @@ export class TaskPlacement {
   /** Where a task would start now: its own Runs on, else its parent's, else its project's. */
   private runsOnFor(record: PlacementRecord): string | null {
     const own = this.ownRunsOn(record);
-    return own ? own.deviceId : this.runsOnOf(record);
+    const target = own ? own.deviceId : this.runsOnOf(record);
+    // A computer whose Can take work is off starts no new task: it starts on
+    // this Mac instead. This answer never decides a review's place, since
+    // `placementOf` reads the computer recorded for it, its builder's, first.
+    return target && target !== AUTOMATIC_COMPUTER && !this.takesNewWork(target) ? null : target;
+  }
+
+  private takesNewWork(device: string): boolean {
+    return this.options.machines?.takesNewWork?.(device) !== false;
   }
 
   /**
@@ -499,13 +507,17 @@ export class TaskPlacement {
   /** Resolve the first mate's placement name before any task record is written. */
   resolveRunsOn(ask: string): string {
     const machines = this.options.machines;
-    return resolveWorkComputer(
+    const resolved = resolveWorkComputer(
       ask,
       (machines?.computers() ?? []).map((id) => {
         const ownName = machines?.ownNameOf?.(id);
         return { id, name: machines?.nameOf(id) ?? id, ...(ownName ? { ownName } : {}) };
       }),
     );
+    if (resolved !== AUTOMATIC_COMPUTER && resolved !== RUNS_ON_THIS_MAC && machines)
+      if (!this.takesNewWork(resolved))
+        throw new Error(takesNoNewWorkWords(machines.nameOf(resolved)));
+    return resolved;
   }
 
   placeRefusal(handle: string, record: PlacementRecord, ask: string): string | undefined {
@@ -525,6 +537,8 @@ export class TaskPlacement {
       !this.options.machines?.computers().includes(ask)
     )
       return "No computer that runs work has that deviceId. Look with app_state.";
+    if (ask !== AUTOMATIC_COMPUTER && ask !== RUNS_ON_THIS_MAC && !this.takesNewWork(ask))
+      return takesNoNewWorkWords(this.options.machines?.nameOf(ask) ?? ask);
     return undefined;
   }
 

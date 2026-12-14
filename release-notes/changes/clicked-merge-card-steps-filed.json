@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "clicked-merge-card-steps-filed",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Steps listed on a merge card you clicked now happen after the merge",
+      "body": "When a merge card listed steps for after the merge, and the change was brought up to date before it merged with others, those steps could be lost, so nobody did them. They are now filed as the card showed them. If a merge ever files none of the steps you saw, the task says so and your first mate is told which steps to do.",
+      "noPicture": "This changes what happens after a merge, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,5 @@
+{
+  "bootOffRunAgain": "Выполните это ещё раз, чтобы остановить его.",
+  "bootOffStopRefusedLinux": "Infinitary больше не запускается при загрузке от имени {user}, но systemd не остановил текущий запуск: {reason}",
+  "bootOffStopRefusedMac": "launchd не остановил запуск Infinitary, поэтому он по-прежнему запускается при загрузке от имени {user}: {reason}"
+}

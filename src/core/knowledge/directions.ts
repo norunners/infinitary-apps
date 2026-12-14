@@ -36,9 +36,56 @@ import type { KnowledgeHandle } from "./knowledgeService";
  * The captain scope's name where directions are listed (INF-1217): it
  * applies in every project, and only the first mate reads it, never a
  * crewmate (`StandingDirections.visible`). The Knowledge panel's Project
- * filter says the same (`src/panels/knowledge/words.ts`).
+ * filter, rows and inspector say the same in the window's language
+ * (`directionScopeName`, `src/panels/knowledge/words.ts`).
  */
-export const CAPTAIN_SCOPE_NAME = "Everywhere, first mate only";
+export const CAPTAIN_SCOPE_NAME = "First mate only";
+
+/**
+ * The fewest characters of a bare direction id that may name it, as agents
+ * shorten a long id the way they shorten a commit's (INF-9366: a 36-character
+ * id named by its first 8 was not found, and a duplicate was saved). A short
+ * id (`d-` and six characters) is exactly this long, so it is always named whole.
+ */
+export const DIRECTION_ID_START_MIN = 8;
+
+/** Which direction a cited id names, or why none: the refusal words a read and a change share. */
+export type DirectionIdMatch =
+  | { ok: true; id: string }
+  | { ok: false; why: "missing" | "ambiguous" | "unavailable"; text: string };
+
+/**
+ * The row a cited bare id names among `rows`: its whole id, or else the one
+ * that starts with it when the start is at least `DIRECTION_ID_START_MIN`
+ * long. A current direction wins over a retired one, so a retired namesake
+ * never makes a start ambiguous.
+ */
+function matchId(rows: readonly DirectionRow[], bare: string): DirectionIdMatch {
+  if (rows.some((row) => row.id === bare)) return { ok: true, id: bare };
+  const hits =
+    bare.length >= DIRECTION_ID_START_MIN ? rows.filter((row) => row.id.startsWith(bare)) : [];
+  const current = hits.filter((row) => !row.retired);
+  const named = current.length > 0 ? current : hits;
+  const [only] = named;
+  if (only && named.length === 1) return { ok: true, id: only.id };
+  if (named.length > 1)
+    // i18n-exempt: a refusal served to an agent, never shown to a person
+    return {
+      ok: false,
+      why: "ambiguous",
+      text: `d:${bare} starts more than one direction: ${named
+        .map((row) => `d:${row.id}`)
+        .sort()
+        .join(", ")}. Name the whole id.`,
+    };
+  return { ok: false, why: "missing", text: missingDirection(bare) };
+}
+
+/** What a read or change naming no direction is told: read first, never add again. */
+// i18n-exempt: a refusal served to an agent, never shown to a person
+function missingDirection(bare: string): string {
+  return `No direction d:${bare} exists. Read your standing directions for its whole d: id, or a start of it of ${DIRECTION_ID_START_MIN} characters or more, and change that one; never add it again.`;
+}
 
 export class StandingDirections {
   constructor(private readonly handle: KnowledgeHandle) {}
@@ -133,6 +180,39 @@ export class StandingDirections {
     });
   }
 
+  /**
+   * The direction a cited id names for this actor (`matchId`): only the
+   * directions it may read are matched, so a start never reveals another's.
+   */
+  resolveId(cited: string, actor: KnowledgeActor = WINDOW): DirectionIdMatch {
+    const bare = cited.trim().replace(/^d:/, "");
+    const found = this.handle.browsing((store) =>
+      matchId(
+        (store?.directions() ?? []).filter(
+          (row) => this.known(row.scope) && this.visible(actor, row),
+        ),
+        bare,
+      ),
+    );
+    return "ok" in found ? found : { ok: false, why: "unavailable", text: found.reason };
+  }
+
+  /**
+   * A new direction's id: short, as `d-` and six characters, and never the
+   * whole id or the start of one already kept, so every start stays unique.
+   */
+  newId(): string {
+    const id = this.handle.browsing((store) => this.freshId(store?.directions() ?? []));
+    // A collection that cannot be read checks nothing here; the change refuses a duplicate.
+    return typeof id === "string" ? id : this.handle.newId("d");
+  }
+
+  private freshId(rows: readonly DirectionRow[]): string {
+    let id = this.handle.newId("d");
+    while (rows.some((row) => row.id.startsWith(id))) id = this.handle.newId("d");
+    return id;
+  }
+
   read(args: KnowledgeDirectionArgs, actor: KnowledgeActor = WINDOW): KnowledgeDirectionRead {
     return this.handle.browsing((store): KnowledgeDirectionRead => {
       const row = store?.directions().find((entry) => entry.id === args.id);
@@ -172,11 +252,18 @@ export class StandingDirections {
    */
   change(change: KnowledgeDirectionChange): KnowledgeDirectionChanged {
     const store = this.handle.open();
-    const id = change.id?.replace(/^d:/, "") ?? this.handle.newId("d");
-    const previous = store.directions().find((row) => row.id === id);
+    const rows = store.directions();
+    const cited = change.id?.trim().replace(/^d:/, "");
+    let id = cited ?? this.freshId(rows);
+    if (change.op !== "add" && cited !== undefined) {
+      const named = matchId(rows, cited);
+      if (!named.ok) refuse(named.text);
+      else id = named.id;
+    }
+    const previous = rows.find((row) => row.id === id);
     if (change.op === "add" && previous)
       refuse("This direction already exists; revise it instead.");
-    if (change.op !== "add" && !previous) refuse(`No direction d:${id} exists.`);
+    if (change.op !== "add" && !previous) refuse(missingDirection(id));
     if (
       previous &&
       change.op !== "add" &&

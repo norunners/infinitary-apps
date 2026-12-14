@@ -103,6 +103,8 @@ export function seatParts(cues: Map<string, CenterCue>, seats: ReadonlyMap<strin
  * (a pinned crewmate among them); `failed` names this pass's.
  */
 export function companionTargets(input: {
+  /** The share of its size a circle round a crewmate on a plane draws at (./largeFleet.ts). */
+  circle?: (plane: number) => number;
   cues: ReadonlyMap<string, CenterCue>;
   seats: ReadonlyMap<string, Seat>;
   scenes: ReadonlyMap<string, SceneSlot>;
@@ -148,6 +150,7 @@ export function companionTargets(input: {
         blocker.plane,
         blocker.angle.x,
         satellitePhase(cue.index, cue.count, now, settled),
+        DEPENDENCY_VISUAL.radiusPx * (input.circle?.(blocker.plane) ?? 1),
       );
       return [{ id, x: origin.x + offset[0], y: origin.y + offset[1], z: offset[2] }];
     });

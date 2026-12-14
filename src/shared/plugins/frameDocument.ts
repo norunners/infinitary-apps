@@ -406,6 +406,15 @@ export function buildPanelDocument(parts: PanelDocumentParts): string {
 export const PANEL_SERVER_ACTION = "server.invoke";
 
 /**
+ * The action a page of a panel with background work (`config.server`) shows
+ * a file that work kept through (`PanelProps.files.show`, docs/personal-panels.md,
+ * "Files a panel shows"): `{ id }`, answered whether the app's viewer opened,
+ * which it does only while the page's frame holds the window's focus. The
+ * frame never loads the file.
+ */
+export const PANEL_FILES_SHOW_ACTION = "files.show";
+
+/**
  * The action a page of a panel calls its integrations through
  * (docs/integrations.md, "Panels"): `{ op: "list" }`, `{ op: "show", name }`
  * or `{ op: "call", name, action, input }`, answered with what every caller

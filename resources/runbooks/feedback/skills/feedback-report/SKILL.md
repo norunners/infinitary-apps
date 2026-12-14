@@ -12,7 +12,7 @@ Your shell's `infinitary-feedback-axi` reads diagnostics, looks for similar issu
 ## Gather
 
 1. Read your brief for the captain's words and where they typed them.
-   When it names a task or card, read that task's record with `tasks` for what happened: the kinds of steps, failures and check states.
+   When it names a task or card, read that task's record with `{{tool:tasks}}` for what happened: the kinds of steps, failures and check states.
 2. Run `infinitary-feedback-axi diagnostics`, adding `--task <key>` for the task the report is about, to see the facts the draft will carry.
 3. Run `infinitary-feedback-axi similar <a few words>` with words describing the problem, never the captain's project names.
    A close match that is still open makes your draft a comment on it.

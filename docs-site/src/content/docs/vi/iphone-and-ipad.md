@@ -12,8 +12,12 @@ source:
     "9d8c6a349f2d62d9"
   "#what-it-shows":
     "d188846b2dd4392d"
+  "#swipe-to-decide":
+    "0471042bc2c0f218"
   "#open-a-cards-files":
-    "4587eb2ada3869a4"
+    "97fd70c6ffe7b5f2"
+  "#a-tasks-files-in-one-place":
+    "d9a763349f0e0c7a"
   "#your-phones-own-theme":
     "30937530742d2a87"
   "#read-a-card-on-an-open-foldable-iphone":
@@ -28,6 +32,8 @@ source:
     "7ff5290fa5aced0a"
   "#when-your-computer-is-out-of-reach":
     "a7f9c33d0dd52724"
+  "#tailscale-in-this-app":
+    "92123e0341046ac6"
   "#leave-or-remove":
     "059e1311ef9c76b1"
 title: iPhone và iPad
@@ -97,6 +103,18 @@ Khi có từ hai dự án trở lên, **Lọc** ở bên phải thanh trên cùn
 
 Khi các bảng của bạn đang bật, thẻ mục thứ tư, **Bảng**, hiển thị chúng lần lượt từ trên xuống.
 
+## Vuốt để quyết định {#swipe-to-decide}
+
+Bật **Vuốt để quyết định** trong Cài đặt → **Giao diện** để biến **Trang chủ** thành bộ thẻ bạn trả lời bằng cách vuốt.
+Tùy chọn này mặc định tắt và chỉ được lưu trên iPhone hoặc iPad đó.
+
+- Vuốt thẻ về phía nút chính để chọn hành động mặc định, hoặc **Đã hiểu** / **Xong** trên một ghi chú.
+- Vuốt ngược lại để đặt ghi chú sang một bên, nhấn nút còn lại duy nhất của thẻ, hoặc mở trình đơn phía trên các mũi tên khi thẻ có nhiều hơn một nút khác hoặc có lựa chọn màu đỏ.
+- Chỉ riêng thao tác vuốt không bao giờ nhấn một lựa chọn màu đỏ, một lựa chọn cần trả lời trên máy tính của bạn, một hành động Bí mật, hay lựa chọn mặc định khi còn câu hỏi bắt buộc chưa trả lời.
+- Nhãn đóng dấu nêu tên lựa chọn trước khi bạn thả tay, và **Hoàn tác** giữ câu trả lời vừa vuốt trên điện thoại của bạn trong 4 giây trước khi gửi.
+
+Khi **Vuốt để quyết định** đang bật, hãy dùng các mũi tên bên dưới thẻ hoặc trình đơn số đếm để chuyển giữa các thẻ mà không trả lời chúng.
+
 ## Mở tệp của thẻ {#open-a-cards-files}
 
 Khi một thủy thủ giao tệp cho bạn trên một thẻ, mỗi tệp hiển thị bên dưới thẻ kèm tên, kích thước và **Mở**.
@@ -105,6 +123,13 @@ Khi có từ năm tệp trở lên, thẻ hiển thị ba tệp đầu; **Hiện
 Sau đó tệp mở trong trình xem của điện thoại, nơi **Chia sẻ** gửi tệp sang ứng dụng khác, sang Tệp hoặc, với ảnh hay video, sang Ảnh.
 Điện thoại chỉ giữ tệp trong khi trình xem đang hiển thị nó.
 Một thẻ cũ bạn đã trả lời vẫn giữ các hàng tệp như phiên bản mới nhất của nó, để bạn có thể mở lại tệp sau này.
+Bảng hiển thị cho bạn một tệp, chẳng hạn một báo cáo nó đã lấy về, cũng làm như vậy: nhấn nút của nó, chẳng hạn **Show**, tệp sẽ được lấy từ máy tính với **Hủy** bên dưới bảng, rồi mở trong trình xem của điện thoại với **Chia sẻ**.
+
+## Tệp của một tác vụ ở một nơi {#a-tasks-files-in-one-place}
+
+Trong thẻ của một tác vụ, **Tệp** đứng sau **Thẻ** và gom mọi tệp, ảnh, bản ghi và đoạn âm thanh trên các thẻ của tác vụ, mỗi thứ một lần, kèm số lượng bên cạnh.
+Chúng nằm dưới thẻ mà chúng đến từ đó, thẻ mới nhất trước; chạm vào tiêu đề của một thẻ để hiện thẻ đó.
+**Mở** một tệp như trên thẻ của nó, chạm vào một ảnh để lướt qua mọi ảnh của tác vụ, chạm vào một bản ghi để phát, và nhấn **Nghe** để nghe một đoạn âm thanh.
 
 ## Chủ đề riêng của điện thoại {#your-phones-own-theme}
 
@@ -182,6 +207,12 @@ Khi bật thông báo, điện thoại hiển thị một thông báo cho mỗi 
 Khi bạn đang ở một máy tính hiển thị thuyền phó, điện thoại giữ im lặng; các thẻ đến trong lúc đó sẽ tới điện thoại khi bạn rời đi, sau năm phút không dùng bàn phím hay chuột hoặc ngay khi màn hình khóa, còn thẻ bạn đã xem ở đó sẽ không bao giờ tới.
 Khi lưu nhiều hơn một máy tính, mỗi máy gửi thông báo riêng, và thông báo ghi tên máy tính đã gửi nó; chạm vào thông báo sẽ hiển thị máy tính đó và mở thẻ.
 Mỗi máy tính vẫn tiếp tục gửi thông báo trong khi bạn hiển thị máy khác: điện thoại để lại cho máy đó một ghi chú niêm phong qua trạm chuyển tiếp của Infinitary mỗi khi quyền thông báo được gia hạn, và chỉ máy tính đó mới đọc được.
+
+## Tailscale trong ứng dụng này {#tailscale-in-this-app}
+
+Nếu iPhone hoặc iPad của bạn đã dùng một ứng dụng VPN khác, iOS chỉ cho phép một ứng dụng VPN chạy cùng lúc. Mở **Cài đặt → Thiết bị** trong Infinitary và bật **Tailscale trong ứng dụng này** (tắt theo mặc định) để tham gia mạng Tailscale ngay bên trong Infinitary, không cần cài ứng dụng Tailscale và không chiếm khe VPN của iOS. Nếu lần tham gia đầu tiên qua liên kết không thành công trước khi máy tính của bạn trả lời và liên kết có mang địa chỉ Tailscale trong khi Tailscale đang tắt, dòng lỗi tham gia sẽ đề xuất **Bật Tailscale trong ứng dụng này** để bạn đăng nhập và thử lại liên kết khi Tailscale đã chạy.
+
+Đăng nhập trên trang của Tailscale trong cửa sổ trình duyệt ngay trong ứng dụng; cần có tài khoản Tailscale miễn phí, và Infinitary tham gia với tên `infinitary-` cộng tên thiết bị của bạn với tính năng tải nhật ký Tailscale đã tắt; máy chủ điều phối của Tailscale vẫn biết tên thiết bị, địa chỉ và thời điểm thiết bị trực tuyến. Infinitary thử các địa chỉ trực tiếp đã lưu của máy tính trước và bắt đầu địa chỉ Tailscale sau 1,5 giây trong cùng vòng để tuyến nào mở được trước sẽ thắng, rồi quay lại thử trực tiếp trước ở lần kết nối lại tiếp theo. Phím tắt, nhiều máy tính và tham gia qua liên kết đều hoạt động qua đây; **Tiếp quản** vẫn kết nối trực tiếp. Khi kết nối theo cách này, dòng trạng thái hiển thị **Trực tiếp qua Tailscale**, và khi khóa hết hạn ứng dụng sẽ nhắc **Đăng nhập lại**.
 
 ## Rời khỏi hoặc gỡ bỏ {#leave-or-remove}
 

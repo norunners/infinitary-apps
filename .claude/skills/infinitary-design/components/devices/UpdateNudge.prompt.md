@@ -26,7 +26,7 @@ One that keeps no copy of its own and takes no install order, whose package line
 When its work names its package kind, such as an rpm, the line is that package's and the paragraph reads "This line updates it there by hand:".
 When its older work names no kind, the line is a guess at Infinitary's Ubuntu package, and the paragraph reads "If it runs Infinitary's Ubuntu package, this line updates it there by hand:".
 Any other joined Linux computer that keeps no copy of its own reads "It keeps no copy of Infinitary for this connection to replace.
-If it runs Infinitary's Ubuntu package on Ubuntu 24.04 or 26.04 with an Intel or AMD chip, Devices updates that package over Remote Login.
+If it runs Infinitary's Ubuntu package on Ubuntu 24.04 or 26.04, Devices updates that package over Remote Login.
 Remote Login may ask for the password of its account there.
 Otherwise, update Infinitary on that computer."
 An older joined Linux computer that does not say reads "Its older Infinitary does not say how it was installed." and names both routes: a copy of its own over this connection, or that package over Remote Login instead.

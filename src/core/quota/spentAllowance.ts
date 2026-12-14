@@ -1,3 +1,4 @@
+import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { CutOff } from "@shared/authFailure";
 import type { QuotaSnapshotView, QuotaWindowView } from "@shared/quota";
 import { boundsNothing, classifyProviderWindows } from "@shared/quotaSignals";
@@ -82,9 +83,9 @@ export function roomOf(windows: readonly QuotaWindowView[]): SensedRoom {
 }
 
 /**
- * The reading a Pi provider's spent-allowance refusal is held against, for a
- * cut-off that names no reset. Only xAI's 402 reports that shape; Claude's
- * refusal without a reset stays unheld, as it is.
+ * The reading a provider's spent-allowance refusal is held against, for a
+ * cut-off that names no reset. xAI's 402 and Antigravity's `refusal` report
+ * that shape; Claude's refusal without a reset stays unheld, as it is.
  */
 export function heldAgainst(
   cutOff: CutOff,
@@ -94,7 +95,7 @@ export function heldAgainst(
   now: number,
 ): SpentAllowance | undefined {
   if (cutOff.class !== "no_headroom" || cutOff.resetsAt !== undefined) return undefined;
-  if (providerId !== "xai") return undefined;
+  if (providerId !== "xai" && providerId !== ANTIGRAVITY_PROVIDER_ID) return undefined;
   return spentAllowanceOf(snapshot, accountId, now);
 }
 
@@ -159,12 +160,12 @@ export type SpentAllowanceSeams = {
 
 /**
  * Record a typed cut-off a session observed. A spent allowance that names no
- * reset (xAI's 402) is held until the reset of the limiting window of the
- * account's latest reading, and that window reads 0% left until then, the
- * way a Claude refusal is laid over its meter - otherwise the hold alone
- * would not keep this Mac's routing away. With no reset to hold against
- * the vault keeps it an ordinary failed turn. Either hold keeps what the
- * reading showed (`spentAllowanceHold`).
+ * reset (xAI's 402 or Antigravity's `refusal`) is held until the reset of the
+ * limiting window of the account's latest reading, and that window reads 0%
+ * left until then, the way a Claude refusal is laid over its meter - otherwise
+ * the hold alone would not keep this Mac's routing away. With no reset to hold
+ * against the vault keeps it an ordinary failed turn. Either hold keeps what
+ * the reading showed (`spentAllowanceHold`).
  */
 export function recordCutOff(
   seams: SpentAllowanceSeams,

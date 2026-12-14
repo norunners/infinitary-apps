@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-store-skips-beta-review-wait",
+      "reason": "Release work: the project's own App Store step stops waiting for TestFlight's Beta App Review before submitting a phone build, and still refuses one that review rejected; nothing in the app changes."
+    }
+  ]
+}

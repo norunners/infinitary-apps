@@ -452,6 +452,20 @@
   color: var(--fg-3);
 }
 
+/* A verdict of any length never widens its lane: it takes the tile's width
+   and adds nothing to the tile's intrinsic minimum. */
+.fm-board-tile-verdict {
+  display: block;
+  inline-size: 0;
+  min-inline-size: 100%;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  color: var(--fg-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .fm-board-tile-status[data-board-failed] {
   color: var(--warn);
 }
@@ -720,6 +734,14 @@
   white-space: nowrap;
   min-width: 0;
   flex: 1;
+}
+/* A crew filing's wait is the reason it sits in Backlog, so it reads whole
+   at a glance, wrapping onto the status area's free second line from its start. */
+.fm-board-wait[data-board-filing-wait] .fm-board-wait-head {
+  display: block;
+}
+.fm-board-wait[data-board-filing-wait] .fm-board-wait-names {
+  white-space: normal;
 }
 .fm-board-wait-event {
   display: block;

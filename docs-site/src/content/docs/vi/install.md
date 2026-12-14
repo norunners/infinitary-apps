@@ -5,7 +5,7 @@ source:
   "#on-a-mac":
     "41e34bebe6aafab9"
   "#on-linux":
-    "ecca2a66dbe6c87a"
+    "fde4398c6d62f791"
   "#on-windows":
     "58efc96df0345ded"
   "#on-iphone-and-ipad":
@@ -29,10 +29,11 @@ Nếu bạn chọn **ZIP**, hãy mở tệp đó và chuyển ứng dụng Infin
 
 ## Trên Linux {#on-linux}
 
-Chọn gói **.deb** cho Ubuntu hoặc Debian, hoặc gói **.rpm** cho Fedora, rồi mở nó bằng trình cài đặt phần mềm của hệ thống.
+Chọn gói **.deb** cho Ubuntu hoặc Debian, hoặc gói **.rpm** cho Fedora hoặc openSUSE, rồi mở nó bằng trình cài đặt phần mềm của hệ thống.
+openSUSE hỏi lại trước khi cài một gói không có chữ ký, nên trên openSUSE hãy cài gói .rpm từ cửa sổ dòng lệnh bằng `sudo zypper install --allow-unsigned-rpm ./infinitary-*.rpm`.
 Với Arch hoặc Omarchy, hãy dùng công thức gói Arch; với NixOS, hãy dùng công thức Nix.
 Trên các hệ thống Linux x64 hoặc ARM64 khác, hãy tải về **AppImage**, cho phép nó chạy như một chương trình trong phần thuộc tính tệp, rồi mở nó.
-AppImage không thể để máy tính của bạn xác nhận đó là bạn, nên việc thủy thủ đoàn dùng bí mật ở đó chỉ được cho phép từ một điện thoại hoặc máy Mac duyệt các yêu cầu đó; các gói .deb, .rpm và Arch xác nhận bạn ngay trên chính máy tính.
+AppImage không thể để máy tính của bạn xác nhận đó là bạn, nên việc thủy thủ đoàn dùng bí mật ở đó chỉ được cho phép từ một điện thoại, máy Mac hoặc PC Windows duyệt các yêu cầu đó; các gói .deb, .rpm và Arch xác nhận bạn ngay trên chính máy tính.
 
 ## Trên Windows {#on-windows}
 

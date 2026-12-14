@@ -159,8 +159,8 @@ export function joinAtRefusalWords(
  * "Set up from your first mate's computer"): what the person types or
  * compares on their first mate's computer to add this one by its address,
  * read here without an administrator. `offered` is false on a system the
- * address way cannot set up (a Windows PC, an Arm Linux computer), where the
- * window shows no such choice.
+ * address way cannot set up (a Windows PC, or Linux on an unsupported chip),
+ * where the window shows no such choice.
  */
 export const setUpHereSchema = z.strictObject({
   offered: z.boolean(),

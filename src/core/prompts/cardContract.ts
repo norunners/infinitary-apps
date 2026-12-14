@@ -1,12 +1,16 @@
 import { PANEL_READ_NAMES } from "@shared/personal/manifest";
 import { RISK_DIMENSIONS, RISK_WHY_MAX, RISK_WORDS } from "@shared/risk";
 import { SQL_VIEWS } from "@shared/sql";
+import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
 
 /** The acknowledgement clause shared by the report fields and card guidance. */
 export const ORDINARY_NOTE_READ_ACK =
   "Got it on an ordinary note acknowledges it, not task completion.";
 /** The full distinction lives in card guidance; report fields reuse its acknowledgement clause. */
-export const ORDINARY_NOTE_READ_GUIDANCE = `${ORDINARY_NOTE_READ_ACK} After Got it, report finished if nothing remains. Aside is not acknowledgement; a marked saved answer waits for Done.`;
+export function ordinaryNoteReadGuidance(mode?: AppToolWordsMode): string {
+  return `${ORDINARY_NOTE_READ_ACK} After Got it, ${appTool("report", mode)} finished if nothing remains. Aside is not acknowledgement; a marked saved answer waits for Done.`;
+}
+export const ORDINARY_NOTE_READ_GUIDANCE = ordinaryNoteReadGuidance("tools");
 
 /**
  * The card contract, re-homed BY KIND (orchestrator contract v3.6, captain
@@ -102,6 +106,8 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
     "A playable preview is a decision body drawing the thing being chosen with its own controls. Its named controls are questions like any decision's, so its own controls stay unnamed and carry their settings in a hidden field or inf.stage(name, value, apply), as a JSON snapshot with stable names and units, at most 4,096 UTF-8 bytes; apply(value) sets the preview's own controls to a snapshot, so another window's or a restored setting shows as if picked. Controls update only the preview and the card's unsent draft, never an author turn; footer choices and author-directed replies submit current settings. A preview ships nothing: scratch stays private in the working copy, and revise the same card as feedback arrives.",
   ),
   "A card leads with its answer: one sentence in the open.",
+  // INF-9858: a submission resumed the next afternoon read as another version.
+  "A card that finishes or resumes the captain's ask on a later turn than the one it started in, after a wake, check-back or wait, opens by naming that ask and when they made it.",
   "An answer implying any captain next step, even optional, is a decision; only a pure fact is a note.",
   // INF-4574 change 1: what the crew decided is told, never asked.
   crewOnly(
@@ -187,13 +193,17 @@ export const FIRSTMATE_CARD_AUTHORING = renderInstructions(CARD_AUTHORING_PARTS,
  * - so the work comes first, the answer once, and an acknowledgement never.
  * A reply never moves the card (INF-770 direction A).
  */
-export const CARD_REPLY = [
-  "CARD REPLIES",
-  "Work first, then answer in-thread once, in one to three sentences of sentence-case prose: results, never acknowledgements, promises, actions or scripts. For changes, emit_card with SAME id and answer as reply on every revision while answering; otherwise reply.",
-  "The thread line is the answer, which the card's body never repeats, and a reply never moves its card from its thread.",
-  "Replies resolve nothing but signs_off; buttons stay: a reply is not a closing choice and does not authorize merging; never close merely for a reply.",
-  "For merging, discarding, a stronger model or unrelated work, close your card and report the captain's words verbatim with needs_firstmate, naming the card's id; the first mate acts.",
-].join(" ");
+export function cardReply(mode?: AppToolWordsMode): string {
+  return [
+    "CARD REPLIES",
+    `Work first, then answer in-thread once, in one to three sentences of sentence-case prose: results, never acknowledgements, promises, actions or scripts. For changes, ${appTool("emit_card", mode)} with SAME id and answer as reply on every revision while answering; otherwise ${appTool("reply", mode)}.`,
+    "The thread line is the answer, which the card's body never repeats, and a reply never moves its card from its thread.",
+    "Replies resolve nothing but signs_off; buttons stay: a reply is not a closing choice and does not authorize merging; never close merely for a reply.",
+    "For merging, discarding, a stronger model or unrelated work, close your card and report the captain's words verbatim with needs_firstmate, naming the card's id; the first mate acts.",
+  ].join(" ");
+}
+
+export const CARD_REPLY = cardReply("tools");
 
 /** A product plan's default, as HANDOFF has a planner label it. */
 export const APPROVE_AND_BUILD = "Approve and build";
@@ -330,13 +340,17 @@ export const BASIS_HANDOFF = renderInstructions(HANDOFF_PARTS, "basis");
  * and no app tool describes a nested parameter, so anything a Claude crewmate
  * must read lives here or in a top-level parameter, never in a nested one.
  */
-export const CARD_MECHANICS = [
-  "Show the user a card: with actions it is a decision, without them a note.",
-  "A decision gives 2 or 3 actions and marks exactly one default, the step you would take; every action closes the card, and changes come by reply, never a revise button. A note is one fact the user needs surfaced, never an unasked FYI.",
-  "An action's effect is what the host does on the click; with no effect the click returns to you as a message. merge merges a PR or local-only branch, and its after closes or continues the task; settle discard drops the worktree unmerged; confirm true only when the body already says there are unmerged commits or uncommitted edits; open settings/subscriptions navigates; danger true renders a destructive choice.",
-  "body is a raw HTML fragment: send tags, never entity-escaped markup. A footer button is the one send and carries every named field in the body; a body button may name a declared action with data-inf-action.",
-  "Optional id: namespaced kebab-case. Reuse an open card's id to revise it in place when new information augments or overlaps it; a distinct finding is a new card, and an obsolete one closes with close_card.",
-].join(" ");
+export function cardMechanics(mode?: AppToolWordsMode): string {
+  return [
+    "Show the user a card: with actions it is a decision, without them a note.",
+    "A decision gives 2 or 3 actions and marks exactly one default, the step you would take; every action closes the card, and changes come by reply, never a revise button. A note is one fact the user needs surfaced, never an unasked FYI.",
+    "An action's effect is what the host does on the click; with no effect the click returns to you as a message. merge merges a PR or local-only branch, and its after closes or continues the task; settle discard drops the worktree unmerged; confirm true only when the body already says there are unmerged commits or uncommitted edits; open settings/subscriptions navigates; danger true renders a destructive choice.",
+    "body is a raw HTML fragment: send tags, never entity-escaped markup. A footer button is the one send and carries every named field in the body; a body button may name a declared action with data-inf-action.",
+    `Optional id: namespaced kebab-case. Reuse an open card's id to revise it in place when new information augments or overlaps it; a distinct finding is a new card, and an obsolete one closes with ${appTool("close_card", mode)}.`,
+  ].join(" ");
+}
+
+export const CARD_MECHANICS = cardMechanics("tools");
 
 /**
  * What a crewmate's descriptor adds: the outcome card it emits when
@@ -379,7 +393,11 @@ export const FIRSTMATE_CARD_ADDENDUM = [
   "The host runs merge or settle effects and reports the outcome; a dismissed card is not a choice and does not wake you - the next context block lists it.",
 ].join(" ");
 
-export const CREWMATE_EMIT_CARD_DESCRIPTION = `${CARD_MECHANICS} ${CREWMATE_CARD_ADDENDUM}`;
+export function crewmateEmitCardDescription(mode?: AppToolWordsMode): string {
+  return `${cardMechanics(mode)} ${CREWMATE_CARD_ADDENDUM}`;
+}
+
+export const CREWMATE_EMIT_CARD_DESCRIPTION = crewmateEmitCardDescription("tools");
 
 export const FIRSTMATE_EMIT_CARD_DESCRIPTION = `${CARD_MECHANICS} ${FIRSTMATE_CARD_ADDENDUM}`;
 
@@ -424,8 +442,10 @@ const RISK_PARAM = [
  * app tool describes a nested parameter at all.
  */
 /** The effects every role's actions may declare, up to the open effect. */
-const ACTIONS_EFFECTS =
-  "Action buttons: id (stable, kebab-case), label (sentence case), default true on exactly one, optional effect, danger and declines. declines true marks your own way to say no to every choice, such as Not now or Abandon; without one the app adds Decline, reaching you as that no. effect is kind merge with after close (ends the task once nothing else is open) or continue, review (check_change pull's id; omit for your current change) and asks_first (why a standing direction leaves this merge to the captain); or kind settle with mode discard and confirm; proceed_with_open true settles a task with open children, keeping them planned, when a refusal names it;";
+function actionsEffects(mode?: AppToolWordsMode): string {
+  return `Action buttons: id (stable, kebab-case), label (sentence case), default true on exactly one, optional effect, danger and declines. declines true marks your own way to say no to every choice, such as Not now or Abandon; without one the app adds Decline, reaching you as that no. effect is kind merge with after close (ends the task once nothing else is open) or continue, review (${appTool("check_change", mode)} pull's id; omit for your current change) and asks_first (why a standing direction leaves this merge to the captain); or kind settle with mode discard and confirm; proceed_with_open true settles a task with open children, keeping them planned, when a refusal names it;`;
+}
+const ACTIONS_EFFECTS = actionsEffects("tools");
 const ACTIONS_OPEN_TARGETS =
   " or kind open with target settings|subscriptions|projects and sign_in naming the host whose sign-in the projects section starts, exactly as a not-signed-in refusal's way names it";
 /** A crewmate's reader for an account's allowance reader sheet (docs/quota.md, "Offering a reader"). */
@@ -442,6 +462,10 @@ const ACTIONS_OPEN_FOLDER = `${ACTIONS_OPEN_TARGETS}; folder true with target pr
  */
 const ACTIONS_UNTIL =
   " until on an action with no effect offers Not until: kind close with task (a task key; back when that task closes, merged or not), date with at (an ISO time), event with integration, event and filter (any event an automation rule can wait for) or word (back when the captain asks). A rule raises the same card then; set no reminder.";
+
+export function crewCardActionsDescription(mode?: AppToolWordsMode): string {
+  return `${actionsEffects(mode)} or kind request_write with ask naming the id ${appTool("github_write", mode)} returned;${ACTIONS_OPEN_READER}${ACTIONS_UNTIL}`;
+}
 
 export const CARD_PARAMS = {
   title: "Short sentence-case title",
@@ -466,8 +490,6 @@ export const CARD_PARAMS = {
   width:
     "Body: short text narrow; wide 800 px; full ≤1,040 px; pass it only to require more room; it only widens.",
   actions: `${ACTIONS_EFFECTS}${ACTIONS_OPEN_FOLDER}${ACTIONS_UNTIL}`,
-  /** A crewmate's actions, which may also ask to send a write it kept (FI3-1571 piece 4). */
-  crewActions: `${ACTIONS_EFFECTS} or kind request_write with ask naming the id github_write returned;${ACTIONS_OPEN_READER}${ACTIONS_UNTIL}`,
   risk: RISK_PARAM,
   asking: "True on a question card, not a ready plan.",
   design_only: "True only as the declared design-only fact.",

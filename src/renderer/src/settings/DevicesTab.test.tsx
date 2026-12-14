@@ -1087,11 +1087,11 @@ describe("Settings -> Devices", () => {
     };
     const html = render({ devices: [linux] });
     expect(html).toContain(
-      "Has Infinitary 0.1.20, older than this computer&#x27;s. It keeps no copy of Infinitary for this connection to replace. If it runs Infinitary&#x27;s Ubuntu package on Ubuntu 24.04 or 26.04 with an Intel or AMD chip, Match updates that package over Remote Login. Remote Login may ask for the password of its account there. Otherwise, update Infinitary on that computer.",
+      "Has Infinitary 0.1.20, older than this computer&#x27;s. It keeps no copy of Infinitary for this connection to replace. If it runs Infinitary&#x27;s Ubuntu package on Ubuntu 24.04 or 26.04, Match updates that package over Remote Login. Remote Login may ask for the password of its account there. Otherwise, update Infinitary on that computer.",
     );
     expect(html).toContain(`>${m.settingsDevicesMatch()}<`);
     expect(render({ devices: [{ ...linux, systemPackage: "maybe" }] })).toContain(
-      "Has Infinitary 0.1.20, older than this computer&#x27;s. Its older Infinitary does not say how it was installed. If it keeps a copy of its own, Match replaces that copy over this connection. If it runs Infinitary&#x27;s Ubuntu package on Ubuntu 24.04 or 26.04 with an Intel or AMD chip, Match updates that package over Remote Login instead. Remote Login may ask for the password of its account there. Otherwise, update Infinitary on that computer.",
+      "Has Infinitary 0.1.20, older than this computer&#x27;s. Its older Infinitary does not say how it was installed. If it keeps a copy of its own, Match replaces that copy over this connection. If it runs Infinitary&#x27;s Ubuntu package on Ubuntu 24.04 or 26.04, Match updates that package over Remote Login instead. Remote Login may ask for the password of its account there. Otherwise, update Infinitary on that computer.",
     );
     expect(render({ devices: [{ ...linux, systemPackage: undefined }] })).not.toContain(
       "Remote Login",

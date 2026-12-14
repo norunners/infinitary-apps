@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "card-file-viewer",
+      "kind": "feature",
+      "area": "cards",
+      "title": "View a card's PDF, recording, picture or sound without leaving the app",
+      "body": "A file on a card that is a PDF, a recording, a picture or a sound now has View beside Save, on open cards, past cards and a task's Files tab. It opens over the window with the file's name, its page or length, zoom for a PDF, Save to Downloads and Close. Page and zoom a PDF with the arrow keys and + or -, play a recording with Space, and press Esc to go back. A recording plays only when you press play, never on its own, and one that will not play says so and keeps Save.",
+      "picture": {
+        "dark": "card-file-viewer-dark.webp",
+        "light": "card-file-viewer-light.webp",
+        "alt": "The file viewer over the window showing the first page of boiler-service-report.pdf, with 1 / 3 · 75%, zoom out, zoom in, save and close in its header"
+      },
+      "docsSite": ["cards-and-decisions", "tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

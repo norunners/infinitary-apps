@@ -3,8 +3,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { commitIdentityRevision, ForgeSignInStore } from "../forge/signIns";
 import { hostEnv, withTaskShell } from "../hostEnv";
-import { resolveCommitName, withCommitName } from "./commitName";
+import { resolveCommitName, sessionCommitName, withCommitName } from "./commitName";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -39,8 +40,8 @@ describe("a crewmate session's commit name", () => {
   });
 
   /** Commits in the session's shell with a stand-in name passed by `-c`, and reads the commit's author and committer. */
-  async function commitWithStandIn(): Promise<string> {
-    const shell = withCommitName(undefined, await resolveCommitName(repo));
+  async function commitWithStandIn(identity = resolveCommitName(repo)): Promise<string> {
+    const shell = withCommitName(undefined, await identity);
     const env = withTaskShell(hostEnv(), shell);
     execFileSync(
       "git",
@@ -65,6 +66,53 @@ describe("a crewmate session's commit name", () => {
       encoding: "utf8",
     }).trim();
   }
+
+  it("uses the task branch’s connection for both commit fields without substituting Git defaults for damaged settings", async () => {
+    const store = new ForgeSignInStore(join(home, "forges"));
+    const saved = () =>
+      sessionCommitName(repo, { branch: "main" }, (host) => store.commitIdentity(host));
+    const run = (...args: string[]) => execFileSync("git", ["-C", repo, ...args]);
+    run("config", "user.name", "Repository Example");
+    run("config", "user.email", "repo@example.invalid");
+    const fallback =
+      "Repository Example <repo@example.invalid> | Repository Example <repo@example.invalid>";
+    expect(await commitWithStandIn(saved())).toBe(fallback);
+    run("remote", "add", "origin", "https://github.com/example/project.git");
+    expect(await commitWithStandIn(saved())).toBe(fallback);
+    const record = { token: "fixture", scopes: [], createdAt: 1, login: null };
+    for (const [host, label] of [
+      ["github.com", "Hub"],
+      ["gitlab.com", "Lab"],
+    ] as const) {
+      store.write(host, record);
+      store.setCommitIdentity(
+        host,
+        {
+          name: `${label} Example`,
+          email: `${label.toLowerCase()}@example.invalid`,
+        },
+        commitIdentityRevision(record),
+      );
+    }
+    expect(await commitWithStandIn(saved())).toBe(
+      "Hub Example <hub@example.invalid> | Hub Example <hub@example.invalid>",
+    );
+    run("remote", "add", "task", "git@gitlab.com:example/project.git");
+    run("config", "--global", "branch.main.remote", "origin");
+    run("config", "branch.main.remote", "task");
+    run("config", "--global", "remote.task.url", "https://github.com/example/old.git");
+    run("config", "--unset-all", "remote.task.url");
+    run("config", "--add", "remote.task.url", "");
+    run("config", "--add", "remote.task.url", "git@gitlab.com:example/project.git");
+    run("checkout", "--detach");
+    expect(await commitWithStandIn(saved())).toBe(
+      "Lab Example <lab@example.invalid> | Lab Example <lab@example.invalid>",
+    );
+    writeFileSync(join(store.dirFor("gitlab.com"), "commit-identity.json"), "{}");
+    await expect(commitWithStandIn(saved())).rejects.toThrow("Cannot read the commit identity");
+    store.setCommitIdentity("gitlab.com", null, commitIdentityRevision(record));
+    expect(await commitWithStandIn(saved())).toBe(fallback);
+  });
 
   it("commits under the person's saved name whatever name the command passes", async () => {
     writeFileSync(

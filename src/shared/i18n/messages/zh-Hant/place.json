@@ -6,6 +6,7 @@
   "placeOther": "另一台電腦",
   "placePremiumModelWait": "等待中：為此任務指定的模型 {model} 現在位於頂級，但沒有要求頂級。現有的工作留在開始的地方。",
   "placeRunningAs": "以 {user} 身分執行",
+  "placeSourceHomeWait": "等待 {task} 的工作從 {computer} 傳回。這項工作儲存後，它會自動開始。",
   "placeTaskWait": "「{title}」：{wait}",
   "placeThisComputer": "這台電腦",
   "placeUseOnNoneHere": "這台電腦上沒有帳號可以執行這個專案的工作。在 設定 → 智慧等級 中把這個專案加入某個帳號的「用於」。",

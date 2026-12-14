@@ -4,7 +4,8 @@ name: App Store
 # approved listing record, packaging/app-store/manifests/<version>.json, is already merged; every job checks out the commit
 # that last changed that record, so a later push cannot change what goes to Apple. The shared review-submission tool,
 # pinned by commit below, performs the release operations. The Apple step reads the contact from TestFlight first.
-# Each mode is its own dispatch, and the person asks the captain before each one:
+# Each mode is its own dispatch. The captain's ask to submit the version is the only yes: once the record merges, the
+# crewmate runs the modes below in order with no further ask and stops only on a failure:
 #   verify          the record's listing, pictures and evidence, with no App Store Connect key
 #   create-version  creates the version and writes its listing, pictures and review notes; never submits. The first
 #                   version skips it: the tool refuses it there, and assemble creates that version with its listing

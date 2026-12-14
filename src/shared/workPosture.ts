@@ -48,6 +48,13 @@ export const workPostureSchema = z.object({
    * refusal stopped the retry. Older views ignore it and keep the reason's words.
    */
   atProvider: z.enum(["retrying", "stuck"]).optional(),
+  /**
+   * Beside the inactive posture: its lane is held because the app, or the
+   * computer that runs work it ran on, stopped unexpectedly twice in a row
+   * during its turn (docs/inbox.md, "A turn the app stops under twice").
+   * Older views ignore it and read no continuing work.
+   */
+  crashHeld: z.literal(true).optional(),
   /** Pending batch status on the offered version; older views keep their checks look. */
   batch: z.enum(["waiting", "in-batch", "paused"]).optional(),
   /**
@@ -99,6 +106,7 @@ export function workPostureLabel(posture: WorkPosture): string {
   if (posture.outside) return m.taskPostureWaitingFor({ who: posture.outside });
   if (posture.reason === "checks" && posture.batch) return "Waiting for the batch check";
   if (posture.atProvider) return AT_PROVIDER_WORDS[posture.atProvider];
+  if (posture.crashHeld) return m.taskPostureCrashHeld();
   const reasons: Record<WorkPosture["reason"], string> = {
     turn: "Working",
     job: "Background work continues",

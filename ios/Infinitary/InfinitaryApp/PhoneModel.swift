@@ -41,6 +41,14 @@ struct AddressJoin: Equatable {
     var pushes: PhonePushes? { didSet { keptPushes() } }
     /// INF-7417: the app's slot of the Home Screen widget's record.
     let glance = PhoneGlanceWriter()
+    /// INF-9620 part 2: embedded Tailscale device for reaching the computer when direct saved addresses do not answer.
+    let tailscale = PhoneTailscaleRuntime.makeController()
+    /// INF-9678 f2: last join link with a Tailscale address that failed before preflight answered while Tailscale was off.
+    private var failedTailscaleJoinLink: JoinLink?
+    /// In-app Tailscale sign-in URL presented from the first-join failure banner when turning on Tailscale.
+    var tailscaleJoinSignInURL: URL?
+    @ObservationIgnored private var dismissTailscaleTask: Task<Void, Never>?
+    var canOfferTailscaleForJoin: Bool { failedTailscaleJoinLink != nil && !tailscale.state.isRunning }
     /// The computer's row rules and words for those pages, built from its own code and carried in the app.
     private static let settingsScript = Bundle.main.url(forResource: "SettingsWords.generated", withExtension: "js")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
@@ -249,7 +257,7 @@ struct AddressJoin: Equatable {
     private func join(_ link: JoinLink) {
         guard !busy else { return }
         guard restore(), let identity else { proposal = nil; return }
-        busy = true; proposal = nil; problem = nil
+        busy = true; proposal = nil; problem = nil; failedTailscaleJoinLink = nil
         joining = Task {
             defer { busy = false; joining = nil; openTapped() }
             // A pinned non-mutating preflight selects a reachable route before joining.
@@ -258,15 +266,91 @@ struct AddressJoin: Equatable {
             defer { transport.close() }
             do {
                 let name = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
-                let mac = try await transport.pair(link, name: name)
+                let outcome = try await PhoneTailscaleJoin.pair(
+                    link,
+                    direct: { try await transport.pair(link, name: name) },
+                    directPreflightAnswered: { transport.preflightAnswered },
+                    tailscaleEnabled: { tailscale.enabled },
+                    tailscaleProxy: { await tailscale.activeProxy() },
+                    tailscalePair: { tsRoutes, proxy in
+                        let tsTransport = PinnedTransport(pin: link.pin, phone: identity, purpose: .pairing, proxy: proxy)
+                        defer { tsTransport.close() }
+                        return try await tsTransport.pair(link, name: name, routes: tsRoutes)
+                    }
+                )
+                let mac: JoinedMac
+                switch outcome {
+                case .joined(let joined):
+                    mac = joined
+                case .needsTailscaleEnabled:
+                    failedTailscaleJoinLink = link
+                    throw PhoneError.unavailable
+                }
                 var next = kept; next.joined(mac)
                 try files.save(next)
                 kept = next
                 keptPushes()
-                proposal = nil; removed = false; CharacterCues.greetOnNextSight(); showKept()
+                proposal = nil; removed = false; failedTailscaleJoinLink = nil; CharacterCues.greetOnNextSight(); showKept()
                 connection?.noteUsage(.ftueJoined)
             } catch { problem = error.localizedDescription }
         }
+    }
+
+    /// Turns on Tailscale in this app from a failed join banner, opening Tailscale's sign-in sheet when needed and
+    /// retrying the unspent join link once the embedded Tailscale device is running.
+    func turnOnTailscaleForFailedJoin() {
+        guard failedTailscaleJoinLink != nil else { return }
+        dismissTailscaleTask?.cancel()
+        dismissTailscaleTask = nil
+        tailscale.onNeedsLogin = { [weak self] url in
+            guard let self, self.failedTailscaleJoinLink != nil else { return }
+            self.tailscaleJoinSignInURL = url
+        }
+        tailscale.onReady = { [weak self] in
+            guard let self else { return }
+            self.tailscaleJoinSignInURL = nil
+            self.connection?.start()
+            self.lookAtOthers()
+            if let pending = self.failedTailscaleJoinLink {
+                self.failedTailscaleJoinLink = nil
+                self.join(pending)
+            }
+        }
+        if tailscale.enabled {
+            if case .needsLogin(let urlString) = tailscale.state, let url = URL(string: urlString) {
+                tailscaleJoinSignInURL = url
+            } else {
+                tailscale.signInAgain()
+            }
+        } else {
+            tailscale.setEnabled(true)
+        }
+    }
+
+    /// Called when the in-app Tailscale sign-in sheet opened from the join error banner is dismissed.
+    /// Waits briefly for `tsnet` to finish moving from NeedsLogin to Running after a completed sign-in;
+    /// cancels immediately if the sheet is reopened, and undoes turning on Tailscale only if still not running.
+    func dismissTailscaleJoinSignIn() async {
+        tailscaleJoinSignInURL = nil
+        dismissTailscaleTask?.cancel()
+        let task = Task { [weak self] in
+            guard let self else { return }
+            let deadline = ContinuousClock.now + .seconds(5)
+            await self.tailscale.refreshStatus()
+            while !Task.isCancelled, self.tailscaleJoinSignInURL == nil, self.tailscale.enabled,
+                  !self.tailscale.state.isRunning, self.kept.all.isEmpty, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, self.tailscaleJoinSignInURL == nil else { return }
+                await self.tailscale.refreshStatus()
+            }
+            guard !Task.isCancelled, self.tailscaleJoinSignInURL == nil else { return }
+            if !self.tailscale.state.isRunning, self.kept.all.isEmpty {
+                self.tailscale.setEnabled(false)
+                self.failedTailscaleJoinLink = nil
+            }
+        }
+        dismissTailscaleTask = task
+        await task.value
     }
 
     /// The phone's own key line, as the home's `authorized_keys` holds it.
@@ -453,8 +537,9 @@ struct AddressJoin: Equatable {
         guard let identity, foreground || connection == nil, !others.isEmpty else { looking = nil; return }
         for mac in others { answering[mac.pin] = nil }
         looking = Task { [weak self] in
+            let tsProxy = await self?.tailscale.activeProxy()
             await withTaskGroup(of: (String, Bool).self) { group in
-                for mac in others { group.addTask { (mac.pin, await Self.answers(mac, phone: identity)) } }
+                for mac in others { group.addTask { (mac.pin, await Self.answers(mac, phone: identity, tailscaleProxy: tsProxy)) } }
                 for await (pin, answers) in group {
                     guard !Task.isCancelled else { return }
                     self?.answering[pin] = answers
@@ -463,17 +548,23 @@ struct AddressJoin: Equatable {
         }
     }
 
-    nonisolated private static func answers(_ mac: JoinedMac, phone: PhoneIdentity) async -> Bool {
+    nonisolated private static func answers(_ mac: JoinedMac, phone: PhoneIdentity, tailscaleProxy: PhoneTailscaleProxy?) async -> Bool {
         let transport = PinnedTransport(pin: mac.pin, phone: phone, purpose: .pairing)
         defer { transport.close() }
-        return await transport.answers(at: PhoneAddresses.preferred(mac.addresses))
+        if await transport.answers(at: PhoneAddresses.preferred(mac.addresses)) { return true }
+        guard let tailscaleProxy else { return false }
+        let tsAddresses = PhoneTailscaleRoutePolicy.tailscaleAddresses(from: mac.addresses)
+        guard !tsAddresses.isEmpty else { return false }
+        let tsTransport = PinnedTransport(pin: mac.pin, phone: phone, purpose: .pairing, proxy: tailscaleProxy)
+        defer { tsTransport.close() }
+        return await tsTransport.answers(at: tsAddresses)
     }
 
     func active(_ active: Bool) {
         foreground = active
         if active {
             // The list is handed to the push record on each open, connected or not, so a refused write is tried again.
-            endBackgroundTime(); _ = restore(); keptPushes(); nearby.start(); connection?.start(); lookAtOthers()
+            endBackgroundTime(); _ = restore(); keptPushes(); tailscale.activate(); nearby.start(); connection?.start(); lookAtOthers()
             // INF-2631: the app's start and each time it comes to the front, handed to the computer.
             if !launched { launched = true; connection?.noteUsage(.launch) }
             connection?.noteUsage(.opened)
@@ -490,7 +581,7 @@ struct AddressJoin: Equatable {
         backgroundTime = UIApplication.shared.beginBackgroundTask(withName: "Stay in reach") { [weak self] in
             MainActor.assumeIsolated { self?.backgroundTimeEnded() }
         }
-        if backgroundTime == .invalid { connection?.stop(); return }
+        if backgroundTime == .invalid { connection?.stop(); tailscale.deactivateForBackground(); return }
         // The simulator never ends a background task, so the journey stands in for iOS with its own end.
         if let seconds = ProcessInfo.processInfo.environment["INFINITARY_TEST_BACKGROUND_TIME"].flatMap(Double.init) {
             let task = backgroundTime
@@ -502,7 +593,7 @@ struct AddressJoin: Equatable {
     }
 
     private func backgroundTimeEnded() {
-        if !foreground { connection?.stop() }
+        if !foreground { connection?.stop(); tailscale.deactivateForBackground() }
         endBackgroundTime()
     }
 
@@ -529,6 +620,12 @@ struct AddressJoin: Equatable {
         guard let identity else { return }
         leaveSample()
         let session = ReadOnlySession(mac: mac, phone: identity)
+        session.tailscaleEnabledProvider = { [weak self] in self?.tailscale.enabled ?? false }
+        session.tailscaleProxyProvider = { [weak self] in await self?.tailscale.activeProxy(waitUpTo: .seconds(10)) }
+        tailscale.onReady = { [weak self] in
+            self?.connection?.start()
+            self?.lookAtOthers()
+        }
         session.usage = Self.usage
         session.onMacChanged = { [weak self] mac in
             guard let self, kept.shown?.pin == mac.pin else { return }
@@ -639,7 +736,7 @@ struct AddressJoin: Equatable {
     func shortcutSession() -> ReadOnlySession? {
         _ = restore()
         guard let session = connection, !removed else { return nil }
-        if !foreground { session.start(); keepThroughBackgroundTime() }
+        if !foreground { tailscale.activate(); session.start(); keepThroughBackgroundTime() }
         return session
     }
 

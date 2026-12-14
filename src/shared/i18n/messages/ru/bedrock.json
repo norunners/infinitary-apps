@@ -1,0 +1,22 @@
+{
+  "bedrockAddressInvalid": "Этот адрес нельзя использовать: напишите его полностью, начиная с https://, без данных для входа, параметров запроса и символа #.",
+  "bedrockAddressMoved": "Адрес {host} теперь указывает не туда, куда указывал, когда вы его одобрили. Снова войдите в Amazon Bedrock, чтобы одобрить его.",
+  "bedrockAddressNotFound": "Адрес {host} не найден.",
+  "bedrockAddressPlainHttp": "Обычный http подходит только для адреса на этом компьютере: используйте https-адрес вашей организации.",
+  "bedrockAddressRefused": "Адрес {host} указывает туда, куда Infinitary не подключается.",
+  "bedrockSecureConnectionFailed": "Не удалось установить защищённое подключение к адресу {host}. Проверьте, доверяет ли этот компьютер его сертификату.",
+  "bedrockSignInAddress": "Введите адрес Amazon Bedrock вашей организации.",
+  "bedrockSignInApproveLocal": "Запросы будут отправляться на адрес {host} на этом компьютере.",
+  "bedrockSignInApprovePrivate": "Запросы будут отправляться на адрес {host} в сети вашей организации.",
+  "bedrockSignInApprovePublic": "Запросы будут отправляться на адрес {host} в открытом интернете.",
+  "bedrockSignInChooseWhere": "Выберите, куда отправлять запросы к Amazon Bedrock.",
+  "bedrockSignInFromClaudeSettings": "Заполнено из ваших настроек Claude Code.",
+  "bedrockSignInFromOrganization": "Заполнено из настроек Claude Code вашей организации.",
+  "bedrockSignInNoKey": "Без ключа: адрес моей организации подписывает запросы",
+  "bedrockSignInOrganization": "Адрес моей организации",
+  "bedrockSignInSend": "Отправлять запросы туда",
+  "bedrockSignInSettingsNoKey": "Эти настройки Claude Code отправляют запросы к Amazon Bedrock без ключа.",
+  "bedrockSignInStraightToAws": "Напрямую в AWS",
+  "bedrockSignInWhere": "Куда отправлять запросы к Amazon Bedrock?",
+  "bedrockUnreachable": "Не удалось подключиться к адресу {host}. Проверьте сеть и адрес."
+}

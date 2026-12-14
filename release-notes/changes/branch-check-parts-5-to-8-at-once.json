@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "branch-check-parts-5-to-8-at-once",
+      "reason": "The branch check starts the machines for parts 5 to 8 of a change's reached tests beside parts 2 to 4, instead of after the code checks job counts them. Only how the project itself is checked changes."
+    }
+  ]
+}

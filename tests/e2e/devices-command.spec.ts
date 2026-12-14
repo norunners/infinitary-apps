@@ -30,11 +30,13 @@ import { waitForFirstmateIdle } from "./crew";
 import {
   ask,
   BUILDER,
+  expectPanelRevealed,
   linkInTab,
   moveThisMac,
   openDevices,
   reachDot,
   rowAction,
+  scrollToAdd,
   selectDevice,
   workRuns,
 } from "./deviceFixtures";
@@ -155,7 +157,13 @@ test("another user on this Mac joins with a command made from Firstmate's card, 
     await expect(removal).toHaveCount(0);
     await expect(row).toHaveAttribute("data-device-acts", /\bremove\b/);
 
+    await scrollToAdd(page);
     await page.locator('[data-device-add="user"]').click();
+    await expectPanelRevealed(
+      page,
+      page.getByRole("button", { name: PANEL_WORDS["user-command"].copy, exact: true }),
+      false,
+    );
     const next = (await linkInTab(page).textContent()) ?? "";
     const found = await joinHome({
       text: next.slice(next.indexOf(PAIRING_LINK_PREFIX), next.lastIndexOf("'")),

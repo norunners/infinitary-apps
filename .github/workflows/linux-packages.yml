@@ -1,11 +1,12 @@
 name: linux-packages
 
 # The Linux packages, built and checked (docs/linux-packages.md): an Ubuntu
-# package, a Fedora package and an AppImage for x64 and arm64, the Arch recipe
-# for Arch and Omarchy, and the Nix package for NixOS. Each is installed on a
-# clean copy of its system, opened with Chromium's sandbox on, and runs a
-# crew turn with the system's git (scripts/check-linux-package.sh). The
-# packages stay on the run; nothing here uploads them anywhere else.
+# package, a Fedora package (which openSUSE also installs) and an AppImage for
+# x64 and arm64, the Arch recipe for Arch and Omarchy, and the Nix package for
+# NixOS. Each is installed on a clean copy of its system, opened with
+# Chromium's sandbox on, and runs a crew turn with the system's git
+# (scripts/check-linux-package.sh). The packages stay on the run; nothing
+# here uploads them anywhere else.
 #
 # It runs on request, for the captain to try or for a task whose change
 # edits how the packages are made, and inside every release (release.yml), at
@@ -273,6 +274,13 @@ jobs:
       # against Electron's bundled checksums first
       # (.github/actions/electron-download/zips.mjs), so electron-builder
       # reads it there and downloads no checksum file.
+      - name: Set up Go for built-in Tailscale helper
+        uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
+        with:
+          go-version-file: tailscale-helper/go.mod
+          cache-dependency-path: tailscale-helper/go.sum
+      - name: Build built-in Tailscale helper
+        run: node scripts/build-tailscale.ts --target=linux-x64
       - name: Build the Ubuntu package, the Fedora package and the AppImage
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -326,6 +334,8 @@ jobs:
           - { system: ubuntu, runner: ubuntu-24.04, image: "ubuntu:24.04", label: "package (Ubuntu 24.04 container)" }
           - { system: ubuntu, runner: ubuntu-24.04, image: "ubuntu:26.04", label: "package (Ubuntu 26.04 container)" }
           - { system: fedora, runner: ubuntu-24.04, image: "fedora:latest", label: "package (Fedora; latest image)" }
+          - { system: opensuse, runner: ubuntu-24.04, image: "opensuse/tumbleweed:latest", label: "package (openSUSE Tumbleweed; latest image)" }
+          - { system: opensuse, runner: ubuntu-24.04, image: "opensuse/leap:16.0", label: "package (openSUSE Leap 16.0 container)" }
           - { system: arch, runner: ubuntu-24.04, image: "archlinux:latest", label: "package (Arch; latest image)" }
           - { system: appimage, runner: ubuntu-24.04, image: "fedora:latest", label: "AppImage (Fedora; latest image)" }
           - { system: nix, runner: ubuntu-24.04, label: "package (Nix on Ubuntu 24.04)" }
@@ -527,6 +537,13 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
         run: echo "version=${RELEASE_VERSION:-$(node -p 'require("./package.json").version')}" >> "$GITHUB_OUTPUT"
       - uses: ./.release-tooling/.github/actions/electron-builder-tools
+      - name: Set up Go for built-in Tailscale helper
+        uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
+        with:
+          go-version-file: tailscale-helper/go.mod
+          cache-dependency-path: tailscale-helper/go.sum
+      - name: Build built-in Tailscale helper
+        run: node scripts/build-tailscale.ts --target=linux-arm64
       - name: Build the Ubuntu package, the Fedora package and the AppImage
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -579,6 +596,7 @@ jobs:
           - { system: ubuntu, runner: ubuntu-24.04-arm, image: "ubuntu:24.04", label: "package (ARM64; Ubuntu 24.04 container)" }
           - { system: ubuntu, runner: ubuntu-24.04-arm, image: "ubuntu:26.04", label: "package (ARM64; Ubuntu 26.04 container)" }
           - { system: fedora, runner: ubuntu-24.04-arm, image: "fedora:latest", label: "package (ARM64; Fedora; latest image)" }
+          - { system: opensuse, runner: ubuntu-24.04-arm, image: "opensuse/tumbleweed:latest", label: "package (ARM64; openSUSE Tumbleweed; latest image)" }
           - { system: arch, runner: ubuntu-24.04-arm, image: "menci/archlinuxarm:latest", label: "package (ARM64; Arch; latest image)" }
           - { system: appimage, runner: ubuntu-24.04-arm, image: "fedora:latest", label: "AppImage (ARM64; Fedora; latest image)" }
           - { system: nix, runner: ubuntu-24.04-arm, label: "package (ARM64; Nix on Ubuntu 24.04)" }

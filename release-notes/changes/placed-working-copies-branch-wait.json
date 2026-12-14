@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-working-copies-branch-wait",
+      "reason": "The placed working-copy test now waits for this Mac's copy of a retired task's branch to go instead of reading it once, and its file's time limit is sized to its runs on the Linux check by the budget rule. Its assertions are unchanged and the app's behavior is untouched. Only a test and its budget table change, so nothing a person sees changes."
+    }
+  ]
+}

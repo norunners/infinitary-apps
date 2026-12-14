@@ -34,10 +34,22 @@ import { prepared } from "./statements";
  * none, so it and its line both draw.
  *
  * Each record is read by its own time index up to one page past the cursor,
- * and the three are merged here, so no read walks a whole table. A round's
- * id is its record's letter and row number, the number padded to a fixed
- * width, so rounds of the same millisecond order the same way by id here,
- * in SQL, and by row number in each time index, which ends in the row.
+ * and the three are merged here. A round's id is its record's letter and
+ * row number, the number padded to a fixed width, so rounds of the same
+ * millisecond order the same way by id here, in SQL, and by row number in
+ * each time index, which ends in the row.
+ *
+ * A page asked for one project (`projectId`, the window's project focus,
+ * docs/project-focus.md) holds only the rounds about that project and those
+ * about no project, as a card about no task stays on the stack, so it stays
+ * full. A press or a line takes its card's project, the project of the
+ * card's task. A message takes the card it was typed under, else the work
+ * task it was tied to; a question filed in Scratch is about no project.
+ * Each read tests its records' project itself, so it walks its time index
+ * past the records about other projects without building their rounds; a
+ * read for every project walks no further than the page. Each task's
+ * project is read here, so a card about a closed task the board no longer
+ * lists is placed too.
  */
 
 /**
@@ -47,27 +59,39 @@ import { prepared } from "./statements";
 // i18n-exempt: SQL, never shown to a person
 const BEFORE = "at <= ? AND (at < ? OR key < ?)";
 
+/** About the project asked for, or about no project; a bound null asks for every project. */
+// i18n-exempt: SQL, never shown to a person
+const IN_FOCUS = "(? IS NULL OR project_id IS NULL OR project_id = ?)";
+
+/** The project of the card `id` names, its task's; null for a card about no task. */
+// i18n-exempt: SQL, never shown to a person
+const cardProject = (id: string) =>
+  `(SELECT t.project_id FROM cards AS c JOIN tasks AS t ON t.id = c.task_id WHERE c.id = ${id})`;
+
 // i18n-exempt: SQL, never shown to a person
 const ASKS = `SELECT * FROM (
   SELECT 'a:' || printf('%019d', rowid) AS key, rowid AS seq, id AS ask_id, at, text, images_json, reply, delivery_facts, through, typed_card_id, typed_line, captain_text,
     taken_back_at, (SELECT o.text FROM captain_asks AS o WHERE o.id = q.correction_of) AS replaced,
     (SELECT o.delivery_facts FROM captain_asks AS o WHERE o.id = q.correction_of) AS replaced_facts,
-    (SELECT o.images_json FROM captain_asks AS o WHERE o.id = q.correction_of) AS replaced_files
-  FROM captain_asks AS q) WHERE ${BEFORE} ORDER BY at DESC, seq DESC LIMIT ?`;
+    (SELECT o.images_json FROM captain_asks AS o WHERE o.id = q.correction_of) AS replaced_files,
+    CASE WHEN EXISTS (SELECT 1 FROM cards AS c WHERE c.id = q.typed_card_id) THEN ${cardProject("q.typed_card_id")}
+      ELSE (SELECT t.project_id FROM tasks AS t WHERE t.id = q.task_id AND t.kind = 'work') END AS project_id
+  FROM captain_asks AS q) WHERE ${BEFORE} AND ${IN_FOCUS} ORDER BY at DESC, seq DESC LIMIT ?`;
 
 // i18n-exempt: SQL, never shown to a person
 const ACTIONS = `SELECT * FROM (
-  SELECT 'o:' || printf('%019d', seq) AS key, seq, recorded_at AS at, card_id, payload_json FROM card_observations
-  WHERE kind = 'action' AND actor = 'captain') WHERE ${BEFORE}
+  SELECT 'o:' || printf('%019d', o.seq) AS key, o.seq, o.recorded_at AS at, o.card_id, o.payload_json,
+    ${cardProject("o.card_id")} AS project_id FROM card_observations AS o
+  WHERE o.kind = 'action' AND o.actor = 'captain') WHERE ${BEFORE} AND ${IN_FOCUS}
   ORDER BY at DESC, seq DESC LIMIT ?`;
 
 // i18n-exempt: SQL, never shown to a person
 const LINES = `SELECT * FROM (
   SELECT 'm:' || printf('%019d', m.id) AS key, m.id AS line, m.at AS at, m.card_id, m.text, m.attachments_json,
-    m.captain_text, m.files_json FROM card_messages AS m
+    m.captain_text, m.files_json, ${cardProject("m.card_id")} AS project_id FROM card_messages AS m
   WHERE m.who = 'captain' AND NOT EXISTS (
     SELECT 1 FROM captain_asks AS a WHERE a.typed_card_id = m.card_id AND a.typed_line = m.id))
-  WHERE ${BEFORE} ORDER BY at DESC, line DESC LIMIT ?`;
+  WHERE ${BEFORE} AND ${IN_FOCUS} ORDER BY at DESC, line DESC LIMIT ?`;
 
 // i18n-exempt: SQL, never shown to a person
 const TYPED =
@@ -145,7 +169,7 @@ export function readConversation(
   // A round whose card is gone, or a press of a button the card never
   // declared, draws nothing: read on until the page is full or nothing is left.
   for (;;) {
-    const { pending, more } = nextPage(db, before, limit - rounds.length);
+    const { pending, more } = nextPage(db, before, request.projectId, limit - rounds.length);
     for (const item of pending) {
       const round = roundOf(db, item, cardOf);
       if (round) rounds.push(round);
@@ -158,15 +182,17 @@ export function readConversation(
   }
 }
 
-/** The next `limit` records past `before`, merged newest first, and whether any remain. */
+/** The next `limit` records past `before` in `projectId`, merged newest first, and whether any remain. */
 function nextPage(
   db: AppDatabase,
   before: ConversationCursor | undefined,
+  projectId: string | undefined,
   limit: number,
 ): { pending: Pending[]; more: boolean } {
   const at = before?.at ?? Number.MAX_SAFE_INTEGER;
   const key = before?.id ?? "";
-  const args = [at, at, key, limit + 1];
+  const focus = projectId ?? null;
+  const args = [at, at, key, focus, focus, limit + 1];
   const all: Pending[] = [
     ...(prepared(db, ASKS).all(...args) as AskRow[]).map((row) => ({
       source: "ask" as const,

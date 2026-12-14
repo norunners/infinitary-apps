@@ -65,5 +65,7 @@
   "projectsSetupWorkSuggested": "Cài đặt đề xuất · {delivery} · {autonomy} · {care}",
   "projectsSetupWorkTitleClone": "{work} trong một bản clone của {name}?",
   "projectsSetupWorkTitleFolder": "{work} trong {name}?",
-  "projectsSetupWorkTitleNew": "{work} trong một dự án mới?"
+  "projectsSetupWorkTitleNew": "{work} trong một dự án mới?",
+  "projectsWorkingBranchMissing": "{branch} không phải là một nhánh tại nơi lưu trữ dự án này, nên không thể bắt đầu công việc từ nhánh đó.",
+  "projectsWorkingBranchUpdate": "Cần cập nhật {name} trước khi công việc mới có thể bắt đầu từ {branch}."
 }

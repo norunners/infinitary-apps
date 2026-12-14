@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "{change} fusionnée sur {place}. {place} a laissé votre connexion passer outre la revue demandée à {who}",
   "mergedChangeSkippedReviewUnnamed": "{change} fusionnée sur {place}. {place} a laissé votre connexion passer outre la revue qu'il exige",
   "mergedChangeWhereItLives": "{change} fusionnée là où le projet est hébergé",
+  "mergedFiledNoShownStep": "La carte de fusion sur laquelle vous avez cliqué listait des étapes pour après la fusion, et la fusion n’en a enregistré aucune : {steps}. Votre second a été prévenu.",
   "mergedInCommit": "Fusionnée dans le commit {commit}",
   "mergedInPull": "Fusionnée dans la demande de tirage {change}",
   "mergedOn": "Fusionnée sur {place}",

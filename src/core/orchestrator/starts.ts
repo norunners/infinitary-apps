@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import type { AttachmentRef } from "@shared/attachments";
 import { isClientIssueReason } from "@shared/claudeClient";
@@ -6,7 +5,7 @@ import { preparedPublicationRemote } from "@shared/contributions";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import { levelModel, levelModels, levelName } from "@shared/levelWords";
 import { placementNamedModelWait, UNCOMPARED_WAIT } from "@shared/placement";
-import { TASK_CARD_VIA } from "@shared/provenance";
+import type { TASK_CARD_VIA } from "@shared/provenance";
 import { catalogEntry } from "@shared/providers";
 import { opensPullRequest } from "@shared/repos";
 import {
@@ -35,7 +34,6 @@ import { ForgeAuthRequiredError } from "../workspace/forgeAuth";
 import { taskRemoteName } from "../workspace/git";
 import { type TaskBranchStem, taskBranchStem } from "../workspace/taskBranches";
 import type { DispatchBase, WorktreeAcquisition } from "../workspace/workspaceService";
-import { isBuildRowShape } from "./buildRows";
 import { briefCarriesPictures, type CrewBrief } from "./crewBrief";
 import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
@@ -52,13 +50,15 @@ import {
 } from "./intentBrief";
 import { unnamedBackgroundWork } from "./jobWakes";
 import { lostComputer, lostStartLine, lostTwiceReason, type StartStep } from "./lostStarts";
-import { namedModelDiffers, namedModelFor, namedModelServed } from "./namedModel";
+import { namedModelDiffers, namedModelServed } from "./namedModel";
 import { heldForPremium, PremiumUnasked, stopUnaskedPremium } from "./premiumHold";
-import { servedTaskTitle, withReaderDataReminder } from "./readerData";
 import { heldForGo, keepAskedGo } from "./readyGo";
 import { ReasoningHolds } from "./reasoningHolds";
+import { RequestedStarts } from "./requestedStarts";
+import { heldForSourceHome, SourceNotHome, stopForSourceHome } from "./sourceHomeHold";
 import { noModelHere, noModelThere, SpentStarts } from "./spentStarts";
 import { StartFailure, StartSettle, startFailureReason } from "./startSettle";
+import { StartsBehind } from "./startsBehind";
 import { computerLeftOutWake, namedModelWaitWake, systemWaitWake } from "./startWakes";
 import { heldForUseOn, heldWithNoModel } from "./useOnHold";
 import { withAttachmentsKept } from "./wakes";
@@ -141,7 +141,7 @@ export function downgradeLine(
 }
 
 /** How one queued row is dispatched (`CrewStarts.dispatchQueuedTask`). */
-type DispatchOptions = {
+export type DispatchOptions = {
   ignoreAsk?: boolean;
   /**
    * `behind` is a start the first mate's tool answered before it ran
@@ -162,18 +162,16 @@ type DispatchOptions = {
 
 /**
  * Starting a task (docs/task-graph.md, docs/inbox.md): classifying a queued
- * row and its brief, dispatching it when it is ready, starting it on the
- * captain's or the first mate's request and again after a failed start,
- * the waits a start holds on - a reasoning level, a gate - and the jobs a
- * started crewmate runs. Shares the crew's state through `CrewCore`.
+ * row and its brief, dispatching it when it is ready, the waits a start
+ * holds on - a reasoning level, a gate - and the jobs a started crewmate
+ * runs. Starting it on the captain's or the first mate's request and again
+ * after a failed start is `RequestedStarts`'s, and a start that runs behind
+ * the first mate's answer `StartsBehind`'s. Shares the crew's state through
+ * `CrewCore`.
  */
 export class CrewStarts {
   /** Dispatches running now, by task, so a sweep never starts the same row twice at once. */
   private readonly dispatching = new Map<string, Promise<boolean | undefined>>();
-  /** Starts running behind the first mate's answer, until each has ended (INF-3060). */
-  private readonly behind = new Map<string, Promise<void>>();
-  /** Hand-overs waiting for a task's next start to run (`nextStart`). */
-  private readonly awaitingStart = new Map<string, Array<() => void>>();
   /**
    * Starts the captain asked for that were accepted and wait to reach a
    * crewmate, such as for room on a computer or after a start that went
@@ -226,11 +224,15 @@ export class CrewStarts {
   private readonly settle: StartSettle;
   readonly reasoning: ReasoningHolds;
   readonly spent: SpentStarts;
+  private readonly startsBehind: StartsBehind;
+  private readonly requested: RequestedStarts;
 
   constructor(private readonly core: CrewCore) {
     this.settle = new StartSettle(core, this.lostAt);
     this.reasoning = new ReasoningHolds(core);
     this.spent = new SpentStarts(core);
+    this.startsBehind = new StartsBehind(core, this.settle, this.spent, this);
+    this.requested = new RequestedStarts(core, this.settle, this.captainStarts, this);
   }
 
   /**
@@ -262,6 +264,8 @@ export class CrewStarts {
     }
     const ref = record.shape?.branch_from;
     if (!ref) return { fromSource: false };
+    // A source closed with its work still on another computer waits for it, never fails.
+    stopForSourceHome(this.core, record);
     const source = branchFromSource(this.core.options.tasks, ref, record.repoId, record.id);
     if ("refused" in source) throw new Error(source.refused);
     return {
@@ -339,7 +343,7 @@ export class CrewStarts {
   async startTask(spec: {
     taskId: string;
     title: string;
-    brief: string;
+    brief: string | (() => string);
     repoId: string | null;
     routed: RouteResult | undefined;
     placementAccount?: string;
@@ -475,6 +479,7 @@ export class CrewStarts {
         // review's version or an approved base wins, as it does here.
         fromSource = !!record?.shape?.branch_from && !(builder && headSha) && !approved;
         if (fromSource && record?.shape?.branch_from) {
+          stopForSourceHome(this.core, record);
           const source = branchFromSource(
             this.core.options.tasks,
             record.shape.branch_from,
@@ -821,7 +826,7 @@ export class CrewStarts {
       const forge = caught instanceof ForgeAuthRequiredError;
       // Its answer named the task, or the captain started it from the
       // backlog: the working copy stays for the start that tries again.
-      const held = caught instanceof PremiumUnasked;
+      const held = caught instanceof PremiumUnasked || caught instanceof SourceNotHome;
       const keep = !forge && !held && (spec.asked || spec.backlog);
       if (spec.fresh && !forge && !keep && !backInLine && !held) {
         await this.core.sessions.cleanupFailedSpawn(task);
@@ -839,12 +844,16 @@ export class CrewStarts {
         this.core.options.tasks.starts.returnStart(taskId, {
           kind: "retry",
           text: message,
-          ...(caught instanceof PremiumUnasked && caught.wait.said
+          ...((caught instanceof PremiumUnasked || caught instanceof SourceNotHome) &&
+          caught.wait.said
             ? { said: caught.wait.said }
             : {}),
         });
         const now = this.core.options.tasks.get(taskId);
-        if (now) heldForPremium(this.core, taskId, now, false, caught.wait);
+        if (now && caught instanceof SourceNotHome)
+          heldForSourceHome(this.core, taskId, now, false, caught.wait);
+        else if (now && caught instanceof PremiumUnasked)
+          heldForPremium(this.core, taskId, now, false, caught.wait);
         return { taskId, crewmate: "queued" };
       }
       if (backInLine) {
@@ -1025,163 +1034,33 @@ export class CrewStarts {
       return await dispatch;
     } finally {
       if (this.dispatching.get(taskId) === dispatch) this.dispatching.delete(taskId);
-      this.startRan(taskId);
+      this.startsBehind.startRan(taskId);
     }
   }
 
-  /**
-   * A start the first mate asked for, run behind its answer (INF-3060): the
-   * row is recorded and shows Starting at once, and the tool returns while
-   * classification, routing and the working copy, which can take minutes on
-   * another computer, go on. A wait for room shows on the task itself; a
-   * failure reaches the first mate as an [fm-op], and so does the model that
-   * took a task the captain named one for (FI3-444).
-   */
-  startBehind(
-    taskId: string,
-    options: Omit<DispatchOptions, "requested"> & {
-      requested?: Omit<NonNullable<DispatchOptions["requested"]>, "behind">;
-    } = {},
-  ): Promise<void> {
-    if (!this.core.options.tasks.starts.startAttemptOf(taskId))
-      this.core.options.tasks.starts.beginStartAttempt(taskId);
-    const record = this.core.options.tasks.get(taskId);
-    const audience = options.requested?.by === "captain" ? "captain" : "tool";
-    // A backlog task is queued while it starts, so a quit leaves it for the
-    // next launch's sweep; a failure puts it back in the backlog.
-    const backlog = record?.status === "open" && record.startPolicy === "on-request";
-    if (backlog) this.core.options.tasks.starts.queueForStart(taskId);
-    return this.runBehind(taskId, () =>
-      this.dispatchQueuedTask(taskId, {
-        ...options,
-        requested: {
-          by: "firstmate",
-          ...options.requested,
-          behind: true,
-          ...(backlog ? { backlog: true } : {}),
-        },
-      })
-        .then(async (failed) => {
-          if (!record || this.core.disposed()) return;
-          if (backlog && !failed) this.core.options.tasks.starts.keepOnRequest(taskId);
-          await this.settle.settleStartAttempt(record, audience);
-          // A failed start already told the first mate (queued-start-failed).
-          if (failed) return;
-          // A wait the tile names, or a start, needs no word; any other wait
-          // is told to the first mate, whose answer no longer said it.
-          const outcome = await this.settle.startOutcome(record.id, "It", audience);
-          if (outcome.shown || this.core.disposed()) return;
-          this.core.routeCrewEvent(
-            record.id,
-            {
-              facts: {
-                kind: "asked-start-waits",
-                task: { id: record.id, title: record.title },
-                words: outcome.text,
-              },
-            },
-            "agent",
-          );
-        })
-        .catch((caught: unknown) => {
-          console.warn("[crew] a start behind the first mate's answer failed:", caught);
-        }),
-    );
+  /** A start the first mate asked for, run behind its answer (`startsBehind.ts`). */
+  startBehind(taskId: string, options?: Parameters<StartsBehind["startBehind"]>[1]): Promise<void> {
+    return this.startsBehind.startBehind(taskId, options);
   }
 
-  /**
-   * The start of a task that runs behind the first mate's answer, while it
-   * runs: a message or a hand-over of files to the task waits for it.
-   */
+  /** The start running behind the first mate's answer, while it runs (`startsBehind.ts`). */
   startingBehind(taskId: string): Promise<void> | undefined {
-    return this.behind.get(taskId);
+    return this.startsBehind.startingBehind(taskId);
   }
 
-  private runBehind(taskId: string, start: () => Promise<void>): Promise<void> {
-    const running = start();
-    this.behind.set(taskId, running);
-    void running.finally(() => {
-      if (this.behind.get(taskId) === running) this.behind.delete(taskId);
-      this.startRan(taskId);
-    });
-    return running;
-  }
-
-  /**
-   * Resolves once a start of the task, the one running now or the next,
-   * has run, whatever came of it: a hand-over of files to a task that has
-   * not started waits on it (INF-3060).
-   */
+  /** Resolves once a start of the task has run (`startsBehind.ts`). */
   nextStart(taskId: string): Promise<void> {
-    return new Promise((resolve) => {
-      this.awaitingStart.set(taskId, [...(this.awaitingStart.get(taskId) ?? []), resolve]);
-    });
+    return this.startsBehind.nextStart(taskId);
   }
 
-  private startRan(taskId: string): void {
-    const waiting = this.awaitingStart.get(taskId);
-    this.awaitingStart.delete(taskId);
-    for (const resolve of waiting ?? []) resolve();
-  }
-
-  /**
-   * A record born active whose start the first mate's answer did not wait
-   * for (a review, INF-3060). One that could not start stays open, waiting
-   * for update_task start_now or a drop, and the first mate hears so.
-   */
+  /** A record born active whose start the first mate's answer did not wait for (`startsBehind.ts`). */
   startTaskBehind(
     taskId: string,
     title: string,
     start: () => Promise<unknown>,
-    /** The model the first mate's words named; the review is routed on its own (FI3-444). */
     named?: string,
   ): Promise<void> {
-    return this.runBehind(taskId, () =>
-      start().then(
-        (started) => {
-          // A start that went back in line has started nothing yet (INF-5142 part 4).
-          if ((started as { crewmate?: string } | undefined)?.crewmate === "queued") return;
-          const took = this.core.options.tasks.get(taskId)?.model ?? null;
-          const model =
-            named && namedModelFor(named, took, this.core.options.router?.servedChoice(taskId));
-          // Only a model other than the one named is news (INF-5123).
-          if (!model || !namedModelDiffers(model)) return;
-          this.core.routeCrewEvent(
-            taskId,
-            {
-              facts: {
-                kind: "queued-started",
-                task: { id: taskId, title },
-                model,
-                asked: true,
-              },
-            },
-            "agent",
-          );
-        },
-        (caught: unknown) => {
-          // A quit stopped it; it did not fail (`dispatchOnce`).
-          if (this.core.disposed()) return;
-          const reason = startFailureReason(caught);
-          this.settle.settleOutsideStart(taskId, caught, true, false);
-          if (this.spent.failed(taskId, caught)) return;
-          const open = this.core.options.tasks.get(taskId)?.status === "open";
-          this.core.routeCrewEvent(
-            taskId,
-            {
-              facts: {
-                kind: "queued-start-failed",
-                task: { id: taskId, title },
-                error: capWithOverflow(reason, "queue-start-failure"),
-                asked: true,
-                ...(open ? { open: true as const } : {}),
-              },
-            },
-            "agent",
-          );
-        },
-      ),
-    );
+    return this.startsBehind.startTaskBehind(taskId, title, start, named);
   }
 
   private async dispatchOnce(
@@ -1258,6 +1137,8 @@ export class CrewStarts {
         record.shape?.placement_fallback_accepted === true;
       // Before Automatic reserves a computer for a part that cannot start.
       if (heldForPremium(this.core, taskId, record, ignoreAsk)) return;
+      // Nor for one whose source's work is still on its way home.
+      if (heldForSourceHome(this.core, taskId, record, ignoreAsk)) return;
       const repo = record.repoId ? this.core.options.repos.get(record.repoId) : undefined;
       // The captain's pictures its brief will carry: a model that takes text only is skipped.
       const images = briefCarriesPictures(
@@ -1437,7 +1318,7 @@ export class CrewStarts {
       const start = await this.startTask({
         taskId,
         title: record.title,
-        brief: this.queuedBrief(record, shape),
+        brief: this.queuedBrief.bind(this, record, shape),
         ...(captainStart ? { captainStart } : {}),
         repoId: record.repoId,
         routed,
@@ -1553,177 +1434,22 @@ export class CrewStarts {
     this.core.facts.broadcastCrewCounts();
   }
 
-  /**
-   * update_task start_now: a queued row starts on the Firstmate's word,
-   * past the reasoning re-ask (the one operation the retired wait card's
-   * button carried; cards/tasks/agents P0, WI-3), or on the captain's Start
-   * in the task record (`start-task`). A refusal is text; the captain's
-   * leaves out the tool's way around it. `from` marks the captain's click on
-   * the task card, which the history records as his. The first mate reads
-   * a reader's follow-up's title marked in every answer, a refusal or a
-   * start from the backlog included, with the reminder after it
-   * (`servedTaskTitle`); the captain reads it as written.
-   */
-  async startQueuedNow(
+  /** update_task start_now and the captain's Start (`requestedStarts.ts`). */
+  startQueuedNow(
     taskRef: string,
-    options: {
-      audience?: "tool" | "captain";
-      from?: typeof TASK_CARD_VIA;
-      panel?: string;
-      /** The captain's Start that skips the first mate's directions. */
-      direct?: boolean;
-      /** The first mate starts it because a message of the captain's asked. */
-      captainAsked?: boolean;
-    } = {},
+    options?: Parameters<RequestedStarts["startQueuedNow"]>[1],
   ): Promise<string> {
-    const audience = options.audience ?? "tool";
-    const record = this.core.intake.resolveTaskRef(taskRef, "task");
-    const title =
-      audience === "tool"
-        ? servedTaskTitle(record, this.core.options.tasks.graph, "line")
-        : record.title;
-    const text = await this.startQueued(record, `${record.key || record.id} "${title}"`, {
-      ...options,
-      audience,
-    });
-    return audience === "tool" ? withReaderDataReminder(text) : text;
+    return this.requested.startQueuedNow(taskRef, options);
   }
 
-  private async startQueued(
-    record: TaskRecord,
-    handle: string,
-    options: {
-      audience: "tool" | "captain";
-      from?: typeof TASK_CARD_VIA;
-      panel?: string;
-      direct?: boolean;
-      captainAsked?: boolean;
-    },
-  ): Promise<string> {
-    const audience = options.audience;
-    let { from, panel } = options;
-    if (record.status === "active" && record.backlogSince != null)
-      return this.core.hostOps.startFromBacklog(
-        record,
-        audience === "captain" ? "captain" : "firstmate",
-        from,
-        panel,
-        handle,
-      );
-    const refused = this.core.hostOps.startRefusal(record, audience, handle);
-    if (refused) return refused;
-    // A task assigned to the first mate is handed to it at once: its Start
-    // asks the first mate to do the work itself, so no directions turn waits
-    // in between and no crewmate begins.
-    if (assignedToFirstmate(record)) {
-      this.core.hostOps.pendingStarts.delete(record.id);
-      const by = audience === "captain" ? "captain" : "firstmate";
-      return handToFirstmate(this.core, record, { by, from, panel }, handle);
-    }
-    // The captain's Start waits for the Firstmate, so his standing directions apply first;
-    // its start_now finishes that press, or gives the ready sweep's pending start its go.
-    const pending = this.core.hostOps.pendingStarts.get(record.id);
-    if (pending) {
-      this.core.hostOps.pendingStarts.delete(record.id);
-      from = pending.from;
-      panel = pending.panel;
-    } else if (
-      audience === "captain" &&
-      !options.direct &&
-      this.core.hostOps.askFirstmateFirst(record, from, panel)
-    ) {
-      return `${handle} is starting. Your first mate applies your standing directions first.`;
-    }
-    const asCaptain = audience === "captain" || (pending !== undefined && !pending.ready);
-    // A refused or deferred start above changes nothing (INF-7712 part 1).
-    if (asCaptain || options.captainAsked) this.captainStarts.add(record.id);
-    // Publish before classification and routing, so both surfaces leave
-    // Backlog while that work is still going. A known refusal above never
-    // publishes. startOnRequest may already hold `starting`; this is the
-    // shared board's copy of that attempt.
-    if (!this.core.options.tasks.starts.startAttemptOf(record.id))
-      this.core.options.tasks.starts.beginStartAttempt(record.id);
-    if (record.gate)
-      this.core.options.tasks.placement.setGate(record.id, null, "started on request");
-    // The first mate's answer waits for nothing more: the task shows
-    // Starting, and then its wait or its crewmate, on its tile; a wait the
-    // tile does not name reaches the first mate as an [fm-op] (INF-3060).
-    if (audience === "tool" && !record.shape?.program) {
-      void this.startBehind(record.id, {
-        ignoreAsk: true,
-        requested: {
-          by: asCaptain ? "captain" : "firstmate",
-          ...(from ? { from } : {}),
-          ...(panel ? { panel } : {}),
-        },
-      });
-      return `${handle} is starting. Its tile shows any wait, such as for room on its computer; you hear an [fm-op] if it cannot start or waits for something its tile does not name.`;
-    }
-    await this.dispatchQueuedTask(record.id, {
-      ignoreAsk: true,
-      requested: {
-        by: asCaptain ? "captain" : "firstmate",
-        ...(from ? { from } : {}),
-        ...(panel ? { panel } : {}),
-      },
-    });
-    // A program stays open while the runner holds it; its first run is recorded on its timeline.
-    const program = this.core.options.tasks.get(record.id);
-    if (program?.shape?.program) {
-      if (this.core.options.tasks.starts.startAttemptOf(record.id))
-        this.core.options.tasks.starts.clearStartAttempt(record.id);
-      return this.core.options.tasks.starts.programStarted(record.id)
-        ? `Started ${handle}.`
-        : `${handle} could not start.`;
-    }
-    await this.settle.settleStartAttempt(record, asCaptain ? "captain" : "tool");
-    return (await this.settle.startOutcome(record.id, handle, audience)).text;
-  }
-
-  /** Captain-requested dropped work starts as a fresh record, never an escalation. */
+  /** Dropped work started again as a fresh record (`requestedStarts.ts`). */
   startAgain(
     taskRef: string,
-    audience: "tool" | "captain" = "tool",
+    audience?: "tool" | "captain",
     panel?: string,
-    // A message of the captain's asked for it, as `startQueuedNow`'s.
-    captainAsked = false,
-  ): { ok: false; text: string } | { ok: true; task: TaskRecord; started: Promise<string> } {
-    const old = this.core.intake.resolveTaskRef(taskRef, "task");
-    const refusal = this.core.options.tasks.starts.startAgainRefusal(old.id);
-    if (refusal) return { ok: false, text: refusal };
-    // Only declarations carry over: dispatch stamps, chosen accounts/models,
-    // escalation floors and delivery outcomes all belong to the old attempt.
-    const { kind: _oldKind, ...oldAsk } = old.shape ?? { kind: "unclear" };
-    const shape = workShape(this.core.options.tasks, {
-      ...oldAsk,
-      ...(old.shape?.kind_source === "firstmate:declared" && old.shape.kind !== "review"
-        ? { kind: old.shape.kind }
-        : {}),
-    });
-    if (old.shape?.policies) shape.policies = { ...old.shape.policies, revision: 0 };
-    // An offer row's kind and typed result are its offer's, which the
-    // captain's pick filed and no ask restates.
-    if (isBuildRowShape(old.shape)) {
-      shape.kind = old.shape.kind;
-      shape.kind_source = old.shape.kind_source;
-      if (old.shape.deliverable) shape.deliverable = old.shape.deliverable;
-      if (old.shape.result_schema) shape.result_schema = old.shape.result_schema;
-    }
-    const fresh = this.core.options.tasks.starts.startAgain(old.id, {
-      id: randomUUID().slice(0, 8),
-      shape: old.intent ? withDeliverable(shape, old.intent) : shape,
-      actor: audience === "tool" ? "firstmate" : "captain",
-      ...(audience === "captain" ? { via: TASK_CARD_VIA } : {}),
-      ...(panel ? { panel } : {}),
-    });
-    this.core.hostOps.starting.add(fresh.id);
-    const started = this.core.settling.closing
-      .finishWorkspaceRetirement(old.id)
-      .then(() =>
-        this.startQueuedNow(fresh.id, { audience, ...(captainAsked ? { captainAsked } : {}) }),
-      )
-      .finally(() => this.core.hostOps.starting.delete(fresh.id));
-    return { ok: true, task: fresh, started };
+    captainAsked?: boolean,
+  ): ReturnType<RequestedStarts["startAgain"]> {
+    return this.requested.startAgain(taskRef, audience, panel, captainAsked);
   }
 
   /**

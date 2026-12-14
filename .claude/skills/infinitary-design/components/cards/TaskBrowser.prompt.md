@@ -126,6 +126,7 @@ It reads `127.0.0.1:52011 asks to use your camera.`, `… your microphone.`, `�
 A passkey the site asks for in Chrome, with the captain's window on the computer Chrome runs on, takes the same row with `Use passkey` (primary) and `Not now` (secondary), and the words `site asks for a passkey. Using it brings Chrome's window onto your screen.`; Use passkey brings Chrome's window to the front for the system's own prompt, and the row then reads `site asks for a passkey. Chrome shows its prompt in its own window.` with one primary Button, `Show Chrome window`.
 Chrome's window goes back when the site has its answer.
 Anywhere else, a passkey request ends at once and one line under the chrome tells the captain why, in the 32 px notice style of "From a card": `site asked for a passkey. This browser has no passkeys, so it told the site none is available. Look on the page for a password or a code.`, or, away from Chrome's computer, `… Chrome shows a passkey only on the computer it runs on, so it told the site none is available. …`.
+The same line tells the captain holding the page that the browser refused a page's move to another app, such as a sign-in's desktop authenticator: `site tried to open another app, which this browser never does. Sign in another way, such as a code.` It shows while that site is on the page, gives way to the next ask, and goes at Return control.
 That line goes when control changes hands.
 While the crewmate drives, nothing shows: every ask is answered no.
 

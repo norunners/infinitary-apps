@@ -234,6 +234,8 @@ export type CrewDelegate = {
   }>;
   /** The record's id for a task id or key; a ref that names no record comes back as given. */
   taskId?(ref: string): string;
+  /** Checks `into` where the project lives before anything is spawned (`checkTaskInto`). */
+  checkInto?: IntoChecker;
   /**
    * The work started from the captain's reply under a card (`from_card`):
    * the app's line in that card's thread naming the task, answered in words.
@@ -368,10 +370,15 @@ function groupDescription(lead: string, rules: Record<string, string>): string {
  * each field means rides the array's own description (contract v4.13): a
  * Claude seat's client drops every description below a top-level parameter.
  */
-export const CONSTRAINTS_DESCRIPTION = groupDescription("Constraints.", {
-  kind: "read-only: answer; operation: named effect; never code, merge or prepare a merge card. Steer the pull request's owning crewmate to its merge card (past branch rules, check_change skipRules), or start one without this kind; otherwise change; free: relayed verbatim",
-  text: "Required when kind is free; optional qualifier otherwise",
-});
+// INF-9858: the first mate kept the goal clean but wrote the consent ask into the operation
+// constraint, which the brief prints beside the goal.
+export const CONSTRAINTS_DESCRIPTION = groupDescription(
+  "Constraints. Add no ask, here or in the goal, for a confirmation the captain's words already gave.",
+  {
+    kind: "read-only: answer; operation: named effect; never code, merge or prepare a merge card. Steer the pull request's owning crewmate to its merge card (past branch rules, check_change skipRules), or start one without this kind; otherwise change; free: relayed verbatim",
+    text: "Required when kind is free; optional qualifier otherwise",
+  },
+);
 
 export const CONSTRAINTS_PARAM = Type.Optional(
   Type.Array(
@@ -534,6 +541,45 @@ export const BRANCH_PARAM = Type.String({
     "The task's branch, as the naming runbook says; the app adds a short code. Omit to name it from the title.",
 });
 
+/**
+ * A task's own branch (docs/forge.md, "A task's own branch"): its one home
+ * is this description, which create_task and update_task point to.
+ */
+export const INTO_PARAM = Type.String({
+  description:
+    "The branch this task starts from and its change goes into, when the captain names a branch for this one piece of work; it wins over the project's working branch. It must be a branch where the project lives, never infinitary-batch/ or the task's own branch, and never on the personal workspace. A change going into a branch other than the project's own opens its own pull request and merges alone at the captain's click, even on a batched project. When the captain names a branch for all of a project's work, offer the project's workingBranch instead.",
+});
+
+/** What a tool call's own-branch check answers: the refusal, or the branch it keeps and a note. */
+export type IntoAnswer = { refused: string } | { into?: string; note?: string };
+
+/** The check a tool call runs on `into` before it files, spawns or edits anything. */
+export type IntoChecker = (input: {
+  into: string;
+  /** The project named on the call, when one is. */
+  repoId?: string;
+  /** The parent named on the call, whose project a new task takes when it names none. */
+  parent?: string;
+  /** The task an edit changes. */
+  task?: string;
+  /** The branch name written on the same call. */
+  branch?: string;
+}) => Promise<IntoAnswer>;
+
+/**
+ * Runs the check on a written `into`; undefined when none was written. Where
+ * no checker is wired nothing vouches for the branch, so it is refused rather
+ * than kept as written.
+ */
+export async function checkInto(
+  checker: IntoChecker | undefined,
+  input: Parameters<IntoChecker>[0],
+): Promise<IntoAnswer | undefined> {
+  if (!input.into.trim()) return undefined;
+  // i18n-exempt: a tool answer served to the first mate, not shown to a person
+  return checker ? checker(input) : { refused: "into cannot be checked here. Leave into out." };
+}
+
 export const NOTHING_SPAWNED = "Nothing was spawned.";
 
 /**
@@ -687,6 +733,7 @@ export function createCrewTools(delegate: CrewDelegate) {
         }),
       ),
       branch: Type.Optional(BRANCH_PARAM),
+      into: Type.Optional(INTO_PARAM),
       start_after: Type.Optional(
         Type.Object(
           {
@@ -728,6 +775,13 @@ export function createCrewTools(delegate: CrewDelegate) {
         };
         return { text: renderHold(hold) };
       }
+      const into = await checkInto(delegate.checkInto, {
+        into: params.into ?? "",
+        ...(params.repo_id ? { repoId: params.repo_id } : {}),
+        ...(params.parent ? { parent: params.parent } : {}),
+        ...(params.branch ? { branch: params.branch } : {}),
+      });
+      if (into && "refused" in into) return { text: `${NOTHING_SPAWNED} ${into.refused}` };
       const startAfter = startAfterFrom(params.start_after ?? {});
       const { repairs_batch: repairsBatch, ...shapeRest } = shapeParams;
       const shape = shapeAskFrom({
@@ -740,6 +794,7 @@ export function createCrewTools(delegate: CrewDelegate) {
           : {}),
         ...(params.branch_from ? { branch_from: params.branch_from } : {}),
         ...(params.branch ? { branch: params.branch } : {}),
+        ...(into && "into" in into && into.into ? { into: into.into } : {}),
       });
       const intent = parseSpawnIntent({
         goal: params.goal,
@@ -764,7 +819,8 @@ export function createCrewTools(delegate: CrewDelegate) {
       const named = `${key ? `, key ${key}` : ""}${title ? `, titled "${title}"` : ""}`;
       const fromCard = params.from_card?.trim();
       const started = fromCard ? (delegate.startedFrom?.(fromCard, taskId, queued) ?? "") : "";
-      const line = `${started}${repairsBatch ? await batchRepairLine(delegate, taskId) : ""}`;
+      const intoNote = into && "note" in into && into.note ? ` ${into.note}` : "";
+      const line = `${started}${repairsBatch ? await batchRepairLine(delegate, taskId) : ""}${intoNote}`;
       // A named model routes only when it can serve, so which model took
       // the task is told once it runs, never the named one on its own
       // (FI3-444).
@@ -1068,6 +1124,7 @@ function shapeAskFrom(params: {
   result_schema?: Record<string, unknown>;
   branch_from?: string;
   branch?: string;
+  into?: string;
 }): WorkShapeAsk | undefined {
   const basis = params.basis?.trim();
   const override = params.override_model_id?.trim();
@@ -1106,6 +1163,7 @@ function shapeAskFrom(params: {
     ...(params.result_schema ? { result_schema: params.result_schema } : {}),
     ...(params.branch_from?.trim() ? { branch_from: params.branch_from.trim() } : {}),
     ...(params.branch?.trim() ? { branch: params.branch.trim() } : {}),
+    ...(params.into?.trim() ? { into: params.into.trim() } : {}),
   };
   return Object.keys(ask).length > 0 ? ask : undefined;
 }

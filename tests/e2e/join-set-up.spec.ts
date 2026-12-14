@@ -7,9 +7,10 @@ import { focusOn } from "./windowKeys";
 
 /**
  * Set up from your first mate's computer, at first launch, from the keyboard (INF-4931's plan,
- * round 3; docs/view.md, "Joining"; docs/keyboard.md, "A new feature"): on a Mac or an x64 Linux
- * computer the chip comes first and is reached with Tab, Enter opens its aside with this
- * computer's address and the wait for its first mate's computer, and Cancel returns to the chips.
+ * round 3; docs/view.md, "Joining"; docs/keyboard.md, "A new feature"): on a Mac or an x64 or
+ * ARM64 Linux computer the chip comes first and is reached with Tab, Enter opens its aside with
+ * this computer's address and the wait for its first mate's computer, and Cancel returns to the
+ * chips.
  * This computer's account, addresses and SSH server are disposable stand-ins, and its clipboard a
  * private one, so the journey reads nothing of the runner's own network identity or clipboard. It
  * proves the window's side alone, on this computer's own SSH server: no first mate's computer adds
@@ -24,8 +25,8 @@ const USER = "sam";
 
 test("set up from the first mate's computer is reached with Tab and opens this computer's address", async () => {
   test.skip(
-    process.platform === "win32" || (process.platform === "linux" && process.arch !== "x64"),
-    "only a Mac or an x64 Linux computer can be added by its address",
+    process.platform === "win32",
+    "only a Mac or a Linux computer can be added by its address",
   );
   test.skip(!SSH_SERVER_AVAILABLE, "needs the system's own SSH server to stand this computer's in");
   // This computer's SSH server: a throwaway one on loopback that answers for each of its addresses.

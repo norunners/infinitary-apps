@@ -105,8 +105,12 @@ export function layoutPrograms(
     onPlane: number,
     angle: number,
     radius: number,
+    /** The mark's program, whose seat the large fleet's galaxy draws it at. */
+    id: string,
   ) => { x: number; y: number; z: number; depth: number },
   project: OrbitProjection,
+  /** The share of their size the rings draw at: the large fleet's arm glyph share. */
+  ringShare = 1,
 ): ProgramLayout[] {
   const radius = ringR + (planeRadius(0, counts) - ringR) * mix;
   // A remote computer's group draws at a share of the scene's size, its
@@ -116,12 +120,12 @@ export function layoutPrograms(
   const share = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   return [...programs].map((program) => {
     const angle = program.rootAngle.x + planePhase(0, slotTime);
-    const root = { ...scene(0, angle, radius), radius };
+    const root = { ...scene(0, angle, radius, program.id), radius };
     const seconds = slotTime / 1000;
     const { places, rings } = layoutProgram(
       program.parts,
       root,
-      CONSTELLATION.crewGapPx / share,
+      (CONSTELLATION.crewGapPx / share) * ringShare,
       seconds,
     );
     return { program, root, places, rings, seconds };

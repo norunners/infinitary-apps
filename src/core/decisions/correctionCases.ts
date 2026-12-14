@@ -44,6 +44,8 @@ export class CorrectionCases {
       supervisor: CrewSupervisor;
       now: () => number;
       project: (id: string) => { id: string; name: string } | undefined;
+      /** A new direction's id, short as the first mate's own (`StandingDirections.newId`). */
+      newDirectionId: () => string;
       direction: (id: string) =>
         | {
             id: string;
@@ -213,7 +215,8 @@ export class CorrectionCases {
         .slice(0, STABLE_CARD_ID_MAX - FIRSTMATE_CARD_PREFIX.length)}`;
     const offer = {
       cardId,
-      directionId: replacementId ?? input.offer?.directionId ?? `d:${randomUUID()}`,
+      directionId:
+        replacementId ?? input.offer?.directionId ?? `d:${this.options.newDirectionId()}`,
       projectId: project.id,
       text: request.text.trim(),
       keepActionId: "keep-project",

@@ -150,6 +150,17 @@ describe("forming a batch", () => {
     }
   });
 
+  it("offers the batch onto the project's working branch", async () => {
+    const home = setup();
+    home.repos.configure(REPO, { workingBranch: "staging" });
+    const staging = "c4e1a9b27d6f8031a5c7e9b1d3f5a7c9e1b3d5f7";
+    home.host.branches.set("staging", staging);
+    home.approve(PARSER);
+    await home.pass();
+    expect(home.host.offeredOnto).toEqual(["staging"]);
+    expect(home.open().base).toBe(staging);
+  });
+
   it("combines the whole line into one pull request, one commit for each change, in approval order", async () => {
     const home = await batchOfTwo();
     expect([...home.host.pulls.keys()]).toEqual([31]);
@@ -659,14 +670,29 @@ describe("merging a batch of several", () => {
     expect(home.place(PARSER)).toMatchObject({ state: "merged" });
   });
 
-  it("treats a version with no checks as pending until every change in it was declared to run none", async () => {
+  // Outside issue #355, with INF-10303's plan answers "Only the project's no-checks record; a
+  // change's declaration covers its branch" and "Count it as no checks only a minute after the
+  // batch's push": a batch pull request runs the project's pull request checks, which register
+  // seconds after it opens, so only the project's record counts an empty reading as no checks,
+  // and only a minute after the push. A change's own declaration is no input to the batch
+  // (`ownBatchChange.test.ts` holds that).
+  it("treats a version with no checks as pending until the project is recorded as running none, and a minute has passed since its push", async () => {
     const home = await batchOfTwo();
     home.host.ready("clean");
     await home.pass();
-    home.declaredNoChecks.add("t-parser");
+    home.advance(2 * 60 * 60_000);
     await home.pass();
     expect(home.host.merges).toEqual([]);
-    home.declaredNoChecks.add("t-export");
+    home.repos.configure(REPO, { requireChecks: false });
+    // The record stands, and the batch is combined again: its new version waits its own minute.
+    home.host.ready("behind");
+    await home.pass();
+    home.host.ready("clean");
+    await home.pass();
+    home.advance(59_000);
+    await home.pass();
+    expect(home.host.merges).toEqual([]);
+    home.advance(1_000);
     await home.pass();
     expect(home.host.merges).toHaveLength(1);
   });

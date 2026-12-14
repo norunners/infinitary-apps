@@ -59,7 +59,6 @@ describe("Antigravity folder launch invariant (bounded check)", () => {
                     kind,
                     baseArgs: [],
                     geminiDir,
-                    printTimeout: "20s",
                     env,
                     platform,
                   })

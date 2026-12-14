@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-checks-run-after-review",
+      "reason": "Changes only how this repository decides when an outside pull request's checks run: stricter criteria, the crew's review first, then the maintainer's click; nothing changes for people using the app."
+    }
+  ]
+}

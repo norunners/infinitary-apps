@@ -1,4 +1,5 @@
 import { Type } from "typebox";
+import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
 import { mountLine } from "../personal/panelMounts";
 import type { PanelCaptureResult, PanelPlaceResult } from "../personal/personalExtensions";
 import { crewmateTool } from "../session/tools";
@@ -30,18 +31,22 @@ export const LINT_PANEL_TOOL_DESCRIPTION = [
   'Run it before your report, and again after fixing; the personal-panel skill\'s "Before you report" says what each finding asks.',
 ].join(" ");
 
-export const PLACE_PANEL_TOOL_DESCRIPTION = [
-  "Put the version of a personal panel you are building on the captain's rail, and read back what the window did.",
-  "Pass id (the extension's directory name) to place one; omit it to place every extension you changed. An id you did not change is only looked at.",
-  'Run it before every report, then capture_panel to photograph the panel docked; the personal-panel skill\'s "Before you report" says what each answer asks.',
-].join(" ");
+export function placePanelToolDescription(mode?: AppToolWordsMode): string {
+  return [
+    "Put the version of a personal panel you are building on the captain's rail, and read back what the window did.",
+    "Pass id (the extension's directory name) to place one; omit it to place every extension you changed. An id you did not change is only looked at.",
+    `Run it before every report, then ${appTool("capture_panel", mode)} to photograph the panel docked; the personal-panel skill's "Before you report" says what each answer asks.`,
+  ].join(" ");
+}
 
-export const CAPTURE_PANEL_TOOL_DESCRIPTION = [
-  "Screenshot a personal panel at rail width, in the dark theme and the light theme; returns both images and their files.",
-  "It photographs your version drawn out of sight until place_panel puts it on the captain's rail, then the panel docked.",
-  "The panel must be drawable: compiled, and its presence rule satisfied (a store-keyed presence needs data in that key first).",
-  "Pass id: the extension's directory name.",
-].join(" ");
+export function capturePanelToolDescription(mode?: AppToolWordsMode): string {
+  return [
+    "Screenshot a personal panel at rail width, in the dark theme and the light theme; returns both images and their files.",
+    `It photographs your version drawn out of sight until ${appTool("place_panel", mode)} puts it on the captain's rail, then the panel docked.`,
+    "The panel must be drawable: compiled, and its presence rule satisfied (a store-keyed presence needs data in that key first).",
+    "Pass id: the extension's directory name.",
+  ].join(" ");
+}
 
 export function renderCaptureText(result: PanelCaptureResult): string {
   if (!result.ok) return `Could not capture "${result.id}": ${result.reason}.`;
@@ -51,7 +56,7 @@ export function renderCaptureText(result: PanelCaptureResult): string {
   );
   const which =
     result.photographed === "draft"
-      ? `This is your version of "${result.id}", drawn out of sight: the captain's rail does not show it yet. place_panel puts it there; capture again then to see it docked.`
+      ? `This is your version of "${result.id}", drawn out of sight: the captain's rail does not show it yet. ${appTool("place_panel")} puts it there; capture again then to see it docked.`
       : `This is "${result.id}" docked on the captain's rail, as they see it.`;
   // A drawn panel goes unsaid, unless the captain cannot see its rail now.
   const window =
@@ -77,8 +82,8 @@ export function renderPlaceText(result: PanelPlaceResult): string {
       const answer = panel.mount
         ? `The window says it is ${mountLine(panel.mount)}.`
         : panel.last
-          ? `The window did not answer for this version in the ${seconds} seconds place_panel waited; its last word on "${panel.id}" was that it is ${mountLine(panel.last)}.`
-          : `The window did not answer for it in the ${seconds} seconds place_panel waited.`;
+          ? `The window did not answer for this version in the ${seconds} seconds ${appTool("place_panel")} waited; its last word on "${panel.id}" was that it is ${mountLine(panel.last)}.`
+          : `The window did not answer for it in the ${seconds} seconds ${appTool("place_panel")} waited.`;
       return `${what} ${answer}`;
     })
     .join("\n");
@@ -100,37 +105,41 @@ export const LINT_PANEL_TOOL = crewmateTool({
     (async (params) => ({ text: await onLintPanel(params.id ? { id: params.id } : {}) })),
 });
 
-export const PLACE_PANEL_TOOL = crewmateTool({
-  name: PLACE_PANEL_TOOL_NAME,
-  label: "Place panel",
-  description: PLACE_PANEL_TOOL_DESCRIPTION,
-  parameters: Type.Object({
-    id: Type.Optional(
-      Type.String({
-        description: "The extension's directory name; omit to place everything you changed",
-      }),
-    ),
-  }),
-  bind: ({ onPlacePanel }) =>
-    onPlacePanel &&
-    (async (params) => ({
-      text: renderPlaceText(await onPlacePanel(params.id ? { id: params.id } : {})),
-    })),
-});
+export function placePanelToolFor(mode?: AppToolWordsMode) {
+  return crewmateTool({
+    name: PLACE_PANEL_TOOL_NAME,
+    label: "Place panel",
+    description: placePanelToolDescription(mode),
+    parameters: Type.Object({
+      id: Type.Optional(
+        Type.String({
+          description: "The extension's directory name; omit to place everything you changed",
+        }),
+      ),
+    }),
+    bind: ({ onPlacePanel }) =>
+      onPlacePanel &&
+      (async (params) => ({
+        text: renderPlaceText(await onPlacePanel(params.id ? { id: params.id } : {})),
+      })),
+  });
+}
 
 /** A capture's images ride beside its text, on either runtime. */
-export const CAPTURE_PANEL_TOOL = crewmateTool({
-  name: CAPTURE_PANEL_TOOL_NAME,
-  label: "Capture panel",
-  description: CAPTURE_PANEL_TOOL_DESCRIPTION,
-  parameters: Type.Object({
-    id: Type.String({ description: "The extension's directory name" }),
-  }),
-  bind: ({ onCapturePanel }) =>
-    onCapturePanel &&
-    (async (params) => {
-      const result = await onCapturePanel({ id: params.id });
-      const text = renderCaptureText(result);
-      return result.ok ? { text, images: result.images } : { text };
+export function capturePanelToolFor(mode?: AppToolWordsMode) {
+  return crewmateTool({
+    name: CAPTURE_PANEL_TOOL_NAME,
+    label: "Capture panel",
+    description: capturePanelToolDescription(mode),
+    parameters: Type.Object({
+      id: Type.String({ description: "The extension's directory name" }),
     }),
-});
+    bind: ({ onCapturePanel }) =>
+      onCapturePanel &&
+      (async (params) => {
+        const result = await onCapturePanel({ id: params.id });
+        const text = renderCaptureText(result);
+        return result.ok ? { text, images: result.images } : { text };
+      }),
+  });
+}

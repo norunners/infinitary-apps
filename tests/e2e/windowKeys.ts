@@ -183,15 +183,42 @@ export async function runFromSearch(
   await expect(search.dialog).toHaveCount(0);
 }
 
+/** Playwright's words for a read whose page was replaced before it answered. */
+const PAGE_REPLACED = /Execution context was destroyed/;
+
 /**
  * Puts the window's keys on a preset the way the Preset row does
  * (docs/keyboard.md, "Presets"), keeping each preset's changes, and returns
  * once the window installed it; a window already on it is left alone.
+ *
+ * `startsOver` is a launch whose window may start over while this reads,
+ * such as a computer that hears on opening that it was removed and is its own
+ * first mate again (docs/reset.md, "Computers out of reach"). The keys are
+ * kept in the main process, so a read the new page replaced is made again on
+ * that page, which finds the preset already there when the save landed first.
+ * Any other launch fails on such a read, since its window has no reason to
+ * start over.
  */
-export async function pickKeyPreset(page: Page, preset: PresetId): Promise<void> {
-  const { saved } = await page.evaluate(() => window.infinitary.keyboard.keymap());
-  if (saved.preset === preset) return;
-  await page.evaluate((next) => window.infinitary.keyboard.save(next), withPreset(saved, preset));
+export async function pickKeyPreset(
+  page: Page,
+  preset: PresetId,
+  { startsOver = false }: { startsOver?: boolean } = {},
+): Promise<void> {
+  for (;;) {
+    try {
+      const { saved } = await page.evaluate(() => window.infinitary.keyboard.keymap());
+      if (saved.preset === preset) return;
+      await page.evaluate(
+        (next) => window.infinitary.keyboard.save(next),
+        withPreset(saved, preset),
+      );
+      return;
+    } catch (error) {
+      if (!startsOver || !(error instanceof Error && PAGE_REPLACED.test(error.message)))
+        throw error;
+      await page.waitForLoadState("domcontentloaded");
+    }
+  }
 }
 
 /**

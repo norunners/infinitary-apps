@@ -1,3 +1,4 @@
+import { appTool } from "../axi/appToolWords";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskGraph } from "../tasks/taskGraph";
 
@@ -85,7 +86,7 @@ export function renderSideEffectSection(
     ...(lines.length ? lines : ["- none"]),
     moment === "tag"
       ? `Its moment is a tag: Infinitary started this task once ${heldTag ? `the tag ${heldTag}, one of the project's tags` : "one of the project's tags"}${tag ? ` whose name matches the regular expression ${tag}` : ""}, held every merged wait or part above, which git's merge-base --is-ancestor shows. Name that tag in what you do and in your report.`
-      : "Its moment is the merge. When the words name a release or a tag as the moment and no tag the project made yet holds a merged wait, report with needs_firstmate naming those tasks, so the first mate holds you until the work reaches a tag, and end your turn.",
+      : `Its moment is the merge. When the words name a release or a tag as the moment and no tag the project made yet holds a merged wait, ${appTool("report")} with needs_firstmate naming those tasks, so the first mate holds you until the work reaches a tag, and end your turn.`,
     "Act only when every wait that ships a change merged; a wait done with no change, such as an answer, counts as done. Do the action through the integration for the item's tracker, or where the project lives, and say in your report what you did and where. When a wait was dropped, or its change closed with no merge, do nothing outside: report which wait and how it closed.",
   ].join("\n");
 }

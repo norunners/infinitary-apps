@@ -108,6 +108,32 @@ export function LookForSpace({
 }
 
 /**
+ * Under the line saying the computer answered at none of its addresses, in
+ * the move's Ready list and in the Ready to take over list beside it (design
+ * skill `components/devices/DevicesTab`, "Moving your first mate"):
+ * each address dialed, in mono, with why it did not answer, and the firewall's
+ * command when that computer reported one.
+ */
+export function ReachTried({ gap }: { gap: HomeMoveGap }) {
+  if (!gap.tried?.length && !gap.way) return null;
+  return (
+    <>
+      {gap.tried?.length ? (
+        <ul className="fm-devices-move-tried" data-home-move-tried="">
+          {gap.tried.map(({ address, why }) => (
+            <li key={address} className="fm-devices-move-tried-row">
+              <span className="fm-devices-move-address">{address}</span>
+              <span>{why}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {gap.way && <code className="fm-devices-firewall-way">{gap.way}</code>}
+    </>
+  );
+}
+
+/**
  * The Ready list under a computer's row (design skill
  * `components/devices/DevicesTab`, "Moving your first mate"): each gap on that
  * computer before the move, Move now while nothing blocks, and each step of
@@ -201,6 +227,7 @@ export function HomeMoveQuestion({
           {ready.gaps.map((gap) => (
             <li key={gap.id} data-level={gap.level} data-gap={gap.id}>
               {here(gap.text)}
+              <ReachTried gap={gap} />
               <LookForSpace deviceId={device.id} label={label} gap={gap} />
             </li>
           ))}

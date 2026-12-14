@@ -1132,14 +1132,45 @@ describe("a card body's task keys (FI3-594)", () => {
     const onTask = vi.fn();
     const { controller } = harness({ taskKeys: ["FI3-572"], onTask });
     born(controller);
-    controller.receive(gesture("rest", "FI3-572", { box }));
+    controller.receive(gesture("rest", "FI3-572", { box, part: "number" }));
     controller.receive(gesture("leave", "FI3-572"));
-    controller.receive(gesture("open", "FI3-572"));
+    controller.receive(gesture("open", "FI3-572", { part: "number" }));
     expect(onTask.mock.calls).toEqual([
-      ["rest", "FI3-572", box],
-      ["leave", "FI3-572", undefined],
-      ["open", "FI3-572", undefined],
+      [{ gesture: "rest", key: "FI3-572", part: "number", box }],
+      [{ gesture: "leave", key: "FI3-572", part: "number" }],
+      [{ gesture: "open", key: "FI3-572", part: "number" }],
     ]);
+  });
+
+  // #311, the captain's "the project key part hover previews the project, and
+  // the number part hover previews the task".
+  it("hands on which part of the key a gesture was on, and nothing a frame says about a project", () => {
+    const onTask = vi.fn();
+    const { controller } = harness({ taskKeys: ["FI3-572"], onTask });
+    born(controller);
+    controller.receive(gesture("rest", "FI3-572", { box, part: "project", project: "p-other" }));
+    controller.receive(gesture("open", "FI3-572", { part: "project" }));
+    expect(onTask.mock.calls).toEqual([
+      [{ gesture: "rest", key: "FI3-572", part: "project", box }],
+      [{ gesture: "open", key: "FI3-572", part: "project" }],
+    ]);
+  });
+
+  it("reads a gesture with no part, from a frame built before keys split, as the number part's", () => {
+    const onTask = vi.fn();
+    const { controller } = harness({ taskKeys: ["FI3-572"], onTask });
+    born(controller);
+    controller.receive(gesture("rest", "FI3-572", { box }));
+    expect(onTask).toHaveBeenCalledWith({ gesture: "rest", key: "FI3-572", part: "number", box });
+  });
+
+  it("drops a gesture naming a part the window does not know", () => {
+    const onTask = vi.fn();
+    const { controller } = harness({ taskKeys: ["FI3-572"], onTask });
+    born(controller);
+    controller.receive(gesture("rest", "FI3-572", { box, part: "repository" }));
+    controller.receive(gesture("open", "FI3-572", { part: "" }));
+    expect(onTask).not.toHaveBeenCalled();
   });
 
   it("drops a gesture on a key the document was not told, a rest with no box, and an old document's", () => {
@@ -1153,7 +1184,7 @@ describe("a card body's task keys (FI3-594)", () => {
     controller.receive(gesture("open", "FI3-572"));
     expect(onTask).not.toHaveBeenCalled();
     controller.receive(gesture("open", "FI3-572", {}, "doc-2"));
-    expect(onTask).toHaveBeenCalledWith("open", "FI3-572", undefined);
+    expect(onTask).toHaveBeenCalledWith({ gesture: "open", key: "FI3-572", part: "number" });
   });
 });
 

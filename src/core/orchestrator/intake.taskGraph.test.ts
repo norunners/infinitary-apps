@@ -52,7 +52,6 @@ import { queryTasks } from "../tasks/taskQuery";
 import { QUIT_SETTLE_MS } from "./crewRuntime";
 import type { CrewmateSpec } from "./crewSession";
 import { FOLLOWUP_PROVENANCE_OPENING } from "./intentBrief";
-import { FOLLOWUP_WORDS } from "./settleCardFacts";
 import { discardedText } from "./settleWords";
 
 fakeCrewTimersEachTest();
@@ -528,103 +527,6 @@ describe("the task graph (task-system P2)", () => {
     await tick();
     expect(await supervisor.settling.settle.settleTask(taskId, "discard")).toBe(discardedText());
     expect(tasks.get(taskId)).toMatchObject({ status: "dropped", closedReason: "discarded" });
-  });
-
-  it("a settle card names the follow-ups filed under its task", async () => {
-    const crewmate = fakeCrewmate();
-    const { supervisor, specs, cards, tasks } = setup(crewmate);
-    const { taskId } = await supervisor.intake.commission({
-      title: "Fix the keychain prompt",
-      intent: intentOf("fix the keychain thing"),
-    });
-    await tick();
-    const spec = specs[0] as CrewmateSpec;
-    spec.onFollowup?.({ title: "Flaky meter test", goal: "g", why: "w" });
-    spec.onFollowup?.({ title: "Rotate the signing key", goal: "g", why: "w", blocksMe: true });
-    spec.onFollowup?.({ title: "Continue: show it in Settings", goal: "g", why: "w" });
-    spec.onFollowup?.({ title: "Retry the upload later", goal: "g", why: "w" });
-    const filed = (prefix: string) =>
-      tasks.graph.discoveredFrom(taskId).find((t) => t.title.startsWith(prefix))?.id ?? "";
-    tasks.graph.link(taskId, filed("Continue"), "blocks", "host");
-    // Queued by its start policy, held so nothing starts it during the test.
-    tasks.placement.setGate(filed("Retry"), { kind: "at-time", until: Date.now() + 60_000 });
-    tasks.updateFields(filed("Retry"), { startPolicy: "when-ready" }, "host");
-    crewmate.finishPrompt();
-    await tick();
-    supervisor.addFirstmateCard({
-      requiredActions: [],
-      taskId,
-      title: "Settle",
-      body: "<p>Pick the course to take.</p><p>Both keep the crew on schedule.</p>",
-      actions: [{ id: "land", label: "Land locally", default: true, effect: SETTLE_MERGE }],
-    });
-    await tick();
-    const body = cards().find((card) => card.taskId === taskId && card.actions.length > 0)?.body;
-    expect(body).toContain("Filed while working on this");
-    const rows = [...(body ?? "").matchAll(/data-followup="(\w+)"[^>]*><span[^>]*>([^<]*)</g)];
-    // Must close first leads, whatever the filing order.
-    // Then the Tasks panel's own words: queued before backlog.
-    expect(rows.map((row) => [row[1], row[2]])).toEqual([
-      ["hold", "SCR-3"],
-      ["after", "SCR-4"],
-      ["queued", "SCR-5"],
-      ["backlog", "SCR-2"],
-    ]);
-    expect(body).toContain("Flaky meter test");
-    expect(body).toContain(FOLLOWUP_WORDS.hold.word);
-    // A card with no settle action says nothing: this is a landing decision.
-    supervisor.addFirstmateCard({
-      taskId,
-      title: "Something else",
-      body: "<p>Pick the course to take.</p><p>Both keep the crew on schedule.</p>",
-      actions: [{ id: "keep-going", label: "Keep going", default: true }],
-    });
-    await tick();
-    expect(cards().find((card) => card.title === "Something else")?.body).not.toContain(
-      "Filed while working on this",
-    );
-  });
-
-  it("a settle card reads a filed wait the captain's words passed as free, as the close gate does", async () => {
-    // INF-3203: the row reads the wait the way the close gate, the board's
-    // flag and Blocked by do, so once the captain's recorded override passes
-    // it, the card stops saying the follow-up must close before this merge.
-    const crewmate = fakeCrewmate();
-    const { supervisor, specs, cards, tasks } = setup(crewmate);
-    const { taskId } = await supervisor.intake.commission({
-      title: "Fix the keychain prompt",
-      intent: intentOf("fix the keychain thing"),
-    });
-    await tick();
-    (specs[0] as CrewmateSpec).onFollowup?.({
-      title: "Rotate the signing key",
-      goal: "g",
-      why: "w",
-      blocksMe: true,
-    });
-    crewmate.finishPrompt();
-    await tick();
-    const offer = async () => {
-      supervisor.addFirstmateCard({
-        id: "settle",
-        requiredActions: [],
-        taskId,
-        title: "Settle",
-        body: "<p>Pick the course to take.</p><p>Both keep the crew on schedule.</p>",
-        actions: [{ id: "land", label: "Land locally", default: true, effect: SETTLE_MERGE }],
-      });
-      await tick();
-      const body =
-        cards().find((card) => card.taskId === taskId && card.actions.length > 0)?.body ?? "";
-      return [...body.matchAll(/data-followup="(\w+)"/g)].map((row) => row[1]);
-    };
-    expect(await offer()).toEqual(["hold"]);
-    expect(tasks.graph.blockerRefusal(taskId)).toBeDefined();
-    seedDelivery(tasks, taskId, {
-      override: { words: "merge it, the key can wait", holds: ["waits"], until: "task", at: 1 },
-    });
-    expect(tasks.graph.blockerRefusal(taskId)).toBeUndefined();
-    expect(await offer()).toEqual(["backlog"]);
   });
 
   it("appends the settle facts to any card carrying a settle effect (v2.0, ruling D4)", async () => {

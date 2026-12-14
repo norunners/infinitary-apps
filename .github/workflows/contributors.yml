@@ -9,7 +9,9 @@ name: contributors
 # every Linux journey on hosted Ubuntu, its three Mac lanes with every
 # journey on GitHub's hosted Mac, the Linux startup fixtures, and the Windows
 # installer's build on hosted Windows when the change reaches it
-# (scripts/windows-paths.ts, windows.yml). Each journey file the change edits
+# (scripts/windows-paths.ts, windows.yml), and the whole Android check, its
+# emulator journeys included, when the change reaches the Android app
+# (scripts/affected-android.ts, android.yml). Each journey file the change edits
 # also runs three rounds and then by itself on hosted Ubuntu, and once on
 # GitHub's Mac (journeys.yml), the proof a task branch requests for its own
 # edited journeys, since a contributor cannot request a run. The fresh Windows 11 check needs
@@ -38,17 +40,18 @@ concurrency:
 
 jobs:
   # The journey files the change edits and whether it reaches the Windows
-  # installer, read from the pull request's merge commit against its base
+  # installer or the Android app, read from the pull request's merge commit against its base
   # parent. Plain Node, no install. Its name leads with what started it
   # (scripts/ci-job-names.mjs).
   paths:
     if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
-    name: Pull request · Read the contributor's edited journeys and Windows reach (Linux)
+    name: Pull request · Read the contributor's edited journeys, Windows and Android reach (Linux)
     runs-on: ubuntu-24.04
     outputs:
       base: ${{ steps.read.outputs.base }}
       journeys: ${{ steps.read.outputs.journeys }}
       windows: ${{ steps.read.outputs.windows }}
+      android: ${{ steps.read.outputs.android }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -58,7 +61,7 @@ jobs:
         with:
           node-version: 24
       - id: read
-        name: Read the change's edited journeys and Windows reach
+        name: Read the change's edited journeys, Windows and Android reach
         run: |
           base=$(git rev-parse HEAD^1)
           echo "base=$base" >> "$GITHUB_OUTPUT"
@@ -66,6 +69,7 @@ jobs:
           echo "journeys=$journeys" >> "$GITHUB_OUTPUT"
           echo "Edited journeys: ${journeys:-none}"
           node scripts/windows-paths.ts --base "$base"
+          node scripts/affected-android.ts --batch --base "$base"
 
   # The batch's full check (batch-checks.yml's sweep), every job on GitHub's
   # hosted machines: hosted Ubuntu for the Linux jobs, the test groups
@@ -88,6 +92,9 @@ jobs:
       hosted: true
       mac_runner: macos-15
       native_runner: macos-15
+      # An outside pull request reaches none of the project's own Macs, so
+      # the sixth desktop group runs on GitHub's too.
+      project_mac_runner: macos-15
 
   # Each edited journey file three rounds and then by itself (the run-alone
   # pass) on hosted Ubuntu, and once on GitHub's Mac, with base naming the
@@ -98,13 +105,14 @@ jobs:
     needs: paths
     if: ${{ needs.paths.outputs.journeys != '' }}
     name: Pull request · Contributor's edited journeys
-    # journeys.yml's request-replacing job asks to cancel runs, and GitHub
-    # refuses a call whose grant is short of any called job's ask, even one
-    # that skips; an outside pull request's token stays read-only whatever
-    # this grants.
+    # journeys.yml's request-replacing job asks to cancel runs and its
+    # marking job to post a commit status, and GitHub refuses a call whose
+    # grant is short of any called job's ask, even one that skips; an outside
+    # pull request's token stays read-only whatever this grants.
     permissions:
       contents: read
       actions: write
+      statuses: write
     uses: ./.github/workflows/journeys.yml
     with:
       trigger: Pull request
@@ -142,3 +150,17 @@ jobs:
       trigger: Pull request
       ref: ${{ github.sha }}
       hosted: true
+
+  # The whole Android check on GitHub's hosted Ubuntu, emulator journeys
+  # included, which a contributor cannot request (docs/testing.md, "The
+  # Android check on request").
+  android:
+    concurrency: contributors-${{ github.run_id }}-${{ github.run_attempt }}-android
+    needs: paths
+    if: ${{ needs.paths.outputs.android == 'true' }}
+    name: Pull request · Contributor's Android checks
+    uses: ./.github/workflows/android.yml
+    with:
+      trigger: Pull request
+      ref: ${{ github.sha }}
+      journeys: true

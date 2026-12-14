@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "claude-quota-antigravity-install",
+      "reason": "The Claude allowance journey distinguishes legitimate Antigravity install guidance from exposed client machinery. App behavior is unchanged."
+    }
+  ]
+}

@@ -43,6 +43,7 @@ import {
   actionTookEffect,
   type DeliveryNote,
 } from "../../src/core/orchestrator/answerDelivery.ts";
+import { emoteMark } from "../../src/core/orchestrator/emoteMarks.ts";
 import { FirstmateAgent } from "../../src/core/orchestrator/firstmateAgent.ts";
 import { appPathsFor } from "../../src/core/paths.ts";
 import {
@@ -74,6 +75,7 @@ import { RepoRegistry } from "../../src/core/workspace/repoRegistry.ts";
 import { type Card, cardPresentation } from "../../src/shared/cards.ts";
 import { resolveFirstmateCardId } from "../../src/core/pi/cardTool.ts";
 import { renderWake, type WakeFacts } from "../../src/core/orchestrator/wakes.ts";
+import { FIRSTMATE_EMOTES } from "../../src/shared/emotes.ts";
 import { UNSTATED_TURN_ERROR } from "../../src/shared/events.ts";
 import { FIRSTMATE_SESSION_ID } from "../../src/shared/observe.ts";
 import { cardIdFromEmitResult } from "../dispatch-corpus/cards.ts";
@@ -302,6 +304,9 @@ const RECORDED_ANSWER_TOOLS = new Set([
   "ask_secret",
 ]);
 
+/** The first mate's emote tool, retired when its emote became a mark in its words. */
+const RETIRED_EMOTE_TOOL = "emote";
+
 /** A successful call to one of these is the Firstmate acting on a wake. */
 const ACTION_TOOLS = new Set([
   "steer_crewmate",
@@ -425,6 +430,8 @@ class Replay {
   private pendingSpawnAlias: string | null = null;
   /** Firstmate turns still playing; a crewmate's turns count in `crewPlayback.inflight`. */
   private inflight = 0;
+  /** Streams words into the replayed first mate session, once it is open. */
+  private streamFirstmate: ((text: string) => void) | undefined;
 
   private readonly captainTurns: RecordedFirstmateTurn[] = [];
   /** The captain's thread replies the replay never delivered, with the crewmate whose card they were under. */
@@ -689,6 +696,10 @@ class Replay {
   private firstmateSession(served: readonly BoundTool[]): ModelSession {
     const tools = new Map(served.map((tool) => [tool.name, tool]));
     const listeners = new Set<(event: SessionEvent) => void>();
+    this.streamFirstmate = (text) => {
+      const event: SessionEvent = { type: "assistant_delta", taskId: FIRSTMATE_SESSION_ID, text };
+      for (const listener of listeners) listener(event);
+    };
     let streaming = false;
     const endTurn = (closing: { text: string; failed: boolean; error: string | null }) => {
       const taskId = FIRSTMATE_SESSION_ID;
@@ -1010,6 +1021,13 @@ class Replay {
       // An explicitly recorded response policy is never replaced.
       if (call.name === "steer_crewmate" && args.response_mode === undefined)
         args.response_mode = "guidance-only";
+      // The retired emote tool's call plays as the mark that replaced it,
+      // streamed in the answer's words (src/core/orchestrator/emoteMarks.ts).
+      if (call.name === RETIRED_EMOTE_TOOL) {
+        const emote = FIRSTMATE_EMOTES.find((name) => name === args.emote);
+        if (emote) this.streamFirstmate?.(emoteMark(emote));
+        continue;
+      }
       const recorded = call.result;
       let text: string;
       let isError: boolean;

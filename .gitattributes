@@ -8,6 +8,11 @@ ios/**/Localizable.strings linguist-generated
 ios/**/Localizable.stringsdict linguist-generated
 ios/Infinitary/InfinitaryApp/CardAssets/** linguist-generated
 ios/Infinitary/InfinitaryApp/Assets.xcassets/LaunchBackground.colorset/Contents.json linguist-generated
+android/**/*.generated.* linguist-generated
+android/app/src/main/res/values*/strings.xml linguist-generated
+android/app/src/main/res/values*/colors.xml linguist-generated
+android/app/src/main/res/xml/locales_config.xml linguist-generated
+android/app/src/main/assets/cards/** linguist-generated
 src/shared/appParts.generated.json linguist-generated
 docs/contract.json linguist-generated
 resources/runbooks/architecture/skills/advanced-architecture/parts/map.html linguist-generated

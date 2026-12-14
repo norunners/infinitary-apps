@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "unknown-repo-refusal",
+      "reason": "The first mate's refusal for an unknown project id now names the id that passes and says that leaving it out files work in Scratch; only the words the first mate reads change, so nothing a person sees changes."
+    }
+  ]
+}

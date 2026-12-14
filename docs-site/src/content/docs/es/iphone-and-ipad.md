@@ -12,8 +12,12 @@ source:
     "9d8c6a349f2d62d9"
   "#what-it-shows":
     "d188846b2dd4392d"
+  "#swipe-to-decide":
+    "0471042bc2c0f218"
   "#open-a-cards-files":
-    "4587eb2ada3869a4"
+    "97fd70c6ffe7b5f2"
+  "#a-tasks-files-in-one-place":
+    "d9a763349f0e0c7a"
   "#your-phones-own-theme":
     "30937530742d2a87"
   "#read-a-card-on-an-open-foldable-iphone":
@@ -28,6 +32,8 @@ source:
     "7ff5290fa5aced0a"
   "#when-your-computer-is-out-of-reach":
     "a7f9c33d0dd52724"
+  "#tailscale-in-this-app":
+    "92123e0341046ac6"
   "#leave-or-remove":
     "059e1311ef9c76b1"
 title: iPhone y iPad
@@ -97,6 +103,18 @@ Con dos proyectos o más, **Filtro** a la derecha de la barra superior centra el
 
 Cuando tus paneles están activados, una cuarta pestaña, **Paneles**, los muestra uno debajo de otro.
 
+## Deslizar para decidir {#swipe-to-decide}
+
+Activa **Deslizar para decidir** en Configuración → **Apariencia** para convertir **Inicio** en una baraja que respondes deslizando.
+Está desactivado de forma predeterminada y se guarda solo en ese iPhone o iPad.
+
+- Desliza una tarjeta hacia su botón principal para elegir su opción predeterminada o el botón de una nota.
+- Desliza hacia el otro lado para apartar una nota, pulsar el único otro botón de la tarjeta o abrir un menú sobre las flechas cuando la tarjeta tiene más de otro botón o una opción roja.
+- Un deslizamiento por sí solo nunca pulsa una opción roja, una opción que se responde en tu computadora, una acción de Secretos ni una opción predeterminada con una pregunta obligatoria sin responder.
+- Un sello muestra el nombre de la opción antes de soltar y **Deshacer** retiene una respuesta deslizada en tu teléfono durante 4 segundos antes de enviarla.
+
+Con **Deslizar para decidir** activado, usa las flechas bajo la tarjeta o el menú del contador para moverte entre tarjetas sin responderlas.
+
 ## Abrir los archivos de una tarjeta {#open-a-cards-files}
 
 Cuando un tripulante te entrega archivos en una tarjeta, cada uno aparece bajo la tarjeta con su nombre, su tamaño y **Abrir**.
@@ -105,6 +123,13 @@ Con cinco archivos o más, la tarjeta muestra los tres primeros; **Mostrar todo*
 Después el archivo se abre en el visor de tu teléfono, donde **Compartir** lo envía a otra app, a Archivos o, si es una imagen o un video, a Fotos.
 Tu teléfono guarda el archivo solo mientras el visor lo muestra.
 Una tarjeta anterior que ya respondiste conserva las mismas filas de su última versión, para que puedas volver a abrir sus archivos más tarde.
+Un panel que te muestra un archivo, como un informe que obtuvo, hace lo mismo: pulsa su botón, como **Show**, y el archivo llega de tu computadora con **Cancelar** bajo el panel, y luego se abre en el visor de tu teléfono con **Compartir**.
+
+## Los archivos de una tarea en un solo lugar {#a-tasks-files-in-one-place}
+
+En el registro de una tarea, **Archivos** va después de **Tarjetas** y reúne cada archivo, imagen, grabación y clip de sonido de las tarjetas de la tarea, una vez cada uno, con cuántos hay al lado.
+Aparecen bajo la tarjeta de la que vienen, la más reciente primero; toca el título de una tarjeta para mostrarla.
+Usa **Abrir** con un archivo como en su tarjeta, toca una imagen para recorrer todas las imágenes de la tarea, toca una grabación para reproducirla y pulsa **Escuchar** para oír un clip de sonido.
 
 ## El tema propio de tu teléfono {#your-phones-own-theme}
 
@@ -183,6 +208,11 @@ Mientras estás en un computador que muestra a tu primer oficial, tu teléfono s
 Con más de una computadora conservada, cada una envía las suyas, y la notificación nombra la computadora de la que viene; al tocarla, se muestra esa computadora y se abre la tarjeta.
 Cada computadora sigue enviándolas mientras muestras otra: tu teléfono le deja una nota sellada a través del relé de Infinitary cada vez que se renueva su permiso de notificaciones, y solo esa computadora puede leerla.
 
+## Tailscale en esta app {#tailscale-in-this-app}
+
+Si tu iPhone o iPad ya usa otra app de VPN, iOS solo permite ejecutar una app de VPN a la vez. Abre **Configuración → Dispositivos** en Infinitary y activa **Tailscale en esta app** (desactivado de forma predeterminada) para unirte a tu red de Tailscale directamente dentro de Infinitary, sin tener instalada la app de Tailscale y sin ocupar el espacio de VPN de iOS. Si tu primera unión por enlace falla antes de que tu ordenador responda y el enlace incluye una dirección de Tailscale con Tailscale desactivado, el error ofrece **Activar Tailscale en esta app** para iniciar sesión y reintentar el enlace cuando Tailscale esté en marcha.
+
+Inicia sesión en la página de Tailscale dentro de la hoja del navegador integrado; hace falta una cuenta gratuita de Tailscale, e Infinitary se une como `infinitary-` más el nombre de tu dispositivo con el envío de registros de Tailscale desactivado; el servidor de coordinación de Tailscale sigue conociendo los nombres de dispositivos, sus direcciones y cuándo están en línea. Infinitary prueba primero las direcciones directas guardadas de tu ordenador e inicia la dirección de Tailscale 1,5 segundos después en la misma ronda para que gane la que abra primero, volviendo a directo primero en la siguiente reconexión. Atajos, varios ordenadores y unirse por enlace funcionan a través de ella; **Tomar el relevo** sigue siendo directo. Cuando se conecta así, la línea de estado muestra **En línea por Tailscale**, y una clave caducada muestra **Volver a iniciar sesión**.
 ## Salir o quitar {#leave-or-remove}
 
 Para dejar de mostrar tu computadora, abre Configuración en el teléfono, toca **Tu computadora** y elige **Salir** con el nombre de tu computadora.

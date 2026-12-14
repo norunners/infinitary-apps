@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import staged from "../../../../../tests/fixtures/crew-orbits/growing-ring-settings.json";
 import { type CrewmateFrame, CrewOrbit, DEFAULT_ORBIT } from "./orbit";
-import { CROWDED_PLANES, planePhase, planeRadius, projectPlane } from "./orbitalPlanes";
+import {
+  CROWDED_PLANES,
+  LARGE_FLEET,
+  largeFleet,
+  planePhase,
+  planeRadius,
+  projectPlane,
+} from "./orbitalPlanes";
 import { CREW_RUSH, streakArc } from "./rush";
 
 // The captain's accepted growing ring (INF-1179's orbit_layout and answers).
@@ -137,12 +144,19 @@ describe("approved product formation", () => {
     expect(f.orbits).toHaveLength(radii.length);
     expect(f.crew.map((c) => c.depth)).toEqual(f.crew.map((c) => c.depth).sort((a, b) => a - b));
     for (const c of f.crew) {
-      const radius = radii[c.plane ?? 0] ?? 0;
-      const projected = projectPlane(c.plane ?? 0, angle(c), radius);
-      expect(c.x).toBeCloseTo(projected.x, 10);
-      expect(c.y).toBeCloseTo(projected.y, 10);
-      expect(c.depth).toBeCloseTo(0.5 + projected.z / 512, 10);
-      expect(Math.hypot(c.x, c.y, projected.z)).toBeCloseTo(radius, 8);
+      // Past 48 the seats hold, drawn as the large fleet's galaxy (INF-10492's pick C), whose
+      // places largeFleet.test.ts owns; up to 48 each crewmate sits on its orbit's circle.
+      if (largeFleet(count)) {
+        expect(c.galaxy?.blend).toBe(1);
+        expect(Math.hypot(c.x, c.y)).toBeLessThanOrEqual(LARGE_FLEET.outerRadiusPx);
+      } else {
+        const radius = radii[c.plane ?? 0] ?? 0;
+        const projected = projectPlane(c.plane ?? 0, angle(c), radius);
+        expect(c.x).toBeCloseTo(projected.x, 10);
+        expect(c.y).toBeCloseTo(projected.y, 10);
+        expect(c.depth).toBeCloseTo(0.5 + projected.z / 512, 10);
+        expect(Math.hypot(c.x, c.y, projected.z)).toBeCloseTo(radius, 8);
+      }
       expect(Math.abs(c.x) + c.size / 2).toBeLessThan(280);
       expect(Math.abs(c.y) + c.size / 2).toBeLessThan(280);
       expect(c.phase).toBe("orbiting");

@@ -21,9 +21,9 @@ Only the project's own batch branches reach it, never an outside fork's.
 An outside contributor's pull request takes hosted Ubuntu before any variable, so no variable can send it to the project's own machines ("Outside contributors").
 The existing private project keeps its variables until it is archived, since GitHub bills its hosted minutes.
 The Windows installer's unsigned build runs on hosted `windows-2025` whenever `WINDOWS_RUNNER` is unset (`docs/windows.md`, "The checks"); leave it unset.
-The batch runs all four of its Mac lanes (native tests, replay and package, parallel journeys and both desktop groups) on the project's `release_split` Macs (`docs/testing.md`, "Each Mac job's kind and size").
-A release and crew requests keep the `native` kind on GitHub's Macs.
-GitHub runs at most five of the project's Mac jobs at once, so releases, crew requests and outside contributor Mac lanes share those five while batches stay isolated on the project's Macs.
+The batch and the alpha run the Mac lanes (native tests, replay and package, six parallel journeys groups and five of six desktop journeys groups) on GitHub's `macos-15` Macs; the sixth desktop group, the journeys GitHub's Mac runs too close to a fixed line, runs on the project's own Mac (`docs/testing.md`, "Each Mac job's kind and size"), and crew requests keep the `native` kind there.
+A journey request's Mac part (`journeys.yml`) runs on GitHub's `macos-15` too, unless it holds one of those journeys (`docs/testing.md`, "Journeys on the pull request").
+GitHub runs up to 50 of the organization's Mac jobs at once, so a batch's twelve hosted Mac jobs, crew requests and outside contributor Mac lanes run side by side, and the project's own Macs are left to phone checks and that one group.
 The other Mac jobs, the fresh Windows 11 check, signing and TestFlight keep their runner variables and stay on the project's own machines.
 Use neutral runner registration names that identify platform and queue, not people or machines.
 Keep routing labels intact, and verify an ordinary internal batch and release rehearsal select their existing lanes.
@@ -36,7 +36,8 @@ An outside contributor's pull request runs only on GitHub's hosted machines, wha
 - the branch check and the docs site's check on hosted Ubuntu;
 - the tests the swept batch runs: the code checks, every Linux test group and journey and the Linux startup fixtures on hosted Ubuntu, and the three Mac lanes with every journey on hosted macOS;
 - each journey file the change edits three rounds and then by itself on hosted Ubuntu, and once on hosted macOS;
-- the Windows installer's build on hosted Windows, when the change reaches it.
+- the Windows installer's build on hosted Windows, when the change reaches it;
+- the Android app's build, JVM tests, pictures and emulator journeys on hosted Ubuntu, when the change reaches it.
 
 When a `contributors.yml` job fails or times out, `contributor-stop.yml` stops the remaining checks in that attempt, including queued Mac jobs.
 On each outside pull request attempt it reads the attempt and its jobs from hosted Ubuntu, without checking out code or taking write permission.
@@ -56,20 +57,21 @@ So from the click on, the batch's checks run it on the project's own machines wi
 2. **An intake round reads it and proposes.**
    Six times each day an intake round runs in two steps (`docs/outside-intake.md`): first a fenced reader ("Outside intake read") lists and reads what changed since the crew last answered and returns a digest; when it lists anything, a read-only crewmate ("Outside intake round") reads that digest and the task record, drafts a reply for each item and owns the captain's card.
    While either required check fails the pull request waits on its author unread.
-   Once both pass, the round judges it against five criteria, among them its size and how it fits `STRATEGY.md` ("Which pull requests reach the tick"), and drafts the reply that fits; one that passes all five also gets a run approval drafted for each run waiting for approval, for up to three pull requests a round, which the send task approves once any of the project's own batch or alpha checks finish.
-3. **A send task sends the plain ones, and the captain ticks the rest.**
-   A reply or run approval that plainly follows the method goes to a send task that never reads the pull request's words: it checks each draft, and sends the ones the captain's intake direction covers with no click (`docs/outside-intake.md`, "The send task").
-   It approves a run only for an author whose checks that wait for approval already ran here once, and a change that leaves the check files alone.
-   Anything odd, or that no direction covers, waits on a card: the ticked replies go out and each ticked row approves its run on GitHub.
-   A pull request labeled `edits checks` gets no run rows: its review is filed while its runs wait and shows the captain the check files on a card whose click approves its runs, since a pull request runs the check files it carries.
-4. **GitHub's machines run them.**
+   Once both pass, the round judges it against six criteria, among them its size, how it fits `STRATEGY.md`, an agreed need (it closes an issue the project accepted or welcomed, or fixes a bug the round confirms on `main`) and its author allowing edits by maintainers ("Which pull requests reach the review"), and drafts the reply that fits.
+   It drafts no run approval: every check but the two above waits for the crew's review and the captain's click.
+3. **A send task sends the plain replies, and the captain ticks the rest.**
+   A reply that plainly follows the method goes to a send task that never reads the pull request's words: it checks each draft, and sends the ones the captain's intake direction covers with no click (`docs/outside-intake.md`, "The send task").
+   Anything odd, or that no direction covers, waits on a card, and the ticked replies go out.
+4. **The crew reviews it before any check runs.**
+   Once it is accepted and its file list holds a release note or exclusion and every catalog language its English words need, the round files its review while its runs wait, for up to three pull requests a round, and the first mate starts it under the intake rules' standing yes as a fresh review task naming the pull request's number, never the filed follow-up itself, unless a review of that pull request has already started and not closed ("The review" in `docs/outside-intake.md`).
+   A crewmate reads its whole change against `main`, never runs it, and either asks for changes on a card or shows the captain a run card: what it found, each criterion met, each check file the change edits and what that edit does, the waiting runs and about 460 hosted minutes they cost.
+   The captain's click on Run its checks approves the runs waiting on that version and nothing else, once any of the project's own batch or alpha checks finish; each new version, whoever pushed it, needs a new review and a new click.
+5. **GitHub's machines run them, and the crew shows the merge card.**
    The checks in the list above run on the pull request's own version, merged with the current `main`.
    If any check fails, the failed-check note sends the pull request back to its author ("The failed-check note"), and the author's next push brings it back to the round.
-   When every failed check also fails on `main`, the note tells the author so and the pull request waits on `main` instead: the first round after `main` passes offers the captain a rerun of its failed jobs ("Once main passes" in `docs/outside-intake.md`).
-5. **The crew reviews it once every check passes.**
-   The next round files its review, and the first mate starts it under the intake rules' standing yes as a fresh review task naming the pull request's number, never the filed follow-up itself, unless a review of that pull request has already started and not closed ("The review" in `docs/outside-intake.md`).
-   A crewmate reads its code and GitHub's runs, never runs the change, and shows the merge card with `asks_first`.
-   When GitHub cannot merge it as it stands and its author allows edits by maintainers, the crew first brings it up to date on the author's own branch with an update that leaves the reviewed behavior as it was, reviews only that update, and lets the checks run again on GitHub's machines ("Carrying it to the merge" in `docs/outside-intake.md`).
+   When every failed check also fails on `main`, the note tells the author so and the pull request waits on `main` instead: the first round after `main` passes reruns its failed jobs through the send task, since the captain already ran that version ("Once main passes" in `docs/outside-intake.md`).
+   Once every check passed, the crewmate shows the merge card with `asks_first`.
+   When GitHub cannot merge it as it stands, the crew brings it up to date on the author's own branch with an update that leaves the reviewed behavior as it was, reviews only that update, and lets the checks run again on GitHub's machines: before the merge click on a new run card, after it on the click's kept approval ("Carrying it to the merge" in `docs/outside-intake.md`).
 6. **The captain approves it into the next batch.**
    Only the captain's click approves the contributor's pull request; no standing rule that lets a change merge on its own covers an outside one.
    The click sends one approving review under the captain's sign-in and puts the approved version in line; the batch carries it unchanged, and its pull request reads merged when the batch merges.
@@ -83,7 +85,7 @@ A check requested by hand carries no pull request, so that guard never sees it; 
 Routing is not the guard: a pull request runs the check files it carries, so it can send itself to the project's own machines by editing them.
 The guards are GitHub's approval of each outside run and the fork guard on the project's own runners.
 Set the destination's fork run approval to "Require approval for all external contributors"; the first-time contributor options stop asking once a person has one change merged.
-Approve a run only when the change leaves the check files alone, and read any change to them before approving.
+Approve a run only after reading the change, and read any change to the check files before approving: the crew's review shows the captain each check file a change edits on the run card whose click approves its runs (`docs/outside-intake.md`, "The review").
 The check files are what decide which checks run, where they run and what installs: `.github/`, `scripts/`, every `package.json` and `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`, `packaging/` and the `electron-builder*.yml` files.
 `check-file-flag.yml` marks such a pull request before anyone approves a run: it labels it `edits checks` and names its check files in one comment, and removes the label once a later version edits none (`scripts/check-file-flag.mjs`).
 It also labels a pull request whose changed files GitHub lists only in part, since GitHub lists at most 3,000, and says so in that comment.

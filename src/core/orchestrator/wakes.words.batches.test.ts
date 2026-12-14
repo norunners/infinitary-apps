@@ -1,7 +1,8 @@
 /**
  * The words of the wakes batches of your own queue, byte for byte
- * (`tests/helpers/wakeWords.ts` says why): the hold the first mate hears and
- * the send-back a change's own crewmate hears (docs/forge.md, "Batches of your own"),
+ * (`tests/helpers/wakeWords.ts` says why): the hold, the stuck batch and the batch no
+ * check started on that the first mate hears, the send-back a change's own crewmate hears
+ * (docs/forge.md, "Batches of your own"),
  * the one steer telling a crewmate its approved change waits in a line, and the
  * one telling it to rebuild on the open batch's version (docs/forge.md, "A change
  * rebuilt on an open batch"), and the notices that an ended approval took a change
@@ -97,6 +98,64 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
         '[fm-op] a batch of the captain\'s approved changes is held in project "meter" (repo_id p-7a21): #34 (https://github.com/acme/meter/pull/34) at 3b8f6d2c05f0c2a9e41b7d3c8a6e2f9b0d4c1a7e failed unit-tests. It carries, in order: MTR-12 "fix(meter): read the reset date", MTR-14 "feat(meter): show the weekly window". Changes approved meanwhile wait in line behind it. MTR-19 is recorded as this batch\'s repair and is still open: steer it with this pull request and version, and start no other task. Put up no card about the hold: the Batches panel and Settings show who is repairing it, and Settings keeps Try again and Send back with a reason.',
     },
   ],
+  "batch-stalled": [
+    {
+      // INF-9564's plan, part stuck-batch-wakes-first-mate, with the captain's stuck_wake answer
+      // "Show it in red and tell your first mate once": a held batch nothing moves is told once
+      // per version, naming its checks and its repair's key and state.
+      name: "a held batch whose repair went idle with a check still failed",
+      wake: {
+        facts: {
+          kind: "batch-stalled",
+          project: { id: "p-7a21", name: "meter" },
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+          head: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+          checks: ["unit-tests", "journeys (Mac; group 2/2)"],
+          repair: { task: "MTR-20", status: "active", activity: "idle" },
+        },
+      },
+      words:
+        "[fm-op] nothing moves a held batch of the captain's approved changes in project \"meter\" (repo_id p-7a21): #31 (https://github.com/acme/meter/pull/31) at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0 is held for unit-tests, journeys (Mac; group 2/2), its repair MTR-20 is idle, no check of it runs and no fix joins it. The Batches panel and Settings show it as stuck, with Try again first. Read MTR-20's latest report. If it has work left on this hold, steer it with this pull request and version. If you judge that running every check again answers the hold, such as a flake or a rerun that passed only some of those checks, try the batch again with app_change's project-batch-answer, giving your reason. Otherwise tell the captain on one card what stops it. You hear this once for this version.",
+    },
+    {
+      name: "a held batch whose repair never started",
+      wake: {
+        facts: {
+          kind: "batch-stalled",
+          project: { id: "p-7a21", name: "meter" },
+          change: "its pull request",
+          head: "9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e",
+          checks: [],
+          repair: { task: "MTR-21", status: "open", activity: null },
+        },
+      },
+      words:
+        "[fm-op] nothing moves a held batch of the captain's approved changes in project \"meter\" (repo_id p-7a21): its pull request at 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e is held for its checks, its repair MTR-21 is open and not started, no check of it runs and no fix joins it. The Batches panel and Settings show it as stuck, with Try again first. Read MTR-21's latest report. If it has work left on this hold, steer it with this pull request and version. If you judge that running every check again answers the hold, such as a flake or a rerun that passed only some of those checks, try the batch again with app_change's project-batch-answer, giving your reason. Otherwise tell the captain on one card what stops it. You hear this once for this version.",
+    },
+  ],
+  "batch-no-checks": [
+    {
+      // INF-10303's plan for outside issue #355, part batch-checks-wait, spec 3: a batch version
+      // with no check started two hours after its push wakes the first mate once, naming the
+      // ways out: the Require pull request checks switch, a crewmate's project declaration from
+      // evidence, or closing a pull request the host never started runs for.
+      name: "a batch whose pull request no check started on for two hours",
+      wake: {
+        facts: {
+          kind: "batch-no-checks",
+          project: { id: "p-7a21", name: "meter" },
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+          head: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+          waitedMs: 2 * 60 * 60_000,
+          members: ["MTR-12", "MTR-14"],
+        },
+      },
+      words:
+        "[fm-op] no check has started on a batch of the captain's approved changes in project \"meter\" (repo_id p-7a21): #31 (https://github.com/acme/meter/pull/31) at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0, carrying MTR-12, MTR-14, has waited 2h since the app pushed it, and nothing counts its empty reading as no checks, so it never merges as it stands. A change's absentChecks declaration covers only its own pushed branch: the batch pull request runs the project's pull request checks. Offer the captain on one card the way that fits what you can find out: 1. if the project's pull requests run no checks, the captain turns off Require pull request checks for it (app_change's project-settings requireChecks false, on their words), and the batch merges at the app's next look; 2. if a change's crewmate holds evidence that the project's pull requests run none, steer it to declare that with check_change absentChecks project true; 3. if the project's pull request checks exist and the host never started them, as in a host outage, stop the batch with app_change's project-batch-control stop once the host runs again, which closes this pull request and puts its changes back in line, then start-now. You hear this once for this version.",
+    },
+  ],
   "batch-sent-back": [
     {
       // INF-3759 piece 1: a change sent back with no kept approval needs a new merge card. With no
@@ -182,7 +241,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
         },
       },
       words:
-        'Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c clashes with this project\'s open batch of approved changes, #34 (https://github.com/acme/meter/pull/34): it combines with the default branch but clashes with "feat(meter): show the weekly window", an approved change ahead of it in the batch that is not merged yet. Rebuild it on that batch\'s version now rather than waiting for the batch to merge: git fetch origin infinitary-batch/3f9a0c1d, then bring only your own commits onto 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e, resolve the clash, run your validation again and push. That version carries, in order: MTR-12 "fix(meter): read the reset date", MTR-14 "feat(meter): show the weekly window". Declare that push with check_change conflictRepair, giving 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e as newBase. The captain\'s merge approval is kept and covers 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c: impact none keeps it, with no new card. Once its own checks pass, the rebuilt version waits right behind that batch\'s changes, joins it if the batch is combined again before it ever holds, and goes first in the next batch as one commit of its own difference from 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e. If the batch merges first with those changes, a version already rebuilt on 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e still goes first in the next batch; if yours is still at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c then, you are told once to bring it up to date with the default branch instead. If the batch changes before it merges, follow the next instruction: it can replace the target or stop an obsolete rebuild.',
+        'Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c clashes with this project\'s open batch of approved changes, #34 (https://github.com/acme/meter/pull/34): it combines with the default branch but clashes with "feat(meter): show the weekly window", an approved change ahead of it in the batch that is not merged yet. Rebuild it on that batch\'s version now rather than waiting for the batch to merge: git fetch origin infinitary-batch/3f9a0c1d, then bring only your own commits onto 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e, resolve the clash, run your validation again and push. That version carries, in order: MTR-12 "fix(meter): read the reset date", MTR-14 "feat(meter): show the weekly window". Declare that push with check_change conflictRepair, giving 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e as newBase. The captain\'s merge approval is kept and covers 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c: impact none keeps it, with no new card. Once its own checks pass, the rebuilt version waits right behind that batch\'s changes, joins it if the batch is combined again before it ever holds, and goes first in the next batch as one commit of its own difference from 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e. If the batch merges first with those changes, a version already rebuilt on 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e still goes first in the next batch; if yours is still at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c then, you are told once to bring it up to date with the branch work goes into instead. If the batch changes before it merges, follow the next instruction: it can replace the target or stop an obsolete rebuild.',
     },
     {
       // The exclusion handoff withdraws the earlier instruction when the exact approved difference fits.
@@ -242,7 +301,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
         },
       },
       words:
-        "Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c waits in line for this project's next batch of approved changes, but it no longer combines with the default branch as it is now. Bring it up to date with the default branch now rather than waiting to be left out of that batch: git fetch origin main, then bring only your own commits onto 2b8d4f6a0c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c, resolve the clash, run your validation again and push. Declare that push with check_change conflictRepair, giving 2b8d4f6a0c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c as newBase. The captain's merge approval is kept and covers 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c: impact none keeps it, with no new card. Once its own checks pass, the new version takes this one's place in line.",
+        "Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c waits in line for this project's next batch of approved changes, but it no longer combines with the default branch as it is now. Bring it up to date with the branch work goes into now rather than waiting to be left out of that batch: git fetch origin main, then bring only your own commits onto 2b8d4f6a0c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c, resolve the clash, run your validation again and push. Declare that push with check_change conflictRepair, giving 2b8d4f6a0c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c as newBase. The captain's merge approval is kept and covers 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c: impact none keeps it, with no new card. Once its own checks pass, the new version takes this one's place in line.",
     },
     {
       // INF-6854: a merged batch's rebuild left the change at its version with no approval
@@ -264,7 +323,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
         },
       },
       words:
-        "Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c is in no batch and not in line, because no merge approval of the captain's covers it, and it clashed with a batch that has since merged, before a version of it rebuilt on that batch's version 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e arrived. Bring it up to date with the default branch now: git fetch origin main, then bring only your own commits onto 2b8d4f6a0c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c, resolve the clash, run your validation again and push. No merge approval of the captain's covers this version any more: once the new version's own checks pass, show a new merge card.",
+        "Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c is in no batch and not in line, because no merge approval of the captain's covers it, and it clashed with a batch that has since merged, before a version of it rebuilt on that batch's version 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e arrived. Bring it up to date with the branch work goes into now: git fetch origin main, then bring only your own commits onto 2b8d4f6a0c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c, resolve the clash, run your validation again and push. No merge approval of the captain's covers this version any more: once the new version's own checks pass, show a new merge card.",
     },
   ],
   "batch-trial-failed": [
@@ -302,6 +361,43 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
       },
       words:
         "MTR-14's declared fix at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c ran in its held batch #31 (https://github.com/acme/meter/pull/31) before approval, and the batch's checks at 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e, its held version 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0 plus the fix, failed: unit-tests. The batch stays held at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0, and nothing merged. MTR-14's crewmate repairs the fix in a new version on 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0; account for these failures as the batch-repair skill says if they change your answer to the hold. An approval of 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c leaves the batch held.",
+    },
+  ],
+  "batch-trial-not-started": [
+    {
+      // A confirmed fix whose combine left nothing out yet could not be the early run hears why.
+      name: "the fix's own crewmate hears its fix does not build on the held version",
+      wake: {
+        facts: {
+          kind: "batch-trial-not-started",
+          head: "7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c",
+          held: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+          reason:
+            "the fix does not build on 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0, the version the batch holds, so an early run cannot carry it as its own difference from that version; build the fix on 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0 and confirm its story again for the batch's checks to run with it before approval",
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+        },
+      },
+      words:
+        "Your declared fix at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c started no early run in its held batch #31 (https://github.com/acme/meter/pull/31): the fix does not build on 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0, the version the batch holds, so an early run cannot carry it as its own difference from that version; build the fix on 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0 and confirm its story again for the batch's checks to run with it before approval. Nothing was pushed, and the batch stays held at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0, so no checks run with the fix before approval. An approval of 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c combines the fix with the held changes, as without an early run.",
+    },
+    {
+      // The held batch's repair, another task, hears the same.
+      name: "the batch's repair hears a held change would wait",
+      wake: {
+        facts: {
+          kind: "batch-trial-not-started",
+          head: "7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c",
+          held: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+          reason:
+            '"fix(chart): keep the legend inside the chart" would wait for the change it was built on, which is neither merged nor ahead of it in the batch, so the run would not carry every held change with the fix',
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+          fix: "MTR-14",
+        },
+      },
+      words:
+        'MTR-14\'s declared fix at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c started no early run in its held batch #31 (https://github.com/acme/meter/pull/31): "fix(chart): keep the legend inside the chart" would wait for the change it was built on, which is neither merged nor ahead of it in the batch, so the run would not carry every held change with the fix. Nothing was pushed, and the batch stays held at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0, so no checks run with the fix before approval. An approval of 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c combines the fix with the held changes, as without an early run.',
     },
   ],
   "approval-left-line": [
@@ -389,7 +485,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
         },
       },
       words:
-        'MTR-12 "feat(meter): show the weekly window", the approved change your change at 3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c clashed with in its batch, merged into the default branch, so your change can be brought up to date now. No merge approval covers your change, so nothing puts it back in line on its own: bring only your own commits onto the default branch, resolve the clash, run your validation again, push and confirm its story, then put up a new merge card with show_merge_card. The captain\'s click puts it in line for the next batch.',
+        'MTR-12 "feat(meter): show the weekly window", the approved change your change at 3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c clashed with in its batch, merged into the branch work goes into, so your change can be brought up to date now. No merge approval covers your change, so nothing puts it back in line on its own: bring only your own commits onto the branch work goes into, resolve the clash, run your validation again, push and confirm its story, then put up a new merge card with show_merge_card. The captain\'s click puts it in line for the next batch.',
     },
     {
       // Review finding on INF-7706 piece B: the outside pull request is brought up to date on its
@@ -404,7 +500,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
         },
       },
       words:
-        "MTR-12 \"feat(meter): show the weekly window\", the approved change the outside pull request you review clashed with at 3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c in its batch, merged into the default branch, so that pull request can be brought up to date now. No merge approval covers it, so nothing puts it back in line on its own: bring it up to date on its author's branch where they allow edits, or ask its author to, then read it again with check_change pull and put up a new merge card naming that review. The captain's click puts it in line for the next batch.",
+        "MTR-12 \"feat(meter): show the weekly window\", the approved change the outside pull request you review clashed with at 3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c in its batch, merged into the branch work goes into, so that pull request can be brought up to date now. No merge approval covers it, so nothing puts it back in line on its own: bring it up to date on its author's branch where they allow edits, or ask its author to, then read it again with check_change pull and put up a new merge card naming that review. The captain's click puts it in line for the next batch.",
     },
   ],
   "merge-line": [

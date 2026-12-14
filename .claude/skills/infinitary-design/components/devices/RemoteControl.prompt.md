@@ -1,5 +1,5 @@
 The app while it controls the first mate on another computer (captain's picks on FI3-681 and FI3-682, 2026-10-03): the same stage, cards, feed, Tasks and conversation, served by that computer.
-This computer runs no first mate of its own and keeps no record.
+This computer runs no first mate of its own and keeps no record, unless it keeps several first mates (below, "Several first mates").
 It signs in only to run work it is given, and those sign-ins are managed on the computer where the first mate lives (`SignInOnAMac.prompt.md`).
 The examples name the computer that holds the first mate "MacBook Pro"; the app always uses that computer's own name.
 ```jsx
@@ -24,6 +24,7 @@ MacBook Pro keeps its own."
 Devices holds the micro label `CONTROLLING`, the line "What you do here happens on MacBook Pro.
 Its Secrets and voice stay there.", and one row in the Devices list's shape: a `StatusDot`, the name, the mono line "joined today 14:06 · 192.168.1.20", and a small secondary "Leave".
 Under it, a section gap below, is MacBook Pro's own Devices tab, as MacBook Pro shows it: its computers and phones, its ways to add one, and each row's Update and Remove, read and changed there.
+This computer's own built-in Tailscale belongs to this computer, not to the link, so it never stands under `CONTROLLING`: it is on this computer's own row in that list, titled "Tailscale on this computer", which stands alone while MacBook Pro is out of reach (design skill `components/devices/DevicesTab`, "Built-in Tailscale on a row").
 Its intro says "Your first mate lives on MacBook Pro.
 Its tasks and conversation stay there.
 From any computer you add you can control it, and any computer you add can run a project's work.
@@ -37,7 +38,7 @@ While changes are off, these buttons are marked off like the rest.
 
 **A first mate on an older version.**
 Where MacBook Pro is too old to answer what a view asks, a Settings section shows the one line "Update Infinitary on MacBook Pro to do this from here." in place of its rows, and a card's button that opens Settings stays in its place, sends nothing and says the same.
-Appearance, Keyboard and Automation are unchanged; Devices keeps its `CONTROLLING` row and Leave, and shows the same line under it in place of MacBook Pro's list.
+Appearance, Keyboard and Automation are unchanged; Devices keeps its `CONTROLLING` row and Leave, and shows the same line under it in place of MacBook Pro's list, so this computer's Tailscale, which lives on its row in that list, waits for the update too.
 
 **A crewmate's request to take over its browser.**
 A task's browser shows its page here as on MacBook Pro, so a request card's button that hands it to the captain - `Open browser and sign in`, `Sign in myself`, `Open browser and pay` - works from here: the card is answered on both computers and the browser view opens here, its pictures sent from MacBook Pro, with Take control and the captain's typing going back to the page there.
@@ -52,6 +53,44 @@ The card's door, `Open browser`, and the record's `Open` show the task browser's
 This computer stops controlling it and running its work." over "Its unmerged work goes to MacBook Pro first." when it runs work, and "To control it again, make a new link there.", with a ghost "Stay" (focused) beside a danger "Leave".
 While MacBook Pro is out of reach the second line reads "MacBook Pro is out of reach, so it lists this computer until you remove it there."
 Leaving returns this app to its own first launch (`JoinAnotherMac.prompt.md`), and MacBook Pro's feed says "MacBook Air left." when it can.
+
+**Reach at another address.**
+While MacBook Pro is out of reach, a small secondary "Reach MacBook Pro at another address" sits 12 px under the `CONTROLLING` row; a window that reaches it only through its SSH has no such button.
+A window whose **Can control your first mate** is off has no such button either, because MacBook Pro refuses its hello at every address.
+It opens a box in the row's shape below the row: the label "Address of MacBook Pro" at `--text-sm`, the line "A host alone is dialed at port 47623.
+This computer keeps the address only if MacBook Pro answers there with its own key." at `--text-sm --fg-2`, then one row of a mono `Input` (placeholder "host or host:port", focused), a primary small "Try it" (pending "Trying...") and a ghost small "Cancel".
+Enter tries it; Escape and Cancel close the box and give the button its focus back.
+A refusal shows as one `--text-sm` line in `--warn` (`role="alert"`) above the field, and the field stays open: "Another computer answered at 10.0.0.5:47623, not MacBook Pro.
+Nothing was kept.", "Nothing answered at 10.0.0.5:47623.
+Nothing was kept." or "That is not an address.
+Type a host, such as 192.168.1.20, or host:port."
+A Try it that fails before anything could answer shows the settings error line (`SettingError`, `--danger`) under that line, and the field stays open: "Could not try that address.
+Please try again."
+An answer closes the box and leaves one `--text-sm --fg-2` line (`role="status"`) under the row in place of the button: "MacBook Pro answered at 10.0.0.5:47623 with its own key.
+This computer reaches it there now."
+
+**Several first mates** (the captain's ask: "let's plan a similar functionality on desktop app", after the phone's).
+A desktop keeps several first mates and shows one at a time; every first mate shows with this computer's own look.
+With one kept, the top line is the one above.
+With more than one, the line is a button, the switcher: the line it would show, then a 12 px chevron at `--fg-2`, with no frame, a `--radius-s` hover wash and the focus ring.
+For this computer's own first mate the line reads an `ok` dot, "Your first mate on" at `--text-sm --fg-2` and this computer's name at `--text-base --fg-1` weight 500; for another, the Controlling line with its contact.
+Its name for a screen reader is "Switch first mate, showing MacBook Pro", and its tooltip "Switch first mate ⌘I".
+A press or ⌘I opens a `MenuPanel` in place, 4 px under the line and at least 240 px wide, named "Your first mates":
+- each first mate by its computer's name, the shown one checked, with a `--text-sm --fg-2` line under it: "Shown now", "On this computer" for this computer's own, "Answers now", "Not answering from here", "Cannot control it" for one whose Can control your first mate is off for this computer, which stays in the list but cannot be picked, or "Checking…" while its link dials;
+- a separator, then "Add another first mate" and "Manage first mates", which open Settings → Devices at its first mates, Add another first mate's chips focused for the first.
+
+Focus lands on the shown one; the arrows walk the items, Return or Space picks, and Escape closes the menu and returns focus to the line.
+Picking another starts the window over on it, as joining does; picking the shown one only closes the menu.
+Command search lists each as "Show your first mate on MacBook Pro" under the group "First mates", the shown one marked off with "It is shown now".
+Every first mate not shown, this computer's own included, posts its new cards as notifications under its own Notifications switch, with the window in front too, each with its first mate's name as the subtitle; a click shows that first mate and opens the card.
+The window never switches by itself.
+
+**A computer that cannot control** (the captain's ask: "can control first mate" as a switch per computer).
+While Can control your first mate is off for this computer on MacBook Pro's list, the window shows no cards of that first mate; the one pill reads "This computer takes work for your first mate on MacBook Pro.
+It cannot control it.
+To control it from here, turn on Can control your first mate for this computer in Settings → Devices on MacBook Pro.", and the top line "MacBook Pro cannot be controlled from here".
+Its work keeps running, and the window opens again by itself once the switch is back on.
+Infinitary opened there while the switch is off opens as its own app, with the same words in a strip under the input; once the switch is back on, the strip reads "This computer can control your first mate on MacBook Pro again." with a secondary Control it from here, which switches the window with no new link.
 
 **Live, catching up or out of reach.**
 The top line says how fresh what this window shows is.

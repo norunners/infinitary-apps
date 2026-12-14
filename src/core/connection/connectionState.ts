@@ -56,12 +56,14 @@ export type Client = {
   waitedForHello: boolean;
   /** For a computer that runs work: its welcome said it takes work, so the home may ask it. */
   takesWork: boolean;
+  /** For a computer's work that lists `device-abilities`: the switches it was last told, as JSON. */
+  toldAbilities?: string;
   /**
    * A computer's join, dialing once only to hear the home's name: welcomed,
    * and nothing of it is that computer in reach, its version, or work.
    */
   nameOnly: boolean;
-  /** A phone (its hello says `ios`): its welcome and `inf:home:routes` name each copy (`standby-phone`). */
+  /** A phone (its hello says `ios` or `android`): its welcome and `inf:home:routes` name each copy (`standby-phone`). */
   phone: boolean;
   /** Where its socket came from, read only for the route its catch-up names (`routeOf`). */
   readonly remote: string | undefined;

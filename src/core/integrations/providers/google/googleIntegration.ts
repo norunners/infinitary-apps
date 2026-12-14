@@ -183,6 +183,18 @@ function errorOf(body: Record<string, unknown>): { message?: string; reasons: st
 /** The person's own Desktop app client, as they give it: its id and its secret. */
 export type GoogleOwnClient = { id: string; secret: Buffer };
 
+/**
+ * Google asks the person itself before reading or changing what others own
+ * or see, and relays that question here (`IntegrationConfirm`), so its reads
+ * and changes start with Google asking alone (the answer "Reads and changes:
+ * Infinitary asks only before sends"). Sends keep Infinitary's question:
+ * Google asks before each send, with no yes for a whole task.
+ */
+export const GOOGLE_ASKS_ITSELF = {
+  name: INTEGRATION_KIND_NAMES.google,
+  effects: ["reads", "changes"],
+} as const satisfies NonNullable<IntegrationBinding["asksItself"]>;
+
 /** Which client a renewal speaks as: the person's own, or the run's when none. */
 type RenewingClient = { own?: GoogleClientRecord };
 
@@ -853,6 +865,7 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
     identity: { id: GOOGLE_ID, name: INTEGRATION_KIND_NAMES.google },
     fence: GOOGLE_DATA_FENCE,
     kept: GOOGLE_DATA_KEPT,
+    asksItself: GOOGLE_ASKS_ITSELF,
     saved: () => store.present(),
     connections: () => {
       const record = store.read();

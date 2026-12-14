@@ -163,6 +163,25 @@ describe("fmEventsFromPiEvent", () => {
     expect(translate(refused)[0]).toMatchObject({ cutOff: { class: "no_headroom" } });
   });
 
+  // Issue #703: the Codex client's connection refused a 145-million-character
+  // request in these words, and the outage retry sent it again and again.
+  it("marks a request too big for the provider's connection as the context limit", () => {
+    const tooBig = {
+      type: "turn_end",
+      message: {
+        role: "assistant",
+        stopReason: "error",
+        errorMessage: "WebSocket closed 1009 message too big",
+      },
+    };
+    expect(fmEventsFromPiEvent(tooBig, "t1", "openai-codex")[0]).toEqual({
+      type: "turn_failed",
+      taskId: "t1",
+      error: "WebSocket closed 1009 message too big",
+      contextOverflow: true,
+    });
+  });
+
   it("does not fabricate turn_failed for clean or aborted turns", () => {
     expect(
       fmEventsFromPiEvent({ type: "turn_end", message: { stopReason: "stop" } }, "t1"),

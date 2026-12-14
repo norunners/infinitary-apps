@@ -17,6 +17,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { repoDeliverySchema } from "../../shared/repos";
 import { rigorSchema } from "../../shared/rigor";
 import { CLEANUP_LOOK_OFFER, type RunbookFacts, runbookMatches } from "../../shared/runbooks";
+import { renderAppToolMentions } from "../axi/appToolWords";
 import { crewmateSessionSpec } from "../orchestrator/crewSession";
 import { appPathsFor } from "../paths";
 import { compilePersonalModule } from "../personal/compiler";
@@ -322,7 +323,9 @@ describe("runbooks over existing prompt and skill doors", () => {
   it("asks for the comment wake and serves its guidance only while Pull request comments is on", () => {
     const { db, books } = fixture();
     const crew = (delivery: string) => books.crew({ ...code, delivery }).text;
-    const section = readFileSync(join(root, "pull-comments/crew.md"), "utf8").trim();
+    const section = renderAppToolMentions(
+      readFileSync(join(root, "pull-comments/crew.md"), "utf8"),
+    ).trim();
     expect(books.list().find((book) => book.id === "pull-comments")?.enabled).toBe(false);
     expect(books.wakes()).toEqual(new Set());
     expect(crew("queue-pr")).not.toContain(section);
@@ -592,7 +595,9 @@ describe("runbooks over existing prompt and skill doors", () => {
   // Intent: INF-2435 and review INF-2557, a queue-pr crewmate drives its pull request green like direct-pr.
   it("serves delivery judgment only to pull request crew, and its switch removes it", () => {
     const { books, db } = fixture();
-    const passage = readFileSync(join(root, "delivery/crew.md"), "utf8").trim();
+    const passage = renderAppToolMentions(
+      readFileSync(join(root, "delivery/crew.md"), "utf8"),
+    ).trim();
     for (const backend of ["pi", "claude"]) {
       expect(books.crew({ ...code, backend }).text).toContain(passage);
       expect(books.crew({ ...code, backend, delivery: "queue-pr" }).text).toContain(passage);
@@ -604,7 +609,9 @@ describe("runbooks over existing prompt and skill doors", () => {
   });
   it("removes delivery judgments from actual crew prompts on both backends without removing consent", () => {
     const { books } = fixture();
-    const passage = readFileSync(join(root, "delivery/crew.md"), "utf8").trim();
+    const passage = renderAppToolMentions(
+      readFileSync(join(root, "delivery/crew.md"), "utf8"),
+    ).trim();
     const cwd = scratchDir("inf-delivery-prompt-");
     for (const backend of ["pi", "claude"] as const) {
       const binding = backend === "pi" ? fakeBinding("test") : { backend, accountId: "test" };
@@ -667,7 +674,7 @@ describe("runbooks over existing prompt and skill doors", () => {
     const lesson = staged.find((skill) => skill.name === "lessons");
     expect(lesson).toBeDefined();
     expect(readFileSync(join(lesson?.dir ?? "", "SKILL.md"), "utf8")).toBe(
-      readFileSync(join(root, "lessons/skills/lessons/SKILL.md"), "utf8"),
+      renderAppToolMentions(readFileSync(join(root, "lessons/skills/lessons/SKILL.md"), "utf8")),
     );
     expect(readFileSync(join(lesson?.dir ?? "", "parts/quiz.html"), "utf8")).toBe(
       readFileSync(join(root, "lessons/skills/lessons/parts/quiz.html"), "utf8"),
@@ -771,14 +778,18 @@ describe("runbooks over existing prompt and skill doors", () => {
     );
     const cleanup = staged.find((skill) => skill.name === "computer-cleanup");
     expect(cleanup).toBeDefined();
-    expect(readFileSync(join(cleanup?.dir ?? "", "SKILL.md"))).toEqual(
-      readFileSync(join(root, "computer-cleanup/skills/computer-cleanup/SKILL.md")),
+    expect(readFileSync(join(cleanup?.dir ?? "", "SKILL.md"), "utf8")).toBe(
+      renderAppToolMentions(
+        readFileSync(join(root, "computer-cleanup/skills/computer-cleanup/SKILL.md"), "utf8"),
+      ),
     );
     // INF-7293's plan, change 2: the disk look's skill rides the same runbook, and the
     // move's space line offers the look only while it is on.
     const disk = staged.find((skill) => skill.name === "disk-cleanup");
-    expect(readFileSync(join(disk?.dir ?? "", "SKILL.md"))).toEqual(
-      readFileSync(join(root, "computer-cleanup/skills/disk-cleanup/SKILL.md")),
+    expect(readFileSync(join(disk?.dir ?? "", "SKILL.md"), "utf8")).toBe(
+      renderAppToolMentions(
+        readFileSync(join(root, "computer-cleanup/skills/disk-cleanup/SKILL.md"), "utf8"),
+      ),
     );
     expect(books.offers()).toContain(CLEANUP_LOOK_OFFER);
     books.set("computer-cleanup", false);
@@ -839,10 +850,12 @@ describe("runbooks over existing prompt and skill doors", () => {
     );
     const skill = staged.find((entry) => entry.name === "bring-secrets");
     expect(skill).toBeDefined();
-    for (const file of files)
-      expect(readFileSync(join(skill?.dir ?? "", file))).toEqual(
-        readFileSync(join(skillRoot, file)),
-      );
+    for (const file of files) {
+      const expected = file.endsWith(".md")
+        ? Buffer.from(renderAppToolMentions(readFileSync(join(skillRoot, file), "utf8")), "utf8")
+        : readFileSync(join(skillRoot, file));
+      expect(readFileSync(join(skill?.dir ?? "", file))).toEqual(expected);
+    }
     const examples = files.flatMap((file) =>
       [
         ...readFileSync(join(skillRoot, file), "utf8").matchAll(
@@ -922,9 +935,10 @@ describe("runbooks over existing prompt and skill doors", () => {
     const skill = staged.find((entry) => entry.name === "from-firstmate");
     expect(skill).toBeDefined();
     for (const file of files) {
-      expect(readFileSync(join(skill?.dir ?? "", file))).toEqual(
-        readFileSync(join(skillRoot, file)),
-      );
+      const expected = file.endsWith(".md")
+        ? Buffer.from(renderAppToolMentions(readFileSync(join(skillRoot, file), "utf8")), "utf8")
+        : readFileSync(join(skillRoot, file));
+      expect(readFileSync(join(skill?.dir ?? "", file))).toEqual(expected);
     }
 
     const schema = JSON.parse(readFileSync(join(skillRoot, "inventory.schema.json"), "utf8")) as {
@@ -984,7 +998,9 @@ describe("runbooks over existing prompt and skill doors", () => {
     expect(repair).toBeDefined();
     const procedure = readFileSync(join(repair?.dir ?? "", "SKILL.md"), "utf8");
     expect(procedure).toBe(
-      readFileSync(join(root, "batches/skills/batch-repair/SKILL.md"), "utf8"),
+      renderAppToolMentions(
+        readFileSync(join(root, "batches/skills/batch-repair/SKILL.md"), "utf8"),
+      ),
     );
     books.set("batches", false);
     expect(books.crew(repairing).skills.map((skill) => skill.name)).not.toContain("batch-repair");
@@ -995,7 +1011,9 @@ describe("runbooks over existing prompt and skill doors", () => {
   // section it overrides, and its review words reach only reviews, while the runbook is on.
   it("serves the held batch's Careful fix section only to Careful batched crew, and its review section only to reviews", () => {
     const { books, db } = fixture();
-    const careful = readFileSync(join(root, "batches/careful.md"), "utf8").trim();
+    const careful = renderAppToolMentions(
+      readFileSync(join(root, "batches/careful.md"), "utf8"),
+    ).trim();
     const review = readFileSync(join(root, "batches/review.md"), "utf8").trim();
     const repairing = { ...code, kind: "fix" as const, delivery: "queue-pr" as const };
     const reviewing = { ...code, kind: "review" as const, care: "none" as const };
@@ -1181,5 +1199,33 @@ describe("the first mate's explainer rules for a quick answer's replies", () => 
       "A reply a retrieval hands back starts the work my words need, built on its answer, at once, as if I had asked.",
     );
     expect(served).toContain("Add no limit narrower than the kind's own unless I asked.");
+  });
+
+  it("refuses a personal runbook with an unknown {{tool:...}} placeholder at scan instead of throwing at crewmate start", () => {
+    const personal = scratchDir("inf-bad-tool-placeholder-");
+    const dir = join(personal, "bad-placeholder");
+    mkdirSync(join(dir, "skills", "demo"), { recursive: true });
+    writeFileSync(
+      join(dir, "runbook.json"),
+      JSON.stringify({
+        id: "bad-placeholder",
+        name: "Bad placeholder",
+        description: "Has an unknown tool placeholder",
+        author: "You",
+        version: "1.0.0",
+        crew: { file: "crew.md" },
+        skills: "skills",
+      }),
+    );
+    writeFileSync(join(dir, "crew.md"), "Use {{tool:not_a_real_tool}} here.\n");
+    writeFileSync(
+      join(dir, "skills", "demo", "SKILL.md"),
+      "---\nname: demo\ndescription: x\n---\n",
+    );
+    const db = openInMemoryDatabase();
+    const books = new Runbooks(root, new SettingsStore(db), () => [], personal);
+    const listed = books.list().find((entry) => entry.name === "bad-placeholder");
+    expect(listed?.error).toContain("{{tool:not_a_real_tool}}");
+    expect(() => books.crew(code)).not.toThrow();
   });
 });

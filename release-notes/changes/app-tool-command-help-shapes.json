@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-tool-command-help-shapes",
+      "reason": "Task command help now gives each JSON flag's whole shape, each allowed value and each limit, and one command's --help carries every verb; booleans take true or false and --input takes inline JSON. Only crewmates on task commands read this, and commands are off by default, so nothing a person sees changes."
+    }
+  ]
+}

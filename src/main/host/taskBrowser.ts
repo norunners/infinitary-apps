@@ -47,6 +47,7 @@ import {
   protocolCommands,
   protocolMessage,
   protocolState,
+  restream,
   screencast,
 } from "./pageProtocol";
 
@@ -640,6 +641,7 @@ async function drivePage(
     ): Promise<T> => (await protocol.sendCommand(method, params, sessionId)) as T,
     events,
     onRefused: open.onRefused,
+    allow: open.allow,
     grants,
     alive: () => !contents.isDestroyed(),
     url: () => (contents.isDestroyed() ? "" : contents.getURL()),
@@ -753,7 +755,7 @@ async function drivePage(
       // and a watched page streams its pictures at it.
       if (!win.isDestroyed()) win.setContentSize(state.size.width, state.size.height);
       await layOut(send, state);
-      watchAgain();
+      if (!closed) await restream(send, state);
     },
     revokeAsks: () => grants.revoke(),
     allowCopies: () => grants.holdWrites(),
@@ -907,6 +909,7 @@ function chromeEngine(browser: InstalledBrowser, options: { kept?: true } = {}):
     env: () => hostEnv(),
     clipboard: systemClipboard,
     log: (line) => console.info(line),
+    claims: (url) => app.getApplicationNameForProtocol(url) !== "",
     ...options,
   });
   // The quit waits until Chrome has let go of its profile under the app's data,

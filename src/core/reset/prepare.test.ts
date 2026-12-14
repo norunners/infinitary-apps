@@ -97,4 +97,17 @@ describe("the first mate's side of a reset", () => {
     expect(await prepareReset(d)).toEqual({ ok: true });
     expect(steps).toContain("remove integration github");
   });
+
+  it("signs out the built-in Tailscale device when enabled", async () => {
+    const { steps, deps: d } = deps();
+    expect(
+      await prepareReset({
+        ...d,
+        logoutTailscale: async () => {
+          steps.push("logout tailscale");
+        },
+      }),
+    ).toEqual({ ok: true });
+    expect(steps).toContain("logout tailscale");
+  });
 });

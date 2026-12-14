@@ -1,4 +1,6 @@
 import { type CardNote, pointedAtLines } from "@shared/cardNotes";
+import { typedWords } from "@shared/servedFrame";
+import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
 
 /**
  * The captain's own moves as a lane hears them: a card's choice, close or
@@ -32,7 +34,7 @@ import { browserSlotFreeWords } from "../prompts/browserSlotFree";
 import {
   ABANDON,
   APPROVE_AND_BUILD,
-  ORDINARY_NOTE_READ_GUIDANCE,
+  ordinaryNoteReadGuidance,
   SAVE_AND_DEFER,
   START_THE_NEXT_STEP,
 } from "../prompts/cardContract";
@@ -247,6 +249,12 @@ export type CaptainFacts =
        * crewmate cannot revise or close (`Card.answeredBy`).
        */
       appCard?: true;
+      /**
+       * The card had already ended when the captain typed under it: it
+       * takes no revision, and showing it again under its id would ask
+       * them anew (docs/card-threads.md, "Shared cards").
+       */
+      ended?: true;
     }
   | {
       /**
@@ -304,6 +312,11 @@ export type CaptainFacts =
        * than signing in (docs/task-browser.md, "Signed-in sites").
        */
       saved?: true;
+      /**
+       * With `saved`, the kept sign-in the captain chose when it is not the
+       * page's own site, such as one offered on a shared sign-in page.
+       */
+      kept?: string;
       /**
        * What the captain left in the reply field of the request docked
        * beside the page as he returned control, verbatim
@@ -417,17 +430,21 @@ function standingWordsRelay(where: string): string {
  */
 const THIS_CARD_RELAY = standingWordsRelay("this card's id");
 
-export const THREAD_STEER_PREAMBLE = [
-  "The captain replied in the thread on your card.",
-  "Do the work their words need first, then answer at once, before unrelated work: always give one short answer in the thread, one to three sentences, whether or not the card changes, with reply(card_id, text) - prose only - and, when their words change what the card should say, also revise it with emit_card under the same id (pass the answer as its reply parameter to do both in one call, saying what you changed and under which heading; every revision while you answer needs its own). Your answer names their message in answers_message, by its number below; until a line does, the card keeps showing them the version they replied under. Then report.",
-  "Their reply keeps your card on their screen beside its thread, and the thread shows what you are doing as you work; never acknowledge their words or announce a plan: they read your answer.",
-  "When the work will take more than a few minutes, first post one line with reply and interim true saying what you are doing; it keeps their reply waiting for your answer.",
-  // i18n-exempt: served to the crewmate, never shown to a person
-  "On your merge card, when their words change the work, post that one interim line, then answer with the revised card once the checks on the version you pushed pass: the app keeps the card from them until then, and a question the rework raises goes on a card of its own.",
-  "On your answering card of an answer task, when their words, however put, say they need nothing more from your answer and ask, correct or approve nothing, answer naming answers_message with signs_off true: it closes the card as read and the task as answered, and nothing more is owed.",
-  "Putting the change in, discarding it, a stronger model, or unrelated work is not yours: close your card with close_card and report the captain's words verbatim with needs_firstmate naming this card's id, so the first mate runs it.",
-  THIS_CARD_RELAY,
-].join(" ");
+export function threadSteerPreamble(mode?: AppToolWordsMode): string {
+  return [
+    "The captain replied in the thread on your card.",
+    `Do the work their words need first, then answer at once, before unrelated work: always give one short answer in the thread, one to three sentences, whether or not the card changes, with ${appTool("reply", mode)}(card_id, text) - prose only - and, when their words change what the card should say, also revise it with ${appTool("emit_card", mode)} under the same id (pass the answer as its reply parameter to do both in one call, saying what you changed and under which heading; every revision while you answer needs its own). Your answer names their message in answers_message, by its number below; until a line does, the card keeps showing them the version they replied under. Then report.`,
+    "Their reply keeps your card on their screen beside its thread, and the thread shows what you are doing as you work; never acknowledge their words or announce a plan: they read your answer.",
+    `When the work will take more than a few minutes, first post one line with ${appTool("reply", mode)} and interim true saying what you are doing; it keeps their reply waiting for your answer.`,
+    // i18n-exempt: served to the crewmate, never shown to a person
+    "On your merge card, when their words change the work, post that one interim line, then answer with the revised card once the checks on the version you pushed pass: the app keeps the card from them until then, and a question the rework raises goes on a card of its own.",
+    "On your answering card of an answer task, when their words, however put, say they need nothing more from your answer and ask, correct or approve nothing, answer naming answers_message with signs_off true: it closes the card as read and the task as answered, and nothing more is owed.",
+    `Putting the change in, discarding it, a stronger model, or unrelated work is not yours: close your card with ${appTool("close_card", mode)} and report the captain's words verbatim with needs_firstmate naming this card's id, so the first mate runs it.`,
+    THIS_CARD_RELAY,
+  ].join(" ");
+}
+
+export const THREAD_STEER_PREAMBLE = threadSteerPreamble("tools");
 
 /**
  * The durable wake emitted when a captain's declared choice closes an answer
@@ -518,7 +535,11 @@ function renderBrowserReturnedLead(
   after: string,
 ): string {
   if (facts.saved) {
-    return `The captain let this task use the sign-in kept on ${HERE.this} for ${facts.site}, and your browser is yours again: its page opened with that sign-in. Your earlier refs are gone: run ${browserCommand()} for a fresh look at the page as it is now, and check that it is signed in before you carry on.${after} ${SAVED_SIGN_IN_FAILED_WORDS} A kept sign-in gives this task the signed-in site, not permission to buy, pay or submit anything that matters: ask on a card first.`;
+    // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+    const kept = facts.kept
+      ? `${facts.kept}, and your browser is yours again: its page at ${facts.site} opened with that sign-in`
+      : `${facts.site}, and your browser is yours again: its page opened with that sign-in`;
+    return `The captain let this task use the sign-in kept on ${HERE.this} for ${kept}. Your earlier refs are gone: run ${browserCommand()} for a fresh look at the page as it is now, and check that it is signed in before you carry on.${after} ${SAVED_SIGN_IN_FAILED_WORDS} A kept sign-in gives this task the signed-in site, not permission to buy, pay or submit anything that matters: ask on a card first.`;
   }
   return `${BROWSER_RETURNED_OPENING}, on ${facts.site}. Your earlier refs are gone: run ${browserCommand()} for a fresh look at the page as it is now, including anything the captain signed in to, and check what changed before you carry on.${after} If you asked the captain to pay or submit something, read what the page says happened and keep only the result, such as a reference. If the page does not confirm it - an error, a page still processing, no answer, or a browser that is gone - the outcome is unknown: never submit, reload or resend it; check where the site lists it, such as its bookings, and ask the captain on a card to check in the browser. ${UNKNOWN_OUTCOME_WORDS} Returning control gives this task the signed-in site, not permission to buy, pay or submit anything that matters: ask on a card first. A browser outside the kept profile keeps nothing past its stop: what the captain signed in to there is gone once this browser stops. Tell the captain a sign-in stays only when your browser said it opened the site in the kept profile.`;
 }
@@ -728,13 +749,25 @@ export const THREAD_BROWSER_HELD =
 
 export const THREAD_APP_CARD_PREAMBLE = appCardThreadPreamble(THIS_CARD_RELAY);
 
+/**
+ * What a thread reply's steer adds when the card had already ended: the
+ * captain still reads its thread, so the answer goes there, never on the
+ * card shown again.
+ */
+export function threadEndedCard(messageId: number | undefined): string {
+  const named = messageId !== undefined ? ` ${messageId}` : "";
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  return `This card had already ended when the captain wrote, so it takes no revision, and ${appTool("emit_card")} under its id would show it to them again. Answer in its thread with ${appTool("reply")} on this card_id naming answers_message${named}: the line answers them, dated after the card ended. Anything new they must decide goes on a new card of its own.`;
+}
+
 /** The line after which a captain's message to a crewmate carries their words, then what rode them. */
 export const CAPTAIN_WORDS_HEAD = "The captain's words, verbatim:";
 
 export function threadReplyLead(facts: Extract<WakeFacts, { kind: "thread-reply" }>): string {
   return [
-    facts.appCard ? THREAD_APP_CARD_PREAMBLE : THREAD_STEER_PREAMBLE,
+    facts.appCard ? THREAD_APP_CARD_PREAMBLE : threadSteerPreamble(),
     ...(facts.browserHeld ? [THREAD_BROWSER_HELD] : []),
+    ...(facts.ended ? [threadEndedCard(facts.card.messageId)] : []),
     `Card "${facts.card.title}" (${facts.card.id}).${facts.card.messageId !== undefined ? ` This is the captain's message ${facts.card.messageId}${facts.card.lifecycle ? ` in lifecycle ${facts.card.lifecycle}` : ""}; a line on this card answers it only when it names it in answers_message.` : ""}${fromText(facts.from, "wrote it")}`,
     CAPTAIN_WORDS_HEAD,
   ].join("\n");
@@ -763,7 +796,7 @@ export const CREWMATE_TAB_STEER_LEAD = [
  */
 export const CAPTAIN_MESSAGE_OPENINGS: readonly string[] = [
   CREWMATE_TAB_STEER_LEAD,
-  THREAD_STEER_PREAMBLE,
+  threadSteerPreamble(),
   THREAD_APP_CARD_PREAMBLE,
 ].map((lead) => lead.split("\n")[0] ?? lead);
 
@@ -885,7 +918,7 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
     facts.duplicateOf
       ? `${CARD_CLOSED_STEER_PREFIX}"${facts.card.title}" (${facts.card.id}) as a duplicate of "${facts.duplicateOf.title}" (${facts.duplicateOf.id}), without choosing.`
       : facts.read
-        ? `${NOTE_GOT_IT_STEER_PREFIX}"${facts.card.title}" (${facts.card.id}). ${ORDINARY_NOTE_READ_GUIDANCE}`
+        ? `${NOTE_GOT_IT_STEER_PREFIX}"${facts.card.title}" (${facts.card.id}). ${ordinaryNoteReadGuidance()}`
         : `${CARD_CLOSED_STEER_PREFIX}"${facts.card.title}" (${facts.card.id}) without choosing.`,
   "project-change": (facts) =>
     `The captain answered the app’s project change card “${facts.title}”: ${facts.outcome}.${facts.reason ? ` ${facts.reason}` : ""} Read the current project values before starting work. This is an outcome, not permission for another change.`,
@@ -895,13 +928,15 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
     `[fm-op] the captain finished signing in to ${facts.name} (${facts.host}) after choosing ${facts.actionLabel} on card "${facts.card.title}" (${facts.card.id}). Continue from where that card left off.`,
   "device-add": (facts) => renderDeviceAdd(facts),
   "crewmate-tab-line": (facts) =>
-    [CREWMATE_TAB_STEER_LEAD, crewmateTabLine(facts), ...(facts.files ? [facts.files] : [])].join(
-      "\n",
-    ),
+    [
+      CREWMATE_TAB_STEER_LEAD,
+      typedWords(crewmateTabLine(facts)),
+      ...(facts.files ? [facts.files] : []),
+    ].join("\n"),
   "thread-reply": (facts) =>
     [
       threadReplyLead(facts),
-      facts.words,
+      typedWords(facts.words),
       ...pointedAtLines(facts.notes ?? []),
       ...(facts.files ? [facts.files] : []),
       ...(facts.answers?.length ? [REPLY_SETTINGS_HEAD, ...cardAnswerLines(facts.answers)] : []),

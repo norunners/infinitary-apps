@@ -4,6 +4,7 @@ import { SettingsStore } from "../../src/core/storage/settingsStore";
 import { COMPUTER } from "../../src/shared/deviceNames";
 import { inLanguage } from "../../src/shared/i18n/current";
 import * as m from "../../src/shared/i18n/messages.generated";
+import "../helpers/everyLanguage";
 import { scratchDir } from "../helpers/scratchDirs";
 import { chooseWhereFirstMateLives } from "./firstLaunch";
 import { type LaunchedApp, launchApp } from "./launch";

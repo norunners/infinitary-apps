@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CustomApiAccountOwner } from "./customApiAccounts";
+import { listCustomApiModels } from "./customApiCheck";
 import {
   CUSTOM_TOKEN_RECENT_LIMIT,
   CUSTOM_TOKEN_RECENT_MS,
@@ -96,6 +97,30 @@ describe("Settings-approved token commands (accepted enterprise access plan)", (
     expect(command.calls()).toBe(2);
     for (const token of requests)
       expect(() => transport.assertSafeOutput({ text: token })).toThrow();
+  });
+
+  // Outside issue #352: LiteLLM's model info is optional, so a gateway refusing
+  // it must not run the person's token command again (up to ten minutes).
+  it("never renews the token when a gateway refuses the model info the list left out", async () => {
+    const command = helper();
+    const requests: { path?: string; token?: string }[] = [];
+    const base = await gateway((req, res) => {
+      requests.push({ path: req.url, token: req.headers.authorization });
+      if (req.url?.endsWith("/model/info")) {
+        res.writeHead(401);
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end('{"object":"list","data":[{"id":"claude-opus","object":"model"}]}');
+    });
+    const transport = connection(base, command.command, { anthropic: false });
+    expect(await listCustomApiModels(transport)).toEqual([{ id: "claude-opus" }]);
+    expect(requests).toEqual([
+      { path: "/v1/models", token: "Bearer disposable-gateway-token-1" },
+      { path: "/v1/model/info", token: "Bearer disposable-gateway-token-1" },
+    ]);
+    expect(command.calls()).toBe(1);
   });
 
   it("shares renewal across simultaneous requests and refreshes before the first request after expiry", async () => {

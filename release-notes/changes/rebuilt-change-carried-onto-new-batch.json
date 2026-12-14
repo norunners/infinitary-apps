@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "rebuilt-change-carried-onto-new-batch",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "A rebuilt change follows its batch when another change leaves it",
+      "body": "When a change was already rebuilt on an open batch and another change then leaves that batch, the app now carries just the rebuilt change's own work onto the batch as it is now. Its crewmate rebuilds it again only when that work really conflicts, so changes stop waiting on rebuilds that change nothing.",
+      "noPicture": "The change affects which changes a batch carries and when a crewmate is asked to rebuild, not the controls or layout.",
+      "noDocsSite": "The Projects page describes batches and rebuilding for a conflict without the earlier rule that any change leaving the batch asks for a rebuild, so it stays true.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

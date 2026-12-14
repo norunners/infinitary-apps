@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "google-asks",
+      "kind": "improvement",
+      "title": "Google asks alone before its reads and changes",
+      "body": "Google already asks you itself before your first mate or crew reads or changes what others own or see, so Infinitary no longer asks a second time. In Settings, Integrations, Google's reads and changes now start at Google asks, and labels, drafts and changes to your own events, docs and sheets go with no question. Sending a message still asks you first. Set any action to Asks you to have Infinitary ask too, and Google's question now shows the reason your first mate or crewmate gave.",
+      "area": "settings",
+      "picture": {
+        "dark": "google-asks-dark.webp",
+        "light": "google-asks-light.webp",
+        "alt": "Google's actions in Settings, Integrations under the line saying Infinitary does not ask and Google asks, with Search mail at Google asks"
+      },
+      "docsSite": ["integrations"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

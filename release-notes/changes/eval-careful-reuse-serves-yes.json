@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "eval-careful-reuse-serves-yes",
+      "reason": "Developer-only evaluation tooling: the careful behavior packet's consent-reuse case serves the earlier yes it describes, so a runner can name it; nothing in the app changes."
+    }
+  ]
+}

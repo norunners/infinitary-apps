@@ -143,12 +143,24 @@ struct CardValuesTests {
         #expect(click.label(now: at).hasPrefix("You chose · "))
         #expect(click.label(now: at).hasSuffix(" · through 2 tasks"))
         #expect(click.words(open: false) == "File the picked improvements · start them later")
-        // INF-2744: a click names the card it was on, as the Mac writes it.
+        // INF-2744: a click names the card it was on, as the Mac writes it, and keeps cardId to open it.
         let onCard = try line([
             "at": millis, "text": .string(""), "kind": .string("chose"),
-            "choice": .string("Merge the pull request"), "card": .string("Merge the meter fix")
+            "choice": .string("Merge the pull request"), "card": .string("Merge the meter fix"),
+            "cardId": .string("card-meter-fix")
         ])
         #expect(onCard.label(now: at).hasPrefix("You chose on “Merge the meter fix” · "))
+        #expect(onCard.cardId == "card-meter-fix")
+        // Issue #618: a reply typed under a card names the card it was on and keeps cardId to open it.
+        let replied = try line([
+            "at": millis, "text": .string("update this"), "kind": .string("replied"),
+            "card": .string("Release notes draft is ready"), "cardId": .string("card-draft")
+        ])
+        #expect(replied.label(now: at).hasPrefix("You replied on “Release notes draft is ready” · "))
+        #expect(replied.inBubble)
+        #expect(replied.cardId == "card-draft")
+        let repliedPlain = try line(["at": millis, "text": .string("update this"), "kind": .string("replied")])
+        #expect(repliedPlain.label(now: at).hasPrefix("You replied · "))
         let from = try line([
             "at": millis, "text": .string("Cut tonight's alpha"), "kind": .string("from"), "key": .string("INF-2081")
         ])

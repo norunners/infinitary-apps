@@ -82,7 +82,9 @@ export class SecretUsesElsewhere {
     switch (input.op) {
       case "check": {
         const check = owner
-          ? await owner.requests.checkElsewhere(context.computer.id, input.facts as RecipientFacts)
+          ? await owner.requests.checkElsewhere(context.computer, input.facts as RecipientFacts, {
+              task: context.task,
+            })
           : ({ problem: "unavailable" } as const);
         // Where no allow can be carried out, a run only the captain's card could
         // allow is refused before any card (`forOlderComputer` keeps it
@@ -127,7 +129,17 @@ export class SecretUsesElsewhere {
             undefined,
             this.host.revisable(owner, handed.request, context.task),
           );
-        return { receipt: receipt(owner.requests.status(handed.request) ?? handed) };
+        // A run the task's allowance covers runs in place there, so the files
+        // beside its script load (docs/secrets.md, "Allow for this task").
+        // Only a computer marked `inPlace` is covered by one, so an older
+        // computer's strict schema never meets the field.
+        const covered =
+          context.computer.inPlace === true &&
+          owner.protected.describe(handed.request)?.allowance !== undefined;
+        return {
+          receipt: receipt(owner.requests.status(handed.request) ?? handed),
+          ...(covered ? { inPlace: true as const } : {}),
+        };
       }
       case "status":
         return {

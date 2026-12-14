@@ -2,6 +2,7 @@
 
 Status: **decided**, 2026-09-14.
 Scope: the two *local* forms of the app - `pnpm dev` and `pnpm package:mac`.
+Packaging (`pnpm package:mac` and `pnpm dist:mac`) also requires the Go toolchain on `PATH` to build the bundled `infinitary-tailscale` helper (`scripts/build-tailscale.ts`).
 Release signing is unchanged and is described in `docs/architecture.md` section 10.
 
 Keychain and signing access is sensitive and needs the captain's consent on a card before a crewmate uses it for validation (`docs/delivery-rigor.md`, the general validation resource rule).

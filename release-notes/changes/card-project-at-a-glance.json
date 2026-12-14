@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "card-project-at-a-glance",
+      "kind": "feature",
+      "area": "cards",
+      "title": "See which project a card is about at a glance",
+      "body": "Every task key in a card's head, its title and thread, a task's record and Settings is now two links: its project part, such as INF, and its number. The project part reads brighter than the number, so cards from several projects are easy to tell apart. Point at the project part, or reach it with Tab, to see the project's name, how many of its tasks wait on you, work or sit idle, and its repositories when it has more than one. The number still shows the task's summary, and a click on either part opens the task.",
+      "picture": {
+        "dark": "card-project-at-a-glance-dark.webp",
+        "light": "card-project-at-a-glance-light.webp",
+        "alt": "A decision card whose head key INF-1 shows INF brighter than its number, with the infinitary project's summary beside it: 1 waiting on you, 1 idle, and its two repositories"
+      },
+      "docsSite": ["cards-and-decisions", "projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -397,7 +397,7 @@ export function macAsk(home: string, user: string): string[] {
 export function otherSystem(): string[] {
   return [
     `Infinitary does not run on ${HERE.this}'s system.`,
-    "It runs on Macs, and on Linux computers with an x64 chip.",
+    "It runs on Macs, and on Linux computers with an x64 or ARM64 chip.",
     NOTHING_CHANGED,
   ];
 }

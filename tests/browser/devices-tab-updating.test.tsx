@@ -29,9 +29,10 @@ test("the map reads a computer being updated as updating, and one out of reach a
   const mini = await shown(`[data-device-select="${MINI.id}"] .fm-topology-state`);
   expect(mini.getAttribute("data-contact")).toBe("trying");
   expect(mini.textContent).toBe(m.settingsDevicesMapUpdating());
-  const studio = await shown(`[data-device-select="${STUDIO.id}"] .fm-topology-state`);
-  expect(studio.getAttribute("data-contact")).toBe("away");
-  expect(studio.textContent).toBe(m.settingsDevicesMapAway());
+  // Out of reach stands on its line, which says it, not again under the name.
+  const studio = await shown(`[data-topology-line="${STUDIO.id}"]`);
+  expect(studio.textContent).toContain(m.settingsDevicesMapAway());
+  expect(document.querySelector(`[data-device-select="${STUDIO.id}"] [data-contact]`)).toBeNull();
   expect(map.querySelectorAll('path[data-contact="trying"]')).toHaveLength(1);
   expect(map.querySelectorAll('path[data-contact="away"]')).toHaveLength(1);
   expect(unansweredOf(bridge)).toEqual([]);

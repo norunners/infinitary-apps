@@ -33,7 +33,6 @@
   "batchesPanelCombining": "regroupement",
   "batchesPanelEmpty": "Aucun lot dans ce projet",
   "batchesPanelEndedTook": "{time} · a duré {took}",
-  "batchesPanelFailed": "Échec : {names}",
   "batchesPanelFailedNames": "Vérifications échouées : {names}",
   "batchesPanelFix": "correctif {keys}",
   "batchesPanelHeld": "retenu depuis {duration}",
@@ -62,12 +61,6 @@
     "one": "{count} min",
     "many": "{count} min",
     "other": "{count} min"
-  },
-  "batchesPanelMore": {
-    "plural": "count",
-    "one": "+{count} de plus",
-    "many": "+{count} de plus",
-    "other": "+{count} de plus"
   },
   "batchesPanelNeedsYou": "vous attend depuis {duration}",
   "batchesPanelNewBatchTitle": {
@@ -103,30 +96,12 @@
   "batchesPanelOpenSettings": "Ouvrir dans Réglages",
   "batchesPanelOpenTask": "Ouvrir {key}",
   "batchesPanelOpening": "ouverture",
+  "batchesPanelPassedOnRerun": "Réussie à la relance : {names}",
   "batchesPanelPause": "Mettre en pause",
   "batchesPanelPausedFor": "en pause depuis {duration}",
   "batchesPanelPausedHeading": "Nouveaux lots en pause",
   "batchesPanelPausedLine": "Vous avez mis les nouveaux lots en pause à {time}.",
-  "batchesPanelPracticeFits": {
-    "plural": "count",
-    "one": "{count} prêt",
-    "many": "{count} prêts",
-    "other": "{count} prêts"
-  },
   "batchesPanelPracticeHeldNote": "Vérifié sur un instantané du lot bloqué #{number}. Les changements en attente restent hors de sa réparation.",
-  "batchesPanelPracticeOnHeld": "sur instantané bloqué",
-  "batchesPanelPracticeRebuilding": {
-    "plural": "count",
-    "one": "{count} en reconstruction",
-    "many": "{count} en reconstruction",
-    "other": "{count} en reconstruction"
-  },
-  "batchesPanelPracticeWaitingRepair": {
-    "plural": "count",
-    "one": "{count} attend une réparation",
-    "many": "{count} attendent une réparation",
-    "other": "{count} attendent une réparation"
-  },
   "batchesPanelRepairing": "en réparation depuis {duration}",
   "batchesPanelRerunPassed": "relance réussie",
   "batchesPanelResume": "Reprendre",
@@ -194,5 +169,6 @@
   "batchesPanelWhoRepairing": "{key} corrige les vérifications en échec. Rien n’est attendu de vous.",
   "batchesPanelWhoRule": "Une règle le retient là où votre projet est hébergé, par exemple une revue requise.",
   "batchesPanelWhoSentBack": "{key} a retiré les changements en échec et corrige le reste.",
+  "batchesPanelWhoStalled": "Rien ne fait avancer ce lot : {key} s’est arrêté et aucune vérification ne tourne.",
   "batchesReadWords": "vos lots de modifications approuvées"
 }

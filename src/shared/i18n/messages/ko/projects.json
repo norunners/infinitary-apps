@@ -65,5 +65,7 @@
   "projectsSetupWorkSuggested": "추천 설정 · {delivery} · {autonomy} · {care}",
   "projectsSetupWorkTitleClone": "{name} 복제본에서 {work} 작업을 시작할까요?",
   "projectsSetupWorkTitleFolder": "{name}에서 {work} 작업을 시작할까요?",
-  "projectsSetupWorkTitleNew": "새 프로젝트에서 {work} 작업을 시작할까요?"
+  "projectsSetupWorkTitleNew": "새 프로젝트에서 {work} 작업을 시작할까요?",
+  "projectsWorkingBranchMissing": "{branch}은(는) 이 프로젝트가 있는 곳의 브랜치가 아니므로 거기서 작업을 시작할 수 없습니다.",
+  "projectsWorkingBranchUpdate": "새 작업을 {branch}에서 시작하기 전에 {name}을(를) 업데이트해야 합니다."
 }

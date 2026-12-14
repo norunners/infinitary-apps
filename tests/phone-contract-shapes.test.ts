@@ -32,7 +32,10 @@ describe("the native reader's published response shapes", () => {
     ["inf:tasks:detail", [], "key"],
     ["inf:tasks:detail", ["properties", "events", "items"], "text"],
     ["inf:tasks:search", ["items"], "id"],
-    ["inf:tasks:crewmate", [], "lines"],
+    ["inf:tasks:crewmate", ["anyOf", 1], "lines"],
+    ["inf:tasks:crewmate", ["anyOf", 2], "unchanged"],
+    ["inf:tasks:crewmate", ["anyOf", 0], "from"],
+    ["inf:tasks:crewmate", ["anyOf", 0], "base"],
     ["inf:tasks:crewmate:live", [], "text"],
   ] as const)("refuses an incompatible native work reading in %s", (channel, path, field) => {
     const changed = contract();

@@ -15,7 +15,7 @@ import { browserDriverOf } from "@shared/taskBrowser";
 import { taskFactsOf } from "@shared/taskFacts";
 import type { TaskDetail } from "@shared/tasks";
 import type React from "react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ComposerNoticeView } from "../app/ComposerNotice";
 import { picturesRefusal, takesAnyFiles, takesPictureSets } from "../app/composer";
 import { useDictationField } from "../app/dictationField";
@@ -41,7 +41,7 @@ import { appReadExecutor } from "../plugins/reads/appExecutor";
 import "./crewmate.css";
 import { AnnotationPopover, NO_NOTES, QueuedNotes } from "./AnnotationControls";
 import { collapseIcon, openIcon } from "./CardThread";
-import { CrewmateLines } from "./CrewmateLines";
+import { CrewmateLines, forgetCrewReads } from "./CrewmateLines";
 import { type CrewState, crewStateOf, liveWords, runningCalls } from "./crewmateState";
 import { forgetMarked, markedPictureCount, markedPictures, pageQueue } from "./markedPictures";
 import { RecordPaneChrome } from "./RecordPaneChrome";
@@ -230,7 +230,14 @@ function StatusLine({
   );
 }
 
-function Composer({
+/**
+ * The tab's message box. It reads the draft and what waits beside it from
+ * the shell store under the task's key, never from the transcript, so it
+ * is drawn apart from the transcript: a streamed word redraws the lines,
+ * never the box a letter is being typed into (docs/renderer.md, "Long
+ * lists").
+ */
+const Composer = memo(function Composer({
   taskId,
   working,
   foot,
@@ -570,7 +577,7 @@ function Composer({
       )}
     </>
   );
-}
+});
 
 type BrowserDock = { folded: boolean; onToggle: (open: boolean, byKey: boolean) => void };
 
@@ -590,7 +597,10 @@ export function CrewmateView({
   );
   const { value: live } = useTaskRead<CrewLive>("tasks.crewmate.live", taskId);
   const modelName = useModelNames();
-  const facts = detail ? taskFactsOf(detail, modelName) : null;
+  const facts = useMemo(
+    () => (detail ? taskFactsOf(detail, modelName) : null),
+    [detail, modelName],
+  );
   const state: CrewState = detail ? crewStateOf(detail, live) : "idle";
   const working = state === "working";
   const lines = transcript?.lines ?? [];
@@ -606,6 +616,8 @@ export function CrewmateView({
   const surface = useRef<HTMLElement | null>(null);
   const foot = useRef<HTMLDivElement | null>(null);
 
+  // The results and pictures read for its folds go with the tab: a task left idle keeps none.
+  useEffect(() => () => forgetCrewReads(taskId), [taskId]);
   // Drawn when shown, never prepared: the stage may bring it in at once.
   useEffect(() => {
     onDrawn?.();
@@ -619,6 +631,7 @@ export function CrewmateView({
   const log = useRef<HTMLDivElement | null>(null);
   const footRoom = useFootRoom(surface, log);
   const atEnd = useRef(true);
+  const readsAtEnd = useCallback(() => atEnd.current, []);
   const onScroll = useCallback(() => {
     const node = log.current;
     if (!node) return;
@@ -650,19 +663,22 @@ export function CrewmateView({
       })
       .catch(() => setStopping(false));
   }, [taskId]);
-  const showCard = (cardId: string, open: boolean) => {
+  const showCard = useCallback((cardId: string, open: boolean) => {
     if (open) useShellStore.getState().focusCard(cardId);
     else void window.infinitary.cards.showPast(cardId).catch(() => {});
-  };
-  const openChange = (url: string) => {
+  }, []);
+  const openChange = useCallback((url: string) => {
     if (isSafeCardHref(url)) void window.infinitary.app.openExternal(url).catch(() => {});
-  };
-  const toggle = (id: string) =>
-    setOpened((now) => {
-      const next = new Set(now);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  }, []);
+  const toggle = useCallback(
+    (id: string) =>
+      setOpened((now) => {
+        const next = new Set(now);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
 
   const foldKeys = useCommandKeys("cards.thread");
   if (dock?.folded) {
@@ -711,6 +727,8 @@ export function CrewmateView({
           onToggle={toggle}
           onShowCard={showCard}
           onOpenChange={openChange}
+          log={log}
+          atEnd={readsAtEnd}
         />
       ) : (
         (transcript || transcriptFailed) && (

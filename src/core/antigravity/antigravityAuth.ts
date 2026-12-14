@@ -5,10 +5,12 @@ import { join } from "node:path";
 import {
   ANTIGRAVITY_PROVIDER_ID,
   antigravityChipInstallNote,
+  antigravityInstallLink,
   antigravityMissingText,
 } from "@shared/antigravity";
 import { CLIENT_MISSING } from "@shared/claudeClient";
 import * as m from "@shared/i18n/messages.generated";
+import type { ProviderUnavailable } from "@shared/providers";
 import {
   type AccountBackend,
   type AccountBinding,
@@ -20,9 +22,14 @@ import {
 } from "../accounts/accountBackend";
 import type { CredentialHealth, RenewalOutcome } from "../accounts/credentialHealth";
 import { hostEnv } from "../hostEnv";
-import { AcpConnection } from "./acpConnection";
-import { isOfferedAntigravityModel, type OfferedModel } from "./acpReading";
-import { resolveAgyExecutable } from "./agyExecutable";
+import { AcpConnection, AcpTimeout, isRecord } from "./acpConnection";
+import {
+  isOfferedAntigravityModel,
+  type OfferedModel,
+  versionAtLeast,
+  versionOf,
+} from "./acpReading";
+import { antigravityAppFound, resolveAgyExecutable } from "./agyExecutable";
 import {
   ANTIGRAVITY_FOLDER_FILE,
   antigravityAccountHome,
@@ -33,7 +40,8 @@ import {
   readAntigravityFolder,
   writeAntigravityFolder,
 } from "./antigravityFolder";
-import { checkSignIn } from "./antigravitySignInCheck";
+import { AGY_OLDEST_SERVED, ANTIGRAVITY_WORDS } from "./antigravitySession";
+import { checkSignIn, SIGN_IN_CHECK_MS } from "./antigravitySignInCheck";
 import { usageEnv } from "./antigravityUsage";
 
 /**
@@ -131,6 +139,8 @@ export type AntigravityAuthBackendOptions = {
   checkTimeoutMs?: number;
   /** This app's version, which the check names itself with. */
   clientVersion?: string;
+  /** Whether Google's Antigravity app or IDE is here; `antigravityAppFound` by default. */
+  appFound?: (env: NodeJS.ProcessEnv) => boolean;
   /** Hears the models a check's opened session offered, as each session's are heard. */
   onOffered?: (accountId: string, models: readonly OfferedModel[]) => void;
 };
@@ -140,6 +150,7 @@ export class AntigravityAuthBackend implements AccountBackend {
   private readonly program: AgyProgram;
   private readonly env: () => NodeJS.ProcessEnv;
   private readonly loginTimeoutMs: number;
+  private readonly appFound: (env: NodeJS.ProcessEnv) => boolean;
   /** Sign-ins running now: a background check waits for none and starts during none. */
   private signingIn = 0;
 
@@ -147,6 +158,7 @@ export class AntigravityAuthBackend implements AccountBackend {
     this.program = options.program ?? defaultAgyProgram;
     this.env = options.env ?? (() => hostEnv());
     this.loginTimeoutMs = options.loginTimeoutMs ?? LOGIN_TIMEOUT_MS;
+    this.appFound = options.appFound ?? ((env) => antigravityAppFound(env));
   }
 
   private installed(): boolean {
@@ -158,11 +170,20 @@ export class AntigravityAuthBackend implements AccountBackend {
     return providerId === ANTIGRAVITY_PROVIDER_ID && this.installed() ? ["oauth"] : [];
   }
 
-  /** No program on this computer: the chip stays, disabled, and says so. */
-  unavailable(): { note: string; detail: string } | undefined {
-    return this.installed()
-      ? undefined
-      : { note: antigravityChipInstallNote(), detail: antigravityMissingText() };
+  /**
+   * No program on this computer: the chip stays, disabled, says so, and links
+   * Google's install page; when Google's Antigravity app or IDE is here
+   * without the program, it says that instead.
+   */
+  unavailable(): ProviderUnavailable | undefined {
+    if (this.installed()) return undefined;
+    const appFound = this.appFound(this.env());
+    return {
+      note: antigravityChipInstallNote(),
+      detail: antigravityMissingText(undefined, appFound),
+      link: antigravityInstallLink(),
+      ...(appFound ? { appFound } : {}),
+    };
   }
 
   /**
@@ -188,6 +209,19 @@ export class AntigravityAuthBackend implements AccountBackend {
         (await this.signedInAlready(request, env, program, geminiDir))
       ) {
         return;
+      }
+      // A program older than sessions serve may have no `acp --login` and
+      // answer it with usage text whose address is no sign-in page (#691).
+      if (
+        !(await programServed(
+          program,
+          env,
+          geminiDir,
+          this.options.clientVersion ?? "0.0.0",
+          this.options.checkTimeoutMs ?? SIGN_IN_CHECK_MS,
+        ))
+      ) {
+        throw new Error(ANTIGRAVITY_WORDS.old);
       }
       // A tier the check read before names an earlier sign-in, perhaps another account's.
       rmSync(join(request.dir, TIER_FILE), { force: true });
@@ -302,6 +336,7 @@ export class AntigravityAuthBackend implements AccountBackend {
     });
     let output = "";
     let asked = false;
+    let refusedFlag = false;
     let timedOut = false;
     let cancelled = false;
     const stop = () => stopChild(child);
@@ -315,7 +350,13 @@ export class AntigravityAuthBackend implements AccountBackend {
     child.stdin?.on("error", () => {});
     const read = (chunk: Buffer) => {
       output += chunk.toString("utf8");
-      if (asked) return;
+      if (asked || refusedFlag) return;
+      // The flag error comes before the usage text it prints, whose
+      // addresses are the program's own pages, never Google's sign-in.
+      if (FLAG_REFUSED.test(output)) {
+        refusedFlag = true;
+        return;
+      }
       const link = signInLink(output);
       if (!link) return;
       asked = true;
@@ -360,6 +401,7 @@ export class AntigravityAuthBackend implements AccountBackend {
     if (code === 0) return;
     if (bridge.signal?.aborted || cancelled) throw new Error("The sign-in was stopped.");
     if (timedOut) throw new Error(ANTIGRAVITY_LOGIN_WORDS.timedOut);
+    if (refusedFlag) throw new Error(ANTIGRAVITY_WORDS.old);
     throw new Error(ANTIGRAVITY_LOGIN_WORDS.unfinished);
   }
 
@@ -417,7 +459,7 @@ export class AntigravityAuthBackend implements AccountBackend {
       return {
         state: "degraded",
         reason: CLIENT_MISSING,
-        detail: antigravityMissingText(),
+        detail: antigravityMissingText(undefined, this.appFound(this.env())),
         antigravityLogin,
       };
     }
@@ -445,6 +487,56 @@ export class AntigravityAuthBackend implements AccountBackend {
   binding(account: AccountRef): AccountBinding {
     const geminiDir = readAntigravityFolder(account.dir);
     return geminiDir ? { via: "antigravity-folder", geminiDir } : { via: "antigravity-login" };
+  }
+}
+
+/**
+ * The program's own flag parser refusing an argument the sign-in passes,
+ * as agy 1.4.11 answers `acp --login`: "flags provided but not defined: -login".
+ */
+const FLAG_REFUSED = /flags? provided but not defined:/;
+
+/**
+ * Whether the program is one sessions serve (`AGY_OLDEST_SERVED`), asked as
+ * a session's start asks: ACP `initialize` on the account's folder. A program
+ * that exits on it has no `acp` mode, and one naming an older version is
+ * refused; one that names no version or does not answer in time is left to
+ * its own sign-in, as a session leaves it to its own start.
+ */
+async function programServed(
+  program: { command: string; args: readonly string[] },
+  env: NodeJS.ProcessEnv,
+  geminiDir: string,
+  clientVersion: string,
+  waitMs: number,
+): Promise<boolean> {
+  const launch = buildAgyFolderLaunch({
+    kind: "sign-in-check",
+    baseArgs: program.args,
+    geminiDir,
+    env,
+  });
+  const acp = new AcpConnection(
+    { command: program.command, args: launch.args, cwd: geminiDir, env: launch.env },
+    async () => null,
+  );
+  try {
+    const init = await acp.request(
+      "initialize",
+      {
+        protocolVersion: 1,
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+        clientInfo: { name: "infinitary", title: "Infinitary", version: clientVersion },
+      },
+      waitMs,
+    );
+    const agentInfo = isRecord(init) && isRecord(init.agentInfo) ? init.agentInfo : {};
+    const version = versionOf(agentInfo.version);
+    return !version || versionAtLeast(version, AGY_OLDEST_SERVED);
+  } catch (caught) {
+    return acp.alive || caught instanceof AcpTimeout;
+  } finally {
+    await acp.close(500);
   }
 }
 

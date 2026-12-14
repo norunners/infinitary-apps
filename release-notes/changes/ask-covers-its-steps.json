@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "ask-covers-its-steps",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Asking for something once covers every step it needs",
+      "body": "When you ask for something to be done, such as submitting an app for review, the crewmate takes your ask as your yes to every step it needs and tells you afterwards which steps ran. It still asks before using your keychain or signing material, paying, writing outside the project or handing you the browser. A card that picks up your ask after a wait now opens by naming that ask and when you made it.",
+      "noPicture": "This changes when a crewmate asks you and how a resumed card opens, not how any view looks.",
+      "noDocsSite": "No docs site page describes when a crewmate asks before a step of something you asked for.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

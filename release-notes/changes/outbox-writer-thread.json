@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "outbox-writer-thread",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A busy computer that runs work keeps its resource readings current",
+      "body": "A computer running many crewmates at once, such as a Linux computer with 30 Claude crewmates, no longer falls behind saving what each crewmate does. Its processor, memory and disk readings stay current, and a crewmate's shell commands start without waiting on that saving.",
+      "noPicture": "This changes how quickly a computer that runs work answers, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

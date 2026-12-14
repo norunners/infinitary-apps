@@ -29,7 +29,7 @@ export type AppToolCommandDef = {
   readonly verbs: readonly AppToolVerbDef[];
 };
 
-export const APP_TOOL_COMMANDS: readonly AppToolCommandDef[] = [
+export const APP_TOOL_COMMANDS = [
   {
     command: TASK_AXI_COMMAND,
     // i18n-exempt: served to the crew in English
@@ -98,7 +98,9 @@ export const APP_TOOL_COMMANDS: readonly AppToolCommandDef[] = [
       { verb: "capture", tool: "capture_panel" },
     ],
   },
-] as const;
+] as const satisfies readonly AppToolCommandDef[];
+
+export type BridgedAppToolName = (typeof APP_TOOL_COMMANDS)[number]["verbs"][number]["tool"];
 
 const BY_COMMAND = new Map<string, AppToolCommandDef>(
   APP_TOOL_COMMANDS.map((entry) => [entry.command, entry]),

@@ -21,7 +21,8 @@ import type {
  * The panel's store and query are asks to the core, sent one at a time:
  * the next waits in this process until the core acknowledged the last. Its
  * integrations' asks wait the same way in a lane of their own, so a slow
- * call to a place never holds a store write behind it.
+ * call to a place never holds a store write behind it, and so do its file
+ * keeps, so copying a large file holds neither.
  * Every value crossing to the core is JSON and at most `maxBytes`.
  *
  * The same file runs under Electron's `utilityProcess` in the app and under
@@ -99,9 +100,10 @@ type Lane = {
   queue: { op: PanelAskOp; input: unknown[]; pending: Pending }[];
   waiting: Map<number, Pending>;
 };
-const lanes: Record<"store" | "integrations", Lane> = {
+const lanes: Record<"store" | "integrations" | "files", Lane> = {
   store: { queue: [], waiting: new Map() },
   integrations: { queue: [], waiting: new Map() },
+  files: { queue: [], waiting: new Map() },
 };
 let asks = 0;
 
@@ -123,8 +125,15 @@ function ask(op: PanelAskOp, input: unknown[]): Promise<unknown> {
       reject(error as Error);
       return;
     }
-    // An integration's ask waits in its own lane (`PanelAskOp`).
-    const lane = lanes[op.startsWith("integrations.") ? "integrations" : "store"];
+    // An integration's ask and a file keep each wait in a lane of their own (`PanelAskOp`).
+    const lane =
+      lanes[
+        op.startsWith("integrations.")
+          ? "integrations"
+          : op.startsWith("files.")
+            ? "files"
+            : "store"
+      ];
     lane.queue.push({ op, input: checked, pending: { resolve, reject } });
     pump(lane);
   });
@@ -158,6 +167,13 @@ function contextFor(id: string): unknown {
     }),
     log,
     sql: (sql: string, params?: unknown[]) => ask("sql", [sql, params ?? []]),
+    files: Object.freeze({
+      keep: (path: string, options?: { name?: string }) =>
+        ask("files.keep", [
+          String(path),
+          options?.name === undefined ? null : String(options.name),
+        ]),
+    }),
     integrations: Object.freeze({
       list: () => ask("integrations.list", []),
       show: (name: string) => ask("integrations.show", [String(name)]),

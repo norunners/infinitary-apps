@@ -135,8 +135,23 @@ export function stopsAxi(
     description: DESCRIPTION,
     version,
     connect,
+    // i18n-exempt: served to the crew in English
+    bare: "this task's stops and keeps, with their ids",
     home: async (connection) => output(await connection.call("stops", "stops.list", {})),
     commands: {
+      list: {
+        usage: "list",
+        // i18n-exempt: served to the crew in English
+        description: "List this task's stops and keeps with their ids, as the bare command does.",
+        run: async (args, connection) => {
+          if (args.positional.length > 0)
+            // i18n-exempt: served to the crew in English
+            throw new AxiError("list takes no arguments.", "VALIDATION_ERROR", [
+              `Run \`${STOPS_COMMAND}\` alone for the same list`,
+            ]);
+          return output(await connection.call("list", "stops.list", {}));
+        },
+      },
       add: {
         usage: `add --label "<what it stops>" '<command that stops it>'`,
         description:

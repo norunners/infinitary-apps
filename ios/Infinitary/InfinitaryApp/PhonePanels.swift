@@ -428,6 +428,8 @@ private struct PhonePanelSection: View {
                         .padding(.bottom, PhoneTheme.space3)
                 }
             }
+            // A file the panel showed keeps its progress and Cancel in reach while the panel is folded.
+            PhonePanelFileStrip(opening: host.files)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("panel-\(panel.id)")

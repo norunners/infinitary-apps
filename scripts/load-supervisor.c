@@ -53,7 +53,10 @@ int main(int argc, char **argv) {
     char leader[32], pid[32];
     snprintf(leader, sizeof(leader), "%ld", (long)getppid());
     snprintf(pid, sizeof(pid), "%ld", (long)child);
+    /* /bin/bash where there is one; NixOS has none, and its bash is on the
+     * caller's search path. */
     execl("/bin/bash", "bash", argv[1], "_receipt", argv[2], leader, pid, (char *)NULL);
+    execlp("bash", "bash", argv[1], "_receipt", argv[2], leader, pid, (char *)NULL);
     _exit(1);
   }
   /* Keep the payload's PID unreusable until receipt pursuit has stopped. A

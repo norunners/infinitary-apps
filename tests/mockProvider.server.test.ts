@@ -80,6 +80,7 @@ import {
   MOCK_COMPLETION_TEXT,
   MOCK_FM_CHAT_TEXT,
   MOCK_FM_DONE_TEXT,
+  MOCK_FM_NOD_TEXT,
   MOCK_FOLLOWUP_TITLE,
   MOCK_RISK,
   type MockProviderServer,
@@ -935,7 +936,7 @@ describe("the first mate's answer-delivery retry", () => {
     [ANSWER_MISSING_OPENING, RETRY_SILENT_MARKER, []],
     [ANSWER_MISSING_OPENING, RETRY_ACTS_MARKER, ["create_task"]],
     [ANSWER_MISSING_ENDED_OPENING, SILENT_ANSWER_MARKER, ["emit_card"]],
-    [ANSWER_MISSING_OPENING, "the captain's own words", ["emote"]],
+    [ANSWER_MISSING_OPENING, "the captain's own words", []],
   ])("after %j quoting %j answers with %j", async (opening, words, calls) => {
     await start();
     const answer = await ask("chat", {
@@ -943,12 +944,14 @@ describe("the first mate's answer-delivery retry", () => {
       messages: [user("chat", `${opening}: "${words}"`)],
     });
     expect(names(answer)).toEqual(calls);
-    if (calls.length === 0) expect(answer.text).toBe(MOCK_FM_DONE_TEXT);
+    if (calls.length === 0)
+      expect(answer.text).toBe(
+        words === RETRY_SILENT_MARKER ? MOCK_FM_DONE_TEXT : MOCK_FM_NOD_TEXT,
+      );
     if (calls[0] === "create_task")
       expect(answer.calls[0]?.args).toMatchObject({ user_words: RETRY_ACTS_MARKER });
     if (calls[0] === "emit_card")
       expect(answer.calls[0]?.args).toMatchObject({ title: RETRY_ANSWER_TITLE });
-    if (calls[0] === "emote") expect(answer.calls[0]?.args).toEqual({ emote: "nod" });
   });
 
   it("closes the retry's tool loop briefly", async () => {
@@ -957,7 +960,7 @@ describe("the first mate's answer-delivery retry", () => {
       system: FIRSTMATE_PERSONA,
       messages: [
         user("chat", `${ANSWER_MISSING_OPENING}: "${SILENT_ANSWER_MARKER}"`),
-        ...loop("chat", [{ name: "emote", args: { emote: "nod" } }]),
+        ...loop("chat", [{ name: "emit_card", args: { title: RETRY_ANSWER_TITLE } }]),
       ],
     });
     expect(answer).toMatchObject({ calls: [], text: MOCK_FM_DONE_TEXT });
@@ -966,7 +969,8 @@ describe("the first mate's answer-delivery retry", () => {
   it("reacts to the captain's words, or answers them with closing words only", async () => {
     await start();
     const react = await firstmate(REACT_PROMPT_MARKER);
-    expect(react.calls).toEqual([{ name: "emote", args: { emote: "nod" } }]);
+    // INF-10096: the reaction is a mark in the closing words, one answer and no tool call.
+    expect(react).toMatchObject({ calls: [], text: MOCK_FM_NOD_TEXT });
     const silent = await firstmate(SILENT_ANSWER_MARKER);
     expect(silent.calls).toEqual([]);
     expect(silent.text).not.toBe("");

@@ -3,13 +3,13 @@ source:
   start:
     "806201a37b5f0720"
   "#where-a-task-stands":
-    "dd7d3b13d856fb59"
+    "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "5aef6f4313035048"
+    "031faab8fbe2762e"
   "#the-task-board":
     "dcf26d19e2edd05a"
   "#a-tasks-card":
-    "f3501052d94b114e"
+    "997a51cc0eb237c2"
   "#a-task-split-into-parts":
     "426aecd18febc4fa"
   "#tags":
@@ -19,7 +19,7 @@ source:
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "808a9743d8084b73"
+    "ec0584cf67df91ec"
   "#which-model-reviews":
     "aafa49e9940f1417"
   "#asking-before-merging":
@@ -44,6 +44,7 @@ description: 什么是任务，它如何从待办列表走到完成，在哪里�
 - **等你处理**：任务上有一张卡片需要你决定。
 - **工作中**：现在有一名船员在做它。
   只有别人能推进的任务（比如另一个项目的维护者）排在最后，列在 **等待他人** 下；你推迟到你发话的任务列在 **你已推迟** 下；两者都不算工作中。
+  你推迟的任务一旦自己重新开始工作，就会离开 **你已推迟**。
 - **排队中**：等它所等待的事情（例如另一个任务）完成后，它会自动开始。
 - **待办列表**：它在等你让它开始。
   想让它开始时，点击它那一行上的“**开始**”。
@@ -62,6 +63,7 @@ description: 什么是任务，它如何从待办列表走到完成，在哪里�
 它的形状说明任务处于什么状态，颜色则作为补充。
 
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg> **待办列表**：它在等你点击“**开始**”。
+  船员在处理另一个任务时创建的任务，当你把指针停在它或它在任务看板上的卡片上时，会告诉你大副是否已经看过；看过之后，会说明它为什么在等你。
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg> **排队中**：条件允许时，它会自动开始。
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle class="task-mark-track" cx="8" cy="8" r="5" fill="none" stroke-width="1.5"/><path class="task-mark-ring" d="M8 3a5 5 0 1 1-5 5" fill="none" stroke-width="1.5"/></svg> **正在开始**：Infinitary 正在为它准备船员。
 - <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg> **工作中**：现在有一名船员在做它。
@@ -118,6 +120,7 @@ description: 什么是任务，它如何从待办列表走到完成，在哪里�
 
 - **信息**：你要求了什么、它处于什么状态、它的标签，以及如何交付。
 - **卡片**：任务向你展示过的卡片，并显示数量。
+- **文件**：任务卡片上的每个文件、图片、录屏和声音片段，每样只列一次，并显示数量。可以保存或打开文件、一次全部保存，并在图片查看器中打开图片和录屏。PDF、录像、图片或声音文件带有 **查看**，会在应用自己的查看器中打开。
 - **动态**：任务写下的每一行，按顺序排列。
 - **船员**：船员自己的对话，在它工作时逐行显示。
 - **浏览器**：船员在它自己的浏览器中打开的页面（如果有的话）。
@@ -192,6 +195,7 @@ description: 什么是任务，它如何从待办列表走到完成，在哪里�
 让任务跟上主分支的推送，只要改动本身读起来相同，代码审查就会保留，证明是否仍然有效由审查者判断。
 把改动重新建立在将与它一起合并的其他已批准改动之上的推送，也同样保留代码审查：只计算这次改动自己的行，项目标记为生成的文件不计入。
 改动了文件的推送会对改动部分进行审查，船员会重新运行这次改动涉及的检查。
+审查与船员之间的每一步，都会在任务的 **动态** 中显示为一行，例如“第 2 轮审查（7551832）发现 8 处需要修正，应用已把它们发给船员。”；发给船员的原话保留在 **船员** 标签页中。
 
 ### 由哪个模型审查 {#which-model-reviews}
 

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "phone-swipe-to-decide",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Swipe to decide on iPhone and iPad",
+      "body": "Turn on Swipe to decide under Settings → Appearance on your iPhone or iPad to answer cards as a deck. Swipe a card toward its main choice to choose it, or the other way to press its other choice, put a note aside, or open a menu when a card has more than one other button or a red choice. A stamp names the choice before you let go, and Undo lets you take a swipe back for 4 seconds before it is sent. It is off by default and saved on that device only.",
+      "noPicture": "Swipe to decide is an opt-in throw gesture on iPhone and iPad that stays off by default; a static crop cannot show the drag, stamp, menu and undo motion.",
+      "docsSite": ["iphone-and-ipad"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

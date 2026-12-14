@@ -102,6 +102,25 @@ describe("the record's attention sentence", () => {
     ).toBeNull();
   });
 
+  // INF-9988 part 6: a lane the app stopped under twice reads that it stopped
+  // unexpectedly twice during its turn, never a bare interruption.
+  it("says the app stopped twice under a held turn, though that stop left it interrupted", () => {
+    expect(
+      say(
+        task({
+          activity: "interrupted",
+          workPosture: { state: "idle", reason: "inactive", crashHeld: true },
+        }),
+      ),
+    ).toEqual({
+      title: "The app stopped unexpectedly twice during its turn",
+      guidance:
+        "Its turn may be what brought the app down, so the app stopped running it and keeps its message. Your first mate is choosing whether to steer it, restart it in a new conversation or move it to another model.",
+      urgent: true,
+      danger: false,
+    });
+  });
+
   it("says what was dropped and whom to ask when a blocked task has no live blocker", () => {
     expect(
       say(

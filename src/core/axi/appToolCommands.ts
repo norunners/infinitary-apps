@@ -60,7 +60,7 @@ type FieldDescriptor = {
   readonly required: boolean;
   readonly schema: JsonSchema;
   readonly description?: string;
-  readonly enumValues?: readonly string[];
+  readonly values?: readonly string[];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -106,11 +106,151 @@ function classifyField(schema: JsonSchema): {
   return { kind: "json" };
 }
 
-function enumStrings(schema: JsonSchema): string[] | undefined {
-  if (Array.isArray(schema.enum) && schema.enum.every((item) => typeof item === "string")) {
-    return schema.enum as string[];
+function literalText(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+function unionMembers(schema: JsonSchema): JsonSchema[] | undefined {
+  const members = Array.isArray(schema.anyOf)
+    ? schema.anyOf
+    : Array.isArray(schema.oneOf)
+      ? schema.oneOf
+      : undefined;
+  return members?.filter(isRecord);
+}
+
+/**
+ * Every value a schema allows when it allows only listed ones: an enum, a
+ * constant, or a union of those. A list's own values are its items'.
+ */
+export function allowedValues(schema: JsonSchema): string[] | undefined {
+  if (Object.hasOwn(schema, "const")) return [literalText(schema.const)];
+  if (Array.isArray(schema.enum)) return schema.enum.map(literalText);
+  const members = unionMembers(schema);
+  if (members && members.length > 0) {
+    const each = members.map(allowedValues);
+    if (each.every((values) => values !== undefined)) return each.flat() as string[];
+    return undefined;
   }
+  if (schema.type === "array" && isRecord(schema.items)) return allowedValues(schema.items);
   return undefined;
+}
+
+/** A schema's limits in words: a number's range, a length, an item count, a pattern. */
+function limitWords(schema: JsonSchema): string[] {
+  const words: string[] = [];
+  const range = (low: unknown, high: unknown, unit: string): void => {
+    const lo = typeof low === "number" ? low : undefined;
+    const hi = typeof high === "number" ? high : undefined;
+    // i18n-exempt: served to the crew in English
+    if (lo !== undefined && hi !== undefined) words.push(`${unit}${lo} to ${hi}`);
+    // i18n-exempt: served to the crew in English
+    else if (lo !== undefined) words.push(`${unit}at least ${lo}`);
+    // i18n-exempt: served to the crew in English
+    else if (hi !== undefined) words.push(`${unit}at most ${hi}`);
+  };
+  range(schema.minimum, schema.maximum, "");
+  // i18n-exempt: served to the crew in English
+  if (typeof schema.exclusiveMinimum === "number") words.push(`above ${schema.exclusiveMinimum}`);
+  // i18n-exempt: served to the crew in English
+  if (typeof schema.exclusiveMaximum === "number") words.push(`below ${schema.exclusiveMaximum}`);
+  // i18n-exempt: served to the crew in English
+  range(schema.minLength, schema.maxLength, "length ");
+  // i18n-exempt: served to the crew in English
+  range(schema.minItems, schema.maxItems, "items ");
+  // i18n-exempt: served to the crew in English
+  if (typeof schema.pattern === "string") words.push(`matching ${schema.pattern}`);
+  return words;
+}
+
+function shapeName(schema: JsonSchema): string {
+  const members = unionMembers(schema);
+  if (members && members.length > 0) return [...new Set(members.map(shapeName))].join(" or ");
+  const type = schema.type;
+  if (Array.isArray(type)) return type.map(String).join(" or ");
+  if (type === "array") {
+    const items = isRecord(schema.items) ? schema.items : undefined;
+    if (!items) return "array";
+    const item = shapeName(items);
+    return item.includes(" ") ? `(${item})[]` : `${item}[]`;
+  }
+  if (typeof type === "string") return type;
+  if (Object.hasOwn(schema, "const")) return typeof schema.const;
+  return "any";
+}
+
+/** A flag's type as help writes it: `string`, `string[]`, `integer, 1 to 500`. */
+function typeWords(schema: JsonSchema): string {
+  const limits = limitWords(schema);
+  const items =
+    schema.type === "array" && isRecord(schema.items) ? limitWords(schema.items) : ([] as string[]);
+  // i18n-exempt: served to the crew in English
+  const itemWords = items.map((word) => `each ${word}`);
+  return [shapeName(schema), ...limits, ...itemWords].join(", ");
+}
+
+function requiredNames(schema: JsonSchema): Set<string> {
+  return new Set(
+    Array.isArray(schema.required)
+      ? schema.required.filter((item): item is string => typeof item === "string")
+      : [],
+  );
+}
+
+function literalShape(value: unknown): string {
+  return typeof value === "string" ? `'${value}'` : JSON.stringify(value);
+}
+
+function keyShape(name: string): string {
+  return /^[A-Za-z_$][\w$]*$/.test(name) ? name : `'${name}'`;
+}
+
+function listShape(item: string): string {
+  const whole = item.startsWith("{") && item.endsWith("}");
+  return whole || !/[| ]/.test(item) ? `${item}[]` : `(${item})[]`;
+}
+
+/**
+ * A schema as one TypeScript-style type, every depth included: `a?: T` is
+ * optional, `'x'|'y'` lists the allowed values, `T[]` is a list, and a limit
+ * follows its type in brackets, such as `integer (1 to 500)`.
+ */
+export function shapeText(schema: JsonSchema): string {
+  let base: string;
+  const members = unionMembers(schema);
+  if (Object.hasOwn(schema, "const")) base = literalShape(schema.const);
+  else if (Array.isArray(schema.enum)) base = schema.enum.map(literalShape).join("|");
+  else if (members && members.length > 0)
+    base = members.map(shapeText).join(allowedValues(schema) ? "|" : " | ");
+  else if (Array.isArray(schema.type)) base = schema.type.map(String).join(" | ");
+  else if (schema.type === "array" && Array.isArray(schema.prefixItems))
+    base = `[${schema.prefixItems.filter(isRecord).map(shapeText).join(", ")}]`;
+  else if (schema.type === "array")
+    base = listShape(isRecord(schema.items) ? shapeText(schema.items) : "any");
+  else if (schema.type === "object" || isRecord(schema.properties)) {
+    const required = requiredNames(schema);
+    const parts = Object.entries(isRecord(schema.properties) ? schema.properties : {})
+      .filter((entry): entry is [string, JsonSchema] => isRecord(entry[1]))
+      .map(
+        ([name, child]) => `${keyShape(name)}${required.has(name) ? "" : "?"}: ${shapeText(child)}`,
+      );
+    const values = [
+      isRecord(schema.additionalProperties) ? schema.additionalProperties : undefined,
+      ...(isRecord(schema.patternProperties)
+        ? Object.values(schema.patternProperties).filter(isRecord)
+        : []),
+    ];
+    for (const value of values) {
+      // i18n-exempt: TypeScript notation served to the crew
+      if (value && Object.keys(value).length > 0) parts.push(`[key: string]: ${shapeText(value)}`);
+    }
+    // Other keys pass through to the tool, which reads them by its description.
+    // i18n-exempt: TypeScript notation served to the crew
+    if (parts.length > 0 && schema.additionalProperties === true) parts.push("[key: string]: any");
+    base = parts.length > 0 ? `{${parts.join("; ")}}` : "object";
+  } else base = typeof schema.type === "string" ? schema.type : "any";
+  const limits = limitWords(schema);
+  return limits.length > 0 ? `${base} (${limits.join(", ")})` : base;
 }
 
 /**
@@ -180,7 +320,7 @@ function buildFieldDescriptors(parameters: JsonSchema): FieldDescriptor[] {
     const flag = `--${kebab}`;
     const { kind, itemKind } = classifyField(schema);
     const description = typeof schema.description === "string" ? schema.description : undefined;
-    const enumValues = enumStrings(schema);
+    const values = allowedValues(schema);
     let noFlag: string | undefined;
     let fileFlag: string | undefined;
     let jsonFlag: string | undefined;
@@ -216,7 +356,7 @@ function buildFieldDescriptors(parameters: JsonSchema): FieldDescriptor[] {
       required: requiredSet.has(name),
       schema,
       ...(description ? { description } : {}),
-      ...(enumValues ? { enumValues } : {}),
+      ...(values ? { values } : {}),
     });
   }
   return fields;
@@ -229,13 +369,13 @@ function invalid(message: string, help: string[]): never {
 function fieldHelpLines(
   commandName: string,
   verb: string,
-  field: Pick<FieldDescriptor, "name" | "flag" | "description" | "enumValues">,
+  field: Pick<FieldDescriptor, "name" | "flag" | "description" | "values">,
 ): string[] {
   const lines: string[] = [];
   if (field.description) lines.push(`${field.flag} (${field.name}): ${field.description}`);
-  if (field.enumValues)
+  if (field.values)
     // i18n-exempt: served to the crew in English
-    lines.push(`Allowed values for ${field.flag}: ${field.enumValues.join(", ")}`);
+    lines.push(`Allowed values for ${field.flag}: ${field.values.join(", ")}`);
   // i18n-exempt: served to the crew in English
   lines.push(`Run \`${commandName} ${verb} --help\` for every flag and field description`);
   return lines;
@@ -306,26 +446,29 @@ export function parseAppToolParams(
 
   const params: Record<string, unknown> = Object.create(null);
 
-  const inputPath = args.flags["--input"];
-  if (typeof inputPath === "string") {
+  const input = args.flags["--input"];
+  if (typeof input === "string") {
+    // A value starting with `{` or `[` is read as the call itself, never as a path:
+    // a file whose name starts so is given as `@<file>` or `./<file>`.
+    const inline = /^\s*[{[]/.test(input);
+    const path = input.startsWith("@") ? input.slice(1) : input;
     // i18n-exempt: served to the crew in English
-    const raw = readUtf8File(inputPath, cwd, "--input", [
-      `Pass a JSON object file to --input, or run \`${commandName} ${verb} --help\``,
-    ]);
+    const source = inline ? "--input" : `--input file ${path}`;
+    // i18n-exempt: served to the crew in English
+    const shapeHelp = [
+      `Give --input one JSON object of the call's fields: inline, @file or a file path; run \`${commandName} ${verb} --help\` for them`,
+    ];
+    const raw = inline ? input : readUtf8File(path, cwd, "--input", shapeHelp);
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
     } catch {
       // i18n-exempt: served to the crew in English
-      invalid(`--input file is not valid JSON: ${inputPath}`, [
-        `Ensure ${inputPath} holds one JSON object`,
-      ]);
+      invalid(`${source} is not valid JSON`, shapeHelp);
     }
     if (!isRecord(parsed)) {
       // i18n-exempt: served to the crew in English
-      invalid(`--input file must hold one JSON object: ${inputPath}`, [
-        `Ensure ${inputPath} holds a JSON object matching \`${commandName} ${verb} --help\``,
-      ]);
+      invalid(`${source} must be one JSON object`, shapeHelp);
     }
     for (const [k, v] of Object.entries(parsed)) {
       if (v !== undefined) params[k] = v;
@@ -344,7 +487,7 @@ export function parseAppToolParams(
         // i18n-exempt: served to the crew in English
         invalid(`Cannot pass both ${field.flag} and ${field.noFlag}`, help);
       }
-      if (hasMain) params[field.name] = true;
+      if (hasMain) params[field.name] = args.flags[field.flag] !== false;
       else if (hasNo) params[field.name] = false;
       continue;
     }
@@ -572,8 +715,33 @@ function usageForVerb(verb: string, fields: readonly FieldDescriptor[]): string 
   }
   if (fields.some((f) => !f.required)) parts.push("[options]");
   // i18n-exempt: served to the crew in English
-  parts.push("[--input <file.json>]");
+  parts.push("[--input <json|@file>]");
   return parts.join(" ");
+}
+
+/** How each kind of flag is written, said once in every help answer of a bridged command. */
+// i18n-exempt: served to the crew in English
+export const APP_TOOL_FLAG_FORMS = {
+  forms: {
+    boolean: "--flag, --flag true, --flag=false, or --no-flag for false",
+    list: "repeat the flag once per item, or give --flag-json a JSON array",
+    json: "inline JSON, @file, or --flag-file with a path",
+    input:
+      "--input takes the whole call as one JSON object of its fields: inline, @file or a file path; a flag beside it replaces that field",
+    shape:
+      "a JSON flag's whole type, TypeScript style: a?: optional, 'x'|'y' the allowed values, T[] a list",
+    fields:
+      "what a field inside a JSON flag means: a[] is each item of list a, a|1 the first shape a may take",
+  },
+} as const;
+
+function flagType(field: FieldDescriptor): string {
+  const type = typeWords(field.schema);
+  // i18n-exempt: served to the crew in English
+  if (field.kind === "scalar-array") return `${type} (repeat the flag)`;
+  // i18n-exempt: served to the crew in English
+  if (field.kind === "json") return `${shapeName(field.schema)} (inline JSON or @file)`;
+  return type;
 }
 
 function buildVerbCommand(
@@ -586,13 +754,13 @@ function buildVerbCommand(
   const flags: Record<string, AxiFlagKind> = { "--input": "value" };
   const flagHelp: Record<string, string> = {
     // i18n-exempt: served to the crew in English
-    "--input": "Path to a JSON file supplying the whole call's parameters as one object.",
+    "--input": "The whole call's parameters as one JSON object: inline, @file or a file path.",
   };
   const helpFlags: Record<string, Record<string, unknown>> = {};
 
   for (const field of fields) {
     flags[field.flag] =
-      field.kind === "boolean" ? "switch" : field.kind === "scalar-array" ? "values" : "value";
+      field.kind === "boolean" ? "boolean" : field.kind === "scalar-array" ? "values" : "value";
     if (field.description) flagHelp[field.flag] = field.description;
     if (field.noFlag) {
       flags[field.noFlag] = "switch";
@@ -616,15 +784,10 @@ function buildVerbCommand(
 
     const entry: Record<string, unknown> = {
       field: field.name,
-      // i18n-exempt: served to the crew in English
-      type:
-        field.kind === "scalar-array"
-          ? `array<${field.itemKind ?? "string"}> (repeatable)`
-          : field.kind === "json"
-            ? `${String(field.schema.type ?? "json")} (inline JSON or @file)`
-            : field.kind,
+      type: flagType(field),
       ...(field.required ? { required: true } : {}),
-      ...(field.enumValues ? { enum: field.enumValues } : {}),
+      ...(field.values && field.kind !== "json" ? { values: field.values.join("|") } : {}),
+      ...(field.kind === "json" ? { shape: shapeText(field.schema) } : {}),
       ...(field.noFlag ? { negate: field.noFlag } : {}),
       ...(field.fileFlag ? { file: field.fileFlag } : {}),
       ...(field.jsonFlag ? { json: field.jsonFlag } : {}),
@@ -635,8 +798,8 @@ function buildVerbCommand(
 
   // i18n-exempt: served to the crew in English
   helpFlags["--input"] = {
-    type: "file (JSON object)",
-    description: "Supply the whole call's parameters from one JSON file.",
+    type: "JSON object (inline, @file or a file path)",
+    description: "The whole call's parameters as one JSON object, keyed by field.",
   };
 
   // Nested descriptions (e.g. `story.why`, `actions[].effect`) are preserved word for word.
@@ -697,8 +860,8 @@ export function appToolAxi(
 
   // i18n-exempt: served to the crew in English
   const homeHelp = [
-    ...availableVerbs.map((verb) => `Run \`${def.command} ${verb} --help\` for flags and rules`),
-    `Run \`${def.command} --help\` for every verb`,
+    `Run \`${def.command} --help\` once for every verb's flags and fields`,
+    ...availableVerbs.map((verb) => `Run \`${def.command} ${verb} --help\` for ${verb} alone`),
   ];
 
   return {
@@ -707,6 +870,10 @@ export function appToolAxi(
     version,
     connect,
     commands,
+    helpNotes: APP_TOOL_FLAG_FORMS,
+    fullHelp: true,
+    // i18n-exempt: served to the crew in English
+    bare: "its commands for this task and, where the app keeps one, this task's state for it",
     home: async (connection) => {
       const reply = await connection.call(def.command, "app.home", { command: def.command });
       return renderAppToolReply(def.command, def.command, reply, homeHelp);

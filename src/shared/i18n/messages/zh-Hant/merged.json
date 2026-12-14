@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "已在 {place} 合併 {change}。{place} 允許你的登入帳號略過向 {who} 請求的審查",
   "mergedChangeSkippedReviewUnnamed": "已在 {place} 合併 {change}。{place} 允許你的登入帳號略過它要求的審查",
   "mergedChangeWhereItLives": "已在專案所在處合併 {change}",
+  "mergedFiledNoShownStep": "你點擊的合併卡片列出了合併後的步驟，但合併沒有登記其中任何一項：{steps}。已告知你的大副。",
   "mergedInCommit": "已透過提交 {commit} 合併",
   "mergedInPull": "已透過 pull request {change} 合併",
   "mergedOn": "已在 {place} 合併",

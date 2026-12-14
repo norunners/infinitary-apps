@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  approvesSecretUses,
   buildPairingLink,
   deviceControls,
   deviceJoinedLine,
@@ -7,7 +8,9 @@ import {
   deviceMayBe,
   deviceNameSchema,
   deviceRunsWork,
+  deviceSystemSchema,
   deviceWords,
+  isPhone,
   linkDialingFirst,
   namesInWords,
   type PairingLink,
@@ -16,6 +19,7 @@ import {
   STARTUP_CONNECTING_MS,
   servedAwayWord,
   splitDialAddress,
+  systemRunsWork,
 } from "./devices";
 import { currentLanguage, setCurrentLanguage } from "./i18n/current.ts";
 import * as m from "./i18n/messages.generated.ts";
@@ -26,6 +30,20 @@ const link: PairingLink = {
   key: "k".repeat(43),
   code: "c".repeat(43),
 };
+
+// The device switches plan and Windows Hello approval require control on every eligible desktop.
+it.each(["macos", "windows"] as const)(
+  "allows %s Secrets approval only while it controls",
+  (system) => {
+    const work = { on: true };
+    expect(
+      approvesSecretUses({ kind: "mac", system, abilities: { control: { on: true }, work } }),
+    ).toBe(true);
+    expect(
+      approvesSecretUses({ kind: "mac", system, abilities: { control: { on: false }, work } }),
+    ).toBe(false);
+  },
+);
 
 describe("the pairing link", () => {
   it("reads back exactly what the home wrote, for any address a device can dial", () => {
@@ -224,5 +242,24 @@ describe("a computer's away word served to a model", () => {
     } finally {
       setCurrentLanguage(was);
     }
+  });
+});
+
+// An Android phone is a phone, as an iPhone is.
+describe("an Android phone (android-system)", () => {
+  it("is a system a device may say, a phone that only controls", () => {
+    expect(deviceSystemSchema.safeParse("android").success).toBe(true);
+    expect(isPhone({ system: "android" })).toBe(true);
+    expect(isPhone({ system: "ios" })).toBe(true);
+    expect(systemRunsWork("android")).toBe(false);
+  });
+
+  it("leaves a computer and a device that never said its system as they were", () => {
+    for (const system of ["macos", "linux", "windows"] as const) {
+      expect(isPhone({ system })).toBe(false);
+      expect(systemRunsWork(system)).toBe(true);
+    }
+    expect(isPhone({})).toBe(false);
+    expect(systemRunsWork(undefined)).toBe(true);
   });
 });

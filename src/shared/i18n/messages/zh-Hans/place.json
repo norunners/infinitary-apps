@@ -6,6 +6,7 @@
   "placeOther": "另一台电脑",
   "placePremiumModelWait": "等待中：为此任务指定的模型 {model} 现在位于顶级，但没有请求顶级。已有的工作留在开始的地方。",
   "placeRunningAs": "以 {user} 身份运行",
+  "placeSourceHomeWait": "等待 {task} 的工作从 {computer} 传回。这项工作保存后，它会自动开始。",
   "placeTaskWait": "“{title}”：{wait}",
   "placeThisComputer": "这台电脑",
   "placeUseOnNoneHere": "这台电脑上没有账户可以运行这个项目的工作。在 设置 → 智能 中把这个项目加入某个账户的“用于”。",

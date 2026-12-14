@@ -177,7 +177,8 @@ test("the phone and kept-job cards, a panel's calls and the asked lines point at
   // A job kept running past its task's close whose remove did not finish.
   const folder = join(userDataDir, "kept", "task-9-s1");
   mkdirSync(folder, { recursive: true });
-  const jobs = new KeptJobs(join(userDataDir, "kept", "jobs.json"));
+  const keptFile = join(userDataDir, "kept", "jobs.json");
+  const jobs = new KeptJobs(keptFile);
   jobs.record(
     [
       {
@@ -250,8 +251,9 @@ test("the phone and kept-job cards, a panel's calls and the asked lines point at
       // It arrives on the row's Check, the first of its own buttons, with Forget beside it.
       await expect(row.locator("[data-kept-check]")).toBeFocused();
       await expect(row.locator("[data-kept-forget]")).toBeVisible();
-      // Still kept: the card only opened the row.
-      expect(jobs.list().map((job) => job.label)).toEqual(["Weekly photo sync"]);
+      // Still kept: the card only opened the row. A reader of its own sees
+      // what the app wrote, since a `KeptJobs` answers from memory once read.
+      expect(new KeptJobs(keptFile).list().map((job) => job.label)).toEqual(["Weekly photo sync"]);
       expect(offer.arrival).toEqual({ section: "automation", item: `${KEPT_ITEM_PREFIX}${id}` });
       await leaveSettings(page);
     });

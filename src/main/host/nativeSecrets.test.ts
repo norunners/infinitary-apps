@@ -32,7 +32,7 @@ function platforms() {
     };
   const stand: NativeSecretsPlatforms = {
     darwin: compose("darwin"),
-    linux: compose("linux"),
+    linux: (name) => compose("linux")(name),
     win32: (name) => compose("win32")(name),
   };
   return { stand, composed, hosts };
@@ -72,6 +72,25 @@ describe("nativeSecrets", () => {
     expect(SECRETS_CUSTODY_NAMES.release).toBe("Infinitary Secrets");
     // The Mac's custody opens the account's own login keychain, not one a caller names.
     expect(hosts).toEqual([{ keychainFile: noFile }, { keychainFile: noFile }]);
+  });
+
+  // Intent: INF-10221's review: Linux custody asks the session's screen at each
+  // Unlock and ask card, so the reading itself, not one value, reaches it.
+  it("hands Linux custody the desktop session's screen reading", () => {
+    const { stand } = platforms();
+    const seen: (() => Promise<boolean>)[] = [];
+    const screen = async () => false;
+    nativeSecrets(
+      { platform: "linux", choice: own("release"), keychainFile: noFile, screen },
+      {
+        ...stand,
+        linux: (name, host) => {
+          seen.push(host.screen);
+          return stand.linux(name, host);
+        },
+      },
+    );
+    expect(seen).toEqual([screen]);
   });
 
   it("opens no native store for an isolated or chosen folder, or off macOS, Linux and Windows", () => {

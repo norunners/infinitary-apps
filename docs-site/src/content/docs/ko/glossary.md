@@ -117,7 +117,7 @@ source:
   "#signed-in-sites":
     "2351c3627608cfc8"
   "#standing-direction":
-    "5affcc95f6955429"
+    "adca11ae507d09d7"
   "#subscription":
     "d90a3416b6a35fd7"
   "#t":
@@ -422,7 +422,8 @@ Infinitary는 그 값을 다시 보여 주지 않고, 일등항해사도 선원�
 ### 지침 {#standing-direction}
 
 앞으로 일을 어떻게 했으면 하는지 선장님의 말로 남긴 것으로, 일등항해사가 보관하고 따라요.
-모든 곳에, 또는 프로젝트 하나에 적용돼요.
+프로젝트 하나의 지침은 일등항해사와 그 프로젝트의 작업을 맡은 모든 선원이 읽어요.
+**일등항해사만** 지침은 일등항해사만 읽어요.
 [지식](/ko/knowledge/#give-a-standing-direction)을 보세요.
 
 ### 구독 {#subscription}

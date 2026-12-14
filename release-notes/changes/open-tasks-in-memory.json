@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "open-tasks-in-memory",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "A computer that has run many tasks spends less time checking which are still open",
+      "body": "A computer that runs your crewmates' work keeps every task's folder, and every two seconds it used to read each folder's saved state several times to find the tasks still open. With thousands of finished tasks that took a noticeable share of a processor. It now keeps the open tasks in memory and reads the folders once when it starts.",
+      "noPicture": "No screen changes: the computer uses less processor time while it measures its tasks' resources.",
+      "noDocsSite": "The docs site does not describe how a computer measures its tasks' resources; nothing it says changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

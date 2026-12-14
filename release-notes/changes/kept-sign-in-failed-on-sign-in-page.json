@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "kept-sign-in-failed-on-sign-in-page",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A kept sign-in that did not work on a shared sign-in page is now marked",
+      "body": "When you let a task use a kept sign-in on a sign-in page several sites share, the task's timeline now names the kept sign-in you chose and the page it opened on. If the sign-in did not work there, the next request card now offers to sign in yourself first. Before, the task named only the sign-in page and the failed sign-in was not marked.",
+      "noPicture": "No screen changes beyond the words on the task's timeline and the order of a later card's choices.",
+      "noDocsSite": "The docs site does not describe how a failed kept sign-in is marked; this fix makes the existing behavior hold on shared sign-in pages.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

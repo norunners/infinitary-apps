@@ -17,7 +17,7 @@ source:
   "#answer-it-on-a-card":
     "82d07dfd17f22414"
   "#the-whole-conversation":
-    "263cf06d77e02559"
+    "4b139bdd46dd4da0"
   "#choosing-its-model":
     "72df05391e84e110"
   "#keep-its-computer-on":
@@ -100,8 +100,8 @@ Consulta [Tarjetas y decisiones](/es/cards-and-decisions/).
 
 ### Toda la conversación {#the-whole-conversation}
 
-Presiona las líneas que están encima del cuadro de mensaje para abrir la tarjeta **Conversación**.
-**Abrir la conversación** en la búsqueda de comandos también la abre.
+Presiona las líneas que están encima del cuadro de mensaje para abrir la vista **Conversación**, junto a la lista y la pila de tarjetas.
+**Conversación** en el selector a la izquierda de los números de tarjeta, o **Abrir la conversación** en la búsqueda de comandos, también la abre.
 
 Se lee como un chat, con lo más antiguo arriba y una línea para cada día:
 
@@ -110,13 +110,13 @@ Se lee como un chat, con lo más antiguo arriba y una línea para cada día:
 - cada línea que escribiste debajo de una tarjeta, con la primera respuesta de su autor.
 
 Desplázate hacia arriba para leer mensajes anteriores.
-La tarjeta tiene dos vistas, **Todo** y **Tarjetas**.
+Muestra **Todo** o **Tarjetas**.
 **Tarjetas** enumera las tarjetas que te esperan y luego las que respondiste, de la más reciente a la más antigua.
-Presiona la miniatura de una tarjeta para abrir esa tarjeta.
-Cuando la respondes o la apartas, la conversación vuelve a donde estabas leyendo.
+Presiona la miniatura de una tarjeta, o ve a ella con ↑ y ↓ y presiona Enter, para abrir esa tarjeta.
+Cuando la respondes, la apartas o presionas Esc, la conversación vuelve a donde estabas leyendo.
 
 Un mensaje que envías mientras la conversación está abierta se suma a ella, y la respuesta llega después.
-Escape guarda la conversación.
+Escape cierra la conversación y vuelve a mostrar tus tarjetas.
 Abrirla y leerla no le dice nada a tu primer oficial.
 
 ## Elegir su modelo {#choosing-its-model}

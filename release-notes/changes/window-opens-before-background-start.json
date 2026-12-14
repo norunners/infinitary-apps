@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "window-opens-before-background-start",
+      "kind": "improvement",
+      "area": "other",
+      "title": "Infinitary's window opens sooner when it starts its first mate in the background",
+      "body": "When you open Infinitary and its first mate is not already running in the background, the window now opens at once and connects as soon as the first mate is up. Before, the window waited until the background start was set up and confirmed, which added about a third of a second to the open.",
+      "noPicture": "Nothing on screen changes: the same window appears sooner.",
+      "noDocsSite": "No docs site page describes how long opening takes or the order of the background start; the steps a person takes are unchanged.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -31,7 +31,8 @@ export type Rule = {
 
 /**
  * A device enrolled to approve from elsewhere (docs/secrets.md, "Remote
- * decisions"): a P-256 public key held for this purpose alone, not the
+ * decisions"): a public key held for this purpose alone (P-256, or
+ * the RSA-2048 key Windows Hello holds on a Windows PC), not the
  * device's paired-view identity. `generation` rises on every re-enrollment so
  * a decision signed under an older enrollment is refused.
  */

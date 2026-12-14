@@ -202,7 +202,7 @@ describe("a root sign-in on a Linux computer", () => {
   }
 
   function reachFor(looks: Record<string, Look>, ubuntu: boolean) {
-    const installs: { address: string; uid: number | undefined }[] = [];
+    const installs: { address: string; chip: string; uid: number | undefined }[] = [];
     const remembered = new Map<string, unknown>([[ROOT, { line: "vps ssh-ed25519 AAAA" }]]);
     const ssh = standInSsh();
     const builds = {
@@ -245,10 +245,10 @@ describe("a root sign-in on a Linux computer", () => {
           : { refusal }) as unknown as HomeReach["refusedOver"],
       installUbuntu: (async (
         look: Look,
-        at: { address: string; beforeInstall?: () => Promise<void> },
+        at: { address: string; chip: string; beforeInstall?: () => Promise<void> },
       ) => {
         await at.beforeInstall?.();
-        installs.push({ address: at.address, uid: look.uid });
+        installs.push({ address: at.address, chip: at.chip, uid: look.uid });
         return "ready";
       }) as unknown as HomeReach["installUbuntu"],
       askLink: (async () => ({ none: "not-open" })) as unknown as HomeReach["askLink"],
@@ -288,8 +288,35 @@ describe("a root sign-in on a Linux computer", () => {
       changed: true,
       reach: { step: "sign-in", port: 22 },
     });
-    expect(installs).toEqual([{ address: ROOT, uid: 0 }]);
+    expect(installs).toEqual([{ address: ROOT, chip: "x64", uid: 0 }]);
     expect(remembered.get(ACCOUNT)).toEqual(remembered.get(ROOT));
+  });
+
+  // INF-9050 part 3 (arm64-devices): Ubuntu setup over SSH passes the far computer's chip.
+  it("passes arm64 to the Ubuntu package install on an aarch64 server", async () => {
+    const { reach, installs } = reachFor(
+      {
+        [ROOT]: linuxLook({
+          arch: "aarch64",
+          uid: 0,
+          user: "root",
+          distro: "ubuntu",
+          release: "24.04",
+          sudo: "free",
+        }),
+        [ACCOUNT]: linuxLook({
+          arch: "aarch64",
+          uid: 1001,
+          user: "infinitary",
+          distro: "ubuntu",
+          release: "24.04",
+          sudo: "no",
+        }),
+      },
+      true,
+    );
+    await homeAt(reach, ROOT, { account: true });
+    expect(installs).toEqual([{ address: ROOT, chip: "arm64", uid: 0 }]);
   });
 
   it("checks the account's system again, which may not keep the sandbox root could", async () => {

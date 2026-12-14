@@ -70,10 +70,13 @@ extension PhoneCardPane {
             }
             Text(PhoneMessages.secretsBringNote()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            // A bring that gives kept keys to its program asks this phone's confirmation, in Only this time's words.
-            if let secrets, let keyed = secrets.keyBring(card: card.id) {
-                Text(secrets.allows(keyed) ? PhoneMessages.phoneCardsApprovalAsks(confirmation: ApprovalKey.confirmation)
-                     : PhoneMessages.phoneCardsApprovalTurnOn(computer: session.mac.name))
+            // A bring that gives kept keys to its program asks this phone's confirmation, in Only this time's words; a
+            // computer that cannot confirm the person names the devices that can, and with none the phone adds no line,
+            // as a window does.
+            if let secrets, let keyed = secrets.keyBring(card: card.id),
+               let note = secrets.allows(keyed) ? PhoneMessages.phoneCardsApprovalAsks(confirmation: ApprovalKey.confirmation)
+                   : PhoneSecrets.Choice.setUpFirst.notice(computer: session.mac.name, approvers: secrets.approvals?.approvers) {
+                Text(note)
                     .font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("secret-bring-approval-note")
@@ -129,7 +132,9 @@ extension PhoneCardPane {
                 await secrets.read()
                 if let keyed = secrets.keyBring(card: card.id) {
                     guard secrets.allows(keyed) else {
-                        side.refused = PhoneMessages.phoneCardsApprovalTurnOn(computer: session.mac.name)
+                        // With no device able to allow, the press still says why it sent nothing, as a window's Bring does.
+                        side.refused = PhoneSecrets.Choice.setUpFirst.notice(computer: session.mac.name, approvers: secrets.approvals?.approvers)
+                            ?? PhoneMessages.phoneCardsApprovalTurnOn(computer: session.mac.name)
                         return
                     }
                     decision = try await secrets.bringDecision(keyed)

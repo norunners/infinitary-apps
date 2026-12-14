@@ -26,7 +26,7 @@ import {
   type OrbitFrame,
   type PacketDirection,
 } from "./orbit";
-import { outerPlaneRadius } from "./orbitalPlanes";
+import { formationRadius } from "./orbitalPlanes";
 
 export const HOME_COMPUTER = HOME_GROUP;
 export const COMPUTERS_PER_PAGE = 6;
@@ -375,9 +375,9 @@ export class ComputerOrbits extends CrewOrbit {
       const computer = this.groupOf(id);
       crewed.set(computer, (crewed.get(computer) ?? 0) + 1);
     }
-    const homeEdge = outerPlaneRadius(crewed.get(HOME_COMPUTER) ?? 0) + CLUSTER_LAYOUT.glyphPx;
+    const homeEdge = formationRadius(crewed.get(HOME_COMPUTER) ?? 0) + CLUSTER_LAYOUT.glyphPx;
     const radiusOf = (id: string) =>
-      outerPlaneRadius(crewed.get(id) ?? 0) * CLUSTER_LAYOUT.sizeShare;
+      formationRadius(crewed.get(id) ?? 0) * CLUSTER_LAYOUT.sizeShare;
     const seated = this.pagePeers().filter((peer) => (crewed.get(peer.id) ?? 0) > 0);
     const targets = new Map<string, { x: number; y: number; radius: number }>();
     const wing = (list: typeof seated, side: 1 | -1) => {
@@ -440,7 +440,7 @@ export class ComputerOrbits extends CrewOrbit {
     const [home, ...peers] = this.computers();
     const out: ComputerCluster[] = [];
     if (home) {
-      const radius = outerPlaneRadius(super.present().length);
+      const radius = formationRadius(super.present().length);
       out.push({ ...home, x: 0, y: 0, labelY: 224, radius });
     }
     for (const peer of peers) {
@@ -737,6 +737,12 @@ export class ComputerOrbits extends CrewOrbit {
       if (computer.id === HOME_COMPUTER) continue;
       const local = this.local(computer.id);
       const count = local.model.present().length;
+      const glyph =
+        count > CLUSTER_LAYOUT.crowdedCrew
+          ? CLUSTER_LAYOUT.crowdedGlyphPx
+          : CLUSTER_LAYOUT.crewGlyphPx;
+      // The galaxy's arms read their room against the cluster's own glyph on screen.
+      local.model.fleet.glyph = { px: glyph, share: CLUSTER_LAYOUT.sizeShare };
       const delta = Math.max(0, now - local.last);
       local.last = now;
       if (computer.reachable) {
@@ -772,6 +778,20 @@ export class ComputerOrbits extends CrewOrbit {
             y: p.y + dy,
             nodes: p.nodes.map((n) => ({ ...n, x: n.x + dx, y: n.y + dy })),
           })),
+          ...(frame.galaxy
+            ? {
+                galaxy: {
+                  ...frame.galaxy,
+                  // Dimmed with its crew: what an unreachable computer shows is last known.
+                  dust: frame.galaxy.dust.map((d) => ({
+                    ...d,
+                    x: d.x + dx,
+                    y: d.y + dy,
+                    alpha: d.alpha * 0.45,
+                  })),
+                },
+              }
+            : {}),
         };
       }
       const visible = clusters.some((c) => c.id === computer.id);
@@ -787,12 +807,12 @@ export class ComputerOrbits extends CrewOrbit {
         crew: frame.crew.map((c) => ({
           ...c,
           computerId: computer.id,
-          // The glyphs keep their size, with home's depth cue: nearer is larger.
+          // The glyphs keep their size, with home's depth cue: nearer is
+          // larger, shrinking only as the large fleet's galaxy arms fill.
           size:
-            (count > CLUSTER_LAYOUT.crowdedCrew
-              ? CLUSTER_LAYOUT.crowdedGlyphPx
-              : CLUSTER_LAYOUT.crewGlyphPx) *
-            (0.84 + 0.32 * c.depth),
+            glyph *
+            (0.84 + 0.32 * c.depth) *
+            (c.galaxy ? local.model.fleet.glyphShare(c.plane ?? 0, c.galaxy.blend) : 1),
           ...(!computer.reachable
             ? {
                 work: 0,
@@ -826,6 +846,14 @@ export class ComputerOrbits extends CrewOrbit {
       packets: frames.flatMap((f) => f.packets),
       programs: frames.flatMap((f) => f.programs),
       starJoins: frames.flatMap((f) => f.starJoins ?? []),
+      ...(frames.some((f) => f.galaxy)
+        ? {
+            galaxy: {
+              blend: Math.max(...frames.map((f) => f.galaxy?.blend ?? 0)),
+              dust: frames.flatMap((f) => f.galaxy?.dust ?? []),
+            },
+          }
+        : {}),
       links: [
         ...frames.flatMap((f) => f.links),
         ...this.acrossLinks(frames.flatMap((f) => f.crew)),

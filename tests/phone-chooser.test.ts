@@ -684,7 +684,12 @@ describe("declaration-aware phone selection", () => {
       line.startsWith("let phoneAnsweredFormPattern"),
     )!;
     expect(live([{ path: waits, old: pattern, next: `${pattern} ` }])).toEqual(
-      named("testCardForm", "testLayoutFollowsTheFold", "testCharacterAndPastChoices"),
+      named(
+        "testCardForm",
+        "testCardsSwipeToDecide",
+        "testLayoutFollowsTheFold",
+        "testCharacterAndPastChoices",
+      ),
     );
     const path = UI_TESTS + "PhoneComposerJourney.swift";
     const outcome = files[path]!.split("\n").find((line) =>
@@ -1089,8 +1094,8 @@ function recorded(file: string, task = "inf-3379") {
     new Map(Object.entries(files).map(([path, id]) => [path, texts[id]!]));
   return { texts, cases, text };
 }
-function requested(name: string) {
-  const { cases, text } = recorded("requests");
+function requested(name: string, task = "inf-3379") {
+  const { cases, text } = recorded("requests", task);
   const each = cases[name]!;
   const files = text(each.testFiles);
   const reasons = phoneDecision(each.paths).reasons;
@@ -1239,6 +1244,32 @@ describe("INF-3379's recorded phone requests", () => {
       reach.filter(({ why }) => why.includes("verifyPhoneReadingColumn")).map(({ part }) => part),
     ).toEqual(["talk-compose"]);
     expect(repeats).toEqual(["cards-merge", "cards-form", "keyboard-scrolling", "talk-compose"]);
+  });
+});
+
+describe("INF-10719's recorded phone requests", () => {
+  // INF-10719 fix 4: an edited name declared twice, or one only a common word on an edited line names, kept every
+  // part's coverage and also repeated every part three times; only the parts whose tests hold the edit repeat now.
+  it("repeats only the swipe part for two lines added inside its test since the last pass", () => {
+    // Run 47865357782: the new file is one hunk, so all its lines count, and its nested struct's `let openIds:
+    // [String]` names every declaration saying String, among them `field`, `control`, `home` and `body`, each
+    // declared twice.
+    const { reach, parts, repeats } = requested("inf-10719-since-pass", "inf-10719");
+    expect(reach.some(({ why }) => /field: ambiguous name/.test(why))).toBe(true);
+    expect(parts.map(({ part }) => part)).toEqual(EVERY_PART);
+    expect(repeats).toEqual(["cards-swipe"]);
+    expect(reach.find(({ part }) => part === "cards-swipe")).toMatchObject({
+      repeat: true,
+      repeatTests: ["InfinitaryUITests/PhoneJourney/testCardsSwipeToDecide"],
+    });
+  });
+
+  it("repeats only the join and swipe parts for the whole change's test edits", () => {
+    // Run 47779281713: the new swipe journey file, new lines in phoneFoldSplit, which only testJoinAndRead runs, and
+    // comment lines in PhoneKeys.swift.
+    const { parts, repeats } = requested("inf-10719-whole-change", "inf-10719");
+    expect(parts.map(({ part }) => part)).toEqual(EVERY_PART);
+    expect(repeats).toEqual(["join-read", "cards-swipe"]);
   });
 });
 

@@ -51,6 +51,7 @@
   "cardAskedChoseOn": "Você escolheu em “{card}”",
   "cardAskedFrom": "De {key}",
   "cardAskedPicture": "Uma imagem",
+  "cardAskedRepliedOn": "Você respondeu em “{card}”",
   "cardAskedShowAll": "Mostrar tudo",
   "cardAskedShowLess": "Mostrar menos",
   "cardAskedThrough": {
@@ -61,6 +62,7 @@
   },
   "cardAskedYouAsked": "Você pediu",
   "cardAskedYouChose": "Você escolheu",
+  "cardAskedYouReplied": "Você respondeu",
   "cardAskedYouSaid": "Você disse",
   "cardAsksMoreHow": "Elas aparecem em um cartão próprio assim que você responder a este. Nenhuma é descartada antes de você vê-la.",
   "cardAsksMoreWaiting": {
@@ -113,6 +115,7 @@
   "cardBrowserReturnWordsTooLong": "As palavras do campo são longas demais para ir quando você devolver o controle. Encurte-as primeiro.",
   "cardBrowserStop": "Parar o navegador",
   "cardBrowserSurface": "Navegador da tarefa",
+  "cardBrowserToldApp": "{site} tentou abrir outro app, algo que este navegador nunca faz. Faça login de outro jeito, como com um código.",
   "cardBrowserUnansweredAsked": "Nada responde em {site}, então o tripulante foi chamado para iniciá-lo de novo. A página aparece aqui assim que responder.",
   "cardBrowserUnansweredStarting": "Nada responde em {site}, então o Infinitary está iniciando-o de novo. A página aparece aqui assim que responder.",
   "cardBrowserUnansweredWorking": "Nada responde em {site}, e o tripulante está trabalhando agora. A página aparece aqui assim que responder.",
@@ -136,6 +139,8 @@
     "many": "{items} vão com sua escolha",
     "other": "{items} vão com sua escolha"
   },
+  "cardCheckChangedBody": "O tripulante mudou o que esta verificação faz, usa ou custa, então removi os botões desta pergunta. Ele vai perguntar de novo sobre a verificação como ela está agora.",
+  "cardCheckChangedTitle": "Esta verificação mudou antes da sua resposta",
   "cardChosenAutomaticallyByProject": "A configuração Cartões de decisão deste projeto escolheu “{label}”.",
   "cardChosenAutomaticallyByTask": "A configuração Cartões de decisão desta tarefa escolheu “{label}”.",
   "cardChosenAutomaticallyReply": "Responda aqui para mudar o rumo; enquanto isso, o trabalho segue com esta escolha.",
@@ -157,12 +162,24 @@
   "cardClaudeOwnFolderTitle": "Entre em {account} mais uma vez",
   "cardClaudeOwnFolderTitleThere": "Entre em {account} {where} mais uma vez",
   "cardClaudeOwnFolderWho": "Entre como {account} em {organization}, para que a conta mantenha o mesmo login.",
-  "cardClaudeSwitchBody": "{from} esgotou a franquia, então este trabalho espera ela ser redefinida:",
+  "cardClaudeSwitchBody": "{from} esgotou a franquia. Este trabalho roda nela.",
+  "cardClaudeSwitchIdle": {
+    "plural": "count",
+    "one": "{count} tarefa ociosa, que também muda com o clique:",
+    "many": "{count} tarefas ociosas, que também mudam com o clique:",
+    "other": "{count} tarefas ociosas, que também mudam com o clique:"
+  },
   "cardClaudeSwitchKeepWaiting": "Continuar esperando",
   "cardClaudeSwitchMove": "Mover para {to}",
   "cardClaudeSwitchNothingWaits": "Nada mais espera por ela",
   "cardClaudeSwitchOutdated": "Esta oferta de mudança está desatualizada, então nada foi movido. Um novo cartão oferece a mudança outra vez.",
   "cardClaudeSwitchRoom": "{to} tem franquia agora. Cada conversa continua lá.",
+  "cardClaudeSwitchStopped": {
+    "plural": "count",
+    "one": "{count} tarefa parada até a redefinição:",
+    "many": "{count} tarefas paradas até a redefinição:",
+    "other": "{count} tarefas paradas até a redefinição:"
+  },
   "cardClaudeSwitchThere": "Este trabalho roda {where}, e {to} também está conectada lá, então o trabalho fica nesse computador.",
   "cardClaudeSwitchTitle": "Mover o trabalho do Claude em espera para {to}?",
   "cardConsentChanges": "Altera",
@@ -241,6 +258,7 @@
   "cardFileSave": "Salvar",
   "cardFileSaved": "salvo em Downloads como {savedAs}",
   "cardFileSaving": "Salvando",
+  "cardFileView": "Ver",
   "cardFilesAll": {
     "plural": "count",
     "one": "{count} arquivo",
@@ -259,6 +277,14 @@
   "cardFilesSavedAll": "salvo em Downloads na pasta {folder}",
   "cardFilesShowAll": "Mostrar tudo",
   "cardFilesShowFewer": "Mostrar menos",
+  "cardHeadMoreProjects": "+{count}",
+  "cardHeadMoreProjectsLabel": {
+    "plural": "count",
+    "one": "Mais {count} projeto",
+    "many": "Mais {count} projetos",
+    "other": "Mais {count} projetos"
+  },
+  "cardHeadProject": "Projeto {key}",
   "cardHeadingAfter": "Depois",
   "cardHeadingBefore": "Antes",
   "cardHeadingWhatChanged": "O que mudou",
@@ -495,6 +521,7 @@
   "cardSpentStartAgain": "Parte do trabalho parado não está listada aqui: inicie-a de novo depois de escolher, e ela roda nesse modelo.",
   "cardSpentStartBody": "{provider} esgotou a franquia para tarefas de nível {level} em {where}, então estas tarefas não puderam começar:",
   "cardSpentStartBodyNone": "{provider} esgotou a franquia para tarefas de nível {level} em {where}, então o trabalho não pôde começar lá.",
+  "cardSpentStartBudget": "O orçamento de gastos em {provider} acabou: {spent}.",
   "cardSpentStartHere": "este computador",
   "cardSpentStartLeave": "Deixar assim",
   "cardSpentStartMeta": "Trabalho da tripulação",
@@ -512,6 +539,7 @@
   "cardSpentStartTitleNext": "Executar o próximo trabalho em {where} com outro modelo?",
   "cardSpentStartTitleNoRoom": "{provider} em {where} não tem mais franquia para este trabalho",
   "cardSpentTryOnce": "Se o seu imediato chega ao {provider} por outro login, como um token que a sua própria configuração passa, tentar de novo envia suas mensagens uma vez; se a franquia continuar esgotada, ele pausa de novo.",
+  "cardStallCrashHeld": "O app parou de forma inesperada duas vezes durante a vez dela, então não há Cutucar: seu imediato escolhe se a orienta, reinicia ou move.",
   "cardStandingStripLead": "{button} também pede ao seu imediato que guarde isto como uma diretriz permanente para este projeto",
   "cardStandingStripNote": "Escritas futuras que ela cobre seguem sem perguntar a você. Peça ao seu imediato para desfazer.",
   "cardStandingYes": "Sim, e tornar permanente",

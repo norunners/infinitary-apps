@@ -314,14 +314,14 @@ describe("a crewmate's session, as CrewSessions holds it", () => {
     const crewmate = fakeCrewmate();
     const commitName = vi.fn(async () => ({ name: "Ada Lovelace", email: "ada@example.com" }));
     const h = setup(crewmate, { commitName });
-    await h.supervisor.intake.commission({
+    const { taskId } = await h.supervisor.intake.commission({
       title: "Count presses",
       intent: intentOf("make the meter count every press"),
     });
     await vi.waitFor(() => expect(h.sessionSpecs).toHaveLength(1));
 
     const spec = h.sessionSpecs[0];
-    expect(commitName.mock.calls).toEqual([[spec?.cwd]]);
+    expect(commitName.mock.calls).toEqual([[spec?.cwd, taskId]]);
     expect(spec?.shell?.env).toMatchObject({
       GIT_AUTHOR_NAME: "Ada Lovelace",
       GIT_AUTHOR_EMAIL: "ada@example.com",

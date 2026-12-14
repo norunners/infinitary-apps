@@ -66,9 +66,18 @@ export function offeredSignIn(
   return siteNamed(site) === fact.site.toLowerCase() ? fact.offer : undefined;
 }
 
-/** The task's timeline line once its crewmate said a signed-in site did not sign its page in. */
-export function failedSignInNote(site: string): string {
-  return `said your sign-in at ${site} did not sign its page in`;
+/** The page a kept sign-in opened on, when that is another name than the sign-in's own. */
+function pageAt(kept: string, page: string, words: string): string {
+  return signInSite(kept) === signInSite(page) ? "" : `${words}${page}`;
+}
+
+/**
+ * The task's timeline line once its crewmate said a signed-in site did not
+ * sign its page in: the kept sign-in the captain chose, and the page it
+ * opened on when that is another name, such as a shared sign-in page.
+ */
+export function failedSignInNote(kept: string, page: string): string {
+  return `said your sign-in at ${kept} did not sign its page${pageAt(kept, page, " at ")} in`;
 }
 
 /**
@@ -182,17 +191,39 @@ export class SavedSignInGrants {
   /**
    * The crewmate said on its request card that the signed-in site its
    * browser was given did not sign the page in: that entry keeps the mark,
-   * and the task's timeline says so. False when the browser uses none for
-   * the site, or that entry was removed or replaced since.
+   * and the task's timeline says so. The entry is found as the offer finds
+   * it - by its own site or by the sign-in pages it passed through - among
+   * the entries this browser was given, and only one is marked: its own
+   * site first, then one covering the browser's first address, then the one
+   * given last. False when the browser uses none for the site, or that
+   * entry was removed or replaced since.
    */
   markFailed(taskId: string, site: string): boolean {
     const key = siteNamed(site);
-    const saved = [...(this.core.browsers.get(taskId)?.saved ?? [])];
-    const id = saved.find(([allowed]) => sameSignInSite(allowed, key))?.[1];
+    const browser = this.core.browsers.get(taskId);
     const store = this.core.options.signIns;
-    const record = id ? store?.records().find((one) => one.id === id) : undefined;
-    if (!id || !record || !store?.markFailed(record.site, id)) return false;
-    this.core.options.note?.(taskId, failedSignInNote(key));
+    if (!browser || !store || browser.saved.size === 0) return false;
+    let records: SignedInSite[];
+    try {
+      records = store.records();
+    } catch {
+      return false;
+    }
+    const first = siteOf(browser.firstUrl);
+    const covers = (record: SignedInSite, one: string): boolean =>
+      sameSignInSite(record.site, one) ||
+      (record.via ?? []).some((via) => sameSignInSite(via, one));
+    const given = [...browser.saved.values()]
+      .map((id, order) => ({ record: records.find((one) => one.id === id), order }))
+      .filter(
+        (entry): entry is { record: SignedInSite; order: number } =>
+          entry.record !== undefined && covers(entry.record, key),
+      );
+    const rank = ({ record }: { record: SignedInSite }): number =>
+      (sameSignInSite(record.site, key) ? 2 : 0) + (first && covers(record, first) ? 1 : 0);
+    const chosen = given.sort((a, b) => rank(b) - rank(a) || b.order - a.order)[0]?.record;
+    if (!chosen || !store.markFailed(chosen.site, chosen.id)) return false;
+    this.core.options.note?.(taskId, failedSignInNote(chosen.site, key));
     return true;
   }
 
@@ -404,12 +435,14 @@ export class SavedSignInGrants {
       }
       const resent = outcome?.ok === false && outcome.code === FORM_RESEND;
       this.core.handBack(taskId, browser, {
+        // i18n-exempt: the notice is served to the crewmate's model, never shown to a person
         notice: resent
-          ? `The captain let this task use the sign-in kept for ${site} on ${HERE.this}. The page answers a form that was sent, so it was not reloaded and may not show the sign-in yet: open the site's address with ${browserCommand("open <url>")} to see it signed in. Refs from before are gone.`
-          : `The captain let this task use the sign-in kept for ${site} on ${HERE.this}, and the page opened with it: this is a fresh look at the page as it is now, and refs from before are gone. ${SAVED_SIGN_IN_FAILED_WORDS}`,
-        note: `you let it use your sign-in at ${site}`,
+          ? `The captain let this task use the sign-in kept for ${record.site} on ${HERE.this}${pageAt(record.site, site, " for its page at ")}. The page answers a form that was sent, so it was not reloaded and may not show the sign-in yet: open the site's address with ${browserCommand("open <url>")} to see it signed in. Refs from before are gone.`
+          : `The captain let this task use the sign-in kept for ${record.site} on ${HERE.this}, and the page${pageAt(record.site, site, " at ")} opened with it: this is a fresh look at the page as it is now, and refs from before are gone. ${SAVED_SIGN_IN_FAILED_WORDS}`,
+        note: `you let it use your sign-in at ${record.site}${pageAt(record.site, site, " on its page at ")}`,
         returned: {
           site,
+          ...(record.site === signInSite(site) ? {} : { kept: record.site }),
           ...(after ? { after } : {}),
           saved: true,
           once: `browser-saved-sign-in:${this.core.session}:${browser.generation}:${signInSite(site)}`,

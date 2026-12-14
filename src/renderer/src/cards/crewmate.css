@@ -33,7 +33,14 @@
   column-gap: var(--space-2);
   align-items: start;
 }
-.fm-crew-line + .fm-crew-line {
+/* Each transcript line sits in a row of its own, measured whole with its gap above
+   (`useWindowedRows`): a row holds its lines' margins, and the gap between two rows is its
+   first line's. */
+.fm-crew-row {
+  display: flow-root;
+}
+.fm-crew-line + .fm-crew-line,
+:where(.fm-crew-row + .fm-crew-row) > .fm-crew-line:first-child {
   margin-top: 2px;
 }
 .fm-crew-line[data-crew-line="said"],

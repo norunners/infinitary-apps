@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "hear-every-first-mate",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Every first mate you keep on a computer sends its cards there",
+      "body": "A computer that keeps several first mates now stays in touch with each of them, not only the one shown. Each one's new cards arrive as notifications under its own Notifications switch, named for that first mate; click one to show that first mate and its card. Each first mate also knows you are working at this computer, so it holds your phone's notifications meanwhile. Switching to one you keep is quicker, and the menu at the top left says from a live link whether each answers.",
+      "noPicture": "The change shows as notifications in the computer's Notification Center, which a run of the app cannot photograph, and the switcher looks as it did.",
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "hello-one-request",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "The first mate answers a short message sooner",
+      "body": "A short message such as a hello now gets its answer in one trip to the model instead of two: the first mate's greeting and its words arrive together. On Claude, the first mate and the crew also stop asking a small model to name each new conversation, a name nothing in the app shows, so each conversation starts with one request less against your plan.",
+      "noPicture": "No screen changes: the same answer and greeting arrive sooner.",
+      "noDocsSite": "No docs site page describes how many requests a message takes or the conversation names Claude keeps.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

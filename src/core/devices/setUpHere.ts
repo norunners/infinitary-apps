@@ -20,7 +20,7 @@ import { type HostKeyRead, readOwnHostKey } from "./hostKey";
  * the local name is the one Bonjour announces; elsewhere, where nothing may
  * announce one, it is the local network address. Each address shown is one
  * the address rules take. The address way is offered only where it sets a
- * computer up: a Mac, or an x64 Linux computer.
+ * computer up: a Mac, or an x64 or ARM64 Linux computer.
  */
 export async function setUpHere(
   read: {

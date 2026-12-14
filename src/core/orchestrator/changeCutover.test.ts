@@ -264,6 +264,8 @@ describe("saved stories at the approved cutover (INF-5135 and INF-5411)", () => 
 
   it("publishes and preflights a pinned story against its unchanged destination after the registry moves", async () => {
     const where = storyForge();
+    // The pinned project's host default is trunk, so its pull request goes onto trunk.
+    where.forge.defaultBranch = async () => "trunk";
     const forgeFor = vi.fn(() => where.forge);
     const { tasks, repos, service, readHead, paths } = setup({
       forge: where.forge,

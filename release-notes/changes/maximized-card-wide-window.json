@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "maximized-card-wide-window",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A maximized card reads in the middle of a wide window",
+      "body": "On a wide or ultrawide screen, a maximized card no longer leaves its words in the top left corner. Its text sits in a centered column at the size you chose, its drawings stay centered at their own width, and its tables, code and pictures take more of the room, up to 2,400 pixels wide.",
+      "picture": {
+        "dark": "maximized-card-wide-window-dark.webp",
+        "light": "maximized-card-wide-window-light.webp",
+        "alt": "A maximized card on a wide window with its text, drawing, table, picture and code centered"
+      },
+      "noDocsSite": "No docs site page describes how a maximized card lays out its body; Settings names the Maximized size only.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

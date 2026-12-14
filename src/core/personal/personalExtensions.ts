@@ -48,7 +48,7 @@ import {
   PanelStoppedError,
   stoppedLine,
 } from "../panels/panelRuntimes";
-import type { PanelRuntimeKind, PanelStop } from "../panels/panelStops";
+import type { PanelStop } from "../panels/panelStops";
 import { lintPanelSources, type PanelLintFinding } from "../plugins/pluginLint";
 import { APP_GIT_IDENTITY, git, isGitRepo } from "../workspace/git";
 import { composedName } from "../workspace/naming";
@@ -58,6 +58,7 @@ import {
   PERSONAL_ENTRY_FILES,
   PersonalCompileError,
 } from "./compiler";
+import { draftSlice, draftSliceOwner, runtimeOf } from "./draftSlices";
 import { errorText } from "./errorText";
 import {
   checkFramed,
@@ -228,13 +229,6 @@ const POLL_MS = 500;
 const COMMITTED_CACHE = ".committed";
 /** The scratch index `workingTree` stages through, under the cache, one per call. */
 const PLACE_INDEX = ".place-index";
-/** A draft's store slice is its extension's id and this; `#` is outside every extension id. */
-const DRAFT_SLICE_SUFFIX = "#draft";
-
-function runtimeOf(slice: string): PanelRuntimeKind {
-  return slice.endsWith(DRAFT_SLICE_SUFFIX) ? "draft" : "live";
-}
-
 /** Why a `server.ts` written for the store that answered at once does not run. */
 export function olderServerApiLine(id: string): string {
   return (
@@ -247,14 +241,6 @@ export function olderServerApiLine(id: string): string {
 /** A panel's key to the integrations, so a draft shares its panel's asks; a runbook panel's is its data's owner. */
 function panelKey(entry: Pick<Loaded, "source" | "id" | "runbook" | "slice">): string {
   return `${entry.source}:${entry.runbook ? entry.slice : entry.id}`;
-}
-
-function draftSlice(id: string): string {
-  return `${id}${DRAFT_SLICE_SUFFIX}`;
-}
-
-function draftSliceOwner(slice: string): string | null {
-  return slice.endsWith(DRAFT_SLICE_SUFFIX) ? slice.slice(0, -DRAFT_SLICE_SUFFIX.length) : null;
 }
 
 export class PersonalExtensions {
@@ -396,6 +382,7 @@ export class PersonalExtensions {
     for (const slice of this.options.store.slices()) {
       if (draftSliceOwner(slice) !== null) this.options.store.clearExtension(slice);
     }
+    await this.options.keptFiles?.clearWhere((slice) => draftSliceOwner(slice) !== null);
     await this.refresh();
     if (this.options.watch !== false) this.startWatching();
   }
@@ -900,6 +887,7 @@ export class PersonalExtensions {
       const committed = await this.deleteOwnFolder(id, join(this.options.workspaceDir, id));
       keptSharedState ??= this.options.installed?.list().some((panel) => panel.id === id);
       if (!keptSharedState) this.options.store.clearExtension(id);
+      await this.options.keptFiles?.clear(id);
       return { removed: true, committed, ...(keptSharedState ? { keptSharedState } : {}) };
     });
     if (result.removed) await this.refresh();
@@ -955,10 +943,19 @@ export class PersonalExtensions {
     }
   }
 
+  /** A piece of a file one of the captain's own panels kept (`inf:plugins:kept-file`), from its own alone. */
+  async keptFilePiece(id: string, fileId: string, offset: number) {
+    const entry = this.loaded.get(id);
+    if (!this.enabled || !this.options.keptFiles || entry?.source !== "yours")
+      throw new Error("That file is not one this panel kept.");
+    return this.options.keptFiles.piece(entry.slice, fileId, offset);
+  }
+
   /** The D-13 purge: every store slice and every compiled module; the workspace itself stays. */
   async purge(): Promise<void> {
     this.unloadAll();
     this.options.store.clear();
+    await this.options.keptFiles?.purge();
     await rm(this.options.cacheRoot, { recursive: true, force: true });
     if (this.options.installed) {
       await rm(this.options.installed.cacheRoot, { recursive: true, force: true });
@@ -994,6 +991,7 @@ export class PersonalExtensions {
     draft.server?.dispose();
     this.drafts.delete(id);
     this.options.store.clearExtension(draftSlice(id));
+    void this.options.keptFiles?.clear(draftSlice(id));
   }
 
   private stopWatching(): void {
@@ -1019,17 +1017,24 @@ export class PersonalExtensions {
       });
       this.watcher.on("error", (error) => {
         this.log(`personal workspace: watcher stopped: ${errorText(error)}`);
+        this.pollWithoutWatch();
       });
     } catch (error) {
       this.log(
         `personal workspace: cannot watch ${this.options.workspaceDir}: ${errorText(error)}`,
       );
+      this.pollWithoutWatch();
     }
+  }
+
+  // A workspace at rest costs nothing while its watch holds: the clock runs only without one.
+  private pollWithoutWatch(): void {
+    this.watcher?.close();
+    this.watcher = null;
     const pollMs = this.options.pollMs ?? POLL_MS;
-    if (pollMs > 0) {
-      this.poll = setInterval(() => void this.pollWorkspace(), pollMs);
-      this.poll.unref?.();
-    }
+    if (this.poll || pollMs <= 0 || this.disposed) return;
+    this.poll = setInterval(() => void this.pollWorkspace(), pollMs);
+    this.poll.unref?.();
   }
 
   private scheduleRefresh(): void {
@@ -1513,7 +1518,7 @@ export class PersonalExtensions {
     const runtimes = this.options.runtimes;
     if (!runtimes)
       return Promise.reject(new Error("this app cannot run a panel's background work"));
-    const store = this.options.store;
+    const { store, keptFiles: kept } = this.options;
     return runtimes.start({ source: "yours", id, runtime: runtimeOf(slice), version }, entryPath, {
       store: {
         get: (key) => store.get(slice, key),
@@ -1524,6 +1529,7 @@ export class PersonalExtensions {
       sql: (text, params) => this.querySql(slice, text, params),
       log: (message) => this.log(`personal ${id}: ${message}`),
       ran: this.reads.ran(id, slice),
+      ...(kept ? { files: { keep: (path, name) => kept.keep(slice, path, name) } } : {}),
       // Read at each call, so a manifest that names another action reaches it
       // without its background code restarting.
       integrations: {

@@ -1,5 +1,6 @@
 import { setComputerLocale, setCurrentLanguage } from "@shared/i18n/current";
 import { COMPUTER_LOCALE_ATTRIBUTE, SOURCE_LANGUAGE, textDirection } from "@shared/i18n/languages";
+import { languageLoaded, loadLanguage } from "@shared/i18n/load";
 import { chosenLanguage } from "@shared/i18n/start";
 
 /**
@@ -43,27 +44,42 @@ export function windowDefaultLanguage(): string {
  * Keeps the window in the language the captain chose (docs/i18n.md, "The
  * language choice"): the one the saved look names when the catalog has it,
  * and otherwise `computerTag`, the computer's own language the preload marked
- * before the first paint. Each change sets the page's language and marks the
- * document's `lang` and `dir`, so what is worded next, frames included,
- * speaks it; `LanguageRoot` draws the window again in it. Answers what stops
- * following.
+ * before the first paint. Each change loads the language's words, then sets
+ * the page's language and marks the document's `lang` and `dir`, so what is
+ * worded next, frames included, speaks it; `LanguageRoot` draws the window
+ * again in it. Each listener call settles once its language is spoken.
+ * Settles, once the first language is spoken, with what stops following.
  */
-export function followLanguage(
+export async function followLanguage(
   computerTag: string,
   choice: () => string | null,
-  subscribe: (listener: () => void) => () => void,
+  subscribe: (listener: () => Promise<void>) => () => void,
   doc: Document = document,
-): () => void {
+): Promise<() => void> {
   defaultTag = computerTag;
   // English writes dates and times in the computer's own locale the preload marked.
   setComputerLocale(doc.documentElement.getAttribute(COMPUTER_LOCALE_ATTRIBUTE));
-  const apply = () => {
-    const tag = chosenLanguage(choice() ?? undefined, computerTag);
+  const chosen = () => chosenLanguage(choice() ?? undefined, computerTag);
+  const speak = (tag: string) => {
     doc.documentElement.setAttribute("lang", tag);
     doc.documentElement.setAttribute("dir", textDirection(tag));
     setCurrentLanguage(tag);
   };
-  apply();
+  // Words already here are spoken in the same turn as the choice, before
+  // React commits it, so the window is drawn again with what that change set
+  // (the picker's own tab and focus) still in place.
+  const apply = (): Promise<void> => {
+    const tag = chosen();
+    if (languageLoaded(tag)) {
+      speak(tag);
+      return Promise.resolve();
+    }
+    return loadLanguage(tag).then(() => {
+      // A newer choice made while this one loaded speaks instead, once its own words load.
+      if (chosen() === tag) speak(tag);
+    });
+  };
+  await apply();
   return subscribe(apply);
 }
 

@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "pay-per-use-spending-budget",
+      "kind": "feature",
+      "title": "Give a pay-per-use account a spending budget",
+      "body": "OpenRouter, Amazon Bedrock and any custom API without an allowance reader can now take a budget in US dollars per day, week or month. The crew then shares work with that account as it does with a subscription: more while spending is behind an even pace, less once ahead, and none once the budget is spent until the period starts again. Set it from the account's menu, a custom API's Budget button or Edit, or command search. A custom API needs a price or Free on each model first. Why this model and the spent-allowance card name the budget.",
+      "area": "subscriptions",
+      "picture": {
+        "dark": "pay-per-use-spending-budget-dark.webp",
+        "light": "pay-per-use-spending-budget-light.webp",
+        "alt": "A custom API's block in Intelligence with its Budget meter and the line Budget: $3.20 of $10 today"
+      },
+      "docsSite": [
+        "subscriptions-and-quota"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

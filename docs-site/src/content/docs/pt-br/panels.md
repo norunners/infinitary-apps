@@ -12,6 +12,8 @@ source:
     "8f105bc859d03d84"
   "#panels-your-first-mate-builds-for-you":
     "9364095e5ee5a5d7"
+  "#files-a-panel-shows":
+    "6168c3b263e83377"
   "#turn-your-panels-off":
     "eb9704164cae1067"
 title: Painéis
@@ -104,6 +106,16 @@ Um painel que você pediu fica no alto da barra lateral esquerda, a não ser que
 Você o move como qualquer outro painel.
 Para mudá-lo, diga ao seu imediato o que você quer diferente.
 Para tirá-lo, remova-o como diz [Remover um painel](#remove-a-panel), ou peça ao seu imediato que o remova.
+
+## Arquivos que um painel mostra {#files-a-panel-shows}
+
+Um painel que você pediu pode mostrar um PDF, um vídeo, uma imagem ou um som, como um relatório que ele buscou para você.
+Pressione o botão do painel para isso, como **Mostrar**, e o arquivo abre no visualizador do próprio Infinitary, sobre a janela.
+Passe as páginas e dê zoom em um PDF com as setas e + ou -, reproduza um vídeo com a barra de espaço e pressione Esc para voltar ao painel.
+**Salvar** copia o arquivo para a sua pasta Downloads.
+O painel guarda sua própria cópia de cada arquivo, até 2 GB, e descarta as mais antigas primeiro.
+As cópias vão embora quando você remove o painel.
+No seu iPhone ou iPad, o arquivo abre no visualizador do seu celular, como [os arquivos de um cartão](/pt-br/iphone-and-ipad/#open-a-cards-files).
 
 ## Desativar seus painéis {#turn-your-panels-off}
 

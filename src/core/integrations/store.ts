@@ -28,6 +28,7 @@ const CONNECTIONS_FILE = "connections.json";
 const COMMAND_RECOVERY_FILE = "command-recovery.json";
 const PLACES_FILE = "place-approvals.json";
 const PLACE_KEEPS_FILE = "place-keeps.json";
+const CHOSEN_ASKS_FILE = "chosen-asks.json";
 
 /**
  * One Always choice the app sent to a place's question for the captain
@@ -343,6 +344,32 @@ export class IntegrationSettingsStore {
 
   writeRuleMarks(value: Record<string, Record<string, string>>): void {
     this.writeFile("rule-marks.json", value);
+  }
+
+  /**
+   * The actions the person set to Asks you on a connection whose place asks
+   * itself (`IntegrationBinding.asksItself`), by connection reference: such
+   * an action otherwise starts at Always allowed. A missing file holds none;
+   * one that is there but unreadable answers undefined, so every such action
+   * asks rather than lose a choice to ask.
+   */
+  chosenAsks(): Record<string, string[]> | undefined {
+    let text: string;
+    try {
+      text = readFileSync(join(this.root, CHOSEN_ASKS_FILE), "utf8");
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return {};
+      return undefined;
+    }
+    try {
+      return z.record(z.string(), z.array(z.string())).parse(JSON.parse(text));
+    } catch {
+      return undefined;
+    }
+  }
+
+  writeChosenAsks(value: Record<string, string[]>): void {
+    this.writeFile(CHOSEN_ASKS_FILE, value);
   }
 
   /** Write whole, never readable by anyone else even mid-write. */

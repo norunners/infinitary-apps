@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "phone-tailscale",
+      "kind": "feature",
+      "title": "Join your Tailscale network from the iPhone and iPad app",
+      "body": "Settings → Devices on iPhone and iPad now includes Tailscale in this app, off by default. Turning it on signs in to Tailscale in an in-app browser sheet and joins your Tailscale network as its own device, so Infinitary can reach your computer even while another VPN app holds iOS's VPN slot and without the Tailscale app installed. Direct saved addresses are always tried first, Shortcuts and multiple computers work over the Tailscale route, Take over stays direct, and the reach line reads Live over Tailscale when connected through it.",
+      "area": "devices",
+      "picture": {
+        "dark": "phone-tailscale-dark.webp",
+        "light": "phone-tailscale-light.webp",
+        "alt": "Settings → Devices on an iPhone with Tailscale in this app turned on and signed in with a 100.64.0.42 Tailscale address."
+      },
+      "docsSite": [
+        "iphone-and-ipad"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

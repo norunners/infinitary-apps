@@ -1,4 +1,4 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
@@ -360,3 +360,85 @@ test("paging back to a task record dims its number until its detail draws", asyn
     await close();
   }
 });
+
+// Issue #731: a record replaced from the Tasks rail holds the leaving drawing as
+// it was shown (docs/renderer.md, "Leaving drawing"), its corner included, until
+// the selected record is revealed.
+test("a record held while another record gets ready keeps its corner until reveal", async () => {
+  const { userDataDir, task } = harbour();
+  const db = openDatabase(userDataDir);
+  const reef = seedTask(new TaskService({ db, strict: true }), {
+    id: "reef-survey",
+    title: "Survey the reef",
+    status: "queued",
+    startPolicy: "on-request",
+  });
+  db.close();
+  const { app, page, close } = await launchApp({ userDataDir });
+  try {
+    await expandDock(page, "now");
+    await nowFrame(page)
+      .locator('[data-now-group-header="backlog"]')
+      .evaluate((el) => (el as HTMLElement).click());
+    await pressRow(page, task.key);
+    const presentation = page.locator("[data-card-presentation]");
+    await expect(presentation).toHaveAttribute("data-card-revealed", "");
+    await expect(recordCard(page)).toHaveAttribute("data-task-record", task.id);
+    await stageAtRest(page);
+    const shownCorner = page.locator('[data-stage-entry="shown"] [data-card-corner]');
+    await expect(shownCorner.locator("[data-card-find-button]")).toHaveCount(1);
+    await expect(shownCorner.locator("[data-card-size-toggle]")).toHaveCount(1);
+    const asShown = await cornerLabels(shownCorner);
+    await page.screenshot({ path: test.info().outputPath("evidence/shown.png") });
+
+    const release = await holdRead(app, { taskId: reef.id });
+    await page.evaluate((record) => {
+      const seen: string[][] = [];
+      let watching = true;
+      const sample = () => {
+        for (const entry of document.querySelectorAll('[data-stage-entry="outgoing"]')) {
+          if (!entry.querySelector(`[data-task-record="${record}"]`)) continue;
+          seen.push(
+            [...entry.querySelectorAll("[data-card-corner] button")].map(
+              (button) => button.getAttribute("aria-label") ?? "",
+            ),
+          );
+        }
+        if (watching) requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+      Object.assign(globalThis, {
+        heldCorners: () => {
+          watching = false;
+          return seen;
+        },
+      });
+    }, task.id);
+    await pressRow(page, reef.key);
+    const held = page.locator(`[data-stage-entry="outgoing"]:has([data-task-record="${task.id}"])`);
+    await expect(held).toHaveCSS("opacity", "1");
+    await expect(page.locator("[data-pager-number]")).toHaveCSS("opacity", "0.4");
+    expect(await cornerLabels(held.locator("[data-card-corner]"))).toEqual(asShown);
+    await page.screenshot({ path: test.info().outputPath("evidence/held.png") });
+    await release();
+    await expect(recordCard(page)).toHaveAttribute("data-task-record", reef.id);
+    await expect(presentation).toHaveAttribute("data-card-revealed", "");
+    await stageAtRest(page);
+    const corners = await page.evaluate(() =>
+      (globalThis as typeof globalThis & { heldCorners: () => string[][] }).heldCorners(),
+    );
+    expect(corners.length, "the held drawing was sampled").toBeGreaterThan(0);
+    expect(new Set(corners.map((labels) => labels.join("|")))).toEqual(
+      new Set([asShown.join("|")]),
+    );
+  } finally {
+    await close();
+  }
+});
+
+function cornerLabels(corner: Locator): Promise<string[]> {
+  // The held drawing is hidden from assistive technology, so its buttons count too.
+  return corner
+    .getByRole("button", { includeHidden: true })
+    .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label") ?? ""));
+}

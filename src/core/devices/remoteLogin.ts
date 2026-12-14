@@ -1,21 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { COMPUTER } from "@shared/deviceNames";
-import {
-  type DeviceChip,
-  type DeviceView,
-  deviceLabel,
-  KEY_TEXT_PATTERN,
-  parsePairingLink,
-} from "@shared/devices";
+import { type DeviceChip, type DeviceView, deviceLabel, KEY_TEXT_PATTERN } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import type { HomeAtAnswer, HomeAtOptions } from "@shared/homeAt";
-import type { JoinAtOptions, JoinAtRefusal, LinkAtAnswer } from "@shared/joinByAddress";
-import {
-  COMPUTER_LINK_COMMAND,
-  COMPUTER_LINK_NONE,
-  type ComputerLinkNone,
-  readComputerLinkAnswer,
-} from "@shared/phoneLink";
+import type { JoinAtOptions, LinkAtAnswer } from "@shared/joinByAddress";
 import {
   LINUX_INSTALLERS,
   type LinuxInstaller,
@@ -37,7 +25,8 @@ import {
 } from "@shared/remoteLogin";
 import { SSH_MESSAGE_VERSION, sshConnectionWords, sshMessageLine } from "@shared/sshConnection";
 import type { BuildFlavor } from "@shared/userDataFolders";
-import { hostPlatform, thisDeviceSystem } from "../platform";
+import { thisDeviceSystem } from "../platform";
+import { AddressSignIn, RemoteLoginRefusedError, type SignInStep } from "./addressSignIn";
 import { copyCount } from "./appArchive";
 import { asDeviceName } from "./computerName";
 import type { RestartOverSsh } from "./computerRestart";
@@ -54,8 +43,7 @@ import {
   RESTART,
 } from "./farSystems";
 import { type HomeReach, homeAt } from "./homeAt";
-import { readHostKey, resolveDestination, signInUser } from "./hostKey";
-import { sameHostKey } from "./hostTrust";
+import { signInUser } from "./hostKey";
 import { type Locality, type LocalityChallenge, placeLocalityChallenge } from "./locality";
 import type { DevicePairing, SshCleanup } from "./pairing";
 import {
@@ -68,8 +56,8 @@ import {
   UPDATE_STARTING,
 } from "./remoteDownload";
 import { afterLogoutLines, type BeforeUpdateSteps, RemoteLoginUbuntu } from "./remoteLoginUbuntu";
-import { runSsh, SSH_FAILED, SSH_OPTIONS, SshMaster, type SshProgram, type SshResult } from "./ssh";
-import { type PasswordMethod, passwordMethods, placeOwnKey } from "./sshPassword";
+import { runSsh, SSH_FAILED, SshMaster, type SshProgram, type SshResult } from "./ssh";
+import { type PasswordMethod, passwordMethods } from "./sshPassword";
 import { sshRefusal } from "./sshRefusal";
 import { PACKAGE_SETUP, type SudoRight, ubuntuPackageRelease } from "./ubuntuPackage";
 
@@ -186,25 +174,6 @@ export type RemoteLoginOptions = {
 export type SaveBeforeUpdate = (lost: () => never) => Promise<void>;
 
 /**
- * A refusal, with the two lines the feed said.
- * The message is those lines, one per line, so Settings can show them apart.
- */
-export class RemoteLoginRefusedError extends Error {
-  constructor(
-    readonly refusal: RemoteLoginRefusal,
-    readonly lines: readonly [string, string],
-    message: string = lines.join("\n"),
-    /** The change there may already have happened, so it is not tried again. */
-    readonly uncertain = false,
-    /** The step an `unreachable` refusal stopped at, when known. */
-    readonly reach?: RemoteLoginReach,
-  ) {
-    super(message);
-    this.name = "RemoteLoginRefusedError";
-  }
-}
-
-/**
  * What one look at the other Mac found (`LOOK`): with `joined`, the pin of
  * the Firstmate that user runs work for and the id it gave it, when its
  * grant says them.
@@ -264,8 +233,15 @@ export class RemoteLogin {
   /** Setups from the welcome screen the person cancelled, by address, until they stop. */
   private readonly homeCancels = new Set<string>();
   private readonly ubuntu: RemoteLoginUbuntu;
+  /** Signing in by address with the yeses and key this core's pairing keeps. */
+  private readonly signIn: AddressSignIn;
 
   constructor(private readonly options: RemoteLoginOptions) {
+    this.signIn = new AddressSignIn({
+      ssh: options.ssh,
+      trust: options.pairing,
+      ...(options.lookTimeoutMs === undefined ? {} : { lookTimeoutMs: options.lookTimeoutMs }),
+    });
     this.builds =
       options.builds ??
       new FarBuilds({
@@ -337,7 +313,7 @@ export class RemoteLogin {
           const user = await signInUser(this.options.ssh, address);
           const asked = { asks: "password" as const, address, ...(user ? { user } : {}) };
           if (!options.password) return asked;
-          const letIn = await this.letIn(address, methods, options.password, step);
+          const letIn = await this.signIn.letIn(address, methods, options.password, step);
           if (letIn === "wrong") return { ...asked, wrong: true };
           look = await this.look(address, here.path);
           if ("refusal" in look && look.refusal === "key-refused")
@@ -434,37 +410,9 @@ export class RemoteLogin {
   async linkAt(text: string, options: JoinAtOptions = {}): Promise<LinkAtAnswer> {
     const address = parseRemoteLoginAddress(text);
     if (!address) return { refused: "not-an-address" };
-    // Only a program that reads it hears where it could not reach.
-    const refused = (refusal: JoinAtRefusal, reach: RemoteLoginReach | undefined) =>
-      options.reach && reach ? { refused: refusal, reach } : { refused: refusal };
-    return this.once(address, address, async () => {
-      const step = this.stepper(address, "add", undefined, true);
-      try {
-        const gated = await this.confirmHost(address, options.confirm);
-        if ("asks" in gated) return gated;
-        if ("refusal" in gated) return refused(gated.refusal, gated.reach);
-        const signed = await this.withPassword(address, options.password, step, () =>
-          this.askLink(address),
-        );
-        if ("asks" in signed) return signed;
-        if ("keyStop" in signed) return { refused: signed.keyStop };
-        const asked = signed.ran;
-        if ("refusal" in asked) return refused(asked.refusal, asked.reach);
-        if ("none" in asked) return { refused: linkNoneRefusal(asked.none) };
-        let key: string;
-        try {
-          key = parsePairingLink(asked.link).key;
-        } catch {
-          return { refused: "no-link" };
-        }
-        if (key === this.options.pairing.identity().pin) return { refused: "self" };
-        const where = await resolveDestination(this.options.ssh, address);
-        return { link: asked.link, host: where?.host ?? null };
-      } catch (error) {
-        if (error instanceof RemoteLoginRefusedError) return refused(error.refusal, error.reach);
-        throw error;
-      }
-    });
+    return this.once(address, address, () =>
+      this.signIn.linkAt(address, options, this.options.pairing.identity().pin),
+    );
   }
 
   /**
@@ -501,56 +449,19 @@ export class RemoteLogin {
     };
   }
 
-  /**
-   * Runs `attempt` signed in with the person's own SSH. Where that computer
-   * did not let their key in, the password asked once lets Infinitary's own
-   * key in and `attempt` runs again; a Windows PC asks no password yet.
-   */
-  private async withPassword<R extends object>(
+  /** Runs `attempt` signed in with the person's own SSH (`AddressSignIn.withPassword`). */
+  private withPassword<R extends object>(
     address: string,
     password: string | undefined,
-    step: ReturnType<RemoteLogin["stepper"]>,
+    step: SignInStep,
     attempt: () => Promise<R>,
-  ): Promise<
-    | { ran: R }
-    | { asks: "password"; address: string; user?: string; wrong?: true }
-    | { keyStop: "password-off" | "key-refused" | "key-not-taken" }
-  > {
-    const keyRefused = (ran: R): ran is R & { methods?: PasswordMethod[] | null } =>
-      "refusal" in ran && ran.refusal === "key-refused";
-    let ran = await attempt();
-    if (!keyRefused(ran)) return { ran };
-    const methods = ran.methods ?? null;
-    if (methods?.length === 0) return { keyStop: "password-off" };
-    if (hostPlatform() === "win32") return { keyStop: "key-refused" };
-    const user = await signInUser(this.options.ssh, address);
-    const question = { asks: "password" as const, address, ...(user ? { user } : {}) };
-    if (!password) return question;
-    const letIn = await this.letIn(address, methods, password, step);
-    if (letIn === "wrong") return { ...question, wrong: true };
-    ran = await attempt();
-    if (keyRefused(ran)) return { keyStop: "key-not-taken" };
-    return { ran };
+  ) {
+    return this.signIn.withPassword(address, password, step, attempt);
   }
 
-  /** One run of the fixed command there: its answer, or why SSH did not sign in. */
-  private async askLink(
-    address: string,
-  ): Promise<
-    | ReturnType<typeof readComputerLinkAnswer>
-    | { refusal: RemoteLoginRefusal; methods?: PasswordMethod[] | null; reach?: RemoteLoginReach }
-  > {
-    const ran = await runSsh({
-      ...this.sshFor(address),
-      command: COMPUTER_LINK_COMMAND,
-      timeoutMs: this.options.lookTimeoutMs ?? LOOK_TIMEOUT_MS,
-    });
-    if (ran.code === SSH_FAILED) {
-      const refusal = sshRefusal(ran.stderr);
-      if (refusal === "key-refused") return { refusal, methods: passwordMethods(ran.stderr) };
-      return this.refusedOver(address, refusal);
-    }
-    return readComputerLinkAnswer(ran.stdout);
+  /** One run of the fixed command there (`AddressSignIn.askLink`). */
+  private askLink(address: string) {
+    return this.signIn.askLink(address);
   }
 
   /**
@@ -575,7 +486,7 @@ export class RemoteLogin {
         // A joined computer brought to this Mac's version meanwhile is told
         // no refusal or question its update no longer needs.
         const stillNeeded = oneTime ? options.stillNeeded : undefined;
-        const step = this.stepper(address, "update", device, false, stillNeeded);
+        const step = this.stepper(address, "update", device, stillNeeded);
         if (!this.builds.canSendAny()) return step.refuse("cannot-send");
         if (oneTime) {
           // A join link does not grant Remote Login. Ask for a verified host
@@ -593,8 +504,11 @@ export class RemoteLogin {
             return step.refuse("already-joined");
           if (look.device !== deviceId) return step.refuse("another-computer");
           // Do not switch an AppImage worker to the package in this path.
+          const far = farSystemOf(look.os);
+          const chip = far?.chips[look.arch ?? ""];
           if (
-            farSystemOf(look.os)?.chips[look.arch ?? ""] !== "x64" ||
+            far?.system !== "linux" ||
+            !chip ||
             !ubuntuPackageRelease(look) ||
             !look.pkg ||
             look.keptAppImage
@@ -604,6 +518,7 @@ export class RemoteLogin {
           const outcome = await this.ubuntu.updateUbuntu(
             device,
             look,
+            chip,
             options,
             step,
             address,
@@ -618,19 +533,28 @@ export class RemoteLogin {
         step.say("updating", remoteLoginWords.updating(device), { deviceId });
         // The system it said in its hello; one that never said is asked there.
         let far = device.system ? farSystemNamed(device.system) : null;
-        let chip = far ? (device.chip ?? Object.values(far.chips)[0]) : undefined;
-        if (!device.system) {
+        let chip = far
+          ? (device.chip ?? (far.system === "macos" ? Object.values(far.chips)[0] : undefined))
+          : undefined;
+        let looked: Look | null = null;
+        if (!device.system || (far?.system === "linux" && !chip)) {
           const look = await this.look(address, "");
           if ("refusal" in look) return step.refuse(look.refusal, reachOf(look.reach));
+          looked = look;
           far = farSystemOf(look.os);
           chip = far?.chips[look.arch ?? ""];
         }
         if (!far || !chip) return step.refuse("other-system");
         if (far.system === "linux" && this.builds.readsPublished()) {
-          const looked = await this.look(address, "");
-          if ("refusal" in looked) return step.refuse(looked.refusal, reachOf(looked.reach));
+          if (!looked) {
+            const look = await this.look(address, "");
+            if ("refusal" in look) return step.refuse(look.refusal, reachOf(look.reach));
+            looked = look;
+          }
+          const lookedChip = far.chips[looked.arch ?? ""];
+          if (looked.arch && !lookedChip) return step.refuse("other-system");
           if (ubuntuPackageRelease(looked))
-            return this.ubuntu.updateUbuntu(device, looked, options, step);
+            return this.ubuntu.updateUbuntu(device, looked, lookedChip ?? chip, options, step);
         }
         if (!this.builds.canSend(far, chip)) return step.refuse("cannot-send");
         await options.pause?.(() => step.refuse("out-of-reach"));
@@ -925,6 +849,7 @@ export class RemoteLogin {
       if (at.package) {
         const installed = await this.ubuntu.installUbuntu(at.package, {
           address,
+          chip: at.chip,
           name,
           step,
           secret,
@@ -1342,111 +1267,14 @@ export class RemoteLogin {
     };
   }
 
-  /**
-   * Lets Firstmate's own key in there with that user's password, typed once,
-   * only to the Mac whose check line is remembered (`placeOwnKey`). The
-   * password is held as bytes for this one run and zeroed after it, whatever
-   * happened. `wrong` is said in the feed and asked again; anything else
-   * that stops it is the add's refusal.
-   */
-  private async letIn(
-    address: string,
-    methods: PasswordMethod[] | null,
-    typed: string,
-    step: ReturnType<RemoteLogin["stepper"]>,
-  ): Promise<"placed" | "wrong"> {
-    const password = Buffer.from(typed, "utf8");
-    try {
-      const trusted = this.options.pairing.hostTrustOptions(address);
-      if (!trusted || !this.options.pairing.rememberedHost(address))
-        return step.refuse("host-unknown");
-      let key: Awaited<ReturnType<DevicePairing["ownSshKey"]>>;
-      try {
-        key = await this.options.pairing.ownSshKey();
-      } catch {
-        return step.refuse("failed");
-      }
-      step.say("reaching", remoteLoginWords.lettingIn(address));
-      const outcome = await placeOwnKey({
-        ssh: this.options.ssh,
-        address,
-        trusted,
-        methods,
-        publicLine: key.publicLine,
-        password,
-        timeoutMs: this.options.lookTimeoutMs ?? LOOK_TIMEOUT_MS,
-      });
-      if (outcome === "wrong") {
-        step.warn("password-wrong");
-        return "wrong";
-      }
-      if (outcome === "off") return step.refuse("password-off");
-      if (outcome === "other-system") return step.refuse("other-system");
-      if (outcome !== "placed") {
-        const refused = await this.refusedOver(address, outcome.refusal);
-        return step.refuse(refused.refusal, reachOf(refused.reach));
-      }
-      try {
-        this.options.pairing.ownKeyPlacedAt(address);
-      } catch {
-        return step.refuse("failed");
-      }
-      return "placed";
-    } finally {
-      password.fill(0);
-    }
+  /** An SSH refusal from `address`, with the step it stopped at (`AddressSignIn.refusedOver`). */
+  private refusedOver(address: string, refusal: RemoteLoginRefusal, sending = false) {
+    return this.signIn.refusedOver(address, refusal, sending);
   }
 
-  /**
-   * An SSH refusal from `address`, with the step it could not reach the
-   * computer at: sending once Infinitary began to go there; signing in, at
-   * the port the person's SSH settings resolve unless a proxy stands
-   * between, when a key read came first, as one does before every sign-in
-   * to a computer whose key is remembered; no step otherwise.
-   */
-  private async refusedOver(
-    address: string,
-    refusal: RemoteLoginRefusal,
-    sending = false,
-  ): Promise<{ refusal: RemoteLoginRefusal; reach?: RemoteLoginReach }> {
-    if (refusal !== "unreachable") return { refusal };
-    if (sending) return { refusal, reach: { step: "send" } };
-    if (!this.options.pairing.rememberedHost(address)) return { refusal };
-    const where = await resolveDestination(this.options.ssh, address);
-    return {
-      refusal,
-      reach: where && !where.proxied ? { step: "sign-in", port: where.port } : { step: "sign-in" },
-    };
-  }
-
-  /**
-   * The check line, before any sign-in. A Mac this Mac has not checked is
-   * asked; a yes that matches the line just read is remembered; a Mac that
-   * answers unlike a remembered yes is refused. Nothing is signed in to
-   * either way.
-   */
-  private async confirmHost(
-    address: string,
-    confirm: string | undefined,
-  ): Promise<
-    | { ok: true }
-    | { asks: "confirm"; address: string; line: string }
-    | { refusal: RemoteLoginRefusal; reach?: RemoteLoginReach }
-  > {
-    if (this.options.pairing.hostTrustCannotBeRead()) return { refusal: "failed" };
-    const live = await readHostKey(this.options.ssh, address);
-    if ("refusal" in live) return live;
-    const remembered = this.options.pairing.rememberedHost(address);
-    if (remembered)
-      return sameHostKey(remembered, live) ? { ok: true } : { refusal: "host-changed" };
-    if (confirm === undefined) return { asks: "confirm", address, line: live.line };
-    if (confirm !== live.line) return { refusal: "host-changed" };
-    try {
-      this.options.pairing.rememberHost(address, live);
-    } catch {
-      return { refusal: "failed" };
-    }
-    return { ok: true };
+  /** The check line, before any sign-in (`AddressSignIn.confirmHost`). */
+  private confirmHost(address: string, confirm: string | undefined) {
+    return this.signIn.confirmHost(address, confirm);
   }
 
   /**
@@ -1462,21 +1290,9 @@ export class RemoteLogin {
     return "refusal" in gated ? gated : null;
   }
 
-  /**
-   * The ssh to start, checking the remembered key when there is one, and
-   * offering Firstmate's own key first where it is let in.
-   */
-  private sshFor(address: string): {
-    ssh: SshProgram;
-    address: string;
-    options?: readonly string[];
-  } {
-    const extra = this.options.pairing.sshOptions(address);
-    return {
-      ssh: this.options.ssh,
-      address,
-      ...(extra ? { options: [...SSH_OPTIONS, ...extra] } : {}),
-    };
+  /** The ssh to start (`AddressSignIn.sshFor`). */
+  private sshFor(address: string) {
+    return this.signIn.sshFor(address);
   }
 
   /** The look's and the removal's arguments: the data folders' names, and the flavor. */
@@ -1526,10 +1342,6 @@ export class RemoteLogin {
   }
 
   /**
-   * Says each step of one operation in the feed, and its refusal as two warn
-   * lines; `quiet` says nothing there, for a join that writes no feed line.
-   */
-  /**
    * One operation's steps in the feed. `stillNeeded` runs before a refusal
    * or a stop is said, to let an update go that nothing there needs any
    * more, until its installer or restart starts there (`installing`): what
@@ -1539,7 +1351,6 @@ export class RemoteLogin {
     address: string,
     doing: RemoteLoginDoing,
     device?: DeviceView,
-    quiet = false,
     stillNeeded?: () => void,
   ) {
     let installing = false;
@@ -1552,7 +1363,6 @@ export class RemoteLogin {
       tone: "info" | "warn",
       extra: StepFacts = {},
     ) =>
-      !quiet &&
       this.options.emit({
         type: "device_setup",
         address,
@@ -1663,24 +1473,10 @@ type StepFacts = {
   run?: { id: string };
 };
 
-function linkNoneRefusal(none: ComputerLinkNone): JoinAtRefusal {
-  switch (none) {
-    case COMPUTER_LINK_NONE.notOpen:
-      return "not-open";
-    case COMPUTER_LINK_NONE.tooOld:
-      return "too-old";
-    case COMPUTER_LINK_NONE.noCurl:
-      return "no-curl";
-    case COMPUTER_LINK_NONE.controls:
-      return "controls";
-    default:
-      return "no-link";
-  }
-}
-
 /** The step a refusal could not reach the computer at, as the refusal's words take it. */
 function reachOf(reach: RemoteLoginReach | undefined): { reach?: RemoteLoginReach } {
   return reach ? { reach } : {};
 }
 
+export { RemoteLoginRefusedError } from "./addressSignIn";
 export { sendCopy } from "./farBuilds";

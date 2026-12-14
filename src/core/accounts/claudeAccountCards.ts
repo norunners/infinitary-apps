@@ -41,8 +41,13 @@ import type { OfferAnswers } from "../orchestrator/offerAnswers";
  * a computer's account is named by its key there (`accountKey`), its cards
  * say where it is, and work never moves to another computer's account.
  */
-/** A started task waiting on a spent account, with its project. */
-export type WaitingTask = { id: string; title: string; project: string | null };
+/**
+ * A started task waiting on a spent account, with its project. `stopped`
+ * says its lane holds a turn the account stopped or keeps from starting
+ * (`CrewFacts.servesTurn`); without it the task is idle there, and the
+ * switch card says it only moves along with the click.
+ */
+export type WaitingTask = { id: string; title: string; project: string | null; stopped?: boolean };
 
 export type ClaudeAccountCardsOptions = {
   /** That computer's own Claude, Antigravity, or one-active accounts, each by its id on the home or its key there. */
@@ -489,5 +494,5 @@ export function offerKey(
   reason: "spent" | "paused" | "removed" | "none_active",
   selfOffer = false,
 ): string {
-  return `${reason}:${selfOffer ? "self" : "move"}:${offer.to}:${offer.tasks.map((task) => task.id).join(",")}`;
+  return `${reason}:${selfOffer ? "self" : "move"}:${offer.to}:${offer.tasks.map((task) => `${task.id}${task.stopped ? "!" : ""}`).join(",")}`;
 }

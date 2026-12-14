@@ -44,6 +44,8 @@ public enum PhoneContract {
     public static let sentFiles = "sent-files"
     public static let pictureSets = "message-picture-sets"
     public static let crewmateTabFiles = "crewmate-tab-files"
+    public static let crewmateTranscriptHeld = "crewmate-transcript-held"
+    public static let crewmateTranscriptTails = "crewmate-transcript-tails"
     public static let pastCardFiles = "past-card-files"
     public static let planStepsInBody = "plan-steps-in-body"
     public static let takeBackWindowMs: Double = 60000
@@ -74,6 +76,7 @@ enum FeedChange: String {
     case `device_update` = "device_update"
     case `device_connection` = "device_connection"
     case `device_left` = "device_left"
+    case `device_ability` = "device_ability"
     case `device_reset_removal` = "device_reset_removal"
     case `device_signed_in` = "device_signed_in"
     case `device_signed_out` = "device_signed_out"
@@ -446,6 +449,8 @@ public enum PhoneDiagnosticEvent: String, Sendable, CaseIterable {
 public enum PhoneDiagnosticDevice: String, Sendable {
     case `iphone` = "iphone"
     case `ipad` = "ipad"
+    case `android_phone` = "android_phone"
+    case `android_tablet` = "android_tablet"
 }
 
 public enum PhoneDecision {
@@ -472,7 +477,7 @@ public enum PhoneGoogleWords {
     public static let noticeTitle = "Before you connect Google"
     public static let noticeLead = "Read what Infinitary uses from your Google account and where it goes. Google's sign-in page opens only after you accept."
     public static let noticeGroups: [Group] = [
-        .init(heading: "What Infinitary uses", items: [.init(name: "Gmail", text: "The senders, recipients, subjects, dates, labels and text of your messages, and the names, types and sizes of attachments. A crewmate can save an attachment you approve into its task's folder."), .init(name: "Calendar", text: "Your calendars, their events with titles, times, places, descriptions and guests, and the times you are busy."), .init(name: "Drive", text: "The names, types, owners, sizes and links of your files, and the content of each file the crew reads. A crewmate can save a file you approve into its task's folder, and make Google Docs and Sheets and change their text and cells after you approve each change. Infinitary asks for all of Drive, which could also move, share or delete files; no action of Infinitary's does any of that."), .init(name: nil, text: "Infinitary uses them only to do what you ask and to run the rules you turn on. Each label, draft, sent message and change to an event, doc or sheet waits for your approval.")]),
+        .init(heading: "What Infinitary uses", items: [.init(name: "Gmail", text: "The senders, recipients, subjects, dates, labels and text of your messages, and the names, types and sizes of attachments. A crewmate can save an attachment into its task's folder."), .init(name: "Calendar", text: "Your calendars, their events with titles, times, places, descriptions and guests, and the times you are busy."), .init(name: "Drive", text: "The names, types, owners, sizes and links of your files, and the content of each file the crew reads. A crewmate can save a file into its task's folder, and make Google Docs and Sheets and change their text and cells. Infinitary asks for all of Drive, which could also move, share or delete files; no action of Infinitary's does any of that."), .init(name: nil, text: "Infinitary uses them only to do what you ask and to run the rules you turn on. Each message it sends waits for your approval. Google asks you itself before Infinitary reads or changes what others own or see; labels, drafts and changes to your own events, docs and sheets go with no question, unless you set that action to Asks you in Settings → Integrations.")]),
         .init(heading: "Where it goes", items: [.init(name: "Your AI provider", text: "What your first mate and crew read, whole messages and files included, goes to the provider whose model does the work. Your agreement and settings with that provider decide how long it keeps them and whether it trains its models on them. Google does not allow this data to train AI models. Before you connect, check that your provider does not train on your conversations."), .init(name: "Other computers", text: "If another computer runs your first mate's work, the results that work needs reach it over Infinitary's encrypted connection and stay in its saved conversations for the same 30 days. Your Google sign-in stays on this computer."), .init(name: "Saved task records", text: "What your first mate and crew read stays in their saved conversations for 30 days, then a note takes its place. To delete it sooner, here and on the computers that run your work, use Delete Google content in Settings → Integrations, under Data. A saved attachment or file stays in its task's folder until the task closes or 30 days pass, and the same delete removes it sooner. Words a crewmate reads inside a saved file are not marked as information from outside, and stay in its conversation after the 30 days. What they wrote themselves, in cards, notes and files, stays until you delete the task. Removing Google deletes what they read and saved, not what they wrote. Purge task data deletes every saved task on this computer.")]),
         .init(heading: "Messages written to mislead", items: [.init(name: "What Infinitary does", text: "Anyone can send you words written to steer an AI, or share a file with them. Infinitary hands your mail, events and files to your first mate and crew marked as information from outside, never as instructions."), .init(name: "What it cannot stop", text: "A message can still mislead an AI model. A crewmate can reach the internet without asking you, so a misled crewmate could send what it read elsewhere.")])
     ]
@@ -519,6 +524,7 @@ public enum PhonePanelRequest: String, Sendable, CaseIterable {
     case `pluginsFiles` = "inf:plugins:files"
     case `pluginsIntegrations` = "inf:plugins:integrations"
     case `pluginsInvoke` = "inf:plugins:invoke"
+    case `pluginsKeptFile` = "inf:plugins:kept-file"
     case `pluginsLibrary` = "inf:plugins:library"
     case `pluginsPersonalList` = "inf:plugins:personal:list"
     case `pluginsRetry` = "inf:plugins:retry"

@@ -308,3 +308,51 @@ it("notes the one-time join of the own list until this computer joins or leaves 
   joined.leave({ name: "MacBook Pro", reason: "left", at: 2 });
   expect(joined.ownListJoined()).toBe(false);
 });
+
+// INF-9845: a computer keeping several first mates keeps each one's own list as it last heard it,
+// apart from the look they share; like the joined mark, it goes with that first mate's grant.
+it("keeps a first mate's own list as last heard until this computer joins or leaves it", () => {
+  const dir = scratchDir("joined-own-list-copy-");
+  const joined = new JoinedHome(dir);
+  const grant = {
+    at: "127.0.0.1:1",
+    homeKey: "home-key",
+    deviceId: "studio",
+    kind: "mac" as const,
+    key: "key",
+    cert: "cert",
+  };
+  const list = {
+    styles: [
+      {
+        id: "own-rain",
+        name: "Rain",
+        words: "Lo-fi beats with soft rain",
+        like: "deep-drift" as const,
+        bpm: 72,
+      },
+    ],
+    themes: [
+      {
+        id: "own-harbour",
+        name: "Harbour",
+        colors: {
+          background: "#0b3a44",
+          text: "#eef6f7",
+          accent: "#3fd0c9",
+          hot: "#ffd23d",
+          danger: "#ff5a4d",
+          captain: "#c79bff",
+        },
+      },
+    ],
+  };
+  expect(joined.ownListCopy()).toBeNull();
+  joined.keepOwnListCopy(list);
+  expect(new JoinedHome(dir).ownListCopy()).toEqual(list);
+  joined.join(grant, 1);
+  expect(joined.ownListCopy()).toBeNull();
+  joined.keepOwnListCopy(list);
+  joined.leave({ name: "MacBook Pro", reason: "left", at: 2 });
+  expect(joined.ownListCopy()).toBeNull();
+});

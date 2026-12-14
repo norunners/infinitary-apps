@@ -9,9 +9,11 @@ import {
 import { type TaskFacts, taskChangeOf } from "@shared/taskFacts";
 import type { TaskDetail } from "@shared/tasks";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../design";
 import { FactDot, PlanMark } from "../design/core/TaskFacts";
+import { useWindowedRows } from "../design/core/windowedRows";
+import { useCardFind } from "./cardFind";
 import { cardOfBlock } from "./crewmateState";
 import { SentRows } from "./SentRows";
 
@@ -58,9 +60,20 @@ function Line({
   );
 }
 
-/** A result's whole text, read once when its fold first opens. */
+/**
+ * A result's whole text, read once when its fold first opens, and a
+ * picture, read once when its line first draws; each kept by task and ref
+ * while the task's tab is open (`forgetCrewReads`).
+ */
 const resultTexts = new Map<string, Promise<CrewResultText | null>>();
 const pictures = new Map<string, Promise<CrewPicture | null>>();
+
+/** Lets go of what the task's tab read for its folds and pictures, once the tab closes. */
+export function forgetCrewReads(taskId: string): void {
+  const prefix = `${taskId}\n`;
+  for (const reads of [resultTexts, pictures] as const)
+    for (const key of [...reads.keys()]) if (key.startsWith(prefix)) reads.delete(key);
+}
 
 function useResultText(taskId: string, ref: string, open: boolean): CrewResultText | null {
   const [text, setText] = useState<CrewResultText | null>(null);
@@ -283,10 +296,34 @@ function SentLine({
   );
 }
 
+/** A transcript line's height before it is drawn: one line of the tab's text and its gap. */
+const LINE_ESTIMATE_PX = 30;
+
+/** What one drawn line reads beside the line itself; kept the same between draws so a line redraws only when it changes. */
+type RowProps = {
+  taskId: string;
+  line: CrewLine;
+  detail: TaskDetail;
+  facts: TaskFacts | null;
+  running: boolean;
+  open: boolean;
+  /** The cards the stage holds now: an open card shows only where it is. */
+  onStage: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  onShowCard: (cardId: string, open: boolean) => void;
+  onOpenChange: (url: string) => void;
+};
+
 /**
  * Every line of the transcript, the running turn's words last. `opened`
  * holds the folds the captain opened; `facts` reads the pull request's
  * label, page and checks off the record, as the fact strip does.
+ *
+ * Only the lines near the transcript's visible box are drawn
+ * (`useWindowedRows`, docs/renderer.md "Long lists"), so a session of
+ * thousands of lines opens at its newest line as fast as a short one; the
+ * lines above and below stand as space of their height. `log` is the
+ * transcript's scroller, and `atEnd` whether the captain reads at its end.
  */
 export function CrewmateLines({
   taskId,
@@ -301,6 +338,8 @@ export function CrewmateLines({
   onToggle,
   onShowCard,
   onOpenChange,
+  log,
+  atEnd,
 }: {
   taskId: string;
   detail: TaskDetail;
@@ -315,179 +354,230 @@ export function CrewmateLines({
   onToggle: (id: string) => void;
   onShowCard: (cardId: string, open: boolean) => void;
   onOpenChange: (url: string) => void;
+  log: React.RefObject<HTMLElement | null>;
+  atEnd: () => boolean;
 }) {
-  const toggle = (id: string) => () => onToggle(id);
+  const list = useRef<HTMLDivElement | null>(null);
+  const keys = useMemo(() => lines.map((line) => line.id), [lines]);
+  // Find in this card reads every line the tab holds, so all are drawn while its field is open.
+  const finding = useCardFind((state) => state.open);
+  const rows = useWindowedRows({
+    scroller: log,
+    list,
+    keys,
+    estimate: LINE_ESTIMATE_PX,
+    follow: atEnd,
+    all: finding,
+  });
   return (
     <>
       {earlier > 0 && <div className="fm-crew-earlier">{WORDS.earlier(earlier)}</div>}
-      {lines.map((line) => {
-        const open = opened.has(line.id);
-        switch (line.kind) {
-          case "brief":
-            return (
-              <Line key={line.id} line={line} mark={<Prompt />}>
-                <span className="fm-crew-note">{WORDS.brief}</span>
-                {" · "}
-                <Fold open={open} label={WORDS.open} onToggle={toggle(line.id)} />
-                {open && <div className="fm-crew-out">{line.text}</div>}
-              </Line>
-            );
-          case "said":
-            return (
-              <Line key={line.id} line={line} mark={<Dot />}>
-                <div className="fm-crew-said">{line.text}</div>
-              </Line>
-            );
-          case "tool":
-            return (
-              <ToolLine
-                key={line.id}
-                taskId={taskId}
-                line={line}
-                running={running.has(line.id)}
-                open={open}
-                onToggle={toggle(line.id)}
-              />
-            );
-          case "sent":
-            return <SentLine key={line.id} line={line} open={open} onToggle={toggle(line.id)} />;
-          case "plan": {
-            // As the record counts a plan: a skipped item is not one to do.
-            const done = line.items.filter((item) => item.state === "done").length;
-            const total = line.items.filter((item) => item.state !== "skipped").length;
-            return (
-              <Line key={line.id} line={line} mark={<Dot />}>
-                <div className="fm-crew-block" data-crew-block="plan">
-                  <div className="k">
-                    {total > 0 ? `${WORDS.plan} · ${done} of ${total}` : WORDS.progress}
-                  </div>
-                  {line.text && <div className="ti">{line.text}</div>}
-                  {line.items.length > 0 && (
-                    <div className="items">
-                      {line.items.map((item) => (
-                        <div key={item.label} className="item" data-plan-item={item.state}>
-                          <PlanMark state={item.state} />
-                          {item.label}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </Line>
-            );
-          }
-          case "report":
-            return (
-              <Line key={line.id} line={line} mark={<Dot />}>
-                <div className="fm-crew-block" data-crew-block="report">
-                  <div className="k">
-                    {WORDS.report}
-                    {line.text !== line.summary && (
-                      <>
-                        {" · "}
-                        <Fold open={open} label={WORDS.open} onToggle={toggle(line.id)} />
-                      </>
-                    )}
-                  </div>
-                  <div className="ti">{line.summary}</div>
-                  {open && <div className="text">{line.text}</div>}
-                </div>
-              </Line>
-            );
-          case "card": {
-            const card = cardOfBlock(detail, line);
-            // An open card shows where the stage holds it; a closed one as the past card.
-            const showable = card && (card.state === "closed" || onStage.has(card.id));
-            return (
-              <Line key={line.id} line={line} mark={<Dot />}>
-                <div className="fm-crew-block" data-crew-block="card">
-                  <div className="k">
-                    {WORDS.card}
-                    {card?.ending && ` · ${card.ending}`}
-                  </div>
-                  <div className="ti">{line.title}</div>
-                  {card && showable && (
-                    <div className="act">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => onShowCard(card.id, card.state === "open")}
-                      >
-                        {WORDS.showCard}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              </Line>
-            );
-          }
-          case "change": {
-            // The change by the record, live or closed; its checks while the work is live.
-            const change = detail.delivery ? taskChangeOf(detail.delivery) : null;
-            const checks = facts?.delivery?.checks;
-            const label = change ? (change.label ?? change.noun) : "";
-            return (
-              <Line key={line.id} line={line} mark={<Dot />}>
-                <div className="fm-crew-block" data-crew-block="change">
-                  <div className="k">{change?.noun ?? WORDS.change}</div>
-                  <div className="ti">
-                    {change?.url ? (
-                      <a
-                        href={change.url}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          onOpenChange(change.url as string);
-                        }}
-                      >
-                        {label}
-                      </a>
-                    ) : (
-                      label
-                    )}
-                    {label ? " " : ""}
-                    {line.title}
-                  </div>
-                  {checks && (
-                    <div className="item" data-crew-checks={checks.dot}>
-                      <FactDot state={checks.dot} />
-                      {checks.words}
-                    </div>
-                  )}
-                </div>
-              </Line>
-            );
-          }
-          case "stopped":
-            return (
-              <Line key={line.id} line={line} mark={<Dot />} tone="danger">
-                <span className="fm-crew-note">{WORDS.stopped[line.by]}</span>
-              </Line>
-            );
-          case "compacted":
-            return (
-              <Line key={line.id} line={line} mark={<Dot />}>
-                <span className="fm-crew-note">{WORDS.compacted}</span>
-              </Line>
-            );
-          case "failed":
-            return (
-              <Line key={line.id} line={line} mark={<Dot />} tone="danger">
-                <span className="fm-crew-note">
-                  {WORDS.failed} {line.text}
-                </span>
-              </Line>
-            );
-          default:
-            return null;
-        }
-      })}
-      {live && (
-        <Line line={{ kind: "live", id: "live" }} mark={<Dot />} tone="hot">
-          <div className="fm-crew-said fm-crew-live" data-crew-live="">
-            {live}
+      <div ref={list} data-crew-rows={lines.length}>
+        {rows.before > 0 && (
+          <div className="fm-crew-row" aria-hidden="true" style={{ height: rows.before }} />
+        )}
+        {lines.slice(rows.start, rows.end).map((line) => (
+          <div key={line.id} ref={rows.rowRef(line.id)} className="fm-crew-row">
+            <Row
+              taskId={taskId}
+              line={line}
+              detail={detail}
+              facts={facts}
+              running={running.has(line.id)}
+              open={opened.has(line.id)}
+              onStage={onStage}
+              onToggle={onToggle}
+              onShowCard={onShowCard}
+              onOpenChange={onOpenChange}
+            />
           </div>
-        </Line>
+        ))}
+        {rows.after > 0 && (
+          <div className="fm-crew-row" aria-hidden="true" style={{ height: rows.after }} />
+        )}
+      </div>
+      {live && (
+        <div className="fm-crew-row">
+          <Line line={{ kind: "live", id: "live" }} mark={<Dot />} tone="hot">
+            <div className="fm-crew-said fm-crew-live" data-crew-live="">
+              {live}
+            </div>
+          </Line>
+        </div>
       )}
     </>
   );
 }
+
+/** One transcript line, drawn by its kind. */
+const Row = memo(function Row({
+  taskId,
+  line,
+  detail,
+  facts,
+  running,
+  open,
+  onStage,
+  onToggle,
+  onShowCard,
+  onOpenChange,
+}: RowProps) {
+  const toggle = (id: string) => () => onToggle(id);
+  switch (line.kind) {
+    case "brief":
+      return (
+        <Line line={line} mark={<Prompt />}>
+          <span className="fm-crew-note">{WORDS.brief}</span>
+          {" · "}
+          <Fold open={open} label={WORDS.open} onToggle={toggle(line.id)} />
+          {open && <div className="fm-crew-out">{line.text}</div>}
+        </Line>
+      );
+    case "said":
+      return (
+        <Line line={line} mark={<Dot />}>
+          <div className="fm-crew-said">{line.text}</div>
+        </Line>
+      );
+    case "tool":
+      return (
+        <ToolLine
+          taskId={taskId}
+          line={line}
+          running={running}
+          open={open}
+          onToggle={toggle(line.id)}
+        />
+      );
+    case "sent":
+      return <SentLine line={line} open={open} onToggle={toggle(line.id)} />;
+    case "plan": {
+      // As the record counts a plan: a skipped item is not one to do.
+      const done = line.items.filter((item) => item.state === "done").length;
+      const total = line.items.filter((item) => item.state !== "skipped").length;
+      return (
+        <Line line={line} mark={<Dot />}>
+          <div className="fm-crew-block" data-crew-block="plan">
+            <div className="k">
+              {total > 0 ? `${WORDS.plan} · ${done} of ${total}` : WORDS.progress}
+            </div>
+            {line.text && <div className="ti">{line.text}</div>}
+            {line.items.length > 0 && (
+              <div className="items">
+                {line.items.map((item) => (
+                  <div key={item.label} className="item" data-plan-item={item.state}>
+                    <PlanMark state={item.state} />
+                    {item.label}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Line>
+      );
+    }
+    case "report":
+      return (
+        <Line line={line} mark={<Dot />}>
+          <div className="fm-crew-block" data-crew-block="report">
+            <div className="k">
+              {WORDS.report}
+              {line.text !== line.summary && (
+                <>
+                  {" · "}
+                  <Fold open={open} label={WORDS.open} onToggle={toggle(line.id)} />
+                </>
+              )}
+            </div>
+            <div className="ti">{line.summary}</div>
+            {open && <div className="text">{line.text}</div>}
+          </div>
+        </Line>
+      );
+    case "card": {
+      const card = cardOfBlock(detail, line);
+      // An open card shows where the stage holds it; a closed one as the past card.
+      const showable = card && (card.state === "closed" || onStage.has(card.id));
+      return (
+        <Line line={line} mark={<Dot />}>
+          <div className="fm-crew-block" data-crew-block="card">
+            <div className="k">
+              {WORDS.card}
+              {card?.ending && ` · ${card.ending}`}
+            </div>
+            <div className="ti">{line.title}</div>
+            {card && showable && (
+              <div className="act">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onShowCard(card.id, card.state === "open")}
+                >
+                  {WORDS.showCard}
+                </Button>
+              </div>
+            )}
+          </div>
+        </Line>
+      );
+    }
+    case "change": {
+      // The change by the record, live or closed; its checks while the work is live.
+      const change = detail.delivery ? taskChangeOf(detail.delivery) : null;
+      const checks = facts?.delivery?.checks;
+      const label = change ? (change.label ?? change.noun) : "";
+      return (
+        <Line line={line} mark={<Dot />}>
+          <div className="fm-crew-block" data-crew-block="change">
+            <div className="k">{change?.noun ?? WORDS.change}</div>
+            <div className="ti">
+              {change?.url ? (
+                <a
+                  href={change.url}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onOpenChange(change.url as string);
+                  }}
+                >
+                  {label}
+                </a>
+              ) : (
+                label
+              )}
+              {label ? " " : ""}
+              {line.title}
+            </div>
+            {checks && (
+              <div className="item" data-crew-checks={checks.dot}>
+                <FactDot state={checks.dot} />
+                {checks.words}
+              </div>
+            )}
+          </div>
+        </Line>
+      );
+    }
+    case "stopped":
+      return (
+        <Line line={line} mark={<Dot />} tone="danger">
+          <span className="fm-crew-note">{WORDS.stopped[line.by]}</span>
+        </Line>
+      );
+    case "compacted":
+      return (
+        <Line line={line} mark={<Dot />}>
+          <span className="fm-crew-note">{WORDS.compacted}</span>
+        </Line>
+      );
+    case "failed":
+      return (
+        <Line line={line} mark={<Dot />} tone="danger">
+          <span className="fm-crew-note">
+            {WORDS.failed} {line.text}
+          </span>
+        </Line>
+      );
+    default:
+      return null;
+  }
+});

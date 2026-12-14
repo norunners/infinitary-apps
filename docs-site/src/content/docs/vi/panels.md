@@ -12,6 +12,8 @@ source:
     "8f105bc859d03d84"
   "#panels-your-first-mate-builds-for-you":
     "9364095e5ee5a5d7"
+  "#files-a-panel-shows":
+    "6168c3b263e83377"
   "#turn-your-panels-off":
     "eb9704164cae1067"
 title: Bảng
@@ -104,6 +106,16 @@ Một bảng bạn đã yêu cầu sẽ được đặt ở đầu thanh bên tr
 Bạn di chuyển nó như mọi bảng khác.
 Để thay đổi nó, hãy nói với thuyền phó điều bạn muốn khác đi.
 Để lấy nó đi, hãy gỡ bỏ nó như [Gỡ bỏ một bảng](#remove-a-panel) hướng dẫn, hoặc nhờ thuyền phó.
+
+## Các tệp mà một bảng hiển thị {#files-a-panel-shows}
+
+Một bảng bạn đã yêu cầu có thể cho bạn xem một tệp PDF, một video, một hình ảnh hay một âm thanh, chẳng hạn một báo cáo nó lấy về cho bạn.
+Nhấn nút của bảng dành cho việc đó, chẳng hạn **Hiển thị**, và tệp mở ra trong trình xem riêng của Infinitary, phía trên cửa sổ.
+Lật trang và phóng to một tệp PDF bằng các phím mũi tên và + hoặc -, phát video bằng phím Space, và nhấn Esc để quay về bảng.
+**Lưu** sao chép tệp vào thư mục Tải về của bạn.
+Bảng giữ bản sao riêng của từng tệp, tối đa 2 GB, và bỏ những bản cũ nhất trước.
+Các bản sao của nó biến mất khi bạn gỡ bỏ bảng.
+Trên iPhone hoặc iPad, tệp mở trong trình xem của điện thoại, giống như [tệp của thẻ](/vi/iphone-and-ipad/#open-a-cards-files).
 
 ## Tắt các bảng của bạn {#turn-your-panels-off}
 

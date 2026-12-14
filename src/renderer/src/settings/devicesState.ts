@@ -1,3 +1,4 @@
+import type { DeviceAbility } from "@shared/deviceAbilities";
 import type { DeviceAddresses, DeviceInvite, DeviceRemoveWhen, DeviceView } from "@shared/devices";
 import { deviceJoinedLine, deviceRunsWork } from "@shared/devices";
 import type { NearbyMacsView } from "@shared/nearbyMacs";
@@ -11,8 +12,10 @@ import {
   refusalIsAboutReach,
 } from "@shared/remoteLogin";
 import type { DeviceSignIns } from "@shared/signIns";
+import type { DeviceTailscale, TailscaleStatus } from "@shared/tailscale";
 import { create } from "zustand";
 import type { AddingMac, DevicePanelMake } from "./devicesWords";
+import type { Tailnets } from "./deviceTailnet";
 
 /** The phone panel's two steps: get the app, then join with its code. */
 export type PhoneStep = "app" | "join";
@@ -376,6 +379,10 @@ export type DevicesTabViewProps = {
   now: number;
   /** The device whose Remove question is open. */
   removing: string | null;
+  /** A switch a card's button arrived to turn off, whose question opens on its row. */
+  abilityAsk?: { deviceId: string; ability: DeviceAbility } | null;
+  /** The question `abilityAsk` asked for has opened on its row; a later arrival asks again. */
+  onAbilityAsked?: () => void;
   /**
    * The computer whose address question is open: Change address, or Add it
    * by its address for one held on the local network.
@@ -489,4 +496,27 @@ export type DevicesTabViewProps = {
   onChangeAddress: (deviceId: string, address: string) => void;
   /** Copy a link or a command from the ways section: makes one, copies it, opens the panel. */
   onCopyWay: (what: "link" | "command") => void;
+  /** Built-in Tailscale device status, when supported by the home. */
+  tailscale?: TailscaleStatus | null;
+  tailscaleBusy?: boolean;
+  onToggleTailscale?: (enabled: boolean) => void;
+  onLogoutTailscale?: () => void;
+  /**
+   * The computer this window runs on, set only on a computer that controls
+   * another's first mate: its row shows this computer's own Tailscale from
+   * the local channels in place of the peer row the first mate's computer drives.
+   */
+  selfDeviceId?: string;
+  /** True while a controlling computer could not read the first mate's computer's list, so this computer's row stands alone. */
+  thisComputerAlone?: boolean;
+  /** Where every device stands on Tailscale, read from the statuses above by `DevicesTabView`. */
+  tailnets?: Tailnets;
+  /** The first mate's computer as a row's sentence names it: "this computer", or its name on a view. */
+  homePlace?: string;
+  /** Built-in Tailscale statuses for connected desktop computers, keyed by deviceId. */
+  deviceTailscales?: Record<string, DeviceTailscale>;
+  deviceTailscaleBusy?: Record<string, boolean>;
+  onToggleDeviceTailscale?: (deviceId: string, enabled: boolean) => void;
+  onLogoutDeviceTailscale?: (deviceId: string) => void;
+  onOpenExternal?: (url: string) => void;
 };

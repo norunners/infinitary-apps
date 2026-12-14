@@ -465,3 +465,18 @@ export class FrameMountRegistry {
     return document?.kind === kind ? { body: document.body, csp: document.csp } : undefined;
   }
 }
+
+/** A frame document as every frame host answers it: its own policy, never sniffed, never cached. */
+export function servedDocument(document: ServedFrameDocument | undefined): Response {
+  if (!document) return new Response(null, { status: 404 });
+  return new Response(document.body, {
+    status: 200,
+    headers: {
+      // i18n-exempt: a header value, never read by a person
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": document.csp,
+      "x-content-type-options": "nosniff",
+      "cache-control": "no-store",
+    },
+  });
+}

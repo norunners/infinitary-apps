@@ -6,7 +6,7 @@ extension PhoneJourney {
     /// Intelligence (the allowance only), Automation (Pause, Resume, Pause all, and a draft turned on after the
     /// computer's review), Usage (read only), Projects and Runbooks, in the computer's own words, and signing in stays
     /// on the computer.
-    /// Data: this part's computer starts with three accounts and their allowance readings, two projects, a few weeks
+    /// Data: this part's computer starts with four accounts, the allowance readings of three, two projects, a few weeks
     /// of recorded usage and four automations (tests/helpers/phoneSettings.ts), each written by the app's own writers.
     /// Completion: each page shows what the computer holds; each change asked here is the computer's own afterwards
     /// (`settings-state`); a new allowance reading reaches the open page; the arrows, Return and Command-[ reach and
@@ -30,7 +30,7 @@ extension PhoneJourney {
         for (above, below) in zip(rows, rows.dropFirst()) { XCTAssertLessThan(above.frame.maxY, below.frame.minY + 1, "\(above) sits above \(below)") }
         let on = books.values.filter { $0 }.count
         settingsShows(rows[2], "2 projects")
-        settingsShows(rows[3], "3 accounts · 1 needs a sign-in")
+        settingsShows(rows[3], "4 accounts · 1 needs a sign-in")
         settingsShows(rows[4], "\(on) on · \(books.count - on) off")
         settingsShows(rows[5], "19.00M tokens · Last 30 days")
         settingsShows(rows[6], "1 active · 1 paused")
@@ -66,8 +66,8 @@ extension PhoneJourney {
         tapOnPhone(row, repeatDiscarded: false)
         let summary = app.staticTexts["intelligence-summary"]
         XCTAssertTrue(summary.waitForPresence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(summary.label, "3 accounts · 1 needs a sign-in")
-        let accounts = ["personal", "work", "team"].map { settingsPart("intelligence-account-acct_phone_\($0)") }
+        XCTAssertEqual(summary.label, "4 accounts · 1 needs a sign-in")
+        let accounts = ["personal", "work", "team", "metered"].map { settingsPart("intelligence-account-acct_phone_\($0)") }
         for account in accounts { XCTAssertTrue(account.waitForPresence(timeout: 10), "\(account)\n\(app.debugDescription)") }
         for (above, below) in zip(accounts, accounts.dropFirst()) { XCTAssertLessThan(above.frame.minY, below.frame.minY, "The computer's order") }
         settingsShows(accounts[0], "Personal")
@@ -84,11 +84,18 @@ extension PhoneJourney {
         XCTAssertEqual(app.switches.count, 0, "Nothing on Intelligence changes an account")
         for account in accounts { XCTAssertEqual(account.buttons.count, 0, "An account's row has nothing to press") }
         settingsShows(settingsPart("intelligence-foot"), "Sign-ins stay on Test Mac mini.")
+        // INF-10022: a pay-per-use account with no allowance reader says what it spent this month, its replies with no
+        // price counted.
+        let month = settingsPart("intelligence-state-acct_phone_metered")
+        settingsShows(month, "About $0.0036 this month, estimated · 1 reply had no price")
 
         let later = try await home("settings-allowance")
         let left = try XCTUnwrap(later["session"] as? Int)
         let follows = NSPredicate { _, _ in session.exists && session.label.hasPrefix("session, \(left)%") }
         XCTAssertEqual(waitForPhonePredicate(follows, object: nil, timeout: 30), .completed, session.label)
+        for _ in 0..<3 where month.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        waitForSteadyTarget(month)
+        picture("settings-intelligence")
     }
 
     private func settingsAutomation(morning: String, weekly: String, draft: String, once: String) async throws {

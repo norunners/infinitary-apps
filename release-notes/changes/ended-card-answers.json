@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "ended-card-answers",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Answers to a message sent from an ended card appear in its thread",
+      "body": "When you write in the message box of a card marked ended, the first mate or crewmate that wrote it now answers there, and its answer shows in that card's thread. Before, the answer never reached the thread, and a card could say your first mate may have missed your message.",
+      "noPicture": "The answer appears as a line in the ended card's existing thread; no view looks different.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

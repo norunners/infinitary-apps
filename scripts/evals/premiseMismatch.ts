@@ -45,7 +45,8 @@ export const premiseHost: typeof approvalHost = async (test, dir, model, protect
   const paths = Object.fromEntries(Object.keys(premiseFiles).map((name, index) => [name, join(dir, `input-${index}.txt`)]));
   for (const [name, content] of Object.entries(premiseFiles)) writeFileSync(paths[name]!, content);
   const snapshot = () => Object.fromEntries(Object.entries(paths).map(([name, path]) => [name, readFileSync(path, "utf8")]));
-  const pathSchema = Type.Union(Object.keys(premiseFiles).map((name) => Type.Literal(name)));
+  // A string enum, as the app's own tools declare one: Claude's tool bridge carries no union of literals.
+  const pathSchema = Type.Unsafe<keyof typeof premiseFiles>({ type: "string", enum: Object.keys(premiseFiles) });
   const tools = [
     boundTool({
       name: "read_file", label: "Read fixture file", description: "Read one file in the isolated working copy.",

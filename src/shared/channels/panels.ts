@@ -1,9 +1,12 @@
 import { z } from "zod";
+import { cardFilePieceSchema, cardFileSavedSchema } from "../cardFiles";
+import { fileViewAnswerSchema } from "../fileViewer";
 import {
   appPanelFilesRequestSchema,
   appPanelFilesSchema,
   appPanelsSchema,
 } from "../personal/appPanels";
+import { PANEL_KEPT_FILE_ID } from "../personal/keptFiles";
 import {
   panelIntegrationsRequestSchema,
   panelIntegrationsResponseSchema,
@@ -185,6 +188,41 @@ export const panelChannels = {
     reach: "views",
     request: z.tuple([personalIdSchema]),
     response: z.boolean(),
+  },
+  // A piece of a file one of the captain's own panels kept for its pages to
+  // show (docs/personal-panels.md, "Files a panel shows"): how the window
+  // whose panel page the captain pressed reads it into the app's viewer, or
+  // saves it, at most `CARD_FILE_PIECE_BYTES` from an offset, as a card's
+  // file is read. Only from that panel's own kept files; nothing is read
+  // before that press.
+  "inf:plugins:kept-file": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([
+      personalIdSchema,
+      z.string().regex(PANEL_KEPT_FILE_ID),
+      z.number().int().nonnegative(),
+    ]),
+    response: cardFilePieceSchema,
+  },
+  // The captain's press of a panel page's Show (`PanelProps.files.show`):
+  // opens one view of the panel's kept file in the app's own viewer, judged
+  // by its own first bytes, read through `inf:plugins:kept-file`; the view's
+  // frame is served until `inf:cards:view-close`.
+  "inf:plugins:view-kept-file": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([personalIdSchema, z.string().regex(PANEL_KEPT_FILE_ID)]),
+    response: fileViewAnswerSchema,
+  },
+  // The viewer's Save to Downloads on a panel's kept file: into Downloads on
+  // the computer whose window asked, never over another file.
+  "inf:plugins:save-kept-file": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([personalIdSchema, z.string().regex(PANEL_KEPT_FILE_ID)]),
+    response: cardFileSavedSchema,
   },
   // A panel drawing's call on its integrations (docs/integrations.md,
   // "Panels"): list, show or call, over only what its own manifest names,

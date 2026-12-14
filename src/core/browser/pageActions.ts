@@ -1,5 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import { basename, resolve, sep } from "node:path";
+import { appTool } from "../axi/appToolWords";
 import type { HostBrowserPage, HostFileChooser } from "../host";
 import { type Browser, type BrowsersCore, pageWords, quoted } from "./browserRecord";
 import { browserCommand } from "./commandWords";
@@ -99,12 +100,14 @@ export class PageActions {
       }
     }
     // A human check is the captain's to answer; a crewmate reads it and never uses it.
+    // Whether the page is a search engine's is the crewmate's judgment, so the
+    // refusal names both ways on (INF-10079).
     const checked = [entry, destination, ...fields.map((field) => field.entry)].find(
       (named) => named?.check,
     );
     if (checked?.check) {
       return refused(
-        `${labelOf(checked)} is in a human check from ${checked.check}, which only the captain answers: ask the captain on a card with emit_card browser_handoff.`,
+        `${labelOf(checked)} is in a human check from ${checked.check}, which only the captain answers. On a search engine's page, ask no one: find pages with your web search tool instead, or, with none, with another search engine or from addresses you know. On a page your task needs, ask the captain on a card with ${appTool("emit_card")} browser_handoff.`,
       );
     }
     return commands.guarded(taskId, browser, `${input.action} on the page`, async () => {

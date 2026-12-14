@@ -49,6 +49,8 @@ export type Entry = {
   type?: string;
   uuid?: string;
   sessionId?: string;
+  /** The folder the client ran in when it wrote the row. */
+  cwd?: string;
   isSidechain?: boolean;
   shapeHash?: string;
   params?: { output_config?: { effort?: string } };
@@ -62,6 +64,13 @@ export type Entry = {
     model?: string;
     content?: string | Block[];
     usage?: Record<string, number>;
+  };
+  /** A client attachment row, such as its `prompt_snapshot`. */
+  attachment?: {
+    type?: string;
+    systemPrompt?: string[];
+    tools?: { name: string }[];
+    [field: string]: unknown;
   };
 };
 

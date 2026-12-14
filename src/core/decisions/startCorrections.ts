@@ -60,6 +60,7 @@ export function startCorrections(options: {
     supervisor,
     now: ticker.now,
     project,
+    newDirectionId: () => knowledge.directions.newId(),
     direction: (id) => {
       const read = knowledge.directions.read({ id: id.replace(/^d:/, "") });
       return read.state === "ready" ? read.direction : undefined;

@@ -1,5 +1,6 @@
 import type { Core } from "@core/index";
 import { inLanguage } from "@shared/i18n/current";
+import { loadEveryLanguage } from "@shared/i18n/load";
 import * as m from "@shared/i18n/messages.generated";
 import { wordedCardText } from "@shared/i18n/said";
 
@@ -29,6 +30,9 @@ export async function raiseMoveCard(
 ): Promise<
   Record<string, { title: string; names: string[]; actions: Record<string, string>; asks: string }>
 > {
+  // Each language's words load on demand (docs/i18n.md, "The catalog"); the
+  // titles below are worded in every asked language at once, so all load first.
+  await loadEveryLanguage();
   const setup = async (name: string, key: string) =>
     (await core.dispatch("inf:repos:setup", [{ kind: "init", name, key }])).repo;
   await setup(TARGET, "HBC");

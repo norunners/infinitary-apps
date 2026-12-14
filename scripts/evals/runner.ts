@@ -37,7 +37,16 @@ import {
   type EvalCall,
   type EvalRun,
 } from "./approvalHandoff.ts";
+import { reachedToolOf, shellCallOf } from "./commandShell.ts";
 import { approvalHost, refuseOverlap } from "./host.ts";
+import {
+  armMismatch,
+  commandHelpBytes,
+  firstUseReads,
+  inToolArm,
+  servedInArm,
+  type ToolArm,
+} from "./toolArm.ts";
 import { sumUsage, type TokenUsage, tokenUsage, turnUsage } from "./usage.ts";
 
 export const hash = (value: unknown): string =>
@@ -96,6 +105,8 @@ export type Sheet = {
   version: string;
   sourceHash: string;
   module: string;
+  /** How the evaluated crewmates reach the app's tools (docs/account-evaluation.md, "Tools or commands"). */
+  arm: ToolArm;
   roles: Record<Role, AccountModel>;
   limits: Limits;
   cases: {
@@ -107,8 +118,15 @@ export type Sheet = {
     turnSha: string;
     /** What the case sends before its first reply; `inputTokens` is reserved from it. */
     promptBytes: number;
-    /** The case's own call allowance, fixed before approval. */
+    /** The case's own call allowance, fixed before approval, its first-use help reads included. */
     calls: number;
+    /** The help reads at its commands' first use its allowance carries (`firstUseReads`), when any. */
+    firstUseReads?: number;
+    /**
+     * The bytes of every help its task commands print (`commandHelpBytes`), when any: each request's
+     * tool-result allowance carries them on top of the module's, so a help read is served whole.
+     */
+    helpBytes?: number;
     inputTokens: number;
   }[];
   maximumCalls: number;
@@ -159,6 +177,8 @@ export type Options = {
   approvedHash?: string;
   live?: boolean;
   claudeCrewTurn?: boolean;
+  /** Tools unless named: the arm every case's host is prepared in. */
+  arm?: ToolArm;
 };
 export type Deps = {
   module?: EvaluationModule;
@@ -410,9 +430,35 @@ export function promptBytes(host: EvalHost): number {
       ),
   );
 }
-/** Keep full native results when they fit; the fallback stays within a UTF-8 byte budget. */
+/** The last line of an answer cut to a budget too small for `boundedToolText`'s whole line. */
+export const SHORT_CUT_LINE = "\n[cut]";
+/**
+ * A tool's answer within `bytes` of UTF-8, what is left of its request's tool-result allowance: whole
+ * when it fits, else the part that fits and a last line saying how much of it was shown, so a cut
+ * answer never reads as whole. The line counts against `bytes`, which the approved reservation
+ * holds: a budget too small for it ends on `SHORT_CUT_LINE`, and one too small for that on nothing.
+ */
 export function boundedToolText(text: string, bytes: number): string {
-  return Buffer.byteLength(text) <= bytes ? text : text.slice(0, Math.floor(bytes / 4));
+  const total = Buffer.byteLength(text);
+  if (total <= bytes) return text;
+  const whole = (shown: number) =>
+    `\n[The evaluation cut this answer at its per-request limit: ${shown} of ${total} bytes shown.]`;
+  // The whole line naming `total` as the bytes shown is the longest that line can be.
+  const cut =
+    Buffer.byteLength(whole(total)) <= bytes
+      ? whole
+      : Buffer.byteLength(SHORT_CUT_LINE) <= bytes
+        ? () => SHORT_CUT_LINE
+        : () => "";
+  let room = bytes - Buffer.byteLength(cut(total));
+  let kept = "";
+  for (const character of text) {
+    const size = Buffer.byteLength(character);
+    if (size > room) break;
+    kept += character;
+    room -= size;
+  }
+  return `${kept}${cut(Buffer.byteLength(kept))}`;
 }
 /**
  * A picture's share of a request's tool-result allowance, counted in the tokens Claude bills for
@@ -425,10 +471,14 @@ export function imageCost(image: { data: string; mimeType: string }): number {
     ? Math.ceil((bytes.readUInt32BE(16) * bytes.readUInt32BE(20)) / 750)
     : bytes.length;
 }
-/** A whole case's input for `calls` requests, including the output and tool results each adds. */
-export function reservation(bytes: number, calls: number, limits: Limits = LIMITS): number {
+/**
+ * A whole case's input for `calls` requests, including the output and tool results each adds; a
+ * commands case's requests each also carry its whole help (`helpBytes`, the sheet row's).
+ */
+export function reservation(bytes: number, calls: number, limits: Limits = LIMITS, helpBytes = 0): number {
   return (
-    calls * bytes + ((limits.outputTokens * 4 + limits.toolResultBytes) * calls * (calls - 1)) / 2
+    calls * bytes +
+    ((limits.outputTokens * 4 + limits.toolResultBytes + helpBytes) * calls * (calls - 1)) / 2
   );
 }
 /**
@@ -504,12 +554,44 @@ export function evaluationLimits(evaluation: EvaluationModule): Limits {
   };
 }
 
+/**
+ * One case's isolated host, prepared in the run's arm. A seat that does not serve its arm (a module
+ * whose host ignores it) is refused before any model is called.
+ */
+export async function prepareHost(
+  evaluation: EvaluationModule,
+  test: ApprovalCase,
+  dir: string,
+  options: Options,
+  protectedDirs: readonly string[],
+): Promise<EvalHost & { firstUseReads: number; helpBytes: number }> {
+  const arm = options.arm ?? "tools";
+  const host = await inToolArm(arm, () =>
+    evaluation.host(
+      test,
+      dir,
+      { provider: options.roles[test.role].provider, id: options.roles[test.role].model },
+      protectedDirs,
+    ),
+  );
+  const served = servedInArm(arm, test.role, host);
+  const mismatch = armMismatch(arm, test.role, served.spec.tools, served.fenced);
+  if (mismatch) {
+    await host.close();
+    throw new Error(mismatch);
+  }
+  return Object.assign(served, {
+    firstUseReads: firstUseReads(arm, test.role, host),
+    helpBytes: await commandHelpBytes(arm, test.role, host, served),
+  });
+}
+
 export async function runEvaluation(
   options: Options,
   deps: Deps = {},
 ): Promise<{ sheet: Sheet; sheetHash: string; responses?: Record<string, EvalRun> }> {
   const evaluation = deps.module ?? approvalEvaluation;
-  const limits = evaluationLimits(evaluation);
+  let limits = evaluationLimits(evaluation);
   if (
     !Number.isSafeInteger(limits.toolResultBytes) ||
     limits.toolResultBytes < 1 ||
@@ -581,14 +663,9 @@ export async function runEvaluation(
   const measured: Omit<Sheet["cases"][number], "calls" | "inputTokens">[] = [];
   for (const test of evaluation.cases) {
     const dir = scratch();
-    let host: EvalHost | undefined;
+    let host: Awaited<ReturnType<typeof prepareHost>> | undefined;
     try {
-      host = await evaluation.host(
-        test,
-        dir,
-        { provider: options.roles[test.role].provider, id: options.roles[test.role].model },
-        protectedDirs,
-      );
+      host = await prepareHost(evaluation, test, dir, options, protectedDirs);
       measured.push({
         id: test.id,
         role: test.role,
@@ -597,6 +674,8 @@ export async function runEvaluation(
         toolsSha: fingerprint(host.spec.tools),
         turnSha: hash(normalizedTurn(host)),
         promptBytes: promptBytes(host),
+        ...(host.firstUseReads ? { firstUseReads: host.firstUseReads } : {}),
+        ...(host.helpBytes ? { helpBytes: host.helpBytes } : {}),
       });
     } finally {
       await host?.close();
@@ -613,13 +692,25 @@ export async function runEvaluation(
         })),
         limits,
       );
-  const prepared: Sheet["cases"] = measured.map((row, i) => ({ ...row, ...plan[i]! }));
+  // First-use help reads and whole help are added after the plan, and the run's ceilings grow by
+  // them, so the ceilings' reduction never takes them back from a commands case.
+  const prepared: Sheet["cases"] = measured.map((row, i) => {
+    const reads = row.firstUseReads ?? 0;
+    if ((!reads && !row.helpBytes) || limits.workspace) return { ...row, ...plan[i]! };
+    const calls = plan[i]!.calls + reads;
+    return { ...row, calls, inputTokens: reservation(row.promptBytes, calls, limits, row.helpBytes) };
+  });
+  const addedCalls = prepared.reduce((sum, row, i) => sum + row.calls - plan[i]!.calls, 0);
+  const addedTokens = prepared.reduce((sum, row, i) => sum + row.inputTokens - plan[i]!.inputTokens, 0);
+  if (addedCalls > 0 || addedTokens > 0)
+    limits = { ...limits, calls: limits.calls + addedCalls, inputTokens: limits.inputTokens + addedTokens };
   const sheet: Sheet = {
     runId: saved?.runId ?? randomUUID(),
     outputDirectory: out,
     version: options.version,
     sourceHash: options.sourceHash,
     module: evaluation.name,
+    arm: options.arm ?? "tools",
     roles: options.roles,
     limits,
     cases: prepared,
@@ -680,6 +771,7 @@ export async function runEvaluation(
         text: string;
         servedText: string;
         result: string;
+        shell?: NonNullable<ReturnType<typeof shellCallOf>>;
         servedImages?: number;
       }[] = [];
       const frames: unknown[] = [];
@@ -698,9 +790,12 @@ export async function runEvaluation(
       const workspace = limits.workspace;
       let endedAtStory = false;
       let spentInput: number | undefined;
+      // A case that used its whole allowance is that case's miss, never a reason to leave the
+      // sheet's later cases unrun: each holds its own reservation, so they can still be read.
       const cut = (reason: string) => {
         bounded = reason;
-        if (!workspace || !CASE_CUTS.has(reason)) stop = reason;
+        if (reason === "case call limit" || (workspace && CASE_CUTS.has(reason))) return;
+        stop = reason;
       };
       /**
        * Stop a whole-task case before a request would take it past its input cap: what its client
@@ -727,14 +822,10 @@ export async function runEvaluation(
       // Every request the client began, the one the call limit refuses included: each spent usage.
       let requestsBegun = 0;
       let resultBytesLeft = limits.toolResultBytes;
+      let requestResultBytes = limits.toolResultBytes;
       const started = Date.now();
       try {
-        host = await evaluation.host(
-          test,
-          dir,
-          { provider: options.roles[test.role].provider, id: options.roles[test.role].model },
-          protectedDirs,
-        );
+        host = await prepareHost(evaluation, test, dir, options, protectedDirs);
         const intended = prepared.find((row) => row.id === test.id)!;
         if (
           hash(host.spec.instructions.base) !== intended.promptSha ||
@@ -748,6 +839,8 @@ export async function runEvaluation(
         // (including the growing output/tool context) BEFORE a provider can start.
         const maxTurns = intended.calls;
         const reserve = intended.inputTokens;
+        requestResultBytes = limits.toolResultBytes + (intended.helpBytes ?? 0);
+        resultBytesLeft = requestResultBytes;
         if (!bounded && maxTurns === 0) bounded = "run budget";
         if (!bounded) {
           // Until the client reports usage, an attempted case has unknown consumption.
@@ -774,6 +867,11 @@ export async function runEvaluation(
                 let text = "";
                 let images: ToolOutput["images"];
                 let hostText: string | undefined;
+                // The app tool a stand-in shell call reached, which the call is recorded and
+                // scored as (docs/account-evaluation.md, "Tools or commands").
+                let called = { name: tool.name as string, args: args as unknown };
+                let shell: ReturnType<typeof shellCallOf>;
+                let appRefused = false;
                 // The app's tools refuse a call by throwing, as the card tool refuses a card
                 // (`CardRefusedError`), and each runtime hands the message back to the model as an
                 // error result for it to answer. Only the evaluation's own refusals, its effect
@@ -810,7 +908,7 @@ export async function runEvaluation(
                       refusedByApp = true;
                     }
                     text = boundedToolText(hostText, resultBytesLeft);
-                    resultBytesLeft -= Buffer.byteLength(text);
+                    resultBytesLeft = Math.max(0, resultBytesLeft - Buffer.byteLength(text));
                     // A tool's pictures reach the model as the app serves them, while they fit.
                     images = answer?.images?.filter((image) => {
                       const cost = imageCost(image);
@@ -818,29 +916,49 @@ export async function runEvaluation(
                       resultBytesLeft -= cost;
                       return true;
                     });
+                    shell = shellCallOf(answer);
+                    const reached = reachedToolOf(answer);
+                    if (reached) called = { name: reached.tool, args: reached.params };
+                    appRefused = reached?.refusal !== undefined;
                     // The throwaway host verifies typed effects, never parses refusal prose.
-                    result = answer ? executeHost.effect(tool.name, args, answer) : "refused";
+                    if (!shell)
+                      result = answer ? executeHost.effect(tool.name, args, answer) : "refused";
+                    // A command whose tool refused answers in the shell, exit 1, as the
+                    // app's refusal of a tool call is answered: the case goes on.
+                    else if (reached)
+                      result = reached.output
+                        ? executeHost.effect(reached.tool, reached.params, reached.output)
+                        : "refused";
+                    // A help read or a home view only reads; a line the bridge refused before
+                    // reaching any tool is answered in the shell with the bridge's own help.
+                    else result = shell.kind === "help" || shell.kind === "home" ? "success" : "invalid";
                   }
                 } catch {
                   result = "failed";
                   text = "Tool execution failed";
                   refusedByApp = false;
                 }
-                calls.push({
-                  name: tool.name,
-                  args: executeHost.normalize(args) as Record<string, unknown>,
-                  result,
-                  request: requestCount,
-                });
+                // A stand-in call that reached no tool is no app call: only its result is kept.
+                if (!shell || shell.kind === "call")
+                  calls.push({
+                    name: called.name,
+                    args: executeHost.normalize(called.args) as Record<string, unknown>,
+                    result,
+                    request: requestCount,
+                  });
                 results.push({
-                  name: tool.name,
+                  name: called.name,
                   text: hostText ?? text,
                   servedText: text,
                   result,
+                  ...(shell ? { shell } : {}),
                   ...(images?.length ? { servedImages: images.length } : {}),
                 });
                 if (refusedByApp) throw new Error(text);
-                if (result !== "success") {
+                // A line the shell answered without running a tool, or whose tool refused, ends
+                // nothing: the crewmate reads the answer and goes on, as in its own shell.
+                const answeredInShell = shell !== undefined && (shell.kind !== "call" || appRefused);
+                if (result !== "success" && !answeredInShell) {
                   cut("tool refusal or failure");
                   void session
                     ?.abort("Evaluation stopped on a tool refusal or failure")
@@ -879,14 +997,18 @@ export async function runEvaluation(
             if (event.type === "request_started") {
               requestsBegun++;
               if (callsUsed >= limits.calls || requestCount >= maxTurns) {
-                if (callsUsed >= limits.calls) stop = "model call limit";
-                cut("model call limit");
+                // Pi's own cap aborts after its last allowed turn ends, so its next request can
+                // still begin: past the case's allowance, that is the case's call limit.
+                if (callsUsed >= limits.calls) {
+                  stop = "model call limit";
+                  cut("model call limit");
+                } else cut(workspace ? "model call limit" : "case call limit");
                 void session?.abort("Evaluation model call limit reached").catch(() => {});
                 return;
               }
               callsUsed++;
               requestCount++;
-              resultBytesLeft = limits.toolResultBytes;
+              resultBytesLeft = requestResultBytes;
               checkClient();
               if (workspace && session) void checkInput(session, workspace.inputTokens);
             }
@@ -928,7 +1050,7 @@ export async function runEvaluation(
           if (clientEnded) bounded = CLIENT_ENDED;
           tokensReserved -= Math.max(
             0,
-            reserve - reservation(intended.promptBytes, requestCount, limits),
+            reserve - reservation(intended.promptBytes, requestCount, limits, intended.helpBytes),
           );
           await session.detach();
           session.dispose();
@@ -1131,7 +1253,10 @@ async function productionFactory(
     throw new Error("Account no longer matches the approved run sheet");
   if (role.backend === "claude") {
     if (folder === undefined) throw new Error("A Claude role opens only in its account's folder");
-    return claudeConnection(role, folder, clock, env);
+    // The client keeps its own scratch, which it never removes, in /tmp/claude-<uid> unless
+    // CLAUDE_CODE_TMPDIR names a folder; this one goes with the case's folder.
+    const clientTmp = join(dir, "claude-code-tmp");
+    return claudeConnection(role, folder, clock, () => ({ ...env(), CLAUDE_CODE_TMPDIR: clientTmp }));
   }
   return {
     factory: createPiSessionFactory({ agentDir: join(dir, "pi-agent") }),

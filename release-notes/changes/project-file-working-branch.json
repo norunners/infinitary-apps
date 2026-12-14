@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "project-file-working-branch",
+      "kind": "feature",
+      "area": "projects",
+      "title": "Name a repository's working branch in its own files",
+      "body": "A repository's .infinitary/settings.json can now set workingBranch, such as staging, so the whole team's work starts from that branch and is offered onto it without changing the default branch. Settings → Projects shows Working branch as coming from that file, with its version. A change you merge takes effect once it is on the default branch; any other change, or one that reaches the default branch in a single squashed commit, waits for you to compare it and choose Apply.",
+      "picture": {
+        "dark": "project-file-working-branch-dark.webp",
+        "light": "project-file-working-branch-light.webp",
+        "alt": "A repository's page in Settings → Projects, with Working branch reading staging from its .infinitary/settings.json at a named version"
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

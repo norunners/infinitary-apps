@@ -1,4 +1,5 @@
 import type { FmUsage } from "@shared/events";
+import { characterRequested } from "./requests";
 
 // The token flicker: when a model request completes and its usage arrives
 // (the `turn_end` FmEvent's `usage`), the character that spent it flickers
@@ -114,6 +115,7 @@ const pendingFirstmate: number[] = [];
 export function requestFirstmateFlicker(strength: number): void {
   if (pendingFirstmate.length >= 6) pendingFirstmate.shift();
   pendingFirstmate.push(strength);
+  characterRequested();
 }
 
 /** The oldest queued flicker's strength, if any - drained by the character's frame loop. */

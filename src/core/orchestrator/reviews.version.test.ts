@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SETTLE_FACT_VALUE_CLASS } from "@shared/cards";
@@ -247,6 +248,60 @@ describe("the reviewed tier: the version a review reads (delivery rigor phase 2)
       repo.dispose();
     }
   });
+
+  // Intent: the captain chose to measure reviews from the project's working branch (PR #348):
+  // the reviewer's brief names that branch's ref, the one the change reading measured from.
+  it("names the project's working branch in the reviewer's diff while one is set", async () => {
+    const repo = gitRepo();
+    try {
+      // staging lives in the project's folder, and a clone's copy of it as fetched from origin.
+      execFileSync("git", ["-C", repo.dir, "branch", "staging"]);
+      execFileSync("git", ["-C", repo.dir, "update-ref", "refs/remotes/origin/staging", "staging"]);
+      const [builder, reviewer] = [fakeCrewmate(), fakeCrewmate()];
+      const { supervisor, tasks, repos } = setup(builder, {
+        realWorkspace: true,
+        crewmates: [reviewer],
+      });
+      const { repo: view } = await repos.setup({ kind: "adopt", path: repo.dir, name: repo.name });
+      repos.configure(view.id, { delivery: "direct-pr", workingBranch: "staging" });
+      const { taskId, started } = await supervisor.intake.commission({
+        title: "Fix the meter test",
+        intent: intentOf("fix it"),
+        repoId: view.id,
+        shape: { rigor_ask: "reviewed" },
+      });
+      await started;
+      await tick();
+      await reportTurn(builder, taskId, BUILDER_REPORT);
+      const worktree = tasks.get(taskId)?.worktreeDir;
+      if (!worktree) throw new Error(`${taskId} has no working copy yet.`);
+      const run = (...args: string[]) =>
+        execFileSync(
+          "git",
+          ["-C", worktree, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
+          { encoding: "utf8" },
+        ).trim();
+      writeFileSync(join(worktree, "meter.test.ts"), "await queue.flush();\n");
+      run("add", "meter.test.ts");
+      run("commit", "-m", "fix: await the queue flush");
+      const built = run("rev-parse", "HEAD");
+
+      await supervisor.intake.commission({
+        title: "Review",
+        intent: intentOf("fix it"),
+        shape: { review_of: taskId },
+      });
+      await vi.waitFor(() => expect(reviewer.promptCalls).toHaveLength(1));
+      const brief = reviewer.promptCalls[0] ?? "";
+      expect(brief).toContain(`git diff refs/remotes/origin/staging...${built}`);
+      expect(brief).toContain(
+        `Changed-file checklist at ${built} (committed paths against refs/remotes/origin/staging, the branch work goes into where the project lives now):`,
+      );
+      expect(brief).toContain('- "meter.test.ts"');
+    } finally {
+      repo.dispose();
+    }
+  });
 });
 
 // INF-3141 (the captain's direction 1, "Show the version everywhere and fix
@@ -324,17 +379,31 @@ describe("a review bound to the version it read (INF-3141)", () => {
 
   // INF-4201 piece 2 (the captain's approved plan): a restarted reviewer reads its review
   // section once, at the current version, and keeps the rest of its first brief once.
+  // INF-9584 part 6: the same holds for a reviewer whose runtime's switch serves commands.
   it.each([
-    ["the builder's head moved", NEW],
-    ["the head stayed put", OLD],
-  ])("serves a restarted reviewer its brief once when %s", async (_case, head) => {
+    ["the builder's head moved", NEW, false],
+    ["the head stayed put", OLD, false],
+    ["the builder's head moved, served commands", NEW, true],
+    ["the head stayed put, served commands", OLD, true],
+  ])("serves a restarted reviewer its brief once when %s", async (_case, head, commands) => {
     const fresh = fakeCrewmate({
       sessionId: "s2",
       resume: { backend: "pi", sessionFile: "/tmp/s2.jsonl" },
     });
     const builder = fakeCrewmate();
     const reviewer = fakeCrewmate();
-    const env = setup(builder, { crewmates: [reviewer, fresh] });
+    const env = setup(builder, {
+      crewmates: [reviewer, fresh],
+      ...(commands
+        ? {
+            appToolCommands: () => true,
+            taskCommands: {
+              grant: () => ({ env: {}, path: [] }),
+              grantAppTools: () => ({ env: {}, path: [] }),
+            },
+          }
+        : {}),
+    });
     const repo = gitRepo();
     try {
       const { repo: view } = await env.repos.setup({
@@ -378,8 +447,65 @@ describe("a review bound to the version it read (INF-3141)", () => {
       expect(prompt.indexOf("This work is grounded in ")).toBeLessThan(
         prompt.indexOf(REVIEW_BRIEF_OPENING),
       );
+      expect(prompt.includes("infinitary-task-axi report")).toBe(commands);
     } finally {
       repo.dispose();
+    }
+  });
+
+  // Issue #703: every retry of a provider-failed review turn re-added the whole assignment to a
+  // conversation that already held it (docs/inbox.md, "The honest retry").
+  it("sends a review assignment its conversation already read only once through a provider's failures", async () => {
+    const h = await commissioned();
+    try {
+      const assignment = "Current review assignment";
+      const fail = async () => {
+        h.reviewer.emit({
+          type: "turn_failed",
+          taskId: h.reviewId,
+          error: "Codex error: An error occurred while processing your request. Please try again.",
+        });
+        h.reviewer.emit({ type: "turn_end", taskId: h.reviewId });
+        h.reviewer.finishPrompt();
+        await tick();
+      };
+      const read = () => {
+        const text = h.reviewer.promptCalls.at(-1) ?? "";
+        const order = h.reviewer.promptOrders.at(-1);
+        h.reviewer.emit({
+          type: "input_read",
+          textSha256: createHash("sha256").update(text).digest("hex"),
+          ...(order ? { order } : {}),
+        });
+      };
+      const retry = async (calls: number) => {
+        await vi.advanceTimersByTimeAsync(16 * 60_000);
+        await h.supervisor.watch.sweepInbox(Date.now());
+        await tick();
+        await vi.waitFor(() => expect(h.reviewer.promptCalls).toHaveLength(calls));
+      };
+      // After a first report, each later turn is served the current assignment.
+      await reportTurn(h.reviewer, h.reviewId, "Still reading the meter test.");
+      await h.supervisor.steer.steerCrewmate(h.reviewId, "Look at the meter test again.");
+      await tick();
+      const moved = h.reviewer.promptCalls.length;
+      expect(h.reviewer.promptCalls.at(-1)).toContain(assignment);
+      // Never read: the retry carries it again.
+      await fail();
+      await retry(moved + 1);
+      expect(h.reviewer.promptCalls.at(-1)).toContain(assignment);
+      // Read, then failed: the conversation holds it, so the retries leave it out.
+      read();
+      await fail();
+      await retry(moved + 2);
+      read();
+      await fail();
+      await retry(moved + 3);
+      expect(h.reviewer.promptCalls.slice(moved + 1).filter((p) => p.includes(assignment))).toEqual(
+        [],
+      );
+    } finally {
+      h.repo.dispose();
     }
   });
 

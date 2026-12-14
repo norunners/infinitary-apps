@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "eval-tool-arms",
+      "reason": "Developer-only evaluation tooling: crew evaluations and benchmark attempts run with the app's tools as tools or as task commands, a shell stand-in and a next-call scorer; the app's own channel only moves its call dispatch into a shared file, so nothing in the app changes."
+    }
+  ]
+}

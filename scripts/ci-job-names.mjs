@@ -36,6 +36,8 @@ export const TRIGGERS = Object.freeze([
   "Requested TestFlight",
   "Requested TestFlight status",
   "Requested App Store",
+  "Requested Play upload",
+  "Requested Play move",
   "Every four hours",
 ]);
 

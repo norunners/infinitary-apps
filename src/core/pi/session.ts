@@ -7,6 +7,7 @@ export { clampThinkingLevel } from "./reasoning";
 import { createHash } from "node:crypto";
 import {
   type AssistantMessage,
+  type Context,
   getCurrentSystemPrompt,
   getCurrentTools,
   isContextOverflow,
@@ -28,6 +29,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { CrewSpeed } from "@shared/crewSpeed";
 import { isCustomApiProvider } from "@shared/customApi";
+import { isMessageTooBig } from "@shared/plainProblem";
 import { COPILOT_PROVIDER_ID } from "@shared/providers";
 import type { Reasoning } from "@shared/reasoning";
 import type { BashOutcome } from "../jobs/jobManager";
@@ -57,16 +59,18 @@ import {
 } from "../session/session";
 import { stagePluginTrees } from "../session/stagedPlugins";
 import { claimStagingFolder } from "../session/stagingFolders";
+import { createWebSearchTool, runCodexSearch, servesCodexSearch } from "./codexSearch";
 import { PI_CONTROL_PROFILE } from "./controlProfile";
 import { speedRuntime } from "./crewSpeed";
 import { customCacheRetention, customCompaction } from "./customCompaction";
 import { customPictureContext } from "./customPictureContext";
+import { typedWordsBlocks } from "./typedWordsBlocks";
 
 export { PI_CONTROL_PROFILE } from "./controlProfile";
 
 import { createEventBashTool, type EventBashInput } from "./bashTool";
 import { fencedPiReadTools } from "./fencedTools";
-import { LOCAL_CONTEXT_RESERVE, localInputFits } from "./ollamaStream";
+import { inputTokens, LOCAL_CONTEXT_RESERVE, localInputFits } from "./ollamaStream";
 import {
   measuredCounts,
   type ObservedRequest,
@@ -197,6 +201,8 @@ export function toImageContents(
   return images.map((image) => ({ type: "image", data: image.data, mimeType: image.mimeType }));
 }
 
+type PromptParts = ReturnType<typeof toImageContents>;
+
 /**
  * A model that says it takes no pictures refuses them by name: the words
  * and the picture stay with the message, never sent as words alone. A model
@@ -307,6 +313,15 @@ function requestClock(session: AgentSession): PiRequestClock {
 /** What a second prompt, a steer, or a prompt after dispose is told. */
 const ONE_QUESTION_TEXT = "A one-shot session answers one question.";
 const ENDED_SESSION_TEXT = "This conversation has ended.";
+/**
+ * A line Pi adds after a message's words for one of its pictures: shrunk
+ * (`[Image: original 1320x2868, displayed at ...]`), converted or left out.
+ */
+const PI_PICTURE_NOTE = /^\[Image\b.*\]$/;
+/** A crewmate prompt that would not fit its model's context window, even after shortening. */
+// i18n-exempt: a turn's failure text; a person reads the catalog's conversation-full line for it (`crewProblem`)
+export const PAST_WINDOW_TEXT =
+  "This conversation and its next message do not fit the model's context window, even after shortening it, so the request was not sent.";
 
 class PiOneShotSession implements ModelSession {
   readonly controlProfile = PI_CONTROL_PROFILE;
@@ -444,6 +459,8 @@ class PiRollingSession implements ModelSession {
   /** The order of the prompt open now, and of each steer queued into it not yet served, oldest first. */
   private promptOrder: string | undefined;
   private steerOrders: Array<{ textSha256: string; order: string }> = [];
+  /** The words of the prompt open now and of each steer given into it, as their owners gave them. */
+  private given: string[] = [];
   private lastAssistant: AssistantMessage | undefined;
   private disposed = false;
   /** Includes host-side prompt preparation before Pi itself becomes busy. */
@@ -476,6 +493,8 @@ class PiRollingSession implements ModelSession {
       local: boolean;
       perTurn: boolean;
       compaction: SessionSpec["compaction"];
+      /** Measure each prompt against the model's context window before it is sent (`fitsWindow`). */
+      measured?: true;
       /** Drop a failed turn's thinking from the live state (the runaway hardening). */
       stripFailed: boolean;
       stamp: ContractStamp | undefined;
@@ -495,10 +514,12 @@ class PiRollingSession implements ModelSession {
     if (agent?.convertToLlm) {
       const convert = agent.convertToLlm;
       const pictures = customPictureContext(session.sessionManager);
-      agent.convertToLlm = (messages) =>
-        convert.call(
-          agent,
-          isCustomApiProvider(session.model?.provider ?? "") ? pictures(messages) : messages,
+      agent.convertToLlm = async (messages) =>
+        typedWordsBlocks(
+          await convert.call(
+            agent,
+            isCustomApiProvider(session.model?.provider ?? "") ? pictures(messages) : messages,
+          ),
         );
     }
     // The safe stop's gate (`stopSafely`), after Pi's own check: a call
@@ -605,6 +626,7 @@ class PiRollingSession implements ModelSession {
     const parts = toImageContents(images);
     this.promptOrder = order;
     this.steerOrders = [];
+    this.given = [text];
     this.keptSteers = [];
     this.failure = undefined;
     this.modelTurns = 0;
@@ -624,30 +646,8 @@ class PiRollingSession implements ModelSession {
         this.options.local ? LOCAL_CONTEXT_RESERVE : DEFAULT_COMPACTION_SETTINGS.reserveTokens,
       );
       if (this.options.local) {
-        const fits = async () => {
-          const messages = await this.session.agent.convertToLlm([
-            ...this.session.messages,
-            {
-              role: "user",
-              content: [{ type: "text", text }, ...(parts ?? [])],
-              timestamp: Date.now(),
-            },
-          ]);
-          // Pi 0.87 keeps the prompt and the tool list on transcript system
-          // messages. The estimator's prefix already counts those, so leaving
-          // the system messages in the chat list counts them twice: a short
-          // retry then looks too big to send and too small for Pi to compact.
-          const prompt = getCurrentSystemPrompt(messages) || this.session.systemPrompt;
-          const tools = getCurrentTools(messages);
-          return localInputFits(
-            {
-              systemPrompt: prompt,
-              tools: tools.length > 0 ? tools : this.session.agent.state.tools,
-              messages: messages.filter((message) => message.role !== "system"),
-            },
-            this.session.model?.contextWindow ?? 0,
-          );
-        };
+        const fits = async () =>
+          localInputFits(await this.nextInput(text, parts), this.session.model?.contextWindow ?? 0);
         // Pi's built-in pre-prompt check excludes the incoming user message.
         // Include it here, use Pi's real compactor, and recheck before sending.
         if (!(await fits())) {
@@ -665,11 +665,17 @@ class PiRollingSession implements ModelSession {
             );
         }
       }
+      const fits =
+        !this.options.measured || this.options.local ? true : await this.fitsWindow(text, parts);
       if (this.disposed) throw new Error(ENDED_SESSION_TEXT);
       if (this.failure !== undefined) throw new Error(this.failure);
       // A safe stop came while the prompt was prepared: Pi never takes it,
       // and its input goes again.
       if (this.stop?.cut) throw new StoppedBeforeStartError();
+      if (fits !== true) {
+        this.failUnsent(fits);
+        return;
+      }
       await this.session.prompt(text, parts ? { source: "rpc", images: parts } : { source: "rpc" });
       if (this.options.local) {
         if (this.failure !== undefined) throw new Error(this.failure);
@@ -700,6 +706,88 @@ class PiRollingSession implements ModelSession {
     }
   }
 
+  /** The request the next prompt would send, as Pi's compactor counts it. */
+  private async nextInput(text: string, parts: PromptParts): Promise<Context> {
+    const messages = await this.session.agent.convertToLlm([
+      ...this.session.messages,
+      { role: "user", content: [{ type: "text", text }, ...(parts ?? [])], timestamp: Date.now() },
+    ]);
+    // Pi 0.87 keeps the prompt and the tool list on transcript system
+    // messages. The estimator's prefix already counts those, so leaving
+    // the system messages in the chat list counts them twice: a short
+    // retry then looks too big to send and too small for Pi to compact.
+    const prompt = getCurrentSystemPrompt(messages) || this.session.systemPrompt;
+    const tools = getCurrentTools(messages);
+    return {
+      systemPrompt: prompt,
+      tools: tools.length > 0 ? tools : this.session.agent.state.tools,
+      messages: messages.filter((message) => message.role !== "system"),
+    };
+  }
+
+  /**
+   * Whether the conversation and this prompt fit the model's context window
+   * (docs/inbox.md, "The honest retry"), shortened first by Pi's own
+   * compactor when they do not. A conversation that alone already passes the
+   * window is never compacted: the summary request would carry all of it,
+   * as large as the request it replaces. A model with no known window is
+   * not measured. True when it fits; otherwise the turn's failure: the
+   * context limit, or the summary request's own error when the provider
+   * failed it, which says nothing about the window.
+   */
+  private async fitsWindow(
+    text: string,
+    parts: PromptParts,
+  ): Promise<true | { error: string; contextOverflow?: true }> {
+    const window = this.session.model?.contextWindow ?? 0;
+    if (window <= 0) return true;
+    const room = window - DEFAULT_COMPACTION_SETTINGS.reserveTokens;
+    const measure = async () => {
+      const input = await this.nextInput(text, parts);
+      const total = inputTokens(input);
+      const prompt = input.messages.at(-1);
+      return { total, conversation: total - (prompt ? estimateTokens(prompt) : 0) };
+    };
+    const pastWindow = { error: PAST_WINDOW_TEXT, contextOverflow: true } as const;
+    const first = await measure();
+    if (first.total <= room) return true;
+    if (first.conversation > window) return pastWindow;
+    try {
+      await this.session.compact();
+    } catch (caught) {
+      const error = caught instanceof Error ? caught.message : String(caught);
+      // Pi's two refusals before any request: nothing older to fold, so no shortening can help.
+      if (error === "Nothing to compact (session too small)" || error === "Already compacted")
+        return pastWindow;
+      // The summary request itself too long for the provider: Pi throws its overflow text, or the
+      // connection closes as too big (`isMessageTooBig`), which a retry would only send again, so
+      // it is the context limit too.
+      const refused = {
+        role: "assistant",
+        stopReason: "error",
+        errorMessage: error,
+        provider: this.session.model?.provider,
+      } as AssistantMessage;
+      if (isContextOverflow(refused) || isMessageTooBig(error)) return pastWindow;
+      return { error };
+    }
+    return (await measure()).total <= room ? true : pastWindow;
+  }
+
+  /**
+   * The turn ends with no request sent, as a provider's failure would end
+   * it: past the window it is the context limit and its owner opens a fresh
+   * conversation (`CrewTurns.endTurn`); a failed summary request goes to the
+   * same retry as any other provider failure.
+   */
+  private failUnsent(failure: { error: string; contextOverflow?: true }): void {
+    const taskId = this.options.owner;
+    for (const listener of [...this.readListeners]) {
+      listener({ type: "turn_failed", taskId, ...failure });
+      listener({ type: "turn_end", taskId });
+    }
+  }
+
   setThinkingLevel(level: ThinkingLevel): void {
     if (!this.options.perTurn) return;
     this.session.setThinkingLevel(level);
@@ -712,6 +800,7 @@ class PiRollingSession implements ModelSession {
   async steer(text: string, images?: SessionImage[], order?: string): Promise<void> {
     if (this.disposed) throw new Error(ENDED_SESSION_TEXT);
     refuseUnreadablePictures(this.session.model, images);
+    this.given.push(text);
     // Pi 0.99 returns the queued input disposition; callers only need the
     // queueing to finish, not its internal placement decision.
     await this.session.steer(text, toImageContents(images));
@@ -735,6 +824,7 @@ class PiRollingSession implements ModelSession {
       timestamp: Date.now(),
     };
     this.firstSteers.add(message);
+    this.given.push(text);
     this.session.agent.steer(message);
     const queue = steeringQueue(this.session.agent);
     if (!queue) return;
@@ -909,6 +999,25 @@ class PiRollingSession implements ModelSession {
     if (this.modelTurns >= cap && toolsRan) void this.abort(modelTurnsErrorMessage(cap));
   }
 
+  /**
+   * The words an input was given with. Pi shrinks a picture past the model's
+   * size (2000 pixels a side by default) and adds a line saying so after the
+   * words it serves, so a message served with only those lines added reads
+   * as the words its owner gave and knows it by.
+   */
+  private givenWords(served: string): string {
+    if (this.given.includes(served)) return served;
+    const given = this.given.find(
+      (words) =>
+        served.startsWith(`${words}\n\n`) &&
+        served
+          .slice(words.length + 2)
+          .split("\n")
+          .every((line) => PI_PICTURE_NOTE.test(line)),
+    );
+    return given ?? served;
+  }
+
   private takeSteerOrder(textSha256: string): string | undefined {
     const at = this.steerOrders.findIndex((queued) => queued.textSha256 === textSha256);
     return at < 0 ? undefined : this.steerOrders.splice(at, 1)[0]?.order;
@@ -929,7 +1038,7 @@ class PiRollingSession implements ModelSession {
     const message = (event as { message?: unknown }).message;
     if (!message || typeof message !== "object") return;
     if ((message as { role?: unknown }).role !== "user") return;
-    const text = userText((message as { content?: unknown }).content);
+    const text = this.givenWords(userText((message as { content?: unknown }).content));
     const item: (typeof this.served)[number] = {
       message,
       textSha256: sha256(text),
@@ -1385,6 +1494,7 @@ async function openCoding(
   record: Extract<SessionSpec["shape"], { turns: "rolling" }>["record"],
   binding: Extract<SessionSpec["binding"], { backend: "pi" }>,
   staged: string | undefined,
+  ownTools: readonly ToolDefinition[] = [],
 ): Promise<ModelSession> {
   const request = spec.bounds?.request;
   const sessionFile = record.resume?.backend === "pi" ? record.resume.sessionFile : undefined;
@@ -1443,6 +1553,7 @@ async function openCoding(
   // Pi's own set, and no shell.
   const customTools: ToolDefinition[] = [
     ...piToolsOf(spec.tools),
+    ...ownTools,
     ...(spec.fenced ? fencedPiReadTools(spec.cwd) : []),
     ...(runBash && !spec.fenced
       ? [
@@ -1500,6 +1611,9 @@ async function openCoding(
     local: false,
     perTurn: spec.thinking.perTurn === true,
     compaction: spec.compaction,
+    // A crewmate's conversation (the coding session's only owner) is never
+    // sent past its model's window; the first mate's seat keeps Pi's own.
+    measured: true,
     stripFailed: spec.bounds?.watched !== undefined,
     stamp: record.stamp,
     instructions: { current: undefined },
@@ -1513,7 +1627,7 @@ async function openCoding(
  * change them together.
  */
 export function createPiSessionFactory(deps: PiSessionDeps): SessionFactory {
-  return {
+  const factory: SessionFactory = {
     backend: "pi",
     controlProfile: PI_CONTROL_PROFILE,
     open: async (spec) => {
@@ -1521,6 +1635,29 @@ export function createPiSessionFactory(deps: PiSessionDeps): SessionFactory {
         throw new Error(`A Pi session cannot run on machine ${spec.machine}.`);
       }
       const originalBinding = spec.binding;
+      // A Codex crewmate's web search runs on its own account's runtime as
+      // it came, so the crewmate's speed choice never rides the search.
+      const searchModel = servesCodexSearch(spec) ? spec.model : undefined;
+      const searchTools =
+        searchModel && originalBinding.backend === "pi"
+          ? [
+              createWebSearchTool((query, signal) =>
+                runCodexSearch(
+                  {
+                    open: factory.open,
+                    runtime: originalBinding.runtime,
+                    ...(originalBinding.accountId ? { accountId: originalBinding.accountId } : {}),
+                    machine: spec.machine,
+                    owner: spec.owner,
+                    model: searchModel,
+                    cwd: spec.cwd,
+                  },
+                  query,
+                  signal,
+                ),
+              ),
+            ]
+          : [];
       if (originalBinding.backend === "pi") {
         spec = {
           ...spec,
@@ -1554,7 +1691,14 @@ export function createPiSessionFactory(deps: PiSessionDeps): SessionFactory {
             ? await claimStagingFolder(spec.shape.record.dir)
             : undefined;
         try {
-          const session = await openCoding(deps, spec, spec.shape.record, binding, staging?.dir);
+          const session = await openCoding(
+            deps,
+            spec,
+            spec.shape.record,
+            binding,
+            staging?.dir,
+            searchTools,
+          );
           if (staging) void session.closed().then(staging.release, staging.release);
           return session;
         } catch (caught) {
@@ -1567,4 +1711,5 @@ export function createPiSessionFactory(deps: PiSessionDeps): SessionFactory {
         : openOneShot(deps, spec, binding.runtime);
     },
   };
+  return factory;
 }

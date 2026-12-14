@@ -7,13 +7,15 @@ source:
   "#github-gitlab-github-enterprise-and-bitbucket":
     "aaf85f26d19f3420"
   "#google-gmail-calendar-drive-docs-and-sheets":
-    "fc0d3e6655c274bc"
+    "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
   "#a-server-that-asks-you-to-sign-in":
-    "a93aa6151a947df2"
+    "1a7eba7bde140bc3"
+  "#a-server-that-needs-an-app-of-your-own":
+    "6c3a81ca5eb21447"
   "#what-each-action-may-do-without-asking-you":
-    "158db82d08ae59c4"
+    "505f8c1832278ac2"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -134,13 +136,17 @@ Aucune action ne supprime un événement d’agenda.
 Dans Drive, ils peuvent chercher dans vos fichiers, lire un fichier sous forme de texte et enregistrer un fichier dans le dossier d’une tâche, un document, une feuille de calcul ou une présentation Google étant exporté en PDF ou en fichier Office.
 Dans Docs, ils peuvent créer un document à partir d’un texte avec des titres, des listes, du gras et des liens, ajouter du texte à la fin d’un document et y remplacer des mots.
 Dans Sheets, ils peuvent lire les onglets ou les cellules d’une feuille de calcul, créer une feuille de calcul avec ses onglets et ses premières lignes, définir des cellules et ajouter des lignes après la dernière remplie.
-Chacune de ces modifications attend votre accord, et **Autoriser pour cette tâche** couvre un document ou une feuille de calcul.
 Aucune action ne supprime, ne déplace ni ne partage un fichier.
 
-Google peut arrêter un appel pour vous consulter d’abord, même un appel que vous avez autorisé.
-Infinitary affiche alors la question sur une carte qui nomme Gmail, Agenda, Drive, Docs ou Sheets comme demandeur, avec chaque choix de Google sous forme de bouton, dans les mots de Google.
+Google vous demande lui-même avant que votre second ou votre équipage ne lise ou ne modifie ce que d’autres possèdent ou voient, comme un courrier d’un expéditeur extérieur, un document partagé ou un événement avec des invités.
+Les lectures et les modifications de Google commencent donc sur **Google demande** : Infinitary ne demande pas, et la question de Google est la seule.
+Les libellés, les brouillons et les modifications de vos propres événements, documents et feuilles de calcul passent alors sans question.
+Envoyer un message commence toujours sur **Vous demande**, donc Infinitary demande avant chaque envoi.
+Mettez n’importe quelle action sur **Vous demande** pour qu’Infinitary demande aussi avant ; **Autoriser pour cette tâche** couvre alors un document ou une feuille de calcul.
+
+Quand Google demande, Infinitary affiche la question sur une carte qui nomme Gmail, Agenda, Drive, Docs ou Sheets comme demandeur, avec la raison donnée par votre second ou votre équipier, et chaque choix de Google sous forme de bouton, dans les mots de Google.
 Rien ne s’exécute tant que vous n’avez pas appuyé sur l’un d’eux, et votre choix ne répond qu’à cet appel-là.
-Un choix d’autoriser toujours est gardé par Google, pas par Infinitary.
+Un choix d’autoriser toujours est gardé par Google, pas par Infinitary : ensuite, rien ne demande avant une action sur **Google demande**.
 
 Ce que lisent votre second et votre équipage reste 30 jours dans leurs conversations enregistrées.
 Une note prend ensuite sa place.
@@ -198,7 +204,22 @@ Infinitary garde la connexion dans [Secrets](/fr/secrets/) et la renouvelle de l
 Quand le service y met fin, la ligne indique **doit se reconnecter**, avec **Se reconnecter** sur la ligne et dans son menu.
 Se reconnecter garde l’interrupteur de chaque action, et remet chaque action sur **Vous demande**.
 Retirer le serveur oublie la connexion, et y met fin auprès du service quand celui-ci le permet.
-Un serveur qui a besoin d’une app à vous ne peut pas encore être connecté, et le formulaire le dit.
+
+#### Un serveur qui a besoin de votre propre app {#a-server-that-needs-an-app-of-your-own}
+
+Certains services, comme Slack, Asana, HubSpot et GitHub, ne laissent pas Infinitary s’enregistrer lui-même pour se connecter.
+Pour ceux-là, enregistrez votre propre app sur le site pour développeurs du service, puis connectez-vous avec elle :
+
+1. Dans le formulaire de serveur MCP, saisissez l’adresse https du serveur sous **Exécute**.
+2. Appuyez sur **Utiliser votre propre app**.
+3. Sur le site pour développeurs du service, enregistrez une app dont l’adresse de retour ou de redirection est l’**Adresse de retour** indiquée par le formulaire, `http://localhost:47613/callback` ; **Copier** la copie.
+4. Saisissez l’**ID de l’app**, et son **Secret de l’app** s’il y en a un.
+5. Appuyez sur **Connecter**, puis connectez-vous dans votre navigateur.
+
+Infinitary garde le secret de l’app dans [Secrets](/fr/secrets/), et **Se reconnecter** utilise la même app.
+Retirer le serveur oublie aussi le secret.
+Si un autre programme utilise le port 47613 sur cet ordinateur, le formulaire le dit ; fermez-le et connectez-vous à nouveau.
+Infinitary n’utilise votre propre app que si la page de connexion du service et l’adresse qui reçoit le code et le secret de l’app sont sur le même site ; sinon, le formulaire nomme les deux et ne se connecte pas.
 
 Votre second ne peut pas ouvrir votre navigateur.
 Pour un serveur qui demande une connexion, il vous apporte une carte avec **Ouvrir Intégrations**, qui ouvre le formulaire déjà rempli.
@@ -208,8 +229,8 @@ Ce que répond un serveur situé à une adresse parvient à votre second et à v
 ## Ce que chaque action peut faire sans vous demander {#what-each-action-may-do-without-asking-you}
 
 Une ligne ouverte liste chaque action avec ce qu’elle fait : **lit**, **modifie** ou **envoie**.
-Chaque action commence sur **Vous demande**, y compris les lectures.
-Appuyez sur sa règle pour passer de **Vous demande** à **Toujours autorisée**, et inversement.
+Chaque action commence sur **Vous demande**, y compris les lectures, sauf les lectures et les modifications de Google, qui commencent sur **Google demande**.
+Appuyez sur sa règle pour passer de **Vous demande** à **Toujours autorisée**, et inversement ; sur la ligne Google, **Toujours autorisée** se lit **Google demande**.
 Vous seul pouvez changer une règle.
 Sous une action, chaque endroit pour lequel vous avez choisi **Toujours autoriser ici** a un bouton **Retirer**, et les tâches ouvertes pour lesquelles vous avez choisi **Autoriser pour cette tâche** sont listées par tâche.
 L’interrupteur à côté d’une action la désactive, et plus personne ne peut alors l’exécuter.

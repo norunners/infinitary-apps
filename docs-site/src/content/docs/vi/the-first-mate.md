@@ -17,7 +17,7 @@ source:
   "#answer-it-on-a-card":
     "82d07dfd17f22414"
   "#the-whole-conversation":
-    "263cf06d77e02559"
+    "4b139bdd46dd4da0"
   "#choosing-its-model":
     "72df05391e84e110"
   "#keep-its-computer-on":
@@ -100,23 +100,23 @@ Xem [Thẻ và quyết định](/vi/cards-and-decisions/).
 
 ### Toàn bộ cuộc trò chuyện {#the-whole-conversation}
 
-Nhấn vào các dòng phía trên ô tin nhắn để mở thẻ **Cuộc trò chuyện**.
-**Mở cuộc trò chuyện** trong tìm kiếm lệnh cũng mở thẻ này.
+Nhấn vào các dòng phía trên ô tin nhắn để mở chế độ xem **Cuộc trò chuyện**, bên cạnh danh sách và chồng thẻ.
+**Cuộc trò chuyện** trong bộ chuyển ở bên trái các số thứ tự thẻ, hoặc **Mở cuộc trò chuyện** trong tìm kiếm lệnh, cũng mở chế độ xem này.
 
-Thẻ đọc như một cuộc chat, cũ nhất ở trên cùng, với một dòng cho mỗi ngày:
+Cuộc trò chuyện đọc như một cuộc chat, cũ nhất ở trên cùng, với một dòng cho mỗi ngày:
 
 - tin nhắn của bạn, và toàn bộ câu trả lời của thuyền phó;
 - mỗi thẻ bạn đã chọn, dưới dạng một ô nhỏ kèm nút bạn đã nhấn;
 - mỗi dòng bạn đã gõ dưới một thẻ, kèm câu trả lời đầu tiên của người viết thẻ.
 
 Cuộn lên để đọc các tin nhắn trước đó.
-Thẻ có hai chế độ xem, **Tất cả** và **Thẻ**.
+Nó hiện **Tất cả** hoặc **Thẻ**.
 **Thẻ** liệt kê các thẻ đang chờ bạn, rồi đến những thẻ bạn đã trả lời, mới nhất trước.
-Nhấn vào ô của một thẻ để mở thẻ đó.
-Khi bạn trả lời hoặc để thẻ sang một bên, cuộc trò chuyện sẽ quay lại chỗ bạn đang đọc.
+Nhấn vào ô của một thẻ, hoặc di chuyển tới ô đó bằng ↑ và ↓ rồi nhấn Enter, để mở thẻ đó.
+Khi bạn trả lời, để thẻ sang một bên hoặc nhấn Esc, cuộc trò chuyện sẽ quay lại chỗ bạn đang đọc.
 
 Tin nhắn bạn gửi trong khi cuộc trò chuyện đang mở sẽ được thêm vào đó, và câu trả lời theo sau.
-Escape cất cuộc trò chuyện đi.
+Escape đóng cuộc trò chuyện và hiện lại các thẻ của bạn.
 Việc mở và đọc cuộc trò chuyện không báo gì cho thuyền phó của bạn.
 
 ## Chọn mô hình cho thuyền phó {#choosing-its-model}

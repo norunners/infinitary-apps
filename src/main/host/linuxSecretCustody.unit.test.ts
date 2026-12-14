@@ -31,6 +31,9 @@ function fixture() {
   let collectionExists = true;
   let acceptUnlock = true;
   let presence: "running" | "startable" | "absent" = "running";
+  // GNOME Keyring's own password for the login keyring, and whether the store answering is GNOME Keyring.
+  let keyringPassword = "invented-login-password";
+  let gnome = true;
   // The store's new-keyring prompt: answered with a password, dismissed, or
   // never answered, as KWallet leaves a cancelled new-wallet prompt.
   let prompt: "accept" | "dismiss" | "never" = "dismiss";
@@ -113,6 +116,20 @@ function fixture() {
         collectionLocked = false;
       }
     }),
+    gnomeKeyring: vi.fn(async () => gnome && presence !== "absent"),
+    unlockWithPassword: vi.fn(async (collection: string, password: Buffer) => {
+      if (password.toString() !== keyringPassword) throw new LibsecretFailure(false);
+      if (collection !== COLLECTION) return;
+      collectionLocked = false;
+      for (const item of items.values()) item.locked = false;
+    }),
+    createWithPassword: vi.fn(async (_label: string, password: Buffer) => {
+      keyringPassword = password.toString();
+      collectionExists = true;
+      collectionLocked = false;
+      return COLLECTION;
+    }),
+    setDefault: vi.fn(async () => {}),
     unlock: vi.fn(async (paths: string[]) => {
       if (!acceptUnlock) return;
       if (paths.includes(COLLECTION)) collectionLocked = false;
@@ -147,6 +164,9 @@ function fixture() {
     },
     neverAnswerPrompt() {
       prompt = "never";
+    },
+    notGnomeKeyring() {
+      gnome = false;
     },
   };
 }
@@ -487,5 +507,86 @@ describe("a Linux store that lacks what a first key needs", () => {
     expect(await f.custody.setup?.()).toBeUndefined();
     expect(await f.custody.write("root", ROOT)).toBe("stored");
     expect(await f.custody.read("root")).toEqual({ kind: "value", bytes: ROOT });
+  });
+});
+
+// Intent: the approved plan for a first mate's computer with no screen (part
+// 4, keyring-from-window): a GNOME Keyring opens, or makes its login keyring,
+// with the password typed in a window on another computer, through the
+// store's own password methods and never a prompt; the lock state read after
+// is the answer, so a wrong password says so; any other store is unchanged.
+describe("a GNOME Keyring opened with its password", () => {
+  const PASSWORD = "invented-login-password";
+
+  it("unlocks a locked keyring with its password, opening no prompt, and reads the same root", async () => {
+    const f = fixture();
+    f.add("root");
+    f.add("authority-head");
+    f.lock();
+    expect(await f.custody.keyringPassword.offered()).toBe(true);
+    expect(await f.custody.keyringPassword.open(Buffer.from(PASSWORD), false)).toBe("unlocked");
+    expect(await f.custody.read("root")).toEqual({ kind: "value", bytes: ROOT });
+    expect(f.service.unlockWithPassword).toHaveBeenCalledWith(COLLECTION, Buffer.from(PASSWORD));
+    expect(f.service.unlock).not.toHaveBeenCalled();
+    expect(f.service.createDefault).not.toHaveBeenCalled();
+  });
+
+  it("keeps the keyring locked on a wrong password and answers still-locked", async () => {
+    const f = fixture();
+    f.add("root");
+    f.lock();
+    expect(await f.custody.keyringPassword.open(Buffer.from("not-the-password"), false)).toBe(
+      "still-locked",
+    );
+    expect(await f.custody.read("root")).toEqual({ kind: "locked" });
+  });
+
+  it("makes the login keyring as the default one where the store has none, and it keeps the first key", async () => {
+    const f = fixture();
+    f.noCollection();
+    expect(await f.custody.keyringPassword.open(Buffer.from("chosen-new-password"), true)).toBe(
+      "unlocked",
+    );
+    expect(f.service.createWithPassword).toHaveBeenCalledWith(
+      "login",
+      Buffer.from("chosen-new-password"),
+    );
+    expect(f.service.createDefault).not.toHaveBeenCalled();
+    expect(await f.custody.setup?.()).toBeUndefined();
+    expect(await f.custody.write("root", ROOT)).toBe("stored");
+    f.lock();
+    expect(await f.custody.keyringPassword.open(Buffer.from("chosen-new-password"), false)).toBe(
+      "unlocked",
+    );
+    expect(await f.custody.read("root")).toEqual({ kind: "value", bytes: ROOT });
+  });
+
+  it("answers changed when the store no longer needs what the password was typed for", async () => {
+    const f = fixture();
+    expect(await f.custody.keyringPassword.open(Buffer.from(PASSWORD), true)).toBe("changed");
+    expect(f.service.createWithPassword).not.toHaveBeenCalled();
+    f.noCollection();
+    expect(await f.custody.keyringPassword.open(Buffer.from(PASSWORD), false)).toBe("changed");
+    expect(f.service.unlockWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("offers nothing and opens nothing where the store is not GNOME Keyring or there is none", async () => {
+    const other = fixture();
+    other.add("root");
+    other.lock();
+    other.notGnomeKeyring();
+    expect(await other.custody.keyringPassword.offered()).toBe(false);
+    expect(await other.custody.keyringPassword.open(Buffer.from(PASSWORD), false)).toBe(
+      "unavailable",
+    );
+    expect(other.service.unlockWithPassword).not.toHaveBeenCalled();
+    expect(await other.custody.read("root")).toEqual({ kind: "locked" });
+    const none = fixture();
+    none.noStore();
+    expect(await none.custody.keyringPassword.offered()).toBe(false);
+    expect(await none.custody.keyringPassword.open(Buffer.from(PASSWORD), true)).toBe(
+      "unavailable",
+    );
+    expect(none.service.createWithPassword).not.toHaveBeenCalled();
   });
 });

@@ -34,12 +34,21 @@ export function collectionName(collection: Pick<PanelKnowledgeCollection, "name"
 }
 
 /**
- * The captain scope in the Directions filter (INF-1217): it applies in
- * every project, and only the first mate reads it, never a crewmate. The
- * first mate's own list names it the same (`CAPTAIN_SCOPE_NAME`).
+ * The captain scope's name, First mate only (INF-1217): it applies in every
+ * project, and only the first mate reads it, never a crewmate. The first
+ * mate's own list names it the same in English (`CAPTAIN_SCOPE_NAME`).
  */
 export function directionsEverywhere(): string {
   return m.knowledgePanelDirectionsEverywhere();
+}
+
+/**
+ * Who a direction is for, in the window's language: the captain scope from
+ * the catalog, since the core's `scopeName` for it is the English name the
+ * first mate reads, and a project's own name otherwise.
+ */
+export function directionScopeName(row: { scope: string; scopeName: string }): string {
+  return row.scope === "captain" ? directionsEverywhere() : row.scopeName;
 }
 
 /**

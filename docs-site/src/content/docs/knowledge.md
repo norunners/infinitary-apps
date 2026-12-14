@@ -10,8 +10,8 @@ It holds three kinds of thing:
 - Personal context: what you tell your first mate about yourself.
 - Saved sources: articles and pages you asked your crew to keep, with what they say.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="The Knowledge card on its Directions tab: three directions in your own words, one for everywhere and one each for the harbor and website projects, with the Harbor release direction open beside the list, showing its revision, its Instruction mark, the project it applies to and where it came from." width="896" height="504" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="The Knowledge card on its Directions tab: three directions in your own words, one for everywhere and one each for the harbor and website projects, with the Harbor release direction open beside the list, showing its revision, its Instruction mark, the project it applies to and where it came from." width="896" height="504" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="The Knowledge card on its Directions tab: three directions in your own words, one for your first mate only and one each for the harbor and website projects, with the Harbor release direction open beside the list, showing its revision, its Instruction mark, the project it applies to and where it came from." width="967" height="544" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="The Knowledge card on its Directions tab: three directions in your own words, one for your first mate only and one each for the harbor and website projects, with the Harbor release direction open beside the list, showing its revision, its Instruction mark, the project it applies to and where it came from." width="967" height="544" />
 
 ## Give a standing direction
 
@@ -20,7 +20,10 @@ For example, "from now on, ask me before merging anything in website", or "use C
 Your first mate decides when your words are meant to last, and keeps them as a direction.
 It can also keep one from a choice you make on a card, when that choice should hold for later work.
 
-A direction applies everywhere, or to one project.
+A direction is for one of these, which says who reads it:
+
+- **First mate only**: your first mate reads it, and no crewmate does.
+- One project: your first mate reads it, and so does every crewmate on that project's tasks.
 
 A rule about how a project's own code is written, tested or committed is not kept as a direction.
 Your first mate has a crewmate write it into the project's own documents, so it stays with the code.
@@ -28,9 +31,8 @@ Your first mate has a crewmate write it into the project's own documents, so it 
 ## Who follows a direction
 
 - Your first mate reads every active direction, every time it works.
-- A crewmate reads the directions for its task's project, and no others.
-- A direction for everywhere stays with your first mate, and no crewmate reads it.
-  Knowledge names these **Everywhere, first mate only**.
+- A crewmate reads the directions for its task's project.
+- A **First mate only** direction stays with your first mate, and no crewmate reads it.
 
 A direction in your own words is marked **Instruction**, and your crew follows it as your instruction.
 One kept from anywhere else is marked **Advice**, which your crew weighs.
@@ -43,7 +45,8 @@ After an update from a version that did not note this, your first mate asks you 
 ## See, change or retire a direction
 
 The **Knowledge** panel sits under **Tasks** on the right side of the window, once there is something in Knowledge.
-It lists up to four of your directions, newest first, with a project's name beside each one that is for one project.
+It lists up to four of your directions, newest first.
+Beside each one it names who the direction is for, such as a project's name or **First mate only**.
 Click a direction to read it, or the link that counts them, such as **All 6 directions**, to see every one.
 
 To change or retire a direction, tell your first mate, such as "stop asking me before merging in website".
@@ -101,7 +104,7 @@ Press **Open Knowledge** in the header of the **Knowledge** panel, or search for
 Knowledge opens on its own card, with four tabs:
 
 - **Directions**: every direction.
-  **Project** narrows the list to one project, or to **Everywhere, first mate only**.
+  **Project** narrows the list to one scope, such as one project or **First mate only**.
   **All projects** shows them all again.
 - **Graph**: your concepts, drawn in three dimensions.
   A solid arrow is a claim a finding makes from one idea to another, and a dashed line joins two ideas worth reading together.

@@ -151,7 +151,10 @@ test("a note's sixteen files fold to three rows and a counting row; Show all, Sh
   expect(saveAll.textContent?.trim()).toBe(CARD_FILE_WORDS.openFolder);
   for (const row of rows()) {
     expect(row.textContent).toContain(cardFileInFolderWords(TASK_TITLE));
-    expect(row.querySelector("button")?.textContent?.trim()).toBe(CARD_FILE_WORDS.open);
+    // Save is each row's last button; a recording's or a picture's row shows View before it.
+    expect([...row.querySelectorAll("button")].at(-1)?.textContent?.trim()).toBe(
+      CARD_FILE_WORDS.open,
+    );
   }
   await userEvent.keyboard("{Enter}");
   expect(bridge.requests("inf:cards:open-saved-file")).toEqual([[card.id, null]]);

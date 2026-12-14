@@ -27,8 +27,9 @@ import {
   subscribeFade,
   syncFade,
 } from "./lastTurnFade";
+import { conversationFocus, useProjectFocus } from "./projectFocus";
 import { LAST_TURN_GAP, lastTurnLane } from "./promptGeometry";
-import { type ConversationEntry, shownEntry, stackOf } from "./stack";
+import { type ConversationEntry, conversationShown, stackOf } from "./stack";
 import { useShellStore } from "./store";
 import { shownStrip, stripRoundHeight } from "./strip";
 import { replyText, revertControlFor, revertibleFor } from "./takeBack";
@@ -531,14 +532,17 @@ function messageCovered(): boolean {
   return document.documentElement.hasAttribute("data-card-maximized");
 }
 
-/** Whether a card or another stack entry is up: then only the newest round shows. */
+/**
+ * Whether the stage is up: a card or another stack entry, or the
+ * conversation, a view of the stage of its own. Then only the newest round shows.
+ */
 export function useCardUp(): boolean {
-  return useShellStore((s) => stackOf(s).length > 0);
+  return useShellStore((s) => stackOf(s).length > 0 || conversationShown(s));
 }
 
-/** Whether the conversation is the shown entry: it holds the strip's rounds whole. */
+/** Whether the conversation is on the stage: it holds the strip's rounds whole. */
 function useConversationShown(): boolean {
-  return useShellStore((s) => shownEntry(s)?.conversation !== undefined);
+  return useShellStore(conversationShown);
 }
 
 type Shown = { strip: StripRound; older: boolean };
@@ -614,6 +618,7 @@ export function LastTurn() {
   const view = useShellStore((s) => s.view);
   const takeBackLast = useShellStore((s) => s.takeBackLast);
   const thisMac = useShellStore((s) => s.thisMac);
+  const focus = conversationFocus(useProjectFocus());
   const cardUp = useCardUp();
   // The revert control stands until the minute ends, then a render takes it away.
   const [, setTick] = useState(0);
@@ -653,13 +658,14 @@ export function LastTurn() {
   const readable =
     view === "home" && !cardUp && !hovering && !selecting && !focused && awake && !covered;
 
-  // The page of the conversation the strip draws its card rounds from, read
+  // The page of the conversation the strip draws its rounds from, read
   // again whenever a message, a reply, a card or a card's thread may have
-  // added a round (docs/composer.md "The last turn").
+  // added a round, and when the project focus changes which rounds it
+  // holds (docs/composer.md "The last turn").
   // biome-ignore lint/correctness/useExhaustiveDependencies: each is a sign of a new round
   useEffect(() => {
     void useShellStore.getState().loadStripPage();
-  }, [seq, replySeq, cards, threads]);
+  }, [seq, replySeq, cards, threads, focus]);
 
   // The clock lives outside this component, so Settings unmounting it only pauses.
   useEffect(() => {

@@ -48,12 +48,17 @@ const isolatedUnit = [
   // Sets Node's process-wide TLS key exchange default.
   "src/main/hybridKeyExchange.test.ts",
   "src/core/selfSource/resolveAsync.test.ts",
+  // Count disk reads by mocking node:fs, which a shared worker may already hold.
+  "src/core/runbooks/runbooks.scanReads.test.ts",
+  "src/core/tasks/keptJobs.reads.test.ts",
+  "src/core/userBin.keptLookup.test.ts",
   // Stands in for a runtime without ML-KEM by mocking node:crypto, which a
   // shared worker may already hold through another file's import.
   "src/core/standby/noKem.test.ts",
   // Stands in for a failing disk by mocking node:fs and ./identity, which a
   // shared worker may already hold through another file's import.
   "src/core/devices/joinedHome.test.ts",
+  "src/core/devices/firstMates.test.ts",
   "tests/classifier-clock.test.ts",
   "src/core/secrets/journalDeletion.test.ts",
   "src/core/axi/cli.test.ts",
@@ -87,16 +92,19 @@ const isolatedUnit = [
   // Its artifact-expiry fixture pins Date.now while real HTTP timers keep running.
   "src/core/forge/providers/gitlab/workflows.test.ts",
   "src/core/helper/sessionHost.test.ts",
+  "src/core/helper/sessionHostAppCommands.test.ts",
   "src/core/helper/sessionHostCardFiles.test.ts",
   "src/core/helper/sessionHostDeadlines.test.ts",
   "src/core/helper/sessionHost.idleLetGo.test.ts",
   "src/core/helper/sessionHostJobs.test.ts",
   "src/core/helper/sessionHostPersonal.test.ts",
   "src/core/helper/sessionHostRestarts.test.ts",
+  "src/core/helper/sessionHostUnexpectedEnd.test.ts",
   "src/core/helper/sessionHostUpdateSave.test.ts",
   "src/core/helper/stoppingLink.test.ts",
   "src/core/helper/signIns.forges.test.ts",
   "src/core/helper/signIns.test.ts",
+  "src/core/helper/policyReport.test.ts",
   // Importing the Claude SDK through signIns.ts writes a process environment variable.
   "src/core/helper/signIns.rows.test.ts",
   // Importing the Claude SDK through conversations.ts writes a process environment variable.
@@ -119,6 +127,7 @@ const isolatedUnit = [
   "src/core/pi/crewmateTaskTools.test.ts",
   "src/core/pi/customApiAccounts.test.ts",
   "src/core/pi/customApiAccountsContext.test.ts",
+  "src/core/pi/customApiThinkingReplaySession.test.ts",
   "src/core/pi/customApiPolicy.test.ts",
   "src/core/pi/customApiProtocol.test.ts",
   "src/core/pi/customApiTransport.pin.test.ts",
@@ -198,6 +207,12 @@ const isolatedUnit = [
   "src/core/session/answerFiles.test.ts",
   // It loads the Claude SDK through the eval runner's Claude session factory.
   "tests/before-after-pictures-eval.test.ts",
+  // It loads the Claude SDK through the eval runner's Claude session factory.
+  "tests/tool-arm-eval.test.ts",
+  // It loads the Claude SDK through the next-call fork's live driver.
+  "tests/next-call-eval.test.ts",
+  // It loads the Claude SDK through claudeCrewmateTools, whose import sets an environment variable.
+  "tests/served-app-tool-words.test.ts",
   // It wraps node:fs's listing to remove an entry the way a running app does.
   "tests/e2e/savedText.test.ts",
   // Its node:fs/promises mock must reach FileReach, which fileRouter.test.ts loads unmocked.
@@ -257,6 +272,7 @@ export default defineConfig({
           include: ["src/shared/**/*.test.ts"],
           isolate: false,
           setupFiles: [
+            "./tests/helpers/everyLanguage.ts",
             "./tests/helpers/pureProject.ts",
             "./tests/helpers/scratchDirCleanup.ts",
             "./tests/helpers/waitWindow.ts",
@@ -272,6 +288,7 @@ export default defineConfig({
           exclude: ["src/shared/**/*.test.ts", "tests/browser/**", ...integration, ...isolatedUnit],
           isolate: false,
           setupFiles: [
+            "./tests/helpers/everyLanguage.ts",
             "./tests/helpers/pureProject.ts",
             "./tests/helpers/statementCheck.ts",
             "./tests/helpers/scratchDirCleanup.ts",
@@ -287,6 +304,7 @@ export default defineConfig({
           include: isolatedUnit,
           isolate: true,
           setupFiles: [
+            "./tests/helpers/everyLanguage.ts",
             "./tests/helpers/statementCheck.ts",
             "./tests/helpers/scratchDirCleanup.ts",
             "./tests/helpers/waitWindow.ts",
@@ -304,6 +322,7 @@ export default defineConfig({
           ),
           isolate: true,
           setupFiles: [
+            "./tests/helpers/everyLanguage.ts",
             "./tests/helpers/statementCheck.ts",
             "./tests/helpers/scratchDirCleanup.ts",
             "./tests/helpers/waitWindow.ts",
@@ -341,13 +360,17 @@ export default defineConfig({
           // on a clock its command process ticks too (tests/browser/loadClock.ts),
           // and so does each user event's, the load time its test has left;
           // then each file starts from a fresh page.
-          setupFiles: ["./tests/browser/loadClock.ts", "./tests/browser/freshPageSetup.ts"],
+          setupFiles: [
+            "./tests/helpers/everyLanguage.ts",
+            "./tests/browser/loadClock.ts",
+            "./tests/browser/freshPageSetup.ts",
+          ],
           browser: {
             enabled: true,
             headless: true,
             // The window's Chromium runs with Web Share on, which the shell
             // spends a page's activation through, and with a frame's focus
-            // held to a person's gesture (src/main/app.ts); the test page's
+            // held to a person's gesture (src/main/mainWindow.ts, src/main/app.ts); the test page's
             // Chromium runs the same. The window draws scrollbars as its
             // system does - over the content on a Mac by default, beside it
             // on Linux, and beside it wherever a page styles them - where a
@@ -373,6 +396,7 @@ export default defineConfig({
           include: [...PROBE_FILES],
           isolate: true,
           setupFiles: [
+            "./tests/helpers/everyLanguage.ts",
             "./tests/helpers/statementCheck.ts",
             "./tests/helpers/scratchDirCleanup.ts",
             "./tests/helpers/waitWindow.ts",

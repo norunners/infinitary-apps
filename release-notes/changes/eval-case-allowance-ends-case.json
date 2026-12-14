@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "eval-case-allowance-ends-case",
+      "reason": "Developer-only evaluation tooling: a case that uses its whole request allowance ends only that case, so a run sheet's later cases still run; nothing in the app changes."
+    }
+  ]
+}

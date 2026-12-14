@@ -34,6 +34,8 @@
   "projectFilesMergeScopeRemoved": "Gộp sẽ đưa phạm vi của kho lưu trữ này về giá trị đã lưu trong ứng dụng.",
   "projectFilesMergeSettings": "Gộp sẽ thay đổi tệp cài đặt của dự án.",
   "projectFilesMergeTimes": "Gộp sẽ thay đổi tên hoặc thời gian của quy tắc {rule}.",
+  "projectFilesMergeWorkingBranch": "Gộp sẽ đặt nhánh làm việc của kho lưu trữ này thành {branch}.",
+  "projectFilesMergeWorkingBranchRemoved": "Gộp sẽ đưa nhánh làm việc của kho lưu trữ này về nhánh đã lưu trong ứng dụng.",
   "projectFilesPending": "Tệp đã thay đổi tại {commit} trong một thay đổi bạn chưa gộp. Tự động hóa vẫn chạy nội dung bạn đã phê duyệt cho đến khi bạn áp dụng thay đổi này.",
   "projectFilesPendingRemoved": "Các tệp đã bị xóa tại {commit} trong một thay đổi bạn chưa gộp. Nhấn Áp dụng sẽ xóa tự động hóa.",
   "projectFilesRuleDelete": "Tự động hóa này đến từ {json} và {md} trong kho lưu trữ của dự án. Hãy xóa các tệp đó trên nhánh mặc định để xóa tự động hóa.",
@@ -48,5 +50,19 @@
   "projectFilesSettingsWaitingLabel": "Thay đổi tệp cài đặt đang chờ",
   "projectFilesSetup": "Tự động hóa này đến từ các tệp của kho lưu trữ. Để đổi tên, thời gian hoặc yêu cầu, hãy sửa {json} và {md} trên nhánh mặc định.",
   "projectFilesSource": "Từ {file} tại {commit}",
-  "projectFilesUpdateApp": "Tự động hóa này đến từ các tệp của dự án mà phiên bản ứng dụng này chưa hiển thị được. Hãy cập nhật ứng dụng để thay đổi."
+  "projectFilesUpdateApp": "Tự động hóa này đến từ các tệp của dự án mà phiên bản ứng dụng này chưa hiển thị được. Hãy cập nhật ứng dụng để thay đổi.",
+  "projectSummaryIdle": {
+    "plural": "count",
+    "other": "{count} đang nghỉ"
+  },
+  "projectSummaryQuiet": "Không có gì đang chờ bạn hay đang làm",
+  "projectSummaryRepositories": "Kho lưu trữ",
+  "projectSummaryWaiting": {
+    "plural": "count",
+    "other": "{count} đang chờ bạn"
+  },
+  "projectSummaryWorking": {
+    "plural": "count",
+    "other": "{count} đang làm"
+  }
 }

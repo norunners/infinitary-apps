@@ -34,6 +34,8 @@
   "projectFilesMergeScopeRemoved": "병합하면 이 저장소의 범위가 앱에 저장된 범위로 돌아갑니다.",
   "projectFilesMergeSettings": "병합하면 프로젝트 설정 파일이 바뀌어요.",
   "projectFilesMergeTimes": "병합하면 규칙 {rule}의 이름이나 시간이 바뀌어요.",
+  "projectFilesMergeWorkingBranch": "병합하면 이 저장소의 작업 브랜치가 {branch}(으)로 설정됩니다.",
+  "projectFilesMergeWorkingBranchRemoved": "병합하면 이 저장소의 작업 브랜치가 앱에 저장된 브랜치로 돌아갑니다.",
   "projectFilesPending": "직접 병합하지 않은 변경으로 커밋 {commit}에서 파일이 바뀌었어요. 이 변경을 적용할 때까지 자동화는 승인한 텍스트로 실행돼요.",
   "projectFilesPendingRemoved": "직접 병합하지 않은 변경으로 커밋 {commit}에서 파일이 제거됐어요. 적용하면 자동화가 삭제돼요.",
   "projectFilesRuleDelete": "이 자동화는 프로젝트 저장소의 {json} 및 {md}에서 와요. 삭제하려면 기본 브랜치에서 이 파일들을 제거하세요.",
@@ -48,5 +50,19 @@
   "projectFilesSettingsWaitingLabel": "설정 파일 변경 대기 중",
   "projectFilesSetup": "이 자동화는 저장소의 파일에서 와요. 이름, 시간, 프롬프트를 바꾸려면 기본 브랜치에서 {json} 및 {md}을(를) 바꾸세요.",
   "projectFilesSource": "{file}, 커밋 {commit}에서",
-  "projectFilesUpdateApp": "이 자동화는 프로젝트 파일에서 오는데, 이 버전의 앱에서는 보여 줄 수 없어요. 바꾸려면 앱을 업데이트하세요."
+  "projectFilesUpdateApp": "이 자동화는 프로젝트 파일에서 오는데, 이 버전의 앱에서는 보여 줄 수 없어요. 바꾸려면 앱을 업데이트하세요.",
+  "projectSummaryIdle": {
+    "plural": "count",
+    "other": "대기 중 {count}개"
+  },
+  "projectSummaryQuiet": "나를 기다리거나 작업 중인 것이 없습니다",
+  "projectSummaryRepositories": "저장소",
+  "projectSummaryWaiting": {
+    "plural": "count",
+    "other": "나를 기다리는 작업 {count}개"
+  },
+  "projectSummaryWorking": {
+    "plural": "count",
+    "other": "작업 중 {count}개"
+  }
 }

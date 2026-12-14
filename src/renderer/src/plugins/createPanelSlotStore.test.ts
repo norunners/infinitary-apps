@@ -44,7 +44,6 @@ describe("the create-your-own-panel slot's click", () => {
       { recording: true },
       { pickingDictationKey: true },
       { firstRun: { welcomedAt: null, firstTurnAt: null, gateOpen: true } },
-      { firstRunSettled: false },
     ]) {
       useShellStore.setState(held);
       const focus = shell().focusRequest;

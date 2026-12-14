@@ -5,6 +5,7 @@ import {
   type JsonSchema,
 } from "../../src/core/axi/appToolCommands";
 import { APP_TOOL_COMMANDS, isBridgedAppTool } from "../../src/core/axi/appToolRegistry";
+import { appCommandLines } from "../../src/core/axi/appToolSwitch";
 import { runTaskAxiCli } from "../../src/core/axi/cli";
 import { CREWMATE_TOOLS } from "../../src/core/pi/crewmateTaskTools";
 
@@ -52,12 +53,9 @@ const NEVER_CONNECT = async (): Promise<AppToolConnection> => {
   throw new Error("help measurement must not connect to a task channel");
 };
 
-/** One standing prompt line per bridged command, naming its verbs and help entry. */
+/** The prompt's line for each bridged command, for a crewmate holding every bridged tool. */
 export function appToolCommandLines(): string[] {
-  return APP_TOOL_COMMANDS.map(
-    (def) =>
-      `- \`${def.command}\`: ${def.description} Verbs: ${def.verbs.map((entry) => entry.verb).join(", ")}. Read \`${def.command} <verb> --help\` before first use.`,
-  );
+  return appCommandLines(CREWMATE_TOOLS);
 }
 
 /** Structured command help across all six bridged commands, for `scripts/served-sentences.ts`. */

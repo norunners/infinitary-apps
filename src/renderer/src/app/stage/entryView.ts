@@ -71,6 +71,8 @@ export type EntryView = {
    */
   request?: { cardId: string; open: boolean };
   crewColumn?: true;
+  /** The card is maximized: its body's document centers in the window (docs/renderer.md, "Maximized cards"). */
+  maximized?: true;
 };
 
 export type ViewFacts = {
@@ -158,6 +160,7 @@ export function entryView(
       thread: at.thread,
       width: at.card + at.thread,
       ...(past !== undefined ? { past } : {}),
+      maximized: true,
     };
   }
   const placement = threadOpen

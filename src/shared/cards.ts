@@ -17,6 +17,7 @@ import { cardLiveReadsShape } from "./cardReads.ts";
 import { cardWidthSchema } from "./cardWidth.ts";
 import { type ChoiceCarriedRecord, choiceCarriedRecordSchema } from "./choiceCarriedRecord.ts";
 import { automaticChoiceRecordSchema } from "./decisionCards.ts";
+import { deviceAbilitySchema } from "./deviceAbilities.ts";
 import { deviceMakeSchema } from "./deviceArrival.ts";
 import { cardEndedSchema } from "./endedCard.ts";
 import { servedNumber } from "./i18n/format.ts";
@@ -837,23 +838,33 @@ export function cardMetaWords(meta: string): string {
  * What a card's line under its title says about where its work came from
  * (INF-2326, docs/card-authoring.md "The You asked line"), nearest first:
  * the captain's message that filed or started it (`asked`, also when `kind`
- * is absent), an automation that filed it, their card click it was filed
- * from (`chose`), else a message of theirs aimed at that work alone
- * (`said`), else the nearest task it came from (`from`).
+ * is absent), their reply typed under a card (`replied`), an automation that
+ * filed it, their card click it was filed from (`chose`), else a message of
+ * theirs aimed at that work alone (`said`), else the nearest task it came
+ * from (`from`).
  */
-export const CARD_ASKED_KINDS = ["asked", "said", "chose", "automation", "from"] as const;
+export const CARD_ASKED_KINDS = [
+  "asked",
+  "said",
+  "chose",
+  "replied",
+  "automation",
+  "from",
+] as const;
 export type CardAskedKind = (typeof CARD_ASKED_KINDS)[number];
 
 /**
  * The line's facts (`Card.asked`): when it happened and the words. `text`
- * is the captain's words, whole, for `asked` and `said`; what they wrote
- * with a click for `chose`, whose button words are `choice` and whose card's
- * title is `card` (INF-2744: the line names the card the click was on); the
- * automation's name, as it was when it ran, for `automation`; and the task's
- * title for `from`, whose key is `key`. `through` counts the tasks between
- * the card's task and the one the source sits on. The chrome shows the start
- * of the captain's words and opens the rest on request, so a long message
- * never fills the card.
+ * is the captain's words, whole, for `asked`, `said` and `replied`; what
+ * they wrote with a click for `chose`, whose button words are `choice` and
+ * whose card's title is `card` (INF-2744: the line names the card the click
+ * was on); `replied` also names its source card in `card`; both `chose` and
+ * `replied` carry `cardId` so the line opens that card; the automation's
+ * name, as it was when it ran, for `automation`; and the task's title for
+ * `from`, whose key is `key`. `through` counts the tasks between the card's
+ * task and the one the source sits on. The chrome shows the start of the
+ * captain's words and opens the rest on request, so a long message never
+ * fills the card.
  */
 export const cardAskedSchema = z.strictObject({
   at: z.number(),
@@ -861,6 +872,7 @@ export const cardAskedSchema = z.strictObject({
   kind: z.enum(CARD_ASKED_KINDS).optional(),
   choice: z.string().optional(),
   card: z.string().optional(),
+  cardId: z.string().optional(),
   key: z.string().optional(),
   through: z.number().int().positive().optional(),
 });
@@ -1037,6 +1049,18 @@ export const cardSchema = z.strictObject({
    * never stored on the row and never an author's.
    */
   unsafeData: z.literal(true).optional(),
+  /**
+   * The projects a first mate card is about (#311), which its head draws as
+   * project parts before "first mate": the project of the task its buttons
+   * act on, then those of the tasks its newest emit named as related, in
+   * that order, one each, with the task that brought each project in.
+   * Host-computed on the stage's snapshot (`firstmateCardProjects`), never
+   * stored on the row and never an author's; absent on every other card and
+   * on one about no task.
+   */
+  projects: z
+    .array(z.strictObject({ projectId: z.string(), key: z.string(), taskId: z.string() }))
+    .optional(),
   /** Snapshot-only: the captain has seen an offer in this lifecycle, from card observations. */
   seen: z.boolean().optional(),
   /** Snapshot-only: the exact released update, distinct from its historical offer. */
@@ -1052,6 +1076,8 @@ export const cardSchema = z.strictObject({
   ended: cardEndedSchema.optional(),
 });
 export type Card = z.infer<typeof cardSchema>;
+/** One project a first mate card is about (`Card.projects`). */
+export type CardProject = NonNullable<Card["projects"]>[number];
 
 export const cardsSnapshotSchema = z.array(cardSchema);
 
@@ -1442,7 +1468,13 @@ export const shellEffectSchema = z.object({
   add: z.string().optional(),
   /** Settings -> Devices updates Firstmate on this computer, added by its address, on arrival. */
   update: z.string().optional(),
+  /** Settings -> Devices opens this computer's row to turn one of its switches on arrival. */
+  ability: z
+    .strictObject({ deviceId: z.string(), ability: deviceAbilitySchema, on: z.boolean() })
+    .optional(),
   updateNow: z.string().optional(), // Update now; an older view only opens Devices.
+  /** Settings -> Devices turns built-in Tailscale on or off on arrival; an older view only opens Devices. */
+  tailscale: z.boolean().optional(),
   /** Settings -> General adds this private site for task browsers on arrival; the add checks it again. */
   privateSite: z.string().optional(),
   /** Settings -> Intelligence starts this sign-in on that computer on arrival. */

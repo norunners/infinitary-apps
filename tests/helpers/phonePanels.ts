@@ -1,5 +1,6 @@
-import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Core } from "@core/index";
 import type { PersonalExtensionView, PersonalSnapshot } from "@shared/personal/manifest";
 import { budgetTimer } from "./budgets";
@@ -26,6 +27,65 @@ export const PHONE_PANEL_ID = "phone-tally";
 /** The fixture panel that decides for itself whether it shows (tests/fixtures/phone-panels/phone-shy). */
 export const PHONE_SHY_ID = "phone-shy";
 
+/**
+ * The panel-files fixture (tests/fixtures/panel-files/reports), whose server keeps a file for its page and its card to
+ * show with `files.show`: the phone's panels-files part opens what it kept.
+ */
+export const PHONE_REPORTS_ID = "phone-reports";
+/** The report it keeps, as its server names it. */
+export const PHONE_REPORT_NAME = "harbour-tides.pdf";
+
+/**
+ * A harbour office's tide report as a PDF: a title page, then a page for each day of the season listing its readings
+ * every six minutes, with cross-reference offsets counted from its own bytes. About 1.2 MB, so the phone reads it in
+ * two pieces.
+ */
+export function harbourTidesPdf(): Buffer {
+  const pages: string[] = [
+    ["Harbour tides report", "Spring season, north entrance"]
+      .map(
+        (line, row) => `BT /F1 ${row === 0 ? 24 : 14} Tf 72 ${700 - row * 32} Td (${line}) Tj ET`,
+      )
+      .join("\n"),
+  ];
+  const start = Date.UTC(2026, 2, 1);
+  for (let day = 0; day < 92; day += 1) {
+    const lines: string[] = [];
+    for (let minute = 0; minute < 24 * 60; minute += 6) {
+      const hours = day * 24 + minute / 60;
+      const height =
+        2.4 +
+        1.9 * Math.cos((2 * Math.PI * hours) / 12.42) +
+        0.3 * Math.cos((2 * Math.PI * hours) / 12);
+      const at = new Date(start + hours * 3_600_000).toISOString().slice(0, 16).replace("T", " ");
+      lines.push(
+        `BT /F1 3 Tf ${36 + Math.floor(lines.length / 120) * 140} ${756 - (lines.length % 120) * 6} Td (${at}  ${height.toFixed(2)} m) Tj ET`,
+      );
+    }
+    pages.push(lines.join("\n"));
+  }
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${pages.map((_, index) => `${4 + index * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ...pages.flatMap((content, index) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${5 + index * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+      `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
+    ]),
+  ];
+  let text = "%PDF-1.4\n";
+  const offsets = objects.map((body, index) => {
+    const at = Buffer.byteLength(text);
+    text += `${index + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = Buffer.byteLength(text);
+  text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const at of offsets) text += `${String(at).padStart(10, "0")} 00000 n \n`;
+  text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(text);
+}
+
 /** A runbook of the captain's own whose one panel is the panel-cards fixture (docs/runbooks.md, "Panels"). */
 export const PHONE_RUNBOOK_ID = "phone-desk";
 /** That panel's id: its runbook's and its folder's. */
@@ -49,6 +109,7 @@ export function phonePanelControls(
 ) {
   const folder = join(core.paths.personalWorkspaceDir, PHONE_PANEL_ID);
   const runbook = join(core.paths.personalWorkspaceDir, "runbooks", PHONE_RUNBOOK_ID);
+  const reports = join(core.paths.personalWorkspaceDir, PHONE_REPORTS_ID);
   const listedAs = async (id: string): Promise<PersonalExtensionView | undefined> =>
     ((await core.dispatch("inf:plugins:personal:list", [])) as PersonalSnapshot).extensions.find(
       (extension) => extension.id === id,
@@ -103,6 +164,56 @@ export function phonePanelControls(
       await until(
         (panel) => Boolean(panel?.frame && panel.server),
         "The fixture panel was not built",
+      );
+      return { ok: true };
+    },
+    /**
+     * The panel-files fixture, and the tide report its server keeps through `context.files.keep` from a folder beside
+     * the workspace, as a panel keeps a file its own work made; answers the kept file and its sha256. Unseeded, the
+     * panel and its made file go.
+     */
+    async reports(seed: boolean) {
+      if (!seed) return this.removeReports();
+      await library();
+      cpSync(join(process.cwd(), "tests", "fixtures", "panel-files", "reports"), reports, {
+        recursive: true,
+      });
+      await until(
+        (panel) => Boolean(panel?.frame && panel.server),
+        "The reports panel was not built",
+        PHONE_REPORTS_ID,
+      );
+      const report = harbourTidesPdf();
+      const made = join(
+        dirname(core.paths.personalWorkspaceDir),
+        "phone-reports-made",
+        PHONE_REPORT_NAME,
+      );
+      mkdirSync(dirname(made), { recursive: true });
+      writeFileSync(made, report);
+      const kept = (await core.dispatch("inf:plugins:invoke", [
+        PHONE_REPORTS_ID,
+        "keep",
+        { path: made },
+      ])) as {
+        ok: boolean;
+        result?: { id: string; name: string; size: number };
+        error?: string;
+      };
+      if (!kept.ok || !kept.result)
+        throw new Error(`The reports panel kept nothing: ${kept.error ?? "no answer"}`);
+      return { ...kept.result, sha256: createHash("sha256").update(report).digest("hex") };
+    },
+    async removeReports() {
+      rmSync(reports, { recursive: true, force: true });
+      rmSync(join(dirname(core.paths.personalWorkspaceDir), "phone-reports-made"), {
+        recursive: true,
+        force: true,
+      });
+      await until(
+        (panel) => panel === undefined,
+        "The reports panel was not forgotten",
+        PHONE_REPORTS_ID,
       );
       return { ok: true };
     },

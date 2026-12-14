@@ -28,6 +28,8 @@ import { REPO_ROOT } from "../moduleRunner.ts";
 import { assertIsolatedStateDir, type Care, captainMove, RIGOR_FOR_CARE } from "./policy.ts";
 import type { Reward, Verifier } from "./verifier.ts";
 import { SETTING_PREFIXES } from "../../src/shared/envSettings.ts";
+import { forkChildProcess } from "../../src/core/sql/forkChildProcess.ts";
+import { applyToolArm, type ToolArm } from "../evals/toolArm.ts";
 
 export type ModelPin = { provider: string; id: string };
 
@@ -67,6 +69,16 @@ export type AttemptOptions = {
   maxDecisions?: number;
   /** The Infinitary commit the row names. */
   infinitaryCommit?: string;
+  /**
+   * How crewmates reach the app's tools (docs/account-evaluation.md, "Tools or commands"): as
+   * tools, or as task commands with every runtime's switch on. Tools when absent.
+   */
+  toolArm?: ToolArm;
+  /**
+   * The built task-command process (`src/core/axi/axiProcess.ts`), which the headless host forks
+   * for each command as the app's utility process runs it. Absent, no crewmate has a task command.
+   */
+  axiProcessEntry?: string;
   log?: (line: string) => void;
 };
 
@@ -132,6 +144,8 @@ export type AttemptRow = {
   task_id: string;
   arm: "auto" | "pinned";
   pin: ModelPin | null;
+  /** How the crew reached the app's tools: as tools, or as task commands. */
+  tool_arm: ToolArm;
   care: Care;
   /** The rigor the rigor level asked the repository for. */
   rigor_asked: Rigor;
@@ -294,8 +308,13 @@ function patchFiles(patch: string): string[] {
   return [...patch.matchAll(/^diff --git a\/(\S+) b\//gm)].map((match) => match[1] as string);
 }
 
-function headlessHost(stateDir: string, keychain: HostKeychain): HostCapabilities {
+function headlessHost(
+  stateDir: string,
+  keychain: HostKeychain,
+  axiProcessEntry: string | undefined,
+): HostCapabilities {
   return {
+    ...(axiProcessEntry ? { axiProcess: forkChildProcess(axiProcessEntry) } : {}),
     app: {
       version: "0.0.0-bench",
       platform: process.platform,
@@ -465,7 +484,9 @@ export async function runAttempt(options: AttemptOptions): Promise<AttemptRow> {
   let graded: AttemptRow["graded"] = null;
 
   try {
-    core = await startCore(headlessHost(stateDir, keychain));
+    // The switch is read from this process's environment whenever a crewmate opens.
+    applyToolArm(options.toolArm ?? "tools");
+    core = await startCore(headlessHost(stateDir, keychain, options.axiProcessEntry));
     views = openViews(join(stateDir, "firstmate.db"));
     const available = core.services.availableModels();
     log(
@@ -619,6 +640,7 @@ export async function runAttempt(options: AttemptOptions): Promise<AttemptRow> {
     task_id: options.taskId,
     arm: options.pin ? "pinned" : "auto",
     pin: options.pin ?? null,
+    tool_arm: options.toolArm ?? "tools",
     care: options.care,
     rigor_asked: rigor,
     rigor_served: gradedTask?.rigor ?? null,

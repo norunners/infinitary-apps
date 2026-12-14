@@ -1,4 +1,5 @@
 import { cardTakesReplies } from "@shared/cards";
+import { switches } from "@shared/firstMates";
 import * as m from "@shared/i18n/messages.generated";
 import {
   CARD_CHOICE_COMMANDS,
@@ -56,7 +57,6 @@ export type RefusalState = Pick<
   | "pickingDictationKey"
   | "recordingKeys"
   | "firstRun"
-  | "firstRunSettled"
   | "commandSearchOpen"
   | "cards"
   | "cardIndex"
@@ -81,6 +81,7 @@ export type RefusalState = Pick<
       | "goingAsideCardIds"
       | "cardAnswers"
       | "newPass"
+      | "firstMates"
     >
   >;
 
@@ -273,6 +274,7 @@ const WAITS_FOR_CARD = new Set<ShellCommandId>([
   "cards.thread-new",
   "cards.show-info",
   "cards.show-cards",
+  "cards.show-files",
   "cards.show-activity",
   "cards.show-crewmate",
   "cards.show-browser",
@@ -355,6 +357,12 @@ const REFUSALS: Readonly<
             ? m.refuseTheseAreTheLastProjects()
             : m.refuseTheseAreTheLastComputers()
           : null,
+  "first-mates.open": (s) =>
+    s.view !== "home"
+      ? m.refuseSettingsIsOpen()
+      : !switches(s.firstMates ?? null)
+        ? m.refuseOnlyOneFirstMate()
+        : null,
   "project-focus.open": (s, facts) =>
     s.view !== "home"
       ? m.refuseSettingsIsOpen()
@@ -384,6 +392,8 @@ const REFUSALS: Readonly<
   },
   // A saved look, chosen from anywhere, as the crew grouping is.
   "cards.view": () => null,
+  "views.left": () => null,
+  "views.right": () => null,
   "cards.minimize": cardRefusal,
   // Every entry aside, or on an empty stage every card put aside back
   // (INF-4002); each is a change on the first mate's computer.
@@ -428,6 +438,7 @@ const REFUSALS: Readonly<
   "cards.unanswered-question": questionRefusal,
   "cards.show-info": (s) => tabRefusal(s, "cards.show-info"),
   "cards.show-cards": (s) => tabRefusal(s, "cards.show-cards"),
+  "cards.show-files": (s) => tabRefusal(s, "cards.show-files"),
   "cards.show-activity": (s) => tabRefusal(s, "cards.show-activity"),
   "cards.show-crewmate": (s) => tabRefusal(s, "cards.show-crewmate"),
   // Taking or returning control is a change on the first mate's computer:
@@ -564,6 +575,8 @@ const REFUSALS: Readonly<
   "allowance.recheck": refusedUntilUpdate,
   // The reader is saved where the first mate lives, from any Mac.
   "allowance.reader": refusedUntilUpdate,
+  // The budget is saved where the first mate lives, from any Mac.
+  "allowance.budget": refusedUntilUpdate,
   // Lists are read where the first mate lives, from any Mac.
   "models.check": refusedUntilUpdate,
   // The first mate's devices, from its window or a view of it (docs/devices.md).
@@ -586,7 +599,8 @@ export function commandRefusal(
   if (s.pickingDictationKey) return m.refuseSettingsIsWaitingForADictationKey();
   if (s.recordingKeys) return m.refuseSettingsIsRecordingAKey();
   if (id !== "commands.search" && s.commandSearchOpen) return m.refuseCommandSearchIsOpen();
-  // The picture viewer is a dialog that takes two window commands on its picture: Point at and Save.
+  // The picture viewer is a dialog that takes two window commands on its picture, Point at and
+  // Save; the file viewer takes Save on its file.
   const viewerOwn =
     (id === "cards.point-at" && facts.viewerPointAt === true) ||
     (id === "viewer.save-picture" && facts.viewerOpen === true);

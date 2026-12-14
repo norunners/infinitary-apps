@@ -244,6 +244,49 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
   });
 });
 
+// Review INF-10247, F6: a task's own branch is named in its brief, and its
+// own pull request only where the delivery opens one.
+describe("the brief of work that goes into its own branch", () => {
+  it("names the branch, and its own pull request only when the delivery opens one where the project lives", async () => {
+    const repo = gitRepo();
+    try {
+      execFileSync("git", ["-C", repo.dir, "branch", "hotfix"]);
+      const viaPullRequest = fakeCrewmate();
+      const local = fakeCrewmate();
+      const { supervisor, repos } = setup(viaPullRequest, { crewmates: [local] });
+      const { repo: view } = await repos.setup({ kind: "adopt", path: repo.dir, name: repo.name });
+      repos.configure(view.id, {
+        origin: "https://github.com/acme/meter.git",
+        delivery: "queue-pr",
+      });
+      await supervisor.intake.commission({
+        title: "Patch the export",
+        intent: intentOf("patch the export on hotfix"),
+        repoId: view.id,
+        shape: { into: "hotfix" },
+      });
+      await tick();
+      const named = "Your work goes into `hotfix`, the branch set for this task";
+      const ownPullRequest = "Your change opens its own pull request onto it";
+      expect(viaPullRequest.promptCalls[0]).toContain(named);
+      expect(viaPullRequest.promptCalls[0]).toContain(ownPullRequest);
+
+      repos.configure(view.id, { delivery: "local-only" });
+      await supervisor.intake.commission({
+        title: "Patch the import",
+        intent: intentOf("patch the import on hotfix"),
+        repoId: view.id,
+        shape: { into: "hotfix" },
+      });
+      await tick();
+      expect(local.promptCalls[0]).toContain(named);
+      expect(local.promptCalls[0]).not.toContain(ownPullRequest);
+    } finally {
+      repo.dispose();
+    }
+  });
+});
+
 describe("CrewSupervisor: the captain's pictures ride the crewmate's brief", () => {
   it("briefs a spawned crewmate with its message's pictures, by path, and keeps them on the brief's row", async () => {
     vi.useRealTimers();

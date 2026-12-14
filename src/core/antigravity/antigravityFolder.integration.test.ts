@@ -22,10 +22,13 @@ import { seatSessionSpec } from "../orchestrator/seat";
 import { appPathsFor } from "../paths";
 import { AntigravityAuthBackend } from "./antigravityAuth";
 import {
+  ANTIGRAVITY_READ_HOME,
   antigravityAccountHome,
   antigravityAppDataDir,
   antigravityTokenFile,
   applyAntigravityLink,
+  prepareAntigravityReadHome,
+  removeAntigravityReadHome,
   unlinkAntigravityToken,
   writeAntigravityFolder,
 } from "./antigravityFolder";
@@ -348,7 +351,7 @@ describe("Antigravity per-account folder isolation", () => {
       record: (accountId, window) => recorded.push([accountId, window.windowId]),
       launch: () => ({
         command: process.execPath,
-        args: [CMD_STAND_IN, scenarioPath, logPath, "-p", "/usage", "--output-format", "json"],
+        args: [CMD_STAND_IN, scenarioPath, logPath],
       }),
     });
 
@@ -367,6 +370,35 @@ describe("Antigravity per-account folder isolation", () => {
       }),
     });
   });
+
+  it.skipIf(process.platform === "win32")(
+    "gives a Terminal sign-in's read home the person's keychains on macOS, and removes it without touching them",
+    () => {
+      // INF-8119: a Terminal sign-in lives in the login keychain, which macOS
+      // finds under the home folder, so the read in a home of the app's own
+      // stays signed in only through this link.
+      const person = scratchDir("infinitary-agy-person-");
+      const keychains = join(person, "Library", "Keychains");
+      mkdirSync(keychains, { recursive: true });
+      writeFileSync(join(keychains, "login.keychain-db"), "the person's keychain");
+      const readHome = join(scratchDir("infinitary-agy-account-"), ANTIGRAVITY_READ_HOME);
+
+      prepareAntigravityReadHome(readHome, person, "darwin");
+      expect(
+        readFileSync(join(readHome, "Library", "Keychains", "login.keychain-db"), "utf8"),
+      ).toBe("the person's keychain");
+      expect(existsSync(join(readHome, ".gemini"))).toBe(false);
+
+      removeAntigravityReadHome(readHome);
+      expect(existsSync(readHome)).toBe(false);
+      expect(readFileSync(join(keychains, "login.keychain-db"), "utf8")).toBe(
+        "the person's keychain",
+      );
+
+      prepareAntigravityReadHome(readHome, person, "linux");
+      expect(existsSync(join(readHome, "Library"))).toBe(false);
+    },
+  );
 
   it("checks offers on a folder account with file-token storage and keeps the folder intact", async () => {
     const { accountDir, geminiDir, tokenFile } = seedAccountFolder();

@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "phone-repeats-held-edits",
+      "reason": "Internal: the phone check's affected request repeats only the parts whose tests hold an edited line; a name declared twice, or one an edited line only names, keeps every part's coverage once without repeating it. Nothing in the app changes."
+    }
+  ]
+}

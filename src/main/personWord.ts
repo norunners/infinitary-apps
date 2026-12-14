@@ -104,7 +104,8 @@ export const OPEN_ONCE_CLOSED = 1;
  * any other way.
  */
 export function personWordBox(word: PersonWord, preferred: readonly string[], packaged: boolean) {
-  startLanguage(preferred, languageOverride(process.env, packaged));
+  // Its callers load the launch's language first (showPersonWord, personTeller), so this speaks it at once.
+  void startLanguage(preferred, languageOverride(process.env, packaged));
   const box: MessageBoxOptions =
     word === "dock"
       ? {
@@ -147,6 +148,11 @@ export async function showPersonWord(word: PersonWord): Promise<void> {
   else if (requester !== null) endWithRequesterGone(requester, () => app.exit(0));
   if (hostPlatform() === "darwin") endWithRequesterOffMain();
   await app.whenReady();
+  // The default language's words load here, so the box below words them at once.
+  await startLanguage(
+    app.getPreferredSystemLanguages(),
+    languageOverride(process.env, app.isPackaged),
+  );
   const box = personWordBox(word, app.getPreferredSystemLanguages(), app.isPackaged);
   let reply: PersonReply = "unshown";
   try {

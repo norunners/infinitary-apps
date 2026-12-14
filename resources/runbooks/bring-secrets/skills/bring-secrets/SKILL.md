@@ -33,7 +33,7 @@ When the tool is not installed on your task's computer (its recipe's install che
 
 A secret keeps the name the tool gives it unless the captain asks for another (`as`).
 The value used everywhere takes no place; a value that belongs to one project takes that project's name as its place.
-List Infinitary's projects and their folders with the `tasks` tool (`projects: true`).
+List Infinitary's projects and their folders with the `{{tool:tasks}}` tool (`projects: true`).
 
 ## Waiting and the result
 

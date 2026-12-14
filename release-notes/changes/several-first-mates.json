@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "several-first-mates",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Keep several first mates on one computer and switch between them",
+      "body": "A computer can now keep several first mates, such as its own and one on another computer, as the phone does. Add one in Settings → Devices with its link or its address. Your other first mates stay, unless nothing was set up here yet: then the join says first that it replaces this computer's own. With more than one, the top left of the window names the one shown; press it or ⌘I to switch, and each one is also in command search. While another is shown, the first mate on this computer sends its cards as notifications. Leave acts on the shown first mate only.",
+      "picture": {
+        "dark": "several-first-mates-dark.webp",
+        "light": "several-first-mates-light.webp",
+        "alt": "The top of the window names the first mate shown, MacBook Pro, with its menu open listing the first mate on Mac mini and MacBook Pro, each with its reach dot, then Add another first mate and Manage first mates"
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

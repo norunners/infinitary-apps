@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { UseOnLeftOut } from "@shared/accountUseOn";
-import type { CutOff } from "@shared/authFailure";
 import { hearsClientJobEnds } from "@shared/contractFeatures";
 import { crewSpeedSchema } from "@shared/crewSpeed";
 import { HOME } from "@shared/deviceNames";
@@ -34,14 +33,15 @@ import {
   eventsForHome,
 } from "../antigravity/placedContract";
 import { isBridgedAppTool } from "../axi/appToolRegistry";
-import type { CrewmateBrowser } from "../browser/taskBrowsers";
+import { appToolWordsFor, splitAppCommands } from "../axi/appToolSwitch";
+import { withAppToolWords } from "../axi/appToolWords";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import { revisionFor } from "../connection/projectFileCompatibility";
 import {
   HomeLinkStoppedError,
   HomeRefusalError,
   WorkRequestAbortedError,
 } from "../devices/homeLink";
-import type { TaskFiles } from "../files/taskFiles";
 import { hostEnv } from "../hostEnv";
 import {
   ClaudeFiles,
@@ -50,7 +50,6 @@ import {
   dueIn,
   dueRule,
   keptWrites,
-  type TaskIntegrations,
 } from "../integrations";
 import type { JobExit } from "../jobs/jobManager";
 import {
@@ -58,10 +57,8 @@ import {
   crewmateResume,
   crewmateResumeToken,
 } from "../orchestrator/crewSession";
-import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
-import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
-import type { SecretsCatalog, SecretsCommand } from "../secrets/requests";
-import { type SelfSourceReader, sourceContext } from "../selfSource/resolve";
+import { crewmateToolsFor } from "../pi/crewmateTaskTools";
+import { sourceContext } from "../selfSource/resolve";
 import { serveAnswerFiles } from "../session/answerFiles";
 import { SESSION_COMPACTION } from "../session/compaction";
 import {
@@ -80,29 +77,22 @@ import {
   LOCAL_MACHINE_ID,
   type ModelSession,
   type SessionBackend,
-  type SessionBinding,
   type SessionCompaction,
   type SessionEvent,
-  type SessionFactories,
   type SessionRenewal,
   type SessionSpec,
   StoppedBeforeStartError,
-  type TaskShell,
 } from "../session/session";
 import { APP_TOOL_REQUESTS } from "../session/toolCrossing";
-import {
-  type BoundTool,
-  bindTools,
-  type CrewmateTool,
-  OutcomeUnknownError,
-} from "../session/tools";
+import { bindTools, OutcomeUnknownError } from "../session/tools";
 import { changeRecoveryCheck, sameNames } from "../session/workRecovery";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
-import { type CommitName, withCommitName } from "../workspace/commitName";
-import { heldAccountLeavesOut, LEFT_OUT_HERE, type OwnAccounts } from "./ownAccounts";
-import { keepOrdered, type PersonalCopy } from "./personalCopy";
-import type { PlacedTaskState, PlacedTasks } from "./placedTasks";
+import { withCommitName } from "../workspace/commitName";
+import { heldAccountLeavesOut, LEFT_OUT_HERE } from "./ownAccounts";
+import { keepOrdered } from "./personalCopy";
+import type { PlacedTaskState } from "./placedTasks";
 import { SecretUsesThere } from "./secretUses";
+import type { SessionHostOptions } from "./sessionHostOptions";
 import { recordName, rewriteSessionRecords } from "./sessionRecordFiles";
 import {
   filesCommand,
@@ -113,8 +103,9 @@ import {
 } from "./toolCallbacks";
 import { PLACED_REQUEST_WAIT_MS } from "./toolWait";
 import { UpdateSaves } from "./updateSaves";
-import type { WorkingCopies } from "./workingCopies";
 import { type WorkingCopyHost, workingCopyOrder } from "./workingCopyOrders";
+
+export type { SessionHostOptions } from "./sessionHostOptions";
 
 /**
  * A crewmate's conversation held on a computer that runs work, for its home
@@ -150,137 +141,6 @@ import { type WorkingCopyHost, workingCopyOrder } from "./workingCopyOrders";
  * background task a Claude client still ran when it ended while this
  * computer ran on.
  */
-
-export type SessionHostOptions = {
-  source?: SelfSourceReader;
-  tasks: PlacedTasks;
-  /**
-   * This app's own folder for the private copies a Secrets use binds here
-   * (docs/secrets.md, "On a computer that runs work"). Absent, a task here
-   * lists the home's catalog alone.
-   */
-  secretRunsDir?: string;
-  /** Asks the home one work request; asked again after every drop until it answers. */
-  ask: (channel: WorkInvokeChannel, args: unknown, signal?: AbortSignal) => Promise<unknown>;
-  factories: Partial<SessionFactories>;
-  /** The binding the home described, resolved with this computer's own sign-ins. */
-  bind: (binding: PlacedSpec["binding"], model?: PlacedSpec["model"]) => Promise<SessionBinding>;
-  /**
-   * This computer's own accounts, as far as a conversation's facts go: which
-   * of them a resolved binding is, which the state names to the home so its
-   * usage is booked there, and where a typed cut-off a turn here meets is
-   * recorded - on that account in this computer's own store, never the
-   * home's (docs/helper.md, "Its own sign-ins"). Absent, a conversation
-   * names no account of its own.
-   */
-  accounts?: OwnAccounts;
-  /** This computer's own Pi shell jobs; Claude reports its own background work. */
-  runningJobCount?: (task: string) => number;
-  /** The task's longest-running Pi shell job, which the count names to the home. */
-  oldestRunningJob?: (task: string) => { jobId: string; command: string } | undefined;
-  /** Ends what a task's shell left running, when its conversation closes. */
-  killJobs?: (task: string) => void;
-  /**
-   * This computer's decoder for a card's demo recording (docs/card-authoring.md
-   * "Demo recordings"). Absent, a card naming one is refused here.
-   */
-  mediaProbe?: MediaProbe;
-  /**
-   * The app's own sign-ins and keys on this computer (`protectedPlaces`),
-   * which a crewmate's card files never copy.
-   */
-  protectedPlaces?: readonly string[];
-  /**
-   * This computer's loader for a preview's project font (docs/card-authoring.md
-   * "Fonts by reference"). Absent, a card naming one is refused here.
-   */
-  typefaceProbe?: TypefaceProbe;
-  /**
-   * The contract the home said in its welcome, while it is known: a project
-   * font goes home only to a home that keeps one (`CARD_TYPEFACES_SINCE`).
-   */
-  homeVersion?: () => string | null;
-  /**
-   * The contract changes the home listed in its welcome, while known: what a
-   * feature added since this major waits for by name
-   * (src/shared/contract-changes/README.md).
-   */
-  homeChanges?: () => readonly string[] | null;
-  /** The home's personal set as it last sent it (docs/personal-resources.md); absent, this user's own is read. */
-  personal?: PersonalCopy;
-  /**
-   * This computer's working copies, which a conversation runs in. Absent,
-   * a conversation runs in an empty folder of its task's own.
-   */
-  copies?: WorkingCopies;
-  /**
-   * The commit name a conversation's shell carries, resolved in its working
-   * copy here as it opens (`workspace/commitName.ts`). Absent, as in tests
-   * with no real git, the shell carries none.
-   */
-  commitName?: (cwd: string) => Promise<CommitName>;
-  /**
-   * This computer's task channel and its task browsers (docs/task-browser.md,
-   * "On another computer"): a conversation whose task the home says has a
-   * browser is given it, through `infinitary-browser-axi` in its shell, and
-   * one the home says reaches its integrations is given
-   * `infinitary-integrations-axi`, each call asked of the home
-   * (docs/integrations.md, "On a computer that runs work"), and one the
-   * home says lists its secrets is given `infinitary-secrets-axi` with the
-   * catalog alone, each list asked of the home (docs/secrets.md); all go
-   * when the conversation closes for good. Absent, this computer keeps no
-   * browsers, and its roster says so.
-   */
-  commands?: {
-    grant: (
-      task: string,
-      tools: {
-        browser: boolean;
-        integrations?: TaskIntegrations;
-        load?: boolean;
-        files?: TaskFiles;
-        secretsCatalog?: SecretsCatalog;
-        secrets?: SecretsCommand;
-        stops?: boolean;
-      },
-    ) => { browser?: CrewmateBrowser; shell: TaskShell };
-    grantAppTools?: (task: string, appTools: readonly BoundTool[]) => TaskShell;
-    close: (task: string) => void;
-  };
-  /**
-   * The crewmate tools it binds, by the names the home sends: the crewmate's
-   * own whose callbacks ask the home, unless a test stands in its own.
-   */
-  tools?: readonly CrewmateTool[];
-  /**
-   * Where this computer's Claude client keeps its transcripts - the
-   * terminal's `~/.claude` and each Claude account's own folder - so the
-   * words from outside a conversation there holds go from them too
-   * (`inf:session:delete-outside`). Absent, only its record is read.
-   */
-  claudeConfigDirs?: () => string[];
-  /**
-   * The close's sweep of what the task left running here (docs/leftover-programs.md):
-   * its stops run, or go to the task that carries its work on here, and the
-   * programs holding its folders end. Absent, a close stops nothing.
-   */
-  leftovers?: (
-    task: string,
-    close: { carriedTo?: { task: string; key: string }; startedAt?: number },
-  ) => Promise<import("@shared/leftoverPrograms").LeftoversReport>;
-  /**
-   * Wraps a close from its start to its sweep's end, so what finished tasks
-   * left leaves the task out until its own cleanup is done (`LeftBehindHere.sweep`).
-   */
-  closing?: <T>(task: string, run: () => Promise<T>) => Promise<T>;
-  /**
-   * How long a saved update waits for its home before it lets the save go
-   * here (`saveForUpdate`); `UPDATE_RETURN_MS` unless a test stands in a shorter wait.
-   */
-  updateReturnMs?: number;
-  now?: () => number;
-  log?: (line: string) => void;
-};
 
 /** The crewmate tools a conversation here serves by asking its home: those declared in `WORK_TOOL_REQUESTS`. */
 const FORWARDED_TOOLS = new Set<string>(Object.keys(APP_TOOL_REQUESTS));
@@ -332,8 +192,10 @@ type Held = {
   readonly orders: Map<string, unknown>;
   /** Every event after the home's `kept`, in order. */
   outbox: PlacedEventRecord[];
-  /** Events not yet on disk. */
+  /** Events not yet asked of the outbox's writer. */
   unwritten: PlacedEventRecord[];
+  /** The newest event number on disk here: only events up to it are sent (`PlacedTasks.keepEvents`). */
+  synced: number;
   /** The newest number the home said it has. */
   through: number;
   sending: boolean;
@@ -393,12 +255,24 @@ export class SessionHost {
   /** What a working copy's order asks of this host (`workingCopyOrder`). */
   private readonly copyHost: WorkingCopyHost<Held>;
   private writeTimer: NodeJS.Immediate | undefined;
+  private readonly stopHearingOutboxes: () => void;
   /** Every job's end this computer's tasks wait on, and each open Claude client's background tasks. */
   private readonly jobEnds: JobEnds;
 
   constructor(private readonly options: SessionHostOptions) {
     this.now = options.now ?? Date.now;
     this.log = options.log ?? ((line) => console.warn(`[session-host] ${line}`));
+    this.stopHearingOutboxes = options.tasks.listenToOutboxes({
+      synced: (task, through) => {
+        const held = this.held.get(task);
+        if (!held || through <= held.synced) return;
+        held.synced = through;
+        this.pump(held);
+      },
+      failed: (task, message) =>
+        // i18n-exempt: a line in this computer's own log, read in English like its others
+        this.log(`could not keep ${task ?? "the tasks"}'s events yet: ${message}`),
+    });
     this.jobEnds = new JobEnds({
       store: options.tasks.jobRowStore,
       tell: (end) => this.tellJobEnd(end),
@@ -431,7 +305,7 @@ export class SessionHost {
         this.writeOut(held);
       }
       if (held.state.running) {
-        this.interruptNumberedTurn(held);
+        this.interruptNumberedTurn(held, options.lastRunEndedUnexpectedly);
         this.writeOut(held);
       }
       this.interruptContinuation(held);
@@ -568,6 +442,9 @@ export class SessionHost {
     }
     for (const session of sessions) session.dispose();
     await Promise.all(sessions.map((session) => session.closed().catch(() => undefined)));
+    // Every event recorded is on disk before the stop ends.
+    await this.options.tasks.closeOutboxes();
+    this.stopHearingOutboxes();
   }
 
   private async order<C extends WorkOrderChannel>(
@@ -601,14 +478,36 @@ export class SessionHost {
       const [piece] = request as WorkOrderRequest<"inf:session:source-file">;
       return this.options.tasks.sourceFile(piece) as Promise<WorkOrderResponse<C>>;
     }
+    if (channel === "inf:working-copy:revision")
+      return workingCopyOrder(this.copyHost, channel, request).then((answer) =>
+        revisionFor(answer, this.options.homeChanges?.()),
+      ) as Promise<WorkOrderResponse<C>>;
     if (channel.startsWith("inf:working-copy:"))
       return workingCopyOrder(this.copyHost, channel, request) as Promise<WorkOrderResponse<C>>;
     const held = this.hold(fields.task);
     // A new order is news from the home: what it refused before goes again.
     held.refused = false;
-    const run = held.chain.then(() => this.act(held, channel, request));
+    const run = held.chain.then(async () => {
+      try {
+        return await this.act(held, channel, request);
+      } finally {
+        await this.eventsBeforeAnswer(held);
+      }
+    });
     held.chain = run.catch(() => undefined);
     return run as Promise<WorkOrderResponse<C>>;
+  }
+
+  /**
+   * An order's answer goes after the events it recorded, on disk and asked
+   * of the home: the home reads an answer with what came before it, such as
+   * the conversation an outside-data deletion opened again. A write that
+   * fails does not hold the answer (`OutboxWriter.idle`).
+   */
+  private async eventsBeforeAnswer(held: Held): Promise<void> {
+    if (held.removed) return;
+    this.writeEvents(held);
+    await this.options.tasks.outboxWritten(held.task);
   }
 
   private async act(held: Held, channel: WorkOrderChannel, request: unknown): Promise<unknown> {
@@ -731,7 +630,7 @@ export class SessionHost {
       case "inf:session:remove":
         // Nothing is remembered: its orders go with its folder, and asked
         // again it finds nothing left to remove.
-        this.removeTask(held);
+        await this.removeTask(held);
         return { ok: true };
       case "inf:session:delete-outside": {
         // Nothing is remembered: asked again, it finds nothing left to replace.
@@ -858,6 +757,10 @@ export class SessionHost {
       if (this.options.copies && !this.options.copies.has(held.task))
         throw new Error("This task has no working copy here yet.");
       const folders = this.options.tasks.ensure(held.task);
+      // Read before the personal copy and the granted commands: it fails
+      // closed, and only a failed factory.open below releases the personal
+      // copy's reader.
+      const commitName = await this.options.commitName?.(folders.work, held.task);
       const instructions = `${spec.instructions}\n${sourceFacts}`;
       const personal = spec.personalResources
         ? this.options.personal?.forHome(this.options.homeChanges?.() ?? null)
@@ -889,12 +792,19 @@ export class SessionHost {
                 : {}),
             })
           : undefined;
+      // Served commands, the home's prompt names them, and so do the tools'
+      // descriptions their help reads and the grant its command processes
+      // render in (docs/axi-commands.md, "The switch").
+      const commands =
+        spec.appCommands === true && this.options.commands?.grantAppTools !== undefined;
+      const words = appToolWordsFor(commands);
       // An answer too long to read whole is saved here, beside its shell.
-      const tools = serveAnswerFiles(
+      const bound = serveAnswerFiles(
         held.openReads.serve(
           bindTools(
             (
-              this.options.tools ?? CREWMATE_TOOLS.filter((tool) => FORWARDED_TOOLS.has(tool.name))
+              this.options.tools ??
+              crewmateToolsFor(words).filter((tool) => FORWARDED_TOOLS.has(tool.name))
             ).filter((tool) => spec.tools.includes(tool.name)),
             {
               ...toolCallbacks(this.asks(held), folders, this.options),
@@ -904,11 +814,17 @@ export class SessionHost {
         ),
         folders.temp,
       );
+      const split = commands ? splitAppCommands(bound) : undefined;
+      const tools = split ? split.kept : bound;
       // Grant the forwarded bound app tools to this computer's AxiChannel so
       // the bridged task commands work here too (panel tools stay home-only).
-      const bridged = tools.filter((tool) => isBridgedAppTool(tool.name));
+      const bridged = split ? split.commands : bound.filter((tool) => isBridgedAppTool(tool.name));
       const appShell =
-        bridged.length > 0 ? this.options.commands?.grantAppTools?.(held.task, bridged) : undefined;
+        bridged.length > 0
+          ? withAppToolWords(words, () =>
+              this.options.commands?.grantAppTools?.(held.task, bridged),
+            )
+          : undefined;
       const baseShell = appShell ?? granted?.shell;
       const sessionSpec: SessionSpec = {
         machine: LOCAL_MACHINE_ID,
@@ -949,8 +865,8 @@ export class SessionHost {
         ...(personal ? { personalRoot: personal.root } : {}),
         builtins: "coding",
         tools,
-        ...(this.options.commitName
-          ? { shell: withCommitName(baseShell, await this.options.commitName(folders.work)) }
+        ...(commitName
+          ? { shell: withCommitName(baseShell, commitName) }
           : baseShell
             ? { shell: baseShell }
             : {}),
@@ -1292,7 +1208,7 @@ export class SessionHost {
     this.updates.homeAsked();
   }
 
-  private interruptNumberedTurn(held: Held): void {
+  private interruptNumberedTurn(held: Held, unexpected?: true): void {
     const running = held.state.running;
     if (!running) return;
     held.state = { ...held.state, running: undefined };
@@ -1300,6 +1216,7 @@ export class SessionHost {
       type: "turn_ended",
       turn: running.turn,
       outcome: "interrupted",
+      ...(unexpected ? { unexpected } : {}),
       orderId: running.orderId,
       ...(running.failure ? { failure: running.failure } : {}),
       undelivered: [],
@@ -1339,7 +1256,7 @@ export class SessionHost {
    * only once its conversation is closed for good and its working copy is
    * gone, so nothing it holds is still in use or holds work.
    */
-  private removeTask(held: Held): void {
+  private async removeTask(held: Held): Promise<void> {
     const copies = this.options.copies;
     // Without working copies, the crewmate's working folder is inside it.
     if (!copies) throw new Error("This computer keeps a task's work in its folder.");
@@ -1353,10 +1270,14 @@ export class SessionHost {
     held.removed = true;
     held.outbox = [];
     held.unwritten = [];
-    this.held.delete(held.task);
     // Nobody waits on events that are no longer anywhere.
     for (const flush of held.flushes.splice(0)) flush.resolve();
+    // A write the outbox's thread still runs ends before the folder goes, so
+    // none makes it again; the held stays until then, so an order meanwhile
+    // finds it removed instead of loading the folder again.
+    await tasks.forgetOutbox(held.task);
     tasks.remove(held.task);
+    this.held.delete(held.task);
   }
 
   private conversation(held: Held): ModelSession {
@@ -1558,6 +1479,7 @@ export class SessionHost {
       orders: tasks.orders(task),
       outbox,
       unwritten: [],
+      synced: seq,
       through: state.kept,
       sending: false,
       refused: false,
@@ -1626,16 +1548,18 @@ export class SessionHost {
     try {
       this.options.tasks.keepEvents(held.task, records);
     } catch (error) {
+      // Asked again with the next ones: a later event is never on disk before these.
+      held.unwritten = [...records, ...held.unwritten];
       this.log(`could not keep ${held.task}'s events: ${messageOf(error)}`);
     }
   }
 
-  /** The events and the state, on disk now. */
+  /** The events and the state, asked of the outbox's writer in that order (`PlacedTasks.saveState`). */
   private writeOut(held: Held): void {
     if (held.removed) return;
     this.writeEvents(held);
     try {
-      this.options.tasks.writeState(held.task, held.state);
+      this.options.tasks.saveState(held.task, held.state);
     } catch (error) {
       this.log(`could not keep ${held.task}'s state: ${messageOf(error)}`);
     }
@@ -1644,13 +1568,13 @@ export class SessionHost {
   /** Sends the next events the home does not have, one request at a time. */
   private pump(held: Held): void {
     if (held.sending || held.refused || held.removed || this.stopped || !this.live) return;
+    // On disk before it is sent: what the home has not kept survives a quit,
+    // and a start after a power loss never numbers an event the home holds.
     const batch = eventsForHome(held, this.homeTakesAntigravity());
     if (batch.length === 0) {
       this.settleFlushes(held);
       return;
     }
-    // On disk before it is sent: what the home has not kept survives a quit.
-    this.writeEvents(held);
     held.sending = true;
     this.options
       .ask("inf:work:events", [{ task: held.task, events: batch }])
@@ -1667,10 +1591,11 @@ export class SessionHost {
           if (kept > held.state.kept) {
             held.state = { ...held.state, kept };
             held.outbox = held.outbox.filter((record) => record.seq > kept);
+            // Each event the state numbers is asked of the writer before it.
             this.writeEvents(held);
             try {
               this.options.tasks.trim(held.task, kept);
-              this.options.tasks.writeState(held.task, held.state);
+              this.options.tasks.saveState(held.task, held.state);
             } catch (error) {
               this.log(`could not forget ${held.task}'s kept events: ${messageOf(error)}`);
             }
@@ -1701,7 +1626,8 @@ export class SessionHost {
     held.outbox = [];
     held.unwritten = [];
     try {
-      this.options.tasks.trim(held.task, held.state.seq);
+      // After every event already asked of the writer, and nothing newer is.
+      this.options.tasks.trim(held.task, held.state.seq, false);
     } catch (error) {
       this.log(`could not let go of ${held.task}'s refused events: ${messageOf(error)}`);
     }

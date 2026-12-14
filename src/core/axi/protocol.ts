@@ -7,6 +7,7 @@ import type {
   BrowserNavigateInput,
 } from "../browser/crewmateCommands";
 import type { AppToolOp, AppToolReply, BridgeToolSpec } from "./appToolCommands";
+import type { AppToolWordsMode } from "./appToolWords";
 import type { FeedbackOp, FeedbackReply } from "./feedbackCommands";
 import type { FilesOp, FilesReply } from "./fileCommands";
 import type { LoadOp } from "./loadCommands";
@@ -129,6 +130,8 @@ export type AxiRunMessage = {
   version: string;
   /** Bound tool specs for bridged app-tool commands (`infinitary-task-axi`, etc.). */
   toolSpecs?: readonly BridgeToolSpec[];
+  /** How served app-tool mentions render inside the command process (`"tools"` when omitted). */
+  appToolWords?: AppToolWordsMode;
 };
 
 export type AxiCallMessage = {

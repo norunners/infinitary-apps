@@ -51,6 +51,7 @@
   "cardAskedChoseOn": "Vous avez choisi sur « {card} »",
   "cardAskedFrom": "De {key}",
   "cardAskedPicture": "Une image",
+  "cardAskedRepliedOn": "Vous avez répondu sur « {card} »",
   "cardAskedShowAll": "Tout afficher",
   "cardAskedShowLess": "Afficher moins",
   "cardAskedThrough": {
@@ -61,6 +62,7 @@
   },
   "cardAskedYouAsked": "Vous avez demandé",
   "cardAskedYouChose": "Vous avez choisi",
+  "cardAskedYouReplied": "Vous avez répondu",
   "cardAskedYouSaid": "Vous avez dit",
   "cardAsksMoreHow": "Ils apparaissent sur une carte à eux dès que vous répondez à celle-ci. Aucun n’est écarté avant que vous l’ayez vu.",
   "cardAsksMoreWaiting": {
@@ -113,6 +115,7 @@
   "cardBrowserReturnWordsTooLong": "Les mots du champ sont trop longs pour partir quand vous rendez le contrôle. Raccourcissez-les d’abord.",
   "cardBrowserStop": "Arrêter le navigateur",
   "cardBrowserSurface": "Navigateur de la tâche",
+  "cardBrowserToldApp": "{site} a tenté d’ouvrir une autre app, ce que ce navigateur ne fait jamais. Connectez-vous autrement, par exemple avec un code.",
   "cardBrowserUnansweredAsked": "Rien ne répond sur {site}, donc l’équipier a été invité à le relancer. La page s’affiche ici dès qu’il répond.",
   "cardBrowserUnansweredStarting": "Rien ne répond sur {site}, donc Infinitary le relance. La page s’affiche ici dès qu’il répond.",
   "cardBrowserUnansweredWorking": "Rien ne répond sur {site}, et l’équipier travaille en ce moment. La page s’affiche ici dès qu’il répond.",
@@ -136,6 +139,8 @@
     "many": "{items} partent avec votre choix",
     "other": "{items} partent avec votre choix"
   },
+  "cardCheckChangedBody": "L’équipier a changé ce que fait, utilise ou coûte cette vérification, j’ai donc retiré les boutons de cette question. Il redemandera pour la vérification telle qu’elle est maintenant.",
+  "cardCheckChangedTitle": "Cette vérification a changé avant votre réponse",
   "cardChosenAutomaticallyByProject": "Le réglage Cartes de décision de ce projet a choisi « {label} ».",
   "cardChosenAutomaticallyByTask": "Le réglage Cartes de décision de cette tâche a choisi « {label} ».",
   "cardChosenAutomaticallyReply": "Répondez ici pour changer de cap ; d’ici là, le travail continue avec ce choix.",
@@ -157,12 +162,24 @@
   "cardClaudeOwnFolderTitle": "Connectez-vous encore une fois à {account}",
   "cardClaudeOwnFolderTitleThere": "Reconnectez-vous une fois à {account} {where}",
   "cardClaudeOwnFolderWho": "Connectez-vous en tant que {account} dans {organization}, pour que le compte garde la même connexion.",
-  "cardClaudeSwitchBody": "{from} a épuisé son allocation, ce travail attend donc sa réinitialisation :",
+  "cardClaudeSwitchBody": "{from} a épuisé son allocation. Ce travail tourne dessus.",
+  "cardClaudeSwitchIdle": {
+    "plural": "count",
+    "one": "{count} tâche inactive, qui part aussi avec le clic :",
+    "many": "{count} tâches inactives, qui partent aussi avec le clic :",
+    "other": "{count} tâches inactives, qui partent aussi avec le clic :"
+  },
   "cardClaudeSwitchKeepWaiting": "Continuer d'attendre",
   "cardClaudeSwitchMove": "Déplacer vers {to}",
   "cardClaudeSwitchNothingWaits": "Plus rien ne l’attend",
   "cardClaudeSwitchOutdated": "Cette offre de déplacement est périmée, donc rien n’a été déplacé. Une nouvelle carte propose à nouveau le déplacement.",
   "cardClaudeSwitchRoom": "{to} a de l'allocation maintenant. Chaque conversation continue là-bas.",
+  "cardClaudeSwitchStopped": {
+    "plural": "count",
+    "one": "{count} tâche arrêtée jusqu'à la réinitialisation :",
+    "many": "{count} tâches arrêtées jusqu'à la réinitialisation :",
+    "other": "{count} tâches arrêtées jusqu'à la réinitialisation :"
+  },
   "cardClaudeSwitchThere": "Ce travail tourne {where}, et {to} y est aussi connecté, donc le travail reste sur cet ordinateur.",
   "cardClaudeSwitchTitle": "Déplacer le travail Claude en attente vers {to} ?",
   "cardConsentChanges": "Modifie",
@@ -241,6 +258,7 @@
   "cardFileSave": "Enregistrer",
   "cardFileSaved": "enregistré dans Téléchargements sous le nom {savedAs}",
   "cardFileSaving": "Enregistrement",
+  "cardFileView": "Voir",
   "cardFilesAll": {
     "plural": "count",
     "one": "{count} fichier",
@@ -259,6 +277,14 @@
   "cardFilesSavedAll": "enregistré dans Téléchargements, dans le dossier {folder}",
   "cardFilesShowAll": "Tout afficher",
   "cardFilesShowFewer": "Afficher moins",
+  "cardHeadMoreProjects": "+{count}",
+  "cardHeadMoreProjectsLabel": {
+    "plural": "count",
+    "one": "{count} autre projet",
+    "many": "{count} autres projets",
+    "other": "{count} autres projets"
+  },
+  "cardHeadProject": "Projet {key}",
   "cardHeadingAfter": "Après",
   "cardHeadingBefore": "Avant",
   "cardHeadingWhatChanged": "Ce qui a changé",
@@ -495,6 +521,7 @@
   "cardSpentStartAgain": "Une partie du travail arrêté n’est pas listée ici : relancez-la après avoir choisi, et elle s’exécutera avec ce modèle.",
   "cardSpentStartBody": "{provider} a épuisé son allocation pour les tâches de niveau {level} sur {where}, ces tâches n’ont donc pas pu démarrer :",
   "cardSpentStartBodyNone": "{provider} a épuisé son allocation pour les tâches de niveau {level} sur {where}, le travail n’a donc pas pu démarrer là-bas.",
+  "cardSpentStartBudget": "Le budget de dépenses sur {provider} est épuisé : {spent}.",
   "cardSpentStartHere": "cet ordinateur",
   "cardSpentStartLeave": "Les laisser",
   "cardSpentStartMeta": "Travail de l’équipage",
@@ -512,6 +539,7 @@
   "cardSpentStartTitleNext": "Exécuter le prochain travail sur {where} avec un autre modèle ?",
   "cardSpentStartTitleNoRoom": "{provider} sur {where} n’a plus d’allocation pour ce travail",
   "cardSpentTryOnce": "Si votre second atteint {provider} avec une autre connexion, comme un jeton que votre propre configuration transmet, réessayer envoie vos messages une fois ; si l’allocation est toujours épuisée, il se remet en pause.",
+  "cardStallCrashHeld": "L'app s'est arrêtée de façon inattendue deux fois pendant son tour, donc il n'y a pas de Relancer : votre second choisit de la guider, de la redémarrer ou de la déplacer.",
   "cardStandingStripLead": "{button} demande aussi à votre second de garder ceci comme consigne permanente pour ce projet",
   "cardStandingStripNote": "Les écritures suivantes qu’elle couvre partent sans vous demander. Demandez à votre second de la retirer.",
   "cardStandingYes": "Oui, et de façon permanente",

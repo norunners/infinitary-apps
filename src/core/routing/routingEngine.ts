@@ -87,7 +87,8 @@ export type RoutingInput = {
   available: PiModelRef[];
   /**
    * Models with no quota-catalog row that slot membership may still choose:
-   * a computer's own list for a provider this Mac's catalog lacks.
+   * a computer's own models of a provider no allowance is read for there,
+   * such as OpenRouter's.
    * Custom connections and an offered provider's models with no allowance
    * reader (`allowanceless`) are admitted from `available` and need not be
    * repeated.

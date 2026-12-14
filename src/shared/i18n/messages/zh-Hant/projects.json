@@ -65,5 +65,7 @@
   "projectsSetupWorkSuggested": "建議設定 · {delivery} · {autonomy} · {care}",
   "projectsSetupWorkTitleClone": "在 {name} 的複製本中{work}？",
   "projectsSetupWorkTitleFolder": "在 {name} 中{work}？",
-  "projectsSetupWorkTitleNew": "在新專案中{work}？"
+  "projectsSetupWorkTitleNew": "在新專案中{work}？",
+  "projectsWorkingBranchMissing": "{branch} 不是此專案所在位置的分支，因此無法從它開始工作。",
+  "projectsWorkingBranchUpdate": "必須先更新 {name}，新工作才能從 {branch} 開始。"
 }

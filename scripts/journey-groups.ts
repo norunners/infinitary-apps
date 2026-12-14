@@ -13,15 +13,21 @@
 // outside the journeys (the record's `macJobs`), so the job with other work
 // takes fewer journeys. The times are tests/helpers/journeyTimings.json,
 // written by scripts/journey-group-timings.ts from the runs' own results.
-// `mac-hosted` is GitHub's own Mac, which runs the same files about three
+// `mac-hosted` is GitHub's own Mac, which runs the same files about two
 // times slower than the project's Macs and with fewer workers, so its groups
-// are balanced by its own times.
+// are balanced by its own times; its desktop lane's last group is the
+// journeys that still run on the project's Mac (PROJECT_MAC_JOURNEYS).
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { APPLICATION_SUITES, FAR_LINUX_JOURNEYS, RENDERER_SUITES } from "../tests/e2e/lanes.ts";
+import {
+  APPLICATION_SUITES,
+  FAR_LINUX_JOURNEYS,
+  PROJECT_MAC_JOURNEYS,
+  RENDERER_SUITES,
+} from "../tests/e2e/lanes.ts";
 import { balanceShards, fileWeights, type ShardTimings } from "./shard-balance.ts";
 
 export type JourneyPlatform = "linux" | "mac" | "mac-hosted";
@@ -79,13 +85,19 @@ export function laneFiles(lane: JourneyLane): string[] {
  * computer is this one on Linux (`FAR_LINUX_JOURNEYS`, tests/e2e/lanes.ts).
  * A full suite picks its groups inside the job, after its machine is chosen,
  * so only a fixed group lets source-journeys.yml mark that group's job to stay
- * off the arm64 guests, which have no SSH server and no x64 chip.
+ * off the arm64 guests, which have no SSH server.
  */
 export const FAR_LINUX_GROUP = 1;
 
 const farLinux = new Set(FAR_LINUX_JOURNEYS);
+const projectMac = new Set(PROJECT_MAC_JOURNEYS);
 
-/** Group `index` of `count` (one-based) of the lane's files on the platform. */
+/**
+ * Group `index` of `count` (one-based) of the lane's files on the platform.
+ * On GitHub's Mac the desktop lane's last group is its PROJECT_MAC_JOURNEYS,
+ * which verify.yml runs on the project's Mac, and the groups before it
+ * balance the rest.
+ */
 export function journeyGroup(
   options: {
     platform: JourneyPlatform;
@@ -97,12 +109,40 @@ export function journeyGroup(
   timings: JourneyTimings,
   files: readonly string[] = laneFiles(options.lane),
 ): string[] {
+  if (options.platform !== "mac-hosted" || options.lane !== "desktop")
+    return balancedGroup(options, timings, files);
+  if (options.index === options.count)
+    return files.filter((file) => projectMac.has(basename(file))).toSorted();
+  return balancedGroup(
+    { ...options, count: options.count - 1 },
+    timings,
+    files.filter((file) => !projectMac.has(basename(file))),
+  );
+}
+
+function balancedGroup(
+  options: {
+    platform: JourneyPlatform;
+    index: number;
+    count: number;
+    jobs?: readonly string[];
+  },
+  timings: JourneyTimings,
+  files: readonly string[],
+): string[] {
   const headStarts = (options.jobs ?? []).map((job) => {
     const seconds = timings[JOB_TIMES[options.platform]][job];
     if (seconds === undefined) throw new Error(`No measured time outside the journeys for job ${job}`);
     return seconds;
   });
-  const measured = timings[FILE_TIMES[options.platform]];
+  const own = timings[FILE_TIMES[options.platform]];
+  // GitHub's Mac times exist only for files a hosted run kept results for. A
+  // lane with none of them there would weigh every file the same, so it
+  // balances by the project Mac's times, the same files' relative weights.
+  const measured =
+    options.platform === "mac-hosted" && !files.some((file) => Object.hasOwn(own, file))
+      ? timings.mac
+      : own;
   if (options.platform !== "linux")
     return balanceShards(files, options.count, measured, headStarts)[options.index - 1] ?? [];
   // The far journeys start their group as a job's own work starts a Mac

@@ -1,0 +1,239 @@
+name: Infinitary to Google Play
+run-name: Infinitary for Android ${{ inputs.version }}${{ inputs.move != 'none' && format(' — move build {0} to {1}', inputs.build, inputs.move) || (inputs.hand_upload && ' — build for a hand upload' || ' — internal track') }}
+
+# Part android-release of INF-10335's approved plan (docs/android.md, "Releases on Google Play").
+# Only a deliberate dispatch on main releases. Every job runs on GitHub's free hosted Ubuntu; none takes a Mac.
+# The upload key and Play's service account live in the android-release environment, which only main may use.
+# An upload asks nothing more; a move to the closed test or production is dispatched only after the captain's yes,
+# as TestFlight's external groups and the App Store are. No automatic retries: the bundle job refuses a rerun of an upload.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Android version, for example 0.1.0
+        required: true
+        type: string
+      move:
+        description: Move an internal-track build to the closed test or production; none uploads a new build
+        type: choice
+        options: [none, closed, production]
+        default: none
+      build:
+        description: The version code of the internal-track build to move, the run number of its upload
+        type: string
+        default: ''
+      hand_upload:
+        description: Build, sign and keep the bundle without sending it to Play, for the app's first upload by hand
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  ANDROID_VERSION: ${{ inputs.version }}
+
+jobs:
+  # Each job's name leads with what was requested (scripts/ci-job-names.mjs).
+  resolve:
+    name: ${{ inputs.move != 'none' && 'Requested Play move · Check source and request' || 'Requested Play upload · Check source and version' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      version_code: ${{ steps.resolve.outputs.version_code }}
+      source_commit: ${{ steps.resolve.outputs.source_commit }}
+      mode: ${{ steps.resolve.outputs.mode }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - id: resolve
+        name: Validate the version and exact source
+        env:
+          MOVE: ${{ inputs.move }}
+          BUILD: ${{ inputs.build }}
+          HAND_UPLOAD: ${{ inputs.hand_upload }}
+        run: node scripts/android-release.ts resolve
+
+  lane:
+    needs: resolve
+    if: needs.resolve.outputs.mode == 'upload' || needs.resolve.outputs.mode == 'hand'
+    # Every part of the Android lane, journeys included, at the resolved source; the upload waits for all of it.
+    name: Requested Play upload · Android checks
+    uses: ./.github/workflows/android.yml
+    permissions:
+      contents: read
+    with:
+      trigger: Requested Play upload
+      ref: ${{ needs.resolve.outputs.source_commit }}
+      journeys: true
+
+  bundle:
+    name: Requested Play upload · Build, sign and upload the bundle
+    needs: [resolve, lane]
+    if: (needs.resolve.outputs.mode == 'upload' || needs.resolve.outputs.mode == 'hand') && needs.lane.result == 'success'
+    environment: android-release
+    runs-on: ubuntu-24.04
+    # One Play edit at a time: Play refuses an edit that another committed meanwhile.
+    concurrency:
+      group: android-play
+      queue: max
+      cancel-in-progress: false
+    timeout-minutes: 40
+    env:
+      VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
+      INFINITARY_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.resolve.outputs.source_commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      # Re-run failed jobs keeps resolve's outputs from the first attempt and never runs it again,
+      # so this job refuses a rerun itself, before the key exists, as ios-release.yml's testflight job does.
+      - name: Refuse an upload rerun before laying out the key
+        env:
+          MOVE: ${{ inputs.move }}
+          BUILD: ${{ inputs.build }}
+          HAND_UPLOAD: ${{ inputs.hand_upload }}
+        run: node scripts/android-release.ts resolve
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      # A job holding the upload key reads main's Gradle cache and never writes one.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-read-only: true
+      - name: Lay out the upload key
+        env:
+          UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+        run: |
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/android-upload.XXXXXX")"
+          printf '%s' "$UPLOAD_KEYSTORE" | base64 --decode > "$work/upload.p12"
+          echo "ANDROID_UPLOAD_WORK=$work" >> "$GITHUB_ENV"
+          echo "INFINITARY_UPLOAD_KEYSTORE=$work/upload.p12" >> "$GITHUB_ENV"
+      - name: Build the signed bundle
+        working-directory: android
+        run: ./gradlew --stacktrace :app:bundleRelease "-Pinfinitary.versionCode=$VERSION_CODE" "-Pinfinitary.versionName=$ANDROID_VERSION"
+      - name: Check the bundle's signature, R8 mapping and Baseline Profile
+        run: node scripts/android-release.ts check-bundle android/app/build/outputs/bundle/release/app-release.aab
+      - name: Upload the bundle to Play's internal track
+        if: needs.resolve.outputs.mode == 'upload'
+        working-directory: android
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: ./gradlew --stacktrace :app:publishReleaseBundle --artifact-dir app/build/outputs/bundle/release "-Pinfinitary.versionCode=$VERSION_CODE" "-Pinfinitary.versionName=$ANDROID_VERSION"
+      - name: Remove the upload key
+        if: always()
+        run: |
+          if [[ -n "${ANDROID_UPLOAD_WORK:-}" && "$ANDROID_UPLOAD_WORK" == "$RUNNER_TEMP"/android-upload.* ]]; then
+            rm -rf "$ANDROID_UPLOAD_WORK"
+          fi
+      # The signed bundle holds no secret; a hand upload takes it from here.
+      - name: Keep the signed bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-bundle-${{ needs.resolve.outputs.version }}-${{ needs.resolve.outputs.version_code }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: ignore
+          retention-days: 14
+
+  internal:
+    # scripts/phone-order.ts reads this job alone as the build being on Play's internal track.
+    name: Requested Play upload · Confirm the build on Play's internal track
+    needs: [resolve, bundle]
+    if: needs.resolve.outputs.mode == 'upload' && needs.bundle.result == 'success'
+    environment: android-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.resolve.outputs.source_commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Read the build back from Play's internal track
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
+        run: node scripts/android-release.ts internal
+
+  tag:
+    name: Requested Play upload · Tag the build's source
+    # android-v keeps the Android app's tags apart from the desktop's v<version> and the iPhone's phone-v<version>.
+    needs: [resolve, internal]
+    if: needs.internal.result == 'success'
+    # The one job whose token may write, and only to create this tag.
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.resolve.outputs.source_commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Tag the source commit as android-v<version>
+        env:
+          SOURCE_COMMIT: ${{ needs.resolve.outputs.source_commit }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/android-release.ts tag
+
+  move:
+    # scripts/phone-order.ts reads this job, in a run titled "to production", as the build Play offers people.
+    name: Requested Play move · Publish the listing and move the build
+    needs: resolve
+    if: needs.resolve.outputs.mode == 'closed' || needs.resolve.outputs.mode == 'production'
+    environment: android-release
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: android-play
+      queue: max
+      cancel-in-progress: false
+    timeout-minutes: 20
+    env:
+      ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.resolve.outputs.source_commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-read-only: true
+      - name: Check the listing
+        run: node scripts/android-release.ts check-listing packaging/play-store --move
+      # Gradle Play Publisher reads a listing only from the app's src/main/play folder, which git ignores.
+      - name: Publish the listing
+        working-directory: android
+        run: |
+          rm -rf app/src/main/play
+          mkdir -p app/src/main/play
+          cp -R ../packaging/play-store/listings app/src/main/play/listings
+          ./gradlew --stacktrace :app:publishListing
+      - name: Move the build
+        env:
+          MODE: ${{ needs.resolve.outputs.mode }}
+          VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
+        run: node scripts/android-release.ts move

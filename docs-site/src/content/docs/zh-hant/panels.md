@@ -12,6 +12,8 @@ source:
     "8f105bc859d03d84"
   "#panels-your-first-mate-builds-for-you":
     "9364095e5ee5a5d7"
+  "#files-a-panel-shows":
+    "6168c3b263e83377"
   "#turn-your-panels-off":
     "eb9704164cae1067"
 title: 面板
@@ -104,6 +106,16 @@ Infinitary 會先問你：**移除** 會把面板連同它儲存的資料一起�
 你可以像移動其他面板一樣移動它。
 想修改它，就告訴大副你想要哪裡不一樣。
 想拿掉它，就照[移除面板](#remove-a-panel)說的移除它，或請大副移除它。
+
+## 面板顯示的檔案 {#files-a-panel-shows}
+
+你要來的面板可以為你顯示 PDF、影片、圖片或聲音，例如它替你取回的一份報告。
+按下面板上相應的按鈕，例如 **顯示**，檔案就會在視窗上方以 Infinitary 本身的檢視器開啟。
+用方向鍵和 + 或 - 翻頁與縮放 PDF，用空白鍵播放影片，按 Esc 回到面板。
+**儲存** 會把檔案複製到你的「下載項目」檔案夾。
+面板會為每個檔案保留自己的副本，最多 2 GB，最舊的先刪。
+移除面板時，它的副本也會刪除。
+在 iPhone 或 iPad 上，檔案會改在手機內建的檢視器中開啟，和[卡片上的檔案](/zh-hant/iphone-and-ipad/#open-a-cards-files)一樣。
 
 ## 關閉你的面板 {#turn-your-panels-off}
 

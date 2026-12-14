@@ -491,6 +491,7 @@ export class Router {
       without,
       useOnOnly,
       preferMissing: Boolean(shape.review_model && !prefer),
+      pooled,
     };
   }
 
@@ -507,6 +508,7 @@ export class Router {
       without,
       useOnOnly,
       preferMissing,
+      pooled,
     } = this.inputFor(prompt, shape, options);
     const decision = route(input);
     if (preferMissing) {
@@ -558,6 +560,11 @@ export class Router {
           catalog as RankedModel[],
           input.available,
           readings,
+          {
+            level: decision.bucket,
+            levels: input.slotted ?? [],
+            ...(this.options.slots ? { listed: this.options.slots.listedAmong(pooled) } : {}),
+          },
         );
     const result: RouteResult = {
       bucket: decision.bucket,
@@ -616,6 +623,7 @@ export class Router {
           ...(ranked?.measuredAt !== undefined ? { measuredAt: ranked.measuredAt } : {}),
           ...(ranked?.resetsAtMs !== undefined ? { resetsAtMs: ranked.resetsAtMs } : {}),
           ...(ranked?.heldReadingAt !== undefined ? { heldReadingAt: ranked.heldReadingAt } : {}),
+          ...(ranked?.budget ? { budget: ranked.budget } : {}),
           ...(ranked?.charge ? { charge: ranked.charge } : {}),
         };
       }),

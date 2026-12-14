@@ -24,12 +24,15 @@ type Waiting = {
 };
 
 /**
- * The windows the first mate asks (docs/view.md, "What the first mate asks
- * of a window"): one ask goes to one computer's window as a live frame, and
- * that window's own answer, by the ask's id, resolves it. The id goes to one
- * connection alone, so only that connection can answer it. A window that is
- * not connected, or is from before, is never asked; one that does not answer
- * in time may or may not have made the change, and the first mate says so.
+ * The windows the home asks (docs/view.md, "What the first mate asks of a
+ * window"): one ask goes to one computer's window as a live frame, and that
+ * window's own answer, by the ask's id, resolves it. The first mate asks look,
+ * layout, update and key reminder channels; the home's Devices also asks the
+ * local built-in Tailscale channels (`inf:devices:local-tailscale:*`). The id
+ * goes to one connection alone, so only that connection can answer it. A
+ * window that is not connected, or is from before, is never asked; one that
+ * does not answer in time may or may not have made the change, and the caller
+ * says so.
  */
 export class ViewWindows {
   private readonly waiting = new Map<string, Waiting>();

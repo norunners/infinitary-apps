@@ -10,6 +10,7 @@ import type {
   AutomationSpec,
 } from "./automation";
 import type { BatchAnswer } from "./batches";
+import type { AccountBudget } from "./budget";
 import type { CardDraft, CardDraftChange, CardDraftChanged } from "./cardDrafts";
 import type {
   CardFileSaved,
@@ -17,6 +18,7 @@ import type {
   OpenCardFileResult,
   PictureSaveSource,
   SavedCardFiles,
+  TaskFileRef,
 } from "./cardFiles";
 import type { CardNote } from "./cardNotes";
 import type {
@@ -55,6 +57,7 @@ import type {
 import type { CustomApiFileView } from "./customApiFile";
 import type { DecisionModelId, DecisionsSettings, DecisionsView } from "./decisions";
 import type { DecisionUseRequest } from "./decisionUses";
+import type { AbilityAnswer, DeviceAbility } from "./deviceAbilities";
 import type { DeviceRestartResult } from "./deviceRestart";
 import type {
   DeviceAddresses,
@@ -65,13 +68,17 @@ import type {
   DeviceView,
   JoinOutcome,
   OwnComputerNames,
+  ReachAtAnswer,
   ThisMac,
 } from "./devices";
 import type { DictationSettings } from "./dictation";
 import type { CrewCounts, FmEvent } from "./events";
 import type { FeedLine } from "./feed";
+import type { FileViewAnswer } from "./fileViewer";
+import type { FirstMatesView } from "./firstMates";
 import type { CrewWord, FirstRunView } from "./firstRun";
 import type {
+  CommitIdentity,
   ForgeBrowserSignIn,
   ForgeChangesView,
   ForgeCliSignInResult,
@@ -101,6 +108,7 @@ import type { MainCommandId, PanelCommand, PanelCommandId, ShellCommandId } from
 import type { KeymapSnapshot, SavedKeymap } from "./keymap";
 import type { LastTurn } from "./lastTurn";
 import type { LocalOrchestratorSetting, LocalOrchestratorView } from "./localOrchestrator";
+import type { ManagedPolicy } from "./managedPolicy";
 import type { ModelCheck } from "./modelCheck";
 import type { ModelSlotsView, ReasoningChoice, Slot } from "./modelSlots";
 import type { NearbyMacsView } from "./nearbyMacs";
@@ -181,6 +189,7 @@ import type { SummaryPoint, SummaryPointView } from "./summaryPoint";
 import type { TagCheckChange, TagCheckRead, TagCheckView } from "./tagCheck";
 import type { TagSuggestionRequest, TagSuggestionResult } from "./tagSuggestion";
 import type { ProjectTagChange, ProjectTagChangeResult } from "./tags";
+import type { DeviceTailscale, TailscaleStatus } from "./tailscale";
 import type { TakeBackResult } from "./takeBack";
 import type {
   BrowserMenuPick,
@@ -579,6 +588,11 @@ export type FirstmateApi = {
     ownName: () => Promise<OwnComputerNames>;
     /** A device's chosen name, or this computer's as `"this"`; null goes back to its own (docs/devices.md, "A name the person chooses"). */
     rename: (target: string, name: string | null) => Promise<{ ok: true }>;
+    /**
+     * Turns one of a computer's switches (docs/devices.md, "What a computer
+     * can do"); a refusal comes back as an answer, never thrown.
+     */
+    setAbility: (deviceId: string, ability: DeviceAbility, on: boolean) => Promise<AbilityAnswer>;
     /** Keep it: a computer waiting to be removed once it is back stays. */
     keep: (deviceId: string) => Promise<DeviceView>;
     /**
@@ -652,8 +666,28 @@ export type FirstmateApi = {
     addresses: () => Promise<DeviceAddresses>;
     /** Where devices find this Mac, whole, after it reads differently: a choice, or this Mac's network moving. */
     onAddresses: (listener: (addresses: DeviceAddresses) => void) => () => void;
+    /** Built-in Tailscale device status and controls for the home computer. */
+    tailscale: () => Promise<TailscaleStatus>;
+    tailscaleDevices: () => Promise<DeviceTailscale[]>;
+    setTailscale: (enabled: boolean, deviceId?: string) => Promise<TailscaleStatus>;
+    logoutTailscale: (deviceId?: string) => Promise<TailscaleStatus>;
+    onTailscale: (listener: (status: TailscaleStatus) => void) => () => void;
+    onTailscaleDevices: (listener: (devices: DeviceTailscale[]) => void) => () => void;
+    /** Built-in Tailscale device status and controls for this controlling computer. */
+    localTailscale: () => Promise<TailscaleStatus>;
+    setLocalTailscale: (enabled: boolean) => Promise<TailscaleStatus>;
+    logoutLocalTailscale: () => Promise<TailscaleStatus>;
+    onLocalTailscale: (listener: (status: TailscaleStatus) => void) => () => void;
     /** One of this Mac's own private addresses, or null to take the first. */
     setAddress: (address: string | null) => Promise<DeviceAddresses>;
+    /** Remove on an address a window gave this first mate's computer. */
+    removeAddedAddress: (address: string) => Promise<DeviceAddresses>;
+    /**
+     * Try it under the Controlling row: dials the typed address pinned to
+     * the first mate's key, and keeps it only when the first mate answered
+     * there (docs/view.md, "Out of reach: another address").
+     */
+    reachAt: (address: string) => Promise<ReachAtAnswer>;
     /** Where a project's next task starts: a computer that runs work by its id, or null for this Mac. */
     runsOn: (repoId: string, deviceId: string | null) => Promise<RepoView>;
     /** What this app is on its Mac: the one holding Firstmate, or controlling another. */
@@ -669,8 +703,17 @@ export type FirstmateApi = {
     homeAt: (address: string, options?: HomeAtOptions) => Promise<HomeAtAnswer>;
     /** Cancel: the setup under way at that address stops at its next step. */
     cancelHomeAt: (address: string) => Promise<{ ok: true }>;
-    /** Stops controlling the other Mac and returns this app to its own first launch. */
+    /**
+     * Leaves the first mate the window shows and keeps every other
+     * (docs/view.md, "Several first mates"): the window shows the most
+     * recently shown other, else this computer's own, else its first launch.
+     */
     leave: () => Promise<{ ok: true }>;
+    /** The first mates this computer keeps, each with whether its live link answers, read fresh as a list opens. */
+    firstMates: () => Promise<FirstMatesView>;
+    onFirstMates: (listener: (view: FirstMatesView) => void) => () => void;
+    /** Shows another kept first mate, or this computer's own (`own`); false while it cannot switch. */
+    showFirstMate: (id: string) => Promise<{ shown: boolean }>;
     /**
      * Takes over as the first mate's computer from the copy this Mac keeps,
      * once confirmed with Touch ID or the password (docs/devices.md, "Taking over").
@@ -698,6 +741,8 @@ export type FirstmateApi = {
       pastes: boolean;
       outside: boolean;
     }>;
+    /** Control it from here, once this computer's Can control is on again there (`ThisMac.workFor`). */
+    controlFromHere: () => Promise<{ followed: boolean }>;
     /**
      * Fix it on a Mac's row: its window, connected now, checks its work and
      * sets it up again; `asked` is false when no window of it is connected.
@@ -779,12 +824,27 @@ export type FirstmateApi = {
      * as its own file named for `name`, into this computer's Downloads.
      */
     savePicture: (name: string, source: PictureSaveSource) => Promise<CardFileSaved>;
+    /**
+     * View on a card file's row: opens the file in the app's own viewer,
+     * judged by its own first bytes, or says why it opened none.
+     */
+    viewFile: (cardId: string, fileId: string) => Promise<FileViewAnswer>;
+    /** A PDF's piece, base64, for its view's frame. */
+    viewPiece: (viewId: string, offset: number) => Promise<string>;
+    /** The viewer closed: its view answers nothing from now on. */
+    closeView: (viewId: string) => Promise<{ ok: true }>;
     /** Save all: every named file into one new Downloads folder named `name` (the task's title). */
     saveFiles: (cardId: string, fileIds: string[], name: string) => Promise<CardFilesSaved>;
     /** Only this computer's saved display names, and a folder if Save all made one. */
     savedFiles: (cardId: string, fileIds: string[]) => Promise<SavedCardFiles>;
     /** Open a locally saved card file, or its Save all folder when fileId is null. */
     openSavedFile: (cardId: string, fileId: string | null) => Promise<OpenCardFileResult>;
+    /** Save all on a task's Files tab: every named file of its cards into one new Downloads folder named `name`. */
+    saveTaskFiles: (taskId: string, files: TaskFileRef[], name: string) => Promise<CardFilesSaved>;
+    /** The folder Save all made for exactly these files of the task, if this computer's window made one. */
+    savedTaskFiles: (taskId: string, files: TaskFileRef[]) => Promise<SavedCardFiles>;
+    /** Open the folder Save all made for the task's files. */
+    openTaskFolder: (taskId: string) => Promise<OpenCardFileResult>;
     /**
      * A proof log a merge card names, by its kept file name, for the log
      * reader: its kind and its text as base64 (docs/card-authoring.md "Proof
@@ -857,7 +917,7 @@ export type FirstmateApi = {
      * executor takes this one, parses it once and shares it.
      */
     onBoardJson: (listener: (board: string) => void) => () => void;
-    /** Deltas above the measured trigger; `applyTaskBoardDelta` folds one onto a board. */
+    /** Every board change after the first push; `applyTaskBoardDelta` folds one onto a board. */
     onBoardDelta: (listener: (delta: TaskBoardDelta) => void) => () => void;
   };
   /**
@@ -1070,6 +1130,11 @@ export type FirstmateApi = {
     show: (version: string | null) => Promise<ShownReleaseNote & { open: boolean }>;
     onChange: (listener: (view: ReleaseNotesView) => void) => () => void;
   };
+  /** The first mate's computer's administrator policy (docs/managed-policy.md). */
+  policy: {
+    get: () => Promise<ManagedPolicy>;
+    onChange: (listener: (policy: ManagedPolicy) => void) => () => void;
+  };
   presence: {
     get: () => Promise<PresenceSettings>;
     set: (settings: PresenceSettings) => Promise<PresenceSettings>;
@@ -1196,6 +1261,12 @@ export type FirstmateApi = {
       command: string | null,
       deviceId?: string,
     ) => Promise<{ ok: true }>;
+    /**
+     * Saves (a budget) or removes (null) a spending budget on one of the
+     * first mate's computer's own pay-per-use accounts (docs/quota.md, "A
+     * spending budget").
+     */
+    setBudget: (accountId: string, budget: AccountBudget | null) => Promise<{ ok: true }>;
     /** Check now: runs a reader once on the computer the account is on, saving nothing. */
     checkAllowanceReader: (command: string, deviceId?: string) => Promise<AllowanceReaderCheck>;
     /**
@@ -1255,6 +1326,12 @@ export type FirstmateApi = {
     signInWithKey: (input: ForgeKeySignIn, deviceId?: string) => Promise<ForgeKeySignInResult>;
     signInWithCli: (address: string, deviceId?: string) => Promise<ForgeCliSignInResult>;
     cancel: (deviceId?: string) => Promise<ForgesView>;
+    setCommitIdentity: (
+      host: string,
+      identity: CommitIdentity | null,
+      revision: string,
+      deviceId?: string,
+    ) => Promise<ForgesView>;
     signOut: (host: string, deviceId?: string) => Promise<ForgesView>;
     /** The person's open proposed changes there, newest first (the `forge.changes` read). */
     changes: () => Promise<ForgeChangesView>;
@@ -1338,11 +1415,13 @@ export type FirstmateApi = {
      * Executes one read-catalog entry (src/shared/reads.ts) by name. `grant`
      * is what the plugin host adds from the plugin's manifest (the views a
      * `sql` read may reach); a read without one reaches nothing it grants.
+     * `held` names the value the reader holds, for a read that declares it.
      */
     read: <N extends ReadName>(
       name: N,
       args: ReadArgs<N>,
       grant?: ReadGrant,
+      held?: string,
     ) => Promise<ReadResult<N>>;
     fetch: (call: MediatedFetchCall) => Promise<MediatedFetchResult>;
     /**
@@ -1383,6 +1462,15 @@ export type FirstmateApi = {
       action: string,
       value: Record<string, unknown>,
     ) => Promise<{ ok: true } | { ok: false; text: string }>;
+    /**
+     * A panel page's Show on a file its server kept (`PanelProps.files.show`,
+     * docs/personal-panels.md "Files a panel shows"): opens it in the app's
+     * own viewer, judged by its own first bytes, or says why it opened none.
+     * Its pieces and Close are the card viewer's (`cards.viewPiece`, `cards.closeView`).
+     */
+    viewKeptFile: (extensionId: string, fileId: string) => Promise<FileViewAnswer>;
+    /** The viewer's Save to Downloads on a panel's kept file, never over another file. */
+    saveKeptFile: (extensionId: string, fileId: string) => Promise<CardFileSaved>;
     invoke: (
       extensionId: string,
       action: string,

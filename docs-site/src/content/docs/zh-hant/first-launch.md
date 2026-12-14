@@ -11,7 +11,7 @@ source:
   "#with-commands":
     "786a954212f936e8"
   "#if-your-first-mate-already-lives-on-another-computer":
-    "a92cf625979f9165"
+    "999b1884e79f89f8"
   "#the-diagnostics-notice":
     "1391c90b9f61dd6d"
   "#what-greets-you-after-sign-in":
@@ -137,7 +137,7 @@ description: 第一次打開 Infinitary 時會看到什麼、如何選擇大副�
 選擇 **一台已在執行的電腦**。
 有一組選項寫著「你的大副在另一台電腦上」，並提供以下幾種接入方式：
 
-- **從你大副的電腦上設定** 排在最前面，適用於 Mac 或 x64 Linux 電腦。
+- **從你大副的電腦上設定** 排在最前面，適用於 Mac 或 x64、ARM64 Linux 電腦。
   它會顯示這台電腦的位址，讓你在大副所在的電腦上輸入。
   那台電腦加入這台電腦之後，只要這個視窗裡還沒設定過任何東西（例如登入或專案），它就會自己打開你的大副。
 - **貼上它的連結**：貼上在大副所在電腦上產生的連結（在設定 → 裝置裡產生，或請大副產生），然後按 **繼續**。
@@ -149,7 +149,7 @@ Infinitary 會問一次是否要從那裡控制大副；按 **從這裡控制它
 已經設定過東西的視窗會保有自己的大副：請改用 **貼上它的連結** 或 **用位址加入**，從這裡控制那位大副。
 如果那台電腦加入這台電腦時 Infinitary 是關閉的，無論裡面設定過什麼，它下次啟動時都會打開你的大副。
 如果視窗旁邊是你自己從「終端機」啟動的 Infinitary，它會保有那個 Infinitary 的大副，兩種方式都不提供；要使用它們，請先停止那個 Infinitary。
-Windows PC 和 Arm Linux 電腦只會顯示 **貼上它的連結** 和 **用位址加入**。
+Windows PC 只會顯示 **貼上它的連結** 和 **用位址加入**。
 請看 [你的其他電腦](/zh-hant/your-other-computers/)。
 
 ## 診斷通知 {#the-diagnostics-notice}

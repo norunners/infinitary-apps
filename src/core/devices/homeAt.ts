@@ -201,6 +201,7 @@ export async function homeAt(
       try {
         const installed = await reach.installUbuntu(installer.look, {
           address: installer.address,
+          chip,
           name: computer,
           step,
           secret,

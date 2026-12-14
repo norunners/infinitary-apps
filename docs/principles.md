@@ -138,6 +138,30 @@ A difference between the home and another computer stands only for one of seven 
 7. **Captain**: the captain recorded a choice that keeps them apart.
 
 How a feature does this is `docs/helper.md`, "A new feature"; `node scripts/second-copies.ts`, run by `pnpm check`, keeps today's second copies from growing.
+"A new feature works in every setup" (2026-12-07) widens these seven reasons from the home and a computer that runs work to every setup.
+
+## A new feature works in every setup (captain, 2026-12-07)
+
+The captain's words: "we should avoid building features that only work in a particular configuration. infinitary can be set up in many ways in terms of machine configuration, and new features need to support ALL permutations unless there's a clear reason why it can't."
+The captain added this rule to INF-10598's approved plan, which grew from an outside request where a secret's lasting yes worked only on the first mate's computer.
+A new feature works in every setup below, and every combination of them:
+
+- **Where the first mate lives**: a Mac, a Linux computer with or without a screen, or a Windows PC.
+- **Where work runs**: on no other computer, as another user on the first mate's computer, on another Mac, a Linux computer or a Windows PC, on several of them at once, or on one that runs an older app.
+- **Where the person answers**: in the window on the first mate's computer, in a window on another computer, on an iPhone or iPad, on an Android phone, or with nothing at hand.
+- **What each computer has**: a way to confirm the person or none, a screen or none, its own sign-ins or none, and the kind of install it runs.
+
+A setup may stay out of a feature only for one of the seven reasons of "A rule about what every computer keeps is written once, for every computer", read for every setup:
+
+1. **Owns**: what lives on one computer, such as its sign-ins, secrets and clones, never leaves it.
+2. **One record**: only the first mate's computer holds the task record, the cards, the first mate and merges.
+3. **Link**: an order can be lost, late or repeated, a report has an age, and a computer or a phone can be out of reach.
+4. **Older**: a computer or a phone may lack a contract change.
+5. **Nobody there**: no person sits at that computer or holds that phone to answer a prompt, a browser or a confirmation.
+6. **Platform**: an operating system lacks what the feature needs, such as a service manager, an installer, a lock or a way to confirm the person.
+7. **Captain**: the captain recorded a choice that keeps the setup out.
+
+A plan or a change that leaves a setup out names the setup and its reason, and the change's report lists both under Not done (`docs/delivery-rigor.md`).
 
 ## A refusal carries what passes (captain, 2026-12-04)
 
@@ -153,25 +177,37 @@ A long list prints its count, its first names and the read that lists the rest.
 A limit a model must plan its words around is also in the tool's description; every other limit lives in its refusal alone.
 No validator's raw output reaches an agent: one translator words every schema refusal.
 
-## The iOS app adds no feature the desktop app lacks (captain, 2026-10-25)
+## The phone apps add no feature the desktop app lacks (captain, 2026-10-25; Android, 2026-12-07)
 
-The iOS app may adapt how things work and where they appear, but anything new needs a deliberate design decision the captain approves first (`docs/ios.md`).
-An approved exception is recorded here with its decision.
+The iOS app and the Android app may adapt how things work and where they appear, but anything new needs a deliberate design decision the captain approves first (`docs/ios.md`, `docs/android.md`).
+The captain's approval of INF-10335's Android plan extended the rule from the iOS app to both phone apps.
+An approved exception is recorded here with its decision, and each holds on both phone apps.
 
-- **Keeping several computers on one phone (INF-5264's plan, INF-5265).**
-  The captain chose "The phone only, recorded as an approved exception to that rule": the phone keeps every computer it joined and switches between them, which the desktop app does not do, because a person's computers behind separate VPNs cannot see each other and one phone is the device that travels between them (`docs/ios.md`, "Several computers").
 - **Home Screen widget (INF-7404's approved plan, piece 1).**
   The widget shows what is waiting on the captain and what is working ([Home Screen widget](ios.md#the-home-screen-widget)).
+  On Android it is a Jetpack Glance home screen widget ([Approved exceptions](android.md#approved-exceptions)).
 - **Shortcuts (INF-7404's approved plan, piece 2).**
   Three actions let a person message the first mate, check what is waiting, or open a waiting card from Shortcuts, Siri or Spotlight ([Shortcuts](ios.md#shortcuts)).
+  On Android the same three actions are app shortcuts ([Approved exceptions](android.md#approved-exceptions)).
 - **Look around a sample (INF-7401's approved plan, piece 2).**
   The first screen lets a person explore sample cards and tasks without joining a computer ([The sample](ios.md#the-sample)).
+  The Android app shows the same sample ([Approved exceptions](android.md#approved-exceptions)).
+- **Swipe to decide (INF-9611's approved plan).**
+  An opt-in switch under Settings → Appearance turns Home's cards into a deck answered by throwing on iPhone and iPad, with a popover menu for multiple other choices and a 4-second Undo hold ([Cards on the phone](ios.md#cards-on-the-phone)).
 
-## VoiceOver and accessibility on the iOS app wait for the captain (captain)
+## Accessibility on the phone apps waits for the captain (captain)
 
-VoiceOver and accessibility work on the Infinitary iOS app is out of scope for now.
+VoiceOver and accessibility work on the Infinitary iOS app is out of scope for now, and so is TalkBack and accessibility work on the Android app (INF-10335's approved plan).
 Agents do not file, start or reopen this work until the captain asks for accessibility improvement.
 
 ## The center crew animation stays the same across platforms (captain)
 
-Any change to the center crew animation updates the desktop app and the iOS app the same way, in the same change.
+Any change to the center crew animation updates the desktop app, the iOS app and the Android app the same way, in the same change.
+The Android app joins the rule once its crew scene exists ([The crew scene](android.md#the-crew-scene)); until then a change to the animation adds a line to the parity ledger ([The parity ledger](android.md#the-parity-ledger)).
+
+## The two phone apps stay equal (captain, 2026-12-07)
+
+The captain's answer on INF-10335's Android plan: "Every phone change edits both phone apps in one change".
+It takes effect at the Phase 3 gate, when every part of the iPhone's check has an Android journey and the parity ledger is empty ([Phases](android.md#phases)).
+From then on, a change to what either phone app does edits the iOS app and the Android app in the same change, with each app's own checks.
+Until then, a phone change that the Android app does not yet carry adds or keeps its line in the parity ledger, and the phase that owns it builds it.

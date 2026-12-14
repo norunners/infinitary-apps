@@ -168,6 +168,7 @@ export class PlacedBrowsers implements PlacedBrowserSink {
           site: event.site,
           ...(event.after ? { after: event.after } : {}),
           ...(event.saved ? { saved: true as const } : {}),
+          ...(event.kept ? { kept: event.kept } : {}),
           once: event.once,
         });
         return;
@@ -378,14 +379,17 @@ export class PlacedBrowsers implements PlacedBrowserSink {
 
   /**
    * The crewmate said the signed-in site its browser there was given did
-   * not sign the page in: that computer marks its own entry, while the
-   * browser may use the site, and its own note puts the line on the task's
-   * timeline, so the home writes none.
+   * not sign the page in: once the browser was given a kept sign-in, that
+   * computer marks its own entry, and its own note puts the line on the
+   * task's timeline, so the home writes none.
    */
   markSavedSignInFailed(taskId: string, site: string): boolean {
     const key = siteNamed(site);
     const fact = this.fact(taskId);
-    if (fact?.state !== "open" || !fact.saved?.includes(key) || !this.keeps(taskId)) return false;
+    // The fact names only the kept sites the browser was given, never the sign-in
+    // pages they passed through, so that computer finds the entry the page's
+    // site names (`SavedSignInGrants.markFailed`) and writes its own line.
+    if (fact?.state !== "open" || !fact.saved?.length || !this.keeps(taskId)) return false;
     this.tell(taskId, "inf:task-browser:sign-in-failed", { site: key });
     return true;
   }

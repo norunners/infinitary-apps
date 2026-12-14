@@ -21,7 +21,6 @@ import {
   cardQuestionsBytes,
   withAnythingElse,
 } from "@shared/cards";
-import { homeTakesChoiceAttachments } from "@shared/choiceCarried";
 import {
   COMPOSER_NOTICE_WORDS,
   type ComposerNotice,
@@ -55,13 +54,13 @@ import { isCardOverlayPage } from "../overlay/overlayPage";
 import { openReaderSheet } from "../settings/AllowanceReaderSheet";
 import { arrivalOf } from "../settings/accountArrival";
 import { askWrapped } from "../settings/wrappedAsk";
+import { readCardsAgain } from "./cardsReadAgain";
 import { picturesRefusal, takePictures, takesAnyFiles, takesPictureSets } from "./composer";
 import { pressesSoFar } from "./presses";
 import { messageProjectFilter } from "./projectFocus";
 import { pickProjectFolder } from "./projectFolder";
 import { savedCardAnswers } from "./savedCardAnswers";
 import { withoutKey } from "./stack";
-import { readCardsAgain } from "./stackActions";
 import { noteCardPress } from "./stageCleared";
 import type { ShellGet, ShellSet } from "./store";
 
@@ -220,15 +219,12 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
   /**
    * Whether this window's home takes a press that carries the field (`choice-attachments.md`):
    * an older home reads the value strictly and refuses it, so against one nothing but the
-   * words goes and the rest stays in the field, as before. Only a view asks.
+   * words goes and the rest stays in the field, as before. A view reads it from its home's
+   * welcome (docs/view.md, "What the cards there read").
    */
-  const homeCarries = async (): Promise<boolean> => {
-    if (!isView(get().thisMac)) return true;
-    try {
-      return homeTakesChoiceAttachments(true, (await window.infinitary.app.healthcheck()).changes);
-    } catch {
-      return false;
-    }
+  const homeCarries = (): boolean => {
+    const mac = get().thisMac;
+    return !isView(mac) || mac.choiceAttachments === true;
   };
   const heldIn = (cardId: string): FieldHeld | undefined => {
     const s = get();
@@ -444,8 +440,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         pendingCardActions: { ...s.pendingCardActions, [cardId]: request },
         cardActionErrors: withoutKey(s.cardActionErrors, cardId),
       }));
-      // The guard is up before the home is asked, so a second click waits.
-      if (held && !(await homeCarries())) held = undefined;
+      if (held && !homeCarries()) held = undefined;
       const marked = held ? markedPictures(cardId, held.notes) : undefined;
       if (held) takeHeld(cardId);
       let sentHeld = false;
@@ -645,10 +640,11 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       const words = withAnythingElse([], get().replyDrafts[cardId] ?? "").length > 0;
       if (card?.ended && (words || heldIn(cardId))) {
         // Only a home that takes the field's notes, files and pictures gets them as a press.
-        void (async () =>
-          words || (await homeCarries())
+        void (
+          words || homeCarries()
             ? get().pressNote(cardId, mounted)
-            : leaveCard(card, cardId, mounted))().catch(() => {});
+            : leaveCard(card, cardId, mounted)
+        ).catch(() => {});
         return;
       }
       void leaveCard(card, cardId, mounted).catch(() => {});
@@ -670,7 +666,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         pendingCardActions: { ...s.pendingCardActions, [cardId]: request },
         cardActionErrors: withoutKey(s.cardActionErrors, cardId),
       }));
-      if (held && !(await homeCarries())) held = undefined;
+      if (held && !homeCarries()) held = undefined;
       const marked = held ? markedPictures(cardId, held.notes) : undefined;
       if (held) takeHeld(cardId);
       try {

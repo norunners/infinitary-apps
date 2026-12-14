@@ -36,11 +36,11 @@ import { decidedCardWidth } from "../pi/cardWidth";
 import type { EmittedCardInput } from "../session/tools";
 import type { CardResolution, DuplicateResult, ResolutionHead } from "../storage/cardStore";
 import type { SeenMergeAct } from "../storage/taskRecords";
-import type { TaskOriginLine } from "../tasks/taskOrigin";
+import { cardAskedOf } from "../tasks/taskOrigin";
 import { CardEmits, cardEmitter, FIRSTMATE_CARD_PREFIX, type OwnCardWrite } from "./cardEmit";
 import { CardEvidence, type CardInteractionEvidence } from "./cardEvidence";
+import { cardHostMarks } from "./cardProjects";
 import { CardRelease } from "./cardRelease";
-import { cardShapeMarks } from "./cardShapeMarks";
 import type { CardAuthorRef, CardServiceHost, CardStack, CloseOut } from "./cardStackTypes";
 import { CardStage } from "./cardStage";
 import {
@@ -684,7 +684,7 @@ export class CardService {
       return {
         ...shown,
         ...(about ? { asked: about } : {}),
-        ...cardShapeMarks(this.host.tasks, shown),
+        ...cardHostMarks(this.host.tasks, shown),
       };
     });
   }
@@ -1772,28 +1772,4 @@ export class CardService {
 /** A row of `close` or an offered action: never an agent's `script:` or the app's raw `host:`. */
 function byCaptain(action: string, actions: Card["actions"]): boolean {
   return action === "close" || actions.some((entry) => entry.id === action);
-}
-
-/** A task's origin line as the card carries it (`cardAskedSchema`). */
-function cardAskedOf(line: TaskOriginLine | undefined): CardAsked | undefined {
-  if (!line) return undefined;
-  if (line.kind === "from") return { at: line.at, text: line.title, kind: "from", key: line.key };
-  const through = line.through > 0 ? { through: line.through } : {};
-  switch (line.kind) {
-    case "asked":
-      return { at: line.at, text: line.text, ...through };
-    case "said":
-      return { at: line.at, text: line.text, kind: "said", ...through };
-    case "chose":
-      return {
-        at: line.at,
-        text: line.text,
-        kind: "chose",
-        choice: line.choice,
-        ...(line.card ? { card: line.card } : {}),
-        ...through,
-      };
-    case "automation":
-      return { at: line.at, text: line.name, kind: "automation", ...through };
-  }
 }

@@ -1,5 +1,9 @@
 import type { AnyCommandId } from "@shared/keyboard";
-import { PANEL_BODY_ACTION, PANEL_SERVER_ACTION } from "@shared/plugins/frameDocument";
+import {
+  PANEL_BODY_ACTION,
+  PANEL_FILES_SHOW_ACTION,
+  PANEL_SERVER_ACTION,
+} from "@shared/plugins/frameDocument";
 import { PANEL_KEY_CLICK_ACTION } from "@shared/plugins/panelActionIds";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onPanelKeyClick } from "../app/keyReminderState";
@@ -89,6 +93,63 @@ describe("a framed panel page's own actions", () => {
     await expect(onAction("cards.emit", { id: "n-1", view: "notes" })).resolves.toBe("n-1");
     await expect(onAction("cards.open", undefined)).resolves.toEqual([]);
     expect(useShellStore.getState().cards).toEqual([]);
+  });
+});
+
+/**
+ * Outside issue #623's plan, part 2: a panel's page shows a file its
+ * `server.ts` kept in the app's own viewer, only on the captain's own click
+ * or key while its frame holds the window's focus, and only a panel with
+ * background work of its own, the one kind that keeps a file, may ask.
+ */
+describe("a panel page showing a file its server kept", () => {
+  const kept = "0123456789abcdef0123456789abcdef";
+
+  it("is declared only on a page that can show one", () => {
+    expect(framePanelActions(page({ server: async () => null })).actions).not.toContain(
+      PANEL_FILES_SHOW_ACTION,
+    );
+    const shows = page({ server: async () => null, showFile: async () => true });
+    expect(framePanelActions(shows).actions).toContain(PANEL_FILES_SHOW_ACTION);
+    expect(framePanelActions({ ...shows, card: "notes-1" }).actions).toContain(
+      PANEL_FILES_SHOW_ACTION,
+    );
+  });
+
+  /** A window that shows every file it is asked to, recording each. */
+  function shows(shown: string[]) {
+    return page({
+      server: async () => null,
+      showFile: async (id) => {
+        shown.push(id);
+        return true;
+      },
+    });
+  }
+
+  it("opens the viewer only while its frame holds the window's focus", async () => {
+    const shown: string[] = [];
+    const { onAction } = framePanelActions(shows(shown));
+    focus.held = false;
+    await expect(onAction(PANEL_FILES_SHOW_ACTION, { id: kept })).resolves.toBe(false);
+    expect(shown).toEqual([]);
+    focus.held = true;
+    await expect(onAction(PANEL_FILES_SHOW_ACTION, { id: kept })).resolves.toBe(true);
+    expect(shown).toEqual([kept]);
+  });
+
+  it("refuses anything but a kept file's id", async () => {
+    const shown: string[] = [];
+    const { onAction } = framePanelActions(shows(shown));
+    focus.held = true;
+    for (const value of [
+      { id: "../../secrets" },
+      { id: kept.toUpperCase() },
+      { id: kept, path: "/" },
+      kept,
+    ])
+      await expect(onAction(PANEL_FILES_SHOW_ACTION, value)).rejects.toThrow();
+    expect(shown).toEqual([]);
   });
 });
 

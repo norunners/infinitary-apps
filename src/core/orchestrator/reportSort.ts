@@ -266,8 +266,9 @@ export type Witnesses = {
    * merges it from there, and a send-back, a failed batch or a removal from
    * the queue wakes its crewmate, as a reviewer's changes request does only
    * while the Pull request comments runbook reads the pull request's
-   * comments for it; otherwise the captain is told. The quiet is the line's.
-   * An ordinary pull request's checks are `checksWatched`, not this.
+   * comments for it; otherwise the captain is told. The quiet is the line's
+   * only while the approval's version is the task's current one
+   * (`currentVersions`, INF-9867; docs/report-sort.md). An ordinary pull request's checks are `checksWatched`, not this.
    */
   mergeInLine?: boolean;
   /**
@@ -340,7 +341,9 @@ export type Witnesses = {
    * 3): the host keeps it and raises the same card again when its moment
    * comes. `wait` is a put-off an Automation rule raises (a task's close, a
    * time or an event), `word` one only the captain's word brings back.
-   * Nobody nudges it, and its report wakes no one - unless the task it
+   * It stands only until the task moves on its own after the click
+   * (`PutOffs.witness`, outside report #346). While it stands, nobody
+   * nudges it, and its report wakes no one - unless the task it
    * awaits is one nobody has started (`waitsOnUnstarted`), which is the
    * first mate's to start, as for any wait.
    */
@@ -682,7 +685,7 @@ function reworkInFlight(witnesses: Witnesses): boolean {
 }
 
 /** Moving on its own: nobody needs to act for its next turn to start. */
-function stillMoving(witnesses: Witnesses): boolean {
+export function stillMoving(witnesses: Witnesses): boolean {
   return (
     witnesses.jobsRunning ||
     witnesses.deliverable ||

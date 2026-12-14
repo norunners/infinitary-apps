@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "view-cards-ask-home-once",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Cards answer sooner on a computer that controls your first mate's over a slow link",
+      "body": "On a computer that controls your first mate's computer, showing, reading or answering a card no longer first asks that computer which features it has. It already knows from the moment it connected, so a slow or distant connection carries less and your card answers go out sooner.",
+      "noPicture": "Nothing on screen changes; cards on a computer that controls another send fewer requests.",
+      "noDocsSite": "The devices pages describe what a computer that controls your first mate's can do, not how many requests it sends, so no page changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

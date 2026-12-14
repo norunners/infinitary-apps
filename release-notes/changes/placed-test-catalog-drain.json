@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-test-catalog-drain",
+      "reason": "Test-only cleanup waits for placed-computer catalog writes before removing scratch folders. App behavior is unchanged."
+    }
+  ]
+}

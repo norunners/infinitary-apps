@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { panelMessagesPath, RUNBOOK_PANEL_DIRS } from "../scripts/generate-messages";
 import { claudeCrewmateTools, claudeToolsOf } from "../src/core/claude/claudeTaskTools";
 import { createCrewmateTools } from "../src/core/pi/crewmateTools";
-import { EMOTE_TOOL_NAME } from "../src/core/pi/emoteTool";
 import { buildCrewmateSystemPrompt, buildFirstmateSystemPrompt } from "../src/core/pi/piResources";
 import { piToolsOf } from "../src/core/pi/toolSpec";
 import { SOURCE_INDEX_COMPARING_BUILDS } from "../src/core/selfSource/resolve";
@@ -104,18 +103,14 @@ describe("generate-self-source", () => {
     );
 
     // The Firstmate's tools, read off the live agent (the one spec list
-    // both seats serve). The map indexes every one but the host's own
-    // emote; the canonical inventory owns the count.
+    // both seats serve). The map indexes every one; the canonical
+    // inventory owns the count.
     const bound = await firstmateTools();
     const firstmate = bound.map((tool) => tool.name);
     expect(map.tools).toHaveLength(FIRSTMATE_TOOLS.length);
-    expect(map.tools.map((tool) => tool.name)).toEqual(
-      firstmate.filter((name) => name !== EMOTE_TOOL_NAME),
-    );
-    expect(firstmate).toHaveLength(FIRSTMATE_TOOLS.length + 1);
-    expect(firstmate).toContain(EMOTE_TOOL_NAME);
-    // Both runtimes generate that same set, in order: the pinned list plus
-    // emote, on the Pi seat and the Claude seat alike.
+    expect(map.tools.map((tool) => tool.name)).toEqual(firstmate);
+    // Both runtimes generate that same set, in order, on the Pi seat and
+    // the Claude seat alike.
     expect(piToolsOf(bound).map((tool) => tool.name)).toEqual(firstmate);
     expect(claudeToolsOf(bound).map((tool) => tool.name)).toEqual(firstmate);
     for (const tool of map.tools) {

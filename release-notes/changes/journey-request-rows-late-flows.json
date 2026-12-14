@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-request-rows-late-flows",
+      "reason": "A task branch's journey request now also runs five sets of journeys that broke in the swept batch through flows no import reaches; this changes only how the project checks itself."
+    }
+  ]
+}

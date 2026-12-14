@@ -4,6 +4,7 @@ import { useMinute } from "./useMinute";
 
 export { useMinute } from "./useMinute";
 
+import { budgetSpentWords } from "@shared/budgetWords";
 import { checksFinishedAgo, checksRestWords, checksSpanWords } from "@shared/checksSpan";
 import { FACT_DOT, type FactDotState } from "@shared/factDot";
 import { feedRelativeAge } from "@shared/feed";
@@ -670,6 +671,11 @@ function ModelWhy({ why }: { why: TaskModelWhy }) {
                   {candidate.picked ? ` · ${MODEL_WHY_WORDS.chosen}` : ""}
                 </span>
                 {facts.length > 0 && <span>{facts.join(" · ")}</span>}
+                {candidate.budget && (
+                  <span data-task-why-budget="">
+                    {m.uiTaskFactsBudget({ spent: budgetSpentWords(candidate.budget) })}
+                  </span>
+                )}
                 {candidate.placedWorkPoints !== undefined && (
                   <span data-task-why-placed="">
                     {MODEL_WHY_WORDS.placedWork(candidate.placedWorkPoints)}

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "line-wait-current-version",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate with newer work is nudged even while an older approved version waits to merge",
+      "body": "When a version you approved waits to merge and its crewmate has since made a newer version, a pause on that newer version is now noticed. The crewmate is nudged after its usual quiet time, and your first mate hears of it if nothing moves. Before, the waiting approved version kept the task looking busy, so a crewmate and its reviewer could each wait on the other until you asked.",
+      "noPicture": "This changes when an existing nudge and stall notice arrive, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

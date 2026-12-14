@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { QuotaSnapshotView } from "@shared/quota";
 import { describe, expect, it } from "vitest";
 import { parseClaudeUsage } from "./providers/claude";
@@ -78,13 +79,25 @@ describe("spentAllowanceOf", () => {
 describe("heldAgainst", () => {
   const reading = snapshot([credits]);
 
-  it("serves only xAI's spent allowance that names no reset", () => {
+  it("serves xAI and Antigravity spent allowances that name no reset", () => {
     const spent = { class: "no_headroom" } as const;
     expect(heldAgainst(spent, "xai", reading, "acct_grok", NOW)?.resetsAt).toBe(RESET);
+    expect(heldAgainst(spent, ANTIGRAVITY_PROVIDER_ID, reading, "acct_grok", NOW)?.resetsAt).toBe(
+      RESET,
+    );
     // Claude's and anyone else's refusal keeps its own rules.
     expect(heldAgainst(spent, "anthropic-claude", reading, "acct_grok", NOW)).toBeUndefined();
     expect(
       heldAgainst({ class: "no_headroom", resetsAt: RESET }, "xai", reading, "acct_grok", NOW),
+    ).toBeUndefined();
+    expect(
+      heldAgainst(
+        { class: "no_headroom", resetsAt: RESET },
+        ANTIGRAVITY_PROVIDER_ID,
+        reading,
+        "acct_grok",
+        NOW,
+      ),
     ).toBeUndefined();
     expect(heldAgainst({ class: "refused" }, "xai", reading, "acct_grok", NOW)).toBeUndefined();
   });

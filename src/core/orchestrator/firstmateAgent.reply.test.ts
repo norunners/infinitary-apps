@@ -15,6 +15,7 @@ import {
 import type { ModelRuntime } from "../pi/types";
 import { CardStore } from "../storage/cardStore";
 import { ScheduleStore } from "../storage/scheduleStore";
+import { emoteMark } from "./emoteMarks";
 import { Scheduler } from "./scheduler";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -136,14 +137,17 @@ describe("FirstmateAgent emote", () => {
     const f = setup({ silent: true });
     await f.agent.setLocalOrchestrator(localSeat);
     await f.agent.converse("ship the meter fix");
-    const result = await toolsOf(f.specs).get("emote")?.execute("e1", { emote: "salute" });
-    expect(result?.content[0]?.text).toBe("Emote requested: salute");
+    // INF-10096: the emote is a mark in the answer's words, played as it streams.
+    f.session.emitDelta(`On it. ${emoteMark("salute")}`);
     expect(emoteEvents(f.events)).toEqual([{ type: "firstmate_emote", emote: "salute" }]);
-    f.session.emitTurnEnd("On it.");
+    f.session.emitTurnEnd(`On it. ${emoteMark("salute")}`);
     f.session.resolveNextPrompt();
     await vi.waitFor(() => expect(f.agent.isBusy()).toBe(false));
     expect(new CardStore(f.db).get("card-fm-turn-failure")).toBeUndefined();
     expect(f.tasks.capture.listAsks().map((ask) => ask.delivery)).toEqual(["covered"]);
+    // Played once, and the captain reads the words without the mark.
+    expect(emoteEvents(f.events)).toHaveLength(1);
+    expect(f.tasks.capture.lastTurn()?.reply?.text).toBe("On it.");
     f.agent.dispose();
     f.db.close();
   });
@@ -563,7 +567,7 @@ describe("FirstmateAgent reply line", () => {
     const f = setup({ silent: true });
     await f.agent.converse("salute me");
     const tools = toolsOf(f.specs);
-    await tools.get("emote")?.execute("e1", { emote: "salute" });
+    f.session.emitDelta(emoteMark("salute"));
     f.session.holdSteers();
     await f.agent.converse("how is the alpha?");
     // A request that closed before the new message was read.
@@ -594,6 +598,28 @@ describe("FirstmateAgent reply line", () => {
       reply: { text: "PR 58 merged an hour ago.", eligibility: "completed" },
     });
     expect(f.tasks.capture.listAsks().at(-1)?.delivery).toBe("retrying");
+  });
+
+  it("covers a captain's hello with no answer-check retry, and shows its reply line without the mark", async () => {
+    // INF-10096: words alone draw the answer check's retry, and an emote
+    // tool call needed a second request to read its result. A mark in the
+    // words counts as the reaction, so the host asks the model nothing more.
+    const f = setup({ silent: true });
+    await f.agent.converse("hi");
+    const hello = `Hello, captain. What shall we work on?\n${emoteMark("greet")}`;
+    f.session.emitDelta(hello);
+    await finish(f, hello);
+    await vi.waitFor(() => expect(f.agent.isBusy()).toBe(false));
+    for (let settle = 0; settle < 4; settle += 1) await tick();
+    expect(f.session.prompts).toHaveLength(1);
+    expect(f.tasks.capture.listAsks().map((ask) => ask.delivery)).toEqual(["covered"]);
+    expect(f.events.filter((event) => event.type === "firstmate_emote")).toEqual([
+      { type: "firstmate_emote", emote: "greet" },
+    ]);
+    expect(newestRound(f)).toEqual({
+      you: "hi",
+      reply: { text: "Hello, captain. What shall we work on?", eligibility: "completed" },
+    });
   });
 
   it("shows the closing words of a reply under its own card on the line and in the thread", async () => {
@@ -639,7 +665,7 @@ describe("FirstmateAgent reply line", () => {
     await f.agent.converse("show me the alpha and salute");
     const tools = toolsOf(f.specs);
     await tools.get("emit_card")?.execute("c1", note("alpha", "The alpha is cut"));
-    await tools.get("emote")?.execute("e1", { emote: "salute" });
+    f.session.emitDelta(emoteMark("salute"));
     await finish(f);
     expect(f.tasks.capture.lastTurn()?.reply).toEqual({
       text: "The alpha is cut",
@@ -667,12 +693,12 @@ describe("FirstmateAgent reply line", () => {
     notifyProse(f.db, f.agent, "[fm-op] earlier work", "agent");
     await drained(f.session, 1);
     const tools = toolsOf(f.specs);
-    await tools.get("emote")?.execute("old", { emote: "tick" });
+    f.session.emitDelta(emoteMark("tick"));
     f.session.holdSteers();
     await f.agent.converse("what is next?");
     // The step already running is still about earlier work, even though
     // the message has arrived. Only the model's read witness resets it.
-    await tools.get("emote")?.execute("old-step", { emote: "salute" });
+    f.session.emitDelta(emoteMark("salute"));
     f.session.readSteers();
     await tools.get("emit_card")?.execute("answer", note("next", "The next task"));
     await finish(f);
@@ -683,7 +709,7 @@ describe("FirstmateAgent reply line", () => {
 
     const g = setup({ silent: true });
     await g.agent.converse("salute then show a card");
-    await toolsOf(g.specs).get("emote")?.execute("first", { emote: "salute" });
+    g.session.emitDelta(emoteMark("salute"));
     await toolsOf(g.specs).get("emit_card")?.execute("last", note("answer", "The latest answer"));
     await finish(g);
     expect(g.tasks.capture.lastTurn()?.reply).toEqual({
@@ -695,7 +721,7 @@ describe("FirstmateAgent reply line", () => {
   it("does not reuse an earlier reply when a read message receives no action", async () => {
     const f = setup({ silent: true });
     await f.agent.converse("first question");
-    await toolsOf(f.specs).get("emote")?.execute("old", { emote: "salute" });
+    f.session.emitDelta(emoteMark("salute"));
     await f.agent.converse("second question");
     await finish(f);
     await drained(f.session, 2);
@@ -707,7 +733,7 @@ describe("FirstmateAgent reply line", () => {
   it("keeps a late unread message open with no earlier turn's reply or task attachment", async () => {
     const f = setup({ silent: true });
     await f.agent.converse("first question");
-    await toolsOf(f.specs).get("emote")?.execute("old", { emote: "salute" });
+    f.session.emitDelta(emoteMark("salute"));
     f.session.holdSteers();
     await f.agent.converse("late question");
     const late = f.tasks.capture.listAsks().at(-1);

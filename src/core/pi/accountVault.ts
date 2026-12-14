@@ -12,12 +12,9 @@ import { join } from "node:path";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { AccountView } from "@shared/accounts";
 import { savedUseOn } from "@shared/accountUseOn";
-import {
-  CUT_OFF_CLASSES,
-  type CutOff,
-  type CutOffClass,
-  isLapsedRefresh,
-} from "@shared/authFailure";
+import { type CutOff, isLapsedRefresh } from "@shared/authFailure";
+import { type AccountBudget, accountBudgetSchema, budgetPeriod } from "@shared/budget";
+import { takesBudget } from "@shared/budgetProviders";
 import { CLAUDE_ACCESS_ACCOUNT_LABEL, type ClaudeAccessSource } from "@shared/claudeAccess";
 import { isClientIssueReason } from "@shared/claudeClient";
 import {
@@ -115,6 +112,8 @@ const REGISTRY_VERSION = 1;
 const STATUS_TTL_MS = 30_000;
 
 export type { AccountCutOff, AccountRecord, HoldSeen, QuotaWait } from "./accountRecord";
+
+import { CUT_OFF_RANK, withReadableCutOff } from "./accountRecord";
 
 type Registry = {
   version: number;
@@ -264,6 +263,7 @@ export class AccountVault {
           ...(account.keepGoingOnCredits === true ? { keepGoingOnCredits: true } : {}),
           ...(account.useSavedResets === true ? { useSavedResets: true } : {}),
           ...(account.allowanceReader ? { allowanceReader: account.allowanceReader } : {}),
+          ...(this.budget(account.id) ? { budget: this.budget(account.id) } : {}),
           ...(account.useOn ? { useOn: [...account.useOn] } : {}),
           createdAt: account.createdAt,
           ...(account.lastConnectedAt ? { lastConnectedAt: account.lastConnectedAt } : {}),
@@ -305,7 +305,6 @@ export class AccountVault {
         : githubEnterpriseHost(options.enterpriseHost);
     if (options.enterpriseHost !== undefined && !enterpriseHost)
       throw new Error(CODE_STEP_WORDS.badEnterprise);
-    this.machineLogins.refuseSecond(providerId, this.list(providerId).length);
     // Set before any await, so a second click cannot start another login
     // while this one still holds the client. The button's own busy flag
     // lives in the mounted tab and does not survive leaving it.
@@ -1381,6 +1380,40 @@ export class AccountVault {
     return account.allowanceReader;
   }
 
+  /**
+   * The person's Save or Remove of an account's spending budget
+   * (docs/quota.md, "A spending budget"): only an account billed by use with
+   * no allowance Infinitary reads takes one (`takesBudget`).
+   */
+  setBudget(accountId: string, budget: AccountBudget | undefined): void {
+    const account = this.requireRegistryAccount(accountId);
+    if (budget !== undefined && !takesBudget(account.providerId)) {
+      throw new Error("Only an account billed by use takes a spending budget.");
+    }
+    const before = this.budget(accountId);
+    if (budget !== undefined) account.budget = accountBudgetSchema.parse(budget);
+    else delete account.budget;
+    this.saveRegistry();
+    // The hold the old budget set, until its period's end, is the old
+    // budget's answer: the new one's next reading holds the account again
+    // only if it too is spent.
+    const standing = this.cutOff(accountId);
+    if (
+      before &&
+      standing?.class === "no_headroom" &&
+      standing.resetsAt === budgetPeriod(before.period, this.now()).end
+    )
+      this.clearCutOff(accountId);
+  }
+
+  /** The account's spending budget, when one is saved and still reads as one. */
+  budget(accountId: string): AccountBudget | undefined {
+    const account = this.registry.accounts.find((entry) => entry.id === accountId);
+    if (!account?.budget || !this.get(accountId)) return undefined;
+    const read = accountBudgetSchema.safeParse(account.budget);
+    return read.success ? read.data : undefined;
+  }
+
   /** A custom connection's Save changed or removed its allowance reader. */
   onAllowanceReaderChange(listener: (accountId: string) => void): () => void {
     this.readerListeners.add(listener);
@@ -1756,38 +1789,4 @@ export class AccountVault {
     });
     chmodSync(this.registryPath(), 0o600);
   }
-}
-
-/**
- * How strict each cut-off's way back is: a refusal clears only on the
- * captain's word or a changed login or client, a lost sign-in also on a
- * rewritten store, a spent allowance at a time. A looser one never replaces
- * a stricter one that stands.
- */
-const CUT_OFF_RANK: Record<CutOffClass, number> = { no_headroom: 0, signed_out: 1, refused: 2 };
-
-/**
- * A row as read from disk, its cut-off kept only in a shape this build
- * knows. A row from before the field has none, which is no cut-off.
- */
-function withReadableCutOff(account: AccountRecord): AccountRecord {
-  const { cutOff, ...rest } = account;
-  if (cutOff === undefined) return account;
-  const known =
-    cutOff !== null &&
-    typeof cutOff === "object" &&
-    CUT_OFF_CLASSES.includes(cutOff.class) &&
-    typeof cutOff.since === "number" &&
-    (cutOff.resetsAt === undefined || typeof cutOff.resetsAt === "number") &&
-    (cutOff.leftPercent === undefined || typeof cutOff.leftPercent === "number") &&
-    (cutOff.credits === undefined || cutOff.credits === true) &&
-    cutOff.stamp !== null &&
-    typeof cutOff.stamp === "object";
-  if (!known) return rest;
-  const stamp: CredentialStamp = {};
-  for (const part of ["login", "written", "client"] as const) {
-    const value = cutOff.stamp[part];
-    if (typeof value === "string") stamp[part] = value;
-  }
-  return { ...rest, cutOff: { ...cutOff, stamp } };
 }

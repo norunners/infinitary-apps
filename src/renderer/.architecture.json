@@ -45,7 +45,7 @@
     {
       "name": "frameRealm",
       "path": "src/renderer/src/frameRealm",
-      "about": "What runs inside a panel's frame: its bridge to the host and its React"
+      "about": "What runs inside a panel's frame, its bridge to the host and its React, and the file viewer's own scripts"
     },
     {
       "name": "devices",

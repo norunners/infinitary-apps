@@ -40,7 +40,7 @@ The app's identity as a system knows it - its bundle id, data folders, backgroun
 Names nothing outside one run reads - scratch and socket folder prefixes and log prefixes - are renamed outright.
 The app's git author is `Infinitary <infinitary@localhost>` since step 9, one constant in `src/core/workspace/git.ts` (`APP_GIT_NAME`, `APP_GIT_EMAIL`) for every commit the app makes for itself and for a batch's scratch commits; the address has no account behind it on any forge, so no one else's profile is linked to those commits.
 A repository the app made before keeps the author it was given.
-A crewmate's commits carry the name the computer's saved git settings give, and the same `Infinitary <infinitary@localhost>` when they give none: its session's shell carries that name in `GIT_AUTHOR_*` and `GIT_COMMITTER_*` (`src/core/workspace/commitName.ts`).
+Unless its connection has an explicit commit identity, a crewmate's commits carry the name the computer's saved git settings give, and the same `Infinitary <infinitary@localhost>` when they give none: its session's shell carries that name in `GIT_AUTHOR_*` and `GIT_COMMITTER_*` (`src/core/workspace/commitName.ts`).
 
 ## The words
 

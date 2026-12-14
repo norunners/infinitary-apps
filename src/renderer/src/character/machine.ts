@@ -367,6 +367,21 @@ export class FirstmateMachine {
     return EMOTE_DURATION_MS[this.state as FirstmateEmote];
   }
 
+  /**
+   * The stage time at which the state would next change with no new input:
+   * an emote ending, or a submit grace ending while no turn runs. Null when
+   * only an input can change it. Idle fidgets are left out: they are a look,
+   * not a state anyone waits on, and they wait while cards cover the
+   * character anyway.
+   */
+  nextChangeAt(): number | null {
+    if (isEmote(this.state)) {
+      return this.pinnedT === null ? this.enteredAt + this.emoteDurationMs() : null;
+    }
+    if (this.state === "working" && !this.busy) return this.submitGraceUntil;
+    return null;
+  }
+
   /** Advance timers and return the frame snapshot the renderer consumes. */
   update(now: number): MachineSnapshot {
     if (this.pinnedT !== null && isEmote(this.state)) {

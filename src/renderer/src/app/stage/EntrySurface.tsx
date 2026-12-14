@@ -1,17 +1,13 @@
 import { cardPresentation } from "@shared/cards";
 import type { Theme } from "@shared/preferences";
-import { type CSSProperties, useCallback, useRef, useState } from "react";
+import { type CSSProperties, lazy, Suspense, useCallback, useRef, useState } from "react";
 import { dockedCardOf } from "../../cards/browserRequest";
 import { CardThread, ReplyRow, ThreadCue } from "../../cards/CardThread";
-import { CrewmateView } from "../../cards/CrewmateView";
 import { shownCardSize } from "../../cards/cardGeometry";
-import { PanelCardView } from "../../cards/PanelCardView";
 import { PastCardColumn, PastCardUnreadable, PastThreadColumn } from "../../cards/PastCard";
 import type { CollectAnswers } from "../../cards/PrototypeBody";
-import { RecordCard } from "../../cards/RecordCard";
 import { RevisionNavigation } from "../../cards/RevisionNavigation";
 import type { StageRole } from "../../cards/SurfaceReveal";
-import { TaskBrowserView } from "../../cards/TaskBrowserView";
 import { CARD_MAX_HEIGHT, cardFloor } from "../../design/cards/ResponseCard";
 import { useCardKind } from "../../plugins/host";
 import { ConversationCard } from "../ConversationCard";
@@ -21,6 +17,22 @@ import { useShellStore } from "../store";
 import { BrowserRequestColumn, BrowserRequestLine } from "./BrowserRequestColumn";
 import type { EntryView } from "./entryView";
 import { StackedCard, type StackedCardProps } from "./StackedCard";
+
+// A task's record, its crewmate, its browser and a panel's card load the
+// first time one is shown, never with the window, whose first frame draws
+// only the home view (docs/renderer.md, "What the first frame loads").
+const RecordCard = lazy(() =>
+  import("../../cards/RecordCard").then((module) => ({ default: module.RecordCard })),
+);
+const PanelCardView = lazy(() =>
+  import("../../cards/PanelCardView").then((module) => ({ default: module.PanelCardView })),
+);
+const CrewmateView = lazy(() =>
+  import("../../cards/CrewmateView").then((module) => ({ default: module.CrewmateView })),
+);
+const TaskBrowserView = lazy(() =>
+  import("../../cards/TaskBrowserView").then((module) => ({ default: module.TaskBrowserView })),
+);
 
 /** The one surface a live card and its thread share (`CardSurface`). */
 const PAIR_SURFACE: CSSProperties = {
@@ -180,6 +192,7 @@ export function EntrySurface({
           theme={theme}
           width={view.card}
           size={shownCardSize(view.card)}
+          maximized={view.maximized === true}
           surface={false}
           onDrawn={drew}
           onInteraction={onInteraction}
@@ -193,6 +206,7 @@ export function EntrySurface({
         theme={theme}
         width="100%"
         size={shownCardSize(view.card)}
+        maximized={view.maximized === true}
         onDrawn={drew}
         onInteraction={onInteraction}
         onPicture={onPicture}
@@ -206,75 +220,87 @@ export function EntrySurface({
   }
   if (entry.recordTaskId) {
     return (
-      <RecordCard
-        taskId={entry.recordTaskId}
-        view={entry.recordView ?? "info"}
-        theme={theme}
-        onDrawn={drew}
-        onPicture={onPicture}
-      />
+      <Suspense fallback={null}>
+        <RecordCard
+          taskId={entry.recordTaskId}
+          view={entry.recordView ?? "info"}
+          theme={theme}
+          onDrawn={drew}
+          onPicture={onPicture}
+        />
+      </Suspense>
     );
   }
   if (entry.panelCard) {
-    return <PanelCardView card={entry.panelCard} theme={theme} onClose={onClose} onDrawn={drew} />;
+    return (
+      <Suspense fallback={null}>
+        <PanelCardView card={entry.panelCard} theme={theme} onClose={onClose} onDrawn={drew} />
+      </Suspense>
+    );
   }
   if (entry.crewmateTaskId) {
-    return <CrewmateView taskId={entry.crewmateTaskId} onDrawn={drew} />;
+    return (
+      <Suspense fallback={null}>
+        <CrewmateView taskId={entry.crewmateTaskId} onDrawn={drew} />
+      </Suspense>
+    );
   }
   if (entry.browserTaskId) {
     return (
-      <TaskBrowserView
-        taskId={entry.browserTaskId}
-        from={entry.browserFrom}
-        onDrawn={drew}
-        crew={
-          view.crewColumn
-            ? {
-                open: !view.collapsed,
-                width: view.thread,
-                onToggle: (open, byKey) => onThread?.(open, byKey),
-              }
-            : undefined
-        }
-        request={
-          docked.card
-            ? {
-                cardId: docked.card.id,
-                ...(docked.request && docked.card.attachment?.kind === "browser"
-                  ? {
-                      handoff: {
-                        session: docked.card.attachment.session,
-                        generation: docked.card.attachment.generation,
-                      },
-                    }
-                  : {}),
-                // The stage's placement: open beside the page at the thread
-                // column's width, or folded to its latest line under it.
-                open: view.request?.open ?? true,
-                width: view.thread,
-                onOpen: () => onThread?.(true, false),
-                column: (
-                  <BrowserRequestColumn
-                    card={docked.card}
-                    theme={theme}
-                    working={working}
-                    back={!docked.request}
-                    onAction={onAction}
-                    onPicture={onPicture}
-                    onFold={(byKey) => onThread?.(false, byKey)}
-                  />
-                ),
-                line: (
-                  <BrowserRequestLine
-                    card={docked.card}
-                    working={working}
-                    onOpen={(byKey) => onThread?.(true, byKey)}
-                  />
-                ),
-              }
-            : undefined
-        }
-      />
+      <Suspense fallback={null}>
+        <TaskBrowserView
+          taskId={entry.browserTaskId}
+          from={entry.browserFrom}
+          onDrawn={drew}
+          crew={
+            view.crewColumn
+              ? {
+                  open: !view.collapsed,
+                  width: view.thread,
+                  onToggle: (open, byKey) => onThread?.(open, byKey),
+                }
+              : undefined
+          }
+          request={
+            docked.card
+              ? {
+                  cardId: docked.card.id,
+                  ...(docked.request && docked.card.attachment?.kind === "browser"
+                    ? {
+                        handoff: {
+                          session: docked.card.attachment.session,
+                          generation: docked.card.attachment.generation,
+                        },
+                      }
+                    : {}),
+                  // The stage's placement: open beside the page at the thread
+                  // column's width, or folded to its latest line under it.
+                  open: view.request?.open ?? true,
+                  width: view.thread,
+                  onOpen: () => onThread?.(true, false),
+                  column: (
+                    <BrowserRequestColumn
+                      card={docked.card}
+                      theme={theme}
+                      working={working}
+                      back={!docked.request}
+                      onAction={onAction}
+                      onPicture={onPicture}
+                      onFold={(byKey) => onThread?.(false, byKey)}
+                    />
+                  ),
+                  line: (
+                    <BrowserRequestLine
+                      card={docked.card}
+                      working={working}
+                      onOpen={(byKey) => onThread?.(true, byKey)}
+                    />
+                  ),
+                }
+              : undefined
+          }
+        />
+      </Suspense>
     );
   }
   const prepared = role === "warm";
@@ -339,6 +365,7 @@ export function EntrySurface({
           collectRef={collectRef}
           collect={collect}
           size={shownCardSize(view.card)}
+          maximized={view.maximized === true}
           onAction={onAction}
           onPicture={onPicture}
           onDrawn={drew}

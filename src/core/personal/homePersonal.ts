@@ -1,10 +1,13 @@
 import { randomBytes } from "node:crypto";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { knownPanels } from "@shared/panelArrangement";
 import type { PersonalSnapshot } from "@shared/personal/manifest";
 import type { NamingRule } from "@shared/runbooks";
 import type { CoreEventSink } from "../events";
+import { protectedPlaces } from "../files/fileReach";
 import type { HostCapabilities } from "../host";
+import { hostEnv } from "../hostEnv";
 import type { IntegrationsService, PanelAsks } from "../integrations";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
@@ -24,6 +27,7 @@ import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import { agreedGrant } from "./framedPanels";
 import { carryPanelInstructions } from "./panelInstructions";
+import { PanelKeptFiles } from "./panelKeptFiles";
 import { PanelMountsHolder } from "./panelMounts";
 import { PanelReadFailures } from "./panelReadFailures";
 import { PersonalExtensions } from "./personalExtensions";
@@ -52,7 +56,7 @@ export type HomePersonal = {
 };
 
 export async function startHomePersonal(options: {
-  host: Pick<HostCapabilities, "capture" | "panelProcess">;
+  host: Pick<HostCapabilities, "capture" | "panelProcess" | "setAsideProcess">;
   paths: Pick<
     AppPaths,
     | "personalWorkspaceDir"
@@ -61,6 +65,8 @@ export async function startHomePersonal(options: {
     | "crewmatesDir"
     | "pluginsDir"
     | "installedCacheDir"
+    | "panelFilesDir"
+    | "userData"
   >;
   db: AppDatabase;
   /** The installed plugins' and panels' saved data. */
@@ -136,6 +142,17 @@ export async function startHomePersonal(options: {
     ...(host.capture ? { capture: host.capture } : {}),
     captureDirFor: (taskId) => join(paths.crewmatesDir, taskId, "captures"),
     mounts: panelMounts,
+    // The files the captain's own panels keep to show in the app's viewer,
+    // never the app's own sign-ins or keys (docs/personal-panels.md, "Files a panel shows").
+    keptFiles: new PanelKeptFiles({
+      root: paths.panelFilesDir,
+      protectedPlaces: protectedPlaces({
+        userData: paths.userData,
+        home: hostEnv().HOME ?? homedir(),
+      }),
+      // This process holds the app's databases: a file is copied in a process of its own.
+      ...(host.setAsideProcess ? { setAsideProcess: host.setAsideProcess } : {}),
+    }),
     sql: (request) => options.sql.query(request),
     // The one owner of every panel's background work (INF-2205 piece B):
     // each permitted module in a process of its own, watched from outside,

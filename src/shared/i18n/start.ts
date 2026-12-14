@@ -1,5 +1,6 @@
-import { currentLanguage, setCurrentLanguage } from "./current.ts";
+import { currentLanguage } from "./current.ts";
 import { isPseudoLanguage, resolveLanguage, SOURCE_LANGUAGE } from "./languages.ts";
+import { speakLanguage } from "./load.ts";
 import { CATALOG_LANGUAGES } from "./messages.generated.ts";
 
 /**
@@ -49,10 +50,14 @@ export function chosenLanguage(choice: string | undefined, computer: string): st
  * language, or for the one this process already speaks when it names none.
  * The core calls it as soon as its settings open, before boot recovery and
  * the first mate's inbox word any turn (docs/i18n.md, "The language choice");
- * the main process follows later changes.
+ * the main process follows later changes. Settles once the language's words
+ * have loaded and the process speaks it.
  */
-export function speakChoice(choice: string | undefined, computer = currentLanguage()): void {
-  setCurrentLanguage(chosenLanguage(choice, computer));
+export function speakChoice(
+  choice: string | undefined,
+  computer = currentLanguage(),
+): Promise<void> {
+  return speakLanguage(chosenLanguage(choice, computer));
 }
 
 /**
@@ -70,11 +75,14 @@ export function choosableLanguages(): string[] {
  * Where a process starts speaking, before any saved choice is read: the
  * default language (`defaultLanguage`) for the computer's own
  * (`computerLanguage`). Answers the computer's language, which a saved
- * choice is weighed against.
+ * choice is weighed against, once the process speaks the default.
  */
-export function startLanguage(preferred: readonly string[], override?: string): string {
+export async function startLanguage(
+  preferred: readonly string[],
+  override?: string,
+): Promise<string> {
   const computer = computerLanguage(preferred, override);
-  setCurrentLanguage(defaultLanguage(computer));
+  await speakLanguage(defaultLanguage(computer));
   return computer;
 }
 

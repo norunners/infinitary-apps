@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "stopped-notice-names-held-start",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The stopped notice says when macOS is holding your first mate's start",
+      "body": "When macOS held back your first mate's start in its on-demand-only mode, the stopped notice could say it stopped without saying why. Where the notice reads the macOS log, it now shows the reason macOS recorded there.",
+      "noPicture": "The notice is the existing one; only the line it shows changes.",
+      "noDocsSite": "The docs site does not describe how the background start works on a Mac.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

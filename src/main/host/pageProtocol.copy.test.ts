@@ -70,6 +70,7 @@ function page(onInput: (method: string, params: Record<string, unknown>) => void
     },
     events,
     onRefused: () => undefined,
+    allow: () => false,
     grants,
     alive: () => true,
     url: () => `${SITE}/notes`,

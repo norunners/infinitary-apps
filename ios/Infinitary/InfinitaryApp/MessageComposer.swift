@@ -117,6 +117,8 @@ struct MessageComposer: View {
                         .padding(.leading, 3)
                         .accessibilityIdentifier("message-box")
                         .simultaneousGesture(TapGesture().onEnded { messageContext.replyTucked = false })
+                        // A copied picture goes in as the Photos button's do, and not while only words can go.
+                        .pastesPhotos(when: !session.messagesWhileReading) { pictures in Task { await pastePhotos(pictures) } }
                     Button { send() } label: {
                         Image(systemName: "arrow.up").font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(PhoneTheme.onAccent)
@@ -350,24 +352,10 @@ struct MessageComposer: View {
     /// A card from a Conversation tile, shown on Home: one on the stage comes forward, one put aside comes
     /// back first, and an ended one opens as a past card. The Conversation steps away while it shows.
     private func openCard(_ id: String) {
-        let leave = {
+        messageContext.openCard(id, in: session) {
+            guard conversationOpen != nil else { return }
             conversation.opened = .init(id: id, shown: messageContext.card == .current(id) || messageContext.card == .past(id))
             conversationOpen = nil
-        }
-        if let card = session.cards.first(where: { $0.id == id }), card.awaiting == nil || card.sentBackAt != nil {
-            if card.minimized {
-                guard session.canChange else { return }
-                Task { try? await session.change(.bringBack(card: id), .minimize, [.string(id), .bool(false)]) }
-            }
-            if conversationOpen != nil { leave() }
-            messageContext.restoring = id
-            return
-        }
-        Task {
-            try? await session.readPast(id)
-            guard session.pastCards.contains(where: { $0.id == id }) else { return }
-            if conversationOpen != nil { leave() }
-            messageContext.pastCard = id
         }
     }
 
@@ -433,6 +421,12 @@ struct MessageComposer: View {
         loading = true; problem = nil
         defer { loading = false; selection = [] }
         if let words = await addPickedPhotos(selection, to: $photos, sets: session.homeTakesPictureSets,
+                                             failed: PhoneMessages.phoneComposerPhotoFailed()) { problem = words }
+    }
+
+    private func pastePhotos(_ pictures: [Data]) async {
+        problem = nil
+        if let words = await addPastedPhotos(pictures, to: $photos, sets: session.homeTakesPictureSets,
                                              failed: PhoneMessages.phoneComposerPhotoFailed()) { problem = words }
     }
 }

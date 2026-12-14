@@ -265,6 +265,7 @@ test("the captain opens a task's browser from its record and watches the crewmat
       await view(page, task.id).getByRole("button", { name: RESTORE_LABEL, exact: true }).click();
       await expect.poll(() => pageLaidOutAt(app, watchedUrl)).toBe(checkSize);
       await expect.poll(async () => (await canvasReading(page)).size).toBe(checkSize);
+      await expect.poll(async () => (await canvasReading(page)).bitmap).toBe(checkSize);
       await resizeWindow(app, page, { width: 1280, height: 900 });
     });
 

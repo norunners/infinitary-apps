@@ -1,6 +1,9 @@
 import {
   type BatchAnswer,
+  type BatchesRepoView,
+  type BatchesView,
   type BatchRepairSet,
+  batchHoldFactsOf,
   batchHoldState,
   batchRepairOf,
   crewHolds,
@@ -10,24 +13,26 @@ import {
 import { changeNumberLabel, forgePlace } from "@shared/forge";
 import { formatTime } from "@shared/i18n/format";
 import type { RepoView } from "@shared/repos";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { useShellStore } from "../app/store";
-import { useBoardTasks } from "../character/crew/useCrewBoard";
+import { useBoardRows } from "../character/crew/useCrewBoard";
 import { Button, Input } from "../design";
 import { openTask } from "../plugins/point/openTask";
+import { appReadExecutor } from "../plugins/reads/appExecutor";
 import { BATCH_HOLD_WORDS, BATCH_WAIT_WORDS } from "./projectsWords";
 import { SettingError } from "./settingRows";
 
 /**
  * A held batch of the captain's own approved changes under "Where changes
  * go" (docs/forge.md, "A held batch"): who has its next step - its repair,
- * a rule, the captain or no one (`batchHoldState`) - with the repair's
- * latest report, since when and why, its pull request, and the by-hand
- * answers - Try again, or Send back the chosen changes, each with the
- * reason its crewmate reads. The answers lead only while no repair is
- * working on it or a setting refuses the merge; otherwise they fold under
- * Step in yourself, and the box takes a plain background while the crew
- * has the hold, a warning tint for the captain's step, and danger for no one.
+ * a rule, the captain, no one, or nothing moving it (`batchHoldState`) -
+ * with the repair's latest report, since when and why, its pull request,
+ * and the by-hand answers - Try again, or Send back the chosen changes,
+ * each with the reason its crewmate reads. The answers lead only while
+ * nothing moves it or a setting refuses the merge; otherwise they fold
+ * under Step in yourself, and the box takes a plain background while the
+ * crew has the hold, a warning tint for the captain's step, and danger
+ * while nothing moves it.
  * Every control is reached with Tab and pressed with Space or Enter.
  */
 export function BatchHoldPanel({
@@ -46,33 +51,39 @@ export function BatchHoldPanel({
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [chosen, setChosen] = useState<string[]>([]);
   const { busy, error, setError, done, send } = useBatchAnswer(repo.id);
-  const board = useBoardTasks();
+  const board = useBoardRows();
+  const view = useBatchView(repo.id);
   const hold = batch.hold;
   const declaredFixes = repairSet ? repairSet.fixes.map((fix) => fix.taskId) : fixes;
   const repair = batchRepairOf(batch, declaredFixes);
-  const row = repair ? board.find((task) => task.id === repair.taskId) : undefined;
-  const state = batchHoldState({
-    reason: hold.reason,
-    repair: repair ?? null,
-    awaitsFix: Boolean(repairSet?.awaits),
-    passed: repairSet?.passed?.head === batch.head,
-    task: row
-      ? {
-          status: row.status,
-          waitingCardId: row.waitingCardId,
-          ...(row.waitingCardMerges ? { waitingCardMerges: true } : {}),
-        }
-      : null,
-  });
+  const row = repair ? board?.find((task) => task.id === repair.taskId) : undefined;
+  // `batches.list` holds the checks reading, the repair's open review and whether a fix
+  // joins next; until it is read the record stands in with its checks unread, so nothing
+  // reads as stopped before the app knows.
+  const listed = view?.open?.head === batch.head ? view.open : null;
+  const passed = repairSet?.passed?.head === batch.head ? repairSet.passed : undefined;
+  const state = batchHoldState(
+    batchHoldFactsOf(
+      listed ?? {
+        repair: repair ?? null,
+        awaitsFix: Boolean(repairSet?.awaits),
+        passed: passed !== undefined,
+        ...(passed ? { passedChecks: passed.checks } : {}),
+        checks: null,
+      },
+      hold,
+      board,
+    ),
+  );
   const key = row?.key ?? null;
   const activeTrial = repairSet?.fixes.find((fix) => fix.trial)?.trial;
   const trial = activeTrial && !activeTrial.failed ? activeTrial : undefined;
-  const fixRow = trial ? board.find((task) => task.id === trial.task) : undefined;
+  const fixRow = trial ? board?.find((task) => task.id === trial.task) : undefined;
   const checkingFix = trial
     ? BATCH_HOLD_WORDS.checkingFix(fixRow?.key ?? trial.members.at(-1)?.title ?? "")
     : null;
   const refusals = repairRefusalsOf(repairSet).map((entry) => {
-    const taskRow = board.find((task) => task.id === entry.taskId);
+    const taskRow = board?.find((task) => task.id === entry.taskId);
     const member = batch.members.find((item) => item.taskId === entry.taskId);
     const name = taskRow?.key ?? member?.title ?? entry.taskId;
     return {
@@ -119,7 +130,7 @@ export function BatchHoldPanel({
   };
   const url = batch.url;
   // Try again and Send back lead only while the next step is the captain's here.
-  const leads = state === "setting" || state === "none";
+  const leads = state === "setting" || state === "none" || state === "stalled";
   const repairCardId =
     state === "approve" || state === "card" ? (row?.waitingCardId ?? null) : null;
   const tryAgain = (primary: boolean) => (
@@ -214,7 +225,7 @@ export function BatchHoldPanel({
       style={panelStyle(
         crewHolds(state)
           ? "var(--bg-2)"
-          : state === "none"
+          : state === "none" || state === "stalled"
             ? "var(--danger-dim)"
             : "var(--warn-dim)",
       )}
@@ -431,4 +442,23 @@ function panelStyle(background: string): CSSProperties {
     fontSize: "var(--text-xs)",
     color: "var(--fg-2)",
   };
+}
+
+/** A repository's batches as `batches.list` gives them: undefined until read, null when it lists none. */
+function useBatchView(repoId: string): BatchesRepoView | null | undefined {
+  const [view, setView] = useState<BatchesRepoView | null | undefined>(undefined);
+  useEffect(
+    () =>
+      appReadExecutor().subscribe(
+        "batches.list",
+        {},
+        {
+          onValue: (value) =>
+            setView((value as BatchesView).repos.find((repo) => repo.repoId === repoId) ?? null),
+          onError: () => {},
+        },
+      ),
+    [repoId],
+  );
+  return view;
 }

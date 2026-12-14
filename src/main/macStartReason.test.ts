@@ -9,6 +9,15 @@ const denied = [
 ].join("\n");
 const label = "com.getinfinitary.infinitary.run";
 
+// Issue #198: recorded on a macOS 26.6.2 Mac whose launchd held every start of the loaded job,
+// from one reload of it: the old job let go, then the new one loaded and never spawned.
+const held = [
+  "2026-12-01 06:51:43.115 Df launchd[1:767e17] [gui/501/com.getinfinitary.infinitary.run:] bootout initiated by: launchctl[11407]<-Infinitary[11372]",
+  "2026-12-01 06:51:43.115 Df launchd[1:767e17] [gui/501 [100023]:] removing service: com.getinfinitary.infinitary.run",
+  "2026-12-01 06:51:43.115 Df launchd[1:767e17] [gui/501/com.getinfinitary.infinitary.run:] internal event: PETRIFIED, code = 0",
+  "2026-12-01 06:51:43.122 Df launchd[1:767c40] [gui/501 [100023]:] pending spawn, domain in on-demand-only mode: com.getinfinitary.infinitary.run",
+].join("\n");
+
 describe("the stopped notice's macOS reason", () => {
   it("uses the current start's recorded launchd reason, not an earlier attempt or another account", () => {
     const start = new Date(2026, 10, 28, 7, 42, 55).getTime();
@@ -50,6 +59,21 @@ describe("the stopped notice's macOS reason", () => {
       }),
     ).toBe(
       "Your first mate could not start. This account cannot read the macOS log that may say why.",
+    );
+  });
+
+  it("shows launchd's on-demand-only hold in the stopped notice (issue #198)", () => {
+    const start = new Date(2026, 11, 1, 6, 51, 43).getTime();
+    const reason = macStartReasonFromLog(held, 501, label, start);
+    expect(
+      COMMAND_NOTICE_WORDS.line({
+        state: "stopped",
+        ending: "crashed",
+        byWindow: true,
+        ...(reason ? { macStartDiagnostic: reason } : {}),
+      }),
+    ).toBe(
+      "macOS could not start your first mate: pending spawn, domain in on-demand-only mode: com.getinfinitary.infinitary.run",
     );
   });
 

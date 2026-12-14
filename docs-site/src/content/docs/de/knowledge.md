@@ -1,13 +1,13 @@
 ---
 source:
   start:
-    "d1785812f089a99e"
+    "379d9c01cf531a7a"
   "#give-a-standing-direction":
-    "433204c10f890393"
+    "df4a995526148013"
   "#who-follows-a-direction":
-    "10975ebbe1544901"
+    "4aa1968b708d1d12"
   "#see-change-or-retire-a-direction":
-    "b18476d4286ac927"
+    "1713f965491c6b21"
   "#tell-your-first-mate-about-yourself":
     "9bd023e405ba11f3"
   "#save-a-source":
@@ -15,7 +15,7 @@ source:
   "#concepts-and-findings":
     "2ed5abcb78e5f680"
   "#open-knowledge":
-    "fe653d946272e3cf"
+    "c18bffdb0924177d"
   "#where-it-is-kept":
     "092b0ef4921aa357"
 title: Wissen
@@ -29,8 +29,8 @@ Es umfasst drei Arten von Inhalten:
 - Persönlicher Kontext: was du deinem ersten Offizier über dich erzählst.
 - Gespeicherte Quellen: Artikel und Seiten, die deine Crew für dich aufbewahren soll, samt dem, was darin steht.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: drei Vorgaben in deinen eigenen Worten, eine für überall und je eine für die Projekte Harbor und Website. Neben der Liste ist die Vorgabe „Harbor-Release“ geöffnet und zeigt ihre Revision, ihre Markierung „Anweisung“, das Projekt, für das sie gilt, und woher sie stammt." width="896" height="504" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: drei Vorgaben in deinen eigenen Worten, eine für überall und je eine für die Projekte Harbor und Website. Neben der Liste ist die Vorgabe „Harbor-Release“ geöffnet und zeigt ihre Revision, ihre Markierung „Anweisung“, das Projekt, für das sie gilt, und woher sie stammt." width="896" height="504" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: drei Vorgaben in deinen eigenen Worten, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Neben der Liste ist die Vorgabe „Harbor-Release“ geöffnet und zeigt ihre Revision, ihre Markierung „Anweisung“, das Projekt, für das sie gilt, und woher sie stammt." width="967" height="544" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: drei Vorgaben in deinen eigenen Worten, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Neben der Liste ist die Vorgabe „Harbor-Release“ geöffnet und zeigt ihre Revision, ihre Markierung „Anweisung“, das Projekt, für das sie gilt, und woher sie stammt." width="967" height="544" />
 
 ## Eine dauerhafte Vorgabe machen {#give-a-standing-direction}
 
@@ -39,7 +39,10 @@ Zum Beispiel: „Frag mich ab jetzt, bevor du etwas in Website zusammenführst�
 Dein erster Offizier entscheidet, wann deine Worte auf Dauer gemeint sind, und hält sie als Vorgabe fest.
 Er kann auch aus einer Wahl, die du auf einer Karte triffst, eine Vorgabe machen, wenn diese Wahl für spätere Arbeit gelten soll.
 
-Eine Vorgabe gilt überall oder für ein einzelnes Projekt.
+Eine Vorgabe gilt für eines davon, und das bestimmt, wer sie liest:
+
+- **Nur erster Offizier**: Dein erster Offizier liest sie, und kein Crewmitglied.
+- Ein Projekt: Dein erster Offizier liest sie, und ebenso jedes Crewmitglied bei den Aufgaben dieses Projekts.
 
 Eine Regel dazu, wie der eigene Code eines Projekts geschrieben, getestet oder committet wird, wird nicht als Vorgabe festgehalten.
 Dein erster Offizier lässt ein Crewmitglied sie in die eigenen Dokumente des Projekts schreiben, damit sie beim Code bleibt.
@@ -47,9 +50,8 @@ Dein erster Offizier lässt ein Crewmitglied sie in die eigenen Dokumente des Pr
 ## Wer einer Vorgabe folgt {#who-follows-a-direction}
 
 - Dein erster Offizier liest bei jeder Arbeit alle aktiven Vorgaben.
-- Ein Crewmitglied liest die Vorgaben für das Projekt seiner Aufgabe und keine anderen.
-- Eine Vorgabe für überall bleibt bei deinem ersten Offizier, und kein Crewmitglied liest sie.
-  Wissen nennt diese **Überall, nur erster Offizier**.
+- Ein Crewmitglied liest die Vorgaben für das Projekt seiner Aufgabe.
+- Eine Vorgabe mit **Nur erster Offizier** bleibt bei deinem ersten Offizier, und kein Crewmitglied liest sie.
 
 Eine Vorgabe in deinen eigenen Worten trägt die Markierung **Anweisung**, und deine Crew befolgt sie als deine Anweisung.
 Eine Vorgabe, die aus einer anderen Quelle festgehalten wurde, trägt die Markierung **Rat**, und deine Crew wägt sie ab.
@@ -62,7 +64,8 @@ Nach einem Update von einer Version, die das noch nicht festhielt, fragt dich de
 ## Eine Vorgabe ansehen, ändern oder zurückziehen {#see-change-or-retire-a-direction}
 
 Das Panel **Wissen** steht rechts im Fenster unter **Aufgaben**, sobald es etwas in Wissen gibt.
-Es listet bis zu vier deiner Vorgaben, die neueste zuerst, und neben jeder Vorgabe für ein einzelnes Projekt den Namen dieses Projekts.
+Es listet bis zu vier deiner Vorgaben, die neueste zuerst.
+Neben jeder nennt es, für wen die Vorgabe gilt, etwa den Namen eines Projekts oder **Nur erster Offizier**.
 Klick auf eine Vorgabe, um sie zu lesen, oder auf den Link, der sie zählt, etwa **Alle 6 Vorgaben**, um alle zu sehen.
 
 Um eine Vorgabe zu ändern oder zurückzuziehen, sag es deinem ersten Offizier, etwa „Frag mich nicht mehr vor dem Zusammenführen in Website“.
@@ -120,7 +123,7 @@ Drück in der Kopfzeile des Panels **Wissen** auf **Wissen öffnen**, oder such 
 Wissen öffnet sich auf einer eigenen Karte mit vier Tabs:
 
 - **Vorgaben**: alle Vorgaben.
-  **Projekt** begrenzt die Liste auf ein Projekt oder auf **Überall, nur erster Offizier**.
+  **Projekt** begrenzt die Liste auf einen Geltungsbereich, etwa ein Projekt oder **Nur erster Offizier**.
   **Alle Projekte** zeigt wieder alle.
 - **Graph**: deine Begriffe, dreidimensional gezeichnet.
   Ein durchgezogener Pfeil ist eine Aussage, die eine Erkenntnis von einer Idee zu einer anderen macht, und eine gestrichelte Linie verbindet zwei Ideen, die man zusammen lesen sollte.

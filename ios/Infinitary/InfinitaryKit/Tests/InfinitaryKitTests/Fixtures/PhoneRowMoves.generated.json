@@ -2388,6 +2388,161 @@
       }
     },
     {
+      "name": "working, held after the app stopped twice",
+      "row": {
+        "id": "t-3129",
+        "key": "INF-3129",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Haul the traps",
+        "goal": "Haul the traps",
+        "priority": 2,
+        "status": "active",
+        "activity": "interrupted",
+        "closedReason": null,
+        "startPolicy": "on-request",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": null,
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1794018540000,
+        "updatedAt": 1794070740000,
+        "startedAt": 1794068100000,
+        "closedAt": null,
+        "workPosture": {
+          "state": "idle",
+          "reason": "inactive",
+          "crashHeld": true
+        },
+        "moves": {
+          "answer-done": {
+            "ok": false,
+            "text": "It has no answer ready."
+          },
+          "dismiss-question": {
+            "ok": false,
+            "text": "This is not a question."
+          },
+          "start-task": {
+            "ok": false,
+            "text": "It has already started."
+          },
+          "start-again": {
+            "ok": false,
+            "text": "Only dropped work without a replacement or parts starts again."
+          },
+          "stop-task": {
+            "ok": true
+          },
+          "continue-task": {
+            "ok": false,
+            "text": "Only interrupted work continues."
+          },
+          "drop-task": {
+            "ok": false,
+            "text": "It has started. Stopping it drops it and keeps a copy of its work."
+          },
+          "queue-task": {
+            "ok": false,
+            "text": "It has already started. Start picks it up from the backlog."
+          },
+          "unqueue-task": {
+            "ok": true
+          },
+          "show-card": {
+            "ok": false,
+            "text": "It has no card to show."
+          }
+        }
+      },
+      "lane": "working",
+      "menu": [
+        {
+          "id": "open",
+          "label": "Open record"
+        },
+        {
+          "id": "unqueue",
+          "label": "Back to backlog",
+          "detail": "Stops its turn, keeps its work · at once",
+          "disabled": false,
+          "target": "backlog"
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "detail": "Keeps it at the top of Tasks · at once"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "drop",
+          "label": "Drop task",
+          "detail": "Asks once",
+          "disabled": false,
+          "danger": true,
+          "target": "drop"
+        }
+      ],
+      "moves": {
+        "waiting": {
+          "kind": "refused",
+          "text": "Only a ready decision puts a task in Waiting on you."
+        },
+        "backlog": {
+          "kind": "now",
+          "op": "unqueue-task",
+          "text": "Its turn stops and its work stays. It waits for your Start.",
+          "done": "INF-3129 moved to Backlog. Its work is kept; Start picks it up."
+        },
+        "queued": {
+          "kind": "refused",
+          "text": "It has already started."
+        },
+        "working": {
+          "kind": "none",
+          "text": "Already here. The order follows priority and age, so this drop changes nothing."
+        },
+        "landed": {
+          "kind": "refused",
+          "text": "No merge card is up for it, so nothing can finish it from here."
+        },
+        "drop": {
+          "kind": "ask",
+          "op": "stop-task",
+          "sentence": "Drop INF-3129? It ends the task and keeps a copy of its unfinished work.",
+          "confirm": "Drop task"
+        }
+      },
+      "rowStart": {
+        "label": "Start",
+        "reason": "It has already started."
+      },
+      "group": "working",
+      "home": null,
+      "controls": {
+        "start": null,
+        "pin": "pin"
+      }
+    },
+    {
       "name": "working, a part of a working parent",
       "row": {
         "id": "t-3115",

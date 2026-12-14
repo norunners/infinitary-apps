@@ -6,6 +6,7 @@
   "placeOther": "Máy tính kia",
   "placePremiumModelWait": "Đang chờ: {model}, mô hình được chỉ định cho tác vụ này, hiện ở mức Cao cấp trong khi mức Cao cấp chưa được yêu cầu. Công việc hiện có vẫn giữ nguyên ở nơi đã bắt đầu.",
   "placeRunningAs": "Đang chạy dưới tên người dùng {user}",
+  "placeSourceHomeWait": "Đang chờ công việc của {task} được đưa về từ {computer}. Nó tự bắt đầu ngay khi công việc đó được lưu.",
   "placeTaskWait": "“{title}”: {wait}",
   "placeThisComputer": "máy tính này",
   "placeUseOnNoneHere": "Không có tài khoản nào trên máy tính này được phép chạy công việc của dự án này. Hãy thêm dự án vào mục Dùng cho của một tài khoản trong Cài đặt → Trí tuệ.",

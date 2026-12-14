@@ -1,5 +1,5 @@
 import type { FrameBridgeApi, FrameStoreRequest } from "@shared/plugins/bridge";
-import { PANEL_SERVER_ACTION } from "@shared/plugins/frameDocument";
+import { PANEL_FILES_SHOW_ACTION, PANEL_SERVER_ACTION } from "@shared/plugins/frameDocument";
 import { describe, expect, it, vi } from "vitest";
 import {
   cardData,
@@ -140,6 +140,32 @@ describe("PanelProps in the frame realm", () => {
       [PANEL_SERVER_ACTION, { action: "count", input: { since: 1 } }],
       [PANEL_SERVER_ACTION, { action: "refresh" }],
     ]);
+  });
+});
+
+// Outside issue #623's plan, part 2: a page shows a file its server.ts kept
+// by asking the host, which answers whether the app's viewer opened; a panel
+// with no server.ts keeps no file, so its show rejects without asking.
+describe("showing a kept file in the frame realm", () => {
+  const kept = "0123456789abcdef0123456789abcdef";
+
+  it("asks the host's files.show and answers whether the viewer opened", async () => {
+    const { api: bridge } = fakeBridge();
+    vi.mocked(bridge.action).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const props = framePanelProps({ id: "notes", reads: [], sql: [], server: true }, bridge);
+    await expect(props.files.show(kept)).resolves.toBe(true);
+    await expect(props.files.show(kept)).resolves.toBe(false);
+    expect(vi.mocked(bridge.action).mock.calls).toEqual([
+      [PANEL_FILES_SHOW_ACTION, { id: kept }],
+      [PANEL_FILES_SHOW_ACTION, { id: kept }],
+    ]);
+  });
+
+  it("rejects in a panel with no server.ts, asking the host nothing", async () => {
+    const { api: bridge } = fakeBridge();
+    const props = framePanelProps({ id: "meter", reads: [], sql: [] }, bridge);
+    await expect(props.files.show(kept)).rejects.toThrow('"meter" has no server.ts');
+    expect(vi.mocked(bridge.action)).not.toHaveBeenCalled();
   });
 });
 

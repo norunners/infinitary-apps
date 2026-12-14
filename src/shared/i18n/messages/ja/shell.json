@@ -94,7 +94,6 @@
   "shellMainMessageConnectFirst": "先にサブスクリプションを接続してください",
   "shellMainMessagePickingKey": "設定が音声入力のキーを待っています",
   "shellMainMessageRecording": "録音中です",
-  "shellMainMessageStarting": "Infinitary はまだ起動中です",
   "shellNextKeysHint": "Esc で取り消し · 他のキーは通常どおり動作",
   "shellNextKeysLabel": "次のキー",
   "shellNextKeysThen": "続けて",

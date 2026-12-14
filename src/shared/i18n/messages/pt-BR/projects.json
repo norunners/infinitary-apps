@@ -83,5 +83,7 @@
   "projectsSetupWorkSuggested": "Configurações sugeridas · {delivery} · {autonomy} · {care}",
   "projectsSetupWorkTitleClone": "{work} em um clone de {name}?",
   "projectsSetupWorkTitleFolder": "{work} em {name}?",
-  "projectsSetupWorkTitleNew": "{work} em um novo projeto?"
+  "projectsSetupWorkTitleNew": "{work} em um novo projeto?",
+  "projectsWorkingBranchMissing": "{branch} não é um branch onde este projeto vive, então o trabalho não pode começar dele.",
+  "projectsWorkingBranchUpdate": "{name} precisa ser atualizado antes que o trabalho novo possa começar de {branch}."
 }

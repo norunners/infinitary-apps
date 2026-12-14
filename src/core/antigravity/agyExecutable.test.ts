@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveAgyExecutable } from "./agyExecutable";
+import { antigravityAppFound, resolveAgyExecutable } from "./agyExecutable";
 
 /**
  * INF-9314 part 1 (windows-find-and-hide-agy): Windows checks
@@ -91,5 +91,50 @@ describe("resolveAgyExecutable on macOS and Linux", () => {
       "/usr/local/bin/agy",
       "/custom/bin/agy",
     ]);
+  });
+});
+
+/**
+ * Intent: the captain's ask after a person with Google's Antigravity app
+ * could not add Antigravity - say so when the app or IDE is there without
+ * `agy`. Google's install page puts the app in Applications on macOS
+ * (`Antigravity.dmg`, `Antigravity IDE.dmg`) and names no folder on Windows
+ * or Linux, so only macOS is read.
+ */
+describe("antigravityAppFound", () => {
+  const MAC_ENV: NodeJS.ProcessEnv = { HOME: "/Users/ada" };
+  const folders = (held: Record<string, readonly string[]>) => {
+    const read: string[] = [];
+    return {
+      read,
+      listFolder: (folder: string) => {
+        read.push(folder);
+        return held[folder] ?? [];
+      },
+    };
+  };
+
+  it("finds Google's Antigravity app in /Applications on macOS", () => {
+    const disk = folders({ "/Applications": ["Safari.app", "Antigravity.app"] });
+    expect(antigravityAppFound(MAC_ENV, { platform: "darwin", ...disk })).toBe(true);
+  });
+
+  it("finds Antigravity IDE in the person's own Applications folder on macOS", () => {
+    const disk = folders({ "/Users/ada/Applications": ["Antigravity IDE.app"] });
+    expect(antigravityAppFound(MAC_ENV, { platform: "darwin", ...disk })).toBe(true);
+  });
+
+  it("finds nothing on macOS when neither Applications folder holds it", () => {
+    const disk = folders({ "/Applications": ["Visual Studio Code.app", "Antigravity.dmg"] });
+    expect(antigravityAppFound(MAC_ENV, { platform: "darwin", ...disk })).toBe(false);
+    expect(disk.read).toEqual(["/Applications", "/Users/ada/Applications"]);
+  });
+
+  it("reads no folder on Windows or Linux", () => {
+    for (const platform of ["win32", "linux"] as const) {
+      const disk = folders({ "/Applications": ["Antigravity.app"] });
+      expect(antigravityAppFound(MAC_ENV, { platform, ...disk })).toBe(false);
+      expect(disk.read).toEqual([]);
+    }
   });
 });

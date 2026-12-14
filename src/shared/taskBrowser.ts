@@ -165,6 +165,13 @@ export const taskBrowserToldSchema = z.object({
 export type TaskBrowserTold = z.infer<typeof taskBrowserToldSchema>;
 
 /**
+ * A page's move to another app the browser refused while the captain held
+ * it (docs/task-browser.md, "Where a page may go"), by the page's site.
+ */
+export const taskBrowserToldAppSchema = z.object({ site: z.string() });
+export type TaskBrowserToldApp = z.infer<typeof taskBrowserToldAppSchema>;
+
+/**
  * The captain's answer to a page's ask: let it once (Use passkey for a
  * passkey), not now, or show Chrome's window for a passkey let run.
  */
@@ -287,6 +294,8 @@ export const taskBrowserFactSchema = z.discriminatedUnion("state", [
     ask: taskBrowserAskSchema.optional(),
     /** While the captain holds it, the passkey request it last told the site no to. */
     told: taskBrowserToldSchema.optional(),
+    /** While the captain holds it, a move to another app it last refused, when no passkey was told since. */
+    toldApp: taskBrowserToldAppSchema.optional(),
     /**
      * Nothing answers at the loopback address its page is on: a connection
      * to it was refused (docs/task-browser.md, "When nothing answers"). It

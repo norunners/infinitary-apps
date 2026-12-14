@@ -229,6 +229,25 @@ describe("the presentation pass (INF-1073)", () => {
     f.close();
   });
 
+  // The turn-end stalls recorded in 0.8.16-alpha.135: a crew change asks the pass for its counts
+  // instead of reading them where it happens. A planned task claimed to start reads the same
+  // posture as before, as an open row and an active row with nothing running do, yet it moves a
+  // count from planned to idle.
+  it("announces a crew change's counts when the change moved no row's posture", async () => {
+    const f = setup();
+    f.presentation.schedule();
+    await f.settled();
+    f.reset();
+    expect(f.tasks.starts.claimForDispatch("planned-1")).toBe(true);
+    f.presentation.crewChanged();
+    await f.settled();
+    expect(f.passes()).toBe(1);
+    expect(f.events.filter((e) => e.type === "crew_counts")).toEqual([
+      { type: "crew_counts", working: 0, idle: 4, queued: 1 },
+    ]);
+    f.close();
+  });
+
   // INF-9428's captain pick: name what triggered each presentation-refresh and board-push run,
   // including the enclosing step when one is active.
   it("names what triggered each presentation-refresh and board-push run", async () => {

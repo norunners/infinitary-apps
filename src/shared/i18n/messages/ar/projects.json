@@ -110,5 +110,7 @@
   "projectsSetupWorkSuggested": "الإعدادات المقترحة · {delivery} · {autonomy} · {care}",
   "projectsSetupWorkTitleClone": "{work} في نسخة مستنسخة من {name}؟",
   "projectsSetupWorkTitleFolder": "{work} في {name}؟",
-  "projectsSetupWorkTitleNew": "{work} في مشروع جديد؟"
+  "projectsSetupWorkTitleNew": "{work} في مشروع جديد؟",
+  "projectsWorkingBranchMissing": "{branch} ليس فرعًا حيث يعيش هذا المشروع، لذلك لا يمكن أن يبدأ العمل منه.",
+  "projectsWorkingBranchUpdate": "يجب تحديث {name} قبل أن يبدأ العمل الجديد من {branch}."
 }

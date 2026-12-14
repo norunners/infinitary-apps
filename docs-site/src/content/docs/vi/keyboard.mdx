@@ -22,6 +22,7 @@ Chọn **Đi tới một thẻ** để liệt kê các thẻ đang mở mà khô
 
 Infinitary có sẵn các bộ phím gọi là bộ phím mẫu: Vim, Emacs, VS Code, Tmux, Legacy.
 Một bản cài đặt mới bắt đầu với Vim.
+Dù bạn dùng bộ phím mẫu nào, Infinitary mở ra với con trỏ trong ô tin nhắn, nên những phím đầu tiên bạn gõ sẽ viết tin nhắn của bạn.
 Legacy chỉ được đưa ra nếu bạn đã dùng Infinitary từ trước khi có bộ phím mẫu.
 Chọn một bộ phím mẫu trong **Cài đặt**, mục **Bàn phím**.
 
@@ -83,10 +84,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Các máy tính làm việc tiếp theo | — | — |
 | Tập trung vào một dự án | <kbd>G P</kbd> khi không gõ chữ, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+P</kbd> |
 | Hiện tất cả dự án | — | — |
+| Chuyển thuyền phó | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Hiện thẻ trước đó | <kbd>⇧H</kbd> khi không gõ chữ, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Hiện thẻ tiếp theo | <kbd>⇧L</kbd> khi không gõ chữ, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Hiện thẻ mới tiếp theo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Chuyển đổi giữa chồng thẻ và danh sách thẻ | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Hiện chế độ xem bên trái | <kbd>⌥⌘←</kbd> | — |
+| Hiện chế độ xem bên phải | <kbd>⌥⌘→</kbd> | — |
 | Đặt thẻ sang một bên | <kbd>Q</kbd> khi không gõ chữ, <kbd>⌃W C</kbd> khi không gõ chữ, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+M</kbd> |
 | Đặt mọi thẻ sang một bên hoặc đưa chúng trở lại | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Nhấn Xong hoặc Đã hiểu trên ghi chú | — | — |
@@ -103,12 +107,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Đi tới câu hỏi trước đó | <kbd>&#123;</kbd> khi không gõ chữ, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+J</kbd> |
 | Đi tới câu hỏi chưa trả lời tiếp theo | — | — |
 | Chỉ vào một phần của thẻ | <kbd>⇧V</kbd> khi không gõ chữ, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+A</kbd> |
-| Lưu ảnh | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Lưu nội dung trình xem đang hiển thị | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Hiện hoặc ẩn chuỗi trao đổi của thẻ | <kbd>Z A</kbd> khi không gõ chữ, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> khi không gõ chữ, <kbd>Ctrl+&#92;</kbd> |
 | Đi tới các tin nhắn mới trong chuỗi trao đổi | — | — |
 | Phát hoặc tạm dừng âm thanh của thẻ | — | — |
 | Hiện Thông tin | — | — |
 | Hiện Thẻ | — | — |
+| Hiện Tệp | — | — |
 | Hiện Hoạt động | — | — |
 | Hiện Thủy thủ | — | — |
 | Tiếp quản hoặc trả lại quyền điều khiển trình duyệt | — | — |
@@ -160,6 +165,7 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Mở Wrapped | — | — |
 | Kiểm tra lại hạn mức | — | — |
 | Đặt trình đọc hạn mức | — | — |
+| Đặt ngân sách chi tiêu | — | — |
 | Kiểm tra mô hình mới | — | — |
 | Phóng to mọi thứ | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Thu nhỏ mọi thứ | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -219,10 +225,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Các máy tính làm việc tiếp theo | — | — |
 | Tập trung vào một dự án | <kbd>⌃X P</kbd>, <kbd>⇧⌘P</kbd> | <kbd>Ctrl+X P</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+P</kbd> |
 | Hiện tất cả dự án | — | — |
+| Chuyển thuyền phó | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Hiện thẻ trước đó | <kbd>⌃X ←</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+X ←</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Hiện thẻ tiếp theo | <kbd>⌃X →</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+X →</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Hiện thẻ mới tiếp theo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Chuyển đổi giữa chồng thẻ và danh sách thẻ | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Hiện chế độ xem bên trái | <kbd>⌥⌘←</kbd> | — |
+| Hiện chế độ xem bên phải | <kbd>⌥⌘→</kbd> | — |
 | Đặt thẻ sang một bên | <kbd>⌃X 0</kbd>, <kbd>⌃X K</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+X 0</kbd> khi không gõ chữ, <kbd>Ctrl+X K</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+M</kbd> |
 | Đặt mọi thẻ sang một bên hoặc đưa chúng trở lại | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Nhấn Xong hoặc Đã hiểu trên ghi chú | — | — |
@@ -239,12 +248,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Đi tới câu hỏi trước đó | <kbd>⌃X ↑</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Ctrl+X ↑</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+J</kbd> |
 | Đi tới câu hỏi chưa trả lời tiếp theo | — | — |
 | Chỉ vào một phần của thẻ | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Lưu ảnh | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> khi không gõ chữ |
+| Lưu nội dung trình xem đang hiển thị | <kbd>⌘S</kbd> | <kbd>Ctrl+X Ctrl+S</kbd> khi không gõ chữ |
 | Hiện hoặc ẩn chuỗi trao đổi của thẻ | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Đi tới các tin nhắn mới trong chuỗi trao đổi | — | — |
 | Phát hoặc tạm dừng âm thanh của thẻ | — | — |
 | Hiện Thông tin | — | — |
 | Hiện Thẻ | — | — |
+| Hiện Tệp | — | — |
 | Hiện Hoạt động | — | — |
 | Hiện Thủy thủ | — | — |
 | Tiếp quản hoặc trả lại quyền điều khiển trình duyệt | — | — |
@@ -296,6 +306,7 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Mở Wrapped | — | — |
 | Kiểm tra lại hạn mức | — | — |
 | Đặt trình đọc hạn mức | — | — |
+| Đặt ngân sách chi tiêu | — | — |
 | Kiểm tra mô hình mới | — | — |
 | Phóng to mọi thứ | <kbd>⌃X ⌃+</kbd>, <kbd>⌃X ⌃=</kbd>, <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+X Ctrl+Plus</kbd> khi không gõ chữ, <kbd>Ctrl+X Ctrl+=</kbd> khi không gõ chữ, <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Thu nhỏ mọi thứ | <kbd>⌃X ⌃-</kbd>, <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+X Ctrl+Minus</kbd> khi không gõ chữ, <kbd>Ctrl+Minus</kbd> |
@@ -355,10 +366,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Các máy tính làm việc tiếp theo | — | — |
 | Tập trung vào một dự án | <kbd>⌃R</kbd> | — |
 | Hiện tất cả dự án | — | — |
+| Chuyển thuyền phó | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Hiện thẻ trước đó | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Hiện thẻ tiếp theo | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Hiện thẻ mới tiếp theo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Chuyển đổi giữa chồng thẻ và danh sách thẻ | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Hiện chế độ xem bên trái | <kbd>⌥⌘←</kbd> | — |
+| Hiện chế độ xem bên phải | <kbd>⌥⌘→</kbd> | — |
 | Đặt thẻ sang một bên | <kbd>⌘K W</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Ctrl+K W</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | Đặt mọi thẻ sang một bên hoặc đưa chúng trở lại | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Nhấn Xong hoặc Đã hiểu trên ghi chú | — | — |
@@ -375,12 +389,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Đi tới câu hỏi trước đó | <kbd>⇧F8</kbd>, <kbd>⇧⌘J</kbd> | <kbd>Shift+F8</kbd>, <kbd>Ctrl+Shift+J</kbd> |
 | Đi tới câu hỏi chưa trả lời tiếp theo | — | — |
 | Chỉ vào một phần của thẻ | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Lưu ảnh | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Lưu nội dung trình xem đang hiển thị | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Hiện hoặc ẩn chuỗi trao đổi của thẻ | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Đi tới các tin nhắn mới trong chuỗi trao đổi | — | — |
 | Phát hoặc tạm dừng âm thanh của thẻ | — | — |
 | Hiện Thông tin | — | — |
 | Hiện Thẻ | — | — |
+| Hiện Tệp | — | — |
 | Hiện Hoạt động | — | — |
 | Hiện Thủy thủ | <kbd>⌃&#96;</kbd> | — |
 | Tiếp quản hoặc trả lại quyền điều khiển trình duyệt | — | — |
@@ -432,6 +447,7 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Mở Wrapped | — | — |
 | Kiểm tra lại hạn mức | — | — |
 | Đặt trình đọc hạn mức | — | — |
+| Đặt ngân sách chi tiêu | — | — |
 | Kiểm tra mô hình mới | — | — |
 | Phóng to mọi thứ | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Thu nhỏ mọi thứ | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -491,10 +507,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Các máy tính làm việc tiếp theo | — | — |
 | Tập trung vào một dự án | <kbd>G P</kbd> khi không gõ chữ, <kbd>⌃B S</kbd>, <kbd>⇧⌘P</kbd> | <kbd>G P</kbd> khi không gõ chữ, <kbd>Ctrl+B S</kbd>, <kbd>Ctrl+Shift+P</kbd> |
 | Hiện tất cả dự án | — | — |
+| Chuyển thuyền phó | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Hiện thẻ trước đó | <kbd>⇧H</kbd> khi không gõ chữ, <kbd>⌃B P</kbd>, <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Shift+H</kbd> khi không gõ chữ, <kbd>Ctrl+B P</kbd>, <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Hiện thẻ tiếp theo | <kbd>⇧L</kbd> khi không gõ chữ, <kbd>⌃B N</kbd>, <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Shift+L</kbd> khi không gõ chữ, <kbd>Ctrl+B N</kbd>, <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Hiện thẻ mới tiếp theo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Chuyển đổi giữa chồng thẻ và danh sách thẻ | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Hiện chế độ xem bên trái | <kbd>⌥⌘←</kbd> | — |
+| Hiện chế độ xem bên phải | <kbd>⌥⌘→</kbd> | — |
 | Đặt thẻ sang một bên | <kbd>Q</kbd> khi không gõ chữ, <kbd>⌃W C</kbd> khi không gõ chữ, <kbd>⌃B D</kbd>, <kbd>⇧⌘M</kbd> | <kbd>Q</kbd> khi không gõ chữ, <kbd>Ctrl+B D</kbd>, <kbd>Ctrl+Shift+M</kbd> |
 | Đặt mọi thẻ sang một bên hoặc đưa chúng trở lại | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Nhấn Xong hoặc Đã hiểu trên ghi chú | — | — |
@@ -511,12 +530,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Đi tới câu hỏi trước đó | <kbd>&#123;</kbd> khi không gõ chữ, <kbd>⇧⌘J</kbd> | <kbd>&#123;</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+J</kbd> |
 | Đi tới câu hỏi chưa trả lời tiếp theo | — | — |
 | Chỉ vào một phần của thẻ | <kbd>⇧V</kbd> khi không gõ chữ, <kbd>⇧⌘A</kbd> | <kbd>Shift+V</kbd> khi không gõ chữ, <kbd>Ctrl+Shift+A</kbd> |
-| Lưu ảnh | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Lưu nội dung trình xem đang hiển thị | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Hiện hoặc ẩn chuỗi trao đổi của thẻ | <kbd>Z A</kbd> khi không gõ chữ, <kbd>⌘&#92;</kbd> | <kbd>Z A</kbd> khi không gõ chữ, <kbd>Ctrl+&#92;</kbd> |
 | Đi tới các tin nhắn mới trong chuỗi trao đổi | — | — |
 | Phát hoặc tạm dừng âm thanh của thẻ | — | — |
 | Hiện Thông tin | — | — |
 | Hiện Thẻ | — | — |
+| Hiện Tệp | — | — |
 | Hiện Hoạt động | — | — |
 | Hiện Thủy thủ | — | — |
 | Tiếp quản hoặc trả lại quyền điều khiển trình duyệt | — | — |
@@ -568,6 +588,7 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Mở Wrapped | — | — |
 | Kiểm tra lại hạn mức | — | — |
 | Đặt trình đọc hạn mức | — | — |
+| Đặt ngân sách chi tiêu | — | — |
 | Kiểm tra mô hình mới | — | — |
 | Phóng to mọi thứ | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Thu nhỏ mọi thứ | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
@@ -627,10 +648,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Các máy tính làm việc tiếp theo | — | — |
 | Tập trung vào một dự án | <kbd>⇧⌘P</kbd> | <kbd>Ctrl+Shift+P</kbd> |
 | Hiện tất cả dự án | — | — |
+| Chuyển thuyền phó | <kbd>⌘I</kbd> | <kbd>Ctrl+I</kbd> |
 | Hiện thẻ trước đó | <kbd>⇧⌘&#91;</kbd>, <kbd>⇧⌘&#123;</kbd> | <kbd>Ctrl+Shift+&#91;</kbd>, <kbd>Ctrl+Shift+&#123;</kbd> |
 | Hiện thẻ tiếp theo | <kbd>⇧⌘&#93;</kbd>, <kbd>⇧⌘&#125;</kbd> | <kbd>Ctrl+Shift+&#93;</kbd>, <kbd>Ctrl+Shift+&#125;</kbd> |
 | Hiện thẻ mới tiếp theo | <kbd>⌥⇧⌘&#93;</kbd>, <kbd>⌥⇧⌘&#125;</kbd> | <kbd>Ctrl+Alt+Shift+&#93;</kbd>, <kbd>Ctrl+Alt+Shift+&#125;</kbd> |
 | Chuyển đổi giữa chồng thẻ và danh sách thẻ | <kbd>⇧⌘U</kbd> | <kbd>Ctrl+Shift+U</kbd> |
+| Hiện chế độ xem bên trái | <kbd>⌥⌘←</kbd> | — |
+| Hiện chế độ xem bên phải | <kbd>⌥⌘→</kbd> | — |
 | Đặt thẻ sang một bên | <kbd>⇧⌘M</kbd> | <kbd>Ctrl+Shift+M</kbd> |
 | Đặt mọi thẻ sang một bên hoặc đưa chúng trở lại | <kbd>⌥⇧⌘M</kbd> | <kbd>Ctrl+Alt+Shift+M</kbd> |
 | Nhấn Xong hoặc Đã hiểu trên ghi chú | — | — |
@@ -647,12 +671,13 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Đi tới câu hỏi trước đó | <kbd>⇧⌘J</kbd> | <kbd>Ctrl+Shift+J</kbd> |
 | Đi tới câu hỏi chưa trả lời tiếp theo | — | — |
 | Chỉ vào một phần của thẻ | <kbd>⇧⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
-| Lưu ảnh | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Lưu nội dung trình xem đang hiển thị | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
 | Hiện hoặc ẩn chuỗi trao đổi của thẻ | <kbd>⌘&#92;</kbd> | <kbd>Ctrl+&#92;</kbd> |
 | Đi tới các tin nhắn mới trong chuỗi trao đổi | — | — |
 | Phát hoặc tạm dừng âm thanh của thẻ | — | — |
 | Hiện Thông tin | — | — |
 | Hiện Thẻ | — | — |
+| Hiện Tệp | — | — |
 | Hiện Hoạt động | — | — |
 | Hiện Thủy thủ | — | — |
 | Tiếp quản hoặc trả lại quyền điều khiển trình duyệt | — | — |
@@ -704,6 +729,7 @@ Hai phím có khoảng trắng ở giữa được nhấn lần lượt, phím n
 | Mở Wrapped | — | — |
 | Kiểm tra lại hạn mức | — | — |
 | Đặt trình đọc hạn mức | — | — |
+| Đặt ngân sách chi tiêu | — | — |
 | Kiểm tra mô hình mới | — | — |
 | Phóng to mọi thứ | <kbd>⌘+</kbd>, <kbd>⌘=</kbd>, <kbd>⌃+</kbd>, <kbd>⌃=</kbd> | <kbd>Ctrl+Plus</kbd>, <kbd>Ctrl+=</kbd> |
 | Thu nhỏ mọi thứ | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |

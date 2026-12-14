@@ -164,6 +164,11 @@ html {
   --crew-stage-rail-left: var(--rail-docked-left);
   --crew-stage-rail-right: var(--rail-docked-right);
 }
+/* The text cursor holds steady 10 s after the last key, press or move of
+   focus (app/caretBlink.ts); the property is inherited by every field. */
+html[data-caret-steady] {
+  caret-animation: manual;
+}
 /* A card borrows rail space without changing the room the crew returns to. */
 html[data-rails-folded-for-prompt] {
   --crew-stage-rail-left: 0px;

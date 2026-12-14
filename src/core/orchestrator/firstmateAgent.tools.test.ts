@@ -54,12 +54,7 @@ async function startedBehind(
 describe("the Firstmate's served tool surface", () => {
   it("serves the Pi seat the whole tool set", async () => {
     const served = piToolsOf(await firstmateTools());
-    expect(served.map((tool) => tool.name)).toEqual([
-      "emit_card",
-      "close_card",
-      "emote",
-      ...FIRSTMATE_TOOLS.slice(2).map((tool) => tool.name),
-    ]);
+    expect(served.map((tool) => tool.name)).toEqual(FIRSTMATE_TOOLS.map((tool) => tool.name));
   });
 
   it("stamps a fingerprint that moves with any tool's name, description or schema", async () => {
@@ -75,12 +70,12 @@ describe("the Firstmate's served tool surface", () => {
     expect(toolsFingerprint(structuredClone(served))).toBe(fingerprint);
     const edited = (edit: (tool: Surface[number]) => void) => {
       const copy = structuredClone(served);
-      const tool = copy.find((candidate) => candidate.name === "emote");
-      if (!tool) throw new Error("emote is not served");
+      const tool = copy.find((candidate) => candidate.name === "close_card");
+      if (!tool) throw new Error("close_card is not served");
       edit(tool);
       return toolsFingerprint(copy);
     };
-    expect(edited((tool) => (tool.name = "emote_again"))).not.toBe(fingerprint);
+    expect(edited((tool) => (tool.name = "close_card_again"))).not.toBe(fingerprint);
     expect(edited((tool) => (tool.description = `${tool.description} Always.`))).not.toBe(
       fingerprint,
     );

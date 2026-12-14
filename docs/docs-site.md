@@ -80,7 +80,7 @@ The language menu and the theme menu show each name whole in every language, nev
 `docs-site/words/<tag>.json` holds the site's own words in each language: the sidebar's group names and its home link for every catalog language, and the share image alt text and the Keyboard page's own sentences for each shipped one.
 Starlight brings its menus', search's and notices' words for most languages; `docs-site/src/content/i18n/` adds them for the ones it lacks (`zh-Hans`, `zh-Hant`) and the words it leaves in English for a language, such as a heading link's label in Arabic and Japanese.
 The search window's own words (its result count, clear button and the rest, Starlight's `pagefind.*` words) come from that folder too: Starlight brings none, and Pagefind's search window does not pick its own by the page's language, so a shipped language adds them there.
-Text in Chinese, Japanese, Korean and Arabic takes the visitor's own typeface for its script from the design skill's `tokens/typography.css`, imported in Starlight's lowest layer so only its custom properties reach the site, with tracking at zero; no font file is added and nothing loads from another host.
+Text in Chinese, Japanese, Korean, Arabic and Russian takes the visitor's own typeface for its script from the design skill's `tokens/typography.css`, imported in Starlight's lowest layer so only its custom properties reach the site, with tracking at zero except in Russian; no font file is added and nothing loads from another host.
 
 ### Translated pages
 
@@ -103,7 +103,7 @@ Keyboard is generated in each shipped language (`node scripts/docs-site-keyboard
 
 ### The languages check
 
-`node scripts/docs-site-languages.ts --check` runs in `pnpm check`.
+`node scripts/docs-site-languages.ts --check` runs in `pnpm check`, and a pushed branch's check runs it again on the branch merged onto `main`'s current version (`docs/testing.md`, "A pushed branch"), so a language added after the branch left `main` refuses its out-of-step pages before its batch.
 It never judges the prose; it refuses a shipped language that lacks a page English has, folders included, or holds one English lacks, a translated page whose `source` does not name the English page's current fingerprint of every part, naming each part that moved, a translated page whose links (its language's segment aside), pictures and videos (a video's file and poster), code, keys, frontmatter, line for line with nested values included (title and description aside) or headings' levels and ids differ from the English page's, a translated page's link to an English page, however it is written, and a catalog language whose words file is missing, lacks a word the site reads in it (the sidebar's for every language, and the share image and Keyboard words for each shipped one), has a blank one or one the site does not use.
 `tests/docs-site-languages.test.ts` holds it to the site's own pages.
 

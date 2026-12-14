@@ -141,6 +141,10 @@ jobs:
       - id: release_request
         name: Refuse release-job reruns before installing or signing
         run: node scripts/phone-release.ts resolve
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.27.4'
+          cache: false
       # The install's home is fresh for each job, so it would fetch Electron and the app's git
       # from GitHub's release server every time (docs/testing.md, "Downloads from GitHub's
       # release server").

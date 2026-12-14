@@ -2,6 +2,7 @@ import type { CaptainAllowance } from "@shared/captainAllowances";
 import { STANDING_WORDS_FROM } from "@shared/holds";
 import {
   acceptedGap,
+  changedShownCheck,
   checkApproval,
   checkValidationRun,
   emptyValidation,
@@ -26,6 +27,7 @@ import {
   verdictContradiction,
 } from "@shared/liveValidation";
 import { findingsBlock } from "@shared/rigor";
+import { appTool } from "../axi/appToolWords";
 
 /**
  * INF-3664: a review's verdict obeys the rules its run's own record obeys,
@@ -53,7 +55,7 @@ function reviewVerdictProblem(
 }
 
 function missingAllowance(source: string): string {
-  return `${source === STANDING_WORDS_FROM ? "No standing override of the captain's stands on this task now." : `No current consent from ${source} stands on this task.`} Name a current project direction heard from the captain by its d: id, standing for the task override, or a kept yes's card from Already allowed whose words cover the request; a direction whose served heard is false is no yes. Otherwise ask through emit_card.validation_request.`;
+  return `${source === STANDING_WORDS_FROM ? "No standing override of the captain's stands on this task now." : `No current consent from ${source} stands on this task.`} Name a current project direction heard from the captain by its d: id, standing for the task override, or a kept yes's card from Already allowed whose words cover the request; a direction whose served heard is false is no yes. Otherwise ask through ${appTool("emit_card")}.validation_request.`;
 }
 
 function changedRequestFields(
@@ -158,6 +160,7 @@ export function recordValidation(
       state.scenarioRevision++;
       state.scenarios = input.scenarios;
       keepCheckApprovals(state);
+      retireShownChangedChecks(state);
       state.plans.push({
         revision: state.scenarioRevision,
         reason: input.reason,
@@ -204,7 +207,7 @@ export function recordValidation(
         const approval = checkApproval(state, scenario, context.allowances);
         if (!approval)
           fail(
-            `The check ${scenario.id} declares what it uses, and its run needs your approval of those resources and their cost per run first, resting on a yes the captain still keeps. Name a covering direction heard from the captain by its d: id, a kept yes's card, or ${STANDING_WORDS_FROM} for the captain's standing override as a new check request's allowance; otherwise ask through emit_card.validation_request. A run of this check that already passed at this version counts once it is approved: record that same run then, never run the check again only because it started first.`,
+            `The check ${scenario.id} declares what it uses, and its run needs your approval of those resources and their cost per run first, resting on a yes the captain still keeps. Name a covering direction heard from the captain by its d: id, a kept yes's card, or ${STANDING_WORDS_FROM} for the captain's standing override as a new check request's allowance; otherwise ask through ${appTool("emit_card")}.validation_request. A run of this check that already passed at this version counts once it is approved: record that same run then, never run the check again only because it started first.`,
           );
         checkApprovals.push(approval.request.id);
       }
@@ -290,7 +293,7 @@ export function recordValidation(
         request.allowance !== undefined
       )
         fail(
-          "Prerequisite publication needs its own approval. Omit allowance and ask through emit_card.validation_request after exact review.",
+          `Prerequisite publication needs its own approval. Omit allowance and ask through ${appTool("emit_card")}.validation_request after exact review.`,
         );
       if (request.kind === "effect" && request.diagnosticFor !== undefined) {
         if (request.prerequisitePublication)
@@ -339,7 +342,7 @@ export function recordValidation(
           };
           if (newerNo(state, approval, yes.at))
             fail(
-              "The captain declined this check after that yes; ask again through emit_card.validation_request.",
+              `The captain declined this check after that yes; ask again through ${appTool("emit_card")}.validation_request.`,
             );
           state.permissions.push(approval);
           break;
@@ -533,8 +536,17 @@ export function decideValidation(
         throw new StaleValidationDecisionError(
           "The validation request's version changed; ask again.",
         );
+      // INF-9366 finding 2: a check's click counts while what its card showed
+      // is unchanged; a plan that changed a shown field already expired the
+      // ask (`retireShownChangedChecks`). An effect or a gap is asked about
+      // its whole scenario.
       const scenario = next.scenarios.find((item) => item.id === permission.request.scenario);
-      if (!scenario || !sameScenario(permission.scenario, scenario))
+      if (
+        !scenario ||
+        (permission.request.kind === "check"
+          ? changedShownCheck(permission.scenario, scenario).length > 0
+          : !sameScenario(permission.scenario, scenario))
+      )
         throw new StaleValidationDecisionError("The validation scenario changed; ask again.");
       if (permission.request.kind === "gap" && !currentGap(next, permission, input.head))
         throw new StaleValidationDecisionError("The required gap changed; ask again.");
@@ -587,6 +599,54 @@ function keepCheckApprovals(state: LiveValidation): boolean {
     }
   }
   return changed;
+}
+
+/**
+ * INF-9366 finding 2: an unanswered check ask whose plan now changes what its
+ * card shows, or drops the check, expires with no answer when that plan is
+ * recorded, so its crewmate learns then that it must ask again
+ * (`retiredCheckAsks`) instead of at the captain's refused click. A change to
+ * a field the card never showed keeps the ask.
+ */
+function retireShownChangedChecks(state: LiveValidation): void {
+  for (const permission of state.permissions) {
+    if (permission.state !== "requested" || permission.request.kind !== "check") continue;
+    const scenario = state.scenarios.find((item) => item.id === permission.request.scenario);
+    if (!scenario || changedShownCheck(permission.scenario, scenario).length)
+      permission.state = "expired";
+  }
+}
+
+/** A check ask a plan retired, with the card it was bound to and what that card showed differently. */
+export type RetiredCheckAsk = {
+  request: string;
+  scenario: string;
+  card?: { id: string; offer: string };
+  /** The shown fields the plan changed; empty when the plan dropped the check. */
+  changed: ReturnType<typeof changedShownCheck>;
+};
+
+/** The check asks waiting before a plan write that it expired (`retireShownChangedChecks`). */
+export function retiredCheckAsks(
+  previous: LiveValidation | undefined,
+  next: LiveValidation,
+): RetiredCheckAsk[] {
+  return (previous?.permissions ?? []).flatMap((before) => {
+    if (before.state !== "requested" || before.request.kind !== "check") return [];
+    const after = next.permissions.find((item) => item.request.id === before.request.id);
+    if (after?.state !== "expired" || after.answer) return [];
+    const scenario = next.scenarios.find((item) => item.id === before.request.scenario);
+    return [
+      {
+        request: before.request.id,
+        scenario: before.request.scenario,
+        ...(before.decision
+          ? { card: { id: before.decision.card, offer: before.decision.offer } }
+          : {}),
+        changed: scenario ? changedShownCheck(before.scenario, scenario) : [],
+      },
+    ];
+  });
 }
 
 /** The captain declined the same check and words at or after this approval. */

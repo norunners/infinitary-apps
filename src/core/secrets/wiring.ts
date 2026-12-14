@@ -96,6 +96,8 @@ export function startSecrets(options: {
   /** This computer's name, which a refusal sent to another window names. */
   homeName?: () => string | undefined;
   approvingMac?: (paired: string) => boolean;
+  /** Whether a paired device may still approve secret uses (`ProtectedSecretsOptions.approves`). */
+  approves?: (paired: string) => boolean;
   /** A paired device's name, for the feed line a change from its window adds. */
   computerName?: (device: string) => string | undefined;
   /** Puts a line in the feed. */
@@ -118,9 +120,12 @@ export function startSecrets(options: {
               ...(host.authentication ? { authentication: host.authentication } : {}),
               environment: hostEnv,
               workingCopy: (task) => workingCopyOf(tasks.get(task), options.worktreesDir),
+              ...(options.approves ? { approves: options.approves } : {}),
               initialize,
             }),
           ...(host.unlock ? { unlock: host.unlock } : {}),
+          ...(host.keyringPassword ? { keyringPassword: host.keyringPassword } : {}),
+          ...(host.screen ? { screen: host.screen } : {}),
           ...(host.recovery ? { recovery: host.recovery } : {}),
           ...(host.clipboard ? { clipboard: host.clipboard } : {}),
         }

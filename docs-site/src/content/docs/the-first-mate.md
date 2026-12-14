@@ -77,8 +77,8 @@ See [Cards and decisions](/cards-and-decisions/).
 
 ### The whole conversation
 
-Press the lines above the message box to open the **Conversation** card.
-**Open the conversation** in command search opens it too.
+Press the lines above the message box to open the **Conversation** view, beside the list and the stack of cards.
+**Conversation** in the switch to the left of the card numbers, or **Open the conversation** in command search, opens it too.
 
 It reads like a chat, oldest at the top, with a line for each day:
 
@@ -87,13 +87,13 @@ It reads like a chat, oldest at the top, with a line for each day:
 - each line you typed under a card, with its author's first answer.
 
 Scroll up to read earlier messages.
-The card has two views, **Everything** and **Cards**.
+It shows **Everything** or **Cards**.
 **Cards** lists the cards waiting on you, then the ones you answered, newest first.
-Press a card's tile to open that card.
-When you answer it or put it aside, the conversation comes back where you were reading.
+Press a card's tile, or move to it with ↑ and ↓ and press Enter, to open that card.
+When you answer it, put it aside or press Esc, the conversation comes back where you were reading.
 
 A message you send while the conversation is open joins it, and the reply follows.
-Escape puts the conversation away.
+Escape closes the conversation and shows your cards again.
 Opening and reading it tells your first mate nothing.
 
 ## Choosing its model

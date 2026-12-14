@@ -52,6 +52,12 @@
   white-space: nowrap;
 }
 
+/* First mate only is the app's own name for a scope, never a project's: it
+   shows whole in every language, where a long project name is cut. */
+.fm-knowledge-panel-tag[data-knowledge-direction-scope="captain"] {
+  max-width: 160px;
+}
+
 .fm-knowledge-panel-links {
   display: flex;
   flex-wrap: wrap;

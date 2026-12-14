@@ -177,7 +177,7 @@ describe("kept merge check words", () => {
   // Captain F20/F27: a failed check waits for a fix, not merely another passing read.
   it("names the fix and its fresh-check consequences after failed checks", () => {
     expect(keptFeedLine("checks", "GitHub", "red")).toBe(
-      "Your merge waits for a fix: its checks failed. A fix brings a new version with fresh checks: when it changed the work, its crewmate asks you again on a new card; otherwise your merge runs once they pass.",
+      "Your merge waits for a fix: its checks failed. A fix brings a new version with fresh checks: when it changed the work, its crewmate asks you again on a new card, unless the task merges on its own; otherwise your merge runs once they pass.",
     );
     expect(keptNote("checks", "feedbeef", "GitHub", "red")).toContain(
       "the checks failed and the merge waits for a fix",
@@ -197,7 +197,7 @@ describe("kept merge check words", () => {
 
   it("keeps approval for passing checks, preserving the changed-work exception", () => {
     expect(keptFeedLine("checks", "GitHub")).toBe(
-      "Your merge waits: the checks have not all passed. Your approval is kept. If a fix changes the work, its crewmate asks you again; otherwise the merge runs when its checks pass.",
+      "Your merge waits: the checks have not all passed. Your approval is kept. If a fix changes the work, its crewmate asks you again, unless the task merges on its own; otherwise the merge runs when its checks pass.",
     );
     const note = keptNote("checks", "feedbeef", "GitHub");
     expect(note).toContain("the host merges by itself once the gates pass");

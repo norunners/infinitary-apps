@@ -59,3 +59,31 @@
     transition: none;
   }
 }
+
+/* The top line as the switcher between kept first mates (design skill
+   components/devices/RemoteControl, "Several first mates"). */
+.fm-first-mate-switcher {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 4px var(--space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.fm-first-mate-switcher:hover,
+.fm-first-mate-switcher[aria-expanded="true"] {
+  background: var(--bg-2);
+}
+
+.fm-first-mate-chevron {
+  flex-shrink: 0;
+  color: var(--fg-2);
+}

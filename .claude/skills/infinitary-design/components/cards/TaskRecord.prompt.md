@@ -16,10 +16,10 @@ It updates as responses arrive and the effective limit changes.
 An absent reading on an older home draws no Spend cell, never an inferred zero.
 
 **Tabs.**
-Once a task has more than its Info to show, a tab strip sits under the title in the captain's order (INF-2261, "Info, Cards, Activity, Crewmate, then Browser"): `Info` first, selected, then `Cards` with how many in mono `--fg-3` beside it once the task showed a card, `Activity` with no count once it has a line, `Crewmate` (`components/cards/TaskCrewmate`), then `Browser · <page title>` for each page (`components/cards/TaskBrowser`, "The tab strip").
+Once a task has more than its Info to show, a tab strip sits under the title in the captain's order (INF-2261, "Info, Cards, Activity, Crewmate, then Browser"; INF-9315 placed Files: "Info, Cards, Files, Activity, Crewmate, Browser"): `Info` first, selected, then `Cards` with how many in mono `--fg-3` beside it once the task showed a card, `Files` with how many the same way once a card held a file, picture, recording or sound clip, `Activity` with no count once it has a line, `Crewmate` (`components/cards/TaskCrewmate`), then `Browser · <page title>` for each page (`components/cards/TaskBrowser`, "The tab strip").
 It is one tablist and one Tab stop; the arrows, Home and End move between tabs and Enter or Space shows the focused one.
 A task with nothing but Info has no strip.
-Info, Cards and Activity are the body below, one at a time; the Crewmate tab and a Browser tab each replace this card in the same place on the stack, so a task has one entry.
+Info, Cards, Files and Activity are the body below, one at a time; the Crewmate tab and a Browser tab each replace this card in the same place on the stack, so a task has one entry.
 
 **One left edge** (FI3-1159, the captain's "the goals, activity, details section headers don't seem to left-align with the 'now' and 'progress'").
 Everything the record draws starts 20px in from the card's edge, where a decision card starts its own: the status pill, the title, the NOW and PROGRESS labels, the plan's marks, the labels of the Info tab's rows and More, the Activity lines' ages, the row of facts' labels and Drop task.
@@ -149,12 +149,22 @@ So are the body's ages - an Activity or ask line's, a closed task's, a card's - 
 Inside a row, only Activity's `Show earlier · N` link, the Activity lines that open (below), and the retained validation observations under More open further.
 
 **The Cards tab** (FI3-579 direction A, the captain's 3 "a Cards row on the task's record"; a tab since INF-2261).
-Its label is `Cards`, with the count in mono, and it sits between Info and Activity; it is absent when the task never showed a card.
+Its label is `Cards`, with the count in mono, and it sits between Info and Files; it is absent when the task never showed a card.
 Open, it lists every card the task showed - the open ones and every past one, including ordinary notes read, older closed decisions, cards withdrawn and cards taken down when the task ended - newest first, one line each, in the Activity line's grid: the kind in mono (`Decision` or `Note`), the title as a link in `--accent` (ellipsis, full title on hover), and how it ended in `--text-xs` `--fg-3` with its short age (`You chose Approve and build · 4h`, `Closed without choosing · 2h`, `Withdrawn by its author`, `Taken down when the task ended`).
 A card still open - a folded seen note included - reads `On the stage` and no age, and its link focuses that live card, never a past copy.
 Every closed card's link brings it forward through the shared show-card door, the one the first mate uses, as the read-only past card (`ResponseCard`, Past card); the row writes nothing and shows no button of its own.
 The Cards tab is the same on closed and open records.
 Each link is a tab stop in list order.
+
+**The Files tab** (INF-9315's plan, the captain's place: a tab).
+Its label is `Files`, with the count in mono, and it sits between Cards and Activity; it is absent until a card of the task held a file, picture, demo recording or sound clip.
+Open, it lists everything the task's cards hold now - each card's latest version, open and past, a merge card's files from its saved story - newest card first, each item once even when several cards held it, gathered under the newest card holding it.
+Two files or more across the task start the list with the card files' counting row (`ResponseCard`, "Files for the captain") without Show all: `FILE` in micro mono, `N files · size` in mono, and `Save all`, then `Open folder` once saved.
+Each card is a group, `--space-4` apart: its title as a link in `--accent`, `--text-sm`, one line with an ellipsis, underlined on hover, that opens the card as a Cards row does; then its files as the card's own rows (`ResponseCard`, "Files for the captain"), with Save and then Open.
+Its pictures and recordings follow as 96 by 64 thumbnails, `--space-2` apart and wrapping, cropped to fill, `--line-1` border and `--radius-s`; a recording's thumbnail is its poster with a round play mark in its middle and its length in mono at the lower end corner.
+A thumbnail opens the picture viewer, whose arrows step through every picture in the list, and a recording opens there playing.
+A sound clip is a row like a file's: `SOUND` in micro mono, its caption in `--fg-1`, its length in mono `--fg-3`, and `Listen`, which plays it in the card sound strip beneath the row; leaving the tab, or the record leaving the front, stops it.
+With nothing in it, the view reads one line in `--text-sm` `--fg-3`: `No card of this task holds a file, picture, recording or sound clip yet.` Each link, file button, thumbnail and Listen is a tab stop in list order.
 
 **The Knowledge used row** (FI3-1150, the rest of the captain's approved FI3-1110 design; `../knowledge/KnowledgeBrowser`).
 It exists only where the window has the Knowledge browser - a build with knowledge to show - and only once the task's work declared a use.

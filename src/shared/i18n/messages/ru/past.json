@@ -1,0 +1,13 @@
+{
+  "pastEndingAnOption": "один из вариантов",
+  "pastEndingAuthorWithdrawal": "Отозвана автором",
+  "pastEndingChosenAutomatically": "Выбрано автоматически: {label}",
+  "pastEndingCrewmateChose": "Член экипажа выбрал: {label}",
+  "pastEndingDismissed": "Закрыта без выбора",
+  "pastEndingDuplicate": "Закрыта как дубликат",
+  "pastEndingFirstmateChose": "Ваш старпом выбрал: {label}",
+  "pastEndingHostWithdrawal": "Снята приложением",
+  "pastEndingTaskRetired": "Снята, когда задача завершилась",
+  "pastEndingUnknown": "Закрыта",
+  "pastEndingYouChose": "Вы выбрали: {label}"
+}

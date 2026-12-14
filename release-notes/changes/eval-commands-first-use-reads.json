@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "eval-commands-first-use-reads",
+      "reason": "Developer-only evaluation tooling: in the commands arm a case's request allowance carries one help read per task command its seat holds, so a commands case is not cut short of what its tools twin could finish; nothing in the app changes."
+    }
+  ]
+}

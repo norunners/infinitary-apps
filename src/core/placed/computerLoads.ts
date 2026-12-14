@@ -3,10 +3,13 @@ import {
   LOAD_ORDER,
   type LoadRun,
   type LoadSnapshot,
+  loadPriority,
   loadRunsKey,
   loadSnapshotSchema,
+  NORMAL_PRIORITY,
 } from "@shared/load";
 import { RESOURCE_MAX_AGE_MS, RESOURCE_READ_TIMEOUT_MS } from "@shared/resources";
+import { type StepRunner, unstepped } from "../freeze/passSteps";
 import type { BoundJob } from "../orchestrator/jobWakes";
 import type { LoadLine } from "./loadLine";
 import type { WorkDevices } from "./workDevices";
@@ -42,6 +45,10 @@ export class ComputerLoads {
   private readonly waiting = new Map<string, { after: number; resolve: () => void }[]>();
   private stopped = false;
   private localSnapshot: LoadSnapshot | undefined;
+  /** The priorities each computer's newest order named, by task id: a task absent is normal (2). */
+  private readonly sentPriorities = new Map<string, Map<string, number>>();
+  /** The priority each task in this computer's own line was last seen at. */
+  private readonly localPriorities = new Map<string, number>();
 
   constructor(
     private readonly options: {
@@ -50,8 +57,17 @@ export class ComputerLoads {
       overrides: (computerId: string) => string[];
       /** Tasks whose move off this computer waits: their waiting runs leave its line. */
       moving: (computerId: string) => string[];
+      /** A task's priority as the home's record keeps it, 0 urgent to 3 low; unknown is normal (2). */
+      priority?: (taskId: string) => number | undefined;
+      /**
+       * The priority of every open or active task placed on that computer that is not
+       * normal, so a task's first run there is ranked when it asks, not one order later.
+       */
+      priorities?: (computerId: string) => Record<string, number>;
       changed?: () => void;
       now?: () => number;
+      /** Times what a computer's answer sets off here for the freeze recorder (`PassSteps.run`), tallied. */
+      step?: StepRunner;
     },
   ) {
     this.unsubscribe = options.work.onWorkDevice(({ deviceId }) => {
@@ -178,10 +194,14 @@ export class ComputerLoads {
     const at = this.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
+      const priorities = this.prioritiesFor(computerId);
+      this.sentPriorities.set(computerId, priorities);
       const request = work.ask(computerId, LOAD_ORDER, [
         {
           overrides: this.options.overrides(computerId),
           moving: this.options.moving(computerId),
+          // Only tasks not at normal, so an order for a line of normal runs reads as before.
+          ...(priorities.size > 0 ? { priorities: Object.fromEntries(priorities) } : {}),
         },
       ]);
       this.asking.set(computerId, request);
@@ -203,30 +223,11 @@ export class ComputerLoads {
           timer.unref();
         }),
       ]);
-      if (this.stopped || generation !== (this.generations.get(computerId) ?? 0)) return false;
-      if (order < (this.kept.get(computerId) ?? 0)) return true;
-      const snapshot = loadSnapshotSchema.parse(raw);
-      this.kept.set(computerId, order);
-      const waiters = this.waiting.get(computerId) ?? [];
-      this.waiting.set(
-        computerId,
-        waiters.filter((waiter) => {
-          if (order <= waiter.after) return true;
-          waiter.resolve();
-          return false;
-        }),
+      return (this.options.step ?? unstepped)(
+        "load-reading",
+        () => this.keep(computerId, raw, { generation, order, at }),
+        { tally: true },
       );
-      const before = this.held.get(computerId);
-      const known = this.now() - at <= RESOURCE_READ_TIMEOUT_MS;
-      this.held.set(computerId, { snapshot, at, known });
-      this.projection?.delete(computerId);
-      // A run's age moves on every reading; only runs that moved change the presentation.
-      if (
-        before?.known !== known ||
-        loadRunsKey(before.snapshot.runs) !== loadRunsKey(snapshot.runs)
-      )
-        this.options.changed?.();
-      return true;
     } catch {
       if (this.stopped || generation !== (this.generations.get(computerId) ?? 0)) return false;
       // A newer order answers for this computer, so this failure cannot hide a run it reports.
@@ -241,6 +242,89 @@ export class ComputerLoads {
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+
+  /** Keeps a computer's answer to the order numbered `order`, unless a newer one or a reconnect replaced it. */
+  private keep(
+    computerId: string,
+    raw: unknown,
+    { generation, order, at }: { generation: number; order: number; at: number },
+  ): boolean {
+    if (this.stopped || generation !== (this.generations.get(computerId) ?? 0)) return false;
+    if (order < (this.kept.get(computerId) ?? 0)) return true;
+    const snapshot = loadSnapshotSchema.parse(raw);
+    this.kept.set(computerId, order);
+    const waiters = this.waiting.get(computerId) ?? [];
+    this.waiting.set(
+      computerId,
+      waiters.filter((waiter) => {
+        if (order <= waiter.after) return true;
+        waiter.resolve();
+        return false;
+      }),
+    );
+    const before = this.held.get(computerId);
+    const known = this.now() - at <= RESOURCE_READ_TIMEOUT_MS;
+    this.held.set(computerId, { snapshot, at, known });
+    this.projection?.delete(computerId);
+    // A run's age and its line's free room move on every reading; only runs that moved change the presentation.
+    if (before?.known !== known || loadRunsKey(before.snapshot.runs) !== loadRunsKey(snapshot.runs))
+      this.options.changed?.();
+    return true;
+  }
+
+  /**
+   * Hears the task record's changes. A listener must not write tasks, and a line's
+   * reconsideration can republish the board, so each change is read after the write.
+   */
+  follow(record: {
+    onChange(listener: (change: { taskIds: readonly string[] }) => void): () => void;
+  }): () => void {
+    return record.onChange((change) => {
+      if (change.taskIds.length === 0) return;
+      setImmediate(() => this.prioritiesChanged(change.taskIds));
+    });
+  }
+
+  /**
+   * The task record changed these tasks. A line holding one whose priority
+   * moved hears it now rather than at its next reading: this computer's line
+   * reconsiders, and a computer whose placed tasks' priorities differ from its
+   * newest order gets the order again. Running runs
+   * are never touched; only the order of waiting runs follows.
+   */
+  prioritiesChanged(taskIds: readonly string[]): void {
+    if (this.stopped || taskIds.length === 0) return;
+    const local = new Set(this.options.local.taskIds());
+    for (const taskId of this.localPriorities.keys())
+      if (!local.has(taskId)) this.localPriorities.delete(taskId);
+    let reconsider = false;
+    for (const taskId of taskIds) {
+      if (!local.has(taskId)) continue;
+      const priority = this.priorityOf(taskId);
+      if ((this.localPriorities.get(taskId) ?? NORMAL_PRIORITY) !== priority) reconsider = true;
+      this.localPriorities.set(taskId, priority);
+    }
+    if (reconsider) void this.refresh(null);
+    for (const [computerId, sent] of this.sentPriorities) {
+      const now = this.prioritiesFor(computerId);
+      if (now.size !== sent.size || [...now].some(([taskId, level]) => sent.get(taskId) !== level))
+        void this.resend(computerId);
+    }
+  }
+
+  /** The priority of each task placed on that computer that is not normal (2). */
+  private prioritiesFor(computerId: string): Map<string, number> {
+    const priorities = new Map<string, number>();
+    for (const [taskId, value] of Object.entries(this.options.priorities?.(computerId) ?? {})) {
+      const priority = loadPriority(value);
+      if (priority !== NORMAL_PRIORITY) priorities.set(taskId, priority);
+    }
+    return priorities;
+  }
+
+  private priorityOf(taskId: string): number {
+    return loadPriority(this.options.priority?.(taskId));
   }
 
   /**
@@ -281,9 +365,29 @@ export class ComputerLoads {
     this.projection?.clear();
     this.unsubscribe();
     this.held.clear();
+    this.sentPriorities.clear();
+    this.localPriorities.clear();
   }
 
   private now(): number {
     return (this.options.now ?? (() => performance.now()))();
   }
+}
+
+/**
+ * The priority of each open or active task placed on that computer that is not
+ * normal (2), by task id: what the home's order names, so a task's first run
+ * there is ranked when it asks.
+ */
+export function placedPriorities(
+  records: readonly { id: string; deviceId?: string | null | undefined; priority?: number }[],
+  computerId: string,
+): Record<string, number> {
+  const priorities: Record<string, number> = {};
+  for (const record of records) {
+    if (record.deviceId !== computerId) continue;
+    const priority = loadPriority(record.priority);
+    if (priority !== NORMAL_PRIORITY) priorities[record.id] = priority;
+  }
+  return priorities;
 }

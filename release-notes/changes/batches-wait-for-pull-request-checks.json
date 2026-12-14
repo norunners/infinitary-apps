@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "batches-wait-for-pull-request-checks",
+      "kind": "fix",
+      "title": "Batches wait for their pull request's own checks",
+      "body": "A batch of approved changes no longer merges in the seconds before its pull request's checks start, even when each change's own branch ran none. A project recorded as running no pull request checks still merges its batches, a minute after each one is pushed. If a batch waits two hours with no check started, your first mate hears about it once and offers a way out.",
+      "area": "projects",
+      "noPicture": "Nothing new shows on screen: a batch now waits for its checks before merging, and the first mate hears when none start.",
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

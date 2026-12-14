@@ -538,3 +538,92 @@ it("keeps an Antigravity conversation's resume token apart from a Claude one's",
     sessionId: claudeId,
   });
 });
+
+const BROWSE_ONLY_TO_USE =
+  "Open this task's browser only to use a page, such as signing in, clicking or filling a form, never to search or to read a page your shell can fetch.";
+
+// INF-10079's approved plan, part 1: a crewmate finds pages with its provider's
+// search tool, never by searching in the task's browser. One with none still
+// searches in its task's browser, so it never loses search, moving to another
+// search engine at a check, and works from addresses it knows without a browser.
+it.each([
+  {
+    who: "a Claude crewmate",
+    binding: { backend: "claude" as const, accountId: "test-account" },
+    model: undefined,
+    words:
+      "To find pages on the web, search with your `WebSearch` tool, which ToolSearch loads by name, and read the pages it finds from your shell.",
+    browserWords:
+      "To find pages on the web, search with your `WebSearch` tool, which ToolSearch loads by name, and read the pages it finds from your shell. " +
+      BROWSE_ONLY_TO_USE,
+  },
+  {
+    who: "an Antigravity crewmate",
+    binding: { backend: "antigravity" as const, accountId: "test-account" },
+    model: undefined,
+    words:
+      "To find pages on the web, search with your `search_web` tool, and read the pages it finds from your shell.",
+    browserWords:
+      "To find pages on the web, search with your `search_web` tool, and read the pages it finds from your shell. " +
+      BROWSE_ONLY_TO_USE,
+  },
+  // Part 2: Codex's own web search, as the app's `web_search` tool.
+  {
+    who: "a Codex crewmate",
+    binding: fakeBinding("test-account"),
+    model: { provider: "openai-codex", id: "gpt-5.5" },
+    words:
+      "To find pages on the web, search with your `web_search` tool, and read the pages it finds from your shell.",
+    browserWords:
+      "To find pages on the web, search with your `web_search` tool, and read the pages it finds from your shell. " +
+      BROWSE_ONLY_TO_USE,
+  },
+  // A computer built before part 2 has no `web_search` (`codex-web-search.md`).
+  {
+    who: "a Codex crewmate on a computer without the app's search",
+    binding: fakeBinding("test-account"),
+    model: { provider: "openai-codex", id: "gpt-5.5" },
+    noAppSearch: true as const,
+    words:
+      "You have no web search tool: to find pages on the web, use addresses you know, read them from your shell, and say in your report what you could not find.",
+    browserWords:
+      "You have no web search tool: to find pages on the web, search with a search engine in this task's browser, and read the pages you find from your shell. When a search engine asks whether you are a person, try another search engine; when none answers, use addresses you know and say in your report what you could not find.",
+  },
+  {
+    who: "a Grok crewmate",
+    binding: fakeBinding("test-account"),
+    model: { provider: "xai", id: "grok-4" },
+    words:
+      "You have no web search tool: to find pages on the web, use addresses you know, read them from your shell, and say in your report what you could not find.",
+    browserWords:
+      "You have no web search tool: to find pages on the web, search with a search engine in this task's browser, and read the pages you find from your shell. When a search engine asks whether you are a person, try another search engine; when none answers, use addresses you know and say in your report what you could not find.",
+  },
+])("$who is told how it finds pages on the web", (row) => {
+  const { binding, model, words, browserWords } = row;
+  const noAppSearch = "noAppSearch" in row ? row.noAppSearch : undefined;
+  const root = scratchDir("crew-search-");
+  const paths = appPathsFor(root);
+  const spec = (browser: boolean, fenced: boolean) =>
+    crewmateSessionSpec(
+      paths,
+      {
+        machineId: LOCAL_MACHINE_ID,
+        taskId: "task-1",
+        cwd: root,
+        ...(model ? { model } : {}),
+        ...(browser ? { browser: {} as never, shell: { env: {}, path: [] } } : {}),
+        ...(fenced ? { fenced: true as const } : {}),
+        ...(noAppSearch ? { noAppSearch } : {}),
+      },
+      binding,
+    ).instructions.base;
+  expect(spec(false, false)).toContain(words);
+  expect(spec(false, false)).not.toContain(BROWSE_ONLY_TO_USE);
+  expect(spec(true, false)).toContain(browserWords);
+  // Only a crewmate with a search tool is told never to search in the browser.
+  expect(spec(true, false).includes(BROWSE_ONLY_TO_USE)).toBe(
+    browserWords.includes(BROWSE_ONLY_TO_USE),
+  );
+  // An unsafe data reader has no web, so it is told of no search.
+  expect(spec(false, true)).not.toContain("find pages on the web");
+});

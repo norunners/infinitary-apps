@@ -299,6 +299,8 @@ describe("any file attached to a message (INF-8893 part 1)", () => {
         cuts: 0,
         refusals: 0,
         stuckAt: null,
+        crashes: 0,
+        stuckCrashes: null,
       };
       const originA = turnOriginOf(
         {

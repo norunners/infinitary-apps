@@ -8,6 +8,7 @@ import { HERE } from "@shared/deviceNames";
 import type { FmUsage } from "@shared/events";
 import * as m from "@shared/i18n/messages.generated";
 import type { Reasoning } from "@shared/reasoning";
+import { servedTextBlocks } from "@shared/servedFrame";
 import { hostEnv, withTaskShell } from "../hostEnv";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
 import { hostPlatform } from "../platform";
@@ -415,6 +416,12 @@ export class AntigravitySession implements ModelSession {
         acp: AcpConnection;
         models: Map<string, string | undefined>;
         /**
+         * The thinking levels each conversation's model offers, by the last
+         * full option list the program sent (a reply's `configOptions` or a
+         * `config_option_update`), in the same wire order as `models`.
+         */
+        levels: Map<string, ThinkingChoice | undefined>;
+        /**
          * The slash commands each conversation's agent named, by conversation
          * (`openSeat`); a list it named malformed is held as empty.
          */
@@ -717,7 +724,13 @@ export class AntigravitySession implements ModelSession {
     );
     acp.onNotification((method, params) => this.onNotification(acp, method, params));
     acp.onExit(() => this.onExit(acp));
-    this.startup = { acp, models: new Map(), commands: new Map(), worked: new Set() };
+    this.startup = {
+      acp,
+      models: new Map(),
+      levels: new Map(),
+      commands: new Map(),
+      worked: new Set(),
+    };
     try {
       return await this.handshake(acp);
     } catch (caught) {
@@ -928,6 +941,11 @@ export class AntigravitySession implements ModelSession {
       this.startup?.acp === live.acp
         ? this.startup.models
         : new Map([[live.sessionId, choice.current]]);
+    const levels =
+      this.startup?.acp === live.acp
+        ? this.startup.levels
+        : new Map<string, ThinkingChoice | undefined>();
+    levels.set(live.sessionId, thinkingChoiceOf(opened));
     const said = {
       get current() {
         return models.get(live.sessionId);
@@ -942,13 +960,21 @@ export class AntigravitySession implements ModelSession {
       // confirmed. `session/set_model` answers nothing, and its success is
       // the switch.
       said.current = undefined;
+      // Each model offers its own thinking levels (#634): `session/new`
+      // listed the opening model's, so after a switch only the program's
+      // next full option list says the chosen model's. Until one does, none
+      // are known and no level is sent; the model runs at its own.
+      levels.delete(live.sessionId);
       await this.setModel(live, chosen.id, (reply) => {
         said.current = this.modelConfigId
           ? (modelChoiceOf(reply).current ?? said.current)
           : chosen.id;
+        if (isRecord(reply) && Array.isArray(reply.configOptions)) {
+          levels.set(live.sessionId, thinkingChoiceOf(reply));
+        }
       });
     }
-    const choiceOfThinking = thinkingChoiceOf(opened);
+    const choiceOfThinking = levels.get(live.sessionId);
     const thinking = openingThinking(
       choiceOfThinking,
       this.wantedThinking ?? this.spec.thinking.level,
@@ -1106,6 +1132,15 @@ export class AntigravitySession implements ModelSession {
       if (isRecord(params.update) && typeof params.sessionId === "string") {
         const update = params.update;
         this.heardModel(acp, params.sessionId, currentModelOf(update));
+        if (
+          update.sessionUpdate === "config_option_update" &&
+          Array.isArray(update.configOptions)
+        ) {
+          this.startup.levels.set(
+            params.sessionId,
+            thinkingChoiceOf({ configOptions: update.configOptions }),
+          );
+        }
         if (update.sessionUpdate === "available_commands_update") {
           this.startup.commands.set(params.sessionId, commandNames(update.availableCommands));
           this.startup.heard?.(params.sessionId);
@@ -1654,7 +1689,8 @@ function skillLine(skill: { name: string; dir: string }): string {
 /** A prompt's blocks: its words, then its images. */
 function promptBlocks(text: string, images?: SessionImage[]): Record<string, unknown>[] {
   return [
-    { type: "text", text },
+    // A person's typed words go as a text block of their own (`servedTextBlocks`).
+    ...servedTextBlocks(text).map((block) => ({ type: "text", text: block })),
     ...(images ?? []).map((image) => ({
       type: "image",
       data: image.data,

@@ -3,12 +3,20 @@ import { join } from "node:path";
 import type { AttachmentRef } from "@shared/attachments";
 import { alreadyAllowedWords } from "@shared/captainAllowances";
 import type { TurnImage } from "@shared/cards";
+import { hasChangeRequests } from "@shared/forge";
 import { inheritedOverrideWords } from "@shared/holds";
 import { ridingAndMore } from "@shared/pictureSets";
+import { deliveryForRecord, opensPullRequest } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
 import type { RunbookFacts } from "@shared/runbooks";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
+import { goesIntoOwnBranch } from "@shared/workingBranch";
 import { attachmentPath, loadImages } from "../attachments";
+import {
+  type AppToolWordsMode,
+  renderKeptAppToolMentions,
+  withAppToolWords,
+} from "../axi/appToolWords";
 import { CONTRIBUTION_DELIVERY_WORDS } from "../forge";
 import { renderBriefKnowledge, renderReferenceImport, savedKnowledge } from "../knowledge/context";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
@@ -27,6 +35,7 @@ import type { CardService } from "./cardService";
 import { otherCheckedOutBranch } from "./checkedOutHead";
 import { programsWithheld } from "./crewmatePrograms";
 import { type CrewmateProcedureFacts, crewmateProcedureFor } from "./crewSession";
+import { FLEET_STARTED_CHANGE_WORDS } from "./crewStartedWords";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { handedFilesLines, referencedFilesLines } from "./handedPictures";
 import {
@@ -35,12 +44,13 @@ import {
   type BriefPictures,
   basisSectionParts,
   type CodeElsewhere,
-  FLEET_STARTED_CHANGE_WORDS,
   joinParts,
+  renderAnswerBasisSection,
   renderAnswerShapeSection,
   renderBranchFromCarriedLine,
   renderBranchFromLine,
   renderBuiltOnLine,
+  renderFiledAtLine,
   renderOperationShapeSection,
   renderPicturesSection,
   renderProgramPartSection,
@@ -61,6 +71,7 @@ import {
   handoverHost,
 } from "./pictureHandover";
 import { renderSideEffectSection } from "./sideEffectBrief";
+import { renderIntoLine } from "./taskInto";
 import {
   basisFacts,
   branchFromSource,
@@ -73,6 +84,7 @@ import {
 // enters the inbox (`withAudience`).
 const ANSWER_AUDIENCE = "\u0000answer-audience\u0000";
 const CHANGE_AUDIENCE = "\u0000change-audience\u0000";
+const OPERATION_AUDIENCE = "\u0000operation-audience\u0000";
 
 /**
  * The tasks whose messages' pictures and files a fresh crewmate's brief
@@ -146,6 +158,8 @@ export type CrewBriefHost = {
   backendOf(taskId: string): string | undefined;
   /** The notes section of a crewmate an automation's run started (docs/automation.md, "A rule's notes"). */
   ruleNotesSection?(taskId: string): Promise<string | undefined>;
+  /** How the task's conversation names the app's tools, which its brief names them in. */
+  wordsOf?(taskId: string): AppToolWordsMode;
 };
 
 /**
@@ -255,14 +269,33 @@ export class CrewBrief {
    * it starts. It answers in pieces, each report it copied marked as its
    * event, for the receipt (`TaskService.recordBrief`).
    */
-  async mintBrief(
+  mintBrief(
     taskId: string,
-    brief: string,
+    /** The brief, or how to write it, in the words its conversation names the app's tools in. */
+    brief: string | (() => string),
     repoId: string | null,
     pictures = "",
     // Whether this start's working copy begins at its branch_from source,
     // the base the start chose: an approved base or a review's version wins.
     fromSource = false,
+  ): Promise<BriefPart[]> {
+    return withAppToolWords(this.host.wordsOf?.(taskId) ?? "tools", () =>
+      this.mintInWords(
+        taskId,
+        typeof brief === "function" ? brief() : brief,
+        repoId,
+        pictures,
+        fromSource,
+      ),
+    );
+  }
+
+  private async mintInWords(
+    taskId: string,
+    brief: string,
+    repoId: string | null,
+    pictures: string,
+    fromSource: boolean,
   ): Promise<BriefPart[]> {
     const sections: BriefPart[][] = [];
     // The captain's pictures sit right under the captain's words.
@@ -271,6 +304,8 @@ export class CrewBrief {
     if (rigor) sections.push([renderRigorSection(rigor)]);
     this.stampAutonomy(taskId, repoId);
     const record = this.options.tasks.get(taskId);
+    if (record?.intent?.userWords && record.shape?.kind !== "review")
+      sections.push([renderFiledAtLine(record.createdAt)]);
     const policies = this.options.tasks.policiesOf(record);
     if (policies)
       sections.push([
@@ -297,7 +332,8 @@ export class CrewBrief {
         : undefined;
     if (inherited) sections.push([inheritedOverrideWords(inherited.override, inherited.from)]);
     const deliverable = deliverableOf(record);
-    let base = brief;
+    // A brief another task's turn filed for this one is read in this one's words.
+    let base = renderKeptAppToolMentions(brief);
     // Whatever the brief was rendered from: a crewmate's follow-up has no
     // intent, and its tools follow the deliverable all the same (FI3-598).
     if (deliverable === "answer") {
@@ -306,7 +342,7 @@ export class CrewBrief {
     if (record?.shape?.unsafe_data_reader) {
       sections.push([UNSAFE_DATA_READER_WORDS]);
     }
-    if (deliverable === "operation") sections.push([renderOperationShapeSection()]);
+    if (deliverable === "operation") sections.push([OPERATION_AUDIENCE]);
     // The waits' closes are read now, at the start they cleared for.
     if (record?.shape?.side_effect)
       sections.push([
@@ -384,6 +420,16 @@ export class CrewBrief {
         }),
       ]);
     }
+    const into = record?.shape?.into?.trim();
+    if (record && into && deliverable === "change") {
+      const project = record.repoId ? this.options.repos.get(record.repoId) : undefined;
+      // Only a delivery that opens a pull request where the project lives has one of its own to open.
+      const alone =
+        goesIntoOwnBranch(record, project) &&
+        opensPullRequest(deliveryForRecord(record, project?.delivery, project)) &&
+        hasChangeRequests(project?.host?.kind);
+      sections.push([renderIntoLine({ into, alone })]);
+    }
     if (deliverable === "change") sections.push([CHANGE_AUDIENCE]);
     if (deliverable === "change") {
       if (record?.delivery?.publicationOrigin && record.branch)
@@ -448,6 +494,12 @@ export class CrewBrief {
         // it to go and read them goes: the origin reaches it once.
         base = withoutOriginReadLine(base, origin.key);
       }
+    } else if (deliverable === "answer") {
+      const basis = basisFacts(this.options, this.host.cards, record);
+      if (basis)
+        sections.push([
+          renderAnswerBasisSection(await this.withCardFile(taskId, basis, "context")),
+        ]);
     }
     // Dropped work can have saved edits without ever reporting. Its replacement
     // carries that work independently of basisHolds and of the deliverable.
@@ -481,11 +533,22 @@ export class CrewBrief {
    * (`TaskCapture.commitBrief`), after every wait `mintBrief` makes.
    */
   withAudience(taskId: string, parts: readonly BriefPart[], crewAnswer: boolean): BriefPart[] {
+    return withAppToolWords(this.host.wordsOf?.(taskId) ?? "tools", () =>
+      this.audienceInWords(taskId, parts, crewAnswer),
+    );
+  }
+
+  private audienceInWords(
+    taskId: string,
+    parts: readonly BriefPart[],
+    crewAnswer: boolean,
+  ): BriefPart[] {
     const kind = this.options.tasks.get(taskId)?.shape?.kind;
     const worded: BriefPart[] = [];
     for (const part of parts) {
       if (part === ANSWER_AUDIENCE) worded.push(renderAnswerShapeSection(crewAnswer, kind));
       else if (part === CHANGE_AUDIENCE && crewAnswer) worded.push(FLEET_STARTED_CHANGE_WORDS);
+      else if (part === OPERATION_AUDIENCE) worded.push(renderOperationShapeSection(crewAnswer));
       // No words: the separator joined before it goes too.
       else if (part === CHANGE_AUDIENCE) worded.pop();
       else worded.push(part);

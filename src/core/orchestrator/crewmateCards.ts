@@ -44,6 +44,7 @@ import {
   submitFeedbackWords,
 } from "@shared/vocabulary";
 import { NEVER_SENT_AGAIN, type WriteAsk } from "@shared/writeAsk";
+import { appTool } from "../axi/appToolWords";
 import { contractChange } from "../connection/contractChanges";
 import type { CaptainPlace } from "../devices/captainPlaces";
 import { crewmateCardPicturesDir } from "../paths";
@@ -683,7 +684,7 @@ export class CrewmateCards {
       const local = this.host.taskDelivery(task.id) === "local-only";
       const hosted = story !== undefined && hostedPresentation(story.destination);
       throw new Error(
-        `Use presentation on the merge card so it shows the current ${local ? "committed" : "published"} story, not a second account of the change. ${newest === undefined ? "" : `This task's newest story is revision ${newest}. `}${local ? "After another commit, prepare a new story with prepare_change, then show its revision as presentation; local-only work skips open_change." : hosted ? "After a push since the story was published, show the same revision as presentation: the app republishes it at the pushed version. Prepare and publish a new revision only when what the story says changed." : "After a push since the story was published, prepare a new story revision at the pushed version with prepare_change and publish it with open_change, then show the merge card with the revision prepare_change returns as presentation."}`,
+        `Use presentation on the merge card so it shows the current ${local ? "committed" : "published"} story, not a second account of the change. ${newest === undefined ? "" : `This task's newest story is revision ${newest}. `}${local ? `After another commit, prepare a new story with ${appTool("prepare_change")}, then show its revision as presentation; local-only work skips ${appTool("open_change")}.` : hosted ? "After a push since the story was published, show the same revision as presentation: the app republishes it at the pushed version. Prepare and publish a new revision only when what the story says changed." : `After a push since the story was published, prepare a new story revision at the pushed version with ${appTool("prepare_change")} and publish it with ${appTool("open_change")}, then show the merge card with the revision ${appTool("prepare_change")} returns as presentation.`}`,
       );
     }
     const before = this.options.tasks.get(task.id);
@@ -836,12 +837,12 @@ export class CrewmateCards {
         );
       if (!ask) {
         throw new Error(
-          `Card refused: ask ${writes[0]?.ask} is not on this task. Name the id github_write or an integration's call answered with.`,
+          `Card refused: ask ${writes[0]?.ask} is not on this task. Name the id ${appTool("github_write")} or an integration's call answered with.`,
         );
       }
       if (ask.sentAt !== undefined) {
         throw new Error(
-          `Card refused: ask ${ask.id} was already sent once and is ${NEVER_SENT_AGAIN}. Make a new write with github_write, or call the integration again, to ask again. ${fixedHoldWords("sent-once")}`,
+          `Card refused: ask ${ask.id} was already sent once and is ${NEVER_SENT_AGAIN}. Make a new write with ${appTool("github_write")}, or call the integration again, to ask again. ${fixedHoldWords("sent-once")}`,
         );
       }
     }
@@ -1095,7 +1096,7 @@ export class CrewmateCards {
     const pausedWords = revisesHeld
       ? " The captain has control of your browser and reads this card beside its page. Return control wakes you once."
       : handoff
-        ? " Your browser is paused for the captain: your browser commands refuse until the captain takes control and returns it, which wakes you once. End your turn when nothing else needs doing; report with waiting_on_captain naming this card."
+        ? ` Your browser is paused for the captain: your browser commands refuse until the captain takes control and returns it, which wakes you once. End your turn when nothing else needs doing; ${appTool("report")} with waiting_on_captain naming this card.`
         : "";
     const placeWords = captainPlaceWords(this.options.captainPlaces?.latest(), this.host.now());
     const startLine = this.browser.startReminder(task.id, attachment);
@@ -1610,7 +1611,7 @@ export class CrewmateCards {
       // checks start then, and the kept merge waits on them as on the review.
       if (empty && offersReviewDraft(delivery)) return "checked" as const;
       throw new CardRefusedError(
-        `Card refused: the checks read ${state}, not passed; a merge decision must wait. Read them again with check_change, fix or wait, and emit the merge card again once they pass.${read.overall === "red" ? " If they still fail after you tried, it goes up once every failed check at this version carries your diagnosis (check_change diagnosis), and the app offers Merge anyway on it; when main's newest run of every failed check failed too, the reading says so and the card goes up at once stating that fact, so spend no rerun on it." : ""}${batch ? " The failed batch check is the batch's: no checks override passes a batch, so it gets no Merge anyway; fix the cause in a new version, which joins the project's next batch once approved." : ""}${empty ? " No check has run at this version: if this pull request has no checks that run, declare that with check_change absentChecks (its version, the evidence and the local gate run at it), and the reading then says no checks; an empty or all-skipped reading alone stays pending." : ""}${waiting.length > 0 ? ` ${manualHoldWords(waiting)}` : ""}${this.waitingReplyNote(taskId)} ${softHoldWords("checks", "crewmate")}`,
+        `Card refused: the checks read ${state}, not passed; a merge decision must wait. Read them again with ${appTool("check_change")}, fix or wait, and emit the merge card again once they pass.${read.overall === "red" ? ` If they still fail after you tried, it goes up once every failed check at this version carries your diagnosis (${appTool("check_change")} diagnosis), and the app offers Merge anyway on it; when main's newest run of every failed check failed too, the reading says so and the card goes up at once stating that fact, so spend no rerun on it.` : ""}${batch ? " The failed batch check is the batch's: no checks override passes a batch, so it gets no Merge anyway; fix the cause in a new version, which joins the project's next batch once approved." : ""}${empty ? ` No check has run at this version: if this pull request has no checks that run, declare that with ${appTool("check_change")} absentChecks (its version, the evidence and the local gate run at it), and the reading then says no checks; an empty or all-skipped reading alone stays pending.` : ""}${waiting.length > 0 ? ` ${manualHoldWords(waiting)}` : ""}${this.waitingReplyNote(taskId)} ${softHoldWords("checks", "crewmate")}`,
         "checks",
         `its checks read ${state}, not passed`,
         // Only checks still running send the wake the refusal promises: the

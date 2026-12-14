@@ -23,6 +23,14 @@ import type { TaskServiceOptions } from "./taskService";
 import { compactTimeline } from "./timelineCompaction";
 
 /**
+ * Who invalidated the presentation (`TaskService.invalidatePresentation`):
+ * a computer's declared runs as the home reads them, this computer's own
+ * heavy-run line, the card stack, or the projects the board names. The
+ * freeze recorder's pass record names the board push it sets off by it.
+ */
+export type PresentationSource = "computer-loads" | "load-line" | "cards" | "projects";
+
+/**
  * One committed mutation, as the protocol sees it: the board sequence it
  * committed under, the rows it touched, the timeline events it inserted,
  * and whether rows vanished (a failed spawn's discard, the D-13 purge) so a
@@ -46,12 +54,15 @@ export type TaskChange = {
    * reads every row's live facts again.
    */
   presentation?: true;
+  /** Who invalidated it, when they named themselves. */
+  presentationBy?: PresentationSource[];
 };
 
 export type TaskChangeListener = (change: TaskChange) => void;
 
 type PendingChange = {
   presentation: boolean;
+  presentationBy: Set<PresentationSource>;
   republish: boolean;
   taskIds: Set<string>;
   events: TaskEvent[];
@@ -62,6 +73,7 @@ type PendingChange = {
 function freshPending(): PendingChange {
   return {
     presentation: false,
+    presentationBy: new Set(),
     republish: false,
     taskIds: new Set(),
     events: [],
@@ -277,6 +289,7 @@ export class TaskWriter {
           reset: pending.reset,
           ...(pending.republish ? { republish: true as const } : {}),
           ...(pending.presentation ? { presentation: true as const } : {}),
+          ...(pending.presentationBy.size ? { presentationBy: [...pending.presentationBy] } : {}),
         };
         for (const listener of this.listeners) {
           try {
@@ -467,6 +480,7 @@ export class TaskWriter {
       deliveryForRecord(
         record,
         record.repoId ? this.options.repos?.get(record.repoId)?.delivery : undefined,
+        record.repoId ? this.options.repos?.get(record.repoId) : undefined,
       );
     const delivery = { ...(record.delivery ?? {}), ...patch, mode };
     // The current change's story ledger is the one in `presentation`, so a

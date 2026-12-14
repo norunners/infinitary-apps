@@ -38,6 +38,7 @@
   "recordFactComputerChoice": "コンピューターの選択",
   "recordFactCrewmate": "乗組員",
   "recordFactDelivery": "届け方",
+  "recordFactGoesInto": "取り込み先ブランチ",
   "recordFactMerging": "マージ",
   "recordFactOperation": "操作",
   "recordFactPersonal": "全体の指示とスキル",
@@ -52,6 +53,19 @@
   "recordGoCaptain": "あなたの開始で開始が許可されました",
   "recordGoFirstmate": "一等航海士が開始を許可しました",
   "recordGoQueued": "あなたが待機に入れたため、待っているものが終わると開始が許可されます",
+  "recordHandoffCard": {
+    "plural": "count",
+    "other": "レビューの第{round}ラウンド（{head}）であなたへの質問が{count}件見つかり、アプリがレビュー担当に送ってカードで尋ねるようにしました。"
+  },
+  "recordHandoffDecided": "レビューが終わった後、アプリがレビュー担当のカードでの選択を乗組員に送りました。",
+  "recordHandoffDecision": "アプリがレビュー担当のカードでの選択を乗組員に送りました。",
+  "recordHandoffFix": {
+    "plural": "count",
+    "other": "レビューの第{round}ラウンド（{head}）で直す点が{count}件見つかり、アプリが乗組員に送りました。"
+  },
+  "recordHandoffProof": "レビューの第{round}ラウンド（{head}）でコードが通り、アプリが乗組員に実地検証を頼みました。",
+  "recordHandoffReread": "アプリが {change} のバージョン {head} を、レビューの第{round}ラウンドのためにレビュー担当へ戻しました。",
+  "recordHandoffShip": "レビューの第{round}ラウンド（{head}）が通り、アプリが乗組員に変更を届けるよう伝えました。",
   "recordHelperAskFirstMate": "このタスクのこれらの設定を変えるには、一等航海士に頼んでください。",
   "recordHelperClosed": "このタスクは終了しています。方針は履歴として残ります。",
   "recordHelperLocalCare": "ローカルマージでは慎重さが「標準」になります。プルリクエストには引き続き「慎重」を求めます。",
@@ -70,6 +84,7 @@
   "recordMoreBranch": "ブランチ",
   "recordMoreComputerChoice": "コンピューターの選択",
   "recordMoreDelivery": "届け方",
+  "recordMoreGoesInto": "取り込み先",
   "recordMoreKnowledge": {
     "plural": "count",
     "other": "ナレッジ{count}件"

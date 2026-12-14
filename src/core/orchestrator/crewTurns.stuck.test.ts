@@ -51,10 +51,10 @@ describe("a crewmate stuck at its provider", () => {
 
   const stuckWakes = (ops: string[]) => ops.filter((op) => op.includes("is stuck at its provider"));
 
-  async function refuseUntilStuck(harness: Awaited<ReturnType<typeof stopped>>) {
+  async function refuseUntilStuck(harness: Awaited<ReturnType<typeof stopped>>, words = REFUSAL) {
     for (let refusal = 1; refusal <= STUCK_REFUSAL_LIMIT; refusal++) {
       if (refusal > 1) await sweepWhenDue(harness, harness.taskId);
-      await failTurn(harness.crewmate, harness.taskId, REFUSAL);
+      await failTurn(harness.crewmate, harness.taskId, words);
     }
   }
 
@@ -395,6 +395,41 @@ describe("a crewmate stuck at its provider", () => {
     expect(crewmate.promptCalls.length).toBeGreaterThan(0);
     await endTurn(moved, taskId, "Finished the handoff on the other model.");
     expect(inbox.allFor(taskId)).toEqual([]);
+  });
+
+  // Issue #703: the Codex client's answer that the model is not available to
+  // the account carries no status, and was retried 27 times over 6 hours.
+  it("stops at the third identical answer that the model is not available to the account, and offers the move", async () => {
+    const codex = { provider: "openai-codex", id: "gpt-5.5" };
+    const claude = { provider: "anthropic-claude", id: "claude-opus-5-5" };
+    const notSupported =
+      "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.";
+    const harness = await stopped(
+      {
+        routedModel: codex,
+        crewmates: [fakeCrewmate({ model: claude })],
+        movePick: (_shape, options) =>
+          options.withoutProvider === codex.provider ? claude : undefined,
+        modelName: (model) => (model.id === claude.id ? "Claude Opus 5.5" : "GPT-5.5"),
+      },
+      fakeCrewmate({ model: codex }),
+    );
+    const { supervisor, crewmate, taskId, inbox, ops } = harness;
+    await supervisor.steer.steerCrewmate(taskId, "carry on with the review");
+    await settle();
+    const prompts = crewmate.promptCalls.length;
+    await refuseUntilStuck(harness, notSupported);
+    expect(crewmate.promptCalls).toHaveLength(prompts + 2);
+    expect(inbox.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
+    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.stuck);
+    expect(stuckWakes(ops)).toHaveLength(1);
+    expect(stuckWakes(ops)[0]).toContain(notSupported);
+    expect(stuckWakes(ops)[0]).toContain("unstick move, to move it to Claude Opus 5.5");
+    // No fourth try.
+    clock.now += minutes(60);
+    await supervisor.watch.sweepInbox(clock.now);
+    await settle();
+    expect(crewmate.promptCalls).toHaveLength(prompts + 2);
   });
 
   // INF-3714's piece 2: a task on a computer that runs work is offered, and

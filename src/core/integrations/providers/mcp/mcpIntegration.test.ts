@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import * as m from "@shared/i18n/messages.generated";
 import { integrationLines } from "@shared/integrationActions";
 import { integrationsViewSchema } from "@shared/integrations";
 import { fencedSpans } from "@shared/outsideData";
@@ -1604,9 +1605,9 @@ describe("an MCP server that asks for a sign-in", () => {
 
   it("refuses a sign-in that will not register Infinitary, before the browser opens", async () => {
     const world = await signInWorld("modern", { register: false });
-    await expect(world.add()).rejects.toThrow(
-      /^Notes does not let Infinitary register itself to sign in\. It needs an app of your own, which Infinitary does not offer yet\.$/,
-    );
+    await expect(world.add()).rejects.toMatchObject({
+      message: m.integrationsMcpNoRegistration({ name: "Notes" }),
+    });
     expect(world.pages).toEqual([]);
     expect(world.service.view().integrations).toEqual([]);
     expect(await world.secrets.entries()).toEqual([]);

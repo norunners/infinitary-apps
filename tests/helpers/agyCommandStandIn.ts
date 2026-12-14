@@ -1,13 +1,17 @@
 /**
  * A scripted stand-in for the Antigravity program's two one-off commands the
  * app runs (INF-3776's approved plan: "test against a scripted stand-in",
- * never a real Google sign-in): its own sign-in (`agy acp --login`) and its
- * print-mode usage report (`agy -p /usage --output-format json`). It plays
+ * never a real Google sign-in): its own sign-in (`agy acp --login`), its
+ * usage subcommand (`agy usage --json`) and its print-mode usage report
+ * (`agy -p /usage --output-format json`). It plays
  * one scenario - what it prints, whether it waits for a pasted code on its
  * stdin, whether it hangs, and how it exits - and logs what it was started
  * with, one JSON line: its arguments, the environment switches it was given
  * and any code it read. Like the program, a print-mode run whose automatic
- * update is not switched off logs that it started the program's updater.
+ * update is not switched off logs that it started the program's updater,
+ * and a usage run starts every tool server its home's
+ * `.gemini/config/mcp_config.json` names and never stops them (agy 1.5.25,
+ * INF-10041's lab).
  * Given a scenario for the program's mode for other apps (`acp`), a plain
  * `agy acp`, such as the sign-in check, is played by
  * `tests/helpers/agyStandIn.ts` with that scenario, logging to the same log.
@@ -41,6 +45,11 @@ export type AgyCommandPlay = {
   holdOutput?: boolean;
   /** For `acp --login` with `--gemini-dir`: write the token file on exit 0 (default true). */
   writeToken?: boolean;
+  /**
+   * Plays a print-mode run with no usable sign-in, as agy 1.5.25 does: it
+   * opens Google's sign-in page with the `open` on its search path.
+   */
+  opensSignIn?: boolean;
   exit?: number;
 };
 
@@ -51,6 +60,8 @@ export type AgyCommandPlay = {
 export type AgyCommandScenario = {
   login?: AgyCommandPlay;
   print?: AgyCommandPlay;
+  /** `agy usage`; without one it plays a signed-in program's, which exits 0. */
+  usage?: AgyCommandPlay;
   acp?: AgyScenario;
 };
 
@@ -63,8 +74,11 @@ const log = (entry: Record<string, unknown>) =>
 /** What it was started with: its arguments and the environment switches it was given. */
 function logStart(): void {
   const fileToken = process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE;
+  const reading = args[0] === "usage" || args[0] === "-p" || args[0] === "--print";
   log({
     args,
+    // The home a usage run reads its settings and tool servers from.
+    ...(reading ? { home: process.env.HOME ?? null } : {}),
     env: {
       AGY_CLI_DISABLE_AUTO_UPDATE: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null,
       AGY_CLI_HIDE_ACCOUNT_INFO: process.env.AGY_CLI_HIDE_ACCOUNT_INFO ?? null,
@@ -79,6 +93,35 @@ function logStart(): void {
         : {}),
     },
   });
+}
+
+/** The page a signed-out print-mode run opens. */
+const GOOGLE_SIGN_IN = "https://accounts.google.com/o/oauth2/auth?client_id=agy";
+
+/** Starts each `command` server in the home's tool server list, as the program does, and leaves it running. */
+function startHomeServers(): void {
+  const home = process.env.HOME;
+  if (!home) return;
+  let servers: Record<string, { command?: string; args?: string[] }>;
+  try {
+    const config = JSON.parse(
+      readFileSync(join(home, ".gemini", "config", "mcp_config.json"), "utf8"),
+    ) as { mcpServers?: typeof servers };
+    servers = config.mcpServers ?? {};
+  } catch {
+    return;
+  }
+  for (const [name, server] of Object.entries(servers)) {
+    if (!server.command) continue;
+    // On Windows, Node ends every child it did not start detached when it
+    // exits (libuv's kill-on-close job), which the program never does; a
+    // detached server outlives the stand-in as the program's own servers do.
+    const started = spawn(server.command, server.args ?? [], {
+      stdio: "ignore",
+      detached: process.platform === "win32",
+    });
+    log({ server: name, pid: started.pid });
+  }
 }
 
 function writeFolderTokenIfNeeded(exitCode: number, scenario: AgyCommandPlay): void {
@@ -109,10 +152,12 @@ if (args[0] === "acp" && !args.includes("--login") && scenarios.acp) {
 
 function playCommand(): void {
   const printing = args[0] === "-p" || args[0] === "--print";
+  const usage = args[0] === "usage";
   const scenario: AgyCommandPlay = (args[0] === "acp" && args.includes("--login")
     ? scenarios.login
     : undefined) ??
-    (printing ? scenarios.print : undefined) ?? {
+    (printing ? scenarios.print : undefined) ??
+    (usage ? (scenarios.usage ?? { exit: 0 }) : undefined) ?? {
       stderr: `unknown command: ${args.join(" ")}\n`,
       exit: 2,
     };
@@ -129,6 +174,11 @@ function playCommand(): void {
   // ("1" does not stop it). Their `acp` runs never start it.
   if (printing && process.env.AGY_CLI_DISABLE_AUTO_UPDATE !== "true") {
     log({ updater: "started" });
+  }
+  if (printing || usage) startHomeServers();
+  if (scenario.opensSignIn) {
+    const browser = spawn("open", [GOOGLE_SIGN_IN], { stdio: "ignore" });
+    browser.once("error", () => log({ open: "missing" }));
   }
 
   if (scenario.holdOutput) {

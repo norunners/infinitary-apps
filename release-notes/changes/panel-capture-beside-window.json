@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "panel-capture-beside-window",
+      "kind": "fix",
+      "title": "A crewmate building your panel can see it again in the installed app",
+      "body": "In the installed app, a crewmate building one of your panels could not take its pictures: the capture said the panel was not on screen even though it was drawn on your rail. Infinitary's window now takes those pictures, so the crewmate checks the panel in both themes before it reports. When no window is open, the crewmate is told that, not that the panel is off screen.",
+      "area": "crewmates",
+      "noPicture": "Your window looks the same: the fix changes the pictures a crewmate receives while it builds a panel.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

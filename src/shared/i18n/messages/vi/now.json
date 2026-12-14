@@ -116,6 +116,7 @@
   "nowPanelBoardTileActions": "Thao tác cho {key}",
   "nowPanelBoardTileFoundOn": "phát hiện trên {key}",
   "nowPanelBoardTilePartOf": "một phần của {key}",
+  "nowPanelBoardTileVerdict": "Thuyền phó: {verdict}",
   "nowPanelBoardUnpinDetail": "Đưa lại về đúng trạng thái trong Tác vụ · áp dụng ngay",
   "nowPanelBoardUnqueueLabel": "Đưa về kho chờ",
   "nowPanelBoardViewBacklog": "Kho chờ",

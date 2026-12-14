@@ -3,13 +3,13 @@ source:
   start:
     "806201a37b5f0720"
   "#where-a-task-stands":
-    "dd7d3b13d856fb59"
+    "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "5aef6f4313035048"
+    "031faab8fbe2762e"
   "#the-task-board":
     "dcf26d19e2edd05a"
   "#a-tasks-card":
-    "f3501052d94b114e"
+    "997a51cc0eb237c2"
   "#a-task-split-into-parts":
     "426aecd18febc4fa"
   "#tags":
@@ -19,7 +19,7 @@ source:
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "808a9743d8084b73"
+    "ec0584cf67df91ec"
   "#which-model-reviews":
     "aafa49e9940f1417"
   "#asking-before-merging":
@@ -44,6 +44,7 @@ description: 任務是什麼、它如何從待辦清單走到完成、在哪裡�
 - **等你處理**：任務上有一張卡片需要你做決定。
 - **工作中**：現在有一位船員正在處理它。
   只有別人能推進的任務（例如另一個專案的維護者）排在最後，列在 **等待他人** 下；你延後到你發話的任務列在 **你已延後** 下；兩者都不算工作中。
+  你延後的任務一旦自己重新開始工作，就會離開 **你已延後**。
 - **排入佇列**：它在等的東西完成後（例如另一項任務），它就會自己開始。
 - **待辦清單**：它在等你開始它。
   想讓它開始時，按它那一列的 **開始**。
@@ -62,6 +63,7 @@ description: 任務是什麼、它如何從待辦清單走到完成、在哪裡�
 它的形狀說明任務目前的狀態，顏色則加以佐證。
 
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg> **待辦清單**：它在等你按 **開始**。
+  船員在處理另一個任務時建立的任務，當你把指標停在它或它在任務看板上的卡片上時，會告訴你大副是否已經看過；看過之後，會說明它為什麼在等你。
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg> **排入佇列**：它能開始時就會自己開始。
 - <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><circle class="task-mark-track" cx="8" cy="8" r="5" fill="none" stroke-width="1.5"/><path class="task-mark-ring" d="M8 3a5 5 0 1 1-5 5" fill="none" stroke-width="1.5"/></svg> **啟動中**：Infinitary 正在幫它準備船員。
 - <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg> **工作中**：現在有一位船員正在處理它。
@@ -118,6 +120,7 @@ description: 任務是什麼、它如何從待辦清單走到完成、在哪裡�
 
 - **資訊**：你要求了什麼、它目前的狀態、它的標籤，以及它如何交付。
 - **卡片**：這項任務顯示給你的卡片，以及數量。
+- **檔案**：任務卡片上的每個檔案、圖片、錄影和聲音片段，每樣只列一次，並顯示數量。可以儲存或開啟檔案、一次全部儲存，並在圖片檢視器中開啟圖片和錄影。PDF、錄影、圖片或聲音檔案附有 **檢視**，會在應用程式自己的檢視器中開啟。
 - **動態**：這項任務寫下的每一行，依序排列。
 - **船員**：船員自己的對話，在它工作時一行一行顯示。
 - **瀏覽器**：船員在它自己的瀏覽器裡打開的網頁（如果有的話）。
@@ -192,6 +195,7 @@ description: 任務是什麼、它如何從待辦清單走到完成、在哪裡�
 讓任務跟上主分支的推送，只要變更本身讀起來相同，程式碼審查就會保留，證明是否仍然有效由審查者判斷。
 把變更重新建立在將與它一起合併的其他已核准變更之上的推送，也同樣保留程式碼審查：只計算這次變更自己的行，專案標記為產生的檔案不計入。
 變更了檔案的推送會針對變更的部分進行審查，船員會重新執行這次變更涉及的檢查。
+審查與船員之間的每一步，都會在任務的 **動態** 中顯示為一行，例如「第 2 輪審查（7551832）發現 8 處需要修正，應用程式已把它們傳給船員。」；傳給船員的原話保留在 **船員** 分頁中。
 
 ### 由哪個模型審查 {#which-model-reviews}
 

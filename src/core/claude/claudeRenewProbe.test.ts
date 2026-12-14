@@ -66,6 +66,7 @@ function isolatedProbe(accountDir?: string, timeoutMs = PROBE_TIMEOUT_MS) {
     XDG_CACHE_HOME: join(home, ".cache"),
     XDG_DATA_HOME: join(home, ".local", "share"),
     TMPDIR: temp,
+    CLAUDE_CODE_TMPDIR: temp,
     BROWSER: NO_BROWSER,
     DISABLE_AUTOUPDATER: "1",
   };

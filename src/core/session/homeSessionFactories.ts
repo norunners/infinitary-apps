@@ -6,6 +6,7 @@ import { claudeReportingDeps } from "../claude/claudeCostPolicy";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { createClaudeSessionFactory } from "../claude/session";
 import type { JobManager } from "../jobs/jobManager";
+import { createKiroSessionFactory } from "../kiro/session";
 import type { AccountStore } from "../models/accountStore";
 import type { AppPaths } from "../paths";
 import { createPiSessionFactory } from "../pi/sessionFactory";
@@ -88,5 +89,6 @@ export function startHomeSessionFactories({
     ),
     // Crewmates and the first mate on the person's installed Antigravity (docs/antigravity-client.md).
     antigravity: bounds.factory(antigravity.sessions(version, served, paths)),
+    kiro: bounds.factory(createKiroSessionFactory({ clientVersion: version })),
   };
 }

@@ -1,4 +1,5 @@
 import type { FirstmateEmote } from "./machine";
+import { characterRequested } from "./requests";
 
 // Side channel from the store's event stream to the character, as a module
 // ref rather than Zustand state (the liveVoiceLevel pattern): fleet moments
@@ -36,6 +37,7 @@ export function requestCharacterEmote(emote: FirstmateEmote): void {
   if (emote === "celebrate") cue("celebrate");
   if (pending.length >= 4 || pending.includes(emote)) return;
   pending.push(emote);
+  characterRequested();
 }
 
 export function takeCharacterEmote(): FirstmateEmote | undefined {
@@ -51,6 +53,7 @@ export function takeCharacterEmote(): FirstmateEmote | undefined {
 export function requestCharacterNotice(): void {
   noticePending = true;
   cue("notice");
+  characterRequested();
 }
 
 export function takeCharacterNotice(): boolean {
@@ -73,6 +76,7 @@ export function requestCharacterSendoff(dx: number, dy: number, strength = 1): v
     dy: dy / len,
     strength: Math.max(strength, sendoffPending?.strength ?? 0),
   };
+  characterRequested();
 }
 
 export function takeCharacterSendoff(): { dx: number; dy: number; strength: number } | null {
@@ -84,6 +88,7 @@ export function takeCharacterSendoff(): { dx: number; dy: number; strength: numb
 /** A report (or a finished crewmate) came home: one quick lift of the glow. */
 export function requestCharacterReceive(): void {
   receivePending = true;
+  characterRequested();
 }
 
 export function takeCharacterReceive(): boolean {
@@ -99,6 +104,7 @@ export function takeCharacterReceive(): boolean {
  */
 export function requestStageClearedFidget(): void {
   stageClearedPending = true;
+  characterRequested();
 }
 
 /** Whether a stage-cleared fidget was requested since the last take. */

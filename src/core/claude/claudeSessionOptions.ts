@@ -53,8 +53,23 @@ const CLAUDE_THINKING_FLOOR_TOKENS = 1024;
  * seat and the question were each served a planted index. Those notes are
  * the person's own Claude setup, and the project's own knowledge lives in
  * its committed instructions (`claudeAutoMemory.integration.test.ts`).
+ *
+ * The client's documented switch for its terminal title is set beside it:
+ * it also skips the background request in which the client asks a small
+ * model to name the session from its first words. Left on, every session
+ * the app starts - the seat, a crewmate, the reply check - spent one more
+ * request at its first turn on a title nothing reads (measured on the SDK's
+ * own 2.1.234: two requests for a first prompt of a few words without it,
+ * one with it).
+ * `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` skips the same request, so the
+ * boxed client the tests and the local scoreboard run, which sets it, never
+ * shows the difference; the seat's and the classifier's option tests hold
+ * the switch itself.
  */
-export const CLAUDE_SESSION_ENV = { CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } as const;
+export const CLAUDE_SESSION_ENV = {
+  CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+  CLAUDE_CODE_DISABLE_TERMINAL_TITLE: "1",
+} as const;
 
 /**
  * The client's documented attribution setting, handed to every coding

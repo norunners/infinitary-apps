@@ -168,17 +168,26 @@ public enum PhoneConversation {
     /// The strip's rounds, newest first (INF-6337's plan, by the rule of the Mac's `stripRounds`): the page's order,
     /// times and card rounds, with each message's reply taken from the last turn, which a live reply and a message sent
     /// from this phone reach first. Only a message sent after the page was read (`readAt`, `sentSince`) comes before
-    /// the page's rounds; a message the page does not reach is older than all of them. With no page - an older
-    /// computer, or before the first read - the last turn's two messages, as before.
+    /// the page's rounds; a message the page does not reach is older than all of them, or about another project than
+    /// the one the page was read for (`ReadOnlySession.conversationFocus`), and does not show. A page message is the
+    /// last turn's message sent at its time; a computer that sends no time reads every project, so its page messages
+    /// are the last turn's in order. With no page - an older computer, or before the first read - the last turn's two
+    /// messages, as before.
     public static func strip(turn: PhoneLastTurn?, page: [PhoneConversationRound]?, readAt: PhoneLastTurn?,
                              cardRounds: Bool = true, count: Int = roundsAtRest) -> [PhoneConversationRound] {
         guard let page else { return Array(fallback(turn).prefix(count)) }
         let held: [PhoneLastRound] = turn.map { [$0.round] + ($0.previous.map { [$0] } ?? []) } ?? []
         let lag = min(sentSince(readAt, turn), held.count)
         var rounds = page.filter { cardRounds || $0.sentAsMessage }
-        for (place, index) in rounds.indices.filter({ rounds[$0].sentAsMessage }).enumerated()
-        where place + lag < held.count && rounds[index].you == held[place + lag].you {
-            rounds[index] = rounds[index].replying(held[place + lag])
+        var next = lag
+        for index in rounds.indices where rounds[index].sentAsMessage {
+            let round = rounds[index]
+            let place = held.indices.first { place in
+                guard let sentAt = held[place].sentAt else { return place == next && held[place].you == round.you }
+                return place >= next && sentAt == round.at
+            }
+            guard let place else { continue }
+            rounds[index] = round.replying(held[place]); next = place + 1
         }
         let sent = held.prefix(lag).enumerated().map { place, said in
             PhoneConversationRound(held: said, id: place == 0 ? "held:\(said.you)" : "held:1:\(said.you)")
@@ -223,8 +232,10 @@ public enum PhoneConversation {
 
     /// Cards waiting on the captain, newest first: every live card the computer shows, those put aside included; a card
     /// its author ended, or one still waiting on its author's first close-out, waits on nothing of theirs (`onStage`).
-    public static func waiting(_ cards: [PhoneCard]) -> [PhoneCard] {
-        cards.filter { ($0.awaiting == nil || $0.sentBackAt != nil) && $0.value["ended"] == .null }
+    /// The project focus leaves out the cards it holds off Home (`PhoneProjectFocus.holdsBack`).
+    public static func waiting(_ cards: [PhoneCard], focus: String? = nil, board: PhoneBoard? = nil) -> [PhoneCard] {
+        cards.filter { ($0.awaiting == nil || $0.sentBackAt != nil) && $0.value["ended"] == .null
+            && !PhoneProjectFocus.holdsBack($0, focus: focus, board: board) }
             .sorted { ($0.value["createdAt"].numeric ?? 0) > ($1.value["createdAt"].numeric ?? 0) }
     }
 }

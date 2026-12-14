@@ -26,6 +26,7 @@ import {
   reviewFindingsNext,
   SETTLED_FINDINGS_RULES,
   STALL_RECOVERY_GUIDANCE,
+  type WakeReviewReturn,
 } from "./reportWakes";
 import {
   captainTurn,
@@ -366,8 +367,9 @@ describe("renderWake", () => {
       tasks,
     );
     expect(spent.facts).toMatchObject({ resetsAt: Date.parse("2026-09-27T18:00:00Z") });
-    expect(renderWake(spent)).toContain(paused);
-    expect(renderWake(spent)).toContain("before it resets at 2026-09-27T18:00:00.000Z;");
+    const spentWords = renderWake(spent, { timeZone: "America/Los_Angeles" });
+    expect(spentWords).toContain(paused);
+    expect(spentWords).toContain("before it resets at Sun, Sep 27, 11:00 AM PDT;");
     expect(
       providerCutOffWake(account, { class: "refused", since: 5, resetsAt: 9 }, tasks).facts,
     ).not.toHaveProperty("resetsAt");
@@ -502,7 +504,12 @@ describe("renderWake", () => {
     expect(verdict({ verdict: "blocked" }).endsWith(reviewFindingsNext())).toBe(true);
     // No brief carries the rules any more: every findings steer does.
     expect(reviewFindingsNext()).toContain("The host owns auto-fix handoffs to the builder.");
-    const report = (open?: { key: string; verdict: "findings" | "blocked"; head?: string }) =>
+    const report = (open?: {
+      key: string;
+      verdict: "findings" | "blocked";
+      head?: string;
+      returned?: WakeReviewReturn;
+    }) =>
       renderWake({
         facts: {
           kind: "report",
@@ -514,15 +521,41 @@ describe("renderWake", () => {
           ...(open ? { review: open } : {}),
         },
       });
+    // INF-9867: the wake says what the host did with this report, never that
+    // it owns the handoff when it returned nothing.
     expect(report({ key: "FI3-9", verdict: "findings", head: "0123456789ab" })).toContain(
-      `Its open review FI3-9 last returned findings at 0123456. ${REVIEW_NEW_HEAD_NEXT}`,
+      `Its open review FI3-9 last returned findings at 0123456. ${REVIEW_NEW_HEAD_NEXT.none}`,
     );
-    expect(REVIEW_NEW_HEAD_NEXT).toContain("not to repeat a handoff.");
+    for (const returned of ["returned", "due", "spent", "captain", "none"] as const)
+      expect(
+        report({ key: "FI3-9", verdict: "findings", head: "0123456789ab", returned }),
+      ).toContain(REVIEW_NEW_HEAD_NEXT[returned]);
+    expect(REVIEW_NEW_HEAD_NEXT.returned).toContain("not to repeat the handoff.");
+    expect(REVIEW_NEW_HEAD_NEXT.spent).toContain("did not return this report");
+    expect(REVIEW_NEW_HEAD_NEXT.none).toContain("steer the reviewer");
+    // A report held for the captain's decision is not one to steer the reviewer with.
+    expect(REVIEW_NEW_HEAD_NEXT.captain).toContain("Do not steer the reviewer");
+    // INF-9867, the captain's loop-bound choice: the card turn never settles
+    // back to the builder a finding its same-version answer disputes.
+    expect(
+      renderWake({
+        facts: {
+          kind: "review-handoff",
+          from: "FI3-8",
+          head: "0123456789ab",
+          stage: "card",
+          excerpt: "Your review holds a finding for the captain.",
+          findings: ["F1 warning src/x.ts:12 the builder disputes this - ask-user"],
+        },
+      }),
+    ).toContain(
+      "Never settle that way a finding the builder's answer at the same version disputes, or says it cannot make: it stays on the card for the captain.",
+    );
     expect(report({ key: "FI3-9", verdict: "blocked" })).toContain(
       "Its open review FI3-9 last returned blocked at an unrecorded head.",
     );
     expect(report()).not.toContain("open review");
-    expect(report()).not.toContain(REVIEW_NEW_HEAD_NEXT);
+    expect(report()).not.toContain(REVIEW_NEW_HEAD_NEXT.none);
     // A reviewer's acknowledgment asks for no stand-by steer.
     expect(
       renderWake({
@@ -555,6 +588,21 @@ describe("renderWake", () => {
     // only in the passing review's report, and his reply there overturns it.
     for (const stage of ["fix", "ship"] as const)
       expect(REVIEW_HANDOFF_NEXT[stage]).toContain(SETTLED_FINDINGS_RULES);
+    // INF-9867's batch send-back: while the captain decides, a no-commit
+    // answer returns to no reviewer, so the builder restates it after the
+    // captain's answer instead of trusting the reviewer read it.
+    expect(REVIEW_HANDOFF_NEXT.fix).toContain(
+      "it returns to no reviewer, so restate that answer in your report after the captain answers.",
+    );
+    expect(SETTLED_FINDINGS_RULES).toContain(
+      "except while the captain decides, when you restate it after their answer;",
+    );
+    // Batch #805's send-back: the merge click already decided, with the
+    // merge card down, and the captain chose that only it, the card or a
+    // closed task stops the return, never an override.
+    expect(REVIEW_HANDOFF_NEXT.fix).toContain(
+      "Once the captain's merge click came after that verdict, it returns to no reviewer either.",
+    );
   });
 
   /** A Firstmate lane holding one raw payload, as a build wrote it to the column. */

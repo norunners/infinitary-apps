@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { win32 } from "node:path";
 import { promisify } from "node:util";
+import { isPhoneSystem } from "@shared/devices";
 import type { KnownForgeHost } from "@shared/forge";
 import {
   PLACEMENT_FACTS_ANSWER_MS,
@@ -162,7 +163,7 @@ export async function readPlacementFacts(
   const platform = thisDeviceSystem();
   return {
     // A phone is no computer that runs work.
-    ...(platform.system && platform.system !== "ios" ? { system: platform.system } : {}),
+    ...(platform.system && !isPhoneSystem(platform.system) ? { system: platform.system } : {}),
     ...(platform.chip ? { chip: platform.chip } : {}),
     physicalComputerId: (await identity) ?? null,
     // A copy, so a check that answers after the read ended changes nothing.

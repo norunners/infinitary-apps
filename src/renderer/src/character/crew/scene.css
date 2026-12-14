@@ -52,10 +52,8 @@ html[data-crew-browsing]::after {
   content: "";
   pointer-events: none;
 }
-html[data-crew-grab],
-html[data-crew-grab] [data-character-frame] {
-  cursor: grab;
-}
+/* The arrow stays at rest: the bare stage is every empty spot of the window,
+   so only a press that drags the scene shows the hand. */
 html[data-crew-dragging],
 html[data-crew-dragging] * {
   cursor: grabbing;

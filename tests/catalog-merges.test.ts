@@ -20,6 +20,7 @@ import {
   PHONE_INFO_PLIST,
   PHONE_SHORTCUTS_SWIFT,
   readCatalogs,
+  TRANSLATIONS_DIR,
 } from "../scripts/generate-messages";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -45,6 +46,7 @@ const TEXT_SIZE = {
   ja: "文字サイズ",
   ko: "글자 크기",
   "pt-BR": "Tamanho do texto",
+  ru: "Размер текста",
   vi: "Cỡ chữ",
   "zh-Hans": "文字大小",
   "zh-Hant": "文字大小",
@@ -58,6 +60,7 @@ const PAUSED = {
   ja: "一時停止中",
   ko: "일시 중지됨",
   "pt-BR": "Pausado",
+  ru: "На паузе",
   vi: "Đã tạm dừng",
   "zh-Hans": "已暂停",
   "zh-Hant": "已暫停",
@@ -96,15 +99,18 @@ function write(cwd: string, path: string, text: string): void {
  */
 const PHONE_CARD_FILES = [
   "scripts/generate-phone-cards.ts",
-  "scripts/moduleRunner.ts",
   "tsconfig*.json",
   "src",
   "ios/Infinitary/CardRuntime",
   "ios/Infinitary/InfinitaryApp/CardAssets",
+  "android/app/src/main/assets/cards",
 ];
-/** The two hosts the card generator writes, which bundle the whole compiled catalog. */
-const PHONE_HOSTS = ["CardHost.generated.js", "PanelHost.generated.js"].map(
-  (name) => `ios/Infinitary/InfinitaryApp/CardAssets/${name}`,
+/** The hosts the card generator writes for each phone, which bundle the whole compiled catalog. */
+const PHONE_HOSTS = [
+  "ios/Infinitary/InfinitaryApp/CardAssets",
+  "android/app/src/main/assets/cards",
+].flatMap((folder) =>
+  ["CardHost.generated.js", "PanelHost.generated.js"].map((name) => `${folder}/${name}`),
 );
 
 /**
@@ -145,6 +151,9 @@ function project({ phoneCards = false } = {}): string {
     "scripts/move-catalogs.ts",
     // How the checks print a refusal, which the compiler and the card generator import.
     "scripts/github-errors.ts",
+    // Where the compiler writes the Android app's words, and the project root it finds them from.
+    "scripts/phone-android.ts",
+    "scripts/moduleRunner.ts",
     PHONE_INFO_PLIST,
     PHONE_SHORTCUTS_SWIFT,
   ]) {
@@ -162,7 +171,7 @@ function project({ phoneCards = false } = {}): string {
   write(
     root,
     ".gitignore",
-    `node_modules\n/${COMPILED_PATH}\n/src/panels/*/messages.generated.ts\n`,
+    `node_modules\n/${COMPILED_PATH}\n/${TRANSLATIONS_DIR}/\n/src/panels/*/messages.generated.ts\n`,
   );
   git(root, "init", "--quiet", "--initial-branch=main");
   return root;
@@ -369,7 +378,7 @@ function mainMoves(root: string, alsoEdits: () => void = () => {}): void {
   write(
     root,
     ".gitignore",
-    `node_modules\n/${COMPILED_PATH}\n/src/panels/*/messages.generated.ts\n`,
+    `node_modules\n/${COMPILED_PATH}\n/${TRANSLATIONS_DIR}/\n/src/panels/*/messages.generated.ts\n`,
   );
   git(root, "rm", "--quiet", "--cached", COMPILED_PATH);
   git(root, "add", "-A");

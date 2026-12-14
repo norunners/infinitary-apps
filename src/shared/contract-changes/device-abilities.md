@@ -1,0 +1,9 @@
+# What each computer can do
+
+A device on the home's list carries `abilities`, its two switches, Can control your first mate and Can take work, each on or off, and fixed with a reason from a closed list where the device lacks the part (`DeviceView.abilities`, `src/shared/deviceAbilities.ts`; docs/devices.md, "What a computer can do").
+A view whose hello does not list this change is sent the device list without `abilities`, with the narrower kind the home's saved list keeps for it: `work` while it may not control, `view` while it controls and takes no work.
+The request `inf:devices:set-ability` turns one switch of a device on the list and answers `{ ok: true }` or `{ ok: false, refused }`, `refused` being `last`, `fixed`, `unknown` or `unreadable`; a home without the change has no such request.
+A window of a computer whose Can control is off is refused at its welcome, and an open one is closed once it goes off: with the close code `controlOff` (4403), after the frame `{ "t": "control-off" }` once welcomed, to a window whose hello lists this change, and with `protocol` (4400) to one that does not, which reads the home out of reach and dials again.
+A computer's work hears its own switches as `abilities` in its welcome, `{ "control", "work" }`, and again on the push `inf:devices:own-abilities` when either changes, only when its hello lists this change; a work without it hears nothing, and its window reads its home as before.
+The event `device_ability` says the captain turned one switch, naming the device, the switch, on or off, and `changedOn`, the computer whose window turned it when not the home's own; a view without the change, and the iPhone and iPad app, ignore an event type they do not know.
+A card's open effect on Devices may carry `ability`, `{ deviceId, ability, on }`, which opens that device's row and, for off, its question; a view without the change opens Devices only.

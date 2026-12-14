@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {
+      "id": "phone-paste-pictures",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "Paste a copied picture on your iPhone and iPad",
+      "body": "With a screenshot or another picture copied, the message box on your iPhone and iPad offered no Paste. Now Paste adds the picture beside your words, as Photos does, in the message box, a card's reply box and a task's Crewmate box. Copied words paste as before.",
+      "picture": {
+        "dark": "phone-paste-pictures-dark.webp",
+        "light": "phone-paste-pictures-light.webp",
+        "alt": "Paste offered in the menu above an iPhone's message box while a screenshot is copied"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "large-picture-message-read",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "A message with a large picture is read like any other",
+      "body": "On every subscription but Claude and Antigravity, a message carrying a picture over 2000 pixels a side, such as a phone screenshot, was answered but never counted as read, so it stayed open and was not filed with the card that answered it. Now it is read and filed like any other message.",
+      "noPicture": "Nothing on screen changes; the computer now counts the message as read.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

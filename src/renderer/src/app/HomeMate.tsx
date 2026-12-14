@@ -1,5 +1,6 @@
 import { HERE } from "@shared/deviceNames";
 import { memo, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { setCharacterBehindCards } from "../character/behindCards";
 import { CrewOrbit } from "../character/crew/CrewOrbit";
 import { builtInProject } from "../character/crew/crewGroups";
 import { crewOrbit } from "../character/crew/crewSignal";
@@ -7,7 +8,6 @@ import type { SummaryRoom } from "../character/crew/hover";
 import { useBoardProjects, useCrewBoard } from "../character/crew/useCrewBoard";
 import { requestStageClearedFidget } from "../character/emoteSignal";
 import { Firstmate } from "../character/Firstmate";
-import { setCharacterPaintHidden } from "../character/paintHidden";
 import { motionToken } from "../design/motion";
 import { RAIL_CONTENTS_SELECTOR } from "../plugins/railRoom";
 import { useCardUp } from "./LastTurn";
@@ -190,16 +190,16 @@ export const HomeMate = memo(function HomeMate() {
   const frameRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!showCards) {
-      setCharacterPaintHidden(false);
+      setCharacterBehindCards(false);
       return;
     }
     const frame = frameRef.current;
     const duration = frame ? motionToken(frame, "--dur-slow") : 0;
     if (duration <= 0) {
-      setCharacterPaintHidden(true);
+      setCharacterBehindCards(true);
       return;
     }
-    const timer = window.setTimeout(() => setCharacterPaintHidden(true), duration);
+    const timer = window.setTimeout(() => setCharacterBehindCards(true), duration);
     return () => window.clearTimeout(timer);
   }, [showCards]);
   return (

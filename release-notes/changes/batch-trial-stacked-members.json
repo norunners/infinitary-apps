@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "batch-trial-stacked-members",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A held batch runs its checks early with a fix when it holds stacked changes",
+      "body": "On a project that merges your approved changes in batches, a held batch whose changes include one built on work an earlier batch merged now runs its checks with the repair's fix as soon as the fix is ready, instead of waiting with nothing running until you press Try again. When a fix's early run cannot start, its crewmate now hears why and can rebuild the fix or let its approval combine it with the held changes.",
+      "noPicture": "No view changes; the difference is whether the held batch's checks run with the fix before approval and what the fix's crewmate hears when they cannot.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "formal-verification-now-also-covers",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Formal verification credits only the bugs its own check found first",
+      "body": "With the Formal verification runbook on, a merge card says a check found and fixed a bug only when the check's own run showed that bug before anything else named it. A bug that a review, another test or the task's own description named first, and that the check now guards against, is listed as Now also covers instead. Reviews now point out a found and fixed bug that the check did not find first.",
+      "picture": {
+        "dark": "formal-verification-now-also-covers-dark.webp",
+        "light": "formal-verification-now-also-covers-light.webp",
+        "alt": "A merge card's Formal verification block with one opened Bounded check row: a Fixed line with one bug the check's own run found first, and a Covers line reading Now also covers 1 bug that a review, another test or the brief named first"
+      },
+      "noDocsSite": "The runbooks page describes the Formal verification block without its found and fixed line, so what it says stays true.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

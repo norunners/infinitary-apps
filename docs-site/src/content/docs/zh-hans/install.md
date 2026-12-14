@@ -5,7 +5,7 @@ source:
   "#on-a-mac":
     "41e34bebe6aafab9"
   "#on-linux":
-    "ecca2a66dbe6c87a"
+    "fde4398c6d62f791"
   "#on-windows":
     "58efc96df0345ded"
   "#on-iphone-and-ipad":
@@ -29,10 +29,11 @@ description: 下载适用于 Mac、Linux 或 Windows 的 Infinitary 稳定版，
 
 ## 在 Linux 上 {#on-linux}
 
-Ubuntu 或 Debian 请选择 **.deb** 安装包，Fedora 请选择 **.rpm** 安装包，然后用系统的软件安装器打开它。
+Ubuntu 或 Debian 请选择 **.deb** 安装包，Fedora 或 openSUSE 请选择 **.rpm** 安装包，然后用系统的软件安装器打开它。
+openSUSE 在安装没有签名的软件包前会先询问，所以在 openSUSE 上请在终端里运行 `sudo zypper install --allow-unsigned-rpm ./infinitary-*.rpm` 来安装 .rpm。
 Arch 或 Omarchy 请使用 Arch 软件包配方；NixOS 请使用 Nix 配方。
 在其他 x64 或 ARM64 Linux 系统上，请下载 **AppImage**，在它的文件属性中允许它作为程序运行，然后打开它。
-AppImage 无法让你的电脑确认是你本人，所以在那里只能从批准机密使用的手机或 Mac 允许船员使用机密；.deb、.rpm 和 Arch 软件包会在电脑本身上确认你本人。
+AppImage 无法让你的电脑确认是你本人，所以在那里只能从批准机密使用的手机、Mac 或 Windows PC 允许船员使用机密；.deb、.rpm 和 Arch 软件包会在电脑本身上确认你本人。
 
 ## 在 Windows 上 {#on-windows}
 

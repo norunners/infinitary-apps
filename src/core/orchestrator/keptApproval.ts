@@ -1195,7 +1195,7 @@ export class KeptApproval {
     return (
       !review &&
       repo !== undefined &&
-      ownsBatches(deliveryForRecord(record, repo.delivery), repo) === true
+      ownsBatches(deliveryForRecord(record, repo.delivery, repo), repo) === true
     );
   }
 
@@ -1211,7 +1211,7 @@ export class KeptApproval {
     const head = record?.delivery?.headSha;
     return record &&
       head &&
-      deliveryForRecord(record, repo?.delivery) === "queue-pr" &&
+      deliveryForRecord(record, repo?.delivery, repo) === "queue-pr" &&
       failedBatch(record.delivery, head)
       ? FAILED_BATCH_NOTE
       : undefined;

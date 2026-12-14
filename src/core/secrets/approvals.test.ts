@@ -1,9 +1,10 @@
-import { generateKeyPairSync, type KeyObject, sign } from "node:crypto";
+import { constants, generateKeyPairSync, type KeyObject, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   approvalCode,
+  approvalKey,
   decisionMessage,
   type FreshAuthentication,
   LocalApprovals,
@@ -253,6 +254,142 @@ describe("remote decisions", () => {
         devices: devices ?? [phone.record],
       }),
     ).toBeUndefined();
+  });
+});
+
+// Intent: INF-10078's approved plan, part windows-hello-approver: "a Windows PC
+// that controls the first mate approves a Secrets use as a Mac does", with a key
+// Windows Hello holds, and "a Windows PC's decision passes only when its
+// current-generation key signed this exact request". Windows Hello's key is
+// RSA-2048 and signs RSASSA-PKCS1-v1_5 over SHA-256 (KeyCredential.RequestSignAsync);
+// these keys are real RSA-2048 keys of that kind, made here, signing as Hello does.
+describe("a Windows PC's decision", () => {
+  const home = "home-9b7d";
+  const DEVICE = "pc-1";
+  const pc = rsaDevice(DEVICE, 2);
+  const otherPc = rsaDevice("pc-2", 1);
+
+  function rsaDevice(id: string, generation: number, modulusLength = 2048) {
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength });
+    return {
+      record: {
+        device: id,
+        label: "Studio PC",
+        generation,
+        publicKey: publicKey.export({ format: "der", type: "spki" }).toString("base64"),
+      } satisfies ApprovalDevice,
+      privateKey,
+    };
+  }
+  /** What Windows Hello's RequestSignAsync gives back: PKCS#1 v1.5 over SHA-256 of the bytes. */
+  const helloSign = (key: KeyObject, message: string, padding = constants.RSA_PKCS1_PADDING) =>
+    sign("sha256", Buffer.from(message), { key, padding }).toString("base64");
+
+  const ALTERED = [
+    "home",
+    "device",
+    "generation",
+    "request",
+    "digest",
+    "nonce",
+    "expires",
+    "key",
+  ] as const;
+  type Altered = (typeof ALTERED)[number];
+
+  /** The decision the PC sends, with each named input taken from another use, device or key. */
+  function decisionWith(
+    altered: ReadonlySet<Altered>,
+    challenge: { nonce: string; expires: number },
+  ) {
+    const generation = altered.has("generation") ? 1 : 2;
+    const message = decisionMessage({
+      home: altered.has("home") ? "home-other" : home,
+      device: altered.has("device") ? "pc-2" : DEVICE,
+      generation,
+      request: altered.has("request") ? "r2" : "r1",
+      digest: altered.has("digest") ? sha256("another operation") : DIGEST,
+      nonce: altered.has("nonce") ? "nonce-of-another-use" : challenge.nonce,
+      expires: altered.has("expires") ? challenge.expires + 60_000 : challenge.expires,
+    });
+    return {
+      kind: "remote" as const,
+      device: DEVICE,
+      generation,
+      nonce: altered.has("nonce") ? "nonce-of-another-use" : challenge.nonce,
+      signature: helloSign(altered.has("key") ? otherPc.privateKey : pc.privateKey, message),
+    };
+  }
+
+  // Bounded check: every subset of the eight inputs a decision binds, 256 cases,
+  // each run on the real verifier. Expected by the rule alone: only the subset
+  // that alters nothing passes, and it names the PC.
+  it("passes only when the PC's current key signed this exact request, across every subset of altered inputs", () => {
+    const outcomes: string[] = [];
+    for (let mask = 0; mask < 1 << ALTERED.length; mask++) {
+      const altered = new Set(ALTERED.filter((_, bit) => mask & (1 << bit)));
+      const remote = new RemoteApprovals(() => 1_000);
+      const challenge = remote.challenge("r1", DIGEST, 301_000);
+      if (!challenge) throw new Error("no challenge");
+      const passed = remote.consume(decisionWith(altered, challenge), {
+        home,
+        request: "r1",
+        digest: DIGEST,
+        devices: [pc.record, otherPc.record],
+      });
+      if (passed !== (altered.size === 0 ? DEVICE : undefined))
+        outcomes.push(`${[...altered].join("+") || "nothing"} -> ${passed ?? "refused"}`);
+    }
+    expect(outcomes).toEqual([]);
+  });
+
+  it("passes once, and a second copy of the same decision passes nothing", () => {
+    const remote = new RemoteApprovals(() => 1_000);
+    const challenge = remote.challenge("r1", DIGEST, 301_000);
+    if (!challenge) throw new Error("no challenge");
+    const decision = decisionWith(new Set(), challenge);
+    const fields = { home, request: "r1", digest: DIGEST, devices: [pc.record] };
+    expect(remote.consume(decision, fields)).toBe(DEVICE);
+    expect(remote.consume(decision, fields)).toBeUndefined();
+  });
+
+  it("refuses the PC's own key signing with another padding or another kind's encoding", () => {
+    const remote = new RemoteApprovals(() => 1_000);
+    const challenge = remote.challenge("r1", DIGEST, 301_000);
+    if (!challenge) throw new Error("no challenge");
+    const message = decisionMessage({
+      home,
+      device: DEVICE,
+      generation: 2,
+      request: "r1",
+      digest: DIGEST,
+      ...challenge,
+    });
+    const fields = { home, request: "r1", digest: DIGEST, devices: [pc.record] };
+    const base = { kind: "remote" as const, device: DEVICE, generation: 2, nonce: challenge.nonce };
+    const pss = helloSign(pc.privateKey, message, constants.RSA_PKCS1_PSS_PADDING);
+    expect(remote.consume({ ...base, signature: pss }, fields)).toBeUndefined();
+    const ecdsa = device(DEVICE, 2);
+    const signedByEc = sign("sha256", Buffer.from(message), {
+      key: ecdsa.privateKey,
+      dsaEncoding: "der",
+    }).toString("base64");
+    expect(remote.consume({ ...base, signature: signedByEc }, fields)).toBeUndefined();
+    expect(remote.consume({ ...base, signature: helloSign(pc.privateKey, message) }, fields)).toBe(
+      DEVICE,
+    );
+  });
+
+  it("enrolls Windows Hello's RSA-2048 key and P-256 keys, and no other kind or size", () => {
+    expect(approvalKey(pc.record.publicKey)).toBeDefined();
+    expect(approvalKey(device("phone-1", 1).record.publicKey)).toBeDefined();
+    for (const modulusLength of [1024, 3072])
+      expect(approvalKey(rsaDevice("pc-3", 1, modulusLength).record.publicKey)).toBeUndefined();
+    const smallExponent = generateKeyPairSync("rsa", { modulusLength: 2048, publicExponent: 3 })
+      .publicKey.export({ format: "der", type: "spki" })
+      .toString("base64");
+    expect(approvalKey(smallExponent)).toBeUndefined();
+    expect(approvalKey(device("phone-2", 1, "secp384r1").record.publicKey)).toBeUndefined();
   });
 });
 

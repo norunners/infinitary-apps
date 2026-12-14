@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "claude-thinking-through-chat-gateways",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Claude keeps working through a Chat Completions gateway when it thinks",
+      "body": "A custom API connection that reaches Claude through a company gateway speaking Chat Completions now sends Claude's signed thinking back on each tool turn, as Claude requires. Before, Save's check failed and tool turns were refused with \"Expected thinking or redacted_thinking, but found tool_use\" for a model that thinks on its own. Servers that send no signed thinking see no change.",
+      "noPicture": "No view changes: Save on such a connection now succeeds where it showed the server's refusal.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

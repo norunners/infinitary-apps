@@ -180,10 +180,27 @@ export class PanelBuildTools {
     const dir = this.host.options.captureDirFor?.(taskId);
     const images: PanelCaptureImage[] = [];
     for (const theme of ["dark", "light"] as const) {
-      const shot = await capture.capturePanel({
-        panelId: draft ? personalDraftPanelId(id) : id,
-        theme,
-      });
+      let shot: Awaited<ReturnType<HostPanelCapture["capturePanel"]>>;
+      try {
+        shot = await capture.capturePanel({
+          panelId: draft ? personalDraftPanelId(id) : id,
+          theme,
+        });
+      } catch (error) {
+        return {
+          ok: false,
+          id,
+          reason: `"${id}" could not be photographed: ${(error as Error).message}`,
+        };
+      }
+      // Whatever the window last said of the panel, no window was there to photograph it in.
+      if (shot === "no-window") {
+        return {
+          ok: false,
+          id,
+          reason: `"${id}" could not be photographed: the capture found no Infinitary window open on this computer, and only an open window draws the panels; capture again once the captain's window is open`,
+        };
+      }
       if (!shot) {
         return {
           ok: false,
@@ -222,6 +239,11 @@ export class PanelBuildTools {
     const mount = this.host.options.mounts?.of(id, kind);
     if (!mount) {
       return `"${id}" is not on screen, and the window has not said what it did with it`;
+    }
+    // The window's word is from its last report: a panel it says is drawn
+    // that the capture did not find there is not "on screen" to it yet.
+    if (mount.state === "drawn" && !mount.away) {
+      return `"${id}" was not found in the window, though the window last said it is ${mountLine(mount)}; capture again in a moment`;
     }
     return `"${id}" is not on screen: ${mountLine(mount)}`;
   }

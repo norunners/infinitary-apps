@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-play-release",
+      "reason": "Release work: a workflow that publishes the Android app to Google Play's test tracks, its store listing, and the desktop release waiting for the Android build; nothing in the app changes."
+    }
+  ]
+}

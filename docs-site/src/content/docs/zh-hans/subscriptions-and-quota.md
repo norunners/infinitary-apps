@@ -5,13 +5,13 @@ source:
   "#add-a-subscription":
     "94df10e72b4de4bf"
   "#name-your-accounts":
-    "56bca856585f99c8"
+    "3efac4dd913976b8"
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "929b90bc58499424"
+    "28abd3412a9a3a92"
   "#read-your-plans-allowance":
-    "768b25fe184bdda6"
+    "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
     "d07234a332419e52"
   "#amazon-bedrock-through-your-organization":
@@ -27,11 +27,15 @@ source:
   "#sign-in-again":
     "8db1c0aa66b73938"
   "#custom-api":
-    "77daca82a3b2677b"
+    "2e1518e1d11daa32"
+  "#your-organizations-certificates":
+    "59b035e615342af2"
   "#reasoning-on-your-own-server":
-    "fda4c9a1d406c7f4"
+    "84555c2cd7666ab4"
   "#a-custom-apis-allowance":
     "cb66cde74bd78cbc"
+  "#a-spending-budget":
+    "36b179f2be217c30"
   "#connections-from-a-file":
     "db93c0184ee2b71b"
   "#on-your-other-computers":
@@ -79,6 +83,7 @@ Claude 账户有所不同。
 大副也会这样移动，但只会移到设为 **所有项目** 的账户，每次动态里都会说明；第一个账户重置后不会移回去。
 当你从暂停卡片把大副移到另一个提供方后，原账户恢复可用时会出现一张询问是否移回的卡片；点 **留在** 即可保持当前提供方，之后的恢复不会再询问。
 如果项目可以使用的账户都没有额度，工作会等待重置。
+当大副在卡片上提议把等待中的 Claude 工作移到另一个账户时，卡片会把停止等待重置的任务和空闲任务分开计数，空闲任务也会随同一次点击移动。
 
 ## 多个 Claude 订阅 {#more-than-one-claude-subscription}
 
@@ -104,20 +109,28 @@ Anthropic 的条款不允许共享登录，其套餐限额也以普通的个人�
 
 ## 通过 Antigravity 使用 Google AI 套餐 {#your-google-ai-plan-through-antigravity}
 
-如果你的电脑上安装了 Google 的 Antigravity，**添加账户** 也会提供 **Antigravity**，让你的船员使用你 Google AI 套餐里的 Gemini 模型工作。
+如果你的电脑上安装了 Google 的 Antigravity CLI（`agy`），**添加账户** 也会提供 **Antigravity**，让你的船员使用你 Google AI 套餐里的 Gemini 模型工作。
+Infinitary 运行的是 Antigravity CLI，Google 将它与 Antigravity 应用和 IDE 分开安装。
+没有它时，**Antigravity** 按钮显示为灰色并标有 **请先安装 Antigravity CLI**，旁边的 **安装 Antigravity CLI** 链接会打开 [Google 的安装页面](https://antigravity.google/docs/getting-started/?tab=cli)。
+在装有 Antigravity 应用或 IDE 但没有 Antigravity CLI 的 Mac 上，将指针停在按钮上即可看到这一说明。
 
 配对的工作电脑也可以使用自己安装的 Antigravity 和自己的 Google 登录。
 更新两台电脑后，在该电脑的添加账户选项中选择 **Antigravity**。
 在主电脑上打开 Google 链接并将代码粘贴回设置，即可在工作电脑上将该账户登录到它自己的文件夹。
+要切换工作电脑的 Google 账户，请在它的账户菜单中选择 **使用其他 Google 账户登录**；这会登录到该账户自己的文件夹，该电脑终端中的 Antigravity 保持不变。
 你的大副也可以用它工作：在 **大副模型** 里选一个 Gemini 模型。
 大副在 Antigravity 上运行时，不会自己读取 Gmail、日历或其他 Google 内容，因为 Antigravity 会保留自己的一份对话副本，**删除 Google 内容** 无法触及；你的船员仍然可以读取。
 登录之前，Infinitary 会显示 Google 条款的内容：条款允许其他应用不加修改地运行 Antigravity；如果 Google 认定某种用法违反条款，可以暂停你的 Antigravity 访问权限，你可以提出申诉。
 Antigravity 自己的 Google 登录会将每个账户登录到 Infinitary 内各自的专用文件夹，与终端中的 Antigravity 登录分开，因此 Infinitary 永远看不到你的密码或令牌。
+你可以连接多个 Antigravity 账户——每个都必须是你自己的 Google AI 套餐——每行只显示套餐等级和你起的名字，从不显示你的 Google 地址。
+每台电脑同一时间只有一个 Antigravity 账户处于当前状态，Infinitary 从不自动在账户之间轮换。
+一台电脑有两个或更多账户时，设置中的 **智能** 会把它们显示为标着 **一次一个** 的一组，正在使用的账户旁边的圆点亮起，其他账户显示 **非当前**。
+要切换，请按另一个账户的圆点，或在它的菜单中选择 **设为当前** 并确认；也可以在当前账户额度用尽时点击切换卡片。
 已有的 Antigravity 账户会继续使用终端的登录，直到你在 Infinitary 显示的卡片上再登录一次。
-Infinitary 会在启动时、每隔几小时以及你在设置中打开 **智能** 时询问 Antigravity 你的套餐提供哪些 Gemini 模型，不发送任何消息，所以 Google 为你的套餐新增的模型会自动出现。
+Infinitary 会在启动时、每隔几小时以及你在设置中打开 **智能** 时询问 Antigravity 你的活跃套餐提供哪些 Gemini 模型，不发送任何消息，所以 Google 为活跃套餐新增的模型会自动出现；其他 Antigravity 行只在你从其菜单选择 **检查新模型** 时检查。
 Antigravity 的 Orchestrator 模型只能在 Antigravity 内使用，因此不包含在内。
-要使用其他 Google 账户，请在账户菜单中选择 **使用其他 Google 账户登录**；它会登录到该行自己的文件夹，不影响终端中的 Antigravity。
-船员或大副用它工作时，它的额度每五分钟读取一次；你打开 **智能** 时也会读取。
+要在已有行上使用其他 Google 账户，请在账户菜单中选择 **使用其他 Google 账户登录**；它会登录到该行自己的文件夹，不影响终端中的 Antigravity。
+船员或大副使用活跃账户工作时，它的额度每五分钟读取一次；其他 Antigravity 账户只在你打开 **智能** 或点击 **刷新** 时读取，以及在活跃账户用尽时读取一次，以便切换卡片列出仍有余量的账户。
 
 ## 查看你的套餐额度 {#read-your-plans-allowance}
 
@@ -140,7 +153,11 @@ Antigravity 的 Orchestrator 模型只能在 Antigravity 内使用，因此不�
 
 列表顶部的 **刷新** 会重新读取每项额度。
 Infinitary 不会读取 OpenRouter 或没有额度读取器的自定义 API 的额度，这一行会说明这一点。
-Amazon Bedrock 在你的 AWS 账户上按用量计费；它的行显示根据 Infinitary 记录的工作得出的本月估算。
+Amazon Bedrock 在你的 AWS 账户上按用量计费。
+OpenRouter、Amazon Bedrock 以及每个没有额度读取器的自定义 API，都会显示本自然月的花费，由 Infinitary 根据它在你任一台电脑上记录的工作估算。
+这一行会计数没有价格或未报告 token 数的回复，绝不把它们当作免费。
+当自定义 API 的某个模型没有价格时，这一行会写出它的名字，**添加价格** 会在 **编辑** 中打开该模型的 **名称和价格**。
+估算只是参考，不是账单：以服务商的账单为准。
 
 ### 通过中转服务使用 Claude Code 访问 {#claude-code-access-through-a-hub}
 
@@ -250,8 +267,18 @@ Infinitary 也可以不等你点击就使用它们。
 如果你的组织运行自己的 AI 服务器，请在 **添加账户** 下选择 **自定义 API**。
 为它填写名称、服务器的地址、密钥（如果需要的话）以及要使用的模型。
 **从服务器获取** 会列出服务器的模型：在 **筛选模型** 中输入可缩小列表，按一个模型即可添加，再按一次即可移除，按 **添加显示的 N 个** 则添加列表显示的每个聊天模型。
+从列表添加的每个模型都会采用服务器标明的上下文和输出大小。当服务器的模型列表没有标明任何大小时（例如 LiteLLM 服务器），Infinitary 还会读取一次 LiteLLM 的模型信息来获取大小；你输入的大小始终优先。
+当服务器完全没有给出大小时，若模型的推理配置在目录中列出了大小，就会显示 **使用这些大小**，按下即可填入两项，之后仍可修改；你的服务器自身的上限可能低于目录中的数值。
 **保存** 会在你的船员们可以使用之前检查每个模型。
 之后你在 **模型** 看板上选择你的船员们是否使用这些模型。
+
+### 你组织的证书 {#your-organizations-certificates}
+
+如果你组织的服务器使用组织自己的证书颁发机构签发的证书，**保存** 会提示无法验证服务器的证书，并显示 **组织证书**。
+在那里选择你组织的 CA 证书文件：`.pem`、`.crt` 或 `.cer` 文件，包括 Windows 导出的二进制格式。
+Infinitary 会列出文件中的每个 CA 证书，并说明它排除的每个证书：服务器自己的证书、已过期的证书或重复的副本。
+勾选 **我批准这些证书只用于此私有连接** 并按 **保存**：只有列出的 CA 证书会被保存，也只有这个连接信任它们。
+如果文件被拒绝，字段下方的一行会说明原因，例如文件中含有私钥，或它是一个 PKCS #7 证书包。
 
 ### 你自己服务器上的推理 {#reasoning-on-your-own-server}
 
@@ -263,6 +290,11 @@ Infinitary 也可以不等你点击就使用它们。
 选择 **模型默认 · 不发送任何设置** 可跳过查找。选择它或未找到设置时，Infinitary 都不会发送推理设置。
 这时 **模型** 看板把它的推理显示为 **模型默认**：模型是否推理由它的服务器决定。
 如果 **保存** 时看到模型仍在推理，它那一行会显示 **自行推理**。
+如果你的服务器拒绝了模型的 **推理配置** 发送的设置，但去掉这些设置后有回复，**保存** 会在该模型的推理下方说明这一点，并保留你选的配置。
+在那里按 **检查时查找**，让保存改为查找服务器遵循的设置；由于有回复的那次请求没有发送缓存设置，**缓存保留** 随之变为 **无**。
+
+**缓存保留** 只提供模型的协议和 **推理配置** 允许的选项，下方的一行会说明其他选项为何不可用。
+在 Chat Completions 或 Responses 上，**短** 和 **长** 需要一个在该协议上缓存的推理配置，不过服务器仍可能自行缓存；在 Anthropic Messages 上，**长** 需要一个支持一小时缓存的推理配置；所选推理配置缺少某个选项时，也会说明。
 
 ### 自定义 API 的额度 {#a-custom-apis-allowance}
 
@@ -273,6 +305,20 @@ Infinitary 也可以不等你点击就使用它们。
 你的船员随后会像对待订阅一样，按剩余额度权衡这个连接的模型。
 当服务器因请求过多而拒绝工作时，Infinitary 会立即运行读取器；若读到额度为 0%，就会暂停该连接，直到这份额度重置。
 没有读取器时，连接的额度仍为未知。
+
+### 支出预算 {#a-spending-budget}
+
+OpenRouter、Amazon Bedrock 以及没有额度读取器的自定义 API 可以改为设置支出预算：每天、每周或每月的美元金额。
+可以在账户的菜单中选择 **支出预算**，在自定义 API 的 **预算** 按钮或 **编辑** 中设置，或在命令搜索中使用 **设置支出预算**。
+按这台电脑的时间，一天从午夜开始，一周从周一开始，一个月从 1 日开始。
+Infinitary 会按各模型的价格计算该账户在这段时间内的支出，无论在你的哪台电脑上，你的船员会像权衡订阅的额度一样权衡这个账户。
+当支出慢于到周期结束为止的均匀节奏时，船员们会更多地使用这个账户；一旦超前，船员们会先使用其他账户。
+预算用完后，账户会暂停，直到下一天、下一周或下一个月开始。
+如果有两个或更多 OpenRouter 或 Amazon Bedrock 账户，请为每个账户都设置预算：在每个账户都有预算之前，它们都按没有预算时的方式衡量。
+自定义 API 需要先为每个模型填写价格或 **免费**，而模型全是 **免费** 的自定义 API 没有可计算的内容。
+当有回复没有价格或 token 数时，该行会说明金额至少是显示的数值；还没有带价格的回复时，这个账户会像没有预算一样被权衡。
+设置了额度读取器时，额度读取器优先于预算。
+**Why this model** 和额度用尽的卡片会说明这个预算。
 
 ### 来自文件的连接 {#connections-from-a-file}
 

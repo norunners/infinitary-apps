@@ -23,6 +23,7 @@ import {
   STANDBY_HOME_ORDER,
   STANDBY_LACKS_ORDER,
   STANDBY_LOCK_ORDER,
+  STANDBY_PACK_ORDER,
   STANDBY_PIECE_ORDER,
   type StandbyChange,
   type StandbyFile,
@@ -34,6 +35,7 @@ import {
 } from "@shared/standby";
 import { z } from "zod";
 import { writePrivate } from "../devices/identity";
+import { splitPack, unpackBytes } from "../homeMove/packs";
 import { hashFile } from "../homeMove/record";
 import { CopyAccess } from "./copyAccess";
 
@@ -137,6 +139,14 @@ export class StandbyKeeper {
   private queue: Promise<unknown> = Promise.resolve();
   /** Each copy file's hash, by its size and time, so a full copy does not read it twice. */
   private readonly hashes = new Map<string, { size: number; mtimeMs: number; sha256: string }>();
+  /**
+   * The blobs this process wrote or read whole again, by hash. A pack's
+   * blobs are not flushed to disk as they are written, since a flush of each
+   * small file costs a Mac some 8 ms, as long as the round trip packs save;
+   * so a blob from before a restart, such as a power cut that lost its
+   * bytes, is read again before anything takes it as whole (`blobHolds`).
+   */
+  private readonly trusted = new Set<string>();
   /** The files of a full copy named so far, by its stream. */
   private incoming: { stream: string; part: number } | null = null;
   private readonly access: CopyAccess;
@@ -155,6 +165,10 @@ export class StandbyKeeper {
       case STANDBY_PIECE_ORDER:
         return this.inTurn(async () =>
           this.piece(standbyOrders[STANDBY_PIECE_ORDER].request.parse(args)[0]),
+        );
+      case STANDBY_PACK_ORDER:
+        return this.inTurn(() =>
+          this.pack(standbyOrders[STANDBY_PACK_ORDER].request.parse(args)[0]),
         );
       case STANDBY_LACKS_ORDER:
         return this.inTurn(() =>
@@ -186,6 +200,7 @@ export class StandbyKeeper {
           const had = existsSync(this.dir);
           rmSync(this.dir, { recursive: true, force: true });
           this.hashes.clear();
+          this.trusted.clear();
           this.incoming = null;
           this.tell("dropped");
           return { dropped: had };
@@ -285,12 +300,18 @@ export class StandbyKeeper {
   private piece(order: { sha256: string; size: number; offset: number; data: string }): {
     complete: boolean;
   } {
+    return this.pieceOf({ ...order, data: Buffer.from(order.data, "base64") });
+  }
+
+  private pieceOf(order: { sha256: string; size: number; offset: number; data: Buffer }): {
+    complete: boolean;
+  } {
     const blobs = this.at(BLOBS);
     const done = join(blobs, order.sha256);
-    if (existsSync(done)) return { complete: true };
+    if (this.trusted.has(order.sha256) && existsSync(done)) return { complete: true };
     mkdirSync(blobs, { recursive: true, mode: 0o700 });
     const part = `${done}.part`;
-    const data = Buffer.from(order.data, "base64");
+    const data = order.data;
     if (order.offset + data.length > order.size) throw new Error("A piece runs past its blob.");
     const fd = openSync(part, existsSync(part) ? "r+" : "w+", 0o600);
     try {
@@ -307,7 +328,56 @@ export class StandbyKeeper {
       throw new Error("A blob arrived unlike its hash and is asked again.");
     }
     renameSync(part, done);
+    this.trusted.add(order.sha256);
     return { complete: true };
+  }
+
+  /**
+   * A pack of whole small files, each kept as a blob by its hash once every
+   * file of the pack matched its size and hash, or one piece of a larger blob.
+   */
+  private async pack(order: {
+    files?: StandbyFile[];
+    piece?: { sha256: string; size: number; offset: number };
+    deflated: boolean;
+    data: string;
+  }): Promise<{ kept: number }> {
+    const bytes = await unpackBytes(order);
+    if (order.piece)
+      return { kept: this.pieceOf({ ...order.piece, data: bytes }).complete ? 1 : 0 };
+    const files = order.files ?? [];
+    const parts = splitPack(files, bytes);
+    const blobs = this.at(BLOBS);
+    mkdirSync(blobs, { recursive: true, mode: 0o700 });
+    let kept = 0;
+    for (const [index, file] of files.entries()) {
+      const done = join(blobs, file.sha256);
+      if (this.trusted.has(file.sha256) && existsSync(done)) continue;
+      const part = `${done}.part`;
+      const fd = openSync(part, "w", 0o600);
+      try {
+        writeSync(fd, parts[index] as Buffer);
+      } finally {
+        closeSync(fd);
+      }
+      renameSync(part, done);
+      this.trusted.add(file.sha256);
+      kept += 1;
+    }
+    return { kept };
+  }
+
+  /** Whether the blob of this hash is here whole; one this process cannot vouch for is read again, and goes when it does not match. */
+  private async blobHolds(sha256: string): Promise<boolean> {
+    const blob = join(this.at(BLOBS), sha256);
+    if (!existsSync(blob)) return false;
+    if (this.trusted.has(sha256)) return true;
+    if ((await hashFile(blob)) === sha256) {
+      this.trusted.add(sha256);
+      return true;
+    }
+    rmSync(blob, { force: true });
+    return false;
   }
 
   private async hashOf(abs: string): Promise<string | null> {
@@ -327,7 +397,7 @@ export class StandbyKeeper {
   private async lacks(files: StandbyFile[]): Promise<{ lacks: number[] }> {
     const lacks: number[] = [];
     for (const [index, file] of files.entries()) {
-      if (existsSync(join(this.at(BLOBS), file.sha256))) continue;
+      if (await this.blobHolds(file.sha256)) continue;
       if ((await this.hashOf(this.copyPath(file.path))) === file.sha256) continue;
       lacks.push(index);
     }
@@ -358,7 +428,7 @@ export class StandbyKeeper {
       const to = join(incoming, ...file.path.split("/"));
       mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
       const blob = join(this.at(BLOBS), file.sha256);
-      if (existsSync(blob)) {
+      if (await this.blobHolds(file.sha256)) {
         copyFileSync(blob, to, constants.COPYFILE_FICLONE);
         continue;
       }
@@ -395,6 +465,7 @@ export class StandbyKeeper {
     rmSync(this.at(BLOBS), { recursive: true, force: true });
     rmSync(this.at(FULL_FILE), { force: true });
     this.hashes.clear();
+    this.trusted.clear();
   }
 
   private apply(order: ApplyOrder): { ok: boolean; stream: string | null; seq: number } {
@@ -435,9 +506,15 @@ export class StandbyKeeper {
 
   private blobOf(sha256: string, used: string[]): Buffer {
     const blob = join(this.at(BLOBS), sha256);
-    if (!existsSync(blob)) throw new Refused(`the blob ${sha256} it names is not here`);
+    const data = existsSync(blob) ? readFileSync(blob) : null;
+    // A blob this run cannot vouch for counts as here only when its bytes match its name.
+    if (
+      data === null ||
+      (!this.trusted.has(sha256) && createHash("sha256").update(data).digest("hex") !== sha256)
+    )
+      throw new Refused(`the blob ${sha256} it names is not here`);
     used.push(sha256);
-    return readFileSync(blob);
+    return data;
   }
 
   private applyOne(change: StandbyChange, used: string[]): void {

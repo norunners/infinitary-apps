@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
+import type { QuotaProviderView, QuotaSnapshotView } from "@shared/quota";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type AccountBackend, statusFromHealth } from "../accounts/accountBackend";
@@ -9,8 +10,9 @@ import { CLAUDE_HAIKU_CATALOG_VERSION, type ClaudeModelRow } from "../claude/cla
 import { acquireSessionLease, resetStoreLeasesForTest } from "../claude/claudeStoreLease";
 import { absentKeychain } from "../host";
 import { openInMemoryDatabase } from "../storage/db";
+import { limitingResetOf } from "./catalog";
 import { CLAUDE_ASK_INTERVAL_MS } from "./fetchQuota";
-import { startHomeQuota } from "./homeQuota";
+import { quotaContextLine, startHomeQuota } from "./homeQuota";
 
 // No allowance request leaves the test: Claude's usage answers as its
 // recorded shape does, and every other request is refused.
@@ -192,4 +194,95 @@ describe("a Claude account's plan", () => {
       vi.useRealTimers();
     }
   });
+});
+
+const READ_AT = Date.parse("2026-12-08T07:59:00Z");
+const SESSION_RESET = Date.parse("2026-12-08T10:00:00Z");
+const WEEKLY_RESET = Date.parse("2026-12-12T21:00:00Z");
+const OPUS_RESET = Date.parse("2026-12-13T21:00:00Z");
+const SESSION = { id: "five_hour", label: "Current session", windowSeconds: 18_000 };
+const WEEKLY = { id: "seven_day", label: "All models", windowSeconds: 604_800 };
+const OPUS = { ...WEEKLY, id: "seven_day_opus", label: "Opus" };
+
+function claudeAllowance(windows: QuotaProviderView["windows"]): QuotaProviderView {
+  return { provider: "claude", label: "Claude", status: "ok", stale: false, windows };
+}
+
+it("serves an absolute local reset only for spent accounts with a future reset (approved quota reset plan)", () => {
+  const session = { ...SESSION, resetsAtMs: SESSION_RESET };
+  const snapshot: QuotaSnapshotView = {
+    fetchedAt: READ_AT,
+    generatedAt: new Date(READ_AT).toISOString(),
+    providers: [
+      {
+        ...claudeAllowance([
+          { ...session, percentRemaining: 0 },
+          { ...WEEKLY, percentRemaining: 0, resetsAtMs: WEEKLY_RESET },
+        ]),
+        accountLabel: "Work",
+      },
+      { ...claudeAllowance([{ ...session, percentRemaining: 4 }]), accountLabel: "Personal" },
+      {
+        ...claudeAllowance([{ ...session, percentRemaining: 0, resetsAtMs: READ_AT }]),
+        accountLabel: "Old reading",
+      },
+    ],
+  };
+  using now = vi.spyOn(Date, "now").mockReturnValue(READ_AT);
+  // Spend priority already varies with time; this check owns the reset wording, not the score.
+  const served = () =>
+    quotaContextLine(snapshot, undefined, "America/Los_Angeles").replaceAll(
+      / \(spend priority -?[\d.]+\)/g,
+      "",
+    );
+  const beforeMidnight = served();
+  expect(beforeMidnight).toBe(
+    "claude/Work 0% (resets Sat, Dec 12, 1:00 PM PST); claude/Personal 4%; claude/Old reading 0%",
+  );
+  now.mockReturnValue(READ_AT + 120_000);
+  expect(served()).toBe(beforeMidnight);
+});
+
+it("bounded check: no exhausted scope announces a reset before a later exhausted bound (approved quota reset plan)", () => {
+  const models = [undefined, "claude-opus-5-5", "claude-sonnet-5-5"];
+  const nonBinding = {
+    id: "extra_usage",
+    label: "Extra usage",
+    percentRemaining: 0,
+    resetsAtMs: OPUS_RESET + 86_400_000,
+  };
+  const resets = [
+    undefined,
+    Number.POSITIVE_INFINITY,
+    READ_AT - 1,
+    READ_AT,
+    SESSION_RESET,
+    WEEKLY_RESET,
+    OPUS_RESET,
+  ];
+  for (const sessionAt of resets) {
+    for (const weeklyAt of resets) {
+      for (const opusAt of resets) {
+        const session = { ...SESSION, percentRemaining: 0, resetsAtMs: sessionAt };
+        const weekly = { ...WEEKLY, percentRemaining: 0, resetsAtMs: weeklyAt };
+        for (const remaining of [0, 4]) {
+          const opus = { ...OPUS, percentRemaining: remaining, resetsAtMs: opusAt };
+          for (const windows of [
+            [session, weekly, opus, nonBinding],
+            [nonBinding, opus, weekly, session],
+          ]) {
+            const allowance = claudeAllowance(windows);
+            for (const model of models) {
+              const bounds = [sessionAt, weeklyAt];
+              if (model === "claude-opus-5-5" && remaining === 0) bounds.push(opusAt);
+              const expected = [OPUS_RESET, WEEKLY_RESET, SESSION_RESET].find((at) =>
+                bounds.includes(at),
+              );
+              expect(limitingResetOf(allowance, READ_AT, model)).toBe(expected);
+            }
+          }
+        }
+      }
+    }
+  }
 });

@@ -45,6 +45,7 @@
   "cardAskedChoseOn": "Bạn đã chọn trên “{card}”",
   "cardAskedFrom": "Từ {key}",
   "cardAskedPicture": "Một ảnh",
+  "cardAskedRepliedOn": "Bạn đã trả lời trên “{card}”",
   "cardAskedShowAll": "Hiện tất cả",
   "cardAskedShowLess": "Thu gọn",
   "cardAskedThrough": {
@@ -53,6 +54,7 @@
   },
   "cardAskedYouAsked": "Bạn đã hỏi",
   "cardAskedYouChose": "Bạn đã chọn",
+  "cardAskedYouReplied": "Bạn đã trả lời",
   "cardAskedYouSaid": "Bạn đã nói",
   "cardAsksMoreHow": "Chúng sẽ xuất hiện trên thẻ riêng sau khi bạn trả lời thẻ này. Không có lệnh gọi nào bị bỏ qua trước khi bạn xem.",
   "cardAsksMoreWaiting": {
@@ -103,6 +105,7 @@
   "cardBrowserReturnWordsTooLong": "Nội dung trong ô quá dài để gửi cùng Trả lại quyền điều khiển. Hãy rút gọn trước.",
   "cardBrowserStop": "Dừng trình duyệt",
   "cardBrowserSurface": "Trình duyệt tác vụ",
+  "cardBrowserToldApp": "{site} đã cố mở một ứng dụng khác, việc trình duyệt này không bao giờ làm. Hãy đăng nhập theo cách khác, chẳng hạn bằng mã.",
   "cardBrowserUnansweredAsked": "Không có phản hồi tại {site}, nên thủy thủ của nó đã được yêu cầu khởi chạy lại. Trang sẽ hiện tại đây khi có phản hồi.",
   "cardBrowserUnansweredStarting": "Không có phản hồi tại {site}, nên Infinitary đang khởi chạy lại. Trang sẽ hiện tại đây khi có phản hồi.",
   "cardBrowserUnansweredWorking": "Không có phản hồi tại {site}, và thủy thủ của nó đang làm việc. Trang sẽ hiện tại đây khi có phản hồi.",
@@ -120,6 +123,8 @@
     "plural": "count",
     "other": "{items} được gửi kèm lựa chọn của bạn"
   },
+  "cardCheckChangedBody": "Thủy thủ đã thay đổi việc bước kiểm tra này làm, dùng gì hoặc tốn bao nhiêu, nên tôi đã gỡ các nút của câu hỏi này. Thủy thủ sẽ hỏi lại về bước kiểm tra như hiện tại.",
+  "cardCheckChangedTitle": "Bước kiểm tra này đã thay đổi trước khi bạn trả lời",
   "cardChosenAutomaticallyByProject": "Cài đặt Thẻ quyết định của dự án này đã chọn “{label}”.",
   "cardChosenAutomaticallyByTask": "Cài đặt Thẻ quyết định của tác vụ này đã chọn “{label}”.",
   "cardChosenAutomaticallyReply": "Trả lời ở đây để đổi hướng; trong lúc đó, công việc vẫn tiếp tục theo lựa chọn này.",
@@ -141,12 +146,20 @@
   "cardClaudeOwnFolderTitle": "Đăng nhập vào {account} một lần nữa",
   "cardClaudeOwnFolderTitleThere": "Đăng nhập vào {account} {where} một lần nữa",
   "cardClaudeOwnFolderWho": "Đăng nhập bằng {account} trong {organization}, để tài khoản giữ nguyên thông tin đăng nhập cũ.",
-  "cardClaudeSwitchBody": "{from} đã hết hạn mức, nên công việc này đang chờ hạn mức đặt lại:",
+  "cardClaudeSwitchBody": "{from} đã hết hạn mức. Công việc này chạy trên tài khoản đó.",
+  "cardClaudeSwitchIdle": {
+    "plural": "count",
+    "other": "{count} tác vụ đang rảnh, cũng chuyển theo cú nhấp:"
+  },
   "cardClaudeSwitchKeepWaiting": "Tiếp tục chờ",
   "cardClaudeSwitchMove": "Chuyển sang {to}",
   "cardClaudeSwitchNothingWaits": "Hiện không còn gì đang chờ",
   "cardClaudeSwitchOutdated": "Đề nghị chuyển này đã cũ nên chưa có gì được chuyển. Một thẻ mới sẽ đề nghị chuyển lại.",
   "cardClaudeSwitchRoom": "{to} hiện còn hạn mức. Mỗi cuộc trò chuyện sẽ tiếp tục tại đó.",
+  "cardClaudeSwitchStopped": {
+    "plural": "count",
+    "other": "{count} tác vụ dừng lại cho đến khi hạn mức đặt lại:"
+  },
   "cardClaudeSwitchThere": "Công việc này chạy {where}, và {to} cũng đã đăng nhập ở đó, nên công việc vẫn ở nguyên trên máy tính đó.",
   "cardClaudeSwitchTitle": "Chuyển công việc Claude đang chờ sang {to}?",
   "cardConsentChanges": "Thay đổi",
@@ -215,6 +228,7 @@
   "cardFileSave": "Lưu",
   "cardFileSaved": "đã lưu trong thư mục Downloads với tên {savedAs}",
   "cardFileSaving": "Đang lưu",
+  "cardFileView": "Xem",
   "cardFilesAll": {
     "plural": "count",
     "other": "{count} tệp"
@@ -229,6 +243,12 @@
   "cardFilesSavedAll": "đã lưu trong thư mục Downloads tại thư mục {folder}",
   "cardFilesShowAll": "Hiện tất cả",
   "cardFilesShowFewer": "Thu gọn",
+  "cardHeadMoreProjects": "+{count}",
+  "cardHeadMoreProjectsLabel": {
+    "plural": "count",
+    "other": "Thêm {count} dự án"
+  },
+  "cardHeadProject": "Dự án {key}",
   "cardHeadingAfter": "Sau",
   "cardHeadingBefore": "Trước",
   "cardHeadingWhatChanged": "Những gì đã thay đổi",
@@ -341,7 +361,7 @@
   "cardReaderOfferIssue": "Issue #{number}",
   "cardReaderOfferWhy": "Lý do",
   "cardReaderOffersFile": "Đưa vào kho chờ theo lựa chọn",
-  "cardReaderOffersLead": "Thủy thủ trong “{task}” đọc nội dung mà bất kỳ ai cũng có thể viết, nên mỗi tác vụ nó đề xuất đều chờ bạn duyệt, trừ khi tự động hóa của nó đã trả lời sẵn loại đề xuất đó. Mỗi dòng cho thấy mục tiêu và lý do của tác vụ.",
+  "cardReaderOffersLead": "Thủy thủ trong “{task}” đọc nội dung mà bất kỳ ai cũng có thể viết, nên mỗi tác vụ nó đề xuất đều chờ bạn duyệt, trừ khi tự động hóa của nó đã trả lời sẵn loại đề xuất đó. Mỗi dòng cho thấy mục tiêu và lý do sẽ được giao cho tác vụ của dòng đó.",
   "cardReaderOffersTitle": "Đưa tác vụ từ các issue trên {place} vào kho chờ?",
   "cardReaderPagesHow": "Mọi dòng đều được chọn sẵn; hãy bỏ chọn bất kỳ dòng nào bạn không muốn mở. Mỗi trang được chọn sẽ mở một lần ở trạng thái chưa đăng nhập, và sau đó thủy thủ có thể đọc lại địa chỉ đó.",
   "cardReaderPagesLead": "Thủy thủ trong “{task}” đọc nội dung mà bất kỳ ai cũng có thể viết và hiện đang giữ thông tin của bạn, nên mỗi địa chỉ web mới nó mở đều chờ bạn duyệt: một địa chỉ có thể mang thông tin nó đã đọc tới người vận hành trang web. Mỗi dòng là một trang cùng địa chỉ đầy đủ.",
@@ -441,6 +461,7 @@
   "cardSpentStartAgain": "Một số công việc đã dừng không được liệt kê ở đây: hãy khởi chạy lại sau khi bạn chọn, và công việc sẽ chạy trên mô hình đó.",
   "cardSpentStartBody": "{provider} đã dùng hết hạn mức cho các tác vụ ở mức {level} trên {where}, nên những tác vụ này không khởi chạy được:",
   "cardSpentStartBodyNone": "{provider} đã dùng hết hạn mức cho các tác vụ ở mức {level} trên {where}, nên công việc không khởi chạy được ở đó.",
+  "cardSpentStartBudget": "Ngân sách chi tiêu cho {provider} đã dùng hết: {spent}.",
   "cardSpentStartHere": "máy tính này",
   "cardSpentStartLeave": "Để nguyên",
   "cardSpentStartMeta": "Công việc của thủy thủ đoàn",
@@ -458,6 +479,7 @@
   "cardSpentStartTitleNext": "Chạy công việc tiếp theo trên {where} bằng mô hình khác?",
   "cardSpentStartTitleNoRoom": "{provider} trên {where} không còn hạn mức cho công việc này",
   "cardSpentTryOnce": "Nếu thuyền phó của bạn truy cập {provider} bằng một tài khoản đăng nhập khác, chẳng hạn một mã thông báo do thiết lập riêng của bạn truyền vào, việc thử lại sẽ gửi tin nhắn của bạn một lần; nếu hạn mức vẫn đã hết, quá trình sẽ tạm dừng lại.",
+  "cardStallCrashHeld": "Ứng dụng đã dừng bất ngờ hai lần trong lượt của tác vụ, nên không có Nhắc: thuyền phó của bạn chọn chỉ dẫn, khởi động lại hay chuyển nó.",
   "cardStandingStripLead": "{button} cũng yêu cầu thuyền phó của bạn giữ điều này làm chỉ dẫn cố định cho dự án này",
   "cardStandingStripNote": "Những thao tác ghi sau này thuộc phạm vi đó sẽ chạy mà không cần hỏi bạn. Hãy bảo thuyền phó nếu bạn muốn rút lại.",
   "cardStandingYes": "Có, và đặt làm chỉ dẫn cố định",

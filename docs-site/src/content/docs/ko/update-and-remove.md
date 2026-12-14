@@ -9,7 +9,7 @@ source:
   "#a-mac-copy-from-homebrew":
     "c6ad36d0920072a7"
   "#linux":
-    "584a86dc05deeb51"
+    "5bc654e57e7df6da"
   "#windows":
     "87eab9a58ad7fddf"
   "#stable-or-alpha":
@@ -78,7 +78,7 @@ Homebrew는 앱을 바꾸는 동안 Infinitary를 종료하므로, 끝나면 Inf
 
 ## Linux {#linux}
 
-- .deb나 .rpm 패키지로 설치한 **Ubuntu, Debian, Fedora**: **설치**를 누르세요.
+- .deb나 .rpm 패키지로 설치한 **Ubuntu, Debian, Fedora, openSUSE**: **설치**를 누르세요.
   Infinitary가 새 버전을 내려받아 확인하고, 선원들의 작업을 저장하고, 암호를 물은 다음 다시 시작해요.
 - **AppImage**: **설치**를 누르세요.
   Infinitary가 AppImage 파일을 새 버전으로 바꾸고 암호 없이 다시 시작해요.

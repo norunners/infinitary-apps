@@ -157,17 +157,23 @@ export function removeFromOwnList(list: OwnList, removal: OwnListRemoval): OwnLi
  * A computer's look once the list no longer holds the own style it played or
  * the own theme it wore: it plays the default and wears that theme's base,
  * which the look already names. Anything else it picks stays, a newer
- * build's shipped style among them.
+ * build's shipped style among them. Given `held`, the same first mate's list
+ * as last heard, only a pick that list held is gone: one from another first
+ * mate's list stays (docs/view.md, "Your own styles and themes").
  */
-export function withoutGonePicks(look: Appearance, list: OwnList): Appearance {
-  const gone = (pick: string | undefined, half: readonly Saved[]) =>
+export function withoutGonePicks(look: Appearance, list: OwnList, held?: OwnList): Appearance {
+  const has = (half: readonly Saved[], pick: string) => half.some((own) => own.id === pick);
+  const gone = (pick: string | undefined, half: "styles" | "themes") =>
     // An own theme's id is an own style's kind of id (`ownThemeId`).
-    pick !== undefined && isOwnStyleId(pick) && !half.some((own) => own.id === pick);
+    pick !== undefined &&
+    isOwnStyleId(pick) &&
+    !has(list[half], pick) &&
+    (held === undefined || has(held[half], pick));
   const { colorTheme, ...rest } = look;
   return {
     ...rest,
-    ...(colorTheme === undefined || gone(colorTheme, list.themes) ? {} : { colorTheme }),
-    ...(gone(look.ambientStyle, list.styles) ? { ambientStyle: DEFAULT_AMBIENT_STYLE } : {}),
+    ...(colorTheme === undefined || gone(colorTheme, "themes") ? {} : { colorTheme }),
+    ...(gone(look.ambientStyle, "styles") ? { ambientStyle: DEFAULT_AMBIENT_STYLE } : {}),
   };
 }
 

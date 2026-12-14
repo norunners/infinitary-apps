@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "{change} mesclada no {place}. O {place} deixou sua conta conectada pular a revisão pedida a {who}",
   "mergedChangeSkippedReviewUnnamed": "{change} mesclada no {place}. O {place} deixou sua conta conectada pular a revisão que exige",
   "mergedChangeWhereItLives": "{change} mesclada onde o projeto fica",
+  "mergedFiledNoShownStep": "O cartão de mesclagem em que você clicou listava passos para depois da mesclagem, e a mesclagem não registrou nenhum deles: {steps}. Seu imediato foi avisado.",
   "mergedInCommit": "Mesclada no commit {commit}",
   "mergedInPull": "Mesclada na solicitação de pull {change}",
   "mergedOn": "Mesclada no {place}",

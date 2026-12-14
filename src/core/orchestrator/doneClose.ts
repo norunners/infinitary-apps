@@ -91,6 +91,23 @@ function namedDelivery(
   };
 }
 
+/**
+ * The way an unread answer's hold passes with no override, said before the
+ * override sentence (INF-10365, the captain's pick "Stay soft; its refusal
+ * names the carried-on close"), so the captain's reply under an answer
+ * card is not spent as an override when the work it asked for, started
+ * from that card, already passes the hold. A carrier the close named that
+ * was not started from that card is said to be, since `from_card` is read
+ * only at a spawn and a started task cannot take it later.
+ */
+function carriedOnWay(cardId: string | undefined, carrier: TaskRecord | undefined): string {
+  // i18n-exempt: served to the first mate in a refusal; the captain's own close passes this hold
+  return [
+    `Work the captain's reply under ${cardId ? `its card ${cardId}` : "its crewmate's card"} asks for, started with spawn_crewmate from_card ${cardId ?? "naming that card"}, carries it on: closing this task with why carried_on and carried_by naming that task passes this hold with no override.`,
+    ...(carrier ? [`${carrier.key || carrier.id} was not started that way.`] : []),
+  ].join(" ");
+}
+
 function count(n: number, one: string): string {
   return `${n} ${one}${n === 1 ? "" : "s"}`;
 }
@@ -299,14 +316,15 @@ export class DoneClose {
         .some((cardId) => cardEmitter(cardId, record.id) === "crewmate");
     if (startedFromItsCard) return undefined;
     const note = cards.find((card) => cardEmitter(card.id, record.id) === "crewmate");
-    if (note) return `its answer "${note.title}" is still up for the captain to read.`;
+    if (note)
+      return `its answer "${note.title}" is still up for the captain to read. ${carriedOnWay(note.id, carrier)}`;
     const read =
       record.shape?.internal_step ||
       record.delivery?.finishedAt !== undefined ||
       this.host.tasks.capture.resultHandoffOf(record.id);
     return read
       ? undefined
-      : "the captain asked for its answer, and it closes on their choice on its card.";
+      : `the captain asked for its answer, and it closes on their choice on its card. ${carriedOnWay(undefined, carrier)} Its crewmate's report with finished true passes it too.`;
   }
 
   /**
@@ -401,7 +419,7 @@ export class DoneClose {
       const repoDir =
         record.repoDir || (record.repoId ? this.host.repos.get(record.repoId)?.path : "");
       const on = await this.host.workspace
-        .commitOnMain(repoDir ?? "", named.commit)
+        .commitOnMain(repoDir ?? "", named.commit, record.id)
         .catch(() => null);
       const short = named.commit.slice(0, 12);
       if (on === null)

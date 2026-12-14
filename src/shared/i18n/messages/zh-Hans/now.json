@@ -116,6 +116,7 @@
   "nowPanelBoardTileActions": "{key} 的操作",
   "nowPanelBoardTileFoundOn": "在 {key} 中发现",
   "nowPanelBoardTilePartOf": "{key} 的一部分",
+  "nowPanelBoardTileVerdict": "大副：{verdict}",
   "nowPanelBoardUnpinDetail": "在任务中重新按状态列出 · 立即生效",
   "nowPanelBoardUnqueueLabel": "移回待办列表",
   "nowPanelBoardViewBacklog": "待办列表",

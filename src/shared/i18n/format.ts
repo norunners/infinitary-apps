@@ -79,6 +79,10 @@ export function servedNumber(value: number): string {
   return value.toLocaleString(SERVED_LOCALE);
 }
 
+export function servedDateTime(at: When, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(at).toLocaleString(SERVED_LOCALE, options);
+}
+
 const pluralRules = new Map<string, Intl.PluralRules>();
 
 /**

@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-sign-in-refuses-old-program",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Signing in to an older Antigravity now says to update it",
+      "body": "Choosing Sign in with Google for Antigravity on a computer whose Antigravity is older than version 1.5.1 now says it is too old and names the version to update to. Before, the sign-in could open a page from the program's help text in your browser and ask for a code that never came, then say only that the sign-in did not finish.",
+      "picture": {
+        "dark": "antigravity-sign-in-refuses-old-program-dark.webp",
+        "light": "antigravity-sign-in-refuses-old-program-light.webp",
+        "alt": "Settings, Intelligence: adding an Antigravity account says the Antigravity on this computer is too old and to update it to version 1.5.1 or later"
+      },
+      "noDocsSite": "No docs site page describes the Antigravity sign-in's version check; Settings shows the update message where the sign-in's error appears.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

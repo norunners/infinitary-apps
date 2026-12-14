@@ -113,7 +113,8 @@
 .fm-crew-summary .state,
 .fm-crew-summary [data-task-fact="task"],
 .fm-crew-summary [data-task-fact="project"],
-.fm-crew-summary [data-task-fact="tags"] {
+.fm-crew-summary [data-task-fact="tags"],
+.fm-crew-summary [data-task-fact="filing-verdict"] {
   white-space: normal;
   overflow: visible;
   text-overflow: unset;
@@ -189,4 +190,33 @@
 .fm-crew-summary .parts .where {
   color: var(--fg-3);
   font-size: var(--text-xs);
+}
+/* A project's summary beside a key's project part (#311): the crew summary's
+   panel, led by the project's name at the task title's strength and its key
+   in the summary's dim mono, then its pill's counts with the Tasks marks,
+   and its repositories one per line when it holds more than one. */
+.fm-project-summary .name {
+  color: var(--fg-1);
+  font-weight: var(--weight-medium);
+}
+.fm-project-summary .counts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  align-items: center;
+  white-space: normal;
+}
+.fm-project-summary .count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fm-project-summary .fm-task-facts {
+  margin-top: 10px;
+}
+.fm-project-summary .repos {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-2);
 }

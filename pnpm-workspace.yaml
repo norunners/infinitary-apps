@@ -62,13 +62,18 @@ minimumReleaseAge: 0
 #   docs/alpha.md "Update channels"). Re-make it on an upgrade;
 #   src/main/host/macUpdateFeed.test.ts fails while it is missing.
 # - @earendil-works/pi-ai: ours, kept across upgrades (1.8.0 still reads the
-#   process's AWS variables). A Bedrock stream started with
-#   AWS_BEDROCK_SCOPED_AUTH=1 in its options' env uses only the account's own
-#   credentials, address and connection, never a bearer key, profile, proxy or
-#   skip-auth flag from the process, and its failures keep the stream's error
-#   code and the connection's code (src/core/pi/bedrock.ts,
-#   src/core/pi/bedrockConnection.ts). Re-make it on an upgrade;
-#   src/core/pi/bedrockConnection.integration.test.ts fails while it is missing.
+#   process's AWS variables and neither reads nor sends `thinking_blocks`).
+#   A Bedrock stream started with AWS_BEDROCK_SCOPED_AUTH=1 in its options'
+#   env uses only the account's own credentials, address and connection,
+#   never a bearer key, profile, proxy or skip-auth flag from the process, and
+#   its failures keep the stream's error code and the connection's code
+#   (src/core/pi/bedrock.ts, src/core/pi/bedrockConnection.ts). Its Chat
+#   adapter also reads the
+#   `thinking_blocks` a LiteLLM gateway sends for Claude and sends them back
+#   unchanged on that assistant message, only to a server that sent them
+#   (docs/custom-api.md, "Protocol and storage profile"). Re-make it on an
+#   upgrade; src/core/pi/bedrockConnection.integration.test.ts and
+#   src/core/pi/chatThinkingBlocks.test.ts fail while it is missing.
 # - @earendil-works/pi-coding-agent: ours, kept across upgrades (1.8.0 still
 #   widens). Rebuilding the model list - a registered provider, a catalog
 #   refresh, a credential change - keeps a provider that narrows its own list

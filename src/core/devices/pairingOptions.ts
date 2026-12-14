@@ -1,6 +1,7 @@
 import type { NetworkInterfaceInfo } from "node:os";
 import type { FoundTools } from "@shared/connection";
 import type { DeviceKind, DeviceView, HomeFirewall } from "@shared/devices";
+import type { Repeat } from "../restClock";
 import type { Locality } from "./locality";
 
 /** The shapes `DevicePairing` is made with and keeps its links in (`./pairing.ts`). */
@@ -29,6 +30,11 @@ export type DevicePairingOptions = {
   now?: () => number;
   /** Runs `run` after `ms`; answers its own cancel. Tests pass a manual clock. */
   schedule?: (ms: number, run: () => void) => () => void;
+  /**
+   * The clock the look at this Mac's network repeats on: the rest clock in
+   * the app; without it, each look schedules the next on `schedule`.
+   */
+  repeat?: Repeat;
   /** Where pairing says what it could not do; never given a link or a code. */
   onProblem?: (text: string) => void;
   /**

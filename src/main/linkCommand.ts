@@ -17,7 +17,7 @@ import {
   PHONE_DOOR_FOLDER,
   PHONE_DOOR_KEY_HEADER,
 } from "@shared/phoneLink";
-import { APP_STORE_PAGE } from "@shared/sitePages";
+import { phoneAppStores } from "@shared/sitePages";
 import { lockHolder, processAlive } from "./runCommand";
 import { commandWords } from "./workCommand";
 
@@ -192,6 +192,7 @@ export function linkOutput(
   answer: LinkAnswer,
   now: number,
   firewall: HomeFirewall | null = null,
+  stores = phoneAppStores(),
 ): LinkOutput {
   const fail = (lines: readonly string[]): LinkOutput => ({
     code: 1,
@@ -224,7 +225,11 @@ export function linkOutput(
     asked.for === "phone"
       ? [
           ...LINK_SAY.phone,
-          `${m.settingsDevicesPanelPhoneAppStore()} ${APP_STORE_PAGE}`,
+          ...stores.map(({ store, page }) =>
+            store === "app-store"
+              ? `${m.settingsDevicesPanelPhoneAppStore()} ${page}`
+              : `${m.settingsDevicesPanelPhoneGooglePlay()} ${page}`,
+          ),
           "",
           ...terminalCode(phoneCodeModules(answer.link)),
           "",

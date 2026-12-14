@@ -8,7 +8,6 @@ import { DEFAULT_CONTRIBUTOR_DISCLOSURE } from "@shared/contributorDisclosure";
 import { type CostLimit, formatUsd } from "@shared/costLimit";
 import { DECISION_CARDS_WORDS, decisionCardsOf } from "@shared/decisionCards";
 import type { DeviceView } from "@shared/devices";
-import { deviceRunsWork } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { cardWordsMark, englishOf, said, saidMark } from "@shared/i18n/said";
 import type { CoreInvokeChannel } from "@shared/ipc";
@@ -23,7 +22,7 @@ import {
 } from "@shared/repos";
 import { devicePlace } from "@shared/signIns";
 import { AUTONOMY_WORDS, PROJECT_DELIVERY_WORDS, RIGOR_WORDS } from "@shared/vocabulary";
-import { resolveWorkComputer } from "@shared/workComputer";
+import { resolveTakingWork } from "@shared/workComputer";
 import { parseWithZodRefusal } from "@shared/zodRefusal";
 import { z } from "zod";
 import type { CoreDispatch } from "../dispatcher";
@@ -96,10 +95,7 @@ export class ProjectChanges {
         );
     }
     if (action === "project-runs-on" && typeof value.deviceId === "string") {
-      const resolved = resolveWorkComputer(
-        value.deviceId,
-        this.options.devices().filter((device) => deviceRunsWork(device.kind)),
-      );
+      const resolved = resolveTakingWork(value.deviceId, this.options.devices());
       value.deviceId = resolved === RUNS_ON_THIS_MAC ? null : resolved;
     }
     if (action === "project-settings") {
@@ -423,6 +419,7 @@ function changeRows(offer: Offer, devices: readonly DeviceView[]): string {
     reviewGate: m.settingsProjectsReviewGate(),
     batchGap: BATCH_GAP_WORDS.title,
     contributorDisclosure: m.settingsProjectsDisclosure(),
+    workingBranch: m.settingsProjectsWorkingBranch(),
   };
   // Each detail as the project has it now; the project keeps Require pull
   // request checks as its record that it runs none.
@@ -452,6 +449,8 @@ function changeRows(offer: Offer, devices: readonly DeviceView[]): string {
         : value === ""
           ? m.settingsProjectsDisclosureOff()
           : String(value);
+    if (key === "workingBranch")
+      return value == null || value === "" ? m.settingsProjectsWorkingBranchEmpty() : String(value);
     if (key === "runsOn")
       return value === AUTOMATIC_COMPUTER
         ? AUTOMATIC_WORD

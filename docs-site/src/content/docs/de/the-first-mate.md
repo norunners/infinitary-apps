@@ -17,7 +17,7 @@ source:
   "#answer-it-on-a-card":
     "82d07dfd17f22414"
   "#the-whole-conversation":
-    "263cf06d77e02559"
+    "4b139bdd46dd4da0"
   "#choosing-its-model":
     "72df05391e84e110"
   "#keep-its-computer-on":
@@ -100,8 +100,8 @@ Siehe [Karten und Entscheidungen](/de/cards-and-decisions/).
 
 ### Die ganze Unterhaltung {#the-whole-conversation}
 
-Drück auf die Zeilen über dem Nachrichtenfeld, um die Karte **Unterhaltung** zu öffnen.
-Auch **Unterhaltung öffnen** in der Befehlssuche öffnet sie.
+Drück auf die Zeilen über dem Nachrichtenfeld, um die Ansicht **Unterhaltung** zu öffnen, neben der Liste und dem Kartenstapel.
+**Unterhaltung** im Umschalter links neben den Kartennummern oder **Unterhaltung öffnen** in der Befehlssuche öffnet sie auch.
 
 Sie liest sich wie ein Chat, das Älteste oben, mit einer Zeile für jeden Tag:
 
@@ -110,13 +110,13 @@ Sie liest sich wie ein Chat, das Älteste oben, mit einer Zeile für jeden Tag:
 - jede Zeile, die du unter eine Karte geschrieben hast, mit der ersten Antwort ihres Verfassers.
 
 Scroll nach oben, um frühere Nachrichten zu lesen.
-Die Karte hat zwei Ansichten, **Alles** und **Karten**.
+Sie zeigt **Alles** oder **Karten**.
 **Karten** listet die Karten, die auf dich warten, dann die, die du beantwortet hast, die neuesten zuerst.
-Drück auf die Kachel einer Karte, um diese Karte zu öffnen.
-Wenn du sie beantwortest oder beiseitelegst, kommt die Unterhaltung dorthin zurück, wo du gelesen hast.
+Drück auf die Kachel einer Karte oder geh mit ↑ und ↓ zu ihr und drück Enter, um diese Karte zu öffnen.
+Wenn du sie beantwortest, beiseitelegst oder Esc drückst, kommt die Unterhaltung dorthin zurück, wo du gelesen hast.
 
 Eine Nachricht, die du sendest, während die Unterhaltung offen ist, kommt dazu, und die Antwort folgt.
-Esc legt die Unterhaltung weg.
+Esc schließt die Unterhaltung und zeigt wieder deine Karten.
 Sie zu öffnen und zu lesen sagt deinem ersten Offizier nichts.
 
 ## Sein Modell wählen {#choosing-its-model}

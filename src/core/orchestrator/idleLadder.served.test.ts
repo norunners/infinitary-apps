@@ -418,6 +418,36 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       expect(backWakes(ops)).toHaveLength(1);
     });
 
+    // INF-9997's review: an account serving again answers nothing about a turn
+    // that stopped the app twice (docs/inbox.md, "A turn the app stops under twice").
+    it("keeps a crash-held lane held when its account serves again", async () => {
+      const login = claudeLogin();
+      const harness = await stopped(login.extras, claudeCrewmate());
+      const { supervisor, crewmate, taskId, inbox, ops, sorts } = harness;
+      await supervisor.steer.steerCrewmate(taskId, "use the other library");
+      await settle();
+      await cutOffTurn(crewmate, taskId, { class: "refused" });
+      // The app stops unexpectedly twice under the lane's turn.
+      for (let end = 0; end < 2; end += 1) {
+        inbox.markDelivered(inbox.allFor(taskId).map((row) => row.id));
+        inbox.resetInFlight([], { unexpected: true });
+      }
+      expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+      const prompts = crewmate.promptCalls.length;
+
+      login.clear();
+      supervisor.reconcileCutOffs();
+      await settle();
+      await tenTicks(supervisor);
+      // The back wake names no held task: its guidance does not go out.
+      expect(backWakes(ops)).toHaveLength(1);
+      expect(backWakes(ops)[0]).not.toContain(taskId);
+      expect(backWakes(ops)[0]).toContain("no crewmate is left waiting on it");
+      expect(sorts.filter((sort) => sort.rule === "provider-back")).toEqual([]);
+      expect(crewmate.promptCalls).toHaveLength(prompts);
+      expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+    });
+
     // INF-759: the spark flies when the crewmate reads the message, not when it is kept.
     it("a message kept behind the hold sparks when it goes out, not when it is sent", async () => {
       const login = claudeLogin();
@@ -531,6 +561,12 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     });
 
     it("a spent allowance holds every lane on the account until its reset, then each goes on the first attempt", async () => {
+      clock.now = Date.parse("2026-12-08T19:00:00Z");
+      const resolved = Intl.DateTimeFormat().resolvedOptions();
+      using _zone = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+        ...resolved,
+        timeZone: "America/Los_Angeles",
+      });
       const login = claudeLogin();
       const other = claudeCrewmate();
       const harness = await stopped({ ...login.extras, crewmates: [other] }, claudeCrewmate());
@@ -563,9 +599,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       expect(cutOffWakes(ops)[0]).toContain(
         `paused: task ${taskId} "Job", task ${otherId} "Other".`,
       );
-      expect(cutOffWakes(ops)[0]).toContain(
-        `before it resets at ${new Date(resetsAt).toISOString()};`,
-      );
+      expect(cutOffWakes(ops)[0]).toContain("before it resets at Tue, Dec 8, 1:00 PM PST;");
       expect(turnWakes(ops)).toEqual([]);
 
       clock.now = resetsAt - 1;

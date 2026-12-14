@@ -48,6 +48,7 @@ export function RecordPaneChrome({
   pillTone,
   reading,
   taskKey,
+  keyLink,
   title,
   tabs,
   middle,
@@ -56,6 +57,8 @@ export function RecordPaneChrome({
   pillTone: RecordPillTone;
   reading: TaskStatusReading | null;
   taskKey: string | null;
+  /** The key drawn as its record's own key (`RecordTaskKey`), in place of `taskKey`'s words. */
+  keyLink?: React.ReactNode;
   title: string;
   /**
    * The record's Pin or Unpin (INF-3127): a pin icon beside the card's
@@ -134,7 +137,7 @@ export function RecordPaneChrome({
         )}
         {!findField && taskKey && (
           <span data-record-key="" {...keyCut} style={{ ...keyText, flex: 1 }}>
-            {taskKey}
+            {keyLink ?? taskKey}
           </span>
         )}
         {/* One wrapper whether or not the pin shows, so the corner's Hide is

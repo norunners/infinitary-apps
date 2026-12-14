@@ -1,0 +1,10 @@
+Infinitary for Android keeps you in touch with Infinitary on your computer, where a first mate and a crew of AI agents work on your projects with your own model subscriptions.
+
+From your phone you can:
+- Answer the cards your first mate puts in front of you: a choice, a plan to approve, a change to merge.
+- Send messages and photos to your first mate, and start, continue, steer or stop tasks.
+- See every task and what each crewmate is doing, and follow your computer's activity as it happens.
+
+Your work stays yours. Your messages and answers go only to your own computer, over an encrypted connection that trusts only your computer's key. It sends nothing to AI providers, needs no account and shows no ads.
+
+Getting started: install Infinitary on your Mac, Windows or Linux computer from getinfinitary.com, then open Settings, Devices, A phone, and scan the code with this app.

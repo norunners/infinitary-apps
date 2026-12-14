@@ -1,6 +1,6 @@
 import { CARD_DRAFTS } from "@shared/cardDrafts";
 import { fillShownBodies } from "../cards/draftFill";
-import { changesOff } from "../devices/viewWords";
+import { changesOff, isView } from "../devices/viewWords";
 import { type DraftBase, type DraftLocal, DraftSync, withDraftAnswers } from "./draftSync";
 import { withoutKey } from "./stack";
 import type { ShellGet, ShellSet, ShellState } from "./store";
@@ -130,12 +130,18 @@ export function startCardDrafts(
     later: (run, ms) => setTimeout(run, ms),
     cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   });
+  // A view knows from its home's welcome (docs/view.md, "What the cards there read"); the first
+  // mate's own computer asks its own first mate, which a command an earlier version started may run.
+  const homeKeepsDrafts = async (): Promise<boolean> => {
+    const mac = get().thisMac;
+    if (isView(mac)) return mac.cardDrafts === true;
+    return (await window.infinitary.app.healthcheck()).changes?.includes(CARD_DRAFTS) ?? false;
+  };
   // Read only over a loaded stack, so each card's opening is known when its draft is taken.
   const readAll = async () => {
     if (!get().cardsSnapshotLoaded) return;
     try {
-      const home = await window.infinitary.app.healthcheck();
-      if (!home.changes?.includes(CARD_DRAFTS)) return;
+      if (!(await homeKeepsDrafts())) return;
       const drafts = await read();
       const s = get();
       sync.welcome(drafts, [

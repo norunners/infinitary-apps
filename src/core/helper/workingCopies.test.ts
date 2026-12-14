@@ -96,6 +96,71 @@ function readBundle(copies: WorkingCopies, task: string, ref: "branch" | "kept",
 }
 
 describe("the working copies a computer that runs work keeps", () => {
+  it("starts a new working copy from the working branch the prepare order names", async () => {
+    const { origin, main, seed } = await project();
+    await git(seed, ["checkout", "-b", "staging"]);
+    writeFileSync(join(seed, "STAGING.md"), "staging\n");
+    await commitAll(seed, "feat: stage the site");
+    await git(seed, ["push", "--quiet", "origin", "HEAD:staging"]);
+    const staging = await git(seed, ["rev-parse", "HEAD"]);
+    const { copies } = computer();
+    const made = await copies.prepare(
+      "t-staged",
+      { origin },
+      undefined,
+      undefined,
+      undefined,
+      "staging",
+    );
+    expect(made.acquired?.base).toMatchObject({
+      sha: staging,
+      ref: "origin/staging",
+      fetch: "fetched",
+    });
+    expect(await git(made.dir, ["rev-parse", "HEAD"])).toBe(staging);
+    expect(staging).not.toBe(main);
+  });
+
+  // The captain's choice on the review of a project's working branch: a
+  // review measures the change from the working branch, so its file list
+  // holds the task's own work, not the commits staging holds beyond main.
+  it("reads a review from the working branch the revision order names", async () => {
+    const { origin, seed } = await project();
+    await git(seed, ["checkout", "-b", "staging"]);
+    writeFileSync(join(seed, "STAGING.md"), "staging\n");
+    await commitAll(seed, "feat: stage the site");
+    await git(seed, ["push", "--quiet", "origin", "HEAD:staging"]);
+    const staging = await git(seed, ["rev-parse", "HEAD"]);
+    const { copies } = computer();
+    const made = await copies.prepare(
+      "t-staged-review",
+      { origin },
+      undefined,
+      undefined,
+      undefined,
+      "staging",
+    );
+    writeFileSync(join(made.dir, "FOOTER.md"), "footer\n");
+    await commitAll(made.dir, "fix: add the footer");
+    const read = await copies.revision(
+      "t-staged-review",
+      undefined,
+      undefined,
+      undefined,
+      false,
+      "staging",
+    );
+    expect(read).toMatchObject({
+      base: "refs/remotes/origin/staging",
+      changedFiles: ["FOOTER.md"],
+      changeLines: { base: staging, added: 1, deleted: 0 },
+    });
+    expect((await copies.revision("t-staged-review")).changedFiles).toEqual([
+      "FOOTER.md",
+      "STAGING.md",
+    ]);
+  });
+
   it("clones a project once, and gives each task a working copy on its branch from the origin's default branch", async () => {
     const { origin, main } = await project();
     const { dataDir, copies } = computer();

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "first-mate-judges-every-crew-filing",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Your first mate decides on every follow-up a crewmate files",
+      "body": "When a crewmate files a follow-up and your first mate leaves it in Backlog without a word, your first mate now comes back to it once. It then starts it, queues it behind the work it waits on, drops it, or leaves it for your Start with one line saying why it waits for you and what waiting costs.",
+      "noPicture": "The change is in what your first mate does with a follow-up, not in how any view looks.",
+      "noDocsSite": "No docs site page describes how your first mate sorts the follow-ups crewmates file.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

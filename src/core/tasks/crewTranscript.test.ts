@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { CrewLine } from "@shared/crewTranscript";
 import type { KnowledgeDirectionRow } from "@shared/knowledge";
 import { fenced } from "@shared/outsideData";
+import { servedTextBlocks } from "@shared/servedFrame";
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -640,6 +641,47 @@ describe("the Crewmate tab's transcript", () => {
     ]);
     tasks.turns.notePromptRows("t1", [1], inputNote(prompt, "id:u31"));
     expect(read()).toEqual([{ at: "u31", from: "captain", queued: false }]);
+    db.close();
+  });
+
+  // INF-10097's review: the Claude client keeps a typed line as the text blocks its marks cut it into,
+  // so its read, noted from the marked string, must still name that saved entry.
+  it("reads a typed line a Claude crewmate kept as text blocks as the captain's at its noted read", () => {
+    const { dir, transcripts } = setup();
+    const db = freshDatabase();
+    seedProject(db, { id: "r1", name: "theme", path: WORKTREE, delivery: "direct-pr", addedAt: 1 });
+    const tasks = new TaskService({ db, repos: { get: () => undefined }, now: () => T0 + 30_000 });
+    tasks.create({ id: "t1", title: "Theme toggle", prompt: "p", repoId: "r1", status: "active" });
+    const prompt = renderWake(typedLine(TYPED));
+    tasks.turns.recordSteer("t1", {
+      text: prompt,
+      actor: "captain",
+      outcome: "mid-turn",
+      via: "crewmate-tab",
+      decision: null,
+      cardId: null,
+      inboxId: 1,
+      words: replyWordsSpan(typedLine(TYPED)),
+    });
+    const blocks = servedTextBlocks(prompt).map((text) => ({ type: "text", text }));
+    expect(blocks).toHaveLength(2);
+    writeFileSync(
+      join(dir, `${SESSION}.jsonl`),
+      jsonl([
+        claude.prompt(1, BRIEF),
+        { ...claude.prompt(31, ""), message: { role: "user", content: blocks } },
+      ]),
+    );
+    tasks.turns.notePromptRows("t1", [1], inputNote(prompt, "id:u31"));
+    const sent = ofKind(
+      transcripts.of(
+        task(),
+        tasks.timeline("t1").filter((event) => event.kind === "steered"),
+        false,
+      ).lines,
+      "sent",
+    ).map(({ id, from, queued }) => ({ at: id.split("#")[1], from, queued }));
+    expect(sent).toEqual([{ at: "u31", from: "captain", queued: false }]);
     db.close();
   });
 
@@ -1358,6 +1400,43 @@ describe("the Crewmate tab's transcript", () => {
       { name: "Bash", target: "ls -la src" },
     ]);
     expect(JSON.stringify(calls)).not.toContain("Sam Lee");
+  });
+
+  // Intent: the captain's choice that the Crewmate tab re-reads its lines only when the
+  // transcript changed: a read naming the revision it holds carries no lines until one moves.
+  it("answers a read naming the revision it holds with no lines until the session moves", () => {
+    const { dir, transcripts } = setup();
+    const db = freshDatabase();
+    seedProject(db, { id: "r1", name: "theme", path: WORKTREE, delivery: "direct-pr", addedAt: 1 });
+    const tasks = new TaskService({ db, repos: { get: () => undefined }, now: () => T0 });
+    tasks.create({ id: "t1", title: "Theme toggle", prompt: "p", repoId: "r1", status: "active" });
+    const file = join(dir, `${SESSION}.jsonl`);
+    writeFileSync(file, jsonl([claude.prompt(1, BRIEF)]));
+    const protocol = new TaskProtocol({
+      tasks,
+      repos: { get: () => undefined },
+      cards: { listOpen: () => [], snapshot: () => [] },
+      broadcastEvent: () => {},
+      emit: () => {},
+      now: () => T0,
+      coalesceMs: 0,
+      transcript: transcripts,
+    });
+    const whole = protocol.crewmateRead("t1");
+    expect("lines" in whole && kinds(whole.lines)).toEqual(["brief"]);
+    expect(protocol.crewmateRead("t1", whole.revision)).toEqual({
+      taskId: "t1",
+      revision: whole.revision,
+      unchanged: true,
+    });
+    appendFileSync(
+      file,
+      jsonl([claude.block(2, "m1", { type: "text", text: "I'll read the Settings code first." })]),
+    );
+    const moved = protocol.crewmateRead("t1", whole.revision);
+    expect("lines" in moved && kinds(moved.lines)).toEqual(["brief", "said"]);
+    expect(moved.revision).not.toBe(whole.revision);
+    protocol.dispose();
   });
 
   it("names the app's own tools it draws as blocks by the names the tools give themselves", () => {

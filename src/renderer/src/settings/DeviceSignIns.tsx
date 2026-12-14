@@ -82,7 +82,8 @@ function computerActions(
     if (own) void window.infinitary.auth.cancel(own.signInId).catch(() => {});
   };
   return {
-    signIn: (account) => window.infinitary.accounts.signIn(account.id, { deviceId }),
+    signIn: (account, options) =>
+      window.infinitary.accounts.signIn(account.id, { ...options, deviceId }),
     add: (provider, type) => window.infinitary.accounts.add(provider.id, type, { deviceId }),
     answer: (flow, value) => {
       const own = flowOf(flow);

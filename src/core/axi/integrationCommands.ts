@@ -212,6 +212,8 @@ export function integrationsAxi(
     description: DESCRIPTION,
     version,
     commands: COMMANDS,
+    // i18n-exempt: served to the crew in English
+    bare: "each integration with who it is signed in as and its actions",
     home,
     connect,
   };

@@ -11,7 +11,7 @@ source:
   "#a-crewmate-is-waiting":
     "cc82fce1890bbc60"
   "#the-checks-failed-on-a-pull-request":
-    "da68e82a774f3378"
+    "d463089ee3437801"
   "#another-computer-is-out-of-reach":
     "d9438a4e80f53599"
   "#a-computer-is-listed-twice":
@@ -89,6 +89,7 @@ description: Infinitary 中的常见问题、应用针对每个问题显示的�
 随后合并卡片会提供“**修复错误后合并**”。
 如果你点击它，你的合并会被保留：“你的合并在等待修复：检查未通过。”
 等修复的检查通过后它就会执行；如果修复改变了工作，船员会用一张新卡片再问你一次。
+在自动合并的任务中，改变了工作的修复在检查通过后就会合并，不会再问你。
 
 ## 另一台电脑无法联系 {#another-computer-is-out-of-reach}
 

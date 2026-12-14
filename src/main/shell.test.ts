@@ -3,10 +3,8 @@ import { createServer } from "node:http";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import type { BrowserViewer } from "@core/browser/browserViews";
-import type { HomeConnection } from "@core/connection/connection";
 import { CONTRACT_CHANGES } from "@core/connection/contractChanges";
-import { claimLink, dialHome } from "@core/devices/dial";
-import { HomeLink } from "@core/devices/homeLink";
+import { claimLink } from "@core/devices/dial";
 import { JoinedHome } from "@core/devices/joinedHome";
 import { lockFolder } from "@core/helper/lock";
 import type { HomeHandOver } from "@core/homeMove/outgoing";
@@ -21,7 +19,6 @@ import { DEFAULT_SAVED_KEYMAP, presetKeymap } from "@shared/keymap";
 import type { PersonalExtensionView } from "@shared/personal/manifest";
 import { DEFAULT_SHELL_PREFERENCES, type ShellPreferences } from "@shared/preferences";
 import { describe, expect, it, vi } from "vitest";
-import type { WebSocket } from "ws";
 import { claimedPort } from "../../tests/helpers/claimedPort";
 import {
   answerInOwnWords,
@@ -31,16 +28,8 @@ import {
   ownWords,
 } from "../../tests/helpers/firstMatesOwnWords";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import {
-  OFFERED,
-  otherMac,
-  ownCore,
-  ownUpdates,
-  shown,
-  stopEachTest,
-  stops,
-} from "../../tests/helpers/shellStandIns";
-import { Shell, type ShellOptions } from "./shell";
+import { OFFERED, otherMac, shown, stopEachTest, stops } from "../../tests/helpers/shellStandIns";
+import { viewShell as shell } from "../../tests/helpers/viewShell";
 import { namedHere } from "./view/namedHere";
 
 /**
@@ -48,110 +37,12 @@ import { namedHere } from "./view/namedHere";
  * it on another Mac (docs/view.md): the shell against a real other Mac - the
  * real connection and pairing over a stand-in core - with a stand-in for
  * this Mac's own core. The window on the first mate's own computer is
- * shell.localWindow.test.ts, and the window beside a command's first mate
- * shell.beside.test.ts.
+ * shell.localWindow.test.ts, the window beside a command's first mate
+ * shell.beside.test.ts, and several first mates kept on one computer
+ * shell.firstMates.test.ts.
  */
 
 stopEachTest();
-
-function shell(
-  joinedDir = join(scratchDir("infinitary-shell-"), "joined"),
-  work?: ShellOptions["work"],
-  /** The rest of the shell's options, such as a run's `headless`. */
-  more: Partial<ShellOptions> = {},
-) {
-  const own = ownCore();
-  // This Mac's Notification Center, and whether its window is in front.
-  const notified: { title: string; body: string }[] = [];
-  const window = { focused: false };
-  // The view's own sockets to the other Mac, so a test can drop one.
-  const sockets: WebSocket[] = [];
-  const ownApp = ownUpdates();
-  const startCore = vi.fn(async () => own.core);
-  const closeConnection = vi.fn(async () => {});
-  const restartWindows = vi.fn();
-  const relaunch = vi.fn();
-  const pushes: { channel: string; payload: unknown }[] = [];
-  // The pages this Mac opened in its browser for the other Mac.
-  const opened: string[] = [];
-  const joined = new JoinedHome(joinedDir, () => {});
-  const startConnectionSpy = vi.fn(
-    (): HomeConnection => ({
-      close: closeConnection,
-      runningVersions: () => [],
-      listening: () => [],
-      localDoor: () => null,
-      settled: async () => {},
-      ask: () => Promise.reject(new Error("Nothing is connected.")),
-      onWorkDevice: () => () => {},
-      onViewDevice: () => () => {},
-      onWorkVersion: () => () => {},
-      welcomedNow: () => ({ versions: [], work: [], views: [] }),
-      onListening: () => () => {},
-      onAppSent: () => () => {},
-      hold: () => {},
-      moved: async () => {},
-      goodbye: async () => {},
-      routes: async () => {},
-      liveToView: () => false,
-    }),
-  );
-  const made = new Shell({
-    ...more,
-    joined,
-    ...(work ? { work } : {}),
-    startCore,
-    startConnection: startConnectionSpy,
-    broadcast: (channel, payload) => pushes.push({ channel, payload }),
-    notifications: {
-      supported: () => true,
-      focused: () => window.focused,
-      show: (notification) => notified.push(notification),
-    },
-    deviceName: async () => "MacBook Air",
-    openPage: async (url) => {
-      opened.push(url);
-    },
-    restartWindows,
-    relaunch,
-    view: {
-      link: (options) =>
-        new HomeLink({
-          ...options,
-          dial: async (grant) => {
-            const socket = await dialHome(grant);
-            sockets.push(socket);
-            return socket;
-          },
-          retryMs: [20],
-        }),
-    },
-    updates: ownApp.updates,
-  });
-  stops.push(() => made.dispose());
-  const until = async (check: () => boolean) => {
-    await expect.poll(check, { timeout: 4_000, interval: 10 }).toBe(true);
-  };
-  const view = () => made.thisMac() as Extract<ThisMac, { role: "view" }>;
-  return {
-    shell: made,
-    joined,
-    own,
-    startCore,
-    closeConnection,
-    startConnectionSpy,
-    restartWindows,
-    relaunch,
-    pushes,
-    opened,
-    notified,
-    window,
-    sockets,
-    until,
-    view,
-    ownApp,
-  };
-}
 
 /**
  * What a view asked of the other Mac's settings, leaving out the one ask it
@@ -1180,6 +1071,36 @@ describe("a Mac that controls another and runs its work", () => {
     }
   });
 
+  // docs/view.md, "A computer that cannot control": a window that kept its own first mate beside
+  // its work's grant still says that first mate refused its control, offers Control it from here
+  // once it allows it again, and the button follows that grant though a launch would not.
+  it("offers Control it from here and follows the grant a window kept its own first mate beside", async () => {
+    const pro = await otherMac({}, { joinsFromAnotherMac: true });
+    const dataDir = workDir();
+    const grant = await claimLink(await pro.link("mac"), {
+      kind: "mac",
+      name: "Mac mini",
+      user: sam,
+    });
+    const work = new JoinedHome(dataDir);
+    work.join(grant, Date.now());
+    const joinedDir = join(scratchDir("infinitary-shell-"), "joined");
+    mkdirSync(joinedDir, { recursive: true });
+    new JoinedHome(joinedDir).keepOwn(grant.deviceId);
+    const mini = shell(joinedDir, { dataDir });
+    await mini.shell.start();
+    expect(mini.shell.thisMac().role).toBe("home");
+
+    work.ownAbilities({ control: false, work: true });
+    expect(mini.shell.thisMac()).toMatchObject({ role: "home", workFor: { control: false } });
+    work.ownAbilities({ control: true, work: true });
+    expect(mini.shell.thisMac()).toMatchObject({ role: "home", workFor: { control: true } });
+
+    expect(await mini.shell.controlFromHere()).toBe(true);
+    expect(mini.shell.thisMac().role).toBe("view");
+    expect(mini.joined.read()?.grant.deviceId).toBe(grant.deviceId);
+  });
+
   // The review of INF-5409: a command with no window never opens a grant waiting in the work
   // folder, which the window beside it opens by following along, so the two never both take it and
   // the command never ends as a view for its service manager to start again.
@@ -1289,6 +1210,15 @@ describe("notifications on a view of another Mac", () => {
       show: (notification) => there.push(notification),
     });
     home.observe(pro.stage.cards);
+    // What this Mac posts, beside what its click does first (`opening`), which only a computer
+    // keeping several first mates acts on (docs/view.md, "Several first mates").
+    const posted = () =>
+      air.notified.map((notification) => {
+        const { opening: _, ...shown } = notification as typeof notification & {
+          opening?: unknown;
+        };
+        return shown;
+      });
 
     const decision = shown("decision", {
       title: "Two ways to fix the flaky test",
@@ -1301,7 +1231,7 @@ describe("notifications on a view of another Mac", () => {
     pro.show([old, decision]);
     home.observe(pro.stage.cards);
     await air.until(() => air.notified.length === 1);
-    expect(air.notified).toEqual([
+    expect(posted()).toEqual([
       {
         kind: "card",
         title: m.uiCardKindDecision(),
@@ -1309,24 +1239,24 @@ describe("notifications on a view of another Mac", () => {
         cardId: "decision",
       },
     ]);
-    expect(air.notified).toEqual(there);
+    expect(posted()).toEqual(there);
 
     const report = shown("report", { title: "Tests fixed", body: "<p>All green.</p>" });
     pro.show([old, decision, report]);
     home.observe(pro.stage.cards);
     await air.until(() => air.notified.length === 2);
-    expect(air.notified[1]).toEqual({
+    expect(posted()[1]).toEqual({
       kind: "card",
       title: m.uiCardKindNote(),
       body: "Tests fixed\nAll green.",
       cardId: "report",
     });
-    expect(air.notified).toEqual(there);
+    expect(posted()).toEqual(there);
     pro.show([old, decision, { ...report, body: "<p>All green, checked again.</p>" }]);
     home.observe(pro.stage.cards);
     await air.shell.dispatch("inf:app:healthcheck", []);
     expect(air.notified).toHaveLength(2);
-    expect(air.notified).toEqual(there);
+    expect(posted()).toEqual(there);
 
     // With this Mac's window in front, the person is looking at it already.
     air.window.focused = true;

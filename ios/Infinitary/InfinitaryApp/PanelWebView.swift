@@ -36,6 +36,9 @@ import SwiftUI
     var onCards: ((PhoneJSON) throws(PhoneRequestError) -> PhoneJSON)?
     /// The page's pointing at a task or a card, answered by the panels model with whether it happened.
     var onPoint: ((PhoneJSON) -> Bool)?
+    /// The file the page's `files.show` reads and the system viewer shows (docs/ios.md, "Files a panel shows"): its read
+    /// stops and its copy goes with this page.
+    let files = PhoneCardFileOpening()
     private let session: ReadOnlySession
     private let library: (String) async throws(PhonePanelFailure) -> PhonePanelLibrary
     /// One of the app's own panels' files by id and version, kept on the device (`PhonePanelsModel.appFiles`).
@@ -289,7 +292,7 @@ import SwiftUI
     /// mark's buttons, which native code asks for itself.
     private static let pageAsks = Set(PhonePanelRequest.allCases).subtracting([
         .pluginsFiles, .pluginsLibrary, .pluginsRetry, .pluginsUpdate, .pluginsAskAgain, .pluginsAskFirstmate, .pluginsPersonalList,
-        .shellPreferences, .pluginsAppPanels, .pluginsAppPanelFiles,
+        .shellPreferences, .pluginsAppPanels, .pluginsAppPanelFiles, .pluginsKeptFile,
     ])
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
@@ -332,6 +335,16 @@ import SwiftUI
             replyHandler((try? answer.foundation) ?? NSNull(), nil)
         case "point":
             replyHandler(onPoint?(payload) ?? false, nil)
+        case "files":
+            // The page asks only after the captain's own tap; native code reads the file, so no byte reaches the page.
+            guard payload["op"].text == "show", let id = payload["id"].text, panel.filesSource == "yours", panel.server != nil else {
+                replyHandler(false, nil); return
+            }
+            let panelID = panel.id
+            let session = session
+            files.startKept(id, read: { offset in
+                try await session.panelAsk(.pluginsKeptFile, [.string(panelID), .string(id), .number(Double(offset))])
+            }, answer: { replyHandler($0, nil) })
         case "ask":
             guard let name = payload["channel"].text, let channel = PhonePanelRequest(rawValue: name), Self.pageAsks.contains(channel),
                   owns(channel, payload["args"].list) else {

@@ -50,7 +50,7 @@ jobs:
     name: Pull request · Stop contributor checks (${{ matrix.call }})
     strategy:
       matrix:
-        call: [sweep, journeys, startup, windows]
+        call: [sweep, journeys, startup, windows, android]
     concurrency:
       group: contributors-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}-${{ matrix.call }}
       cancel-in-progress: true

@@ -196,6 +196,9 @@ A build is looked at on the captain's own rail before it reports (INF-607): the 
 `place_panel` (`PersonalExtensions.place`) writes the working files of the extension it names, or of every one with uncommitted changes, to a git tree through a scratch index (`workingTree` in `liveWorkspace.ts`, `GIT_INDEX_FILE`, so the workspace's own index is never touched).
 For the rest of the session the rails take that tree in place of the last commit, compiled from the same committed copy a commit's tree is, and a draft whose working files are the placed tree is dropped, so the panel is drawn once, on the rail, with the running dot.
 The window that answers is the one on the first mate's own computer: a window on another computer draws the captain's panels too and says what it did with each, and the first mate keeps none of that, since the rail a crewmate photographs is the one beside it (`docs/view.md`, "Panels in every window").
+Beside a command the first mate's program draws no window (`docs/run.md`, "The window opened beside it"), so the window's own program takes the capture: the first mate asks it with the `capture-panel` kind of `inf:own-window:ask` (`OwnWindow.capturePanel`, `src/core/ownWindow.ts`), the window photographs the panel as it would its own (`captureDockedPanel`), and the PNG comes back in its answer, sent in parts when it is longer than a frame.
+A capture that finds no window to look in, with none open or none beside the command, says so whatever the window last said of the panel, and a panel the window last called drawn that the capture did not find there reads as not found yet, never as off screen (`PanelBuildTools.capture`).
+A window from before the `window-panel-capture` contract change is never asked, and the capture says to open it again.
 That window answers for every panel it knows (`startPanelMounts`, `src/renderer/src/plugins/panelMounts.ts`), read from the records the rails draw from: the registered panels, the captain's layout, the panel's own `rail.show`, a refusal at registration (`railRefusals`: a real registration error, such as a panel of the captain's named after one of the app's whose id the app's panel already holds, kept with its words), each body's own word (`panelBodies`: imported and drawn, or stopped with the error's first line), and what each rail's room ladder did as the rail last measured it (`railFolds`, which `Rail.tsx` draws from too; `docs/ui-plugins.md`, "When a rail runs out of room").
 Its states are `drawn`, `collapsed`, `folded`, `gathered`, `loading`, `stopped`, `off`, `hidden` and `refused`, each with its version, its rail and the reason (`src/shared/personal/mounts.ts`).
 `folded` is a panel the rail folded to its header because it is too short for its body, and `gathered` one it gathered into its More row because it is too short even for its header; a gathered panel reads gathered whatever its collapse choice, since nothing of it is on the rail.
@@ -313,6 +316,32 @@ A runtime that was stopped or replaced is answered nothing, so a late write neve
 A `server.ts` runs only when its manifest says `"api": 2`.
 One written for the store that answered at once is refused before any of it runs, with the line saying what to change (`olderServerApiLine`), and its panel still draws.
 Nothing transforms saved data and nothing runs older code in the app's process: the captain's existing panels are updated by personal-workspace tasks.
+
+## Files a panel shows
+
+Outside issue #623 asks that a panel of the captain's own show a PDF or a video, such as a report its background work fetched, without leaving the app.
+A `server.ts` keeps a file with `context.files.keep(path, { name })`, and the panel's rail page or one of its cards shows it with `props.files.show(id)` in the app's own file viewer (`docs/live-prototype-security.md`, "The file viewer's frame").
+
+**Keeping.**
+`keep` answers `{ id, name, size, kind }` (`PanelKeptFile`, `src/shared/personal/contracts.ts`), or refuses in words that start `Not kept:` and say why.
+`PanelKeptFiles` (`src/core/personal/panelKeptFiles.ts`) is the one writer of every panel's kept files, in a folder of its own per panel under `panel-files/` in the app's data folder.
+It refuses a relative path, a link, a folder, an empty file, the app's own sign-ins and keys (`isProtectedFile`, `src/core/files/fileReach.ts`), a file over 1 GB, a file whose own first bytes say no kind the viewer shows, and a PDF over the viewer's 256 MB.
+It copies the file it looked at as the files command sets a file aside (`setAsideFile`, `docs/files.md`), in a process of its own, because the core holds the app's databases and closing any handle to one of their files there would drop its locks; a link swapped in after the look is refused.
+It then judges the copy, never the file named: the kind, the limits and the hash all come from the bytes kept, so what it keeps is what it judged.
+Each copy is named by its SHA-256 and its id is that hash's first 32 hex characters, so keeping the same bytes again keeps one copy, under the newest name, and makes it the newest.
+One panel keeps at most 2 GB (`PANEL_KEPT_FILES_MAX_BYTES`): a keep past it lets that panel's oldest files go first.
+The kept files travel with the panel's store that names them: a home move carries `panel-files/` and a computer that keeps a copy receives it (`RECORD_ROOTS`, `docs/devices.md`).
+The ask travels its own lane, `files`, so a long copy never holds a store write behind it.
+A crewmate's draft keeps into a slice of its own that no page shows, cleared when the draft ends and when the app starts.
+
+**Showing.**
+`files.show(id)` is the page's `files.show` frame action, declared only on a page of the captain's own panel with a `server.ts`, never on a draft's or an added panel's page, where it rejects.
+It opens the viewer only on the captain's own click or key while the panel's frame holds the window's focus (`frameHoldsFocus`), and answers `true` once it shows the file, `false` otherwise: a call made once focus has left the panel's frame, or for an id the panel does not keep, shows nothing.
+The window opens the view before anything shows (`PanelFileViewer`), and the viewer reads the file's pieces through the core's `inf:plugins:kept-file`, which answers only a file in that panel's own index; the panel's frame never loads the file and keeps `FRAME_CSP`.
+The viewer has Save, which copies the file into Downloads (`inf:plugins:save-kept-file`), and Close, which gives focus back to the frame that asked.
+
+**Letting go.**
+A panel's copies go when the captain removes it, with the Settings purge, and when a draft ends.
 
 ## A paused panel
 

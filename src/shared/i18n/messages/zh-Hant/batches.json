@@ -31,7 +31,6 @@
   "batchesPanelCombining": "合成中",
   "batchesPanelEmpty": "這個專案沒有批次",
   "batchesPanelEndedTook": "{time} · 耗時 {took}",
-  "batchesPanelFailed": "未通過：{names}",
   "batchesPanelFailedNames": "未通過的檢查：{names}",
   "batchesPanelFix": "修正：{keys}",
   "batchesPanelHeld": "已暫緩 {duration}",
@@ -56,10 +55,6 @@
   "batchesPanelMinutes": {
     "plural": "count",
     "other": "{count} 分鐘"
-  },
-  "batchesPanelMore": {
-    "plural": "count",
-    "other": "+{count} 項"
   },
   "batchesPanelNeedsYou": "需要你 {duration}",
   "batchesPanelNewBatchTitle": {
@@ -93,24 +88,12 @@
   "batchesPanelOpenSettings": "在設定中開啟",
   "batchesPanelOpenTask": "開啟 {key}",
   "batchesPanelOpening": "開啟中",
+  "batchesPanelPassedOnRerun": "重新執行已通過：{names}",
   "batchesPanelPause": "暫停",
   "batchesPanelPausedFor": "已暫停 {duration}",
   "batchesPanelPausedHeading": "新批次已暫停",
   "batchesPanelPausedLine": "你在 {time} 暫停了新批次。",
-  "batchesPanelPracticeFits": {
-    "plural": "count",
-    "other": "{count} 項可合入"
-  },
   "batchesPanelPracticeHeldNote": "已依暫緩批次 #{number} 的快照預檢。等待中的變更不會混入其修復。",
-  "batchesPanelPracticeOnHeld": "依暫緩快照",
-  "batchesPanelPracticeRebuilding": {
-    "plural": "count",
-    "other": "{count} 項重建中"
-  },
-  "batchesPanelPracticeWaitingRepair": {
-    "plural": "count",
-    "other": "{count} 項等待修復"
-  },
   "batchesPanelRepairing": "修復中 {duration}",
   "batchesPanelRerunPassed": "重新執行已通過",
   "batchesPanelResume": "繼續",
@@ -170,5 +153,6 @@
   "batchesPanelWhoRepairing": "{key} 正在修正未通過的檢查。不需要你做什麼。",
   "batchesPanelWhoRule": "專案所在處有一條規則擋下它，例如必要的審查。",
   "batchesPanelWhoSentBack": "{key} 移除了未通過的變更，正在修正其餘部分。",
+  "batchesPanelWhoStalled": "沒有任何進展在推動這個批次：{key} 已停下，也沒有檢查在執行。",
   "batchesReadWords": "你已核准變更的批次"
 }

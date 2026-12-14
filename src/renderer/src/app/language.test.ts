@@ -71,11 +71,11 @@ describe("following the language choice", () => {
   // The captain's answer to the review of the first languages (INF-3850):
   // English stays the default and only a choice switches the language; in
   // English, dates and times take the computer's own locale, named outright.
-  it("speaks the choice, marks lang and dir, and returns to English with the computer's date forms", () => {
+  it("speaks the choice, marks lang and dir, and returns to English with the computer's date forms", async () => {
     const { doc, attributes } = marks("en-GB");
     let choice: string | null = null;
-    let changed = () => {};
-    const stop = followLanguage(
+    let changed: () => Promise<void> = async () => {};
+    const stop = await followLanguage(
       "en",
       () => choice,
       (listener) => {
@@ -91,7 +91,7 @@ describe("following the language choice", () => {
     ]);
     expect(regionalLocale()).toBe("en-GB");
     choice = "ar";
-    changed();
+    await changed();
     expect([currentLanguage(), attributes.get("lang"), attributes.get("dir")]).toEqual([
       "ar",
       "ar",
@@ -99,7 +99,7 @@ describe("following the language choice", () => {
     ]);
     expect(regionalLocale()).toBe("ar");
     choice = null;
-    changed();
+    await changed();
     expect([currentLanguage(), attributes.get("dir")]).toEqual(["en", "ltr"]);
     expect(regionalLocale()).toBe("en-GB");
     stop();

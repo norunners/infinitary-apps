@@ -44,6 +44,11 @@ const CLICK = {
   written: "start them later, not now",
   title: "Filed the picked card improvements",
 };
+const REPLY = {
+  card: "Release notes draft is ready",
+  words: "update this with the new keyboard section",
+  title: "Updated the release notes draft",
+};
 const FROM = {
   parent: "Cut tonight's alpha and report slow and new failures",
   title: "The slow journey now waits on its own signal",
@@ -64,6 +69,7 @@ test("a card shows the message it answers, folding a long one to two lines", asy
     long: { ask: LONG_ASK, title: LONG_TITLE },
     automation: AUTOMATION,
     click: CLICK,
+    reply: REPLY,
     from: FROM,
   });
   const bridge = fakeBridge(home);
@@ -119,14 +125,45 @@ test("a card shows the message it answers, folding a long one to two lines", asy
   await close();
 
   // Work filed from a click shows the button's words and what was written with
-  // it, and names the card the click was on (INF-2744).
+  // it, and names the card the click was on (INF-2744); activating the label
+  // opens that source card (issue #618).
   await shownCard(CLICK.title);
-  expect(inShown("[data-card-asked-label]").textContent).toMatch(
+  const clickLabel = inShown("[data-card-asked-label]");
+  expect(clickLabel.textContent).toMatch(
     new RegExp(`^${ASKED_LABELS.chose} on “${CLICK.card}” · `),
   );
+  expect(clickLabel.getAttribute("data-card-asked-open")).toBe("card-plan");
   expect(inShown("[data-question-bubble-words]").textContent).toContain(
     `${CLICK.choice} · ${CLICK.written}`,
   );
+  await userEvent.click(clickLabel);
+  await shownCard(CLICK.card);
+  await close();
+  await shownCard(CLICK.title);
+  await close();
+
+  // Issue #618: work started from a reply typed under a card names that source
+  // card and focuses it on the live stack when activated from the keyboard.
+  await shownCard(REPLY.title);
+  const replyLabel = inShown("[data-card-asked-label]");
+  expect(replyLabel.textContent).toMatch(
+    new RegExp(`^${ASKED_LABELS.replied} on “${REPLY.card}” · `),
+  );
+  expect(replyLabel.getAttribute("data-card-asked-open")).toBe("card-draft");
+  expect(inShown("[data-question-bubble-words]").textContent).toContain(REPLY.words);
+  // Reach the origin button via real Tab navigation rather than synthetic focus().
+  (document.activeElement as HTMLElement | null)?.blur();
+  let reachedReplyLabel = false;
+  for (let i = 0; i < 12; i += 1) {
+    await userEvent.keyboard("{Tab}");
+    if (document.activeElement === replyLabel) {
+      reachedReplyLabel = true;
+      break;
+    }
+  }
+  expect(reachedReplyLabel).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  await shownCard(REPLY.card);
   await close();
 
   await shownCard(FROM.title);

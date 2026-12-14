@@ -99,7 +99,7 @@ describe("signed-in sites a computer that runs work keeps", () => {
     expect(older.asked).toEqual([]);
   });
 
-  it("tells that computer a crewmate's failure only for a site its browser was given", async () => {
+  it("tells that computer a crewmate's failure only once its browser was given a kept sign-in, a shared sign-in page's too", async () => {
     const { browsers, notes, asked } = setup(async () => ({ ok: true }));
     expect(browsers.markSavedSignInFailed("task", site)).toBe(false);
     browsers.heardFact("work-computer", "task", {
@@ -112,15 +112,22 @@ describe("signed-in sites a computer that runs work keeps", () => {
       ...handle,
     });
     expect(browsers.markSavedSignInFailed("task", site)).toBe(true);
+    // INF-10718 finding 3: a kept sign-in offered on its sign-in page is that computer's to find.
+    expect(browsers.markSavedSignInFailed("task", "login.example")).toBe(true);
     await new Promise((settle) => setImmediate(settle));
     expect(asked).toEqual([
       ["work-computer", "inf:task-browser:sign-in-failed", [{ task: "task", site }]],
+      [
+        "work-computer",
+        "inf:task-browser:sign-in-failed",
+        [{ task: "task", site: "login.example" }],
+      ],
     ]);
     // The line is that computer's own note, heard once.
     expect(notes).toEqual([]);
     browsers.heardEvent("work-computer", "task", {
       kind: "note",
-      text: failedSignInNote(site),
+      text: failedSignInNote(site, site),
     });
     expect(notes).toEqual([`task: said your sign-in at ${site} did not sign its page in`]);
   });

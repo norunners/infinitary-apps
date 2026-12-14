@@ -9,7 +9,7 @@
   "keyboard.search.heading": "命令搜索",
   "keyboard.search": "在 Mac 上按 <kbd>⌘K</kbd>，在 Linux 和 Windows 上按 <kbd>Ctrl+K</kbd>，打开命令搜索。\n输入几个词，用方向键选择一个命令，然后按 Enter。\n本页的每个命令都在那里，旁边是它的按键，没有按键的命令也在其中。\n输入文字也能按标题、项目、任务编号或作者查找打开的卡片。\n选择**前往卡片**即可列出打开的卡片，无需筛选。",
   "keyboard.presets.heading": "预设",
-  "keyboard.presets": "Infinitary 自带几套按键，称为预设：{presets}。\n新安装的 Infinitary 从 {preset} 开始。\n只有在预设出现之前就用过 Infinitary 的人才会看到 Legacy。\n在**设置**的**键盘**下选择一套预设。",
+  "keyboard.presets": "Infinitary 自带几套按键，称为预设：{presets}。\n新安装的 Infinitary 从 {preset} 开始。\n无论使用哪个预设，Infinitary 打开时光标都在消息框中，你最先按下的键会直接写入消息。\n只有在预设出现之前就用过 Infinitary 的人才会看到 Legacy。\n在**设置**的**键盘**下选择一套预设。",
   "keyboard.change.heading": "更改按键",
   "keyboard.change": "在**设置**的**键盘**下，每个命令都有**录制**、**移除**和**重置**。\n点击**录制**，按下你想要的按键，然后按 Enter 保存。\n如果另一个命令已经在用这些按键，Infinitary 会在做出任何更改之前告诉你是哪一个。",
   "keyboard.typingMark": "首次使用单字母快捷键后，当字母键会触发快捷操作时，消息框会显示**继续输入**以及返回消息框的按键。卡片最大化时，提示改在回复框显示。仅当输入框中有草稿时才会显示该提示。你可以在设置 → 键盘中关闭**输入框失去焦点时显示按键提示**。",

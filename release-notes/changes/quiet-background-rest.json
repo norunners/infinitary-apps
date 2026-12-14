@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "quiet-background-rest",
+      "reason": "The background process at rest no longer checks the device connection's open connections once a second while none waits on its request, skips the disk pause scan while no task is active and no pause waits, and runs its five-, ten- and fifteen-second looks on one shared clock. Nothing a person sees or does changes; the wakeups at rest drop."
+    }
+  ]
+}

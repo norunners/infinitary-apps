@@ -109,6 +109,13 @@ export function inboxBackoffMs(failures: number): number {
  * the first mate is told once (docs/inbox.md, "Stuck at its provider").
  */
 export const STUCK_REFUSAL_LIMIT = 3;
+/**
+ * How many unexpected ends of the app in a row, with no turn answering
+ * between, hold a task lane whose turn ran through them (INF-9988 part 6,
+ * docs/inbox.md "A turn the app stops under twice"): the turn itself may be
+ * what takes the app down, so it is not run a third time.
+ */
+export const CRASH_HOLD_LIMIT = 2;
 export const FIRSTMATE_RECIPIENT = "firstmate";
 /** The supervision session's lane (design B); its owner drains it. */
 export const SUPERVISION_RECIPIENT = "supervision";
@@ -211,6 +218,10 @@ export type InboxRow = WakeEnvelope & {
   refusals: number;
   /** When its lane stopped retrying, stuck at its provider; null while it is not. */
   stuckAt: number | null;
+  /** Unexpected ends of the app in a row that cut a turn serving this row (`CRASH_HOLD_LIMIT`). */
+  crashes: number;
+  /** Beside `stuckAt`: the unexpected ends that held the lane; null for a lane stuck at its provider. */
+  stuckCrashes: number | null;
 };
 
 type ResponseRequestRow = {
@@ -286,6 +297,8 @@ type Row = {
   cuts: number | null;
   refusals: number | null;
   stuck_at: number | null;
+  crashes: number | null;
+  stuck_crashes: number | null;
   ref: string | null;
   origin: string | null;
 };
@@ -310,6 +323,8 @@ function fromRow(row: Row): InboxRow {
     cuts: row.cuts ?? 0,
     refusals: row.refusals ?? 0,
     stuckAt: row.stuck_at ?? null,
+    crashes: row.crashes ?? 0,
+    stuckCrashes: row.stuck_crashes ?? null,
     ref: row.ref,
     origin: originOf(row.origin),
   };
@@ -322,6 +337,17 @@ function placeholders(ids: readonly unknown[]): string {
 /** A cut turn's rows: pending again, the attempt given back, the cut counted (`resetInFlight`). */
 // i18n-exempt: SQL, never shown
 const CUT = "delivered_at = NULL, attempts = MAX(attempts - 1, 0), cuts = cuts + 1";
+/**
+ * A lane held after the app stopped under its turn twice keeps whatever
+ * reaches it afterwards, such as the end of a job the crash cut, until a
+ * steer, an unstick or a move answers the hold: a turn on it could run what
+ * crashed the app again (docs/inbox.md, "A turn the app stops under twice").
+ * The rows that held it carry the hold; this keeps the later ones with them.
+ */
+// i18n-exempt: SQL, never shown
+const NOT_CRASH_HELD = `NOT EXISTS (SELECT 1 FROM inbox held WHERE held.recipient = inbox.recipient
+  AND held.stuck_crashes IS NOT NULL AND held.stuck_at IS NOT NULL
+  AND held.delivered_at IS NULL AND held.escalated_at IS NULL)`;
 
 export class InboxStore {
   private readonly serviceRecipients = new Set([FIRSTMATE_RECIPIENT, SUPERVISION_RECIPIENT]);
@@ -582,7 +608,7 @@ export class InboxStore {
       .prepare(
         `UPDATE inbox SET recipient = ?, attempts = 0, last_attempt_at = NULL, escalated_at = NULL, delivered_at = NULL,
            failures = 0, failing_since = NULL, next_attempt_at = NULL, cuts = 0,
-           refusal = NULL, refusals = 0, stuck_at = NULL
+           refusal = NULL, refusals = 0, stuck_at = NULL, crashes = 0, stuck_crashes = NULL
          WHERE id IN (${placeholders(ids)})`,
       )
       .run(recipient, ...ids).changes;
@@ -605,6 +631,7 @@ export class InboxStore {
       .prepare(
         `SELECT * FROM inbox
          WHERE recipient = ? AND delivered_at IS NULL AND escalated_at IS NULL AND stuck_at IS NULL
+           AND ${NOT_CRASH_HELD}
            AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
            ${options.maxAttempts !== undefined ? "AND attempts < ?" : ""}
          ORDER BY id LIMIT ?`,
@@ -785,29 +812,72 @@ export class InboxStore {
    * provider"): every row still waiting on it stops being attempted and is
    * kept, until an answer - a steer, a fresh conversation or another model
    * - unsticks it (`unstick`, `movedProvider`), or a turn goes through
-   * (`endOutage`).
+   * (`endOutage`). `crashes`, for a lane held after the app stopped under
+   * its turn (docs/inbox.md, "A turn the app stops under twice"), says how
+   * many unexpected ends held it.
    */
-  holdStuck(recipient: string): void {
+  holdStuck(recipient: string, crashes?: number): void {
     this.changed();
     this.db
       .prepare(
-        `UPDATE inbox SET stuck_at = ?
+        // i18n-exempt: SQL, never shown
+        `UPDATE inbox SET stuck_at = ?, stuck_crashes = ?
          WHERE recipient = ? AND delivered_at IS NULL AND escalated_at IS NULL AND stuck_at IS NULL`,
       )
-      .run(this.now(), recipient);
+      .run(this.now(), crashes ?? null, recipient);
   }
 
   /**
    * Whether the lane is stuck at its provider, and since when and after how
-   * many same-words failures; undefined while it is not.
+   * many same-words failures - or, with `crashes`, held after that many
+   * unexpected ends of the app under its turn; undefined while it is neither.
    */
-  stuck(recipient: string): { since: number; refusals: number } | undefined {
+  stuck(recipient: string): { since: number; refusals: number; crashes?: number } | undefined {
     const row = prepared(
       this.db,
-      `SELECT MIN(stuck_at) AS since, MAX(refusals) AS refusals FROM inbox
+      // i18n-exempt: SQL, never shown
+      `SELECT MIN(stuck_at) AS since, MAX(refusals) AS refusals, MAX(stuck_crashes) AS crashes FROM inbox
        WHERE recipient = ? AND stuck_at IS NOT NULL AND delivered_at IS NULL AND escalated_at IS NULL`,
-    ).get(recipient) as { since: number | null; refusals: number | null };
-    return row.since === null ? undefined : { since: row.since, refusals: row.refusals ?? 0 };
+    ).get(recipient) as { since: number | null; refusals: number | null; crashes: number | null };
+    if (row.since === null) return undefined;
+    return {
+      since: row.since,
+      refusals: row.refusals ?? 0,
+      ...(row.crashes !== null ? { crashes: row.crashes } : {}),
+    };
+  }
+
+  /**
+   * Every task lane held after the app stopped under its turn, with when it
+   * was held and after how many unexpected ends: what the boot tells the
+   * first mate of, once per hold (`CrewRenewals.tellCrashHolds`).
+   */
+  crashHolds(): { recipient: string; since: number; crashes: number }[] {
+    return this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown
+        `SELECT recipient, MIN(stuck_at) AS since, MAX(stuck_crashes) AS crashes FROM inbox
+         WHERE stuck_crashes IS NOT NULL AND stuck_at IS NOT NULL AND delivered_at IS NULL
+           AND escalated_at IS NULL
+         GROUP BY recipient ORDER BY recipient`,
+      )
+      .all() as { recipient: string; since: number; crashes: number }[];
+  }
+
+  /**
+   * A turn on the lane ended, however it ended, without the app stopping
+   * under it: the unexpected ends it counted no longer run in a row
+   * (docs/inbox.md, "A turn the app stops under twice"). A lane already held
+   * stays held until it is answered.
+   */
+  answered(recipient: string): void {
+    const reset = this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown
+        "UPDATE inbox SET crashes = 0 WHERE recipient = ? AND crashes > 0",
+      )
+      .run(recipient).changes;
+    if (reset > 0) this.changed();
   }
 
   /**
@@ -820,7 +890,8 @@ export class InboxStore {
     return (
       this.db
         .prepare(
-          `UPDATE inbox SET stuck_at = NULL, next_attempt_at = NULL
+          // i18n-exempt: SQL, never shown
+          `UPDATE inbox SET stuck_at = NULL, stuck_crashes = NULL, next_attempt_at = NULL
            WHERE recipient = ? AND stuck_at IS NOT NULL`,
         )
         .run(recipient).changes > 0
@@ -844,17 +915,25 @@ export class InboxStore {
 
   /**
    * The provider answered on this lane: its outage is over, so every row
-   * still backing off is due now, with its failures cleared.
+   * still backing off is due now, with its failures cleared. A crash hold
+   * stays: the provider serving again answers nothing about the turn that
+   * stopped the app twice, which only a steer, an unstick or a move the
+   * first mate or the captain asked for clears. It answers whether the lane
+   * goes on: false while a crash hold stays, so the account's back wake
+   * leaves that task out, as the crash-held wake speaks for it.
    */
-  endOutage(recipient: string): void {
+  endOutage(recipient: string): boolean {
     this.changed();
     this.db
       .prepare(
+        // i18n-exempt: SQL, never shown
         `UPDATE inbox SET failures = 0, failing_since = NULL, next_attempt_at = NULL,
            refusal = NULL, refusals = 0, stuck_at = NULL
-         WHERE recipient = ? AND (failures > 0 OR stuck_at IS NOT NULL) AND delivered_at IS NULL`,
+         WHERE recipient = ? AND (failures > 0 OR stuck_at IS NOT NULL) AND delivered_at IS NULL
+           AND stuck_crashes IS NULL`,
       )
       .run(recipient);
+    return this.stuck(recipient)?.crashes === undefined;
   }
 
   /**
@@ -863,15 +942,19 @@ export class InboxStore {
    * given back, so the new provider gets the whole budget, and a lane stuck
    * at the provider it left goes on. The same-words count stays, so the new
    * provider refusing the same way makes it stuck at once. Rows already set
-   * aside stay set aside.
+   * aside stay set aside. A move the host made by itself (`keepCrashHold`),
+   * such as off an account that ran out, leaves a crash hold in place.
    */
-  movedProvider(recipient: string): void {
+  movedProvider(recipient: string, options: { keepCrashHold?: boolean } = {}): void {
     this.changed();
+    // i18n-exempt: SQL, never shown
+    const kept = options.keepCrashHold ? " AND stuck_crashes IS NULL" : "";
     this.db
       .prepare(
+        // i18n-exempt: SQL, never shown
         `UPDATE inbox SET attempts = 0, failures = 0, failing_since = NULL, next_attempt_at = NULL,
-           stuck_at = NULL
-         WHERE recipient = ? AND delivered_at IS NULL AND escalated_at IS NULL`,
+           stuck_at = NULL, stuck_crashes = NULL
+         WHERE recipient = ? AND delivered_at IS NULL AND escalated_at IS NULL${kept}`,
       )
       .run(recipient);
   }
@@ -889,7 +972,7 @@ export class InboxStore {
         this.db,
         `SELECT * FROM inbox
          WHERE recipient = ? AND delivered_at IS NULL AND escalated_at IS NULL AND stuck_at IS NULL
-           AND attempts < ?
+           AND ${NOT_CRASH_HELD} AND attempts < ?
          ORDER BY id`,
       ).all(recipient, maxAttempts) as Row[]
     ).map(fromRow);
@@ -954,29 +1037,112 @@ export class InboxStore {
    * grace after its attempt began. Returns how many were reset. The lanes in
    * `keep` stay as they are: their turn went on without this process, on a
    * computer that runs work, which says where it is once it is back.
+   *
+   * `unexpected` says the last run ended without stopping in order (`RunNote`):
+   * each task lane it cut counts one more unexpected end, and one that reaches
+   * `CRASH_HOLD_LIMIT` is held (`countCuts`).
    */
-  resetInFlight(keep: readonly string[] = []): number {
+  resetInFlight(keep: readonly string[] = [], options: { unexpected?: boolean } = {}): number {
     this.changed();
     const kept = keep.length > 0 ? ` AND recipient NOT IN (${placeholders(keep)})` : "";
-    return this.db
-      .prepare(`UPDATE inbox SET ${CUT} WHERE delivered_at IS NOT NULL${kept}`)
-      .run(...keep).changes;
+    return this.transaction(() => {
+      const ids = (
+        this.db
+          .prepare(`SELECT id FROM inbox WHERE delivered_at IS NOT NULL${kept}`)
+          .all(...keep) as { id: number }[]
+      ).map((row) => row.id);
+      const held = this.countCuts(ids, options.unexpected === true);
+      // A stop in order breaks every lane's run of unexpected ends, a lane
+      // waiting out its grace included; a held lane keeps its count until it
+      // is answered, and a kept lane's turn went on on another computer.
+      if (options.unexpected !== true)
+        this.db
+          .prepare(
+            // i18n-exempt: SQL, never shown
+            `UPDATE inbox SET crashes = 0 WHERE crashes > 0 AND stuck_at IS NULL${kept}`,
+          )
+          .run(...keep);
+      const reset = this.db
+        .prepare(`UPDATE inbox SET ${CUT} WHERE delivered_at IS NOT NULL${kept}`)
+        .run(...keep).changes;
+      for (const { recipient, crashes } of held) this.holdStuck(recipient, crashes);
+      return reset;
+    });
   }
 
   /**
    * A turn the stop or crash of the computer that ran it cut, while this
    * process ran on (a conversation held on another computer): its rows go
-   * back by the boot sweep's own rule (`resetInFlight`).
+   * back by the boot sweep's own rule (`resetInFlight`), `unexpected` when
+   * that computer said its run ended without stopping in order. Returns
+   * whether that held the lane.
    */
-  releaseCut(ids: number[]): void {
+  releaseCut(ids: number[], options: { unexpected?: boolean } = {}): { held: boolean } {
     this.changed();
-    if (ids.length === 0) return;
-    this.db
-      .prepare(
-        // i18n-exempt: SQL, never shown
-        `UPDATE inbox SET ${CUT} WHERE delivered_at IS NOT NULL AND id IN (${placeholders(ids)})`,
-      )
-      .run(...ids);
+    if (ids.length === 0) return { held: false };
+    return this.transaction(() => {
+      const inFlight = (
+        this.db
+          .prepare(
+            `SELECT id FROM inbox WHERE delivered_at IS NOT NULL AND id IN (${placeholders(ids)})`,
+          )
+          .all(...ids) as { id: number }[]
+      ).map((row) => row.id);
+      const held = this.countCuts(inFlight, options.unexpected === true);
+      this.db
+        .prepare(
+          // i18n-exempt: SQL, never shown
+          `UPDATE inbox SET ${CUT} WHERE delivered_at IS NOT NULL AND id IN (${placeholders(ids)})`,
+        )
+        .run(...ids);
+      for (const { recipient, crashes } of held) this.holdStuck(recipient, crashes);
+      return { held: held.length > 0 };
+    });
+  }
+
+  /**
+   * The unexpected-end count of each task lane whose in-flight rows `ids` a
+   * cut is about to put back (docs/inbox.md, "A turn the app stops under
+   * twice"). After an unexpected end the cut rows take one more than the most
+   * any live row on the lane holds, so a row the lane gained since its last
+   * cut does not start the count again; after a stop in order the lane's
+   * count starts again. Service lanes never count. Answers the lanes that
+   * reached `CRASH_HOLD_LIMIT`; the caller holds them once the rows are back.
+   */
+  private countCuts(
+    ids: readonly number[],
+    unexpected: boolean,
+  ): { recipient: string; crashes: number }[] {
+    if (ids.length === 0) return [];
+    const lanes = (
+      this.db
+        .prepare(`SELECT DISTINCT recipient FROM inbox WHERE id IN (${placeholders(ids)})`)
+        .all(...ids) as { recipient: string }[]
+    )
+      .map((row) => row.recipient)
+      .filter((recipient) => !this.serviceRecipients.has(recipient));
+    const held: { recipient: string; crashes: number }[] = [];
+    for (const recipient of lanes) {
+      if (!unexpected) {
+        this.answered(recipient);
+        continue;
+      }
+      const most = this.db
+        .prepare(
+          // i18n-exempt: SQL, never shown
+          "SELECT MAX(crashes) AS most FROM inbox WHERE recipient = ? AND escalated_at IS NULL",
+        )
+        .get(recipient) as { most: number | null };
+      const crashes = (most.most ?? 0) + 1;
+      this.db
+        .prepare(
+          // i18n-exempt: SQL, never shown
+          `UPDATE inbox SET crashes = ? WHERE recipient = ? AND id IN (${placeholders(ids)})`,
+        )
+        .run(crashes, recipient, ...ids);
+      if (crashes >= CRASH_HOLD_LIMIT) held.push({ recipient, crashes });
+    }
+    return held;
   }
 
   spent(recipient: string, maxAttempts: number): InboxRow[] {
@@ -1058,7 +1224,7 @@ export class InboxStore {
         // i18n-exempt: SQL, never shown to a person
         `UPDATE inbox SET payload = ?, content_hash = ?, attempts = 0, last_attempt_at = NULL,
            escalated_at = NULL, failures = 0, failing_since = NULL, next_attempt_at = NULL, cuts = 0,
-           refusal = NULL, refusals = 0, stuck_at = NULL
+           refusal = NULL, refusals = 0, stuck_at = NULL, crashes = 0, stuck_crashes = NULL
          WHERE id = ?`,
       )
       .run(encodeWake(body), wakeIdentity(body, originOf(row.origin)), id);

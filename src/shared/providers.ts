@@ -22,6 +22,14 @@ import { ANTIGRAVITY_PROVIDER_ID, ANTIGRAVITY_SIGN_IN_WARNING } from "./antigrav
  * before any move; docs/architecture.md §16), not by the catalog.
  */
 
+export const unavailableSchema = z.object({
+  note: z.string(),
+  detail: z.string(),
+  link: z.object({ label: z.string(), url: z.string() }).optional(),
+  appFound: z.boolean().optional(),
+});
+export type ProviderUnavailable = z.infer<typeof unavailableSchema>;
+
 export const providerViewSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -38,8 +46,13 @@ export const providerViewSchema = z.object({
    * sentence for it and `authTypes` is empty: `note` is the short line on the
    * chip, `detail` the sentence behind it. A Claude account runs the Claude
    * Code the person installed (F14), so a Mac without it says so here.
+   * `link` is where the person installs what is missing, drawn beside the
+   * chip; `appFound` says the provider's own desktop app is there without
+   * the program Infinitary runs (Antigravity's app or IDE without `agy`), so
+   * the home can say so in its own words for another computer. A computer
+   * built before either (`unavailable-install-link.md`) sends neither.
    */
-  unavailable: z.object({ note: z.string(), detail: z.string() }).optional(),
+  unavailable: unavailableSchema.optional(),
   connected: z.boolean(),
   activeAuthType: z.enum(["oauth", "api_key"]).optional(),
   billedPerToken: z.boolean(),
@@ -132,7 +145,22 @@ export type ProviderCatalogEntry = {
    * button.
    */
   signInWarning?: SignInWarning;
+  /**
+   * The web search a crewmate session on this provider has, or null for none
+   * (INF-10079's approved plan, part 1). The crewmate's served words name it
+   * (`crewmateSearchLine`, src/core/pi/piResources.ts), so it finds pages with
+   * it instead of opening the task's browser.
+   */
+  crewSearch: CrewSearch | null;
 };
+
+/**
+ * A crewmate session's web search: `tool` is the name its tool list gives
+ * it; `loadsBy` names the tool that loads it when the list holds it by name
+ * only, as Claude's client does with every tool off its kept list
+ * (docs/claude-client.md).
+ */
+export type CrewSearch = { tool: string; loadsBy?: "ToolSearch" };
 
 export type SignInWarning = {
   title: string;
@@ -166,6 +194,9 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     backend: "pi",
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
+    // The app's own tool on the Codex backend's search (`createWebSearchTool`,
+    // src/core/pi/codexSearch.ts; INF-10079's plan, part 2).
+    crewSearch: { tool: "web_search" }, // i18n-exempt: a tool's own name
   },
   {
     id: "xai",
@@ -174,6 +205,7 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     backend: "pi",
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
+    crewSearch: null,
   },
   {
     id: CLAUDE_PROVIDER_ID,
@@ -182,6 +214,7 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     backend: "claude",
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
+    crewSearch: { tool: "WebSearch", loadsBy: "ToolSearch" }, // i18n-exempt: the client's tool names
   },
   {
     // Pi offers a device code or a pasted Kimi Code key; the chip starts
@@ -193,6 +226,7 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
     codeSignIn: { site: "Kimi" },
+    crewSearch: null,
   },
   {
     // Pi's Copilot sign-in presents itself to GitHub as VS Code's Copilot
@@ -208,6 +242,7 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
     codeSignIn: { site: "GitHub", enterprise: true },
+    crewSearch: null,
   },
   {
     // Pi's own provider: a pasted OpenCode key, the only way in (INF-6873).
@@ -218,6 +253,7 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
     keySignIn: { site: "OpenCode Console" }, // i18n-exempt: a product's own page name
+    crewSearch: null,
   },
   {
     id: "kiro",
@@ -226,6 +262,7 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     backend: "kiro",
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
+    crewSearch: null,
   },
   {
     // Google's own installed Antigravity program, in its mode for other
@@ -239,6 +276,8 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     roles: ["firstmate", "crewmate"],
     accountMode: "one_active",
     signInWarning: ANTIGRAVITY_SIGN_IN_WARNING,
+    // The program's own search tool (INF-10079).
+    crewSearch: { tool: "search_web" }, // i18n-exempt: a tool's own name
   },
   {
     id: "openrouter",
@@ -247,6 +286,7 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     backend: "pi",
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
+    crewSearch: null,
   },
   {
     id: BEDROCK_PROVIDER_ID,
@@ -255,6 +295,7 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     backend: "pi",
     roles: ["firstmate", "crewmate"],
     accountMode: "spread",
+    crewSearch: null,
   },
 ];
 
@@ -323,6 +364,25 @@ export function isOfferedProvider(id: string): boolean {
 
 export function catalogEntry(id: string): ProviderCatalogEntry | undefined {
   return PROVIDER_CATALOG.find((entry) => entry.id === id);
+}
+
+/**
+ * The web search a crewmate session has: its provider's catalog fact. Claude
+ * and Antigravity each serve one provider, read by the backend, since a
+ * resumed session names no model; a Pi session reads its routed provider, and
+ * one off the catalog or naming none has no search.
+ */
+export function crewSearchFor(
+  providerId: string | undefined,
+  backend: BackendId,
+): CrewSearch | null {
+  const entry =
+    backend === "pi"
+      ? providerId
+        ? catalogEntry(providerId)
+        : undefined
+      : PROVIDER_CATALOG.find((candidate) => candidate.backend === backend);
+  return entry?.crewSearch ?? null;
 }
 
 export function backendForProvider(id: string): BackendId {

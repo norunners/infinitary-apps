@@ -1,6 +1,7 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { crewSectionsOf, type RunbookManifest, runbookManifestSchema } from "../../shared/runbooks";
+import { findUnknownAppToolPlaceholders } from "../axi/appToolWords";
 import { readCardSections } from "./cardSections";
 import { readReaderOffers } from "./readerOffers";
 
@@ -79,6 +80,26 @@ export function checkRunbookFiles(
     if (file && !lstatSync(reference(file)).isDirectory())
       throw new Error("Runbook skills and parts must be folders.");
   }
+  const checkPlaceholders = (text: string, path: string) => {
+    const unknown = findUnknownAppToolPlaceholders(text);
+    if (unknown.length > 0)
+      throw new Error(
+        `Unknown tool placeholder {{tool:${unknown[0]}}} in ${relative(root, path)}.`,
+      );
+  };
+  if (manifest.skills) {
+    const walkSkills = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        const stat = lstatSync(path);
+        if (stat.isDirectory()) walkSkills(path);
+        else if (stat.isFile() && extname(name).toLowerCase() === ".md")
+          checkPlaceholders(readFileSync(path, "utf8"), path);
+      }
+    };
+    walkSkills(reference(manifest.skills));
+  }
+  const crewFiles = new Set(crewSectionsOf(manifest).map((section) => section.file));
   for (const file of [
     manifest.firstmate,
     ...crewSectionsOf(manifest).map((section) => section.file),
@@ -89,8 +110,10 @@ export function checkRunbookFiles(
     if (![".md", ".txt", ".json"].includes(extname(path)))
       throw new Error("A runbook section must be plain text.");
     const text = readFileSync(path, "utf8");
-    if (path.endsWith(".json") && typeof JSON.parse(text) !== "string")
+    const body = path.endsWith(".json") ? JSON.parse(text) : text;
+    if (path.endsWith(".json") && typeof body !== "string")
       throw new Error("A runbook section must be text.");
+    if (crewFiles.has(file) && typeof body === "string") checkPlaceholders(body, path);
   }
   readCardSections(root, manifest);
   readReaderOffers(root, manifest);

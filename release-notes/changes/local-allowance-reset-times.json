@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "local-allowance-reset-times",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Firstmate reads allowance reset times in your local time",
+      "body": "Firstmate sees a local reset time for each exhausted account with a known reset. If both the session and weekly allowances are spent, it reads the later reset instead of telling you the account will be ready too soon.",
+      "noPicture": "The change supplies reset facts to Firstmate and does not add a screen or change a layout.",
+      "noDocsSite": "The instructions for using allowances and account settings do not change.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

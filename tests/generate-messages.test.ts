@@ -40,11 +40,18 @@ describe("the message compiler", () => {
     ).toEqual([]);
   });
 
-  it("compiles a whole translation into a branch of each message", () => {
-    const { output, problems } = compileCatalogs({ en: english, de: german(() => {}) });
+  // The window loads one language at a time (docs/i18n.md, "One language
+  // loaded at a time"): a translation compiles into a module of its own, and
+  // the shared module names it without holding its words.
+  it("compiles a whole translation into a module of its own", () => {
+    const { output, translations, problems } = compileCatalogs({
+      en: english,
+      de: german(() => {}),
+    });
     expect(problems).toEqual([]);
     expect(output).toContain('["en","de","en-XA","ar-XB"]');
-    expect(output).toContain("`Vorbereitung von ${name} abbrechen`");
+    expect(output).not.toContain("Vorbereitung von");
+    expect(translations.de).toMatch(/`Vorbereitung von \$\{name\} abbrechen`/);
   });
 
   it("refuses a translation missing a message, or holding one English does not", () => {

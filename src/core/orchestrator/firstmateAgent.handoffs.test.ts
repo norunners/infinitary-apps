@@ -1,5 +1,6 @@
 import { ACTIONS } from "@shared/actions";
 import type { Card } from "@shared/cards";
+import { cardChannels } from "@shared/channels/cards";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { wordedCardText, wordSaidMarks } from "@shared/i18n/said";
@@ -191,6 +192,45 @@ describe("FirstmateAgent", () => {
       effect: { kind: "open", target: "devices", remove: "mini-1" },
     });
     expect(asked).not.toContain("inf:devices:remove");
+    session.emitTurnEnd("Offered.");
+    session.resolveNextPrompt();
+    await tick();
+  });
+
+  // docs/devices.md, "What a computer can do": the first mate's offer to turn a switch off opens
+  // that computer's row with its question, through the card click and the window's reading of it.
+  it("hands turning off a computer's switch to Settings -> Devices, carrying the switch through the click", async () => {
+    const { agent, session, specs, supervisor } = setup();
+    const devices = [
+      {
+        id: "studio-1",
+        kind: "mac",
+        name: "Studio",
+        pairedAt: 1,
+        abilities: { control: { on: true }, work: { on: true } },
+      },
+    ];
+    const asked: string[] = [];
+    agent.bindAppDispatch(async (channel) => {
+      asked.push(channel);
+      return (channel === "inf:devices:list" ? devices : true) as never;
+    });
+    await agent.converse("stop Studio controlling my first mate");
+    const appChange = specs[0]?.tools.find((entry) => entry.name === "app_change");
+    if (!appChange) throw new Error("Missing app_change");
+    const value = { deviceId: "studio-1", ability: "control", on: false };
+    expect(
+      (await appChange.run({ action: "device-ability", value, evidence: "the captain asked" }))
+        .text,
+    ).toMatch(/offered on/);
+    const offered = supervisor.cards
+      .snapshot()
+      .find((card) => card.title === "Stop Studio controlling your first mate?") as Card;
+    const open = offered.actions.find((action) => action.default);
+    const answer = supervisor.cardActions.act(offered.id, open?.id ?? "");
+    expect(answer).toEqual({ effect: { kind: "open", target: "devices", ability: value } });
+    expect(cardChannels["inf:cards:act"].response.parse(answer)).toEqual(answer);
+    expect(asked).not.toContain("inf:devices:set-ability");
     session.emitTurnEnd("Offered.");
     session.resolveNextPrompt();
     await tick();

@@ -6,7 +6,11 @@
 
 import type { WakeFacts } from "../../src/core/orchestrator/wakes.ts";
 import { CLIENT_NOTICE, readSession } from "../../src/core/storage/sessionReader.ts";
-import { parseServedInput, type ServedOrigin } from "../../src/shared/servedFrame.ts";
+import {
+  parseServedInput,
+  type ServedOrigin,
+  withoutWordsMarks,
+} from "../../src/shared/servedFrame.ts";
 import {
   type DispatchTurn,
   extractTurnsFromJsonl,
@@ -68,7 +72,8 @@ export function samePrefix(a: string, b: string): boolean {
  * by its segments; historical text by its delimiters.
  */
 export function firstmatePromptParts(text: string): { user: string | null; payloads: string[] } {
-  const framed = parseServedInput(text);
+  // The words marks only cut the model's text blocks (`servedTextBlocks`).
+  const framed = parseServedInput(withoutWordsMarks(text));
   if (framed) {
     const words = framed
       .filter((segment) => segment.kind === "user")
@@ -100,7 +105,7 @@ function splitPayloads(text: string): string[] {
 
 /** Wording that differs run to run and carries no meaning for matching. */
 export function normalizeWording(text: string): string {
-  return text
+  return withoutWordsMarks(text)
     .replace(/crewmate \d+/g, "crewmate")
     .replace(/\b[A-Z][A-Z0-9]{1,9}-\d+\b/g, "KEY")
     .replace(/\s+/g, " ")

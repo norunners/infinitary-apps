@@ -110,7 +110,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        '[fm-op] Mac mini\'s Claude allowance for hard tasks is spent until 2026-11-05T20:32:08.000Z, so these tasks could not start and are open with nothing running: INF-2604 "Restructure the wakes file", INF-2605 "Port the settings screen". The app put up its own card asking the captain whether to run them on Claude Haiku 5.5 or GPT-5.5 until the reset; the captain\'s choice there also starts later work it stops, so raise no card of your own about it, and start none of them again unless the captain asks you to.',
+        '[fm-op] Mac mini\'s Claude allowance for hard tasks is spent until Thu, Nov 5, 12:32 PM PST, so these tasks could not start and are open with nothing running: INF-2604 "Restructure the wakes file", INF-2605 "Port the settings screen". The app put up its own card asking the captain whether to run them on Claude Haiku 5.5 or GPT-5.5 until the reset; the captain\'s choice there also starts later work it stops, so raise no card of your own about it, and start none of them again unless the captain asks you to.',
     },
     {
       // INF-9185 F2, the captain's pick b: with no reset reading, the choice covers only the listed tasks.
@@ -180,7 +180,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        "[fm-op] Mac mini's Claude allowance for hard tasks is spent until 2026-11-05T20:32:08.000Z, so this task could not start and is open with nothing running: INF-2606 \"Restructure the wakes file\". The captain chose Leave them on the app's card for the work it stops there until the reset, so raise no card of your own about it and start it again only if the captain asks you to.",
+        "[fm-op] Mac mini's Claude allowance for hard tasks is spent until Thu, Nov 5, 12:32 PM PST, so this task could not start and is open with nothing running: INF-2606 \"Restructure the wakes file\". The captain chose Leave them on the app's card for the work it stops there until the reset, so raise no card of your own about it and start it again only if the captain asks you to.",
     },
     {
       // INF-9362 F34, the captain's pick b: Run on starts only the listed tasks that may use the model.
@@ -199,7 +199,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        "[fm-op] The captain chose Run on Claude Haiku 5.5 on the app's card for Mac mini's Claude allowance for hard tasks, which is spent until 2026-11-05T20:32:08.000Z, but these tasks it stopped found no room on Claude Haiku 5.5 where they run, such as when their project does not use that model's account, so the app left them on their usual route, open with nothing running: INF-2607 \"Restructure the wakes file\". The app tells you once the allowance resets; raise no card of your own about them, and start none of them again before then unless the captain asks you to.",
+        "[fm-op] The captain chose Run on Claude Haiku 5.5 on the app's card for Mac mini's Claude allowance for hard tasks, which is spent until Thu, Nov 5, 12:32 PM PST, but these tasks it stopped found no room on Claude Haiku 5.5 where they run, such as when their project does not use that model's account, so the app left them on their usual route, open with nothing running: INF-2607 \"Restructure the wakes file\". The app tells you once the allowance resets; raise no card of your own about them, and start none of them again before then unless the captain asks you to.",
     },
   ],
   "queued-started": [
@@ -712,4 +712,4 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
   ],
 };
 
-pinWakeWords("the first mate's start wakes, byte for byte", CASES);
+pinWakeWords("the first mate's start wakes, byte for byte", CASES, "America/Los_Angeles");

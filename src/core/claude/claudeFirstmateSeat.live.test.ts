@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { firstmateTools } from "../../../tests/helpers/firstmateTools";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type SeatTestSpec, seatSpec } from "../../../tests/helpers/seatSession";
+import { hostEnv } from "../hostEnv";
 import { appPathsFor } from "../paths";
 import type { SessionEvent } from "../session/session";
 import { SessionRecordStore } from "../storage/sessionRecordStore";
@@ -41,6 +42,9 @@ describe.runIf(LIVE)("the Claude seat on this machine's own login", () => {
       records: () => store,
       clock: { now: () => Date.now(), register: () => () => {} },
       onRateLimit: (_accountId, reading) => readings.push(reading),
+      // The client keeps its own scratch, which it never removes, in
+      // /tmp/claude-<uid> unless CLAUDE_CODE_TMPDIR names a folder.
+      env: () => hostEnv({ CLAUDE_CODE_TMPDIR: join(home, "claude-code-tmp") }),
     });
     const factory = (input: SeatTestSpec) => sessions.open(seatSpec(input));
     const spec: SeatTestSpec = {

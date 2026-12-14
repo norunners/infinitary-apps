@@ -1,4 +1,9 @@
-import type { ComputerReach, DeviceChip, DeviceSystem } from "@shared/devices";
+import {
+  type ComputerReach,
+  type DeviceChip,
+  type DeviceSystem,
+  isPhoneSystem,
+} from "@shared/devices";
 import {
   PLACEMENT_DEMANDS,
   type PlacementDemand,
@@ -53,7 +58,7 @@ export function resolvePlacementRequirements(input: {
   const systems = intersect<WorkSystem>(
     project?.systems,
     task?.systems,
-    home.system && home.system !== "ios" ? [home.system] : [],
+    home.system && !isPhoneSystem(home.system) ? [home.system] : [],
   );
   const chips = intersect(project?.chips, task?.chips, home.chip ? [home.chip] : []);
   const requestedProfile = task?.profile ?? project?.profile ?? "standard";

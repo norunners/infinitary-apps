@@ -432,3 +432,15 @@ function followOverlayKeys(
   }
   followWindowCommands(win, handlers, keymap);
 }
+
+/**
+ * Why this desktop has no card overlay (docs/card-overlay.md): only a Mac
+ * and a Windows PC on x64 have it, and a windowless run shows no window.
+ * The x64 build on a Windows PC on Arm runs translated and reports it.
+ */
+export function cardOverlayAbsence(windowless: boolean): CardOverlayAbsence | null {
+  if (windowless) return "unsupported";
+  if (hostPlatform() === "darwin") return null;
+  if (hostPlatform() !== "win32") return "unsupported";
+  return app.runningUnderARM64Translation || process.arch === "arm64" ? "arm" : null;
+}

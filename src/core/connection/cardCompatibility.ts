@@ -9,6 +9,7 @@ import {
   decisionsViewBeforeChecks,
   decisionsViewBeforeProviders,
 } from "@shared/decisions";
+import { type DeviceAbilities, narrowedKind } from "@shared/deviceAbilities";
 import {
   FSEVENTSD_AUTO_OFF_OP,
   FSEVENTSD_AUTO_RESTART_OP,
@@ -21,6 +22,7 @@ import { contractChange, listsChange } from "./contractChanges";
 import { type JournalEntry, pushFrameIn } from "./journal";
 import { type ActionReads, frameWithoutUnreadActions } from "./taskAllow";
 
+export const FORGE_COMMIT_IDENTITY = contractChange("forge-commit-identity");
 /** The ambient music's switch and volume in the look (`ambient-music.md`). */
 export const AMBIENT_MUSIC = contractChange("ambient-music");
 export const AMBIENT_PAUSE = contractChange("ambient-pause");
@@ -58,6 +60,10 @@ export const COMPUTER_UPDATING = contractChange("computer-updating");
 export const COMPUTER_RESTARTING = contractChange("computer-restarting");
 /** A device's own name beside the name the person chose for it (`device-saved-names.md`). */
 export const DEVICE_SAVED_NAMES = contractChange("device-saved-names");
+/** Built-in Tailscale device support (`computer-tailnet.md`). */
+export const COMPUTER_TAILNET = contractChange("computer-tailnet");
+/** Addresses a window gave its home, and Remove on one (`home-added-addresses.md`). */
+export const HOME_ADDED_ADDRESSES = contractChange("home-added-addresses");
 /** The answers and push of where devices find a home, which an older desktop reads strictly. */
 const ADDRESS_CHANNELS = new Set(["inf:devices:addresses", "inf:devices:address:set"]);
 
@@ -68,6 +74,8 @@ export const MCP_COMMAND_EDIT = contractChange("mcp-command-edit");
  * view's `signingIn`, which an older view reads strictly.
  */
 export const SIGN_IN_ATTEMPTS = contractChange("integration-sign-in-attempts");
+/** The person's own app for an MCP server's sign-in (`mcp-own-app.md`). */
+export const MCP_OWN_APPS = contractChange("mcp-own-app");
 
 /** A computer that runs work saves its own crew's work before its update (`work-update-saving.md`). */
 export const WORK_UPDATE_SAVING = contractChange("work-update-saving");
@@ -80,6 +88,14 @@ export const UPDATE_LET_GO_CHANGE = contractChange("update-save-limit");
 /** A device's fields an older view's strict device list cannot read, by their names in its unread list. */
 export const PACKAGE_KEPT_COPY = contractChange(PACKAGE_KEPT_COPY_CHANGE);
 
+/**
+ * An Android phone is a device whose system is `android` (`android-system.md`).
+ * An older view's strict device list cannot read that word, so `unreadLook`
+ * names it and `lookFor` says `ios` for such a phone instead.
+ */
+export const ANDROID_SYSTEM = contractChange("android-system");
+const ANDROID_UNREAD = "androidSystem";
+
 const DEVICE_FIELDS = [
   "keepsOwnCopy",
   "updateWork",
@@ -91,6 +107,8 @@ const DEVICE_FIELDS = [
   "packageLineUbuntu",
   "updateLetGo",
   "ownName",
+  "tailscaleCaller",
+  "abilities",
 ];
 
 /** A skipped question's answer marked as a skip (`card-answer-skipped.md`). */
@@ -197,6 +215,9 @@ export const CARD_LIVE_READS = contractChange("card-live-reads");
 /** The app's own card answered by the crewmate that asked (`card-answered-by-crewmate.md`). */
 export const CARD_ANSWERED_BY_CREWMATE = contractChange("card-answered-by-crewmate");
 
+/** A card's origin line naming a reply's source card and carrying `cardId` (`card-asked-replied.md`). */
+export const CARD_ASKED_REPLIED = contractChange("card-asked-replied");
+
 /** Strict older desktops need fields removed; readers without annotations keep a readable note. */
 export function threadLinesFor(
   value: unknown,
@@ -289,6 +310,18 @@ export function threadLinesFor(
  */
 export function lookFor(channel: string, value: unknown, unread: readonly string[]): unknown {
   if (unread.length === 0 || !value || typeof value !== "object") return value;
+  if (
+    unread.includes("commitIdentity") &&
+    ["inf:forges", "inf:forges:list", "inf:forges:cancel", "inf:forges:sign-out"].includes(
+      channel,
+    ) &&
+    "signIns" in value &&
+    Array.isArray(value.signIns)
+  )
+    return {
+      ...value,
+      signIns: value.signIns.map((row) => without(row, ["commitIdentity", "identityRevision"])),
+    };
   if (channel === "inf:settings:appearance:get" || ADDRESS_CHANNELS.has(channel))
     return without(value, unread);
   if (devicesRead(channel, unread)) {
@@ -303,7 +336,13 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
             ...(unread.includes("updateLetGo") ? ["continues"] : []),
           ]
         : [];
-    const drop = (device: unknown) => without(device, [...fields, ...asked]);
+    const drop = (device: unknown) => {
+      const kept = without(unread.includes("abilities") ? withNarrowedKind(device) : device, [
+        ...fields,
+        ...asked,
+      ]);
+      return unread.includes(ANDROID_UNREAD) ? androidAsIos(kept) : kept;
+    };
     return Array.isArray(value) ? value.map(drop) : drop(value);
   }
   if (channel === "inf:plugins:personal:list" || channel === "inf:plugins:personal") {
@@ -344,9 +383,35 @@ function panelsWithoutSettingsRead(value: object): unknown {
   };
 }
 
-/** A device list's answer or push, or a device's, holding a field the view cannot read. */
+function androidAsIos(device: unknown): unknown {
+  if (!device || typeof device !== "object") return device;
+  return (device as { system?: unknown }).system === "android"
+    ? { ...device, system: "ios" }
+    : device;
+}
+
+/**
+ * A device as an older view reads it, which knows no switches: the narrower
+ * kind the saved list keeps (`narrowedKind`), so it never offers a computer
+ * whose control is off as one that controls, nor one whose take work is off
+ * as one that runs work.
+ */
+function withNarrowedKind(device: unknown): unknown {
+  if (!device || typeof device !== "object" || !("abilities" in device)) return device;
+  const { kind, abilities } = device as { kind?: unknown; abilities?: DeviceAbilities };
+  if ((kind !== "mac" && kind !== "work" && kind !== "view") || !abilities) return device;
+  return {
+    ...device,
+    kind: narrowedKind(kind, { control: abilities.control.on, work: abilities.work.on }),
+  };
+}
+
+/** A device list's answer or push, or a device's, holding a field or a system word the view cannot read. */
 function devicesRead(channel: string, unread: readonly string[]): boolean {
-  return channel.startsWith("inf:devices") && DEVICE_FIELDS.some((field) => unread.includes(field));
+  return (
+    channel.startsWith("inf:devices") &&
+    (unread.includes(ANDROID_UNREAD) || DEVICE_FIELDS.some((field) => unread.includes(field)))
+  );
 }
 
 function integrationRowsRead(channel: string, unread: readonly string[]): boolean {
@@ -385,6 +450,8 @@ export type CardReads = {
   files: boolean;
   /** Whether the view reads a card file's origin (`MERGE_CARD_FILES`). */
   fileOrigins: boolean;
+  /** Whether the view reads what a card file's bytes said it is (`CARD_FILE_KIND`). */
+  fileKinds?: boolean;
   through: boolean;
   skipped: boolean;
   /** Whether the view reads a note's place and page (`card-note-places.md`). */
@@ -402,7 +469,17 @@ export type CardReads = {
   fseventsd?: boolean;
   /** Whether the view reads the automatic restart's op (`fseventsd-auto-restart.md`). */
   fseventsdAutomatic?: boolean;
+  /** Whether the view reads `kind: "replied"` and `cardId` on `Card.asked` (`CARD_ASKED_REPLIED`). */
+  askedReplied?: boolean;
 };
+
+function askedFor(asked: unknown, readsAskedReplied: boolean): unknown {
+  if (readsAskedReplied || !asked || typeof asked !== "object") return asked;
+  const { cardId: _cardId, ...rest } = asked as Record<string, unknown>;
+  if (rest.kind !== "replied") return rest;
+  const { kind: _kind, card: _card, ...plain } = rest;
+  return plain;
+}
 
 /**
  * Keep old desktop strict card decoders working: a snapshot leaves out each
@@ -420,9 +497,11 @@ export function legacyCardSnapshot(value: unknown, reads: CardReads): unknown {
       sql,
       answeredBy,
       actions,
+      asked,
       ...card
     }) => ({
       ...card,
+      ...(asked !== undefined ? { asked: askedFor(asked, reads.askedReplied === true) } : {}),
       ...(!reads.planSteps && typeof card.body === "string"
         ? { body: withoutPlanStepsPanel(card.body) }
         : {}),
@@ -431,9 +510,13 @@ export function legacyCardSnapshot(value: unknown, reads: CardReads): unknown {
       ...(reads.ended ? { ended } : {}),
       ...(reads.files && files
         ? {
-            files: reads.fileOrigins
-              ? files
-              : (files as { origin?: unknown }[]).map(({ origin: _origin, ...file }) => file),
+            files: (files as { origin?: unknown; kind?: unknown }[]).map(
+              ({ origin, kind, ...file }) => ({
+                ...file,
+                ...(reads.fileOrigins && origin !== undefined ? { origin } : {}),
+                ...(reads.fileKinds && kind !== undefined ? { kind } : {}),
+              }),
+            ),
           }
         : {}),
       ...(reads.liveReads && live ? { reads: live } : {}),
@@ -455,11 +538,13 @@ function readsEveryCardField(reads: CardReads): boolean {
     reads.ended &&
     reads.files &&
     reads.fileOrigins &&
+    reads.fileKinds === true &&
     reads.liveReads &&
     reads.answeredByCrewmate &&
     reads.planSteps === true &&
     reads.fseventsd === true &&
-    reads.fseventsdAutomatic === true
+    reads.fseventsdAutomatic === true &&
+    reads.askedReplied === true
   );
 }
 
@@ -521,20 +606,69 @@ export function cardPushFor(
     : spelled;
   if (!readsEveryLineField(reads, sharedCards) && THREAD_CHANNELS.has(entry.channel)) {
     const frame = JSON.parse(text);
+    const payload = threadAnswerFor(entry.channel, frame.payload, reads, sharedCards);
     return JSON.stringify({
       ...frame,
-      payload: threadAnswerFor(entry.channel, frame.payload, reads, sharedCards),
+      payload: reads.fileKinds ? payload : withoutFileKinds(payload),
     });
   }
-  if (readsEveryCardField(reads) || entry.channel !== "inf:cards") return text;
+  if (!readsEveryCardField(reads) && entry.channel === "inf:cards") {
+    const frame = JSON.parse(text);
+    return JSON.stringify({ ...frame, payload: legacyCardSnapshot(frame.payload, reads) });
+  }
+  if (reads.fileKinds || !carriesFileKinds(entry.channel) || !text.includes('"kind"')) return text;
   const frame = JSON.parse(text);
-  return JSON.stringify({ ...frame, payload: legacyCardSnapshot(frame.payload, reads) });
+  return JSON.stringify({ ...frame, payload: withoutFileKinds(frame.payload) });
+}
+
+/** What a card file's bytes said it is (`card-file-kind.md`). */
+export const CARD_FILE_KIND = contractChange("card-file-kind");
+
+/**
+ * The requests and pushes whose answers may hold a card's files: a card, a
+ * past card, or a task's cards in its detail read for its Files tab.
+ */
+export function carriesFileKinds(channel: string): boolean {
+  return channel.startsWith("inf:cards") || channel.startsWith("inf:tasks");
+}
+
+const isCardFile = (value: Record<string, unknown>): boolean =>
+  typeof value.id === "string" &&
+  typeof value.sha256 === "string" &&
+  typeof value.path === "string" &&
+  typeof value.bytes === "number";
+
+/**
+ * A value as a view without `card-file-kind` reads it: every card file in
+ * it without its `kind`, which such a view's strict card file schema
+ * refuses, wherever the file sits - a card, a past card, a task's cards.
+ * Anything without one comes back as the same value.
+ */
+export function withoutFileKinds(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    const items = value.map(withoutFileKinds);
+    return items.some((item, index) => item !== value[index]) ? items : value;
+  }
+  if (!value || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  if ("kind" in record && isCardFile(record)) {
+    const { kind: _kind, ...file } = record;
+    return file;
+  }
+  let changed = false;
+  const entries = Object.entries(record).map(([field, inner]) => {
+    const read = withoutFileKinds(inner);
+    if (read !== inner) changed = true;
+    return [field, read] as const;
+  });
+  return changed ? Object.fromEntries(entries) : value;
 }
 
 /** A look pushed to a view, without the choices it cannot read (`lookFor`). */
 function lookPushFor(entry: JournalEntry, spelling: Spelling, unread: readonly string[]): string {
   const spelled = pushFrameIn(entry, spelling);
   const looks =
+    entry.channel === "inf:forges" ||
     entry.channel === "inf:shell:preferences" ||
     entry.channel === "inf:plugins:personal" ||
     ADDRESS_CHANNELS.has(entry.channel) ||

@@ -29,7 +29,7 @@ vi.setConfig({ testTimeout: 10_000 });
 /** Requested journeys and the Mac-only selection (journeys.yml, source-journeys.yml, replay.yml). */
 
 describe("local packaging identity (electron-builder.dev.yml)", () => {
-  it("runs the named journeys only on request, never on a pull request, on the Mac mini", () => {
+  it("runs the named journeys only on request, never on a pull request, their Mac part on GitHub's Mac unless it needs the project's", () => {
     const journeys = loadYamlFile(".github/workflows/journeys.yml") as {
       on: Record<string, unknown>;
       jobs: Record<string, { "runs-on": string; steps: Step[]; with?: Record<string, string> }>;
@@ -72,14 +72,23 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       }),
     ).toBe(head);
     // INF-869: run the virtual side on an isolated label without changing shared vars.
-    const runner = (requested: string, configured: string) =>
+    // INF-10719's fix 2, the captain's pick "run journey requests' Mac parts on
+    // GitHub's Macs": GitHub's macos-15 unless the chooser found a journey
+    // GitHub's Mac runs too close to its line (PROJECT_MAC_JOURNEYS), which
+    // keeps the project's Mac; a hosted call takes GitHub's Mac whatever it holds.
+    const runner = (requested: string, configured: string, projectMac = "false", hosted = false) =>
       workflowValue(job?.["runs-on"] ?? "", {
-        inputs: { mac_runner: requested },
-        vars: { MAC_RUNNER: configured },
+        inputs: { mac_runner: requested, hosted },
+        needs: { "choose-journeys": { outputs: { "project-mac": projectMac } } },
+        vars: { MAC_RUNNER: configured, MAC_QUEUES: JSON.stringify({ journeys: "q-journeys" }) },
       });
-    expect(runner("", "mini-mac-any")).toBe("mini-mac-any");
-    expect(runner("", "")).toBe("macos-15");
+    expect(runner("", "mini-mac-any")).toBe("macos-15");
+    expect(runner("", "mini-mac-any", "true")).toBe("q-journeys");
+    expect(runner("", "mini-mac-any", "true", true)).toBe("macos-15");
     expect(runner("mini-mac-inf906-019d7865-virtual", "mini-mac-any")).toBe(
+      "mini-mac-inf906-019d7865-virtual",
+    );
+    expect(runner("mini-mac-inf906-019d7865-virtual", "mini-mac-any", "true")).toBe(
       "mini-mac-inf906-019d7865-virtual",
     );
     const runs = (job?.steps ?? []).flatMap((step) => (step.run ? [step.run] : []));

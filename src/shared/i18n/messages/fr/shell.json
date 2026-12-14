@@ -96,7 +96,6 @@
   "shellMainMessageConnectFirst": "Connectez d’abord un abonnement",
   "shellMainMessagePickingKey": "Les Réglages attendent une touche de dictée",
   "shellMainMessageRecording": "Un enregistrement est en cours",
-  "shellMainMessageStarting": "Infinitary démarre encore",
   "shellNextKeysHint": "Esc annule · une autre touche agit comme d’habitude",
   "shellNextKeysLabel": "Touches suivantes",
   "shellNextKeysThen": "puis",

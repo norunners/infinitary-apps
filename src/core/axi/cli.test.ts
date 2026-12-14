@@ -1,7 +1,9 @@
 import { decode } from "@toon-format/toon";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CREWMATE_LOAD_LINE, CREWMATE_STOPS_LINE } from "../pi/piResources";
 import { CREWMATE_SECRETS_LINE } from "../secrets/commandWords";
+import { taskStopsCommand } from "../tasks/taskStops";
 import { parseAxiArguments, runTaskAxiCli, type TaskAxiCli } from "./cli";
 import { loadAxi } from "./loadCommands";
 import { secretsAxi } from "./secretsCommands";
@@ -27,6 +29,7 @@ function fixture() {
     description: "This task's browser",
     version: "1.0.0",
     connect,
+    bare: "the page as it is now",
     home: async (context) => ({
       title: context.page,
       refs: 0,
@@ -236,7 +239,9 @@ describe("the isolated task AXI runtime", () => {
       description?: string;
       commands?: { command: string; description: string }[];
     };
-    expect(parsed.description).toContain("Running work is never killed, paused or slowed.");
+    expect(parsed.description).toContain(
+      "The line never kills, pauses or slows running work; only cancel stops a run, and only one of this task's own.",
+    );
     const run = parsed.commands?.find((entry) => entry.command === "run")?.description;
     expect(run).toContain("Wait in this computer's line, which this task shows,");
     expect(run).toContain(
@@ -246,5 +251,80 @@ describe("the isolated task AXI runtime", () => {
       "`infinitary-load-axi --help` says how a run waits and what stays reserved.",
     );
     expect(CREWMATE_LOAD_LINE).not.toContain("measured processor load");
+  });
+
+  // INF-10718 finding 6: crewmates ran `infinitary-stops-axi list` 51 times
+  // and 49 were refused with only "Run `--help`". An unknown command names the
+  // real commands, the closest one and what the bare command shows; `list`
+  // answers as the bare command does, as `infinitary-secrets-axi list` does.
+  describe("the stops command's list and unknown commands", () => {
+    function stopsTool() {
+      const folder = scratchDir("infinitary-stops-axi-");
+      const store = taskStopsCommand(folder, () => 1_765_000_000_000);
+      store.add({ label: "preview server on port 5173", command: "kill $(cat server.pid)" });
+      store.add({ label: "iPhone 16 simulator", command: "xcrun simctl delete 3F2A" });
+      const connect = vi.fn(async () => ({
+        call: async (_command: string, op: string) => ({
+          kind: "answer" as const,
+          answer: op === "stops.list" ? store.list() : { refused: "invalid" as const },
+        }),
+      }));
+      const tool = stopsAxi("1.0.0", connect);
+      async function invoke(argv: string[]) {
+        process.exitCode = 0;
+        let text = "";
+        await runTaskAxiCli(tool, argv, {
+          write: (chunk) => {
+            text += chunk;
+          },
+        });
+        return { text, exitCode: process.exitCode };
+      }
+      return { invoke, connect };
+    }
+
+    it("answers list with the bare command's stops and their ids", async () => {
+      const { invoke } = stopsTool();
+      const bare = await invoke([]);
+      const list = await invoke(["list"]);
+      expect(list.exitCode).toBe(0);
+      // The bare command's answer is the list under the SDK's home header.
+      expect(bare.text.endsWith(list.text)).toBe(true);
+      const parsed = decode(list.text) as {
+        stops: { id: string; label: string }[];
+      };
+      expect(parsed.stops.map((stop) => [stop.id, stop.label])).toEqual([
+        ["s1", "preview server on port 5173"],
+        ["s2", "iPhone 16 simulator"],
+      ]);
+    });
+
+    it("answers an unknown command with the commands, the closest one and the bare command, without connecting", async () => {
+      const { invoke, connect } = stopsTool();
+      const answer = await invoke(["lst"]);
+      expect(answer.exitCode).toBe(2);
+      expect(connect).not.toHaveBeenCalled();
+      expect(decode(answer.text)).toEqual({
+        error: "Unknown command: lst",
+        code: "VALIDATION_ERROR",
+        help: [
+          "Commands: list, add, keep, drop, left, rerun, end",
+          "Closest command: `infinitary-stops-axi list`",
+          "`infinitary-stops-axi` alone shows this task's stops and keeps, with their ids",
+          "`infinitary-stops-axi --help` describes each command",
+        ],
+      });
+    });
+
+    it.for([
+      ["re", "rerun"],
+      ["dorp", "drop"],
+      ["stop", "drop"],
+    ])("names %s's closest command as %s", async ([typed, closest]) => {
+      const { invoke } = stopsTool();
+      expect((await invoke([typed ?? ""])).text).toContain(
+        `Closest command: \`infinitary-stops-axi ${closest}\``,
+      );
+    });
   });
 });

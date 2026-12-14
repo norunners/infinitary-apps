@@ -10,7 +10,7 @@ Confirm the press or accepted choice in the brief along with the reporting compu
 For a move, use the free, needed and short figures in the brief; the short figure is the target.
 For a warning, use its warning ID, the reported free space and the affected volume’s typed location and volume identity, not a move target.
 Permission to look is not permission to delete anything.
-Use the computer named in the brief; a shell on another computer cannot measure it, so report needs_firstmate to coordinate a crewmate there rather than guessing from local readings.
+Use the computer named in the brief; a shell on another computer cannot measure it, so {{tool:report}} needs_firstmate to coordinate a crewmate there rather than guessing from local readings.
 Keep one move look per computer and one warning look per computer and volume identity, with no project; reuse only a scope that matches.
 
 ## Read without changing anything
@@ -22,7 +22,7 @@ If you cannot resolve the root unambiguously, or the task has moved, report the 
 For a warning, verify the root before the first measurement and again before any later measurement or removal. Read its bigint `dev`, `ino`, and `birthtimeNs` with Node’s `stat` after resolving the typed location, join their decimal values with `:`, and compare the SHA-256 hex digest locally with the warning’s volume identity. If any field cannot be read or the digest differs, stop and report the mismatch without measuring or removing anything on the replacement disk.
 Record free space for that root with `df -k` or the platform’s equivalent; measure exact folders with `du -sk` or the platform’s equivalent.
 Include only folders on the selected volume; do not follow links or descend into other mounted volumes.
-Read names and sizes only: never open a file’s contents, never use sudo or administrator rights, and never read credentials, environment variables or real keychains.
+Read names and sizes only: never open a file’s contents, never use sudo or administrator rights, and never read credentials, environment variables, a program’s arguments or real keychains.
 Keep raw listings private in the evidence folder and leave personal file names off the card unless a folder’s name is what the captain needs to recognize it.
 
 Start with the app’s own folders, by part and by task.
@@ -35,8 +35,8 @@ Your own evidence folder’s path names the app’s data folder on this computer
 - the jobs the captain asked to keep running (`kept`).
 
 `infinitary-stops-axi left` lists what finished tasks left on this computer; it is a lead, not a measurement, and it never holds everything.
-A retired folder keeps its original name with a random suffix, and a task’s temporary folder can read `<task-id>-temp-<suffix>`: treat the task id as a lookup lead and confirm it with tasks.
-Read each owner’s actual status with tasks; age and idleness never mean finished.
+A retired folder keeps its original name with a random suffix, and a task’s temporary folder can read `<task-id>-temp-<suffix>`: treat the task id as a lookup lead and confirm it with {{tool:tasks}}.
+Read each owner’s actual status with {{tool:tasks}}; age and idleness never mean finished.
 
 Then walk down from the largest folders of the home folder, names and sizes only, as far as the look needs, on the selected volume only.
 Skip the places macOS guards, and report them as not measured: Desktop, Documents, Downloads, Pictures, Movies, Music, iCloud Drive (`Library/Mobile Documents`), Mail, Messages, Safari, and other apps’ containers (`Library/Containers`, `Library/Group Containers`), and synced cloud folders such as Dropbox, OneDrive and Google Drive (`Library/CloudStorage`).

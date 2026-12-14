@@ -7,9 +7,13 @@ import { OwnWindow } from "./ownWindow";
 // settings, and only this computer's window touches the desktop (docs/run.md, "The window
 // opened beside it").
 describe("this computer's window, as a first mate a command started asks it", () => {
-  function connection() {
+  function connection(changes?: readonly string[]) {
     const gone: (() => void)[] = [];
-    const viewer: BrowserViewer = { show: () => {}, onGone: (listener) => gone.push(listener) };
+    const viewer: BrowserViewer = {
+      show: () => {},
+      onGone: (listener) => gone.push(listener),
+      ...(changes ? { changes } : {}),
+    };
     return {
       viewer,
       drop: () => {
@@ -65,5 +69,54 @@ describe("this computer's window, as a first mate a command started asks it", ()
     own.here(again.viewer);
     window.drop();
     expect(own.open()).toBe(true);
+  });
+
+  // Outside issue #654: beside a command the first mate's program draws no
+  // panel, so a crewmate's capture_panel is the window's to take.
+  describe("a panel's picture", () => {
+    const panel = { panelId: "tokyo-clock", theme: "dark" } as const;
+
+    it("finds no window when none is open, and asks nobody", async () => {
+      const { own, sent } = firstMate();
+      await expect(own.capturePanel(panel)).resolves.toBe("no-window");
+      expect(sent).toEqual([]);
+    });
+
+    it("refuses in plain words a window from before the ask, which would never answer it", async () => {
+      const { own, sent } = firstMate();
+      own.here(connection(["message-picture-sets"]).viewer);
+      await expect(own.capturePanel(panel)).rejects.toThrow(
+        "Infinitary's window on this computer is older than its first mate and cannot photograph a panel; quit Infinitary and open it again",
+      );
+      expect(sent).toEqual([]);
+    });
+
+    it("asks the window for the picture and reads its PNG back", async () => {
+      const { own, sent } = firstMate();
+      own.here(connection(["window-panel-capture"]).viewer);
+      const png = Buffer.from("89504e470d0a1a0a", "hex");
+      const asked = own.capturePanel(panel);
+      expect(sent[0]?.ask).toEqual({
+        kind: "capture-panel",
+        panelId: "tokyo-clock",
+        theme: "dark",
+      });
+      own.answer(sent[0]?.id ?? "", {
+        kind: "capture-panel",
+        picture: { png: png.toString("base64"), width: 300, height: 120 },
+      });
+      await expect(asked).resolves.toEqual({ png, width: 300, height: 120 });
+    });
+
+    it("hears from the window that it draws no such panel, or has no window of its own", async () => {
+      const { own, sent } = firstMate();
+      own.here(connection(["window-panel-capture"]).viewer);
+      const none = own.capturePanel(panel);
+      own.answer(sent[0]?.id ?? "", { kind: "capture-panel", picture: "no-panel" });
+      await expect(none).resolves.toBeNull();
+      const closed = own.capturePanel(panel);
+      own.answer(sent[1]?.id ?? "", { kind: "capture-panel", picture: "no-window" });
+      await expect(closed).resolves.toBe("no-window");
+    });
   });
 });

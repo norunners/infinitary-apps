@@ -653,8 +653,12 @@ export class FirstmateContext {
       visibleCardId !== undefined
         ? this.options.supervisor.cards.snapshot().find((card) => card.id === visibleCardId)
         : undefined;
+    // An ended card still on the captain's screen keeps its thread with its
+    // author (docs/card-authoring.md, "A card its author ended while the
+    // captain had seen it"), so a reply under it is about it as under an open one.
     const aboutCard = replied
-      ? this.options.supervisor.cards.snapshot().find((card) => card.id === replied.cardId)
+      ? (this.options.supervisor.cards.snapshot().find((card) => card.id === replied.cardId) ??
+        this.options.supervisor.cards.ended.get(replied.cardId))
       : undefined;
     const requiredActionTask =
       aboutCard?.taskId && this.options.tasks.get(aboutCard.taskId)?.delivery?.captainAction
@@ -682,6 +686,7 @@ export class FirstmateContext {
     // its judgment; the host never reads them.
     const signOffGuide =
       asked !== undefined &&
+      !aboutCard?.ended &&
       firstmateSignOffRefusal({
         card: aboutCard,
         answersMessage: asked,
@@ -690,12 +695,16 @@ export class FirstmateContext {
         ? // i18n-exempt: the about line, served only to the first mate's model
           "; when their words, however put, say they need nothing more from this card and ask, correct or approve nothing, pass signs_off true with that reply instead of close_card"
         : "";
+    // i18n-exempt: the about line, served only to the first mate's model
+    const endedGuide = aboutCard?.ended
+      ? "; its author ended it, and it stays on the captain's screen marked ended"
+      : "";
     const answerGuide =
       asked !== undefined
         ? ` as message ${asked}; answer it with an emit_card reply on this id naming answers_message ${asked}, since your closing words alone leave it open${signOffGuide}`
         : "";
     const aboutCardLine = aboutCard
-      ? `about: card ${aboutCard.id} (${cardPresentation(aboutCard)}) "${this.readerMark(aboutCard)(aboutCard.title)}" - the captain replied in its thread${answerGuide}${requiredActionGuide}${hostAlertGuide}`
+      ? `about: card ${aboutCard.id} (${cardPresentation(aboutCard)}) "${this.readerMark(aboutCard)(aboutCard.title)}" - the captain replied in its thread${answerGuide}${endedGuide}${requiredActionGuide}${hostAlertGuide}`
       : undefined;
     const maybeCard = aboutCardLine
       ? undefined

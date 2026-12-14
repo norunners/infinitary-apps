@@ -5,23 +5,11 @@ import {
   IconButton,
   listEdges,
   MenuPanel,
-  PanelExpandChevron,
-  PinGlyph,
-  pinActionLabel,
   stepMenuFocus,
-  TaskStatusMark,
-  taskStatusLabel,
-  taskStatusOf,
-  useInPlaceReveal,
   usePopoverPresence,
-  useRestLabel,
 } from "@infinitary/ui";
 import {
-  type CSSProperties,
-  type FocusEvent,
-  memo,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -29,19 +17,18 @@ import {
   useRef,
   useState,
 } from "react";
+import { Group, NONE, type StartPress } from "./group";
 import * as m from "./messages.generated";
-import { groupNavKey, nowNavItems, nowNavMove, rovingKey, rowNavKey } from "./nav";
+import { nowNavItems, nowNavMove, rovingKey, rowNavKey } from "./nav";
 import styles from "./panel.css";
-import { barSegments, barWords, PartsBar, useBarRest } from "./partsBar";
+import { barWords } from "./partsBar";
 import { reconcileBoard, reconcileRows } from "./reconcile";
-import { RestSubline, restStartsOf } from "./restSubline";
+import { painted } from "./row";
 import {
   byTagGroupsOf,
   COLLAPSED_KEY,
   collapsedIdsOf,
   earlierRowsOf,
-  type FoldedRows,
-  failedStartCount,
   foldedRowsOf,
   foldRows,
   GROUPING_KEY,
@@ -53,7 +40,6 @@ import {
   type ListGroup,
   leftOutDone,
   NO_TAG,
-  type NowGroup,
   type NowRow,
   newestListedWrite,
   newFilingCount,
@@ -62,16 +48,10 @@ import {
   OPEN_TAG_GROUPS_KEY,
   onRail,
   openTagGroupsOf,
-  PANEL_GROUP_LABELS,
   PANEL_GROUPS,
   type PanelGroup,
-  partsBarOf,
-  partsCountOf,
   projectChipsOf,
-  projectNameOf,
-  rowControlsOf,
   rowsOf,
-  rowTrailing,
   summaryOf,
   type TagFilter,
   type TagGroupKey,
@@ -80,20 +60,16 @@ import {
   tagGroupKey,
   tagGroupsOf,
   tagProjectOf,
-  wordOf,
 } from "./rows";
 import {
   BOARD_TAGS_COMMAND,
   COLLAPSE_ALL_ASK,
   EXPAND_ALL_ASK,
-  failedCountWords,
-  foldLabel,
   GROUP_ASK,
-  newCountWords,
-  partsCountWords,
-  ROW_COLLAPSED_WORDS,
   TAG_FILTER_ASK,
 } from "./words";
+
+export { Group } from "./group";
 
 /**
  * The Tasks panel (task-system design section 10, P4; the design skill's
@@ -171,14 +147,6 @@ import {
  * newest row's own write time to its paint, for a write after this page
  * was born). tests/e2e/now-panel.spec.ts reads them.
  */
-
-/**
- * The rows the paint in progress built (INF-2105): reset as the panel
- * renders, counted by each row that renders, and carried on the paint's
- * `now:render` measure as `detail.rows`, so a journey reads the work a
- * change caused rather than its duration alone.
- */
-let paintedRows = 0;
 
 export default function TasksPanel({ reads, point, view, asks, rail, tasks, store }: PanelProps) {
   const [board, setBoard] = useState<PanelTaskBoard | null>(null);
@@ -473,7 +441,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   }, [folded]);
   if (board) {
     performance.mark("now:render:start");
-    paintedRows = 0;
+    painted.rows = 0;
   }
 
   // One paint of the groups, measured when it lands, with the rows it built;
@@ -483,7 +451,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
     if (!board) return;
     performance.measure("now:render", {
       start: "now:render:start",
-      detail: { rows: paintedRows },
+      detail: { rows: painted.rows },
     });
   });
   useLayoutEffect(() => {
@@ -1145,640 +1113,9 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   );
 }
 
-const NONE: ReadonlySet<string> = new Set();
-
-/** The last press on a row's Start: the row as it stood, and the app's refusal once it answered. */
-type StartPress = { taskId: string; updatedAt: number; refusal: string | null };
-
 function boxKey(row: HTMLElement): string {
   const { top, left, width, height } = row.getBoundingClientRect();
   return [top, left, width, height].map(Math.round).join(",");
-}
-
-/** One group: its header, and its rows while it is open. Painted by the panel, and by panel.test.tsx. */
-export function Group({
-  group,
-  label,
-  bar,
-  rows,
-  fold,
-  collapsed = NONE,
-  onFold,
-  board,
-  leftOut = 0,
-  newCount = 0,
-  open,
-  selectedTaskIds,
-  litTaskId,
-  stop = null,
-  onStop,
-  onToggle,
-  onOpen,
-  onPeek,
-  onPeekPart,
-  onLeave,
-  onFocusRow,
-  onBlurRow,
-  press,
-  onStart,
-  onFocusStart,
-  onPin,
-}: {
-  group: ListGroup;
-  /** A tag group's name: its tag's, or No tag. */
-  label?: string | undefined;
-  /** A folded tag group's bar: each task's state and id (`barWords`), drawn under its name. */
-  bar?: string | undefined;
-  rows: NowRow[];
-  /** The rows with the collapsed tasks' parts left out; all of them when absent. */
-  fold?: FoldedRows | undefined;
-  /** The tasks collapsed now: a collapsed row draws its bar. */
-  collapsed?: ReadonlySet<string>;
-  /** Collapse or expand a task's parts; the control is drawn only where it is set. */
-  onFold?: (ids: readonly string[], on: boolean) => void;
-  board: PanelTaskBoard;
-  /** Rows of this group the board left out until it is read whole (`leftOutDone`), counted with its own. */
-  leftOut?: number;
-  /** Crew-filed rows in this group the captain has not opened. */
-  newCount?: number;
-  open: boolean;
-  selectedTaskIds: readonly string[];
-  /** The task a rest anywhere in the window lights (INF-237): its row takes the rest look. */
-  litTaskId: string | null;
-  /** The list's one Tab stop (./nav.ts), when it is in this group. */
-  stop?: string | null;
-  /** Focus reached a stop in this group: it becomes the list's Tab stop. */
-  onStop?: (key: string) => void;
-  onToggle: () => void;
-  /** A row was pressed: it opens its task, or the part a segment of its bar names. */
-  onOpen: (taskId: string) => void;
-  /** The row the pointer or the keyboard rests on, or null on a press. */
-  onPeek?: (row: HTMLElement | null, task?: PanelTaskRow) => void;
-  /** The pointer rests on a segment of a collapsed row's bar that names this part. */
-  onPeekPart?: (row: HTMLElement, task: PanelTaskRow, partId: string) => void;
-  /** The pointer or the keyboard left this row: what rests on it, and only that, goes. */
-  onLeave?: (row: HTMLElement) => void;
-  /** Focus reached a row: the keyboard rests on it. */
-  onFocusRow?: (row: HTMLElement, task: PanelTaskRow) => void;
-  /** Focus left a row for somewhere else; a row removed while focused hears none. */
-  onBlurRow?: (row: HTMLElement) => void;
-  /**
-   * Set where the panel moves tasks: backlog rows offer their Start, and
-   * this is the last press on one (null before any).
-   */
-  press?: StartPress | null;
-  /** A row's Start was pressed, and it can start. */
-  onStart?: (task: PanelTaskRow) => void;
-  /** Focus reached a row's Start or its pin. */
-  onFocusStart?: (start: HTMLElement, row: HTMLElement, task: PanelTaskRow) => void;
-  /** Set where the panel pins tasks: every row offers its pin, and a press pins or unpins it. */
-  onPin?: ((task: PanelTaskRow) => void) | undefined;
-}) {
-  const tagGroup = isTagGroup(group) ? group : undefined;
-  const collapsible = tagGroup !== undefined || !OPEN_BY_DEFAULT.has(group as PanelGroup);
-  const reveal = useInPlaceReveal(open);
-  const projects = board.projects;
-  // A crew write in another group leaves this group's actual elements
-  // untouched, not just the Row components' memoized paints (INF-2221).
-  const body = useMemo(() => {
-    // A folded group still lists the rows `foldedRowsOf` names, under its bar or head.
-    const listed = open ? (fold?.shown ?? rows) : foldedRowsOf(group, rows);
-    if (listed.length === 0) return null;
-    const names = { projects };
-    const starts = tagGroup ? new Map() : restStartsOf(listed);
-    return listed.flatMap(({ task, depth, home, group: rowGroup }) => {
-      const rest = starts.get(task.id);
-      // A row in a tag group reads as it does in the group it lists in by status.
-      const controls = rowControlsOf(task, rowGroup, home);
-      const navKey = rowNavKey(task.id, tagGroup);
-      const start = press !== undefined ? controls.start : null;
-      const pressed =
-        press?.taskId === task.id && press.updatedAt === task.updatedAt ? press : null;
-      const count = partsCountOf(task);
-      const folds = onFold !== undefined && fold?.parents.has(task.id) === true;
-      const shut = folds && collapsed.has(task.id);
-      const row = (
-        <Row
-          key={task.id}
-          group={rowGroup}
-          home={home ?? null}
-          task={task}
-          depth={depth}
-          projectName={projectNameOf(names, task)}
-          selected={selectedTaskIds.includes(task.id)}
-          lit={litTaskId === task.id}
-          navKey={navKey}
-          isStop={stop === navKey}
-          onStop={onStop}
-          onOpen={onOpen}
-          onPeek={onPeek}
-          onPeekPart={onPeekPart}
-          onLeave={onLeave}
-          onFocusRow={onFocusRow}
-          onBlurRow={onBlurRow}
-          startLabel={start?.label}
-          startReason={pressed?.refusal ?? start?.reason ?? null}
-          startBusy={pressed !== null && pressed.refusal === null}
-          onStart={onStart}
-          onFocusStart={onFocusStart}
-          onPin={controls.pin ? onPin : undefined}
-          parts={count ? `${count.closed}/${count.total}` : undefined}
-          folds={folds}
-          shut={shut}
-          bar={shut ? barWords(partsBarOf(board, task)) : undefined}
-          onFold={onFold}
-        />
-      );
-      return rest ? [<RestSubline key={`rest:${rest}`} rest={rest} />, row] : [row];
-    });
-  }, [
-    open,
-    rows,
-    fold,
-    collapsed,
-    onFold,
-    board,
-    projects,
-    selectedTaskIds,
-    litTaskId,
-    stop,
-    onStop,
-    onOpen,
-    onPeek,
-    onPeekPart,
-    onLeave,
-    onFocusRow,
-    onBlurRow,
-    press,
-    onStart,
-    onFocusStart,
-    onPin,
-    tagGroup,
-    group,
-  ]);
-  // A folded tag group's bar rests and presses as a collapsed task's does.
-  const segments = bar ? barSegments(bar) : [];
-  const taskOf = (id: string) => rows.find((row) => row.task.id === id)?.task;
-  const barRest = useBarRest(segments, {
-    onPart: (header, partId) => {
-      const task = taskOf(partId);
-      if (task) onPeekPart?.(header, task, partId);
-    },
-    onSelf: (header) => onLeave?.(header),
-    onLeave: (header) => onLeave?.(header),
-    onPress: () => onPeek?.(null),
-  });
-  return (
-    <div data-now-group={group}>
-      <button
-        type="button"
-        data-now-group-header={group}
-        data-now-barred={bar ? "" : undefined}
-        // A group that is always open has a label, not a stop.
-        data-now-nav={collapsible ? groupNavKey(group) : undefined}
-        tabIndex={collapsible && stop === groupNavKey(group) ? 0 : -1}
-        aria-expanded={collapsible ? (open ? "true" : "false") : undefined}
-        onClick={
-          collapsible
-            ? (event) => {
-                const part = bar ? barRest.partAt(event.target) : null;
-                if (part) onOpen(part.id);
-                else onToggle();
-              }
-            : undefined
-        }
-        onFocus={collapsible ? () => onStop?.(groupNavKey(group)) : undefined}
-        {...(bar ? barRest.handlers : {})}
-      >
-        <span
-          className={tagGroup ? "label tag" : "label"}
-          data-now-group-label=""
-          data-now-tag-group={tagGroup ? "" : undefined}
-        >
-          {tagGroup ? label : PANEL_GROUP_LABELS[group as PanelGroup]}
-        </span>
-        {collapsible && (
-          // A collapsed group is its count; the two open groups show their
-          // label without one.
-          <>
-            <span className="n" data-now-count={group}>
-              {rows.length + leftOut}
-            </span>
-            {group === "backlog" && failedStartCount(rows.map((row) => row.task)) > 0 && (
-              <span className="n" data-now-failed={group}>
-                {failedCountWords(failedStartCount(rows.map((row) => row.task)))}
-              </span>
-            )}
-            {newCount > 0 && (
-              <span className="n" data-now-new={group}>
-                {newCountWords(newCount)}
-              </span>
-            )}
-            <span className="caret" data-now-caret="" aria-hidden="true">
-              <PanelExpandChevron collapsed={!open} />
-            </span>
-          </>
-        )}
-        {bar && <PartsBar segments={segments} restedPart={barRest.restedPart} />}
-      </button>
-      {body && (
-        <div
-          data-in-place-reveal={open && reveal ? "drift" : undefined}
-          style={{ display: "flex", flexDirection: "column", gap: 2 }}
-        >
-          {body}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Only rows whose data, highlight, selection or Tab stop changed paint
- * again: every input is a value or a stable callback, and the task object
- * holds across pushes that never touched it (./reconcile.ts).
- */
-const Row = memo(function Row({
-  group,
-  home,
-  task,
-  depth,
-  projectName,
-  selected,
-  lit,
-  navKey,
-  isStop,
-  onStop,
-  onOpen,
-  onPeek,
-  onPeekPart,
-  onLeave,
-  onFocusRow,
-  onBlurRow,
-  startLabel,
-  startReason = null,
-  startBusy = false,
-  onStart,
-  onFocusStart,
-  onPin,
-  parts,
-  folds = false,
-  shut = false,
-  bar,
-  onFold,
-}: {
-  /** The actual rendered section, including open rows nested in Working. */
-  group: PanelGroup;
-  /** Where a pinned row would list unpinned: a pinned queued task keeps its wait line. */
-  home: NowGroup | null;
-  task: PanelTaskRow;
-  depth: number;
-  /** The project's display name, for the row's label; the row itself never shows it. */
-  projectName: string;
-  selected: boolean;
-  lit: boolean;
-  /** Its stop in the list (`rowNavKey`): its task's, or its task's in a tag group. */
-  navKey: string;
-  isStop: boolean;
-  onStop?: (key: string) => void;
-  onOpen: (taskId: string) => void;
-  onPeek?: (row: HTMLElement | null, task?: PanelTaskRow) => void;
-  onPeekPart?: (row: HTMLElement, task: PanelTaskRow, partId: string) => void;
-  onLeave?: (row: HTMLElement) => void;
-  onFocusRow?: (row: HTMLElement, task: PanelTaskRow) => void;
-  onBlurRow?: (row: HTMLElement) => void;
-  /** The row's Start, on a backlog row of a panel that moves tasks. */
-  startLabel?: string | undefined;
-  /** Why the Start cannot start the task now, in the app's words. */
-  startReason?: string | null;
-  /** A press on the Start waits for the app's answer. */
-  startBusy?: boolean;
-  onStart?: (task: PanelTaskRow) => void;
-  onFocusStart?: (start: HTMLElement, row: HTMLElement, task: PanelTaskRow) => void;
-  /** The row's pin, on a panel that pins tasks and a row with a task behind it (`rowControlsOf`). */
-  onPin?: ((task: PanelTaskRow) => void) | undefined;
-  /** Its finished parts and all of them, `3/7`, on a task with parts. */
-  parts?: string | undefined;
-  /** It has rows listed under it: it offers the collapse control. */
-  folds?: boolean;
-  shut?: boolean;
-  /** A collapsed row's bar: each part's state and id, `state:id`, parted by spaces (`barWords`). */
-  bar?: string | undefined;
-  onFold?: ((ids: readonly string[], on: boolean) => void) | undefined;
-}) {
-  paintedRows += 1;
-  const segments = bar ? barSegments(bar) : [];
-  // The rest follows the pointer between the row and its bar's segments: a
-  // segment that names a part rests on that part, the rest of the row, and
-  // a segment that names none, on the task.
-  const barRest = useBarRest(segments, {
-    onPart: (row, partId) => onPeekPart?.(row, task, partId),
-    onSelf: (row) => onPeek?.(row, task),
-    onLeave: (row) => onLeave?.(row),
-    onPress: () => onPeek?.(null),
-  });
-  const word = wordOf(task);
-  const trailing = rowTrailing(task);
-  const place = task.place ? ` · ${task.place.where}` : "";
-  const waiting =
-    task.blockedBy.length > 0
-      ? ` · ${m.nowPanelRowBlockedBy({ keys: task.blockedBy.join(", ") })}`
-      : "";
-  const [closedParts = "", allParts = ""] = parts?.split("/") ?? [];
-  const partsWords = parts ? ` · ${partsCountWords(Number(closedParts), Number(allParts))}` : "";
-  const shutWords = shut ? ` · ${ROW_COLLAPSED_WORDS}` : "";
-  const label = `${task.key} · ${task.title} · ${projectName}${place} · ${taskStatusLabel(taskStatusOf(task))}${waiting}${partsWords}${shutWords}`;
-  const row = (
-    <button
-      type="button"
-      data-now-row={task.id}
-      data-now-row-group={group}
-      data-now-key={task.key}
-      data-now-blockers={task.blockedBy.join(" ") || undefined}
-      data-now-status={task.status}
-      data-now-selected={selected ? "" : undefined}
-      data-now-lit={lit ? "" : undefined}
-      data-now-trailing={trailing.outOfReach ? "" : undefined}
-      data-now-out-of-reach={trailing.outOfReach ? "" : undefined}
-      data-now-connecting={trailing.connecting ? "" : undefined}
-      data-now-catching-up={trailing.catchingUp ? "" : undefined}
-      data-now-collapsed={shut ? "" : undefined}
-      data-now-nav={navKey}
-      tabIndex={isStop ? 0 : -1}
-      style={{ "--depth": String(depth) } as CSSProperties}
-      aria-label={label}
-      // A press opens what a rest there rests on (INF-4172): a segment that
-      // names a part opens that part, as its own row does; the rest of the
-      // row, a segment that names none, and Enter open the task.
-      onClick={(event) => onOpen(barRest.partAt(event.target)?.id ?? task.id)}
-      {...barRest.handlers}
-      onFocus={(event: FocusEvent<HTMLButtonElement>) => {
-        onStop?.(navKey);
-        onFocusRow?.(event.currentTarget, task);
-      }}
-      onBlur={(event) => onBlurRow?.(event.currentTarget)}
-    >
-      <span data-now-dot="">
-        <TaskStatusMark reading={taskStatusOf(task)} nativeTitle={false} />
-      </span>
-      <span className="title" data-now-title="">
-        <span className="title-key" data-now-title-key="">
-          {`${task.key} `}
-        </span>
-        <span data-now-title-text="">{task.title}</span>
-        {word && (
-          <span className="word" data-now-word={word}>
-            {` · ${word}`}
-          </span>
-        )}
-      </span>
-      {(group === "queued" || home === "queued") && task.queueWait && task.status === "open" && (
-        <span data-now-queue-wait="">{task.queueWait.line}</span>
-      )}
-      {bar && <PartsBar segments={segments} restedPart={barRest.restedPart} />}
-      {trailing.outOfReach && (
-        // The row names neither its project nor its computer; it says only
-        // why its computer cannot take work now, and a long title never cuts it.
-        <span className="key reach" data-now-reach="">
-          {trailing.reach}
-        </span>
-      )}
-    </button>
-  );
-  if (startLabel === undefined && !onPin && parts === undefined && !folds) return row;
-  const focusControl = (control: HTMLElement, row: HTMLElement, at: PanelTaskRow) => {
-    onStop?.(navKey);
-    onFocusStart?.(control, row, at);
-  };
-  return (
-    <div data-now-item="" data-now-folds={folds || parts !== undefined ? "" : undefined}>
-      {row}
-      {(folds || parts !== undefined) && (
-        <RowFold task={task} parts={parts} folds={folds} shut={shut} onFold={onFold} />
-      )}
-      <RowControls>
-        {startLabel !== undefined && (
-          <RowStart
-            task={task}
-            label={startLabel}
-            reason={startReason}
-            busy={startBusy}
-            onStart={onStart}
-            onFocusStart={focusControl}
-            onBlurRow={onBlurRow}
-          />
-        )}
-        {onPin && (
-          <RowPin task={task} onPin={onPin} onFocusPin={focusControl} onBlurRow={onBlurRow} />
-        )}
-      </RowControls>
-    </div>
-  );
-});
-
-/**
- * A task's parts at its row's end (INF-3823's plan): the finished parts and
- * all of them in mono, `3/7`, and, where rows list under it, the panel's
- * own chevron, as on a folding group's header; a press collapses or expands
- * it. The keyboard collapses and expands from the row (← and →), so it is
- * no stop of its own. Its width is kept on the row's item (`--now-fold-w`)
- * so the title and the row's controls stay clear of it.
- */
-function RowFold({
-  task,
-  parts,
-  folds,
-  shut,
-  onFold,
-}: {
-  task: PanelTaskRow;
-  parts: string | undefined;
-  folds: boolean;
-  shut: boolean;
-  onFold?: ((ids: readonly string[], on: boolean) => void) | undefined;
-}) {
-  // The control is a span until rows list under the task, then a button: each
-  // new element is measured and watched, so the room kept for it follows it,
-  // also when it was first drawn while the panel was not shown (0 wide).
-  const [box, setBox] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (!box) return;
-    const set = () => box.parentElement?.style.setProperty("--now-fold-w", `${box.offsetWidth}px`);
-    set();
-    const observer = new ResizeObserver(set);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [box]);
-  const label = foldLabel(shut, task.key);
-  const rest = useRestLabel(folds ? label : undefined);
-  const restRef = rest.ref;
-  // One stable ref, so a paint hands it no new element to set.
-  const buttonRef = useCallback(
-    (element: HTMLElement | null) => {
-      setBox(element);
-      restRef(element);
-    },
-    [restRef],
-  );
-  const count = parts && (
-    <span className="n" data-now-parts="">
-      {parts}
-    </span>
-  );
-  if (!folds || !onFold) {
-    return (
-      <span data-now-fold="" aria-hidden="true" ref={setBox}>
-        {count}
-      </span>
-    );
-  }
-  return (
-    <button
-      type="button"
-      data-now-fold={task.id}
-      tabIndex={-1}
-      aria-label={label}
-      aria-expanded={shut ? "false" : "true"}
-      {...rest}
-      ref={buttonRef}
-      onClick={() => onFold([task.id], !shut)}
-    >
-      {count}
-      <span className="caret" aria-hidden="true">
-        <PanelExpandChevron collapsed={shut} />
-      </span>
-    </button>
-  );
-}
-
-function rowOfControl(control: HTMLElement): HTMLElement | null {
-  return control.closest("[data-now-item]")?.querySelector<HTMLElement>("[data-now-row]") ?? null;
-}
-
-/**
- * A row's controls, drawn over its right end while the pointer or the
- * keyboard rests on the row: a backlog row's Start, then the pin. The row's
- * title fades out under them, as wide as they are (`--now-start-w`).
- */
-function RowControls({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  useLayoutEffect(() => {
-    const box = ref.current;
-    if (!box) return;
-    const set = () => box.parentElement?.style.setProperty("--now-start-w", `${box.offsetWidth}px`);
-    set();
-    const observer = new ResizeObserver(set);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <span data-now-controls="" ref={ref}>
-      {children}
-    </span>
-  );
-}
-
-/**
- * A row's pin (INF-3127): a pin icon and no text, filled while the task is
- * pinned, its rest label saying what a press does - Pin INF-402, or Unpin
- * INF-402. It is no stop of its own: → from the row (or its Start) reaches
- * it, Enter or Space presses it, ← goes back.
- */
-function RowPin({
-  task,
-  onPin,
-  onFocusPin,
-  onBlurRow,
-}: {
-  task: PanelTaskRow;
-  onPin: (task: PanelTaskRow) => void;
-  onFocusPin?: (pin: HTMLElement, row: HTMLElement, task: PanelTaskRow) => void;
-  onBlurRow?: (row: HTMLElement) => void;
-}) {
-  const pinned = isPinned(task);
-  const label = pinActionLabel(pinned, task.key);
-  const rest = useRestLabel(label);
-  return (
-    <button
-      type="button"
-      data-now-pin={task.id}
-      data-now-control=""
-      data-now-pinned={pinned ? "" : undefined}
-      tabIndex={-1}
-      aria-label={label}
-      aria-pressed={pinned ? "true" : "false"}
-      {...rest}
-      onClick={() => onPin(task)}
-      onKeyDown={rest.onKeyDown}
-      onFocus={(event) => {
-        rest.onFocus(event);
-        const row = rowOfControl(event.currentTarget);
-        if (row) onFocusPin?.(event.currentTarget, row, task);
-      }}
-      onBlur={(event) => {
-        rest.onBlur(event);
-        const row = rowOfControl(event.currentTarget);
-        if (row) onBlurRow?.(row);
-      }}
-    >
-      <PinGlyph pinned={pinned} />
-    </button>
-  );
-}
-
-/**
- * A backlog row's Start (INF-1663): beside the row, drawn over its right end
- * while the pointer or the keyboard rests on the row, before its pin. It is
- * no stop of its own: → from the row reaches it, Enter presses it, ← goes back. A Start
- * that cannot start stays reachable, dim, with its reason on rest.
- */
-function RowStart({
-  task,
-  label,
-  reason,
-  busy,
-  onStart,
-  onFocusStart,
-  onBlurRow,
-}: {
-  task: PanelTaskRow;
-  label: string;
-  reason: string | null;
-  busy: boolean;
-  onStart?: (task: PanelTaskRow) => void;
-  onFocusStart?: (start: HTMLElement, row: HTMLElement, task: PanelTaskRow) => void;
-  onBlurRow?: (row: HTMLElement) => void;
-}) {
-  const rest = useRestLabel(reason ?? undefined, { fact: true });
-  const off = reason !== null || busy;
-  return (
-    <button
-      type="button"
-      data-now-start={task.id}
-      data-now-control=""
-      tabIndex={-1}
-      aria-label={`${label} ${task.key}`}
-      aria-disabled={off ? "true" : undefined}
-      aria-description={reason ?? undefined}
-      {...rest}
-      onClick={() => {
-        if (!off) onStart?.(task);
-      }}
-      onKeyDown={rest.onKeyDown}
-      onFocus={(event) => {
-        rest.onFocus(event);
-        const row = rowOfControl(event.currentTarget);
-        if (row) onFocusStart?.(event.currentTarget, row, task);
-      }}
-      onBlur={(event) => {
-        rest.onBlur(event);
-        const row = rowOfControl(event.currentTarget);
-        if (row) onBlurRow?.(row);
-      }}
-    >
-      {label}
-    </button>
-  );
 }
 
 /** A quiet path in the reserved gutter, arrow at the blocker. */

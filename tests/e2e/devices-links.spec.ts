@@ -12,7 +12,15 @@ import { aDevice, chipWords } from "../../src/shared/deviceNames";
 import { connectClient } from "../helpers/connectionClient";
 import { standInDnsSd } from "../helpers/dnsSdStandIn";
 import { waitForFirstmateIdle } from "./crew";
-import { ask, linkInTab, openDevices, rowAction, selectDevice } from "./deviceFixtures";
+import {
+  ask,
+  expectPanelRevealed,
+  linkInTab,
+  openDevices,
+  rowAction,
+  scrollToAdd,
+  selectDevice,
+} from "./deviceFixtures";
 import { launchApp } from "./launch";
 import { feedLineOf } from "./rails";
 import { savedText } from "./savedText";
@@ -38,10 +46,16 @@ const AT_FIRST_LAUNCH = {
 } as const;
 
 async function addMacByLink(page: Page) {
+  await scrollToAdd(page);
   await page.locator('[data-device-add="mac"]').click();
   await page
     .getByRole("button", { name: "Paste a link into Infinitary there", exact: true })
     .click();
+  await expectPanelRevealed(
+    page,
+    page.getByRole("button", { name: PANEL_WORDS.link.copy, exact: true }),
+    false,
+  );
 }
 
 test("a Mac joins with a link made from Firstmate's card, and Remove cuts it off", async () => {
@@ -194,6 +208,30 @@ test("a device says what it is when it connects, and Devices names a phone a pho
   }
 });
 
+/** An Android phone joins by a link for a Mac and Devices names it a phone, as it does an iPhone (`android-system`). */
+test("an Android phone that joins is listed as a phone that does not run work", async () => {
+  const app = await launchApp({});
+  try {
+    const { page } = app;
+    const { link } = await page.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }));
+    const phone = await claimLink(link, { kind: "mac", name: "Test Pixel", system: "android" });
+    expect(phone.kind).toBe("view");
+    await expect
+      .poll(async () =>
+        (await page.evaluate(() => window.infinitary.devices.list())).find(
+          (device) => device.id === phone.deviceId,
+        ),
+      )
+      .toMatchObject({ kind: "view", system: "android" });
+    await openDevices(page);
+    await expect(await selectDevice(page, phone.deviceId)).toContainText(
+      aDevice({ system: "android" }),
+    );
+  } finally {
+    await app.close();
+  }
+});
+
 /**
  * INF-64 piece 1 (docs/devices.md, "Joining" and "Announcing to devices"):
  * a stand-in phone joins with a link for a Mac and is a view, not a
@@ -263,7 +301,13 @@ test("A phone opens its code by keyboard, joins read-only and can stop an unused
   try {
     const { page } = app;
     await openDevices(page);
+    await scrollToAdd(page);
     await pressKey(page.locator('[data-device-add="phone"]'), "Enter");
+    await expectPanelRevealed(
+      page,
+      page.getByRole("tab", { name: m.settingsDevicesPanelPhoneStepApp(), exact: true }),
+      true,
+    );
     // INF-7401's approved plan, piece 6, the captain's pick of two steps: with
     // no phone yet, the panel first shows the App Store code, and I have the
     // app moves on to joining, by keyboard too.

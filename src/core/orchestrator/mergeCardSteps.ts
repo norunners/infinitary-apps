@@ -3,6 +3,7 @@ import { hasChangeRequests } from "@shared/forge";
 import { overridePasses, softHoldWords } from "@shared/holds";
 import { acceptedValidation } from "@shared/liveValidation";
 import { deliveryForRecord } from "@shared/repos";
+import { appTool } from "../axi/appToolWords";
 import {
   type Forge,
   type ForgeChange,
@@ -56,17 +57,22 @@ export type MergeCardWalk = {
   ready?: { revision: number; title: string; head: string; selectedRequest?: number };
 };
 
-const SUPPLIER_WORDS: Record<MergeCardSupplier, string> = {
-  crewmate: "you",
-  reviewer:
-    "the independent reviewer, through the first mate: report the gap, then call show_merge_card again once it is recorded",
-  "first-mate":
-    "the first mate: report under the five headings; it clears the wait and tells you when to call show_merge_card again",
-  captain: "the captain: report it as a blocker",
-  checks:
-    "the checks: end your turn; the app wakes you when they finish, then call show_merge_card again",
-  app: "the app could not finish its own step; do what its words say, or report them as a blocker",
-};
+function supplierWords(supplier: MergeCardSupplier): string {
+  switch (supplier) {
+    case "crewmate":
+      return "you";
+    case "reviewer":
+      return `the independent reviewer: report the gap; the host returns your report to your open review, and the first mate starts a review when none is open; call ${appTool("show_merge_card")} again once its read is recorded`;
+    case "first-mate":
+      return `the first mate: report under the five headings; it clears the wait and tells you when to call ${appTool("show_merge_card")} again`;
+    case "captain":
+      return "the captain: report it as a blocker";
+    case "checks":
+      return `the checks: end your turn; the app wakes you when they finish, then call ${appTool("show_merge_card")} again`;
+    case "app":
+      return "the app could not finish its own step; do what its words say, or report them as a blocker";
+  }
+}
 
 /** What the walk says it did where its words are its own. */
 export const MERGE_CARD_WORDS = {
@@ -80,7 +86,7 @@ export function mergeCardAnswer(walk: Pick<MergeCardWalk, "did" | "stop">, shown
   if (shown !== undefined) return `${did} ${shown}`;
   const stop = walk.stop;
   if (!stop) return did;
-  return `${did} Missing (${stop.step}): ${stop.missing} Supplied by: ${SUPPLIER_WORDS[stop.by]}. Called again, show_merge_card repeats nothing already done.`;
+  return `${did} Missing (${stop.step}): ${stop.missing} Supplied by: ${supplierWords(stop.by)}. Called again, ${appTool("show_merge_card")} repeats nothing already done.`;
 }
 
 function wordsOf(caught: unknown): string {
@@ -132,7 +138,7 @@ export class MergeCardSteps {
     if (selected && isForkReview(selected))
       return stop(
         "story",
-        "A selected contributor review uses prepare_change, then open_change with presentation, then emit_card with presentation and asks_first on its merge effect. Do not use show_merge_card for this review.",
+        `A selected contributor review uses ${appTool("prepare_change")}, then ${appTool("open_change")} with presentation, then ${appTool("emit_card")} with presentation and asks_first on its merge effect. Do not use ${appTool("show_merge_card")} for this review.`,
         "crewmate",
       );
     const presentations = options.presentations;
@@ -141,7 +147,7 @@ export class MergeCardSteps {
     if (contribution)
       return stop(
         "story",
-        `${contribution} This task contributes to a project upstream, whose maintainers merge it: use prepare_change, open_change and emit_card for it.`,
+        `${contribution} This task contributes to a project upstream, whose maintainers merge it: use ${appTool("prepare_change")}, ${appTool("open_change")} and ${appTool("emit_card")} for it.`,
         "crewmate",
       );
 
@@ -175,7 +181,8 @@ export class MergeCardSteps {
     } else {
       const own = this.context.locate(taskId, "open", "own");
       if ("said" in own) return stop("pull", own.said, "app");
-      const direct = selected && deliveryForRecord(own.record, own.repo?.delivery) === "direct-pr";
+      const direct =
+        selected && deliveryForRecord(own.record, own.repo?.delivery, own.repo) === "direct-pr";
       const located = direct ? this.context.locate(taskId, "open", "current") : own;
       if ("said" in located) return stop("pull", located.said, "crewmate");
       forge = located.forge;
@@ -188,7 +195,7 @@ export class MergeCardSteps {
           return stop(
             "pull",
             // i18n-exempt: a tool refusal served to the crewmate
-            `The selected ${label} is in another project. Use its explicit merge review and emit_card; nothing was published.`,
+            `The selected ${label} is in another project. Use its explicit merge review and ${appTool("emit_card")}; nothing was published.`,
             "crewmate",
           );
         if (checkout !== undefined && checkout !== selected.branch) {
@@ -196,7 +203,7 @@ export class MergeCardSteps {
           return stop(
             "pull",
             // i18n-exempt: a tool refusal served to the crewmate
-            `The selected ${label} uses ${selected.branch}, not the checked-out ${checkout}. Check out ${selected.branch} to publish its saved story, or use emit_card with its explicit merge review if it predates saved stories.${ownChange ? ` To deliver this task's own branch instead, make its change current with check_change({ change: "${ownChange.id}" })${checkout === ownBranch ? "" : ` and check out ${ownBranch}`}.` : ""} Nothing was published.`,
+            `The selected ${label} uses ${selected.branch}, not the checked-out ${checkout}. Check out ${selected.branch} to publish its saved story, or use ${appTool("emit_card")} with its explicit merge review if it predates saved stories.${ownChange ? ` To deliver this task's own branch instead, make its change current with ${appTool("check_change")}({ change: "${ownChange.id}" })${checkout === ownBranch ? "" : ` and check out ${ownBranch}`}.` : ""} Nothing was published.`,
             "crewmate",
           );
         }
@@ -274,7 +281,7 @@ export class MergeCardSteps {
           return stop(
             "story",
             // i18n-exempt: a tool refusal served to the crewmate
-            `The selected ${label} predates saved stories. Use emit_card with its explicit merge review. Nothing was published.`,
+            `The selected ${label} predates saved stories. Use ${appTool("emit_card")} with its explicit merge review. Nothing was published.`,
             "crewmate",
           );
       }
@@ -398,7 +405,12 @@ export class MergeCardSteps {
     const changeFor = async (): Promise<ForgeChange | null> =>
       (await host.changeFor(changeBranch)) ??
       (hosted && changeBranch === ownBranch && this.context.ownBatch(taskId)
-        ? await this.context.pushedBranch(host, changeBranch)
+        ? await this.context.pushedBranch(
+            host,
+            changeBranch,
+            undefined,
+            repoId ? this.context.options.repos.get(repoId)?.workingBranch : undefined,
+          )
         : null);
     if (open === undefined) {
       try {

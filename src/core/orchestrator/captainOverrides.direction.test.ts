@@ -84,7 +84,7 @@ async function harbor(): Promise<{ h: Harness; knowledge: KnowledgeService; repo
 
 describe("an override citing a heard direction", () => {
   // The captain's pick on INF-7021's review: the row names each hold the
-  // direction passes, in all ten languages.
+  // direction passes, in every language the app speaks.
   it("records the direction's words with its id and revision, and names it and each hold it passes on the row", async () => {
     const { h, knowledge, repo } = await harbor();
     heard(knowledge, "release-checks", repo, RULE);

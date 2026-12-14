@@ -40,5 +40,13 @@ export const keptPutOffSchema = z.object({
    * for a card with neither.
    */
   task: z.string().min(1).optional(),
+  /**
+   * When a move of the task's own reached it after the click, as a lane row
+   * other than a put-off card's own choice or reply, a standing notice or a
+   * row carrying on an earlier turn, such as a job's end
+   * (`PutOffs.noteRowsOut`, outside report #346). A put-off with it no
+   * longer holds the task.
+   */
+  moved: z.number().int().nonnegative().optional(),
 });
 export type KeptPutOff = z.infer<typeof keptPutOffSchema>;

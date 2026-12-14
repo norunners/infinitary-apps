@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "clicks-ahead-on-slow-links",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Clicks stay quick on another computer with a slow link to your first mate",
+      "body": "When Infinitary on another computer or your phone reaches your first mate over a slow or distant link, such as a VPN, a click on a card or a task no longer waits behind long reads still queued for it. Fewer seconds of data wait ahead of each answer, and an older card list or task board still waiting is skipped once a newer one comes.",
+      "noPicture": "This changes how quickly answers arrive over a slow link, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

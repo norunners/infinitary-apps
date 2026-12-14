@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "computer-tailnet",
+      "kind": "feature",
+      "title": "Join your Tailscale network directly from Infinitary",
+      "body": "Settings -> Devices now includes a Tailscale switch, off by default, for this computer and for every connected desktop computer. Turn it on from the home or any controlling app and sign in on Tailscale's page to add a computer directly to your Tailscale network as its own device, without installing the separate Tailscale app on it. New pairing links carry the home's Tailscale address while on, and controlling or work computers with built-in Tailscale enabled dial home directly through their own built-in device.",
+      "area": "devices",
+      "picture": {
+        "dark": "computer-tailnet-dark.webp",
+        "light": "computer-tailnet-light.webp",
+        "alt": "Settings -> Devices showing the Tailscale row switched on with the computer's Tailscale name, address, account, key expiry, and Sign out button"
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

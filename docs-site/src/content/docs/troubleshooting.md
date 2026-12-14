@@ -60,6 +60,7 @@ When the checks fail, the crewmate that made the pull request fixes them and bri
 A merge card then offers **Merge after fixing errors**.
 If you press it, your merge is kept: "Your merge waits for a fix: its checks failed."
 It runs once the fix's checks pass, or the crewmate asks you again on a new card if the fix changed the work.
+On a task that merges on its own, a fix that changed the work merges once its checks pass, without asking you again.
 
 ## Another computer is out of reach
 

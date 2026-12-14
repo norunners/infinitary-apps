@@ -1,4 +1,5 @@
 import { hasSince16, speaksSince } from "@shared/contractFeatures";
+import { isPhoneSystem } from "@shared/devices";
 import { SECRET_BRING_ELSEWHERE_HIDDEN, SECRET_BRING_ELSEWHERE_SHOWN } from "@shared/secretBring";
 import { contractChange, listsChange } from "./contractChanges";
 
@@ -43,7 +44,7 @@ export function readsKeepGoing(
   changes?: readonly string[],
   system?: string,
 ): boolean {
-  return system === "ios" || hasSince16(version, changes, "keep-going-on-credits");
+  return isPhoneSystem(system) || hasSince16(version, changes, "keep-going-on-credits");
 }
 
 /**
@@ -63,7 +64,7 @@ export function readsSecretKeep(changes?: readonly string[]): boolean {
  * Not now alone, and its words name Settings.
  */
 export function readsEventScreenOffer(changes?: readonly string[], system?: string): boolean {
-  return system === "ios" || listsChange(changes, EVENT_SCREEN_OFFER);
+  return isPhoneSystem(system) || listsChange(changes, EVENT_SCREEN_OFFER);
 }
 
 /**
@@ -73,7 +74,7 @@ export function readsEventScreenOffer(changes?: readonly string[], system?: stri
  * and answers them from a view that has it.
  */
 export function readsRunCard(changes?: readonly string[], system?: string): boolean {
-  return system === "ios" || listsChange(changes, RUN_CARD);
+  return isPhoneSystem(system) || listsChange(changes, RUN_CARD);
 }
 
 /**
@@ -118,7 +119,7 @@ export function readsOpenWrapped(changes?: readonly string[]): boolean {
  * operation as text. One without it gets the card with Move back alone.
  */
 export function readsMoveBackStay(changes?: readonly string[], system?: string): boolean {
-  return system === "ios" || listsChange(changes, MOVE_BACK_STAY);
+  return isPhoneSystem(system) || listsChange(changes, MOVE_BACK_STAY);
 }
 
 /**
@@ -128,7 +129,7 @@ export function readsMoveBackStay(changes?: readonly string[], system?: string):
  * the card still parses and the click still records the no on the home.
  */
 export function readsOfferAnswers(changes?: readonly string[], system?: string): boolean {
-  return system === "ios" || listsChange(changes, OFFER_ANSWERS);
+  return isPhoneSystem(system) || listsChange(changes, OFFER_ANSWERS);
 }
 
 /** Which card buttons an older view reads strictly, and so must not be sent. */

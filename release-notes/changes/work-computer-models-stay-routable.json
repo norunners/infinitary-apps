@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "work-computer-models-stay-routable",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A computer's own models stay in use when this Mac's account is paused",
+      "body": "When an Antigravity account on this Mac was paused or removed, tasks on another computer could no longer use Gemini 4 Neon or Carbon, though that computer's own Antigravity account still offered them, and the Models board dropped every Gemini row. Tasks there now keep every model that computer's own accounts offer, and the Models board lists each one no account on this Mac offers, tagged with that computer.",
+      "noPicture": "The Models board draws these rows the way it already draws a computer's own models; the fix keeps them on it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

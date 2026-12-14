@@ -38,6 +38,7 @@ export const PHONE_SETTINGS_ACCOUNTS = {
   personal: "acct_phone_personal",
   work: "acct_phone_work",
   team: "acct_phone_team",
+  metered: "acct_phone_metered",
 } as const;
 
 export const PHONE_SETTINGS_PROJECTS = { website: "phone-website", app: "phone-app" } as const;
@@ -53,7 +54,7 @@ function gitRepo(dir: string): string {
 
 /** Sign-ins as the vault lays them out, with invented credentials that expire long after the run. */
 function seedAccounts(userData: string, now: number): void {
-  const { personal, work, team } = PHONE_SETTINGS_ACCOUNTS;
+  const { personal, work, team, metered } = PHONE_SETTINGS_ACCOUNTS;
   seedAccountRoot(userData);
   const oauth = (id: string) => {
     seedAccountStore(userData, "openai-codex", id);
@@ -70,6 +71,10 @@ function seedAccounts(userData: string, now: number): void {
   oauth(work);
   seedAccountStore(userData, "xai", team);
   seedAccountAuth(userData, "xai", team, { xai: { type: "api_key", key: "xai-invented-key" } });
+  seedAccountStore(userData, "openrouter", metered);
+  seedAccountAuth(userData, "openrouter", metered, {
+    openrouter: { type: "api_key", key: "openrouter-invented-key" },
+  });
   seedAccountRegistry(userData, [
     {
       id: personal,
@@ -94,6 +99,14 @@ function seedAccounts(userData: string, now: number): void {
       label: "Team",
       enabled: true,
       createdAt: now - 20 * DAY,
+    },
+    {
+      id: metered,
+      providerId: "openrouter",
+      kind: "api_key",
+      label: "Metered",
+      enabled: true,
+      createdAt: now - 10 * DAY,
     },
   ]);
 }
@@ -256,6 +269,23 @@ function seedWork(userData: string, now: number): void {
       costParts: { input: 0.6, output: 0.6, cacheRead: 2.5, cacheWrite: 0.1 },
     },
     at: now - 2 * HOUR,
+  });
+  // The pay-per-use account's month (INF-10022): one priced reply and one with no price, small enough
+  // that the Usage page's totals read as before.
+  const metered = { provider: "openrouter", id: "openai/gpt-4o-mini" };
+  usage.record({
+    taskId: "firstmate",
+    accountId: PHONE_SETTINGS_ACCOUNTS.metered,
+    model: metered,
+    usage: { input: 1_500, output: 500, cost: 0.0036, costSource: "listed-prices" },
+    at: now - 60_000,
+  });
+  usage.record({
+    taskId: "firstmate",
+    accountId: PHONE_SETTINGS_ACCOUNTS.metered,
+    model: metered,
+    usage: { input: 1_500, output: 500 },
+    at: now - 60_000,
   });
   usage.record({
     taskId: "routing",

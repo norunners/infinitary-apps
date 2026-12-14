@@ -48,7 +48,7 @@ import { absentKeychain } from "../host";
 import { jobExitWake } from "../jobs/jobManager";
 import { createAccountStore } from "../models/accountStore";
 import { CrewSupervisor } from "../orchestrator/crewSupervisor";
-import type { TypedWake } from "../orchestrator/wakes";
+import { PROVIDER_FAILED_RETRY_LINE, type TypedWake } from "../orchestrator/wakes";
 import { appPathsFor } from "../paths";
 import { AccountVault } from "../pi/accountVault";
 import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
@@ -386,6 +386,7 @@ function startHome(options: {
   placed.serve({
     adopt: (taskId) => supervisor.adoptPlaced(taskId),
     caughtUp: (taskIds) => supervisor.placedCaughtUp(taskIds),
+    settled: (taskId) => supervisor.placedSettled(taskId),
     jobExit: (taskId, exit) =>
       supervisor.watch.deliverJobResult(taskId, jobExitWake(exit, "crewmate")),
     reopened: (taskId) => supervisor.placedReopened(taskId),
@@ -613,6 +614,9 @@ async function world(options: { api?: boolean } = {}) {
           signInWithKey: async () => ({ ok: false, problem: "not-server", host: null }),
           signInWithCli: async (host) => ({ ok: false, problem: "missing", host }),
           cancel: () => {},
+          setCommitIdentity: () => {
+            throw new Error("No hosted connection here.");
+          },
           signOut: () => {},
           checkHealth: async () => {},
           close: () => {},
@@ -945,8 +949,13 @@ describe("a task on another Mac while that Mac's own sign-in is cut off", () => 
     expect(at.claude.turns).toHaveLength(1);
     expect(home.tasks.get("t2")?.status).toBe("open");
     await at.ticks(2 * MINUTE);
-    await expect.poll(() => answered(at)).toEqual(["Fix the footer.", "Fix the header."]);
+    // Its conversation read the footer's brief on the refused turn, so the footer goes on with the
+    // retry line alone and the brief went there once (docs/inbox.md, "The honest retry").
+    await expect
+      .poll(() => at.claude.turns.filter((turn) => turn.kind === "ok").map((turn) => turn.text))
+      .toEqual([PROVIDER_FAILED_RETRY_LINE, expect.stringContaining("Fix the header.")]);
     await at.settle();
+    expect(at.claude.turns.filter((turn) => turn.text.includes("Fix the footer."))).toHaveLength(1);
     expect(postureOf(at, "t1").state).not.toBe("paused");
     expect(kinds(at).filter((kind) => kind.startsWith("provider-"))).toEqual([
       "provider-cut-off",

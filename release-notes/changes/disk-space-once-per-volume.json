@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "disk-space-once-per-volume",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Less processor use while watching disk space",
+      "body": "A computer that runs work now checks free space once for each disk instead of once for every task folder, so with many open tasks it no longer starts several short background processes every two seconds. Its disk readings are now complete as well, so a disk space warning that has cleared now ends after 30 quiet minutes instead of staying open on a computer with many tasks.",
+      "noPicture": "This lowers the app's background processor use; nothing on screen looks different.",
+      "noDocsSite": "The docs site's disk space section describes the warnings and the pause, which work as before; it never described how often each folder was read.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "linux-older-polkit-can-confirm",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Ubuntu 22.04 can confirm a secret use with your password",
+      "body": "On Ubuntu 22.04 and other Linux systems with an older polkit, Infinitary's installed package read its own password confirmation as missing. Secrets said this computer could not confirm you, and a crewmate's secret use could not be allowed there. Secrets now finds the installed confirmation, so the secret's card offers Only this time and Always allow, and your system asks for your password.",
+      "noPicture": "The secret's card and the Settings notice already exist; this changes only whether an Ubuntu 22.04 package install shows the card's allows or the cannot-confirm notice.",
+      "noDocsSite": "The docs site's install page already says the .deb package confirms you on the computer itself; this makes that hold on Ubuntu 22.04.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

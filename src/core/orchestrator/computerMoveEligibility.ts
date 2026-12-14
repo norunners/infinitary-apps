@@ -5,6 +5,7 @@ import type { ComputerMove } from "@shared/placement";
 import { leftBehindLine, moveOutOfReach } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { ComputerMoveView, TaskView } from "@shared/tasks";
+import { takesNoNewWorkWords } from "@shared/workComputer";
 import type { MoveRefusal } from "../placed/automaticPlacement";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
@@ -198,6 +199,7 @@ export class ComputerMoveEligibility {
     const machines = this.options.machines;
     if (!machines?.computers().includes(to))
       return { text: "No computer that runs work has that deviceId. Look with app_state." };
+    if (machines.takesNewWork?.(to) === false) return { text: takesNoNewWorkWords(name) };
     // Reach first: a computer out of reach has no version to read until it is back.
     if (machines.ready(to, record.id) !== true)
       return { text: moveOutOfReach(name), unanswered: true };

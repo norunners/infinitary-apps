@@ -7,7 +7,11 @@ import type { Computer } from "../computers/computers";
 import { TICK_PERIOD_MS, type Ticker } from "../orchestrator/ticker";
 import { accountKeyOn, accountOnKey } from "../placed/placedAccounts";
 import type { TaskRecord } from "../storage/taskRecords";
-import { ClaudeAccountCards, type ClaudeAccountCardsOptions } from "./claudeAccountCards";
+import {
+  ClaudeAccountCards,
+  type ClaudeAccountCardsOptions,
+  type WaitingTask,
+} from "./claudeAccountCards";
 import { ClaudeRunoutMoves } from "./claudeRunoutMoves";
 
 /** What the Claude account rules read of one computer through the port (`ComputerPort.at`). */
@@ -95,6 +99,12 @@ export function startClaudeAccountCards(deps: {
   tasks: { listActive: () => TaskRecord[] };
   /** The account a started task is bound to, by `accountKeyOn` on its own computer. */
   boundAccount: (record: TaskRecord) => string | undefined;
+  /**
+   * Whether a started task's lane holds a turn waiting to run
+   * (`CrewFacts.servesTurn`): work a spent account stopped, as against
+   * idle work that only moves along with the switch card's click.
+   */
+  waitsToRun: (taskId: string) => boolean;
   /** The model a started task is served on (`Router.servedChoice`). */
   servedModel: (taskId: string) => { provider: string; id: string } | undefined;
   /** `TaskMoves.switchAccount`, which takes an account by `accountKeyOn`. */
@@ -152,7 +162,12 @@ export function startClaudeAccountCards(deps: {
       waitingOn: (key) =>
         startedOn(key)
           .filter((record) => !moves.movesByItself(record.id, key))
-          .map((record) => ({ id: record.id, title: record.title, project: record.projectId })),
+          .map((record) => ({
+            id: record.id,
+            title: record.title,
+            project: record.projectId,
+            stopped: deps.waitsToRun(record.id),
+          })),
       roomElsewhere: (key, project, opts) => {
         const providerId = opts?.providerId ?? account(key)?.providerId ?? CLAUDE_PROVIDER_ID;
         const exclude = opts?.includeSelf ? undefined : accountOnKey(key).accountId;
@@ -173,7 +188,7 @@ export function startClaudeAccountCards(deps: {
             from: string;
             providerId: string;
             reason: "removed" | "none_active";
-            tasks: { id: string; title: string; project: string | null }[];
+            tasks: WaitingTask[];
           }
         >();
         for (const record of deps.tasks.listActive()) {
@@ -186,7 +201,12 @@ export function startClaudeAccountCards(deps: {
           const from = bound ?? accountKeyOn(computer, providerId);
           const reason: "removed" | "none_active" = bound ? "removed" : "none_active";
           const group = byFrom.get(from) ?? { from, providerId, reason, tasks: [] };
-          group.tasks.push({ id: record.id, title: record.title, project: record.projectId });
+          group.tasks.push({
+            id: record.id,
+            title: record.title,
+            project: record.projectId,
+            stopped: deps.waitsToRun(record.id),
+          });
           byFrom.set(from, group);
         }
         return [...byFrom.values()];

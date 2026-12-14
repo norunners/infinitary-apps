@@ -56,6 +56,23 @@ describe("a turn held on a computer that runs work, cut there", () => {
     ]);
   });
 
+  it("says the cut was unexpected when that computer said its last run ended without its stop", async () => {
+    // INF-9988 part 6: the home counts such ends toward holding the lane (`unexpected-end.md`).
+    const { placed, events, answered } = await promptedThere();
+    await placed.take({
+      type: "turn_ended",
+      turn: 1,
+      outcome: "interrupted",
+      unexpected: true,
+      orderId: "prompt:suite",
+      undelivered: [],
+    });
+    await answered;
+    expect(events.filter((event) => event.type === "turn_failed")).toEqual([
+      { type: "turn_failed", taskId: "t-1", error: QUIT, cut: true, unexpected: true },
+    ]);
+  });
+
   it("stays a failed turn when its end never arrived", async () => {
     const { placed, events, answered } = await promptedThere();
     await placed.endedThere();

@@ -79,8 +79,9 @@ function stillRunning(text: string): boolean {
 /**
  * INF-634: the shell may legitimately become a job before the launcher
  * reaches the app, or after its bounded grace. Its receipt is not browser
- * output. Resume from that job's exit wake, never by sending the action again.
- * Keep message positions so handoff scripts can still slice at their wake.
+ * output. Resume from that job's exit wake, or the wake that says a quit
+ * stopped it, never by sending the action again. Keep message positions so
+ * handoff scripts can still slice at their wake.
  */
 export function browserShellMessages(messages: ReturnType<typeof providerMessages>) {
   const pending = new Set<string>();
@@ -96,8 +97,8 @@ export function browserShellMessages(messages: ReturnType<typeof providerMessage
       ?.filter((part) => part.kind === "wake")
       .map((part) => part.body) ?? [message.text];
     for (const wake of wakes) {
-      const exit = /^\[job\] background job (\S+) finished:/.exec(wake);
-      if (!exit || !pending.delete(exit[1] as string)) continue;
+      const ended = endedJob(wake);
+      if (ended === undefined || !pending.delete(ended)) continue;
       const output = wake.indexOf(". Output tail:\n");
       return {
         role: "tool" as const,
@@ -111,6 +112,31 @@ export function browserShellMessages(messages: ReturnType<typeof providerMessage
 
 /** Stands for the part of a composer's words a reader looks for around them. */
 const HOLE = "\u0000";
+
+/**
+ * The job a crewmate's wake says ended, read in the wake renderer's own
+ * words: its exit, or that the app's quit or end stopped it. A job the quit
+ * stopped never exits, so its wake after the restart is the only end the
+ * crewmate hears of it.
+ */
+function endedJob(wake: string): string | undefined {
+  for (const interrupted of [undefined, "quit", "crash", "client"] as const) {
+    const [before, after] = renderWake({
+      facts: {
+        kind: "job-exit",
+        to: "crewmate",
+        jobId: HOLE,
+        command: HOLE,
+        exitCode: 0,
+        durationMs: 0,
+        ...(interrupted ? { interrupted } : {}),
+      },
+    }).split(HOLE) as [string, string];
+    const end = wake.startsWith(before) ? wake.indexOf(after, before.length) : -1;
+    if (end > before.length) return wake.slice(before.length, end);
+  }
+  return undefined;
+}
 
 /** The job a bash answer says is still running, read in the bash tool's own words; none when it finished. */
 function receiptJob(answer: string): string | undefined {

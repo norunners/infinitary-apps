@@ -157,10 +157,7 @@ export function startHomeRouting(options: {
         providerId: row.providerId,
         models: row.models,
       }));
-      const catalogProviders = new Set(
-        (quota.latestModels()?.models ?? []).map((model) => servedProviderOf(model.provider)),
-      );
-      return [...home, ...computerBoardModels(computerSignIns.view?.() ?? [], catalogProviders)];
+      return [...home, ...computerBoardModels(computerSignIns.view?.() ?? [], home)];
     },
     quotaModels: () => quota.latestModels(),
     // Pins and the Firstmate model keep a model listed like a slot does.

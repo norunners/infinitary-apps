@@ -127,7 +127,6 @@ async function excluded(replays = new Map<string, StackReplay>()) {
     live: () => true,
     repos,
     naming: () => null,
-    runsNoChecks: () => false,
     story: async () => undefined,
     sentBack: () => {},
     addressMoved: () => {},
@@ -451,7 +450,7 @@ describe("reconciling an already-directed exclusion", () => {
     ]);
   });
 
-  it("routes an invalidated carrier to one usable target without lifting a hold", async () => {
+  it("routes an invalidated carrier whose own difference clashes to one usable target without lifting a hold", async () => {
     const home = await excluded();
     run(home.at.work, "fetch", "origin", home.branch);
     const child = {
@@ -460,7 +459,13 @@ describe("reconciling an already-directed exclusion", () => {
         title: "fix(report): include the invoice number",
         approvedAt: 6_000,
         from: home.first.head,
-        files: { "src/report.ts": "export const rows = ['date', 'total', 'due', 'invoice'];\n" },
+        // It also edits the parser line the parent changed, so its own difference clashes with a
+        // batch that no longer carries the parent.
+        files: {
+          "src/report.ts": "export const rows = ['date', 'total', 'due', 'invoice'];\n",
+          "src/parser.ts":
+            "export const parse = (text: string) => new Date(text.concat('Z').trim());\n",
+        },
       }),
       approval: "report-rebuilt",
       onBatch: {
@@ -494,6 +499,39 @@ describe("reconciling an already-directed exclusion", () => {
     expect(home.wakes.filter(({ taskId }) => taskId === child.taskId)).toEqual([
       { taskId: child.taskId, on: next.head },
     ]);
+    expect(home.record().open?.members.map(({ taskId }) => taskId)).toEqual([home.report.taskId]);
+  });
+
+  // Intent: INF-10199's fix 1, which the captain picked: a rebuilt change whose carrier left the
+  // batch is carried onto the batch's new version by itself when its own difference still
+  // combines, and its crewmate is not told to rebuild.
+  it("carries an invalidated carrier whose own difference still combines back in line with no wake", async () => {
+    const home = await excluded();
+    run(home.at.work, "fetch", "origin", home.branch);
+    const child = {
+      ...change(home.at, {
+        taskId: "report-rebuilt",
+        title: "fix(report): include the invoice number",
+        approvedAt: 6_000,
+        from: home.first.head,
+        files: { "src/report.ts": "export const rows = ['date', 'total', 'due', 'invoice'];\n" },
+      }),
+      approval: "report-rebuilt",
+      onBatch: {
+        head: home.first.head,
+        members: home.first.members.map(({ taskId, head }) => ({ taskId, head })),
+      },
+    };
+    home.approvals.set(child.taskId, child.head);
+    const prior = await home.move([home.parent, child]);
+    expect(prior.leftOut[0]?.reason).toBe(git.LEFT_OUT_WORDS.batchChanged(home.first.head));
+    home.save(home.repo.id, toldRebuild(home.record(), child, AT).record);
+    await home.move([home.report]);
+    await home.reload().reconcileExcluded(home.repo);
+    expect(home.wakes.filter(({ taskId }) => taskId === child.taskId)).toEqual([]);
+    expect(home.stopped).toContain(child.taskId);
+    expect(home.settled).toContainEqual([child.taskId]);
+    expect(home.record().leftOut.some(({ taskId }) => taskId === child.taskId)).toBe(false);
     expect(home.record().open?.members.map(({ taskId }) => taskId)).toEqual([home.report.taskId]);
   });
 

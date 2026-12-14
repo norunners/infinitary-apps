@@ -3,7 +3,13 @@ import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "
 import { availableParallelism } from "node:os";
 import { basename, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { selectLanes } from "../scripts/check-lanes.mjs";
+import {
+  DESKTOP_GROUPS,
+  PARALLEL_GROUPS,
+  PROJECT_DESKTOP_GROUPS,
+  PROJECT_MAC_GROUP,
+  selectLanes,
+} from "../scripts/check-lanes.mjs";
 import { sharesOneApp } from "../scripts/e2e-alone.ts";
 import { budget, linuxParts } from "../scripts/journey-budget.ts";
 import {
@@ -112,19 +118,29 @@ describe("a release's own queues", () => {
   const placed = (dryRun: "true" | "false", vars: Record<string, string>) => {
     const needs = { resolve: { outputs: { dry_run: dryRun } } };
     const passed = (id: string, input: string) =>
-      workflowValue(release[id]?.with?.[input] ?? "", { needs, vars });
+      workflowString(release[id]?.with?.[input] ?? "", { needs, vars });
     const updateIn = (id: string) =>
       workflowValue(update?.["runs-on"] ?? "", { inputs: { runner: passed(id, "runner") }, vars });
-    // Every Mac lane of verify's, each a job of its own (INF-2779), starts in one place.
-    const verify = ["mac", "parallel", "desktop-1", "desktop-2"].map((lane) =>
+    // Every Mac lane of verify's, each a job of its own (INF-2779), starts in
+    // one place: GitHub's Macs, a dry run's too (the captain's pick on INF-9932),
+    // but the desktop lane's last group, on the project's Mac (batches #796
+    // and #805).
+    const lanePlace = (lane: string) =>
       workflowValue(verifyLane?.["runs-on"] ?? "", {
         matrix: { lane },
-        inputs: { mac_runner: passed("verify", "mac_runner") },
+        inputs: {
+          mac_runner: passed("verify", "mac_runner"),
+          native_runner: passed("verify", "native_runner"),
+          project_mac_runner: passed("verify", "project_mac_runner"),
+        },
         vars,
-      }),
-    );
+      });
+    const verify = ["mac", ...PARALLEL_GROUPS, ...DESKTOP_GROUPS]
+      .filter((lane) => lane !== PROJECT_MAC_GROUP)
+      .map(lanePlace);
     return {
       verify: new Set(verify).size === 1 ? verify[0] : verify,
+      projectMac: lanePlace(PROJECT_MAC_GROUP),
       sign: workflowValue(release.release?.["runs-on"] ?? "", { needs, vars }),
       update: updateIn("update"),
       publish: workflowValue(release.publish?.["runs-on"] ?? "", { needs, vars }),
@@ -133,7 +149,8 @@ describe("a release's own queues", () => {
 
   it("sends a publishing run's Mac jobs to the release queues of their place kind", () => {
     expect(placed("false", { ...ordinary, ...queues })).toEqual({
-      verify: "mini-mac-release-any",
+      verify: "macos-15",
+      projectMac: "mini-mac-release-any",
       sign: "mini-mac-release-real",
       update: "mini-mac-release-virtual",
       publish: "mini-mac-release-virtual",
@@ -149,7 +166,8 @@ describe("a release's own queues", () => {
 
   it("keeps a dry run on the ordinary queues, so a rehearsal never takes a release's place", () => {
     expect(placed("true", { ...ordinary, ...queues })).toEqual({
-      verify: "mini-mac-any",
+      verify: "macos-15",
+      projectMac: "mini-mac-any",
       sign: "mini-mac-real",
       update: "mini-mac-virtual",
       publish: "mini-mac-virtual",
@@ -158,7 +176,8 @@ describe("a release's own queues", () => {
 
   it("keeps today's routing while the release kinds are unset", () => {
     const today = {
-      verify: "mini-mac-any",
+      verify: "macos-15",
+      projectMac: "mini-mac-any",
       sign: "mini-mac-real",
       update: "mini-mac-virtual",
       publish: "mini-mac-virtual",
@@ -166,7 +185,7 @@ describe("a release's own queues", () => {
     expect(placed("false", ordinary)).toEqual(today);
     expect(placed("true", ordinary)).toEqual(today);
     expect(workflowValue(testflight?.["runs-on"] ?? "", { vars: ordinary })).toBe("mini-mac-real");
-    expect(placed("false", {})).toEqual({ ...today, verify: "macos-15", sign: "macos-15" });
+    expect(placed("false", {})).toEqual({ ...today, projectMac: "macos-15", sign: "macos-15" });
     // With only the ordinary kinds named, a publishing run goes where a dry run goes.
     const plain = {
       MAC_QUEUES: JSON.stringify({
@@ -176,7 +195,8 @@ describe("a release's own queues", () => {
       }),
     };
     const ordinaryKinds = {
-      verify: "mini-mac-split",
+      verify: "macos-15",
+      projectMac: "mini-mac-split",
       sign: "mini-mac-sign",
       update: "mini-mac-light",
       publish: "mini-mac-light",
@@ -236,7 +256,13 @@ describe("each Mac job's kind", () => {
       "mini-mac-any",
     ],
     ["verify.yml", "lane", { matrix: { lane: "desktop-1" }, inputs: {} }, "split", "mini-mac-any"],
-    ["journeys.yml", "affected-journeys", { inputs: {} }, "journeys", "mini-mac-any"],
+    [
+      "journeys.yml",
+      "affected-journeys",
+      { inputs: {}, needs: { "choose-journeys": { outputs: { "project-mac": "true" } } } },
+      "journeys",
+      "mini-mac-any",
+    ],
     ["phone.yml", "scene-evidence", {}, "light", "mini-mac-any"],
     ["ios-release.yml", "testflight", {}, "testflight", "mini-mac-real"],
     ["mac-installer.yml", "build", { inputs: {} }, "build", "mini-mac-virtual"],
@@ -295,7 +321,7 @@ describe("each Mac job's kind", () => {
     const split = (runner: string, desktop: string) => ({
       "linux-checks": "ubuntu-24.04",
       mac: runner,
-      ...Object.fromEntries([1, 2, 3, 4].map((group) => [`parallel-${group}`, runner])),
+      ...Object.fromEntries(PARALLEL_GROUPS.map((group) => [group, runner])),
       "desktop-1": desktop,
       "desktop-2": desktop,
     });
@@ -317,94 +343,111 @@ describe("each Mac job's kind", () => {
     );
   });
 
-  // INF-9239's approved choice: every batch Mac lane runs on the compute Macs'
-  // release_split queue (falling back to split) even while MAC_QUEUES.native
-  // stays on GitHub's macos-15 for crew requests and releases.
-  it("runs every batch Mac lane on release_split while keeping MAC_QUEUES.native on GitHub's Macs", () => {
-    const batch = loadYamlFile(".github/workflows/batch-checks.yml") as {
+  // The captain's pick on INF-9932, once the organization had GitHub's
+  // Enterprise plan: every batch and alpha Mac lane runs on GitHub's Macs,
+  // in enough groups to end near the Linux lanes, so the compute Macs' places
+  // are left to phone checks, whatever MAC_QUEUES names. Batch #796 sent the
+  // move back: the freeze journey reached its processor-time line on GitHub's
+  // Mac, and batch #805 sent it back again when the quiet messages journey
+  // reached its time limit there, so the desktop lane's last group keeps the
+  // project's Mac.
+  const placeCall = (
+    file: "batch-checks.yml" | "release.yml",
+    named: Record<string, string>,
+    retry?: string,
+  ): { lanes: string[]; placed: Record<string, unknown> } => {
+    const caller = loadYamlFile(`.github/workflows/${file}`) as {
       jobs: Record<string, { with: Record<string, string> }>;
     };
     const verify = jobs("verify.yml").lane!;
-    const placeBatch = (
-      named: Record<string, string>,
-      retry?: string,
-    ): { lanes: string[]; placed: Record<string, unknown> } => {
-      const vars = { MAC_QUEUES: JSON.stringify(named) };
-      const passed = batch.jobs[retry ? "mac-retry" : "sweep"]!.with;
-      const needs = { "read-mac-retry": { outputs: { lanes: JSON.stringify([retry]) } } };
-      const inputs = {
-        mac_runner: workflowValue(passed.mac_runner!, { vars }),
-        native_runner: workflowValue(passed.native_runner!, { vars }),
-        lanes: passed.lanes ? (workflowValue(passed.lanes, { needs }) as string) : "",
-      };
-      // verify.yml's request job selects the named lanes (scripts/check-lanes.mjs).
-      const request = inputs.lanes
-        ? { outputs: { lanes: JSON.stringify(selectLanes(JSON.parse(inputs.lanes)).lanes) } }
-        : {};
-      const lanes = workflowValue(String(verify.strategy?.matrix?.lane), {
-        inputs,
-        vars,
-        needs: { request },
-      }) as string[];
-      const placed = Object.fromEntries(
-        lanes.map((lane) => [
-          lane,
-          workflowValue(verify["runs-on"]!, { inputs, vars, matrix: { lane } }),
-        ]),
-      );
-      return { lanes, placed };
+    const vars = { MAC_QUEUES: JSON.stringify(named) };
+    const passed =
+      caller.jobs[retry ? "mac-retry" : file === "release.yml" ? "verify" : "sweep"]!.with;
+    const needs = {
+      "read-mac-retry": { outputs: { lanes: JSON.stringify([retry]) } },
+      resolve: { outputs: { dry_run: "false" } },
     };
+    const inputs = {
+      mac_runner: workflowString(passed.mac_runner!, { vars, needs }),
+      native_runner: workflowString(passed.native_runner!, { vars, needs }),
+      project_mac_runner: workflowString(passed.project_mac_runner!, { vars, needs }),
+      lanes: retry ? (workflowValue(passed.lanes!, { needs }) as string) : "",
+    };
+    // verify.yml's request job selects the named lanes (scripts/check-lanes.mjs).
+    const request = inputs.lanes
+      ? {
+          outputs: {
+            lanes: JSON.stringify(
+              selectLanes(JSON.parse(inputs.lanes), PARALLEL_GROUPS, DESKTOP_GROUPS).lanes,
+            ),
+          },
+        }
+      : {};
+    const lanes = workflowValue(String(verify.strategy?.matrix?.lane), {
+      inputs,
+      vars,
+      needs: { request },
+    }) as string[];
+    const placed = Object.fromEntries(
+      lanes.map((lane) => [
+        lane,
+        workflowValue(verify["runs-on"]!, { inputs, vars, matrix: { lane } }),
+      ]),
+    );
+    return { lanes, placed };
+  };
 
-    const { lanes, placed } = placeBatch({
-      native: "macos-15",
-      release_split: "mini-mac-release-split",
-      split: "mini-mac-split",
-    });
-    expect(lanes).toEqual(["linux-checks", "mac", "parallel", "desktop-1", "desktop-2"]);
-    expect(placed).toEqual({
-      "linux-checks": "ubuntu-24.04",
-      mac: "mini-mac-release-split",
-      parallel: "mini-mac-release-split",
-      "desktop-1": "mini-mac-release-split",
-      "desktop-2": "mini-mac-release-split",
-    });
-    const parallelFiles = (["parallel", "mac"] as const).flatMap((lane) => {
-      const args = journeysRun(lane, { cores: "4", hosted: false }).split(" ");
-      expect(args.filter((word) => word.startsWith("--project="))).toEqual([
-        "--project=styles",
-        "--project=renderer",
-        "--project=application",
-      ]);
-      return args.filter((word) => word.startsWith("/tests/"));
-    });
-    expect(parallelFiles.toSorted()).toEqual(laneFiles("parallel").map(fileArgument).toSorted());
-
-    expect(placeBatch({ native: "macos-15", split: "mini-mac-split" }).placed).toEqual({
-      "linux-checks": "ubuntu-24.04",
-      mac: "mini-mac-split",
-      parallel: "mini-mac-split",
-      "desktop-1": "mini-mac-split",
-      "desktop-2": "mini-mac-split",
-    });
-
-    // Without either split queue, the batch falls back to MAC_QUEUES.native
-    // and its allocation retry keeps the same routing.
-    const fallback = placeBatch({ native: "macos-15" });
-    expect(fallback.lanes).toEqual([
-      "linux-checks",
-      "mac",
-      "parallel-1",
-      "parallel-2",
-      "parallel-3",
-      "parallel-4",
-      "desktop-1",
-      "desktop-2",
-    ]);
-    expect(fallback.placed["parallel-1"]).toBe("macos-15");
-    expect(placeBatch({ native: "macos-15" }, "parallel-1").placed).toEqual({
-      "parallel-1": "macos-15",
-    });
-  });
+  it.each(["batch-checks.yml", "release.yml"] as const)(
+    "runs the Mac lanes of %s on GitHub's Macs in twelve groups and the last desktop group on the project's",
+    (file) => {
+      const compute = {
+        native: "macos-15",
+        release_split: "mini-mac-release-split",
+        split: "mini-mac-split",
+      };
+      for (const [named, project] of [
+        [compute, "mini-mac-release-split"],
+        [{}, "macos-15"],
+      ] as const) {
+        const { lanes, placed } = placeCall(file, named);
+        expect(lanes).toEqual([
+          "linux-checks",
+          "mac",
+          "parallel-1",
+          "parallel-2",
+          "parallel-3",
+          "parallel-4",
+          "parallel-5",
+          "parallel-6",
+          "desktop-1",
+          "desktop-2",
+          "desktop-3",
+          "desktop-4",
+          "desktop-5",
+          "desktop-6",
+        ]);
+        const { "linux-checks": linux, [PROJECT_MAC_GROUP]: projectMac, ...mac } = placed;
+        expect(linux).toBe("ubuntu-24.04");
+        expect(projectMac).toBe(project);
+        expect(new Set(Object.values(mac))).toEqual(new Set(["macos-15"]));
+      }
+      // An allocation retry asks for the one group GitHub never placed, on the same Macs.
+      expect(
+        placeCall(
+          file,
+          { native: "macos-15", release_split: "mini-mac-release-split" },
+          "desktop-3",
+        ).placed,
+      ).toEqual({ "desktop-3": "macos-15" });
+      expect(
+        placeCall(
+          file,
+          { native: "macos-15", release_split: "mini-mac-release-split" },
+          "parallel-6",
+        ).placed,
+      ).toEqual({ "parallel-6": "macos-15" });
+    },
+  );
 
   // INF-5571's approved plan, part 5: a publishing release's signed installer
   // build asks for the release_build queue, which the placement service starts
@@ -464,7 +507,12 @@ describe("each Mac job's kind", () => {
               vars,
               matrix,
               inputs: {},
-              needs: publishing(true),
+              // A journey request's part bound for the project's Mac; any
+              // other part runs on GitHub's macos-15, which needs no kind.
+              needs: {
+                ...publishing(true),
+                "choose-journeys": { outputs: { "project-mac": "true" } },
+              },
             });
           const before = runner({ ...today, MAC_QUEUES: "{}" });
           const configured = runner({ ...today, MAC_QUEUES: JSON.stringify(queues) });
@@ -511,21 +559,16 @@ describe("each Mac job's kind", () => {
 
   // INF-6330's approved plan (option D): on GitHub's Macs, a machine of the
   // job's own, the journeys take every core but one, and the parallel lanes
-  // run in the four parallel jobs and the mac job.
+  // run in the parallel jobs and the mac job.
   it("gives a GitHub Mac's journeys every core but one", () => {
-    for (const lane of ["parallel-1", "parallel-4", "mac", "desktop-1"])
+    for (const lane of ["parallel-1", "parallel-6", "desktop-1", "desktop-5"])
       expect(journeysRun(lane, { cores: "3", hosted: true }), lane).toContain(" --workers=2 ");
   });
 
   it.each([
     ["the project's Macs", false, "", ["parallel", "mac"]],
-    ["GitHub's Macs", true, "", ["parallel-1", "parallel-2", "parallel-3", "parallel-4", "mac"]],
-    [
-      "GitHub's Macs, journeys part",
-      true,
-      "journeys",
-      ["parallel-1", "parallel-2", "parallel-3", "parallel-4"],
-    ],
+    ["GitHub's Macs", true, "", [...PARALLEL_GROUPS, "mac"]],
+    ["GitHub's Macs, journeys part", true, "journeys", PARALLEL_GROUPS],
     ["the project's Macs, journeys part", false, "journeys", ["parallel"]],
   ] as const)(
     "runs every parallel journey once across the jobs on %s",
@@ -538,6 +581,19 @@ describe("each Mac job's kind", () => {
       expect(files.toSorted()).toEqual(laneFiles("parallel").map(fileArgument).toSorted());
     },
   );
+
+  it.each([
+    ["the project's Macs", false, PROJECT_DESKTOP_GROUPS],
+    ["GitHub's Macs", true, DESKTOP_GROUPS],
+  ] as const)("runs every desktop journey once across the jobs on %s", (_where, hosted, jobs) => {
+    const runs = jobs.map((lane) =>
+      journeysRun(lane, { cores: "3", hosted: hosted && lane !== PROJECT_MAC_GROUP })
+        .split(" ")
+        .filter((word) => word.startsWith("/tests/")),
+    );
+    expect(runs.every((files) => files.length > 0)).toBe(true);
+    expect(runs.flat().toSorted()).toEqual(laneFiles("desktop").map(fileArgument).toSorted());
+  });
 });
 
 /**
@@ -570,6 +626,13 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "ios-release.yml:external",
     // Its token alone may write, so it never reaches the fleet (INF-7716's plan, part 4).
     "ios-release.yml:tag",
+    // The Android app's Play release (docs/android.md, "Releases on Google Play"): the upload key and Play's
+    // service account never reach the fleet, and its tag job's token alone may write.
+    "android-release.yml:resolve",
+    "android-release.yml:bundle",
+    "android-release.yml:internal",
+    "android-release.yml:tag",
+    "android-release.yml:move",
     // The App Store step, its watch and its preflight hold the Apple key and the release settings, as the readiness job does.
     "app-store.yml:prepare",
     "app-store.yml:apple",
@@ -619,6 +682,13 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // The batch's reading of its Windows-relevant files (INF-4243's pick:
     // "On each combined batch that touches Windows-relevant files").
     "batch-checks.yml:windows-paths",
+    // The Android check, on GitHub's free hosted Ubuntu by the approved Android
+    // plan (INF-10335): its emulator needs the hosted image's KVM, and the
+    // batch's reading of its Android files is plain Node, as the Windows one is.
+    "android.yml:checks",
+    "android.yml:request",
+    "android.yml:journeys",
+    "batch-checks.yml:android-paths",
     // The batch's release notes check and phone contract flag: plain Node
     // reading the batch's commits, as release.yml's notes job does.
     "batch-checks.yml:notes",
@@ -685,7 +755,11 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
       // The measured test times' daily refresh rebuilds two JSON records with plain Node.
       "test-times.yml:refresh",
     ],
-    light_gate: ["journeys.yml:replace-older-request"],
+    light_gate: [
+      "journeys.yml:replace-older-request",
+      "journeys.yml:mark-the-change-proved",
+      "ci.yml:hold-for-journeys",
+    ],
     // The batch's watch polls its run for about 40 minutes, so the project's
     // home sends it off GitHub's Linux machines (the captain's pick in the
     // velocity review of 2026-11-30); only this project's own batch reaches it.
@@ -818,9 +892,8 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
 });
 
 /**
- * INF-5159: a journey whose far computer is this one needs an SSH server and
- * an x64 chip there, and a compute Mac's arm64 Linux guest has neither, so
- * its tests skipped there and the untagged-skip step failed the request. A
+ * INF-5159: a journey whose far computer is this one needs an SSH server
+ * there, which a compute Mac's arm64 Linux guest lacks, so its tests skipped there and the untagged-skip step failed the request. A
  * journey request's Linux part that holds one keeps LINUX_RUNNER's places
  * while LINUX_QUEUES sends the journeys kind to the queue that overflows to
  * those guests; every other part still takes that queue (docs/testing.md,

@@ -12,12 +12,13 @@ import {
   cardReaderPagesTitle,
   cardReaderWritesLead,
   integrationsConfirmKeeps,
+  integrationsConfirmNothingAsks,
   integrationsConfirmNotNow,
-  integrationsConfirmSendAllowed,
   integrationsConfirmSendAsks,
   integrationsConfirmStepLine,
   integrationsConfirmStepTitle,
   integrationsConfirmTitle,
+  integrationsConfirmWhyCrewmate,
 } from "@shared/i18n/messages.generated";
 import { INTEGRATION_APPROVAL_WORDS, integrationApprovalsTitle } from "@shared/integrations";
 import {
@@ -1224,7 +1225,12 @@ describe("a place's own question on its confirmation card", () => {
       "Always allow this tool ghost",
       "Don't allow secondary",
     ]);
-    expect(drawn().body).toContain(escapeCardText(integrationsConfirmSendAllowed(words)));
+    // INF-10361: at Always allowed nothing of Infinitary's asks, so the Always line says
+    // that after an Always choice nothing asks before the send.
+    expect(drawn().body).toContain(escapeCardText(integrationsConfirmNothingAsks(words)));
+    // INF-10361: Google's question is the only one before the call, so it shows the crewmate's reason.
+    expect(drawn().body).toContain(escapeCardText(integrationsConfirmWhyCrewmate()));
+    expect(drawn().body).toContain(escapeCardText("Tell Lena the invoice is paid."));
 
     rule = "ask";
     h.supervisor.integrationAsks.redrawQuestions();

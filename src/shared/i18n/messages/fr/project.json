@@ -34,6 +34,8 @@
   "projectFilesMergeScopeRemoved": "La fusion rend à ce dépôt le périmètre enregistré dans l’app.",
   "projectFilesMergeSettings": "La fusion modifie le fichier de réglages du projet.",
   "projectFilesMergeTimes": "La fusion modifie le nom ou les horaires de la règle {rule}.",
+  "projectFilesMergeWorkingBranch": "La fusion règle la branche de travail de ce dépôt sur {branch}.",
+  "projectFilesMergeWorkingBranchRemoved": "La fusion rend à ce dépôt la branche de travail enregistrée dans l’app.",
   "projectFilesPending": "Le fichier a changé au commit {commit}, dans une modification que vous n'avez pas fusionnée. L'automatisation utilise le texte que vous avez approuvé jusqu'à ce que vous appliquiez cette modification.",
   "projectFilesPendingRemoved": "Les fichiers ont été retirés au commit {commit}, dans une modification que vous n'avez pas fusionnée. Appliquer supprime l'automatisation.",
   "projectFilesRuleDelete": "Cette automatisation vient de {json} et {md} dans le dépôt du projet. Pour la supprimer, retirez ces fichiers de sa branche par défaut.",
@@ -48,5 +50,25 @@
   "projectFilesSettingsWaitingLabel": "Modification du fichier de réglages en attente",
   "projectFilesSetup": "Cette automatisation vient des fichiers du dépôt. Pour modifier son nom, ses horaires ou sa consigne, modifiez {json} et {md} sur la branche par défaut.",
   "projectFilesSource": "Depuis {file} au commit {commit}",
-  "projectFilesUpdateApp": "Cette automatisation vient des fichiers d'un projet, que cette version de l'app ne peut pas afficher. Mettez l'app à jour pour la modifier."
+  "projectFilesUpdateApp": "Cette automatisation vient des fichiers d'un projet, que cette version de l'app ne peut pas afficher. Mettez l'app à jour pour la modifier.",
+  "projectSummaryIdle": {
+    "plural": "count",
+    "one": "{count} inactive",
+    "many": "{count} inactives",
+    "other": "{count} inactives"
+  },
+  "projectSummaryQuiet": "Rien ne vous attend et rien n'est en cours",
+  "projectSummaryRepositories": "Dépôts",
+  "projectSummaryWaiting": {
+    "plural": "count",
+    "one": "{count} vous attend",
+    "many": "{count} vous attendent",
+    "other": "{count} vous attendent"
+  },
+  "projectSummaryWorking": {
+    "plural": "count",
+    "one": "{count} en cours",
+    "many": "{count} en cours",
+    "other": "{count} en cours"
+  }
 }

@@ -449,4 +449,74 @@ describe("the Claude switch card's Move", () => {
     expect(refused.ok).toBe(false);
     expect(refused.said.m).toBe("crewmateSwitchOtherProvider");
   });
+
+  // INF-9997's review: a turn the app stopped under twice stays held until the first
+  // mate answers it; an account switch, the host's own or the captain's click on the
+  // card naming every task on a spent account, answers nothing about the crash.
+  describe("on a turn held after the app stopped under it twice", () => {
+    const opus = { provider: CLAUDE_PROVIDER_ID, id: "claude-opus-5-5" };
+    const codex = { provider: "openai-codex", id: "gpt-6.1-sol" };
+    async function crashHeld(offersModel: boolean) {
+      const crewmate = fakeCrewmate({ model: opus });
+      const moved = fakeCrewmate({ model: offersModel ? opus : codex });
+      const h = setup(crewmate, {
+        routedModel: opus,
+        crewmates: [moved],
+        movePick: () => codex,
+        accounts: {
+          selectForSpawn: () => "acct_max",
+          reselectForResume: (_taskId, accountId) => ({
+            ...(accountId ? { accountId } : {}),
+            changed: false,
+          }),
+          labelOf: (accountId) => (accountId === "acct_pro" ? "alex+pro@example.com" : undefined),
+          providerOf: () => CLAUDE_PROVIDER_ID,
+          offersModel: () => offersModel,
+        },
+      });
+      const { taskId, started } = await h.supervisor.intake.commission({
+        title: "Fix the login timeout",
+        intent: intentOf("do something"),
+      });
+      await started;
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+      await endTurn(crewmate, taskId, "Running the release checklist.");
+      const held = h.inbox.enqueue(taskId, "Run the release checklist.");
+      for (let end = 0; end < 2; end += 1) {
+        h.inbox.markDelivered([held]);
+        h.inbox.releaseCut([held], { unexpected: true });
+      }
+      expect(h.inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+      return { ...h, taskId, moved };
+    }
+
+    it("keeps the hold through the switch card's Move", async () => {
+      const { supervisor, tasks, inbox, taskId, moved } = await crashHeld(true);
+      supervisor.cards.hostCards.raiseHostCard(
+        claudeSwitchCard({
+          from: { id: "acct_max", label: "alex@example.com" },
+          to: { id: "acct_pro", label: "alex+pro@example.com" },
+          tasks: [{ id: taskId, title: "Fix the login timeout" }],
+        }),
+      );
+      await tick();
+      supervisor.cardActions.act("card-claude-switch-acct_max", "move");
+      await vi.waitFor(() => expect(tasks.get(taskId)?.accountId).toBe("acct_pro"));
+      await tick();
+      expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+      expect(moved.promptCalls).toEqual([]);
+    });
+
+    it("keeps the hold when the host's switch hands off to another provider's model", async () => {
+      const { supervisor, tasks, inbox, taskId, moved } = await crashHeld(false);
+      const answer = await supervisor.moves.switchAccount(taskId, "acct_pro", {
+        fromLabel: "alex@example.com",
+      });
+      expect(answer.ok).toBe(true);
+      await vi.waitFor(() => expect(tasks.get(taskId)?.model).toBe("openai-codex/gpt-6.1-sol"));
+      await tick();
+      expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+      expect(moved.promptCalls).toEqual([]);
+    });
+  });
 });

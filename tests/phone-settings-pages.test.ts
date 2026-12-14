@@ -30,6 +30,7 @@ type PhoneIntelligence = {
     rows: {
       id: string;
       signIn?: string;
+      state?: { text: string };
       meters: { label: string; text: string; reset?: string; stale: boolean }[];
     }[];
   }[];
@@ -144,10 +145,12 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
     });
 
     const { intelligence } = pages;
-    expect(intelligence.summary).toBe("3 accounts · 1 needs a sign-in");
+    expect(intelligence.summary).toBe("4 accounts · 1 needs a sign-in");
     expect(intelligence.groups).toHaveLength(1);
-    const [personal, work, team] = intelligence.groups[0]?.rows ?? [];
-    expect([personal?.id, work?.id, team?.id]).toEqual(Object.values(PHONE_SETTINGS_ACCOUNTS));
+    const [personal, work, team, metered] = intelligence.groups[0]?.rows ?? [];
+    expect([personal?.id, work?.id, team?.id, metered?.id]).toEqual(
+      Object.values(PHONE_SETTINGS_ACCOUNTS),
+    );
     expect(personal).toMatchObject({
       provider: "Codex",
       name: "Personal",
@@ -164,6 +167,10 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
     expect(work?.signIn).toBe(`Sign in on ${HOME}.`);
     expect(team).toMatchObject({ provider: "Grok", dot: "warn", verdict: { tone: "warn" } });
     expect(team?.meters).toMatchObject([{ text: "57%", stale: true }]);
+    // INF-10022: a pay-per-use account with no allowance reader says its month, its replies with no price counted.
+    expect(metered?.state?.text).toBe(
+      "API key set · Infinitary doesn't read the allowance for this provider. About $0.0036 this month, estimated · 1 reply had no price",
+    );
 
     // Automation: each rule's state and the one thing the phone may do to it.
     const { automation, rules } = pages;
@@ -215,7 +222,7 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
     expect(rules["Morning summary"]?.history.runs).toEqual([]);
 
     const { tokens, dollars } = pages;
-    expect(tokens.readouts.map((readout) => readout.value)).toEqual(["19.00M", "8", "1"]);
+    expect(tokens.readouts.map((readout) => readout.value)).toEqual(["19.00M", "8", "2"]);
     expect(dollars.readouts[0]?.value).toBe("$29.54");
     expect(tokens.empty).toBeUndefined();
     expect(tokens.daily.bars).toHaveLength(30);

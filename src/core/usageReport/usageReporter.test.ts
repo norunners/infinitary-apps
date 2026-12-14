@@ -5,6 +5,11 @@ import { join } from "node:path";
 import { DEFAULT_COST_LIMIT } from "@shared/costLimit";
 import type { FmEvent } from "@shared/events";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  decodeOtlp,
+  type GrpcStandIn,
+  grpcCollectorStandIn,
+} from "../../../tests/helpers/otlpProto";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { ResolveClaudeSettings } from "../claude/claudeAccess";
 import {
@@ -30,22 +35,30 @@ import type { UsageReportDestination } from "./usageReporter";
 type Received = { path: string; headers: Record<string, string | string[] | undefined>; body: any };
 
 let server: Server | undefined;
+let grpcServer: GrpcStandIn | undefined;
 afterEach(async () => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
   server = undefined;
+  await grpcServer?.close();
+  grpcServer = undefined;
 });
 
 async function collector(statuses: number[] = []): Promise<{ url: string; received: Received[] }> {
   const received: Received[] = [];
   const listening = createServer((request, response) => {
-    let text = "";
-    request.on("data", (chunk) => {
-      text += chunk;
-    });
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
     request.on("end", () => {
-      received.push({ path: request.url ?? "", headers: request.headers, body: JSON.parse(text) });
+      const path = request.url ?? "";
+      const bytes = Buffer.concat(chunks);
+      // OTLP/HTTP's two encodings, read as a collector reads them, by content type.
+      const body =
+        request.headers["content-type"] === "application/x-protobuf"
+          ? decodeOtlp(path.split("/").at(-1) as "logs" | "metrics" | "traces", bytes)
+          : JSON.parse(bytes.toString("utf8"));
+      received.push({ path, headers: request.headers, body });
       response.statusCode = statuses.shift() ?? 200;
       response.end("{}");
     });
@@ -728,6 +741,8 @@ describe("the company's Claude Code setup as a destination", () => {
     for (const entry of received) {
       expect(entry.headers.authorization).toBe("Bearer your-token");
       expect(entry.headers["x-team-token"]).toBe("from-helper");
+      // INF-10595's plan, question 2: a setup that asks for http/protobuf gets protobuf.
+      expect(entry.headers["content-type"]).toBe("application/x-protobuf");
     }
     expect(namesAt(received, "/otel")).toEqual([
       "claude_code.cost.usage",
@@ -752,20 +767,62 @@ describe("the company's Claude Code setup as a destination", () => {
     expect(attrs(event)["user.email"]).toBe("dev@example.com");
   });
 
-  it("leaves out a signal the setup sends over gRPC", async () => {
+  it("sends each signal in the protocol the setup names for it, gRPC included", async () => {
+    // INF-10595: a company collector over gRPC got none of the crew's other work.
     const { url, received } = await collector();
+    grpcServer = await grpcCollectorStandIn();
     const source = companyDestination({
       env: () => ({}),
       managed: async () => undefined,
       costReportingAllowed: async () => true,
-      read: async () => companySetup(url, "grpc"),
-      email: async () => undefined,
+      read: async () =>
+        companyReportingFrom(
+          {
+            CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+            OTEL_METRICS_EXPORTER: "otlp",
+            OTEL_LOGS_EXPORTER: "otlp",
+            OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: "http/json",
+            OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: `${url}/otel/v1/logs`,
+            OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: "grpc",
+            OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: grpcServer?.origin ?? "",
+            OTEL_EXPORTER_OTLP_METRICS_TIMEOUT: "4000",
+            OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer%20your-token",
+          },
+          `printf '{"X-Team-Token":"from-helper"}'`,
+        ),
+      email: async () => "dev@example.com",
     });
     await source.refresh();
     const { usage } = home(source.destinations);
     usage.recordUsage(CODEX_CALL);
+    usage.recordUsage(CLAUDE_CALL);
     await usage.usageReporter.flush();
+
     expect(received.map((entry) => entry.path)).toEqual(["/otel/v1/logs"]);
+    expect(received[0]?.headers["content-type"]).toBe("application/json");
+    expect(grpcServer.calls).toBe(1);
+    const [call] = grpcServer.received;
+    expect(call?.signal).toBe("metrics");
+    expect(call?.metadata.authorization).toBe("Bearer your-token");
+    expect(call?.metadata["x-team-token"]).toBe("from-helper");
+    expect(call?.metadata["user-agent"]).toMatch(/^infinitary /);
+    // The setup's own time limit for the signal, sent as grpc-timeout.
+    expect(call?.timeoutMs).toBeGreaterThan(0);
+    expect(call?.timeoutMs).toBeLessThanOrEqual(4000);
+    const metrics = call?.body.resourceMetrics[0].scopeMetrics[0].metrics;
+    expect(metrics.map((metric: any) => metric.name)).toEqual([
+      "claude_code.cost.usage",
+      "claude_code.token.usage",
+    ]);
+    const cost = metrics[0].sum.dataPoints[0];
+    expect(attrs(cost)).toMatchObject({
+      provider: "openai-codex",
+      "user.email": "dev@example.com",
+    });
+    expect(cost.asDouble).toBe(CODEX_CALL.usage.cost);
+    // Claude's own client reports Claude's calls there itself.
+    expect(JSON.stringify(call?.body)).not.toContain("anthropic-claude");
+    expect(source.hosts().allWork).toEqual(["127.0.0.1", "127.0.0.1"]);
   });
 
   it("sends nothing where the receiver leaves reporting to Claude's client", async () => {
@@ -908,7 +965,7 @@ describe("the company's Claude Code setup as a destination", () => {
     expect(received).toEqual([]);
   });
 
-  it("names in Settings → Usage where the report sends, or else where only Claude's records go", async () => {
+  it("names in Settings → Usage where the report sends, over any protocol the setup names", async () => {
     const { url } = await collector();
     const sourceWith = (
       managed: Awaited<ReturnType<typeof readManagedReporting>>,
@@ -935,7 +992,8 @@ describe("the company's Claude Code setup as a destination", () => {
     });
     expect(await sourceWith(managed, undefined).reporting()).toEqual({ host: "otel.example.com" });
     expect(await sourceWith(undefined, companySetup(url)).reporting()).toEqual({ host });
-    expect(await sourceWith(undefined, grpcOnly).reporting()).toEqual({ host, claudeOnly: true });
+    // INF-10595: a setup over gRPC takes every model's work too, so its line says so.
+    expect(await sourceWith(undefined, grpcOnly).reporting()).toEqual({ host });
     const managedGrpc = companyReportingFrom({
       CLAUDE_CODE_ENABLE_TELEMETRY: "1",
       OTEL_METRICS_EXPORTER: "otlp",
@@ -944,7 +1002,6 @@ describe("the company's Claude Code setup as a destination", () => {
     });
     expect(await sourceWith(managedGrpc, undefined).reporting()).toEqual({
       host: "otel.example.com:4317",
-      claudeOnly: true,
     });
     // A managed policy helper: Claude's client reports somewhere this app cannot know.
     expect(await sourceWith(null, companySetup(url)).reporting()).toEqual({ host: null });

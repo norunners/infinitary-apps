@@ -16,8 +16,9 @@ import {
   taskPolicyEditsSchema,
 } from "@shared/taskPolicies";
 import { RIGOR_WORDS } from "@shared/vocabulary";
+import type { AppToolWordsMode } from "../axi/appToolWords";
 import { resolveFirstmateCardId } from "../pi/cardTool";
-import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
+import { crewmateToolsFor } from "../pi/crewmateTaskTools";
 import type { PlacedHost } from "../placed/crewMachines";
 import { CrewPrograms, ProgramRunner } from "../program/programRunner";
 import { JobEnds, memoryJobRows } from "../session/conversationRules";
@@ -60,6 +61,7 @@ import { IntegrationAsks } from "./integrationAsks";
 import { oldestBoundJob } from "./jobWakes";
 import { mergeHold, standingAuthorization } from "./mergeAuthorization";
 import { type PlanStartHost, remindUnfiledPlans, startApprovedPlan } from "./planStarts";
+import { premiumWaitServed } from "./premiumHold";
 import { publicationRepo } from "./publicationRepo";
 import { ReportIntake } from "./reportIntake";
 import { RepositoryMoves } from "./repositoryMoves";
@@ -497,6 +499,8 @@ export class CrewSupervisor {
       workspace: options.workspace,
       repos: options.repos,
       cards: this.cards,
+      offeredAfterMerge: (cardId, offerId) =>
+        options.cardStore.offer(cardId, offerId)?.payload.afterMerge ?? [],
       askEnding: this.askEnding,
       asksMoved: () => this.hooks.asksMoved?.(),
       runtimeState: (taskId) => {
@@ -645,6 +649,7 @@ export class CrewSupervisor {
         this.sessions.deliverHandover(taskId, path, name, sha256),
       knowledgeFor: (taskId) => this.toolHooks.knowledgeFor(taskId),
       backendOf: (taskId) => this.tasks.get(taskId)?.backend,
+      wordsOf: (taskId) => this.appToolWordsOf(taskId),
       ruleNotesSection: (taskId) =>
         this.ruleNotes?.briefSection(taskId) ?? Promise.resolve(undefined),
     });
@@ -1352,6 +1357,8 @@ export class CrewSupervisor {
       // computer could not say so, under the session held here: its next
       // turn is told the project's directions again (`crewDirections.ts`).
       task.directions = undefined;
+      task.heldAssignment = undefined;
+      task.heldPending = undefined;
       if (task.turn.busy && !this.restarts.observing(taskId)) {
         this.restarts.observe(taskId);
         this.restarts.recordRestartOutcome(
@@ -1383,7 +1390,7 @@ export class CrewSupervisor {
     attach: boolean,
   ): ReturnType<NonNullable<PlacedHost["reopenModel"]>> {
     // A part's named model now at premium without its program's ask opens no new conversation.
-    if (this.sessions.premiumWaitServed(taskId)) return Promise.resolve("wait");
+    if (premiumWaitServed(this.options, taskId)) return Promise.resolve("wait");
     // Answered at once when nothing can have left, so a reopen that keeps
     // its model sends its open as soon as it would have without routing.
     if (!this.moves.mayRouteAgain(taskId)) return undefined;
@@ -1424,6 +1431,15 @@ export class CrewSupervisor {
   }
 
   /**
+   * How the task's open conversation's served text names the app's tools
+   * (`TaskRuntime.appToolWords`), which its computer's answers to its tool
+   * calls speak in too; tools while none is open.
+   */
+  appToolWordsOf(taskId: string): AppToolWordsMode {
+    return this.tasks.get(taskId)?.appToolWords ?? "tools";
+  }
+
+  /**
    * The tool names this task's crewmate binds now. Read at a reopen, so a
    * computer that restarted on a newer contract is given a version-gated
    * tool the conversation opened without.
@@ -1432,9 +1448,18 @@ export class CrewSupervisor {
     const task = this.tasks.get(taskId);
     if (!task) return undefined;
     const personal = this.facts.isPersonalTask(taskId) ? this.options.personal : undefined;
-    return bindTools(CREWMATE_TOOLS, this.toolHooks.crewmateHooks(task, personal)).map(
+    return bindTools(crewmateToolsFor(), this.toolHooks.crewmateHooks(task, personal)).map(
       (tool) => tool.name,
     );
+  }
+
+  /**
+   * A closed task's work came home from the computer that ran it
+   * (`PlacedCopies.retire`): the ready sweep starts any task that waited to
+   * branch from it (`heldForSourceHome`).
+   */
+  placedWorkHome(): void {
+    void this.watch.sweepGates(this.now());
   }
 
   /**
@@ -1442,6 +1467,8 @@ export class CrewSupervisor {
    * their lanes goes now, and a start that waited for it may start.
    */
   placedCaughtUp(taskIds: readonly string[]): void {
+    // An open settling after the home quit: the task record may be closed already.
+    if (this.disposed) return;
     for (const taskId of taskIds) {
       if (this.options.tasks.get(taskId)?.status !== "active") continue;
       // Rows a restart here left in flight that no turn there took: the
@@ -1456,6 +1483,12 @@ export class CrewSupervisor {
     }
     void this.watch.sweepGates(this.now());
     this.facts.broadcastCrewCounts();
+  }
+
+  /** One task's conversation finished opening while its computer is caught up (`PlacedHost.settled`). */
+  placedSettled(taskId: string): void {
+    if (this.disposed || this.options.tasks.get(taskId)?.status !== "active") return;
+    void this.watch.sweepTaskLane(taskId, this.now());
   }
 
   /** Resume work paused by a typed askpass/auth refusal once that host's sign-in is ready. */

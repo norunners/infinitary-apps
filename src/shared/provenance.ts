@@ -147,6 +147,39 @@ export const steerViaSchema = z.enum([
   CREWMATE_TAB_VIA,
 ]);
 
+/**
+ * The steps of a review handoff (`ReportFacts` "review-handoff"): what the
+ * host sent between a review and the change it reads.
+ */
+export const REVIEW_HANDOFF_STAGES = [
+  "fix",
+  "proof",
+  "ship",
+  "reread",
+  "card",
+  "decision",
+  "decided",
+] as const;
+
+/**
+ * A review handoff's typed facts on its steer (docs/delivery-rigor.md, "A
+ * review handoff on the record"): the record reads one sentence from them,
+ * while the words the crewmate was sent stay in the Crewmate tab. `round`
+ * counts the review verdicts already on the change's record, for reading
+ * only: nothing holds, caps or routes by it.
+ */
+export const reviewHandoffDataSchema = z.object({
+  stage: z.enum(REVIEW_HANDOFF_STAGES),
+  /** The version the review read, as the handoff named it. */
+  head: z.string(),
+  /** The task the handoff came from: the review, or the change for a reread or a card. */
+  from: z.string(),
+  /** How many findings it carried. */
+  findings: z.number().optional(),
+  round: z.number().optional(),
+});
+export type ReviewHandoffData = z.infer<typeof reviewHandoffDataSchema>;
+
 export const steerEventDataSchema = z.object({
   /** The delivery outcome the control plane returned. */
   outcome: z.string(),
@@ -199,6 +232,8 @@ export const steerEventDataSchema = z.object({
    * text so far that `words` no longer spans them.
    */
   typed: z.string().optional(),
+  /** A review handoff's typed facts, when the host sent one. */
+  handoff: reviewHandoffDataSchema.optional(),
 });
 export type SteerEventData = z.infer<typeof steerEventDataSchema>;
 

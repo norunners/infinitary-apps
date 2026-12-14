@@ -34,6 +34,8 @@
   "projectFilesMergeScopeRemoved": "Al fusionar, el alcance de este repositorio vuelve al guardado en la app.",
   "projectFilesMergeSettings": "Fusionar cambia el archivo de ajustes del proyecto.",
   "projectFilesMergeTimes": "Fusionar cambia el nombre o los horarios de la regla {rule}.",
+  "projectFilesMergeWorkingBranch": "Al fusionar, la rama de trabajo de este repositorio pasa a {branch}.",
+  "projectFilesMergeWorkingBranchRemoved": "Al fusionar, la rama de trabajo de este repositorio vuelve a la guardada en la app.",
   "projectFilesPending": "El archivo cambió en {commit} con un cambio que no fusionaste tú. La automatización usa el texto que aprobaste hasta que apliques este cambio.",
   "projectFilesPendingRemoved": "Los archivos se quitaron en {commit} con un cambio que no fusionaste tú. Aplicar elimina la automatización.",
   "projectFilesRuleDelete": "Esta automatización viene de {json} y {md} en el repositorio del proyecto. Para eliminarla, quita esos archivos de su rama predeterminada.",
@@ -48,5 +50,25 @@
   "projectFilesSettingsWaitingLabel": "Cambio del archivo de ajustes pendiente",
   "projectFilesSetup": "Esta automatización viene de los archivos del repositorio. Para cambiar su nombre, horarios o instrucción, cambia {json} y {md} en la rama predeterminada.",
   "projectFilesSource": "De {file} en {commit}",
-  "projectFilesUpdateApp": "Esta automatización viene de los archivos de un proyecto, que esta versión de la app no puede mostrar. Actualiza la app para cambiarla."
+  "projectFilesUpdateApp": "Esta automatización viene de los archivos de un proyecto, que esta versión de la app no puede mostrar. Actualiza la app para cambiarla.",
+  "projectSummaryIdle": {
+    "plural": "count",
+    "one": "{count} inactiva",
+    "many": "{count} inactivas",
+    "other": "{count} inactivas"
+  },
+  "projectSummaryQuiet": "Nada te espera ni está trabajando",
+  "projectSummaryRepositories": "Repositorios",
+  "projectSummaryWaiting": {
+    "plural": "count",
+    "one": "{count} te espera",
+    "many": "{count} te esperan",
+    "other": "{count} te esperan"
+  },
+  "projectSummaryWorking": {
+    "plural": "count",
+    "one": "{count} trabajando",
+    "many": "{count} trabajando",
+    "other": "{count} trabajando"
+  }
 }

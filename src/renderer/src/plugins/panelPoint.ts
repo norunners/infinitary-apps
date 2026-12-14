@@ -86,7 +86,13 @@ const boxSchema = z.strictObject({
   left: z.number().finite(),
 });
 const linePeekSchema = z.strictObject({ line: feedLineSchema.strict(), box: boxSchema }).nullable();
-const peekSchema = z.strictObject({ taskId: taskIdSchema, box: boxSchema }).nullable();
+const peekSchema = z
+  .strictObject({
+    taskId: taskIdSchema,
+    box: boxSchema,
+    part: z.enum(["project", "number"]).optional(),
+  })
+  .nullable();
 
 /**
  * A task the board on screen lists, by id, or one a search found for a
@@ -161,19 +167,28 @@ export function panelPoint(panel: string, page: PointPage): PanelPoint {
     peekTask: (peek) => {
       need("peekTask");
       const parsed = peekSchema.safeParse(peek);
-      if (!parsed.success) throw new Error("point.peekTask: a task's id and its box, or null");
+      if (!parsed.success)
+        throw new Error(
+          "point.peekTask: a task's id, its box and the key part it rests on, or null",
+        );
       const where = pageOf(panel, page.card);
       if (!parsed.data || !listed(parsed.data.taskId) || !where) {
         if (where) taskPeek.release(where);
         return;
       }
       const frame = page.frame();
-      const { taskId, box } = parsed.data;
-      if (!listed(taskId)?.key) {
+      const { taskId, box, part } = parsed.data;
+      const task = listed(taskId);
+      if (!task?.key) {
         taskPeek.release(where);
         return;
       }
-      taskPeek.set({ taskId, box, page: where, pageFrame: frame });
+      // A key's project part names the project the window read for its task, never the page's.
+      taskPeek.set(
+        part === "project"
+          ? { taskId: null, projectId: task.projectId, box, page: where, pageFrame: frame }
+          : { taskId, box, page: where, pageFrame: frame },
+      );
     },
     showCard: async (cardId) => {
       need("showCard");

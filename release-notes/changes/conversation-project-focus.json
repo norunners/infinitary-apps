@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "conversation-project-focus",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Focusing on a project narrows your conversation too",
+      "body": "While a project is in focus, the lines above the message box and the whole conversation show only that project's messages and cards, with the ones about no project. Its Cards view waits on you only for the cards the stack still shows. Pick All projects to see everything again. Your iPhone and iPad follow their own focus the same way.",
+      "picture": {
+        "dark": "conversation-project-focus-dark.webp",
+        "light": "conversation-project-focus-light.webp",
+        "alt": "Focused on one project, the conversation's Cards view lists only that project's card and the first mate's own"
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

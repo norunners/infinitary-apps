@@ -189,8 +189,11 @@ jobs:
     outputs:
       count: ${{ steps.select.outputs.count }}
       files: ${{ steps.select.outputs.files }}
+      project-mac: ${{ steps.select.outputs.project-mac }}
       linux-count: ${{ steps.select.outputs.linux-count }}
       linux: ${{ steps.select.outputs.linux }}
+      proves: ${{ steps.covers.outputs.proves }}
+      journeys: ${{ steps.covers.outputs.journeys }}
     steps:
       # Pick the named journeys without taking a Mac runner.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -225,8 +228,10 @@ jobs:
       # lane's result as e2e-results-<lane>, and needs both; a run from
       # before it kept one e2e-results. INF-2987: since the mac job runs a
       # group of the parallel lanes too, a run keeps e2e-results-mac as well,
-      # and needs all three. On GitHub's Macs the parallel journeys are four
-      # groups, e2e-results-parallel-1 to -4 (INF-6330's plan).
+      # and needs all three. On GitHub's Macs the parallel journeys are six
+      # groups, e2e-results-parallel-1 to -6, and the desktop journeys six,
+      # e2e-results-desktop-1 to -6; runs from before that kept five desktop
+      # groups or four parallel groups (INF-6330's plan).
       # Run 45707263167: GitHub answered the plain list once with a server
       # error and an empty body, and the request ran no journey. github-script
       # asks again only when retries is set, waiting 1, 4 and 9 seconds after
@@ -238,7 +243,7 @@ jobs:
         with:
           retries: 3
           script: |
-            const TIMES = [['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop'], ['e2e-results']];
+            const TIMES = [['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-desktop-3', 'e2e-results-desktop-4', 'e2e-results-desktop-5', 'e2e-results-desktop-6', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-desktop-3', 'e2e-results-desktop-4', 'e2e-results-desktop-5', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop'], ['e2e-results']];
             const pages = github.paginate.iterator(github.rest.actions.listWorkflowRuns, {
               ...context.repo, workflow_id: 'verify.yml', exclude_pull_requests: true, per_page: 100
             });
@@ -412,6 +417,20 @@ jobs:
           # mac_once places every named file on the Mac too, so an edited
           # journey with no test that needs a Mac still has its Mac round.
           EVERY: ${{ (inputs.mac_all || inputs.mac_once) && '--every-on-mac' || '' }}
+      # Whether this request's Linux files hold every journey the branch's
+      # chooser lists, so mark-the-change-proved can post the branch check's
+      # status "Journeys the change requests" success (scripts/journey-status.ts;
+      # docs/testing.md, "What a task branch requests"). A request on a task
+      # branch only: main and a contributor's call mark nothing.
+      - id: covers
+        name: Read whether the request holds the change's journeys
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        # A chooser that cannot read the list marks nothing, and the journeys still run.
+        continue-on-error: true
+        run: node scripts/journey-status.ts covers --files "$NAMED" --platforms "$PLATFORMS"
+        env:
+          NAMED: ${{ inputs.files }}
+          PLATFORMS: ${{ inputs.platforms || 'linux' }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: journey-placement
@@ -446,7 +465,12 @@ jobs:
     # The implicit success() skips on chooser failure; zero skips by this
     # job's own condition, so its check passes without taking a Mac runner.
     if: needs.choose-journeys.outputs.count != '0'
-    runs-on: ${{ inputs.hosted && 'macos-15' || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').journeys || vars.MAC_RUNNER || 'macos-15' }}
+    # GitHub's Mac, as the swept batch's Mac lanes, unless the part holds a
+    # journey that runs too close to a fixed line there (PROJECT_MAC_JOURNEYS,
+    # tests/e2e/lanes.ts): that part takes the journeys kind's queue, as the
+    # batch's sixth desktop group takes the project's Mac. A request's own
+    # mac_runner comes first (docs/testing.md, "Journeys on request").
+    runs-on: ${{ inputs.hosted && 'macos-15' || inputs.mac_runner || needs.choose-journeys.outputs.project-mac == 'true' && (fromJSON(vars.MAC_QUEUES || '{}').journeys || vars.MAC_RUNNER) || 'macos-15' }}
     # Every crewmate works under "Application Support", and so does this job
     # (verify.yml): a check that only fails from a path with a space fails
     # here, not only in a working copy.
@@ -561,3 +585,30 @@ jobs:
           path: Application Support/firstmate/test-results/
           if-no-files-found: ignore
           retention-days: 7
+  # Once every journey job passed, post the branch check's status "Journeys
+  # the change requests" success on this version, naming this run
+  # (INF-10224's weekly audit; docs/testing.md, "What a task branch
+  # requests"). A failed, cancelled or narrower request posts nothing, so the
+  # change stays held. Its own job, so only it can write a status.
+  mark-the-change-proved:
+    name: Manual request · Mark the change's journeys proved
+    needs: [choose-journeys, linux-overflow, affected-journeys]
+    if: ${{ !cancelled() && !inputs.hosted && needs.choose-journeys.outputs.proves == 'true' && needs.linux-overflow.result == 'success' && (needs.affected-journeys.result == 'success' || needs.affected-journeys.result == 'skipped') }}
+    runs-on: ${{ inputs.hosted && 'ubuntu-24.04' || fromJSON(vars.LINUX_QUEUES || '{}').light_gate || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    permissions:
+      statuses: write
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        env:
+          JOURNEYS: ${{ needs.choose-journeys.outputs.journeys }}
+        with:
+          retries: 3
+          script: |
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: context.sha,
+              state: 'success',
+              context: 'Journeys the change requests',
+              description: `Run ${context.runId} passed the ${process.env.JOURNEYS} journeys the change requests`,
+              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });

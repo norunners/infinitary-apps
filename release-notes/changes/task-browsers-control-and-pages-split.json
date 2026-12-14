@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-browsers-control-and-pages-split",
+      "reason": "Internal: who holds a task's browser, with the crewmate's request for help, and what each of its pages does, a second page included, move unchanged out of the task browsers' owner into files of their own; nothing a person sees changes."
+    }
+  ]
+}

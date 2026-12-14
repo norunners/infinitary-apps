@@ -8,6 +8,9 @@ import {
   type ServedSegment,
   type ServedSegmentInput,
   segmentKindOf,
+  servedTextBlocks,
+  typedWords,
+  withoutWordsMarks,
 } from "./servedFrame";
 
 const segmentValues = (values: ServedSegment[]) =>
@@ -136,5 +139,50 @@ describe("the served origin", () => {
         } as unknown as ServedSegmentInput,
       ]),
     ).toThrow(/context segment cannot carry origin agent/);
+  });
+});
+
+// The approved plan's harness-fit part: the captain's typed words reach the
+// model as a text block of their own, after the context, and the frame keeps
+// its meaning.
+describe("the typed words' own text block", () => {
+  it("cuts a captain turn so its words are the last text block, alone", () => {
+    const framed = frameServedInput([
+      { kind: "context", body: "[fm-op] context (not the user)\nrepos:\n- demo" },
+      { kind: "user", body: `[user]\n${typedWords("ship it")}`, origin: "captain" },
+    ]);
+    const blocks = servedTextBlocks(framed.text);
+    expect(blocks).toHaveLength(2);
+    expect(blocks[1]).toBe("ship it");
+    expect(blocks[0]?.endsWith("[user]\n")).toBe(true);
+    expect(blocks.join("")).toBe(withoutWordsMarks(framed.text));
+    expect(segmentValues(parseServedInput(blocks.join("")) ?? [])).toEqual([
+      { kind: "context", body: "[fm-op] context (not the user)\nrepos:\n- demo" },
+      { kind: "user", body: "[user]\nship it", origin: "captain" },
+    ]);
+  });
+
+  it("keeps the host's note after the words in a block of its own", () => {
+    const text = `[user]\n${typedWords("Approve and build")}\n\n[image attachments could not be kept]`;
+    expect(servedTextBlocks(text)).toEqual([
+      "[user]\n",
+      "Approve and build",
+      "\n\n[image attachments could not be kept]",
+    ]);
+  });
+
+  it("joins a piece of white space to the block before it, since a model refuses an empty block", () => {
+    expect(servedTextBlocks(`lead\n${typedWords("words")}\n`)).toEqual(["lead\n", "words\n"]);
+    expect(servedTextBlocks(`${typedWords("words")} tail`)).toEqual(["words", " tail"]);
+  });
+
+  it("drops a mark pasted inside the words, so they still travel whole", () => {
+    const pasted = `a${String.fromCharCode(0x2064)}b`;
+    expect(servedTextBlocks(`lead\n${typedWords(pasted)}`)).toEqual(["lead\n", "ab"]);
+  });
+
+  it("leaves text with no typed words as one block", () => {
+    const text = "[fm-op] crewmate 1 reported on task abc: done";
+    expect(servedTextBlocks(text)).toEqual([text]);
   });
 });

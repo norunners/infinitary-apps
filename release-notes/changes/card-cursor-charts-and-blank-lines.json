@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "card-cursor-charts-and-blank-lines",
+      "kind": "fix",
+      "area": "cards",
+      "title": "The card cursor picks options on tradeoff charts and stays visible under pictures",
+      "body": "With Vim or Tmux keys, Space and Enter now pick an option the card draws on a tradeoff chart, and {, } and the option numbers land on its words there. Before, Space scrolled the card instead. Pressing k under a table of pictures now moves the cursor to the words above instead of hiding it.",
+      "noDocsSite": "The Cards and decisions page already says Space picks an option and k moves up a line, which now also holds on a tradeoff chart and under pictures.",
+      "picture": {
+        "dark": "card-cursor-charts-and-blank-lines-dark.webp",
+        "light": "card-cursor-charts-and-blank-lines-light.webp",
+        "alt": "A decision card with the cursor on an option's words on a tradeoff chart, and that option picked"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

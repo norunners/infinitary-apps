@@ -8,7 +8,7 @@ import { Empty, focusWithRing, useOverflowTitle, useRestLabel } from "@infinitar
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import * as m from "./messages.generated";
 import styles from "./panel.css";
-import { UNREADABLE_SUMMARY } from "./words";
+import { directionScopeName, UNREADABLE_SUMMARY } from "./words";
 
 /** Accepted direction-first rail; the host supplies its one Knowledge heading. */
 export default function KnowledgePanel({ reads, cards, rail, asks }: PanelProps) {
@@ -189,11 +189,10 @@ function DirectionLine({
       data-knowledge-stop={`direction:${row.id}`}
       data-knowledge-direction={row.id}
       tabIndex={tabIndex}
-      aria-label={
-        row.scope !== "captain"
-          ? m.knowledgePanelDirectionScopedLabel({ text: row.text, scope: row.scopeName })
-          : m.knowledgePanelDirectionLabel({ text: row.text })
-      }
+      aria-label={m.knowledgePanelDirectionScopedLabel({
+        text: row.text,
+        scope: directionScopeName(row),
+      })}
       onFocus={(event) => {
         rest.onFocus(event);
         onFocus();
@@ -207,9 +206,9 @@ function DirectionLine({
       <span ref={fit.ref} className="fm-knowledge-panel-name">
         {row.text}
       </span>
-      {row.scope !== "captain" ? (
-        <span className="fm-knowledge-panel-tag">{row.scopeName}</span>
-      ) : null}
+      <span className="fm-knowledge-panel-tag" data-knowledge-direction-scope={row.scope}>
+        {directionScopeName(row)}
+      </span>
     </button>
   );
 }

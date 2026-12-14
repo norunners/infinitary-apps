@@ -47,6 +47,36 @@ export async function openDevices(page: Page) {
 }
 
 /**
+ * Scrolls Settings -> Devices down to its Add row, as a person does to reach
+ * it in a window shorter than the tab. The tab is then scrolled, so the panel
+ * an Add press opens at its top starts out of view (outside request #713).
+ */
+export async function scrollToAdd(page: Page) {
+  const add = page.locator('[data-device-add="mac"]');
+  await add.evaluate((button) => button.scrollIntoView({ block: "end" }));
+  await expect
+    .poll(() =>
+      add.evaluate((button) => {
+        let scroller = button.parentElement;
+        while (scroller && scroller.scrollTop === 0) scroller = scroller.parentElement;
+        return scroller?.scrollTop ?? 0;
+      }),
+    )
+    .toBeGreaterThan(0);
+}
+
+/**
+ * docs/devices.md, "The link and the command": an Add press brings the panel
+ * it opened into view and moves focus to `first`, its first control, ringed
+ * only when a key made the press (outside request #713).
+ */
+export async function expectPanelRevealed(page: Page, first: Locator, ring: boolean) {
+  await expect(page.locator("[data-devices] > [data-panel-state]")).toBeInViewport();
+  await expect(first).toBeFocused();
+  expect(await first.evaluate((control) => control.matches(":focus-visible"))).toBe(ring);
+}
+
+/**
  * Selects a device before reading or acting on its inspector. Local users are already under Home.
  * @journey-area src/core/devices/
  */

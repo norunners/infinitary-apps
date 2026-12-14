@@ -22,6 +22,8 @@ export type PostureFacts = Witnesses & {
   hold?: AccountHold;
   /** Its lane is failing at the provider: retried on its own, or stuck (docs/inbox.md). */
   atProvider?: "retrying" | "stuck";
+  /** Beside `atProvider` `stuck`: the hold is the app stopping under its turn twice, not a provider (docs/inbox.md). */
+  crashHeld?: true;
   /** What its put-off cards wait for, nearest first (`PutOffs.postureOf`). */
   putOffWait?: PutOffWait;
   /** The owner its crewmate's standing report declared outside the captain and crew. */
@@ -61,7 +63,9 @@ export function deriveWorkPosture(record: TaskRecord, gather: () => PostureFacts
     };
   // Stuck at its provider: nothing moves until the first mate answers.
   if (facts.atProvider === "stuck")
-    return { state: "idle", reason: "inactive", atProvider: "stuck" };
+    return facts.crashHeld
+      ? { state: "idle", reason: "inactive", crashHeld: true }
+      : { state: "idle", reason: "inactive", atProvider: "stuck" };
   // A contribution with the other project's maintainers moves only while a
   // check still runs on its version, or the crew has guidance to act on.
   const maintainers = facts.checksWatched && waitingForMaintainers(record.delivery);
@@ -221,7 +225,8 @@ export class WorkPostures {
     return this.options.tasks.projectedFact(record, this.postureInputs, () => {
       const runtime = this.host.runtime(record.id);
       const hold = this.holdOf(record);
-      const atProvider = this.options.inbox.stuck(record.id)
+      const stuck = this.options.inbox.stuck(record.id);
+      const atProvider = stuck
         ? ("stuck" as const)
         : this.options.inbox.outage(record.id).failures > 0
           ? ("retrying" as const)
@@ -238,6 +243,7 @@ export class WorkPostures {
         blocked: this.options.tasks.graph.flagsOf(record).blocked,
         ...(hold ? { hold } : {}),
         ...(atProvider ? { atProvider } : {}),
+        ...(stuck?.crashes !== undefined ? { crashHeld: true as const } : {}),
         ...(putOffWait ? { putOffWait } : {}),
         ...(outsideOwner ? { outsideOwner } : {}),
         ...(reviewWait ? { reviewWait } : {}),

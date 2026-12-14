@@ -20,6 +20,9 @@ import Testing
         var asked: Bool?
         /// The waiting brings that give kept keys to their program, as SecretsSettings.approvals lists them.
         var brings: [[String: Any]]?
+        /// While the computer cannot confirm the person, the phones and Macs set up to allow there, as
+        /// SecretsSettings.approvals lists them.
+        var approvers: [String]?
         private(set) var offered: [String] = []
         /// Runs when a key is offered, before the answer arrives: the home's card raises a Secrets change then.
         var onEnroll: () -> Void = {}
@@ -47,6 +50,7 @@ import Testing
                 "device": holds.map { ["label": "iPhone", "generation": 1, "key": $0.key] as [String: Any] } ?? NSNull(),
                 "offered": !offered.isEmpty, "waiting": waiting,
             ].merging(asked.map { ["asked": $0] } ?? [:]) { $1 }.merging(brings.map { ["brings": $0] } ?? [:]) { $1 }
+                .merging(approvers.map { ["approvers": $0] } ?? [:]) { $1 }
             if holdsReads, channel == .secretApprovals { await withCheckedContinuation { held.append($0) } }
             // As ReadOnlySession.request: an answer that arrives after its caller was cancelled is not taken.
             try Task.checkCancellation()
@@ -388,6 +392,40 @@ import Testing
         await secrets.read()
         #expect(secrets.approvals == nil)
         #expect(secrets.use(card: "card-secrets-use-7f3a") == nil)
+    }
+
+    /// INF-9917, grown from outside report #347 ("on the phone without naming which device"): a computer that cannot
+    /// confirm the person can neither allow nor set this phone up, so the line under a use and a press of Allow once
+    /// name the phones and Macs that can, never that computer; with none, the computer's card says so and the phone
+    /// adds no line. The use is as SecretsSettings raises a deploy script's use card for it.
+    @Test func aComputerThatCannotConfirmNamesTheDevicesThatCan() async throws {
+        let card = "card-secrets-use-36a7854d-5203-4c4f-ac9a-9d93b7ddcbab"
+        let home = Home()
+        home.waiting = [[
+            "request": "36a7854d-5203-4c4f-ac9a-9d93b7ddcbab", "card": card,
+            "digest": "59187c63ce9b30f0afdc7a037d6a4912fda81514f6a03e883a25127c81ceed46", "expires": 301000,
+            "nonce": NSNull(), "reason": "Deploy the website to staging and check it", "recipient": "/bin/sh",
+            "task": "Deploy the site",
+            "secrets": [["ref": "website-staging", "label": "Website deployment", "version": 1, "environment": "Staging",
+                         "name": "Website deployment"]],
+            "facts": [["name": "Program", "value": "/bin/sh · nothing you run can change it · fingerprint f338dc2ba973"]],
+        ]]
+        home.approvers = ["Kun’s iPad", "Studio Mac"]
+        let phone = Self.secrets(home, ApprovalStorageTests.Keychain())
+        await phone.read()
+        let use = try #require(phone.use(card: card))
+        let named = PhoneMessages.phoneCardsApprovalOnDevices(computer: "build-server", devices: "Kun’s iPad or Studio Mac")
+        #expect(phone.note(use, computer: "build-server") == named)
+        #expect(PhoneSecrets.Choice.setUpFirst.notice(computer: "build-server", approvers: phone.approvals?.approvers) == named)
+
+        home.approvers = []
+        await phone.read()
+        #expect(phone.note(use, computer: "build-server") == nil)
+
+        // A computer that can confirm sends no list, and the phone says where to set up or allow, as before.
+        home.approvers = nil
+        await phone.read()
+        #expect(phone.note(use, computer: "build-server") == PhoneMessages.phoneCardsApprovalTurnOn(computer: "build-server"))
     }
 
     /// INF-6221, from a user's report that a permission card offered Allow once, Always allow this and Don't allow on

@@ -11,7 +11,9 @@ describe("what a device is called (the captain's computer everywhere)", () => {
     expect(named("linux")).toBe("computer");
     expect(named("windows")).toBe("computer");
     expect(named("ios")).toBe("phone");
+    expect(named("android")).toBe("phone");
     expect(aDevice({ system: "ios" })).toBe("a phone");
+    expect(aDevice({ system: "android" })).toBe("a phone");
     expect(aDevice({ system: "linux" })).toBe("a computer");
   });
 

@@ -18,6 +18,7 @@ import type { FirstmateAgentOptions, FirstmateTurn } from "./firstmateAgent";
 import { servedNewestBody, servedResolutionForTask } from "./readerResolution";
 import { startedReply } from "./replyLine";
 import { RepositoryMoves } from "./repositoryMoves";
+import { intoChecker } from "./taskInto";
 import { handOffShape, UNSAFE_DATA_READER_ANSWERS } from "./workShape";
 
 export type FirstmateTaskToolsHost = {
@@ -101,6 +102,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
     }
   };
   return {
+    checkInto: intoChecker({ repos: host.options.repos, tasks }),
     plan: ({ captainStop, ...input }) => {
       let record: TaskRecord;
       try {
@@ -211,7 +213,8 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
             if (
               input.resultSchema === undefined &&
               input.branchFrom === undefined &&
-              input.branch === undefined
+              input.branch === undefined &&
+              input.into === undefined
             )
               return {};
             if (input.resultSchema && record.shape?.unsafe_data_reader)
@@ -233,6 +236,8 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
                 : {}),
               ...(input.branchFrom !== undefined ? { branchFrom: checked.branch_from ?? "" } : {}),
               ...(input.branch !== undefined ? { branch: checked.branch ?? "" } : {}),
+              // Checked where the project lives by the tool call (`checkTaskInto`).
+              ...(input.into !== undefined ? { into: input.into.trim() } : {}),
             };
           })();
           // What updateFields applies first - a reopening, a move to another

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "plan-part-chose-line",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Work from an approved plan names the plan you approved",
+      "body": "Each task filed from a plan you approved now shows You chose on that plan's card above its cards, instead of an older message. A part that is itself a plan also knows what you chose and answered there.",
+      "noPicture": "The line above a card looks as it did; only the card it names changes for these tasks.",
+      "noDocsSite": "The docs site does not describe the line above a card that says where its work came from.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

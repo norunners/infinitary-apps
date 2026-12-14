@@ -6,6 +6,7 @@
   "mergedChangeSkippedReview": "{place} で {change} をマージしました。{place} はあなたのサインインに {who} へ依頼したレビューの省略を許可しました",
   "mergedChangeSkippedReviewUnnamed": "{place} で {change} をマージしました。{place} はあなたのサインインに必須レビューの省略を許可しました",
   "mergedChangeWhereItLives": "プロジェクトの保管先で {change} をマージしました",
+  "mergedFiledNoShownStep": "クリックしたマージカードにはマージ後の手順が書かれていましたが、マージではどれも登録されませんでした: {steps}。一等航海士に伝えました。",
   "mergedInCommit": "コミット {commit} でマージしました",
   "mergedInPull": "プルリクエスト {change} でマージしました",
   "mergedOn": "{place} でマージしました",

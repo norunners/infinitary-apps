@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   factsWakeRef,
   firstmatePromptParts,
+  normalizeWording,
   readCrewRecording,
   readFirstmateRecording,
   wakeRef,
@@ -31,6 +32,17 @@ describe("framed replay inputs", () => {
     ]).text;
 
     expect(firstmatePromptParts(text).user).toBe("first request\n\nsecond request");
+  });
+});
+
+describe("a crewmate's typed line matched to its recorded input", () => {
+  // INF-10097's review: a live thread reply or Crewmate tab line now carries words marks a
+  // recording made before them lacks, and the crew matcher pairs the two by their wording.
+  it("reads a marked live line and its unmarked recording as the same wording", () => {
+    const facts: WakeFacts = { kind: "crewmate-tab-line", words: "Keep the toggle reachable" };
+    const live = renderWake({ facts });
+    expect(live).toContain("\u2064");
+    expect(normalizeWording(live)).toBe(normalizeWording(live.replaceAll("\u2064", "")));
   });
 });
 

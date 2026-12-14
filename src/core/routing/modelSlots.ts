@@ -567,20 +567,18 @@ export class ModelSlots {
     const kept = this.keptKeys(state);
     const listed = new Set<string>();
     for (const account of accounts) {
-      const byProvider = new Map<string, string[]>();
-      for (const model of account.models) {
-        const ids = byProvider.get(model.provider) ?? [];
-        ids.push(model.id);
-        byProvider.set(model.provider, ids);
-      }
-      for (const [provider, ids] of byProvider) {
-        const keptIds = new Set(ids.filter((id) => kept.has(offeringKey({ provider, id }))));
-        for (const id of listedIds(provider, ids, keptIds)) {
-          listed.add(offeringKey({ provider, id }));
-        }
-      }
+      for (const key of listedKeysIn(account.models, kept)) listed.add(key);
     }
     return listed;
+  }
+
+  /**
+   * The listed keys among models one computer serves, by the lean rule over
+   * those served ids alone plus what the user kept: a computer that runs
+   * work lists from its own sign-ins, not this Mac's.
+   */
+  listedAmong(served: readonly PiModelRef[]): Set<string> {
+    return listedKeysIn(served, this.keptKeys(this.read()));
   }
 
   /**
@@ -683,4 +681,19 @@ function dropMark(state: ModelSlotsState, key: string): void {
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
+function listedKeysIn(models: readonly PiModelRef[], kept: ReadonlySet<string>): Set<string> {
+  const byProvider = new Map<string, string[]>();
+  for (const model of models) {
+    const ids = byProvider.get(model.provider) ?? [];
+    ids.push(model.id);
+    byProvider.set(model.provider, ids);
+  }
+  const listed = new Set<string>();
+  for (const [provider, ids] of byProvider) {
+    const keptIds = new Set(ids.filter((id) => kept.has(offeringKey({ provider, id }))));
+    for (const id of listedIds(provider, ids, keptIds)) listed.add(offeringKey({ provider, id }));
+  }
+  return listed;
 }

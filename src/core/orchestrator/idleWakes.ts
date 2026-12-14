@@ -11,6 +11,7 @@
 
 import { formatDurationShort } from "@shared/quotaSignals";
 import type { WorkWait } from "@shared/recovery";
+import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
 import { type HoldRefusal, type HoldWay, renderHold } from "./holds";
 import {
   builtOnText,
@@ -124,9 +125,16 @@ export type IdleFacts =
       kind: "next-move";
       task: WakeTask;
       key: string;
-      /** How it waits: open on request, or started and back in the backlog. */
-      stands: "on-request" | "backlog";
-      /** Why it counts as begun work, and the task that makes it so when another does. */
+      /**
+       * How it waits: open on request, started and back in the backlog, or
+       * a crewmate's filing on request that nobody judged (#690's plan,
+       * part 2), told once and never carded.
+       */
+      stands: "on-request" | "backlog" | "filing";
+      /**
+       * Why it is read: why it counts as begun work, and the task that makes
+       * it so when another does, or, for a filing, the task it was filed from.
+       */
       begun: NextMoveBegun;
       standingMs: number;
     }
@@ -190,10 +198,16 @@ const ANSWER_WORDS =
   "This task's deliverable is an answer, shown on your card marked answering; it takes no merge card.";
 
 /** How the nudge asks an answer task to finish: the typed flag, never the words. */
-const ANSWER_FINISH_WORDS =
-  "when nothing is left for you, report with finished true - saying so in words does not close the task - or say what blocks you.";
+function answerFinishWords(mode?: AppToolWordsMode): string {
+  // i18n-exempt: served to the crewmate, never shown to a person
+  return `when nothing is left for you, ${appTool("report", mode)} with finished true - saying so in words does not close the task - or say what blocks you.`;
+}
 
-export const IDLE_ANSWER_NUDGE_TEXT = `You stopped with nothing running and nothing up for the captain to decide. ${ANSWER_WORDS} Either post that card, or ${ANSWER_FINISH_WORDS}`;
+function idleAnswerNudgeText(mode?: AppToolWordsMode): string {
+  return `You stopped with nothing running and nothing up for the captain to decide. ${ANSWER_WORDS} Either post that card, or ${answerFinishWords(mode)}`;
+}
+
+export const IDLE_ANSWER_NUDGE_TEXT = idleAnswerNudgeText("tools");
 
 /**
  * The nudge while a note is up on the task (FI3-438). A note does not hold
@@ -203,15 +217,17 @@ export const IDLE_ANSWER_NUDGE_TEXT = `You stopped with nothing running and noth
  */
 export function idleNoteNudgeText(note: WakeNote, step = false, answer = false): string {
   const noted = `You stopped with nothing running, and the note "${note.title}" (${note.id}) is up, asking the captain nothing.`;
-  const waits =
-    "If that note is your outcome and only the captain can act next, report with waiting_on_captain naming it; do not post it again.";
+  const waits = `If that note is your outcome and only the captain can act next, ${appTool("report")} with waiting_on_captain naming it; do not post it again.`;
   if (step) return `${noted} ${STEP_ANSWER_WORDS} ${waits} Otherwise either ${STEP_FINISH_WORDS}`;
-  if (answer) return `${noted} ${ANSWER_WORDS} ${waits} Otherwise, ${ANSWER_FINISH_WORDS}`;
+  if (answer) return `${noted} ${ANSWER_WORDS} ${waits} Otherwise, ${answerFinishWords()}`;
   return `${noted} ${waits} Otherwise either finish - report under the five headings and emit your merge card - or say what blocks you.`;
 }
 
-export const IDLE_THREAD_NUDGE_TEXT =
-  "The captain wrote under your card and you have not answered: answer in the thread with reply, or pass your answer as the reply of your emit_card revision, naming their message in answers_message.";
+function idleThreadNudgeDefault(mode?: AppToolWordsMode): string {
+  return `The captain wrote under your card and you have not answered: answer in the thread with ${appTool("reply", mode)}, or pass your answer as the reply of your ${appTool("emit_card", mode)} revision, naming their message in answers_message.`;
+}
+
+export const IDLE_THREAD_NUDGE_TEXT = idleThreadNudgeDefault("tools");
 
 /**
  * The nudge naming the cards the captain wrote under (INF-990 friction 4):
@@ -220,9 +236,9 @@ export const IDLE_THREAD_NUDGE_TEXT =
  */
 export function idleThreadNudgeText(waiting?: readonly WakeNote[], merge = false): string {
   const asked = !waiting?.length
-    ? IDLE_THREAD_NUDGE_TEXT
-    : `The captain wrote under your ${waitingCardWords(waiting)} and you have not answered: answer in ${waiting.length === 1 ? "that card's" : "each card's"} thread with reply, naming its card_id, or pass your answer as the reply of ${waiting.length === 1 ? "that card's" : "its"} emit_card revision under the same id, naming their message in answers_message.`;
-  return merge ? `${asked} ${MERGE_THREAD_WORDS}` : asked;
+    ? idleThreadNudgeDefault()
+    : `The captain wrote under your ${waitingCardWords(waiting)} and you have not answered: answer in ${waiting.length === 1 ? "that card's" : "each card's"} thread with ${appTool("reply")}, naming its card_id, or pass your answer as the reply of ${waiting.length === 1 ? "that card's" : "its"} ${appTool("emit_card")} revision under the same id, naming their message in answers_message.`;
+  return merge ? `${asked} ${mergeThreadWords()}` : asked;
 }
 
 /**
@@ -231,8 +247,9 @@ export function idleThreadNudgeText(waiting?: readonly WakeNote[], merge = false
  * returns the card at once, before the revised version is ready.
  */
 // i18n-exempt: served to the crewmate, never shown to a person
-const MERGE_THREAD_WORDS =
-  "On your merge card, when their words change the work, do not answer before the revised version is ready: post one line with reply and interim true saying what you are doing, then answer with the revised card once the checks on the version you pushed pass. The app keeps the card from them until then.";
+function mergeThreadWords(mode?: AppToolWordsMode): string {
+  return `On your merge card, when their words change the work, do not answer before the revised version is ready: post one line with ${appTool("reply", mode)} and interim true saying what you are doing, then answer with the revised card once the checks on the version you pushed pass. The app keeps the card from them until then.`;
+}
 
 type NamedTask = { id: string; key: string; title: string };
 
@@ -241,14 +258,16 @@ type NamedTask = { id: string; key: string; title: string };
  * where building work has started (`part`, naming the parent), started work
  * waits on it (`waited-on`, naming that work, and `via`, the parent above it
  * that work waits on when it is not the task itself), or it started itself
- * (`started`).
+ * (`started`). A crewmate's filing nobody judged is not begun work: it is
+ * read because a crewmate filed it from its origin (`filed`).
  */
 export type NextMoveBegun =
   | { why: "part"; task: NamedTask }
   | { why: "waited-on"; task: NamedTask; via?: NamedTask }
-  | { why: "started" };
+  | { why: "started" }
+  | { why: "filed"; task: NamedTask };
 
-function begunWords(begun: NextMoveBegun): string {
+function begunWords(begun: Exclude<NextMoveBegun, { why: "filed" }>): string {
   if (begun.why === "started") return "it started before";
   const named = `${begun.task.key} "${begun.task.title}"`;
   if (begun.why === "part") return `it is a part of ${named}, where work has started`;
@@ -341,7 +360,7 @@ export const IDLE_WORDS: KindWords<IdleFacts> = {
     if (facts.thread) return idleThreadNudgeText(facts.waiting, facts.merge === true);
     if (facts.note) return idleNoteNudgeText(facts.note, facts.step === true, facts.answer);
     if (facts.step) return IDLE_STEP_NUDGE_TEXT;
-    return facts.answer ? IDLE_ANSWER_NUDGE_TEXT : IDLE_NUDGE_TEXT;
+    return facts.answer ? idleAnswerNudgeText() : IDLE_NUDGE_TEXT;
   },
   "idle-stall": (facts, wake) => {
     const state = facts.thread
@@ -391,6 +410,10 @@ export const IDLE_WORDS: KindWords<IdleFacts> = {
   "backlog-news": (facts) =>
     `[fm-op] task ${facts.task.id} "${facts.task.title}" has waited in the backlog for ${formatDurationShort(facts.waitedMs)}, and news from the app reached it there; its crewmate hears it only once it starts again. If the news means it can move, start it with update_task start_now; otherwise leave it parked. You are told this once per stay in the backlog. The news: ${facts.news}`,
   "next-move": (facts) => {
+    if (facts.begun.why === "filed") {
+      const origin = `${facts.begun.task.key} "${facts.begun.task.title}"`;
+      return `[fm-op] task ${facts.key} "${facts.task.title}", a crewmate's filing from ${origin}, has waited on request for ${formatDurationShort(facts.standingMs)} with no verdict, no start, no drop and no stop from the captain, so nobody has judged it. Give it one of four outcomes: start it now with update_task start_now; queue it behind its wait with update_task start_policy when-ready and blocked_by naming the work it waits on; leave it for the captain's Start with update_task verdict and priority, saying why it waits for their Start and what waiting costs; or drop it with update_task drop and a reason, with replaced_by naming the task that covers it when one does. If the captain asked for it to wait, record that with update_task captain_stop true. You are told this once.`;
+    }
     const open = facts.stands === "on-request";
     const stands = open
       ? `has waited on request for ${formatDurationShort(facts.standingMs)} for a start nobody has given`

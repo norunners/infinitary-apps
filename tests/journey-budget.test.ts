@@ -13,6 +13,7 @@ import {
   type LinuxObservation,
   laneOf,
   linuxParts,
+  onProjectMac,
   type ReportSuite,
   readJourneyTimes,
   readLinuxObservations,
@@ -130,6 +131,35 @@ describe("INF-1763 journey placement", () => {
     const result = budget(asked, times, tagged, true);
     expect(result.mac).toEqual(files);
     expect(linuxFiles(result).toSorted()).toEqual(files);
+  });
+
+  // INF-10719's fix 2, the captain's pick "run journey requests' Mac parts on
+  // GitHub's Macs": a request's tagged Mac part runs on GitHub's Mac unless it
+  // holds a journey that runs too close to a fixed line there, which keeps
+  // the project's Mac as the swept batch's sixth desktop group does.
+  it("sends a request's Mac part to the project's Mac only for a journey GitHub's Mac runs too close to its line", () => {
+    const placed = (file: string) =>
+      budget(
+        new Map([[file, ["the request names this journey"]]]),
+        times,
+        tagged,
+        false,
+        [],
+        false,
+        "both",
+      ).mac;
+    expect(placed("tests/e2e/window-wash.spec.ts")).toEqual(["tests/e2e/window-wash.spec.ts"]);
+    expect(onProjectMac(placed("tests/e2e/window-wash.spec.ts"))).toBe(false);
+    expect(placed("tests/e2e/ambient-music.spec.ts")).toEqual(["tests/e2e/ambient-music.spec.ts"]);
+    expect(onProjectMac(placed("tests/e2e/ambient-music.spec.ts"))).toBe(true);
+    // mac_once and mac_all place an untagged file on the Mac too.
+    const freeze = budget(
+      new Map([["tests/e2e/main-thread-freeze.spec.ts", ["the request names this journey"]]]),
+      times,
+      tagged,
+      true,
+    ).mac;
+    expect(onProjectMac(freeze)).toBe(true);
   });
 
   it("keeps a modest overflow in six-minute groups, fewer than one job per PC place", () => {

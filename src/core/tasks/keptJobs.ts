@@ -40,6 +40,13 @@ const keptJobsFileSchema = z.object({ jobs: z.array(keptJobSchema) });
 
 export class KeptJobs {
   private readonly listeners = new Set<() => void>();
+  /**
+   * The file as last read or written. This class is the file's one writer,
+   * so after the first read every answer comes from memory: a synchronous
+   * read here waits on the disk on the core's main thread, and a busy disk
+   * once stalled it for seconds on this file, absent as it usually is.
+   */
+  private jobs: KeptJob[] | undefined;
 
   constructor(
     private readonly file: string,
@@ -48,18 +55,8 @@ export class KeptJobs {
 
   /** Every kept job, oldest first; a missing or unreadable file holds none. */
   list(): KeptJob[] {
-    let text: string;
-    try {
-      text = readFileSync(this.file, "utf8");
-    } catch {
-      return [];
-    }
-    try {
-      const parsed = keptJobsFileSchema.safeParse(JSON.parse(text));
-      return parsed.success ? parsed.data.jobs : [];
-    } catch {
-      return [];
-    }
+    this.jobs ??= readKeptJobs(this.file);
+    return [...this.jobs];
   }
 
   /**
@@ -137,7 +134,23 @@ export class KeptJobs {
     writeFileSync(next, `${JSON.stringify({ jobs })}\n`, { mode: 0o600 });
     chmodSync(next, 0o600);
     renameSync(next, this.file);
+    this.jobs = jobs;
     for (const listener of this.listeners) listener();
+  }
+}
+
+function readKeptJobs(file: string): KeptJob[] {
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return [];
+  }
+  try {
+    const parsed = keptJobsFileSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data.jobs : [];
+  } catch {
+    return [];
   }
 }
 

@@ -9,11 +9,13 @@ import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { FEEDBACK_WORD } from "../../src/shared/feedback";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { elsewhereWords } from "../../src/shared/projectFocus";
 import { connectClient } from "../helpers/connectionClient";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
 import { emberCrew, waitForFirstmateIdle } from "./crew";
+import { askFirstmate, conversation, conversationView, yourBubble } from "./lastTurn";
 import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { MOCK_MODEL_ID, MOCK_PROVIDER_ID } from "./mockModels";
@@ -29,7 +31,7 @@ import {
   WORK_POSTURE_MARKER,
   WORK_POSTURE_QUIET_MARKER,
 } from "./scenarios/backgroundPosture";
-import { cardLeave, cardReply, pager, showCard, stageAtRest } from "./stack";
+import { cardLeave, cardReply, pager, showCard, shownCard, stageAtRest } from "./stack";
 import { pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
 
 /**
@@ -43,7 +45,9 @@ import { pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
  * crew dim on the stage, the focus survives a restart, and Show all
  * projects lets it go. Under focus the card stack holds other projects'
  * cards back and Activity hides their lines (INF-1098, the captain's
- * answers to INF-1091's questions 2 and 3). A still click on the pill, and
+ * answers to INF-1091's questions 2 and 3), and the Conversation card's
+ * Everything and Cards views and the strip above the message box keep to it
+ * too, while All projects brings every round back. A still click on the pill, and
  * the pointer lighting a project, are the browser test's
  * (tests/browser/project-focus-still-click.test.tsx). Every message to the
  * first mate names the filter (INF-6860): from the main box with a project or
@@ -431,6 +435,124 @@ test("under focus the stack holds other projects' cards back and Activity hides 
       await showCard(page, CARDS[1].title);
       await showCard(page, CARDS[2].title);
       await expect.poll(() => feedProjects(page)).toEqual(["INF", "LAB", "WEB"]);
+    });
+  } finally {
+    await launched.close();
+  }
+});
+
+/** The card tiles in the shown conversation, oldest first, or in one of its Cards sections. */
+function conversationCards(
+  page: Page,
+  section?: "waiting" | "answered",
+): Promise<(string | null)[]> {
+  const scope = section ? `[data-conversation-section="${section}"] ` : "";
+  return conversation(page)
+    .locator(`${scope}[data-conversation-card]`)
+    .evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("data-conversation-card")));
+}
+
+/**
+ * The cards the strip above the message box names, oldest first. While the
+ * stack holds a card the strip draws only the newest round.
+ */
+function stripCards(page: Page): Promise<(string | null)[]> {
+  return page
+    .locator("[data-last-turn] [data-last-turn-pair]:not([data-leaving]) [data-last-turn-card]")
+    .evaluateAll((names) => names.map((name) => name.getAttribute("data-last-turn-card")));
+}
+
+test("under focus the Conversation card and the strip keep to the focused project, and All projects brings every round back", async () => {
+  // The captain's words: "Project selection should consistently scope the
+  // entire workspace to the selected project, including conversation
+  // history, pending decisions, answered cards ... Selecting All projects
+  // should restore the global view."
+  test.setTimeout(240_000);
+  const userDataDir = scratchDir("infinitary-project-focus-conversation-");
+  seed(userDataDir);
+  seedCards(userDataDir);
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { app, page } = launched;
+    await expect
+      .poll(async () => (await page.evaluate(() => window.infinitary.tasks.board())).tasks.length)
+      .toBe(WORK.length + WAITS_ON.length);
+    await expect(pager(page, CARDS.length)).toBeVisible();
+    const [infCard, webCard, labCard, mateCard] = CARDS;
+    const message = "How far along is the pricing page?";
+    const openConversation = async () => {
+      await runFromSearch(app, page, "firstmate.reply");
+      await expect(conversation(page)).toBeVisible();
+      await conversationView(page, m.shellConversationEverything()).click();
+      await expect(conversation(page)).toHaveAttribute("data-conversation", "everything");
+    };
+    const closeConversation = async () => {
+      await page.keyboard.press("Escape");
+      await expect(conversation(page)).toHaveCount(0);
+      await stageAtRest(page);
+    };
+
+    await test.step("with All projects the captain sends a message, replies under the website card and presses Not yet on the quota-lab card", async () => {
+      await askFirstmate(page, message, 60_000);
+      await showCard(page, webCard.title);
+      await waitForFirstmateIdle(page);
+      await cardReply(page).field.fill("Use the blue banner on the pricing page");
+      await cardReply(page).send.click();
+      await expect
+        .poll(() =>
+          readSavedData(
+            userDataDir,
+            (db) =>
+              db.prepare("SELECT card_id FROM card_messages WHERE who = 'captain'").all() as {
+                card_id: string;
+              }[],
+          ),
+        )
+        .toEqual([{ card_id: webCard.id }]);
+      await showCard(page, labCard.title);
+      await page
+        .locator("[data-card-layer]")
+        .getByRole("button", { name: "Not yet", exact: true })
+        .click();
+      await expect(shownCard(page, labCard.title)).toHaveCount(0);
+      await waitForFirstmateIdle(page);
+      await expect.poll(() => stripCards(page)).toEqual([labCard.id]);
+    });
+
+    await test.step("focused on infinitary, the conversation and its Cards view hold only infinitary's cards and those about no task", async () => {
+      await pressWindowKey(app, "p", ["meta", "shift"]);
+      await expect(option(page, "all")).toBeFocused();
+      await page.keyboard.press("ArrowRight");
+      await expect(option(page, "INF")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(pill(page)).toContainText("infinitary");
+      // Each check stands alone, so one run says every surface that still shows another project.
+      const soft = expect.configure({ soft: true });
+      await openConversation();
+      // The message the first mate filed as a question in Scratch is about no project, so it stays.
+      await soft(conversation(page).locator("[data-conversation-you]")).toHaveText([message]);
+      soft(await conversationCards(page)).toEqual([]);
+      await conversationView(page, m.shellConversationCards()).click();
+      await soft.poll(() => conversationCards(page, "waiting")).toEqual([mateCard.id, infCard.id]);
+      soft(await conversationCards(page, "answered")).toEqual([]);
+      await closeConversation();
+      // The quota-lab press was the newest round; under focus the message is.
+      await soft.poll(() => stripCards(page)).toEqual([]);
+      await soft(yourBubble(page)).toHaveText(message);
+    });
+
+    await test.step("All projects brings every round and card back in its place, with nothing closed", async () => {
+      await runFromSearch(app, page, "project-focus.clear");
+      await expect(pill(page)).toContainText("All projects");
+      await expect.poll(() => stripCards(page)).toEqual([labCard.id]);
+      await openConversation();
+      await expect.poll(() => conversationCards(page)).toEqual([webCard.id, labCard.id]);
+      await conversationView(page, m.shellConversationCards()).click();
+      await expect
+        .poll(() => conversationCards(page, "waiting"))
+        .toEqual([mateCard.id, webCard.id, infCard.id]);
+      expect(await conversationCards(page, "answered")).toEqual([labCard.id]);
+      await closeConversation();
     });
   } finally {
     await launched.close();

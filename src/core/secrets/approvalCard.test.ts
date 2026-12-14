@@ -244,7 +244,7 @@ describe("the approval card that asks the person's question", () => {
     expect(text).toContain(`${words.keep(true)} ${words.confirm}`);
     expect(text).not.toContain(words.never);
     expect(DomUtils.textContent(parseDocument(program))).toContain(words.never);
-    // The same body reaches an enrolled phone, so it names no device.
+    // The same body reaches a phone and another Mac, so it never says whose computer asks.
     expect(text).not.toMatch(/Your (computer|Mac) asks/);
     expect(runWords(service.run)).toBe("Planning calendar: Read planning meetings");
   });

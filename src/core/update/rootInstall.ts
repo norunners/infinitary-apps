@@ -7,7 +7,9 @@
  * that copy and hands it to the system's own installer, which brings
  * anything the package depends on: what it was given may change after it
  * is checked, but never the checked copy the installer reads. Root's copy
- * is removed on exit, a failed check or install included.
+ * is removed on exit, a failed check or install included. An rpm goes to
+ * dnf, or to zypper where there is no dnf, as on openSUSE; only a system
+ * with neither falls back to rpm itself, which fetches nothing.
  */
 
 /** What root's steps say, on their way out, when they could not remove what they made or were given. */
@@ -61,6 +63,14 @@ export function rootInstallScript(options: { work: boolean }): string {
     "  rpm)",
     "    if command -v dnf >/dev/null 2>&1; then",
     '      dnf install -y "$pkg"',
+    // openSUSE has no dnf. The published package carries no signature, which
+    // zypper refuses from a local file unless told; it checks every package
+    // it fetches from the system's repositories as always. zypper's 102, 103
+    // and 106 say it installed and something else needs attention: a
+    // restart, zypper's own update or a repository it skipped.
+    "    elif command -v zypper >/dev/null 2>&1; then",
+    '      zypper --non-interactive install --oldpackage --allow-unsigned-rpm "$pkg" ||',
+    '        { z=$?; case "$z" in 102|103|106) ;; *) exit "$z" ;; esac; }',
     "    else",
     '      rpm -U --oldpackage "$pkg"',
     "    fi ;;",

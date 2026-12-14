@@ -117,7 +117,7 @@ source:
   "#signed-in-sites":
     "2351c3627608cfc8"
   "#standing-direction":
-    "5affcc95f6955429"
+    "adca11ae507d09d7"
   "#subscription":
     "d90a3416b6a35fd7"
   "#t":
@@ -422,7 +422,8 @@ Siehe [Der Browser der Crew](/de/the-crews-browser/#signed-in-sites).
 ### Vorgabe {#standing-direction}
 
 Wie deine Arbeit ab jetzt laufen soll, in deinen eigenen Worten, was dein erster Offizier behält und befolgt.
-Sie gilt überall oder für ein Projekt.
+Eine Vorgabe für ein Projekt lesen dein erster Offizier und jedes Crewmitglied bei den Aufgaben dieses Projekts.
+Eine Vorgabe mit **Nur erster Offizier** liest dein erster Offizier allein.
 Siehe [Wissen](/de/knowledge/#give-a-standing-direction).
 
 ### Abo {#subscription}

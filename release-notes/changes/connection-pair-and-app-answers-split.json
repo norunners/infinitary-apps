@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "connection-pair-and-app-answers-split",
+      "reason": "Internal: how the home answers a device's link at /pair and a request for the app at /firstmate moves out of the connection file into files of their own, beside the answer to a request for the home's source, so the connection file is back under the size check's warning line; nothing a person sees changes."
+    }
+  ]
+}

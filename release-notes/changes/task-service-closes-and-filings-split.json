@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-service-closes-and-filings-split",
+      "reason": "Internal: the task service's close and drop, a crewmate's own progress lines and follow-ups, and the read of the captain's task card clicks move unchanged into files of their own; nothing a person sees changes."
+    }
+  ]
+}

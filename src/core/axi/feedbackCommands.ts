@@ -88,6 +88,7 @@ export function feedbackAxi(
     description: DESCRIPTION,
     version,
     connect,
+    bare: "what this command is for and how to use it",
     home: async () =>
       `${encode({ command: FEEDBACK_COMMAND, purpose: DESCRIPTION })}\n${encode({ help: HELP })}\n`,
     commands: {

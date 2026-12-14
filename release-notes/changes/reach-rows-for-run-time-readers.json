@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "reach-rows-for-run-time-readers",
+      "reason": "Changes only which unit tests a branch's own check runs: five tests that read files at run time now run when those files change, so their failures show on the branch instead of in the merge batch."
+    }
+  ]
+}

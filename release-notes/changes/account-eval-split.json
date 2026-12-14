@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "account-eval-split",
+      "reason": "Internal: the account evaluation's tests move from one file into files for the Claude crewmate's client, Claude usage, answer ownership and accepted plan; every test is kept and nothing a person sees changes."
+    }
+  ]
+}

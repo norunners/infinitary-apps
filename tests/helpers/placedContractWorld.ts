@@ -153,6 +153,7 @@ export async function placedContractWorld<T extends Pick<ContractWorld, "factory
       throw new Error("Every case opens its own session.");
     },
     caughtUp: () => {},
+    settled: () => {},
     jobExit: () => {},
     reopened: () => {},
   });

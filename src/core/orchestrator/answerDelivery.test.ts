@@ -107,7 +107,6 @@ describe("the output-only retry", () => {
     for (const name of [
       "emit_card",
       "close_card",
-      "emote",
       "crew_status",
       "tasks",
       "locate_project",

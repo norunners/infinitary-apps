@@ -318,6 +318,21 @@ export class TaskEventStore {
   }
 
   /**
+   * The newest report's time and the work wait its data stored, as JSON
+   * text, without its words: posture reads it for every active task on each
+   * presentation pass, and a report's words run to thousands of characters.
+   * Data that is not valid JSON stores no wait, as `fromRow` reads it.
+   */
+  newestReportWait(taskId: string): { at: number; workWait: string | null } | undefined {
+    return prepared(
+      this.db,
+      // i18n-exempt: a SQL statement, read by the database and never by a person
+      `SELECT at, CASE WHEN json_valid(data_json) THEN data_json -> '$.workWait' END AS workWait
+       FROM task_events WHERE task_id = ? AND kind = 'report' ORDER BY at DESC, id DESC LIMIT 1`,
+    ).get(taskId) as { at: number; workWait: string | null } | undefined;
+  }
+
+  /**
    * Ask attribution needs the attached task, its typed via and whether the
    * message is only tied to the task (`tie`, with the response requests it
    * asked there) and whether the update to one thread per message kept it
@@ -595,6 +610,20 @@ export class TaskEventStore {
     return row?.task_id;
   }
 
+  /** The data of the newest event of one of `kinds` carrying `ref`, on any task. */
+  latestDataForRef(
+    kinds: readonly TaskEventKind[],
+    ref: string,
+  ): Record<string, unknown> | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT * FROM task_events WHERE kind IN (${kinds.map(() => "?").join(", ")})
+       AND ref = ? ORDER BY id DESC LIMIT 1`,
+    ).get(...kinds, ref) as Row | undefined;
+    return row ? (fromRow(row).data ?? undefined) : undefined;
+  }
+
   /** Every task with an event of `kind` carrying `ref` (a message id → the tasks it attached to). */
   taskIdsWithRef(kind: TaskEventKind, ref: string): string[] {
     // Every card in a snapshot reads its message's reach here (INF-4464).
@@ -714,11 +743,48 @@ export class TaskEventStore {
     return row?.at ?? undefined;
   }
 
-  latestAt(taskId: string, kind: TaskEventKind): number | undefined {
+  /**
+   * When the task was last steered by anything but a choice or reply on
+   * one of `cardIds`: a steer's `cardId` names the card it carried, and a
+   * steer no card carried has none, which the `COALESCE` keeps counting.
+   */
+  latestSteerAtNotFromCards(taskId: string, cardIds: readonly string[]): number | undefined {
     const row = prepared(
       this.db,
-      "SELECT MAX(at) AS at FROM task_events WHERE task_id = ? AND kind = ?",
-    ).get(taskId, kind) as { at: number | null } | undefined;
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT MAX(at) AS at FROM task_events WHERE task_id = ? AND kind = 'steered'
+       AND COALESCE(CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.cardId') END, '')
+         NOT IN (SELECT value FROM json_each(?))`,
+    ).get(taskId, JSON.stringify(cardIds)) as { at: number | null } | undefined;
+    return row?.at ?? undefined;
+  }
+
+  /** The first event of either kind on the task at or after a moment. */
+  firstAtSince(
+    taskId: string,
+    kinds: readonly [TaskEventKind, TaskEventKind],
+    since: number,
+  ): number | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      "SELECT MIN(at) AS at FROM task_events WHERE task_id = ? AND kind IN (?, ?) AND at >= ?",
+    ).get(taskId, ...kinds, since) as { at: number | null } | undefined;
+    return row?.at ?? undefined;
+  }
+
+  latestAt(taskId: string, kind: TaskEventKind): number | undefined {
+    // The kind is written into the statement as a quoted literal, never
+    // bound. Partial indexes on task_events name kinds, so SQLite plans a
+    // statement that binds a kind again at every run: about 3 µs more a
+    // read, and posture reads this for every active task on each
+    // presentation pass.
+    const literal = `'${kind.replaceAll("'", "''")}'`;
+    const row = prepared(
+      this.db,
+      // i18n-exempt: a SQL statement, read by the database and never by a person
+      `SELECT MAX(at) AS at FROM task_events WHERE task_id = ? AND kind = ${literal}`,
+    ).get(taskId) as { at: number | null } | undefined;
     return row?.at ?? undefined;
   }
 

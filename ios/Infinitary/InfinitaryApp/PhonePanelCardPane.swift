@@ -99,6 +99,7 @@ struct PhonePanelCardPane: View {
                     .frame(minHeight: 0, maxHeight: fills ? .infinity : host.contentHeight)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
                 }
+                PhonePanelFileStrip(opening: host.files)
             } else {
                 Color.clear.frame(height: 48)
             }

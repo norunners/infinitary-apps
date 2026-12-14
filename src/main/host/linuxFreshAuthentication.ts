@@ -13,9 +13,10 @@ import { changeable } from "../../core/secrets/recipient";
  * (`auth_self`, never `auth_self_keep`). Only polkit's yes - pkcheck's exit 0 -
  * confirms; no agent, a dismissed dialog, a policy that is not installed, or
  * any failure approves nothing. The computer counts as able to confirm only
- * where polkit would ask this process's session at all.
+ * where polkit would ask this process's session at all, and where that
+ * session has an authentication agent to ask through.
  *
- * pkcheck and pkaction run only from a system folder this user cannot
+ * pkcheck, pkaction and busctl run only from a system folder this user cannot
  * change, with an environment of their own, so neither a program on the
  * person's search path nor a system bus address in their shell's startup
  * files can answer in polkit's place.
@@ -25,9 +26,24 @@ export const POLKIT_ACTION = "app.infinitary.secrets.approve";
 /** Where distributions install polkit's commands: most in /usr/bin, NixOS in its system profile. */
 const SYSTEM_FOLDERS = ["/usr/bin", "/run/current-system/sw/bin"];
 /** No search path of the person's and no bus address: pkcheck finds the system bus itself. */
-const POLKIT_ENV: NodeJS.ProcessEnv = { PATH: "/usr/bin:/bin", LANG: "C.UTF-8" };
+const POLKIT_ENV: NodeJS.ProcessEnv = {
+  PATH: "/usr/bin:/bin",
+  LANG: "C.UTF-8",
+};
 
-export type PolkitPrograms = { pkcheck: string; pkaction: string };
+/** Where a probe's registration points; nothing serves it, and polkit drops it when busctl exits. */
+// i18n-exempt: a D-Bus object path, never shown
+const PROBE_PATH = "/app/infinitary/AgentProbe";
+/** polkit's own fixed words when a session already has an agent; it gives this refusal no other code. */
+// i18n-exempt: polkit's error text, matched and never shown
+const AGENT_EXISTS = "An authentication agent already exists for the given subject";
+
+/** busctl is optional: without it the agent check cannot run, and the session counts as it did before the check. */
+export type PolkitPrograms = {
+  pkcheck: string;
+  pkaction: string;
+  busctl?: string;
+};
 
 /**
  * `programs` names the commands outright - for the composition root that
@@ -48,7 +64,11 @@ export function createLinuxFreshAuthentication(
       const found = await polkit();
       const subject = await thisProcess();
       if (!found || !subject) return false;
-      if ((await exitCode(found.pkaction, ["--action-id", POLKIT_ACTION])) !== 0) return false;
+      // pkaction prints the action's id when polkit has it and nothing on
+      // standard output when not. Its exit code cannot tell: before polkit
+      // 0.111, such as Ubuntu 22.04's 0.105, it exits 1 after printing it.
+      const listed = await run(found.pkaction, ["--action-id", POLKIT_ACTION]);
+      if (!listed.stdout.split("\n").includes(POLKIT_ACTION)) return false;
       // Without --allow-user-interaction pkcheck shows no dialog: exit 2 says
       // a password would confirm this process (a local active session, where
       // the policy says auth_self), exit 0 that a local rule already allows
@@ -61,7 +81,12 @@ export function createLinuxFreshAuthentication(
         "--process",
         subject,
       ]);
-      return code === 0 || code === 2;
+      if (code === 0) return true;
+      if (code !== 2) return false;
+      // Exit 2 says a password would confirm, but polkit asks for it only
+      // through an authentication agent registered for the session; a console
+      // or a desktop with none answers a press with exit 2 again, unconfirmed.
+      return (await sessionAgent(found.busctl)) !== "none";
     },
     confirm: async () => {
       const found = await polkit();
@@ -85,9 +110,65 @@ async function trustedPolkit(): Promise<PolkitPrograms | undefined> {
   for (const folder of SYSTEM_FOLDERS) {
     const pkcheck = await trustedProgram(join(folder, "pkcheck"));
     const pkaction = await trustedProgram(join(folder, "pkaction"));
-    if (pkcheck && pkaction) return { pkcheck, pkaction };
+    if (pkcheck && pkaction) return { pkcheck, pkaction, busctl: await trustedBusctl() };
   }
   return undefined;
+}
+
+async function trustedBusctl(): Promise<string | undefined> {
+  for (const folder of SYSTEM_FOLDERS) {
+    const busctl = await trustedProgram(join(folder, "busctl"));
+    if (busctl) return busctl;
+  }
+  return undefined;
+}
+
+/**
+ * Whether the session polkit would ask for this process has an authentication
+ * agent. polkit offers no way to read that, but it refuses to register a
+ * second agent for a session with its own fixed words, so the check asks it
+ * to register one: refused with those words, an agent is there; accepted,
+ * there is none, and the registration ends when busctl exits a moment later,
+ * having served nothing. The session is logind's `auto`, the caller's own or
+ * else the user's display session, which is how polkit finds a process's
+ * session, and polkit refuses a session that is not the caller's. Anything
+ * else - no busctl, no logind, another refusal - is `unknown`.
+ *
+ * A desktop agent that starts in that moment is refused, as it would be beside
+ * any other agent; polkit's request in that moment finds no agent to ask,
+ * which is the case the check found.
+ */
+async function sessionAgent(busctl: string | undefined): Promise<"agent" | "none" | "unknown"> {
+  if (!busctl) return "unknown";
+  const session = await run(busctl, [
+    "--system",
+    "get-property",
+    "org.freedesktop.login1",
+    "/org/freedesktop/login1/session/auto",
+    "org.freedesktop.login1.Session",
+    // i18n-exempt: a D-Bus property name
+    "Id",
+  ]);
+  const id = /^s "([A-Za-z0-9_-]+)"$/.exec(session.stdout.trim())?.[1];
+  if (session.code !== 0 || !id) return "unknown";
+  const registered = await run(busctl, [
+    "--system",
+    "call",
+    "org.freedesktop.PolicyKit1",
+    "/org/freedesktop/PolicyKit1/Authority",
+    "org.freedesktop.PolicyKit1.Authority",
+    "RegisterAuthenticationAgent",
+    "(sa{sv})ss",
+    "unix-session",
+    "1",
+    "session-id",
+    "s",
+    id,
+    "C",
+    PROBE_PATH,
+  ]);
+  if (registered.code === 0) return "none";
+  return registered.stderr.includes(AGENT_EXISTS) ? "agent" : "unknown";
 }
 
 /** The program's real path when root owns it and this user can change neither it nor a folder above it. */
@@ -121,11 +202,18 @@ async function thisProcess(): Promise<string | undefined> {
 }
 
 /** The command's exit code; a command that could not start, or ended by a signal, answers -1. */
-function exitCode(program: string, args: string[]): Promise<number> {
+async function exitCode(program: string, args: string[]): Promise<number> {
+  return (await run(program, args)).code;
+}
+
+function run(
+  program: string,
+  args: string[],
+): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
-    execFile(program, args, { env: POLKIT_ENV }, (error) => {
-      if (!error) return resolve(0);
-      resolve(typeof error.code === "number" ? error.code : -1);
+    execFile(program, args, { env: POLKIT_ENV }, (error, stdout, stderr) => {
+      const code = !error ? 0 : typeof error.code === "number" ? error.code : -1;
+      resolve({ code, stdout: String(stdout), stderr: String(stderr) });
     });
   });
 }

@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "answer-under-ended-card",
+      "kind": "fix",
+      "title": "A reply sent just before a card closes still gets its answer",
+      "body": "When you reply under a card and it closes a moment later, such as after your own click, the answer now appears under your reply in that card's thread. Before, the answer could be refused, or arrive on a second card.",
+      "area": "cards",
+      "noPicture": "The answer is one more line in a thread the card already shows; nothing on screen looks different.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

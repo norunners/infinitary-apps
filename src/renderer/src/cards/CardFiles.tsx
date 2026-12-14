@@ -1,7 +1,8 @@
 import { fileSizeWords } from "@shared/attachments";
 import type { CardFile, SavedCardFiles } from "@shared/cardFiles";
 import { languageLocale } from "@shared/i18n/current";
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { viewableKindOf } from "@shared/viewableFiles";
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, MicroLabel } from "../design";
 import {
   CARD_FILE_WORDS,
@@ -16,6 +17,7 @@ import {
   cardFilesPartlySavedWords,
   cardFilesSavedAllWords,
 } from "./cardFileWords";
+import { FileViewer } from "./FileViewer";
 
 /**
  * How many rows a card's files fold to: up to `FOLD_AT` files show one row
@@ -77,30 +79,9 @@ function CardFileList({
   folderName: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState<SavedCardFiles | null>(null);
-  const [pending, setPending] = useState<{ id: string | null; saving: boolean } | null>(null);
-  const [notices, setNotices] = useState<Record<string, string>>({});
-  const ids = files.map((file) => file.id);
-  // The keyed list remounts when the card or its file IDs change.
-  useEffect(() => {
-    let live = true;
-    window.infinitary.cards
-      .savedFiles(
-        cardId,
-        files.map((file) => file.id),
-      )
-      .then(
-        (snapshot) => {
-          if (live) setSaved(snapshot);
-        },
-        () => {
-          if (live) setSaved({ files: [], batch: null });
-        },
-      );
-    return () => {
-      live = false;
-    };
-  }, [cardId, files]);
+  const saves = useCardFileSaves(cardId, files, folderName);
+  const { saved, pending, notices, busy, act } = saves;
+  const viewing = useFileViewing(cardId, saves);
   const list = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const short = useBodyWouldScroll(root, files.length > 1, open);
@@ -121,6 +102,93 @@ function CardFileList({
     const padding = Number.parseFloat(getComputedStyle(box).paddingBlockEnd) || 0;
     box.style.maxHeight = `${last.offsetTop + last.offsetHeight - first + 2 * padding}px`;
   }, [open]);
+  return (
+    <div
+      ref={root}
+      data-card-files={folds ? (open ? "open" : short ? "named" : "folded") : "whole"}
+      style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", minWidth: 0 }}
+    >
+      <div
+        ref={list}
+        data-card-files-list=""
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-2)",
+          minWidth: 0,
+          ...(open
+            ? {
+                overflowY: "auto",
+                // Room inside the scroller for a Save's focus ring, which it would cut.
+                padding: "var(--space-1)",
+                margin: "calc(-1 * var(--space-1))",
+              }
+            : {}),
+        }}
+      >
+        {shown.map((file) => {
+          const entry = saved?.files.find(({ id }) => id === file.id);
+          return (
+            <CardFileStrip
+              key={file.id}
+              file={file}
+              saved={entry}
+              saving={pending?.id === file.id && pending.saving}
+              busy={busy}
+              notice={notices[file.id]}
+              onPress={() => void act(file.id, !!entry, entry?.savedAs ?? file.name)}
+              onView={(opener) => viewing.view(file, opener)}
+            />
+          );
+        })}
+      </div>
+      {viewing.viewer}
+      {folds && (
+        <CardFilesCount
+          files={files}
+          hidden={open ? 0 : files.length - shown.length}
+          named={short && !open}
+          open={open}
+          saved={saved?.batch}
+          saving={pending?.id === null && pending.saving}
+          notice={notices[""]}
+          busy={busy}
+          onToggle={() => setOpen((was) => !was)}
+          onPress={() => void act(null, !!saved?.batch, saved?.batch?.savedAs ?? folderName)}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * What this computer saved of a card's files, with Save, Open and Save all
+ * on them: a card's own list and the task record's Files tab
+ * (`TaskFilesView`) share it. It reads the saved record again only when the
+ * card or its file ids change, never on a re-render or a pushed copy of the
+ * same list. `act(null, ...)` is Save all, into a folder named `folderName`.
+ */
+export function useCardFileSaves(cardId: string, files: readonly CardFile[], folderName: string) {
+  const [saved, setSaved] = useState<SavedCardFiles | null>(null);
+  const [pending, setPending] = useState<{ id: string | null; saving: boolean } | null>(null);
+  const [notices, setNotices] = useState<Record<string, string>>({});
+  // A file id never holds a line break, so the joined ids name the list.
+  const idsKey = files.map((file) => file.id).join("\n");
+  const ids = useMemo(() => (idsKey ? idsKey.split("\n") : []), [idsKey]);
+  useEffect(() => {
+    let live = true;
+    window.infinitary.cards.savedFiles(cardId, ids).then(
+      (snapshot) => {
+        if (live) setSaved(snapshot);
+      },
+      () => {
+        if (live) setSaved({ files: [], batch: null });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [cardId, ids]);
   const act = async (id: string | null, opening: boolean, name: string) => {
     const key = id ?? "";
     const api = window.infinitary.cards;
@@ -158,66 +226,62 @@ function CardFileList({
       setPending(null);
     }
   };
-  const busy = saved === null || pending !== null;
-  return (
-    <div
-      ref={root}
-      data-card-files={folds ? (open ? "open" : short ? "named" : "folded") : "whole"}
-      style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", minWidth: 0 }}
-    >
-      <div
-        ref={list}
-        data-card-files-list=""
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-2)",
-          minWidth: 0,
-          ...(open
-            ? {
-                overflowY: "auto",
-                // Room inside the scroller for a Save's focus ring, which it would cut.
-                padding: "var(--space-1)",
-                margin: "calc(-1 * var(--space-1))",
-              }
-            : {}),
-        }}
-      >
-        {shown.map((file) => {
-          const entry = saved?.files.find(({ id }) => id === file.id);
-          return (
-            <CardFileStrip
-              key={file.id}
-              file={file}
-              saved={entry}
-              saving={pending?.id === file.id && pending.saving}
-              busy={busy}
-              notice={notices[file.id]}
-              onPress={() => void act(file.id, !!entry, entry?.savedAs ?? file.name)}
-            />
-          );
-        })}
-      </div>
-      {folds && (
-        <CardFilesCount
-          files={files}
-          hidden={open ? 0 : files.length - shown.length}
-          named={short && !open}
-          open={open}
-          saved={saved?.batch}
-          saving={pending?.id === null && pending.saving}
-          notice={notices[""]}
-          busy={busy}
-          onToggle={() => setOpen((was) => !was)}
-          onPress={() => void act(null, !!saved?.batch, saved?.batch?.savedAs ?? folderName)}
-        />
-      )}
-    </div>
-  );
+  return { saved, pending, notices, busy: saved === null || pending !== null, act };
 }
 
-/** The counting row under a folded or opened file list. */
-function CardFilesCount({
+/**
+ * The app's own file viewer over one of a card's file rows (`FileViewer`):
+ * `view` opens it on a file from the row's View, and its Save to Downloads
+ * is that row's own Save. Close, or the row going, closes it; focus goes
+ * back to the View that opened it.
+ */
+export function useFileViewing(
+  cardId: string,
+  saves: Pick<
+    ReturnType<typeof useCardFileSaves>,
+    "saved" | "pending" | "notices" | "busy" | "act"
+  >,
+) {
+  const [viewing, setViewing] = useState<{ file: CardFile; opener: HTMLElement | null } | null>(
+    null,
+  );
+  const file = viewing?.file;
+  const entry = file && saves.saved?.files.find(({ id }) => id === file.id);
+  const viewer =
+    viewing && file ? (
+      <FileViewer
+        key={file.id}
+        name={file.name}
+        open={() => window.infinitary.cards.viewFile(cardId, file.id)}
+        saving={saves.pending?.id === file.id && saves.pending.saving}
+        saveLine={
+          saves.notices[file.id] ||
+          (entry
+            ? entry.folder
+              ? cardFileInFolderWords(entry.folder)
+              : cardFileSavedWords(entry.savedAs)
+            : undefined)
+        }
+        onSave={() => {
+          if (!saves.busy) void saves.act(file.id, false, file.name);
+        }}
+        onClose={() => {
+          setViewing(null);
+          viewing.opener?.focus();
+        }}
+      />
+    ) : null;
+  return {
+    view: (shown: CardFile, opener: HTMLElement | null) => setViewing({ file: shown, opener }),
+    viewer,
+  };
+}
+
+/**
+ * The counting row under a folded or opened file list, and the Files tab's
+ * Save all row, which has no list to fold and so no `onToggle`.
+ */
+export function CardFilesCount({
   files,
   hidden,
   named,
@@ -238,7 +302,7 @@ function CardFilesCount({
   saving: boolean;
   busy: boolean;
   notice?: string;
-  onToggle: () => void;
+  onToggle?: () => void;
   onPress: () => void;
 }) {
   const counted = open ? files : files.slice(files.length - hidden);
@@ -300,15 +364,17 @@ function CardFilesCount({
           </>
         )}
       </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        style={{ flexShrink: 0 }}
-        aria-expanded={open}
-        onClick={onToggle}
-      >
-        {open ? CARD_FILE_WORDS.showFewer : CARD_FILE_WORDS.showAll}
-      </Button>
+      {onToggle && (
+        <Button
+          variant="ghost"
+          size="sm"
+          style={{ flexShrink: 0 }}
+          aria-expanded={open}
+          onClick={onToggle}
+        >
+          {open ? CARD_FILE_WORDS.showFewer : CARD_FILE_WORDS.showAll}
+        </Button>
+      )}
       <Button
         variant="secondary"
         size="sm"
@@ -424,14 +490,18 @@ function middleNeeds(middle: HTMLElement, body: HTMLElement): number {
   return above + air + content;
 }
 
-/** The same host button stays focused when Save becomes Open. */
-function CardFileStrip({
+/**
+ * One file's row: a card's own list, and the task record's Files tab
+ * (`TaskFilesView`). The same host button stays focused when Save becomes Open.
+ */
+export function CardFileStrip({
   file,
   saved,
   saving,
   busy,
   notice,
   onPress,
+  onView,
 }: {
   file: CardFile;
   saved?: SavedCardFiles["files"][number];
@@ -439,7 +509,10 @@ function CardFileStrip({
   busy: boolean;
   notice?: string;
   onPress: () => void;
+  /** View, on a file whose bytes said the viewer shows it: opens the file viewer. */
+  onView?: (opener: HTMLElement) => void;
 }) {
+  const viewable = onView !== undefined && viewableKindOf(file) !== undefined;
   const detail =
     saved &&
     (saved.folder ? cardFileInFolderWords(saved.folder) : cardFileSavedWords(saved.savedAs));
@@ -485,6 +558,16 @@ function CardFileStrip({
           </>
         )}
       </span>
+      {viewable && (
+        <Button
+          variant="ghost"
+          size="sm"
+          style={{ flexShrink: 0 }}
+          onClick={(event) => onView(event.currentTarget)}
+        >
+          {CARD_FILE_WORDS.view}
+        </Button>
+      )}
       <Button variant="secondary" size="sm" style={{ flexShrink: 0 }} off={busy} onClick={onPress}>
         {saving ? CARD_FILE_WORDS.saving : saved ? CARD_FILE_WORDS.open : CARD_FILE_WORDS.save}
       </Button>

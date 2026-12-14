@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "batches-stuck-tells-first-mate",
+      "kind": "improvement",
+      "title": "Your first mate hears when a held batch is stuck",
+      "body": "When nothing is moving a held batch, because its repair stopped, no checks are running and no fix is on its way, your first mate now hears about it once. It nudges the repair, tries the batch again, or tells you what stops it.",
+      "area": "projects",
+      "noPicture": "Nothing new shows on screen: the Batches panel already shows a stuck batch, and this change makes the first mate act on it.",
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

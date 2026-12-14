@@ -4,6 +4,7 @@ import {
   type QuotaSnapshotView,
   quotaSnapshotViewSchema,
 } from "@shared/quota";
+import { type StepRunner, unstepped } from "../freeze/passSteps";
 import type { AppDatabase } from "../storage/db";
 import { QuotaSnapshotStore } from "../storage/quotaSnapshotStore";
 import { markCredits } from "./catalog";
@@ -51,6 +52,8 @@ export type QuotaServiceOptions = {
    * `restamp`; the catalog is then marked from those rows (`markCredits`).
    */
   stamp?: (snapshot: QuotaSnapshotView) => QuotaSnapshotView;
+  /** Times what a reading sets off on landing, for the freeze recorder. */
+  step?: StepRunner;
   now?: () => number;
 };
 
@@ -181,14 +184,7 @@ export class QuotaService {
     this.refreshing = (async () => {
       try {
         const result = await this.options.refresh(reason);
-        const merged = mergeStaleProviders(result.snapshot, this.latestSnapshot, this.now());
-        const snapshot = this.options.stamp?.(merged) ?? merged;
-        this.latestSnapshot = snapshot;
-        const catalog = modelsCatalogViewSchema.safeParse(result.catalog);
-        if (catalog.success) this.latestCatalog = markCredits(catalog.data, snapshot.providers);
-        this.snapshots.record(snapshot);
-        this.options.broadcast(snapshot);
-        return this.latestSnapshot;
+        return (this.options.step ?? unstepped)("quota-reading", () => this.keep(result));
       } catch {
         return this.latestSnapshot;
       } finally {
@@ -197,6 +193,17 @@ export class QuotaService {
       }
     })();
     return this.refreshing;
+  }
+
+  private keep(result: QuotaFetchResult): QuotaSnapshotView {
+    const merged = mergeStaleProviders(result.snapshot, this.latestSnapshot, this.now());
+    const snapshot = this.options.stamp?.(merged) ?? merged;
+    this.latestSnapshot = snapshot;
+    const catalog = modelsCatalogViewSchema.safeParse(result.catalog);
+    if (catalog.success) this.latestCatalog = markCredits(catalog.data, snapshot.providers);
+    this.snapshots.record(snapshot);
+    this.options.broadcast(snapshot);
+    return snapshot;
   }
 }
 

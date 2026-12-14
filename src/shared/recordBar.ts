@@ -22,7 +22,8 @@ import { type ComputerMoveView, isUnstartedWork, type TaskView } from "./tasks";
  *   request, held or not - and on started work back in the backlog
  *   (INF-2062), with no parts (`blocked`, and disabled, while
  *   something it waits on is still open; blocked work offers it whatever its
- *   policy), `continue` on Interrupted work, `show-card` while a decision
+ *   policy), `continue` on Interrupted work, except a turn held after the app stopped
+ *   under it twice, `show-card` while a decision
  *   card waits (`end_while_waiting`: the end slot stays), else null -
  *   nothing needs the captain. Work that starts by itself, queued or held
  *   for a later start, gets no Start now (no new task operation). The next
@@ -122,7 +123,9 @@ export function recordBarOf(task: RecordBarInput): RecordBar | null {
             ? task.startNotice
               ? "try-again"
               : "start"
-            : mark === "interrupted"
+            : // A held turn crashed the app twice: Continue would replay it, and the
+              // first mate chooses the way on (docs/inbox.md, "A turn the app stops under twice").
+              mark === "interrupted" && !task.workPosture?.crashHeld
               ? "continue"
               : null;
   return {

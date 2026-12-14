@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "phone-task-files-tab",
+      "kind": "improvement",
+      "title": "A task's Files tab on iPhone and iPad",
+      "body": "A task's record on your iPhone or iPad now has the Files tab after Cards, with the same count and list as on your computer: every file, picture, recording and sound clip the task's cards hold, each once, under a link to its card, newest card first. Open a file in your phone's viewer, step through the pictures, play a recording or listen to a clip.",
+      "area": "devices",
+      "picture": {
+        "dark": "phone-task-files-tab-dark.webp",
+        "light": "phone-task-files-tab-light.webp",
+        "alt": "A task's record on an iPhone with its Files tab counted 8 after Cards, listing a letter and a repair form with Open, two pictures, a recording and a sound clip with Listen under the newest card's link"
+      },
+      "docsSite": [
+        "iphone-and-ipad"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

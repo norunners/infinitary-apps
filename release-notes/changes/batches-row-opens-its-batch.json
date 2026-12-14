@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batches-row-opens-its-batch",
+      "kind": "fix",
+      "title": "A batch's row in the Batches panel opens that batch",
+      "body": "Choosing a batch under Last day in the Batches panel now opens the details card on that batch: its row in the table is scrolled into view and highlighted, and the keyboard lands on it when you move into the card. Before, the card always opened at the top on the running batch, so a finished batch could sit out of sight. The running batch's row opens the card on the running batch, and the finished batches in the card take arrow keys like its changes.",
+      "area": "projects",
+      "picture": {
+        "dark": "batches-row-opens-its-batch-dark.webp",
+        "light": "batches-row-opens-its-batch-light.webp",
+        "alt": "The Batches details card scrolled to batch #16 in its Last day table, its row highlighted, beside the panel's Last day list"
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -17,7 +17,7 @@ source:
   "#answer-it-on-a-card":
     "82d07dfd17f22414"
   "#the-whole-conversation":
-    "263cf06d77e02559"
+    "4b139bdd46dd4da0"
   "#choosing-its-model":
     "72df05391e84e110"
   "#keep-its-computer-on":
@@ -100,8 +100,8 @@ Voir [Cartes et décisions](/fr/cards-and-decisions/).
 
 ### Toute la conversation {#the-whole-conversation}
 
-Appuyez sur les lignes au-dessus de la zone de message pour ouvrir la carte **Conversation**.
-**Ouvrir la conversation** dans la recherche de commandes l’ouvre aussi.
+Appuyez sur les lignes au-dessus de la zone de message pour ouvrir la vue **Conversation**, à côté de la liste et de la pile de cartes.
+**Conversation** dans le sélecteur à gauche des numéros de carte, ou **Ouvrir la conversation** dans la recherche de commandes, l’ouvre aussi.
 
 Elle se lit comme une discussion, le plus ancien en haut, avec une ligne pour chaque jour :
 
@@ -110,13 +110,13 @@ Elle se lit comme une discussion, le plus ancien en haut, avec une ligne pour ch
 - chaque ligne que vous avez tapée sous une carte, avec la première réponse de son auteur.
 
 Faites défiler vers le haut pour lire les messages plus anciens.
-La carte a deux vues, **Tout** et **Cartes**.
+Elle affiche **Tout** ou **Cartes**.
 **Cartes** liste les cartes en attente de vous, puis celles auxquelles vous avez répondu, les plus récentes d’abord.
-Appuyez sur la vignette d’une carte pour ouvrir cette carte.
-Quand vous y répondez ou la mettez de côté, la conversation revient là où vous lisiez.
+Appuyez sur la vignette d’une carte, ou allez dessus avec ↑ et ↓ puis appuyez sur Entrée, pour ouvrir cette carte.
+Quand vous y répondez, la mettez de côté ou appuyez sur Échap, la conversation revient là où vous lisiez.
 
 Un message que vous envoyez pendant que la conversation est ouverte s’y ajoute, et la réponse suit.
-Échap range la conversation.
+Échap ferme la conversation et affiche de nouveau vos cartes.
 L’ouvrir et la lire ne dit rien à votre second.
 
 ## Choisir son modèle {#choosing-its-model}

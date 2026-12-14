@@ -297,6 +297,22 @@ describe("a tile's ⋯ menu", () => {
       "---",
       "Drop task",
     ]);
+    // The captain's choice on INF-9997's review (card-c5184a71-review-finding-crash-hold):
+    // a turn held after the app stopped under it twice offers no Continue.
+    const crashHeld = {
+      ...interrupted,
+      moves: taskMovesOf({
+        ...interrupted,
+        workPosture: { state: "idle", reason: "inactive", crashHeld: true },
+      }),
+    };
+    expect(labels(boardMenuOf(crashHeld, "working", NO_CARD))).toEqual([
+      "Open record",
+      "Back to backlog",
+      "Pin",
+      "---",
+      "Drop task",
+    ]);
     expect(labels(boardMenuOf(working, "working", NO_CARD))).toEqual([
       "Open record",
       "Back to backlog",

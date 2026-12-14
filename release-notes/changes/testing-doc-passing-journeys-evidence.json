@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "testing-doc-passing-journeys-evidence",
+      "reason": "The testing guide now says a passing desktop journeys upload also keeps each test's evidence folder, as the workflow already does; nothing in the app changes."
+    }
+  ]
+}

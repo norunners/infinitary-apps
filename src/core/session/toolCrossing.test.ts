@@ -30,7 +30,8 @@ function crossing(home: Partial<CrewmateToolDelegate>, homeChanges: readonly str
       const [request] = workRequests[channel as keyof typeof workRequests].request.parse([
         { task: TASK, ...fields },
       ]);
-      return answerCall({} as CallbackReach, placed, channel, request as Record<string, unknown>);
+      const home = { host: () => undefined } as unknown as CallbackReach;
+      return answerCall(home, placed, channel, request as Record<string, unknown>);
     },
     withDeadline: (_channel, run, toolSignal) => run(toolSignal ?? new AbortController().signal),
     log: () => {},

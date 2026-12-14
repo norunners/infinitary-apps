@@ -6,6 +6,7 @@ import {
   APPLICATION_SUITES,
   E2E_MAX_WORKERS,
   FAR_LINUX_JOURNEYS,
+  PROJECT_MAC_JOURNEYS,
   RENDERER_SUITES,
 } from "../tests/e2e/lanes.ts";
 import { MAC_ONLY_TAG } from "../tests/e2e/tags.ts";
@@ -25,6 +26,14 @@ export const SMALL_BIN_MS = 2 * 60 * 1000;
 export const LINUX_PLACES = 5;
 const parallel = new Set([...APPLICATION_SUITES, ...RENDERER_SUITES].map((file) => basename(file)));
 const farLinux = new Set(FAR_LINUX_JOURNEYS);
+const projectMac = new Set(PROJECT_MAC_JOURNEYS);
+/**
+ * Whether a request's Mac part runs on the project's Mac instead of GitHub's:
+ * only when it holds a journey GitHub's Mac runs too close to a fixed line,
+ * as the full sweep's last desktop group does (docs/testing.md, "Journeys on the pull request").
+ */
+export const onProjectMac = (mac: readonly string[]): boolean =>
+  mac.some((file) => projectMac.has(basename(file)));
 export const laneOf = (file: string): "parallel" | "desktop" =>
   parallel.has(basename(file)) ? "parallel" : "desktop";
 
@@ -634,7 +643,7 @@ function main() {
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `count=${result.mac.length}\nfiles=${result.mac.join(" ")}\nlinux-count=${result.linux.length}\nlinux=${JSON.stringify({ include: linuxParts(result.linux) })}\n`,
+      `count=${result.mac.length}\nfiles=${result.mac.join(" ")}\nproject-mac=${onProjectMac(result.mac)}\nlinux-count=${result.linux.length}\nlinux=${JSON.stringify({ include: linuxParts(result.linux) })}\n`,
     );
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(

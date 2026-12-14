@@ -1,5 +1,6 @@
 import type { Options, Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { FmEvent } from "@shared/events";
+import { servedTextBlocks } from "@shared/servedFrame";
 import type { SessionClock } from "../session/bounds";
 import type { ControlProfile, SessionImage } from "../session/session";
 import { bareToolName } from "../storage/sessionReader";
@@ -228,10 +229,15 @@ export function userMessage(
       },
     ];
   });
+  // A person's typed words go as a text block of their own (`servedTextBlocks`).
+  const blocks = servedTextBlocks(text);
   const content =
-    imageBlocks.length === 0
-      ? text
-      : ([{ type: "text" as const, text }, ...imageBlocks] as SDKUserMessage["message"]["content"]);
+    imageBlocks.length === 0 && blocks.length === 1
+      ? (blocks[0] as string)
+      : ([
+          ...blocks.map((block) => ({ type: "text" as const, text: block })),
+          ...imageBlocks,
+        ] as SDKUserMessage["message"]["content"]);
   return {
     type: "user",
     message: { role: "user", content },

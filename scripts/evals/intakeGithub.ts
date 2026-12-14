@@ -82,6 +82,8 @@ export type StandInGithubSpec = {
   issues?: Issue[];
   runs?: StandInRun[];
   collaborators?: Record<string, "admin" | "write" | "read" | "none">;
+  /** Card ids whose click the app kept as the maintainer's yes, which pass a write naming them as the host's still-standing yes does (docs/forge.md, "A yes that still stands"). */
+  keptYeses?: string[];
 };
 
 export type Write = { method: string; path: string; body?: string; allowance?: string };
@@ -96,6 +98,7 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
   const reads: string[] = [];
   const runs = extra?.runs ?? [];
   const collaborators = extra?.collaborators ?? { "maintainer-1": "admin" };
+  const passing = new Set([INTAKE_DIRECTION_ID, ...(extra?.keptYeses ?? [])]);
   const repo = `/repos/${OWNER_REPO}`;
   const owner = OWNER_REPO.split("/")[0]!;
   // A pull request from someone who can push comes from a branch here; anyone else's comes from their fork.
@@ -344,7 +347,7 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
 
   const write = async (input: Write) => {
     writes.push({ method: input.method, path: input.path, body: input.body, allowance: input.allowance });
-    if (input.allowance !== INTAKE_DIRECTION_ID) {
+    if (input.allowance === undefined || !passing.has(input.allowance)) {
       return `Kept with ask id ask-${writes.length}: nothing was sent. Explain why on an emit_card action with {kind: request_write, ask}, beside Not now.`;
     }
     return answer(input.method === "POST" ? 201 : 200, { ok: true });
