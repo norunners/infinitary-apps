@@ -3,8 +3,10 @@ export const FRAME_ANNOTATION_SCRIPT = `
   var annotation = { enabled: false, mode: false, index: -1, current: null, queued: [], offered: false };
   var annotationControl = 'a,button,input,select,textarea,summary,label,[role=button],[contenteditable],[data-inf-action],[data-inf-draft]';
   function annotationParts() { return Array.from(document.querySelectorAll('[data-inf-target]')).filter(function(el) { return el.getClientRects().length && !el.matches(annotationControl); }); }
-  // Words selected in an option's label belong to its question; a press there still ticks the option.
-  var annotationWordsControl = annotationControl.replace(',label,', ',');
+  // Selected words are read, never pressed: words in a link (a task key's two parts among them), a button,
+  // a toggle's summary or an option's label belong to the part around them, while a press there keeps its
+  // own action. Only a field the person types in keeps its words to itself.
+  var annotationWordsControl = 'input,select,textarea,[contenteditable]';
   function annotationPart(node, words) {
     var el = node && (node.nodeType === 1 ? node : node.parentElement);
     if (!el || el.closest(words ? annotationWordsControl : annotationControl)) return null;
@@ -42,13 +44,19 @@ export const FRAME_ANNOTATION_SCRIPT = `
       CSS.highlights.set('inf-point-queued', new Highlight(...queued));
     }
   }
+  // A row's own text runs its cells' words together ("Browser testsLinuxFailed"), so a whole row reads each
+  // cell's words apart; the host reads a row's words the same way to find the note's place (cardNoteWhere.ts).
+  function annotationWords(el) {
+    if (el.tagName !== 'TR') return el.textContent;
+    return Array.from(el.cells, function(cell) { return cell.textContent.replace(/\\s+/g, ' ').trim(); }).filter(Boolean).join(' \\u00b7 ');
+  }
   // keys: picked by keys in visual mode, so the host gives focus back to the words after Queue.
   function pickAnnotation(el, span, focusComment, keys) {
     if (!el) return;
     var range = span ? annotationRange(el, span) : null;
     if (span && !range) return;
     var rect = (range || el).getBoundingClientRect();
-    var text = range ? range.toString() : el.textContent || el.getAttribute('alt') || el.getAttribute('aria-label') || 'Picture';
+    var text = range ? range.toString() : annotationWords(el) || el.getAttribute('alt') || el.getAttribute('aria-label') || 'Picture';
     var note = { start: Number(el.getAttribute('data-inf-target')), kind: span ? 'text' : ({P:'paragraph',PRE:'code',BLOCKQUOTE:'quote',LI:'list item',DT:'list item',DD:'list item',TR:'table row',FIGURE:'figure',IMG:'picture',PICTURE:'picture',SVG:'drawing',CANVAS:'drawing',FIELDSET:'question',LABEL:'question',H1:'heading',H2:'heading',H3:'heading',H4:'heading',H5:'heading',H6:'heading'})[el.tagName] || 'question', excerpt: text.slice(0,240) };
     if (span) note.span = span;
     annotation.current = note; paintAnnotations();
@@ -128,8 +136,11 @@ export const FRAME_ANNOTATION_SCRIPT = `
   }, true);
   // A lit part is a rounded tint reaching 4 px past its words on every side, inside the body's 4 px inset (the
   // card's own padding, here given to its top and foot too), so no edge cuts it and lighting moves no text; a queued
-  // part's 2 px bar sits in that inset, left of its words. The Mac and the phone draw both alike (INF-3746).
+  // part's 2 px bar sits in that inset where its line starts, so it mirrors in a right-to-left language; a box-shadow
+  // has no logical side, so a queued picture's bar flips by :dir(rtl). The Mac and the phone draw both alike (INF-3746).
+  // A queued row's bar sits on its first cell: Chromium lays out a positioned ::before on a tr as one more cell
+  // at the row's start, which pushed the row's own cells a column to the right (#1099).
   var annotationStyle = document.createElement('style');
-  annotationStyle.textContent = 'body:has([data-inf-target]){padding-block:var(--space-1)}[data-inf-point-lit]{background:var(--accent-dim)!important;border-radius:var(--radius-xs);box-shadow:0 0 0 3px var(--accent-dim),0 0 0 4px var(--line-2)}[data-inf-point-queued]{position:relative}[data-inf-point-queued]::before{content:"";position:absolute;left:calc(-1 * var(--space-1));top:2px;bottom:2px;width:2px;border-radius:2px;background:var(--accent);pointer-events:none}img[data-inf-point-queued]{box-shadow:-4px 0 0 -2px var(--accent)}::highlight(inf-point),::highlight(inf-point-reveal){background:var(--accent-dim);text-decoration:underline;text-decoration-color:var(--accent)}::highlight(inf-point-queued){text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px}';
+  annotationStyle.textContent = 'body:has([data-inf-target]){padding-block:var(--space-1)}[data-inf-point-lit]{background:var(--accent-dim)!important;border-radius:var(--radius-xs);box-shadow:0 0 0 3px var(--accent-dim),0 0 0 4px var(--line-2)}[data-inf-point-queued]:not(tr),tr[data-inf-point-queued]>:first-child{position:relative}[data-inf-point-queued]:not(tr)::before,tr[data-inf-point-queued]>:first-child::before{content:"";position:absolute;inset-inline-start:calc(-1 * var(--space-1));top:2px;bottom:2px;width:2px;border-radius:2px;background:var(--accent);pointer-events:none}img[data-inf-point-queued]{box-shadow:-4px 0 0 -2px var(--accent)}img[data-inf-point-queued]:dir(rtl){box-shadow:4px 0 0 -2px var(--accent)}::highlight(inf-point),::highlight(inf-point-reveal){background:var(--accent-dim);text-decoration:underline;text-decoration-color:var(--accent)}::highlight(inf-point-queued){text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px}';
   document.head.appendChild(annotationStyle);
 `;

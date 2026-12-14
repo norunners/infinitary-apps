@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "appearance-journey-reaches-controls",
+      "reason": "The Appearance journey scrolls to each control at the smallest window before checking it is in view, since a new row pushed the theme picker off the first screen; it changes only a test, so nothing a person sees changes."
+    }
+  ]
+}

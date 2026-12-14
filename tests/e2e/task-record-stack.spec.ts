@@ -13,7 +13,7 @@ import {
   nowFrame,
   pressRow,
   recordCard,
-  recordFrame,
+  recordFrameScroll,
   reportLine,
   taskKey,
 } from "./rails";
@@ -101,17 +101,11 @@ test("records page one per task beside the cards, and the character returns when
     // The body frame now ends Info (INF-2261), below the opened words: an
     // undrawn frame there paints only once scrolled into view.
     await expectRecordBody(page);
-    // The frame can report that it drew before Chromium applies the host's
-    // new height to the child viewport. Measure the fit in the child itself.
     await expect
-      .poll(
-        () =>
-          recordFrame(page)
-            .locator("html")
-            .evaluate((el) => el.scrollHeight - innerHeight),
-        { message: "the task record fits in its frame without an inner scroller" },
-      )
-      .toBeLessThanOrEqual(0);
+      .poll(() => recordFrameScroll(page), {
+        message: "the task record fits in its frame without an inner scroller",
+      })
+      .toBe(0);
     await scroller.evaluate((el) => {
       el.scrollTop = el.scrollHeight;
     });

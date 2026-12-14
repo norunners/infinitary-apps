@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "running-as-translated",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Another user on this computer reads in your language in Devices",
+      "body": "In a language other than English, a computer that runs work as another user on this computer, shown as Running as and that user's name, now reads in your language. That covers its row in Settings, Devices, keeping a copy and moving your first mate there, and the lines saved about it, such as restarting it or carrying on its tasks.",
+      "noPicture": "Every view keeps its layout and English stays word for word the same; only the words change in the other languages.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

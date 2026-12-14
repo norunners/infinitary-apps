@@ -7,17 +7,18 @@ import {
   SelectionMarks,
   selectorsAttachment,
 } from "../../src/core/computers/accountChoice";
+import type { AccountFacts } from "../../src/core/computers/accountFacts";
 import { signInsNowOf } from "../../src/core/computers/deviceComputer";
 import type { AccountAttachment } from "../../src/core/orchestrator/crewSupervisorOptions";
-import { AccountSelector, type AccountSelectorOptions } from "../../src/core/routing/accountRouter";
+import type { AccountSelectorOptions } from "../../src/core/routing/accountRouter";
 import type { PoolChoice } from "../../src/core/routing/computerPool";
 
 /**
  * Every computer's account selector as the home composes it
  * (`HomeRouting.selectors`), for a harness with no home accounts of its
  * own: each computer that runs work chooses over what it last said
- * (`said`), by the one rule, and the home chooses over `home`, or holds no
- * account. A pick is recorded in `decisions` when one is given; a task's
+ * (`said`), by the one rule, and the home chooses over its own facts
+ * (`home`, as `ownAccountFacts` builds them), or holds no account. A pick is recorded in `decisions` when one is given; a task's
  * project, which Use on reads, comes from `projectOf`.
  */
 export function computerSelectors(
@@ -25,8 +26,8 @@ export function computerSelectors(
   options: {
     now?: () => number;
     decisions?: AccountSelectorOptions["decisions"];
-    /** This Mac's own selector, over its vault; absent, one that holds no account. */
-    home?: AccountSelector;
+    /** This Mac's own account facts (`ownAccountFacts`); absent, none. */
+    home?: () => AccountFacts | null;
     projectOf?: (taskId: string) => string | null;
     /** The read projection each computer's selector runs its reads in (`AccountSelectorsOptions.readFacts`). */
     readFacts?: AccountSelectorsOptions["readFacts"];
@@ -37,24 +38,8 @@ export function computerSelectors(
     recordAccount: () => 0,
     latestRouting: () => undefined,
   };
-  const home =
-    options.home ??
-    new AccountSelector({
-      pool: {
-        list: () => [],
-        pinnedAccount: () => undefined,
-        connectedSync: () => undefined,
-        withheldReason: () => undefined,
-        markSelected: () => {},
-        limitedToSync: () => undefined,
-      },
-      quota: { latest: () => undefined },
-      flagshipAccountId: () => null,
-      decisions,
-      ...(options.projectOf ? { projectOf: options.projectOf } : {}),
-    });
   return new AccountSelectors({
-    home,
+    home: options.home ?? (() => null),
     said: (deviceId) => said(deviceId) ?? null,
     projectOf: options.projectOf ?? (() => null),
     decisions,

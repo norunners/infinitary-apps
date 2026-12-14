@@ -57,18 +57,42 @@ export function readAvahiReached(line: string): string | null {
 }
 
 /** Runs `args` to its end, handing each line to `line`; never rejects. */
-function runToEnd(run: DnsSdRun, args: readonly string[], line: (text: string) => void) {
+function runToEnd(
+  run: DnsSdRun,
+  args: readonly string[],
+  line: (text: string) => void,
+  signal?: AbortSignal,
+) {
+  if (signal?.aborted) return Promise.resolve();
   return new Promise<void>((resolve) => {
-    run(args, { line, ended: () => resolve() });
+    let ended = false;
+    const done = () => {
+      ended = true;
+      signal?.removeEventListener("abort", cancel);
+      resolve();
+    };
+    const cancel = () => {
+      held.stop();
+      done();
+    };
+    const held = run(args, { line, ended: done });
+    if (ended) return;
+    if (signal?.aborted) cancel();
+    else signal?.addEventListener("abort", cancel, { once: true });
   });
 }
 
-export async function announcedWithDnsSd(run: DnsSdRun): Promise<string[]> {
+export async function announcedWithDnsSd(run: DnsSdRun, signal?: AbortSignal): Promise<string[]> {
   const names = new Set<string>();
-  await runToEnd(run, ["-t", String(LOOK_SECONDS), "-B", ANNOUNCE_SERVICE, "local."], (text) => {
-    const heard = readBrowseLine(text);
-    if (heard?.kind === "add") names.add(heard.name);
-  });
+  await runToEnd(
+    run,
+    ["-t", String(LOOK_SECONDS), "-B", ANNOUNCE_SERVICE, "local."],
+    (text) => {
+      const heard = readBrowseLine(text);
+      if (heard?.kind === "add") names.add(heard.name);
+    },
+    signal,
+  );
   const waiting = [...names].slice(0, ANNOUNCED_HOMES_MAX);
   const found: string[][] = [];
   const lookUp = async () => {
@@ -82,14 +106,16 @@ export async function announcedWithDnsSd(run: DnsSdRun): Promise<string[]> {
           const reached = readReachedLine(text);
           if (reached) at.push(reached);
         },
+        signal,
       );
     }
   };
   await Promise.all(Array.from({ length: LOOKING_UP_AT_ONCE }, lookUp));
+  if (signal?.aborted) return [];
   return [...new Set(found.flat())].slice(0, ANNOUNCED_HOMES_MAX);
 }
 
-export async function announcedWithAvahi(run: DnsSdRun): Promise<string[]> {
+export async function announcedWithAvahi(run: DnsSdRun, signal?: AbortSignal): Promise<string[]> {
   const found = new Set<string>();
   await runToEnd(
     run,
@@ -98,7 +124,9 @@ export async function announcedWithAvahi(run: DnsSdRun): Promise<string[]> {
       const reached = readAvahiReached(text);
       if (reached) found.add(reached);
     },
+    signal,
   );
+  if (signal?.aborted) return [];
   return [...found].slice(0, ANNOUNCED_HOMES_MAX);
 }
 
@@ -111,19 +139,19 @@ export async function announcedWithAvahi(run: DnsSdRun): Promise<string[]> {
  */
 export function homeFinder(
   dnsSdStandIn: string | undefined,
-): (() => Promise<readonly string[]>) | undefined {
+): ((signal?: AbortSignal) => Promise<readonly string[]>) | undefined {
   const dnsSd = dnsSdStandIn || (hostPlatform() === "darwin" ? SYSTEM_DNS_SD : undefined);
   if (dnsSd) {
     const run = runDnsSd(dnsSd);
-    return () => announcedWithDnsSd(run);
+    return (signal) => announcedWithDnsSd(run, signal);
   }
   if (hostPlatform() === "win32") {
     const run = runWindowsDnsSd();
-    return () => announcedWithDnsSd(run);
+    return (signal) => announcedWithDnsSd(run, signal);
   }
   if (hostPlatform() !== "linux") return undefined;
   const avahi = findOnPath("avahi-browse", hostEnv());
   if (!avahi) return undefined;
   const run = runDnsSd(avahi);
-  return () => announcedWithAvahi(run);
+  return (signal) => announcedWithAvahi(run, signal);
 }

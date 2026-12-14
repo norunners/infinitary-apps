@@ -1,0 +1,34 @@
+name: Android Tailscale library
+description: Restore main's build of the Android app's Tailscale library (android/tailscale), or build it with the pinned Go and NDK, so the app's Gradle build finds it already made (docs/android-build.md, "Tailscale").
+inputs:
+  save:
+    description: Save a library built here for later runs; only android.yml's checks job sets it, in android-cache.yml's fill on main
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # The script writes .source-hash beside the libraries and keeps a folder built from the same sources, so with a
+    # restored copy Gradle's tailscaleLibrary task builds nothing and the job needs neither Go nor the NDK. The key is
+    # the same sources, so a change to them restores nothing and builds here, in about four minutes.
+    - id: restore
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+      with:
+        path: android/tailscale/build/jniLibs
+        key: android-tailscale-${{ runner.os }}-${{ hashFiles('android/tailscale/**', 'scripts/build-android-tailscale.sh') }}
+    - if: ${{ steps.restore.outputs.cache-hit != 'true' }}
+      uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
+      with:
+        go-version-file: android/tailscale/go.mod
+        cache: false
+    - if: ${{ steps.restore.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: |
+        ndk="$(bash scripts/build-android-tailscale.sh --print-ndk-version)"
+        # The hosted image has accepted the SDK's licenses already; piping yes would end with 141 under pipefail.
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
+        bash scripts/build-android-tailscale.sh --out android/tailscale/build/jniLibs --sdk "$ANDROID_HOME"
+    - if: ${{ steps.restore.outputs.cache-hit != 'true' && inputs.save == 'true' }}
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+      with:
+        path: android/tailscale/build/jniLibs
+        key: ${{ steps.restore.outputs.cache-primary-key }}

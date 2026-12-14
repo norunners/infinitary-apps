@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "org-telemetry-batch-window-test",
+      "reason": "A managed-collector test drives the five-second error batch window with fake timers instead of waiting it out, so it no longer runs past its time limit; nothing in the app changes."
+    }
+  ]
+}

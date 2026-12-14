@@ -79,9 +79,9 @@ it("sends a paste the old context check refused, and answers it", async () => {
 it("shows a server overflow as the context refusal, not a general server error", async () => {
   // INF-447: exhausted recovery also names the overflow for the session's owner.
   const { api, session, events } = await smallWindowSession({ context: 20_000, output: 4_000 });
-  api.enforce(20_000, 300);
+  api.enforce(20_000, 300, 2.5);
   try {
-    await session.prompt(`Overflow marker:\n${englishPaste(90_000)}`);
+    await session.prompt(`Overflow marker:\n${englishPaste(52_000)}`);
     expect(events.filter((event) => event.type === "turn_failed")).toEqual([
       {
         type: "turn_failed",
@@ -140,7 +140,7 @@ it("shows a refusal instead of a trimmed reply when the retry cannot recover", a
   const { api, session, events } = await smallWindowSession({ context: 20_000, output: 4_000 });
   api.enforce(20_000, 300);
   try {
-    await session.prompt(`Trimmed marker:\n${englishPaste(65_000)}`);
+    await session.prompt(`Trimmed marker:\n${englishPaste(55_000)}`);
     expect(events.filter((event) => event.type === "turn_failed")).toEqual([
       {
         type: "turn_failed",

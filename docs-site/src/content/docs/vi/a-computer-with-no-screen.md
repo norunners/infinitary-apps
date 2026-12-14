@@ -17,9 +17,9 @@ source:
   "#6-connect-a-subscription":
     "303332e2e33e7a8c"
   "#if-your-other-computer-already-has-a-first-mate":
-    "aea009c1af082418"
+    "41015fc5fef7876c"
   "#update-it":
-    "46c844f4a66cc1c1"
+    "be02f4a860e023fb"
   "#stop-it":
     "410b23e22dddaa67"
   "#when-something-goes-wrong":
@@ -150,7 +150,7 @@ Khi một gói đăng ký đã trả lời trên một máy tính, máy đó kh�
 Thay vào đó, hãy giữ thuyền phó đó và chuyển nó sang máy tính không có màn hình:
 
 1. Thêm máy tính không có màn hình vào thuyền phó đó, như trong [Thêm một máy tính](/vi/your-other-computers/#add-a-computer).
-2. Trong menu của máy tính đó, ba dấu chấm trên hàng của nó, chọn [Chuyển thuyền phó của bạn sang đây](/vi/your-other-computers/#move-your-first-mate).
+2. Trên hàng của máy tính đó, bật [Chạy thuyền phó của bạn](/vi/your-other-computers/#move-your-first-mate).
 
 Các tác vụ, thẻ và cuộc trò chuyện của thuyền phó đi theo nó.
 Bạn đăng nhập lại vào các gói đăng ký của mình ở đó, và [Bí mật](/vi/secrets/) vẫn ở trên máy tính mà thuyền phó rời đi.
@@ -159,6 +159,15 @@ Bạn đăng nhập lại vào các gói đăng ký của mình ở đó, và [B
 
 Cài gói mới theo cùng cách như ở bước 1.
 Infinitary ở đó nhận ra phiên bản mới, dừng lại, và tự khởi động lại trên phiên bản đó.
+
+Để cập nhật gói Ubuntu hoặc Fedora từ máy tính khác của bạn mà không cần mật khẩu, hãy chạy lệnh này một lần tại máy đó:
+
+```sh
+sudo /opt/infinitary/resources/updater/infinitary-allow-updates on
+```
+
+`infinitary help run` hiển thị cùng dòng lệnh này.
+Sau đó, **Cập nhật** cho máy tính đó sẽ cài phiên bản mới mà không hỏi gì tại máy đó, và một máy tính bạn đã thêm sẽ tự cập nhật.
 
 ## Dừng {#stop-it}
 

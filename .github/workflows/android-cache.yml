@@ -1,0 +1,121 @@
+name: android-cache
+
+# Fills the Android check's caches from main (docs/testing.md, "The Android check on request"): Gradle's, the
+# Android framework Robolectric fetches outside Gradle, and the app's Tailscale library built with Go and the NDK.
+#
+# android.yml writes them only from a run on main, and GitHub lets a run restore a cache from its own branch or the
+# default branch alone: a batch pull request's cache stays with that pull request, so no batch can fill one for the
+# next. Main's own check leaves the Android app to android.yml, so before this file no run on main ever ran Gradle,
+# and every request and batch downloaded every plugin and library from Google, Maven Central and the Gradle Plugin
+# Portal; one missing or refused download there (429 Too Many Requests) failed the job and held its batch.
+#
+# It calls android.yml's build, JVM tests and pictures on main, with no emulator journey. On main that job also builds
+# and downloads, with no device, what the emulator journeys read, so the caches hold what every Android job fetches:
+# test-only libraries, the instrumented test APK's and AGP's test platform included. A push runs it only when it
+# changes what Gradle downloads: the version catalog and wrapper under android/gradle/, a build script,
+# android/gradle.properties, or either workflow; or the Tailscale library's sources, its build script or its action.
+# The weekly run keeps the caches from lapsing in a quiet week, since GitHub drops an entry no run has read for seven
+# days. Nothing waits on it: no batch, release or main check reads its result.
+#
+# A fill keeps only what a passing build fetched, since every later run restores the newest entry, and a build that
+# failed at a refused download, from an empty start, holds almost nothing. android.yml saves Robolectric's framework
+# only after its build passed. setup-gradle saves Gradle's home after the job even when the build failed, under a key
+# that names the commit, and GitHub keeps one entry per key, so not even a later fill at that commit could replace it:
+# the discard job deletes the Gradle home entry a failed fill saved, and later runs restore the last whole one.
+#
+# Maven Central answers bursts from GitHub's shared addresses with 429 Too Many Requests, and nothing else fills the
+# caches again until the next such push or the weekly run, so every Android job meanwhile fetches what the push added.
+# Every Android job's builds, the fill's included, give a refused download minutes to recover (android.yml), and a
+# fill that still fails is tried once more on a new machine, after the discard, since its entry would hold the same
+# key; that try's failure is discarded too. No fill keeps a job that restores its cache from asking Maven Central:
+# once a day has passed, Gradle checks again for each file it recorded missing, and a fill renews only the records
+# that were already a day old when it ran.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/gradle/**"
+      - "android/**/*.gradle.kts"
+      - "android/gradle.properties"
+      - ".github/workflows/android.yml"
+      - ".github/workflows/android-cache.yml"
+      - ".github/actions/android-tailscale/**"
+      - "android/tailscale/**"
+      - "scripts/build-android-tailscale.sh"
+  schedule:
+    - cron: "41 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The newest main is the one worth keeping, so a newer run replaces an older one still filling.
+concurrency:
+  group: android-cache-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fill:
+    name: ${{ format('{0} · Fill the Android Gradle cache', github.event_name == 'push' && 'Main push' || github.event_name == 'schedule' && 'Weekly' || 'Manual request') }}
+    uses: ./.github/workflows/android.yml
+    with: &fill
+      trigger: ${{ github.event_name == 'push' && 'Main push' || github.event_name == 'schedule' && 'Weekly' || 'Manual request' }}
+      ref: ${{ github.sha }}
+      journeys: false
+      fill: true
+
+  # It runs even when a newer push cancels this run after the fill failed, which would otherwise leave the entry. The
+  # entries setup-gradle keeps apart by their contents, such as the wrapper, stay: only a Gradle home entry lists them
+  # for a restore, and GitHub drops them unread after seven days.
+  discard:
+    needs: fill
+    if: ${{ always() && needs.fill.result == 'failure' }}
+    name: ${{ format('{0} · Discard the Gradle cache of a failed fill', github.event_name == 'push' && 'Main push' || github.event_name == 'schedule' && 'Weekly' || 'Manual request') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps: &discard
+      - name: Delete the Gradle home entry this run saved
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          retries: 3
+          script: |
+            // The Gradle home entry's key ends with the commit it was saved at. One created before this attempt
+            // started belongs to an earlier fill at the same commit, so it stays.
+            const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: context.runId});
+            const started = Date.parse(run.run_started_at);
+            const entries = await github.paginate(github.rest.actions.getActionsCacheList, {
+              ...context.repo, ref: context.ref, key: 'gradle-home-', per_page: 100,
+            });
+            const saved = entries.filter((entry) =>
+              entry.key.endsWith(`-${context.sha}`) && Date.parse(entry.created_at) >= started);
+            for (const entry of saved) {
+              try {
+                await github.rest.actions.deleteActionsCacheById({...context.repo, cache_id: entry.id});
+              } catch (error) {
+                // A delete sent again after a server error answers 404 when GitHub had carried out the first.
+                if (error.status !== 404) throw error;
+              }
+              core.info(`Deleted ${entry.key} (${entry.size_in_bytes} bytes), which this failed fill saved.`);
+            }
+            if (saved.length === 0) core.info(`This failed fill saved no Gradle home entry on ${context.ref}.`);
+
+  # Not after a cancel, since a newer run fills the newer main, nor when the discard failed, since the failed fill's
+  # entry would still hold the key this try saves under.
+  refill:
+    needs: [fill, discard]
+    if: ${{ !cancelled() && needs.fill.result == 'failure' && needs.discard.result == 'success' }}
+    name: ${{ format('{0} · Fill the Android Gradle cache again', github.event_name == 'push' && 'Main push' || github.event_name == 'schedule' && 'Weekly' || 'Manual request') }}
+    uses: ./.github/workflows/android.yml
+    with: *fill
+
+  discard-refill:
+    needs: refill
+    if: ${{ always() && needs.refill.result == 'failure' }}
+    name: ${{ format('{0} · Discard the Gradle cache of a failed second fill', github.event_name == 'push' && 'Main push' || github.event_name == 'schedule' && 'Weekly' || 'Manual request') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps: *discard

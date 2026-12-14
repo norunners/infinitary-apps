@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "devices-reach-test-waits-for-move",
+      "reason": "Internal: the devices reach test waits for the move it starts to end before its scratch folders are removed, so the move's copy can no longer recreate them after cleanup; nothing a person sees changes."
+    }
+  ]
+}

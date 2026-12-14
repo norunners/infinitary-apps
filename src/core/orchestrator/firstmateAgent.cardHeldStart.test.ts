@@ -308,8 +308,14 @@ describe("FirstmateAgent start held by its own open card", () => {
     }
 
     // The captain's typed words lift the hold on the edit, which ends its waits.
+    // They share the report's turn, so the edit names them (INF-11307).
     await f.agent.converse("the key fix only needs the signing code, start it");
-    expect(await edit(keyFix.id, { needs_merge: [] })).toContain(`Updated ${keyFix.key}`);
+    const asked = f.tasks.capture
+      .listAsks()
+      .find((ask) => ask.text === "the key fix only needs the signing code, start it");
+    expect(await edit(keyFix.id, { needs_merge: [], ask_id: asked?.id })).toContain(
+      `Updated ${keyFix.key}`,
+    );
     expect(waits(keyFix.id)).toEqual([]);
     // The ready sweep's start still waits while the card asks, asking the first mate
     // nothing (the captain's pick on INF-9572's review, "Keep it queued until your

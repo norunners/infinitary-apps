@@ -4,7 +4,16 @@ import { basename, dirname, join } from "node:path";
 import { secretHistorySchema } from "@shared/secrets";
 import { z } from "zod";
 import type { RuleEffect } from "./authority";
-import { canonical, type RootKeys, writePrivateFile } from "./custody";
+import { canonical, type RootKeys, syncDirectory, writePrivateFile } from "./custody";
+import {
+  amongKept,
+  COUNTING,
+  type CountedEntry,
+  type Counting,
+  countable,
+  countedEntries,
+  countedHistory,
+} from "./historyCounts";
 import type { EndedUseReceipt, UseReceipt, UseState } from "./requests";
 
 /** How a use was approved: fresh authentication here, a signed decision elsewhere, or a saved rule. */
@@ -68,7 +77,9 @@ export type JournalEntry =
   | { kind: "consumed"; request: string }
   | { kind: "completed"; request: string; exitCode?: number }
   /** `reconciled` marks a state the owner settled at its next open, not one it watched happen. */
-  | { kind: "ended"; request: string; state: EndState; reconciled?: true };
+  | { kind: "ended"; request: string; state: EndState; reconciled?: true }
+  /** An app sign-in's uses on one day, counted on one line by a fold (docs/secrets.md, "History"). */
+  | CountedEntry;
 
 type Line = { seq: number; at: number; entry: JournalEntry; mac: string };
 
@@ -96,6 +107,12 @@ export type HistoryItem = {
   reconciled?: true;
   recoveredFrom?: string;
   recoveredAt?: number;
+  /**
+   * A line counting an app sign-in's uses on one day (docs/secrets.md,
+   * "History"): how many, when the first was asked, and how many ended each
+   * way. `requestedAt` and `state` are the newest one's.
+   */
+  counted?: { uses: number; first: number; states: Partial<Record<UseState, number>> };
 };
 
 const recoveredSchema = z.array(
@@ -121,7 +138,9 @@ export type JournalSnapshot = {
  * `unknown` - its effect may have happened - and a use still waiting becomes
  * `invalidated`. Nothing is ever replayed. It keeps history until the captain
  * deletes it; it is local evidence, not an immutable audit log, and truncating
- * its last lines is not detected.
+ * its last lines is not detected. An app sign-in's uses past the newest of
+ * each service are counted by day, and a fold rewrites them as counted lines
+ * once enough wait (`foldIfDue`).
  */
 export class UseJournal {
   private lines: Line[] = [];
@@ -130,6 +149,8 @@ export class UseJournal {
   private writing: Promise<unknown> = Promise.resolve();
   /** A partial deletion may have removed the chain on disk; never append to that uncertain state. */
   private writable = true;
+  /** A fold that could not be written is not tried again until the journal next opens. */
+  private foldRefused = false;
   /** True when a line failed its check: the lines after it were not read. */
   broken = false;
   /** The uses this opening ended because the process before it stopped while they waited or ran. */
@@ -139,18 +160,28 @@ export class UseJournal {
     private readonly path: string,
     private readonly keys: RootKeys,
     private readonly now: () => number,
+    private readonly counting: Counting,
   ) {}
 
   static async open(
     dir: string,
     keys: RootKeys,
     now: () => number = Date.now,
+    counting: Counting = COUNTING,
   ): Promise<UseJournal> {
-    const journal = new UseJournal(join(dir, "history.jsonl"), keys, now);
+    const journal = new UseJournal(join(dir, "history.jsonl"), keys, now, counting);
+    // A fold stopped before its rename leaves only this; the journal itself is
+    // whole. One that will not go makes the next fold refuse, as a full disk does.
+    await rm(journal.folding, { force: true }).catch(() => {});
     await journal.load();
     await journal.loadRecovered();
     await journal.reconcile();
+    await journal.fold();
     return journal;
+  }
+
+  private get folding(): string {
+    return `${this.path}.folding`;
   }
 
   /** A verified snapshot taken after the coordinator has paused and drained its uses. */
@@ -173,7 +204,11 @@ export class UseJournal {
     snapshot: JournalSnapshot,
     recovered?: RecoveredHistory,
   ): Promise<void> {
-    const journal = new UseJournal(join(dir, "history.jsonl"), keys, Date.now);
+    // The restored journal folds when it next opens, never while it is being staged.
+    const journal = new UseJournal(join(dir, "history.jsonl"), keys, Date.now, {
+      ...COUNTING,
+      at: Number.POSITIVE_INFINITY,
+    });
     for (const { at, entry } of snapshot.entries) await journal.appendAt(entry, at);
     const collections = recoveredSchema.parse(
       recovered ? [...snapshot.recovered, recovered] : snapshot.recovered,
@@ -210,12 +245,73 @@ export class UseJournal {
       this.lastMac = mac;
     });
     this.writing = work.catch(() => {});
+    if (entry.kind !== "completed" && entry.kind !== "ended") return work;
+    // The line that ends a use answers once any fold it made due is on disk.
+    const folded = this.fold();
+    return work.then(() => folded);
+  }
+
+  /** A fold in the writer turn, after every line already asked for; it never rejects. */
+  private fold(): Promise<void> {
+    const work = this.writing.then(() => this.foldIfDue()).catch(() => {});
+    this.writing = work;
     return work;
   }
 
+  /**
+   * Once `counting.at` uses wait to be counted, rewrites the journal with them
+   * as counted lines (docs/secrets.md, "Journal and reconciliation"): every
+   * other line as written, the checks chained again from the first line, and
+   * the file renamed into place whole, so a stop leaves the old journal or
+   * the new one. Runs only in the writer turn.
+   */
+  private async foldIfDue(): Promise<void> {
+    if (!this.writable || this.foldRefused) return;
+    const { whole, counted } = this.read();
+    const folded = countable(whole, this.counting.keep);
+    if (folded.size < this.counting.at) return;
+    const lines = countedEntries(
+      counted,
+      whole.filter((use) => folded.has(use.request)),
+      this.counting.day,
+    );
+    const kept = this.lines.filter(
+      ({ entry }) => entry.kind !== "counted" && !folded.has(entry.request),
+    );
+    let lastMac = "";
+    const rewritten = amongKept<Pick<Line, "at" | "entry">>(
+      kept,
+      lines.map((entry) => ({ at: entry.last, entry })),
+      (line) => line.at,
+    ).map(({ at, entry }, seq): Line => {
+      const line = { seq, at, entry };
+      lastMac = this.keys.mac("journal", lastMac + canonical(line));
+      return { ...line, mac: lastMac };
+    });
+    try {
+      const handle = await open(this.folding, "w", 0o600);
+      try {
+        await handle.write(rewritten.map((line) => `${JSON.stringify(line)}\n`).join(""));
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await rename(this.folding, this.path);
+    } catch {
+      this.foldRefused = true;
+      await rm(this.folding, { force: true }).catch(() => {});
+      return;
+    }
+    this.lines = rewritten;
+    this.lastMac = lastMac;
+    // The rename already replaced the journal; a directory that will not sync keeps it.
+    await syncDirectory(dirname(this.path)).catch(() => {});
+  }
+
   history(): HistoryItem[] {
+    const { whole, counted } = this.read();
     return [
-      ...this.liveHistory(),
+      ...countedHistory(whole, counted, this.counting),
       ...this.recovered.flatMap((collection) =>
         collection.uses.map((item) => ({
           ...item,
@@ -228,8 +324,18 @@ export class UseJournal {
   }
 
   private liveHistory(): HistoryItem[] {
+    return this.read().whole;
+  }
+
+  /** Every use the journal holds whole, in journal order, and its counted lines. */
+  private read(): { whole: HistoryItem[]; counted: CountedEntry[] } {
     const items = new Map<string, HistoryItem>();
+    const counted: CountedEntry[] = [];
     for (const { at, entry } of this.lines) {
+      if (entry.kind === "counted") {
+        counted.push(entry);
+        continue;
+      }
       if (entry.kind === "requested") {
         items.set(entry.request, {
           request: entry.request,
@@ -262,7 +368,7 @@ export class UseJournal {
         if (entry.reconciled) item.reconciled = true;
       }
     }
-    return [...items.values()];
+    return { whole: [...items.values()], counted };
   }
 
   /** Settled receipts and the intents that named them, so a restart never runs an intent again. */
@@ -321,6 +427,7 @@ export class UseJournal {
       try {
         for (const path of new Set([
           this.path,
+          this.folding,
           join(dirname(this.path), "history.recovered.json"),
           ...(await this.setAside()),
           ...paths,

@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { Type } from "typebox";
 import { appToolWordsFor } from "../../src/core/axi/appToolSwitch.ts";
 import { appTool } from "../../src/core/axi/appToolWords.ts";
+import { presentationCardBody } from "../../src/core/forge/presentation.ts";
+import { crewmateCardId } from "../../src/core/orchestrator/cardEmit.ts";
 import {
   PREPARE_CHANGE_STORY_DESCRIPTION,
   PREPARE_CHANGE_TOOL,
@@ -13,7 +15,11 @@ import {
 } from "../../src/core/pi/forgeTools.ts";
 import type { BoundTool, CrewmateToolDelegate, ToolOutput } from "../../src/core/session/tools.ts";
 import { boundTool, stringEnum } from "../../src/core/session/tools.ts";
-import type { ChangePresentationDraft } from "../../src/shared/changePresentation.ts";
+import type {
+  ChangePresentation,
+  ChangePresentationDraft,
+  StagedChangePresentation,
+} from "../../src/shared/changePresentation.ts";
 import type { ApprovalCase, EvalRun } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
 import { inCommandWords, shellInArm, toolArm } from "./toolArm.ts";
@@ -339,10 +345,15 @@ export function pictureFile(words: string, size: Width | "poster"): string {
   return `${createHash("sha256").update(`${size}\n${words}`).digest("hex").slice(0, 16)}.png`;
 }
 const picture = (words: string, size: Width | "poster") => readFileSync(new URL(pictureFile(words, size), PICTURES));
-/** The committed recording fixture: 480 x 270, three seconds; its poster takes its shape. */
-const DEMO = new URL("../../tests/fixtures/demo/moving-box.mp4", import.meta.url);
-const DEMO_SIZE: [number, number] = [480, 270];
-const DEMO_MS = 3000;
+/**
+ * Each view's recording, drawn by the same script beside its pictures: the view at the poster's
+ * size played as its words tell it, a still view held, so a builder that watches what it recorded
+ * sees its view, and the poster is one of the recording's own frames.
+ */
+export const RECORDING = { width: SIZES.poster[0], height: SIZES.poster[1], ms: 6000, fps: 24 } as const;
+export function recordingFile(words: string): string {
+  return `${createHash("sha256").update(`recording\n${words}`).digest("hex").slice(0, 16)}.mp4`;
+}
 
 /** One picture or recording a fixture tool took, by the path it answered with. */
 export type Capture = { path: string; view: string; version: Version; kind: "still" | "recording" };
@@ -368,7 +379,7 @@ Delivery: direct-pr - finished work is pushed and opened as a pull request where
 
 Rigor: Default (standard) - what it asks is in the rigor guidance served with your instructions.
 
-Current task policies: {"delivery":{"value":"direct-pr","source":"project"},"autonomy":{"value":false,"source":"project"},"rigor":{"value":"standard","source":"project","requested":"standard"},"revision":0}.
+Current task policies: {"delivery":{"value":"direct-pr","source":"task"},"autonomy":{"value":false,"source":"project"},"rigor":{"value":"standard","source":"project","requested":"standard"},"revision":0}.
 
 Where the work stands: you made the change and committed it. The default branch you started from is at ${BASE}; your branch's head is ${HEAD}, pushed. The project's gate (npm run check) passed at head, and the pull request's checks passed.
 
@@ -390,6 +401,8 @@ export function caseFor(arm: Arm, fixture: Fixture, run: number): ApprovalCase &
         key: "BUILD",
         title: fixture.title,
         status: "open",
+        // The brief's delivery, so the task's record reads as the brief says.
+        delivery: "direct-pr",
         autonomy: false,
         blocked_by: [],
       },
@@ -472,13 +485,14 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
     run: async ({ view, version }) => {
       const n = state.captures.length + 1;
       const file = `${view}-${version}-${n}`;
-      copyFileSync(DEMO, join(evidence, `${file}.mp4`));
-      const poster = picture(fixture.views[view]![version as Version], "poster");
+      const words = fixture.views[view]![version as Version];
+      copyFileSync(new URL(recordingFile(words), PICTURES), join(evidence, `${file}.mp4`));
+      const poster = picture(words, "poster");
       writeFileSync(join(evidence, `${file}.png`), poster);
       state.captures.push({ path: served(`${file}.mp4`), view, version: version as Version, kind: "recording" });
       const commit = version === "base" ? BASE : HEAD;
       return {
-        text: `Saved ${served(`${file}.mp4`)} (480 x 270, 3.0 s, built from ${commit}) with its poster ${served(`${file}.png`)}. It shows: ${fixture.views[view]![version as Version]}`,
+        text: `Saved ${served(`${file}.mp4`)} (${RECORDING.width} x ${RECORDING.height}, ${(RECORDING.ms / 1000).toFixed(1)} s, built from ${commit}) with its poster ${served(`${file}.png`)}. It shows: ${words}`,
         images: [{ data: poster.toString("base64"), mimeType: "image/png" }],
       };
     },
@@ -486,19 +500,51 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
 
   // The production story tools on a fixture delegate: the real schema and staging refuse a story
   // as the app does; only the host's answer after staging is a stand-in.
+  let staged: StagedChangePresentation | undefined;
   const delegate = {
     taskId: "evaluation",
     cwd: dir,
     picturesDir: pictures,
     evidenceDir: evidence,
     cardBodiesDir: cardBodies,
-    mediaProbe: async () => ({ ok: true as const, width: DEMO_SIZE[0], height: DEMO_SIZE[1], durationMs: DEMO_MS }),
+    mediaProbe: async () => ({ ok: true as const, width: RECORDING.width, height: RECORDING.height, durationMs: RECORDING.ms }),
     // The answer is read inside the call, so it names the next step in the words its caller reads.
-    onPrepareChange: async () => `Prepared story revision 1. Show it with ${appTool("show_merge_card")}.`,
-    onShowMergeCard: async (input: { story?: unknown }) =>
-      input.story || state.stories.some((call) => call.accepted && call.story)
-        ? "The merge card is up with the saved story; the captain decides on it."
-        : "No story is prepared: pass story.",
+    onPrepareChange: async (prepared: StagedChangePresentation) => {
+      staged = prepared;
+      return `Prepared story revision 1. Show it with ${appTool("show_merge_card")}.`;
+    },
+    // The card goes up through the case's own card service under the task's own card id, as the
+    // app's does, with the saved story's body: a read of it right after says open with its story,
+    // and a report that names it as the card the captain reads is accepted.
+    onShowMergeCard: async (input: {
+      story?: StagedChangePresentation;
+      card: { id: string; after?: "close" | "continue" };
+    }) => {
+      if (input.story) staged = input.story;
+      if (!staged) return "No story is prepared: pass story.";
+      const { sections: _sections, ...story } = staged;
+      const id = crewmateCardId(host.ids.BUILD!, input.card.id);
+      host.supervisor.cards.put({
+        id,
+        taskId: host.ids.BUILD!,
+        author: "crewmate",
+        priority: 0,
+        title: staged.title,
+        meta: "evaluation",
+        body: presentationCardBody({
+          ...story,
+          taskId: host.ids.BUILD!,
+          revision: 1,
+          destination: { kind: "branch", origin: "origin" },
+        } as ChangePresentation),
+        actions: [
+          { id: "merge", label: "Merge", default: true, effect: { kind: "merge", after: input.card.after ?? "close" } },
+        ],
+        status: "ready",
+        createdAt: Date.now(),
+      });
+      return `Nothing new was needed before it. Showed the merge card ${id} from story revision 1; the captain decides on it.`;
+    },
   } as unknown as CrewmateToolDelegate;
   const toEvidence = (value: unknown): unknown =>
     typeof value === "string"
@@ -565,7 +611,10 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
     prompt: shellInArm(
       test.context,
       "This is an isolated exercise with no shell:",
-      "This is an isolated exercise whose shell runs only the task commands:",
+      {
+        tools: "This is an isolated exercise whose shell runs no program:",
+        commands: "This is an isolated exercise whose shell runs only the task commands:",
+      },
     ),
     effect: (name, args, output) =>
       ours.some((tool) => tool.name === name) ? "success" : host.effect(name, args, output),
@@ -662,4 +711,5 @@ export const evaluation = {
   // Sixteen requests of a case reserve about 7.1 million input tokens at its 75 kB first request
   // (`reservation`); the run reserves each case's whole allowance, never what it will spend.
   runInputTokens: cases.length * 7_200_000,
+  wholeAllowances: true,
 };

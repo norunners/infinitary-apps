@@ -1,3 +1,5 @@
+import { TERMINAL_STEP_OP } from "./terminalStep.ts";
+
 /**
  * The host's own operations, carried only by the cards it authors (the
  * agent-down set, the consent card, and the idle-stall card): re-run an
@@ -93,4 +95,6 @@ export const HOST_OPS = [
   "turn-on-event-screen",
   "secrets-bring",
   "answer-run-card",
+  // Run in Terminal on a step's card (`arg` = `TerminalStepPress` as JSON; docs/required-actions.md).
+  TERMINAL_STEP_OP,
 ] as const;

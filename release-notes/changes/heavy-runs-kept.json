@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heavy-runs-kept",
+      "kind": "improvement",
+      "title": "A task's Timeline keeps its heavy runs after they end",
+      "body": "When a crewmate's declared heavy run ends, on this computer or another one that runs work, the task now keeps when it joined the line, when it started and when it ended. Its Timeline shows that wait under Waiting in line and that run under Checks for good, where it used to read Nothing recorded once the run was over. A computer still on an older version keeps nothing, so its runs still read Nothing recorded.",
+      "area": "tasks",
+      "noPicture": "The Timeline tab looks as it did; a heavy run's stretches now stay in Waiting in line and Checks after it ends.",
+      "noDocsSite": "The Tasks page already says the Timeline's lanes show where the time went; this fills them, with nothing new to learn.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

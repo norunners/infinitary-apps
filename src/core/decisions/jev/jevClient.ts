@@ -14,11 +14,11 @@ import {
   type QuotaHttp,
 } from "../../quota/http";
 import {
-  abstentionOf,
   type DecisionModel,
   type DecisionRun,
-  failedAnswer,
-  questionVersion,
+  endedBy,
+  nativeChoiceAnswer,
+  nativeServing,
 } from "../decisionModel";
 
 /**
@@ -45,9 +45,10 @@ import {
  *   its distribution is over the real options; this implementation returns
  *   the abstention itself when the floor is not cleared.
  *
- * The key is the user's own, read from `DecisionKeyStore` for the one
- * purpose of putting it in an Authorization header, and it appears in no
- * log, no argv and no error message this file produces.
+ * The key is the user's own, handed in by the key owner (`decisionKeys.ts`)
+ * from Secrets or its file for the one purpose of putting it in an
+ * Authorization header, and it appears in no log, no argv and no error
+ * message this file produces.
  */
 
 /** TypeSafe's approved rate remains configuration of Pi's classifier. */
@@ -89,34 +90,7 @@ export class JevDecisionModel implements DecisionModel {
     questions: Record<string, DecisionQuestion>,
     signal: AbortSignal,
   ): Promise<DecisionRun> {
-    const served = Object.fromEntries(
-      Object.entries(questions).map(([id, question]) => [
-        id,
-        {
-          type: "choice" as const,
-          instructions: question.instructions,
-          criteria: Object.fromEntries(
-            Object.entries(question.criteria).filter(([option]) => option !== question.abstain),
-          ),
-        },
-      ]),
-    );
-    const versions = Object.fromEntries(
-      Object.entries(questions).map(([id, question]) => [
-        id,
-        questionVersion(question, JSON.stringify(served[id] ?? {})),
-      ]),
-    );
-    const fail = (reason: string): DecisionRun => ({
-      answers: Object.fromEntries(
-        Object.entries(questions).map(([id, question]) => [
-          id,
-          failedAnswer(question, reason, versions[id] ?? question.version, this.source()),
-        ]),
-      ),
-      usage: [],
-    });
-
+    const { served, versions, fail } = nativeServing(questions, this.source());
     const key = this.options.key();
     if (!key) return fail("no-key");
     if (signal.aborted) return fail("aborted");
@@ -142,8 +116,7 @@ export class JevDecisionModel implements DecisionModel {
       timeoutMs: 15_000,
       http: this.http,
     });
-    if (bound.aborted)
-      return fail(signal.aborted && signal.reason?.name !== "TimeoutError" ? "aborted" : "timeout");
+    if (bound.aborted) return fail(endedBy(signal));
     if (call.failure) return fail(call.failure);
     const status = call.status ?? 0;
     if (isAuthFailure(status)) return fail("key-rejected");
@@ -164,41 +137,16 @@ export class JevDecisionModel implements DecisionModel {
     if (call.result.stopReason !== "stop") return { ...fail("schema"), usage };
     const answers: Record<string, DecisionAnswer> = {};
     for (const [id, question] of Object.entries(questions)) {
-      const version = versions[id] ?? question.version;
       const answer = call.result.answers[id];
-      const value = answer?.type === "choice" ? answer.choice : undefined;
-      if (
-        !value ||
-        !Object.hasOwn(served[id]?.criteria ?? {}, value) ||
-        answer?.type !== "choice" ||
-        !Number.isFinite(answer.confidence) ||
-        answer.confidence < 0 ||
-        answer.confidence > 1
-      ) {
-        // The vendor contracts that the answer is one of the options it was
-        // given; anything else is a shape we do not understand.
-        answers[id] = failedAnswer(question, "schema", version, source);
-        continue;
-      }
-      const confidence = answer?.confidence;
-      const detail = typeof confidence === "number" ? `p=${confidence.toFixed(2)}` : undefined;
-      if (typeof confidence === "number" && confidence < this.options.row.abstainBelow) {
-        answers[id] = {
-          value: abstentionOf(question),
-          outcome: "abstained",
-          source,
-          version,
-          detail: `${detail} below ${this.options.row.abstainBelow}`,
-        };
-        continue;
-      }
-      answers[id] = {
-        value,
-        outcome: "answered",
+      answers[id] = nativeChoiceAnswer({
+        question,
+        served: served[id],
+        version: versions[id] ?? question.version,
         source,
-        version,
-        ...(detail ? { detail } : {}),
-      };
+        abstainBelow: this.options.row.abstainBelow,
+        choice: answer?.type === "choice" ? answer.choice : undefined,
+        confidence: answer?.type === "choice" ? answer.confidence : undefined,
+      });
     }
     return { answers, usage };
   }

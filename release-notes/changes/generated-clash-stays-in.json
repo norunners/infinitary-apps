@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "generated-clash-stays-in",
+      "kind": "improvement",
+      "title": "A batch no longer leaves out a change that clashes only in generated files",
+      "body": "In a project whose batches write generated files again, a change that clashes with the batch only in files the project marks generated now goes into the batch instead of being left out. Those files keep the batch's copy, the batch writes them again, and the batch pull request's description names them.",
+      "area": "projects",
+      "noPicture": "It changes which changes a batch carries and one line of the batch pull request's description where the project lives; no view in the app changes.",
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

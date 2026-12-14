@@ -139,10 +139,18 @@ test("a crewmate's card opens a custom connection's Edit dialog filled in, and o
   await openSize();
   await openWindow(bridge);
 
+  // Each press draws a fresh form (its key counts the fill), and React runs
+  // the dialog's focus effects in a later task than the commit that draws
+  // the field filled in. The press has landed only once that fresh field
+  // holds focus; a read or a press in between sees focus where it was before.
   const pressCard = async () => {
+    const before = customReaderField();
     useShellStore.setState({ cards: [CARD], cardIndex: 0 });
     await useShellStore.getState().actOnCard(CARD.id, "review");
-    await expect.poll(() => customReaderField()?.value).toBe(COMMAND);
+    await expect
+      .poll(() => (customReaderField() === before ? undefined : customReaderField()?.value))
+      .toBe(COMMAND);
+    await expect.poll(() => document.activeElement).toBe(customReaderField());
   };
 
   // Section: the card's button opens Intelligence and the custom connection's Edit

@@ -182,7 +182,12 @@ async function mountCard(data: StoreValue | undefined, revision: number, kept: S
     card,
   } as unknown as PanelProps;
   flushSync(() => root.render(<BatchesDetails {...props} />));
-  await nextFrames();
+  // The read answers after the card mounts, and React draws that answer in a
+  // task of its own that frames do not order: on a loaded machine two frames
+  // can pass before the batches are drawn, so this waits for the draw itself.
+  await expect
+    .poll(() => host.querySelector(`section[aria-label="${CSS.escape(project().name)}"]`))
+    .not.toBeNull();
   return { host, keeps };
 }
 
@@ -234,8 +239,12 @@ test("a press on the open batch's row opens the card on it with its first change
   close();
   const { host } = await mountCard(emitted[0]?.data, 1, null);
   const open = host.querySelector("[data-batches-details-open]");
-  await expect.poll(() => open?.getAttribute("aria-current")).toBe("true");
-  expect(document.activeElement?.getAttribute("data-batches-stop")).toBe("member:t-m0");
+  // The card marks the batch in a render and moves focus in an effect after it,
+  // so the mark can show before the focus lands.
+  await expect
+    .poll(() => document.activeElement?.getAttribute("data-batches-stop"))
+    .toBe("member:t-m0");
+  expect(open?.getAttribute("aria-current")).toBe("true");
   expect(host.querySelector('[data-batches-finished-row="31"]')?.getAttribute("aria-current")).toBe(
     null,
   );

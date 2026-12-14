@@ -37,7 +37,12 @@ extension PhoneJourney {
         try await appearances("settings-pages", showing: rows[3])
 
         try await settingsIntelligence(from: rows[3])
-        try await settingsBackToList()
+        // Command-Comma on a page moves the open sheet to its list in place (docs/ios.md). A sheet presented afresh
+        // would start its ring on Your computer, so the step below reaching Automation proves the sheet was kept.
+        waitForSteadyTarget(app.buttons["phone-settings-back"])
+        try await pressPhoneKey(",", modifiers: .command, in: app)
+        XCTAssertTrue(app.buttons["phone-settings-back"].waitForAbsence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(rows[0].waitForPresence(timeout: 10), app.debugDescription)
 
         // The ring rests where the last page opened, on Intelligence: three rows down is Automation.
         waitForSteadyTarget(rows[6])

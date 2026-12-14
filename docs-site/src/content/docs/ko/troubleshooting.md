@@ -5,7 +5,7 @@ source:
   "#a-subscription-needs-you-to-sign-in-again":
     "f42f9260cfecf48f"
   "#your-plans-allowance-ran-out":
-    "a6055740cf71959b"
+    "80737f491e714212"
   "#your-first-mate-is-not-answering":
     "5387c94a2c8542df"
   "#a-crewmate-is-waiting":
@@ -56,7 +56,7 @@ description: Infinitary에서 자주 생기는 문제와, 각 문제에서 앱�
 - 제공자 쪽에서 무언가를 바꿨다면 **사용 한도 다시 확인**을 누르세요.
 - 다시 확인해도 바뀐 것이 없으면, 카드는 제공자에게 한 번 더 시도하는 선택지(**Try Claude again** 등)도 보여 줘요. 선장님의 말은 한 번 보내지고, 사용 한도가 여전히 다 쓰였다면 일등항해사는 다시 일시 정지돼요.
 - 카드가 다른 제공자를 제안하면 그 제공자로 **옮기기**를 누르세요.
-- 일등항해사에게 작업을 다른 모델로 옮겨 달라고 하세요.
+- 일등항해사에게 작업을 다른 모델로 옮겨 달라고 하거나, 직접 [작업의 모델을 전환](/ko/tasks-and-crewmates/#switch-a-tasks-model)하세요.
 
 설정 → **지능**에서 요금제마다 사용 한도가 얼마나 남았는지, 언제 다시 채워지는지 볼 수 있어요.
 Claude와 Codex에서는 **크레딧으로 계속하기**를 쓰면 제공자에게 설정해 둔 크레딧으로 계정이 계속 일할 수 있어요.

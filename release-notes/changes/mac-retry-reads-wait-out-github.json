@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "mac-retry-reads-wait-out-github",
+      "reason": "CI and release workflow work only: the merge batch's and the alpha cut's readings of hosted Mac lanes GitHub never placed, and the batch's recovery proof, wait out a GitHub server error or lost connection instead of failing. Nothing in the app changes."
+    }
+  ]
+}

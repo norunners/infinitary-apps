@@ -1,15 +1,10 @@
 import type { KnowledgeDirectionChanged, KnowledgeDirectionHeard } from "@shared/knowledge";
 import type { StandingDirections } from "../knowledge/directions";
-import type { TurnOrigin } from "./askCapture";
 import { type CaptainOverrides, heardDirection } from "./captainOverrides";
+import type { ActionAuthority } from "./turnSources";
 
-/** The running turn as a direction change's notice reads it (`FirstmateTurn`). */
-export type NoticeTurn = {
-  canCreate: boolean;
-  asked: readonly string[];
-  typed: boolean;
-  originsRead: readonly TurnOrigin[];
-};
+/** The action's authority as a direction change's notice reads it (`ActionAuthority`). */
+export type NoticeTurn = Pick<ActionAuthority, "canCreate" | "asked" | "typed" | "clicks">;
 
 /** A direction change as `app_change` passes it, before the host saves it. */
 export type NoticeChange = { op: string; id?: string; text?: string; scope?: string };
@@ -36,9 +31,7 @@ export function unheardDirectionNotice(
 ): ((saved: KnowledgeDirectionChanged) => string) | undefined {
   if (change.from !== undefined || change.task !== undefined) return undefined;
   if (change.op === "retire") return undefined;
-  const clicks = turn.originsRead.flatMap(({ origin }) =>
-    origin.kind === "chose" && origin.cardId ? [origin] : [],
-  );
+  const clicks = turn.clicks.filter((click) => click.cardId);
   const words = turn.typed && turn.asked.join("\n").trim() !== "";
   if (!words && clicks.length === 0) return undefined;
   const carries = words ? NOTICE.typed : NOTICE.click(clicks.at(-1)?.card ?? "");

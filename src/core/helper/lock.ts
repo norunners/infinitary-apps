@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { uptime } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 /**
  * One process at a time works from a data folder (docs/helper.md): the one
@@ -151,15 +152,22 @@ export const STOPPED_RUN_WAIT_MS = 15_000;
  * `waitMs` has passed; null while it is still held then. What a command
  * does after it stopped the background's run (`pauseInBackground`).
  */
-export async function takeFolderWithin(dir: string, waitMs: number): Promise<(() => void) | null> {
+export async function takeFolderWithin(
+  dir: string,
+  waitMs: number,
+  signal?: AbortSignal,
+): Promise<(() => void) | null> {
   const until = Date.now() + waitMs;
   for (;;) {
+    if (signal?.aborted) return null;
     try {
       return lockFolder(dir);
     } catch (error) {
       if (!(error instanceof FolderBusyError)) throw error;
       if (Date.now() >= until) return null;
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await delay(100, undefined, { signal }).catch((error: unknown) => {
+        if (!signal?.aborted) throw error;
+      });
     }
   }
 }

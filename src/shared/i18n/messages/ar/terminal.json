@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "ذهبت النتيجة إلى بطاقة الخطوة. اضغط Return لإغلاق هذه النافذة.",
+  "terminalStepCommand": "الأمر، تمامًا كما سيعمل:",
+  "terminalStepExited": "تم. حالة الخروج:",
+  "terminalStepFolder": "المجلد: {folder}",
+  "terminalStepFolderEdits": "في هذا المجلد تعديلات غير محفوظة، لذا لم يعمل شيء.",
+  "terminalStepFolderMissing": "هذا المجلد غير موجود هنا، لذا لم يعمل شيء.",
+  "terminalStepFolderVersion": "هذا المجلد على إصدار آخر، لذا لم يعمل شيء. هو على:",
+  "terminalStepFrom": "من خطوتك: {title}",
+  "terminalStepNotRun": "كتبت شيئًا قبل Return، لذا لم يعمل شيء.",
+  "terminalStepPress": "اضغط Return لتشغيله، أو أغلق هذه النافذة للإلغاء.",
+  "terminalStepVersion": "على الإصدار {version}، دون أي تعديلات غير محفوظة."
+}

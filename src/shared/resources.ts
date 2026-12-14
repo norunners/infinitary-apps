@@ -34,8 +34,26 @@ export const resourceMemorySchema = z.object({
   speculativeBytes: bytes.optional(),
   /** Absent when macOS did not report a pressure level with this sample. */
   memoryPressure: macMemoryPressureSchema.optional(),
+  /**
+   * The one WSL 2 machine on a Windows reading. Absent when the table lists
+   * none or more than one, and its Linux figures are absent until this sample
+   * read them. An older home drops the field.
+   */
+  wslMachine: z
+    .object({
+      /** Working set of the one `vmmemWSL` program, read in this sample. */
+      residentBytes: bytes,
+      /** Linux MemTotal. Present only together with `availableBytes`, and only from this sample. */
+      totalBytes: bytes.positive().optional(),
+      /** Linux MemAvailable. Present only together with `totalBytes`, and only from this sample. */
+      availableBytes: bytes.optional(),
+    })
+    .optional(),
 });
 export type ResourceMemory = z.infer<typeof resourceMemorySchema>;
+
+/** What a memory read may ask of this computer's heavy-run line. */
+export type ResourceMemoryGate = { lineHoldsRun: () => boolean };
 
 export const FSEVENTSD_NOTICE_BYTES = 1024 ** 3;
 /** The opt-in root job's fixed limit (INF-8106's plan, part fseventsd-auto-restart). */
@@ -227,8 +245,20 @@ export function validResourceMemory(memory: ResourceMemory): boolean {
       memory.fileBackedBytes,
       memory.inactiveBytes,
       memory.speculativeBytes,
-    ].every((value) => value === undefined || value <= memory.totalBytes)
+    ].every((value) => value === undefined || value <= memory.totalBytes) &&
+    wslMachineInBounds(memory)
   );
+}
+
+/** Linux figures are a pair, each within the machine, and the machine is smaller than Windows. */
+function wslMachineInBounds(memory: ResourceMemory): boolean {
+  const machine = memory.wslMachine;
+  if (!machine) return true;
+  const total = machine.totalBytes;
+  const available = machine.availableBytes;
+  if ((total === undefined) !== (available === undefined)) return false;
+  if (total === undefined || available === undefined) return true;
+  return available <= total && total < memory.totalBytes;
 }
 
 export function validMemoryUsedBytes(

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "narrow-journey-checkouts",
+      "reason": "Repository CI only: journey checkout steps limit the refs they fetch without changing the app."
+    }
+  ]
+}

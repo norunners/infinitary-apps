@@ -181,8 +181,15 @@ export type FirstmateAgentOptions = {
   /** The Firstmate agent's packaged source tree, named for delegated source tasks. */
   selfSourceDir: string;
   selfSourceFacts?: () => import("../selfSource/resolve").SelfSourceFacts;
-  /** Fresh source checks awaited before a turn, never during synchronous context rendering. */
+  /** Fresh source checks, never during synchronous context rendering (`./sourceFactsRead`). */
   selfSourceFactsAsync?: () => Promise<import("../selfSource/resolve").SelfSourceFacts>;
+  /**
+   * What a source check depends on, read without walking the files
+   * (`selfSourceStamp`): while it holds, a captain's turn takes the newest
+   * check's facts at once and checks again when it ends. Without it, every
+   * captain's turn waits for a fresh check.
+   */
+  selfSourceStamp?: () => string;
   /**
    * A typed cut-off the seat's turn observed, recorded on its bound account
    * (`AccountVault.noteCutOff`), the same fact crew turns record.

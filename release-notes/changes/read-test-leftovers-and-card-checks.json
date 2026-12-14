@@ -1,0 +1,13 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "antigravity-read-test-leftover-gone",
+      "reason": "Test-only fix: the Antigravity allowance read tests' cleanup treats a program the read's own stop already ended as gone instead of failing on kill ESRCH. No app behavior changes."
+    },
+    {
+      "id": "scale-check-card-stack-checks",
+      "reason": "Test-only fix: the scale check lets the card stack's order and presentation checks a task write sets off run inside the read that set them off, so the closed history it seeds no longer leaks one order check into the next minute pass's count. No app behavior changes."
+    }
+  ]
+}

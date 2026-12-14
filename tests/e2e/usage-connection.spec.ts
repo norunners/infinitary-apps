@@ -311,6 +311,10 @@ test("prompts and replies reach the person's tool once they turn them on, in eit
       await expect(address).toBeFocused();
       await typeInto(address, url);
       await pressKey(address, "Tab");
+      const protocol = form.getByLabel(m.settingsUsageConnectionProtocol());
+      await expect(protocol).toBeFocused();
+      await expect(protocol).toHaveValue("http");
+      await pressKey(protocol, "Tab");
       const reads = form.getByLabel(m.settingsUsageConnectionReads());
       await expect(reads).toBeFocused();
       await pressKey(reads, "Tab");

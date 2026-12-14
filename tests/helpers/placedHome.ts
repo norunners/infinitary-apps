@@ -218,6 +218,12 @@ export function startPlacedHome(options: {
     elsewhere?: (taskId: string) => SecretUsesElsewhere;
   };
   runbooks?: Runbooks;
+  /** A project's working branch, where its new work starts (docs/forge.md, "The working branch"); absent, none. */
+  workingBranch?: import("../../src/core/placed/placedCopies").PlacedCopiesOptions["workingBranch"];
+  /** The administrator's policy each task's crew reads for its computer; absent, none. */
+  policyOf?: import("../../src/core/orchestrator/crewSupervisorOptions").CrewSupervisorOptions["policyOf"];
+  /** The crew's approval where a task runs (docs/managed-policy.md, "Approval modes"); absent, Full access. */
+  crewApproval?: import("../../src/core/orchestrator/crewSupervisorOptions").CrewSupervisorOptions["crewApproval"];
   /**
    * This Mac's own subscriptions, for a home that routes as `createServices`
    * composes it: the models its own sign-ins serve, their allowance as read
@@ -354,6 +360,7 @@ export function startPlacedHome(options: {
     folderMissing: (repoId, taskId): string =>
       supervisor.inPlaceWork.folderMissing(repoId, "branch-home", tasks.get(taskId)),
     projectOrigin: (repoId) => repos.get(repoId)?.origin,
+    ...(options.workingBranch ? { workingBranch: options.workingBranch } : {}),
     projects: () => repos.list().map((repo) => repo.id),
     signIns: (deviceId) => signIns.signInsOf(deviceId),
     saidSignIns: (deviceId) => signIns.lastSaid(deviceId),
@@ -363,6 +370,7 @@ export function startPlacedHome(options: {
       ? { runsForAnotherFirstmate: options.runsForAnotherFirstmate }
       : {}),
     ...(options.reachOf ? { reachOf: options.reachOf } : {}),
+    ...(options.policyOf ? { policyOf: options.policyOf } : {}),
     ...(options.updatingOf ? { updatingOf: options.updatingOf } : {}),
     ...(options.browsers ? { browsers: options.browsers } : {}),
     broadcastEvent: (event) => events.push(event),
@@ -389,6 +397,7 @@ export function startPlacedHome(options: {
         forgeFor,
         bringBranchHome: (taskId, strict, branch) => placed.bringBranchHome(taskId, strict, branch),
         checkedOut: (taskId) => placed.checkedOut(taskId),
+        adoptBranch: (taskId, from, to, restore) => placed.adoptBranch(taskId, from, to, restore),
         presentations: new ChangePresentations({
           tasks,
           mediaDir: (taskId) => crewmateCardPicturesDir(paths, taskId),
@@ -543,6 +552,7 @@ export function startPlacedHome(options: {
     recallUpdateCard: (deviceId) => updateCards.push(deviceId),
     ...(knowledge ? { knowledge } : {}),
     ...(options.reachOf ? { reachOf: options.reachOf } : {}),
+    ...(options.policyOf ? { policyOf: options.policyOf } : {}),
     ...(options.updatingOf ? { updatingOf: options.updatingOf } : {}),
     ...(files ? { files } : {}),
     ...(options.programProcess ? { programProcess: options.programProcess } : {}),
@@ -556,6 +566,7 @@ export function startPlacedHome(options: {
       : {}),
     ...(options.secrets ? { secrets: options.secrets } : {}),
     ...(options.runbooks ? { runbooks: options.runbooks } : {}),
+    ...(options.crewApproval ? { crewApproval: options.crewApproval } : {}),
     bind: async () => options.binding,
     ...(router ? { router } : {}),
     workspace,
@@ -572,7 +583,8 @@ export function startPlacedHome(options: {
             taskId: string,
             input: import("@shared/changePresentation").OpenChangeInput,
           ) => delivery.publication.open(taskId, input),
-          checkChange: (taskId: string) => delivery.checkTool.checkForCrew(taskId),
+          checkChange: (taskId: string, input?: import("@shared/checkRepair").CheckChangeInput) =>
+            delivery.checkTool.checkForCrew(taskId, input),
         }
       : {}),
     ...(evidence

@@ -7,7 +7,12 @@ import {
   NO_LONGER_WANTED,
   sameDropReview,
 } from "@shared/recordDrop";
+import { recordsCopy } from "../computers/copyClose";
+import { DeviceOutOfReachError } from "../connection/connection";
+import { ComputerBehindError } from "../connection/contractChanges";
 import type { TaskRecord } from "../storage/taskRecords";
+import { holdsUnmergedWork } from "../workspace/unmergedWork";
+import { reviewOwnWork } from "./reviewCopy";
 import type { SettleOutcome, SettleServiceHost } from "./settleHost";
 import type { SettleLocks } from "./settleLocks";
 import { closeGateRefusal, unlandedWorkRefusal, unreadableWorkRefusal } from "./settleRefusals";
@@ -135,8 +140,9 @@ export class TaskDrop {
           const refusal = unreadableWorkRefusal(record);
           return { ok: false, text: refusal.text, refusal };
         }
-        if (work && (work.dirty || work.unlandedCommits > 0)) {
-          const refusal = unlandedWorkRefusal(this.host, record, work);
+        const held = work ? await reviewOwnWork(record, work, this.host.placed) : work;
+        if (held && holdsUnmergedWork(held)) {
+          const refusal = unlandedWorkRefusal(this.host, record, held);
           return { ok: false, text: refusal.text, refusal };
         }
       }
@@ -154,13 +160,22 @@ export class TaskDrop {
           : failedWithPullRequest(record)
             ? await this.closing.closeOpenPullRequest(taskId, { line: input.actor === "firstmate" })
             : undefined;
-        if (keptCopy(record))
-          await this.closing.closeTask(taskId, {
-            status: "dropped",
-            reason: input.reason,
-            actor: input.actor,
-            removeKept: true,
-          });
+        if (keptCopy(record)) {
+          try {
+            await this.closing.closeTask(taskId, {
+              status: "dropped",
+              reason: input.reason,
+              actor: input.actor,
+              removeKept: true,
+            });
+          } catch (caught) {
+            // A computer that runs work refuses while it is out of reach or
+            // not yet updated, and its words say which.
+            if (!(caught instanceof DeviceOutOfReachError || caught instanceof ComputerBehindError))
+              throw caught;
+            return { ok: false, text: caught.message };
+          }
+        }
         return {
           ok: true,
           text: discardedText(pull?.text),
@@ -248,9 +263,12 @@ export class TaskDrop {
   }
 }
 
-/** A closed task whose work could not be saved when it closed keeps its copy on disk. */
+/**
+ * A closed task whose work could not be saved when it closed keeps its
+ * copy, here or on the computer that ran it.
+ */
 function keptCopy(record: TaskRecord): boolean {
-  return !!record.worktreeDir && record.workspaceState === "present";
+  return recordsCopy(record) && record.workspaceState === "present";
 }
 
 /** A failed task's pull request stays open after the failure, for a retry or a discard to settle. */

@@ -5,5 +5,6 @@
   "feedbackStripHeading": "Dein Klick veröffentlicht dies auf {place}, öffentlich, einmal",
   "feedbackStripIdea": "Eine neue Idee",
   "feedbackStripNoAccount": "Vor deinem Klick wird nichts gesendet. Es erscheint unter deinem GitHub-Konto.",
-  "feedbackSubmitButton": "Feedback absenden"
+  "feedbackSubmitButton": "Feedback absenden",
+  "feedbackTaskTitle": "Feedback an den Macher von Infinitary"
 }

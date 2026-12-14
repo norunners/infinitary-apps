@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "crew-orbit-types-split",
+      "reason": "Internal: the crew orbit model's frame types move unchanged into a file of their own; nothing a person sees changes."
+    }
+  ]
+}

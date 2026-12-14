@@ -36,13 +36,15 @@ Para empezar: instala Infinitary en tu computadora Mac, Windows o Linux desde ge
 
 ## What's New
 
-- Abre los archivos que un tripulante te entrega en una tarjeta, también en las tarjetas que ya respondiste.
-- Envía un conjunto completo de fotos de una vez y dale fotos a un tripulante desde la pestaña «Tripulante» de una tarea.
-- Las imágenes que envías se ven en pequeño debajo de tus palabras. Toca una para verla más grande.
-- Pellizca la pantalla para ver más de tu tripulación.
-- Una tarjeta de plan muestra en un gráfico cuándo empieza cada parte, después del texto del plan.
-- «Filtro» y el widget de la pantalla de inicio cuentan las tareas en las que tu tripulación trabaja ahora aparte de las que están en reposo.
-- El desplazamiento y el movimiento siguen fluidos mientras tu tripulación trabaja, y la lista de tareas conserva sus filas cuando las tareas cambian.
+- En Configuración → Apariencia, activa «Deslizar para decidir» para responder tarjetas deslizándolas. Un marcapáginas muestra tu elección antes de soltar, y con Deshacer puedes anular un deslizamiento durante 4 segundos.
+- En Configuración → Dispositivos, activa «Tailscale en esta app» para unirte a tu red de Tailscale sin la app de Tailscale, incluso con otra VPN activa.
+- La nueva pestaña «Archivos» de una tarea reúne cada archivo, imagen, grabación y clip de sonido de sus tarjetas.
+- Un panel que te muestra un PDF o un vídeo ahora lo abre en tu iPhone y iPad.
+- Pega una imagen copiada en el cuadro de mensaje, en la respuesta a una tarjeta o en la pestaña «Tripulante» de una tarea.
+- Al centrarte en un proyecto, tu conversación ahora también se limita a ese proyecto.
+- Cuando hay más de 48 tripulantes trabajando a la vez, se reúnen en una galaxia que gira despacio.
+- La app ahora habla ruso y vietnamita, y muestra las letras del vietnamita, el polaco, el checo y el turco con su propia tipografía.
+- Las pestañas «Tripulante» largas se abren al instante, y las tareas y tarjetas siguen ágiles con una conexión lenta.
 
 Algunos de estos cambios necesitan la versión más reciente de Infinitary en tu computadora.
 

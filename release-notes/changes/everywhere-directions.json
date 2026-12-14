@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "everywhere-directions",
+      "kind": "feature",
+      "area": "firstmate",
+      "title": "Directions every crewmate follows, in every project",
+      "body": "A standing direction can now be for Everywhere: your first mate and every crewmate in every project read it, including projects you add later, so a rule for all your work is kept once instead of once per project. When you gave the same direction for several projects, your first mate offers once to keep it as one Everywhere direction. Knowledge lists Everywhere first in its Project filter, and like a project's direction, one heard in your own words counts as your yes.",
+      "picture": {
+        "dark": "everywhere-directions-dark.webp",
+        "light": "everywhere-directions-light.webp",
+        "alt": "The Knowledge card on its Directions tab, with an Everywhere direction selected and Applies to saying Everywhere"
+      },
+      "docsSite": ["knowledge", "glossary"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-tag-rebuild",
+      "reason": "Only this project's own phone release runs change: a rebuild of a phone version from a later main passes its tag job and leaves the first build's tag in place, which no person using the app sees."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-jobs-survive-429-on-aged-cache",
+      "reason": "Every Android CI job that sets Gradle up, not only main's cache fill, now gives a download Maven Central refused with 429 Too Many Requests about five minutes to recover, since a job restoring a cache more than a day old asks Maven Central again for files Gradle recorded missing; CI only, nothing in the app changes."
+    }
+  ]
+}

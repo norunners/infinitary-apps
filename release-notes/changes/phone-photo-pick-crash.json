@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "phone-photo-pick-crash",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Choosing a library photo no longer closes the iPhone and iPad app",
+      "body": "On iPhone and iPad, the app could close while it read a photo you had just chosen from your library for the message box, a card's field or a task's steer box. The app now reads the chosen photo another way, so the photo joins the box and the app stays open.",
+      "noPicture": "The library picker and the box's photo chips look as before; the fix is that the app no longer closes while a chosen photo loads.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

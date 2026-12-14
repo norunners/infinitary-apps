@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-message-names-open-task",
+      "reason": "On a wide Android window a message sent from Home while a task's record shows beside it names that task as taskId, as the iPhone's message does, so the first mate knows which task the person was reading; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

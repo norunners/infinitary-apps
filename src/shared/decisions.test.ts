@@ -8,6 +8,7 @@ import {
   decisionProviderPick,
   decisionsSettingsSchema,
   decisionsViewBeforeProviders,
+  offeredDecisionModels,
   providerDecisionConsent,
 } from "./decisions";
 
@@ -38,6 +39,22 @@ describe("decision consent wording", () => {
       expect(cost).toContain("your own models answer instead");
       expect(rows.join(" ")).not.toMatch(/\bno (code|transcripts?|files?|attachments)\b/i);
     }
+  });
+
+  it("warns that a free-tier Google key lets Google use what is sent, and prices a billed one", () => {
+    // Intent: plan part gemini-decision-native - the app cannot tell a free
+    // key from a billed one, so the Shared row carries the free-tier warning
+    // and the Cost row says what each tier pays.
+    const gemini = DECISION_MODEL_CATALOG.find((row) => row.id === "gemini");
+    if (!gemini) throw new Error("the catalog has no gemini row");
+    const [shared, choice, cost] = decisionConsent(gemini);
+    expect(shared).toBe(
+      "Gemini Decision 1 (Google) answers Infinitary's decision questions, like your other models. Questions can include task details, your replies, nearby conversation and code. On a free-tier key, Google may use what is sent to improve its products, and people may read it.",
+    );
+    expect(choice).toBe("Turn off any use in the Decisions list, or remove Gemini Decision 1.");
+    expect(cost).toBe(
+      "A free-tier key costs nothing and Google caps it. A billed key pays $0.10 per million input tokens. If Gemini Decision 1 cannot answer, your own models answer instead.",
+    );
   });
 
   it("names the provider, the maker and the cost of a provider's decision model", () => {
@@ -139,5 +156,17 @@ describe("decision settings from before decision-providers", () => {
       view({ kind: "provider", provider: "opencode-go", model: "jev-1.14" }),
     );
     expect(older.settings.answerer).toEqual({ kind: "adapted", offering: "auto" });
+  });
+});
+
+describe("the decision models a view offers", () => {
+  // Intent: INA-7's settled finding newer-view-older-home - a newer view on an
+  // older home must not offer a model the home does not send.
+  it("offers Jev alone on a home that never heard of Gemini, and both once the home sends both", () => {
+    expect(offeredDecisionModels([{ id: "jev" }]).map((row) => row.id)).toEqual(["jev"]);
+    expect(offeredDecisionModels([{ id: "jev" }, { id: "gemini" }]).map((row) => row.id)).toEqual([
+      "jev",
+      "gemini",
+    ]);
   });
 });

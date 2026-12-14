@@ -105,6 +105,7 @@ describe("crew summary facts", () => {
       delivery: null,
       // The task's own browser is the record's read alone.
       browser: null,
+      priority: null,
     });
   });
   it("has an entry only for crew in orbit", () => {

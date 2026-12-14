@@ -116,14 +116,15 @@ jobs:
       - uses: ./.github/actions/electron-builder-tools
       # electron-builder copies both Mac slices of the built-in Tailscale helper
       # from vendor/tailscale, and scripts/verify-app.sh refuses a copy without
-      # them (docs/devices.md). Go is set up after the signing home's isolation:
-      # setup-go reads Go's cache folders from HOME when it restores them and
-      # again when it saves them at the job's end.
+      # them (docs/devices.md). No Actions cache for Go on the Mac mini: in
+      # release.yml's signing job its restore and save took about 7 minutes,
+      # and a saved one is reachable only from its own branch (INF-724's
+      # reason for no package cache on a Mac).
       - name: Set up Go for built-in Tailscale helper
         uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
         with:
           go-version-file: tailscale-helper/go.mod
-          cache-dependency-path: tailscale-helper/go.sum
+          cache: false
       - name: Build built-in Tailscale helper
         run: node scripts/build-tailscale.ts
       - name: Build and notarize the verification copies without publishing

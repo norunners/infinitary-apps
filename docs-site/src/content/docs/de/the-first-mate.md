@@ -13,9 +13,9 @@ source:
   "#add-pictures-and-files":
     "db34374a8b8bda8c"
   "#talk-instead-of-typing":
-    "78d2c6a8f9f154f6"
+    "3adc744187b46873"
   "#answer-it-on-a-card":
-    "82d07dfd17f22414"
+    "677d2fa50dbf1d37"
   "#the-whole-conversation":
     "4b139bdd46dd4da0"
   "#choosing-its-model":
@@ -90,9 +90,12 @@ Drück oder halt die Diktiertaste, um zu sprechen.
 Der Hinweis im Nachrichtenfeld nennt sie: „tippen oder rechte ⌥ drücken/halten zum Sprechen“.
 Unter Linux und Windows ist die Taste die rechte Ctrl-Taste.
 Was du sagst, wird auf deinem Computer in Text umgewandelt, und du kannst es vor dem Senden bearbeiten.
+Du kannst so lange sprechen, wie du brauchst: etwa alle zwei Minuten kommen die bisherigen Worte in die Nachricht, während Infinitary weiter zuhört. Nach 20 Minuten hört es auf zuzuhören, behält jedes Wort und sagt es unter dem Nachrichtenfeld; der Tastendruck, mit dem du aufhören wolltest, startet nichts Neues.
 Um die Taste zu ändern oder das Diktat auszuschalten, nutz **Diktat** unter [Einstellungen → Allgemein](/de/settings/#general).
 
 ### Auf einer Karte antworten {#answer-it-on-a-card}
+
+Im Kopf einer Karte deines ersten Offiziers siehst du, welches Modell diese Fassung geschrieben hat und, falls bekannt, mit welchem Denkaufwand.
 
 Wenn dein erster Offizier oder ein Crewmitglied eine Karte bringt, antworte auf der Karte selbst.
 Was du unter eine Karte schreibst, geht an den, der sie geschrieben hat.

@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "move-start-steps",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "A first mate move counts its last step on the other computer",
+      "body": "While your first mate starts on the computer it moves to, the move panel's last row now says what that computer is doing: checking the record's files, putting them in place, cloning each project, then starting your first mate, with its count, and the bar fills as it goes instead of showing only a moving stripe.",
+      "picture": {
+        "dark": "move-start-steps-dark.webp",
+        "light": "move-start-steps-light.webp",
+        "alt": "The move panel at the start on Mac mini: every earlier step done, and the last row saying it is starting your first mate there"
+      },
+      "noDocsSite": "The docs site's section on moving your first mate says how a move starts and what it checks, but not how a running move shows its progress.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

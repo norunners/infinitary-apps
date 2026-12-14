@@ -1,4 +1,4 @@
-import { isOneActiveProvider, PROVIDER_CATALOG } from "@shared/providers";
+import { isOneActiveProvider, keepsOneAccount, PROVIDER_CATALOG } from "@shared/providers";
 import type { AccountRecord } from "./accountRecord";
 
 export type OneActiveRegistryState = {
@@ -28,9 +28,11 @@ export function activateAddedOneActive(
 
 /**
  * Clears the active pin when a one-active provider's active account is paused,
- * leaving none active until the captain chooses one.
+ * leaving none active until the captain chooses one. A provider that keeps one
+ * account (`keepsOneAccount`) offers no choice, so resuming its account makes
+ * it active again.
  */
-export function clearOneActivePinOnPause(
+export function pinOneActiveOnPause(
   registry: OneActiveRegistryState,
   providerId: string,
   accountId: string,
@@ -38,6 +40,9 @@ export function clearOneActivePinOnPause(
 ): void {
   if (!enabled && isOneActiveProvider(providerId) && registry.pins[providerId] === accountId) {
     delete registry.pins[providerId];
+  }
+  if (enabled && keepsOneAccount(providerId) && !registry.pins[providerId]) {
+    registry.pins[providerId] = accountId;
   }
 }
 

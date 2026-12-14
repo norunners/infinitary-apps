@@ -46,6 +46,8 @@ export function oneDisk(a: string, b: string): boolean {
 export type MoveSize = {
   /** Every file of the record. */
   record: number;
+  /** How many files the record holds, which the move's own list estimates its walk by. */
+  files?: number;
   /** Each project's packed objects, which cross as a bundle and are cloned again there. */
   projects: number;
   /** The record's databases, which the destination rewrites in place for its own paths. */

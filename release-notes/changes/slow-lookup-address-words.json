@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "slow-lookup-address-words",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A computer address that cannot be found no longer reads as a firewall problem",
+      "body": "When you added a computer by an address whose name could not be found, and looking the name up took more than a few seconds, Infinitary said nothing answered there and to check its firewall. It now says it could not read that computer's SSH key and to check its address.",
+      "noPicture": "The words it shows now already appear for an address that cannot be found; only a slow name lookup now gets them too.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

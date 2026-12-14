@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "managed-task-browser",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "An organization can turn off task browsers",
+      "body": "When the organization turns off task browsers, their controls disappear and open task browsers close on computers applying the restriction. A disconnected work computer receives changes from home when it reconnects. Links and sign-ins you open still use your default browser. You can still remove saved website sign-ins and private sites in Settings.",
+      "docsSite": [
+        "the-crews-browser"
+      ],
+      "provenance": {
+        "origin": "change"
+      },
+      "picture": {
+        "dark": "managed-task-browser-dark.webp",
+        "light": "managed-task-browser-light.webp",
+        "alt": "The record for a completed website review lists Info, Cards, Activity, and Crewmate, with no Browser tab."
+      }
+    }
+  ],
+  "exclusions": []
+}

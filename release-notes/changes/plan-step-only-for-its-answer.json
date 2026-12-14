@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "plan-step-only-for-its-answer",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A plan no longer asks you for a step your answer ruled out",
+      "body": "A plan can now ask you for one of its steps only if you pick a certain answer, as it already could for its parts, and the plan card says which answer each such step needs. When your answer rules the step out, approving the plan leaves it out, so you get no card for something you chose not to do. Before, a step such as turning on billing for a service still reached you after you picked an option that did not need it.",
+      "picture": {
+        "dark": "plan-step-only-for-its-answer-dark.webp",
+        "light": "plan-step-only-for-its-answer-light.webp",
+        "alt": "A plan card whose start chart shows the Firebase billing step for you with the line Only if you choose Real devices in a device lab"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

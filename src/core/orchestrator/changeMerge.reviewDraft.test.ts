@@ -1,6 +1,5 @@
 import type { PullReview } from "@shared/pullReview";
 import { describe, expect, it, vi } from "vitest";
-import { BUNDLED_NAMING } from "../../../tests/helpers/namingRunbook";
 import { FakeForge, insertDirectPrTask, setup } from "../../../tests/helpers/prCiHarness";
 import {
   type ForgeChange,
@@ -239,7 +238,6 @@ describe("the orders the spec check found", () => {
 
     // The app restarts: a new delivery service over the same task record.
     const restarted = createChangeDelivery({
-      namingRule: () => BUNDLED_NAMING,
       tasks,
       repos,
       forgeFor: () => forge,

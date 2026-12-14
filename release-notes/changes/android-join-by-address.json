@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-join-by-address",
+      "reason": "Lets the Android app join a computer by its address over SSH, with the phone's own key in Android Keystore, the computer's fingerprint asked once, a password typed once to let the key in, and the computers on the network listed; no Android build is released to anyone until the Play release workflow lands, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

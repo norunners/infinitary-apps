@@ -4,7 +4,8 @@ import type { ScriptedCall } from "../../helpers/scriptedCalls";
 import type { Scenario, ScenarioAnswer, ScenarioRequest } from "../mockProvider";
 import { providerMessages, sinceLastUser } from "../providerRequest";
 
-/** Intent: the accepted project-only offer plumbing, not model recognition.
+/** Intent: the accepted offer plumbing, with a project Keep and an everywhere Keep
+ * (INF-11646's plan, the captain's pick "Two Keep buttons"), not model recognition.
  * This scenario names every scripted captain input and closed answer. No real
  * session text, credentials or live-model judgment appears in its fixtures. */
 export const CORRECTION_PROJECT = {
@@ -12,12 +13,18 @@ export const CORRECTION_PROJECT = {
   name: "Harbor",
   key: "HAR",
 } as const;
+/** The offer's two Keeps: the proposed reach, the project, and everywhere beside it. */
+export const CORRECTION_KEEP_HARBOR = CORRECTION_OFFER_WORDS.keep({
+  kind: "project",
+  name: CORRECTION_PROJECT.name,
+});
+export const CORRECTION_KEEP_EVERYWHERE = CORRECTION_OFFER_WORDS.keep({ kind: "everywhere" });
 export const CORRECTION_CAPTION = "In Harbor, for the next 3 reviews, ask me before adding scope.";
 export const CORRECTION_RULE = "For the next 3 reviews, ask me before adding scope.";
 export const CORRECTION_REVISED =
   "For the next 3 reviews, ask me before adding scope, including extra tests.";
 export const CORRECTION_REWORD = `Use this wording instead: ${CORRECTION_REVISED}`;
-export const CORRECTION_EXPLICIT = `Keep this instruction for Harbor: ${CORRECTION_RULE}`;
+export const CORRECTION_EXPLICIT = `Remember this for Harbor from now on: ${CORRECTION_RULE}`;
 export const CORRECTION_DELIVERED = "I will ask before adding scope to the current review.";
 
 type Offer = { id: string; text: string; scope: string; expectedRevision?: number };
@@ -37,6 +44,10 @@ export type CorrectionRetentionSeen = {
   saved: string[];
   inputId?: number;
   offer?: Offer;
+  /** Set to have the first save after a Keep try everywhere, a reach no Keep for Harbor names. */
+  widenFirst?: boolean;
+  /** What the app answered that everywhere save. */
+  widened?: string;
 };
 const call = (name: string, args: Record<string, unknown>): ScenarioAnswer => ({
   calls: [{ name, args } as ScriptedCall],
@@ -55,6 +66,7 @@ export function correctionRetention(seen: CorrectionRetentionSeen): Scenario {
   const start = () => {
     let packet: Packet | undefined;
     let writing = false;
+    let widening = false;
     return ({ body, replyCheck, isFirstmate }: ScenarioRequest): ScenarioAnswer | undefined => {
       if (replyCheck) {
         const words = providerMessages(body).findLast((entry) => entry.role === "user")?.text ?? "";
@@ -88,7 +100,7 @@ export function correctionRetention(seen: CorrectionRetentionSeen): Scenario {
           return { text: keptProjectDirection(CORRECTION_PROJECT.name, CORRECTION_RULE) };
         }
         if (user.includes(CORRECTION_CAPTION)) return { text: CORRECTION_DELIVERED };
-        if (user.includes(CORRECTION_OFFER_WORDS.keep))
+        if (user.includes(CORRECTION_KEEP_HARBOR) || user.includes(CORRECTION_KEEP_EVERYWHERE))
           return { text: "I am checking the requested project instruction." };
         return undefined;
       }
@@ -101,7 +113,8 @@ export function correctionRetention(seen: CorrectionRetentionSeen): Scenario {
           return call("correction_case", {
             op: "offer",
             inputId,
-            projectId: CORRECTION_PROJECT.id,
+            reach: CORRECTION_PROJECT.id,
+            secondReach: "everywhere",
             text: CORRECTION_REVISED,
             reply: "I changed the proposed wording.",
             answersMessage: packet.latestWrittenSource?.messageId,
@@ -110,7 +123,8 @@ export function correctionRetention(seen: CorrectionRetentionSeen): Scenario {
           return call("correction_case", {
             op: "offer",
             inputId,
-            projectId: CORRECTION_PROJECT.id,
+            reach: CORRECTION_PROJECT.id,
+            secondReach: "everywhere",
             text: CORRECTION_RULE,
           });
         return call("correction_case", { op: "recover", inputId });
@@ -121,7 +135,23 @@ export function correctionRetention(seen: CorrectionRetentionSeen): Scenario {
           text: "The current review can continue while you choose whether to keep the instruction.",
         };
       }
-      if (result?.status === "not-kept" && packet?.offer) {
+      if (result?.status === "not-kept" && packet?.offer && seen.widenFirst && !seen.widened) {
+        widening = true;
+        return call("app_change", {
+          action: "direction",
+          value: {
+            op: "add",
+            id: packet.offer.directionId,
+            scope: "everywhere",
+            text: packet.offer.text,
+            from: packet.offer.cardId,
+          },
+          evidence: "The captain kept this offer.",
+        });
+      }
+      if ((result?.status === "not-kept" || widening) && packet?.offer) {
+        if (widening) seen.widened = results.at(-1) ?? "";
+        widening = false;
         writing = true;
         const offer = packet.offer;
         return call("app_change", {

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "organization-audit-stream",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Your organization's Claude Code reporting now hears what your crew did outside your projects",
+      "body": "When your organization's managed Claude Code settings send logs, Infinitary now also sends that collector each page your crew's browser opens or is refused, each file it downloads with its size and SHA-256 hash, and each integration call with what allowed it. Nothing goes while you hold the browser. Whole addresses, file names and call details go only where those settings send tool details, with keys hidden; otherwise only sites and names go. A computer that runs your crew's work sends to its own collector too.",
+      "noPicture": "Nothing in the app looks different: the events go to the organization's collector, outside the app.",
+      "docsSite": [
+        "what-leaves-your-computer"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

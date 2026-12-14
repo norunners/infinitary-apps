@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "smaller-window-sizes",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Size goes down to 90% and 80% to fit more on a small screen",
+      "body": "Settings, Appearance, Size now offers 80% and 90% below 100%, and everything in the window shrinks together, as zooming out does in a browser. ⌘− (Ctrl− on Windows and Linux), the View menu, command search and the first mate reach them too, and ⌘0 still returns to 100%.",
+      "picture": {
+        "dark": "smaller-window-sizes-dark.webp",
+        "light": "smaller-window-sizes-light.webp",
+        "alt": "Settings, Appearance with Size at 80%, its choices running 80, 90, 100, 110, 125 and 150%"
+      },
+      "docsSite": [
+        "settings"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

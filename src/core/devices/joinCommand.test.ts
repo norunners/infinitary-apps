@@ -205,6 +205,8 @@ type LinuxStandIns = {
   apt?: { t64: boolean; fails?: "part" | "needs" };
   /** What `sudo` lets this account do: install with no password, with the password `secret`, or not at all. */
   sudo?: "free" | "password" | "no";
+  /** What its `sudo -n` says where it needs the password or refuses: classic sudo's words unless said. */
+  sudoSays?: string;
   /** Something of this account's replaces the package it fetched while sudo asks the password. */
   swaps?: boolean;
   /** Whether systemd lets this user keep its work on after logout itself, or runs at all (`none`, as in a container). */
@@ -290,9 +292,14 @@ function linuxTools(has: LinuxStandIns): string {
       'if [ "$1" = -n ]; then',
       ...(has.sudo === "free"
         ? ["  exit 0"]
-        : has.sudo === "password"
-          ? ["  echo 'sudo: a password is required' >&2; exit 1"]
-          : ["  echo 'Sorry, user may not run sudo on this computer.' >&2; exit 1"]),
+        : [
+            `  echo ${shellWord(
+              has.sudoSays ??
+                (has.sudo === "password"
+                  ? "sudo: a password is required"
+                  : "Sorry, user may not run sudo on this computer."),
+            )} >&2; exit 1`,
+          ]),
       "fi",
       ...(has.sudo === "password"
         ? ['IFS= read -r pw; if [ "$pw" != secret ]; then echo "Sorry, try again." >&2; exit 1; fi']
@@ -431,6 +438,33 @@ describe("the command that adds another Mac", () => {
     expect(existsSync(bundle ?? "")).toBe(false);
     expect(at.fetched()).toBe(1);
     expect(at.pairing.opened({ code: parsePairingLink(invite.link).code })).toBeNull();
+  });
+
+  // INF-9920's spec, part 2: a computer added with one switch off hears so in
+  // Terminal before it agrees (docs/devices.md, "Choosing what it can do").
+  it("asks with what the computer will do when its link grants only one part", async () => {
+    const at = await home({
+      bundle: standInBundle(join(scratchDir("infinitary-command-record-"), "started")),
+    });
+    const link = parsePairingLink((await at.invite()).link);
+    for (const can of ["work", "control"] as const) {
+      const { out, code } = await run(
+        joinCommand({ ...MAC, link: buildPairingLink({ ...link, can }) }),
+        "no\n",
+      );
+      expect(code).toBe(1);
+      expect(out).toBe(
+        [
+          ...macAsk("MacBook Pro", ME, can),
+          "Type yes to agree: Nothing changed on this computer.",
+          "",
+        ].join("\n"),
+      );
+    }
+    expect(macAsk("MacBook Pro", ME, "work")).toContain(
+      "It takes work only and cannot control your first mate.",
+    );
+    expect(at.fetched()).toBe(0);
   });
 
   // Review INF-1241 R8: the longest invitation the home makes still fits what its answer may carry.
@@ -1017,6 +1051,7 @@ describe("the command run on a Linux computer", () => {
         aptFails?: "part" | "needs";
         joinExits?: number;
         arch?: string;
+        sudoSays?: string;
       } = {},
     ) {
       const deb = join(scratchDir("infinitary-command-deb-"), "infinitary.deb");
@@ -1038,6 +1073,7 @@ describe("the command run on a Linux computer", () => {
         ...(also.arch ? { arch: also.arch } : {}),
         apt: { t64: true, ...(also.aptFails ? { fails: also.aptFails } : {}) },
         sudo,
+        ...(also.sudoSays ? { sudoSays: also.sudoSays } : {}),
         ...(also.swaps ? { swaps: true } : {}),
         installs: {
           program: files.linux.packageBin,
@@ -1262,6 +1298,37 @@ describe("the command run on a Linux computer", () => {
       expect(asked).toEqual([]);
       expect(at.fetched()).toBe(0);
       expect(existsSync(files.linux.packageBin)).toBe(false);
+    });
+
+    // #643: sudo-rs words the password case its own way, and refuses an account it lets run
+    // nothing before it asks. Each is what sudo-rs 0.2.13 said to `sudo -n true` on Ubuntu 26.04.1.
+    describe("where sudo is sudo-rs", () => {
+      it("asks, installs the Ubuntu package with the account's password, and joins with it", async () => {
+        const { at, asked, invite, files, tools, command } = await ubuntu("password", undefined, {
+          sudoSays: "sudo: interactive authentication is required",
+        });
+        const { out, code } = await run(command, "yes\nsecret\n", tools);
+        expect(code).toBe(0);
+        expect(out).toContain(COMMAND_INSTALLING);
+        expect(asked).toEqual(["linux x64 deb"]);
+        expect(readFileSync(join(files.record, "installed.deb"), "utf8")).toBe(
+          "the home's Ubuntu package\n",
+        );
+        expect(recorded(files.record, "joined")).toEqual(["work", "join", "--agreed", invite.link]);
+        expect(at.fetched()).toBe(1);
+      });
+
+      it("stops before it asks where sudo-rs refuses the account", async () => {
+        const { at, asked, files, tools, command } = await ubuntu("no", undefined, {
+          sudoSays: `sudo: I'm sorry ${ME}. I'm afraid I can't do that`,
+        });
+        const { out, code } = await run(command, "yes\n", tools);
+        expect(code).toBe(1);
+        expect(out).toBe([...commandCannotInstall(), ""].join("\n"));
+        expect(asked).toEqual([]);
+        expect(at.fetched()).toBe(0);
+        expect(existsSync(files.linux.packageBin)).toBe(false);
+      });
     });
   });
 });

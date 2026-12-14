@@ -37,6 +37,7 @@ import { claudeAvailableModels } from "../claude/claudeModels";
 import { CLAUDE_CONTROL_PROFILE } from "../claude/claudeQueryCore";
 import { resetStoreLeasesForTest } from "../claude/claudeStoreLease";
 import { createClaudeSessionFactory } from "../claude/session";
+import { ownAccountFacts } from "../computers/accountFacts";
 import { type HomeConnection, startConnection } from "../connection/connection";
 import { DevicePairing } from "../devices/pairing";
 import type { CoreDispatch } from "../dispatcher";
@@ -58,7 +59,6 @@ import { AccountVault } from "../pi/accountVault";
 import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
 import { createPiSessionFactory } from "../pi/sessionFactory";
 import type { ModelRuntime } from "../pi/types";
-import { AccountSelector } from "../routing/accountRouter";
 import type { Router } from "../routing/router";
 import { SessionBinder } from "../session/binding";
 import type { SessionBinding } from "../session/session";
@@ -229,12 +229,6 @@ function startHome(options: {
     modelsForAccount: ({ providerId }) =>
       providerId === CLAUDE_PROVIDER_ID ? claudeAvailableModels() : [],
   });
-  const selector = new AccountSelector({
-    pool: vault,
-    quota: { latest: () => undefined },
-    flagshipAccountId: () => null,
-    decisions: new DecisionStore(db),
-  });
   const binder = new SessionBinder({
     runtimeFor: (accountId) => vault.runtimeFor(accountId),
     baseRuntime: options.piRuntime,
@@ -252,7 +246,11 @@ function startHome(options: {
     lastSaid = await options.signIns(deviceId);
     return lastSaid;
   };
-  const accountSelectors = computerSelectors(() => lastSaid, { home: selector });
+  const homeFacts = ownAccountFacts({ rows: () => vault.viewsNow(), vault, allowance: () => null });
+  const accountSelectors = computerSelectors(() => lastSaid, {
+    home: () => homeFacts,
+    decisions: new DecisionStore(db),
+  });
   const placed = new PlacedSessions({
     selectors: () => accountSelectors,
     tasks,
@@ -352,7 +350,7 @@ function startHome(options: {
     placed,
     supervisor,
     vault,
-    selector,
+    selector: accountSelectors.at(null),
     noteCutOff,
     recordUsage,
     events,

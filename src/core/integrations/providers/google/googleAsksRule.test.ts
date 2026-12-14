@@ -12,9 +12,12 @@ import type { IntegrationCaller } from "../../binding";
  * Infinitary puts its own card before a Google call exactly when the call is
  * a send not set to Always allowed, a read or change the person set to Asks
  * you, a read or change not set to Always allowed while the record of Asks
- * you choices cannot be read, or any call of an unsafe data reader; every
- * other Google call goes straight to Google, and a call with a blank reason is
- * refused before either, except a panel's, whose reason is its manifest's.
+ * you choices cannot be read, or any call of an unsafe data reader but a
+ * read the person saved at Always allowed (INF-10853, the captain's yes to
+ * "a reader runs a Google read only when the captain saved an explicit Always
+ * allowed grant for it"); every other Google call goes straight to Google,
+ * and a call with a blank reason is refused before either, except a panel's,
+ * whose reason is its manifest's.
  *
  * A bounded check: every case of caller x effect x the person's choice x the
  * record's state x reason, 4 x 3 x 3 x 3 x 2 = 216, each a call on the real
@@ -53,7 +56,7 @@ function expected(
   reason: Reason,
 ): Outcome {
   if (reason === "blank" && caller !== "panel") return "refused";
-  if (caller === "reader") return "card";
+  if (caller === "reader") return effect === "reads" && choice === "always" ? "google" : "card";
   if (choice === "always") return "google";
   if (effect === "sends") return "card";
   if (record === "unreadable") return "card";

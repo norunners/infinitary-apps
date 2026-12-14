@@ -33,6 +33,7 @@ import { steerPictures } from "../storage/sentPictureRead";
 import {
   CLIENT_INTERRUPT_NOTICE,
   CLIENT_NOTICE,
+  type FollowerRead,
   SessionFollower,
   sessionFilesIn,
 } from "../storage/sessionReader";
@@ -65,6 +66,16 @@ export type CrewTranscriptsOptions = {
    * turn's tail the copy has not caught up with yet.
    */
   currentSession?: (task: TaskRecord) => string | null;
+};
+
+/**
+ * A session file of a task, and a read of it through this reader's follower,
+ * taken only when called, so a reader that already holds what it needs from
+ * an unchanged file neither parses it nor moves the followers' order.
+ */
+export type FollowedSession = {
+  path: string;
+  read: () => FollowerRead;
 };
 
 /** How many session files the reader follows at once, the least recently read let go first. */
@@ -198,6 +209,15 @@ export class CrewTranscripts {
     if (!path) return undefined;
     const { entries } = this.follower(path).read();
     return entries.find((candidate, index) => entryIdOf(candidate, index) === entryId);
+  }
+
+  /**
+   * The task's session files, each read on call through this reader's
+   * followers under their cap, for another reading of the same entries
+   * (`CrewTurnSpans`) that keeps none of them.
+   */
+  sessions(task: TaskRecord): FollowedSession[] {
+    return this.files(task).map((path) => ({ path, read: () => this.follower(path).read() }));
   }
 
   private files(task: TaskRecord): string[] {

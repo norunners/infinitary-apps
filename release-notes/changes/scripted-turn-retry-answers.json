@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "scripted-turn-retry-answers",
+      "reason": "Internal: the journeys' stand-in model reports a scripted turn's answer to each call after the retry that names the person's message, when a crewmate report shares the turn and the app refuses the unnamed call first; nothing in the app changes."
+    }
+  ]
+}

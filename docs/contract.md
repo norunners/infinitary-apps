@@ -205,6 +205,8 @@ A card's data files (`docs/card-authoring.md`, "Data by reference"; added before
 
 A saved story's `version` is 1 or 2: version 2 carries up to six typed `checked` facts beside folded `verification` and optional `cardSections`, filled from the staged story's `sections` (`docs/forge.md`, "A section"), and a version-1 story stays readable and keeps its rendering (`docs/forge.md`, "Saved change stories").
 `inf:work:prepare-change` stages a saved change story, and change publication and merge cards may carry its revision.
+`story-squash-text` adds optional `squash` text to a staged story and `recovery.squash` to `inf:work:open-change` for a reading-bound reconciliation.
+A computer running work sends these fields only when the home lists that change; it never drops the author's commit words to satisfy an older schema.
 `open_change`'s input (`inf:work:open-change`) takes an optional `around`: one exact passage of the words around a published story and what replaces it.
 A home before `STORY_AROUND_SINCE` would strip `around` and answer as if nothing was asked, so a computer that runs work refuses such a call to it and sends nothing.
 
@@ -307,7 +309,9 @@ A task's browser on a computer that runs work (`docs/task-browser.md`, "On anoth
 The home gives a task there a browser only when that computer's roster says `browsers`.
 
 A crewmate there runs the integrations command (`docs/integrations.md`, "On a computer that runs work") over the `inf:work:integrations` read, its list and show, and the `inf:work:use-integration` change, its call, and the placed spec's `integrations`.
-The home sends `integrations` only to a computer whose roster says `browsers`, since the command rides the same task channel, and runs the current contract major.
+The home sends `integrations` only to a computer that runs the current contract major and reports `taskCommands`.
+When that field is absent, the home uses the older `browsers` flag for both capabilities.
+A worker that predates browser policy cannot revoke just one capability from an existing key; the home revokes that key and holds browser-capable sessions until it can enforce the policy.
 
 A crewmate there lists the home's Secrets catalog (`docs/secrets.md`, "Current command seam") over the metadata-only `inf:work:secrets` read and the placed spec's `secrets`; no work request asks for a use.
 The home sends `secrets` on the same terms as `integrations`, and its transport is included in the current work major.
@@ -337,6 +341,7 @@ A background job's end (`inf:work:job-exit`) may carry `interrupted` (`docs/help
 It is `quit` or `crash` at a computer's next start, for a job its last run's end cut off, so the home tells the crewmate the job never exited.
 It is `client` at once for each background task a Claude client still ran when the client ended while the computer ran on: the home let go of it, a moved contract reopened the conversation, or the client stopped by itself.
 A home before `CLIENT_JOB_ENDS_SINCE` hears a client end without `interrupted`, and words it as an exit by signal.
+It may carry `stopped: "owner"` for a job its crewmate stopped with its load command's cancel, sent only to a home that lists the `job-stopped-by-owner` change; an older home hears the plain exit.
 
 The read-only `inf:computer:placement` order carries actual served models and project, tool and physical-computer facts, and projects and tasks may declare placement requirements and keep placement explanations.
 Each account a computer's sign-ins serve may carry `accountList`, the ids a Codex or Grok account's own model list named there, beside Pi's catalog for it, which the home narrows behind its own rail (`docs/helper.md`, "Its own sign-ins").

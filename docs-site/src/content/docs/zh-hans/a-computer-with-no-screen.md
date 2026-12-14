@@ -17,9 +17,9 @@ source:
   "#6-connect-a-subscription":
     "303332e2e33e7a8c"
   "#if-your-other-computer-already-has-a-first-mate":
-    "aea009c1af082418"
+    "41015fc5fef7876c"
   "#update-it":
-    "46c844f4a66cc1c1"
+    "be02f4a860e023fb"
   "#stop-it":
     "410b23e22dddaa67"
   "#when-something-goes-wrong":
@@ -150,7 +150,7 @@ Infinitary 随后会自己向在那里运行的 Infinitary 要一条链接。
 请改为保留那位大副，并把它搬到没有屏幕的电脑上：
 
 1. 按[添加一台电脑](/zh-hans/your-other-computers/#add-a-computer)中的方法，把没有屏幕的电脑添加给它。
-2. 在那台电脑的菜单（它那一行上的三个点）中，选择[把你的大副搬到这里](/zh-hans/your-other-computers/#move-your-first-mate)。
+2. 在那台电脑那一行上，打开[运行你的大副](/zh-hans/your-other-computers/#move-your-first-mate)。
 
 它的任务、卡片和对话会随它一起过去。
 你需要在那里重新登录你的订阅，而[机密](/zh-hans/secrets/)会留在它离开的那台电脑上。
@@ -159,6 +159,15 @@ Infinitary 随后会自己向在那里运行的 Infinitary 要一条链接。
 
 用第 1 步中同样的方式安装新的软件包。
 那里的 Infinitary 会注意到新版本，自己停止，然后用新版本重新启动。
+
+要从你的另一台电脑免密码更新 Ubuntu 或 Fedora 软件包，请在那台电脑上运行一次以下命令：
+
+```sh
+sudo /opt/infinitary/resources/updater/infinitary-allow-updates on
+```
+
+`infinitary help run` 也会显示同一行。
+之后，那台电脑的 **更新** 会安装新版本，在那里不会询问任何东西，你添加的电脑也会自己更新。
 
 ## 停止它 {#stop-it}
 

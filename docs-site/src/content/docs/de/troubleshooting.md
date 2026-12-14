@@ -5,7 +5,7 @@ source:
   "#a-subscription-needs-you-to-sign-in-again":
     "f42f9260cfecf48f"
   "#your-plans-allowance-ran-out":
-    "a6055740cf71959b"
+    "80737f491e714212"
   "#your-first-mate-is-not-answering":
     "5387c94a2c8542df"
   "#a-crewmate-is-waiting":
@@ -56,7 +56,7 @@ Um früher weiterzumachen:
 - Drück **Kontingent erneut prüfen**, wenn du auf der Seite deines Anbieters etwas geändert hast.
 - Findet die erneute Prüfung keine Änderung, bietet die Karte auch an, es bei deinem Anbieter noch einmal zu versuchen, etwa mit **Try Claude again**: Deine Worte gehen einmal raus, und ist das Kontingent noch aufgebraucht, pausiert der erste Offizier wieder.
 - Drück **Wechseln zu** einem anderen Anbieter, wenn die Karte einen anbietet.
-- Bitte deinen ersten Offizier, die Arbeit auf ein anderes Modell zu verlegen.
+- Bitte deinen ersten Offizier, die Arbeit auf ein anderes Modell zu verlegen, oder [wechsle das Modell der Aufgabe](/de/tasks-and-crewmates/#switch-a-tasks-model) selbst.
 
 Einstellungen → **Intelligenz** zeigt, wie viel vom Kontingent jedes Tarifs übrig ist und wann es zurückgesetzt wird.
 Bei Claude und Codex lässt **Mit Guthaben weitermachen** ein Konto mit Guthaben weitermachen, das du bei deinem Anbieter eingerichtet hast.

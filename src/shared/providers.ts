@@ -27,6 +27,13 @@ export const unavailableSchema = z.object({
   detail: z.string(),
   link: z.object({ label: z.string(), url: z.string() }).optional(),
   appFound: z.boolean().optional(),
+  /**
+   * The provider is off for now (`isComingSoonProvider`), not missing a
+   * program: the window says the computer's own words, never an install
+   * sentence of its own. A computer built before it
+   * (`unavailable-coming-soon.md`) sends none.
+   */
+  comingSoon: z.literal(true).optional(),
 });
 export type ProviderUnavailable = z.infer<typeof unavailableSchema>;
 
@@ -56,6 +63,14 @@ export const providerViewSchema = z.object({
   connected: z.boolean(),
   activeAuthType: z.enum(["oauth", "api_key"]).optional(),
   billedPerToken: z.boolean(),
+  /**
+   * The provider keeps one account on this computer, on the sign-in its own
+   * program keeps (Antigravity while `antigravityMultiAccount` is off): once
+   * a row is there the chip adds no other, and rows offer no Make active and
+   * no sign-in with another account. A computer built before it
+   * (`provider-one-account.md`) sends none.
+   */
+  oneAccount: z.literal(true).optional(),
 });
 export type ProviderView = z.infer<typeof providerViewSchema>;
 
@@ -102,8 +117,8 @@ export type AuthNotice = z.infer<typeof authNoticeSchema>;
 /**
  * Which backend serves a provider's accounts. `pi` is the default; `claude`
  * and `antigravity` are the two subscriptions Pi cannot reach. Pi and Claude
- * and Antigravity each have a Firstmate seat of their own
- * (`src/core/orchestrator/seat.ts`, docs/antigravity-client.md).
+ * each have a Firstmate seat of their own (`src/core/orchestrator/seat.ts`);
+ * Antigravity runs crewmates only (docs/antigravity-client.md).
  */
 export const backendIdSchema = z.enum(["pi", "claude", "antigravity", "kiro"]);
 export type BackendId = z.infer<typeof backendIdSchema>;
@@ -266,14 +281,16 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
   },
   {
     // Google's own installed Antigravity program, in its mode for other
-    // apps, on the person's own sign-in (INF-3776, INF-7957): crewmates and
-    // the first mate's seat, and the sign-in says what Google's terms and
-    // FAQ say before it starts.
+    // apps, on the person's own sign-in (INF-3776): crewmates only, each
+    // handed a whole task on the program as Google ships it, the use Google's
+    // terms and its reply on agy issue #2065 allow. The first mate never
+    // runs on it: as the orchestrator it would be the external agent loop
+    // the terms forbid (docs/antigravity-client.md, "Google's terms").
     id: ANTIGRAVITY_PROVIDER_ID,
     name: "Antigravity", // i18n-exempt: a product's own name
     tier: "subscription",
     backend: "antigravity",
-    roles: ["firstmate", "crewmate"],
+    roles: ["crewmate"],
     accountMode: "one_active",
     signInWarning: ANTIGRAVITY_SIGN_IN_WARNING,
     // The program's own search tool (INF-10079).
@@ -313,6 +330,79 @@ export function isRetiredProvider(id: string): boolean {
   return (RETIRED_PROVIDER_IDS as readonly string[]).includes(id);
 }
 
+/**
+ * Providers turned off for now (docs/architecture.md, "Provider set"): the
+ * catalog keeps the entry, so its chip stays, greyed out as coming soon, but
+ * nothing runs for it - no sign-in, no session, no allowance read, no
+ * routing - and a saved sign-in stays on disk, unused, exactly as a retired
+ * provider's does. Taking an id off this list turns it back on. None is off
+ * now: Antigravity came back for crewmates only.
+ */
+let comingSoonIds: readonly string[] = [];
+
+/**
+ * Names the providers turned off for now. The build names none; a test of
+ * the off state names the provider it turns off, and names none again after.
+ */
+export function setComingSoonProviders(ids: readonly string[]): void {
+  comingSoonIds = ids;
+}
+
+let comingSoonRuns = false;
+
+/**
+ * Runs the coming-soon providers as though they were on, so their code stays
+ * exercised while it is off for everyone: every test process turns it on
+ * (tests/helpers/comingSoonRuns.ts), and an unpackaged run's core when a
+ * journey names it (`readStandIns`). A packaged app never calls it. Each
+ * process holds its own answer, and the window, which never calls it, takes
+ * what the core sends.
+ */
+export function runComingSoonProviders(on: boolean): void {
+  comingSoonRuns = on;
+}
+
+let antigravityMultiAccountRuns = false;
+
+/**
+ * Whether Antigravity may hold more than one account on a computer, each
+ * with a sign-in Infinitary saves in a folder of its own (docs/antigravity-client.md,
+ * "One account on agy's own sign-in"). Off in every build: Google asked that
+ * the integration use the sign-in the agy program keeps and that Infinitary
+ * manage no sign-in of its own (docs/architecture.md §16.1). The
+ * per-account folder, second-account and Make active code stays behind it
+ * for a later answer, and stays tested: every test process turns it on
+ * (tests/helpers/antigravityMultiAccountRuns.ts), and an unpackaged run's
+ * core when a journey names it (`readStandIns`). A packaged app never
+ * turns it on. The window never reads it: it reads `ProviderView.oneAccount`.
+ */
+export function antigravityMultiAccount(): boolean {
+  return antigravityMultiAccountRuns;
+}
+
+/** Turns the multi-account path on in a test process, or off again for a test of the off state. */
+export function runAntigravityMultiAccount(on: boolean): void {
+  antigravityMultiAccountRuns = on;
+}
+
+/** Whether this build keeps the provider to one account on its program's own sign-in. */
+export function keepsOneAccount(providerId: string): boolean {
+  return providerId === ANTIGRAVITY_PROVIDER_ID && !antigravityMultiAccountRuns;
+}
+
+/** Whether a provider is in the catalog but off for now, greyed out as coming soon. */
+export function isComingSoonProvider(id: string): boolean {
+  return !comingSoonRuns && comingSoonIds.includes(id);
+}
+
+/**
+ * Whether this build runs nothing for a provider: retired, or coming soon.
+ * Every live read skips its accounts, models and routes.
+ */
+export function isProviderOff(id: string): boolean {
+  return isRetiredProvider(id) || isComingSoonProvider(id);
+}
+
 /** The mono note on a provider's chip: "API key" on a non-subscription, else none. */
 export function providerSignInNote(
   provider: Pick<ProviderView, "tier"> & Partial<Pick<ProviderView, "id">>,
@@ -323,6 +413,7 @@ export function providerSignInNote(
 }
 
 export const CODEX_PROVIDER_ID = "openai-codex";
+export const GROK_PROVIDER_ID = "xai";
 export const COPILOT_PROVIDER_ID = "github-copilot";
 
 /**
@@ -357,9 +448,12 @@ export function githubEnterpriseHost(input: string): string | null {
   }
 }
 
-/** True when `id` is in the offered catalog (connect UI, routing, login). */
+/**
+ * True when `id` is in the offered catalog (connect UI, routing, login). A
+ * coming-soon provider is in the catalog but not offered.
+ */
 export function isOfferedProvider(id: string): boolean {
-  return PROVIDER_CATALOG.some((entry) => entry.id === id);
+  return !isComingSoonProvider(id) && PROVIDER_CATALOG.some((entry) => entry.id === id);
 }
 
 export function catalogEntry(id: string): ProviderCatalogEntry | undefined {
@@ -404,9 +498,18 @@ export function isOneActiveProvider(id: string): boolean {
  * outside the catalog is a custom provider from models.json: it rides the
  * base Pi runtime (`backendForProvider` defaults to Pi), which serves every
  * role - `resolveModel()` can auto-derive and persist such a pin. A retired
- * provider serves no role at all.
+ * or coming-soon provider serves no role at all.
  */
 export function providerServesRole(id: string, role: ProviderRole): boolean {
+  if (isProviderOff(id)) return false;
+  return catalogServesRole(id, role);
+}
+
+/**
+ * The catalog's own roles for a provider, whether or not it is off for now:
+ * where the window places a chip, which stays in its group while greyed out.
+ */
+export function catalogServesRole(id: string, role: ProviderRole): boolean {
   if (isRetiredProvider(id)) return false;
   const entry = catalogEntry(id);
   return entry ? entry.roles.includes(role) : backendForProvider(id) === "pi";

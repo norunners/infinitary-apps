@@ -1,5 +1,5 @@
 import type { HostBrowserInput, HostPageEvents } from "@core/host";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AskGrants,
   type PageClipboard,
@@ -18,9 +18,13 @@ import {
  * another computer losing what the page's computer held or reading another
  * copy key's put-back, and a refused write or a copy of nothing bringing the
  * old words back as a copy while a write of the same words brought nothing,
- * even after a later click. The engine is a stand-in that answers the protocol
- * as the browser does and tells what the page's guard tells; both real
- * engines are driven by the task's live proof.
+ * even after a later click. A press reaches the page before anything reads
+ * the clipboard, since on Linux that read holds the page's computer until
+ * something else wakes it, and a copy comes back when the page's guard says
+ * it put words. The engine
+ * is a stand-in that answers the protocol as the browser does and tells what
+ * the page's guard tells; both real engines are driven by the task's live
+ * proof, and the guard itself by `tests/browser/page-guard-copy.test.ts`.
  */
 
 const SITE = "https://docs.example";
@@ -29,10 +33,14 @@ const SITE = "https://docs.example";
 class Clipboard implements PageClipboard {
   forms = new Map<string, string>();
   emptied = 0;
+  reads = 0;
   /** The forms `systemClipboard` writes back whole. */
   private static readonly KEPT = new Set(["text/plain", "text/html", "text/rtf", "image/png"]);
 
-  readText = (): string => this.forms.get("text/plain") ?? "";
+  readText = (): string => {
+    this.reads += 1;
+    return this.forms.get("text/plain") ?? "";
+  };
   keep = (): (() => void) | undefined => {
     if (![...this.forms.keys()].every((form) => Clipboard.KEPT.has(form))) return undefined;
     const held = new Map(this.forms);
@@ -159,8 +167,9 @@ describe("a copy key for a window on another computer", () => {
     });
     clipboard.forms.set("text/plain", "words held before");
     copy = () => {
-      clipboard.forms.set("text/plain", "words held before");
       guard("copy");
+      clipboard.forms.set("text/plain", "words held before");
+      guard("copied");
     };
     expect(await commands.input(COPY_KEY, { carry: true })).toEqual({
       copied: "words held before",
@@ -273,8 +282,145 @@ describe("a site's copy button for a window on another computer", () => {
     expect(answer).toEqual({});
   });
 
-  it("brings back nothing when its copy command copied nothing", async () => {
-    const answer = await pressButton(({ guard }) => guard("copy"));
+  // On Linux the clipboard read at a write's start runs other work while it
+  // waits, which may bring that write's end before the read returns.
+  it("ends a write whose end came during the read at its start, so a later click waits on no write", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      // An input's answer, and how long the page's computer took to give it on the faked clock.
+      const answered = async (p: ReturnType<typeof page>, input: HostBrowserInput) => {
+        const start = Date.now();
+        let done = false;
+        const asked = p.commands.input(input, { carry: true }).finally(() => {
+          done = true;
+        });
+        while (!done) await vi.advanceTimersByTimeAsync(10);
+        return { answer: await asked, took: Date.now() - start };
+      };
+      let written: ReturnType<typeof page> | undefined;
+      let releases = 0;
+      written = page((_, params) => {
+        if (params.type !== "mouseReleased" || !written) return;
+        releases += 1;
+        if (releases > 1) return;
+        const { guard, clipboard } = written;
+        const read = clipboard.readText;
+        clipboard.readText = () => {
+          clipboard.readText = read;
+          guard("written");
+          return read();
+        };
+        guard("write");
+        clipboard.forms.set("text/plain", "the link it copied");
+      });
+      written.clipboard.forms.set("text/plain", "words held before");
+      await answered(written, click("down"));
+      expect((await answered(written, click("up"))).answer).toEqual({
+        copied: "the link it copied",
+      });
+      const quiet = page();
+      expect((await answered(written, click("up"))).took).toBe(
+        (await answered(quiet, click("up"))).took,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("brings back the words its copy command put there", async () => {
+    const answer = await pressButton(({ guard, clipboard }) => {
+      guard("copy");
+      clipboard.forms.set("text/plain", "the link it copied");
+      guard("copied");
+    });
+    expect(answer).toEqual({ copied: "the link it copied" });
+  });
+
+  // The captain's own clipboard may not hold the words the page's computer already held.
+  it("brings back the words its copy command put there again", async () => {
+    const answer = await pressButton(({ guard, clipboard }) => {
+      guard("copy");
+      clipboard.forms.set("text/plain", "words held before");
+      guard("copied");
+    });
+    expect(answer).toEqual({ copied: "words held before" });
+  });
+
+  it("brings back nothing, and never reads the clipboard, when its copy command copied nothing", async () => {
+    let board: Clipboard | undefined;
+    const answer = await pressButton(({ guard, clipboard }) => {
+      board = clipboard;
+      guard("copy");
+      guard("copied nothing");
+    });
     expect(answer).toEqual({});
+    expect(board?.reads).toBe(0);
+  });
+});
+
+// The rule, checked for every input the view sends: every input to a page on
+// another computer reaches the page before that computer reads its
+// clipboard, since on Linux that read holds the page's computer until
+// something else wakes it, and when the page neither copies nor writes it
+// reads it never; the copy and cut keys, which empty it first, and a paste
+// key bringing words, which compares them with it, read it by design.
+describe("an input for a window on another computer", () => {
+  const point = { x: 40, y: 60, modifiers: 0 };
+  function everyInput(): HostBrowserInput[] {
+    const inputs: HostBrowserInput[] = [{ kind: "wheel", ...point, deltaX: 0, deltaY: 120 }];
+    for (const type of ["move", "down", "up"] as const)
+      for (const button of ["none", "left", "middle", "right"] as const)
+        inputs.push({
+          kind: "pointer",
+          type,
+          button,
+          clickCount: type === "move" ? 0 : 1,
+          ...point,
+        });
+    for (const type of ["down", "up"] as const)
+      for (const command of [
+        undefined,
+        "selectAll",
+        "undo",
+        "redo",
+        "cut",
+        "copy",
+        "paste",
+      ] as const)
+        for (const clipboard of [undefined, "words on the captain's clipboard"]) {
+          if (type === "down" && (command === "copy" || command === "cut")) continue;
+          if (type === "down" && command === "paste" && clipboard) continue;
+          inputs.push({
+            kind: "key",
+            type,
+            key: "a",
+            code: "KeyA",
+            keyCode: 65,
+            modifiers: command ? 4 : 0,
+            ...(command ? { command } : {}),
+            ...(clipboard ? { clipboard } : {}),
+          });
+        }
+    return inputs;
+  }
+
+  it("reaches the page before its computer reads the clipboard, and one the page copies nothing for reads it never", async () => {
+    const inputs = everyInput();
+    const readings = await Promise.all(
+      inputs.map(async (input) => {
+        let p: ReturnType<typeof page> | undefined;
+        let readsAtPage = -1;
+        p = page(() => {
+          if (p && readsAtPage < 0) readsAtPage = p.clipboard.reads;
+        });
+        p.clipboard.forms.set("text/plain", "words held before");
+        await p.commands.input(input, { carry: true });
+        return { input, readsAtPage, reads: p.clipboard.reads };
+      }),
+    );
+    expect(readings.filter((reading) => reading.readsAtPage !== 0 || reading.reads !== 0)).toEqual(
+      [],
+    );
+    expect(readings).toHaveLength(36);
   });
 });

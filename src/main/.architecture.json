@@ -86,7 +86,7 @@
     {
       "from": "ipc",
       "to": "core",
-      "why": "imports chosen files, opens links and keeps private files"
+      "why": "imports chosen files, opens links, keeps private files and answers the yes of the work this computer runs"
     },
     {
       "from": "ipc",

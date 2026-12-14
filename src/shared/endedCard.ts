@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { CardCornerWords, NoteDone } from "./cardLeave.ts";
+import * as m from "./i18n/messages.generated.ts";
 
 /**
  * A card its author ended while the captain had it in front of them
@@ -35,6 +36,25 @@ function enderWords(by: CardEnded["by"]): string {
 export function endedLineWords(by: CardEnded["by"], reason?: string): string {
   const why = reason?.trim().replace(/[.\s]+$/, "");
   return `${enderWords(by)} ended this card${why ? `: ${why}` : ""}. Nothing on it waits on you.`;
+}
+
+/**
+ * The action a card the captain's reply settled is recorded under (#454,
+ * the captain's pick on INF-11646: "Marked settled by your reply, your
+ * words kept as its answer"): its author marked its thread answer as
+ * settling the card, and the card ended as a sign-off ends one. Shared, so
+ * the card store and the question refusal read the same id.
+ */
+export const SETTLED_BY_REPLY_ACTION_ID = "settled-by-reply";
+
+/**
+ * The thread's app line on a card the captain's reply settled: their reply
+ * decided it, the reason its author gave, and that nothing on it waits on
+ * them. Saved whole, in the language the app spoke when it ended, as every
+ * ended line is.
+ */
+export function settledLineWords(reason: string): string {
+  return m.cardEndedSettledLine({ reason: reason.trim().replace(/[.\s]+$/, "") });
 }
 
 /**

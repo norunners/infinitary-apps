@@ -1,0 +1,31 @@
+Test Suite 'Selected tests' started at 2026-12-11 05:13:10.211.
+Test Suite 'InfinitaryUITests.xctest' started at 2026-12-11 05:13:10.212.
+Test Suite 'PhoneJourney' started at 2026-12-11 05:13:10.212.
+Test Case '-[InfinitaryUITests.PhoneJourney testPanelFiles]' started.
+    t =   108.33s Find the "panel-card-phone-reports-shelf" Other
+    t =   108.60s Find the Target Application 'com.getinfinitary.app'
+    t =   108.63s Find the "panel-card-phone-reports-shelf" Other
+2026-12-11 05:14:59.263755+0000 InfinitaryUITests-Runner[10350:58205] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-11 05:14:59.650396+0000 InfinitaryUITests-Runner[10350:58204] fopen failed for data file: errno = 2 (No such file or directory)
+    t =   109.62s Open com.getinfinitary.app
+    t =   109.62s     Activate com.getinfinitary.app
+    t =   109.71s         Wait for com.getinfinitary.app to idle
+Appearance picture panel-card-file-reading: expected light, quadrant brightness [0.9490196078431372, 0.9450980392156862, 0.9320261437908497, 0.9516339869281045], result XCTWaiterResult(rawValue: 1)
+    t =   109.92s Added attachment named 'panel-card-file-reading'
+    t =   110.27s Open com.getinfinitary.app
+    t =   110.27s     Activate com.getinfinitary.app
+    t =   110.58s         Wait for com.getinfinitary.app to idle
+    t =   110.59s Find the Target Application 'com.getinfinitary.app'
+    t =   110.65s Find the "panel-card-phone-reports-shelf" Other
+ios/Infinitary/InfinitaryUITests/PhoneWaits.swift:186: error: -[InfinitaryUITests.PhoneJourney testPanelFiles] : Failed to get screenshot: Timed out while requesting screenshot.
+    t =   188.97s Tear Down
+Test Case '-[InfinitaryUITests.PhoneJourney testPanelFiles]' failed (188.960 seconds).
+2026-12-11 05:16:19.178021+0000 InfinitaryUITests-Runner[10350:58115] [Default] Flushing outgoing messages to the IDE with timeout 600.00s
+2026-12-11 05:16:19.257390+0000 InfinitaryUITests-Runner[10350:70884] [Default] Received confirmation that IDE processed remaining outgoing messages
+2026-12-11 05:16:19.443 xcodebuild[10339:57750] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-11 05:16:19.447 xcodebuild[10339:57750] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-11 05:16:19.470 xcodebuild[10339:57750] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-11 05:16:19.781 xcodebuild[10339:57750] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-11 05:16:19.781 xcodebuild[10339:57750] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-11 05:16:19.781 xcodebuild[10339:57750] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-11 05:16:19.793 xcodebuild[10339:57750] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).

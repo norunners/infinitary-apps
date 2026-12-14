@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/example-org/bin/command-guard",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "allowManagedHooksOnly": true
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-tool-command-forgiving-calls",
+      "reason": "Internal: the bridged app-tool commands take a lone required text as one argument, read a flag written with underscores, answer a refused call with the verb's flags and types, quote at most 80 characters of an argument, and end a success without a help line; commands stay switched off for every crewmate until the evaluation gate passes, so people using the app see no change."
+    }
+  ]
+}

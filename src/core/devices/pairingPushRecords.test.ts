@@ -1,9 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PhonePushLetter, PhonePushRegistration } from "@shared/phonePush";
+import {
+  type PhonePushLetter,
+  type PhonePushRegistration,
+  phonePushRegistrationSchema,
+} from "@shared/phonePush";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { PhonePushes } from "../phonePush";
 import { PairingPushRecords } from "./pairingPushRecords";
 
 /**
@@ -511,5 +516,234 @@ describe("push registration home binding (INF-9451)", () => {
         assertMatchesModel();
       }
     }
+  });
+});
+
+/**
+ * The plan's builder's spec, contract change `phone-push-fcm`: an Android
+ * phone's registration names service fcm with its FCM token and production;
+ * one without a service is Apple's and is read exactly as before, and
+ * `pushes.json` keeps the shape an older app reads.
+ */
+describe("an Android phone's registration (phone-push-fcm)", () => {
+  /** A token FCM hands an app: an instance id, a colon and the APA91 token. */
+  const fcmToken = () => `dGhpc2lzYW5pZDpB:APA91b${randomBytes(105).toString("base64url")}`;
+
+  // Formal verification, bounded check. The rule: a registration is kept
+  // only when its service is absent, apns or fcm, its token takes that
+  // service's form and an fcm one names production; once kept it reads back
+  // with the same address, environment, grant, key and service after a
+  // restart, every request the computer posts for it names that service
+  // (absent meaning apns), and pushes.json holds only Apple's, in its old shape.
+  it("bounded check: every service, environment, token form and withdrawals flag is kept, read back and posted as its service", async () => {
+    const tokens = [
+      // Each token's forms, worked out by hand: Apple takes 32 to 100 bytes of
+      // lowercase hexadecimal, FCM 64 to 512 of [A-Za-z0-9_:-].
+      { name: "apple", text: "5f".repeat(100), apns: true, fcm: true },
+      { name: "firebase", text: fcmToken(), apns: false, fcm: true },
+      { name: "short", text: "ab".repeat(20), apns: false, fcm: false },
+      { name: "wide", text: "Q".repeat(600), apns: false, fcm: false },
+    ];
+    const services = [undefined, "apns", "fcm", "gcm"] as const;
+    let cases = 0;
+    let kept = 0;
+    for (const service of services)
+      for (const environment of ["production", "development"] as const)
+        for (const token of tokens)
+          for (const withdrawals of [undefined, true] as const) {
+            const label = `${service} ${environment} ${token.name} ${withdrawals}`;
+            cases += 1;
+            const handed = {
+              ...(service ? { service } : {}),
+              token: token.text,
+              environment,
+              grant: grantUntil(1_797_000_000),
+              key: randomBytes(32).toString("base64url"),
+              ...(withdrawals ? { withdrawals } : {}),
+            };
+            const expected =
+              ((service === undefined || service === "apns") && token.apns) ||
+              (service === "fcm" && token.fcm && environment === "production");
+            const parsed = phonePushRegistrationSchema.safeParse(handed);
+            expect(parsed.success, label).toBe(expected);
+            if (!parsed.success) continue;
+            kept += 1;
+            const dir = scratchDir("infinitary-push-fcm-bounded-");
+            const first = openRecords(dir, "computer-a");
+            expect(first.records.set(PHONE_1, parsed.data)).toEqual({ kept: true });
+            const restarted = openRecords(dir, "computer-a");
+            const [target] = restarted.records.targets([{ id: PHONE_1 }]);
+            const service_ = service ?? "apns";
+            expect(
+              {
+                ...target?.registration,
+                service: target?.registration.service ?? "apns",
+              },
+              label,
+            ).toEqual({ ...handed, service: service_ });
+            // pushes.json holds Apple's alone, in the shape an older app reads.
+            const apple = restarted.file("pushes.json") as {
+              devices: Record<string, Record<string, unknown>>;
+            };
+            if (service_ === "apns") {
+              expect(Object.keys(apple.devices[PHONE_1] ?? {}).sort(), label).toEqual([
+                "at",
+                "environment",
+                "grant",
+                "key",
+                "token",
+              ]);
+            } else {
+              expect(apple.devices, label).toEqual({});
+            }
+            // Every request the sender posts for it names its service.
+            const requests: Record<string, unknown>[] = [];
+            const sender = new PhonePushes({
+              targets: () => restarted.records.targets([{ id: PHONE_1 }]),
+              forget: () => {},
+              relay: "https://relay.test/v1/push",
+              fetch: (async (_url: string | URL | Request, init?: RequestInit) => {
+                requests.push(JSON.parse(String(init?.body)));
+                return new Response(null, { status: 204 });
+              }) as typeof fetch,
+              onProblem: () => {},
+            });
+            sender.send({ kind: "card", cardId: "card-1", title: "Ready", body: "Pick one." });
+            await sender.settled();
+            expect(requests, label).toMatchObject([
+              {
+                service: service_,
+                token: handed.token,
+                environment,
+                grant: handed.grant,
+              },
+            ]);
+            rmSync(dir, { recursive: true, force: true });
+          }
+    expect(cases).toBe(64);
+    // Apple's forms: two services, two environments, one token, two flags;
+    // FCM's: production, two tokens, two flags.
+    expect(kept).toBe(8 + 4);
+  });
+
+  it("keeps an Android phone's registration out of pushes.json beside an iPhone's, through a restart and a removal", () => {
+    const dir = scratchDir("infinitary-push-fcm-files-");
+    const entries = [{ id: PHONE_1 }, { id: PHONE_2 }];
+    const iphone = registration({ withdrawals: true });
+    const android: PhonePushRegistration = {
+      service: "fcm",
+      token: fcmToken(),
+      environment: "production",
+      grant: grantUntil(1_797_000_000),
+      key: randomBytes(32).toString("base64url"),
+      withdrawals: true,
+    };
+    const home = openRecords(dir, "computer-a");
+    home.records.set(PHONE_1, iphone);
+    home.records.set(PHONE_2, android);
+    const apple = home.file("pushes.json") as { devices: Record<string, unknown> };
+    expect(Object.keys(apple.devices)).toEqual([PHONE_1]);
+    const fcm = home.file("push-fcm.json") as {
+      version: number;
+      devices: Record<string, Record<string, unknown>>;
+    };
+    expect(fcm.version).toBe(1);
+    expect(Object.keys(fcm.devices)).toEqual([PHONE_2]);
+    expect(Object.keys(fcm.devices[PHONE_2] ?? {}).sort()).toEqual(["at", "grant", "key", "token"]);
+
+    const again = openRecords(dir, "computer-a");
+    expect(again.records.targets(entries)).toEqual([
+      { deviceId: PHONE_1, registration: iphone },
+      { deviceId: PHONE_2, registration: android },
+    ]);
+    // Removing the Android phone takes it out of the FCM file and leaves the iPhone's.
+    again.records.remove(PHONE_2);
+    expect(Object.keys((again.file("push-fcm.json") as { devices: object }).devices)).toEqual([]);
+    expect(Object.keys((again.file("pushes.json") as { devices: object }).devices)).toEqual([
+      PHONE_1,
+    ]);
+    expect(openRecords(dir, "computer-a").records.targets(entries)).toEqual([
+      { deviceId: PHONE_1, registration: iphone },
+    ]);
+    // Paired again, the phone moves from Android to an iPhone under the same entry: it leaves the FCM file.
+    again.records.set(PHONE_2, android);
+    expect(Object.keys((again.file("push-fcm.json") as { devices: object }).devices)).toEqual([
+      PHONE_2,
+    ]);
+    again.records.set(PHONE_2, registration());
+    expect(Object.keys((again.file("push-fcm.json") as { devices: object }).devices)).toEqual([]);
+    expect(Object.keys((again.file("pushes.json") as { devices: object }).devices).sort()).toEqual([
+      PHONE_1,
+      PHONE_2,
+    ]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("a folder without an Android phone writes no FCM file, and an unreadable one pushes nothing and is never written over", () => {
+    const dir = scratchDir("infinitary-push-fcm-unreadable-");
+    const home = openRecords(dir, "computer-a");
+    home.records.set(PHONE_1, registration());
+    expect(() => home.file("push-fcm.json")).toThrow();
+    writeFileSync(join(dir, "push-fcm.json"), "{ not valid json");
+    const broken = openRecords(dir, "computer-a");
+    expect(broken.records.targets([{ id: PHONE_1 }])).toEqual([]);
+    expect(() => broken.records.refuseWhileUnreadable()).toThrow();
+    expect(readFileSync(join(dir, "push-fcm.json"), "utf8")).toBe("{ not valid json");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("renews an Android phone's registration from its letter with service fcm, and reads a letter without one as Apple's", () => {
+    const dir = scratchDir("infinitary-push-fcm-letter-");
+    const clock = { now: 1_795_000_000_000 };
+    const home = openRecords(dir, "computer-a", clock);
+    const android: PhonePushRegistration = {
+      service: "fcm",
+      token: fcmToken(),
+      environment: "production",
+      grant: grantUntil(1_797_000_000),
+      key: randomBytes(32).toString("base64url"),
+    };
+    home.records.set(PHONE_1, android);
+    const renew: PhonePushLetter = {
+      v: 1,
+      kind: "renew",
+      service: "fcm",
+      token: fcmToken(),
+      environment: "production",
+      grant: grantUntil(1_798_000_000),
+      at: 1,
+    };
+    expect(home.records.takeLetter(PHONE_1, android.key, renew)).toBe("renewed");
+    expect(home.records.targets([{ id: PHONE_1 }])).toEqual([
+      {
+        deviceId: PHONE_1,
+        registration: {
+          service: "fcm",
+          token: renew.token,
+          environment: "production",
+          grant: renew.grant,
+          key: android.key,
+        },
+      },
+    ]);
+    // A later letter that names no service is an iPhone's, as every letter before Android phones.
+    const apple: PhonePushLetter = {
+      v: 1,
+      kind: "renew",
+      token: "c4".repeat(32),
+      environment: "development",
+      grant: grantUntil(1_799_000_000),
+      at: 2,
+    };
+    clock.now += 1;
+    expect(home.records.takeLetter(PHONE_1, android.key, apple)).toBe("renewed");
+    expect(home.records.targets([{ id: PHONE_1 }])[0]?.registration).toEqual({
+      token: apple.token,
+      environment: "development",
+      grant: apple.grant,
+      key: android.key,
+    });
+    expect(Object.keys((home.file("push-fcm.json") as { devices: object }).devices)).toEqual([]);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

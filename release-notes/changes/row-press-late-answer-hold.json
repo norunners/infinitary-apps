@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "row-press-late-answer-hold",
+      "reason": "Test-only: the Tasks row press journey's hold also ends when the card already took focus before the press's notice arrived, with no app behavior change."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "picture-sizes-right-to-left",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Picture sizes read width, then height, in Arabic",
+      "body": "In Arabic, the picture viewer and the file viewer now show a picture's size as width, then height, as they do in English: 480 × 270 instead of 270 × 480.",
+      "picture": {
+        "dark": "picture-sizes-right-to-left-dark.webp",
+        "light": "picture-sizes-right-to-left-light.webp",
+        "alt": "The line under a picture in the Arabic picture viewer, its size reading 2800 × 520 at the start of the sentence"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -4,7 +4,7 @@ import { keymapSnapshot, presetKeymap } from "@shared/keymap";
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ANNOTATION_TITLE } from "../fixtures/cardAnnotations";
-import { type FakeBridge, fakeBridge } from "./bridge";
+import { type Answers, type FakeBridge, fakeBridge } from "./bridge";
 import { seededHome } from "./freshHome";
 import { bodyDrawn, inCardBody, inShown, stageAtRest } from "./stack";
 import { openSize, openWindow } from "./window";
@@ -18,8 +18,8 @@ import { openSize, openWindow } from "./window";
  * the queue sent back showed as a plain failed check."
  */
 
-export const selected = () =>
-  inCardBody(ANNOTATION_TITLE, () => window.getSelection()?.toString() ?? "");
+export const selected = (title = ANNOTATION_TITLE) =>
+  inCardBody(title, () => window.getSelection()?.toString() ?? "");
 export const caretDrawn = () =>
   inCardBody(ANNOTATION_TITLE, () => document.querySelector("[data-inf-visual-caret]") !== null);
 export const cursorDrawn = (title = ANNOTATION_TITLE) =>
@@ -28,8 +28,13 @@ export const cursorChar = (title = ANNOTATION_TITLE) =>
   inCardBody(title, () => document.querySelector("[data-inf-cursor]")?.textContent ?? "");
 export const strip = () => document.querySelector("[data-visual-keys]");
 
-export async function vimWindow(): Promise<{ bridge: FakeBridge; frame: HTMLIFrameElement }> {
-  const bridge = fakeBridge(await seededHome());
+/** The seeded home's card titled `title` under the Vim keys; `input` is the seed's (`seededHome`). */
+export async function vimWindow(
+  title = ANNOTATION_TITLE,
+  input?: unknown,
+): Promise<{ bridge: FakeBridge; frame: HTMLIFrameElement; home: Answers }> {
+  const home = await seededHome(input);
+  const bridge = fakeBridge(home);
   const vim = { saved: presetKeymap("vim"), unreadable: false };
   bridge.answer("inf:keyboard:keymap", keymapSnapshot(vim, 1));
   // The window tells main its panels' commands and installs the keys main answers.
@@ -38,9 +43,9 @@ export async function vimWindow(): Promise<{ bridge: FakeBridge; frame: HTMLIFra
   );
   await openSize();
   await openWindow(bridge);
-  const frame = await bodyDrawn(ANNOTATION_TITLE);
+  const frame = await bodyDrawn(title);
   await stageAtRest();
-  return { bridge, frame };
+  return { bridge, frame, home };
 }
 
 export const command = (bridge: FakeBridge, id: ShellCommandId) =>
@@ -55,8 +60,8 @@ export async function findWords(words: string): Promise<void> {
 }
 
 /** Steps the find field's current match to the body's first, from the title's. */
-export async function toBodyMatch(): Promise<void> {
+export async function toBodyMatch(title = ANNOTATION_TITLE): Promise<void> {
   await expect
-    .poll(() => inCardBody(ANNOTATION_TITLE, () => CSS.highlights.get("inf-find-current")?.size))
+    .poll(() => inCardBody(title, () => CSS.highlights.get("inf-find-current")?.size))
     .toBe(1);
 }

@@ -7,11 +7,10 @@ import type {
 import { type ChangeRequestKind, changeRequestHost, changeRequestHostAt } from "@shared/forgeKinds";
 import { hostedPresentation, presentationFormat } from "@shared/presentationDestination";
 import { RISK_DIMENSIONS, RISK_WORDS } from "@shared/risk";
-import type { NamingRule } from "@shared/runbooks";
-import { carriedFooters } from "../workspace/naming";
 import type { AttachmentMediaType } from "./attachments";
 import {
   presentationMarkdownText as markdown,
+  presentationCommandMarkdown,
   presentationHtmlText,
   presentationRegionMarkers,
 } from "./presentationText";
@@ -178,9 +177,14 @@ function legacyPresentationMarkdown(
         action.prerequisites.length
           ? `Prerequisites: ${action.prerequisites.map(markdown).join(", ")}`
           : "",
+        // i18n-exempt: a story line, published where the project lives as its other lines are
+        action.terminal ? `Command: ${presentationCommandMarkdown(action.terminal.command)}` : "",
         action.completion.kind === "manual"
           ? `Confirmation: ${markdown(action.completion.label)}`
-          : `Required device version: ${markdown(action.completion.deviceId)} ${markdown(action.completion.minVersion)}`,
+          : action.completion.kind === "terminal"
+            ? // i18n-exempt: a story line, published where the project lives as its other lines are
+              "Completes when its command exits with status 0"
+            : `Required device version: ${markdown(action.completion.deviceId)} ${markdown(action.completion.minVersion)}`,
       ]
         .filter(Boolean)
         .join("\n\n"),
@@ -248,16 +252,11 @@ export function presentationCardBody(
     : tieredPresentationCardBody(story, mapPart, records);
 }
 
-/**
- * INF-228 F2: a squash carries the author's summary, not the evidence
- * presentation, and the footers the active naming runbook names in the
- * project text around the story, such as a breaking-change note, whole.
- */
+/** The author supplies any project-specific squash text; the displayed story never becomes a commit body. */
 export function presentationCommitMessage(
-  story: Pick<ChangePresentation, "whatChanged" | "projectText">,
-  naming: NamingRule | null,
+  story: Pick<ChangePresentation, "whatChanged" | "squash">,
 ): string {
-  return [...story.whatChanged, ...carriedFooters(story.projectText, naming)].join("\n\n");
+  return story.squash?.body ?? story.whatChanged.join("\n\n");
 }
 
 /** The exact same story; CardService keeps the risk chart, requirements and merge controls. */

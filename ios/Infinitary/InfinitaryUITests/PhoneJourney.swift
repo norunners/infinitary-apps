@@ -435,16 +435,16 @@ import XCTest
         app.staticTexts.matching(identifier: "card-title").matching(NSPredicate(format: "label == %@", title)).firstMatch
     }
 
-    /// INF-5406, INF-6648: a swipe left on the card row is a press near the title's far end and a drag from rest across
-    /// 55% of it. When a busy runner holds the app's main thread through a swipe, its touches reach the app together and
-    /// the row decides from them at once: a first touch move past the row's first 10 points, as XCTest's own swipe makes,
-    /// leaves the row no travel to read, and a drag whose last move comes half a second or more after it lands reads as
-    /// the rest that selects text, as a drag across the iPhone card's full-width title does. This press first moves under
-    /// 10 points, its drag passes the row's 35% slide-on point, and its last move comes a third of a second after it lands.
+    /// INF-12059: a swipe left on the card row is a press near the title's far end, a fast drag across 55% of it, past the
+    /// row's 35% slide-on point, and a hold before the lift. UIKit sends the row's pan no action until SpringBoard has
+    /// decided the touch is no system gesture, which a busy simulator did 0.65 seconds after the press; a swipe lifted
+    /// before then, as one lifted while still moving is a third of a second in, does nothing. Held 1.2 seconds, the finger
+    /// is still down when SpringBoard decides, and the row slides on by the distance it reads from the finger's own
+    /// samples, which also keeps a swipe the busy app hears all at once from reading as a rest (INF-5408).
     func swipeRowLeft(from title: XCUIElement) {
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: title.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.5)),
-                   withVelocity: .fast, thenHoldForDuration: 0)
+                   withVelocity: .fast, thenHoldForDuration: 1.2)
     }
 
     func showCard(_ title: String) {
@@ -850,6 +850,73 @@ import XCTest
         XCTAssertEqual(denied["state"] as? String, "denied")
         XCTAssertEqual(state["sent"] as? [Bool], [true], "A refusal sends nothing")
         XCTAssertEqual((state["cards"] as? [Any])?.count, 0)
+
+        // INF-10968's plan, part 2, for outside request #901 (a series of secret uses asked for the system password once
+        // per use): three tasks' uses share one Secrets card, and this phone's one Only this time asks for Face ID once
+        // and signs one list of every ticked row; each runs, approved by this phone, and the computer asks nothing.
+        let shared = try await home("secrets-request-rows")
+        let sharedTitle = try XCTUnwrap(shared["title"] as? String)
+        let sharedRequests = try XCTUnwrap(shared["requests"] as? [String])
+        XCTAssertEqual(sharedRequests.count, 3)
+        showCard(sharedTitle)
+        let sharedAllow = app.buttons["approval-allow"]
+        XCTAssertTrue(sharedAllow.waitForPresence(timeout: 20), app.debugDescription)
+        for row in 1...3 { XCTAssertTrue(body("Upload nightly build \(row)").waitForPresence(timeout: 20), app.debugDescription) }
+        waitUntilEnabled(sharedAllow)
+        reveal(sharedAllow)
+        picture("secrets-shared-card")
+        tapOnPhone(sharedAllow, repeatDiscarded: false)
+        _ = waitForPhonePredicate(NSPredicate { _, _ in confirmationRefused() || permitted.exists }, object: nil, timeout: 10)
+        if permitted.exists { tapOnPhone(permitted, repeatDiscarded: false) }
+        _ = try await home("face-in-view")
+        let sharedEnded = waitForPhonePredicate(NSPredicate { _, _ in
+            confirmationRefused() || !self.cardHeading(sharedTitle).exists
+        }, object: nil, timeout: 30)
+        _ = try await home("face-away")
+        XCTAssertNil(confirmationProblem, "The phone did not confirm the shared card: \(confirmationProblem ?? "")")
+        XCTAssertEqual(sharedEnded, .completed, app.debugDescription)
+        picture("secrets-shared-card-allowed")
+        _ = try await home("secrets-rows-ended")
+        state = try await home("secrets-state", method: "GET")
+        XCTAssertEqual(state["rows"] as? [String], ["--row-1", "--row-2", "--row-3"])
+        let sharedEnds = try sharedRequests.map { request in
+            try XCTUnwrap((state["history"] as? [[String: Any]])?.first { $0["request"] as? String == request })
+        }
+        XCTAssertEqual(sharedEnds.map { $0["state"] as? String }, ["completed", "completed", "completed"], "\(sharedEnds)")
+        XCTAssertEqual(sharedEnds.map { $0["approval"] as? String }, ["remote", "remote", "remote"], "\(sharedEnds)")
+        XCTAssertTrue(sharedEnds.allSatisfy { $0["device"] as? String == enrolled }, "\(sharedEnds)")
+        XCTAssertEqual(state["confirmed"] as? Int, asked, "A shared card allowed on this phone asks for no confirmation on the computer")
+        XCTAssertEqual((state["cards"] as? [Any])?.count, 0)
+
+        // INF-10968's plan, part 3, for outside request #901 (a series of secret uses asked for the Windows password
+        // seven times in a row): this phone's Allow for this task on a task's first run asks for Face ID once, and the
+        // task's six later runs of the same script run with no card and no confirmation anywhere.
+        let series = try await home("secrets-request-series")
+        let seriesTitle = try XCTUnwrap(series["title"] as? String)
+        let seriesPass = try XCTUnwrap(series["pass"] as? String)
+        showCard(seriesTitle)
+        let allowTask = app.buttons["card-action-\(seriesPass)"]
+        XCTAssertTrue(allowTask.waitForPresence(timeout: 20), app.debugDescription)
+        waitUntilEnabled(allowTask)
+        reveal(allowTask)
+        picture("secrets-task-card")
+        tapOnPhone(allowTask, repeatDiscarded: false)
+        _ = waitForPhonePredicate(NSPredicate { _, _ in confirmationRefused() || permitted.exists }, object: nil, timeout: 10)
+        if permitted.exists { tapOnPhone(permitted, repeatDiscarded: false) }
+        _ = try await home("face-in-view")
+        let seriesEnded = waitForPhonePredicate(NSPredicate { _, _ in
+            confirmationRefused() || !self.cardHeading(seriesTitle).exists
+        }, object: nil, timeout: 30)
+        _ = try await home("face-away")
+        XCTAssertNil(confirmationProblem, "The phone did not confirm Allow for this task: \(confirmationProblem ?? "")")
+        XCTAssertEqual(seriesEnded, .completed, app.debugDescription)
+        let rest = try await home("secrets-series-rest")
+        XCTAssertTrue((rest["states"] as? [String] ?? []).allSatisfy { $0 != "waiting" }, "\(rest)")
+        state = try await home("secrets-state", method: "GET")
+        XCTAssertEqual(rest["series"] as? [String], (1...7).map { "--series-\($0)" })
+        XCTAssertEqual(state["confirmed"] as? Int, asked, "Allow for this task on this phone asks for no confirmation on the computer")
+        XCTAssertEqual((state["cards"] as? [Any])?.count, 0)
+        picture("secrets-task-allowed")
 
         // INF-7282's approved plan, part 2: once this phone approves, its Bring of a bring that gives a kept key to its
         // program asks for Face ID, as Allow once does, and the computer runs it on that signed Allow with no

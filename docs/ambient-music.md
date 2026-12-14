@@ -136,6 +136,11 @@ It is INF-5528's answer and the captain's choice: by default the music stops whi
 Nobody is there while the screen is off or locked, the screen saver runs, or another person's session is in front; someone is back only once every one of those ended, so on a computer that asks for a password the music comes back at the unlock, not when the screen wakes.
 `src/main/presence.ts` hears it in the main process and tells the window over `inf:window:presence`, `{ away, watched }`; `src/main/presenceWatch.ts` combines the reasons.
 The lock and unlock arrive only as changes, so at start the app reads a lock already in place once: on a Mac from the console session's own flag (`CGSSessionScreenIsLocked` in `ioreg -n Root -d1`), because Electron's idle state reads such a lock as idle there, and elsewhere from that idle state.
+Every reason ends at its own event, and the screens' wake and the screen saver's stop also end at the first touch after they began, since either event can fail to arrive and the screen saver's is not in Apple's documents.
+While either holds, `PresenceWatch` reads the idle time every 2 seconds, and a reading lower than the one before means the keyboard or mouse was touched in between, which wakes the screens and stops the screen saver.
+Comparing two readings needs no clock of the app's own, which counts a sleep the system's idle time may not.
+An unlock ends both too, since someone just used the lit screen.
+A touch unlocks nothing and brings no other session back, so the lock and another person's session end only at their own events, and a wake from sleep alone ends nothing, since a Mac also wakes with its screens off to check for mail and updates.
 The same reasons, with the time since the keyboard or mouse was last touched (`inf:window:idle`), decide when a card counts as seen (`docs/card-authoring.md`, "Seen"); the music never reads that time, so it plays on while someone reads without touching anything.
 An isolated run reads no presence, as Linux reads none, so a journey's music and seen marks behave as on a computer that cannot tell; `INFINITARY_PRESENCE=system` reads the computer's own there.
 

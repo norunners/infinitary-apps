@@ -178,6 +178,13 @@ export function addCardLiveReads(db: AppDatabase): void {
   addColumn(db, "cards", "live_reads_json", "TEXT");
 }
 
+/** Older card versions have no recorded writer; the migration does not infer one from the current card. */
+export function addCardWriterColumns(db: AppDatabase): void {
+  addColumn(db, "cards", "model_effort", "TEXT");
+  addColumn(db, "card_revisions", "model", "TEXT");
+  addColumn(db, "card_revisions", "model_effort", "TEXT");
+}
+
 /**
  * Shared cards (INF-2225, docs/card-threads.md "Shared cards"): who actually
  * wrote a thread line on a card that is not theirs, which captain message a

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "harness-controls-guide",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "The administrator guide shows how to carry a Claude Code or Codex policy over to Infinitary",
+      "body": "Manage Infinitary in your organization, on the docs site, now explains the approval modes an organization can allow and the rules it can give the automatic reviewer. It sets each of Infinitary's controls beside the Claude Code and Codex setting it stands for, so an existing policy can be written again for Infinitary, and says what Claude Code and Antigravity still enforce inside their own programs. The Mac profile, Windows Group Policy templates and policy file to download now include both settings, with example rules.",
+      "noPicture": "Nothing in the app changes; the guide and its files are on the docs site.",
+      "docsSite": ["manage-in-your-organization"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

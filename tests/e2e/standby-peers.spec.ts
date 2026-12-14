@@ -14,7 +14,7 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import { COPY_LINK_PATH, COPY_WHERE_ORDER } from "../../src/shared/standbyPeers";
 import { claimedPort } from "../helpers/claimedPort";
 import { scratchDir } from "../helpers/scratchDirs";
-import { BUILDER, openDevices, rowAction, selectDevice } from "./deviceFixtures";
+import { abilitySwitch, BUILDER, openDevices, selectDevice } from "./deviceFixtures";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -110,11 +110,11 @@ test("computers that keep a copy reach each other, refuse a stranger, and still 
   const studio = await computer(pro, "Mac Studio");
   const rowOf = (there: Computer) => selectDevice(pro.page, there.deviceId);
 
-  await test.step("Keep a copy here on both rows, by keys: each Ready to take over list says it reaches the other copy", async () => {
+  await test.step("Can run your first mate turned on in both rows, by keys: each Ready to take over list says it reaches the other copy", async () => {
     await openDevices(pro.page);
     for (const there of [mini, studio]) {
       await rowOf(there);
-      await pressKey(await rowAction(pro.page, there.deviceId, "standby-keep"), "Enter");
+      await pressKey(abilitySwitch(pro.page, there.deviceId, "run"), "Space");
     }
     for (const there of [mini, studio])
       await expect((await rowOf(there)).locator("[data-standby]")).toHaveAttribute(
@@ -132,7 +132,7 @@ test("computers that keep a copy reach each other, refuse a stranger, and still 
       await expect(async () => {
         if ((await ready.count()) === 0) {
           await rowOf(here);
-          await pressKey(await rowAction(pro.page, here.deviceId, "standby-ready"), "Enter");
+          await pressKey(pro.page.locator(`[data-standby-ready-open="${here.deviceId}"]`), "Enter");
         }
         try {
           await expect(line).toHaveAttribute("data-level", "notes", { timeout: 1_000 });

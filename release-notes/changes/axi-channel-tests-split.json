@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "axi-channel-tests-split",
+      "reason": "Move the Secrets launcher tests to their own integration file without changing app behavior or dropping test coverage."
+    }
+  ]
+}

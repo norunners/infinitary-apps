@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "view-panels-after-short-drop",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Panels such as Batches come back after a short drop on another computer's window",
+      "body": "On a computer that controls the first mate on another computer, a short break in the connection could leave a panel such as Batches or Knowledge out until you reopened Infinitary. The window now asks again which panels to show each time the connection comes back, however short the break, and shows the ones that are on.",
+      "noPicture": "No screen changes: a panel that was missing appears in its usual place.",
+      "noDocsSite": "The docs site already says each runbook's panel shows while that runbook is on; this fix makes it hold after a short drop.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

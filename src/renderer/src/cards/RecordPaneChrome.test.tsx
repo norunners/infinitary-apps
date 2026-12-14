@@ -1,7 +1,9 @@
 import { DECLINE_LABEL } from "@shared/cardLeave";
+import { inLanguage } from "@shared/i18n/current";
 import type { RecordBar } from "@shared/recordBar";
 import { CLOSE_DONE_LABEL, recordOffersCloseDone } from "@shared/recordCloseDone";
 import { DROP_TASK_LABEL, HIDE_RECORD_LABEL } from "@shared/recordDrop";
+import { recordStartOf } from "@shared/recordStart";
 import type { TaskStatusReading } from "@shared/taskPresentation";
 import type { DropEffects, TaskView } from "@shared/tasks";
 import { ElementType, parseDocument } from "htmlparser2";
@@ -28,10 +30,12 @@ function rendered(props: {
   reading?: TaskStatusReading | null;
   taskKey?: string | null;
   title?: string;
+  startInFlight?: boolean;
 }): Node {
   const html = renderToStaticMarkup(
     <RecordPaneChrome
       pillTone={props.pillTone ?? "neutral"}
+      {...(props.startInFlight !== undefined ? { startInFlight: props.startInFlight } : {})}
       reading={
         props.reading === undefined
           ? { mark: "idle", word: "Idle", reason: "Waiting for checks" }
@@ -56,6 +60,14 @@ function textOf(node: Node | undefined): string {
   if (!node) return "";
   if (node.type === ElementType.Text) return node.data ?? "";
   return (node.children ?? []).map(textOf).join("");
+}
+
+function colorOf(node: Node | undefined): string | undefined {
+  return (node?.attribs?.style ?? "")
+    .split(";")
+    .map((rule) => rule.split(":"))
+    .find(([name]) => name?.trim() === "color")?.[1]
+    ?.trim();
 }
 
 function contains(ancestor: Node | undefined, name: string): boolean {
@@ -97,6 +109,21 @@ describe("task record chrome", () => {
       reading: { mark: "waiting", word: "Waiting on you", reason: "A decision card is ready" },
     });
     expect(marked(waiting, "data-task-mark")?.attribs?.["data-task-mark"]).toBe("waiting");
+  });
+
+  it("draws a start in flight's reason plain in every language, and any other reason quiet", () => {
+    // INF-6912: the tone reads recordStartOf's typed fact, never the reason's words.
+    const slow = { activity: "starting" as const, startedAt: 0 };
+    for (const language of ["en", "de", "ja"]) {
+      const start = inLanguage(language, () => recordStartOf(slow, 20_000));
+      const root = rendered({
+        reading: { mark: "starting", word: "Starting", reason: start.reason ?? "" },
+        startInFlight: start.inFlight,
+      });
+      expect(textOf(marked(root, "data-record-status-reason"))).toBe(start.reason);
+      expect(colorOf(marked(root, "data-record-status-reason"))).toBe("var(--fg-2)");
+    }
+    expect(colorOf(marked(rendered({}), "data-record-status-reason"))).toBe("var(--fg-3)");
   });
 
   it("names the top cross Hide, so it is not the control that drops the task", () => {

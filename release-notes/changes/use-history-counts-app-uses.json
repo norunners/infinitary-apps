@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "use-history-counts-app-uses",
+      "kind": "improvement",
+      "title": "Use history counts the app's own repeated uses by day",
+      "body": "Web search, decision models and other uses the app makes with a key or sign-in you gave it now keep their newest ten in Secrets → Use history one by one. Older ones are counted on one line a day, such as 15 uses on Dec 10, 2026, with how they ended, so the uses you decided on stay easy to find and history stays small.",
+      "area": "settings",
+      "picture": {
+        "dark": "use-history-counts-app-uses-dark.webp",
+        "light": "use-history-counts-app-uses-light.webp",
+        "alt": "Use history with the newest web searches listed one by one and an older day's searches counted on one line"
+      },
+      "docsSite": ["secrets"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

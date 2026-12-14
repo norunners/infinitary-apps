@@ -9,9 +9,18 @@
  *   offered that model for a computer and level (`SpentStarts.held`) exactly
  *   then; and the card is gone once the allowance resets or the app restarts.
  *
+ * And the rules INF-10769 adds, so a card never asks about work already
+ * running or an allowance already back:
+ *
+ *   A level's card is gone once every task it stopped has started by any
+ *   path; and a reading that shows that level's allowance back before its
+ *   reset ends the captain's held model there as the reset does, and takes
+ *   the card down.
+ *
  * A bounded check: every order of up to four events - two stops at one level,
- * a stop at another, Run on or Leave them at either, the clock up to just
- * before or past the reset, a restart - runs on the real `SpentStarts` with a
+ * a stop at another, Run on or Wait at either, a stopped task starting by
+ * another path, a reading with room at the stopped level, the clock up to
+ * just before or past the reset, a restart - runs on the real `SpentStarts` with a
  * reset three hours away and one forty days away, past setTimeout's longest
  * delay. The expected answer is the rule's own bookkeeping below, never the
  * code's. Every reading here names a reset; a reading with none, where the
@@ -34,7 +43,9 @@ const EVENTS = [
   { kind: "stop", task: "t3", key: "normal" },
   { kind: "run", key: "hard" },
   { kind: "run", key: "normal" },
-  { kind: "leave", key: "hard" },
+  { kind: "wait", key: "hard" },
+  { kind: "start", task: "t1" },
+  { kind: "room", key: "hard" },
   { kind: "almost-reset" },
   { kind: "past-reset" },
   { kind: "restart" },
@@ -55,6 +66,8 @@ function world(resetsAt: number) {
   const cards = new Map<string, { id: string; author: "host" }>();
   const starts: { taskId: string; model: string; at: number }[] = [];
   const models = new Map<string, string>();
+  const statuses = new Map<string, "open" | "active">();
+  const back = new Set<Slot>();
   const core = {
     now: () => Date.now(),
     disposed: () => false,
@@ -65,9 +78,14 @@ function world(resetsAt: number) {
         starts.push({ taskId, model: models.get(taskId) ?? "", at: Date.now() });
       },
     },
+    placement: {
+      routesOnLadder: async (_deviceId: string, shape: { intelligence?: Slot }) =>
+        shape.intelligence !== undefined && back.has(shape.intelligence),
+    },
     options: {
       tasks: {
-        get: (id: string) => ({ id, key: id, title: id, status: "open" }),
+        onChange: () => () => undefined,
+        get: (id: string) => ({ id, key: id, title: id, status: statuses.get(id) ?? "open" }),
         updateFields: (id: string, fields: { model: string }) => models.set(id, fields.model),
       },
     },
@@ -93,12 +111,12 @@ function world(resetsAt: number) {
         withRoom: [HAIKU],
       },
     });
-  return { core, cards, starts, stop };
+  return { core, cards, starts, stop, statuses, back };
 }
 
-function run(events: readonly Event[], resetIn: number): void {
+async function run(events: readonly Event[], resetIn: number): Promise<void> {
   const resetsAt = Date.now() + resetIn;
-  const { core, cards, starts, stop } = world(resetsAt);
+  const { core, cards, starts, stop, statuses, back } = world(resetsAt);
   let spent = new SpentStarts(core);
   // The rule's bookkeeping, per level, since the last restart.
   const stopped = { hard: new Set<string>(), normal: new Set<string>() };
@@ -109,8 +127,19 @@ function run(events: readonly Event[], resetIn: number): void {
     const now = Date.now();
     if (event.kind === "stop") {
       if (now < resetsAt) stopped[event.key].add(event.task);
+      statuses.set(event.task, "open");
       spent.failed(event.task, stop(event.key));
-    } else if (event.kind === "run" || event.kind === "leave") {
+    } else if (event.kind === "start") {
+      statuses.set(event.task, "active");
+      spent.started(event.task);
+    } else if (event.kind === "room") {
+      // The reading's allowance is back before the reset; past it the reset already ended it.
+      stopped[event.key].clear();
+      delete chose[event.key];
+      back.add(KEYS[event.key]);
+      await spent.allowanceRead("local");
+      back.delete(KEYS[event.key]);
+    } else if (event.kind === "run" || event.kind === "wait") {
       // A click needs the card in front of the captain; the click takes it down.
       if (cards.has(cardOf(event.key))) {
         cards.delete(cardOf(event.key));
@@ -142,7 +171,11 @@ function run(events: readonly Event[], resetIn: number): void {
       const holds = chose[key] !== undefined && at < resetsAt;
       expect(spent.held("local", KEYS[key]), `${key} held model`).toBe(holds ? HAIKU : undefined);
       if (at >= resetsAt || stopped[key].size === 0)
-        expect(cards.has(cardOf(key)), `${key} card up past its reset or restart`).toBe(false);
+        expect(cards.has(cardOf(key)), `${key} card up past its reset, restart or room`).toBe(
+          false,
+        );
+      if ([...stopped[key]].every((taskId) => statuses.get(taskId) === "active"))
+        expect(cards.has(cardOf(key)), `${key} card up with all its work started`).toBe(false);
     }
   }
 }
@@ -162,17 +195,17 @@ describe("the captain's held model ends at the reset", () => {
   it.each([
     ["three hours", 3 * HOUR],
     ["forty days, past setTimeout's longest delay", 40 * DAY],
-  ])("holds over every order of up to four events with a reset %s away", (_, resetIn) => {
+  ])("holds over every order of up to four events with a reset %s away", async (_, resetIn) => {
     const start = Date.now();
     for (const events of orders) {
       vi.clearAllTimers();
       vi.setSystemTime(start);
       try {
-        run(events, resetIn);
+        await run(events, resetIn);
       } catch (error) {
         throw new Error(`${events.map((e) => Object.values(e).join(" ")).join(", ")}: ${error}`);
       }
     }
-    expect(orders).toHaveLength(1 + 9 + 81 + 729 + 6561);
+    expect(orders).toHaveLength(1 + 11 + 121 + 1331 + 14641);
   });
 });

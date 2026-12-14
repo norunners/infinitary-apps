@@ -8,8 +8,10 @@ import * as m from "./i18n/messages.generated.ts";
 import {
   INBOX_WORDS,
   INTEGRATION_KIND_NAMES,
+  INTEGRATION_RULE_WORDS,
   INTEGRATIONS_SIGN_IN_HOST,
   type IntegrationKind,
+  type IntegrationRule,
   type IntegrationsView,
   integrationActionNameSchema,
   integrationConfigureSchema,
@@ -17,6 +19,7 @@ import {
   integrationKindSchema,
   integrationMcpAddSchema,
 } from "./integrations";
+import { isSlackAddress } from "./slack";
 import { withOptional } from "./withOptional";
 
 /**
@@ -52,6 +55,22 @@ function mcpSignInOffer(v: Record<string, unknown>, view: IntegrationsView) {
     throw new Error(`An MCP server named ${server.name} is already added; integrations lists it.`);
   if (!view.addable.some((entry) => entry.kind === "mcp"))
     throw new Error("MCP servers cannot be added in this version of the app.");
+  // Slack signs in only with the team's own app: its card opens Slack's setup by the name asked.
+  if (isSlackAddress(server.runs)) {
+    const slack = `slack?${new URLSearchParams({ name: server.name })}`;
+    return {
+      cardId: mcpOfferCardId(server),
+      title: m.integrationsMcpAdd({ name: server.name }),
+      paragraphs: [
+        m.integrationsSlackOfferBody({ name: server.name }),
+        m.integrationsSlackOfferOpen(),
+      ],
+      label: m.integrationsMcpOfferButton(),
+      decline: m.integrationsMcpOfferNotNow(),
+      // A name too long for the arrival opens the setup with Slack's own.
+      arrival: { section: "integrations", item: slack.length <= 128 ? slack : "slack" },
+    };
+  }
   const item = `mcp?${new URLSearchParams({ name: server.name, runs: server.runs })}`;
   return {
     cardId: mcpOfferCardId(server),
@@ -120,7 +139,7 @@ export const integrationLines = {
       name: integrationMcpAddSchema.shape.name.optional(),
       runs: integrationMcpAddSchema.shape.runs.optional(),
     }),
-    line: "Connect an integration when asked (kind: github, gitlab, github-enterprise, google for Gmail, Calendar, Drive, Docs and Sheets, inbox for the Infinitary command, or mcp with name and runs for a server that asks for a sign-in; optional host): app_change puts up the captain's card, and their click opens Settings → Integrations with the sign-in started, at the command's switch, or at the MCP form filled in. The sign-in is always theirs.",
+    line: "Connect an integration when asked (kind: github, gitlab, github-enterprise, google for Gmail, Calendar, Drive, Docs and Sheets, inbox for the Infinitary command, or mcp with name and runs for a server that asks for a sign-in, Slack's being https://mcp.slack.com/mcp; optional host): app_change puts up the captain's card, and their click opens Settings → Integrations with the sign-in started, at the command's switch, at Slack's setup, or at the MCP form filled in. The sign-in is always theirs.",
     alwaysTrail: true,
     offer: (v, current) => {
       const kind = v.kind as keyof typeof INTEGRATION_KIND_NAMES;
@@ -212,7 +231,13 @@ export const integrationLines = {
     line: "Remove an integration and forget its sign-in only on the captain's typed words. For GitHub it signs the app out of GitHub, so private clones and pull requests stop until they sign in again; an MCP server's program stops and its row goes.",
     toRequest: (v) => [v.id],
     readValue: (c) => ({ integrations: integrationsBrief(c as IntegrationsView) }),
-    done: (v) => `Removed integration ${v.id}`,
+    // The list read after no longer holds the row, so its name comes from before (#1325).
+    trailOf: ([id], result, before) => {
+      const gone = (before as IntegrationsView).integrations.find((row) => row.id === id);
+      const kept = (result as IntegrationsView).integrations.some((row) => row.id === id);
+      return gone && !kept ? { name: gone.name } : null;
+    },
+    done: (v) => `Removed integration ${v.name}`,
   },
   "delete-outside": {
     area: "general",
@@ -297,7 +322,21 @@ export const integrationLines = {
         rules: row.actions.map(({ name, rule }) => ({ name, rule })),
       })),
     }),
-    done: (v) => `Changed approval for ${v.id}'s ${v.action}`,
+    // One action's rule, read from the request and the rows before and after:
+    // the whole list says neither which integration nor which action (#1325).
+    trailOf: ([id, action], result, before) => {
+      const ruleIn = (view: unknown) =>
+        (view as IntegrationsView).integrations
+          .find((row) => row.id === id)
+          ?.actions.find((entry) => entry.name === action)?.rule;
+      const was = ruleIn(before);
+      const rule = ruleIn(result);
+      const row = (result as IntegrationsView).integrations.find((entry) => entry.id === id);
+      return row && rule && rule !== was ? { id, name: row.name, action, was, rule } : null;
+    },
+    settlesAs: (v) => ({ target: `${v.id}/${v.action}`, from: v.was, to: v.rule }),
+    done: (v) =>
+      `Changed approval for ${v.name}'s ${v.action} to ${INTEGRATION_RULE_WORDS[v.rule as IntegrationRule]}`,
   },
   "forge-commit-identity": {
     area: "projects",

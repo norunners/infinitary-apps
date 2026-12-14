@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "any-card-marked-wording",
+      "kind": "improvement",
+      "title": "See what changes whenever a card asks you to confirm new wording",
+      "body": "When your first mate or a crewmate asks you to confirm new wording for something already in force, such as a direction, an automation's prompt, a runbook or a project's instructions file, the card shows the current and proposed wording side by side. Words the new wording removes are struck through, and words it adds are highlighted, on your computer, a view of another computer and your phone alike.",
+      "area": "cards",
+      "picture": {
+        "dark": "any-card-marked-wording-dark.webp",
+        "light": "any-card-marked-wording-light.webp",
+        "alt": "A card asking to reword Harbor's scope direction, with Current wording beside Proposed wording: 3 struck through on the left, 5 and the added words highlighted on the right"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

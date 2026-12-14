@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "linux-appimage-run-stops-cleanly",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Infinitary on Linux stops starting again when it cannot open your saved work",
+      "body": "On a Linux computer where Infinitary starts by itself, a version that cannot open your saved work now stops after one try instead of starting again every ten seconds. Each time the AppImage ends, it no longer leaves a broken mount behind, which over time kept any AppImage there from starting. If a computer already has too many, adding it says so and how to clear them.",
+      "noPicture": "Nothing on screen changes but the two lines adding a computer says when its mounts reached their limit, which the change's own pictures show.",
+      "noDocsSite": "The docs site says nothing about starting again after a refusal, AppImage mounts or why an add failed; the refusal's own lines say what to do.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

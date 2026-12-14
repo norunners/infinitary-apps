@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "incremental-test-repeats",
+      "reason": "The project's local test repeats keep their last full pass and later run only the tests the changes since reach; this changes how the project is checked, not anything a person using the app sees."
+    }
+  ]
+}

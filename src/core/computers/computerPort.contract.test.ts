@@ -1,39 +1,135 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { CustomApiInput } from "@shared/customApi";
 import type { DeviceView } from "@shared/devices";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
+import type { QuotaSnapshotView } from "@shared/quota";
+import type { LimitRefusal } from "@shared/signIns";
 import { describe, expect, it, vi } from "vitest";
 import {
+  type CopyFixture,
   computerContract,
+  LIST_READ,
   LISTED,
   ownStore,
   readerCheck,
 } from "../../../tests/helpers/computerContract";
+import { copiesThere } from "../../../tests/helpers/copiesThere";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/connection";
 import { CONTRACT_CHANGES, contractChange } from "../connection/contractChanges";
 import { DeviceSignIns } from "../devices/deviceSignIns";
 import type { HeldForges } from "../helper/forges";
 import { SignInHost } from "../helper/signIns";
+import { WorkingCopies } from "../helper/workingCopies";
+import { appPathsFor } from "../paths";
+import { fixture, input } from "../pi/customApiAccountsFixture";
 import { SaidPolicies } from "../policy/computerPolicies";
 import { createManagedPolicy } from "../policy/managedPolicy";
 import { reportPolicy } from "../policy/reportPolicy";
 import { openInMemoryDatabase } from "../storage/db";
 import { SettingsStore } from "../storage/settingsStore";
+import { git } from "../workspace/git";
+import { type TaskWorkspace, WorkspaceService } from "../workspace/workspaceService";
 import { ComputerPort } from "./computers";
 import type { ComputerCopiesSide } from "./copies";
 import { deviceComputer } from "./deviceComputer";
 import { homeComputer } from "./homeComputer";
+import { homeCopies } from "./homeCopies";
+
+// Integration budget (docs/test-cohorts.md): the working copy facts run
+// real git on both sides, each making a project and a task's copy of it.
+vi.setConfig({ testTimeout: 10_000 });
 
 /** One GitHub host offered on both sides so forge sign-in and cancel run against both adapters. */
 const GITHUB_FORGES = { signIns: [], hosts: [{ host: "github.com", name: "GitHub" }] };
 
-/** No working copy on either side, for the same reason (copies.bounded.test.ts holds them). */
-const NO_COPIES: ComputerCopiesSide = {
-  list: async () => [],
-  status: async () => ({ present: false }),
-  keep: async () => null,
-  take: async () => {},
-  retire: async () => {},
-};
+/** A project where it lives, with one commit on `main`, and the home's clone of it. */
+async function copyProject(prefix: string) {
+  const root = scratchDir(prefix);
+  const origin = join(root, "origin.git");
+  await git(root, ["init", "--quiet", "--bare", "--initial-branch=main", origin]);
+  const seed = join(root, "seed");
+  await git(root, ["clone", "--quiet", origin, seed]);
+  writeFileSync(join(seed, "README.md"), "# website\n");
+  await git(seed, ["add", "-A"]);
+  await git(seed, [
+    ...["-c", "user.name=Crewmate", "-c", "user.email=crew@localhost"],
+    ...["commit", "-q", "-m", "chore: start the website"],
+  ]);
+  await git(seed, ["push", "--quiet", "origin", "HEAD:main"]);
+  const home = join(root, "home");
+  await git(root, ["clone", "--quiet", origin, home]);
+  return { origin, home };
+}
+
+/**
+ * The home's own working copies over real git (`homeCopiesOf`'s rule): a
+ * task's copy is its record's, and its task closes when the suite says so.
+ */
+function homeCopyWorld(prefix: string): { side: ComputerCopiesSide; fixture: CopyFixture } {
+  const workspace = new WorkspaceService(appPathsFor(scratchDir(`${prefix}copies-`)), {
+    pool: false,
+  });
+  const made = new Map<string, TaskWorkspace>();
+  const closed = new Set<string>();
+  let project: Promise<{ home: string }> | undefined;
+  return {
+    side: homeCopies(
+      workspace,
+      async (taskId) => made.get(taskId) ?? null,
+      (taskId) => closed.has(taskId),
+    ),
+    fixture: {
+      prepare: async (taskId) => {
+        project ??= copyProject(`${prefix}project-`);
+        const copy = await workspace.createTaskWorktree(taskId, (await project).home);
+        made.set(taskId, copy);
+        return copy.cwd;
+      },
+      close: (taskId) => closed.add(taskId),
+    },
+  };
+}
+
+/**
+ * A computer that runs work's own working copies over real git, read
+ * through the home's real side for it (`copiesThere`); its task records
+ * place each task there and close it when the suite says so.
+ */
+function remoteCopyWorld(
+  prefix: string,
+  inReach: () => boolean,
+): { side: ComputerCopiesSide; fixture: CopyFixture } {
+  const dataDir = scratchDir(`${prefix}copies-`);
+  const copies = new WorkingCopies(dataDir, { pool: false });
+  const closed = new Set<string>();
+  let project: Promise<{ origin: string }> | undefined;
+  const placed = copiesThere({
+    dataDir,
+    copies,
+    inReach,
+    records: (taskId) => ({
+      id: taskId,
+      deviceId: MINI.id,
+      status: closed.has(taskId) ? "dropped" : "active",
+    }),
+  });
+  return {
+    side: placed.copiesOn(MINI.id),
+    fixture: {
+      prepare: async (taskId) => {
+        project ??= copyProject(`${prefix}project-`);
+        return (await copies.prepare(taskId, { origin: (await project).origin })).dir;
+      },
+      close: (taskId) => closed.add(taskId),
+      // The computer finds a branch left with no folder at its start (`WorkingCopies.sweep`).
+      started: async () => {
+        await copies.findLeftovers();
+      },
+    },
+  };
+}
 
 /** The computer that runs work said hello on this contract, listing every change. */
 const SAID_HELLO: WorkDeviceVersion = {
@@ -45,11 +141,16 @@ const SAID_HELLO: WorkDeviceVersion = {
 /** The home's adapter over a store `ownStore` made, with what its upkeep was asked to do. */
 async function homeWorld(prefix: string) {
   const { vault, accounts, loginControl } = await ownStore(prefix);
+  const copies = homeCopyWorld(prefix);
   const db = openInMemoryDatabase();
   const settings = new SettingsStore(db);
   const told = { modelsChanged: 0, forgeCancels: 0 };
   const policyFolder = scratchDir("infinitary-computer-port-policy-");
   const policy = await createManagedPolicy({ standIns: { policyDir: policyFolder } });
+  const reading: { latest: QuotaSnapshotView | null; refused: LimitRefusal[] } = {
+    latest: null,
+    refused: [],
+  };
   const computer = homeComputer({
     policy,
     providers: () => [],
@@ -77,7 +178,8 @@ async function homeWorld(prefix: string) {
     },
     vault,
     homeQuota: {
-      quota: { latest: () => undefined },
+      quota: { latest: () => reading.latest ?? undefined },
+      refusedForLimit: () => reading.refused,
       setKeepGoingOnCredits: (accountId, on) => vault.setKeepGoingOnCredits(accountId, on),
       setAllowanceReader: async (accountId, command) =>
         vault.setAllowanceReader(accountId, command ?? undefined),
@@ -87,7 +189,11 @@ async function homeWorld(prefix: string) {
       served: {
         forget: () => {},
         refresh: () => undefined,
-        read: () => ({ models: LISTED().map((id) => ({ id })), at: 0 }),
+        reads: () => true,
+        read: (accountId) =>
+          accountId === LIST_READ(accounts)
+            ? { models: LISTED().map((id) => ({ id })), at: 0 }
+            : undefined,
         speeds: () => undefined,
         speedExpiresAt: () => undefined,
       },
@@ -105,7 +211,7 @@ async function homeWorld(prefix: string) {
     },
     firstRun: () => ({ reconcile: () => {} }),
     now: Date.now,
-    copies: NO_COPIES,
+    copies: copies.side,
   });
   const close = async () => {
     policy.stop();
@@ -119,23 +225,56 @@ async function homeWorld(prefix: string) {
     told,
     accounts,
     loginControl,
+    copyFixture: copies.fixture,
     policyFolder,
     policyRead: () => policy.refresh(),
+    meter: {
+      reads: (snapshot: QuotaSnapshotView | null) => {
+        reading.latest = snapshot;
+      },
+      refused: (refusal: LimitRefusal) => {
+        reading.refused.push(refusal);
+      },
+    },
     close,
   };
 }
 
+/** A custom connection on a token command, checked against a stand-in model API, with no allowance reader. */
+async function customConnection(): Promise<CustomApiInput> {
+  const api = await fixture();
+  return {
+    ...input(api.baseUrl),
+    label: "Team hub",
+    key: "",
+    tokenCommand: { command: "printf hub-token-0001", refreshSeconds: 300 },
+  };
+}
+
 computerContract("the home's own", async () => {
-  const { computer, vault, told, accounts, loginControl, policyFolder, policyRead, close } =
-    await homeWorld("infinitary-computer-port-home-");
+  const {
+    computer,
+    vault,
+    told,
+    accounts,
+    loginControl,
+    copyFixture,
+    policyFolder,
+    policyRead,
+    meter,
+    close,
+  } = await homeWorld("infinitary-computer-port-home-");
   return {
     world: {
       computer,
       vault,
+      customConnection,
       loginControl,
+      copyFixture,
       forgeCancels: () => told.forgeCancels,
       policyFolder,
       policyRead,
+      meter,
       close,
     },
     accounts,
@@ -177,14 +316,21 @@ async function remoteWorld(prefix: string) {
   let signIns: DeviceSignIns | undefined;
   let forgeCancels = 0;
   let stopForge: (() => void) | undefined;
+  const reading: { latest: QuotaSnapshotView | null; refused: LimitRefusal[] } = {
+    latest: null,
+    refused: [],
+  };
   const host = new SignInHost({
     accounts: {
       vault,
       providers: () => [],
-      allowance: () => null,
+      allowance: () => reading.latest,
+      refusedForLimit: () => reading.refused,
+      listRead: (accountId) => accountId === LIST_READ(accounts),
       readAllowance: async () => null,
       setKeepGoingOnCredits: (accountId, on) => vault.setKeepGoingOnCredits(accountId, on),
       noteCutOff: () => {},
+      recordClaudeRateLimit: () => {},
       setAllowanceReader: (accountId, command) => vault.setAllowanceReader(accountId, command),
       checkReader: async (command) => readerCheck(command),
       accountList: LISTED,
@@ -236,13 +382,14 @@ async function remoteWorld(prefix: string) {
     heard: () => inReach,
   });
   policyReport.reached();
+  const copies = remoteCopyWorld(prefix, () => inReach);
   const computer = deviceComputer(
     {
       signIns: there,
       policies,
       reachOf: () => (inReach ? "in-reach" : "out-of-reach"),
       versions: { version: () => SAID_HELLO },
-      copies: { copiesOn: () => NO_COPIES },
+      copies: { copiesOn: () => copies.side },
       now: Date.now,
     },
     MINI.id,
@@ -251,13 +398,23 @@ async function remoteWorld(prefix: string) {
     world: {
       computer,
       vault,
+      customConnection,
       loginControl,
+      copyFixture: copies.fixture,
       forgeCancels: () => forgeCancels,
       drop: () => {
         inReach = false;
       },
       policyFolder,
       policyRead: () => ownPolicy.refresh(),
+      meter: {
+        reads: (snapshot: QuotaSnapshotView | null) => {
+          reading.latest = snapshot;
+        },
+        refused: (refusal: LimitRefusal) => {
+          reading.refused.push(refusal);
+        },
+      },
       close: async () => {
         policyReport.stop();
         ownPolicy.stop();

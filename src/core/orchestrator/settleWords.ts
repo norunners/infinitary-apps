@@ -68,10 +68,16 @@ export function cannotMergeSaid(plain: string | SaidPart): Said {
   return said("settleCannotMerge", { problem: plain });
 }
 
+/**
+ * A discard's refusal over work that never merged, served to the first mate
+ * alone: the captain's own discard passes it. `keepMode` names the merge
+ * that keeps the work instead; a review has none, since its working copy
+ * delivers nothing.
+ */
 export function unlandedWorkText(
   task: { key: string; title: string },
   work: { dirty: boolean; unlandedCommits: number },
-  keepMode: "merge-pr" | "land",
+  keepMode: "merge-pr" | "land" | undefined,
 ): string {
   const parts = [
     work.unlandedCommits > 0
@@ -79,7 +85,12 @@ export function unlandedWorkText(
       : "",
     work.dirty ? "uncommitted edits" : "",
   ].filter(Boolean);
-  return `Cannot discard ${task.key} "${task.title}" without confirm: ${parts.join(" and ")} that were never merged. Discard with confirm to abandon ${parts.length === 1 ? "it" : "them"}, or ${keepMode === "merge-pr" ? "merge the pull request" : "merge the branch"} instead.`;
+  const merge =
+    keepMode === undefined
+      ? ""
+      : // i18n-exempt: the discard's refusal served to the first mate, not shown to a person
+        `, or ${keepMode === "merge-pr" ? "merge the pull request" : "merge the branch"} instead`;
+  return `Cannot discard ${task.key} "${task.title}" without confirm: ${parts.join(" and ")} that were never merged. Discard with confirm to abandon ${parts.length === 1 ? "it" : "them"}${merge}.`;
 }
 
 /**

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-forge-signin-spec",
+      "reason": "Test-only: the GitHub sign-in journey moves into three specs and a shared fixtures file with no change to what any test checks."
+    }
+  ]
+}

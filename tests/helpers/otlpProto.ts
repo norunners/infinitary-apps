@@ -89,6 +89,10 @@ export type GrpcReceived = {
   timeoutMs: number;
   /** The name on the client certificate the call came with, over mTLS. */
   client?: string;
+  /** The `:authority` the call named. */
+  authority: string;
+  /** The Export request's size in bytes, as it arrived. */
+  bytes: number;
   body: any;
 };
 
@@ -105,23 +109,33 @@ export type GrpcStandIn = {
  * A company's OTLP/gRPC collector: grpc-js serving the three Export services,
  * decoding each request with `decodeOtlp`. `answer` gives each call's gRPC
  * status (0 takes it); `tls` serves over TLS, asking for a client certificate
- * the same authority signed when `ca` is given.
+ * the same authority signed when `ca` is given. `receiveLimit` is the
+ * largest request it takes, as a collector's own setting is, refusing a
+ * larger one with RESOURCE_EXHAUSTED before it counts as a call; `silent`
+ * answers no call, as a collector that hangs.
  */
 export async function grpcCollectorStandIn(
   options: {
     answer?: () => { code: number; details?: string };
     tls?: { cert: string; key: string; ca?: string };
+    receiveLimit?: number;
+    silent?: boolean;
   } = {},
 ): Promise<GrpcStandIn> {
   const received: GrpcReceived[] = [];
-  const server = new Server();
+  const server = new Server(
+    options.receiveLimit ? { "grpc.max_receive_message_length": options.receiveLimit } : {},
+  );
   const standIn: GrpcStandIn = {
     origin: "",
     received,
     calls: 0,
     close: () =>
       new Promise((resolve) => {
-        server.tryShutdown(() => resolve());
+        if (options.silent) {
+          server.forceShutdown();
+          resolve();
+        } else server.tryShutdown(() => resolve());
       }),
   };
   const identity = (bytes: Buffer) => bytes;
@@ -130,6 +144,7 @@ export async function grpcCollectorStandIn(
       SERVICE[signal],
       (call: ServerUnaryCall<Buffer, Buffer>, reply: sendUnaryData<Buffer>) => {
         standIn.calls += 1;
+        if (options.silent) return;
         const status = options.answer?.() ?? { code: 0 };
         if (status.code !== 0) {
           reply({ code: status.code, details: status.details ?? "refused" });
@@ -140,6 +155,8 @@ export async function grpcCollectorStandIn(
           metadata: (call.metadata as Metadata).getMap(),
           timeoutMs: Number(call.getDeadline()) - Date.now(),
           ...clientOf(call),
+          authority: call.getHost(),
+          bytes: call.request.length,
           body: decodeOtlp(signal, call.request),
         });
         reply(null, Buffer.alloc(0));

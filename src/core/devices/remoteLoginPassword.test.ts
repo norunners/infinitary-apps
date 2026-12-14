@@ -1,10 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir, userInfo } from "node:os";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { userInfo } from "node:os";
+import { basename, join } from "node:path";
 import type { DeviceView } from "@shared/devices";
 import { remoteLoginWords } from "@shared/remoteLogin";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addChecked,
   closeEach,
@@ -33,6 +41,21 @@ import { placeOwnKey } from "./sshPassword";
 // fastest 2.1 s, docs/test-cohorts.md "Budgets").
 vi.setConfig({ testTimeout: 15_000 });
 
+// Every test file in a run shares its TMPDIR (tests/helpers/runTempRoot.ts),
+// where another file's password run keeps its own askpass folder while it
+// runs; the folders this file's runs made are read from their mkdtempSync calls.
+// Only mkdtempSync is spied: spying the whole module also wraps
+// ReadStream.prototype.open, and Node then waits for an open that never comes,
+// so every createReadStream hangs, among them the Linux AppImage copy
+// (farBuilds.ts).
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return { ...fs, mkdtempSync: vi.fn(fs.mkdtempSync) };
+});
+
+beforeEach(() => {
+  vi.mocked(mkdtempSync).mockClear();
+});
 afterEach(closeEach);
 
 describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Login", () => {
@@ -48,9 +71,18 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Lo
     });
   }
 
-  /** The folders a password run makes for its askpass; each is gone once it ends. */
-  const askpassFolders = () =>
-    readdirSync(tmpdir()).filter((name) => name.startsWith("infinitary-p-"));
+  /** Each of this test's password runs made one askpass folder, and none outlives its run. */
+  function expectAskpassGone(runs: number): void {
+    const made = vi
+      .mocked(mkdtempSync)
+      .mock.results.flatMap((result) =>
+        result.type === "return" && basename(String(result.value)).startsWith("infinitary-p-")
+          ? [String(result.value)]
+          : [],
+      );
+    expect(made).toHaveLength(runs);
+    expect(made.filter((folder) => existsSync(folder))).toEqual([]);
+  }
 
   it("asks for that user's password once when the Mac did not let the captain's key in, lets Firstmate's own key in with it, and keeps none of it", async () => {
     const them = otherUser();
@@ -108,7 +140,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Lo
     expect(savedText(root).some((text) => text.includes(INVENTED))).toBe(false);
     expect(JSON.stringify(at.said)).not.toContain(INVENTED);
     expect(JSON.stringify(at.said)).not.toContain("not-the-password");
-    expect(askpassFolders()).toEqual([]);
+    expectAskpassGone(2);
 
     // A later add reaches it with Firstmate's own key, and never asks for a password.
     const sent = sshd.sshRuns().length;
@@ -146,7 +178,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Lo
     ]);
     expect(savedText(root).some((text) => text.includes(INVENTED))).toBe(false);
     expect(JSON.stringify(at.said)).not.toContain(INVENTED);
-    expect(askpassFolders()).toEqual([]);
+    expectAskpassGone(1);
 
     // A Mac whose Remote Login lets no one in with a password says so, and asks for none.
     const keysOnly = await server();
@@ -203,6 +235,6 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Lo
       }),
     ).toEqual({ refusal: "host-unknown" });
     expect(none.every((byte) => byte === 0)).toBe(true);
-    expect(askpassFolders()).toEqual([]);
+    expectAskpassGone(1);
   }, 30_000);
 });

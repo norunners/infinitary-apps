@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "windows-hook-missing-program",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "On Windows, a hook whose program is missing stops the crewmate's action",
+      "body": "On a Windows PC, a hook whose program is not installed, or is on no search path, now stops the crewmate's action, or fails its result after it, as it does on a Mac or Linux. Before, Windows read the missing program as an ordinary warning and let the action run, so an organization's guard hook whose program was not installed yet let through every action it covers.",
+      "noPicture": "No screen changes: the crewmate's action stops, and its words say the hook's program was not found.",
+      "noDocsSite": "The docs site already says a hook that cannot start stops the action, or fails its result after it; this fix makes that hold on Windows.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

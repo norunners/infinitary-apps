@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "every-computers-accounts-in-four-readers",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Your first mate sees the accounts on your other computers too",
+      "body": "Your first mate's view of how much allowance is left now includes the accounts on computers that run work, so it can offer an allowance reader for one there after a refusal for its limit. A task waiting for an allowance reset there starts when that computer's account has room, counting only accounts whose Use on lets them serve its project, and it is checked again as soon as that computer reports. Your first mate says when a model leaves an account there, and web search there picks its model from that computer's own accounts.",
+      "noPicture": "The change is in what your first mate knows, when waiting tasks start and which model web search uses; no screen changes.",
+      "noDocsSite": "The docs site already describes allowance readers, Use on and web search as working on every computer; this fix makes those readers follow it.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

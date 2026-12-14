@@ -17,24 +17,46 @@ import { catalogRefreshesSettled } from "./modelRuntime";
 
 const servers: Server[] = [];
 export const vaults: AccountVault[] = [];
+// These hooks register when this module first loads in a worker. A project
+// that shares loaded code between files (`isolate: false`) loads it once, so
+// a later file in that worker would run without them: its connections would
+// stay live past the scratch cleanup, and their work could write into a store
+// already removed, which then outlives the run. Every file that imports this
+// fixture is in `unit-isolated` or `integration` (vitest.config.ts), and
+// vault() and fixture() refuse to run in a test these hooks did not open.
+let opened = false;
 beforeEach(() => {
   const home = scratchDir("custom-accounts-home-");
   vi.stubEnv("HOME", home);
   vi.stubEnv("INFINITARY_LOCAL_CODESIGN_DIR", join(home, "signing"));
   vi.stubEnv("PI_OFFLINE", "1");
+  opened = true;
 });
 afterEach(async () => {
-  for (const vault of vaults.splice(0))
-    for (const account of vault.list())
-      if (account.providerId.startsWith("fm-custom-")) await vault.remove(account.id);
-  await catalogRefreshesSettled();
-  for (const server of servers.splice(0)) {
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+  try {
+    // Every account, not only custom connections: a stock provider's account
+    // (an OpenRouter key) keeps a runtime whose catalog refresh writes into
+    // the store until the account is removed.
+    for (const vault of vaults.splice(0))
+      for (const account of vault.list()) await vault.remove(account.id);
+    await catalogRefreshesSettled();
+    for (const server of servers.splice(0)) {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  } finally {
+    opened = false;
+    vi.unstubAllEnvs();
   }
-  vi.unstubAllEnvs();
 });
+function requireOpened(): void {
+  if (!opened)
+    throw new Error(
+      "customApiAccountsFixture's hooks did not run for this test. Its module loads once per worker, so a project that shares loaded code (isolate: false) registers them only for the first file that imports it: list this file in vitest.config.ts's isolatedUnit.",
+    );
+}
 export async function fixture() {
+  requireOpened();
   const requests: {
     path?: string;
     authorization?: string;
@@ -283,6 +305,7 @@ export function input(
   };
 }
 export function vault() {
+  requireOpened();
   const paths = appPathsFor(scratchDir("custom-account-store-"));
   const result = AccountVault.create(paths);
   vaults.push(result);

@@ -33,17 +33,20 @@ export function createActionTrail(
     operationId: string;
     /** The panel the run's steps were pressed in; Settings' own steps have none. */
     panel: string | undefined;
+    /** The other computer whose window the run's steps changed; this computer's have none. */
+    computer: string | undefined;
   } | null = null;
 
   /**
    * The open run a step on this setting continues: the captain's own, on the
-   * same setting, within SETTLE_MS of its last step, while its line is still
-   * Activity's newest and its operation is still on the record.
+   * same setting at the same computer, within SETTLE_MS of its last step,
+   * while its line is still Activity's newest and its operation is still on
+   * the record.
    */
   function runOf(name: ActionName, target: string, actor: ActionActor) {
     const run = openRun;
     if (actor.kind !== "captain" || !run || run.name !== name || run.target !== target) return null;
-    if (run.panel !== actor.panel) return null;
+    if (run.panel !== actor.panel || run.computer !== actor.window?.deviceId) return null;
     if (services.ticker.now() - run.at > SETTLE_MS) return null;
     if (services.activityRun() !== run.id || !services.tasks.get(run.operationId)) return null;
     return run;
@@ -58,16 +61,22 @@ export function createActionTrail(
     name: ActionName,
     value: Record<string, unknown>,
     step: SettingStep,
-    panel: string | undefined,
+    actor: Extract<ActionActor, { kind: "captain" }>,
   ): void {
-    const run = runOf(name, step.target, { kind: "captain", panel });
+    const { panel, window } = actor;
+    const run = runOf(name, step.target, actor);
     const named = panel ? { panel } : {};
     const from = (run ? run.from : step.from) as Record<string, unknown>;
     const settledText = ACTIONS[name].settled?.(from, value);
-    const text = settledText ?? ACTIONS[name].done(value);
+    // A step at another computer's window names that computer, as a change asked of it does.
+    const computer = window?.name;
+    const text = `${settledText ?? ACTIONS[name].done(value)}${computer ? ` on ${computer}` : ""}`;
     const said =
       settledText === undefined
-        ? ACTIONS[name].doneSaid?.(value, { who: byWho("captain", panel) })
+        ? ACTIONS[name].doneSaid?.(value, {
+            who: byWho("captain", panel),
+            ...(computer ? { computer } : {}),
+          })
         : undefined;
     const lineSaid = said ? { said } : {};
     const at = services.ticker.now();
@@ -111,6 +120,7 @@ export function createActionTrail(
       at,
       operationId: row.id,
       panel,
+      computer: window?.deviceId,
     };
     services.broadcastEvent({
       type: "personalized",
@@ -129,11 +139,11 @@ export function createActionTrail(
     step?: SettingStep,
   ): void {
     if (step && actor.kind === "captain") {
-      settle(name, value, step, actor.panel);
+      settle(name, value, step, actor);
       return;
     }
     // A change asked of another computer's window names that computer.
-    const computer = actor.kind === "firstmate" ? actor.window?.name : undefined;
+    const computer = actor.window?.name;
     const text = `${ACTIONS[name].done(value)}${computer ? ` on ${computer}` : ""}`;
     const said = ACTIONS[name].doneSaid?.(value, {
       who: byWho(actor.kind, actor.kind === "captain" ? actor.panel : undefined),

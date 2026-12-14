@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "linux-arm64-2604-check-mirror",
+      "reason": "CI only: the arm64 Ubuntu 26.04 package check's container fetches from Azure's Ubuntu mirror first, as the x64 containers do, since Ubuntu 26.04 moved arm64 into the main archive; an image on Ubuntu Ports keeps its own sources. The packages and the app are unchanged."
+    }
+  ]
+}

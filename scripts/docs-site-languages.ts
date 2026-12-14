@@ -199,7 +199,9 @@ export function structureOf(text: string, name: string, segment?: string): Struc
     if (!url || url.origin !== SITE_ORIGIN) return href;
     const path = url.pathname;
     const at = `${url.search}${url.hash}`;
-    if (!segment) return `${path}${at}`;
+    // A file the site serves as it is, such as a sample policy, is one file
+    // for every language, so it keeps its address on a translated page.
+    if (!segment || /\.(?!html$)[a-z0-9]+$/i.test(path)) return `${path}${at}`;
     return path === `/${segment}/` || path.startsWith(`/${segment}/`)
       ? `${path.slice(segment.length + 1)}${at}`
       : `(not in its language) ${path}${at}`;

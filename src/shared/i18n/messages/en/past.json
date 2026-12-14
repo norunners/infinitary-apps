@@ -7,6 +7,7 @@
   "pastEndingDuplicate": "Closed as a duplicate",
   "pastEndingFirstmateChose": "Your first mate chose {label}",
   "pastEndingHostWithdrawal": "Taken down by the app",
+  "pastEndingSettledByReply": "Settled by your reply",
   "pastEndingTaskRetired": "Taken down when the task ended",
   "pastEndingUnknown": "Closed",
   "pastEndingYouChose": "You chose {label}"

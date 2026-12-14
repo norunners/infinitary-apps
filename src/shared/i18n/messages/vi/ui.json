@@ -30,6 +30,7 @@
   "uiCardPutEveryCardAside": "Gác tất cả thẻ sang một bên",
   "uiCardPutEveryCardAsideRest": "Gác tất cả thẻ sang một bên · mỗi thẻ chờ trong Tác vụ và quay lại khi có thay đổi",
   "uiCardRestore": "Khôi phục kích thước thẻ",
+  "uiCardStackMarkShownRead": "Đánh dấu thẻ này là đã đọc",
   "uiCardStackNew": {
     "plural": "count",
     "other": "{count} mới"
@@ -135,6 +136,7 @@
   "uiTaskFactsTask": "Tác vụ",
   "uiTaskPriorityHigh": "Cao",
   "uiTaskPriorityLow": "Thấp",
+  "uiTaskPriorityNormal": "Bình thường",
   "uiTaskPriorityUrgent": "Khẩn cấp",
   "uiTaskResourceRun": "Lượt chạy",
   "uiTaskResourceRunFree": {
@@ -143,6 +145,10 @@
   },
   "uiTaskResourceRunHigh": "ưu tiên cao",
   "uiTaskResourceRunLow": "ưu tiên thấp",
+  "uiTaskResourceRunProgramEnded": {
+    "plural": "processes",
+    "other": "Chương trình đã kết thúc trên {computer} · còn {processes} tiến trình"
+  },
   "uiTaskResourceRunUnavailable": "Không có trạng thái lượt chạy trên {computer}",
   "uiTaskResourceRunUrgent": "khẩn cấp",
   "uiTaskResourceRunWaited": {

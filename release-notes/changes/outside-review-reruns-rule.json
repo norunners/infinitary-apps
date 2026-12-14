@@ -1,0 +1,6 @@
+{
+  "entries": [],
+  "exclusions": [
+    { "id": "outside-review-reruns-rule", "reason": "Repo rule only: docs/outside-intake.md says the review of an allowed outside pull request reruns failed checks up to 3 times per version; no app behavior changes." }
+  ]
+}

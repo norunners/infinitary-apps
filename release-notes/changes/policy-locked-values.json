@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "policy-locked-values",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Your organization can keep a managed computer on stable releases and set which runbooks it runs",
+      "body": "An administrator's policy can now set the update channel and turn runbooks on or off. A computer kept on Stable waits for the next stable release, and one you open from another computer refuses to follow it to an alpha and says why. A runbook the policy turns on or off stays that way, unless the policy also turns off your own runbooks, and a built-in it replaces says so. The Update channel row and each locked runbook show the value and where the policy comes from, and Set by your organization names runbooks it lists that are not installed.",
+      "picture": {
+        "dark": "policy-locked-values-dark.webp",
+        "light": "policy-locked-values-light.webp",
+        "alt": "Settings, General: Set by your organization lists Update channel as Stable and Runbooks with Formal verification kept on, Lessons kept off and studio-workflows not installed here, each from the configuration profile"
+      },
+      "noDocsSite": "No docs site page covers an administrator's policy yet; the administrator guide is a page of its own, which lists these keys once it exists.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -28,34 +28,46 @@ export function integrationKeys(options: { answer?: string | undefined } = {}) {
       throw new Error(`No Secrets choice labelled ${label}.`);
     await settings.decide(effect.arg);
   };
-  const settings: SecretsSettings = new SecretsSettings({
-    open: async (initialize) => {
-      owner = await ProtectedSecrets.open({
-        dir,
-        custody,
-        initialize,
-        environment: () => ({}),
-        authentication: {
-          available: async () => true,
-          confirm: async () => {
-            confirms += 1;
-            return true;
+  const start = (): SecretsSettings =>
+    new SecretsSettings({
+      open: async (initialize) => {
+        owner = await ProtectedSecrets.open({
+          dir,
+          custody,
+          initialize,
+          environment: () => ({}),
+          authentication: {
+            available: async () => true,
+            confirm: async () => {
+              confirms += 1;
+              return true;
+            },
           },
-        },
-      });
-      return owner;
-    },
-    raise: (card) => {
-      cards.push(card);
-      const label = answer;
-      if (label && card.actions.some((action) => action.label === label))
-        queueMicrotask(() => void press(label, card));
-    },
-    withdraw: () => {},
-    changed: () => {},
-  });
+        });
+        return owner;
+      },
+      raise: (card) => {
+        cards.push(card);
+        const label = answer;
+        if (label && card.actions.some((action) => action.label === label))
+          queueMicrotask(() => void press(label, card));
+      },
+      withdraw: () => {},
+      changed: () => {},
+    });
+  let settings = start();
   return {
-    keys: settings,
+    get keys(): SecretsSettings {
+      return settings;
+    },
+    /**
+     * Secrets as the app's next start opens it: a new controller over the
+     * same folder and custody, with no broker registered yet.
+     */
+    restart: (): SecretsSettings => {
+      settings = start();
+      return settings;
+    },
     custody,
     dir,
     cards,

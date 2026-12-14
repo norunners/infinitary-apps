@@ -1,0 +1,10 @@
+{
+  "kiroSignInChoose": "Выберите способ входа в этот аккаунт Kiro.",
+  "kiroSignInCode": "Введите этот код на открывшейся странице, затем вернитесь сюда.",
+  "kiroSignInHow": "Как вы входите в этот аккаунт Kiro?",
+  "kiroSignInRegion": "В каком регионе AWS находится ваш IAM Identity Center?",
+  "kiroSignInRegionInvalid": "Укажите регион AWS, например us-east-1.",
+  "kiroSignInStartUrl": "Введите начальный URL вашего IAM Identity Center.",
+  "kiroSignInStartUrlInvalid": "Введите начальный URL, который начинается с https://.",
+  "kiroSignInUnfinished": "Не удалось завершить вход в Kiro. Попробуйте ещё раз."
+}

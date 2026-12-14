@@ -1,3 +1,4 @@
+import { type BrowserRules, headersFor, NO_BROWSER_RULES, pageRefusal } from "@shared/browserRules";
 import { HERE } from "@shared/deviceNames";
 import type { TaskBrowserBlock } from "@shared/taskBrowser";
 import { isPublicAddress, literalAddress } from "./addresses";
@@ -26,6 +27,12 @@ import { isPublicAddress, literalAddress } from "./addresses";
  * "Private sites") is opened over https or http, by the crewmate and by any
  * page, as an ordinary browser allows; the guard still checks where it
  * leads. An address written out stays refused, listed or not.
+ *
+ * An organization's rules (`rules`, docs/task-browser.md, "An
+ * organization's rules") come first: an address its lists keep a page or
+ * frame from, or a site two of its header rules disagree on, is refused
+ * whatever else would let it through, this computer's own pages and the
+ * private sites included.
  *
  * Pure: every caller hands in the task's registered origins.
  */
@@ -112,13 +119,53 @@ export type ListedSite = (hostname: string) => boolean;
  * as a kind the captain's own words are chosen by (`captainAddress`):
  * `address` not a web address, `scheme` not over http or https, `listener`
  * where a server listens, `private` an address on a network, `insecure` a
- * website over plain http.
+ * website over plain http, `policy` an address the organization's rules
+ * keep this browser from.
  */
 export type OpenRefusal = {
   ok: false;
   reason: string;
-  kind: "address" | "scheme" | "listener" | "private" | "insecure";
+  kind: "address" | "scheme" | "listener" | "private" | "insecure" | "policy";
 };
+
+/**
+ * The organization's refusal of a page at an address, in the crewmate's
+ * words, or nothing when its rules let a page open there. It names the
+ * policy key, so the crewmate can say in its report what stopped it.
+ */
+function policyRefusal(url: URL, rules: BrowserRules): OpenRefusal | undefined {
+  const shown = `${url.host}${url.pathname === "/" ? "" : url.pathname}`;
+  const after =
+    // i18n-exempt: served only to the crewmate's model
+    "Do not try to reach it another way; if the task needs it, say so in your report, naming the address.";
+  const clash = headersFor(rules, url);
+  if ("clash" in clash) {
+    return {
+      ok: false,
+      kind: "policy",
+      // i18n-exempt: served only to the crewmate's model
+      reason: `Your organization's browserRequestHeaders policy gives ${url.host} two values for the header ${clash.clash}, so this browser opens nothing there until its administrator fixes the policy. ${after}`,
+    };
+  }
+  switch (pageRefusal(rules, url)) {
+    case "blocked":
+      return {
+        ok: false,
+        kind: "policy",
+        // i18n-exempt: served only to the crewmate's model
+        reason: `Your organization blocks ${shown} in this browser (its browserBlockedUrls policy), so it was not opened. ${after}`,
+      };
+    case "not-allowed":
+      return {
+        ok: false,
+        kind: "policy",
+        // i18n-exempt: served only to the crewmate's model
+        reason: `Your organization lets this browser open only the addresses its browserAllowedUrls policy lists, and ${shown} is not one, so it was not opened. ${after}`,
+      };
+    case undefined:
+      return undefined;
+  }
+}
 
 /**
  * Check an address the crewmate asked to open: a public website over
@@ -129,6 +176,7 @@ export type OpenRefusal = {
 export function checkOpenable(
   value: string,
   listed: ListedSite = () => false,
+  rules: BrowserRules = NO_BROWSER_RULES,
 ): { ok: true; url: URL; origin?: string } | OpenRefusal {
   const url = parse(value.trim());
   if (!url) {
@@ -145,6 +193,8 @@ export function checkOpenable(
       reason: `This browser opens web pages over http or https; ${url.protocol} addresses are not opened.`,
     };
   }
+  const refused = policyRefusal(url, rules);
+  if (refused) return refused;
   if (url.hostname === "0.0.0.0" || url.hostname === "[::]") {
     return {
       ok: false,
@@ -177,7 +227,8 @@ export function checkOpenable(
 /** What the captain typed that is not an address to open, or the refusal of one that is. */
 export type CaptainAddressRefusal = {
   ok: false;
-  kind: "words" | Exclude<OpenRefusal["kind"], "address" | "scheme" | "insecure">;
+  /** `http-locked`: the organization turned Open over http off (`disableBrowserHttpOverride`). */
+  kind: "words" | "http-locked" | Exclude<OpenRefusal["kind"], "address" | "scheme" | "insecure">;
   /** The host the refusal names, never the rest of the address, which may carry a sign-in's code. */
   host?: string;
 };
@@ -203,6 +254,7 @@ export type CaptainAddressRefusal = {
 export function captainAddress(
   typed: string,
   listed: ListedSite = () => false,
+  rules: BrowserRules = NO_BROWSER_RULES,
 ): { ok: true; url: URL; origin?: string; upgraded?: true } | CaptainAddressRefusal {
   const text = typed.trim();
   if (!text || /\s/.test(text)) return { ok: false, kind: "words" };
@@ -236,9 +288,9 @@ export function captainAddress(
     const literal = literalAddress(url.hostname);
     upgraded = literal === undefined ? !listed(url.hostname) : isPublicAddress(literal);
   }
-  const check = checkOpenable(url.href, listed);
+  const check = checkOpenable(url.href, listed, rules);
   if (check.ok) return upgraded ? { ...check, upgraded: true } : check;
-  if (check.kind === "private" || check.kind === "listener") {
+  if (check.kind === "private" || check.kind === "listener" || check.kind === "policy") {
     return { ok: false, kind: check.kind, host: url.hostname };
   }
   return { ok: false, kind: "words" };
@@ -258,16 +310,20 @@ export function captainAddress(
 export function captainHttp(
   typed: string,
   listed: ListedSite = () => false,
+  rules: BrowserRules = NO_BROWSER_RULES,
 ): { ok: true; url: URL; origin?: string; reach?: string } | CaptainAddressRefusal {
-  const read = captainAddress(typed, listed);
+  const read = captainAddress(typed, listed, rules);
   if (!read.ok) return read;
   if (isLoopbackHost(read.url.hostname)) {
     return { ok: true, url: read.url, ...(read.origin ? { reach: read.origin } : {}) };
   }
   const url = new URL(read.url.href);
   url.protocol = "http:";
+  if (policyRefusal(url, rules)) return { ok: false, kind: "policy", host: url.hostname };
   const literal = literalAddress(url.hostname);
   if (literal === undefined && listed(url.hostname)) return { ok: true, url };
+  // The organization locked Open over http: a public website stays https only.
+  if (rules.httpLocked) return { ok: false, kind: "http-locked", host: url.hostname };
   return { ok: true, url, origin: originKey(url) };
 }
 
@@ -276,9 +332,11 @@ export function captainHttp(
  * this Mac the crewmate did not open; `private`, an address on a private
  * network or kept for special use (the connection guard refuses a name
  * that leads to one with the same kind); `insecure`, a public website over
- * plain http or ws; `scheme`, not a web address at all.
+ * plain http or ws; `scheme`, not a web address at all; `policy`, a page
+ * or frame the organization's rules keep the browser from, or a site two of
+ * its header rules disagree on.
  */
-export type BlockKind = "local" | "private" | "insecure" | "scheme";
+export type BlockKind = "local" | "private" | "insecure" | "scheme" | "policy";
 
 export type RequestDecision =
   | { allowed: true }
@@ -328,6 +386,8 @@ export type PageRequest = {
   url: string;
   /** Whether it loads a page's own top-level document: a link, a redirect, a typed address. */
   topLevel: boolean;
+  /** Whether it loads a frame's document inside a page, which the organization's lists judge as they judge a page. */
+  frame?: boolean;
   /** The address of the document that asked, or of its page, as the engine knows it. */
   page?: string;
 };
@@ -347,7 +407,10 @@ export function decidePageRequest(
   reached: ReadonlySet<string>,
   listed: ListedSite = () => false,
   insecure: ReadonlySet<string> = new Set(),
+  rules: BrowserRules = NO_BROWSER_RULES,
 ): RequestDecision | { allowed: true; reach: string } {
+  const refused = refusedByPolicy(request, rules);
+  if (refused) return refused;
   const decision = decideRequest(request.url, origins, listed);
   if (decision.allowed) return decision;
   if (decision.kind === "insecure") return allowedOverHttp(request, insecure) ?? decision;
@@ -363,6 +426,36 @@ export function decidePageRequest(
     return { allowed: true };
   }
   return decision;
+}
+
+/**
+ * The organization's refusal of one request a page made: a page's or a
+ * frame's own document at an address its lists keep the browser from (the
+ * captain's answer "pages-only", as Chrome's own URLBlocklist judges
+ * them), or any request to a site two of its header rules disagree on,
+ * which is sent with neither value.
+ */
+function refusedByPolicy(request: PageRequest, rules: BrowserRules): RequestDecision | undefined {
+  const url = parse(request.url);
+  if (!url) return undefined;
+  const clash = "clash" in headersFor(rules, url);
+  if (!clash && !((request.topLevel || request.frame) && pageRefusal(rules, url))) return undefined;
+  return { allowed: false, host: url.host, kind: "policy" };
+}
+
+/**
+ * The headers the organization adds to one request a page makes
+ * (`browserRequestHeaders`), for the engine to send with it; none for a
+ * site two rules disagree on, whose requests `decidePageRequest` refuses.
+ */
+export function headersOf(
+  rules: BrowserRules,
+  value: string,
+): readonly { name: string; value: string }[] {
+  const url = parse(value);
+  if (!url) return [];
+  const added = headersFor(rules, url);
+  return "headers" in added ? added.headers : [];
 }
 
 /**
@@ -388,6 +481,9 @@ function allowedOverHttp(
     : undefined;
 }
 
+/** Why a page's own address is refused: a kind the view names, or the organization's rules. */
+export type PageBlockKind = TaskBrowserBlock | "policy";
+
 /**
  * Why a page's own address is one its browser refuses, so the page shows
  * the browser engine's own refusal (docs/task-browser.md, "A page on a
@@ -401,10 +497,14 @@ export function pageBlock(
   origins: ReadonlySet<string>,
   listed: ListedSite = () => false,
   insecure: ReadonlySet<string> = new Set(),
-): { kind: TaskBrowserBlock; host: string; origin: string } | undefined {
+  rules: BrowserRules = NO_BROWSER_RULES,
+): { kind: PageBlockKind; host: string; origin: string } | undefined {
+  const url = parse(value);
+  if (url && refusedByPolicy({ url: value, topLevel: true }, rules)) {
+    return { kind: "policy", host: url.host, origin: `${url.protocol}//${url.host}/` };
+  }
   const decision = decideRequest(value, origins, listed);
   if (decision.allowed || decision.kind === "scheme") return undefined;
-  const url = parse(value);
   if (!url) return undefined;
   if (decision.kind === "insecure" && url.protocol === "http:" && insecure.has(originKey(url))) {
     return undefined;

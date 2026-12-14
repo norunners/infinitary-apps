@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "Son résultat est allé sur la carte de l’étape. Appuyez sur Retour pour fermer cette fenêtre.",
+  "terminalStepCommand": "La commande, exactement telle qu’elle s’exécutera :",
+  "terminalStepExited": "Terminé. Statut de sortie :",
+  "terminalStepFolder": "Dossier : {folder}",
+  "terminalStepFolderEdits": "Ce dossier contient des modifications non validées, donc rien ne s’est exécuté.",
+  "terminalStepFolderMissing": "Ce dossier n’est pas ici, donc rien ne s’est exécuté.",
+  "terminalStepFolderVersion": "Ce dossier est à une autre version, donc rien ne s’est exécuté. Il est à :",
+  "terminalStepFrom": "Depuis votre étape : {title}",
+  "terminalStepNotRun": "Vous avez tapé quelque chose avant Retour, donc rien ne s’est exécuté.",
+  "terminalStepPress": "Appuyez sur Retour pour l’exécuter, ou fermez cette fenêtre pour annuler.",
+  "terminalStepVersion": "À la version {version}, sans rien de non validé."
+}

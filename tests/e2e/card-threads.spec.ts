@@ -216,7 +216,7 @@ test("a captain reply revises the card in place, or is answered in the thread", 
   // not replaced - the stack never grew a second card.
   await expect(shownCard(page, THREAD_CARD_REVISED_TITLE)).toBeVisible({ timeout: 30_000 });
   await expect(shownCard(page, THREAD_CARD_TITLE)).toHaveCount(0);
-  await expect(thread.getByText(`revised: ${THREAD_CARD_REVISED_TITLE}`)).toBeVisible();
+  await expect(thread.getByText("Changed the title and the text")).toBeVisible();
   await expect(thread.getByText(THREAD_REVISE_ANSWER)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Next card" })).toHaveCount(0);
 
@@ -364,7 +364,7 @@ test("the thread collapses into its card and opens again, by keys, its controls 
   await expect(cue).toBeFocused();
 
   mockProvider?.releaseThreadAnswer();
-  await expect(thread.getByText(`revised: ${THREAD_ACK_REVISED_TITLE}`)).toBeVisible({
+  await expect(thread.getByText("Changed the title and the text")).toBeVisible({
     timeout: 30_000,
   });
   await expect(shownCard(page, THREAD_ACK_REVISED_TITLE)).toBeVisible();
@@ -470,7 +470,7 @@ test("a captain reply on a Firstmate card revises it or lands as prose in the th
     "data-frame-drawn",
     "",
   );
-  await expect(thread.getByText(`revised: ${FM_THREAD_CARD_REVISED_TITLE}`)).toBeVisible();
+  await expect(thread.getByText("Changed the title, the text and the choices")).toBeVisible();
   await expect(thread.getByText(FM_THREAD_REVISE_ANSWER)).toBeVisible({ timeout: 30_000 });
   expect(
     (await page.evaluate((id) => window.infinitary.cards.thread(id), cardId)).messages
@@ -698,7 +698,7 @@ test("a reply keeps the card shown with its thread while another card waits; an 
   await expect(shownCard(page, THREAD_CARD_TITLE)).toHaveCount(0);
   await expect(pager(page, 2)).toBeVisible();
   await expect(thread.getByText(THREAD_ACK_TEXT)).toBeVisible();
-  await expect(thread.getByText(`revised: ${THREAD_ACK_REVISED_TITLE}`)).toBeVisible();
+  await expect(thread.getByText("Changed the title and the text")).toBeVisible();
   // INF-1623: the revision's own answer lands after its revised line; it
   // names the reply, which the acknowledgement left waiting.
   await expect(thread.getByText(THREAD_ACK_ANSWER)).toBeVisible();

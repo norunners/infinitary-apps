@@ -1,5 +1,5 @@
 import type { ActionLine } from "./actions";
-import { type TagCheckView, tagCheckChangeSchema } from "./tagCheck";
+import { type TagCheckChange, type TagCheckView, tagCheckChangeSchema } from "./tagCheck";
 import { type ProjectTagChangeResult, projectTagChangeSchema } from "./tags";
 import type { ProjectView } from "./tasks";
 
@@ -56,6 +56,12 @@ export const tagLines = {
     line: "Start or stop checking a project's existing tasks for its tags when asked: one decision model request per task. start: projectId, reach open (open tasks), week (open and done in the last 7 days) or all, tagIds to check only those tags; stop: projectId, keeps every answer so far. One check runs at a time.",
     toRequest: (v) => [v],
     readValue: (c) => ({ checks: c as TagCheckView[] }),
+    // A start or stop that found the project's check already as asked is no line.
+    trailOf: ([change], result, before) => {
+      const { op, projectId } = change as TagCheckChange;
+      const was = (before as TagCheckView[]).find((check) => check.projectId === projectId);
+      return Boolean(was?.running) !== Boolean((result as TagCheckView).running) ? { op } : null;
+    },
     done: (v) =>
       v.op === "stop"
         ? `Stopped checking a project's tasks for tags` // i18n-exempt: an operation's saved title

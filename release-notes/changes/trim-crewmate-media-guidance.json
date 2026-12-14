@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "trim-crewmate-media-guidance",
+      "reason": "Condenses the crewmate’s existing card media instructions to recover prompt room without changing how people attach or play media."
+    }
+  ]
+}

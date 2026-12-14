@@ -4,7 +4,7 @@ import type { ModelSession, SafeStopOptions, SafeStopOutcome } from "./session";
  * How a save before an update ended (`UpdateStops.settle`): every turn
  * stopped, the save was let go from outside, or it passed its limit.
  */
-export type UpdateStopsOutcome = "saved" | "withdrawn" | "let-go";
+export type UpdateStopsOutcome = "saved" | "withdrawn" | "limit";
 
 /**
  * The turns an update's save stops on one computer, the home's own
@@ -62,7 +62,7 @@ export class UpdateStops {
     current: () => boolean;
     signal?: AbortSignal;
     limitMs?: number;
-    atLimit?: "let-go" | "saved";
+    atLimit?: "limit" | "saved";
     afterRound?: () => Promise<void>;
   }): Promise<UpdateStopsOutcome> {
     let letGo = (_outcome: UpdateStopsOutcome) => {};
@@ -75,7 +75,7 @@ export class UpdateStops {
     const limit =
       options.limitMs === undefined
         ? undefined
-        : setTimeout(() => letGo(options.atLimit ?? "let-go"), options.limitMs);
+        : setTimeout(() => letGo(options.atLimit ?? "limit"), options.limitMs);
     limit?.unref?.();
     try {
       for (let asked = -1; asked !== this.asked; ) {

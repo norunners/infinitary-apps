@@ -2,6 +2,7 @@ import {
   ANTIGRAVITY_FAQ_URL,
   ANTIGRAVITY_PROVIDER_ID,
   ANTIGRAVITY_SIGN_IN_WORDS,
+  ANTIGRAVITY_TERMS_REPLY_URL,
   ANTIGRAVITY_TERMS_URL,
 } from "@shared/antigravity";
 import type { ProviderView } from "@shared/providers";
@@ -18,9 +19,10 @@ import { button, shown } from "./devicesTab";
 
 // Intent: INF-3776's approved plan, its words rewritten by INF-7957's for
 // Google's rewritten terms - before an Antigravity sign-in starts, the
-// person reads what Google's terms and FAQ say, in five sentences with two
-// links, and chooses "Sign in with Google" or "Not now"; nothing starts
-// until the first. Every control is reached from the keyboard
+// person reads what Google's terms and FAQ say, and chooses "Sign in with
+// Google" or "Not now"; nothing starts until the first. INF-11256's approved
+// plan adds a third link, Google's reply on agy issue 2065, which allows the
+// crew-only use. Every control is reached from the keyboard
 // (docs/keyboard.md, "A new feature").
 
 const ANTIGRAVITY: ProviderView = {
@@ -60,15 +62,17 @@ test("an Antigravity chip shows Google's terms first, and only Sign in with Goog
     expect(links).toEqual([
       [ANTIGRAVITY_SIGN_IN_WORDS.terms, ANTIGRAVITY_TERMS_URL],
       [ANTIGRAVITY_SIGN_IN_WORDS.faq, ANTIGRAVITY_FAQ_URL],
+      [ANTIGRAVITY_SIGN_IN_WORDS.reply, ANTIGRAVITY_TERMS_REPLY_URL],
     ]);
 
     // The links open in the browser, from the keyboard too, and start nothing.
     (step.querySelector("a") as HTMLAnchorElement).focus();
     await userEvent.keyboard("{Enter}");
     await userEvent.click(step.querySelectorAll("a")[1] as HTMLAnchorElement);
+    await userEvent.click(step.querySelectorAll("a")[2] as HTMLAnchorElement);
     await expect
       .poll(() => bridge.requests("inf:app:open-external"))
-      .toEqual([[ANTIGRAVITY_TERMS_URL], [ANTIGRAVITY_FAQ_URL]]);
+      .toEqual([[ANTIGRAVITY_TERMS_URL], [ANTIGRAVITY_FAQ_URL], [ANTIGRAVITY_TERMS_REPLY_URL]]);
     expect(picks).toEqual([]);
 
     // Tab reaches the two buttons in order after the links.

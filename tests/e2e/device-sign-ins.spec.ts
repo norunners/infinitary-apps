@@ -53,6 +53,7 @@ import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
 import { askFirstmate } from "./lastTurn";
 import { builtAppDir, type LaunchedApp, launchApp } from "./launch";
+import { readInMain } from "./mainProcess";
 import { APP_CATALOG_PROMPT_MARKER } from "./mockProvider";
 import {
   closeModelPanel,
@@ -250,18 +251,28 @@ function savedPasswords(allows: boolean, holds: (service: string) => boolean = (
   return { keychain, queries };
 }
 
-function recordOpens(launched: LaunchedApp) {
-  return launched.app.evaluate(({ shell }) => {
-    const recorded: string[] = [];
-    (globalThis as { __fmOpened?: string[] }).__fmOpened = recorded;
-    shell.openExternal = async (url: string) => {
-      recorded.push(url);
-    };
-  });
+/**
+ * A busy main process can lose this evaluation's answer to a garbage
+ * collection (`readInMain`); installing again keeps the record the first
+ * install made, so asking again leaves one record either way.
+ */
+function recordOpens(launched: LaunchedApp): Promise<void> {
+  return readInMain(() =>
+    launched.app.evaluate(({ shell }) => {
+      const marks = globalThis as { __fmOpened?: string[] };
+      marks.__fmOpened ??= [];
+      const recorded = marks.__fmOpened;
+      shell.openExternal = async (url: string) => {
+        recorded.push(url);
+      };
+    }),
+  );
 }
 
 function opened(launched: LaunchedApp): Promise<string[]> {
-  return launched.app.evaluate(() => (globalThis as { __fmOpened?: string[] }).__fmOpened ?? []);
+  return readInMain(() =>
+    launched.app.evaluate(() => (globalThis as { __fmOpened?: string[] }).__fmOpened ?? []),
+  );
 }
 
 /** The address a browser ends on once the provider approves `code` for a sign-in `link`. */
@@ -952,8 +963,12 @@ test("the first mate's cards for a computer open its row or its GitHub sign-in, 
       const card = await handoverCard(page, offer);
       await pressKey(card.getByRole("button", { name: offer.label, exact: true }), "Enter");
       const row = page.locator(`[data-device-row="${deviceId}"]`);
-      // The captain's own choice sits in the row's ⋯ menu.
-      await expect(row).toHaveAttribute("data-device-acts", new RegExp(`\\b${action}\\b`));
+      // The captain's own choice is that row's switch: Runs your first mate for a move, Can run your first mate for a copy.
+      await expect(
+        row
+          .locator(`[data-ability="${action === "home-move" ? "runs" : "run"}"]`)
+          .getByRole("switch"),
+      ).toHaveAttribute("aria-checked", "false");
       // Nothing started: no move's Ready list, and no copy kept.
       await expect(page.locator(`[data-home-move="${deviceId}"]`)).toHaveCount(0);
       expect(
@@ -1083,9 +1098,11 @@ test("a computer signs in to GitHub through its own GitHub CLI from Settings -> 
   await line.getByRole("button", { name: FORGE_CLI_WORDS.use }).click();
 
   await expect(row).toHaveAttribute("data-forge-state", "ok");
-  await expect(row).toContainText(
-    `${PLACE.label} · ${FORGE_CLI_WORDS.through} · ${DEVICE_FORGE_WORDS.deviceRole}`,
-  );
+  // The computer's name heads its group; its row says what the sign-in does and through what.
+  await expect(
+    page.locator(`[data-forge-group="${deviceId}"] [data-forge-group-label]`),
+  ).toHaveText(PLACE.label);
+  await expect(row).toContainText(`${DEVICE_FORGE_WORDS.deviceRole} · ${FORGE_CLI_WORDS.through}`);
   await expect(aside).toHaveCount(0);
   await expect(line).toHaveCount(0);
   await regionShot(row, test.info().outputPath("computer-github-cli-row.png"));

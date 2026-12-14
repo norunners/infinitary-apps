@@ -1,9 +1,10 @@
 import { HEARTBEAT_RULE_ID } from "@shared/heartbeat";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { InboxStore } from "../storage/inboxStore";
-import type { ScheduleStore } from "../storage/scheduleStore";
+import type { RecordedRun, ScheduleStore } from "../storage/scheduleStore";
 import { FIRSTMATE_USAGE_TASK_ID, type UsageStore } from "../storage/usageStore";
 import type { TaskService } from "../tasks/taskService";
+import { COLD_CACHE_SHARE, cacheShare, inLookWindow } from "./cacheHour";
 import { type StandingWorkHost, standingWork, standingWorkText } from "./standingWork";
 
 /**
@@ -21,39 +22,24 @@ const MINUTE_MS = 60_000;
 export const HEARTBEAT_MINUTES = 55;
 
 /**
- * Minutes after the first mate's last request ended at which a quiet beat is
- * due. The Claude seat writes its cache for an hour, and each read restarts
- * that hour from when the request began; the usage ledger records a request
- * when it ended, so the beat comes 50 minutes after that end, which keeps
- * the plan's five minutes of margin for a request up to five minutes long.
- */
-export const QUIET_MINUTES = 50;
-
-/**
- * Minutes after the first mate's last request ended past which a quiet beat
- * no longer goes: the cache has ended, or ends before a beat could read it,
- * so a beat would pay a cold read to find nothing (the plan rules that out).
- * The hour runs from when the request began, before its recorded end, so
- * the two minutes short of the hour cover a request up to two minutes long;
- * a beat on a longer one may land cold, and the cold-beat rest stops the
- * ones after it.
- */
-export const QUIET_UNTIL_MINUTES = 58;
-
-/**
  * Quiet beats in a row, with no other first mate turn among them, after
  * which the heartbeat rests until the first mate's next turn: twelve quiet
  * beats cost about one cold read (the plan's measure).
  */
 export const REST_AFTER_BEATS = 12;
 
-/** A beat that read less than this share of its input from the cache found it cold. */
-export const COLD_CACHE_SHARE = 0.5;
-
 /** The fixed line a beat opens with, before the standing list. */
 // i18n-exempt: sent to the first mate in English; History and the phone's automation page show it as sent
 export const HEARTBEAT_LINE =
   'Heartbeat: a scheduled turn with no news in it. Read the standing list below as the Heartbeat runbook says, and end with one line that starts "Found:".';
+
+/** What decides a quiet beat once one could go: whether the heartbeat rests. */
+export type QuietFacts = {
+  /** The newest beats in a row with no other first mate turn among them or since. */
+  quietBeats: number;
+  /** The share of its input the newest beat's first request read from the cache. */
+  lastBeatCacheShare?: number;
+};
 
 export type HeartbeatFacts = {
   /** When the newest beat went out. */
@@ -62,12 +48,15 @@ export type HeartbeatFacts = {
   lastRequestEndedAt?: number;
   /** Whether the standing list has a row marked new. */
   newRow: boolean;
-  /** The newest beats in a row with no other first mate turn among them or since. */
-  quietBeats: number;
-  /** The share of its input the newest beat's first request read from the cache. */
-  lastBeatCacheShare?: number;
   /** Whether the provider that served the first mate's last request is known to keep its cache for an hour. */
   hourCache: boolean;
+  /**
+   * Called only inside the quiet window: it reads every first mate request
+   * since the oldest of the newest beats, and the scheduler asks on every
+   * tick for as long as no beat goes, so reading them on each ask stalled
+   * the main process every minute (docs/automation.md, "The heartbeat").
+   */
+  quiet: () => QuietFacts;
 };
 
 export type HeartbeatAnswer = "deliver" | "wait" | "rest";
@@ -85,13 +74,16 @@ export function heartbeatDue(facts: HeartbeatFacts, now: number): HeartbeatAnswe
   if (!beatPassed) return "wait";
   if (facts.newRow) return "deliver";
   if (!facts.hourCache || facts.lastRequestEndedAt === undefined) return "wait";
-  const quiet = now - facts.lastRequestEndedAt;
-  if (quiet < QUIET_MINUTES * MINUTE_MS || quiet >= QUIET_UNTIL_MINUTES * MINUTE_MS) return "wait";
+  // The ledger recorded the first mate's request when it ended, and the
+  // hour counts from when it began, so measured from the end the shared
+  // window (`cacheHour.ts`) keeps its margin for a request up to two
+  // minutes long; a beat on a longer one may land cold, and the cold-beat
+  // rest stops the ones after it.
+  if (!inLookWindow(now - facts.lastRequestEndedAt)) return "wait";
+  const { quietBeats, lastBeatCacheShare } = facts.quiet();
   const cold =
-    facts.quietBeats > 0 &&
-    facts.lastBeatCacheShare !== undefined &&
-    facts.lastBeatCacheShare < COLD_CACHE_SHARE;
-  return facts.quietBeats >= REST_AFTER_BEATS || cold ? "rest" : "deliver";
+    quietBeats > 0 && lastBeatCacheShare !== undefined && lastBeatCacheShare < COLD_CACHE_SHARE;
+  return quietBeats >= REST_AFTER_BEATS || cold ? "rest" : "deliver";
 }
 
 export type HeartbeatHost = {
@@ -100,21 +92,34 @@ export type HeartbeatHost = {
   tasks: TaskService;
   inbox: Pick<InboxStore, "woken" | "recordOnce">;
   waits: StandingWorkHost["waits"];
+  repos: StandingWorkHost["repos"];
 };
 
 /** A beat ready to go: its prompt, and the step that marks its new rows told. */
 export type HeartbeatBeat = { prompt: string; seen: () => void };
 
-/**
- * The facts `heartbeatDue` reads, from the rule's runs and the first mate's
- * usage ledger. A beat's turn is the span from its run's firing to its
- * settling (a turn's last request is recorded before the turn settles its
- * runs); a request outside every beat's span is another turn.
- */
-export function heartbeatFacts(host: HeartbeatHost, now: number): HeartbeatFacts {
+/** The facts `heartbeatDue` reads, from the rule's runs and the first mate's usage ledger. */
+export function heartbeatFacts(host: HeartbeatHost, newRow: boolean): HeartbeatFacts {
   const beats = host.schedules
     .runs(HEARTBEAT_RULE_ID, REST_AFTER_BEATS + 1)
     .filter((run) => run.delivery !== "cancelled");
+  const lastRequest = host.usage.lastReading(FIRSTMATE_USAGE_TASK_ID);
+  return {
+    ...(beats[0] ? { lastBeatAt: beats[0].firedAt } : {}),
+    ...(lastRequest ? { lastRequestEndedAt: lastRequest.at } : {}),
+    newRow,
+    // The cache that matters is the one the last request wrote, on whichever seat served it.
+    hourCache: lastRequest?.provider === CLAUDE_PROVIDER_ID,
+    quiet: () => quietFacts(host, beats),
+  };
+}
+
+/**
+ * A beat's turn is the span from its run's firing to its settling (a turn's
+ * last request is recorded before the turn settles its runs); a request
+ * outside every beat's span is another turn.
+ */
+function quietFacts(host: HeartbeatHost, beats: RecordedRun[]): QuietFacts {
   const oldest = beats.at(-1);
   const readings = oldest ? host.usage.readingsSince(FIRSTMATE_USAGE_TASK_ID, oldest.firedAt) : [];
   const spans = beats.map((run) => ({
@@ -139,24 +144,19 @@ export function heartbeatFacts(host: HeartbeatHost, now: number): HeartbeatFacts
   const first = newest
     ? readings.find((reading) => reading.at >= newest.from && reading.at <= newest.to)
     : undefined;
-  const read = first?.cache_read ?? null;
-  const whole = (first?.input ?? 0) + (read ?? 0) + (first?.cache_write ?? 0);
-  const lastRequest = host.usage.lastReading(FIRSTMATE_USAGE_TASK_ID);
-  return {
-    ...(beats[0] ? { lastBeatAt: beats[0].firedAt } : {}),
-    ...(lastRequest ? { lastRequestEndedAt: lastRequest.at } : {}),
-    newRow: false,
-    quietBeats,
-    ...(read !== null && whole > 0 ? { lastBeatCacheShare: read / whole } : {}),
-    // The cache that matters is the one the last request wrote, on whichever seat served it.
-    hourCache: lastRequest?.provider === CLAUDE_PROVIDER_ID,
-  };
+  const share = first
+    ? cacheShare({ input: first.input, cacheRead: first.cache_read, cacheWrite: first.cache_write })
+    : undefined;
+  return { quietBeats, ...(share !== undefined ? { lastBeatCacheShare: share } : {}) };
 }
 
 /** The beat due now, or undefined when none is. */
 export function heartbeatBeat(host: HeartbeatHost, now: number): HeartbeatBeat | undefined {
   const list = standingWork(host, now);
-  const facts = { ...heartbeatFacts(host, now), newRow: list.rows.some((row) => row.new) };
+  const facts = heartbeatFacts(
+    host,
+    list.rows.some((row) => row.new),
+  );
   if (heartbeatDue(facts, now) !== "deliver") return undefined;
   return {
     prompt: `${HEARTBEAT_LINE}\n\n${standingWorkText(host.tasks, list, now)}`,

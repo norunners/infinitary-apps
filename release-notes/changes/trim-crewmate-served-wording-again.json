@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trim-crewmate-served-wording-again",
+      "reason": "Shortens the crewmate's served tool and prompt wording back under its fixed-context budget; no result a person notices changes."
+    }
+  ]
+}

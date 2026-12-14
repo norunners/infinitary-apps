@@ -1,0 +1,51 @@
+# An OpenTelemetry Collector (the contrib distribution) for an organization
+# whose computers run Infinitary and Claude Code. It takes every report on the
+# usual OTLP ports, sends usage, errors and the heartbeat to an observability
+# backend, and forwards the audit events to a SIEM by event name.
+# Replace each example.com address with your own.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+  # Drops every log record that is not an audit event, in the SIEM's pipeline
+  # only: the other pipelines still get every record.
+  filter/audit-events:
+    error_mode: ignore
+    logs:
+      log_record:
+        - >-
+          not (body == "infinitary.browser.page"
+          or body == "infinitary.browser.download"
+          or body == "infinitary.integration.call"
+          or body == "claude_code.tool_result"
+          or body == "infinitary.shell.job_end")
+
+exporters:
+  otlphttp/observability:
+    endpoint: https://observability.example.com/otlp
+  otlphttp/siem:
+    endpoint: https://siem.example.com/otlp
+    headers:
+      authorization: Bearer ${env:SIEM_TOKEN}
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/observability]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/observability]
+    logs/siem:
+      receivers: [otlp]
+      processors: [filter/audit-events, batch]
+      exporters: [otlphttp/siem]

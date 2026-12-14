@@ -7,7 +7,7 @@ source:
   "#turn-a-runbook-on-or-off":
     "4a743c64bda75e82"
   "#the-built-in-runbooks":
-    "3e6642ea58927cab"
+    "c2a98d4013104fb3"
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
@@ -66,7 +66,7 @@ Infinitary 內建一些作業手冊，你也可以製作或加入更多。
 - **謹慎度等級**：每個等級對變更的要求：**快速**、**預設** 和 **謹慎**。
   請看 [謹慎度](/zh-hant/tasks-and-crewmates/#rigor)。
 - **提交與 PR 命名**：提交、pull request 和工作分支如何命名。
-  關閉它、而且你也沒有為它們命名的作業手冊時，Infinitary 不會檢查任何名稱。
+  成員優先遵循專案說明及適用的長期指示。作業手冊提供預設規則；舊手冊中的模式不會導致名稱遭拒。
 - **程序**：對於可以用腳本拆分的工作，船員會寫一段簡短的腳本，把每個部分排成一項獨立的任務。
 - **休閒專案**：大副如何設定好玩或個人用的小專案。
   請看 [你可以請它做什麼](/zh-hant/what-you-can-ask-for/#a-small-project-for-fun)。

@@ -11,6 +11,7 @@ import {
   DISCOVERY_STRANDED_LIMIT,
   DISK_RECHECK_MS,
   DiscoveryProbes,
+  type DiskDiscovery,
   type DiskPath,
   DiskVolumeReader,
   type PathReading,
@@ -51,6 +52,16 @@ function countedDiscovery() {
     return answered;
   };
   return { discover, batches, control, settled: () => pending };
+}
+
+/** A discovery that rechecks with another, as the app's process discovery rechecks on a thread. */
+function withRecheck(
+  discovery: ReturnType<typeof countedDiscovery>,
+  recheck: ReturnType<typeof countedDiscovery>,
+): DiskDiscovery {
+  return Object.assign((paths: readonly string[]) => discovery.discover(paths), {
+    recheck: recheck.discover,
+  });
 }
 
 /** Counts the threads a round starts besides discovery's own. */
@@ -156,7 +167,8 @@ describe("reading free space once per volume", () => {
     };
     const paths = [created, ...diskPaths([], tasks)];
     const discovery = countedDiscovery();
-    const reader = new DiskVolumeReader(discovery.discover);
+    const recheck = countedDiscovery();
+    const reader = new DiskVolumeReader(withRecheck(discovery, recheck));
     await reader.read(paths);
     await discovery.settled();
     for (let round = 0; round < 5; round++) {
@@ -174,13 +186,66 @@ describe("reading free space once per volume", () => {
     mkdirSync(created.path);
     vi.advanceTimersByTime(DISK_RECHECK_MS);
     await reader.read(paths);
-    await discovery.settled();
-    expect(discovery.batches).toHaveLength(2);
-    expect(discovery.batches[1]).toContain(created.path);
+    await recheck.settled();
+    expect(recheck.batches).toHaveLength(1);
+    expect(recheck.batches[0]).toContain(created.path);
     vi.advanceTimersByTime(2_000);
     const reading = await settledRound(reader, paths);
     expect(reading.volumes).toEqual([expect.objectContaining({ location: created.location })]);
+    expect(discovery.batches).toHaveLength(1);
+    expect(recheck.batches).toHaveLength(1);
+  });
+
+  /**
+   * The approved plan for fewer and lighter processes at rest: the 30-second recheck started a
+   * discovery process every time, a window left alone included. Folders that each answered
+   * before are read again on a thread; discovery's process stays for a folder that never did.
+   */
+  it("rechecks folders that answered before on a thread and starts no discovery process", async () => {
+    const home = scratchDir("infinitary-disk-recheck-");
+    const paths = diskPaths([], taskTree(home, 3, ["root", "temp", "evidence", "work"]));
+    const discovery = countedDiscovery();
+    const recheck = countedDiscovery();
+    const reader = new DiskVolumeReader(withRecheck(discovery, recheck));
+    await reader.read(paths);
+    await discovery.settled();
+    await settledRound(reader, paths);
+    for (let check = 0; check < 3; check++) {
+      vi.advanceTimersByTime(DISK_RECHECK_MS);
+      await reader.read(paths);
+      await recheck.settled();
+    }
+    expect(discovery.batches).toHaveLength(1);
+    expect(recheck.batches).toHaveLength(3);
+    // The first folder is read on its own; every other folder is the recheck's.
+    expect(recheck.batches[0]).toEqual(paths.slice(1).map(({ path }) => path));
+    const fresh: DiskPath = { path: join(home, "fresh"), location: { kind: "work-area" } };
+    mkdirSync(fresh.path);
+    vi.advanceTimersByTime(DISK_RECHECK_MS);
+    await reader.read([...paths, fresh]);
+    await discovery.settled();
     expect(discovery.batches).toHaveLength(2);
+    expect(discovery.batches[1]).toContain(fresh.path);
+  });
+
+  /**
+   * INF-9469 keeps the phone test home off the host disk with a discovery that answers every
+   * folder missing. Its 30-second rechecks went to a thread that read the host disk, and the
+   * phone home then never let its process end, so every phone part passed and timed out.
+   */
+  it("rechecks with the discovery itself when it names no recheck of its own", async () => {
+    const home = scratchDir("infinitary-disk-stand-in-");
+    const paths = diskPaths([], taskTree(home, 2, ["root", "temp"]));
+    const batches: string[][] = [];
+    const reader = new DiskVolumeReader(async (asked) => {
+      batches.push([...asked]);
+      return new Map(asked.map((path) => [path, null]));
+    });
+    await reader.read(paths);
+    vi.advanceTimersByTime(DISK_RECHECK_MS);
+    const reading = await reader.read(paths);
+    expect(batches).toEqual([paths.map(({ path }) => path), paths.map(({ path }) => path)]);
+    expect(reading.volumes).toEqual([]);
   });
 
   it.skipIf(process.platform !== "darwin" && process.platform !== "linux")(

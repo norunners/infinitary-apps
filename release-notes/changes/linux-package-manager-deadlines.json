@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "linux-package-manager-deadlines",
+      "reason": "Adds time limits and a retry to Linux package verification in CI; the app and published packages do not change."
+    }
+  ]
+}

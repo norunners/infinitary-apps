@@ -7,7 +7,7 @@ source:
   "#turn-a-runbook-on-or-off":
     "4a743c64bda75e82"
   "#the-built-in-runbooks":
-    "3e6642ea58927cab"
+    "c2a98d4013104fb3"
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
@@ -66,7 +66,7 @@ Sáu quy trình bắt đầu ở trạng thái tắt cho đến khi bạn bật 
 - **Các mức độ kỹ lưỡng**: mỗi mức đòi hỏi gì ở một thay đổi: **Nhanh**, **Mặc định** và **Cẩn thận**.
   Xem [Độ kỹ lưỡng](/vi/tasks-and-crewmates/#rigor).
 - **Đặt tên commit và PR**: cách đặt tên commit, pull request và nhánh làm việc.
-  Khi quy trình này tắt, và không có quy trình nào của bạn đặt tên cho chúng, Infinitary không kiểm tra tên nào.
+  Thủy thủ đoàn ưu tiên hướng dẫn của dự án và các chỉ dẫn thường trực có liên quan. Quy trình cung cấp quy tắc mặc định; mẫu trong quy trình cũ không khiến tên bị từ chối.
 - **Chương trình**: với công việc có thể chia nhỏ bằng một đoạn script, một thủy thủ viết một script ngắn để đưa từng phần thành một tác vụ riêng.
 - **Dự án cá nhân nhỏ**: cách thuyền phó thiết lập các dự án nhỏ để giải trí hoặc dùng riêng.
   Xem [Những gì bạn có thể yêu cầu](/vi/what-you-can-ask-for/#a-small-project-for-fun).

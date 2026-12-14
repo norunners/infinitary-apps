@@ -73,7 +73,9 @@ function program(scenario: AgyCommandScenario) {
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line) as Record<string, unknown>);
-  return { launch, program, log };
+  /** Plays another scenario from the program's next start on. */
+  const play = (next: AgyCommandScenario) => writeFileSync(scenarioPath, JSON.stringify(next));
+  return { launch, program, log, play };
 }
 
 function bridge(answer: string | Error = "") {
@@ -120,8 +122,9 @@ describe("signing in to Antigravity", () => {
       expect(statSync(geminiDir).mode & 0o777).toBe(0o700);
     }
     expect(backend.binding(ref)).toEqual({ via: "antigravity-folder", geminiDir });
-    // A new account asks the program its version on its own folder, then
-    // signs directly into that folder, each with file-token storage forced.
+    // A new account asks the program its version on its own folder, signs
+    // directly into that folder, then asks the folder's new sign-in what it
+    // offers, here still signed out, each with file-token storage forced.
     const switches = expect.objectContaining({
       AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
       AGY_CLI_DISABLE_AUTO_UPDATE: "true",
@@ -135,6 +138,9 @@ describe("signing in to Antigravity", () => {
         env: switches,
       }),
       { code: "4/0Abc-code" },
+      expect.objectContaining({ args: ["acp", "--gemini-dir", geminiDir], env: switches }),
+      expect.objectContaining({ method: "initialize" }),
+      expect.objectContaining({ method: "session/new" }),
     ]);
     // Removing a folder account sends ACP logout on its folder with file-token storage
     // and deletes the folder; removing a legacy terminal account leaves Terminal untouched.
@@ -405,7 +411,7 @@ describe("checking Antigravity's sign-in first", () => {
       const agy = program({ acp, login: { stdout: LOGIN_WORDS, readCode: true, exit: 0 } });
       const backend = new AntigravityAuthBackend({ program: agy.program, checkTimeoutMs: 1_000 });
       const ref = account();
-      seedFolderAccount(ref);
+      const geminiDir = seedFolderAccount(ref);
       const login = bridge("4/0Abc-code");
 
       await backend.login({ ...ref, type: "oauth", again: true, bridge: login.value });
@@ -413,14 +419,22 @@ describe("checking Antigravity's sign-in first", () => {
       expect(methods(agy.log())).toContain("initialize");
       expect(ranLogin(agy.log())).toBe(true);
       expect(login.opened).toEqual([LINK]);
-      expect(agy.log().at(-1)).toEqual({ code: "4/0Abc-code" });
+      // The code went to the program's sign-in; then the sign-in asked the
+      // folder what it offers, which answered as the check had, naming no tier.
+      const log = agy.log();
+      const signedIn = log.findIndex((entry) => entry.code === "4/0Abc-code");
+      expect(signedIn).toBeGreaterThan(-1);
+      expect(log[signedIn + 1]).toEqual(
+        expect.objectContaining({ args: ["acp", "--gemini-dir", geminiDir] }),
+      );
       expect((await backend.health(ref)).identity).toBeUndefined();
     },
-    // The silent case waits out its 1 s check; its fastest Mac run took 1.06 s (docs/test-cohorts.md, "Budgets").
-    10_000,
+    // The silent case waits out three 1 s limits: the check, the version question and the
+    // read after the sign-in; its fastest of ten Mac runs took 3.09 s (docs/test-cohorts.md, "Budgets").
+    20_000,
   );
 
-  it("signs in with another Google account into the row's own folder with no check, forgetting the tier", async () => {
+  it("signs in with another Google account into the row's own folder with no check, replacing the tier with the new sign-in's", async () => {
     const agy = program({
       acp: { tier: TIER, turns: [] },
       login: { stdout: LOGIN_WORDS, readCode: true, exit: 0 },
@@ -432,16 +446,26 @@ describe("checking Antigravity's sign-in first", () => {
     expect((await backend.health(ref)).identity).toEqual({ plan: TIER });
     const checks = methods(agy.log()).length;
 
-    await backend.login({
-      ...ref,
-      type: "oauth",
-      again: true,
-      another: true,
-      bridge: bridge("4/0Abc-code").value,
-    });
+    // The other Google account, signed in on Google's page, has another plan.
+    const other = bridge("4/0Abc-code");
+    const answer = other.value.prompt;
+    other.value.prompt = (prompt) => {
+      agy.play({
+        acp: { tier: "Google AI Pro", turns: [] },
+        login: { stdout: LOGIN_WORDS, readCode: true, exit: 0 },
+      });
+      return answer(prompt);
+    };
+    await backend.login({ ...ref, type: "oauth", again: true, another: true, bridge: other.value });
 
-    // Only the version question before the program's own sign-in: no session opened.
-    expect(methods(agy.log()).slice(checks)).toEqual(["initialize"]);
+    // Only the version question before the program's own sign-in, then the
+    // read of the new sign-in, which opened a session.
+    expect(methods(agy.log()).slice(checks)).toEqual([
+      "initialize",
+      "initialize",
+      "session/new",
+      "session/close",
+    ]);
     expect(ranLogin(agy.log())).toBe(true);
     expect(agy.log()).toContainEqual(
       expect.objectContaining({
@@ -449,7 +473,7 @@ describe("checking Antigravity's sign-in first", () => {
         env: expect.objectContaining({ AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1" }),
       }),
     );
-    expect((await backend.health(ref)).identity).toBeUndefined();
+    expect((await backend.health(ref)).identity).toEqual({ plan: "Google AI Pro" });
   });
 
   it("skips the program's own sign-in only when the existing folder's check opened a session", async () => {
@@ -495,9 +519,9 @@ describe("checking Antigravity's sign-in first", () => {
       else if (!ranLogin(log)) expect(opened, context).toBe(true);
       expect(methods(log), context).not.toContain("session/prompt");
     }
-    // 40 sign-ins, each starting the stand-in program up to three times; the fastest
-    // of three Mac runs took 24.1 s (docs/test-cohorts.md, "Budgets").
-  }, 70_000);
+    // 40 sign-ins, each starting the stand-in program up to four times; the fastest
+    // of ten Mac runs took 33.8 s (docs/test-cohorts.md, "Budgets").
+  }, 170_000);
 });
 
 /** The report's arguments as the program is started with them. */
@@ -557,6 +581,20 @@ function alive(pid: number): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Ends a program a test may have left running. The read's own stop ends the
+ * program's whole group, and the system may finish removing it between any
+ * check and this kill, so a program already gone is the cleanup's goal,
+ * never an error.
+ */
+function endLeftover(pid: number, signal: NodeJS.Signals = "SIGTERM"): void {
+  try {
+    process.kill(pid, signal);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
   }
 }
 
@@ -757,7 +795,7 @@ if (args[0] === "-p") process.stdout.write(fs.readFileSync(report, "utf8"));`;
         await until(() => pids.every((pid) => !alive(pid)));
         expect(pids.filter(alive)).toEqual([]);
       } finally {
-        for (const pid of pids.filter(alive)) process.kill(pid, "SIGKILL");
+        for (const pid of pids.filter(alive)) endLeftover(pid, "SIGKILL");
       }
     });
 
@@ -784,7 +822,7 @@ if (args[0] === "-p") process.stdout.write(fs.readFileSync(report, "utf8"));`;
         expect(pids.filter(alive)).toEqual([]);
       } finally {
         vi.useRealTimers();
-        for (const pid of pids.filter(alive)) process.kill(pid, "SIGKILL");
+        for (const pid of pids.filter(alive)) endLeftover(pid, "SIGKILL");
       }
     });
 
@@ -891,7 +929,7 @@ if (args[0] === "-p") process.stdout.write(fs.readFileSync(report, "utf8"));`;
       expect(ended).toMatchObject({ status: "unreadable" });
     } finally {
       vi.useRealTimers();
-      if (helper !== undefined && alive(helper)) process.kill(helper);
+      if (helper !== undefined) endLeftover(helper);
     }
   });
 });

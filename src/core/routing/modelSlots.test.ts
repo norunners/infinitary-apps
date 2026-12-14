@@ -578,6 +578,29 @@ describe("ModelSlots.routable - the fallback ladder", () => {
     );
   });
 
+  // INF-11256's plan: Antigravity runs crewmates only, and the first mate takes the Auto
+  // pick among the other connected subscriptions; an OpenRouter key has no starter rows.
+  it("walks the first mate's ladder past Antigravity's starter rows to an OpenRouter key", () => {
+    const openrouter: AccountModels = {
+      accountId: "acct-or",
+      accountLabel: "Key",
+      providerId: "openrouter",
+      models: [
+        { provider: "openrouter", id: "anthropic/claude-3-haiku" },
+        { provider: "openrouter", id: "~anthropic/claude-sonnet-latest" },
+      ],
+    };
+    const agy = antigravity(["gemini-4-hydrogen"]);
+    const { slots } = build([agy, openrouter]);
+    const available = [...agy.models, ...openrouter.models];
+    expect(slots.routable(available).models).toEqual([
+      { provider: "google-antigravity", id: "gemini-4-hydrogen", slot: "low" },
+    ]);
+    expect(slots.firstmateRoutable(available).models).toEqual([
+      { provider: "openrouter", id: "~anthropic/claude-sonnet-latest", slot: "medium" },
+    ]);
+  });
+
   it("falls back to the whole signed-in pool rather than routing nothing", () => {
     const { slots } = build([codex]);
     const orphan = [{ provider: "openrouter", id: "some/experimental-model" }];

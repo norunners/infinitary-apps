@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "Результат отправлен на карточку шага. Нажмите Return, чтобы закрыть это окно.",
+  "terminalStepCommand": "Команда — ровно так, как она выполнится:",
+  "terminalStepExited": "Готово. Код завершения:",
+  "terminalStepFolder": "Папка: {folder}",
+  "terminalStepFolderEdits": "В этой папке есть незафиксированные правки, поэтому ничего не выполнено.",
+  "terminalStepFolderMissing": "Этой папки здесь нет, поэтому ничего не выполнено.",
+  "terminalStepFolderVersion": "Эта папка на другой версии, поэтому ничего не выполнено. Сейчас она на:",
+  "terminalStepFrom": "Из вашего шага: {title}",
+  "terminalStepNotRun": "Вы ввели что-то перед Return, поэтому ничего не выполнено.",
+  "terminalStepPress": "Нажмите Return, чтобы выполнить, или закройте это окно, чтобы отменить.",
+  "terminalStepVersion": "На версии {version}, незафиксированных правок нет."
+}

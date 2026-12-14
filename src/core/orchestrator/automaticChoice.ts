@@ -3,6 +3,7 @@ import type { Card, CardAction, CardAnswer } from "@shared/cards";
 import { DECISION_CARDS_ENGLISH, type DecisionCards } from "@shared/decisionCards";
 import * as m from "@shared/i18n/messages.generated";
 import { cardChoiceQuestions, recommendedAnswers } from "../pi/cardLint";
+import type { TaskRecord } from "../storage/taskRecords";
 import { hostCard } from "./hostCards";
 
 /**
@@ -29,6 +30,25 @@ export type AutomaticChoiceFacts = {
   /** A live validation question waits on this card (`validation_request`). */
   validationDecision: boolean;
 };
+
+/**
+ * The consents a card's task keeps on it outside its actions, which only the
+ * captain's click answers: the automatic choice leaves such a card alone, and
+ * an author's settles mark never ends it (#454).
+ */
+export function cardConsents(
+  delivery: TaskRecord["delivery"] | undefined,
+  cardId: string,
+): Pick<AutomaticChoiceFacts, "allowance" | "validationDecision"> {
+  return {
+    allowance: Boolean(delivery?.allowanceOffers?.some((offer) => offer.card === cardId)),
+    validationDecision: Boolean(
+      delivery?.liveValidation?.permissions.some(
+        (permission) => permission.state === "requested" && permission.decision?.card === cardId,
+      ),
+    ),
+  };
+}
 
 /**
  * What the app takes on the captain's behalf: the card's default action and

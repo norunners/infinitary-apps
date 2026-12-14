@@ -1,12 +1,7 @@
 import { cardParts, unmatchedParts } from "@shared/cardParts";
 import { cardMediaUrl, cardPictureUrl } from "@shared/cardPictures";
-import {
-  CARD_CHANGE_MARKS_MAX,
-  type Card,
-  type CardAction,
-  type CardChanges,
-  isPreviewBody,
-} from "@shared/cards";
+import { CARD_CHANGE_MARKS_MAX, type Card, type CardChanges, isPreviewBody } from "@shared/cards";
+import { actionsKey } from "@shared/quietRevision";
 import { appTool } from "../axi/appToolWords";
 
 export { cardParts } from "@shared/cardParts";
@@ -59,12 +54,6 @@ export function mediaOf(version: Pick<Card, "pictures">, identities: boolean): M
       media.set(cardMediaUrl(picture.demo.id, picture.demo.kind), picture.demo.sha256);
   }
   return media;
-}
-
-export function actionsKey(actions: readonly CardAction[]): string {
-  return JSON.stringify(
-    actions.map((action) => [action.id, action.label, action.default ?? false, action.effect]),
-  );
 }
 
 /**

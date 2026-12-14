@@ -272,7 +272,7 @@ struct PhoneCardSwipe: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: PhoneCardPan, context: Context) {
-        let dx = recognizer.translation(in: recognizer.view).x
+        let dx = recognizer.drag.x
         switch recognizer.state {
         case .began: began(); moved(dx)
         case .changed: moved(dx)
@@ -300,7 +300,7 @@ struct PhoneCardSwipe: UIGestureRecognizerRepresentable {
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard allowed(), let pan = recognizer as? PhoneCardPan, pan.numberOfTouches <= 1,
                   pan.rested < PhoneCardRowMotion.rest else { return false }
-            var travel = pan.translation(in: pan.view)
+            var travel = pan.travel
             if travel == .zero { travel = pan.velocity(in: pan.view) }
             return abs(travel.x) >= PhoneCardRowMotion.sideways * abs(travel.y) && travel.x != 0
         }
@@ -320,28 +320,57 @@ struct PhoneCardSwipe: UIGestureRecognizerRepresentable {
     }
 }
 
-/// The row's pan, which keeps how long the finger rested before it moved, read from the touches' own times: measured
-/// against the clock when the swipe decides, a busy moment, such as a card body drawing, counted as a rest.
+/// The row's pan, which reads how long the finger rested and how far it went from every sample of its touch
+/// (`PhoneTouchTrail`, INF-5408). A busy moment, such as a card body drawing, hands the app a whole swipe in one event,
+/// whose own time would count as a rest. UIKit's translation counts from where its pan began, which the system handing
+/// the touch over late puts where the finger already stopped, so it can read a whole swipe as no travel.
 final class PhoneCardPan: UIPanGestureRecognizer {
-    private var landed: TimeInterval = 0
-    private var at: CGPoint = .zero
-    private var moved: TimeInterval?
+    private var finger: UITouch?
+    private var trail: PhoneTouchTrail?
 
     /// How long the finger rested where it landed before it moved past the points that decide a swipe; a finger's
     /// tremble within them is still a rest.
-    var rested: TimeInterval { (moved ?? landed) - landed }
+    var rested: TimeInterval { trail?.rested ?? 0 }
+
+    /// How far the finger has gone from where it landed, in the window's points.
+    var travel: CGPoint { trail.map { CGPoint(x: $0.travel.x, y: $0.travel.y) } ?? .zero }
+
+    /// How far the row follows the finger: its travel past the points that decide a swipe, which move nothing.
+    var drag: CGPoint { trail.map { CGPoint(x: $0.drag.x, y: $0.drag.y) } ?? .zero }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        if state == .possible, let touch = touches.first { landed = touch.timestamp; at = touch.location(in: nil); moved = nil }
+        if state == .possible, let touch = touches.first {
+            finger = touch
+            trail = PhoneTouchTrail(landing: Self.sample(touch), decide: Double(PhoneCardRowMotion.decide))
+        }
         super.touchesBegan(touches, with: event)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        if moved == nil, let touch = touches.first {
-            let now = touch.location(in: nil)
-            if hypot(now.x - at.x, now.y - at.y) >= PhoneCardRowMotion.decide { moved = touch.timestamp }
-        }
+        follow(touches, in: event)
         super.touchesMoved(touches, with: event)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        follow(touches, in: event)
+        super.touchesEnded(touches, with: event)
+    }
+
+    /// UIKit asks that a touch be kept no longer than its gesture.
+    override func reset() {
+        super.reset()
+        finger = nil
+    }
+
+    /// An event carries every sample since the one before it, so a late event holds the whole way the finger went.
+    private func follow(_ touches: Set<UITouch>, in event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        trail?.follow((event.coalescedTouches(for: finger) ?? [finger]).map(Self.sample))
+    }
+
+    private static func sample(_ touch: UITouch) -> PhoneTouchTrail.Sample {
+        let at = touch.location(in: nil)
+        return PhoneTouchTrail.Sample(x: Double(at.x), y: Double(at.y), time: touch.timestamp)
     }
 }
 

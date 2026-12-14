@@ -2,9 +2,12 @@ import { secretName } from "@shared/secretNames";
 import {
   SECRET_APPROVAL_CARD_WORDS,
   SECRET_CHECKED_WORDS,
+  SECRET_ROW_VALUE,
+  SECRET_ROWS_WORDS,
   SECRETS_WORDS,
   type SecretsView,
   secretProgramName,
+  secretRowField,
 } from "@shared/secrets";
 import { escapeCardText } from "../orchestrator/cardText";
 import type { BrokerFacts } from "./brokers";
@@ -31,6 +34,13 @@ type ProgramRun = {
   cwd: string;
   /** The computer that runs work it runs on, by the name the person knows it by; absent here. */
   computer?: string;
+  /**
+   * Its saved decision follows the project: the run lies inside the asking
+   * task's working copy, here or on a computer that runs work, so Always
+   * allow covers the same run from any task of that project on any computer
+   * (docs/secrets.md, "A decision that follows the project").
+   */
+  follows?: true;
 };
 
 /**
@@ -43,16 +53,17 @@ export type SecretAsk = { task: string | null; run: SecretRun; runner?: string }
 /** The use's own secrets as prepared, then every other saved one, so the card names each as Settings does (`secretNames.secretName`). */
 /**
  * Where a use card's allows can be carried out: `here` with this computer's
- * own confirmation; `elsewhere` only as Only this time, signed by an enrolled
- * phone, Mac or Windows PC, because this computer cannot confirm the person; `nowhere`
- * when neither can.
+ * own confirmation; `elsewhere` only as Only this time or Allow for this
+ * task, signed by an enrolled phone, Mac or Windows PC, because this computer
+ * cannot confirm the person; `nowhere` when neither can.
  */
 export type SecretAllowsWhere = "here" | "elsewhere" | "nowhere";
 
 /**
- * Only this computer's own confirmation makes a lasting allow; an enrolled
- * phone, Mac or Windows PC signs Only this time from the card's own actions, so that one
- * stays while any device could sign it.
+ * Only this computer's own confirmation saves a decision or a short read
+ * allowance; an enrolled phone, Mac or Windows PC signs Only this time and
+ * Allow for this task from the card's own actions, so those stay while any
+ * device could sign them.
  */
 export async function secretAllowsWhere(
   owner: Pick<ProtectedSecrets, "canConfirm" | "approvers">,
@@ -207,15 +218,18 @@ export function brokerCheckedFacts(
 
 /**
  * The rule a window adds to a use card to leave out the lines for allows it
- * does not offer: the lasting ones where it allows one use, every one where
- * it allows none. Each outranks the card's own `dl.inf-asks-buttons` rules
+ * does not offer: the lasting ones but Allow for this task where it signs
+ * that too, every lasting one where it allows one use, every one where it
+ * allows none. Each outranks the card's own `dl.inf-asks-buttons` rules
  * (0,2,1 and 0,2,2), whatever order the window adds it in.
  */
-export function secretAllowLinesHidden(offers: "once" | "none"): string {
+export function secretAllowLinesHidden(offers: "task" | "once" | "none"): string {
   const hidden =
-    offers === "once"
-      ? '.secret-request dl.inf-asks-buttons > [data-secret-allow="lasting"]'
-      : ".secret-request dl.inf-asks-buttons[aria-label]";
+    offers === "task"
+      ? '.secret-request dl.inf-asks-buttons > [data-secret-allow="lasting"]:not([data-secret-task])'
+      : offers === "once"
+        ? '.secret-request dl.inf-asks-buttons > [data-secret-allow="lasting"]'
+        : ".secret-request dl.inf-asks-buttons[aria-label]";
   return `${hidden} { display:none; }`;
 }
 
@@ -229,7 +243,7 @@ export function secretAllowLinesHidden(offers: "once" | "none"): string {
  * The controller still owns the exact offer and every approval. Where only an
  * enrolled phone, Mac or Windows PC can allow, the line names each by its `approvers`
  * label, since this computer cannot. `forTask` adds Allow for this task's
- * line, which only this computer's window offers.
+ * line, which this computer's window and an approving device offer.
  */
 export function secretApprovalBody(
   use: Use,
@@ -248,8 +262,10 @@ export function secretApprovalBody(
     `<div${allow ? ` data-secret-allow="${allow}"` : ""}><dt>${text(name)}</dt><dd${quiet ? ' class="secret-request-quiet"' : ""}>${value}</dd></div>`;
   // Each button line says which kind of allow it explains, so a window that
   // offers fewer (a phone, another Mac) can leave the lasting ones out.
-  const choice = (label: string, line: string, allow: "once" | "lasting") =>
-    `<div data-secret-allow="${allow}"><dt>${text(label)}</dt><dd>${text(line)}</dd></div>`;
+  // Allow for this task's line is lasting, which an older window leaves out
+  // with the rest, and marked as the one lasting allow a device signs.
+  const choice = (label: string, line: string, allow: "once" | "lasting" | "task") =>
+    `<div data-secret-allow="${allow === "once" ? "once" : "lasting"}"${allow === "task" ? " data-secret-task" : ""}><dt>${text(label)}</dt><dd>${text(line)}</dd></div>`;
   const variables = (ref: string) =>
     run.kind === "program"
       ? Object.entries(run.env)
@@ -282,11 +298,11 @@ export function secretApprovalBody(
   const lasting = confirms === "here";
   const choices = [
     choice(SECRETS_WORDS.once, words.once, "once"),
-    lasting && forTask && run.kind === "program"
+    forTask && run.kind === "program"
       ? choice(
           SECRETS_WORDS.task,
           run.computer ? words.taskOn(runner, many, run.computer) : words.task(runner, many),
-          "lasting",
+          "task",
         )
       : "",
     !lasting
@@ -295,7 +311,13 @@ export function secretApprovalBody(
         ? choice(SECRETS_WORDS.short, words.read, "lasting")
         : choice(
             SECRETS_WORDS.always,
-            run.kind === "program" && run.computer ? words.alwaysOn(run.computer) : words.always,
+            run.kind !== "program"
+              ? words.always
+              : run.follows
+                ? words.alwaysProject
+                : run.computer
+                  ? words.alwaysOn(run.computer)
+                  : words.always,
             "lasting",
           ),
   ].join("");
@@ -313,7 +335,7 @@ export function secretApprovalBody(
     .secret-request code { font-family:var(--font-mono); font-size:var(--text-sm); color:var(--fg-1); white-space:pre-wrap; overflow-wrap:anywhere; }
     .secret-request ul { list-style:none; margin:0; padding:0; display:grid; row-gap:4px; }
     .secret-request li { margin:0; }
-    .secret-request-as { margin-left:6px; color:var(--fg-3); }
+    .secret-request-as { margin-inline-start:6px; color:var(--fg-3); }
     .secret-request-cmd { display:block; padding:7px 10px; background:var(--bg-0); border:1px solid var(--line-1); border-radius:var(--radius-s); line-height:1.5; }
     .secret-request details { margin:var(--space-3) 0 0; padding:0; border:0; border-radius:0; }
     .secret-request summary { font-size:var(--text-sm); font-weight:400; color:var(--fg-2); }
@@ -329,7 +351,7 @@ export function secretApprovalBody(
     .secret-request dl.inf-asks-buttons dd { font-size:var(--text-sm); color:var(--fg-2); }
     @media (max-width:480px) {
       .secret-request dl > div { grid-template-columns:minmax(0,1fr); row-gap:2px; }
-      .secret-request-as { display:block; margin-left:0; }
+      .secret-request-as { display:block; margin-inline-start:0; }
     }
   </style>
   <div class="secret-request">
@@ -372,6 +394,9 @@ export function secretAskOf(
         cwd: script.facts.cwd,
         env: script.facts.env,
         ...(script.computer ? { computer: script.computer.label } : {}),
+        // A run's own key leads a second one only when it names the project
+        // (`operationKeys`, `elsewhereOperations`).
+        ...(script.operations.length > 1 ? { follows: true as const } : {}),
       },
     };
   const broker = owner.describeBrokered(request);
@@ -385,4 +410,114 @@ export function secretAskOf(
       operation: broker?.facts.operation ?? "",
     },
   };
+}
+
+/** One row of a Secrets card listing several uses: the use, who asks and what runs. */
+export type SecretRow = { use: Use; ask: SecretAsk; joined: boolean };
+
+/**
+ * A Secrets card listing several crew uses that wait together (docs/secrets.md,
+ * "Uses that wait together"; INF-10968's plan, part 1), in the shape of an
+ * integration card's rows (docs/integrations.md, INF-2993 piece 2): oldest row
+ * first, each with what runs and where, the secrets and the variables they go
+ * in as, the crewmate's reason and its task, and an Allow box ticked as the
+ * card comes; every checked fact one click deeper on its row; the tally under
+ * the rows counts the ticked ones (`.inf-asks` in the frame stylesheet). One
+ * line beside each button's name says what it does to the rows, then one
+ * muted line on the one confirmation. `buttons` names the lasting buttons the
+ * card offers, each only when every row offers it.
+ */
+export function secretRowsBody(
+  rows: readonly SecretRow[],
+  identities: SecretIdentities,
+  notice: string | undefined,
+  confirms: SecretAllowsWhere,
+  approvers: readonly string[],
+  buttons: { task: boolean; always: boolean },
+): string {
+  const text = escapeCardText;
+  const words = SECRET_ROWS_WORDS;
+  const card = SECRET_APPROVAL_CARD_WORDS;
+  const drawn = rows.map(({ use, ask, joined }, index) => {
+    const run = ask.run;
+    const secrets = use.secrets
+      .map((secret) => {
+        const as =
+          run.kind === "program"
+            ? Object.entries(run.env)
+                .filter(([, ref]) => ref === secret.ref)
+                .map(([variable]) => `<code>${text(variable)}</code>`)
+            : [];
+        return `<li data-secret-ref="${text(secret.ref)}"><b data-secret-name>${text(secretName(identities, secret.ref))}</b>${as.length ? ` <span class="secret-request-as">${text(card.goesIn)} ${as.join(", ")}</span>` : ""}</li>`;
+      })
+      .join("");
+    const checked = [
+      ...use.secrets.map(
+        (secret) =>
+          `<div><dt>${text(SECRET_CHECKED_WORDS.secret)}</dt><dd>${text(secretName(identities, secret.ref))} · <code>${text(secret.ref)}</code> · version ${secret.version}</dd></div>`,
+      ),
+      ...use.facts.map(
+        (fact) => `<div><dt>${text(fact.name)}</dt><dd>${text(fact.value)}</dd></div>`,
+      ),
+    ].join("");
+    return [
+      `<li class="inf-ask" data-secret-row="${text(use.request)}">`,
+      '<div class="inf-ask-head">',
+      `<span class="inf-ask-n">${index + 1}</span>`,
+      `<code class="inf-ask-name inf-ask-call">${text(runWords(run))}</code>`,
+      joined ? `<span class="inf-ask-joined">${text(words.joined)}</span>` : "",
+      `<label class="inf-ask-out"><input type="checkbox" name="${text(secretRowField(use.request))}" value="${SECRET_ROW_VALUE}" checked> ${text(words.allow)}</label>`,
+      "</div>",
+      `<ul class="secret-row-secrets" aria-label="${text(card.listSecrets)}">${secrets}</ul>`,
+      `<p class="inf-ask-why">“${text(use.reason)}”</p>`,
+      `<p class="secret-row-task">${text(ask.task ? words.askedBy(ask.task) : card.askedApp)}${run.kind === "program" && run.computer ? ` · ${text(words.on(run.computer))}` : ""}</p>`,
+      `<details class="secret-row-checked"><summary>${text(card.checked)}</summary><dl class="secret-request-deep" aria-label="${text(card.listChecked)}">${checked}</dl></details>`,
+      "</li>",
+    ].join("");
+  });
+  const many = rows.some(({ use }) => use.secrets.length > 1) || rows.length > 1;
+  const line = (label: string, value: string, allow: "once" | "lasting" | "task" | "deny") =>
+    `<div${allow === "deny" ? "" : ` data-secret-allow="${allow === "once" ? "once" : "lasting"}"`}${allow === "task" ? " data-secret-task" : ""}><dt>${text(label)}</dt><dd>${text(value)}</dd></div>`;
+  const lasting = confirms === "here";
+  const legend = [
+    line(SECRETS_WORDS.once, words.once, "once"),
+    buttons.task ? line(SECRETS_WORDS.eachTask, words.task, "task") : "",
+    lasting && buttons.always ? line(SECRETS_WORDS.always, words.always, "lasting") : "",
+    line(SECRETS_WORDS.deny, words.deny, "deny"),
+  ].join("");
+  return `<style>
+    .secret-request { max-width:44rem; color:var(--fg-2); }
+    .secret-request :is(p, dl, ul, summary) { max-width:none; }
+    .secret-request [role="status"] { margin:0 0 var(--space-3); color:var(--fg-1); }
+    .secret-request b { font-weight:500; color:var(--fg-1); }
+    .secret-request code { font-family:var(--font-mono); font-size:var(--text-sm); color:var(--fg-1); }
+    .secret-request .inf-ask-call { white-space:normal; overflow-wrap:anywhere; }
+    .secret-row-secrets { list-style:none; margin:var(--space-1) 0 0; padding:0; display:grid; row-gap:2px; font-size:var(--text-sm); }
+    .secret-request-as { margin-inline-start:6px; color:var(--fg-3); }
+    .secret-row-task { margin:var(--space-1) 0 0; font-size:var(--text-sm); color:var(--fg-3); }
+    .secret-row-checked { margin:var(--space-1) 0 0; padding:0; border:0; border-radius:0; }
+    .secret-row-checked summary { font-size:var(--text-sm); font-weight:400; color:var(--fg-2); }
+    .secret-request-deep { display:grid; row-gap:6px; margin:var(--space-2) 0 0; }
+    .secret-request-deep > div { display:grid; grid-template-columns:8.5rem minmax(0,1fr); column-gap:var(--space-4); align-items:baseline; }
+    .secret-request-deep dt { font-size:var(--text-sm); color:var(--fg-3); }
+    .secret-request-deep dd { margin:0; min-width:0; font-size:var(--text-sm); color:var(--fg-2); overflow-wrap:anywhere; }
+    .secret-request dl.inf-asks-buttons { margin:var(--space-3) 0 var(--space-2); }
+    .secret-request-none { margin:var(--space-4) 0 var(--space-2); }
+    @media (max-width:480px) {
+      .secret-request-deep > div { grid-template-columns:minmax(0,1fr); row-gap:2px; }
+      .secret-request-as { display:block; margin-inline-start:0; }
+    }
+  </style>
+  <div class="secret-request secret-rows">
+    ${notice ? `<p role="status">${text(notice)}</p>` : ""}
+    <p>${text(words.lead)}</p>
+    <ol class="inf-asks" aria-label="${text(card.listRequest)}">${drawn.join("")}<li class="inf-asks-tally" data-of="${text(words.of)}" data-ticked="${text(words.ticked)}"></li></ol>
+    <p class="inf-muted">${text(card.never)}</p>
+    ${
+      confirms === "nowhere"
+        ? `<p class="secret-request-none">${text(card.cannotConfirm)}</p>`
+        : `<dl class="inf-asks-buttons" aria-label="${text(card.listAllows)}">${legend}</dl>
+    <p class="inf-muted">${text(`${card.keep(many)} ${confirms === "here" ? words.confirm : words.confirmElsewhere(approvers)}`)}</p>`
+    }
+  </div>`;
 }

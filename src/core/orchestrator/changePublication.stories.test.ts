@@ -8,7 +8,6 @@ import type { MergeReview } from "@shared/mergeReview";
 import type { HostedPresentationDestination } from "@shared/presentationDestination";
 import { describe, expect, it, vi } from "vitest";
 import { noSurfaceProof } from "../../../tests/helpers/liveValidation";
-import { BUNDLED_NAMING } from "../../../tests/helpers/namingRunbook";
 import { insertDirectPrTask, insertTask, setup } from "../../../tests/helpers/prCiHarness";
 import {
   deliveringFromAnotherBranch,
@@ -507,7 +506,7 @@ describe("shared story delivery boundaries", () => {
     expect(outcome.ok).toBe(true);
     expect(at.update).toHaveBeenCalledTimes(1);
     expect(putIn).toHaveBeenCalledWith(
-      { ...at.forge.change, squashMessage: presentationCommitMessage(at.story, BUNDLED_NAMING) },
+      { ...at.forge.change, squashMessage: presentationCommitMessage(at.story) },
       repaired,
       // This stand-in forge reads no allowed merges, so none is chosen for it.
       undefined,
@@ -585,7 +584,7 @@ describe("shared story delivery boundaries", () => {
     expect(at.update).toHaveBeenCalledTimes(1);
     // INF-169 R2 / INF-228 F2: the current description and its plain squash summary travel together.
     expect(putIn).toHaveBeenCalledWith(
-      { ...at.forge.change, squashMessage: presentationCommitMessage(at.story, BUNDLED_NAMING) },
+      { ...at.forge.change, squashMessage: presentationCommitMessage(at.story) },
       repaired,
       // This stand-in forge reads no allowed merges, so none is chosen for it.
       undefined,
@@ -629,9 +628,7 @@ describe("shared story delivery boundaries", () => {
       ?.revisions.at(-1) as ChangePresentation;
     expect(newest.after).toEqual(["A different account of the work."]);
     expect(putIn).toHaveBeenCalledTimes(2);
-    expect(putIn.mock.calls[1]?.[0].squashMessage).toBe(
-      presentationCommitMessage(newest, BUNDLED_NAMING),
-    );
+    expect(putIn.mock.calls[1]?.[0].squashMessage).toBe(presentationCommitMessage(newest));
     expect(
       at.tasks
         .timeline("ab12cd34")
@@ -728,7 +725,7 @@ describe("shared story delivery boundaries", () => {
     expect(at.update).toHaveBeenCalledTimes(1);
     expect(putIn).toHaveBeenCalledTimes(1);
     expect(putIn.mock.calls[0]?.[0]).toMatchObject({
-      squashMessage: presentationCommitMessage(at.story, BUNDLED_NAMING),
+      squashMessage: presentationCommitMessage(at.story),
     });
     expect(putIn.mock.calls[0]?.[1]).toBe(repaired);
     expect(putIn.mock.calls[0]?.[0].body).toContain(`demonstrated version ${repaired}`);
@@ -790,7 +787,7 @@ describe("shared story delivery boundaries", () => {
     const merged = await at.service.merges.merge("ab12cd34");
     expect(merged.ok).toBe(true);
     expect(putIn.mock.calls[0]?.[0]).toMatchObject({
-      squashMessage: presentationCommitMessage(at.story, BUNDLED_NAMING),
+      squashMessage: presentationCommitMessage(at.story),
     });
   });
 
@@ -1663,6 +1660,10 @@ describe("shared story delivery boundaries", () => {
       const story = {
         ...at.story,
         title: "fix: retain the reviewed contributor story",
+        squash: {
+          subject: "fix: retain the reviewed contributor story",
+          body: "The reviewed contribution keeps its own story.",
+        },
         whatChanged: ["The reviewed contribution keeps its own story."],
       };
       // A review story comment keeps its hidden first line, by which the app finds it.
@@ -1671,6 +1672,10 @@ describe("shared story delivery boundaries", () => {
       const publication = {
         ...own.published,
         number: 151,
+        observedTitle: "Fix typo",
+        contributorDescriptionHash: createHash("sha256")
+          .update("Correct the meter label.")
+          .digest("hex"),
         region,
         regionHash: createHash("sha256").update(region).digest("hex"),
         contentHash: presentationContentHash(story),
@@ -1681,6 +1686,7 @@ describe("shared story delivery boundaries", () => {
         headSha: original,
         base: "main",
         title: "Fix typo",
+        description: "Correct the meter label.",
         headRepo: "contributor/y",
         headRepoId: 99,
         state: "open",
@@ -1740,13 +1746,19 @@ describe("shared story delivery boundaries", () => {
       expect(at.tasks.get(task.id)?.delivery?.checkTarget?.id).toBe(review.id);
       const putIn = vi.spyOn(at.forge, "putIn");
       at.tasks.delivery.selectOwnChange(task.id, { number: 23, headSha: original, base: "main" });
+      fork.description = "BREAKING CHANGE: rename the meter field.";
+      const changed = await at.service.reviews.mergeReview(task.id, review.id);
+      expect(changed.ok).toBe(false);
+      expect(changed.text).toContain("Reconcile the squash");
+      expect(putIn).not.toHaveBeenCalled();
+      fork.description = "Correct the meter label.";
       const outcome = await at.service.reviews.mergeReview(task.id, review.id);
       expect(outcome.ok, outcome.text).toBe(true);
       expect(putIn).toHaveBeenCalledWith(
         expect.objectContaining({
           number: 151,
           title: story.title,
-          squashMessage: presentationCommitMessage(story, BUNDLED_NAMING),
+          squashMessage: presentationCommitMessage(story),
           body: region,
         }),
         original,

@@ -21,6 +21,7 @@ import {
   pointedAtLines,
 } from "../../src/shared/cardNotes";
 import { CREWMATE_TAB_LABEL } from "../../src/shared/crewTranscript";
+import * as m from "../../src/shared/i18n/messages.generated";
 import {
   ACTIVITY_TAB_LABEL,
   browserTabLabel,
@@ -205,11 +206,13 @@ test("the captain opens a task's browser from its record and watches the crewmat
       await expect(view(page, task.id)).toHaveAttribute("data-browser-state", "watching");
     });
 
-    await test.step("the card's tabs read Info, Activity, Crewmate and Browser with the page's title, and the keys and command search move between them", async () => {
+    await test.step("the card's tabs read Info, Timeline, Activity, Crewmate and Browser with the page's title, and the keys and command search move between them", async () => {
       const { tabs, selected } = taskTabs(page);
-      // INF-2261: Activity is its own tab between Info and Crewmate.
+      // INF-2261: Activity is its own tab between Info and Crewmate; the plan
+      // for outside request #457 puts Timeline next to Info.
       await expect(tabs).toHaveText([
         INFO_TAB_LABEL,
+        m.taskTabTimeline(),
         ACTIVITY_TAB_LABEL,
         CREWMATE_TAB_LABEL,
         browserTabLabel("Sign up"),

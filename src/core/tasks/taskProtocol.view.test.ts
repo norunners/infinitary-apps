@@ -1,4 +1,4 @@
-import { taskDetailSchema } from "@shared/tasks";
+import { type TaskPlace, taskDetailSchema } from "@shared/tasks";
 import type { WorkPosture } from "@shared/workPosture";
 import { describe, expect, it, vi } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
@@ -417,9 +417,11 @@ describe("the task protocol (task-system P3)", () => {
 
   it("reads each work row's tier off its newest routing decision, the way the orbit paints it", async () => {
     let working = false;
+    let reach: TaskPlace["reach"] = "in-reach";
     const { db, tasks, protocol, events, settle, tick } = taskProtocolFixture({
       workPosture: () =>
         working ? { state: "active", reason: "turn" } : { state: "idle", reason: "inactive" },
+      place: () => ({ name: "Mac mini", where: "on Mac mini", reach }),
     });
     for (const id of ["down", "legacy", "unserved", "never"]) {
       tasks.create({ id, title: id, prompt: "p", repoId: null });
@@ -458,6 +460,9 @@ describe("the task protocol (task-system P3)", () => {
       for (let read = 0; read < 40; read++) expect(protocol.board()).toEqual(cold);
       const warmCalls = latest.mock.calls.length;
       latest.mockClear();
+      // The computer the rows run on starts reconnecting, which writes nothing, so the
+      // refresh publishes every row.
+      reach = "connecting";
       protocol.refreshPresentation();
       protocol.board();
       const refreshCalls = latest.mock.calls.map(([ids]) => [...ids]);

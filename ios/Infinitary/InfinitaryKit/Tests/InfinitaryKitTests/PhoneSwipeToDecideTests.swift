@@ -46,6 +46,53 @@ import Testing
         return .object(obj)
     }
 
+    /// The captain: "when i'm looking at the chat thread of a card, swipe cannot trigger the same decision actions." The
+    /// thread's foot shows the face's choices, so a throw there presses what a throw on the face presses.
+    @Test func throwFromTheThreadPressesTheSameChoicesAsTheFace() throws {
+        let approve = action("approve", label: "Approve and build", default: true)
+        let later = action("later", label: "Save and defer")
+        let card = try makeCard(actions: [later, approve])
+        let thread = PhoneSwipeCardState(showsBack: true)
+
+        #expect(PhoneSwipeDecision.resolve(card, side: .towardMain, state: thread) == .pressAction(approve))
+        #expect(PhoneSwipeDecision.resolve(card, side: .towardOther, state: thread) == .pressAction(later))
+    }
+
+    /// The thread's foot leaves out Save secret (PhoneCardFoot.savesFromBack), so its menu does too.
+    @Test func throwFromTheThreadLeavesOutSaveSecret() throws {
+        let offer = #"{"fields":[{"id":"f1","name":"API_TOKEN"}]}"#
+        let keep = action("keep-pass", label: "Save secret",
+                          effect: .object(["kind": .string("host"), "op": .string("secrets-keep"), "arg": .string(offer)]))
+        let notNow = action("not-now", label: "Not now", declines: true)
+        let chat = action("chat", label: "Answer in chat")
+        let card = try makeCard(author: "host", actions: [keep, chat, notNow])
+        #expect(PhoneSecretAsk.of(card)?.pass == "keep-pass")
+
+        let face = PhoneSwipeDecision.resolve(card, side: .towardOther, state: PhoneSwipeCardState())
+        let thread = PhoneSwipeDecision.resolve(card, side: .towardOther, state: PhoneSwipeCardState(showsBack: true))
+        #expect(face == .openMenu([PhoneSwipeMenuRow(action: keep, isDanger: false), PhoneSwipeMenuRow(action: chat, isDanger: false),
+                                   PhoneSwipeMenuRow(action: notNow, isDanger: false)]))
+        #expect(thread == .openMenu([PhoneSwipeMenuRow(action: chat, isDanger: false), PhoneSwipeMenuRow(action: notNow, isDanger: false)]))
+    }
+
+    /// The thread's foot leaves out Bring into Secrets too (PhoneCardFoot.savesFromBack). The shipping bring card makes
+    /// Bring its default, which a throw never presses; here it is one of three other buttons, so it would reach the menu.
+    @Test func throwFromTheThreadLeavesOutBringIntoSecrets() throws {
+        let offer = #"{"rows":[{"id":"s1","name":"Staging token","place":"Staging","ticked":true}]}"#
+        let bring = action("pass-go", label: "Bring into Secrets",
+                           effect: .object(["kind": .string("host"), "op": .string("secrets-bring"), "arg": .string(offer)]))
+        let dont = action("pass-dont", label: "Don't bring", declines: true, variant: "ghost")
+        let chat = action("chat", label: "Answer in chat")
+        let card = try makeCard(id: "card-secrets-bring-t1-staging-keys", author: "host", actions: [dont, bring, chat])
+        #expect(PhoneSecretBring.of(card)?.pass == "pass-go")
+
+        let face = PhoneSwipeDecision.resolve(card, side: .towardOther, state: PhoneSwipeCardState())
+        let thread = PhoneSwipeDecision.resolve(card, side: .towardOther, state: PhoneSwipeCardState(showsBack: true))
+        #expect(face == .openMenu([PhoneSwipeMenuRow(action: bring, isDanger: false), PhoneSwipeMenuRow(action: chat, isDanger: false),
+                                   PhoneSwipeMenuRow(action: dont, isDanger: false)]))
+        #expect(thread == .openMenu([PhoneSwipeMenuRow(action: chat, isDanger: false), PhoneSwipeMenuRow(action: dont, isDanger: false)]))
+    }
+
     @Test func switchDefaultsToOffAndSavesLocally() {
         let suite = "PhoneSwipeToDecideTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -134,6 +181,58 @@ import Testing
                 PhoneSwipeMenuRow(action: deferAction, isDanger: false),
                 PhoneSwipeMenuRow(action: abandon, isDanger: false),
             ]))
+    }
+
+    /// #426, "Critique on plan cards": the core's host-only Critique, placed after the plan's other non-default actions.
+    private let critique: PhoneJSON = .object(["id": .string("critique"), "label": .string("Critique"), "critique": .bool(true)])
+
+    /// #426, "Critique on plan cards": the footer keeps the Mac's order, Critique just before the default.
+    @Test func critiqueSitsJustBeforeThePlansDefault() throws {
+        let abandon = action("abandon", label: "Abandon", declines: true)
+        let deferAction = action("defer", label: "Save and defer")
+        let approve = action("approve", label: "Approve and build", default: true)
+        let card = try makeCard(actions: [abandon, deferAction, critique, approve])
+
+        #expect(PhoneSwipeDecision.footerOrder(of: card).map { $0["id"].text } == ["abandon", "defer", "critique", "approve"])
+    }
+
+    /// #426, "Critique on plan cards": a throw only decides the plan, so its menu leaves Critique out.
+    @Test func throwMenuLeavesCritiqueOut() throws {
+        let abandon = action("abandon", label: "Abandon", declines: true)
+        let deferAction = action("defer", label: "Save and defer")
+        let approve = action("approve", label: "Approve and build", default: true)
+        let card = try makeCard(actions: [abandon, deferAction, critique, approve])
+
+        #expect(PhoneSwipeDecision.resolve(card, side: .towardMain, state: PhoneSwipeCardState()) == .pressAction(approve))
+        #expect(PhoneSwipeDecision.resolve(card, side: .towardOther, state: PhoneSwipeCardState())
+            == .openMenu([
+                PhoneSwipeMenuRow(action: deferAction, isDanger: false),
+                PhoneSwipeMenuRow(action: abandon, isDanger: false),
+            ]))
+    }
+
+    /// #426, "Critique on plan cards": with one plan choice beside Critique, the other side presses that choice as before.
+    @Test func throwPressesTheLonePlanChoiceBesideCritique() throws {
+        let abandon = action("abandon", label: "Abandon", declines: true)
+        let approve = action("approve", label: "Approve and build", default: true)
+        let card = try makeCard(actions: [abandon, critique, approve])
+
+        #expect(PhoneSwipeDecision.resolve(card, side: .towardOther, state: PhoneSwipeCardState()) == .pressAction(abandon))
+        #expect(PhoneSwipeDecision.resolve(card, side: .towardOther, state: PhoneSwipeCardState(showsBack: true))
+            == .pressAction(abandon))
+    }
+
+    /// #426, "Critique on plan cards": a tap on Critique leaves the card up, so it has no fly-off; the plan's own buttons keep theirs.
+    @Test func critiqueTapFliesNothing() throws {
+        let abandon = action("abandon", label: "Abandon", declines: true)
+        let approve = action("approve", label: "Approve and build", default: true)
+        let card = try makeCard(actions: [abandon, critique, approve])
+
+        #expect(PhoneSwipeDecision.isCritique(critique))
+        #expect(!PhoneSwipeDecision.isCritique(approve))
+        #expect(PhoneSwipeDecision.tapDirection(for: critique, on: card) == nil)
+        #expect(PhoneSwipeDecision.tapDirection(for: approve, on: card) == .towardMain)
+        #expect(PhoneSwipeDecision.tapDirection(for: abandon, on: card) == .towardOther)
     }
 
     @Test func noteCardPressesNoteOnMainAndPutsAsideOnOther() throws {
@@ -320,8 +419,9 @@ import Testing
                     case .pressAction(let chosen):
                         let chosenID = chosen["id"].text ?? ""
                         let spec = try #require(fixture.specsByID[chosenID], "Throw pressed an action not in fixture: \(fixture.card.id)")
-                        // Independent tap-sendability oracle matching PhoneCardFoot's footer gate
-                        let footerEnabled = !fixture.isPast && !state.showsBack && state.canChange && !state.changing
+                        // Independent tap-sendability oracle matching PhoneCardFoot's footer gate. The thread's foot
+                        // carries the same choice row as the face, so showing the back gates nothing.
+                        let footerEnabled = !fixture.isPast && state.canChange && !state.changing
                             && state.revealed && !state.carryHolds
                         let tapAllowed = footerEnabled && !spec.expectedOnMac && !(spec.isDefault && state.requiredUnanswered)
                         #expect(tapAllowed, "Throw pressed an action a tap could not send: \(fixture.card.id) \(chosenID)")
@@ -330,12 +430,12 @@ import Testing
                                 "Throw alone pressed a secret action: \(fixture.card.id) \(chosenID)")
 
                     case .pressNote:
-                        let tapAllowed = !fixture.isPast && !state.showsBack && fixture.specsByID.isEmpty
+                        let tapAllowed = !fixture.isPast && fixture.specsByID.isEmpty
                             && fixture.hasNoteDone && state.canChange && !state.changing && !state.carryHolds
                         #expect(tapAllowed, "Throw pressed note when tap could not: \(fixture.card.id)")
 
                     case .putAside:
-                        let tapAllowed = !fixture.isPast && !state.showsBack && fixture.specsByID.isEmpty
+                        let tapAllowed = !fixture.isPast && fixture.specsByID.isEmpty
                             && state.canChange && !state.changing
                         #expect(tapAllowed, "Throw put aside when tap could not: \(fixture.card.id)")
 

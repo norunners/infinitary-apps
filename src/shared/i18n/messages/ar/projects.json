@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "وجد التطبيق في مجلد هذا المشروع عنوانًا مختلفًا عن العنوان الذي حفظه.",
+  "projectsAddressKept": "حتى تطبّق التغيير، يحتفظ المشروع بعنوانه المحفوظ.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "zero": "لا مهام في {project} تُنفَّذ الآن محليًا، دون طلب سحب.",
@@ -86,6 +88,25 @@
   },
   "projectsMoveTitleInto": "هل تنقل {repositories} إلى {project}؟",
   "projectsMoveTitleOwn": "هل تنقل {repositories} إلى مشروع مستقل؟",
+  "projectsPickerAll": "كل المشاريع",
+  "projectsPickerCancel": "إلغاء",
+  "projectsPickerClear": "مسح",
+  "projectsPickerCount": {
+    "plural": "count",
+    "zero": "{count} من {total} مختارة",
+    "one": "{count} من {total} مختار",
+    "two": "{count} من {total} مختاران",
+    "few": "{count} من {total} مختارة",
+    "many": "{count} من {total} مختارًا",
+    "other": "{count} من {total} مختارة"
+  },
+  "projectsPickerList": "المشاريع",
+  "projectsPickerNoMatch": "لا يطابق أي مشروع",
+  "projectsPickerNone": "اختر مشروعًا واحدًا على الأقل",
+  "projectsPickerSave": "حفظ",
+  "projectsPickerSearch": "البحث بالاسم أو المفتاح",
+  "projectsPickerSelectShown": "اختيار كل المعروض",
+  "projectsPickerSelected": "مشاريع مختارة",
   "projectsSetupBatchAdd": "إضافة المشاريع",
   "projectsSetupBatchLead": "يطلب نائب القبطان إضافة هذه المشاريع. أزِل التحديد عن أي مشروع تريد تخطيه، أو افتح صفًا لتغيير إعداداته. لن يتغير شيء حتى تنقر على «إضافة المشاريع».",
   "projectsSetupBatchListLegend": "المشاريع المراد إضافتها",
@@ -111,6 +132,16 @@
   "projectsSetupWorkTitleClone": "{work} في نسخة مستنسخة من {name}؟",
   "projectsSetupWorkTitleFolder": "{work} في {name}؟",
   "projectsSetupWorkTitleNew": "{work} في مشروع جديد؟",
+  "projectsTagCount": {
+    "plural": "count",
+    "zero": "{count} مشروع",
+    "one": "مشروع واحد",
+    "two": "مشروعان",
+    "few": "{count} مشاريع",
+    "many": "{count} مشروعًا",
+    "other": "{count} مشروع"
+  },
+  "projectsTagTitle": "تظهر فقط في {projects}",
   "projectsWorkingBranchMissing": "{branch} ليس فرعًا حيث يعيش هذا المشروع، لذلك لا يمكن أن يبدأ العمل منه.",
   "projectsWorkingBranchUpdate": "يجب تحديث {name} قبل أن يبدأ العمل الجديد من {branch}."
 }

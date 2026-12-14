@@ -28,6 +28,8 @@
   "settleFollowupDeferredSentence": "تنتظر دمج هذا، ثم تنتظر أن تضغط على بدء. لا تؤخر هذا الدمج.",
   "settleFollowupFilingVerdict": "حكم نائب القبطان: {verdict}",
   "settleIntoBranch": "إلى الفرع {branch}",
+  "settleLinesGenerated": "{lines} مولّدة",
+  "settleLinesGeneratedRest": "{lines} في ملفات مولّدة",
   "settleMerging": "جارٍ الدمج",
   "settleMergingAfterTurn": "سيتم الدمج بعد أن ينهي فرد الطاقم ما يفعله",
   "settleMergingChange": "جارٍ دمج {change}",

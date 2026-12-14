@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { runAntigravityMultiAccount } from "@shared/providers";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AgyCommandScenario } from "../../../tests/helpers/agyCommandStandIn";
 import type { AgyScenario } from "../../../tests/helpers/agyStandIn";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -128,6 +129,7 @@ async function setUp(
     agy,
     home,
     vault,
+    served,
     listed,
     logged,
     settled,
@@ -343,6 +345,114 @@ describe("Antigravity's background offer check", () => {
     // 30 checks, each starting the stand-in program once, the silent ones waiting
     // out 3 s: a shorter limit cut the stand-in's own start on a loaded Mac.
   }, 120_000);
+});
+
+/**
+ * Intent: issue #808, "Antigravity sign-in lists only one model": after a
+ * fresh sign-in Settings listed only Gemini 4 Hydrogen, the shipped list,
+ * for up to ten minutes, though the program offered three models. A sign-in
+ * that ends signed in reads what the program offers the new sign-in at
+ * once, on agy's own sign-in (the shipped one-account path) and in an
+ * account's own folder; and a check that failed before the sign-in no longer
+ * holds the next opening of Settings for ten minutes. The program offers
+ * what INF-12662's lab heard from it: Neon, Carbon and Hydrogen.
+ */
+describe("An Antigravity sign-in", () => {
+  const OFFERED = [
+    { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+    { id: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+    A,
+  ];
+  const LINK = "https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=agy";
+  const LOGIN: NonNullable<AgyCommandScenario["login"]> = {
+    stdout: `Open this link in a browser to log in with Google:\n\n  ${LINK}\n\nThen paste the authorization code, or the full URL of the page you land on, and press Enter:\n`,
+    readCode: true,
+    exit: 0,
+  };
+
+  afterEach(() => {
+    runAntigravityMultiAccount(true);
+    vi.unstubAllEnvs();
+  });
+
+  /**
+   * The app at start with the program signed out, so the startup sweep's
+   * check failed, on agy's own sign-in or in the account's folder. The
+   * home folder is a scratch one, so agy's own sign-in is never the real one.
+   */
+  async function signedOutAtStart(path: "agy's own sign-in" | "the account's folder") {
+    runAntigravityMultiAccount(path === "the account's folder");
+    const home = scratchDir("infinitary-agy-offers-home-");
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("USERPROFILE", home);
+    const app = await setUp({ auth: "required", turns: [] });
+    await app.home.checkOffers();
+    expect(app.listed()).toEqual([A.id]);
+    return app;
+  }
+
+  /** Signs in as Settings does, the program's page answered with a code once `onPage` has run. */
+  async function signIn(app: Awaited<ReturnType<typeof setUp>>, onPage: () => void) {
+    const bridge: AuthInteractionBridge = {
+      prompt: async () => {
+        onPage();
+        return "4/0Abc-code";
+      },
+      notify: () => {},
+      openExternal: async () => {},
+      signal: new AbortController().signal,
+    };
+    await app.vault.signIn(ACCOUNT_ID, bridge);
+    // What Settings does once a sign-in ends (`signInHere`).
+    await app.served.refresh(ACCOUNT_ID);
+  }
+
+  it.each(["agy's own sign-in", "the account's folder"] as const)(
+    "lists every offered model and the plan tier at once on %s",
+    async (path) => {
+      const app = await signedOutAtStart(path);
+      app.agy.loginScenario(LOGIN, { auth: "required", turns: [] });
+
+      // Google's page signs the program in while the person reads it.
+      await signIn(app, () =>
+        app.agy.loginScenario(LOGIN, { models: OFFERED, tier: TIER, turns: [] }),
+      );
+
+      expect(app.listed()).toEqual(OFFERED.map((model) => model.id));
+      const row = (await app.vault.views()).find((view) => view.id === ACCOUNT_ID);
+      expect(row?.plan).toBe(TIER);
+      const log = app.agy.log();
+      expect(methods(log)).not.toContain("session/prompt");
+      // One sign-in, and the read after it, which opened a session.
+      expect(
+        starts(log).filter((entry) => (entry.args as string[]).includes("--login")),
+      ).toHaveLength(1);
+      const signedIn = log.findIndex((entry) => entry.code === "4/0Abc-code");
+      expect(methods(log.slice(signedIn))).toEqual(["initialize", "session/new", "session/close"]);
+    },
+  );
+
+  it.each(["agy's own sign-in", "the account's folder"] as const)(
+    "checks again when Settings opens after a sign-in whose read heard nothing, on %s",
+    async (path) => {
+      const app = await signedOutAtStart(path);
+      app.agy.loginScenario(LOGIN, { auth: "required", turns: [] });
+      // The program is still not ready when the sign-in reads its offers.
+      await signIn(app, () => {});
+      expect(app.listed()).toEqual([A.id]);
+
+      // A minute later, well inside ten minutes of the startup sweep's
+      // failed check, the program answers and Settings opens.
+      app.agy.play({ models: OFFERED, turns: [] });
+      app.tick(60_000);
+      await app.home.opened();
+      await app.home.checkOffers({ staleOnly: true });
+
+      expect(app.listed()).toEqual(OFFERED.map((model) => model.id));
+    },
+    // Up to six starts of the stand-in; the fastest of ten Mac runs took 1.02 s (docs/test-cohorts.md, "Budgets").
+    10_000,
+  );
 });
 
 /**

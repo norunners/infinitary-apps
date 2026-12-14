@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "mac-work-update-reload-waits",
+      "kind": "fix",
+      "title": "A Mac's work starts again after its home updates it",
+      "body": "When your first mate's computer updated Infinitary on another Mac that runs its work, that Mac could stay stopped until the update gave up and went back to its old version, because it tried to start again before its old copy had quite finished. It now waits for the old copy to end and then starts the new one. While the update goes on, the window on that Mac no longer says its work has not reached your first mate's computer, and when it really has not, the line now says the window does reach that computer and only the work in the background does not.",
+      "area": "devices",
+      "noPicture": "A release review takes the window's notice under the input if this becomes a highlight.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

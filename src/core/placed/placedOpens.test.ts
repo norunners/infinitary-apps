@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { computerSelectors } from "../../../tests/helpers/accountSelectors";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { fakeBinding } from "../../../tests/helpers/fakeSession";
+import { DeviceOutOfReachError } from "../connection/connection";
 import { crewmateSessionSpec } from "../orchestrator/crewSession";
 import { seatSessionSpec } from "../orchestrator/seat";
 import { appPathsFor } from "../paths";
@@ -65,19 +66,18 @@ describe("a computer's factory", () => {
     expect(there.asked).toEqual([]);
   });
 
-  // docs/agents-reach.md, "An unsafe data reader": another computer's host
-  // rebuilds a session with the whole coding set, so a placed session
-  // refuses a fenced spec.
-  it("refuses a fenced crewmate, asking that computer nothing", async () => {
+  // docs/agents-reach.md, "An unsafe data reader": a fenced spec waits for
+  // its computer like any other, and is refused as behind only once that
+  // computer is in reach and lists no `fenced-reader` (INF-11366's plan,
+  // part 3; the refusal itself is `askedSpec`'s, in sessionCrossing.test.ts).
+  it("holds a fenced crewmate for a computer out of reach as out of reach, asking it nothing", async () => {
     const there = factoryThere();
     const fenced = crewmateSessionSpec(
       there.paths,
       { taskId: "t-reader", machineId: THERE, cwd: "/there/t-reader", model: MODEL, fenced: true },
       fakeBinding(),
     );
-    await expect(there.open(fenced)).rejects.toThrow(
-      "A Pi session held on another computer cannot hold a fenced session.",
-    );
+    await expect(there.open(fenced)).rejects.toBeInstanceOf(DeviceOutOfReachError);
     expect(there.asked).toEqual([]);
   });
 });

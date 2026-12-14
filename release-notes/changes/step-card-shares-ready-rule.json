@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "step-card-shares-ready-rule",
+      "reason": "Internal: a step's card now decides whether its waits are clear with the same rule the ready query starts work by, instead of a second copy of it; the waits a step can take today hold and clear its card exactly as before, so nothing a person sees changes."
+    }
+  ]
+}

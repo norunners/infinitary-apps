@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trim-crewmate-prompt-headroom",
+      "reason": "Shortens the crewmate's served prompt notes and tool descriptions and raises the crewmate prompt budget in the repository's tests from 30,720 to 33,792 tokens; no result a person notices changes."
+    }
+  ]
+}

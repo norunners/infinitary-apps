@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "acknowledgment-ends-no-task",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A thank-you under a task's result no longer ends the task",
+      "body": "When a task waits for you and you reply with only thanks or a word that you read it, the crewmate now answers in the thread and leaves the task waiting, with its card and choices still up. Before, the crew could read such a reply as the end and mark the task Done before you decided. Saying you are finished with the answer, or pressing Got it, Done or a choice, still ends it.",
+      "noPicture": "No screen changes: the task's card simply stays up after a thank-you.",
+      "noDocsSite": "The docs site does not describe how replies under a card end a task; this fix keeps a thank-you from ending one.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

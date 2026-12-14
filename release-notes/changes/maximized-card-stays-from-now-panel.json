@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "maximized-card-stays-from-now-panel",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card opened from the Now panel keeps its maximized size",
+      "body": "With Default card size at Maximized, or Keep cards maximized on, a card opened from a Now panel row, such as one under Waiting on you, now stays maximized when it is already in front or comes back from being put aside. Before, it dropped to its usual size. Restore, Esc and going to the message box still restore it.",
+      "noPicture": "The card looks as any maximized card does; only the size it keeps when a row points at it changes.",
+      "noDocsSite": "The Settings page already says Maximized opens every card maximized and Keep cards maximized keeps them so until you restore one; this fix makes a Now panel row follow it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

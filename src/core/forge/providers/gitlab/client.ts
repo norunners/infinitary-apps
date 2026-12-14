@@ -2,7 +2,6 @@ import { settingFrom } from "@shared/envSettings";
 import { forgePlace } from "@shared/forge";
 import { notSignedInText } from "@shared/forges";
 import { cutText } from "@shared/textCut";
-import type { NamingRule } from "../../../../shared/runbooks";
 import {
   API_RESPONSE_MAX_BYTES,
   type ForgeApiResponse,
@@ -39,8 +38,6 @@ export function gitlabApiBaseFor(
 }
 
 export type GitLabOptions = {
-  /** The active naming runbook's rule, read at each use; absent or null, no naming runbook is on. */
-  namingRule?: () => NamingRule | null;
   token: () => Promise<string | undefined>;
   apiBaseUrl: string;
   fetch?: typeof fetch;

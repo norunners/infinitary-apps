@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-tests-follow-file-copy-and-request-order",
+      "reason": "Test-only fixes: the Remote Login password test spies on mkdtempSync alone, so the Linux AppImage copy no longer waits forever, and the Bedrock profile-rotation journey pairs the refused request with its own resend, since the reply check now goes out beside the first mate's turn. No app behavior changes."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "work-computer-save-finishes",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Updating a computer that runs work no longer waits 30 minutes after its work stops",
+      "body": "Before another computer that runs work is updated, Infinitary saves its crew's work, and now goes on with the update as soon as that work has stopped. Before, a computer that had closed tasks whose last messages your Mac turned down could keep waiting after all its work had stopped, holding its crew until the 30-minute limit let the update go. Your Mac now also stops waiting on a computer still on an older version once no work runs there, so the first update to this version does not wait either.",
+      "noPicture": "No screen changes: the update goes on as soon as the computer's running work stops.",
+      "noDocsSite": "The update and remove page already says the crew's work is saved and the update goes on; this fix makes that hold for computers with such closed tasks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

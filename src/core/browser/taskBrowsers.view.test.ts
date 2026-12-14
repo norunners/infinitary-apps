@@ -143,7 +143,7 @@ describe("the captain's view of a task's browser", () => {
     await browsers.forTask("t2").navigate({ url: "http://localhost:5174/" });
     expect(await browsers.reopen("t1")).toEqual({
       ok: false,
-      text: "One task browsers are already open on this computer. Stop one, then open this again.",
+      text: "One task browser is already open on this computer. Stop it, then open this again.",
     });
     browsers.closeTask("t1");
     expect(browsers.fact("t1")).toMatchObject({ state: "stopped", stopped: "task-closed" });

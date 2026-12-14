@@ -13,9 +13,9 @@ source:
   "#add-pictures-and-files":
     "db34374a8b8bda8c"
   "#talk-instead-of-typing":
-    "78d2c6a8f9f154f6"
+    "3adc744187b46873"
   "#answer-it-on-a-card":
-    "82d07dfd17f22414"
+    "677d2fa50dbf1d37"
   "#the-whole-conversation":
     "4b139bdd46dd4da0"
   "#choosing-its-model":
@@ -90,9 +90,12 @@ Presiona o mantén presionada la tecla de dictado para hablar.
 La indicación del cuadro de mensaje la nombra: «escribe, o presiona o mantén ⌥ derecha para hablar».
 En Linux y Windows la tecla es Ctrl derecha.
 Lo que dices se convierte en texto en tu computadora, y puedes editarlo antes de enviarlo.
+Puedes hablar todo lo que necesites: cada dos minutos más o menos, las palabras hasta ese momento entran en el mensaje mientras Infinitary sigue escuchando. A los 20 minutos deja de escuchar, conserva cada palabra y lo indica bajo el cuadro del mensaje; la pulsación con la que querías parar no empieza nada nuevo.
 Para cambiar la tecla, o desactivar el dictado, usa **Dictado** en [Configuración → General](/es/settings/#general).
 
 ### Responder en una tarjeta {#answer-it-on-a-card}
+
+El encabezado de una tarjeta de tu primer oficial muestra qué modelo escribió esa versión y, si se conoce, su nivel de razonamiento.
 
 Cuando tu primer oficial o un tripulante trae una tarjeta, responde en la propia tarjeta.
 Lo que escribes debajo de una tarjeta le llega a quien la escribió.

@@ -822,7 +822,7 @@ export class BesideWindow {
         if (ask.set !== undefined) login.set(ask.set);
         answer = { kind: "start-at-login", enabled: login.get() };
       } else if (ask.kind === "update")
-        answer = { kind: "update", status: await this.ownUpdate(ask.step, ask.from, ask.now) };
+        answer = { kind: "update", status: await this.ownUpdate(ask.step, ask.from) };
       else if (ask.kind === "capture-panel")
         answer = { kind: "capture-panel", picture: await this.panelPicture(ask) };
       else answer = { kind: "choose-files", paths: await chooseFiles({ multiple: ask.multiple }) };
@@ -862,10 +862,9 @@ export class BesideWindow {
   private async ownUpdate(
     step: "status" | "install" | "later",
     from: string | undefined,
-    now?: true,
   ): Promise<UpdateStatus> {
     if (step === "install") {
-      this.asked.start(from, now ? { now } : undefined);
+      this.asked.start(from);
       if (from) this.options.broadcast("inf:update:asked", { from });
     }
     if (step === "later") await this.asked.later();

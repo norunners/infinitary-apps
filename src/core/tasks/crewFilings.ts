@@ -1,3 +1,4 @@
+import type { GateRecord } from "@shared/actionGate";
 import type { WorkShape } from "@shared/routingPolicy";
 import type { PlanItem } from "@shared/taskPlan";
 import type { TaskEventActor } from "../storage/taskEventStore";
@@ -20,6 +21,8 @@ export type FileFollowupInput = {
   id: string;
   originId: string;
   title: string;
+  /** The crewmate's short title, let through `shortTitleRefusal`. */
+  shortTitle?: string;
   goal: string;
   why: string;
   /** The rendered brief the follow-up runs from when dispatched. */
@@ -94,6 +97,28 @@ export class CrewFilings {
   }
 
   /**
+   * One action gate verdict (docs/action-gate.md, "The record"): a host
+   * note off the feed, its typed facts under `data.actionGate`, which an
+   * audit export reads. It leaves the task's updated time alone, so a busy
+   * crewmate's calls never move the board.
+   */
+  noteActionVerdict(id: string, record: GateRecord, text: string): void {
+    const run = this.writer.write(() => {
+      if (!this.writer.store.get(id)) return;
+      this.writer.addEvent({
+        taskId: id,
+        at: this.writer.now(),
+        actor: "host",
+        kind: "note",
+        text,
+        data: { actionGate: { ...record } },
+        feed: false,
+      });
+    });
+    run();
+  }
+
+  /**
    * A follow-up the crewmate found (design section 7, `file_followup`): a
    * task of its own, discovered-from its origin, open and on request - the
    * Firstmate decides when it runs. It is deliberately NOT a child of the
@@ -132,6 +157,7 @@ export class CrewFilings {
         id: input.id,
         kind: "work",
         title: input.title,
+        ...(input.shortTitle ? { shortTitle: input.shortTitle } : {}),
         goal: input.goal,
         prompt: input.prompt,
         repoId: origin.repoId,

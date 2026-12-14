@@ -4,12 +4,20 @@ import type { CardEffect, CardMutation, CardPicture, LiveAttachment } from "@sha
 import type { CheckChangeInput } from "@shared/checkRepair";
 import type { CrewResponse } from "@shared/crewResponses";
 import type { CrewSpeed, SpeedSelection } from "@shared/crewSpeed";
+import type { FmUsage } from "@shared/events";
+import type { ImageGenerationChoice } from "@shared/imageGeneration";
 import type { SqlViewName } from "@shared/personal/contracts";
 import type { PlanPart } from "@shared/planParts";
 import type { PutOffUntil } from "@shared/putOff";
 import type { RequiredAction, RequiredActionRevisionInput } from "@shared/requiredActions";
 import type { Rigor } from "@shared/rigor";
 import type { RiskAssessment, RiskDeclaration } from "@shared/risk";
+import type {
+  SearchService,
+  ServiceSearchOutcome,
+  WebSearchChoice,
+  WebSearchPlanRow,
+} from "@shared/webSearch";
 import type {
   PlacedSecretAskAnswer,
   PlacedSecretAskInput,
@@ -30,6 +38,7 @@ import type {
   GithubWriteInput,
   ReadWorkflowInput,
 } from "../forge";
+import type { GenerateImageInput } from "../image/imageService";
 import type { TaskIntegrations } from "../integrations";
 import type { RecordInput } from "../knowledge/writes";
 import type { PanelCaptureResult, PanelPlaceResult } from "../personal/personalExtensions";
@@ -81,6 +90,8 @@ export type EmittedAction = {
   declines?: true;
   /** The care the captain's click sets on the task; the host's own, never declared. */
   care?: Rigor;
+  /** Critique on a ready plan card; the host's own, never declared. */
+  critique?: true;
   /** A put-off choice ("Not until…"): the host keeps the card and raises it again then. */
   until?: PutOffUntil;
 };
@@ -156,9 +167,11 @@ export type EmittedCardInput = {
   validationDecision?: { request: string; action: string; gaps?: string[] };
   /**
    * The ordinary action whose click the app keeps as the captain's yes, and
-   * what that yes covers (`allows`, INF-3170 piece 2).
+   * what that yes covers (`allows`, INF-3170 piece 2); `gate` names the
+   * action key of a call the action gate stopped, which the yes lets run
+   * once (docs/action-gate.md).
    */
-  allows?: { action: string; covers: string };
+  allows?: { action: string; covers: string; gate?: string };
   /**
    * The standing yes the host offers beside a kept write's send, and the
    * project direction's words it asks the first mate to keep (`standing`,
@@ -219,7 +232,9 @@ export type EmittedCardInput = {
  * is told to declare no labels and its schema asks for none (FI3-249); the
  * host refuses any action it keeps that has no words.
  */
-export type DeclaredAction = Omit<EmittedAction, "label" | "care"> & { label?: string };
+export type DeclaredAction = Omit<EmittedAction, "label" | "care" | "critique"> & {
+  label?: string;
+};
 
 /** A crewmate's card as its tool hands it to the host, before the host words its own buttons. */
 export type DeclaredCardInput = Omit<EmittedCardInput, "actions"> & { actions: DeclaredAction[] };
@@ -281,6 +296,8 @@ export function cardRefusalOf(error: unknown): Pick<CardRefusal, "reason" | "why
  */
 export type FollowupInput = {
   title: string;
+  /** At most three words naming it (docs/task-record.md, "A task's short title"). */
+  shortTitle?: string;
   goal: string;
   why: string;
   /** The crewmate's own task cannot finish until this lands. */
@@ -304,6 +321,8 @@ export type FollowupInput = {
  */
 export type StartProgramInput = {
   title?: string;
+  /** The program task's short title, as a follow-up's. */
+  shortTitle?: string;
   goal?: string;
   script?: string;
   args?: unknown;
@@ -347,12 +366,45 @@ export type KnowledgeBinding = {
  * one; a refusal record is not that request.
  */
 export type CrewmateToolDelegate = {
+  /**
+   * The home's action gate for this crewmate's calls (docs/action-gate.md):
+   * a computer that runs work asks it over `inf:work:action-gate`.
+   */
+  actionGate?: import("../policy/gateCall").ActionGateAsk;
   /** A request policy read from the home, not an agent tool or transported credential. */
   onSpeed?: (
     model: { provider: string; id: string; name?: string },
     selection: SpeedSelection,
   ) => void;
   requestedSpeed?: (model: { provider: string; id: string }) => CrewSpeed | Promise<CrewSpeed>;
+  /**
+   * Its provider's own search with the coding set: false takes it away, and
+   * a function is asked before each Claude WebSearch here; a computer that
+   * runs work reads the row in `webSearchChoice` instead
+   * (`SessionSpec.providerSearch`, docs/web-search.md).
+   */
+  providerSearch?: false | (() => boolean);
+  /**
+   * The home's Web search list as it stands, and the model each plan row
+   * searches with, which a computer that runs work asks before each search
+   * and each row it runs beside the crewmate (`inf:work:web-search-choice`).
+   */
+  webSearchChoice?: () => Promise<{
+    choice: WebSearchChoice;
+    models: Partial<Record<WebSearchPlanRow, { provider: string; id: string }>>;
+  }>;
+  /**
+   * A search with a service the person added, which a computer that runs
+   * work asks the home to send, since only the home keeps its key
+   * (`inf:work:web-search-service`).
+   */
+  onWebSearchService?: (service: SearchService, query: string) => Promise<ServiceSearchOutcome>;
+  /** A search a computer that runs work ran, booked at the home on the account it ran on there. */
+  onWebSearchUsage?: (input: {
+    accountId?: string;
+    model?: { provider: string; id: string };
+    usage: FmUsage;
+  }) => void;
   taskId?: string;
   cwd?: string;
   /**
@@ -451,6 +503,8 @@ export type CrewmateToolDelegate = {
       answersMessage?: number;
       /** The crewmate judged the captain's message says they are done (INF-2845). */
       signsOff?: boolean;
+      /** What the crewmate judged the captain's message decided, settling the card (#454). */
+      settles?: string;
       operationId?: string;
       /** The correlated response this line carries (INF-2222's one writer). */
       response?: CrewResponse;
@@ -528,19 +582,51 @@ export type CrewmateToolDelegate = {
    * which has no shell for `infinitary-integrations-axi`
    * (docs/agents-reach.md, "An unsafe data reader"): list or show, and call.
    */
-  onIntegrations?: (input: { name?: string }) => Promise<string>;
-  onUseIntegration?: (input: {
-    name: string;
-    action: string;
-    input?: Record<string, unknown>;
-    reason?: string;
-  }) => Promise<string>;
+  onIntegrations?: (input: { name?: string }, signal?: AbortSignal) => Promise<string>;
+  onUseIntegration?: (
+    input: {
+      name: string;
+      action: string;
+      input?: Record<string, unknown>;
+      reason?: string;
+    },
+    signal?: AbortSignal,
+  ) => Promise<string>;
 
   /**
    * An unsafe data reader's signed-out read of one public web page, its text
    * marked as data from outside (docs/agents-reach.md, "An unsafe data reader").
    */
   onWebRead?: (input: WebReadInput, signal?: AbortSignal) => Promise<string>;
+  /**
+   * The app's routed web search, run on the crewmate's own computer from the
+   * Web search list as it stands at the call (docs/web-search.md).
+   */
+  onWebSearch?: (input: { query: string }, signal?: AbortSignal) => Promise<string>;
+  /**
+   * A picture from a Codex plan, run on the crewmate's own computer with the
+   * Image generation switch and the allowance read at the call
+   * (docs/image-generation.md). Bound only where its words name it.
+   */
+  onGenerateImage?: (
+    input: GenerateImageInput,
+    signal?: AbortSignal,
+  ) => Promise<ToolOutput & { isError?: true }>;
+  /**
+   * The home's Image generation switch and the model a picture session
+   * uses, which a computer that runs work asks before each call
+   * (`inf:work:image-choice`).
+   */
+  imageChoice?: () => {
+    choice: ImageGenerationChoice;
+    model?: { provider: string; id: string };
+  };
+  /** A picture a computer that runs work made, booked at the home on the account it ran on there. */
+  onImageUsage?: (input: {
+    accountId: string;
+    model: { provider: string; id: string };
+    usage: FmUsage;
+  }) => void;
   /**
    * This task's own browser (docs/task-browser.md), handed to a crewmate
    * whose task runs on this Mac when the host has one.
@@ -595,9 +681,14 @@ export type SecretUsesElsewhere = {
    * A bring from another tool there, raised on the home's own card, and its
    * press, delivery, status and withdrawal (docs/secrets.md, "Bringing
    * secrets from another tool"); absent where that computer's command
-   * offers no bring.
+   * offers no bring. `call` is the work call's own id: a press's kept keys
+   * go to one `next` call, and again only to that call asked again.
    */
-  bring?(computer: UseComputer, input: PlacedSecretBringInput): Promise<PlacedSecretBringAnswer>;
+  bring?(
+    computer: UseComputer,
+    input: PlacedSecretBringInput,
+    call: string,
+  ): Promise<PlacedSecretBringAnswer>;
 };
 
 export type ToolOutput = {

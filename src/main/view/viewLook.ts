@@ -225,8 +225,9 @@ export class ViewLook implements PreferenceSource {
   }
 
   setLayout(layout: Layout): Layout {
-    this.keep({ ...this.own(), layout });
-    return layout;
+    const kept = this.withSavedProjects(layout);
+    this.keep({ ...this.own(), layout: kept });
+    return kept;
   }
 
   /** The beside window's copy of a look its first mate just kept, which a failed write leaves in place. */
@@ -237,8 +238,17 @@ export class ViewLook implements PreferenceSource {
   }
 
   followLayout(layout: Layout): Layout {
-    this.save({ ...this.own(), layout });
-    return layout;
+    const kept = this.withSavedProjects(layout);
+    this.save({ ...this.own(), layout: kept });
+    return kept;
+  }
+
+  /** A layout without each panel's projects keeps the saved ones, as the home's own store does. */
+  private withSavedProjects(layout: Layout): Layout {
+    const saved = this.get().layout.panelProjects;
+    return layout.panelProjects === undefined && saved
+      ? { ...layout, panelProjects: saved }
+      : layout;
   }
 
   /** The keys a person changed on this Mac while it controls another. */

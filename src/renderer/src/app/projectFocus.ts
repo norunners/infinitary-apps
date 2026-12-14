@@ -135,6 +135,11 @@ export function useProjectFocus(): ProjectFocusState {
   return useSyncExternalStore(projectFocus.subscribe, projectFocus.state, projectFocus.state);
 }
 
+/** The focus that holds now, read as it changes; null is All projects. */
+export function useHeldFocus(): string | null {
+  return useSyncExternalStore(projectFocus.subscribe, heldProjectFocus, heldProjectFocus);
+}
+
 /** The focus that holds now, outside React: the stack's hold, the panels' view. */
 export function heldProjectFocus(): string | null {
   return snapshot.focus;

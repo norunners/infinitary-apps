@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-thread-back",
+      "reason": "On Android a card's thread moves from under the card to its back, which the thread's latest line or Ctrl+backslash turns to, and keeps the reader's place with a jump down that counts new lines, as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

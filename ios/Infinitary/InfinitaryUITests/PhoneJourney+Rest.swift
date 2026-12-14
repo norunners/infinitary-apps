@@ -448,7 +448,8 @@ extension PhoneJourney {
                            "\(name): Now reads \(shown.label), the desktop reads \(now)")
         }
         for (field, id) in [("status", "crew-summary-status"), ("project", "crew-summary-project"), ("plan", "crew-summary-plan"),
-                            ("model", "crew-summary-model"), ("change", "crew-summary-change"), ("review", "crew-summary-review")] {
+                            ("model", "crew-summary-model"), ("change", "crew-summary-change"), ("review", "crew-summary-review"),
+                            ("priority", "crew-summary-priority")] {
             let shown = preview.staticTexts[id]
             if let words = want[field] as? String, !words.isEmpty {
                 XCTAssertEqual(shown.label, words, "\(name): \(field) as the desktop says it")
@@ -497,6 +498,12 @@ extension PhoneJourney {
             XCTAssertTrue(reasoning.label.hasPrefix(words), "\(name): the record's reasoning reads \(reasoning.label), the desktop reads \(words)")
         } else {
             XCTAssertFalse(reasoning.exists, "\(name): the desktop's record shows no reasoning")
+        }
+        // The approved priority plan: the record's top row draws the task's priority mark before its key.
+        if let words = want["priority"] as? String {
+            let mark = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'task-priority-'")).firstMatch
+            XCTAssertTrue(mark.waitForPresence(timeout: 10), "\(name): the record draws the priority mark")
+            XCTAssertEqual(mark.label, words, "\(name): the record's mark says the desktop's word")
         }
         // INF-2935, the captain's direction A: the record lists each task it waits on by its key under Waits on, as the
         // Mac's record does.
@@ -821,6 +828,13 @@ extension PhoneJourney {
         XCTAssertNil(payload["taskId"])
         picture("message-about-past-card")
         tapOnPhone(app.buttons["put-aside-card"])
+        XCTAssertTrue(app.staticTexts["Past"].waitForAbsence(timeout: 10), app.debugDescription)
+        showCard(try XCTUnwrap(sent["title"] as? String))
+        let writer = app.staticTexts["card-model"]
+        XCTAssertTrue(writer.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(writer.label, try XCTUnwrap(sent["writer"] as? String))
+        waitForShownBodyRevealed()
+        try await appearances("firstmate-card-writer", showing: writer)
     }
 }
 

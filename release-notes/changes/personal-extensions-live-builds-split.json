@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "personal-extensions-live-builds-split",
+      "reason": "Internal: the personal panel host's live build loop (holders, stamps, a turn's commit and the copies built apart) moves to its own file by owner; nothing a person sees changes."
+    }
+  ]
+}

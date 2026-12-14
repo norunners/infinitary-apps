@@ -1,4 +1,4 @@
-import { frameServedInput, type ServedSegmentInput } from "@shared/servedFrame";
+import { frameServedInput, type ServedSegmentInput, servedTextBlocks } from "@shared/servedFrame";
 import { encode } from "@toon-format/toon";
 import { afterEach, describe, expect, it } from "vitest";
 import { BROWSER_COMMAND } from "../src/core/browser/commandWords";
@@ -7,7 +7,8 @@ import {
   PENDING_RESPONSES_END,
   PENDING_RESPONSES_OPENING,
 } from "../src/core/orchestrator/reportWakes";
-import { renderWake } from "../src/core/orchestrator/wakes";
+import { messageBesideSourcesRefusal } from "../src/core/orchestrator/turnSources";
+import { captainTurn, renderWake } from "../src/core/orchestrator/wakes";
 import { createEventBashTool } from "../src/core/pi/bashTool";
 import { FIRSTMATE_PERSONA } from "../src/core/pi/piResources";
 import {
@@ -23,6 +24,7 @@ import {
   latestServedTurn,
   providerMessages,
   scriptedResponseInput,
+  served as servedSegment,
 } from "./e2e/providerRequest";
 import { CI_REPAIR_MARKER } from "./e2e/scenarios/checkRepair";
 import { CONTEXT_OVERFLOW_PROMPT_MARKER, contextOverflow } from "./e2e/scenarios/contextOverflow";
@@ -459,6 +461,77 @@ describe("the mock Firstmate answers a scripted turn by its whole served segment
       state: "closed",
       unmatched: [],
       results: ["Steered task-new."],
+    });
+  });
+
+  // A crewmate's report can share the captain's turn, and the host then
+  // refuses a call naming no source (INF-11307): the stand-in steers again
+  // naming the message, and a journey's one-answer-per-call check reads the
+  // steer's own answer, never the refusal before it.
+  it("answers a call the host refused beside a report with its named retry's result", async () => {
+    server = await startMockProvider();
+    const words = "Ask WEBS-3 to check the menu.";
+    const typed: ServedSegmentInput = {
+      kind: "user",
+      origin: "captain",
+      body: renderWake(captainTurn(words, false)),
+    };
+    const script = server.scriptFirstmateTurn(servedSegment(typed), [STEER]);
+    // The captain's words go as their own text block, as the host sends them.
+    const reportAndWords = {
+      role: "user",
+      content: servedTextBlocks(
+        served(
+          SAME_TITLE_CREW,
+          {
+            kind: "wake",
+            origin: "crewmate-report",
+            body: "[fm-op] crewmate 1 reported on task task-new.",
+          },
+          typed,
+        ),
+      ).map((text) => ({ type: "text", text })),
+    };
+    expect((await firstmateAnswer([reportAndWords])).calls).toEqual([STEER]);
+
+    const refused = answered(
+      [STEER],
+      messageBesideSourcesRefusal(
+        ["44455d49"],
+        [
+          {
+            source: { kind: "report", stamp: "crewmate-report:task-new", relayed: false },
+            name: "WEBS-3",
+          },
+        ],
+      ),
+    );
+    const named = { ...STEER.args, ask_id: "44455d49" };
+    expect((await firstmateAnswer([reportAndWords, ...refused])).calls).toEqual([
+      { name: "steer_crewmate", args: named },
+    ]);
+    expect(script.outcome()).toMatchObject({ state: "answered", results: [] });
+
+    const retried = [
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          {
+            id: "call_2",
+            type: "function",
+            function: { name: "steer_crewmate", arguments: JSON.stringify(named) },
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "call_2", content: "Steered task task-new." },
+    ];
+    const close = await firstmateAnswer([reportAndWords, ...refused, ...retried]);
+    expect(close).toEqual({ calls: [], text: MOCK_FM_DONE_TEXT });
+    expect(script.outcome()).toEqual({
+      state: "closed",
+      unmatched: [],
+      results: ["Steered task task-new."],
     });
   });
 

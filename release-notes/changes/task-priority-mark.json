@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "task-priority-mark",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Urgent, high and low tasks show their priority",
+      "body": "An open or working task that is urgent, high or low now shows a small chevron beside its status mark: two up for urgent, one up for high, one down for low. It shows on the task board, in Tasks, on the task's cards and on the iPhone and iPad, and resting the pointer on it names the priority. A blocked or held urgent task keeps its mark, and a task at normal priority shows none.",
+      "picture": {
+        "dark": "task-priority-mark-dark.webp",
+        "light": "task-priority-mark-light.webp",
+        "alt": "The task board with an urgent, a high and a low task, each with its chevron beside its key"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

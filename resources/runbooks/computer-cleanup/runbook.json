@@ -4,6 +4,7 @@
   "description": "A read-only look after permission, a card to choose which leftovers to stop or delete, and the watch on each Mac's file change service.",
   "offers": ["cleanup-look", "fseventsd-watch"],
   "firstmate": "guide.md",
+  "firstmateWhen": "a resource-pressure, line-blocked, disk or warning-ended notice, or a Look for space to free press.",
   "skills": "skills",
   "startsOff": true
 }

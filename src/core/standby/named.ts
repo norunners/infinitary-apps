@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { standbyAddressesSchema, standbyHelloSchema } from "@shared/standby";
 import { z } from "zod";
 
@@ -36,3 +38,15 @@ export const standbysSchema = z.object({
   dropping: z.array(z.string().min(1).max(64)).max(64),
 });
 export type Standbys = z.infer<typeof standbysSchema>;
+
+/** Whether the list in the devices folder `devicesDir` names `deviceId` to keep a copy: its Can run your first mate. */
+export function namedToKeepCopy(devicesDir: string, deviceId: string): boolean {
+  try {
+    const read = standbysSchema.safeParse(
+      JSON.parse(readFileSync(join(devicesDir, basename(STANDBYS_FILE)), "utf8")),
+    );
+    return read.success && read.data.standbys.some((each) => each.deviceId === deviceId);
+  } catch {
+    return false;
+  }
+}

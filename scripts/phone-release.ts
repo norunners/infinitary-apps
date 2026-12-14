@@ -341,8 +341,11 @@ export async function shareExternally(read: AppleRead, write: AppleWrite, app: s
  * Tags the source of a build Apple confirmed as phone-v<version>, so work can wait on
  * the phone's tags apart from the desktop's v<version> ones; the Android app's Play
  * builds use android-v (scripts/android-release.ts). The first build of a
- * version keeps the tag: a later build from the same commit passes, and one from
- * another commit fails without moving it.
+ * version keeps the tag, and nothing here moves or deletes one: a moved tag makes
+ * `git fetch --tags` refuse it in every clone that already has it. A later build
+ * passes when the tag names a commit on the same line of history as its source,
+ * as a rebuild of the version from a later main does, and fails naming both when
+ * the tag names a commit on another line or something other than a commit.
  */
 export async function tagRelease(env: Environment, request: typeof fetch = fetch, prefix: "phone-v" | "android-v" = "phone-v"): Promise<string> {
   const version = releaseVersion(env.PHONE_VERSION ?? "");
@@ -352,22 +355,34 @@ export async function tagRelease(env: Environment, request: typeof fetch = fetch
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository) || !env.GITHUB_TOKEN) throw new Error("Missing GITHUB_REPOSITORY or GITHUB_TOKEN.");
   const tag = `${prefix}${version}`;
   const call = async (method: string, path: string, body?: unknown) => {
-    const response = await request(`${env.GITHUB_API_URL || "https://api.github.com"}/repos/${repository}/git/${path}`, {
+    const response = await request(`${env.GITHUB_API_URL || "https://api.github.com"}/repos/${repository}/${path}`, {
       method, redirect: "error", signal: AbortSignal.timeout(30_000),
       headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${env.GITHUB_TOKEN}`, "X-GitHub-Api-Version": "2022-11-28", ...(body ? { "Content-Type": "application/json" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-    return { status: response.status, json: (await response.json().catch(() => null)) as { object?: { sha?: string; type?: string } } | null };
+    return { status: response.status, json: (await response.json().catch(() => null)) as { object?: { sha?: string; type?: string }; status?: string } | null };
   };
-  const created = await call("POST", "refs", { ref: `refs/tags/${tag}`, sha: source });
+  const created = await call("POST", "git/refs", { ref: `refs/tags/${tag}`, sha: source });
   if (created.status === 201) return `Tagged ${source} as ${tag}.`;
   if (created.status !== 422) throw new Error(`Creating ${tag} answered HTTP ${created.status}.`);
   // GitHub answers 422 both for a tag that exists and for a refused name, so only a read tells them apart.
-  const existing = await call("GET", `ref/tags/${tag}`);
+  const existing = await call("GET", `git/ref/tags/${tag}`);
   if (existing.status !== 200) throw new Error(`Creating ${tag} answered HTTP 422, and reading it answered HTTP ${existing.status}.`);
   const held = existing.json?.object;
-  if (held?.type === "commit" && held.sha === source) return `${tag} already names ${source}.`;
-  throw new Error(`${tag} already names ${held?.type ?? "an unknown object"} ${held?.sha ?? ""}, not this build's source ${source}. The first build of ${version} keeps the tag; give a new build its own version.`);
+  const kept = "The tag stays where it is; find out how it got there before moving it by hand.";
+  if (held?.type !== "commit" || !/^[a-f0-9]{40}$/.test(held.sha ?? "")) {
+    throw new Error(`${tag} already names ${held?.type ?? "an unknown object"} ${held?.sha ?? ""}, not a commit, so it cannot be checked against this build's source ${source}. ${kept}`);
+  }
+  if (held.sha === source) return `${tag} already names ${source}.`;
+  // Only the comparison's status is read; per_page=1 keeps its list of commits to one.
+  const compared = await call("GET", `compare/${held.sha}...${source}?per_page=1`);
+  if (compared.status !== 200) throw new Error(`${tag} already names commit ${held.sha}, and comparing it with this build's source ${source} answered HTTP ${compared.status}.`);
+  const line = compared.json?.status;
+  if (line === "ahead") {
+    return `${tag} stays at ${held.sha}, where an earlier build of ${version} was made. This build's source ${source} comes later on the same history, so work merged between them waits for the next version's tag.`;
+  }
+  if (line === "behind" || line === "identical") return `${tag} stays at ${held.sha}, where another build of ${version} was made, which already holds this build's source ${source}.`;
+  throw new Error(`${tag} already names commit ${held.sha}, which is on another line of history than this build's source ${source}: GitHub compares them as ${line ?? "nothing it names"}. ${kept}`);
 }
 
 async function main() {

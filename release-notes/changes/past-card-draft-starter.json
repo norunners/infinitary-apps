@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "past-card-draft-starter",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A button that starts a message now works on a past card",
+      "body": "When you open a card you already answered, a button in it that starts a message to your first mate, such as Write feedback, now puts its words in the message box, ready for you to finish and send. Before, it looked ready to press but did nothing. The card's other buttons now look dimmed, as its choices at the foot of the card do, so you can tell they no longer do anything.",
+      "picture": {
+        "dark": "past-card-draft-starter-dark.webp",
+        "light": "past-card-draft-starter-light.webp",
+        "alt": "A past card with a dimmed Approve and build button and a Write feedback button, above a message box that starts with Feedback on this plan:"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

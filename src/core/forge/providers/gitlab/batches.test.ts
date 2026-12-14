@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { passed, REPO, setup } from "../../../../../tests/helpers/batchesHarness";
 import { BATCH_STORIES_MARKER } from "../../presentationText";
 import { GitLabForge } from "./gitlabForge";
 
@@ -79,13 +80,66 @@ describe("merging a batch's merge request on GitLab", () => {
 
   it("merges without squash at the batch's version, so each change keeps its commit", async () => {
     const { forge, calls } = merging();
-    expect(await forge.putIn(batch, head, "merge")).toEqual({ sha: merged });
+    expect(await forge.putIn(batch, head, "merge")).toEqual({ sha: merged, mergedHead: head });
     expect(calls.map((call) => call.body)).toEqual([
       {
         sha: head,
         squash: false,
         merge_commit_message: `chore: merge 2 approved changes\n\n${batch.squashMessage}`,
       },
+    ]);
+  });
+
+  // Intent: the receipt repair preserves the source version from the requested
+  // merge request's fallback, never from another request returned by the host.
+  it("carries the actual source version from a fallback read of this request", async () => {
+    const delivered = "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d";
+    const { forge, calls } = forgeAnswering(({ method, path }) => {
+      if (method === "PUT" && path === `${API}/merge_requests/12/merge`)
+        return Response.json({ iid: 12, state: "merging" });
+      if (method === "GET" && path === `${API}/merge_requests/12`)
+        return Response.json({
+          iid: 12,
+          state: "merged",
+          sha: delivered,
+          merge_commit_sha: merged,
+        });
+      return notFound();
+    });
+    expect(await forge.putIn(batch, head, "merge")).toEqual({ sha: merged, mergedHead: delivered });
+    expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      `PUT ${API}/merge_requests/12/merge`,
+      `GET ${API}/merge_requests/12`,
+    ]);
+  });
+
+  it("does not use a successful write response naming another request", async () => {
+    const { forge, calls } = forgeAnswering(({ method, path }) => {
+      if (method === "PUT" && path === `${API}/merge_requests/12/merge`)
+        return Response.json({ iid: 99, state: "merged", sha: head, merge_commit_sha: merged });
+      if (method === "GET" && path === `${API}/merge_requests/12`)
+        return Response.json({ iid: 12, state: "opened", sha: head });
+      return notFound();
+    });
+    await expect(forge.putIn(batch, head, "merge")).rejects.toThrow("did not confirm the merge");
+    expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      `PUT ${API}/merge_requests/12/merge`,
+      `GET ${API}/merge_requests/12`,
+    ]);
+  });
+
+  it("does not use a fallback merged response naming another request", async () => {
+    const { forge, calls } = forgeAnswering(({ method, path }) => {
+      if (method === "PUT" && path === `${API}/merge_requests/12/merge`)
+        return Response.json({ iid: 12, state: "merging" });
+      if (method === "GET" && path === `${API}/merge_requests/12`)
+        return Response.json({ iid: 99, state: "merged", sha: head, merge_commit_sha: merged });
+      return notFound();
+    });
+    await expect(forge.putIn(batch, head, "merge")).rejects.toThrow();
+    expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      `PUT ${API}/merge_requests/12/merge`,
+      `GET ${API}/merge_requests/12`,
     ]);
   });
 
@@ -333,3 +387,82 @@ describe("cancelling a stopped batch's GitLab pipelines", () => {
     expect(cancelsOf(calls)).toHaveLength(2);
   });
 });
+
+// Intent: rejecting post-write identity proof must not rearm the batch's merge;
+// the requested merge request alone can confirm the result after restart.
+it.each(["write", "unmerged-write", "fallback", "unreadable"] as const)(
+  "keeps the batch read-only after an unbound %s response",
+  async (wrong) => {
+    const home = setup({ merge: true, rebase: false, squash: false });
+    const change = {
+      taskId: "date-parser",
+      branch: "inf/date-parser",
+      head: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+      title: "fix(parser): read dates with a time zone",
+      body: "Read the written time zone.",
+      at: 1000,
+    };
+    await home.approve(change);
+    await home.pass();
+    const approved = home.open();
+    const number = approved.number;
+    if (number === undefined) throw new Error("The batch must have a merge request");
+    const { forge, calls } = forgeAnswering(({ method, path }) => {
+      if (method === "PUT" && path === `${API}/merge_requests/${number}/merge`) {
+        home.host.land(number, "merge");
+        return Response.json({
+          iid: wrong !== "fallback" ? number + 1 : number,
+          state:
+            wrong === "unmerged-write" ? "opened" : wrong !== "fallback" ? "merged" : "merging",
+          sha: approved.head,
+        });
+      }
+      if (method === "GET" && path === `${API}/merge_requests/${number}`) {
+        if (wrong === "unreadable") return new Response("Temporarily unavailable", { status: 503 });
+        return Response.json({
+          iid: wrong === "fallback" ? number + 1 : number,
+          state: wrong === "fallback" ? "merged" : "opened",
+          sha: approved.head,
+        });
+      }
+      return notFound();
+    });
+    vi.spyOn(home.forge, "putIn").mockImplementation((id, way, head) => forge.putIn(id, way, head));
+    const readPull = home.forge.pull?.bind(home.forge);
+    if (!readPull) throw new Error("The batch host must support merge readback");
+    let stale = true;
+    vi.spyOn(home.forge, "pull").mockImplementation(async (id) => {
+      const pull = await readPull(id);
+      return stale && pull.merged
+        ? { ...pull, merged: false, state: "open", readiness: "clean" }
+        : pull;
+    });
+    home.host.report([passed("build")]);
+    home.host.ready("clean");
+    await home.pass();
+    await home.pass();
+    await home.restart();
+    await home.batches.answer(REPO, { action: "try-again", head: approved.head });
+    await home.pass();
+    expect(calls.filter(({ method }) => method === "PUT")).toHaveLength(1);
+    expect(home.open().hold).toBeUndefined();
+    expect(home.open().branch).toBe(approved.branch);
+    expect(home.heard.pushes).toHaveLength(1);
+    expect(home.record().receipts).toEqual([]);
+    expect(home.heard.settled).toEqual([]);
+    expect(home.host.branches.get(approved.branch)).toBe(approved.head);
+    stale = false;
+    await home.pass();
+    expect(home.heard.settled).toEqual([[change.taskId]]);
+    expect(home.record().receipts).toEqual([
+      expect.objectContaining({
+        taskId: change.taskId,
+        head: change.head,
+      }),
+    ]);
+    expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      `PUT ${API}/merge_requests/${number}/merge`,
+      `GET ${API}/merge_requests/${number}`,
+    ]);
+  },
+);

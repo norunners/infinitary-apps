@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-layer-slot-drawing-split",
+      "reason": "Internal: card stage slot drawing moves to its own module without changing what people see or how the stage behaves."
+    }
+  ]
+}

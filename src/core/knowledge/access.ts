@@ -1,5 +1,11 @@
-import type { EntryRow, KnowledgeLane, KnowledgeStore } from "../storage/knowledgeStore";
+import type {
+  EntryRow,
+  FileOrigin,
+  KnowledgeLane,
+  KnowledgeStore,
+} from "../storage/knowledgeStore";
 import type { KnowledgeOrigin } from "./origin";
+import type { SourceCheck } from "./sources";
 import { scanKnowledgeThreat } from "./threatScan";
 
 /**
@@ -52,10 +58,28 @@ export const MAX = {
 /** The collection Firstmate keeps for the captain alone, beside each project's. */
 export const PRIVATE_SCOPE = "captain";
 
+/**
+ * The standing directions' scope that the first mate and every crewmate in
+ * every project read (docs/knowledge.md, "Who reads a direction"). It holds
+ * directions only, never knowledge entries. A project id is eight hex
+ * characters, so this word never names a project.
+ */
+export const EVERYWHERE_SCOPE = "everywhere";
+
 /** Who is asking: the host stamps it from the session, never from the model's words. */
 export type KnowledgeActor =
   | { kind: "firstmate"; origin: KnowledgeOrigin; canCreate: boolean }
-  | { kind: "crewmate"; taskId: string; repoId: string; cwd?: string };
+  | {
+      kind: "crewmate";
+      taskId: string;
+      repoId: string;
+      cwd?: string;
+      /**
+       * A file source checked in the working copy on the computer the task
+       * runs on, which no folder here holds; undefined when it could not be.
+       */
+      fileCheck?: (origin: FileOrigin) => SourceCheck | undefined;
+    };
 
 /**
  * The captain's window, as the browser reads: what Firstmate reads - the

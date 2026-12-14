@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "card-frames-right-to-left",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Every card and the Record and Observe panels mirror in Arabic",
+      "body": "In Arabic, a card's lists, tables, folds and request rows now start at the right edge, a closed fold's triangle points left, and the bars that mark what changed since you looked sit beside the right side of the text. A maximized card centres a wide table instead of pushing it off the left edge. A task's More row in Record keeps its caret at the end and a gap before each setting's source, the Observe list draws its divider and selection on the side that faces the text, and the formal verification section indents its lists from the right.",
+      "picture": {
+        "dark": "card-frames-right-to-left-dark.webp",
+        "light": "card-frames-right-to-left-light.webp",
+        "alt": "A maximized card in Arabic, its change bars to the right of the text and its two-column table centred with headings aligned right"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

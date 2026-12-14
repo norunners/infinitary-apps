@@ -83,6 +83,7 @@ Every event also carries `version` (the app version) and the install ID.
 | `ios_ftue_first_message` | `device` | The phone's first message to the first mate (the computer derives it from the first `ios_message_sent`) |
 | `ios_message_sent` | `device` | The phone sent the first mate a message |
 | `ios_card_answered` | `device` | The phone chose an action on a card |
+| `ios_scene_level` | `device`; `level`: `full` \| `light` \| `lean` | An Android phone's crew scene settled at a quality level |
 
 The `ftue_*` events are the first-run funnel: each goes at most once per install, the first time it happens.
 The milestone is kept on the row even while Diagnostics is off - a local fact - so turning it on later never reports an old step as new.
@@ -96,8 +97,17 @@ Nothing about this shows on the phone.
 - The connection names the asking phone (`view` on the captain actor), and only a paired phone may hand one; `SharingService.recordPhone` keeps it only while Diagnostics is on, the notice was answered and the build has a destination - otherwise it is dropped, never held for later.
 - Each phone gets its own random install ID on its first event, kept on the row under `phones` by device; turning Diagnostics off drops every phone's ID, and removing a phone, or a phone leaving, drops its ID and what of it waits.
 - The phone's events are members of the event set named `ios_*` in `src/shared/diagnostics.ts`: `ios_launch` (the app started), `ios_opened` (it came to the front), `ios_ftue_joined`, `ios_ftue_first_message`, `ios_message_sent` and `ios_card_answered`; each carries only the device kind (`device`) and the app version, never the message, card or task.
-- An Android phone hands the same events, named `ios_*` as well, with the kind `android_phone` or `android_tablet` (`PHONE_DEVICES`), and only to a computer that lists `android-system` (`src/shared/contract-changes/android-system.md`); the kind is all that tells the two phone apps apart.
+- An Android phone's events are named `ios_*` as well, with the kind `android_phone` or `android_tablet` (`PHONE_DEVICES`), and go only to a computer that lists `android-system` (`src/shared/contract-changes/android-system.md`); the kind is all that tells the two phone apps apart.
+- So far the Android app hands one event, `ios_scene_level`: the quality level its crew scene settled at (`level`: `full`, `light` or `lean`, `PHONE_SCENE_LEVELS`), once the level has held for twenty seconds, and only to a computer that also lists `phone-scene-level` (`src/shared/contract-changes/phone-scene-level.md`).
+  It is the one phone event with a field besides the kind; it carries nothing about the crew, the cards or the work.
 - A phone event goes out with hostname `ios`, title `Infinitary`, the url `app://infinitary-ios/<event>`, the phone app's version and the phone's install ID; the `ios_ftue_*` steps go once per phone ID.
+
+### The administrator's policy
+
+An organization's administrator can turn Diagnostics off on a computer it manages with `disableDiagnostics` (`docs/managed-policy.md`), read from that computer's own policy, since Diagnostics leave only from the computer that keeps the first mate.
+While it holds, `SharingService` drops the install ID, every phone's ID and everything waiting, keeps and sends nothing, and refuses turning the switch on with a reason naming the organization (`PolicyLocked`), while turning it off is taken and holds after the policy lets go; first-run milestones are still kept, as local facts.
+The view says Diagnostics is off with no ID (`diagnosticsLocked`), so the first-launch notice does not show, and Settings > General's row shows Off with the policy's source in place of the switch.
+The switch keeps the person's own choice: once the policy lets go, a switch they left on sends again under a new install ID, unrelated to the old one.
 
 ### What the app reads and never sends
 
@@ -169,7 +179,7 @@ The address a request comes from is the endpoint's configuration to drop, not th
 - `src/shared/diagnostics.ts` is the allowlist and the policy check.
 - `src/shared/sharing.ts` is the shape: `DATA_TERMS` (`published`, `file`, `version`), the row (`enabled`/`viewedAt`/`sentAt` per channel, Diagnostics' `installId`, `milestones` and `pending`, which default so a row from before them parses, plus the one-time ask), `DEFAULT_SHARING` (Diagnostics on, Contribution off), the view the window renders, the preview (`PROTOCOL_VERSION` 1.22.0).
 - `src/core/telemetry.ts` is the wire: `buildDiagnosticBody`, `diagnosticBodyViolation` and a client whose one verb is `send(body)`, refusing any body outside the policy and resolving whether the endpoint accepted it.
-- `SharingService` is the one writer and the one caller of the wire: `start()` (once at boot, `src/core/services.ts`) mints the install ID on a first launch, records `app_launch` and sends what an earlier run left; `record(event)` is the one way in; `close()` stops the retry and drains the wire on quit.
+- `SharingService` is the one writer and the one caller of the wire: `start()` (once at boot, from `startHomeSharing` in `src/core/sharing/homeSharing.ts`, which also follows the administrator's policy) mints the install ID on a first launch, records `app_launch` and sends what an earlier run left; `record(event)` is the one way in; `close()` stops the retry and drains the wire on quit.
   The last `DIAGNOSTICS_SENT_KEEP` sent events stay inspectable for the session.
 - The events come from three seams, each passing no content: the first mate's `onTurnSettled` (who the turn answered and, failed, only `turnFailureReason`'s kind, classified from the raw message in `firstmateTurn.ts`); `FirstRunService`'s `onStep` (gate shown, first sign-in, first turn); and `crewMilestoneFor` on the `broadcastEvent` seam (a crewmate's `task_started`, its first `task_report`, its work task closing).
   The contribution backlog is `TaskService.decisionBacklog` (the `decided` events newer than the last send), redacted with `redactDeep` on the way to the viewer and the sender alike.

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "home-move-journey-split",
+      "reason": "The first mate move journey file is split into three files along its owners, the move itself, the move started by a command and the move's Secrets, with every test kept as it was; only how the project checks itself changes."
+    }
+  ]
+}

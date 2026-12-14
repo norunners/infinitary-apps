@@ -1,4 +1,5 @@
 import type { CommittedPlacement } from "@shared/placement";
+import type { ConversationLane } from "../orchestrator/repairLane";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
 import { conversationOf } from "./taskSessionStore";
@@ -36,6 +37,12 @@ export type TaskExecution = {
   backlogSince: number | null;
   /** The current turn's declarations, under the delivery fields a record reads them as. */
   turn: Record<string, unknown> | null;
+  /**
+   * The task's builder and repair conversations once its approved builder
+   * rested, each with the level it opened at (INF-10951 part 2,
+   * `repairLane.ts`); null until then.
+   */
+  conversations: ConversationLane | null;
 };
 
 /**
@@ -78,6 +85,7 @@ type Row = {
   start_notice: string | null;
   backlog_since?: number | null;
   turn_json: string | null;
+  conversations_json?: string | null;
 };
 
 export const NO_EXECUTION: TaskExecution = {
@@ -93,6 +101,7 @@ export const NO_EXECUTION: TaskExecution = {
   startNotice: null,
   backlogSince: null,
   turn: null,
+  conversations: null,
 };
 
 function parseObject<T>(text: string | null): T | null {
@@ -118,6 +127,7 @@ function fromRow(row: Row): TaskExecution {
     startNotice: row.start_notice,
     backlogSince: row.backlog_since ?? null,
     turn: parseObject<Record<string, unknown>>(row.turn_json),
+    conversations: parseObject<ConversationLane>(row.conversations_json ?? null),
   };
 }
 
@@ -225,6 +235,10 @@ export class TaskExecutionStore {
     if ("turn" in patch) {
       sets.push("turn_json = ?");
       values.push(patch.turn ? JSON.stringify(patch.turn) : null);
+    }
+    if ("conversations" in patch) {
+      sets.push("conversations_json = ?");
+      values.push(patch.conversations ? JSON.stringify(patch.conversations) : null);
     }
     if (sets.length === 0) return;
     prepared(this.db, "INSERT INTO task_execution (task_id) VALUES (?) ON CONFLICT DO NOTHING").run(

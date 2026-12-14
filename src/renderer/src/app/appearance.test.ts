@@ -13,9 +13,11 @@ describe("appearance saves", () => {
   function arrange(write: (appearance: Record<string, unknown>) => Promise<unknown>) {
     const sent: Record<string, unknown>[] = [];
     const wash: string[] = [];
+    // The window's own page: no card overlay mark on it (src/renderer/src/overlay/overlayPage.ts).
     vi.stubGlobal("document", {
       documentElement: {
         style: { setProperty: (_name: string, value: string) => wash.push(value) },
+        hasAttribute: () => false,
       },
     });
     vi.stubGlobal("window", {

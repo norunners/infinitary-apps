@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { forkBefore } from "../scripts/evals/nextCall.ts";
+import { bridgeFor, forkBefore, withHelpReads } from "../scripts/evals/nextCall.ts";
 import { nextCallOnce } from "../scripts/evals/nextCallLive.ts";
 import type { Entry } from "../scripts/evals/refusalReplay.ts";
 import { projectFolder } from "../scripts/evals/refusalReplayLive.ts";
@@ -151,11 +151,31 @@ async function recordedSession(home: string, executable: string) {
   return { configDir, entries, cwd: realpathSync(cwd) };
 }
 
+type ServedBlock = {
+  type: string;
+  id?: string;
+  tool_use_id?: string;
+  input?: { command?: string };
+  content?: unknown;
+};
+
+/** A served tool result's words, which a client sends as a string or as text blocks. */
+const resultWords = (block: ServedBlock | undefined): string =>
+  typeof block?.content === "string"
+    ? block.content.trim()
+    : Array.isArray(block?.content)
+      ? (block.content as { text?: string }[])
+          .map((part) => part.text ?? "")
+          .join("\n")
+          .trim()
+      : "";
+
 const served = (n: number) => {
   const body = api.requests[n]?.body ?? {};
   const system = (body.system ?? []).map((block) => block.text ?? "").join("\n");
   return {
     system,
+    messages: (body.messages ?? []) as { role: string; content: unknown }[],
     tools: (body.tools ?? []).map((offered) => offered.name),
     // A client names its working copy in the system prompt (the SDK's 2.1.234) or in an
     // environment message (later ones), so what it told the model is read from both.
@@ -177,7 +197,8 @@ it("resumes each fork on its own arm's words", async () => {
 
   api.answer((request, res) => answerText(request, res, "I will read the run's log next."));
   const commandsAt = api.requests.length;
-  const commands = await nextCallOnce(forkBefore(entries, "toolu_read", "commands"), {
+  const commandsFork = await withHelpReads(forkBefore(entries, "toolu_read", "commands"));
+  const commands = await nextCallOnce(commandsFork, {
     configDir,
     model: MODEL,
     scratch: join(home, "fork-commands"),
@@ -185,6 +206,21 @@ it("resumes each fork on its own arm's words", async () => {
   });
   expect(commands.ended).toBe("answered");
   const asCommands = served(commandsAt);
+  // INF-10453: the client follows each row's link back from the last, so the help read written
+  // before the progress note's message reaches the model ahead of it, with the bridge's answer.
+  const help = await bridgeFor(commandsFork)("infinitary-task-axi --help");
+  const blocks = asCommands.messages.flatMap((message) =>
+    Array.isArray(message.content) ? (message.content as ServedBlock[]) : [],
+  );
+  const ran = (command: string) =>
+    blocks.findIndex((block) => block.type === "tool_use" && block.input?.command === command);
+  const helpAt = ran("infinitary-task-axi --help");
+  expect(helpAt).toBeGreaterThanOrEqual(0);
+  expect(helpAt).toBeLessThan(ran("infinitary-task-axi progress --text 'Reading the failed run'"));
+  const answered = blocks.find(
+    (block) => block.type === "tool_result" && block.tool_use_id === blocks[helpAt]!.id,
+  );
+  expect(resultWords(answered)).toBe(help.trim());
   expect(asCommands.system).not.toContain("mcp__infinitary__");
   expect(asCommands.system).toContain("infinitary-forge-axi");
   expect(asCommands.system).toContain(

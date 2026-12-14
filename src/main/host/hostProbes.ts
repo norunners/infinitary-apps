@@ -16,6 +16,7 @@ export function hostProbes(): Pick<
   return {
     mediaProbe: createMediaProbe(),
     typefaceProbe: createTypefaceProbe(),
-    resourceMemory: () => readResourceMemory(memoryPressureStandIn(process.env, app.isPackaged)),
+    resourceMemory: (gate) =>
+      readResourceMemory(memoryPressureStandIn(process.env, app.isPackaged), gate),
   };
 }

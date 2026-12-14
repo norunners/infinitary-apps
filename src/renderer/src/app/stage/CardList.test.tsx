@@ -3,6 +3,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { CARD_MAX_HEIGHT } from "../../design/cards/ResponseCard";
 import { CardList, CardListHead, rowMark } from "./CardList";
 
 const sampleCard = (id: string, title: string): Card => ({
@@ -123,7 +124,7 @@ describe("CardList title bar", () => {
     expect(html).toContain(`aria-description="${m.uiCardPutEveryCardAsideRest()}"`);
     expect(html).toContain('aria-keyshortcuts="Alt+Shift+Meta+M"');
     expect(html).toContain('data-key-command="cards.minimize-all"');
-    expect(html).toContain("max-height:calc(min(60vh, 528px) - 48px)");
+    expect(html).toContain(`max-height:min(60vh, 528px, ${CARD_MAX_HEIGHT})`);
     expect(html.indexOf("data-card-list-put-all-aside")).toBeLessThan(
       html.indexOf('role="listbox"'),
     );

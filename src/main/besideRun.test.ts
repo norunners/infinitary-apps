@@ -13,7 +13,7 @@ import {
   startedHere,
   startsOverOnStop,
 } from "./besideRun";
-import { RUN_SETTINGS_EXIT, RUN_UPDATED_EXIT } from "./runCommand";
+import { RUN_REFUSED_EXIT, RUN_SETTINGS_EXIT, RUN_UPDATED_EXIT } from "./runCommand";
 import type { RunStatus } from "./runStatus";
 
 // INF-3660's plan, the captain's answer restart=wait-for-entry: "Wait for the start entry
@@ -77,6 +77,9 @@ describe("what a window says once its command stops", () => {
     // A settings file to fix: the Linux unit never retries it, the Mac's entry does.
     expect(entryRestarts("linux-unit", end(RUN_SETTINGS_EXIT))).toBe(false);
     expect(entryRestarts("mac-daemon", end(RUN_SETTINGS_EXIT))).toBe(true);
+    // #775: neither does it retry a data folder this version refuses, which launchd cannot spare.
+    expect(entryRestarts("linux-unit", end(RUN_REFUSED_EXIT))).toBe(false);
+    expect(entryRestarts("mac-daemon", end(RUN_REFUSED_EXIT))).toBe(true);
     expect(entryRestarts(null, end(RUN_UPDATED_EXIT))).toBe(false);
     // Windows' Task Scheduler starts the run at sign-in and when asked, never again after it ends
     // (INF-4243's plan, piece 5), so the window offers Start it here at once.

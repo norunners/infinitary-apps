@@ -96,7 +96,13 @@ function inspect(all: Record<string, Workflow>) {
             resolve: { outputs: { dry_run: dryRun } },
             request: { outputs: { small } },
             find: { outputs: { alphas: "[204]" } },
-            build: { outputs: { rounds: "[1]" } },
+            build: {
+              outputs: {
+                rounds: "[1]",
+                round_count: "1",
+                checks: '["card-overlay-windows","installed-windows"]',
+              },
+            },
           },
           matrix: {},
         };

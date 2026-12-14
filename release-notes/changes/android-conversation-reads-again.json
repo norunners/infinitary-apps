@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-conversation-reads-again",
+      "reason": "On Android an open Conversation now reads its page again when the message area's newest rounds change, as on the iPhone, so a card answered while it is open shows there; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

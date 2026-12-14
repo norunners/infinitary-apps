@@ -40,7 +40,7 @@ export function PrivateSitesSectionView({
   error: string | null;
   /** Bumped when the Allow card lands here, to bring the box into view. */
   arrived?: number;
-  onOpen: () => void;
+  onOpen?: () => void;
   onCancel: () => void;
   onDraft: (value: string) => void;
   onAdd: () => void;
@@ -107,84 +107,86 @@ export function PrivateSitesSectionView({
           ))}
         </ul>
       )}
-      <div className="fm-private-sites-foot">
-        {adding ? (
-          <form
-            className="fm-private-sites-form"
-            data-private-sites-form=""
-            aria-label={PRIVATE_SITES_WORDS.openLabel}
-            onSubmit={submit}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              event.stopPropagation();
-              onCancel();
-            }}
-          >
-            <div className="fm-forges-field">
-              <label htmlFor={`${ids}-field`}>{PRIVATE_SITES_WORDS.field}</label>
-              <Input
-                mono
-                id={`${ids}-field`}
-                value={draft}
-                placeholder={PRIVATE_SITES_WORDS.placeholder}
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                autoFocus
-                aria-describedby={`${ids}-hint`}
-                aria-invalid={error ? true : undefined}
-                onChange={(event) => onDraft(event.target.value)}
-              />
-            </div>
-            <p
-              id={`${ids}-hint`}
-              role="status"
-              aria-live="polite"
-              className={error ? "fm-private-sites-error" : "fm-private-sites-hint"}
-              data-private-sites-error={error ? "" : undefined}
+      {onOpen && (
+        <div className="fm-private-sites-foot">
+          {adding ? (
+            <form
+              className="fm-private-sites-form"
+              data-private-sites-form=""
+              aria-label={PRIVATE_SITES_WORDS.openLabel}
+              onSubmit={submit}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                event.stopPropagation();
+                onCancel();
+              }}
             >
-              {error ?? PRIVATE_SITES_WORDS.hint}
-            </p>
-            <div className="fm-forges-aside-actions">
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                disabled={typed === ""}
-                pending={busy !== null && busy === typed}
+              <div className="fm-forges-field">
+                <label htmlFor={`${ids}-field`}>{PRIVATE_SITES_WORDS.field}</label>
+                <Input
+                  mono
+                  id={`${ids}-field`}
+                  value={draft}
+                  placeholder={PRIVATE_SITES_WORDS.placeholder}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  autoFocus
+                  aria-describedby={`${ids}-hint`}
+                  aria-invalid={error ? true : undefined}
+                  onChange={(event) => onDraft(event.target.value)}
+                />
+              </div>
+              <p
+                id={`${ids}-hint`}
+                role="status"
+                aria-live="polite"
+                className={error ? "fm-private-sites-error" : "fm-private-sites-hint"}
+                data-private-sites-error={error ? "" : undefined}
               >
-                {PRIVATE_SITES_WORDS.add}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={onCancel}>
-                {PRIVATE_SITES_WORDS.cancel}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <>
-            {error && (
-              <p role="status" className="fm-private-sites-error" data-private-sites-error="">
-                {error}
+                {error ?? PRIVATE_SITES_WORDS.hint}
               </p>
-            )}
-            <div className="fm-connect-chips">
-              <button
-                ref={chip}
-                type="button"
-                className="fm-connect-chip"
-                aria-label={PRIVATE_SITES_WORDS.openLabel}
-                aria-expanded={false}
-                data-private-sites-open=""
-                onClick={onOpen}
-              >
-                {plusIcon}
-                <span>{PRIVATE_SITES_WORDS.open}</span>
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+              <div className="fm-forges-aside-actions">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={typed === ""}
+                  pending={busy !== null && busy === typed}
+                >
+                  {PRIVATE_SITES_WORDS.add}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={onCancel}>
+                  {PRIVATE_SITES_WORDS.cancel}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <>
+              {error && (
+                <p role="status" className="fm-private-sites-error" data-private-sites-error="">
+                  {error}
+                </p>
+              )}
+              <div className="fm-connect-chips">
+                <button
+                  ref={chip}
+                  type="button"
+                  className="fm-connect-chip"
+                  aria-label={PRIVATE_SITES_WORDS.openLabel}
+                  aria-expanded={false}
+                  data-private-sites-open=""
+                  onClick={onOpen}
+                >
+                  {plusIcon}
+                  <span>{PRIVATE_SITES_WORDS.open}</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -193,6 +195,7 @@ export function PrivateSitesSection() {
   const place = useFirstMatePlace();
   const here = useHereAs();
   const arriving = useShellStore((s) => s.pendingPrivateSite);
+  const disabled = useShellStore((s) => s.browserDisabled);
   const [view, setView] = useState<PrivateSitesView | null>(null);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
@@ -231,8 +234,8 @@ export function PrivateSitesSection() {
   useEffect(() => {
     if (!arriving) return;
     useShellStore.setState({ pendingPrivateSite: null });
-    void add(arriving).then(() => setArrived((count) => count + 1));
-  }, [arriving, add]);
+    if (!disabled) void add(arriving).then(() => setArrived((count) => count + 1));
+  }, [arriving, add, disabled]);
   const remove = async (site: string) => {
     setBusy(site);
     setError(null);
@@ -259,10 +262,14 @@ export function PrivateSitesSection() {
       busy={busy}
       error={error && here(error)}
       arrived={arrived}
-      onOpen={() => {
-        setError(null);
-        setAdding(true);
-      }}
+      {...(!disabled
+        ? {
+            onOpen: () => {
+              setError(null);
+              setAdding(true);
+            },
+          }
+        : {})}
       onCancel={close}
       onDraft={(value) => {
         setDraft(value);

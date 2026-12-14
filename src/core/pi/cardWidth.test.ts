@@ -89,6 +89,15 @@ describe("the width a card's body asks for", () => {
     expect(contentCardWidth(`${ANSWER}${lone}`)).toBe("regular");
   });
 
+  // INF-11387's plan, parts 2 and any-card-wording: a card goes wide when it
+  // holds old and new wording, which every reader sets side by side.
+  it("is wide for old and new wording set side by side", () => {
+    const wordings =
+      "<figure data-inf-wording><blockquote data-inf-before>Ask before merging.</blockquote>" +
+      "<blockquote data-inf-after>Ask before merging in docs.</blockquote></figure>";
+    expect(contentCardWidth(`${ANSWER}${wordings}`)).toBe("wide");
+  });
+
   it("is wide for a preview body", () => {
     expect(contentCardWidth(`${ANSWER}<canvas width="120" height="40"></canvas>`)).toBe("wide");
     expect(contentCardWidth(`${ANSWER}<style>.x { color: red; }</style>`)).toBe("wide");

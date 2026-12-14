@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "glob-security-fix",
+      "reason": "Library upgrade: the packager's asar and its Windows installer helper move to releases that reach a glob release fixing its open security alert; nothing in the app changes."
+    }
+  ]
+}

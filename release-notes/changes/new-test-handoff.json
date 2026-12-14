@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "new-test-handoff",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A new test stays with the work it checks",
+      "body": "When a new test needs a feature another task has yet to build, the crew can hand it to that task instead of asking you to merge a failing change. The change summary tells you which coverage will come later.",
+      "noPicture": "This changes how the crew handles failing tests, not how the result is displayed.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

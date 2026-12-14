@@ -1,0 +1,33 @@
+{
+  "entries": [
+    {
+      "id": "move-names-missing-server-program",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Moving your first mate warns when a server's program is missing on the new computer",
+      "body": "Before your first mate moves, its list of what to check now asks the new computer whether it has each program your local servers in Integrations start, such as a particular version of Node. It names each server whose program is missing there, so you can install it or change the server's command after the move. Before, those servers simply could not be reached after the move. The warning does not stop the move.",
+      "picture": {
+        "dark": "move-names-missing-server-program-dark.webp",
+        "light": "move-names-missing-server-program-light.webp",
+        "alt": "The list before moving your first mate to Mac mini, with a line in orange saying Umami growth starts a Node that Mac mini does not have, and to install it there or change the server's command in Settings, Integrations, after the move."
+      },
+      "noDocsSite": "The docs site already says the list before a move shows anything that stands in the way; this fix adds one more such line.",
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "signed-out-connection-keeps-always-allow",
+      "kind": "fix",
+      "area": "settings",
+      "title": "A connection that is signed out for a while keeps its Always allow",
+      "body": "When a connection in Integrations is signed out, as GitHub is on a computer your first mate just moved to, its Always allow and Always allow here choices now wait for it. Once you sign in again as the same account, actions you had always allowed run without asking you again. Removing the connection, or signing in as another account, still ends them.",
+      "noPicture": "No screen changes: a card that asked again after signing back in no longer appears.",
+      "noDocsSite": "The docs site's Integrations page already lists removing a connection and signing in as another account as what ends Always allow; this fix stops a plain sign-out from ending it too.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "correction-rewords-kept-direction",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Correcting a direction you keep offers new wording for it",
+      "body": "When your words change a direction you already keep, your first mate now offers new wording for that direction, showing its current and proposed wording side by side, instead of a second direction beside it. This works for First mate only and Everywhere directions too. Keep new wording saves it, and replying with your own wording asks again on the same card.",
+      "noPicture": "The offer card looks as before, apart from its keep button's words; the change is which direction it offers to change.",
+      "noDocsSite": "The Knowledge page already says your first mate keeps and changes directions from your words and card choices; it does not describe the offer card's wording.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

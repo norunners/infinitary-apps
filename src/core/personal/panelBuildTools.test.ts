@@ -1,7 +1,9 @@
+import { OWN_WINDOW_WORDS } from "@shared/ownWindow";
 import type { PersonalSnapshot } from "@shared/personal/manifest";
 import type { PanelMount } from "@shared/personal/mounts";
 import { describe, expect, it } from "vitest";
 import type { HostPanelCapture } from "../host";
+import { renderCaptureText } from "../pi/panelTools";
 import { PanelBuildTools } from "./panelBuildTools";
 import { PanelMountsHolder } from "./panelMounts";
 
@@ -73,14 +75,19 @@ describe("capture_panel's words when the capture finds no picture", () => {
     });
   });
 
-  it("passes on why the window could not take the picture", async () => {
+  it("passes on why the window could not take the picture, its words ended once", async () => {
+    // INF-12575 read the crewmate's line end "Open it, then try again.." (outside issue #1111).
     const result = await tools(async () => {
-      throw new Error("the window closed before it answered");
+      throw new Error(OWN_WINDOW_WORDS.windowLeft);
     }, "docked").capture("tokyo-clock", "t-1");
     expect(result).toEqual({
       ok: false,
       id: "tokyo-clock",
-      reason: '"tokyo-clock" could not be photographed: the window closed before it answered',
+      reason:
+        '"tokyo-clock" could not be photographed: Infinitary\'s window on this computer closed before it answered. Open it, then try again',
     });
+    expect(renderCaptureText(result)).toBe(
+      'Could not capture "tokyo-clock": "tokyo-clock" could not be photographed: Infinitary\'s window on this computer closed before it answered. Open it, then try again.',
+    );
   });
 });

@@ -152,18 +152,21 @@ describe("FirstmateAgent answer delivery", () => {
       );
       f.agent.pokeInbox();
     };
-    const steer = (id: string, message: string) =>
-      toolsOf(f.specs).get("steer_crewmate")?.execute(id, { task_id: "t1", message });
+    const steer = (id: string, message: string, ask_id?: string) =>
+      toolsOf(f.specs)
+        .get("steer_crewmate")
+        ?.execute(id, { task_id: "t1", message, ...(ask_id === undefined ? {} : { ask_id }) });
     await f.agent.converse("will updating get the new alpha?");
     await steer("s1", "Will updating get the new alpha?");
     await finish(f, "I'll answer you once it reports.");
     expect(states(f)).toEqual(["covered"]);
     expect(f.tasks.get("t1")?.status).toBe("active");
 
-    // The turn that reads the answer asks a follow-up for the same message.
+    // The turn that reads the answer asks a follow-up for the same message,
+    // naming it beside the answer's wake (INF-11307).
     answer("r1", "Yes, updating gets the alpha.");
     await drained(f.session, 2);
-    await steer("s2", "Which channel does it come from?");
+    await steer("s2", "Which channel does it come from?", f.tasks.capture.listAsks()[0]?.id);
     await finish(f, "Asked which channel.");
     expect(states(f)).toEqual(["covered"]);
     expect(retries(f)).toEqual([]);
@@ -209,9 +212,12 @@ describe("FirstmateAgent answer delivery", () => {
 
     // "Carry on" to the same task leaves the tie: the message is due on this
     // turn's answer, not on the task's close.
-    await toolsOf(f.specs)
-      .get("steer_crewmate")
-      ?.execute("s2", { task_id: "t1", message: "Carry on.", response_mode: "guidance-only" });
+    await toolsOf(f.specs).get("steer_crewmate")?.execute("s2", {
+      task_id: "t1",
+      message: "Carry on.",
+      response_mode: "guidance-only",
+      ask_id: f.tasks.capture.listAsks()[0]?.id,
+    });
     await finish(f, "Updating gets the alpha.");
     await drained(f.session, 3);
     expect(retries(f)).toHaveLength(1);
@@ -276,7 +282,10 @@ describe("FirstmateAgent answer delivery", () => {
     await f.agent.converse("and what about the phone app?");
     await toolsOf(f.specs)
       .get("emit_card")
-      ?.execute("c1", note("alpha", "Updating gets the alpha"));
+      ?.execute("c1", {
+        ...note("alpha", "Updating gets the alpha"),
+        ask_id: f.tasks.capture.listAsks()[0]?.id,
+      });
     await finish(f, "Shown.");
     await drained(f.session, 3);
     expect(f.session.prompts[1]).not.toContain("and what about the phone app?");

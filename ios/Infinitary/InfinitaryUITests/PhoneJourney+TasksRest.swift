@@ -6,6 +6,8 @@ extension PhoneJourney {
     /// outside can move lists last in Working under Waiting on others, and the captain's own put-off under Put off by
     /// you, as on the Mac. Data: three started tasks (tests/helpers/phoneTasksRest.ts), one the crew still moves, one
     /// waiting on a caterer its crewmate declared outside, one the captain put off until their word.
+    /// The moving task is high, the caterer's low and the put-off one urgent, so each row draws its mark and its label
+    /// ends naming its priority.
     /// Completion: Tasks lists the moving task, then the Waiting on others sub-line over the caterer's task, then the Put
     /// off by you sub-line over the put-off task, photographed in both appearances.
     func testTasksRestAtWorkingsEnd() async throws {
@@ -26,6 +28,11 @@ extension PhoneJourney {
         }
         XCTAssertEqual(othersLine.label, words["others"])
         XCTAssertEqual(youLine.label, words["you"])
+        // The approved priority plan: each row names its priority as the Mac's row does; its drawn mark is hidden from
+        // the row's label, so the pictures show it.
+        for (row, level) in [(counted, "high"), (others, "low"), (you, "urgent")] {
+            XCTAssertTrue(row.label.hasSuffix(", " + (try XCTUnwrap(words[level]))), "\(row.label) names \(level)")
+        }
         revealForProbe(you, in: list)
         let order = [counted, othersLine, others, youLine, you].map(\.frame.minY)
         XCTAssertEqual(order, order.sorted(), "The moving task, then each sub-line over its task\n\(app.debugDescription)")

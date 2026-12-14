@@ -2,7 +2,7 @@ import { compareSemver } from "@shared/semver";
 import { cutText } from "@shared/textCut";
 import type { ScheduleRecord, ScheduleSpec } from "../storage/scheduleStore";
 import type { AppUpdateWait, TaskRecord } from "../storage/taskRecords";
-import { eventStartWait } from "../tasks/queueWait";
+import { eventStartWait, gateAfterEventWait, waitingStep } from "../tasks/queueWait";
 import type { TaskService } from "../tasks/taskService";
 
 /** The event a hold ends sooner on, as a put-off's event names it (`PutOffUntil`). */
@@ -14,7 +14,8 @@ export type HoldEvent = { integration: string; event: string; filter?: Record<st
  * it waits for, or with none named the next newer one.
  */
 export type HoldInput = {
-  until: number;
+  /** Left out only by an unstarted part or a step waiting for its outside event. */
+  until?: number;
   reason: string;
   onEvent?: HoldEvent;
   onUpdate?: { version?: string };
@@ -117,14 +118,17 @@ export class HoldRules {
         this.tellUnwatched(task, this.plannedEvent(task));
   }
 
-  /** The outside event the plan that filed this part declared for its start. */
+  /** The outside event the plan that filed this part or step declared for it. */
   private plannedEvent(task: TaskRecord): HoldEvent | undefined {
     const basis = task.shape?.basis;
     const filed = basis
       ? this.host.tasks.get(basis)?.delivery?.requiredActionOffer?.chain?.filed
       : undefined;
     const partId = Object.entries(filed?.tasks ?? {}).find(([, id]) => id === task.id)?.[0];
-    const waits = filed?.parts.find((part) => part.id === partId)?.waits_for;
+    const waits =
+      filed?.parts.find((part) => part.id === partId)?.waits_for ??
+      task.delivery?.captainAction?.requirements.find((entry) => entry.action.waits_for)?.action
+        .waits_for;
     return waits
       ? {
           integration: waits.integration,
@@ -205,17 +209,31 @@ export class HoldRules {
         ? { ok: false, text: refusal }
         : this.watchStart(taskId, hold.onEvent, hold.reason);
     }
+    // A step for the captain takes the same wait, which holds its card
+    // instead of a start (docs/required-actions.md, "A step's waits").
+    if (hold.onEvent && part && waitingStep(part)) {
+      const refusal = this.eventRefusal(hold.onEvent) ?? stepHoldRefusal(hold.reason);
+      if (refusal) return { ok: false, text: refusal };
+      this.awaitEvent(part, hold.reason);
+      return this.watchStart(taskId, hold.onEvent, hold.reason);
+    }
+    const until = hold.until;
+    if (until === undefined)
+      return {
+        ok: false,
+        text: "hold.until takes an ISO time, such as 2026-11-20T09:00:00-08:00; only an unstarted part or a step for the captain waiting for its outside event holds on on_event alone.",
+      };
     const waited = hold.onUpdate ? this.updateWait(taskId, hold.onUpdate.version) : undefined;
     if (waited && "refusal" in waited) return { ok: false, text: waited.refusal };
     const update = waited ? { update: waited.update } : {};
     if (!hold.onEvent) {
-      const held = turns.hold(taskId, { until: hold.until, reason: hold.reason, ...update });
+      const held = turns.hold(taskId, { until, reason: hold.reason, ...update });
       return held.ok && waited ? { ok: true, text: `${held.text} ${waited.ends}` } : held;
     }
     const rules = this.rules;
     if (!rules)
       return { ok: false, text: "Automation is not running, so no event can end a hold." };
-    const refusal = turns.holdRefusal(taskId, hold);
+    const refusal = turns.holdRefusal(taskId, { until, reason: hold.reason });
     if (refusal) return { ok: false, text: refusal };
     const spec = eventSpec(hold.onEvent);
     try {
@@ -252,10 +270,10 @@ export class HoldRules {
       lastMove(this.host.tasks.get(taskId)) === asked
         ? undefined
         : `${name} moved on while the event's watch started - a newer hold, a lift or a turn - so this hold was not written; what that move left stands.`;
-    const now = turns.holdRefusal(taskId, hold) ?? moved;
+    const now = turns.holdRefusal(taskId, { until, reason: hold.reason }) ?? moved;
     const held =
       placed && !now
-        ? turns.hold(taskId, { until: hold.until, reason: hold.reason, ref: rule.id, ...update })
+        ? turns.hold(taskId, { until, reason: hold.reason, ref: rule.id, ...update })
         : undefined;
     if (held?.ok)
       return {
@@ -366,20 +384,24 @@ export class HoldRules {
     const task = this.host.tasks.get(taskId);
     const name = task?.key || taskId;
     const reason = anew?.trim() ? cutText(anew.trim(), 120) : (task?.gate?.reason ?? "");
+    const step = Boolean(task?.delivery?.captainAction);
     if (task?.status !== "open" || task.gate?.kind !== "at-time" || task.gate.until !== undefined)
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
-      return { ok: false, text: `${name} is not waiting to start, so nothing watches for it.` };
+      return {
+        ok: false,
+        text: `${name} is not waiting ${step ? "to show its card" : "to start"}, so nothing watches for it.`,
+      };
     const lift = (why: string) => {
       this.host.tasks.placement.setGate(
         taskId,
-        null,
+        gateAfterEventWait(task),
         // i18n-exempt: an English timeline note, as a hold's own lines are
-        `Its start no longer waits for ${reason}: ${why}`,
+        `Its ${step ? "card" : "start"} no longer waits for ${reason}: ${why}`,
       );
       return {
         ok: false,
         // i18n-exempt: a tool answer served to the first mate, not shown to a person
-        text: `${name} does not wait for ${reason}, because ${why}; it starts once its other waits clear.`,
+        text: `${name} does not wait for ${reason}, because ${why}; ${step ? "its card shows" : "it starts"} once its other waits clear.`,
       };
     };
     const rules = this.rules;
@@ -390,7 +412,7 @@ export class HoldRules {
       ruleId = rules.create(
         eventSpec(event),
         // i18n-exempt: the rule's prompt, served to the first mate as a hold's rule prompt is
-        `Let ${name} "${cutText(task.title, 60)}" start when this comes: ${cutText(reason, 120)}`,
+        `${step ? `Show ${name}'s card` : `Let ${name}`} "${cutText(task.title, 60)}"${step ? "" : " start"} when this comes: ${cutText(reason, 120)}`,
         false,
         undefined,
         undefined,
@@ -403,8 +425,42 @@ export class HoldRules {
     return {
       ok: true,
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
-      text: `${name} starts once ${event.event} from ${event.integration} comes (${reason}) and its other waits clear.`,
+      text: `${step ? `${name}'s card shows` : `${name} starts`} once ${event.event} from ${event.integration} comes (${reason}) and its other waits clear.`,
     };
+  }
+
+  /**
+   * The outside event a plan declared for a part's start or a step's card
+   * (docs/required-actions.md, "A step's waits"): start_plan filed the part
+   * already waiting, and a step's card is held here first.
+   */
+  watchPlanned(taskId: string, event: HoldEvent & { why: string }): { ok: boolean; text: string } {
+    const task = this.host.tasks.get(taskId);
+    if (task && waitingStep(task) && !eventStartWait(task)) this.awaitEvent(task, event.why);
+    return this.watchStart(taskId, event);
+  }
+
+  /**
+   * Hold a step's card on an outside event, as a plan part's start waits for
+   * one (`watchStart` then names the rule): its gate waits with no time, and
+   * a step put off with Not now waits too, so the sweep shows its card again
+   * once the event lifts the gate.
+   */
+  awaitEvent(step: TaskRecord, reason: string): void {
+    const why = cutText(reason.trim(), 120);
+    const tasks = this.host.tasks;
+    tasks.atomic(
+      () => {
+        tasks.placement.setGate(
+          step.id,
+          { kind: "at-time", reason: why },
+          // i18n-exempt: an English timeline note, as a hold's own lines are
+          `Its card waits for ${why}`,
+        );
+        tasks.delivery.deferCaptainAction(step.id, { state: "blocked" });
+      },
+      () => {},
+    );
   }
 
   /**
@@ -419,9 +475,9 @@ export class HoldRules {
       if (task.gate?.kind !== "at-time" || task.gate.ref !== ruleId) return;
       this.host.tasks.placement.setGate(
         taskId,
-        null,
+        gateAfterEventWait(task),
         // i18n-exempt: an English timeline note, as a hold's own lines are
-        `What its start waited for came: ${task.gate.reason ?? "its outside event"}`,
+        `What its ${task.delivery?.captainAction ? "card" : "start"} waited for came: ${task.gate.reason ?? "its outside event"}`,
       );
       this.host.sweep?.();
       return;
@@ -449,6 +505,11 @@ export class HoldRules {
       if (!stands) rules.cancel(rule.id);
     }
   }
+}
+
+function stepHoldRefusal(reason: string): string | undefined {
+  // i18n-exempt: a tool answer served to the first mate, not shown to a person
+  return reason.trim() ? undefined : "Give the hold's reason: what the step waits for.";
 }
 
 function eventSpec(event: HoldEvent): Extract<ScheduleSpec, { kind: "event" }> {

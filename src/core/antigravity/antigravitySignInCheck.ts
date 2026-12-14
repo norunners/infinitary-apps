@@ -1,7 +1,12 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { ACP_AUTH_REQUIRED, AcpConnection, AcpError, isRecord } from "./acpConnection";
 import { modelChoiceOf, type OfferedModel } from "./acpReading";
-import { buildAgyFolderLaunch, hasAntigravityTokenFile } from "./antigravityFolder";
+import {
+  buildAgyFolderLaunch,
+  dropAgyOwnSignInLink,
+  hasAntigravityTokenFile,
+  linkAgyOwnSignIn,
+} from "./antigravityFolder";
 
 /**
  * Whether the installed Antigravity is already signed in, asked of the
@@ -40,6 +45,12 @@ export type SignInCheckOptions = {
   folder: string;
   /** When true, runs against an account's own folder with file-token storage forced and checks the token file first. */
   ownFolder?: boolean;
+  /**
+   * When true, runs on agy's own sign-in while Antigravity keeps one
+   * account: the folder's token path links to agy's own token file when agy
+   * keeps one (`linkAgyOwnSignIn`), and no file-token switch is passed.
+   */
+  agyOwnSignIn?: boolean;
   /** Which folder launcher kind is running (`sign-in-check` by default). */
   launcherKind?: "sign-in-check" | "offer-check";
   /** When true, keeps `folder` in place after the check instead of removing it. */
@@ -59,6 +70,7 @@ export async function checkSignIn(options: SignInCheckOptions): Promise<SignInCh
   }
   try {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
+    if (options.agyOwnSignIn && !options.ownFolder) linkAgyOwnSignIn(folder, options.env);
   } catch {
     return { signedIn: false, why: "other" };
   }
@@ -122,6 +134,7 @@ export async function checkSignIn(options: SignInCheckOptions): Promise<SignInCh
     clearTimeout(timer);
     options.signal?.removeEventListener("abort", stop);
     await acp.close(500);
+    if (options.agyOwnSignIn && !options.ownFolder) dropAgyOwnSignInLink(folder);
     if (!options.keepFolder) {
       // Only the program's answer decides. A folder something still holds,
       // such as a helper the stopped program started or, on Windows, a

@@ -581,6 +581,18 @@ export const BROWSER_COMMANDS: Record<string, AxiCommand<BrowserConnection>> = b
  */
 async function home(browser: BrowserConnection): Promise<string> {
   const reply = await browser.call("snapshot", "inspect", {});
+  // A kept refusal is told above a fresh look, which this call takes now
+  // that the kept answer is read.
+  if (reply.kind === "earlier" && reply.answer.refused) {
+    // i18n-exempt: a kept refusal read in the crewmate's shell
+    const earlier = `Your earlier ${reply.command} was refused: ${reply.answer.text}`;
+    const fresh = await browser.call("snapshot", "inspect", {});
+    return `${encode({ earlier })}\n${homeView(fresh)}`;
+  }
+  return homeView(reply);
+}
+
+function homeView(reply: BrowserReply): string {
   if (reply.kind === "answer" && reply.answer.refused) {
     return encode({
       browser: reply.answer.text,

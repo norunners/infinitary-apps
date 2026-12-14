@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "thread-answer-counts-for-steered-message",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "No missed-message notice after your first mate answers in a card's thread",
+      "body": "When you reply under a card while your first mate is busy and it answers you in that card's thread, the app now counts that answer. Before, on Antigravity models, it could miss the answer, ask your first mate again and then show \"Your first mate may have missed your message\".",
+      "noPicture": "No screen changes: a notice that went up by mistake no longer appears.",
+      "noDocsSite": "The docs site does not describe the missed-message notice; this fix makes it appear only when an answer is really missing.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

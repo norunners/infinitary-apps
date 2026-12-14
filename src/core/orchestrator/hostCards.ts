@@ -860,8 +860,8 @@ export const CLAUDE_BYPASS_CARD_ID = "card-claude-bypass-withheld";
 const CLAUDE_BYPASS_RULE = `mcp__${CLAUDE_SEAT_TOOL_SERVER}`;
 
 /**
- * The notice that a Claude Code policy turned permission bypass off
- * (docs/claude-client.md, "A policy that turns bypass off"): what still
+ * The notice that a Claude Code policy left the client in neither permission
+ * bypass nor auto mode (docs/claude-client.md, "A policy that turns bypass off"): what still
  * works, what stops, and the two ways out. A note: nothing in the app can
  * answer for the policy, so it asks for no choice.
  */
@@ -1005,6 +1005,116 @@ export function antigravityOwnFolderCard(input: {
         variant: "primary",
         default: true,
         effect: restoreAccountEffect(input.accountId),
+      },
+    ],
+  });
+}
+
+/** The card naming that Antigravity moved onto agy's own sign-in (`antigravityAgySignInCard`), one per computer. */
+export function antigravityAgySignInCardId(computer: string | null): string {
+  return computer === null
+    ? "card-antigravity-agy-sign-in"
+    : `card-antigravity-agy-sign-in-${computer}`;
+}
+
+/**
+ * The one card a computer whose saved Antigravity setup moved onto one
+ * account on agy's own sign-in gets (docs/antigravity-client.md, "One
+ * account on agy's own sign-in"): which account it kept, that the sign-ins
+ * Infinitary saved are deleted, that the others are removed when there were
+ * any, and where to sign agy in again.
+ */
+export function antigravityAgySignInCard(input: {
+  label: string;
+  removedAny: boolean;
+  /** The computer that runs work it moved on, by id and in words ("on Mac mini"); absent for the home. */
+  there?: { computer: string; where: string };
+}): HostCard {
+  const account = input.label;
+  const there = input.there;
+  return hostCard({
+    id: antigravityAgySignInCardId(there?.computer ?? null),
+    title: m.cardAntigravityAgySignInTitle(),
+    meta: FIRSTMATE_CARD_META,
+    body: [
+      `<p>${escapeHtml(there ? m.cardAntigravityAgySignInBodyThere({ account, where: there.where }) : m.cardAntigravityAgySignInBody({ account }))}</p>`,
+      ...(input.removedAny
+        ? [
+            `<p>${escapeHtml(there ? m.cardAntigravityAgySignInRemovedThere() : m.cardAntigravityAgySignInRemoved())}</p>`,
+          ]
+        : []),
+      `<p>${escapeHtml(m.cardAntigravityAgySignInCheck())}</p>`,
+    ].join(""),
+    actions: [
+      {
+        id: "open-settings",
+        label: m.cardAntigravityAgySignInOpen(),
+        variant: "primary",
+        default: true,
+        effect: { kind: "open", target: "settings" },
+      },
+    ],
+  });
+}
+
+/** The card naming where a first mate moved from a provider that runs crewmates only (`firstmateCrewOnlyCard`). */
+export const FIRSTMATE_CREW_ONLY_CARD_ID = "card-fm-crew-only";
+
+/**
+ * The one card a first mate saved on a provider that now runs crewmates
+ * only gets when it moves (docs/architecture.md, "A first mate saved on a
+ * crew-only provider"): it names the model it moved to, the Auto pick, and
+ * where to choose another.
+ */
+export function firstmateCrewOnlyCard(input: { provider: string; model: string }): HostCard {
+  return hostCard({
+    id: FIRSTMATE_CREW_ONLY_CARD_ID,
+    title: m.cardFirstmateCrewOnlyTitle({ model: input.model }),
+    meta: FIRSTMATE_CARD_META,
+    body: [
+      `<p>${escapeHtml(m.cardFirstmateCrewOnlyBody({ provider: input.provider, model: input.model }))}</p>`,
+      `<p>${escapeHtml(m.cardFirstmateCrewOnlyChoose())}</p>`,
+    ].join(""),
+    actions: [
+      {
+        id: "open-settings",
+        label: m.cardFirstmateCrewOnlyOpen(),
+        variant: "primary",
+        default: true,
+        effect: { kind: "open", target: "settings" },
+      },
+    ],
+  });
+}
+
+/** The card asking whoever holds a sign-in of a provider turned off for now to move (`comingSoonCard`). */
+export function comingSoonCardId(providerId: string): string {
+  return `card-coming-soon-${providerId}`;
+}
+
+/**
+ * The one card a saved sign-in of a provider turned off for now gets
+ * (docs/architecture.md, "Provider set"): the provider no longer runs
+ * the first mate or crew, so it asks for another subscription and lands on
+ * the Intelligence tab, where the provider's chip reads coming soon.
+ */
+export function comingSoonCard(input: { providerId: string; provider: string }): HostCard {
+  const provider = input.provider;
+  return hostCard({
+    id: comingSoonCardId(input.providerId),
+    title: m.cardComingSoonTitle({ provider }),
+    meta: FIRSTMATE_CARD_META,
+    body: [
+      `<p>${escapeHtml(m.cardComingSoonBody({ provider }))}</p>`,
+      `<p>${escapeHtml(m.cardComingSoonMove({ provider }))}</p>`,
+    ].join(""),
+    actions: [
+      {
+        id: "open-settings",
+        label: m.cardComingSoonOpen(),
+        variant: "primary",
+        default: true,
+        effect: { kind: "open", target: "subscriptions" },
       },
     ],
   });

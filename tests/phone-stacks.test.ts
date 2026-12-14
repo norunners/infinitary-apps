@@ -153,15 +153,17 @@ const peers: PhoneProcess[] = [
 function idleFixture(
   launched: PhoneProcess[],
   sample = vi.fn(async (_pid: number, _destination: string) => {}),
+  { owner = { simulator, manager, launcher }, elsewhere = [] as PhoneProcess[] } = {},
 ) {
   const evidence = scratchDir("phone-idle-stack-");
-  const host = [launcher, manager, ...launched];
+  const host = [owner.launcher, owner.manager, ...launched, ...elsewhere];
   const children = vi.fn(async () => launched);
   const processes = vi.fn(async (pids: number[]) => host.filter((p) => pids.includes(p.pid)));
   const reader = capturePhoneIdleTimeout({
     evidence,
-    owner: { simulator, manager, launcher },
+    owner,
     children,
+    host: async () => host,
     processes,
     sample,
   });
@@ -273,6 +275,84 @@ describe("the stack capture when the app never goes idle", () => {
     ]);
     expect(f.status()).toContain("Observed: 2026-11-25 10:53:48.925 E  Infinitary[10471:10acf]");
     expect(f.status()).toContain("Capture completed.");
+  });
+
+  // INF-11490: run 48521035203's iPhone address part, whose app froze 30 seconds after its WebKit processes started while
+  // backboardd waited on SimRenderServer. The owned processes are that part's host reading, which its kept capture
+  // sampled; CoreSimulatorService and its rendering services are the same Mac's, from the part's spindump.
+  it("samples CoreSimulator's rendering services on this Mac beside the stalled app", async () => {
+    const root =
+      "/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.PbQRA8/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot";
+    const device = "8E18732E-BA07-42E9-91AC-C8A02A8270BC";
+    const born = (time: string) => `Thu Dec 10 ${time} 2026`;
+    const owned = (pid: number, time: string, executable: string): PhoneProcess => ({
+      pid,
+      parent: 1931,
+      started: born(time),
+      executable,
+    });
+    const onHost = (pid: number, time: string, executable: string): PhoneProcess => ({
+      pid,
+      parent: 1,
+      started: born(time),
+      executable,
+    });
+    const framework = "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A";
+    const rendering = `${framework}/Resources/SimRenderingServices.simdeviceio/Contents/XPCServices`;
+    const f = idleFixture(
+      [
+        owned(
+          12551,
+          "10:20:59",
+          `/Users/admin/Library/Developer/CoreSimulator/Devices/${device}/data/Containers/Bundle/Application/33C7DCF6-B068-4528-B84A-C47CA111052B/Infinitary.app/Infinitary`,
+        ),
+        owned(1937, "10:07:01", `${root}/System/Library/CoreServices/SpringBoard.app/SpringBoard`),
+        owned(1985, "10:07:01", `${root}/usr/libexec/backboardd`),
+        owned(2788, "10:07:32", `${root}/Applications/InputUI.app/InputUI`),
+        owned(6032, "10:11:14", `${root}/System/Library/TextInput/kbd`),
+      ],
+      undefined,
+      {
+        owner: {
+          simulator: device,
+          launcher: onHost(1931, "10:07:01", "launchd_sim"),
+          manager: owned(1947, "10:07:01", `${root}/usr/libexec/runningboardd`),
+        },
+        elsewhere: [
+          onHost(
+            1682,
+            "10:06:59",
+            `${framework}/XPCServices/com.apple.CoreSimulator.CoreSimulatorService.xpc/Contents/MacOS/com.apple.CoreSimulator.CoreSimulatorService`,
+          ),
+          onHost(
+            1898,
+            "10:07:00",
+            `${rendering}/SimRenderServer.xpc/Contents/MacOS/SimRenderServer`,
+          ),
+          ...[1916, 1918, 1919].map((pid) =>
+            onHost(pid, "10:07:01", `${rendering}/SimMetalHost.xpc/Contents/MacOS/SimMetalHost`),
+          ),
+        ],
+      },
+    );
+    f.reader.receive(
+      '2026-12-10 10:21:59.048 E  Infinitary[12551:178fe] [com.apple.dt.xctest:Default] XCTAS Error: Error Domain=com.apple.dt.xctest.automation-support.error Code=6 "Unable to perform work on main run loop, process main thread busy for 30.0s" UserInfo={NSLocalizedDescription=Unable to perform work on main run loop, process main thread busy for 30.0s}',
+    );
+    await f.reader.close();
+    expect(f.sample.mock.calls.map(([pid, destination]) => [pid, destination])).toEqual(
+      [
+        [12551, "Infinitary"],
+        [1937, "SpringBoard"],
+        [1985, "backboardd"],
+        [2788, "InputUI"],
+        [6032, "kbd"],
+        [1898, "SimRenderServer"],
+        [1916, "SimMetalHost"],
+        [1918, "SimMetalHost"],
+        [1919, "SimMetalHost"],
+      ].map(([pid, name]) => [pid, join(f.evidence, `idle-timeout-${name}-${pid}.log`)]),
+    );
+    expect(f.status()).toContain("Sample ended for SimRenderServer PID 1898.");
   });
 
   it("does not treat an ordinary wait for the app to idle as the app never going idle", async () => {

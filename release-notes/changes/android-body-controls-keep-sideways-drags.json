@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-body-controls-keep-sideways-drags",
+      "reason": "On Android a sideways drag that starts on a control in a card's body, such as a slider, moves that control instead of paging Home's row of cards, as on the iPhone, and the card form's emulator journey returns; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

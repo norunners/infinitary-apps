@@ -36,13 +36,15 @@ Pas encore d’ordinateur ? Touchez Découvrir un exemple pour essayer l’app a
 
 ## What's New
 
-- Ouvrez les fichiers qu’un équipier vous remet sur une carte, y compris sur les cartes auxquelles vous avez déjà répondu.
-- Envoyez toute une série de photos d’un coup, et donnez des photos à un équipier depuis l’onglet « Équipier » d’une tâche.
-- Les images que vous envoyez s’affichent en petit sous vos mots. Touchez-en une pour l’agrandir.
-- Pincez l’écran pour voir une plus grande partie de votre équipage.
-- Une carte de plan montre sous forme de graphique quand chaque partie démarre, après le texte du plan.
-- « Filtre » et le widget de l’écran d’accueil comptent les tâches sur lesquelles votre équipage travaille en ce moment, séparément de celles au repos.
-- Le défilement et le déplacement restent fluides pendant que votre équipage travaille, et la liste des tâches garde ses lignes quand les tâches changent.
+- Dans Réglages → Apparence, activez « Balayer pour décider » pour répondre aux cartes d’un balayage. Un signet indique votre choix avant que vous relâchiez, et Annuler reprend un balayage pendant 4 secondes.
+- Dans Réglages → Appareils, activez « Tailscale dans cette app » pour rejoindre votre réseau Tailscale sans l’app Tailscale, même quand un autre VPN est actif.
+- Le nouvel onglet « Fichiers » d’une tâche rassemble chaque fichier, image, enregistrement et extrait sonore de ses cartes.
+- Un panneau qui vous montre un PDF ou une vidéo l’ouvre désormais sur votre iPhone et votre iPad.
+- Collez une image copiée dans la zone de message, dans la réponse à une carte ou dans l’onglet « Équipier » d’une tâche.
+- Quand vous vous concentrez sur un projet, votre conversation se limite désormais aussi à ce projet.
+- Quand plus de 48 équipiers travaillent en même temps, ils se rassemblent en une galaxie qui tourne lentement.
+- L’app parle désormais russe et vietnamien, et affiche les lettres du vietnamien, du polonais, du tchèque et du turc dans sa propre police.
+- Les longs onglets « Équipier » s’ouvrent aussitôt, et les tâches et les cartes restent rapides sur une connexion lente.
 
 Certaines de ces nouveautés demandent la dernière version d’Infinitary sur votre ordinateur.
 

@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "phones-on-tailscale",
+      "kind": "improvement",
+      "title": "Your devices shows whether each iPhone and iPad is on Tailscale",
+      "body": "The iPhone and iPad app now tells its computer whether it is on Tailscale, in Infinitary or through the Tailscale app. In Settings → Devices, a phone that is off reads No Tailscale in orange on its line, and its row says it cannot reach your first mate's computer from another network and where on the phone to turn Tailscale on. A phone on an older version never warns.",
+      "area": "devices",
+      "picture": {
+        "dark": "phones-on-tailscale-dark.webp",
+        "light": "phones-on-tailscale-light.webp",
+        "alt": "An iPhone's row in Settings → Devices: Tailscale on iPhone, saying in orange that it is not on Tailscale and to turn it on in Infinitary on iPhone, under Settings, Devices"
+      },
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

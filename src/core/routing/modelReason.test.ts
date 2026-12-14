@@ -65,7 +65,13 @@ describe("modelReasonOf", () => {
     const shape: WorkShape = { kind: "fix", basis: "basis-task", basis_verified: true };
     router.decide("task-1", "build it", shape, { placed: { work: [], samples: [], charges: {} } });
     const reason = reasonOf("task-1", shape);
-    expect(reason).toEqual({ rule: "R6", asked: "medium", served: "medium", basis: "FI3-419" });
+    expect(reason).toEqual({
+      rule: "R6",
+      asked: "medium",
+      served: "medium",
+      work: "fix",
+      basis: "FI3-419",
+    });
     expect(reason && modelReasonLine(reason)).toBe("Fixing a bug already reproduced in FI3-419");
   });
 
@@ -77,6 +83,8 @@ describe("modelReasonOf", () => {
       rule: "R2",
       asked: "high",
       served: "medium",
+      work: "research",
+      fell: "empty",
       kind: "research",
     });
   });
@@ -87,7 +95,13 @@ describe("modelReasonOf", () => {
     router.decide("lookup", "Read the setting", shape, {
       placed: { work: [], samples: [], charges: {} },
     });
-    expect(reasonOf("lookup", shape)).toEqual({ rule: "R10", asked: "low", served: "medium" });
+    expect(reasonOf("lookup", shape)).toEqual({
+      rule: "R10",
+      asked: "low",
+      served: "medium",
+      work: "retrieval",
+      fell: "empty",
+    });
     decisions.recordRouting({
       taskId: "lookup",
       provider: MODEL.provider,
@@ -152,6 +166,7 @@ describe("modelReasonOf", () => {
       rule: "R9",
       asked: "high",
       served: "high",
+      work: "review",
       reviewOf: "FI3-423",
       elsewhere: true,
     });

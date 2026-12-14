@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "computers-connection-updates-split",
+      "reason": "Internal: updating a computer that runs work over its connection, its download, Match's source build and the wait for its return move unchanged from the computer list into their own module; nothing a person sees or does changes."
+    }
+  ]
+}

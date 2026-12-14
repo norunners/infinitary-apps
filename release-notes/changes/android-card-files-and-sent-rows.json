@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-files-and-sent-rows",
+      "reason": "On Android a card's files open as the iPhone's do, read in checked pieces and shown in the app that views them, a task record gains the Files tab, and the pictures and files the captain sent show under their words; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

@@ -78,6 +78,7 @@ const stores: SessionRecordStore[] = [];
 describeSessionContract({
   name: "Claude, the real client, boxed against a stub API",
   backend: "claude",
+  shell: "Bash",
   world: async () => {
     const home = scratchDir("infinitary-claude-contract-home-");
     const stub = writeMockClaudeClient(home, {

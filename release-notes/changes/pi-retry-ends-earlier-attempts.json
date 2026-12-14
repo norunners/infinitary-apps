@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "pi-retry-ends-earlier-attempts",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A quiet crewmate is no longer said to be retrying after the retry ended",
+      "body": "When a crewmate's model answered twice in a row that it was overloaded, and the crewmate later went quiet, your first mate and the task's Activity tab still named a retry that had already ended, and missed that the crewmate was waiting on the model's reply. They now name only what it is waiting on.",
+      "noPicture": "No view changes: only the words describing a quiet crewmate's wait are corrected.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

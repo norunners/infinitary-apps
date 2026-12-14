@@ -5,5 +5,6 @@
   "feedbackStripHeading": "你点击后，这会公开发布到 {place}，仅一次",
   "feedbackStripIdea": "一个新想法",
   "feedbackStripNoAccount": "点击之前不会发送任何内容。它以你的 GitHub 账户发布。",
-  "feedbackSubmitButton": "提交反馈"
+  "feedbackSubmitButton": "提交反馈",
+  "feedbackTaskTitle": "给 Infinitary 开发者的反馈"
 }

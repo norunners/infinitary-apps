@@ -1,7 +1,15 @@
+import { randomBytes } from "node:crypto";
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { deviceLabel } from "@shared/devices";
-import { REMOTE_LOGIN_TIME_LIMIT_MS, remoteLoginWords } from "@shared/remoteLogin";
+import {
+  LOCAL_YES_NO_RUN,
+  LOCAL_YES_REFUSED,
+  LOCAL_YES_WAITING,
+  REMOTE_LOGIN_TIME_LIMIT_MS,
+  remoteLoginWords,
+} from "@shared/remoteLogin";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { churnDisk } from "../../../tests/helpers/diskChurn";
 import { reachMark } from "../../../tests/helpers/reachMark";
@@ -11,15 +19,23 @@ import {
   escapeRegExp,
   home,
   otherUser,
+  packedSize,
   server,
   standInBundle,
   THEIR_UID,
 } from "../../../tests/helpers/remoteLoginHome";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { SSH_SERVER_AVAILABLE } from "../../../tests/helpers/sshServer";
-import { STAND_IN_APP, standInFirstmate } from "../../../tests/helpers/standInFirstmate";
+import {
+  addStandInPayload,
+  STAND_IN_APP,
+  standInFirstmate,
+} from "../../../tests/helpers/standInFirstmate";
+import { packApp } from "./appArchive";
+import { sendCopy } from "./farBuilds";
 import { UPDATE_STARTING } from "./remoteDownload";
 import { RemoteLoginRefusedError } from "./remoteLogin";
+import { runSsh } from "./ssh";
 
 /**
  * Updating, and removing what it set up on, a computer added by its address
@@ -32,6 +48,23 @@ import { RemoteLoginRefusedError } from "./remoteLogin";
 // fastest 2.1 s, docs/test-cohorts.md "Budgets").
 vi.setConfig({ testTimeout: 15_000 });
 
+// Each stays the real one but where a case stands in for the session that
+// carries the copy, and is the real one again after it.
+vi.mock("./ssh", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./ssh")>();
+  return { ...real, runSsh: vi.fn(real.runSsh) };
+});
+vi.mock("./farBuilds", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./farBuilds")>();
+  return { ...real, sendCopy: vi.fn(real.sendCopy) };
+});
+
+afterEach(async () => {
+  const ssh = await vi.importActual<typeof import("./ssh")>("./ssh");
+  const builds = await vi.importActual<typeof import("./farBuilds")>("./farBuilds");
+  vi.mocked(runSsh).mockImplementation(ssh.runSsh);
+  vi.mocked(sendCopy).mockImplementation(builds.sendCopy);
+});
 afterEach(closeEach);
 
 describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Login", () => {
@@ -83,6 +116,39 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Lo
     );
   });
 
+  // INF-11233: a count said after Starting put the row back to "Sending…"
+  // for as long as the update ran there. Here that Mac says it starts a
+  // second before it reads the copy, which is bigger than SSH holds in
+  // flight, so this Mac is still sending when it hears it. Only a Mac's copy
+  // is counted.
+  it.runIf(process.platform === "darwin")(
+    "says Starting after the copy's last count, even when that Mac starts before this Mac's copy ends",
+    async () => {
+      const sshd = await server();
+      const them = otherUser();
+      const record = join(scratchDir("infinitary-remote-record-"), "started");
+      const bundle = standInBundle(record);
+      addStandInPayload(bundle, randomBytes(4_000_000));
+      const kept = 'F="$T/.firstmate.tgz"';
+      const ssh = sshd.ssh({
+        remote: them.env,
+        programs: { [kept]: `printf "${UPDATE_STARTING}\\n"; sleep 1; ${kept}` },
+      });
+      const at = await home({ ssh, bundle });
+      const device = await addChecked(at.remote, sshd.address);
+      at.said.splice(0);
+
+      expect(await at.remote.update(device.id)).toMatchObject({ id: device.id });
+      const order = at.said.map((event) => event.copy?.state ?? event.stage);
+      expect(order.filter((state) => state === "starting")).toHaveLength(1);
+      expect(order.slice(order.indexOf("starting"))).toEqual(["starting", "done"]);
+      expect(order.lastIndexOf("sending")).toBe(order.indexOf("starting") - 1);
+      // Its last count still says all it sent.
+      expect(at.sending().at(-1)?.copy?.sent).toBe(await packedSize(bundle));
+      expect(readFileSync(record, "utf8")).toContain("started: work update");
+    },
+  );
+
   // A save that lost the computer refuses its update as out of reach (docs/devices.md,
   // "Saving work before an update"), as the connection's own route does.
   it("refuses the update as out of reach when its crew's work could not be saved, and starts nothing there", async () => {
@@ -118,9 +184,8 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Lo
     // That computer checks and unpacks the copy it got for longer than the limit.
     // It reads the copy to its end first: this Mac ends the copy only once
     // the copy's two minutes with nothing moving have handed over to the time
-    // limit. Its tar can be done before that end, and a loaded Mac hears its
-    // own packing end a moment later, so a step reached before the end let
-    // the fake clock's jump stop the update for nothing moving instead.
+    // limit, so a step reached before the end would let the fake clock's jump
+    // stop the update for nothing moving instead.
     const marker = `printf "${UPDATE_STARTING}`;
     const ssh = sshd.ssh({
       remote: them.env,
@@ -215,6 +280,73 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Lo
     ]);
   });
 
+  // An administrator's lock at Stable there (docs/managed-policy.md, "The
+  // update channel"): the work mode refuses an alpha, and the home says why.
+  it("says the organization keeps that computer on stable releases when it refuses an alpha", async () => {
+    const sshd = await server();
+    const them = otherUser();
+    const record = join(scratchDir("infinitary-remote-record-"), "started");
+    const bundle = standInFirstmate(record, THEIR_UID, {
+      joined: "at-login",
+      updated: "running",
+      updateRefused: { firstmate: "refused", reason: "policy-stable" },
+    });
+    const at = await home({
+      ssh: sshd.ssh({ remote: them.env }),
+      bundle,
+      version: "0.9.1-alpha.3",
+    });
+    const device = await addChecked(at.remote, sshd.address);
+    at.said.splice(0);
+
+    const refused = await at.remote
+      .update(device.id, { pause: async () => {} })
+      .catch((error: unknown) => error);
+    const said = remoteLoginWords.policyStable(deviceLabel(device), "0.9.1-alpha.3");
+    expect(refused).toBeInstanceOf(RemoteLoginRefusedError);
+    expect((refused as Error).message).toBe(said.join("\n"));
+    expect(at.lines().slice(-2)).toEqual(said);
+  });
+
+  // A yes on that computer (docs/managed-policy.md, "A yes on this computer"):
+  // the work mode there refuses an update its person has not allowed, and the
+  // home says it waits for them, or that they said Not now.
+  it.each([
+    [LOCAL_YES_WAITING, "waiting"],
+    [LOCAL_YES_REFUSED, "refused"],
+    [LOCAL_YES_NO_RUN, "no-run"],
+  ] as const)(
+    "says the update waits for the person at that computer (%s)",
+    async (reason, state) => {
+      const sshd = await server();
+      const them = otherUser();
+      const record = join(scratchDir("infinitary-remote-record-"), "started");
+      const bundle = standInFirstmate(record, THEIR_UID, {
+        joined: "at-login",
+        updated: "running",
+        updateRefused: { firstmate: "refused", reason },
+      });
+      const at = await home({ ssh: sshd.ssh({ remote: them.env }), bundle });
+      const device = await addChecked(at.remote, sshd.address);
+      at.said.splice(0);
+
+      const refused = await at.remote
+        .update(device.id, { pause: async () => {} })
+        .catch((error: unknown) => error);
+      const said = remoteLoginWords.localYes(deviceLabel(device), state);
+      expect(said[0]).toBe(
+        {
+          waiting: `Waiting for a yes on ${deviceLabel(device)}.`,
+          refused: `Not now, said the person at ${deviceLabel(device)}.`,
+          "no-run": `Infinitary is not running on ${deviceLabel(device)}, so nothing there can ask its person for a yes. Start Infinitary there, then update again.`,
+        }[state],
+      );
+      expect(refused).toBeInstanceOf(RemoteLoginRefusedError);
+      expect((refused as Error).message).toBe(said.join("\n"));
+      expect(at.lines().slice(-2)).toEqual(said);
+    },
+  );
+
   it("says nothing of this Firstmate's was there to remove when that Mac runs work for another Firstmate now", async () => {
     const sshd = await server();
     const them = otherUser();
@@ -272,3 +404,116 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Lo
     expect(at.said.slice(-2).every((event) => event.tone === "warn")).toBe(true);
   });
 });
+
+/**
+ * The rule (docs/devices.md, "How far the copy has gone"): wherever a Mac
+ * says it starts the update among the pieces of the copy this Mac sends it,
+ * Devices says every count the copy's pace allows, its last with all it
+ * sent, then Starting once, and no count after Starting (INF-11233). A
+ * bounded check: every place that line can land - before the first piece,
+ * after each piece, or after this Mac heard the copy end - for a copy of one
+ * to four pieces of this Mac's real packed copy, said at every piece or only
+ * at its first bytes and its end, runs the real update. Only the session
+ * that carries the copy stands in, so the line lands exactly there; the add
+ * and the update's steps before that session go over the real SSH server.
+ * Only a Mac's copy is counted.
+ */
+describe.runIf(SSH_SERVER_AVAILABLE && process.platform === "darwin")(
+  "Starting after the copy's last count, wherever that Mac says it starts",
+  () => {
+    /** How often the count is said while the copy moves: every piece, or its first bytes and its end. */
+    const paces = [
+      { name: "every piece", everyMs: 0 },
+      { name: "first bytes and end", everyMs: Number.POSITIVE_INFINITY },
+    ] as const;
+    const mostPieces = 4;
+
+    /** The stand-in bundle as this Mac packs it to send, read whole. */
+    const packed = async (bundle: string) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of packApp(bundle).stdout) chunks.push(chunk as Buffer);
+      return Buffer.concat(chunks);
+    };
+
+    // One add over the real sshd, then eighteen updates (Mac per-case fastest
+    // 4.1 s, docs/test-cohorts.md "Budgets").
+    it.each(paces)(
+      "holds for every place the line can land, counted at $name",
+      async (pace) => {
+        const sshd = await server();
+        const them = otherUser();
+        const record = join(scratchDir("infinitary-remote-record-"), "started");
+        const bundle = standInBundle(record);
+        // Bytes that do not compress, so each piece is a real share of the copy.
+        addStandInPayload(bundle, randomBytes(200_000));
+        const copy = await packed(bundle);
+        const at = await home({
+          ssh: sshd.ssh({ remote: them.env }),
+          bundle,
+          copyEveryMs: pace.everyMs,
+        });
+        const device = await addChecked(at.remote, sshd.address);
+        const real = await vi.importActual<typeof import("./ssh")>("./ssh");
+
+        let cases = 0;
+        for (let count = 1; count <= mostPieces; count += 1) {
+          const size = Math.ceil(copy.length / count);
+          const pieces = Array.from({ length: count }, (_, index) =>
+            copy.subarray(index * size, Math.min(copy.length, (index + 1) * size)),
+          );
+          // 0 is before the first piece, 1 to count after that piece, count + 1 once the copy ended.
+          for (let lands = 0; lands <= count + 1; lands += 1) {
+            let line = () => {};
+            vi.mocked(sendCopy).mockImplementation(async (_build, sink, sent) => {
+              for (const [index, piece] of pieces.entries()) {
+                sink.write(piece);
+                sent?.(piece.length);
+                if (lands === index + 1) line();
+                // The next piece reaches this Mac on a later turn, as a pipe's does.
+                await new Promise((resolve) => setImmediate(resolve));
+              }
+            });
+            vi.mocked(runSsh).mockImplementation(async (options) => {
+              if (!options.command?.some((word) => word.includes("work update")))
+                return real.runSsh(options);
+              const activity = Object.assign(() => {}, { end: () => {} });
+              line = () => options.onLine?.(UPDATE_STARTING, activity);
+              const sink = new PassThrough();
+              sink.resume();
+              if (lands === 0) line();
+              await options.stdin?.(sink, activity);
+              if (lands === count + 1) line();
+              sink.end();
+              return {
+                code: 0,
+                stdout: `${UPDATE_STARTING}\n{"firstmate":"updated","background":"running"}\n`,
+                stderr: "",
+              };
+            });
+
+            at.said.splice(0);
+            await at.remote.update(device.id);
+            const where = `${count} piece(s), the line ${lands === 0 ? "first" : lands > count ? "after the copy ended" : `after piece ${lands}`}`;
+            const sums = pieces.map((_, index) =>
+              pieces.slice(0, index + 1).reduce((total, piece) => total + piece.length, 0),
+            );
+            const counts =
+              pace.everyMs === 0 ? sums : count === 1 ? [copy.length] : [sums[0], copy.length];
+            expect(
+              at.said.map((event) => event.copy?.state ?? event.stage),
+              where,
+            ).toEqual(["updating", ...counts.map(() => "sending"), "starting", "done"]);
+            expect(
+              at.sending().map((event) => event.copy?.sent),
+              where,
+            ).toEqual(counts);
+            expect(at.lines().at(-2), where).toBe(remoteLoginWords.starting(deviceLabel(device)));
+            cases += 1;
+          }
+        }
+        expect(cases).toBe(3 + 4 + 5 + 6);
+      },
+      25_000,
+    );
+  },
+);

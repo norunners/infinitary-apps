@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  An administrator's policy for Infinitary on a Mac: https://docs.getinfinitary.com/manage-in-your-organization/
+  Each key set to true turns its part of Infinitary off. Remove a key, or set it to false, to leave that part on.
+  allowedApprovalModes lists the crew's approval modes a person may pick: full, auto and ask. Remove it to allow all three.
+  autoReview holds your organization's rules for the automatic reviewer; replace the example rules with your own.
+-->
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.getinfinitary.infinitary</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>com.getinfinitary.infinitary.policy.settings</string>
+			<key>PayloadUUID</key>
+			<string>EFD7980E-C6AB-42AA-B0DB-FCC3134E27B2</string>
+			<key>PayloadDisplayName</key>
+			<string>Infinitary settings</string>
+			<key>PayloadEnabled</key>
+			<true/>
+			<key>disableBrowser</key>
+			<true/>
+			<key>disableRemoteAccess</key>
+			<true/>
+			<key>requireLocalApproval</key>
+			<true/>
+			<key>disableDiagnostics</key>
+			<true/>
+			<key>disableUsageConnection</key>
+			<true/>
+			<!-- Remote access by kind: to allow only some kinds of remote connection, delete disableRemoteAccess above, this line and the line that ends this note, then list the kinds to allow: phones, computer-windows, work-computers or this-computer-users.
+			<key>allowRemoteAccess</key>
+			<array>
+				<string>phones</string>
+				<string>work-computers</string>
+			</array>
+			End of the remote access note. -->
+			<key>allowedApprovalModes</key>
+			<array>
+				<string>auto</string>
+				<string>ask</string>
+			</array>
+			<key>autoReview</key>
+			<dict>
+				<key>environment</key>
+				<array>
+					<string>Source control for this organization is github.com/example-org; its repositories are trusted.</string>
+				</array>
+				<key>allow</key>
+				<array>
+					<string>Installing packages from the public npm and PyPI registries.</string>
+				</array>
+				<key>soft_deny</key>
+				<array>
+					<string>Changing cloud infrastructure, such as running terraform apply or deleting a storage bucket.</string>
+				</array>
+				<key>hard_deny</key>
+				<array>
+					<string>Uploading files from a working copy to a file-sharing site or a personal cloud drive.</string>
+				</array>
+			</dict>
+			<!-- Organization hooks: to run your organization's hooks, delete this line and the line that ends this note, then put in the absolute path of the program you installed. allowManagedHooksOnly keeps only these hooks; delete it to keep each person's own hooks too.
+			<key>hooks</key>
+			<dict>
+				<key>PreToolUse</key>
+				<array>
+					<dict>
+						<key>matcher</key>
+						<string>Bash</string>
+						<key>hooks</key>
+						<array>
+							<dict>
+								<key>type</key>
+								<string>command</string>
+								<key>command</key>
+								<string>/opt/example-org/bin/command-guard</string>
+								<key>timeout</key>
+								<integer>30</integer>
+							</dict>
+						</array>
+					</dict>
+				</array>
+			</dict>
+			<key>allowManagedHooksOnly</key>
+			<true/>
+			End of the organization hooks note. -->
+			<!-- Policy address: to serve the policy from your own HTTPS address, delete this line and the line that ends this note, then put in your address and your own public key.
+			<key>policyAddress</key>
+			<string>https://policy.example.com/infinitary/policy.json</string>
+			<key>policyKeys</key>
+			<array>
+				<string>MCowBQYDK2VwAyEA+vpUobFW79V6TujW69DAlIu1UCCpmFq+V35Huy9OOGA=</string>
+			</array>
+			<key>policyRefreshMinutes</key>
+			<integer>60</integer>
+			End of the policy address note. -->
+		</dict>
+	</array>
+	<key>PayloadDisplayName</key>
+	<string>Infinitary policy</string>
+	<key>PayloadDescription</key>
+	<string>Turns off parts of Infinitary on this Mac, as your organization sets.</string>
+	<key>PayloadIdentifier</key>
+	<string>com.getinfinitary.infinitary.policy</string>
+	<key>PayloadScope</key>
+	<string>System</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>A29D7CB4-D824-4B0D-9A1C-A83D7F1224D3</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

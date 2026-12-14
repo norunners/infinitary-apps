@@ -291,7 +291,7 @@ describe("batch-checks.yml", () => {
           name,
         ),
       );
-    expect(groupNames).toHaveLength(8);
+    expect(groupNames).toHaveLength(9);
     expect(own.strategy.matrix.group.map((group) => groupConfirmOf(` · ${group}`))).toEqual(
       groupNames.map(groupConfirmOf),
     );

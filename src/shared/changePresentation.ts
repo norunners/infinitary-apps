@@ -137,6 +137,19 @@ export const presentationValidationRowSchema = z.strictObject({
 const validationRows = z.array(presentationValidationRowSchema);
 const checked = z.array(presentationCheckSchema).min(1).max(6);
 
+/** Commit text is separate from PR template text and can deliberately have an empty body. */
+const squashText = z.strictObject({
+  subject: z
+    .string()
+    .min(1)
+    .refine(
+      (text) => !text.includes("\n") && !text.includes("\r"),
+      // i18n-exempt: this schema refusal goes to the agent preparing or reconciling commit text.
+      "A commit subject is one line.",
+    ),
+  body: z.string(),
+});
+
 /**
  * Typed publication intent: the author, not a prose classifier, decides what is safe to share.
  * `publishable` is the author's declaration that it read the story once as a stranger who
@@ -145,6 +158,7 @@ const checked = z.array(presentationCheckSchema).min(1).max(6);
 export const changePresentationDraftSchema = z
   .strictObject({
     title: z.string().trim().min(1).max(200),
+    squash: squashText.optional(),
     base: head,
     head,
     publishable: z.literal(true),
@@ -210,6 +224,7 @@ const savedPresentationShape = z.strictObject({
   revision: z.number().int().positive(),
   destination: presentationDestinationSchema,
   title: z.string(),
+  squash: squashText.optional(),
   base: head,
   head,
   why: paragraphs,
@@ -281,6 +296,7 @@ export const presentationRecoverySchema = z.strictObject({
     .max(600)
     .optional(),
   replaceRegion: z.string().max(200000).optional(),
+  squash: squashText.extend({ reading: z.string().length(64) }).optional(),
 });
 export type PresentationRecovery = z.infer<typeof presentationRecoverySchema>;
 
@@ -376,6 +392,10 @@ export type PresentationPublication = {
   refreshOf?: number;
   /** INF-717: the title the change carries once this write lands, absent where the app sent none. */
   title?: string;
+  /** A contributor or legacy request can keep a native title the app never wrote. */
+  observedTitle?: string;
+  /** The fork description observed alongside the separately published review comment. */
+  contributorDescriptionHash?: string;
   /** A deliberate opening retry was requested after a read found no open PR. */
   retryOpening?: true;
   number?: number;
@@ -404,6 +424,8 @@ export type ChangePresentationRecord = {
   completion?: PresentationCompletion;
   receipts: PresentationReceipt[];
   publication?: PresentationPublication;
+  /** Commit words reconciled against one exact public reading, never a replacement description. */
+  reconciledSquash?: { revision: number; reading: string; subject: string; body: string };
   /** Keep the last complete story during a replacement's uploads or an uncertain write. */
   published?: PresentationPublication;
   /** A person reviewed this exact edit; it is an owned PR, not a confirmed generated story. */

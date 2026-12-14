@@ -5,23 +5,27 @@ source:
   "#where-a-task-stands":
     "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "031faab8fbe2762e"
+    "b439081ad954bb46"
   "#the-task-board":
-    "dcf26d19e2edd05a"
+    "3e251e34b174a872"
   "#a-tasks-card":
-    "997a51cc0eb237c2"
+    "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "426aecd18febc4fa"
+    "c785bee0ef72aedb"
   "#tags":
-    "98285e6f6a3a52b1"
+    "6bed00f97966b8f6"
   "#steering-a-crewmate":
     "1d3f51a22bed8474"
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "ec0584cf67df91ec"
+    "6a247cbcabfa7cff"
+  "#when-a-live-check-cannot-run":
+    "9eacaca65498afce"
   "#which-model-reviews":
     "aafa49e9940f1417"
+  "#switch-a-tasks-model":
+    "d0c2bc351801c401"
   "#asking-before-merging":
     "253f96cb080d6559"
   "#a-step-that-waits-on-work":
@@ -88,6 +92,12 @@ Uma tarefa dividida em partes lista as partes embaixo dela.
 Assim que uma das partes começa, a tarefa passa a aparecer em Trabalhando, com as partes abertas embaixo dela.
 Uma tarefa na fila mantém ali a marca de Na fila, enquanto uma tarefa do Backlog cujas partes fazem o trabalho mostra a marca da parte aberta mais urgente, como Aguardando você enquanto o cartão de uma parte espera.
 
+Enquanto uma tarefa está aberta ou em andamento, uma prioridade urgente, alta ou baixa acrescenta uma marca ao lado da marca de status: <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5 8 4.5 12 8.5 M4 12.5 8 8.5 12 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Urgente**, <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10 8 6 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Alta**, <svg class="task-mark task-mark-dim" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 8 10 12 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Baixa**.
+Uma tarefa com prioridade normal não mostra nenhuma.
+O bloco dela no quadro e os cartões dela mostram a mesma marca, o registro dela diz a prioridade, e deixar o ponteiro sobre a marca mostra a palavra.
+Em cada grupo de Tarefas, as tarefas mais urgentes aparecem primeiro.
+**Agrupar tarefas**, no cabeçalho de Tarefas, também pode listar suas tarefas **Por prioridade**: um grupo para cada prioridade, com Urgente e Alta abertos e Normal e Baixa recolhidos até você abri-los.
+
 Para ler em palavras o status de uma tarefa e o motivo dele, deixe o ponteiro sobre a linha dela ou vá até a linha com o teclado.
 
 ## O quadro de tarefas {#the-task-board}
@@ -113,12 +123,18 @@ Para mover uma tarefa, arraste o bloco dela para outra coluna ou use o menu ⋯ 
 Um movimento que iniciaria ou abandonaria um trabalho pergunta uma vez antes.
 O quadro nunca mescla nada: uma mesclagem só acontece no cartão de mesclagem da tarefa.
 
+Um tripulante pode parar a própria tarefa quando as instruções do projeto, uma verificação ou as suas palavras dizem para pausar antes que a revisão continue.
+A tarefa volta para o Backlog, e o status dela diz quem a parou e por quê.
+Nada volta para revisão até você pressionar **Iniciar**, ou seu imediato iniciá-la com base nas suas palavras ou quando o que ela aguardava se resolver.
+A **Atividade** dela diz quem a iniciou de novo e com base em quê.
+
 ## O cartão da tarefa {#a-tasks-card}
 
 Abra uma tarefa para ver o cartão dela.
 Embaixo do título fica uma fileira de abas:
 
 - **Info**: o que você pediu, onde ela está, as etiquetas dela e como ela é entregue.
+- **Linha do tempo**: para onde foi o tempo da tarefa, de quando ela foi criada até quando foi fechada, ou até agora. Cada faixa - Trabalhando, Verificações, Revisão, Aguardando você, Esperando na fila, Mesclagem e Nada registrado - mostra seus trechos em um mesmo relógio e seu total. As faixas podem se sobrepor, então os totais podem somar mais que o todo. Passe de uma faixa para outra com as setas para cima e para baixo para ouvir o total de cada uma e ver seus trechos. Quando uma tarefa é fechada, o app guarda o tempo total dela e o total de cada faixa, então você pode perguntar ao imediato para onde foi o tempo das tarefas de uma semana, ou mostrá-lo em um painel seu.
 - **Cartões**: os cartões que a tarefa mostrou a você, com a quantidade.
 - **Arquivos**: cada arquivo, imagem, gravação e clipe de som dos cartões da tarefa, cada um uma vez, com a quantidade. Salve ou abra os arquivos, salve todos de uma vez e abra as imagens e gravações no visualizador de imagens. Um arquivo que é um PDF, uma gravação, uma imagem ou um som tem **Ver**, que o abre no visualizador do próprio app.
 - **Atividade**: cada linha que a tarefa escreveu, em ordem.
@@ -138,6 +154,9 @@ Para abrir o cartão de uma parte, clique nela, ou chegue até ela pelo teclado 
 Uma tarefa do seu backlog cujas partes fazem o trabalho nunca pede o próprio **Iniciar**.
 Em vez disso, o topo da aba **Info** dela diz o que as partes aguardam, como "A última parte dela aguarda você tocar em Iniciar", e a tarefa se encerra sozinha quando as partes dela se encerrarem.
 
+Quando você aprova um plano de duas ou mais partes que não está sob nenhuma outra tarefa, as partes dele são registradas sob o próprio plano.
+O plano continua encerrado como respondido, e fixá-lo mantém as partes abertas dele juntas sob ele em **Fixadas**.
+
 ## Etiquetas {#tags}
 
 Uma tarefa pode levar qualquer uma das etiquetas do projeto dela, como bug ou recurso.
@@ -154,7 +173,7 @@ Você pode encontrar tarefas por etiqueta em três lugares:
   Pressione uma etiqueta para listar só as tarefas que a levam, **Sem etiqueta** para as tarefas que não levam nenhuma ou **Todas as etiquetas** para ver todas as tarefas de novo.
 - **Agrupar tarefas**, logo ao lado, lista suas tarefas **Por etiqueta** em vez de **Por status**.
   Cada etiqueta é um grupo, que fica recolhido até você abri-lo.
-  Uma tarefa **Aguardando você** aparece primeiro no grupo de cada etiqueta que ela tem, e continua visível mesmo com esse grupo recolhido.
+  Em cada grupo, as tarefas mais urgentes aparecem primeiro; uma tarefa **Aguardando você** continua visível mesmo com o grupo dela recolhido.
 - O quadro de tarefas tem a própria fileira de etiquetas, e a visualização **Por etiqueta** dele conta as tarefas de cada etiqueta conforme onde cada uma está.
 
 As etiquetas aparecem para um projeto de cada vez: o projeto em foco ou seu único projeto com etiquetas.
@@ -192,10 +211,21 @@ Em um cartão de mesclagem, **Revisar com cuidado** eleva essa tarefa para Cuida
 No Cuidadoso, a revisão independente e a prova cobrem a versão que leram.
 Um envio posterior mantém as duas quando os arquivos são os mesmos, como um envio que só reescreve, reordena ou junta commits.
 O dado **Revisão** da tarefa mostra então “mesmos arquivos desta versão”.
+As verificações que seu projeto exige antes de um envio, como repetir os testes, rodam ao lado da revisão em vez de segurá-la: quem revisa aprova o código enquanto elas rodam, e a última revisão antes do envio confirma que passaram naquela versão.
 Um envio que atualiza a tarefa com o ramo principal mantém a revisão do código quando a mudança em si é lida da mesma forma, e quem revisa julga se a prova ainda vale.
 Um envio que refaz a mudança sobre outras mudanças aprovadas que entram junto com ela mantém a revisão do código do mesmo jeito: só contam as linhas da própria mudança, e ficam de fora os arquivos que o projeto marca como gerados.
-Um envio que muda arquivos recebe uma revisão do que mudou, e o tripulante roda de novo as verificações que essa mudança alcança.
+Antes de aprovar a mesclagem, um envio que muda o trabalho pode exigir uma revisão das diferenças e novas provas dos cenários afetados.
+Depois que você aprova a mesclagem daquela mudança, o tripulante verifica as atualizações e os reparos posteriores sem uma nova revisão de rotina.
+Um reparo que altera o trabalho aprovado encerra a aprovação da mesclagem; as verificações obrigatórias, revisões solicitadas e regras do projeto continuam valendo.
 Cada passo entre a revisão e o tripulante aparece na **Atividade** da tarefa como uma linha, como "A rodada de revisão 2 em 7551832 encontrou 8 pontos a corrigir; o app os enviou ao tripulante.", e as palavras enviadas ao tripulante ficam na aba **Tripulante**.
+Uma linha de uma rodada de revisão também diz o tamanho da mudança naquela versão, como "A mudança em 7551832 soma +4.621 −0 linhas.", contando à parte os arquivos que o projeto marca como gerados, para você ver uma mudança crescer de uma rodada para a outra.
+Quando uma mudança cresce muito além do plano aprovado ao longo das rodadas de revisão, o revisor, ou o tripulante quando não há revisão aberta, para de acrescentar ao mesmo desenho e pergunta a você em um cartão: um passo menor que já funcione, um desenho mais simples que mantenha cada garantia, ou seguir como está. Sua resposta vale até a mudança ultrapassar o que você aceitou.
+
+### Quando uma verificação ao vivo não pode rodar {#when-a-live-check-cannot-run}
+
+Quando uma verificação da prova não pode rodar, como uma que precisa de um segundo computador, o tripulante pergunta a você em um cartão quais verificações podem seguir sem prova ao vivo; o resto fica retido.
+Seu imediato pode fazer a mesma pergunta no próprio cartão, e sua resposta ali vale para aquela tarefa.
+O tripulante pode continuar corrigindo o trabalho enquanto o cartão espera: sua resposta continua valendo enquanto as verificações que ele nomeia disserem o mesmo e nada mais novo as tiver rodado.
 
 ### Qual modelo revisa {#which-model-reviews}
 
@@ -212,6 +242,35 @@ Para escolher você mesmo o modelo, diga ao seu imediato:
 
 - "Revise minhas mudanças com" e o nome do modelo: seu imediato guarda isso como uma orientação permanente para as próximas revisões, usada enquanto esse modelo puder fazer a revisão.
 - "Mova" a chave de uma revisão "para" um modelo: seu imediato move aquela revisão em andamento.
+
+## Trocar o modelo de uma tarefa {#switch-a-tasks-model}
+
+Uma tarefa que já começou pode trocar para outro modelo e continuar de onde está.
+Ela mantém a chave, a branch, a cópia de trabalho, o registro e o pull request; só muda o modelo que faz o trabalho.
+
+Na aba **Info** da tarefa, toque no valor de **Modelo**, ou execute **Trocar o modelo da tarefa** na busca de comandos.
+O menu lista os quatro níveis de Dificuldade, Premium, Difícil, Normal e Simples.
+Cada nível abre uma lista ao lado:
+
+- **Auto** nomeia o modelo que o app escolheria agora naquele nível; escolha-o para deixar o app escolher.
+- Depois, cada modelo que você colocou naquele nível em Ajustes → **Inteligência**. O que está trabalhando agora diz **Em uso**.
+
+Um modelo que não pode assumir a tarefa agora continua na lista, esmaecido, com o motivo: por exemplo, a franquia do plano dele acabou, ou ele não consegue ler as imagens do que você pediu.
+Use as setas para se mover pelo menu, a seta para a direita para abrir um nível, a seta para a esquerda para voltar e Esc para fechá-lo.
+
+Você também pode pedir ao seu imediato, como "Troque WEB-12 para" e o nome de um modelo.
+
+Um tripulante no meio de um turno o termina primeiro: a troca espera, e o registro da tarefa diz “Vai trocar para” o novo modelo “quando este turno terminar”, com o modelo atual ainda trabalhando até lá.
+O valor de **Modelo** mostra o modelo atual, uma seta e o novo, e **Dificuldade** mostra o novo nível do mesmo jeito quando ele muda.
+Enquanto ela espera:
+
+- **Trocar agora** interrompe o turno e troca na hora, e o novo modelo continua o trabalho.
+- **Manter**, seguido do nome do modelo atual, continua no modelo atual.
+
+Cada passo ganha uma linha na **Atividade** da tarefa.
+
+Trocar não é o mesmo que pedir um resultado melhor.
+Uma nova tentativa em um modelo mais forte começa uma tarefa nova que continua o trabalho, com a própria chave; uma troca mantém a mesma tarefa.
 
 ## Perguntar antes de mesclar {#asking-before-merging}
 

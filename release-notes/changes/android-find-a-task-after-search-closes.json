@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-find-a-task-after-search-closes",
+      "reason": "In the Android app, Ctrl+Shift+F and the other workspace shortcuts keep working after the Tasks search is closed with its close button or Escape; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

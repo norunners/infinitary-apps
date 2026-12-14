@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "workspace-review-revision-split",
+      "reason": "Internal: review branch-head and handoff history reads move to their own module without changing what they return."
+    }
+  ]
+}

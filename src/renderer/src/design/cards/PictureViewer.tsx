@@ -11,7 +11,7 @@ import type { RowMenuItem } from "../core/MenuPanel";
 import { PointMenu } from "../core/PointMenu";
 import { useRestLabel } from "../core/restLabel";
 import { type ClientBox, type MarkTool, PictureMarks, placeClientBox } from "./PictureMarks";
-import { pictureHint, pictureSize } from "./pictureViewerWords";
+import { pictureHintAround, pictureSize } from "./pictureViewerWords";
 import {
   HEADING_STYLE,
   META_STYLE,
@@ -626,21 +626,35 @@ export function PictureViewer({
   };
 
   const fitted = size ? { width: size.width * scale, height: size.height * scale } : null;
-  const dims = size ? pictureSize(size) : "";
-  const hint = said
-    ? said
-    : !size
-      ? ""
-      : point?.on
-        ? point.tool === "line"
-          ? m.cardNoteMarkHintLine()
-          : m.cardNoteMarkHintBox()
-        : pictureHint(size, atOne ? "one" : fitsAtOne ? "own" : "fitted");
-  const count = demo
-    ? clock(length)
-    : pictures.length > 1
-      ? `${index + 1} / ${pictures.length}${picture.where ? ` · ${picture.where}` : ""}`
-      : dims;
+  const dims = size ? <span dir="ltr">{pictureSize(size)}</span> : "";
+  const around = pictureHintAround(atOne ? "one" : fitsAtOne ? "own" : "fitted");
+  const hint = said ? (
+    said
+  ) : !size ? (
+    ""
+  ) : point?.on ? (
+    point.tool === "line" ? (
+      m.cardNoteMarkHintLine()
+    ) : (
+      m.cardNoteMarkHintBox()
+    )
+  ) : (
+    <>
+      {around.before}
+      {dims}
+      {around.after}
+    </>
+  );
+  const count = demo ? (
+    clock(length)
+  ) : pictures.length > 1 ? (
+    <>
+      <span dir="ltr">{`${index + 1} / ${pictures.length}`}</span>
+      {picture.where ? ` · ${picture.where}` : ""}
+    </>
+  ) : (
+    dims
+  );
 
   const pictureBox: React.CSSProperties =
     atOne && box
@@ -1130,7 +1144,11 @@ export function PictureViewer({
                 whiteSpace: "nowrap",
               }}
             >
-              {failed ? m.uiPictureViewerUnplayable() : `${clock(time)} / ${clock(length)}`}
+              {failed ? (
+                m.uiPictureViewerUnplayable()
+              ) : (
+                <span dir="ltr">{`${clock(time)} / ${clock(length)}`}</span>
+              )}
             </span>
           </div>
         ) : null}

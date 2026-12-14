@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createConnection } from "node:net";
+import { createConnection, isIP } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addressParts, type RemoteLoginReach, type RemoteLoginRefusal } from "@shared/remoteLogin";
@@ -13,15 +13,18 @@ import { type SshProgram, sshEnv, systemSshTool } from "./ssh";
  * The other Mac's check line, read without signing in (docs/devices.md,
  * "Your yes on the check line"). `ssh -G` asks the captain's own SSH where
  * it would connect, so an alias still resolves, and `ssh-keyscan` reads the
- * key there. An address the settings reach through a proxy (`ProxyCommand`
+ * key there, or on a Windows PC its own `ssh.exe`. An address the settings reach through a proxy (`ProxyCommand`
  * or `ProxyJump`) has no name `ssh-keyscan` can dial, so the captain's own
  * ssh reads the key through that proxy and stops at it. Neither writes SSH
  * settings, and neither offers a key or a password to that Mac. A failure
  * is a refusal, never a key to trust.
  */
 
-const SCAN_TIMEOUT_MS = 15_000;
+/** The longest one read of the key waits, a name's lookup included. */
+export const SCAN_TIMEOUT_MS = 15_000;
 const PROBE_TIMEOUT_MS = 3_000;
+/** How long the port probe waits for the name to find an address before it says nothing of the port. */
+const LOOKUP_TIMEOUT_MS = 5_000;
 const KEY_TYPES = "ed25519,ecdsa-sha2-nistp256,rsa";
 /** The same keys, in the same order, as SSH names their signatures. */
 const PROXY_KEY_ALGORITHMS = `ssh-ed25519,ecdsa-sha2-nistp256,${RSA_HOST_KEY_ALGORITHMS}`;
@@ -41,16 +44,25 @@ export type HostKeyRead = HostKey | { refusal: RemoteLoginRefusal; reach?: Remot
 export function signInUser(ssh: SshProgram, address: string): Promise<string | null> {
   const typed = /^([^@]+)@/.exec(addressParts(address).address)?.[1];
   if (typed) return Promise.resolve(typed);
-  return run(ssh.program, [...ssh.args, "-G", "--", address], SCAN_TIMEOUT_MS).then((ran) => {
+  return run(
+    ssh.program,
+    [...ssh.args, "-G", "--", address],
+    SCAN_TIMEOUT_MS,
+    undefined,
+    ssh.remoteAccessSignal?.(),
+  ).then((ran) => {
     const user = ran.code === 0 ? /^user (\S+)$/m.exec(ran.stdout)?.[1] : undefined;
     return user && user.length <= 64 ? user : null;
   });
 }
 
 export function readHostKey(ssh: SshProgram, address: string): Promise<HostKeyRead> {
+  const signal = ssh.remoteAccessSignal?.();
   return resolveDestination(ssh, address).then((where) => {
-    if (!where) return { refusal: "unreachable" };
-    return where.proxied ? readThroughProxy(ssh, address) : scan(where.host, where.port);
+    if (!where || signal?.aborted) return { refusal: "unreachable" };
+    return where.proxied
+      ? readThroughProxy(ssh, address, signal)
+      : scan(where.host, where.port, signal);
   });
 }
 
@@ -70,7 +82,13 @@ export function resolveDestination(
   ssh: SshProgram,
   address: string,
 ): Promise<{ host: string; port: number; proxied: boolean } | null> {
-  return run(ssh.program, [...ssh.args, "-G", "--", address], SCAN_TIMEOUT_MS).then((ran) => {
+  return run(
+    ssh.program,
+    [...ssh.args, "-G", "--", address],
+    SCAN_TIMEOUT_MS,
+    undefined,
+    ssh.remoteAccessSignal?.(),
+  ).then((ran) => {
     if (ran.code !== 0) return null;
     const host = /^hostname (.+)$/m.exec(ran.stdout)?.[1]?.trim();
     const port = Number(/^port (\d+)$/m.exec(ran.stdout)?.[1]);
@@ -89,7 +107,11 @@ export function resolveDestination(
  * that Mac. A jump host is signed in to as the settings say, as any reach
  * of that address does.
  */
-function readThroughProxy(ssh: SshProgram, address: string): Promise<HostKeyRead> {
+function readThroughProxy(
+  ssh: SshProgram,
+  address: string,
+  signal?: AbortSignal,
+): Promise<HostKeyRead> {
   // The known-hosts command is a POSIX shell's, which a Windows PC lacks.
   if (address.startsWith("-") || hostPlatform() === "win32")
     return Promise.resolve({ refusal: "unreachable" });
@@ -142,6 +164,7 @@ function readThroughProxy(ssh: SshProgram, address: string): Promise<HostKeyRead
     ],
     SCAN_TIMEOUT_MS,
     { ...sshEnv(), [OFFERED_FILE]: offered },
+    signal,
   ).then((ran) => {
     let said = "";
     try {
@@ -163,20 +186,30 @@ function readThroughProxy(ssh: SshProgram, address: string): Promise<HostKeyRead
 }
 
 /** The keys that host offers, with no sign-in. */
-function scan(host: string, port: number): Promise<HostKeyRead> {
+function scan(host: string, port: number, signal?: AbortSignal): Promise<HostKeyRead> {
+  // Windows' own ssh-keyscan.exe (Win32-OpenSSH 9.5) reads no key from any OpenSSH server from
+  // 8.5 on, and over any network it first sleeps its whole -T wait, since it polls a connecting
+  // socket only for reading and its poll shim wakes on a finished connect only for writing: it
+  // ended just after this read's own stop, so the join refused a server that answered (#735).
+  if (hostPlatform() === "win32")
+    return systemSshKey(host, port, signal).then(
+      ({ key }) =>
+        key ?? (signal?.aborted ? { refusal: "unreachable" } : noKeyAt(host, port, signal)),
+    );
   return run(
     systemSshTool("ssh-keyscan"),
     ["-T", "15", "-t", KEY_TYPES, "-p", String(port), "--", host],
     SCAN_TIMEOUT_MS,
+    undefined,
+    signal,
   ).then(async (ran) => {
+    if (signal?.aborted) return { refusal: "unreachable" };
     const keys = ran.stdout
       .split("\n")
       .map((line) => parseKeyLine(line))
       .filter((key) => key !== null);
     const chosen = preferHostKey(keys);
     if (chosen) return chosen;
-    if (hostPlatform() === "win32" && /unsupported KEX method/i.test(ran.stderr))
-      return readWithSystemSsh(host, port);
     // macOS ssh-keyscan says "Broken pipe" when nothing answers the port.
     if (/Connection refused|connect\(\) failed|Connection reset|Broken pipe/i.test(ran.stderr))
       return { refusal: "remote-login-off" };
@@ -186,34 +219,52 @@ function scan(host: string, port: number): Promise<HostKeyRead> {
     // on GitHub's busy macOS 15 Mac (INF-6336), so the system's own ssh asks
     // again: it names a refused connection itself, and cannot tell a silent
     // port from one that sent no key either.
-    if (hostPlatform() === "darwin") return readWithSystemSsh(host, port);
-    // Linux's and Windows' say nothing when the port is refused, so it is
-    // asked once itself; what answers there tells the rest apart.
-    const answer = await portAnswer(host, port);
-    if (answer === "refused") return { refusal: "remote-login-off" };
-    return {
-      refusal: "unreachable",
-      reach: {
-        step: "key",
-        port,
-        ...(answer === "unknown" ? {} : { answered: answer === "open" }),
-      },
-    };
+    if (hostPlatform() === "darwin") {
+      const read = await systemSshKey(host, port, signal);
+      if (read.key) return read.key;
+      if (/Connection refused/i.test(read.stderr)) return { refusal: "remote-login-off" };
+      // The Mac never dials the port itself, so this says the port and no more.
+      return { refusal: "unreachable", reach: { step: "key", port } };
+    }
+    return noKeyAt(host, port, signal);
   });
 }
 
 /**
- * The key a server answers the system's own ssh with, where its
- * ssh-keyscan read none: Windows' own ssh-keyscan.exe offers a key
- * exchange it cannot finish (sntrup761x25519), which every OpenSSH server
- * from 8.5 on picks, so it stops before any key, and Windows' ssh.exe does
- * not offer it; a Mac's ssh-keyscan can end on a refused port without a
- * word. It reads no SSH settings, writes the one key it was offered to a
+ * Why no key came from that port, where this computer may dial it itself:
+ * Linux's ssh-keyscan and Windows' ssh.exe do not tell a refused port from
+ * one that answered with no key, so the port is asked once; what answers
+ * there tells the rest apart.
+ */
+async function noKeyAt(host: string, port: number, signal?: AbortSignal): Promise<HostKeyRead> {
+  const answer = await portAnswer(host, port, signal);
+  if (answer === "refused") return { refusal: "remote-login-off" };
+  return {
+    refusal: "unreachable",
+    reach: {
+      step: "key",
+      port,
+      ...(answer === "unknown" ? {} : { answered: answer === "open" }),
+    },
+  };
+}
+
+/**
+ * The key a server answers the system's own ssh with, and what that ssh
+ * said: on a Windows PC, whose own ssh-keyscan.exe offers a key exchange it
+ * cannot finish (sntrup761x25519), which every OpenSSH server from 8.5 on
+ * picks, while its ssh.exe does not offer it; on a Mac, where its
+ * ssh-keyscan read none, since it can end on a refused port without a word.
+ * It reads no SSH settings, writes the one key it was offered to a
  * known-hosts file of its own, and offers no key and no password, so it
  * stops before it signs in; a server that lets anyone in with no key at all
  * runs only `exit`.
  */
-function readWithSystemSsh(host: string, port: number): Promise<HostKeyRead> {
+function systemSshKey(
+  host: string,
+  port: number,
+  signal?: AbortSignal,
+): Promise<{ key: HostKey | null; stderr: string }> {
   const dir = mkdtempSync(join(tmpdir(), "infinitary-host-key-"));
   const offered = join(dir, "offered");
   const none = join(dir, "none");
@@ -279,6 +330,8 @@ function readWithSystemSsh(host: string, port: number): Promise<HostKeyRead> {
       "exit",
     ],
     SCAN_TIMEOUT_MS,
+    undefined,
+    signal,
   ).then((ran) => {
     let said = "";
     try {
@@ -288,17 +341,13 @@ function readWithSystemSsh(host: string, port: number): Promise<HostKeyRead> {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-    const chosen = preferHostKey(
+    const key = preferHostKey(
       said
         .split("\n")
         .map((line) => parseKeyLine(line))
         .filter((key) => key !== null),
     );
-    if (chosen) return chosen;
-    if (/Connection refused/i.test(ran.stderr)) return { refusal: "remote-login-off" };
-    // Windows' ssh-keyscan already reached an SSH server there, and a Mac never dials the
-    // port itself, so this says the port and no more.
-    return { refusal: "unreachable", reach: { step: "key", port } };
+    return { key, stderr: ran.stderr };
   });
 }
 
@@ -306,34 +355,43 @@ function readWithSystemSsh(host: string, port: number): Promise<HostKeyRead> {
  * What `host` answers at `port`: `refused` when nothing listens there,
  * `open` when something took the connection, `silent` when nothing came
  * back in time or the network said it cannot be reached, `unknown` when
- * the name found no address, which says nothing of the port.
+ * the name found no address, or none in time, which says nothing of the port.
  */
 function portAnswer(
   host: string,
   port: number,
+  signal?: AbortSignal,
 ): Promise<"refused" | "open" | "silent" | "unknown"> {
   return new Promise((resolve) => {
-    // A refusal comes at once; anything slower is no answer, which the scan already waited out.
     const socket = createConnection({
       host,
       port,
-      timeout: PROBE_TIMEOUT_MS,
       autoSelectFamily: false,
+      ...(signal ? { signal } : {}),
     });
+    let settled = false;
     const done = (answer: "refused" | "open" | "silent" | "unknown") => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(lookingUp);
       socket.destroy();
       resolve(answer);
     };
+    // The lookup has a wait of its own, and the port's starts once it found an address: one
+    // wait over both read a slow lookup of a name with no address as a silent port.
+    const lookingUp = setTimeout(() => done("unknown"), LOOKUP_TIMEOUT_MS);
+    // A refusal comes at once; anything slower is no answer, which the scan already waited out.
+    const dial = () => {
+      clearTimeout(lookingUp);
+      if (!settled) socket.setTimeout(PROBE_TIMEOUT_MS);
+    };
+    // Node looks up no IP address, so no lookup event comes for one.
+    if (isIP(host)) dial();
+    else socket.once("lookup", (error: Error | null) => (error ? done("unknown") : dial()));
     socket.once("connect", () => done("open"));
     socket.once("timeout", () => done("silent"));
     socket.once("error", (error: NodeJS.ErrnoException) =>
-      done(
-        error.code === "ECONNREFUSED"
-          ? "refused"
-          : error.code === "ENOTFOUND" || error.code === "EAI_AGAIN"
-            ? "unknown"
-            : "silent",
-      ),
+      done(error.code === "ECONNREFUSED" ? "refused" : "silent"),
     );
   });
 }
@@ -352,9 +410,15 @@ function run(
   args: readonly string[],
   timeoutMs: number,
   env: NodeJS.ProcessEnv = hostEnv(),
+  signal?: AbortSignal,
 ): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  if (signal?.aborted) return Promise.resolve({ code: 255, stdout: "", stderr: "" });
   return new Promise((resolve) => {
-    const child = spawn(program, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(program, args, {
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+      ...(signal ? { signal, killSignal: "SIGKILL" } : {}),
+    });
     let stdout = "";
     let stderr = "";
     child.stdout?.on("data", (chunk: Buffer) => {

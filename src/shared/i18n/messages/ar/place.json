@@ -6,6 +6,7 @@
   "placeOther": "الحاسوب الآخر",
   "placePremiumModelWait": "في الانتظار: {model}، النموذج المسمّى لهذه المهمة، صار الآن في مستوى ممتاز، ولم يُطلب ممتاز. يبقى العمل الحالي حيث بدأ.",
   "placeRunningAs": "التشغيل باسم {user}",
+  "placeSignInWait": "في الانتظار: تسجيل الدخول إلى {provider} على هذا الحاسوب لم يعد يعمل. تبدأ تلقائيًا عندما يعمل مجددًا.",
   "placeSourceHomeWait": "في الانتظار: يعود عمل {task} من {computer}. تبدأ من تلقاء نفسها بعد حفظ ذلك العمل.",
   "placeTaskWait": "«{title}»: {wait}",
   "placeThisComputer": "هذا الحاسوب",

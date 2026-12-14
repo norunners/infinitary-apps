@@ -152,6 +152,7 @@ const taskLineSchema = z.object({
   captainOpenedAt: z.number().nullable().optional(),
   verdict: z.string().nullable().optional(),
   pinnedAt: z.number().nullable().optional(),
+  shortTitle: z.string().nullable().optional(),
 });
 
 const eventLineSchema = z.object({

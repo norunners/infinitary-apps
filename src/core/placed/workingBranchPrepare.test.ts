@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ComputerBehindError } from "../connection/contractChanges";
-import { PlacedCopies, PreparationFailed } from "./placedCopies";
+import { PlacedCopies } from "./placedCopies";
 
 // Intent: the working-branch setting. A computer that lists the prepare
 // change is sent the branch. An older computer is asked to update and is
@@ -8,7 +8,7 @@ import { PlacedCopies, PreparationFailed } from "./placedCopies";
 describe("a placed start from the working branch", () => {
   function copies(
     changes: string[],
-    branch: string | null = "staging",
+    branch: string | null | (() => string | undefined) = "staging",
     answer: unknown = { dir: "/copies/t-staged", branch: "fm/task-staged", cloned: false },
   ) {
     const sent: unknown[] = [];
@@ -25,7 +25,7 @@ describe("a placed start from the working branch", () => {
       paths: {},
       homeRepo: async () => undefined,
       projectOrigin: () => "https://github.com/examples/meter.git",
-      workingBranch: () => branch ?? undefined,
+      workingBranch: () => (typeof branch === "function" ? branch() : (branch ?? undefined)),
       projects: () => ["repo-meter"],
       deviceName: () => "the other computer",
       projectName: () => "meter",
@@ -53,15 +53,27 @@ describe("a placed start from the working branch", () => {
     ]);
   });
 
+  // The start waits for that computer's update on this typed refusal (docs/helper.md, "Waiting for its update").
   it("asks an older computer to update and does not send the field", async () => {
     const { placed, sent } = copies([]);
     await expect(placed.prepare("device-1", "t-staged", "repo-meter")).rejects.toThrow(
-      PreparationFailed,
+      ComputerBehindError,
     );
     await expect(placed.prepare("device-1", "t-staged", "repo-meter")).rejects.toThrow(
       /the other computer must be updated before new work can start from staging/i,
     );
     expect(sent).toEqual([]);
+  });
+
+  // Review finding: a working branch cleared while the start waits ends that wait.
+  it("needs the update no more once the project's working branch is cleared", async () => {
+    const setting = { branch: "staging" as string | undefined };
+    const { placed } = copies([], () => setting.branch);
+    const refused = await placed.prepare("device-1", "t-staged", "repo-meter").catch((e) => e);
+    expect(refused).toBeInstanceOf(ComputerBehindError);
+    expect(refused.stillRequired?.()).toBe(true);
+    setting.branch = undefined;
+    expect(refused.stillRequired?.()).toBe(false);
   });
 
   it("sends no field and does not refuse an older computer when no working branch is set", async () => {
@@ -95,5 +107,20 @@ describe("a placed start from the working branch", () => {
     const { placed, sent } = copies([], null, reading);
     await placed.revision("device-1", "t-staged", head);
     expect(sent).toEqual([[{ task: "t-staged", headSha: head }]]);
+  });
+
+  // INF-11899's plan, part b: a review handoff asks the computer that runs the builder for the
+  // commits since the reviewer's last read; one on an older build is not asked, and the
+  // handoff names the git commands instead.
+  it("sends the version a reviewer last read only to a computer that lists the change", async () => {
+    const read = "b".repeat(40);
+    const newer = copies(["review-since-read"], null, reading);
+    await newer.placed.revision("device-1", "t-staged", head, undefined, undefined, true, read);
+    expect(newer.sent).toEqual([
+      [{ task: "t-staged", headSha: head, freshReading: true, since: read }],
+    ]);
+    const older = copies([], null, reading);
+    await older.placed.revision("device-1", "t-staged", head, undefined, undefined, true, read);
+    expect(older.sent).toEqual([[{ task: "t-staged", headSha: head, freshReading: true }]]);
   });
 });

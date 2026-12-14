@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-short-title",
+      "reason": "Each task gains an optional short title its title's author writes, kept on the record and on the board and task reads; nothing draws it yet, so nothing a person sees changes. The release note comes with the crew label choice, which shows it."
+    }
+  ]
+}

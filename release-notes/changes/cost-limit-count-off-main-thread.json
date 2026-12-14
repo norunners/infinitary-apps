@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "cost-limit-count-off-main-thread",
+      "kind": "fix",
+      "area": "settings",
+      "title": "The cost limit in Settings no longer pauses the window on a long usage history",
+      "body": "When Settings → Intelligence shows the cost limit, or you or your first mate change it, the count of recent tasks it would have asked about is now worked out in the background. Before, adding up a month of usage could hold the window still for a moment on a long history, enough to drop clicks or keys. The count says the same as before.",
+      "noPicture": "Nothing on screen changes: the row shows the same words and count, and only the window's pause is gone.",
+      "noDocsSite": "The docs site names the cost limit only as a setting kept in Settings; this fix changes no setting or step it describes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

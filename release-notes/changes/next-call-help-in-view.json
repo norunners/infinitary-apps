@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "next-call-help-in-view",
+      "reason": "Developer-only next-call evaluation: its help rule counts a help re-read only while the earlier help is still in the model's view, so a re-read after a compaction hid it is allowed once; nothing in the app changes."
+    }
+  ]
+}

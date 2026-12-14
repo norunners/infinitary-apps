@@ -21,6 +21,9 @@ export type FamilySpend = {
   unpriced: number;
 };
 
+/** Of the task families that spent anything since a moment, how many reached a limit. */
+export type RecentFamilies = { asked: number; tasks: number };
+
 /**
  * The cost limits below the app's own and the holds they place
  * (docs/usage.md, "The cost limit"). The one writer of `cost_limits` and
@@ -122,9 +125,11 @@ export class CostLimitStore {
    * Of the task families - a task with nothing above it, and everything
    * under it - that spent anything since `since`, how many spent `limitUsd`
    * or more then: the tasks the limit would have asked about. Reads each
-   * record since then once, by time, and walks up the tasks they name.
+   * record since then once, by time, and walks up the tasks they name, so
+   * its cost grows with the records: the app runs it in the record process
+   * (docs/usage.md, "Off the main thread").
    */
-  recent(limitUsd: number | null, since: number): { asked: number; tasks: number } {
+  recent(limitUsd: number | null, since: number): RecentFamilies {
     const rows = prepared(this.db, "SELECT task_id, cost FROM usage_events WHERE at >= ?").all(
       since,
     ) as { task_id: string; cost: number | null }[];

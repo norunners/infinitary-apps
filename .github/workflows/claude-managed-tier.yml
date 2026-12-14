@@ -1,0 +1,52 @@
+name: Claude managed tier
+
+# An organization's hook on a Claude crewmate (docs/hooks.md, "An
+# organization's hooks"): the app leaves a hook to Claude's client when the
+# client's own managed tier runs the same one, so the hook runs once. That
+# rests on the bundled client running its managed tier's hooks in a
+# crewmate's session, which an update of the Claude SDK can change.
+# src/core/claude/claudeHooks.integration.test.ts checks it against the real
+# tier file, /etc/claude-code/managed-settings.json, which only root may
+# create, so this runs only on GitHub's own throwaway Ubuntu, never on a
+# machine of the fleet, and only when asked for (docs/testing.md, "The Claude
+# managed tier check on request").
+
+# It checks the branch it is started on, as android.yml's request does, so it
+# never checks out a version no branch of the project holds.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tier:
+    name: Manual request · Claude managed tier (Linux, GitHub-hosted)
+    # Never LINUX_RUNNER: the run writes the computer's Claude Code policy folder as root.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      - uses: ./.github/actions/linux-test-tools
+      # The folder stays root's; the test may rewrite the file but never remove it.
+      - name: Make the client's managed tier file writable
+        run: |
+          sudo mkdir -p /etc/claude-code
+          sudo touch /etc/claude-code/managed-settings.json
+          sudo chown "$USER" /etc/claude-code/managed-settings.json
+      - name: Run a Claude crewmate against its real managed tier
+        env:
+          INFINITARY_CLAUDE_MANAGED_TIER_FILE: /etc/claude-code/managed-settings.json
+        run: pnpm test --project integration src/core/claude/claudeHooks.integration.test.ts

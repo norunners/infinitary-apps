@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "usage-unpriced-tokens",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Usage names the tokens a model recorded when it has no price",
+      "body": "A model with recorded usage but no price, such as the Gemini models on an Antigravity subscription, still has no estimate in estimated dollars. Its row now names the tokens it recorded, so the usage the app has is there to read.",
+      "picture": {
+        "dark": "usage-unpriced-tokens-dark.webp",
+        "light": "usage-unpriced-tokens-light.webp",
+        "alt": "The Estimated dollars per model list in Usage, with a Gemini model reading Not available and its line saying 428.20M tokens recorded, no price"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

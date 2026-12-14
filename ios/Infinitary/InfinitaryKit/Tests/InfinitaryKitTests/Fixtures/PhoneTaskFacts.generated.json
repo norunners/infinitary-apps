@@ -229,6 +229,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -344,6 +345,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "running",
         "checksStateWords": "running"
@@ -575,6 +577,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Waiting on you · Waiting for your merge",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -671,6 +674,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Waiting on you · A decision card is ready"
       }
     },
@@ -739,6 +743,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Waiting on you · Waiting for prerequisites"
       }
     },
@@ -807,6 +812,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Waiting on you"
       }
     },
@@ -870,6 +876,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Starting"
       }
     },
@@ -932,6 +939,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Backlog · Could not start"
       }
     },
@@ -995,6 +1003,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Queued · Waiting for a crew place since 9:58 AM"
       }
     },
@@ -1054,6 +1063,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Backlog · Blocked by another task"
       }
     },
@@ -1113,6 +1123,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Queued · Held"
       }
     },
@@ -1173,6 +1184,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Queued · Its 3 parts do the work"
       }
     },
@@ -1233,6 +1245,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Its 3 parts do the work"
       }
     },
@@ -1293,6 +1306,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Waiting on you · Its 3 parts do the work"
       }
     },
@@ -1353,6 +1367,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Queued · Its 1 part does the work"
       }
     },
@@ -1419,6 +1434,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Backlog · Mac mini is out of reach"
       }
     },
@@ -1478,6 +1494,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Backlog · Starts when you press Start"
       }
     },
@@ -1538,6 +1555,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · With your first mate"
       }
     },
@@ -1598,6 +1616,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Backlog · Your first mate does it when you press Start"
       }
     },
@@ -1783,6 +1802,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Waiting for the batch check",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -1998,6 +2018,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Waiting for the batch check",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -2213,6 +2234,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Waiting for the batch check",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -2427,6 +2449,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Retrying at its provider",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -2641,6 +2664,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Idle · Stuck at its provider",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -2855,6 +2879,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Interrupted · The app stopped unexpectedly twice during its turn",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -3113,6 +3138,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Waiting for checks",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -3210,6 +3236,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Background work continues"
       }
     },
@@ -3279,6 +3306,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Mac mini is connecting"
       }
     },
@@ -3349,6 +3377,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Mac mini is out of reach"
       }
     },
@@ -3419,6 +3448,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working · Mac mini is updating"
       }
     },
@@ -3490,6 +3520,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Idle · Mac mini is updating"
       }
     },
@@ -3549,6 +3580,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Interrupted · Work was interrupted"
       }
     },
@@ -3621,6 +3653,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Idle · Waiting on INF-1880"
       }
     },
@@ -3691,6 +3724,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Idle · Waiting on 2 tasks"
       }
     },
@@ -3761,6 +3795,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Idle · No continuing work"
       }
     },
@@ -3832,6 +3867,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Idle · Mac mini takes no new work"
       }
     },
@@ -4039,6 +4075,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Idle · No continuing work",
         "reasoningWords": "Extra high",
         "nowAge": "5m",
@@ -4247,6 +4284,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Idle · No continuing work",
         "nowAge": "5m",
         "planAge": "6m",
@@ -4371,6 +4409,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Idle · Paused for access",
         "checksWords": "passed · cannot read all checks: the host refused the read",
         "checksStateWords": "cannot read all checks"
@@ -4567,6 +4606,7 @@
           }
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Done · Answered",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -4661,6 +4701,7 @@
         "reason": null,
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Done · Installed 1.4"
       }
     },
@@ -4734,6 +4775,7 @@
           }
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Dropped · Failed"
       }
     },
@@ -4827,6 +4869,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "not read for this version",
         "checksStateWords": "not read for this version"
@@ -4927,6 +4970,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "1 passed · 1 neutral · reading incomplete",
         "checksStateWords": "reading incomplete"
@@ -5026,6 +5070,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "1 neutral · 1 passed",
         "checksStateWords": "passed"
@@ -5126,6 +5171,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "1 passed · 1 waiting to be started",
         "checksStateWords": "waiting to be started"
@@ -5226,9 +5272,115 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "1 passed · 1 allowed to fail",
         "checksStateWords": "passed"
+      }
+    },
+    {
+      "name": "its checks passed, waiting for its batch",
+      "row": {
+        "id": "t-1887",
+        "key": "INF-1887",
+        "projectId": "p-inf",
+        "parentId": null,
+        "kind": "work",
+        "title": "Show the crewmate's checks on the phone",
+        "goal": "Show the crewmate's checks on the phone",
+        "priority": 0,
+        "status": "active",
+        "activity": "running",
+        "workPosture": {
+          "state": "active",
+          "reason": "turn"
+        },
+        "closedReason": null,
+        "startPolicy": "when-ready",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": "openai-codex/gpt-6.1-terra",
+        "tier": "high",
+        "repo": {
+          "name": "infinitary",
+          "branch": "fm/task-1887"
+        },
+        "delivery": {
+          "mode": "direct-pr",
+          "prNumber": 612,
+          "prUrl": "https://github.com/infinitary-labs/infinitary/pull/612",
+          "headSha": "c0ffee1",
+          "ci": "pending",
+          "ciStartedAt": 1793282400000,
+          "checks": {
+            "headSha": "c0ffee1",
+            "items": [
+              {
+                "name": "check-1",
+                "state": "success"
+              },
+              {
+                "name": "check-2",
+                "state": "success"
+              },
+              {
+                "name": "infinitary/queue",
+                "state": "pending"
+              }
+            ],
+            "absenceDeclared": false
+          }
+        },
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1793287800000,
+        "updatedAt": 1793293080000,
+        "startedAt": 1793288400000,
+        "closedAt": null
+      },
+      "facts": {
+        "key": "INF-1887",
+        "status": {
+          "mark": "working",
+          "word": "Working",
+          "reason": ""
+        },
+        "title": "Show the crewmate's checks on the phone",
+        "model": "GPT-6.1 Terra",
+        "tier": "high",
+        "reasoning": null,
+        "reason": null,
+        "delivery": {
+          "change": {
+            "noun": "Pull request",
+            "label": "#612",
+            "url": "https://github.com/infinitary-labs/infinitary/pull/612"
+          },
+          "checks": {
+            "dot": "idle",
+            "words": "waiting for its batch · 2 passed",
+            "state": "waiting for its batch",
+            "at": null,
+            "span": null
+          },
+          "review": null
+        },
+        "browser": null,
+        "priority": "Urgent",
+        "label": "Working",
+        "checksWords": "waiting for its batch · 2 passed",
+        "checksStateWords": "waiting for its batch"
       }
     },
     {
@@ -5321,6 +5473,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "none reported for 2m",
         "checksStateWords": "none reported for 2m"
@@ -5422,6 +5575,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "skipped for 2m",
         "checksStateWords": "skipped for 2m"
@@ -5522,6 +5676,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "2 skipped",
         "checksStateWords": "skipped"
@@ -5605,6 +5760,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "not read yet",
         "checksStateWords": "not read yet"
@@ -5696,6 +5852,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "passed in 3h 04m",
         "checksStateWords": "passed in 3h 04m",
@@ -5786,6 +5943,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "running for 1h 10m",
         "checksStateWords": "running for 1h 10m"
@@ -5875,6 +6033,7 @@
           "review": null
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "cancelled after 5m",
         "checksStateWords": "cancelled after 5m",
@@ -5965,6 +6124,7 @@
           }
         },
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "checksWords": "passed",
         "checksStateWords": "passed"
@@ -6053,6 +6213,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "reasoningWords": "High"
       }
@@ -6201,6 +6362,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "reasoningWords": "High",
         "nowAge": "8m",
@@ -6582,6 +6744,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -7076,6 +7239,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -7403,6 +7567,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -7603,6 +7768,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "reasoningWords": "High",
         "nowAge": "5m",
@@ -7794,6 +7960,7 @@
         "reason": "Reasoning one step lower for Quick rigor.",
         "delivery": null,
         "browser": null,
+        "priority": "Urgent",
         "label": "Working",
         "reasoningWords": "High",
         "nowAge": "5m",

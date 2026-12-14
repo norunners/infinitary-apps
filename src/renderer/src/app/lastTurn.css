@@ -229,7 +229,8 @@
   --last-turn-bubble: color-mix(in srgb, var(--fg-1) 8%, transparent);
 }
 [data-last-turn-pair]:not([data-older]) [data-last-turn-bubble="you"],
-[data-last-turn-pair]:not([data-older]) [data-last-turn-bubble][data-state="reply"] {
+[data-last-turn-pair]:not([data-older]) [data-last-turn-bubble][data-state="reply"],
+[data-last-turn-pair]:not([data-older]) [data-last-turn-bubble][data-state="writing"] {
   color: var(--last-turn-words);
 }
 [data-last-turn-pair]:not([data-older]) [data-last-turn-bubble="you"] {
@@ -307,6 +308,10 @@ button[data-last-turn-bubble] {
     opacity: 0;
     transform: translateY(4px);
   }
+}
+/* The first words show on the frame they arrive in: no rise holds them back. */
+[data-last-turn-bubble="firstmate"][data-state="writing"] .said {
+  transition: none;
 }
 [data-last-turn-bubble="firstmate"] .said[data-leaving] {
   opacity: 0;

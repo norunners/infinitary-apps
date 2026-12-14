@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "web-search-list",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "Choose what your crew searches the web with",
+      "body": "Settings → Intelligence now has a Web search list, after Models: Codex and Claude while their plans are connected, and Exa Free, a free public search with no account, always last. Each has a switch, and every one starts on. A crewmate searches with its own plan's search when that source is on, otherwise with the first source on, so every crewmate can search without opening a browser. Only the words it searches for are sent, and a source you turn off gets no search.",
+      "picture": {
+        "dark": "web-search-list-dark.webp",
+        "light": "web-search-list-light.webp",
+        "alt": "The Web search list in Settings, Intelligence: Codex, Claude and Exa Free, each with what it uses, where queries go and a switch that is on."
+      },
+      "docsSite": ["subscriptions-and-quota", "the-crews-browser", "what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

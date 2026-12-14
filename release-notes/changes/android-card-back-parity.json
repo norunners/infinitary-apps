@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-back-parity",
+      "reason": "Android's card back now matches the iPhone's: who wrote each thread line and when, the app's line when a card ends, a back for an ask to keep a secret, the caret carried across the turn, and lines counted while a finger drags the thread. No Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

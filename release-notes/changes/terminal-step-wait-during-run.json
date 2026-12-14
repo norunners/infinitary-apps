@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "terminal-step-wait-during-run",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A step's card after Run in Terminal comes back when it should, and only then",
+      "body": "When you pressed Run in Terminal on a step and the first mate meanwhile made that step wait for other work to finish, the step's card stayed away for good once the run ended, and the step sat under Waiting on you until you opened it yourself. The card now comes back on its own once that work is done. And when the command succeeded while the step's card was showing again, such as after Show the card, that card no longer stays up for a step that is already done.",
+      "noPicture": "The step's card looks the same; what changed is when it comes back and when it goes away.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

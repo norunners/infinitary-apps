@@ -1,6 +1,6 @@
 import type { OpenEffect } from "@shared/cards";
-import { isRepairAssessment } from "@shared/checkRepair";
 import { fixedHoldWords, overridePasses } from "@shared/holds";
+import { isHostAssessment } from "@shared/planCritique";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import { taskStatusSchema } from "@shared/tasks";
 import type { TaskEventActor } from "../storage/taskEventStore";
@@ -9,6 +9,7 @@ import type { MergeAuthorization, TaskRecord, TaskStatus } from "../storage/task
 import type { TaskReference, TaskReferenceKind } from "../storage/taskReferenceStore";
 import { baselineStands } from "./dependencyWaits";
 import { holdingWaits } from "./holdingWaits";
+import { gateAfterEventWait } from "./queueWait";
 import { TaskService } from "./taskService";
 import { keyOrId, type TaskWriter, withShapeKey } from "./taskWriter";
 import { liveWaitCycle, waitCycleWords } from "./waitCycles";
@@ -45,6 +46,13 @@ export type TaskFlags = {
   /** A `blocks` edge from a dropped task: its wait can never end on its own. */
   deadBlocker: boolean;
 };
+
+/**
+ * A tag found holding a task's merged work, with the expression and merges it
+ * answered for (`TaskGraph.tagInputs`), kept beside the tag watcher's latest
+ * look, such as the one a step's card keeps once it went up.
+ */
+export type KeptTag = { name: string; inputs: string };
 
 /** A task named by a refusal: enough to reference it, never the whole record. */
 export type SettleTaskRef = { id: string; key: string; title: string };
@@ -350,7 +358,7 @@ export class TaskGraph {
       .filter(
         (child) =>
           child.shape?.kind === "review" &&
-          !isRepairAssessment(child.shape) &&
+          !isHostAssessment(child.shape) &&
           child.createdAt <= reviewedAt,
       )
       .at(-1);
@@ -616,15 +624,16 @@ export class TaskGraph {
    * then age. The R1 sweep dispatches these.
    */
   listReady(): TaskRecord[] {
-    // A tag-moment task's merged work no matching tag holds yet, a merged wait
-    // or a finished wait's merged part, still holds its start ("A side-effect
-    // task"), and so do a side-effect task's waits closed with nothing merged
+    // The store's query narrows to open, unheld, when-ready work whose waits
+    // all closed done; `waitsClear`, the rule a step's card reads too, still
+    // holds tag-moment work while no matching tag holds its merged work ("A
+    // side-effect task"). A side-effect task's waits closed with nothing merged
     // and a wait on an answered plan whose parts are still to come ("A wait on
-    // a later plan"); the store's query reads only status. The plan's hold
-    // reaches the approval path too, since its waiter can wait on both.
+    // a later plan") hold only a start; the plan's hold reaches the approval
+    // path too, since its waiter can wait on both.
     const ready = this.writer.store
       .listReady()
-      .filter((record) => !this.awaitsFirstmateGo(record) && this.tagStartable(record));
+      .filter((record) => !this.awaitsFirstmateGo(record) && this.waitsClear(record));
     const approved = this.approvedCandidates().filter(
       (record) => this.awaitingPlanParts(record).length === 0,
     );
@@ -674,8 +683,9 @@ export class TaskGraph {
    * of the others first. A wait `needs_merge` names never starts it, and
    * neither does any wait of a side-effect task (`shape.side_effect`),
    * whose outside action must follow work that merged ("A side-effect
-   * task"). `among` keeps only that one wait: the part a started task was
-   * built on.
+   * task"), or of a task that combines others (`shape.merge_from`), whose
+   * start reads only closed work (`mergeFromSources`). `among` keeps only
+   * that one wait: the part a started task was built on.
    */
   private approvedPrerequisite(
     record: Pick<TaskRecord, "id" | "shape">,
@@ -683,7 +693,7 @@ export class TaskGraph {
   ): ApprovedBase | undefined {
     const full = this.writer.store.get(record.id);
     if (!full || this.tasks.policiesOf(full)?.delivery.value !== "queue-pr") return undefined;
-    if (full.shape?.side_effect) return undefined;
+    if (full.shape?.side_effect || full.shape?.merge_from?.length) return undefined;
     const needs = this.needsMerge(record);
     const waits = this.blocksIn(
       record.id,
@@ -1156,33 +1166,85 @@ export class TaskGraph {
    * waits a matching tag was found to hold. Work with nothing merged never
    * qualifies, since no tag can hold it.
    */
-  tagStartable(record: Pick<TaskRecord, "id" | "status" | "shape">): boolean {
+  tagStartable(record: Pick<TaskRecord, "id" | "status" | "shape">, kept?: KeptTag): boolean {
     if (!TaskGraph.startsAtTag(record)) return true;
     // A wait added since the match, open or dropped, holds it as any wait does.
     if (this.blockers(record.id).some((wait) => !TaskService.blockerCleared(wait))) return false;
-    return this.tagHeld(record, this.mergedWaits(record));
+    return this.tagHeld(record, this.mergedWaits(record), kept);
+  }
+
+  /**
+   * Whether every wait a task has is clear: the one readiness rule the ready
+   * query and a step's card share (docs/task-graph.md, "The ready query"). It
+   * is open, no gate holds it (`gateHolds`), every task it waits on closed
+   * done, and for tag-moment work a matching tag holds their merged work, as
+   * the watcher's latest look or the `kept` tag found it. A new kind of wait
+   * belongs here, so it holds a step's card as it holds a start; the ready
+   * sweep then starts work, and a step only shows its card. `untaggedClears`
+   * lets waits no tag will ever hold (`untaggedWaits`) stand in for the waits
+   * and the tag, as a step's card shows them for the captain to decide where
+   * the ready query leaves them to the first mate (`nothingMerged`,
+   * `listDeadBlocked`); the gate still holds.
+   */
+  waitsClear(record: TaskRecord, read: { kept?: KeptTag; untaggedClears?: boolean } = {}): boolean {
+    return (
+      record.status === "open" &&
+      !TaskGraph.gateHolds(record) &&
+      (this.waitedWorkClear(record, read.kept) ||
+        (read.untaggedClears === true && this.untaggedWaits(record) !== undefined))
+    );
+  }
+
+  /** Every task it waits on closed done, and for tag-moment work a matching tag holds their merged work. */
+  private waitedWorkClear(record: TaskRecord, kept: KeptTag | undefined): boolean {
+    const unclear = statusesWhere((blocker) => !TaskService.blockerCleared(blocker));
+    return this.blocksIn(record.id, unclear).length === 0 && this.tagStartable(record, kept);
+  }
+
+  /**
+   * Whether a gate holds a task beyond the one it rests on
+   * (`gateAfterEventWait`): any gate holds work, and a step for the captain
+   * rests on its own card's gate, so only another holds it, such as an
+   * outside event's wait.
+   */
+  static gateHolds(record: Pick<TaskRecord, "gate" | "kind" | "delivery">): boolean {
+    return record.gate !== null && record.gate.kind !== gateAfterEventWait(record)?.kind;
+  }
+
+  /**
+   * The waits no tag will ever hold, for tag-moment work whose every wait
+   * closed: each dropped one, or all of them when none merged work.
+   * Undefined for any other task, or while a wait is still live.
+   */
+  untaggedWaits(record: TaskRecord): TaskRecord[] | undefined {
+    if (!TaskGraph.startsAtTag(record)) return undefined;
+    const waits = this.blockers(record.id);
+    if (waits.some((wait) => TaskService.blockerHoldsClose(wait))) return undefined;
+    const dropped = waits.filter((wait) => wait.status === "dropped");
+    if (dropped.length) return dropped;
+    return this.mergedWaits(record).length === 0 ? waits : undefined;
   }
 
   private tagHeld(
     record: Pick<TaskRecord, "id" | "shape">,
     merged: readonly Pick<TaskRecord, "id">[],
+    kept?: KeptTag,
   ): boolean {
-    return (
-      merged.length > 0 &&
-      this.tagged.get(record.id)?.inputs ===
-        TaskGraph.tagInputs(record.shape?.side_effect_tag, merged)
-    );
+    if (merged.length === 0) return false;
+    const inputs = TaskGraph.tagInputs(record.shape?.side_effect_tag, merged);
+    return this.tagged.get(record.id)?.inputs === inputs || kept?.inputs === inputs;
   }
 
   /**
    * The tag the watcher found holding a tag-moment task's merged waits, while
-   * that answer still stands; undefined otherwise, such as after a restart
-   * before the next look.
+   * that answer still stands, or else the `kept` tag while it answers for the
+   * same expression and merges; undefined otherwise, such as after a restart
+   * before the next look with nothing kept.
    */
-  heldTag(record: Pick<TaskRecord, "id" | "shape">): string | undefined {
-    return this.tagHeld(record, this.mergedWaits(record))
-      ? this.tagged.get(record.id)?.tag
-      : undefined;
+  heldTag(record: Pick<TaskRecord, "id" | "shape">, kept?: KeptTag): string | undefined {
+    const merged = this.mergedWaits(record);
+    if (this.tagHeld(record, merged)) return this.tagged.get(record.id)?.tag;
+    return kept && this.tagHeld(record, merged, kept) ? kept.name : undefined;
   }
 
   /**

@@ -19,6 +19,7 @@ import {
   ForgeError,
   type ForgePull,
   type ForgeReadiness,
+  ForgeWriteError,
 } from "../forge";
 import type { MergeAuthorization } from "../storage/taskRecords";
 import type { TaskSeed } from "../tasks/seedTask";
@@ -91,6 +92,55 @@ async function approved() {
   const putIns = () => forge.calls.filter((call) => call.startsWith("putIn"));
   return { ...harness, forge, guard, putIns };
 }
+
+// Intent: an unbound merge response is an uncertain sent write on every host,
+// so callers preserve read-only reconciliation instead of retrying it.
+it.each(["transient", "permission"] as const)(
+  "keeps an uncertain merge write read-only when the write reports %s",
+  async (failure) => {
+    const { forge, service, guard, putIns } = await approved();
+    forge.fail.putIn = new ForgeWriteError(
+      "uncertain",
+      failure,
+      "The merge response named another request",
+    );
+    expect(await service.merges.merge("ab12cd34", guard())).toMatchObject({
+      ok: false,
+      stop: "outcome",
+    });
+    expect(putIns()).toHaveLength(1);
+  },
+);
+
+// Intent: the approved no-resend boundary survives a separately denied diagnostic read.
+it("keeps a transient uncertain write read-only after its diagnostic pull read is denied", async () => {
+  const { forge, service, guard, putIns } = await approved();
+  forge.fail.putIn = new ForgeWriteError(
+    "uncertain",
+    "transient",
+    "The merge response named another request",
+  );
+  forge.pullFails = new ForgeError(
+    "permission",
+    "The requested pull could not be read with current access",
+  );
+  const pull = forge.pull.bind(forge);
+  const denied: number[] = [];
+  vi.spyOn(forge, "pull").mockImplementation(async (number) => {
+    try {
+      return await pull(number);
+    } catch (error) {
+      denied.push(number);
+      throw error;
+    }
+  });
+  expect(await service.merges.merge("ab12cd34", guard())).toMatchObject({
+    ok: false,
+    stop: "outcome",
+  });
+  expect(denied).toContain(23);
+  expect(putIns()).toHaveLength(1);
+});
 
 describe("a merge under the captain's kept approval stops, sending nothing", () => {
   it("on the captain's newer words, read after the review carries", async () => {
@@ -1318,17 +1368,22 @@ describe("a merge request on GitLab", () => {
     });
   });
 
-  it("refuses to merge or answer an open merge request whose title is not conventional", async () => {
+  it("keeps a project's GitLab title and still refuses a failed project check", async () => {
     const forge = new GitLabFake();
     forge.change = { ...(forge.change as ForgeChange), title: "Ship it" };
     const { tasks, repos, service } = setup({ forge });
     await insertDirectPrTask(tasks, repos);
     expect(
       await service.publication.open("ab12cd34", { title: "fix: ship it", body: "Why" }),
-    ).toContain('"Ship it"');
+    ).toContain('Its title stays "Ship it"');
+    expect(forge.change).toMatchObject({ title: "Ship it", body: "Why" });
+    const putIn = vi.spyOn(forge, "putIn");
+    forge.states = ["failure"];
+    expect((await service.merges.merge("ab12cd34")).ok).toBe(false);
+    expect(putIn).not.toHaveBeenCalled();
+    forge.states = ["success"];
     const merged = await service.merges.merge("ab12cd34");
-    expect(merged.ok).toBe(false);
-    expect(merged.text).toContain('"Ship it"');
-    expect(forge.calls.some((call) => call.startsWith("putIn"))).toBe(false);
+    expect(merged.ok, merged.text).toBe(true);
+    expect(putIn.mock.calls[0]?.[0].title).toBe("Ship it");
   });
 });

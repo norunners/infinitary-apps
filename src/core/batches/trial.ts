@@ -28,6 +28,7 @@ import {
 import { batchRunsNoChecks } from "./noChecks";
 import { stackReady } from "./stackPractice";
 import { BATCH_WORDS } from "./words";
+import { awaitingWorkflows } from "./workflows";
 
 /**
  * A held batch's early run with its declared fix (docs/forge.md, "A held
@@ -61,7 +62,10 @@ export type TrialOwner = {
 };
 
 /** The fix's story as confirmed on its own branch, at its version. */
-export type ConfirmedFix = Pick<BatchChange, "taskId" | "branch" | "head" | "title" | "body">;
+export type ConfirmedFix = Pick<
+  BatchChange,
+  "taskId" | "branch" | "head" | "title" | "squashSubject" | "body"
+>;
 
 /**
  * Resolve whether `fix` would start or restart an early run on `repoId`, shared by `startTrial`
@@ -92,6 +96,7 @@ export function trialStartTarget(owner: TrialOwner, repoId: string, fix: Confirm
     currentTrial?.task === fix.taskId &&
     currentTrial.version === fix.head &&
     earlier?.title === fix.title &&
+    earlier.squashSubject === fix.squashSubject &&
     earlier.body === fix.body
   )
     return undefined;
@@ -296,7 +301,10 @@ export async function followTrial(
       if (written) {
         const taken = { ...trial, head: written, generated: written, pushed: options.now() };
         const { failed: _failed, passed: _passed, ...run } = taken;
-        return owner.save(repo.id, setTrial(record, repair, run));
+        return owner.save(repo.id, {
+          ...setTrial(record, repair, run),
+          regenerated: options.now(),
+        });
       }
     }
     return drop(pushed);
@@ -319,10 +327,16 @@ export async function followTrial(
     const checks = await forge.checks(change);
     const answered =
       record.repairSet?.passed?.head === trial.head ? record.repairSet.passed.checks : [];
-    const items = checks.items.map((item) =>
-      isRedCheckState(item.state) && answered.includes(item.name)
-        ? { ...item, state: "success" as const }
-        : item,
+    // The same wait for the project's batch workflows as the batch's own reading's.
+    const items = awaitingWorkflows(
+      checks.items.map((item) =>
+        isRedCheckState(item.state) && answered.includes(item.name)
+          ? { ...item, state: "success" as const }
+          : item,
+      ),
+      record.workflows,
+      trial.pushed ?? trial.at,
+      options.now(),
     );
     owner.read(repo.id, trial.head, items);
     return { checks, items };
@@ -383,6 +397,7 @@ export async function followTrial(
   // runs, the batch waits for the run, since combining again would check the same content.
   if (
     approved.title === fix?.title &&
+    approved.squashSubject === fix.squashSubject &&
     approved.body === fix.body &&
     pull.readiness !== "behind" &&
     pull.readiness !== "conflict"
@@ -410,7 +425,7 @@ export function approvedFixInLine(
   if (record.line.some((entry) => entry.taskId === trial.task && entry.head === trial.version))
     return record;
   if (options.approved(trial.task, trial.version, repo) !== true) return record;
-  const { commit: _commit, fix: _fix, ...change } = fix;
+  const { commit: _commit, fix: _fix, generatedKept: _kept, ...change } = fix;
   return { ...record, line: [...record.line, { ...change, at: options.now() }] };
 }
 
@@ -423,7 +438,7 @@ export function mergedAtTrial(record: BatchRecord, merged: string): BatchRecord 
   const trial = repairTrialOf(record);
   const fix = trial?.members.at(-1);
   if (!trial || !fix || trial.head !== merged) return undefined;
-  const { commit: _commit, fix: _fix, ...change } = fix;
+  const { commit: _commit, fix: _fix, generatedKept: _kept, ...change } = fix;
   return promoted(
     record,
     record.line.find((entry) => entry.taskId === trial.task && entry.head === trial.version) ??

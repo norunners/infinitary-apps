@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "board-push-once-per-write",
+      "reason": "Internal processor time: the status refresh after a task change no longer publishes rows the change's own board update already carried, so a change that moves only its own row sends one board update instead of two. The board, crew counts and crew stage show the same thing at the same moments; nothing a person sees changes."
+    }
+  ]
+}

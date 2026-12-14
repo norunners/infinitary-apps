@@ -216,9 +216,12 @@ describe("createEmitCardTool", () => {
       "asks_again",
       "actions",
       "signs_off",
+      "settles",
       "task_id",
       "review_task_id",
       "related",
+      // INF-11899 part G: the first mate's card may ask about a task's gaps.
+      "validation_request",
     ]);
     expect(crewTool.description).toBe(EMIT_CARD_TOOL_DESCRIPTION);
     expect(fmTool.description).toBe(FIRSTMATE_EMIT_CARD_TOOL_DESCRIPTION);
@@ -979,6 +982,58 @@ it("opens a crewmate's reader in its account's allowance reader sheet, and refus
     ),
   ).rejects.toThrow("with target subscriptions");
   expect(onCard).toHaveBeenCalledOnce();
+});
+
+// Outside request #385: a crewmate's card asked for the Infinitary command switch,
+// and its Open Settings button opened Settings on General with nothing to say where.
+it("carries a Settings row on a crewmate's and the first mate's open effect, and refuses a place Settings lacks naming the ones it has", async () => {
+  const card = (effect: Record<string, unknown>) => ({
+    title: "Turn on the Infinitary Inbox",
+    body: "<p>I need the Inbox switch on so your scripts can send me notes.</p>",
+    actions: [
+      { id: "open", label: "Open Settings", default: true, effect },
+      { id: "not-now", label: "Not now", declines: true },
+    ],
+  });
+  for (const role of ["crewmate", "firstmate"] as const) {
+    const onCard = vi.fn((_card: EmittedCard) => "card-1");
+    const tool = piToolOf(
+      createEmitCardTool(onCard, undefined, role === "firstmate" ? { role } : undefined),
+    ) as unknown as AnyTool;
+    await tool.execute(
+      "t1",
+      card({ kind: "open", target: "settings", section: "integrations", item: "inbox" }),
+    );
+    expect(onCard.mock.calls[0]?.[0]?.actions?.[0]?.effect).toEqual({
+      kind: "open",
+      target: "settings",
+      section: "integrations",
+      item: "inbox",
+    });
+    await expect(
+      tool.execute(
+        "t2",
+        card({ kind: "open", target: "settings", section: "integrations", item: "inbox-switch" }),
+      ),
+    ).rejects.toThrow(
+      'item "inbox-switch" names no row in integrations: give one of inbox, delete-inbox-notes.',
+    );
+    await expect(
+      tool.execute("t3", card({ kind: "open", target: "settings", section: "inbox" })),
+    ).rejects.toThrow(
+      'section "inbox" names no Settings section: give one of general, appearance, panels, keyboard, projects, subscriptions, runbooks, usage, automation, integrations, secrets, devices, observe.',
+    );
+    await expect(
+      tool.execute(
+        "t4",
+        card({ kind: "open", target: "subscriptions", section: "integrations", item: "inbox" }),
+      ),
+    ).rejects.toThrow("section and item go with target settings");
+    await expect(
+      tool.execute("t5", card({ kind: "open", target: "settings", item: "inbox" })),
+    ).rejects.toThrow("section and item go with target settings");
+    expect(onCard).toHaveBeenCalledOnce();
+  }
 });
 
 // INF-9094 part 4: oversized card body prints its measured length beside the 64 KB limit.

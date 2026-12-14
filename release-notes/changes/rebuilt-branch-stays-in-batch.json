@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "rebuilt-branch-stays-in-batch",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task in a project that merges in batches no longer opens a pull request of its own",
+      "body": "When a project puts its changes into batches, a crewmate that rebuilt its work on a new branch could still open that branch as a pull request of its own, which then merged by itself outside the batch. Now only the task's own branch, or a branch it declared as its rebuild, is published, and it joins the batch like any other change.",
+      "noPicture": "Nothing on screen changes: the change now waits in its batch instead of appearing as a separate pull request.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -141,6 +141,35 @@ describe("a crewmate turn the app stops under twice", () => {
     await supervisor.disposeAll();
   });
 
+  // The same rule beside the first mate's start basis (docs/task-board.md): its line names the basis and still says the turn stays held.
+  it("names the first mate's start basis on a held turn's line and says the turn stays held", async () => {
+    const crewmate = fakeCrewmate();
+    const { supervisor, db, tasks, taskId } = await serving(crewmate);
+    for (let end = 0; end < 2; end += 1) {
+      await cutThere(crewmate, taskId, true);
+      passGrace();
+      await supervisor.watch.sweepInbox(clock.now);
+      await settle();
+    }
+    supervisor.hostOps.moveToBacklog(taskId, { actor: "firstmate", via: "tool", decision: null });
+    await settle();
+    const prompts = crewmate.promptCalls.length;
+    await supervisor.starts.startQueuedNow(taskId, {
+      basis: { reason: "the maintainer replied that the release checklist can run" },
+    });
+    await settle();
+    expect(tasks.timeline(taskId).at(-1)).toMatchObject({
+      text: "Your first mate started this task again from the backlog: the maintainer replied that the release checklist can run. The app stopped unexpectedly twice during its turn, so the turn stays held until your first mate steers it, restarts it or moves it.",
+      data: {
+        said: { m: "taskBacklogStartedOnReasonHeld" },
+        basis: { reason: "the maintainer replied that the release checklist can run" },
+      },
+    });
+    expect(crewmate.promptCalls).toHaveLength(prompts);
+    expect(new InboxStore(db).stuck(taskId)).toMatchObject({ crashes: 2 });
+    await supervisor.disposeAll();
+  });
+
   it("replays as today when that computer stopped, or an older one said nothing", async () => {
     const crewmate = fakeCrewmate();
     const { supervisor, db, wakes, taskId } = await serving(crewmate);

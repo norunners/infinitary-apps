@@ -76,6 +76,7 @@ It draws `CardLayer` itself, so every card's peeks, pager, replies, fields, thre
 Only the stack's place differs from the window's (`overlay.css`).
 The pager hangs 10 points under the card and moves with it, card, pager and message box centred together in the panel's height, instead of under the window's fixed lane, which in the panel is nearly its whole height.
 It stands on the overlay's pill surface, as the hide button does, so it reads over any scene; the new badge stays beside it on an opaque ground of its own.
+The panel always shows the stack, one card alone: it draws no view switch beside the pager, takes neither the list view nor side-by-side columns from the look the window keeps (`src/renderer/src/app/appearance.ts`), and the list and the conversation stay in the window.
 The hide button sits just above the card's top corner, clear of the peeks, and follows the card as its height eases; a card made large leaves it in the panel's corner.
 So the tallest card gives up a lane above it for the hide button and lanes under it for the pager and the message box.
 
@@ -91,7 +92,7 @@ As a nonactivating panel it takes the keys while the game stays the front app.
 
 The shown card takes focus as a card the window points at does (`focusCard`), so the first key reads or acts on that card.
 When a card closes in the panel, focus lands on the next one whole by the window's lost-focus fallback (`docs/keyboard.md`, "Where focus lands").
-In the panel the card's own installed keys and Go to the main message run as in the window (`overlayRunsCommand`); every other window key does nothing.
+In the panel the card's own installed keys and Go to the main message run as in the window (`overlayRunsCommand`), except ⇧⌘U (`cards.view`), which would turn the stack to the list; every other window key does nothing.
 The menu's ⌘Q and ⌘W send the overlay away, and ⌘H, ⌘M and ⌘, do nothing, so no key quits, hides or opens the app from the panel.
 
 A key the person was already holding when the panel took the keys - the overlay's own key, a game's movement key - keeps repeating into the panel without ever being pressed there.
@@ -138,7 +139,7 @@ A window whose box holds words of its own leaves them kept.
 Words an opening took stay kept until that opening hands back, so a page whose first reads fail, or that goes while starting, loses nothing: the next opening gets them again, and no window takes them meanwhile.
 
 A send carries the shown card's id as the window's does (`visibleCardId`), as a hint, not the topic.
-After a send from the box in this opening, the newest round - the message, the first mate's mark, its working words and its reply line - shows above the field on the same surface; it is not a button and opens nothing, since the conversation stays in the window.
+After a send from the box in this opening, the newest round - the message, the first mate's mark, its working words, its words so far as it writes and its reply line - shows above the field on the same surface; it is not a button and opens nothing, since the conversation stays in the window.
 
 ## On Windows
 

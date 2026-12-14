@@ -76,6 +76,45 @@ describe("CrewSupervisor direction context", () => {
     }
   });
 
+  // #395's Everywhere scope, and the captain's pick on its review for a task
+  // with no project: "Serve them Everywhere directions, and count a heard one as yes".
+  it("serves a task with no project the Everywhere directions alone on its first turn", async () => {
+    const { dir } = gitRepo();
+    try {
+      const crewmate = fakeCrewmate();
+      let knowledge: KnowledgeService | undefined;
+      const { supervisor, repos } = setup(crewmate, {
+        knowledge: (registry) => {
+          knowledge = new KnowledgeService({
+            projects: { get: (id) => registry.get(id), list: () => registry.list() },
+          });
+          return knowledge;
+        },
+      });
+      const { repo } = await repos.setup({ kind: "adopt", path: dir, name: "firstmate-3000" });
+      for (const [id, scope, text] of [
+        ["secrets-storage", "everywhere", "Keep new secrets in Infinitary's Secrets."],
+        ["smoke-check", repo.id, "Check package smoke before publishing."],
+        ["plain-words", "captain", "Write every card in plain words."],
+      ] as const)
+        knowledge?.directions.change({ op: "add", id, scope, text, reason: "captain said so" });
+      await supervisor.intake.commission({
+        title: "Compare two laptops",
+        intent: intentOf("Compare two laptops for the captain."),
+      });
+      await tick();
+      const minted = crewmate.promptCalls[0] ?? "";
+      expect(minted).toContain("Compare two laptops for the captain.");
+      expect(minted.split("Standing directions.")).toHaveLength(2);
+      expect(minted).toContain("Keep new secrets in Infinitary's Secrets.");
+      expect(minted).toContain('"project":"Everywhere"');
+      expect(minted).not.toContain("Check package smoke before publishing.");
+      expect(minted).not.toContain("Write every card in plain words.");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   // INF-4008, the captain: "saved knowledge should be discoverable by the
   // agent but not automatically injected".
   it("tells a local crewmate's brief how much is saved, never a saved word, and hands it the knowledge pair", async () => {

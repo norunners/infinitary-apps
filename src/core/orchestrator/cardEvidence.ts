@@ -169,6 +169,7 @@ export class CardEvidence {
         meta: card.meta,
         ...(card.reviewTaskId ? { reviewTaskId: card.reviewTaskId } : {}),
         ...(card.model ? { model: card.model } : {}),
+        ...(card.modelEffort ? { modelEffort: card.modelEffort } : {}),
         ...(card.place ? { place: card.place } : {}),
         body: card.body,
         // What the captain is offered, the app's Decline included (INF-3108),
@@ -456,7 +457,11 @@ export class CardEvidence {
     return true;
   }
 
-  /** Current-update sightings are independent of lifecycle-wide historical offer sightings. */
+  /**
+   * Current-update sightings are independent of lifecycle-wide historical
+   * offer sightings; an update that quietly follows one the captain read
+   * reads as seen (`QuietUpdates.read`).
+   */
   updateState(card: Card): Pick<Card, "currentUpdateId" | "currentUpdateSeen"> {
     if (!card.lifecycleId || !card.offerId) return {};
     const store = this.host.cardStore;
@@ -464,7 +469,7 @@ export class CardEvidence {
     return currentUpdateId
       ? {
           currentUpdateId,
-          currentUpdateSeen: store.updateSeen(card.id, card.lifecycleId, currentUpdateId),
+          currentUpdateSeen: store.quiet.read(card.id, card.lifecycleId, currentUpdateId),
         }
       : {};
   }
@@ -504,6 +509,12 @@ export class CardEvidence {
   }
 }
 
+/** An identical re-emit (a thread reply included) keeps the offer's recorded writer. */
+export function withRevisionWriter(previous: Card, revised: Card): Card {
+  const kept = { ...revised, model: previous.model, modelEffort: previous.modelEffort };
+  return offerFingerprint(kept) === offerFingerprint(previous) ? kept : revised;
+}
+
 /**
  * What an offer shows, fingerprinted: the words, the body with every fact
  * the host appended, the actions in footer order, the pictures, the width,
@@ -525,6 +536,7 @@ function offerFingerprint(card: Card): string {
         card.width ?? null,
         ...(card.attachment ? [card.attachment] : []),
         ...(card.place ? [{ place: card.place }] : []),
+        ...(card.modelEffort ? [{ modelEffort: card.modelEffort }] : []),
         ...(card.risk ? [{ risk: card.risk }] : []),
         ...(card.requiredActions !== undefined ? [{ requiredActions: card.requiredActions }] : []),
         ...(card.afterMerge?.length ? [{ afterMerge: card.afterMerge }] : []),

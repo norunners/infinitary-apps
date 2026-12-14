@@ -5,7 +5,7 @@ source:
   "#add-a-project":
     "090669ea089c0625"
   "#your-github-gitlab-or-bitbucket-sign-in":
-    "6c6452e7d2e1708f"
+    "aa29f8ec21026628"
   "#several-repositories-in-one-project":
     "32a59e372a5d527f"
   "#move-a-repository-to-another-project":
@@ -17,7 +17,7 @@ source:
   "#focus-on-one-project":
     "063e21dd28f4633a"
   "#how-changes-reach-your-project":
-    "1400a986f2161dcd"
+    "5d43118fa2735990"
   "#settings-from-a-projects-files":
     "0a8db2ad1713381e"
   "#the-accounts-a-project-uses":
@@ -92,7 +92,7 @@ Votre connexion reste sur cet ordinateur.
 Si une connexion cesse de fonctionner, une carte vous demande de vous reconnecter.
 Le travail qui en a besoin attend que vous le fassiez.
 
-Dans **Réglages → Intégrations**, ouvrez **Identité des commits** sur une connexion GitHub ou GitLab pour choisir le nom et l’adresse e-mail des nouveaux commits des tâches.
+Dans **Réglages → Intégrations**, appuyez sur **Modifier** à côté de **Commits au nom de**, sous une connexion dans le groupe d’un ordinateur, pour choisir le nom et l’adresse e-mail des nouveaux commits des tâches sur cet ordinateur.
 Choisissez **Utiliser les réglages de Git** pour conserver le comportement par défaut.
 Votre connexion et les commits précédents ne changent pas.
 
@@ -213,6 +213,7 @@ Si les vérifications sont encore en cours, le bouton indique **Fusionner une fo
 Sur un projet en demandes de tirage groupées, le panneau **Lots** vous laisse gérer ses lots à la main, et votre second fait de même quand vous le lui demandez.
 **Démarrer maintenant** lance le lot en attente avant la fin de l’attente entre les lots.
 **Mettre en pause** retient les nouveaux lots, même au-delà de cette attente et après un redémarrage, jusqu’à ce que vous appuyiez sur **Reprendre**.
+Ces boutons fonctionnent de la même façon dans la fenêtre d’Infinitary sur un autre ordinateur qui contrôle votre second.
 **Arrêter** ferme le lot en cours de vérification après vous l’avoir demandé : ses modifications reviennent en tête de file, gardent leur approbation et attendent en pause jusqu’à ce que vous les lanciez.
 Ses vérifications encore en cours là où se trouve le projet sont annulées, sauf sur Bitbucket Data Center, dont les vérifications sont lancées par un autre service.
 **Réessayer** apparaît en premier sur un lot retenu lorsqu’un réglage bloque la fusion, qu’aucune réparation n’y travaille ou que rien ne le fait avancer (sa réparation s’est arrêtée, aucune vérification ne tourne et aucune correction n’est en route) ; il recombine le lot et relance toutes les vérifications.
@@ -221,7 +222,12 @@ Un lot attend les vérifications que lance sa propre demande de tirage, même qu
 Quand un lot attend deux heures sans qu’aucune vérification ne commence, votre second l’apprend une fois et propose une issue, comme désactiver **Exiger les vérifications des demandes de tirage** pour un projet dont les demandes de tirage ne lancent aucune vérification.
 Pendant qu’une réparation travaille ou qu’un correctif attend votre approbation, le panneau **Lots** affiche seulement l’état (avec **Examiner le correctif** ou **Ouvrir sa carte** quand une carte vous attend), et les actions manuelles restent dans **Réglages → Projets** sous **Intervenir vous-même**.
 Le panneau dit ce qui se passe, comme **en réparation depuis 14 min** ou **vous attend depuis 14 min**, qui a la prochaine étape et la dernière ligne du compte rendu de la réparation, et n’affiche sa barre de vérifications que pendant que des vérifications tournent.
+Sous les modifications en attente, une ligne compte combien sont prêtes pour le prochain lot, en reconstruction, en attente d’une réparation, en attente d’une autre modification sur laquelle elles sont construites (nommée par sa clé) ou pas encore vérifiées, et nomme le correctif d’un lot retenu qui y attend, de sorte que les nombres font le total des modifications en attente.
+Pendant que les vérifications d’un lot retenu tournent à nouveau avec son correctif, cette ligne compte les modifications en attente sur la version de cette exécution, marquée **sur exécution anticipée**, et ne demande à aucune modification de se reconstruire avant que cette exécution devienne la version du lot ; sans une telle exécution, elle dit combien attendent la réparation du lot.
 Sa carte de détails, depuis le bouton d’en-tête du panneau ou la ligne d’un lot, qui l’ouvre sur ce lot, liste chaque vérification échouée, le correctif et les modifications du lot, et comment chaque modification en attente s’accorde avec le prochain lot, y compris lorsqu’elle est vérifiée sur l’instantané d’un lot retenu sans mêler le travail en attente à sa réparation.
+
+Quand les vérifications de votre projet réécrivent ses fichiers générés sur un lot (les fichiers que son `.gitattributes` marque `linguist-generated`), un changement qui n'entre en conflit avec le lot que dans de tels fichiers y entre quand même.
+Ces fichiers gardent la copie du lot, le lot les réécrit, et la description de la demande de tirage groupée les nomme.
 
 **Demander avant de fusionner** décide qui fusionne.
 Il est activé pour un nouveau projet, si bien que le travail terminé attend votre feu vert.

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "reader-asks-first-mate-for-facts",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "A crewmate reading your email asks your first mate for your details before asking you",
+      "body": "A crewmate that reads words anyone can write, such as your email, cannot open your projects or what you saved in Knowledge. When it needs your details, such as your company's address, it now asks your first mate, which looks for each one there and tells it which were found. Your card asks only for what neither holds and what only you can confirm.",
+      "noPicture": "No screen changes: a card from such a crewmate asks you fewer questions.",
+      "noDocsSite": "The Knowledge page already says your crew looks up what you saved when work depends on it; this makes a crewmate that reads your email get it through your first mate.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,3 @@
+The request `inf:task:switch-options` answers what the task record's model menu lists: each Difficulty level with the model the app would pick there now and the models placed there, each that cannot take the task now marked with why, the model the task runs on and the choice it keeps.
+A task's view gains the optional `modelSwitchable`, true for started work the model menu may switch, and its `modelSwitch` gains the optional `level` a switch goes to.
+A view without this change draws the Model fact as plain text with no menu, and a home without it has no answer for the menu, which then says it could not read the models.

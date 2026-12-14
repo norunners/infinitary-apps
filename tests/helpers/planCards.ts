@@ -27,18 +27,21 @@ export const PRIVACY = {
   id: "privacy-page",
   title: "Publish the privacy page",
   goal: "Publish the app's privacy page, which Google's verification request names.",
+  kind: "implement" as const,
   needs: [],
 };
 export const GUARD = {
   id: "guard",
   title: "Add the sign-in guard",
   goal: "Never offer a sign-in Google has not verified.",
+  kind: "implement" as const,
   needs: [],
 };
 export const SIGN_IN = {
   id: "sign-in",
   title: "Add the Gemini sign-in",
   goal: "Offer the Gemini sign-in once Google has verified the app.",
+  kind: "implement" as const,
   needs: [
     { on: "google-request" },
     { on: "guard", moment: "merged", why: "a release that holds the guard" },
@@ -94,7 +97,9 @@ export const strip = (body: string) => {
 export async function plannerWithPlanCard(
   first: Record<string, unknown> = { required_actions: [GOOGLE_REQUEST] },
   /** What the home sets up before the plan card goes up, such as Automation; it may name what the card declares. */
-  prepare?: (h: ReturnType<typeof setup>) => Record<string, unknown> | undefined,
+  prepare?: (
+    h: ReturnType<typeof setup>,
+  ) => Record<string, unknown> | undefined | Promise<Record<string, unknown> | undefined>,
 ) {
   const crewmate = fakeCrewmate();
   const h = setup(crewmate, {
@@ -103,7 +108,7 @@ export async function plannerWithPlanCard(
         ({ kind: "research", source: "classifier:test", version: "kc1" }) as const,
     },
   });
-  const declared = prepare?.(h) ?? first;
+  const declared = (await prepare?.(h)) ?? first;
   const { taskId } = await h.supervisor.intake.commission({
     title: "Plan the Gemini sign-in",
     intent: {

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "maximize-beside-panels",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Maximized cards keep your side panels beside them",
+      "body": "Maximize card gives a long card the window's full height while your open side panels stay beside it, as long as the room between them still fits a Full card. In a narrower window the panels step aside and the card fills the window, as before.",
+      "picture": {
+        "dark": "maximize-beside-panels-dark.webp",
+        "light": "maximize-beside-panels-light.webp",
+        "alt": "A long decision card maximized to the window's full height, with the Tasks panel and its backlog still open beside it"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

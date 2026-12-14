@@ -244,9 +244,9 @@ test("a command chosen in command search runs, and a refused one runs nothing", 
     await pressWindowKey(app, "k", ["meta"]);
     await search.field.fill("larger");
     await page.keyboard.press("Enter");
-    await expect.poll(saved).toBe(UI_SIZES[1]);
+    await expect.poll(saved).toBe(UI_SIZES[UI_SIZES.indexOf(100) + 1]);
     await pressWindowKey(app, "0", ["meta"]);
-    await expect.poll(saved).toBe(UI_SIZES[0]);
+    await expect.poll(saved).toBe(100);
   });
   await prompt.fill("");
 });

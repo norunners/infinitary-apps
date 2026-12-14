@@ -45,7 +45,6 @@ export function startHomeChangeDelivery({
   placed,
   paths,
   workspace,
-  namingRule,
   runbooks,
   ticker,
   inbox,
@@ -61,10 +60,12 @@ export function startHomeChangeDelivery({
   accountForge: ConstructorParameters<typeof GithubGatewayService>[0]["accountForge"];
   /** The standing directions, whose heard captain-origin rows a kept write may name as its yes. */
   directions: Pick<StandingDirections, "standing">;
-  placed: Pick<PlacedSessions, "copies" | "bringBranchHome" | "checkedOut" | "unpushed">;
+  placed: Pick<
+    PlacedSessions,
+    "copies" | "bringBranchHome" | "checkedOut" | "unpushed" | "adoptBranch"
+  >;
   paths: AppPaths;
   workspace: ChangeDeliveryOptions["workspace"];
-  namingRule: () => ReturnType<Runbooks["naming"]>;
   runbooks: Pick<Runbooks, "mapPart" | "cardSection" | "wakes" | "subscribe">;
   ticker: Pick<Ticker, "now" | "register">;
   inbox: InboxStore;
@@ -95,7 +96,6 @@ export function startHomeChangeDelivery({
       placed.copies.writeEvidenceFile(taskId, deviceId, name, file),
   });
   const presentations: ChangePresentations = new ChangePresentations({
-    namingRule,
     tasks,
     mediaDir: (taskId) => crewmateCardPicturesDir(paths, taskId),
     head: (taskId) => changeDelivery.publication.presentationHead(taskId),
@@ -123,7 +123,6 @@ export function startHomeChangeDelivery({
     note: (fact) => broadcastEvent({ type: "firstmate_note", ...saidLine(fact) }),
     // The Batches panel reads the project again (docs/forge.md, "The Batches panel").
     checksRead: (repoId) => broadcastEvent({ type: "batch_checks", repoId }),
-    namingRule,
     stalled: {
       view: (own) => batchesViewOf({ repos, batches: own, tasks }),
       rows: boardRows,
@@ -137,7 +136,6 @@ export function startHomeChangeDelivery({
   });
   const changeDelivery: ChangeDelivery = createChangeDelivery({
     step,
-    namingRule,
     tasks,
     repos,
     workspace,
@@ -148,6 +146,8 @@ export function startHomeChangeDelivery({
     // asks the sign-in service to look again; its health read is the proof.
     forgeFor,
     batches: () => batches,
+    guidanceChangedWork: (taskId) =>
+      later.supervisor().settling.approvals.guidanceChangedWork(taskId),
     onNote: (text, taskId) => broadcastEvent({ type: "firstmate_note", text, taskId }),
     steer: (taskId, wake) => {
       if (wake.once === undefined) inbox.enqueue(taskId, wake);
@@ -158,6 +158,7 @@ export function startHomeChangeDelivery({
     bringBranchHome: (taskId, strict, branch) => placed.bringBranchHome(taskId, strict, branch),
     checkedOut: (taskId) => placed.checkedOut(taskId),
     unpushed: (taskId, pushed) => placed.unpushed(taskId, pushed),
+    adoptBranch: (taskId, from, to, restore) => placed.adoptBranch(taskId, from, to, restore),
     verifyValidationEvidence: (taskId) =>
       later.supervisor().reportIntake.verifyValidationEvidence(taskId),
     proofDir: (taskId) => crewmateCardPicturesDir(paths, taskId),

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
+import { REMOTE_ACCESS_DISABLED_REASON } from "@shared/managedPolicy";
 import {
   type ControllerSays,
   controllerSaysSchema,
@@ -156,6 +157,32 @@ describe("the controller of the home's SSH connection", () => {
     await vi.waitFor(() => expect(new HomeRoute(dataDir).current(grant)).toBe(socket));
     run.hangUp();
     expect(await run.ended).toBe("ended");
+  });
+
+  // The approved remote-off rule applies to a work receiver while its reply is still pending.
+  it("withdraws a live SSH route without waiting for the automatic-startup probe", async () => {
+    const { port, grant, dataDir, expected } = await joined();
+    const policy = new AbortController();
+    const run = controller({
+      dataDir,
+      expected,
+      signal: policy.signal,
+      agent: () => new Promise(() => {}),
+    });
+    try {
+      const socket = await run.socket();
+      await forwardAt(socket, port);
+      run.home("forwarded");
+      const route = new HomeRoute(dataDir);
+      await vi.waitFor(() => expect(route.current(grant)).toBe(socket));
+      policy.abort();
+      expect(route.current(grant)).toBeNull();
+      await expect(run.ended).resolves.toEqual({ refused: REMOTE_ACCESS_DISABLED_REASON });
+      expect(new JoinedHome(dataDir).read()?.grant).toEqual(grant);
+    } finally {
+      policy.abort();
+      run.hangUp();
+    }
   });
 
   it("makes a private socket, publishes its route once the home answers through it, renews it on each beat, and withdraws it when the home lets go", async () => {

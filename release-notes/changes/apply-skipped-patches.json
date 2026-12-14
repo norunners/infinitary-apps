@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "apply-skipped-patches",
+      "reason": "Development install fix: the project's postinstall applies a dependency patch pnpm left out of an install over an earlier one, so local Playwright runs start their tests; the shipped app is built from a fresh install and does not change."
+    }
+  ]
+}

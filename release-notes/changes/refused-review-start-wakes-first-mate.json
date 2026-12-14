@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "refused-review-start-wakes-first-mate",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "A Careful review that could not start no longer waits unnoticed",
+      "body": "When a Careful change's review could not start, for example because a subscription's allowance was spent, your first mate now hears that the review never started, why, and how long it has waited, and starts that same review once it can. Before, the review counted as underway and the change could wait for a day or more with nobody moving it.",
+      "noPicture": "No screen changes: the first mate is told about the stalled review and acts on it.",
+      "noDocsSite": "The docs site does not describe when the first mate starts a Careful review; this fix makes it start one that was refused.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

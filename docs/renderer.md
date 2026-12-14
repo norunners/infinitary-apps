@@ -65,6 +65,9 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   Stack visibility is `reconcileStack` in `src/renderer/src/app/stack.ts`: arrivals keep local selection, project focus holds other projects back, and every snapshot applies the card owner's exact released-update seen marks, with this window's own reported sightings drawn over them as read until the owner's mark comes back (the intent table's `seen`, `src/shared/intents.ts`).
   Reading, elapsed time and paging never hide notes; only ordinary lifecycle actions remove them.
   The card layer (`CardLayer`) reports a sighting after its shown document draws in a foreground window, and reconnect waits for fresh state before reporting again.
+  A sighting the owner does not take goes again, after 2, 5 and 15 seconds and then every 30, for as long as the same update stays drawn in front with someone there (`sendUntilTaken`, `useSeenReport.ts`).
+  A failed read of the cards leaves the stack unloaded (`cardsSnapshotLoaded`), which holds every sighting back, so the window remembers it (`cardsReadFailed`) and reads the cards again on the next return to reach: a view back in reach, or a link that came back within its grace or with a replay (`linkBack`).
+  When the shown card is the only new one, "1 new" is a button that sends its sighting at once (design skill `CardStack`), so a person can always clear a mark the window did not report; a view that reads only (`readOnly`) neither sends sightings nor offers the press, as its home refuses them.
   The pager's new count includes the shown update until this window reports it drawn; arrow dots still locate only unread updates before and after it.
   "N new" (`newCardIndex`) shows each new entry besides the shown one once, in the pager's order, and goes away once it has shown them all, whether or not their seen marks reached the owner, rather than going round again; before it goes, it comes back once to each entry it passed before that entry's body drew while shown (the same drawn reading the sighting waits for); a newer update of a card is new to it again (`newKey`), as on the phone (`docs/ios.md`).
   An older home without `card-current-update-seen` keeps the legacy offer request and local unread fallback; `tests/e2e/stack-visibility.spec.ts` and `card-current-seen.spec.ts` cover retention, news and multiple views.
@@ -140,7 +143,8 @@ Task-pane motion is deliberately not added: FI3-309/310 supersedes that layout w
 ### Replacement presentation and the prepared successor
 
 FI3-596's approved rendering, with FI3-711's next-card rule and FI3-871's held preparation.
-The stage keeps its ordinary pair of documents mounted (`stageSlots.ts`, a pure reducer with its own tests), plus a populated Info document only during the same task’s tab visit:
+The stage keeps its ordinary pair of documents mounted (`stageSlots.ts`, a pure reducer with its own tests), plus a populated Info document only during the same task’s tab visit.
+`CardLayer` owns the selection and motion; `drawStageSlots` returns the keyed slot children directly, without adding a wrapper to the tree:
 
 - **Shown**: the selected entry, in flow; the shell measures only it.
 - **Prepared successor** (`warm`): the entry a close would bring up - `dismissalSuccessor`, the same action-specific `departureIndex` rule the stack uses, never the next arrow - drawn invisibly at its own final width once its thread history is read, with only its body (no chrome), inert and hidden from assistive technology.
@@ -150,7 +154,7 @@ The stage keeps its ordinary pair of documents mounted (`stageSlots.ts`, a pure 
   Task records and past cards are read when shown, since opening a record marks its filing opened, and a card still being written waits until it is ready.
   Nothing is prepared behind a hidden window, and preparing marks nothing read, folds no rail and moves nothing on screen.
 - **Leaving drawing** (`outgoing`): the entry that was on screen, kept inert and hidden from assistive technology in exactly the box it was shown in through its move; paging and replacements may hold it until the selected entry gets ready.
-  Its corner keeps the buttons it was shown with (find, maximize and hide), pressing nothing, so the held drawing never changes before the selected entry replaces it (issue #731; `heldCorner`, `stage/CardLayer.tsx`).
+  Its corner keeps the buttons it was shown with (find, maximize and hide), pressing nothing, so the held drawing never changes before the selected entry replaces it (issue #731; `heldCorner`, `stage/drawStageSlots.tsx`).
 
 When the shown entry changes, a prepared successor is promoted in place: the same frame and document, never moved in the DOM or rebuilt (slots keep their birth order, because moving an iframe reloads it).
 A task’s populated Info document can also stay parked while its Crewmate or Browser tab is selected (`docs/task-card-tabs.md`).
@@ -178,7 +182,7 @@ Opened on an empty stage it stays unseen until then (`selectSlots`' `waits`), so
 While waiting for readiness, the unseen incoming entry lays out at its natural height, both on an empty stage and when replacing a card.
 The shell still holds the previous drawing’s rectangle, but does not constrain the incoming entry to that height: a body frame below the held scroller’s visible edge would get no drawing frames and could not report readiness.
 When Info's facts push the body frame below the card's scroller, the record is ready once those facts are drawn (`useBodyOutOfSight`, INF-8653).
-Chromium gives that frame no drawing frames until it is scrolled into view, so waiting for it held the record for the whole hold; the facts already fill the card to the height it keeps, and the frame then draws and grows below them as it comes into view, moving nothing already shown.
+Chromium gives that frame no drawing frames until it is scrolled into view, beyond the first few a newly mounted frame gets before the window's next layout tells its process it is out of sight, so waiting for it held the record for the whole hold; the facts already fill the card to the height it keeps, and the frame then draws and grows below them as it comes into view, moving nothing already shown.
 A record whose frame never reports, and is not out of sight, appears as it is when the hold ends.
 A prepared page with a script that drew held is ready only once the card is shown, its scripts ran and it reported its drawing again.
 Readiness and the shell's natural height read laid-out sizes, so a card still scaling into place (the arrival, a card coming forward) counts at its own width and height.
@@ -211,6 +215,7 @@ The shell stays at the previous height, bounded by current chrome and the stage 
 An entry revealed by expiry follows the held shell again while its body is pending, rather than keeping its unseen natural layout, so later body growth cannot move a control during a pointer press.
 The easing ends when its animation finishes, even before the deadline the shell read from the page's clock: the animation's clock can start a frame earlier, and the shown card settles then, so the next successor is prepared (INF-624).
 A press on the card holds it still until the release, so the control under the pointer stays under it, then settles at once.
+The hold starts in the window's capture phase, before any document listener: a document listener's state change can make React commit the card's pending growth, and the shell's watchers move it in a microtask before the next listener runs.
 That holds while the height eases and when it would jump with no easing, as a task record's does when its live facts change after it appears.
 The pager stays below the maximum-height envelope; its cap reserves a separate lane for the last turn above the input, so neither intercepts the other's controls.
 Reduced motion makes every move and the easing cuts.
@@ -244,7 +249,7 @@ The page then releases once its markup is read: the scripts go back in order und
 It reports its drawing at once rather than on its next frame, because a hidden frame's frames are throttled, and its first two frames after the release settle the drawing rather than count as a live change.
 So scripts behave like `defer` in every card, prepared or not.
 
-The bounds stay where they were: one prepared card, chosen by the same rule; the ordinary document pair plus the same-task parked Info document; a closed card leaves at once; a new version, width or theme prepares afresh (the draw key); a hidden window drops the prepared page; the watchdog runs from the mount.
+The bounds stay where they were: one prepared card, chosen by the same rule; the ordinary document pair plus the same-task parked Info document; a closed card leaves at once; a new version, width or theme prepares afresh (the draw key); a hidden window drops the prepared page, and so does a window nobody has touched for a minute, which prepares again at the next pointer move, key, scroll, focus or press in a card's frame (`useAtRest`, `src/renderer/src/app/stage/atRest.ts`); the watchdog runs from the mount.
 A prepared page that was refused or stopped is not shown as such: shown, the card mounts afresh, and Retry belongs to that mount.
 A prepared scripted card costs one more idle renderer process while it waits.
 Not held: animated GIF and WebP pictures, `<marquee>`, and `@starting-style` entrances.
@@ -255,7 +260,7 @@ A slow synchronous start still costs its time after the click.
 ### Timing marks
 
 The stage leaves User Timing marks in the window's own performance timeline (`cards/stageMarks.ts`); they stay on this Mac.
-Each selection that replaces a shown card leaves one `stage:select` mark whose detail names the card and one outcome: `hit`, or the reason it missed - `other-card`, `not-drawn`, `stale`, `slot-busy`, `settling`, `held-view`, `streaming`, `window-hidden`, `thread-pending`, `in-place`, `mount-failed` or `none`.
+Each selection that replaces a shown card leaves one `stage:select` mark whose detail names the card and one outcome: `hit`, or the reason it missed - `other-card`, `not-drawn`, `stale`, `slot-busy`, `settling`, `held-view`, `streaming`, `window-hidden`, `at-rest`, `thread-pending`, `in-place`, `mount-failed` or `none`.
 Milestones follow as marks of their own, each naming its slot: `stage:promote` or `stage:mount`, `stage:born`, `stage:drawn` (held when the page waits), `stage:activated`, `stage:visible` and `stage:settled`.
 The timeline keeps the last 200 selections' marks and then starts over.
 
@@ -293,7 +298,7 @@ No wire, storage or bridge change.
 Past cards (FI3-579 piece 2) are the same kind of shell-held entry: `records` also holds `{ pastCardId }`, one per saved card, projected into `visibleStack` (`past:<id>`) beside task records and closed by the same Hide/Esc (`closeRecord`, `closePastCard`).
 `openPastCard` is the one opener.
 The shared show-card door reaches it: `inf:cards:show` (catalog action `show-card`) returns an open card to the stack, or for a closed card broadcasts `past_card_shown` (`window.infinitary.cards.showPast`, `inf:cards:show-past`, takes the closed-card half alone), and `applyEvent` calls `openPastCard`, so the first mate and the shell's own gestures (the record's Cards row, `RecordCard`'s `open-card` frame action, takes the same door; the filter's caller arrives with a later piece) open the same entry and live-card focus is untouched.
-`PastCard.tsx` reads the closed card once (`inf:cards:past`, a pure read of `CardStore.past`: the version the stage last showed, how it ended, the submitted answers, the thread, and its task's key for the PAST strip) and draws it through `HtmlCardBody` with `declaredActionIds` empty and the form `readOnly`, so the frame fills the saved answers and disables every control, present and added later, except a demo's Play button, which only opens the viewer; the footer shows the offered actions disabled with the chosen one marked and, under them, what the card's field sent with the choice (its words, each note drawn as a sent reply draws it, and the pictures and text files as `SentRows` draws them, from `PastCard.carried`; pictures by name when it kept no link to them), and the thread column has no reply row.
+`PastCard.tsx` reads the closed card once (`inf:cards:past`, a pure read of `CardStore.past`: the version the stage last showed, how it ended, the submitted answers, the thread, and its task's key for the PAST strip) and draws it through `HtmlCardBody` with `declaredActionIds` empty and the form `readOnly`, so the frame fills the saved answers and disables every control, present and added later, except a demo's Play button, which only opens the viewer, and a draft starter (`data-inf-draft`), whose press `EntrySurface` puts at the head of the main message box as a live card's does (#482); a disabled body button dims as the footer's do (the frame stylesheet's `button:disabled`); the footer shows the offered actions disabled with the chosen one marked and, under them, what the card's field sent with the choice (its words, each note drawn as a sent reply draws it, and the pictures and text files as `SentRows` draws them, from `PastCard.carried`; pictures by name when it kept no link to them), and the thread column has no reply row.
 Only the shown entry supplies the turn hint, as `pastCardId`; the core adds one `about` line saying the card is history.
 The key rides the card so a window joined to another computer reads nothing else to draw it: a task's whole detail runs to megabytes, and the connection answers in order, so the card's pictures would wait behind it.
 Each verified picture in a past card's body declares the size the host read from its file (`withPictureSizes`), so its box stands from the first drawing and the body does not grow when its bytes arrive.
@@ -322,7 +327,7 @@ Both loops run through `useAnimationLoop` (`character/motion.ts`), which stops a
 - **The page is hidden.**
   Chromium marks it so while the window is minimized, hidden, fully covered by another window or on another Space.
 - **Nobody is present.**
-  On a locked screen, a sleeping display or a screen saver Chromium marks no window hidden, so the loops follow the main process's presence reading (`src/main/presence.ts`, `ambient/presence.ts`), which reads a lock already in place when the app starts.
+  On a locked screen, a sleeping display or a screen saver Chromium marks no window hidden, so the loops follow the main process's presence reading (`src/main/presence.ts`, `ambient/presence.ts`), which reads a lock already in place when the app starts and ends a sleeping display or screen saver at the first touch or unlock even when its own end never arrives (`docs/ambient-music.md`, "When nobody is at the computer").
   An isolated run reads no presence unless `INFINITARY_PRESENCE=system` is set, so a journey's loops never stop for this.
 - **The character is behind the card stack.**
   `HomeMate` sets it once the fade over `--dur-slow` has ended (`character/behindCards.ts`); only the home character's loops follow it.
@@ -349,7 +354,7 @@ A field inside a card's or a panel's frame keeps Chromium's own blink.
 
 The stage has three views in one row, list, stack and conversation (`CENTER_VIEWS`, INF-10197's approved plan): the list and the stack show the waiting cards, and the conversation ([`docs/composer.md`](composer.md), "The conversation") is a view of its own, never an entry of the stack.
 `centerView` names the one on the stage: the conversation while it is open with nothing a tile opened in front of it (`conversationShown`), else the list while it rests, else the stack, which an entry open in front of the list is too.
-The switch hung left of the pager (design skill `CardStack.prompt.md`, "The view switch") is a segment per view `offeredViews` gives, the one on the stage lit, and shows whenever the stage is up; the list's segment leaves with fewer than `LIST_LEAST` entries.
+The switch hung left of the pager (design skill `CardStack.prompt.md`, "The view switch") is a segment per view `offeredViews` gives, the one on the stage lit, and shows whenever the stage is up in the window, never in the card overlay, which always shows the stack (`docs/card-overlay.md`); the list's segment leaves with fewer than `LIST_LEAST` entries.
 A segment runs `showView`: List shows the resting list (`showList` while the saved look is the list, from the conversation too, else `setCardView`), and either way leaves the conversation and forgets the card a tile opened; Stack shows the stack (`setCardView`, or closing the conversation over it), and Conversation opens it, or brings it back over the card a tile opened (`returnToConversation`).
 `views.left` and `views.right` show the view beside the lit one in the row, and stop at either end; ⇧⌘U (`cards.view`) still switches the saved look between list and stack, and `firstmate.reply` shows the conversation.
 While the conversation is shown, `CardLayer` draws it as an entry of the stage (`conversationStageEntry`), so Find, the window's parts, maximize and the reading place work as on a card; the pager shows the count of cards in place of its arrows, the stage prepares no successor and draws no peeks, an arrow steps to the stack at the entry it held, and the stack's shown entry stays new.
@@ -357,11 +362,31 @@ Each change of view is stamped by the action that made it (`ViewMove`, `stackAct
 A slide to or from the resting list moves the list and the presentation shell past each other (`slideList`), with their Depth transitions off for that change; the shell coming in holds unseen at its first frame until its entry is ready, so the drawing that stood behind the list never shows.
 Reduced motion makes every move a cut.
 
+## Side-by-side views
+
+A wide window shows the stage's views as columns, in the row's order, list, card and conversation (INF-10197's approved plan, part 3), wherever the stage would otherwise sit empty beside a card; the app adds no scale of its own.
+The stage is the window less the docked side panels' symmetric room (`ShellLayout.railsWidth`), and `columnBand` (`stage/viewColumns.ts`) counts from a full-size card and its margin, never the shown card, so paging between widths never changes the columns: one view while the room beside them is under 576 px, the card and one neighbour from 576, and all three from 1,032.
+In two columns the list rests beside the card, and opening the conversation swaps it in for the list; in three the conversation always stands, its latest rounds while none is open.
+The list's column is 440 px, the conversation's 560 and the card's its own width up to 1,040, 16 px apart; `columnPlaces` centres the group and the room left over stays as even margins.
+The card's column is a stage of its own, so `CardLayer` lays its entry out as a full-size card's (`CARD_COLUMN_LAYOUT`) and a thread opens inside it, and the docks never fold for it.
+An empty stack shows the first mate alone.
+The card layer writes the band to the stack slice (`viewBand`), where `sideBySide` turns `conversationShown` and `listRests` off: the conversation and the list keep their columns, and paging, focusing a card, a tile's card and a card leaving all show their entry in the card's column, the conversation staying open beside it (`reconcileStack`).
+A maximized card still covers the columns, in the room between any docked panels ("Maximized cards"), and Esc that restores it brings them back; a view key or a segment's press restores it too, then puts the keyboard in the column asked for.
+When fewer columns stand (a narrower window, a docked side panel, the app's Size, an emptied stack), the column the keyboard was last in decides, which the message box and the side panels leave as it was (`keepsConversation`, `stage/viewColumns.ts`): one view keeps the conversation, in front, only when it was last in it; two columns close it only when the list was, so from three it stays beside the card.
+While the card layer is down (Settings in front, the stack emptied) the stage stands one view by the same rule, so the empty stage shows the first mate alone with the message box centred.
+The main message and its strip stand under the card's column, as the pager does (`cardColumnShift`, written by the card layer).
+Appearance → Show views side by side on wide windows (`appearance.sideBySideViews`, on by default) keeps one view at every width; it is saved in its own `side-by-side-views` row only while off (`docs/saved-data-compatibility.md`, "Side-by-side views").
+The switch lights every view on screen and underlines the column that holds the keyboard; a press on a segment puts the keyboard in its column (`focusColumn`), first opening the conversation or giving the list back where two columns need it.
+The conversation's column draws Hide only in two columns, where it gives the list back, and no size control; the strip of the last turn gives way while the conversation is on screen (`conversationOnScreen`).
+How the keyboard moves among the columns is in `docs/keyboard.md`, "Side-by-side views".
+
 ## The list view
 
 The stage shows the waiting cards as a stack or as a list (the captain's INF-8704 plan; the look is the design skill's `CardStack.prompt.md`, "The list view").
-Which one is `appearance.cardView`, saved in its own `card-view` row only while it is `list` (`docs/saved-data-compatibility.md`, "The card list view"), and changed by the view switch beside the pager or `cards.view`, both of which close the conversation.
-The list (`stage/CardList.tsx`) draws a fixed 48 px head ("Waiting on you" and a top-right Put every card aside minus that runs `putEveryCardAside` with `cards.minimize-all`'s key hint and reminder), then `listLines`: the entries `stackOf` returns, in its order (scrolling under the head within `min(60vh, 528px) - 48px`), then the cards put aside (`cardsPutAside`) folded at its foot, newest first.
+Which one is `appearance.cardView`, saved in its own `card-view` row only while it is `list` (`docs/saved-data-compatibility.md`, "The card list view"), and changed by the view switch beside the pager or `cards.view`, both of which close the conversation; side by side they move the keyboard among the columns instead and leave the saved look as it is.
+The list (`stage/CardList.tsx`) draws a fixed 48 px head ("Waiting on you" and a top-right Put every card aside minus that runs `putEveryCardAside` with `cards.minimize-all`'s key hint and reminder), then `listLines`: the entries `stackOf` returns, in its order (scrolling under the head), then the cards put aside (`cardsPutAside`) folded at its foot, newest first, scrolling past four rows when open.
+The whole surface keeps within `min(60vh, 528px)` and the stage's card cap (`CARD_MAX_HEIGHT`), so on a short window it never reaches the pager under it.
+Every row takes the surface's columns as a subgrid, so the key column is as wide as the widest key drawn, at least 72 px: a first mate row's projects stay whole, every title starts in line, and a card put aside widens nothing while its fold is closed.
 Each row's left 6 px cell shows an orange working dot (`StatusDot` tone `busy`, labelled "Crewmate working" on rest and in the row's description) while `entryCrewmateWorking` (`stage/entryWorking.ts`) holds for that entry (a crewmate-answered card or a task's held view whose crewmate activity is starting or running, put-aside rows included), taking precedence over the blue unread dot while keeping an unread title bright and bold; `CardLayer` passes `workingIds` beside `unreadIds`.
 Its lit row is the stack's shown entry (`cardIndex`), so the window's card commands act on it: `cards.minimize` puts it aside, `cards.done` presses its note's check, and the pager's commands light the next or previous row; they and the list's own ↓ and ↑ go round past either end (`pagedIndex`).
 `listOpen` (window memory in the stack slice) says whether an entry is open in front of the list; the list rests on the stage while `listRests` holds, that is in the list view with nothing open.
@@ -395,16 +420,22 @@ What a closed tab read for its folds and pictures is let go with it (`forgetCrew
 
 ## Maximized cards (FI3-1133)
 
-The shown card's size control (the design skill's `components/cards/ResponseCard.prompt.md`, "Maximize") makes it nearly fill the app's window, and the window itself does not change.
+The shown card's size control (the design skill's `components/cards/ResponseCard.prompt.md`, "Maximize") gives it the window's height and the room between the open side panels, or nearly the whole window where they fold or none is open, and the window itself does not change.
 Which entry is maximized is the card layer's own state in `stage/CardLayer.tsx` (`MaximizedAt`, `src/renderer/src/cards/cardMaximize.ts`): the entry and the main message's focus request it was maximized under.
 Each newly shown entry starts from `appearance.defaultCardSize`; Usual retains the host's width, Wide and Full widen it through `openingCardWidth`, and Maximized seeds that entry's maximized state before it paints.
 A manual maximize or restore lasts for that visit only, including revisions, and a request to focus the main message restores it.
 Paging, the layer remounting after Settings, and restarting start from the saved default again; the default is persisted, never the per-visit override.
 With Keep cards maximized on (`appearance.keepCardsMaximized`), `toggleSize` also saves the size it chose as `appearance.cardsMaximized`, and the layer seeds every newly shown entry maximized while that is true, so a maximize or restore (the button, Escape or the command) carries to every card until the next one.
 The prepared successor uses that same default so its document draws at its destination width.
-`entryView` places a maximized entry with `maximizedPlacement` (`cardGeometry.ts`): the window's width less 32px, and an open thread beside it at its own width rule.
+`entryView` places a maximized entry with `maximizedPlacement` (`cardGeometry.ts`): its stage (`maximizedStage`) less 32px, and an open thread beside it at its own width rule.
+The stage is the window less the docked panels' symmetric room (`ShellLayout.railsWidth`), the same room the side-by-side columns count from (`columnBand`), while that leaves a Full card's 1,040px (`MAXIMIZED_PANELS_ROOM`, #362's approved plan); under it the panels fold as they do on the stage and the window is the stage, so at Size 100% with a panel expanded they stay from a 1,787px window.
+With no panel expanded the stage is the window and the rails fold away, collapsed headers and all, as they always did, so a view that runs to the window's foot covers no header and F6 lands on none out of sight.
+A task's browser walks the same stage (`requestPlacement`), and a task record, a past card, a panel's card and the conversation take `maximizedPlacement` as a card does.
+The stage's own fold for a Wide or Full card (`WIDE_CARD_ROOM`) is unchanged, so at 1,440px a Full card keeps the panels on the stage while a maximized one folds them.
 The layer then hangs 16px under the top bar instead of centring on `STAGE_TOP`, and sets `--card-max-height` (the window less the top bar, 32px of air and the pager's 40px lane) for everything inside it, so every card's cap (`CARD_MAX_HEIGHT`) and the task browser's page room read it; the shown entry also sets `--card-floor`, which its outer surface's floor (`cardFloor`) reads, so a short card fills the room.
-`html[data-card-maximized]` (with `data-rails-folded`, so the stage is the whole window) hides the rails and the main message (`design/styles.css`), which keep running with their state.
+`html[data-card-maximized]` hides the main message and its notices (`design/styles.css`), which keep their state; the rails stay drawn unless the fold hides them, so F6 and the window's parts reach the open panels.
+A rail lifted above the main message (`data-rail-lifted`) never stands beside a maximized card: the input shares a rail's columns only in a window whose room between the panels is far under 1,040px, where the panels fold.
+A maximized view still covers the side-by-side columns, and the Esc that restores it brings them back.
 The entry, its frame, its answers and its reply stay mounted: only the layer's style and the entry's widths change, the presentation shell's safety key counts the change so its height lands without easing, and the stage's lift transition is off for the drawing a change of size lands in.
 `holdReadingAnchor` keeps the body's reading place while its frame reflows at the new width.
 
@@ -425,9 +456,9 @@ The keyboard side is `docs/keyboard.md` ("Cards and frames").
 
 ## Whole-window size (FI3-489)
 
-Settings → Appearance offers Size at 100, 110, 125 and 150%.
+Settings → Appearance offers Size at 80, 90, 100, 110, 125 and 150%.
 It zooms the whole window, including frames, drawings and spacing, rather than multiplying type tokens.
-The core's appearance row owns it; missing on older records means 100%.
+The core's appearance row owns it, and a size below 100% lives in a row of its own while that row keeps 100% (`docs/saved-data-compatibility.md`, "Sizes below 100%"); missing on older records means 100%.
 Cmd+/Cmd− (Ctrl on other platforms) and the View menu move through the same choices, bounded at either end; Cmd0 / Actual Size returns to 100%.
 Every way of choosing it - the picker, those keys, the View menu, command search and the first mate - is the `window-size` catalog action (`src/shared/actions.ts`) on `inf:settings:appearance:set`, so it leaves an operation and a feed line naming who made it: one for each change the first mate makes, and one for a run of the captain's steps, from the size it started at to the size it settled at (`docs/orchestrator-contract.md`, "Settled runs").
 The keys, the menu and command search share one queue of steps (`Shell.size`, `sizeCommands` in `main/windowSize.ts`) and send each through the window's one door, `Shell.dispatch`, as the picker's choice goes: this Mac's core as the captain, or this Mac's own look while it controls another (`docs/view.md`).
@@ -437,10 +468,10 @@ The picker shows a choice at once, as every appearance control does, and the win
 The character checks its backing against current device sharpness each frame without restarting its pose.
 Regular cards use the existing temporary rail fold whenever expanded side panels leave too little room for their requested width.
 The main message folds them the same way, with no card up too, where they would leave it too narrow ("Docked rails and the input's room").
-A collapsed panel header takes no card room, so it never causes a fold.
+The header of a panel the person collapsed, or of one too tall to be drawn even down to the window's bottom, takes no card room, so it never causes a fold; a held panel still does ("Docked rails and the input's room", "The header-only fallback").
 Window minimums and the thread's separate placement ladder are unchanged.
 
-`window-size.spec.ts` exercises all four choices, regular-card room at the normal and minimum window, the collapsed panel headers kept clear of the main message, the main message usable between two expanded panels, a lone expanded panel kept clear of it, live canvas backing, other appearance writes, menu and shortcut synchronization, each change's feed line, the first mate's change when asked, and restart persistence using throwaway data.
+`window-size.spec.ts` exercises all six choices, regular-card room at the normal and minimum window, the collapsed panel headers kept clear of the main message, the main message usable between two expanded panels, a lone expanded panel kept clear of it, live canvas backing, other appearance writes, menu and shortcut synchronization, each change's feed line, the first mate's change when asked, and restart persistence using throwaway data.
 
 ### Short windows
 
@@ -473,16 +504,16 @@ Its heading clips the tab underline, and keyboard focus scrolls the tabs back in
 
 ### Collapsed headers under the input
 
-A collapsed side panel at a rail's foot keeps its header on the rail and takes no card room, so on a narrow page the input shares columns with the Activity and Tasks headers.
+A collapsed side panel at a rail's foot keeps its header on the rail and, unless it is held ("The header-only fallback"), takes no card room, so on a narrow page the input shares columns with the Activity and Tasks headers.
 Where the input's foot comes down to their top it would be drawn over them: in a short page (a narrow window under 864px tall, such as 1100 × 720 or the smallest window, or a short window at a larger size), or over a stack of collapsed headers at any size.
 `usePromptFoot` (`app/promptFoot.ts`, in `HomePrompt`) measures the collapsed panels at a rail's foot that share columns with the input, each only within its rail so a folded rail counts for nothing, and publishes how high the highest reaches above the floor as `--prompt-panels`.
-A rail that already ends above the input, because it holds an expanded panel ("Expanded panels beside the input"), has no header at its foot for the input to stand on, so its collapsed panels count for nothing either.
+A rail that already ends above the input, because it holds an expanded panel ("Expanded panels beside the input"), has no header at its foot for the input to stand on, so its collapsed panels count for nothing either; a header-only rail is the exception ("The header-only fallback").
 With no card up, `--prompt-floor` is the larger of that and `--prompt-floor-base`, the foot the window and the notices give, so the input stands on the headers, and the card's cap and the stage's centre follow it as they do for a notice.
 While a card is up (`data-card-stack-open`) the floor stays at `--prompt-floor-base`, so the card keeps the room the short-window rule gives it.
 The headers the input would stand on then step aside: while `--prompt-panels` is above that base the hook marks the document (`data-prompt-on-panels`), and the collapsed panels at the rails' feet are hidden in place, keeping their boxes and running pages, skipped by F6, and back when the last card goes.
 The mark reads only the headers' boxes and the base, never the floor it decided, so a header stepping aside cannot undo it.
 A foot the headers lift takes the composer's growth down with it (`promptShellMax` less the lift), so the input's top still stops at the first mate's frame; the two floors are registered lengths (`@property`) so the hook reads them back in px.
-`window-size.spec.ts` ("keeps the collapsed panel headers clear of the main message") checks at every Size, in a 1200 × 800 and the smallest window, that each drawn collapsed header shares no area with the input's box, with no card up and with a regular card up, and that the card stays clear of the input.
+`window-size.spec.ts` ("keeps the collapsed panel headers clear of the main message") checks at every Size from 100% up (a smaller Size only gives the page more room), in a 1200 × 800 and the smallest window, that each drawn collapsed header shares no area with the input's box, with no card up and with a regular card up, and that the card stays clear of the input.
 
 ### Docked rails and the input's room
 
@@ -494,29 +525,44 @@ With no card up no card folds the rails, so the input would keep only the room b
 Then the rails fold as they do for a card, through the same mark (`data-rails-folded`, `design/styles.css`): they give their width back, keep their panels and running pages, and come back when a wider window or a smaller Size gives the room back.
 The mark has one writer, `foldRails` (`app/shellLayout.ts`), which holds it while either the card layer or `PromptRoom` needs it, so a card leaving never unfolds rails the input still needs folded.
 Reading the ask, not the effective width, keeps the fold from undoing itself; saved panel choices never change.
+A held panel ("The header-only fallback") still asks for its rail, here and for a card's clearance.
+Were the ask to follow that fold, the input would widen as Tasks folded, wrap onto fewer lines, give the rail back the room, and narrow again as Tasks returned.
+A panel too tall to be drawn even down to the window's bottom, or one that left its rail, asks for nothing.
 At 100% it never folds, since the smallest window leaves exactly 328px; with both panels expanded it folds at 110% in a window under 1,056px wide, at 125% under 1,200px, and at 150% under 1,440px, and with one panel expanded only at 150% under 990px.
 With no card up there is nothing to give up for the room, so no Show panels edge tab shows.
 Whenever it folds, any card would have folded the rails too, since no card is narrower than 480px, so a card coming up or going changes nothing.
 A folded rail's panels are out of sight, so they are out of reach too: the rail turns `visibility: hidden` once its slide ends, so F6 and Tab skip them (`docs/keyboard.md`, "Parts of the window"), and shows them again at once as it opens.
-`window-size.spec.ts` ("keeps the main message usable between two expanded side panels") checks at every Size, in the smallest, a 1080 × 720 and a 1200 × 800 window, with both panels expanded and no card up, that the input lies in the window, Add files is whole inside it, the hint its empty field shows fits that field's one line, and no drawn side panel shares area with it.
+`window-size.spec.ts` ("keeps the main message usable between two expanded side panels") checks at every Size from 100% up (a smaller Size only gives the page more room), in the smallest, a 1080 × 720 and a 1200 × 800 window, with both panels expanded and no card up, that the input lies in the window, Add files is whole inside it, the hint its empty field shows fits that field's one line, and no drawn side panel shares area with it.
 
 ### Expanded panels beside the input
 
 The input is centred on the window, and its width leaves room for the rails on both sides together, so with one rail docked it reaches across into that rail's columns on a narrow page.
 An expanded panel stands on its rail's floor, so there it would run under the input.
 `usePromptFoot` marks each rail with an expanded panel whose columns the input shares, with `--space-4` of air to either side, as `data-rail-lifted`; a folded rail is drawn nowhere and shares nothing.
+A held panel ("The header-only fallback") counts as expanded: unmarking the rail for its fold would bring the panel back and mark it again.
 With a 300px rail that is a page narrower than 1,192px (twice the rail, the 560px input and the air): a window under 1,192px wide at 100%, about 1,311px at 110%, 1,490px at 125% and 1,788px at 150%.
 A marked rail ends `--space-4` above the input's top, less the last turn's whole 108px lane (`LAST_TURN_LANE`): its bottom padding is `--prompt-floor` plus `--prompt-height`, the lane and the air (`design/styles.css`).
 The lane is kept whether a turn shows or not, so a message coming or fading never moves the panel.
 The padding eases with the rail's own transition, a cut under reduced motion, so a resize that brings the mark moves the panel smoothly; the composer's growth, published alone as `--prompt-growth`, is the rail's bottom margin, which no transition eases, so the panel moves with each new line at once.
-The input keeps its width and place, and nothing folds that did not fold before.
+The input keeps its place; a panel that no longer fits above it folds to its header.
 Where the input already clears a rail, nothing changes.
 A card changes nothing either: no card is narrower than the input's 560px, so a card folds the rails wherever the input would share their columns ("Whole-window size"), and its room and place are what they were.
-The mark reads only columns, which the rail ending higher leaves alone, and a marked rail's collapsed headers lift nothing, so the mark cannot undo itself.
+The mark reads columns, which the rail ending higher leaves alone, and which panels fit down to the window's bottom, which the rail ending higher does not change; a lifted rail's collapsed headers lift nothing, so the mark cannot undo itself.
+
+**The header-only fallback.**
+A rail whose room above a one-line input could not show a header for each of its panels does not end above the input: it is marked `data-rail-headers-only` instead.
+It keeps the window's height, folds every panel to its header and stacks them all at its foot, its top group included, and the input stands on all of them.
+Its held panels stay held, so the width the rails ask for does not change; a visible header alone does not make a panel held.
+The room is judged against the headers the other rail leaves under the input, as the ladder run over that rail's whole height counts them, More included (`data-rail-foot`, or `data-rail-headers` once that rail is itself header-only).
+None of that reads the draft's growth or the lift's own folds, so the mark cannot undo itself; a long draft may therefore still gather headers of a lifted rail into More.
+A window too short for every header on a full-height rail still gathers some into More.
+A held panel (`data-side-panel-held`) is one that would have its body open at the rail's full height but is folded, or gathered into More, only to clear the message box, by the lift or by the header-only fallback.
+The room down to the window's bottom is read from the rail row (`[data-rail-row]`), never the rail: a rail is never shorter than its padding, which over a tall stack of headers passes the row's height.
+`window-size.spec.ts` ("a short window's full right rail settles") holds a rail of five panels still at two window sizes where these rules once took turns, and ("two tall header stacks") keeps the headers on a rail the lift would not help.
 A window only narrowed moves the input across the rails without resizing either, so the hook also listens for the window's resize.
 
 A panel the rail makes shorter keeps its page at full height and scrolls its body from the top, as any panel with less room than its page asks does: Tasks keeps its first group, waiting on you, in sight.
 A panel whose manifest says `newestLast` (Activity) reads newest last, so the window keeps its end in sight (`SidePanelChrome`): the panel's body lays out from its end (`column-reverse`) and its page keeps its height.
 When the window gives the panel less room than its page asks, the body shows the page's end and scrolls up to the rest, so the newest line stays in view with no scroll request from the page.
 A reader who scrolled the list away keeps their place.
-`window-size.spec.ts` ("keeps a lone expanded side panel clear of the main message") checks at every Size, in the smallest, a 1080 × 720, a 1200 × 800 and a 1440 × 900 window, with Activity and then Tasks expanded alone and no card up, that a drawn panel shares no area with the input, the last turn above it or the notices under it, and that Activity's newest line lies whole inside its panel's body.
+`window-size.spec.ts` ("keeps a lone expanded side panel clear of the main message") checks at every Size from 100% up (a smaller Size only gives the page more room), in the smallest, a 1080 × 720, a 1200 × 800 and a 1440 × 900 window, with Activity and then Tasks expanded alone and no card up, that a drawn panel shares no area with the input, the last turn above it or the notices under it, and that Activity's newest line lies whole inside its panel's body.

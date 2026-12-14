@@ -1,6 +1,5 @@
 import type { BatchChange, BatchMember, OpenBatch } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
-import type { NamingRule } from "@shared/runbooks";
 import {
   BATCH_STORIES_MARKER,
   type Forge,
@@ -11,7 +10,6 @@ import {
   presentationBodyLimit,
   presentationCommentLimit,
 } from "../forge";
-import { composedName } from "../workspace/naming";
 import type { BatchesOptions } from "./batches";
 import { BATCH_DESCRIPTION_WORDS, type BatchLimits, batchDescription } from "./description";
 import { BATCH_WORDS } from "./words";
@@ -24,7 +22,7 @@ import { BATCH_WORDS } from "./words";
  * over.
  */
 export type StoriesOwner = {
-  options: Pick<BatchesOptions, "naming" | "note" | "story">;
+  options: Pick<BatchesOptions, "note" | "story">;
   label: (repo: RepoView, open: OpenBatch) => string;
 };
 
@@ -36,17 +34,13 @@ const keepsComments = (forge: Forge): forge is CommentingForge =>
 
 /**
  * The batch pull request's title. A batch of one carries its change's own.
- * A batch of several says how many it carries in the app's plain words, in
- * the form the active naming runbook gives a name the app writes itself; the
- * app holds no naming form of its own (docs/runbooks.md, "Built-ins").
+ * A batch of several says how many it carries in the app's plain words, without
+ * rewriting any member’s chosen name.
  */
-export function batchTitle(
-  members: readonly Pick<BatchChange, "title">[],
-  naming: NamingRule | null,
-): string {
+export function batchTitle(members: readonly Pick<BatchChange, "title">[]): string {
   return members.length === 1
     ? (members[0] as Pick<BatchChange, "title">).title
-    : composedName(`merge ${members.length} approved changes`, naming);
+    : `merge ${members.length} approved changes`;
 }
 
 /**
@@ -219,10 +213,16 @@ export class BatchStories {
           ]
         : [],
     );
-    const carried = outside.length ? BATCH_DESCRIPTION_WORDS.outside(outside) : undefined;
+    const kept = open.members.flatMap((member) =>
+      member.generatedKept?.length ? [{ title: member.title, files: member.generatedKept }] : [],
+    );
+    const notes = [
+      ...(outside.length ? [BATCH_DESCRIPTION_WORDS.outside(outside)] : []),
+      ...(kept.length ? [BATCH_DESCRIPTION_WORDS.generatedKept(kept)] : []),
+    ];
     if (open.members.length === 1)
       return {
-        body: [stories[0]?.projectText, carried, stories[0]?.region].filter(Boolean).join("\n\n"),
+        body: [stories[0]?.projectText, ...notes, stories[0]?.region].filter(Boolean).join("\n\n"),
         comments: [],
         missing: stories[0] ? [] : open.members,
       };
@@ -233,7 +233,7 @@ export class BatchStories {
       })),
       this.limits(forge),
       trial ? open.members.at(-1)?.title : undefined,
-      carried,
+      notes,
     );
     return {
       body,
@@ -251,6 +251,6 @@ export class BatchStories {
   }
 
   title(members: readonly BatchMember[]): string {
-    return batchTitle(members, this.host.options.naming());
+    return batchTitle(members);
   }
 }

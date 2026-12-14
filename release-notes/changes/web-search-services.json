@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "web-search-services",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "Add your own search service to Web search",
+      "body": "Under the Web search list in Settings → Intelligence, Add search service offers Brave Search and Exa with your own API key. Infinitary keeps the key in Secrets and sends it only to that service, with each search. The service becomes a row after your plans and before Exa Free, with its own switch and a Remove that asks on its row, and its row says so when the service refuses the key.",
+      "picture": {
+        "dark": "web-search-services-dark.webp",
+        "light": "web-search-services-light.webp",
+        "alt": "The Web search list in Settings, Intelligence: Codex, Claude, Brave Search with your key and Exa Free, each with a switch, and Add search service offering Exa with your key."
+      },
+      "docsSite": ["subscriptions-and-quota", "what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

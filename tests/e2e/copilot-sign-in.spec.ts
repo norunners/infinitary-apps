@@ -148,7 +148,9 @@ test("the first screen's Copilot chip goes straight to the code, by keys, throug
     await resizeWindow(app, page, { width: 1180, height: 760 });
 
     await pressKey(primary, "Enter");
-    await expect(step.getByRole("status")).toHaveText(FORGE_SECTION_WORDS.copied);
+    await expect(step.locator("[data-code-step-line]").getByRole("status")).toHaveText(
+      FORGE_SECTION_WORDS.copied,
+    );
     expect(await copied(page)).toEqual([USER_CODE]);
     expect((await standIn(launched)).opened).toEqual(["https://github.com/login/device"]);
 

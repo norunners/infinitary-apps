@@ -1,6 +1,7 @@
 import type { AttachmentRef, SentFile } from "@shared/attachments";
 import type { CutOff } from "@shared/authFailure";
 import type { KeptValidationInput } from "@shared/liveValidation";
+import type { Slot } from "@shared/modelSlots";
 import type { InterruptEventData, SteerEventData } from "@shared/provenance";
 import { type AppToolWordsMode, withAppToolWords } from "../axi/appToolWords";
 import type { OrderTooLongError } from "../connection/orderFrame";
@@ -15,6 +16,7 @@ import type { FoldToTell } from "./crewFolds";
 import type { CrewmateSpec } from "./crewSession";
 import type { CrewTurn } from "./crewTurn";
 import type { WakeWithdrawn } from "./reportWakes";
+import type { ReviewRead } from "./reviewHandoff";
 import type { ModelWaitCause } from "./taskMoves";
 
 /**
@@ -67,7 +69,9 @@ export type LaneHold =
   | { kind: "model"; cause: ModelWaitCause }
   | { kind: "account"; model?: string }
   | { kind: "update" }
-  | { kind: "out-of-reach" };
+  | { kind: "out-of-reach" }
+  /** Its computer waits for its person's yes (docs/managed-policy.md, "A yes on this computer"). */
+  | { kind: "local-yes"; computer: string };
 
 /** Who issued a steer, how it arrived, and the decision behind it (R2 capture). */
 export type SteerSource = {
@@ -134,13 +138,19 @@ export type PlacementRecord = {
 };
 
 export type InterruptSource = {
-  actor: "firstmate" | "captain";
+  /** The crewmate's only interrupt is a review's stop of the change it reads (`HostOps.crewStop`). */
+  actor: "firstmate" | "captain" | "crewmate";
   via: InterruptEventData["via"];
   decision: string | null;
   /** The panel the captain moved it from, by its title (a panel's Drop task on started work). */
   panel?: string;
   /** The stop is part of a move back to the backlog (INF-2062), not a Stop of its own. */
   backlog?: true;
+  /**
+   * The stop is the record's Switch now (`TaskMoves.switchModel`): the work
+   * carries on on the new model, so a kept merge approval stays.
+   */
+  switching?: true;
 };
 
 /**
@@ -154,6 +164,8 @@ export type InterruptSource = {
 export type MoveAsk = {
   by: "captain" | "firstmate";
   model?: string;
+  /** A Difficulty level whose app pick it takes (docs/task-record.md, "Switching a started task to another model"). */
+  level?: Slot;
   from?: string;
   offered?: string;
   /**
@@ -203,6 +215,11 @@ export type TaskRuntime = {
   session?: ModelSession;
   /** Why the current conversation opened, including ids minted on its first turn. */
   conversationBegan?: string;
+  /**
+   * The model, effort and account the open conversation asked for, which a
+   * rest keeps as the builder's level (INF-10951 part 2, `repairLane.ts`).
+   */
+  openedAt?: import("./repairLane").ConversationLevel;
   unsubscribe?: () => Promise<void>;
   clientJobs?: number;
   /** When the client's background work last went from none to some: the job bound's clock. */
@@ -330,6 +347,21 @@ export type TaskRuntime = {
    */
   requestSince?: number;
   /**
+   * When this runtime last heard a model request of the task begin, by this
+   * computer's clock, kept across turns: the usage ledger stamps each
+   * request it records with it (`request_started_at`), since the prompt
+   * cache's hour counts from a request's start (docs/report-sort.md, "The
+   * quiet look"). A conversation on another computer begins its requests
+   * there, and this home hears each one as its event arrives.
+   */
+  lastRequestStartedAt?: number;
+  /**
+   * The running turn is a quiet look (`quietLook.ts`): the lane row that
+   * started it, which the ledger marks its requests with. Cleared when the
+   * turn ends, or when a report or another row makes it an ordinary turn.
+   */
+  quietLook?: number;
+  /**
    * The turns in a row an interrupt ended after their quiet check, until
    * the crewmate is at work again: the next quiet wake names them.
    */
@@ -347,6 +379,13 @@ export type TaskRuntime = {
    */
   heldAssignment?: HeldDirections;
   heldPending?: HeldDirections;
+  /**
+   * What a reviewer conversation read of its assignment, held the same way
+   * (INF-11899's plan, part b): once its session read it, a later turn of the
+   * same conversation is served only what changed since (`renderReviewHandoff`).
+   * A conversation that started over, folded or was compacted holds none.
+   */
+  heldReview?: HeldDirections & { review: ReviewRead };
   /** A fold of this conversation its next input still tells (`crewFolds.ts`). */
   fold?: FoldToTell;
   /** The fold line steered into the running turn, which a turn's end never hands back as guidance. */
@@ -379,8 +418,14 @@ export type TaskRuntime = {
   servedAssignment?: string;
   /** `lastTurnError` is the model refusing the conversation, as the backend typed it. */
   lastTurnRefused?: { category?: string };
-  /** `lastTurnError` is a Claude Code policy that turned permission bypass off, as the backend typed it. */
+  /** `lastTurnError` is a Claude Code policy that left the client in neither permission bypass nor auto mode, as the backend typed it. */
   lastTurnBypassWithheld?: true;
+  /**
+   * The crew's approval, mode and review rules as JSON, that the open
+   * conversation's instructions and client were started under
+   * (`approvalLeftOut`); unset before one opens or where none is set.
+   */
+  openedApproval?: string;
   /** `lastTurnError` is the stop or crash of the computer that ran the turn (`turn_failed`'s `cut`). */
   lastTurnCut?: true;
   /** Beside `lastTurnCut`: that computer ended without its stop (`turn_failed`'s `unexpected`). */

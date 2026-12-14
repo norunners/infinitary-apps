@@ -22,6 +22,7 @@ import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it, vi } from "vitest";
 import {
   catalogLessRouter,
+  type FakeCrewmate,
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
@@ -37,6 +38,7 @@ import type { SessionSpec } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
+import { moveTaskAsked } from "./cancelledOnCard";
 import { describeStatus } from "./settleService";
 
 fakeCrewTimersEachTest();
@@ -384,6 +386,102 @@ describe("a started task's move", () => {
     });
   });
 
+  // INF-10198 finding 1: the captain chose "Move INF-10094 to this computer" on a
+  // card, the first mate cancelled the move later, and nothing in that card's
+  // thread said so. A move asked from a card keeps it, and the first mate's
+  // cancel says why there, as its own line.
+  it("writes the first mate's why for cancelling a move the captain chose on a card in that card's thread", async () => {
+    const h = await withComputers();
+    const record = started(h, "t1");
+    // Its open review holds the move at its safe pause, as INF-10165 held INF-10094's.
+    seedTask(h.tasks, {
+      id: "r1",
+      title: "Review the meter fix",
+      parentId: "t1",
+      status: "running",
+      shape: { kind: "review" },
+    });
+    const cardId = h.supervisor.cards.addFirstmateCard({
+      title: "Move work out of the line on this computer",
+      body: "<p>Fix the meter has waited 34 minutes for room.</p>",
+      actions: [
+        { id: "move", label: "Move it to Studio Mac mini", default: true },
+        { id: "leave", label: "Leave it" },
+      ],
+    });
+    const asked = { taskId: "t1", computer: MINI };
+    expect(await moveTaskAsked(h.supervisor, h.tasks, asked, { fromCard: "no-such-card" })).toEqual(
+      { ok: false, text: "Not moved: there is no card no-such-card." },
+    );
+    expect(h.tasks.get("t1")?.shape?.computer_move).toBeUndefined();
+    expect(await moveTaskAsked(h.supervisor, h.tasks, asked, { fromCard: cardId })).toMatchObject({
+      ok: true,
+    });
+    expect(h.tasks.get("t1")?.shape?.computer_move).toMatchObject({ to: MINI, card: cardId });
+    const cancel = { taskId: "t1", computer: null };
+    expect(await moveTaskAsked(h.supervisor, h.tasks, cancel)).toEqual({
+      ok: false,
+      text: `Not cancelled: the captain chose it on card ${cardId}; pass why, which the app writes in that card's thread as your line.`,
+    });
+    expect(h.tasks.get("t1")?.shape?.computer_move).toMatchObject({ card: cardId });
+    const why =
+      "I cancelled moving the meter fix to Studio Mac mini: its independent review needs its next turn here.";
+    expect(await moveTaskAsked(h.supervisor, h.tasks, cancel, { why })).toEqual({
+      ok: true,
+      text: `${handle(record)} stays on ${HERE.this}. The app wrote your why as your line under card ${cardId}.`,
+    });
+    expect(h.tasks.get("t1")?.shape?.computer_move).toBeUndefined();
+    expect(h.supervisor.cards.thread(cardId).messages.at(-1)).toMatchObject({
+      who: "firstmate",
+      text: why,
+    });
+  });
+
+  // INF-10198 finding 1: the move waited on review INF-10165 while the line refused
+  // the builder's runs. What a move would wait for is offered before it is asked.
+  it("says a move would wait for the task's open independent review", async () => {
+    const h = await withComputers();
+    started(h, "t1");
+    expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([]);
+    const review = seedTask(h.tasks, {
+      id: "r1",
+      title: "Review the meter fix",
+      parentId: "t1",
+      status: "running",
+      shape: { kind: "review" },
+    });
+    expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([
+      "its independent review finishes",
+    ]);
+    h.tasks.close(review.id, { status: "dropped", reason: "cancelled", actor: "host" });
+    expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([]);
+  });
+
+  // #1112: a review that passed but stays open waits for something else than its reading.
+  it("says what a passed independent review still waits for: its live validation read, or the first mate's answer", async () => {
+    const h = await withComputers();
+    started(h, "t1");
+    seedTask(h.tasks, {
+      id: "r1",
+      title: "Review the meter fix",
+      parentId: "t1",
+      status: "idle",
+      shape: { kind: "review" },
+    });
+    const head = "4f1c2a9b8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b";
+    h.tasks.delivery.recordChangeEvidence("r1", { headSha: head, passedHead: head });
+    expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([
+      "its independent review reads its live validation",
+    ]);
+    h.tasks.turns.recordReport("r1", {
+      text: "The code is clean.",
+      declared: { needsFirstmate: "The pass is in; please also look at the header." },
+    });
+    expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([
+      "your first mate answers its independent review",
+    ]);
+  });
+
   it("shows no move on a started task when no other computer runs work", async () => {
     const h = setup(fakeCrewmate());
     const record = seedTask(h.tasks, {
@@ -672,7 +770,7 @@ describe("a started task's move", () => {
       expect(after?.deviceId).toBe(MINI);
       expect(h.tasks.timeline(record.id).map((event) => [event.actor, event.text])).toContainEqual([
         "firstmate",
-        "the first mate moved it from Copilot to claude-fable-5 on Claude",
+        "your first mate switched it from gpt-5.1 to claude-fable-5 on Claude",
       ]);
     });
 
@@ -807,7 +905,70 @@ describe("CrewSupervisor", () => {
     expect(tasks.get(taskId)?.model).toBe("openai-codex/gpt-6.1-sol");
     expect(tasks.timeline(taskId).map((event) => [event.actor, event.text])).toContainEqual([
       "firstmate",
-      "the first mate moved it from Claude to gpt-6.1-sol on Codex",
+      "your first mate switched it from claude-fable-5 to gpt-6.1-sol on Codex",
     ]);
+  });
+});
+
+/**
+ * INF-13042 (INF-13035's plan, part 1): a task the work service on this
+ * computer handed to the first mate arriving here reopens from its own
+ * conversation file, and only a file that cannot be read here opens a new one.
+ */
+describe("a task this computer's work service handed over", () => {
+  const resumes = (spec: SessionSpec | undefined) =>
+    spec?.shape.turns === "rolling" ? spec.shape.record.resume !== undefined : false;
+  async function handedOver(open: (spec: SessionSpec) => Promise<FakeCrewmate>) {
+    const machines = {
+      ...computers().machines,
+      placeOf: (id: string) => ({ label: NAMES[id], where: `on ${NAMES[id]}`, who: NAMES[id] }),
+    } as CrewMachines;
+    const h = setup(fakeCrewmate(), { machines, open });
+    const repo = seedProject(h.db, {
+      ...{ id: "meter", name: "meter", setupKind: "init" },
+      path: join(h.paths.fleetDir, "meter"),
+    });
+    started({ ...h, repo, moveIn: vi.fn() }, "t1");
+    h.tasks.placement.setComputerMove(
+      "t1",
+      move({ from: MINI, to: RUNS_ON_THIS_MAC, phase: "retiring", preparing: true, joined: true }),
+    );
+    await h.supervisor.moves.driveComputerMoves();
+    const notices = () =>
+      h.inbox.pending("t1").filter((row) => row.facts?.kind === "work-handed-over");
+    return { h, notices };
+  }
+
+  it("reopens from its own file, telling its crewmate once", async () => {
+    const reopened = fakeCrewmate();
+    const { h, notices } = await handedOver(async () => reopened);
+    await vi.waitFor(() => expect(h.tasks.get("t1")?.shape?.computer_move).toBeUndefined());
+    expect(h.sessions.open).toHaveBeenCalledTimes(1);
+    expect(resumes(h.sessionSpecs[0])).toBe(true);
+    // Its working copy is the one its dependencies were installed in.
+    expect(h.workspace.installDependencies).not.toHaveBeenCalled();
+    expect(notices().map((row) => row.facts)).toEqual([
+      { kind: "work-handed-over", running: false },
+    ]);
+    expect(reopened.promptCalls).toHaveLength(0);
+  });
+
+  it("opens a new conversation told what changed when its file cannot reopen here", async () => {
+    const reopened = fakeCrewmate();
+    const { h, notices } = await handedOver(async (spec) => {
+      if (resumes(spec)) throw new Error("This conversation's file cannot be read here.");
+      return reopened;
+    });
+    await vi.waitFor(() => expect(h.tasks.get("t1")?.shape?.computer_move?.restartFrom).toBe("t1"));
+    await h.supervisor.moves.driveComputerMoves();
+    await vi.waitFor(() => expect(h.tasks.get("t1")?.shape?.computer_move).toBeUndefined());
+    expect(resumes(h.sessionSpecs.at(-1))).toBe(false);
+    // Its next turn opens told why its conversation is new.
+    await h.supervisor.steer.steerCrewmate("t1", "Check the header too.");
+    await vi.waitFor(() => expect(reopened.promptCalls).toHaveLength(1));
+    expect(reopened.promptCalls[0]).toContain(
+      "your first mate moved to this computer, the computer your task already ran on",
+    );
+    expect(notices()).toEqual([]);
   });
 });

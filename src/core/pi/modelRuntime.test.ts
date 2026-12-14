@@ -578,12 +578,12 @@ describe("catalog refresh teardown", () => {
   });
 });
 
-// INF-7139's approved plan, part 1: Pi's coding agent adds a google-ai-plan
-// provider signed in through Pi's own Google client to every runtime it
-// creates, and no Infinitary runtime may offer that sign-in.
-describe("Pi's Google AI plan sign-in", () => {
+// INF-7139's approved plan, part 1 (extended to google-ai-ultra in Pi 1.9.0):
+// Pi's coding agent adds Google AI plan providers signed in through Pi's own
+// Google client to every runtime it creates, and no Infinitary runtime may
+// offer those sign-ins.
+describe.each(["google-ai-plan", "google-ai-ultra"])("Pi's %s sign-in", (providerId) => {
   type Runtime = Awaited<ReturnType<typeof createModelRuntime>>;
-  const GOOGLE_AI_PLAN = "google-ai-plan";
 
   async function attemptGoogleSignIn(runtime: Runtime): Promise<{
     outcome: PromiseSettledResult<unknown>;
@@ -592,7 +592,7 @@ describe("Pi's Google AI plan sign-in", () => {
     const asked: string[] = [];
     const outcome = (
       await Promise.allSettled([
-        runtime.login(GOOGLE_AI_PLAN, "oauth", {
+        runtime.login(providerId, "oauth", {
           // A sign-in that did start would wait on its browser page; the
           // bound ends it after the page was asked for.
           signal: AbortSignal.timeout(3_000),

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "conversation-switch-icon-centred",
+      "reason": "Redraws the Conversation segment's chat bubble in the view switch so it sits centred, with its tail at the bottom middle. The switch and its Conversation segment are new in this release and the conversation-center-view note already announces them, so the new shape needs no note of its own."
+    }
+  ]
+}

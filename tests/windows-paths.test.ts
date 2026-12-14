@@ -72,6 +72,8 @@ describe("whether a combined batch runs the Windows installer check", () => {
       "a change to the registry policy test",
       ["src/core/policy/readPolicy.registry.integration.test.ts"],
     ],
+    // The build job runs this test under the real cmd.exe.
+    ["a change to the hook runner test", ["src/core/hooks/hookRunner.integration.test.ts"]],
     // What the Windows check runs, though it is a shared action or helper.
     ["a change to the pnpm action the Windows jobs use", [".github/actions/pnpm/action.yml"]],
     ["a change to the installed-app launcher", ["tests/installed/installedApp.ts"]],

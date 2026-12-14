@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, rename, rm } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import type {
@@ -17,6 +17,7 @@ import type {
 import { AskGrants, cookieUrl, type PageClipboard } from "../pageProtocol";
 import { CdpPipe } from "./cdpPipe";
 import { type ChromePage, driveChromePage } from "./chromePage";
+import type { InstalledBrowserPolicy } from "./chromePolicy";
 import { browserNames } from "./findChrome";
 
 /**
@@ -32,24 +33,89 @@ import { browserNames } from "./findChrome";
  */
 
 /**
- * The oldest Chrome the engine drives: the version whose page draws a
+ * The oldest Chrome or Edge the engine drives: the version whose page draws a
  * dropdown's list itself (`appearance: base-select`), which the captain's
  * view needs, since Chrome's own list is never in the page's pictures.
  */
 const MIN_CHROME_MAJOR = 135;
+/**
+ * The oldest Chrome or Edge the engine drives on a Mac: the first version that
+ * draws a window created minimized, as every task browser's window is. An
+ * older one runs the page but answers no screenshot and streams no frame, so
+ * the captain's view stays black and the crewmate sees nothing.
+ */
+const MIN_MAC_CHROME_MAJOR = 156;
+
+function minimumChromeMajor(platform: NodeJS.Platform): number {
+  return platform === "darwin" ? MIN_MAC_CHROME_MAJOR : MIN_CHROME_MAJOR;
+}
+
+/** Whether the engine refuses a Chrome or Edge of `product` on `platform`, as too old or unreadable. */
+export function chromeTooOld(product: string, platform: NodeJS.Platform): boolean {
+  const major = chromeMajor(product);
+  return major === undefined || major < minimumChromeMajor(platform);
+}
+
 /** How long Chrome has to start and answer before the built-in engine opens instead. */
 const START_MS = 20_000;
 /** How long Chrome has to close on its own before it is ended. */
 const STOP_MS = 5_000;
+/**
+ * How long each extension the browser's policy force-installs has to be
+ * installed or running before the first page of a browser under the managed
+ * key: a first install downloads it, which a slow network stretches.
+ */
+const EXTENSIONS_MS = 30_000;
+/** How often the wait looks again. */
+const EXTENSION_POLL_MS = 250;
+/** How often a Mac's Chrome is checked for a task window out of the Dock. */
+const DOCK_WATCH_MS = 300;
+/**
+ * How long after a page starts opening a window out of the Dock is that page
+ * opening: Chrome shows the window a new page opens in until the host puts
+ * it back.
+ */
+const OPENING_QUIET_MS = 1_500;
+/**
+ * How long a page's ask to open an address in a new tab or window marks a
+ * page with that address as the page's own, never one from outside Chrome.
+ */
+const ASKED_MS = 10_000;
+/** How long after the person's own browser was handed something a reopen hands it nothing more. */
+const HANDED_MS = 3_000;
 
-/** Why Chrome could not open a browser: the built-in engine opens it instead. */
+/**
+ * Why Chrome could not open a browser: the built-in engine opens it instead,
+ * or under the managed key nothing does. `extension` names the
+ * force-installed extension an `extension-missing` waited for.
+ */
 export class ChromeUnavailable extends Error {
   constructor(
     readonly reason: HostChromeFallback,
     detail: string,
+    readonly extension?: string,
   ) {
     super(`Installed browser could not open a task browser (${reason}): ${detail}`);
   }
+}
+
+/**
+ * What a page Chrome opened with no opener, for no ask of the host's,
+ * brought from outside Chrome's pages (docs/task-browser.md, "The person's
+ * own browser on a Mac"): a Dock click's new window (`reopen`), or a link
+ * another app opened, whose address goes on to the person's own browser.
+ * Anything else is no such page.
+ */
+export function fromOutside(url: string | undefined): { url?: string } | undefined {
+  if (!url) return undefined;
+  if (url === "chrome://newtab/" || url === "edge://newtab/") return {};
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return undefined;
+  }
+  return ["http:", "https:", "file:"].includes(parsed.protocol) ? { url: parsed.href } : undefined;
 }
 
 /** Chrome's major version from its product name (`Chrome/157.0.8103.51`). */
@@ -166,6 +232,31 @@ export type ChromeEngineOptions = {
    * them, rather than each in an empty one.
    */
   kept?: true;
+  /**
+   * With `kept`, one browser's own Chrome under the managed key
+   * (docs/task-browser.md, "Installed browser engines"): `profileDir` is a
+   * fresh folder its one browser opens in, the default context of a profile
+   * on disk, which the organization's policy for the browser reaches whole -
+   * its force-installed extensions and download rules among it. Chrome stops
+   * once that browser closes and the folder goes with it; `stopped` is told
+   * then, or once a start that failed has let go of the folder.
+   */
+  fresh?: { stopped: () => void };
+  /**
+   * The browser's own managed policy (`./chromePolicy.ts`), read before
+   * each start under the managed key.
+   */
+  policy?: () => Promise<InstalledBrowserPolicy>;
+  /** How long a force-installed extension has to start; a test shortens it. */
+  extensionsMs?: number;
+  /**
+   * On a Mac, the person's own copy of this browser, handed a link another
+   * app sent this browser's Chrome, or with no address a Dock click
+   * (docs/task-browser.md, "The person's own browser on a Mac"). macOS
+   * counts the app's Chrome as the person's running Chrome, and sends it what
+   * the person meant for their own.
+   */
+  ownBrowser?: (url: string | undefined) => void;
 };
 
 /**
@@ -205,6 +296,8 @@ export type ChromePageReading = {
   url: () => string;
   evaluate: (expression: string) => Promise<unknown>;
   shown: () => Promise<boolean>;
+  /** Bring its window out of the Dock, as the person's click on Chrome's Dock icon does. */
+  undock: () => Promise<void>;
   /** The names of every cookie its browser holds, as the built-in engine's session lists them. */
   cookieNames: () => Promise<string[]>;
 };
@@ -230,6 +323,16 @@ type Running = {
   pipe: CdpPipe;
   child: ChildProcess;
   version: string;
+  /**
+   * Started under the managed key: its downloads go through Chrome's own
+   * download handling, where the organization's download rules apply, and
+   * its browsers wait for the extensions its policy force-installs.
+   */
+  managed: boolean;
+  /** The extensions its policy force-installs, read before it started. */
+  extensions: readonly string[];
+  /** The wait for them, once per Chrome. */
+  extensionsReady?: Promise<void>;
   /** The proxy the kept profile's Chrome started with. */
   proxy?: string;
   /** The kept profile's permissions and downloads, set once for its default context. */
@@ -248,6 +351,18 @@ type Running = {
    * address: Chrome clears an origin's data only through a page's session.
    */
   clearingPages: Map<string, (sessionId: string) => void>;
+  /** Each address a page asked to open in a new tab or window, with when it asked. */
+  asked: Map<string, number>;
+  /** The windows the host put in the Dock, by Chrome's window id. */
+  docked: Set<number>;
+  /** Pages attached and not yet settled in their window. */
+  settling: number;
+  /** Until when a window out of the Dock is a page opening, in ms since the epoch. */
+  quietUntil: number;
+  /** When the person's own browser was last handed something, in ms since the epoch. */
+  handedAt: number;
+  /** The check for a task window out of the Dock, with `ownBrowser`. */
+  dockWatch?: NodeJS.Timeout;
 };
 
 /** The address of a blank page the kept profile opens only to clear a site's data. */
@@ -268,12 +383,61 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   // Each Chrome still on its way out, so a stop can wait until its profile is let go.
   const exiting = new Set<Promise<void>>();
 
-  const start = async (proxy?: string): Promise<Running> => {
+  /**
+   * A start that failed. One browser's own Chrome never reaches its stop
+   * then, so its folders go here once any Chrome it spawned has exited, and
+   * its owner forgets it.
+   */
+  const startFailed = (child: ChildProcess | undefined): void => {
+    const fresh = options.fresh;
+    if (!fresh) return;
+    const gone = (async () => {
+      if (child && child.exitCode === null && child.signalCode === null)
+        await new Promise<void>((resolve) => child.once("exit", () => resolve()));
+      await rm(options.downloadsDir, { recursive: true, force: true }).catch(() => undefined);
+      await rm(options.profileDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 200,
+      }).catch(() => undefined);
+      fresh.stopped();
+    })();
+    exiting.add(gone);
+    void gone.then(() => exiting.delete(gone));
+  };
+
+  const start = async (proxy: string | undefined, managed: boolean): Promise<Running> => {
+    const spawned: { child?: ChildProcess } = {};
+    try {
+      return await startChrome(proxy, managed, spawned);
+    } catch (error) {
+      startFailed(spawned.child);
+      throw error;
+    }
+  };
+
+  const startChrome = async (
+    proxy: string | undefined,
+    managed: boolean,
+    spawned: { child?: ChildProcess },
+  ): Promise<Running> => {
     const executable = options.executable();
     if (!executable) throw new ChromeUnavailable("not-installed", `no ${name} on this computer`);
+    // The browser's own policy is read before it starts: one that turns off
+    // its debugging pipe would only let it time out.
+    const policy = managed && options.policy ? await options.policy() : undefined;
+    if (policy && !policy.debugging) {
+      throw new ChromeUnavailable(
+        "debugging-off",
+        // i18n-exempt: a log detail; the person reads the catalog words for its reason
+        `${name}'s managed policy sets RemoteDebuggingAllowed to false`,
+      );
+    }
     await mkdir(options.profileDir, { recursive: true, mode: 0o700 });
     // A Chrome told to stop still holds the profile until it exits.
     await Promise.all([...exiting]);
+    if (managed) await keepDownloadsIn(options.profileDir, keptDownloads());
     let child: ChildProcess;
     try {
       child = spawn(
@@ -290,6 +454,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     } catch (error) {
       throw new ChromeUnavailable("would-not-start", String(error));
     }
+    spawned.child = child;
     let stderr = "";
     child.stderr?.on("data", (chunk: Buffer) => {
       stderr = `${stderr}${chunk.toString("utf8")}`.slice(-2_000);
@@ -332,16 +497,20 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     } finally {
       clearTimeout(timer);
     }
-    const major = chromeMajor(product);
-    if (major === undefined || major < MIN_CHROME_MAJOR) {
+    if (chromeTooOld(product, options.platform)) {
       void pipe.send("Browser.close").catch(() => undefined);
       setTimeout(() => child.kill(), STOP_MS).unref();
-      throw new ChromeUnavailable("too-old", `${product} is older than ${MIN_CHROME_MAJOR}`);
+      throw new ChromeUnavailable(
+        "too-old",
+        `${product} is older than ${minimumChromeMajor(options.platform)}`,
+      );
     }
     const state: Running = {
       pipe,
       child,
       version: product.replace(/^(?:Chrome|Edg)\//, ""),
+      managed,
+      extensions: policy?.extensions ?? [],
       ...(proxy ? { proxy } : {}),
       awaitingFirst: [],
       contexts: new Map(),
@@ -349,9 +518,18 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       sessions: new Map(),
       clearingPages: new Map(),
       windowOpens: new Map(),
+      asked: new Map(),
+      docked: new Set(),
+      settling: 0,
+      quietUntil: 0,
+      handedAt: 0,
     };
     pipe.on((method, params, sessionId) => event(state, method, params, sessionId));
     pipe.onClose(() => ended(state, `${name} closed`));
+    if (options.ownBrowser) {
+      state.dockWatch = setInterval(() => void watchDock(state), DOCK_WATCH_MS);
+      state.dockWatch.unref();
+    }
     child.once("exit", () => pipe.close());
     // A new page in any context is held until its requests are heard.
     await pipe.send("Target.setDiscoverTargets", { discover: true });
@@ -369,6 +547,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
 
   /** Chrome is gone: every browser in it is gone with it. */
   const ended = (state: Running, reason: string): void => {
+    clearInterval(state.dockWatch);
     if (current === state) {
       current = undefined;
       running = undefined;
@@ -387,8 +566,19 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   const stopChrome = (state: Running): void => {
     const child = state.child;
     if (child.exitCode !== null || child.signalCode !== null) return;
-    const exited = new Promise<void>((resolve) => child.once("exit", () => resolve())).then(() =>
-      rm(options.downloadsDir, { recursive: true, force: true }).catch(() => undefined),
+    const exited = new Promise<void>((resolve) => child.once("exit", () => resolve())).then(
+      async () => {
+        await rm(options.downloadsDir, { recursive: true, force: true }).catch(() => undefined);
+        if (!options.fresh) return;
+        // Chrome's helpers may still be letting go of the folder: tried a few times.
+        await rm(options.profileDir, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 200,
+        }).catch(() => undefined);
+        options.fresh.stopped();
+      },
     );
     exiting.add(exited);
     void exited.then(() => exiting.delete(exited));
@@ -434,7 +624,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
    * session lives in that Chrome's memory, and would go with it.
    */
   const stopIfIdle = (state: Running): void => {
-    if (options.kept && state.proxy !== NOWHERE_PROXY) return;
+    if (options.kept && !options.fresh && state.proxy !== NOWHERE_PROXY) return;
     if (state.contexts.size === 0 && opening === 0 && current === state) {
       current = undefined;
       running = undefined;
@@ -458,6 +648,16 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
             asked.push(String(params.url ?? "about:blank"));
             state.windowOpens.set(target[0], asked);
           }
+          askedToOpen(state, String(params.url ?? ""));
+        }
+        // A link opened in a new tab, by a modifier key or a middle click,
+        // has no opener: the ask its page made marks it as the page's own.
+        if (
+          method === "Page.frameRequestedNavigation" &&
+          params.disposition !== "currentTab" &&
+          params.disposition !== "download"
+        ) {
+          askedToOpen(state, String(params.url ?? ""));
         }
         page.message(method, params, sessionId);
         // A frame or worker attached under a page sends its events under its own session.
@@ -525,8 +725,120 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       .catch(() => undefined);
   };
 
+  /** A page asked to open `url` in a new tab or window. */
+  const askedToOpen = (state: Running, url: string): void => {
+    const now = Date.now();
+    for (const [address, at] of state.asked) if (now - at > ASKED_MS) state.asked.delete(address);
+    if (url) state.asked.set(url, now);
+  };
+
+  /**
+   * Hand the person's own browser what this browser's Chrome received for
+   * it. A reopen soon after anything was handed is the same click's.
+   */
+  const handOff = (state: Running, url: string | undefined): void => {
+    const now = Date.now();
+    if (!url && now - state.handedAt < HANDED_MS) return;
+    state.handedAt = now;
+    options.log(
+      // i18n-exempt: a line in the app's log, which no window shows
+      `[task-browser] ${name} received ${url ? "a link" : "a reopen"} meant for the person's own ${name}, handed to it`,
+    );
+    options.ownBrowser?.(url);
+  };
+
+  /**
+   * A page from outside Chrome's pages, as `fromOutside` reads it, that no
+   * page asked for: it closes without running, the window it came out in
+   * goes back to the Dock, and the person's own browser gets it.
+   */
+  const outside = (
+    state: Running,
+    info: {
+      targetId: string;
+      type?: string;
+      openerId?: string;
+      openerFrameId?: string;
+      url?: string;
+    },
+  ): boolean => {
+    if (!options.ownBrowser || info.type !== "page" || info.openerId || info.openerFrameId) {
+      return false;
+    }
+    const from = fromOutside(info.url);
+    if (!from || (info.url && state.asked.has(info.url))) return false;
+    void (async () => {
+      const windowId = await state.pipe
+        .send<{ windowId: number }>("Browser.getWindowForTarget", { targetId: info.targetId })
+        .then(
+          (answer) => answer.windowId,
+          () => undefined,
+        );
+      await state.pipe
+        .send("Target.closeTarget", { targetId: info.targetId })
+        .catch(() => undefined);
+      if (windowId !== undefined && state.docked.has(windowId)) await dock(state, windowId);
+    })();
+    handOff(state, from.url);
+    return true;
+  };
+
+  /**
+   * On a Mac, a task window out of the Dock that the host did not bring out
+   * and no page opening explains: the person's Dock click reached this
+   * browser's Chrome, which shows its last window. It goes back, and the
+   * person's own browser opens instead.
+   */
+  const watchDock = async (state: Running): Promise<void> => {
+    if (state.settling > 0 || Date.now() < state.quietUntil || state.docked.size === 0) return;
+    let out = false;
+    for (const windowId of [...state.docked]) {
+      const bounds = await state.pipe
+        .send<{ bounds: { windowState?: string } }>("Browser.getWindowBounds", { windowId })
+        .then(
+          (answer) => answer.bounds,
+          () => undefined,
+        );
+      if (!bounds) {
+        state.docked.delete(windowId);
+        continue;
+      }
+      if (bounds.windowState === "minimized") continue;
+      // A page that started opening meanwhile brought it out.
+      if (state.settling > 0 || Date.now() < state.quietUntil) return;
+      out = true;
+      await dock(state, windowId);
+    }
+    if (out) handOff(state, undefined);
+  };
+
+  /** Chrome's window goes to the Dock, and stays there until the host brings it out. */
+  const dock = async (state: Running, windowId: number): Promise<void> => {
+    try {
+      await state.pipe.send("Browser.setWindowBounds", {
+        windowId,
+        bounds: { windowState: "minimized" },
+      });
+      state.docked.add(windowId);
+    } catch {
+      // A window that closed, with its last page, stays nowhere.
+      state.docked.delete(windowId);
+    }
+  };
+
   /** A page Chrome attached and holds before it runs: a browser's first, or one a page opened. */
   const attached = async (state: Running, params: Record<string, unknown>): Promise<void> => {
+    if (outside(state, params.targetInfo as { targetId: string })) return;
+    state.settling += 1;
+    try {
+      await attachedPage(state, params);
+    } finally {
+      state.settling -= 1;
+      state.quietUntil = Date.now() + OPENING_QUIET_MS;
+    }
+  };
+
+  const attachedPage = async (state: Running, params: Record<string, unknown>): Promise<void> => {
     const sessionId = String(params.sessionId);
     const info = params.targetInfo as {
       targetId: string;
@@ -535,6 +847,16 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       openerId?: string;
       url?: string;
     };
+    if (info.url?.startsWith("chrome-extension://")) {
+      // The organization's extension: it runs as Chrome runs it, never as a
+      // page of a task browser, and never takes a browser's first page.
+      void state.pipe
+        .send("Runtime.runIfWaitingForDebugger", {}, sessionId)
+        .catch(() => undefined)
+        .then(() => state.pipe.send("Target.detachFromTarget", { sessionId }))
+        .catch(() => undefined);
+      return;
+    }
     const clearing = info.url ? state.clearingPages.get(info.url) : undefined;
     if (clearing) {
       // Held at its start, so nothing runs in it; it only lends its session,
@@ -678,10 +1000,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         "Browser.getWindowForTarget",
         { targetId },
       );
-      await state.pipe.send("Browser.setWindowBounds", {
-        windowId,
-        bounds: { windowState: "minimized" },
-      });
+      await dock(state, windowId);
     } catch {
       // A tab in a window already minimized has nothing more to do.
     }
@@ -707,6 +1026,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         "Browser.getWindowForTarget",
         { targetId },
       );
+      state.docked.delete(windowId);
       await state.pipe.send("Browser.setWindowBounds", {
         windowId,
         bounds: { windowState: "normal" },
@@ -766,7 +1086,9 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         download.target.done({ state: "cancelled", bytes: download.bytes });
         return;
       }
-      const written = join(context.downloadDir, guid);
+      // Chrome's own download handling names the file itself, and says where.
+      const written =
+        typeof params.filePath === "string" ? params.filePath : join(context.downloadDir, guid);
       void moveFile(written, download.target.path).then(
         () => download.target.done({ state: "completed", bytes: download.bytes }),
         () => download.target.done({ state: "interrupted", bytes: download.bytes }),
@@ -775,19 +1097,25 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     }
   };
 
-  const ensure = async (proxy?: string): Promise<Running> => {
+  const ensure = async (proxy?: string, managed = false): Promise<Running> => {
     // The kept profile's Chrome started without the kept guard, only to
-    // sign out of a site, starts again with it once nothing is open in it.
+    // sign out of a site, or without the managed key, starts again with
+    // them once nothing is open in it.
     if (options.kept && proxy && running) {
       const state = await running.catch(() => undefined);
-      if (state && state.proxy !== proxy && state.contexts.size === 0 && current === state) {
+      if (
+        state &&
+        (state.proxy !== proxy || (managed && !state.managed)) &&
+        state.contexts.size === 0 &&
+        current === state
+      ) {
         current = undefined;
         running = undefined;
         stopChrome(state);
       }
     }
     if (!running) {
-      const starting = start(options.kept ? (proxy ?? NOWHERE_PROXY) : undefined);
+      const starting = start(options.kept ? (proxy ?? NOWHERE_PROXY) : undefined, managed);
       running = starting;
       starting.then(
         (state) => {
@@ -807,21 +1135,31 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     let context: Context | undefined;
     const opened = (async (): Promise<ChromePage> => {
       if (options.kept) {
-        const running = await ensure(`${input.proxy.host}:${input.proxy.port}`);
+        const managed = input.installedOnly === true;
+        const running = await ensure(`${input.proxy.host}:${input.proxy.port}`, managed);
         state = running;
         if (running.proxy !== `${input.proxy.host}:${input.proxy.port}`) {
           throw new ChromeUnavailable(
             "would-not-start",
+            // i18n-exempt: a log detail; the person reads the catalog words for its reason
             "the kept profile is held by another guard",
           );
         }
+        if (managed && !running.managed) {
+          throw new ChromeUnavailable(
+            "would-not-start",
+            // i18n-exempt: a log detail; the person reads the catalog words for its reason
+            "the kept profile is open from before the organization's policy",
+          );
+        }
         await keptReady(running);
+        await extensionsReady(running);
         const made: Context = {
           id: `kept-${running.contexts.size}-${Date.now()}-${Math.random()}`,
           open: input,
           pages: new Map(),
           downloads: new Map(),
-          downloadDir: join(options.downloadsDir, "kept"),
+          downloadDir: keptDownloads(),
           cookies: contextCookies(running.pipe, undefined),
           grants: grantsOf(running, () => undefined),
           ended: false,
@@ -898,12 +1236,17 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       return page;
     })();
     // The whole open is bounded: Chrome's start and then its page each get
-    // the start's wait, and a page that never answers is no browser.
+    // the start's wait, and a page that never answers is no browser. Under
+    // the managed key the extensions' own wait comes on top, so a missing
+    // extension is named rather than taken for a page that never answered.
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(
         () => reject(new ChromeUnavailable("would-not-start", "its page did not answer")),
-        2 * START_MS,
+        2 * START_MS +
+          (options.kept && input.installedOnly === true
+            ? (options.extensionsMs ?? EXTENSIONS_MS)
+            : 0),
       );
     });
     try {
@@ -937,15 +1280,71 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           .send("Browser.setPermission", { permission: { name }, setting: "denied" })
           .catch(() => undefined);
       }
-      const downloadPath = join(options.downloadsDir, "kept");
+      const downloadPath = keptDownloads();
       await mkdir(downloadPath, { recursive: true, mode: 0o700 });
-      await state.pipe.send("Browser.setDownloadBehavior", {
-        behavior: "allowAndName",
-        downloadPath,
-        eventsEnabled: true,
-      });
+      await state.pipe.send(
+        "Browser.setDownloadBehavior",
+        state.managed
+          ? // Chrome's own download handling, where the organization's
+            // download rules and scans apply; the profile's preferences,
+            // written before it started, send each file here.
+            { behavior: "default", eventsEnabled: true }
+          : { behavior: "allowAndName", downloadPath, eventsEnabled: true },
+      );
     })();
     return state.keptReady;
+  };
+
+  /** Where the kept profile's or one browser's own Chrome writes a download while it runs. */
+  const keptDownloads = (): string => join(options.downloadsDir, "kept");
+
+  /**
+   * Each extension the browser's policy force-installs is installed or
+   * running before a browser's first page, looked for every
+   * `EXTENSION_POLL_MS`: a target of its own (its service worker or
+   * background page), or its folder in the profile, which an extension with
+   * neither has once installed. Past the wait the open is refused, naming
+   * the first one missing.
+   */
+  const extensionsReady = (state: Running): Promise<void> => {
+    if (state.extensions.length === 0) return Promise.resolve();
+    state.extensionsReady ??= (async () => {
+      const deadline = Date.now() + (options.extensionsMs ?? EXTENSIONS_MS);
+      let missing = [...state.extensions];
+      for (;;) {
+        const { targetInfos } = await state.pipe
+          .send<{ targetInfos: { url?: string }[] }>("Target.getTargets")
+          .catch(() => ({ targetInfos: [] as { url?: string }[] }));
+        const running = new Set(
+          targetInfos.map(
+            (info) => /^chrome-extension:\/\/([a-p]{32})\//.exec(info.url ?? "")?.[1],
+          ),
+        );
+        missing = missing.filter(
+          (id) =>
+            !running.has(id) &&
+            // i18n-exempt: Chrome's own folder names
+            !existsSync(join(options.profileDir, "Default", "Extensions", id)),
+        );
+        if (missing.length === 0) return;
+        if (Date.now() >= deadline) {
+          throw new ChromeUnavailable(
+            "extension-missing",
+            // i18n-exempt: a log detail; the person reads the catalog words for its reason
+            `the extension ${missing[0]} that ${name}'s policy installs did not start`,
+            missing[0],
+          );
+        }
+        await new Promise((resolve) => setTimeout(resolve, EXTENSION_POLL_MS));
+      }
+    })();
+    // A missed wait is not remembered: the kept profile's Chrome outlives
+    // it, and the next open waits again for an install still under way.
+    const waiting = state.extensionsReady;
+    waiting.catch(() => {
+      if (state.extensionsReady === waiting) state.extensionsReady = undefined;
+    });
+    return waiting;
   };
 
   /**
@@ -1076,6 +1475,16 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
             );
             return bounds.windowState !== "minimized";
           },
+          undock: async () => {
+            const { windowId } = await state.pipe.send<{ windowId: number }>(
+              "Browser.getWindowForTarget",
+              { targetId },
+            );
+            await state.pipe.send("Browser.setWindowBounds", {
+              windowId,
+              bounds: { windowState: "normal" },
+            });
+          },
           cookieNames: async () => (await context.cookies.all()).map((cookie) => cookie.name),
         };
       });
@@ -1191,4 +1600,32 @@ export function contextCookies(
       }
     },
   };
+}
+
+/**
+ * Chrome's own download handling writes each file to the profile's download
+ * folder without asking: set in its preferences before it starts, the rest
+ * of what it holds kept. Preferences Chrome cannot read are left alone, and
+ * a download then goes where Chrome chooses, which its finished event names.
+ */
+async function keepDownloadsIn(profileDir: string, folder: string): Promise<void> {
+  const file = join(profileDir, "Default", "Preferences");
+  let preferences: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
+    preferences = parsed as Record<string, unknown>;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") return;
+  }
+  const download = (preferences.download ?? {}) as Record<string, unknown>;
+  preferences.download = {
+    ...download,
+    default_directory: folder,
+    prompt_for_download: false,
+    directory_upgrade: true,
+  };
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  await writeFile(file, JSON.stringify(preferences), { mode: 0o600 });
 }

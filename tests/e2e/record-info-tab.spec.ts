@@ -26,9 +26,10 @@ const GOAL = "Chart the harbour's soundings.";
  * Activity none", the captain's words "Folded under the goal, closed", the
  * row of facts in the body, and "One closed More row at the end of Info,
  * remembered per task". A closed task a crewmate ran, with the captain's
- * words and two cards, has Info, Cards, Activity and Crewmate.
+ * words and two cards, has Info, Timeline (the plan for outside request
+ * #457: "a \"timeline\" tab next to info"), Cards, Activity and Crewmate.
  */
-test("a task card's tabs run Info, Cards, Activity, Crewmate, and Info ends in a More row that stays open per task", async () => {
+test("a task card's tabs run Info, Timeline, Cards, Activity, Crewmate, and Info ends in a More row that stays open per task", async () => {
   const userDataDir = scratchDir("infinitary-record-info-");
   const db = openDatabase(userDataDir);
   const tasks = new TaskService({ db, strict: true });
@@ -79,10 +80,10 @@ test("a task card's tabs run Info, Cards, Activity, Crewmate, and Info ends in a
     await expect(pane).toHaveAttribute("data-task-record", task.id);
 
     const tabs = pane.locator("[data-task-tab]");
-    await expect(tabs).toHaveCount(4);
+    await expect(tabs).toHaveCount(5);
     expect(
       await tabs.evaluateAll((all) => all.map((tab) => tab.getAttribute("data-task-tab"))),
-    ).toEqual(["info", "cards", "activity", "crewmate"]);
+    ).toEqual(["info", "timeline", "cards", "activity", "crewmate"]);
     await expect(recordTab(page, "info")).toHaveAttribute("aria-selected", "true");
     await expect(recordTab(page, "cards").locator("[data-task-tab-count]")).toHaveText("2");
     await expect(recordTab(page, "activity").locator("[data-task-tab-count]")).toHaveCount(0);
@@ -115,12 +116,14 @@ test("a task card's tabs run Info, Cards, Activity, Crewmate, and Info ends in a
 
     await focusOn(recordTab(page, "info"));
     await pressKey(recordTab(page, "info"), "ArrowRight");
+    await pressKey(recordTab(page, "timeline"), "ArrowRight");
     await pressKey(recordTab(page, "cards"), "Enter");
     await expect(recordTab(page, "cards")).toHaveAttribute("aria-selected", "true");
     await expect(recordFrame(page).locator("[data-record][data-view='cards']")).toBeAttached();
     await expect(recordFrame(page).locator("[data-record-card]")).toHaveCount(2);
     await expect(pane.locator("[data-record-goal]")).toHaveCount(0);
     await pressKey(recordTab(page, "cards"), "ArrowLeft");
+    await pressKey(recordTab(page, "timeline"), "ArrowLeft");
     await pressKey(recordTab(page, "info"), "Enter");
     await expect(recordTab(page, "info")).toHaveAttribute("aria-selected", "true");
 

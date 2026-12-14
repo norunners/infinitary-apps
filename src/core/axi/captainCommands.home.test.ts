@@ -29,10 +29,10 @@ function task(id: string, workPosture: TaskView["workPosture"]): TaskView {
   } as unknown as TaskView;
 }
 
-function connectionWith(tasks: TaskView[]): CaptainConnection {
+function connectionWith(tasks: TaskView[], at = 0): CaptainConnection {
   const values: Record<string, unknown> = {
     "inf:cards:list": [],
-    "inf:tasks:board": { tasks, projects: [] },
+    "inf:tasks:board": { tasks, projects: [], at },
     "inf:crew:counts": { working: 0, idle: 0, queued: 0 },
     "inf:quota:snapshot": { providers: [] },
   };
@@ -63,5 +63,24 @@ describe("the status command's task counts", () => {
       "0 waiting on you · 1 working · 2 idle · 2 waiting on others · 1 put off by you · 0 queued · 0 in the backlog · 0 done this week",
     );
     expect(home.working).toEqual([{ key: "INF-1", title: "Task 1", activity: "idle" }]);
+  });
+
+  // The captain's answer on INF-11309's review: "Take closed plans out of
+  // Done after seven days unless pinned"; the board still holds such a plan
+  // as the parent of its open part.
+  it("counts a plan closed before the week, held as an open part's parent, as not done this week", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const at = 30 * day;
+    const closed = (id: string, closedAt: number) =>
+      ({ ...task(id, undefined), status: "done", activity: null, closedAt }) as unknown as TaskView;
+    const part = { ...task("2", { state: "active", reason: "turn" }), parentId: "1" } as TaskView;
+    const connection = connectionWith([closed("1", at - 8 * day), part, closed("3", at - day)], at);
+    const home = (await captainAxi("0.0.0", async () => connection).home(connection)) as Record<
+      string,
+      unknown
+    >;
+    expect(home.tasks).toBe(
+      "0 waiting on you · 1 working · 0 idle · 0 queued · 0 in the backlog · 1 done this week",
+    );
   });
 });

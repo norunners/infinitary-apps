@@ -33,9 +33,9 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
-    "695c98fdc43cff7a"
+    "be61dea015d1c5e3"
   "#crews-browser":
     "0349846d2bc43163"
   "#crewmate":
@@ -117,7 +117,7 @@ source:
   "#signed-in-sites":
     "2351c3627608cfc8"
   "#standing-direction":
-    "adca11ae507d09d7"
+    "d15c59cf2426df2f"
   "#subscription":
     "d90a3416b6a35fd7"
   "#t":
@@ -125,7 +125,7 @@ source:
   "#tag":
     "4a071ee377be71e9"
   "#take-over":
-    "876b1dddc75c5b20"
+    "15b808858a363fc6"
   "#task":
     "bc882632075774be"
   "#task-board":
@@ -224,12 +224,12 @@ Siehe [Deine anderen Computer](/de/your-other-computers/#the-computer-where-your
 ### Steuert {#controlling}
 
 Was ein weiterer Computer, den du hinzugefügt hast, tut, solange Infinitary dort offen ist: Er zeigt deinen ersten Offizier von dem Computer aus, auf dem er lebt.
-Oben in seinem Fenster steht „Steuert deinen ersten Offizier auf“ und der Name dieses Computers.
+Oben in seinem Fenster steht der Name dieses Computers hinter einem Punkt; bleib mit dem Zeiger auf dem Punkt, oder erreiche ihn mit Tab, um zu lesen, dass dieser Computer gesteuert wird.
 Siehe [Deine anderen Computer](/de/your-other-computers/#control-your-first-mate-from-another-computer).
 
 ### Kopie deines ersten Offiziers {#copy-of-your-first-mate}
 
-Eine Live-Kopie des Protokolls deines ersten Offiziers, die ein Computer behält, der Arbeit ausführt, damit dieser Computer [übernehmen](#take-over) kann.
+Eine Live-Kopie des Protokolls deines ersten Offiziers, die ein Computer behält, bei dem **Kann deinen ersten Offizier ausführen** eingeschaltet ist, damit dieser Computer [übernehmen](#take-over) kann.
 Siehe [Deine anderen Computer](/de/your-other-computers/#keep-a-copy-on-another-computer).
 
 ### Browser der Crew {#crews-browser}
@@ -424,6 +424,7 @@ Siehe [Der Browser der Crew](/de/the-crews-browser/#signed-in-sites).
 Wie deine Arbeit ab jetzt laufen soll, in deinen eigenen Worten, was dein erster Offizier behält und befolgt.
 Eine Vorgabe für ein Projekt lesen dein erster Offizier und jedes Crewmitglied bei den Aufgaben dieses Projekts.
 Eine Vorgabe mit **Nur erster Offizier** liest dein erster Offizier allein.
+Eine Vorgabe für **Überall** lesen dein erster Offizier und jedes Crewmitglied in jedem Projekt.
 Siehe [Wissen](/de/knowledge/#give-a-standing-direction).
 
 ### Abo {#subscription}
@@ -442,7 +443,7 @@ Siehe [Aufgaben und Crewmitglieder](/de/tasks-and-crewmates/#tags).
 
 ### Übernehmen {#take-over}
 
-Deinen ersten Offizier auf einem Computer starten, der eine Kopie von ihm behält, während der Computer, auf dem er lebt, außer Reichweite ist.
+Deinen ersten Offizier auf einem Computer starten, der ihn ausführen kann, aus der Kopie, die er behält, während der Computer, der ihn ausführt, außer Reichweite ist.
 Nur dein Klick startet ihn.
 Siehe [Deine anderen Computer](/de/your-other-computers/#take-over).
 

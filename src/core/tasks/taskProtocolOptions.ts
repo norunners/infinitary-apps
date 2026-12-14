@@ -15,6 +15,7 @@ import type { RepoDelivery } from "@shared/repos";
 import type { TaskBrowserFact } from "@shared/taskBrowser";
 import type { PolicyRepo, TaskRunsOn } from "@shared/taskPolicies";
 import type { TaskActionLine, TaskCardRow, TaskPlace, TaskView } from "@shared/tasks";
+import type { TaskTime } from "@shared/taskTime";
 import type { WorkPosture } from "@shared/workPosture";
 import type { CoreEventSink } from "../events";
 import type { TaskEvent } from "../storage/taskEventStore";
@@ -54,6 +55,7 @@ export type TaskProtocolOptions = {
   /** Shared posture-owner facts, not another per-row owner lookup. */
   waitFacts?: (record: TaskRecord) => TaskWaitFacts;
   /** The task's own browser on this Mac, as the captain reads it (docs/task-browser.md). */
+  browserDisabled?: (taskId: string) => boolean;
   browser?: (taskId: string) => TaskBrowserFact | undefined;
   /**
    * What the task's crewmate did, oldest first, read from its kept session
@@ -105,6 +107,8 @@ export type TaskProtocolOptions = {
   modelReason?: (record: TaskRecord) => ModelReason | undefined;
   /** How it got that model (`TaskDetail.modelChoice`); absent when the decision saved no comparison. */
   modelChoice?: (record: TaskRecord) => ModelChoice | undefined;
+  /** Where the task's time went, read from its kept records now (docs/task-record.md, "Where a task's time went"). */
+  time?: (record: TaskRecord, events: readonly TaskEvent[]) => TaskTime | undefined;
   /** Live family spend through the cost-limit owner. */
   cost?: (record: TaskRecord) => TaskCostView | undefined;
   /** Where a task runs (`TaskDetail.runsOn`); absent when no other computer could run it. */
@@ -117,9 +121,13 @@ export type TaskProtocolOptions = {
   /**
    * Whether started work may move to another computer, and the move that
    * stands (`TaskView.movable`, `TaskView.computerMove`; docs/helper.md,
-   * "Moving a started task").
+   * "Moving a started task"), and a switch to another model that waits or
+   * runs (`TaskView.modelSwitch`), and whether the record's model menu may
+   * switch it (`TaskView.modelSwitchable`).
    */
-  computerMove?: (record: TaskRecord) => Pick<TaskView, "movable" | "computerMove">;
+  computerMove?: (
+    record: TaskRecord,
+  ) => Pick<TaskView, "movable" | "computerMove" | "modelSwitch" | "modelSwitchable">;
   /** An accepted start the board should show before the row is claimed. */
   startAttempt?: (taskId: string) => { phase: "preparing" | "checking"; since: number } | undefined;
   /** The event seam every FmEvent crosses (feed persistence, Observe, clients). */

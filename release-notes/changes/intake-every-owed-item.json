@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-every-owed-item",
+      "reason": "Repo rule only: this repository's own outside-intake rounds list every owed item in batches with owed-items.mjs, pace large waves and move the maintainer's card to one picks task; changes docs/outside-intake.md, scripts/intake and the replay evaluations, no app code or user-facing behavior."
+    }
+  ]
+}

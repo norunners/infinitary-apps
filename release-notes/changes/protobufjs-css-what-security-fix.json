@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "protobufjs-css-what-security-fix",
+      "reason": "Library upgrade: protobufjs and the docs site's css-what move to releases that fix their open security alerts; nothing a person does in the app or reads on the docs site changes."
+    }
+  ]
+}

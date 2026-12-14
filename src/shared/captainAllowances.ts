@@ -16,6 +16,14 @@ export type CaptainAllowance = {
   covers: string;
   card: string;
   at: number;
+  /**
+   * The action key of a call the action gate stopped, when the card's yes
+   * named one (`allows.gate`, docs/action-gate.md, "The captain's yes"):
+   * that exact call may run once.
+   */
+  gate?: string;
+  /** When that call ran on this yes; a used yes lets no later call run. */
+  gateUsed?: number;
 };
 
 /** A crewmate's card whose action, once the captain clicks it, records a yes covering `covers`. */
@@ -25,7 +33,23 @@ export type AllowanceOffer = {
   offer: string;
   action: string;
   covers: string;
+  /** The stopped call's action key the yes lets run once. */
+  gate?: string;
 };
+
+/**
+ * What the host keeps of a card's marked yes shown on `offer`, when there
+ * are both: a `gate` key ties it to the one stopped call it lets run
+ * (docs/action-gate.md, "The captain's yes").
+ */
+export function allowanceOfferOf(
+  allows: { action: string; covers: string; gate?: string } | undefined,
+  offer: string | undefined,
+): Omit<AllowanceOffer, "card"> | undefined {
+  if (!allows || !offer) return undefined;
+  const gate = allows.gate?.trim();
+  return { offer, action: allows.action, covers: allows.covers.trim(), ...(gate ? { gate } : {}) };
+}
 
 /** A recorded yes as a later reader is served it, with the task it was given on when that is another. */
 export type ServedAllowance = CaptainAllowance & { from?: { key: string; title: string } };
@@ -45,7 +69,11 @@ export const ALREADY_ALLOWED_HEADING = "Already allowed";
 /** One yes, with its card, which a check request names to take its approval from it (INF-4446). */
 function allowanceLine(entry: ServedAllowance): string {
   const where = entry.from ? ` on ${entry.from.key} "${entry.from.title}", whose work this is` : "";
-  return `- The captain's yes${where} (${entry.card}): "${entry.words}". What it covers, as its card said it: "${entry.covers}".`;
+  // i18n-exempt: served to the model, never shown.
+  const gate = entry.gate
+    ? ` It lets the stopped call ${entry.gate} run once${entry.gateUsed ? ", and that call already ran on it" : ""}.`
+    : "";
+  return `- The captain's yes${where} (${entry.card}): "${entry.words}". What it covers, as its card said it: "${entry.covers}".${gate}`;
 }
 
 /**

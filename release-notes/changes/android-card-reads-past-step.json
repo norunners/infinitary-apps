@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-reads-past-step",
+      "reason": "Adds the Android card live reads emulator journey's last step, a card brought back as a past card showing its author's words with no live value, as the iPhone's journey checks; it changes only a test, so nobody using Infinitary sees it."
+    }
+  ]
+}

@@ -47,14 +47,17 @@ async function picture(region: Locator, name: string) {
 
 /** The asking crewmate's task, and its ask through the real task command. */
 async function askForASecret(app: Awaited<ReturnType<typeof launchSecrets>>["app"]) {
-  const shell = await app.evaluate((_electron, task) => {
-    const services = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services;
-    if (!services.taskCommands) throw new Error("No task channel in the isolated app.");
-    services.tasks.create({ ...task, prompt: task.title, repoId: null });
-    return services.taskCommands.grant("asker-replies", {
-      secrets: services.secrets.commandFor({ task: task.id }),
-    });
-  }, TASK);
+  const shell = await app.evaluate(
+    (_electron, task) =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(({ services }) => {
+        if (!services.taskCommands) throw new Error("No task channel in the isolated app.");
+        services.tasks.create({ ...task, prompt: task.title, repoId: null });
+        return services.taskCommands.grant("asker-replies", {
+          secrets: services.secrets.commandFor({ task: task.id }),
+        });
+      }),
+    TASK,
+  );
   const [bin] = shell.path;
   if (!bin) throw new Error("The task channel supplied no command folder.");
   await promisify(execFile)(
@@ -116,18 +119,18 @@ test("the asker hears a reply on its secret card, and Chat opens the thread ther
     // captain's message, and the line answers it in the card's thread.
     const cardId = (await listedCard(page, { title })).id;
     const answered = await app.evaluate(
-      (_electron, { taskId, cardId, answer }) => {
-        const cards = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.supervisor
-          .cards;
-        const question = cards.messages(cardId).findLast((line) => line.who === "captain");
-        if (!question) throw new Error("The captain's message is not in the thread.");
-        const said = cards.replyFromCrewmate(taskId, {
-          cardId,
-          text: answer,
-          answersMessage: question.id,
-        });
-        return { said, owed: cards.answerOwed(cardId) };
-      },
+      (_electron, { taskId, cardId, answer }) =>
+        (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(({ services }) => {
+          const cards = services.supervisor.cards;
+          const question = cards.messages(cardId).findLast((line) => line.who === "captain");
+          if (!question) throw new Error("The captain's message is not in the thread.");
+          const said = cards.replyFromCrewmate(taskId, {
+            cardId,
+            text: answer,
+            answersMessage: question.id,
+          });
+          return { said, owed: cards.answerOwed(cardId) };
+        }),
       { taskId: TASK.id, cardId, answer: ANSWER },
     );
     expect(answered.said).toContain("Replied in the thread");
@@ -211,12 +214,12 @@ test("the asker hears a reply on its integration approval card", async () => {
       at: Date.now(),
     };
     await app.evaluate(
-      (_electron, { task, ask }) => {
-        const services = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services;
-        services.tasks.create({ ...task, prompt: task.title, repoId: null });
-        services.tasks.delivery.keepWriteAsk(task.id, ask);
-        services.supervisor.integrationAsks.askIntegration(task.id, ask);
-      },
+      (_electron, { task, ask }) =>
+        (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(({ services }) => {
+          services.tasks.create({ ...task, prompt: task.title, repoId: null });
+          services.tasks.delivery.keepWriteAsk(task.id, ask);
+          services.supervisor.integrationAsks.askIntegration(task.id, ask);
+        }),
       { task: TASK, ask },
     );
     await expect.poll(() => listedCard(page, { id: "integration-ask-proof-pr" })).toBeTruthy();

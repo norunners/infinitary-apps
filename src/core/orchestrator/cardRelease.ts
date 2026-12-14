@@ -1,3 +1,4 @@
+import { withAppDecline } from "@shared/cardDecline";
 import type {
   Card,
   CardAwaiting,
@@ -120,7 +121,13 @@ export class CardRelease {
     // revision or an answer - waited here, so he never saw it: it comes
     // back with it, the same as a write on a card already aside (INF-1472).
     const written = wrote || shown !== undefined || answer;
-    if (card.minimized && !card.awaiting && written) {
+    // A write that asks what the stage last showed, with no line since,
+    // leaves it where the captain put it (INF-11335).
+    const quiet =
+      !answer &&
+      card.lifecycleId !== undefined &&
+      this.host.cardStore.quiet.next(card.id, card.lifecycleId, withAppDecline(card));
+    if (card.minimized && !card.awaiting && written && !quiet) {
       const { minimized: _aside, ...back } = card;
       this.ops.saveCard(back);
       card = back;

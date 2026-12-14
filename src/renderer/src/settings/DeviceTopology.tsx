@@ -1,9 +1,9 @@
 import {
   type DeviceView,
-  deviceLabel,
   deviceRunsWork,
   isPhoneSystem,
   reachFrom,
+  wordedDeviceLabel,
 } from "@shared/devices";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -389,7 +389,7 @@ export function DeviceTopology({
   };
   const node = (device: DeviceView | null, point: Point) => {
     const contact = device ? deviceContact(device) : null;
-    const label = device ? deviceLabel(device) : home;
+    const label = device ? wordedDeviceLabel(device) : home;
     const status = device && contact ? deviceStatus(device, contact) : m.settingsDevicesMapHome();
     const line = device ? lineOf(device, tailnets) : null;
     // On the map the line carries contact, so a tile keeps only a longer status;

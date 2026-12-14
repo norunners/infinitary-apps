@@ -30,6 +30,7 @@ import {
 import { conversationFocus, useProjectFocus } from "./projectFocus";
 import { LAST_TURN_GAP, lastTurnLane } from "./promptGeometry";
 import { type ConversationEntry, conversationShown, stackOf } from "./stack";
+import { conversationOnScreen } from "./stage/viewColumns";
 import { useShellStore } from "./store";
 import { shownStrip, stripRoundHeight } from "./strip";
 import { replyText, revertControlFor, revertibleFor } from "./takeBack";
@@ -57,7 +58,7 @@ import "./lastTurn.css";
  * conversation at that round (./ConversationCard, docs/composer.md "The
  * conversation"), as a press on the round anywhere does unless it selected
  * words, so no press on the strip opens a card; the captain's words
- * are plain text. While the conversation is the shown entry the strip is
+ * are plain text. While the conversation is the shown entry, or stands in its own column, the strip is
  * not drawn: the conversation holds the same rounds whole. A line too long for its row ends on its last whole word
  * and an ellipsis, never part way through a word (../design/core/wholeWords);
  * resting on a cut line shows its whole text and pauses the count.
@@ -85,12 +86,26 @@ export const MARK_TURN_MS = 2000;
 /** The hexagon looks the same every sixth of a turn, so it comes to rest on one. */
 const MARK_REST_DEG = 60;
 
-type Mate = { kind: "working" } | { kind: "reply"; text: string; problem: boolean };
+/**
+ * The Firstmate's line: working, its words so far while the turn that read
+ * the message writes them (`firstmate_writing`), or the reply line.
+ */
+type Mate =
+  | { kind: "working" }
+  | { kind: "writing"; text: string }
+  | { kind: "reply"; text: string; problem: boolean };
 
-function mateOf(busy: boolean, round: LastRound): Mate | null {
+function mateOf(
+  busy: boolean,
+  round: LastRound,
+  writing: { askId: string; text: string } | null,
+): Mate | null {
   if (round.reply)
     return { kind: "reply", text: replyText(round.reply), problem: round.reply.problem === true };
-  return busy ? { kind: "working" } : null;
+  if (!busy) return null;
+  return writing && round.askId !== undefined && writing.askId === round.askId
+    ? { kind: "writing", text: writing.text }
+    : { kind: "working" };
 }
 
 /**
@@ -142,9 +157,15 @@ function RevertControl({ onRevert }: { onRevert: () => void }) {
   );
 }
 
+/**
+ * What a change of line swaps on: the words so far keep one key as they
+ * grow, so each piece that arrives draws in place rather than replaying the
+ * leave and rise.
+ */
 function mateKey(mate: Mate | null): string {
   if (mate === null) return "";
-  return mate.kind === "working" ? "working" : `reply:${mate.problem}:${mate.text}`;
+  if (mate.kind === "reply") return `reply:${mate.problem}:${mate.text}`;
+  return mate.kind;
 }
 
 /**
@@ -284,7 +305,15 @@ function MateLine({
       setLeaving(false);
       return;
     }
-    if (shownRef.current === null || prefersReducedMotion()) {
+    // The first words take the working words' place at once, and the reply
+    // line takes theirs at once: the words are already on screen, and a
+    // leave would hold the first of them back.
+    if (
+      shownRef.current === null ||
+      shownRef.current.kind === "writing" ||
+      next?.kind === "writing" ||
+      prefersReducedMotion()
+    ) {
       setShown(next);
       setLeaving(false);
       return;
@@ -298,7 +327,21 @@ function MateLine({
   }, [key]);
 
   const reply = shown?.kind === "reply" ? shown : null;
-  const mateWords = reply ? reply.text : m.shellLastTurnWorking();
+  // The words so far grow without a new key, so they are read from the target.
+  const writing =
+    shown?.kind === "writing" ? (target?.kind === "writing" ? target.text : shown.text) : null;
+  const mateWords = reply ? reply.text : (writing ?? m.shellLastTurnWorking());
+  // A reply that follows its own words so far keeps their place, with no
+  // second rise: it stays one reply.
+  const wrote = useRef(false);
+  if (shown?.kind === "writing") wrote.current = true;
+  else if (shown?.kind !== "reply") wrote.current = false;
+  const saidKey =
+    shown?.kind === "writing" || (reply && wrote.current)
+      ? "writing"
+      : reply
+        ? `reply:${reply.text}`
+        : "working";
   const mateFit = useOverflowTitle(shown ? mateWords : undefined);
   const mateCut = useWholeWords(shown ? mateWords : undefined, LANE);
   const mateRef = useCuttingRef(mateFit.ref, mateCut);
@@ -322,13 +365,13 @@ function MateLine({
                   : { title: mateFit.title })}
                 data-last-turn-bubble="firstmate"
                 data-state={
-                  shown.kind === "working" ? "working" : reply?.problem ? "problem" : "reply"
+                  shown.kind === "reply" ? (reply?.problem ? "problem" : "reply") : shown.kind
                 }
-                data-working={busy && reply ? "" : undefined}
+                data-working={busy && shown.kind !== "working" ? "" : undefined}
               >
                 <span
                   // Newer words enter as new text, so the rise replays for each.
-                  key={reply ? `reply:${reply.text}` : "working"}
+                  key={saidKey}
                   className="said"
                   data-leaving={leaving ? "" : undefined}
                 >
@@ -450,6 +493,7 @@ export function LastTurnRound({
   /** The newest message may still be taken back: the revert control stands beside it. */
   onRevert?: () => void;
 }) {
+  const writing = useShellStore((s) => s.firstmateWriting);
   const said = (round.words ?? round.you).trim();
   const file = round.files?.[0];
   const base =
@@ -513,7 +557,7 @@ export function LastTurnRound({
       </div>
       {act ? null : (
         <MateLine
-          target={mateOf(busy && !older, round)}
+          target={mateOf(busy && !older, round, writing)}
           busy={busy && !older}
           announce={announce && !older}
           older={older}
@@ -540,9 +584,9 @@ export function useCardUp(): boolean {
   return useShellStore((s) => stackOf(s).length > 0 || conversationShown(s));
 }
 
-/** Whether the conversation is on the stage: it holds the strip's rounds whole. */
+/** Whether the conversation is on the stage or in its own column: it holds the strip's rounds whole. */
 function useConversationShown(): boolean {
-  return useShellStore(conversationShown);
+  return useShellStore(conversationOnScreen);
 }
 
 type Shown = { strip: StripRound; older: boolean };

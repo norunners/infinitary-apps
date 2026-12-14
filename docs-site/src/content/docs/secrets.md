@@ -25,6 +25,7 @@ On a computer that controls your first mate from elsewhere, **Settings**, then *
 There you can add, replace and forget a secret, end access, review or cancel a waiting request, and export or delete **Use history**.
 **Unlock or check again**, **Backup and restore**, **Start over** and setting up approving devices stay on the computer where your first mate lives.
 Where your first mate's secret store is GNOME Keyring on Linux, you can also unlock it or set it up from there ([When Secrets cannot open](#when-secrets-cannot-open)).
+While that computer cannot confirm it is you, you set up an approving device from a computer that controls it instead ([When your computer cannot confirm you](#when-your-computer-cannot-confirm-you)).
 **Copy value** also works in a linked Mac window set up to approve, after that Mac’s Touch ID.
 A linked Mac or Windows PC window already set up to approve can remove a saved decision or stop a device’s approvals with that computer’s Touch ID, password or Windows Hello.
 Changes to secrets, access and use history from another computer show in **Activity**, naming that computer.
@@ -90,25 +91,38 @@ Then choose:
 - **Only this time** gives the secret to this run only.
 - **Allow for this task** gives it to this run, and lets the same program, such as python3, use the same secret again for that task with any arguments or script.
   It lasts until the task closes, Infinitary restarts, you replace the secret, or you press **End access** on the secret's row in Settings → Secrets.
-  It is offered only in the window of the computer your first mate is on, and never for a secret set to ask every time.
+  It is offered only for a crewmate's task, and never for a secret set to ask every time.
+  You can also choose it on a phone, Mac or Windows PC that approves secret uses, so a task's series of runs of one script asks you once.
   When the program runs on another computer that runs work, it covers that program's runs from that task on that computer only, and the line beside the button names the computer.
 - **Always allow** gives it to this run and saves this exact run, for any task: the same program, files, arguments and folder.
-  A run inside a task's working copy is saved by its place in the project, so another task of the same project can run it unchanged.
+  A run inside a task's working copy is saved by its place in the project, so another task of the same project can run it unchanged, on this computer or on any computer that runs your work.
   Anything different asks again.
 - **Not now** refuses, and the next run asks again.
 
 A line above the buttons says how far each one reaches.
 
 Each allow asks you to confirm first: on a Mac with Touch ID or your password, on Linux with your password, and on Windows with Windows Hello or your Windows password.
+Where Windows Hello is set up, Windows asks for your face, fingerprint or PIN in place of your password.
 What receives a secret can keep it.
 Allowing never approves a separate action, such as deploying or sending something.
 The crewmate hears when its program starts, so it carries on, and whether the run finished, never what it printed.
 A request waits for you as long as its task is open, so you can answer it hours later.
 If anything it would use changed meanwhile, such as the program or the secret, Infinitary runs nothing and the crewmate asks again.
-A crewmate that asks again for the same secret updates the waiting card instead of adding one.
+A crewmate that asks again for the same program and the same secrets updates its waiting run instead of adding one.
 If Infinitary closes while a request waits or its program runs, the crewmate hears how it ended when Infinitary opens again.
 
 While a request waits, Settings → Secrets shows it at the top, with **Review request** to open its card.
+
+### When several runs wait
+
+When crewmates ask for several runs at the same time, from one task or from many, one card lists each run as a row, with the task that asked.
+Every row comes ticked, and the count above the buttons says how many you are allowing; untick a run you do not want.
+One confirmation allows every ticked run, each exactly as its row shows it, and an unticked run is refused, which its crewmate hears.
+**Allow for each task** and **Always allow** appear only when every run on the card could have them, and each run keeps its own.
+A run that asks while the card is up joins it, and a press on the card as it was before does nothing, so read it again and choose.
+A request Infinitary makes for itself, not for a crewmate, keeps a card of its own.
+A phone, Mac or Windows PC that approves for this computer allows every ticked run with one press and one confirmation there, such as Face ID, Touch ID or Windows Hello, for this time or for each task.
+One whose Infinitary is older allows one ticked run per press.
 
 ## Saved decisions
 
@@ -127,9 +141,9 @@ You can allow a use from your iPhone or iPad while you are away from your comput
 3. Choose **Compare codes**, and check that the code on your computer's card matches the one in the phone's Settings.
 4. Choose **Confirm and allow** on your computer, which asks you to confirm.
 
-From then on, a request's card on the phone offers **Only this time** and **Not now**.
+From then on, a request's card on the phone offers **Only this time** and **Not now**, and **Allow for this task** when the card offers it.
 Each Allow asks for Face ID, Touch ID or the phone's passcode.
-A decision that always allows a run, or allows it for a task, is made only on your computer.
+A decision that always allows a run, or allows it for 10 minutes, is made only on your computer.
 A Mac that controls your first mate from elsewhere can approve uses too, set up the same way from its row.
 So can a Windows PC, with Windows Hello for each Allow.
 If Windows Hello is not set up on that PC, its row says to set it up there first; your Windows password never approves in its place.
@@ -155,6 +169,7 @@ When the tool is on another of your computers that runs work, name that computer
 The card still appears on the computer where your first mate lives, with an **On computer** line naming the computer the command runs on.
 When you choose **Bring into Secrets**, that computer runs the command and sends only the secrets you ticked, once, over the connection between your computers.
 **Read it** sends every value the file holds once, so the card can list their names, and Secrets still keeps only what you tick.
+When that command needs a key Secrets keeps, you confirm it the same way, and Infinitary sends the key to that computer for that one run only.
 
 ## Keys for your integrations
 
@@ -170,6 +185,7 @@ See [Integrations](/integrations/).
 ## Use history and backups
 
 **Use history** lists each use: which secrets, the reason, the program, how it was allowed and how it ended, never a value.
+Uses the app makes on its own with a key or sign-in you gave it, such as **Web search** or a decision model, list their newest ten one by one and count older ones on one line a day, with how they ended.
 It stays until you delete it, with **Export history** and **Delete history**.
 
 **Backup and restore** has **Save encrypted backup**, which saves an encrypted copy and a separate recovery key.
@@ -181,11 +197,20 @@ Keep them apart: anyone with both can read the saved values, and there is no key
 Some computers have no way to confirm it is you, such as a Linux computer running the AppImage.
 There, Secrets still keeps the sign-ins in **Integrations**, but no new use by your crew can be allowed.
 A notice at the top of the Secrets section says so, and how to change it, such as installing the .deb, .rpm or Arch package.
-**Add secret** and **Move from another tool** are off, and so are **Approves secret uses** in Settings → **Devices**, **Remove** in **Saved decisions** and **Stop approvals**.
+On a Linux computer with the .deb, .rpm or Arch package that has no desktop at its own screen, or that you reach through a remote desktop or SSH, the notice names setting up an approving device instead, as described below.
+**Add secret** and **Move from another tool** are off, and so are **Approves secret uses** in Settings → **Devices** on that computer, **Remove** in **Saved decisions** and **Stop approvals**.
 A use you saved with **Always allow** still runs.
-If a phone, Mac or Windows PC already approves secret uses, the section names it, and so does each waiting use: allow each use once from there, and **Add secret** and **Move from another tool** stay on.
+If a phone, Mac or Windows PC already approves secret uses, the section names it, and so does each waiting use: allow each use from there, once or for its task, and **Add secret** and **Move from another tool** stay on.
 If a linked Mac or Windows PC window is already set up to approve, **Remove** and **Stop approvals** are available again in the first mate’s **Secrets** settings.
 After answering the question there, open **Secrets** on the named computer and confirm with its own Touch ID, password or Windows Hello.
+
+To set up an approving device, use a Mac, Windows PC or Linux computer that controls your first mate:
+
+1. In Settings → **Devices** on that computer, turn on **Approves secret uses** on the row of the phone, Mac or Windows PC that should approve.
+2. When the card appears, check that its code matches the one that device shows.
+3. Choose **Confirm and allow** on the card on the computer you are using, which asks for its own Touch ID, Windows Hello or password.
+
+**Activity** then names the computer that confirmed it.
 
 ## When Secrets cannot open
 

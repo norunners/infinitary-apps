@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "task-browser-right-click-every-time",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A right click in a task's browser opens Copy, Paste and Select All every time",
+      "body": "After you take control of a task's browser, a right click on the page now opens Copy, Paste and Select All every time. Before, on a busy computer, a right click could open nothing.",
+      "noPicture": "The menu looks as it did; what changes is that it opens on every right click, which a still cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

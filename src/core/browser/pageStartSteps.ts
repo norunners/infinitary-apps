@@ -88,6 +88,7 @@ export async function startBeforeOpen(input: {
   asked: NonNullable<BrowserNavigateInput["start"]>;
   starts: Pick<PageStarts, "keep" | "run"> | undefined;
   probe: AnswerProbe | undefined;
+  cancelled?: () => boolean;
 }): Promise<{ refused: string } | { next: string; started: boolean }> {
   const { asked, starts } = input;
   const target = input.url ? answerTarget(input.url) : undefined;
@@ -103,6 +104,7 @@ export async function startBeforeOpen(input: {
   const reading = await (input.probe ?? probeLoopback)(target.host, target.port).catch(
     () => "unknown" as const,
   );
+  if (input.cancelled?.()) return { refused: "" };
   if (reading !== "refused") return { next: startWords.saved(start), started: false };
   const outcome = await starts.run(input.taskId, start, target);
   if (outcome.kind !== "answered") return { refused: startWords.failed(start, outcome) };

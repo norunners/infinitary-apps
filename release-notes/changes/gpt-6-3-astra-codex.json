@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "gpt-6-3-astra-codex",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "GPT-6.3 Astra can join your Codex models",
+      "body": "Models can now keep GPT-6.3 Astra for Codex accounts whose plan offers it; before, Infinitary read your plan's model list in a way that left it out. It appears once Infinitary can run it, with no update needed, and starts in no level, so your crew uses it only once you place it.",
+      "noPicture": "The row comes from the live Codex catalog, which the offline picture launcher cannot reach, and the Models board itself looks the same.",
+      "noDocsSite": "The docs site does not list which Codex models an account offers; this change only stops the newest one being left out.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

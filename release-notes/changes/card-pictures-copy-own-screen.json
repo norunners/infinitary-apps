@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-pictures-copy-own-screen",
+      "reason": "The card pictures journey now opens its app on a virtual screen of its own on Linux CI, so another journey's copy cannot replace the picture its Copy check reads back; the app itself does not change."
+    }
+  ]
+}

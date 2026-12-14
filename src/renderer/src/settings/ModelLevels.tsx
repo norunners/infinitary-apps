@@ -156,6 +156,11 @@ function PillRemove({
   return <button type="button" {...props} aria-description={words} {...rest} />;
 }
 
+/** What a pill says on rest: a new model's note. */
+function pillNote(model: SlotModelView): string | undefined {
+  return model.isNew ? newModelNote(model) : undefined;
+}
+
 function levelAt(x: number, y: number): LevelTarget | null {
   const level = document
     .elementFromPoint(x, y)
@@ -364,7 +369,7 @@ export function ModelLevels({
               : model.providerLabel
           }
           aria-pressed={selectedKey === key}
-          note={model.isNew ? newModelNote(model) : undefined}
+          note={pillNote(model)}
           onPointerDown={(event) => beginPress(event, key, level)}
           onClick={(event) => {
             if (suppressClick.current) return;

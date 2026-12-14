@@ -13,6 +13,8 @@ import {
   mergeHold,
   standingApprovals,
 } from "./mergeAuthorization";
+import { approvalOwner } from "./mergeIssuerWords";
+import { readsBuilder } from "./reviewCopy";
 import type { OpenMergeAction, SettleServiceHost } from "./settleHost";
 import { unlandedWorkText } from "./settleWords";
 import { mergesInOwnBatch } from "./workShape";
@@ -94,18 +96,27 @@ export function unlandedWorkRefusal(
   work: { dirty: boolean; unlandedCommits: number },
 ): SettleRefusal {
   const task = { id: record.id, key: record.key || record.id, title: record.title };
-  const keepMode = opensPullRequest(host.taskDelivery(record.id)) ? "merge-pr" : "land";
+  // A review's copy is read, never delivered: there is nothing of it to merge.
+  const keepMode = readsBuilder(record)
+    ? undefined
+    : opensPullRequest(host.taskDelivery(record.id))
+      ? "merge-pr"
+      : "land";
   const ways: SettleWay[] = [
     {
       label: "Discard anyway",
       tool: "settle_task",
       args: { task_id: record.id, mode: "discard", confirm: true },
     },
-    {
-      label: `${inLanguage(SOURCE_LANGUAGE, () => (keepMode === "merge-pr" ? mergeWordsFor(host.taskDelivery(record.id), inOwnBatch(host, record.id)) : MERGE_WORDS.land))} instead`,
-      tool: "settle_task",
-      args: { task_id: record.id, mode: keepMode },
-    },
+    ...(keepMode
+      ? [
+          {
+            label: `${inLanguage(SOURCE_LANGUAGE, () => (keepMode === "merge-pr" ? mergeWordsFor(host.taskDelivery(record.id), inOwnBatch(host, record.id)) : MERGE_WORDS.land))} instead`,
+            tool: "settle_task" as const,
+            args: { task_id: record.id, mode: keepMode },
+          },
+        ]
+      : []),
   ];
   const text = unlandedWorkText(task, work, keepMode);
   return { refused: "unlanded-work", task, tasks: [], ways, text };
@@ -208,7 +219,7 @@ export function mergeGate(
       ? [{ label: open.label, card: { id: open.cardId, action: open.actionId } }]
       : [];
   const why = hold
-    ? `the captain's merge approval ended because ${hold}, so the merge is theirs again`
+    ? `${approvalOwner(record.delivery?.mergeAuthorization?.issuer)} merge approval ended because ${hold}, so the captain decides the merge`
     : asks
       ? `its crewmate asked the captain to decide this merge: ${asks}`
       : `autonomy is off for this task (${standing})`;
@@ -224,7 +235,7 @@ export function mergeGate(
       task,
       tasks: [],
       ways: [],
-      text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${KEPT_APPROVAL_WORDS}${waits} Their merge click approves that change at that version and is not an override, so declare no update_task override from it.`,
+      text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${KEPT_APPROVAL_WORDS[kept.issuer]}${waits} Their merge click approves that change at that version and is not an override, so declare no update_task override from it.`,
     };
   }
   const pointer = open?.held

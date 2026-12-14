@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "rebuilt-branch-is-the-change",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task rebuilt on a new branch shows that branch's checks",
+      "body": "When a crewmate rebuilds a task's work on a new branch and says so, the task follows that branch: its checks, merge card, batch and review all read the new branch. Before, the task went on showing the old branch's failed checks as its own. The old branch is kept as an ordinary branch, and the task never deletes it.",
+      "noPicture": "Nothing on screen changes shape: the task's rows and cards now name the rebuilt branch and its checks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

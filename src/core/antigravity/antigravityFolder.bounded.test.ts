@@ -15,11 +15,11 @@ import {
  * folder and the file switch."
  *
  * Exhaustively checks every combination of:
- * - all 7 launcher kinds (`crewmate`, `seat`, `login`, `sign-in-check`, `offer-check`, `logout`, `usage`)
+ * - all 6 launcher kinds (`crewmate`, `login`, `sign-in-check`, `offer-check`, `logout`, `usage`)
  * - all 3 platforms (`darwin`, `linux`, `win32`)
  * - all 4 hostile pre-existing environment states (unset, file switch forced off,
  *   auto-update set to "1", and real user HOME/USERPROFILE)
- * = 84 cases on the real `buildAgyFolderLaunch` builder.
+ * = 72 cases on the real `buildAgyFolderLaunch` builder.
  */
 describe("Antigravity folder launch invariant (bounded check)", () => {
   const PLATFORMS = ["darwin", "linux", "win32"] as const;
@@ -30,13 +30,11 @@ describe("Antigravity folder launch invariant (bounded check)", () => {
     { HOME: "/Users/real-person", USERPROFILE: "C:\\Users\\real-person" },
   ];
 
-  it("holds for every launcher kind, platform, and pre-existing environment (84 cases)", () => {
+  it("holds for every launcher kind, platform, and pre-existing environment (72 cases)", () => {
     const accountDir = "/vault/accounts/google-antigravity/acct_folder_1";
     const geminiDir = antigravityGeminiDir(accountDir);
     const accountHome = dirname(geminiDir);
     const crewHome = "/vault/tasks/task-1/sessions/antigravity";
-    const seatHome = "/vault/firstmate/antigravity";
-    const seatAgent = "infinitary-firstmate";
     let checked = 0;
 
     for (const kind of AGY_LAUNCHER_KINDS) {
@@ -44,34 +42,18 @@ describe("Antigravity folder launch invariant (bounded check)", () => {
         for (const env of HOSTILE_ENVS) {
           checked += 1;
           const launch =
-            kind === "seat"
-              ? buildAgyFolderLaunch({
-                  kind,
-                  baseArgs: ["acp"],
-                  geminiDir,
-                  seatHome,
-                  seatAgent,
-                  env,
-                  platform,
-                })
-              : kind === "usage"
+            kind === "usage"
+              ? buildAgyFolderLaunch({ kind, baseArgs: [], geminiDir, env, platform })
+              : kind === "crewmate"
                 ? buildAgyFolderLaunch({
                     kind,
-                    baseArgs: [],
+                    baseArgs: ["acp"],
                     geminiDir,
+                    crewHome,
                     env,
                     platform,
                   })
-                : kind === "crewmate"
-                  ? buildAgyFolderLaunch({
-                      kind,
-                      baseArgs: ["acp"],
-                      geminiDir,
-                      crewHome,
-                      env,
-                      platform,
-                    })
-                  : buildAgyFolderLaunch({ kind, baseArgs: [], geminiDir, env, platform });
+                : buildAgyFolderLaunch({ kind, baseArgs: [], geminiDir, env, platform });
 
           // Every launcher kind forces file-token storage and disables auto-update.
           expect(launch.env[ANTIGRAVITY_FILE_TOKEN_ENV], `${kind}/${platform}`).toBe(
@@ -85,8 +67,8 @@ describe("Antigravity folder launch invariant (bounded check)", () => {
             if (platform === "win32") {
               expect(launch.env.USERPROFILE, `${kind}/${platform}`).toBe(accountHome);
             }
-          } else if (kind === "seat" || kind === "crewmate") {
-            const expectedHost = kind === "seat" ? seatHome : crewHome;
+          } else if (kind === "crewmate") {
+            const expectedHost = crewHome;
             const flagAt = launch.args.indexOf("--gemini-dir");
             expect(flagAt, `${kind}/${platform}`).toBeGreaterThanOrEqual(0);
             expect(launch.args[flagAt + 1], `${kind}/${platform}`).toBe(expectedHost);

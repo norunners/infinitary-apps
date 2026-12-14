@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "policy-locked-switches",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Your organization can turn off Diagnostics and usage reporting on a computer it manages",
+      "body": "An administrator's policy can now turn off Diagnostics and the usage reporting connection you add in Settings, Intelligence. While it does, Diagnostics keeps and sends nothing, and a saved reporting connection sends nothing and can only be removed. Each row shows Off and where the policy comes from in place of its switch or buttons, and Set by your organization lists both.",
+      "picture": {
+        "dark": "policy-locked-switches-dark.webp",
+        "light": "policy-locked-switches-light.webp",
+        "alt": "Settings, General: Set by your organization lists Diagnostics and Usage reporting as Off from the configuration profile, and the Diagnostics row under Sharing reads Off in place of its switch, set by your organization"
+      },
+      "docsSite": [
+        "what-leaves-your-computer"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

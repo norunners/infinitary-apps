@@ -16,8 +16,13 @@ const required = (name: string) => {
 };
 const linux = required("LINUX_DIRECTORY");
 const files = [required("DIST_ZIP"), required("DIST_DMG")];
-// The release's Windows installer, when it publishes one (docs/windows.md).
-if (process.env.DIST_WINDOWS) files.push(process.env.DIST_WINDOWS);
+// The release's Windows installer and the zip of the same app, together (docs/windows.md).
+if (process.env.DIST_WINDOWS || process.env.DIST_WINDOWS_ZIP) {
+  if (!process.env.DIST_WINDOWS || !process.env.DIST_WINDOWS_ZIP) {
+    throw new Error("A Windows release publishes the installer and the zip together");
+  }
+  files.push(process.env.DIST_WINDOWS, process.env.DIST_WINDOWS_ZIP);
+}
 const linuxNames = readFileSync(join(linux, "assets.txt"), "utf8").trim().split("\n");
 for (const name of linuxNames) {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) throw new Error("Invalid Linux asset name");

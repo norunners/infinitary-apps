@@ -3,7 +3,6 @@ import type { AddressInfo } from "node:net";
 import type { ForgeLocation } from "@core/forge";
 import { GitHubForge } from "@core/forge/providers/github/githubForge";
 import { afterEach } from "vitest";
-import { BUNDLED_NAMING } from "./namingRunbook";
 
 /**
  * GitHub's API as a local server a test scripts by route, for the REST forge
@@ -79,7 +78,6 @@ export async function stub(
     {
       token: async () => "gho_test",
       apiBaseUrl: base,
-      namingRule: () => BUNDLED_NAMING,
       // The waits between reads of a background merge's result are recorded, not slept.
       ...(sleeps ? { sleep: async (ms: number) => void sleeps.push(ms) } : {}),
     },

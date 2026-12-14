@@ -3,6 +3,7 @@
   "name": "Heartbeat",
   "description": "When work starts waiting with nothing to bring it up, or after 55 quiet minutes, your first mate looks it over, moves it on or asks you once.",
   "firstmate": "guide.md",
+  "firstmateWhen": "every heartbeat turn from the Heartbeat automation, a quiet one with no new row too, before anything else.",
   "wakes": [
     "heartbeat"
   ],

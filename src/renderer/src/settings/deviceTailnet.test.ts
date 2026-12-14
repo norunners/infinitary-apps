@@ -4,7 +4,12 @@
 import type { DeviceView } from "@shared/devices";
 import type { DeviceTailscale, TailscaleStatus } from "@shared/tailscale";
 import { describe, expect, it } from "vitest";
-import { linkWithoutTailscale, readTailnets, tailnetStanding } from "./deviceTailnet";
+import {
+  linkWithoutTailscale,
+  phoneTailnetWords,
+  readTailnets,
+  tailnetStanding,
+} from "./deviceTailnet";
 
 const RUNNING: TailscaleStatus = {
   enabled: true,
@@ -121,5 +126,49 @@ describe("tailnetStanding", () => {
     });
     expect(tailnetStanding({ state: "unknown" }, "this computer", "iPhone")).toBeUndefined();
     expect(tailnetStanding({ state: "on" }, "this computer", "Studio")).toBeUndefined();
+  });
+});
+
+// Intent: the phone app says whether it is on Tailscale, and its line and row
+// show it, with no switch, while a phone on an older app reads unknown (the
+// approved plan's phone part; docs/devices.md, "Who is on Tailscale").
+describe("a phone that says its own Tailscale", () => {
+  const phone = (said: DeviceView["phoneTailscale"]) =>
+    ({ ...device("ipad", "view", "ios"), phoneTailscale: said }) as DeviceView;
+  const inApp = phone({ inApp: true, privateNetwork: false });
+  const throughApp = phone({ inApp: false, privateNetwork: true });
+  const off = phone({ inApp: false, privateNetwork: false });
+
+  it("reads on in its app, on through the Tailscale app, or off; and unknown until it says", () => {
+    const tailnets = readTailnets(RUNNING, false, REPORTS);
+    expect(tailnets.of(inApp)).toEqual({ state: "on" });
+    expect(tailnets.of(phone({ inApp: true, privateNetwork: true }))).toEqual({ state: "on" });
+    expect(tailnets.of(throughApp)).toEqual({ state: "app" });
+    expect(tailnets.of(off)).toEqual({ state: "off" });
+    expect(tailnets.of(IPHONE)).toEqual({ state: "unknown" });
+    expect(linkWithoutTailscale(tailnets, off)).toBe(true);
+    expect(linkWithoutTailscale(tailnets, inApp)).toBe(false);
+    expect(linkWithoutTailscale(tailnets, throughApp)).toBe(false);
+  });
+
+  it("says a gap and where on the phone to turn it on, and nothing for one that has not said", () => {
+    expect(phoneTailnetWords({ state: "off" }, "Studio", "iPad")).toEqual({
+      lines: [
+        "Not on Tailscale. On another network, iPad cannot reach Studio.",
+        "Turn it on in Infinitary on iPad, under Settings, Devices.",
+      ],
+      warn: true,
+    });
+    // The Android app keeps its switch in Settings, Your computer, which has no Devices page.
+    expect(phoneTailnetWords({ state: "off" }, "Studio", "Pixel 9", "android")?.lines).toEqual([
+      "Not on Tailscale. On another network, Pixel 9 cannot reach Studio.",
+      "Turn it on in Infinitary on Pixel 9, under Settings, Your computer.",
+    ]);
+    expect(phoneTailnetWords({ state: "on" }, "Studio", "iPad")).toEqual({
+      lines: ["On Tailscale in Infinitary."],
+      warn: false,
+    });
+    expect(phoneTailnetWords({ state: "app" }, "Studio", "iPad")?.warn).toBe(false);
+    expect(phoneTailnetWords({ state: "unknown" }, "Studio", "iPad")).toBeUndefined();
   });
 });

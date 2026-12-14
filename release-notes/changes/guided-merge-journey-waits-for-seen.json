@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "guided-merge-journey-waits-for-seen",
+      "reason": "Test-only: the guided kept-merge journey waits until the app records the question card as seen before replying, so a body that draws late on a busy Mac no longer lets the crewmate close the card first. No app behavior changes."
+    }
+  ]
+}

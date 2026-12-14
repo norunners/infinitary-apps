@@ -25,6 +25,7 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { CrewmateSpec } from "./crewSession";
 import { REVIEW_BRIEF_OPENING } from "./intentBrief";
 import { earlierPassText } from "./reportWakes";
+import { PUSH_CONDITION_OWED } from "./reviewBrief";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -506,6 +507,195 @@ describe("a review bound to the version it read (INF-3141)", () => {
       );
     } finally {
       h.repo.dispose();
+    }
+  });
+
+  // INF-11899's plan, part b: a reviewer conversation that read its assignment is handed only
+  // what changed since, and a conversation that starts over reads the whole assignment with
+  // the builder's newest report and none of its earlier ones.
+  it("hands a reviewer that read its assignment only the changed validation entries, and a restart the whole assignment without earlier reports", async () => {
+    const fresh = fakeCrewmate({
+      sessionId: "s2",
+      resume: { backend: "pi", sessionFile: "/tmp/s2.jsonl" },
+    });
+    const builder = fakeCrewmate();
+    const reviewer = fakeCrewmate();
+    const env = setup(builder, { crewmates: [reviewer, fresh] });
+    const repo = gitRepo();
+    try {
+      const { repo: view } = await env.repos.setup({
+        kind: "adopt",
+        path: repo.dir,
+        name: repo.name,
+      });
+      env.repos.configure(view.id, { delivery: "direct-pr" });
+      const { taskId: builderId } = await env.supervisor.intake.commission({
+        title: "Fix the meter test",
+        intent: intentOf("fix it"),
+        repoId: view.id,
+      });
+      await tick();
+      const earlier = "Intent: fix. The first attempt awaited a timer, which the flush replaced.";
+      await reportTurn(builder, builderId, earlier);
+      await env.supervisor.steer.steerCrewmate(builderId, "Await the flush instead.");
+      await tick();
+      await reportTurn(builder, builderId, "Intent: fix. Committed the flush.");
+      vi.mocked(env.workspace.branchHead).mockResolvedValue(OLD);
+      const { taskId: reviewId } = await env.supervisor.intake.commission({
+        title: "Review",
+        intent: intentOf("fix it"),
+        shape: { review_of: builderId },
+      });
+      await tick();
+      const brief = reviewer.promptCalls[0] ?? "";
+      expect(brief).toContain("Intent: fix. Committed the flush.");
+      expect(brief).not.toContain(earlier);
+      expect(brief).toContain(
+        `Its reports are on its record, 2 so far: your review assignment carries the newest as the builder's report.`,
+      );
+      const read = () =>
+        reviewer.emit({
+          type: "input_read",
+          textSha256: createHash("sha256")
+            .update(reviewer.promptCalls.at(-1) ?? "")
+            .digest("hex"),
+          ...(reviewer.promptOrders.at(-1) ? { order: reviewer.promptOrders.at(-1) } : {}),
+        });
+      const scenario = (id: string, action: string) => ({
+        id,
+        source: "The user's words: fix it",
+        importance: "required" as const,
+        action,
+        expected: "The meter test passes ten runs in a row.",
+        adverse: "A slow queue flush.",
+        environment: "The project's own test runner.",
+        signal: "Ten passing runs in the kept transcript.",
+        boundary: "The meter test.",
+      });
+      const plan = (previousRevision: number, flush: string) =>
+        env.specs[0]!.onReport!("Planned the proof.", undefined, {
+          validation: {
+            kind: "plan",
+            previousRevision,
+            reason: "The meter test's own runs prove the fix.",
+            scenarios: [
+              scenario("meter-runs", "Run the meter test ten times."),
+              scenario("slow-flush", flush),
+            ],
+          },
+        });
+      read();
+      await reportTurn(reviewer, reviewId, "Reading the meter test.");
+      await plan(0, "Run the meter test with a slow flush.");
+      await env.supervisor.steer.steerCrewmate(reviewId, "The builder planned its proof.");
+      await tick();
+      const first = reviewer.promptCalls.at(-1) ?? "";
+      // The conversation read no record before, so the new record comes whole, and nothing else.
+      expect(first).toContain("Your review assignment changed since you last read it");
+      expect(first.split("Assigned live-validation record:")).toHaveLength(2);
+      expect(first).not.toContain(REVIEW_BRIEF_OPENING);
+      expect(first).not.toContain("Intent: fix. Committed the flush.");
+      // The plan moves the push condition from confirming the pre-push checks to owing them.
+      expect(first).toContain(PUSH_CONDITION_OWED);
+      read();
+      await reportTurn(reviewer, reviewId, "Read the plan.");
+      await plan(1, "Run the meter test with a flush that takes a second.");
+      await env.supervisor.steer.steerCrewmate(reviewId, "The builder reworded a scenario.");
+      await tick();
+      const second = reviewer.promptCalls.at(-1) ?? "";
+      expect(second).toContain(
+        `- scenario slow-flush: ${JSON.stringify(scenario("slow-flush", "Run the meter test with a flush that takes a second."))}`,
+      );
+      expect(second).not.toContain("- scenario meter-runs: ");
+      expect(second).not.toContain("Assigned live-validation record:");
+      expect(second).not.toContain(PUSH_CONDITION_OWED);
+      expect(second).toMatch(
+        /Left out as unchanged since your last read: [^\n]*the push condition/,
+      );
+
+      reviewer.emit({
+        type: "turn_failed",
+        taskId: reviewId,
+        error: "This request exceeds the context window.",
+        contextOverflow: true,
+      });
+      reviewer.emit({ type: "turn_end", taskId: reviewId });
+      reviewer.finishPrompt();
+      await vi.waitFor(() => expect(fresh.promptCalls).toHaveLength(1));
+      const restarted = fresh.promptCalls[0] ?? "";
+      expect(restarted.split("Assigned live-validation record:")).toHaveLength(2);
+      expect(restarted).toContain('"id":"meter-runs"');
+      expect(restarted).toContain("Intent: fix. Committed the flush.");
+      expect(restarted).not.toContain(earlier);
+      expect(restarted).not.toContain("Your review assignment changed since you last read it");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  // INF-11899's plan, part b: a handoff after the builder's head moved lists the commits and
+  // paths since the head the reviewer conversation read, read through the host's own wiring.
+  it("lists the commits and paths since the head a reviewer conversation read when the builder commits again", async () => {
+    const builder = fakeCrewmate();
+    const reviewer = fakeCrewmate();
+    const env = setup(builder, { realWorkspace: true, crewmates: [reviewer] });
+    const repo = gitRepo();
+    try {
+      const { repo: view } = await env.repos.setup({
+        kind: "adopt",
+        path: repo.dir,
+        name: repo.name,
+      });
+      env.repos.configure(view.id, { delivery: "direct-pr" });
+      const { taskId: builderId, started } = await env.supervisor.intake.commission({
+        title: "Fix the meter test",
+        intent: intentOf("fix it"),
+        repoId: view.id,
+      });
+      await started;
+      await tick();
+      const worktree = env.tasks.get(builderId)?.worktreeDir;
+      if (!worktree) throw new Error(`${builderId} has no working copy yet.`);
+      const commit = (message: string, files: Record<string, string>) => {
+        for (const [path, text] of Object.entries(files)) writeFileSync(join(worktree, path), text);
+        const git = (...args: string[]) =>
+          execFileSync(
+            "git",
+            ["-C", worktree, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
+            { encoding: "utf8" },
+          ).trim();
+        git("add", "-A");
+        git("commit", "-q", "-m", message);
+        return git("rev-parse", "HEAD");
+      };
+      const first = commit("fix: await the queue flush", { "meter.test.ts": "await flush();\n" });
+      await reportTurn(builder, builderId, "Intent: fix. Committed the flush.");
+      const { taskId: reviewId } = await env.supervisor.intake.commission({
+        title: "Review",
+        intent: intentOf("fix it"),
+        shape: { review_of: builderId },
+      });
+      await vi.waitFor(() => expect(reviewer.promptCalls[0]).toContain(`at head ${first}`));
+      reviewer.emit({
+        type: "input_read",
+        textSha256: createHash("sha256")
+          .update(reviewer.promptCalls[0] ?? "")
+          .digest("hex"),
+        ...(reviewer.promptOrders[0] ? { order: reviewer.promptOrders[0] } : {}),
+      });
+      await reportTurn(reviewer, reviewId, "Findings: the queue is never drained.");
+      const fixed = commit("fix: drain the queue before the flush", {
+        "meter.test.ts": "await drain();\nawait flush();\n",
+        "queue.ts": "export const drain = async () => {};\n",
+      });
+      await env.supervisor.steer.steerCrewmate(reviewId, "The builder fixed the finding.");
+      await vi.waitFor(() => expect(reviewer.promptCalls).toHaveLength(2));
+      const handoff = reviewer.promptCalls[1] ?? "";
+      expect(handoff).toContain(
+        `Commits since ${first}, newest first:\n- ${fixed.slice(0, 12)} fix: drain the queue before the flush\nPaths changed since ${first}:\n- "meter.test.ts"\n- "queue.ts"`,
+      );
+    } finally {
+      repo.dispose();
     }
   });
 

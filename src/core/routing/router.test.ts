@@ -3,12 +3,15 @@ import { STARTER_SLOTS } from "@shared/modelSlots";
 import { CREW_NEAR_FLOOR_PERCENT } from "@shared/quotaSignals";
 import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it } from "vitest";
+import { choiceOver } from "../../../tests/helpers/accountSelectors";
 import { SpentStart } from "../orchestrator/spentStarts";
+import { downgradeLine } from "../orchestrator/starts";
 import type { QuotaService } from "../quota/quotaService";
 import { openInMemoryDatabase } from "../storage/db";
 import { DecisionStore } from "../storage/decisionStore";
 import { SettingsStore } from "../storage/settingsStore";
 import { AccountSelector } from "./accountRouter";
+import { computerPool } from "./computerPool";
 import { modelChoiceOf } from "./modelChoice";
 import { ModelSlots } from "./modelSlots";
 import { Router } from "./router";
@@ -243,6 +246,91 @@ describe("Router", () => {
     const spent = decideWithOpusAt(0);
     expect(spent).toMatchObject({ bucket: "high", servedBucket: "medium" });
     expect(spent?.withheld).toBeUndefined();
+  });
+
+  // INF-11370 (INF-11366's plan, part 1, gap 8): a withheld account on a
+  // computer that runs work gives the downgrade the same words as this Mac's.
+  it("names a computer's signed-out account and that computer when its pool serves a lower level", () => {
+    const db = openInMemoryDatabase();
+    const settings = new SettingsStore(db);
+    const now = Date.now();
+    const opus = { provider: "anthropic-claude", id: "claude-opus-5-5" };
+    const terra = { provider: "openai-codex", id: "gpt-5.6-terra" };
+    const slots = new ModelSlots({
+      settings,
+      accounts: () => [
+        {
+          accountId: "acct-codex",
+          accountLabel: "work",
+          providerId: "openai-codex",
+          models: [terra],
+        },
+        {
+          accountId: "acct-claude",
+          accountLabel: "personal",
+          providerId: "anthropic-claude",
+          models: [opus],
+        },
+      ],
+      quotaModels: () => undefined,
+    });
+    slots.reconcile();
+    for (const slot of ["premium", "high", "medium", "low"] as const) {
+      slots.setSlotMembership("openai-codex/gpt-5.6-terra", slot, slot === "medium");
+      slots.setSlotMembership("anthropic-claude/claude-opus-5-5", slot, slot === "high");
+    }
+    // This Mac serves Claude's high model; the work computer's own Claude sign-in is signed out.
+    const router = new Router({
+      decisions: new DecisionStore(db),
+      settings,
+      quota: fakeQuota({ generatedAt: "now", models: [] }),
+      availableModels: () => [opus, terra],
+      slots,
+    });
+    const row = (id: string, providerId: string, extra = {}) => ({
+      id,
+      providerId,
+      kind: "subscription_oauth" as const,
+      label: id,
+      enabled: true,
+      connected: true,
+      pinned: false,
+      createdAt: 1,
+      ...extra,
+    });
+    const signIns = {
+      providers: [],
+      accounts: [
+        row("acct-codex", "openai-codex"),
+        row("acct-claude", "anthropic-claude", {
+          cutOff: { class: "signed_out", since: now - 60_000 },
+        }),
+      ],
+      quota: null,
+    };
+    const pool = computerPool(
+      "Kun's Mac mini",
+      signIns,
+      [
+        { ...terra, name: "GPT-5.6 Terra" },
+        { ...opus, name: "Claude Opus 5.5" },
+      ],
+      now,
+      choiceOver("mac-mini", signIns, () => now),
+    );
+    const routed = router.decide("task-there", "tidy the hull fittings", UNCLEAR, {
+      pool,
+      placed: { work: [], samples: [], charges: {} },
+    });
+    expect(routed).toMatchObject({
+      bucket: "high",
+      servedBucket: "medium",
+      choice: terra,
+      withheld: { provider: "anthropic-claude", reason: "signed_out", place: "Kun's Mac mini" },
+    });
+    const line = downgradeLine("Hull fittings", "medium", routed!);
+    expect(line).toContain("until you sign in again");
+    expect(line).not.toContain("used up");
   });
 
   it("leads the record with the shape and the rule that chose the tier", () => {
@@ -1310,6 +1398,9 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
           spendPriority: 3.5,
           band: "conserve",
           status: "picked at medium",
+          // INF-11730: the levels it is placed at and what became of it.
+          levels: ["medium"],
+          outcome: "chosen",
         },
         {
           provider: "openai-codex",
@@ -1319,6 +1410,9 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
           spendPriority: 0.4,
           band: "conserve",
           status: "eligible at medium",
+          // INF-11730: the levels it is placed at and what became of it.
+          levels: ["medium"],
+          outcome: "could-take",
         },
         {
           provider: "anthropic-claude",
@@ -1326,6 +1420,9 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
           percentRemaining: 0,
           band: "near_floor",
           status: "skipped: exhausted at medium",
+          // INF-11730: the levels it is placed at and what became of it.
+          levels: ["medium"],
+          outcome: "used-up",
         },
       ],
       // INF-1714: how the choice was made, under which near-floor, for which computer.
@@ -1543,6 +1640,42 @@ describe("Use on alone keeping a task's models", () => {
     const automatic = decide(router, UNCLEAR);
     expect(automatic?.choice).toEqual(GPT);
     expect(automatic?.useOnOnly).toBeUndefined();
+  });
+
+  // The record's model menu (docs/task-record.md, "The model menu"): a model
+  // placed in Settings that Use on keeps from a task on another computer
+  // reads as the person's settings, not as a missing sign-in.
+  it("gives the model menu's settings reason to a model Use on leaves out of a computer's pool", () => {
+    const db = openInMemoryDatabase();
+    const settings = new SettingsStore(db);
+    const slots = new ModelSlots({
+      settings,
+      accounts: () => [
+        { accountId: "a-claude", accountLabel: "work", providerId: OPUS.provider, models: [OPUS] },
+        { accountId: "a-codex", accountLabel: "personal", providerId: GPT.provider, models: [GPT] },
+      ],
+      quotaModels: () => undefined,
+    });
+    slots.reconcile();
+    slots.setSlotMembership(`${OPUS.provider}/${OPUS.id}`, "high", true);
+    slots.setSlotMembership(`${GPT.provider}/${GPT.id}`, "high", true);
+    const router = new Router({
+      decisions: new DecisionStore(db),
+      settings,
+      quota: fakeQuota({ generatedAt: "now", models: [] }),
+      availableModels: () => [],
+      slots,
+    });
+    const there = (leftOut: (typeof OPUS)[]) =>
+      router
+        .switchModels("trim the log", UNCLEAR, {
+          taskId: "task-1",
+          pool: { available: [GPT], catalog: [], note: "the Mac mini's sign-ins", leftOut },
+          placed: { work: [], samples: [], charges: {} },
+        })
+        .find(({ ref }) => ref.id === OPUS.id)?.miss;
+    expect(there([OPUS])).toBe("kept");
+    expect(there([])).toBe("unserved");
   });
 
   it("reads what a computer's pool says Use on alone keeps out there", () => {

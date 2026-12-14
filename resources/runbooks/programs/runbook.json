@@ -3,5 +3,6 @@
   "name": "Programs",
   "description": "How work a script can decide becomes a program: the first mate hands it to a crewmate, which writes and starts it.",
   "firstmate": "guide.md",
+  "firstmateWhen": "an ask to use a workflow, loop or keep at it until a stop condition, audit, research deeply, or migrate items one at a time.",
   "skills": "skills"
 }

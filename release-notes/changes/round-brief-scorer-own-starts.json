@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "round-brief-scorer-own-starts",
+      "reason": "Internal: the model evaluations' round brief scorer stops counting the host's own start of the proposer's task as a start the proposer made; nothing a person using the app sees changes."
+    }
+  ]
+}

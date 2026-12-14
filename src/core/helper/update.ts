@@ -112,6 +112,7 @@ export type UpdateHereOptions = {
   log?: (line: string) => void;
   /** Lets the copy go part way, as when the run stops (`fetchFirstmate`). */
   signal?: AbortSignal;
+  fetchSignal?: AbortSignal;
   /** How long a new copy has to reach the home before its watcher goes back; the update's wait unless a test says. */
   trialSeconds?: number;
   /**
@@ -166,7 +167,7 @@ export async function updateHere(options: UpdateHereOptions): Promise<UpdatedHer
     chip &&
     options.background &&
     installed.service &&
-    (await canKeepPackageCopy(options.background.context, installed.service));
+    (await canKeepPackageCopy(options.background.context, installed.service, options.log));
   if (options.packageFallback && packageRun && !packageCopy)
     return { restarts: false, needsPackage: true };
   let afterRun: (() => Promise<void>) | undefined;
@@ -185,7 +186,7 @@ export async function updateHere(options: UpdateHereOptions): Promise<UpdatedHer
         {
           timeoutMs: options.timeoutMs ?? QUIET_MS,
           ...homeDialOptions(dataDir, grant, options.now),
-          ...(options.signal ? { signal: options.signal } : {}),
+          signal: options.fetchSignal ?? options.signal,
         },
         readsSystem && chip ? { system, chip } : undefined,
       );

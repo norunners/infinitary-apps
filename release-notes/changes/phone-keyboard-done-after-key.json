@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "phone-keyboard-done-after-key",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Done comes back with the keyboard on your iPhone",
+      "body": "With a keyboard attached to your iPhone, pressing a shortcut while typing in a card's reply could bring the on-screen keyboard back without Done in the top bar. Settings showed in its place, the reply lost its keyboard-down button, and the message box came back and squeezed the card. Now Done, the keyboard-down button and the card's room come back with the keyboard.",
+      "noPicture": "Done and the keyboard-down button look as they always did; the change is that they return with the keyboard, which a still picture cannot show.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

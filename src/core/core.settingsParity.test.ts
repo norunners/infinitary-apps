@@ -23,6 +23,7 @@ import { createActionTrail } from "./dispatcher/actionTrail";
 import { type CoreHandlers, createCatalogDispatch } from "./dispatcher/catalogDispatch";
 import { HOME_MOVE_WORDS } from "./homeMove/words";
 import { type Core, startCore } from "./index";
+import { panelChange } from "./personal/panelChange";
 import { createAppTools } from "./pi/appTools";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { STANDBY_WORDS } from "./standby/words";
@@ -51,7 +52,14 @@ describe("the first mate's Settings actions, driven through the whole core", () 
     userDataDir = scratchDir("infinitary-parity-");
     process.env.PI_OFFLINE = "1";
     quotaFixture("infinitary-parity-quota-", []);
-    core = await startCore(fakeHost(userDataDir).host);
+    core = await startCore({
+      ...fakeHost(userDataDir).host,
+      browser: {
+        open: async () => {
+          throw new Error("Settings must not open a task browser.");
+        },
+      },
+    });
   }, 60_000);
 
   afterAll(async () => {
@@ -928,42 +936,27 @@ describe("the first mate's Settings actions, driven through the whole core", () 
   });
 
   it("removes a private site on the list, and leaves no line for one it never held", async () => {
-    let sites = ["wiki.corp.example"];
-    const store = {
-      list: () => sites,
-      add: (site: string) => {
-        sites = [...sites, site];
-        return { ok: true as const, sites };
-      },
-      remove: (site: string) => {
-        sites = sites.filter((each) => each !== site);
-        return { ok: true as const, sites };
-      },
-    };
-    const had = core.services.browsers;
-    // Stands in for the task browsers' own list where this core keeps none.
-    const browsers = had ?? ({ privateSites: store } as unknown as NonNullable<typeof had>);
-    const privateSites = had ? vi.spyOn(had, "privateSites", "get") : undefined;
-    privateSites?.mockReturnValue(store as never);
-    core.services.browsers = browsers;
-    try {
-      const removed = await asked(
-        "private-site-remove",
-        { site: "wiki.corp.example" },
-        "Take wiki.corp.example off the private sites.",
-      );
-      expect(sites).toEqual([]);
-      expect(removed.lines).toEqual(["removed wiki.corp.example from private sites"]);
-      const absent = await asked(
-        "private-site-remove",
-        { site: "wiki.corp.example" },
-        "Take wiki.corp.example off the private sites.",
-      );
-      expect(absent.lines).toEqual([]);
-    } finally {
-      privateSites?.mockRestore();
-      core.services.browsers = had;
-    }
+    const site = "wiki.corp.example";
+    expect(await core.dispatch("inf:browser:private-sites:add", [site])).toEqual({
+      ok: true,
+      sites: [site],
+    });
+    const removed = await asked(
+      "private-site-remove",
+      { site },
+      "Take wiki.corp.example off the private sites.",
+    );
+    expect(await core.dispatch("inf:browser:private-sites", [])).toEqual({
+      available: true,
+      sites: [],
+    });
+    expect(removed.lines).toEqual(["removed wiki.corp.example from private sites"]);
+    const absent = await asked(
+      "private-site-remove",
+      { site },
+      "Take wiki.corp.example off the private sites.",
+    );
+    expect(absent.lines).toEqual([]);
   });
 
   it("stops no copy a computer does not keep, leaving no line", async () => {
@@ -1208,6 +1201,55 @@ describe("the first mate's Settings actions, driven through the whole core", () 
         });
         return true;
       });
+
+  // The approved plan's part 1 (panel setting changes from another computer's window): a
+  // window's own setting pressed in a panel there changes that window and, as the first
+  // mate's change there does, its Activity line names the computer. A run of presses there
+  // settles as one line (docs/orchestrator-contract.md, "Settled runs"), apart from this
+  // computer's own run on the same setting.
+  it("changes the look of the Mac whose panel was pressed, naming that Mac on Activity", async () => {
+    const devices = vi
+      .spyOn(core.services.computers, "list")
+      .mockReturnValue([device({ id: "studio", name: "Studio" })]);
+    const theirs: Parameters<typeof playWindow>[1] = {
+      appearance: { ...(await appearance()), usageUnit: "tokens" },
+    };
+    const window = playWindow("studio", theirs);
+    const was = await appearance();
+    try {
+      await core.dispatch("inf:settings:appearance:set", [{ ...was, usageUnit: "usd" }]);
+      const here = await appearance();
+      const before = operations().length;
+      const titles = () =>
+        operations()
+          .slice(before)
+          .map((task) => task.title);
+      const press = (unit: string, where?: { view: string }) =>
+        panelChange(
+          core.dispatch,
+          () => "Look",
+          "look",
+          "usage-unit",
+          { unit },
+          where,
+          async (view) => (view === "studio" ? { deviceId: "studio", name: "Studio" } : null),
+        );
+      expect(await press("usd", { view: "studio" })).toEqual({ ok: true });
+      expect(theirs.appearance.usageUnit).toBe("usd");
+      expect(await appearance()).toEqual(here);
+      expect(titles()).toEqual(["usage shown in usd on Studio"]);
+      expect(await press("tokens", { view: "studio" })).toEqual({ ok: true });
+      expect(theirs.appearance.usageUnit).toBe("tokens");
+      expect(titles()).toEqual([]);
+      expect(await press("tokens")).toEqual({ ok: true });
+      expect(await press("usd", { view: "studio" })).toEqual({ ok: true });
+      expect(titles()).toEqual(["usage shown in tokens", "usage shown in usd on Studio"]);
+    } finally {
+      await core.dispatch("inf:settings:appearance:set", [was]);
+      window.mockRestore();
+      devices.mockRestore();
+    }
+  });
 
   it("changes the named Mac's own look through its window, and leaves this computer's alone", async () => {
     const devices = vi

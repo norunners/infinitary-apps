@@ -10,7 +10,9 @@ import {
   LocalApprovals,
   RemoteApprovals,
   type RemoteDecision,
+  rowsDecisionMessage,
   verifyDecision,
+  verifyRowsDecision,
 } from "./approvals";
 import type { ApprovalDevice } from "./authority";
 import { sha256 } from "./custody";
@@ -433,5 +435,71 @@ describe("a decision the phone signed", () => {
 
   it("shows the same code on the phone and on this computer", () => {
     expect(approvalCode(fixture.key)).toBe(fixture.code);
+  });
+});
+
+// INF-10968's approved plan, part 2: one phone signature over a shared card's
+// rows. Fixtures/secrets-rows.json holds three real RemoteApprovals challenges
+// signed by InfinitaryKit's own signer (PhoneDecision.rowsMessage), so a byte
+// that differs between the phone and this home fails here and in
+// ApprovalTests.swift.
+describe("a list of uses the phone signed once", () => {
+  const fixture = JSON.parse(
+    readFileSync(
+      join(
+        import.meta.dirname,
+        "../../../ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/secrets-rows.json",
+      ),
+      "utf8",
+    ),
+  ) as {
+    fields: Parameters<typeof rowsDecisionMessage>[0];
+    message: string;
+    key: string;
+    signature: string;
+  };
+
+  it("is the exact message this home checks, and passes its verifier", () => {
+    expect(fixture.message).toBe(rowsDecisionMessage(fixture.fields));
+    expect(verifyRowsDecision(fixture.key, fixture.fields, fixture.signature)).toBe(true);
+  });
+
+  it("fails the verifier once the list or any binding differs", () => {
+    const { uses } = fixture.fields;
+    const [first, second, third] = uses;
+    if (!first || !second || !third) throw new Error("The fixture lists three uses");
+    const lists = {
+      dropped: [first, second],
+      reordered: [second, first, third],
+      added: [...uses, { ...third, request: `${third.request}x` }],
+      repeated: [first, first, third],
+    };
+    for (const [name, changed] of Object.entries(lists))
+      expect(
+        verifyRowsDecision(fixture.key, { ...fixture.fields, uses: changed }, fixture.signature),
+        name,
+      ).toBe(false);
+    for (const binding of ["home", "device", "generation"] as const) {
+      const value = fixture.fields[binding];
+      const changed = {
+        ...fixture.fields,
+        [binding]: typeof value === "number" ? value + 1 : `${value}x`,
+      };
+      expect(verifyRowsDecision(fixture.key, changed, fixture.signature), binding).toBe(false);
+    }
+    for (const binding of ["request", "digest", "nonce", "expires"] as const) {
+      const changed = uses.map((use, i) =>
+        i === 1
+          ? {
+              ...use,
+              [binding]: typeof use[binding] === "number" ? use[binding] + 1 : `${use[binding]}x`,
+            }
+          : use,
+      );
+      expect(
+        verifyRowsDecision(fixture.key, { ...fixture.fields, uses: changed }, fixture.signature),
+        binding,
+      ).toBe(false);
+    }
   });
 });

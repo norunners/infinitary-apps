@@ -23,21 +23,12 @@ if git merge-base --is-ancestor "$main" HEAD; then
   exit 0
 fi
 
-source "$(dirname "${BASH_SOURCE[0]}")/merged-onto-main.sh"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$here/merged-onto-main.sh"
 merged_onto_main "$main" "Languages on main"
 # A conflicting branch was read as it stands by pnpm check.
 [[ -n $MERGED ]] || exit 0
 ln -s "$PWD/node_modules" "$MERGED/node_modules"
 echo "Reading the branch merged onto $main: a failure below is a word or page main's languages need."
 # A subshell, so the removal on exit runs from the working copy, not the checkout it removes.
-(
-  cd "$MERGED"
-  # The compiled catalog is built, never committed, and the Keyboard page reads it.
-  node scripts/generate-messages.ts --compiled
-  # Every check runs, so one run names every word and page to add.
-  status=0
-  node scripts/generate-messages.ts --check || status=1
-  node scripts/docs-site-keyboard.ts --check || status=1
-  node scripts/docs-site-languages.ts --check || status=1
-  exit "$status"
-)
+(cd "$MERGED" && bash "$here/languages-check.sh")

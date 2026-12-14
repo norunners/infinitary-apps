@@ -8,7 +8,7 @@
  */
 
 import * as m from "./i18n/messages.generated.ts";
-import { BOARD_RECENT_MS } from "./tasks";
+import { closedPastWeek } from "./tasks";
 
 /** Pin and Unpin in the process's language: the board menu's and the row's own words, and the phone's. */
 export const PIN_WORDS = {
@@ -53,9 +53,5 @@ export function pinnedPastWeek(
   task: { pinnedAt?: number | null | undefined; status: string; closedAt: number | null },
   at: number,
 ): boolean {
-  return (
-    task.pinnedAt != null &&
-    (task.status === "done" || task.status === "dropped") &&
-    (task.closedAt ?? 0) < at - BOARD_RECENT_MS
-  );
+  return task.pinnedAt != null && closedPastWeek(task, at);
 }

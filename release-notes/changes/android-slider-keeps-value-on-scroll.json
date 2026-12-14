@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-slider-keeps-value-on-scroll",
+      "reason": "On Android a drag up or down that starts on a slider in a card's body scrolls the card and leaves the slider's value as it was, as on the iPhone, where before the slider took the value under the finger; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

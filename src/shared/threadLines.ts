@@ -5,15 +5,17 @@
 
 const REVISED_PREFIX = "revised: ";
 
-/** The line a revision of the card writes under the captain's reply. */
+/**
+ * The line a revision wrote before it said what it changed
+ * (`revisionLineWords` in the core): what a thread saved then reads.
+ */
 export function revisedLineWords(title: string): string {
   return `${REVISED_PREFIX}${title}`;
 }
 
 /**
- * Whether a host line is a revision's: only a revision carries change
- * links, so only one saved before they were kept says its links are
- * unavailable.
+ * Whether a host line is a revision's from before revisions kept their
+ * change links, so it says its links are unavailable.
  */
 export function isRevisedLine(text: string): boolean {
   return text.startsWith(REVISED_PREFIX);

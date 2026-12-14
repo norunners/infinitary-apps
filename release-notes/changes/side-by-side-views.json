@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "side-by-side-views",
+      "kind": "feature",
+      "area": "cards",
+      "title": "A wide window shows the card list, the card and the conversation side by side",
+      "body": "When the window has room beside a full-size card, the list stands to its left, and on a wider window the conversation stands to its right as well. One column takes the keyboard at a time: ⌥⌘← and ⌥⌘→ move between them, ↑ and ↓ in the list show each card at once, and Esc goes back to the column you came from. Turn it off with Show views side by side on wide windows in Settings, Appearance.",
+      "picture": {
+        "dark": "side-by-side-views-dark.webp",
+        "light": "side-by-side-views-light.webp",
+        "alt": "The card list as a column on the left of a full-size card, with the view switch showing both List and Stack, Stack underlined"
+      },
+      "docsSite": [
+        "cards-and-decisions",
+        "settings"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

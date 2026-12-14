@@ -31,11 +31,18 @@ function realOf(path: string): string {
  * whole: each backend expands it its own way.
  */
 export function outsideWorkingCopy(cwd: string, path: string): string | undefined {
-  if (path === "~" || path.startsWith("~/") || path.startsWith(`~${sep}`))
-    return outsideWorkingCopyText(path);
+  return workingCopyPath(cwd, path) === undefined ? outsideWorkingCopyText(path) : undefined;
+}
+
+/**
+ * `path` (absolute, or relative to `cwd`) relative to the working copy, links
+ * followed, or undefined when it leaves it; the working copy itself is `""`.
+ */
+export function workingCopyPath(cwd: string, path: string): string | undefined {
+  if (path === "~" || path.startsWith("~/") || path.startsWith(`~${sep}`)) return undefined;
   const root = realOf(resolve(cwd));
   const target = realOf(isAbsolute(path) ? path : resolve(cwd, path));
   const rel = relative(root, target);
-  if (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) return undefined;
-  return outsideWorkingCopyText(path);
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return undefined;
+  return rel;
 }

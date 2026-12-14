@@ -755,6 +755,8 @@ describe("FirstmateAgent", () => {
           // General's lines include ending a secret read and stopping a copy, which list theirs.
           "inf:secrets:view": { reads: [] },
           "inf:standby:list": { standbys: [] },
+          // A home with Hooks off, as at first (docs/hooks.md).
+          "inf:settings:hooks:get": { enabled: false, rows: [], written: [] },
         };
         return (values[channel] ?? true) as never;
       });

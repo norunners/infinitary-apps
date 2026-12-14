@@ -1,4 +1,5 @@
 import { type PastCard, scriptChooser } from "./cards";
+import { SETTLED_BY_REPLY_ACTION_ID } from "./endedCard.ts";
 import * as m from "./i18n/messages.generated.ts";
 
 /**
@@ -20,6 +21,9 @@ export type NamedEnding = Omit<PastCard["ending"], "by"> & {
 export function pastEndingWords(ending: NamedEnding): string {
   switch (ending.how) {
     case "chose": {
+      // Its author marked the captain's reply as settling it (#454): the
+      // captain's words decided it, never a choice of the author's.
+      if (ending.actionId === SETTLED_BY_REPLY_ACTION_ID) return m.pastEndingSettledByReply();
       const label = ending.label ?? m.pastEndingAnOption();
       if (ending.by === "firstmate") return m.pastEndingFirstmateChose({ label });
       if (ending.by === "crewmate") return m.pastEndingCrewmateChose({ label });

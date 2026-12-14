@@ -12,6 +12,7 @@ import {
 } from "../claude/claudePlugins";
 import { INFINITARY_COMMAND } from "../integrations/commandWords";
 import { type ProjectInstructions, skillFolders } from "./projectResources";
+import type { SessionSpec } from "./session";
 
 export const PERSONAL_INSTRUCTION_FILES = [
   "AGENTS.md",
@@ -31,16 +32,25 @@ export type PersonalResources = {
 /**
  * Where the reader finds plugins: on the home, the setting Claude Code reads
  * (`enabled`); in a set kept on a computer that runs work, the plugins the
- * set carries, never that computer's own settings.
+ * set carries, never that computer's own settings; or nowhere, when an
+ * administrator's policy turned plugin skills off (`none`).
  */
-export type PersonalPluginSource = { kept: true } | { enabled: EnabledClaudePlugins | undefined };
+export type PersonalPluginSource =
+  | { kept: true }
+  | { enabled: EnabledClaudePlugins | undefined }
+  | { none: true };
 
 /**
- * The plugin source for a session: a kept set's own when it reads one
- * (`personalRoot`), otherwise the home's setting, read again now.
+ * The plugin source for a session: none under `disableClaudePluginSkills`
+ * (`SessionSpec.noClaudePluginSkills`), whose setting is then never read; a
+ * kept set's own when it reads one (`personalRoot`); otherwise the home's
+ * setting, read again now.
  */
-export async function personalPluginSource(personalRoot?: string): Promise<PersonalPluginSource> {
-  return personalRoot !== undefined
+export async function personalPluginSource(
+  spec: Pick<SessionSpec, "personalRoot" | "noClaudePluginSkills">,
+): Promise<PersonalPluginSource> {
+  if (spec.noClaudePluginSkills) return { none: true };
+  return spec.personalRoot !== undefined
     ? { kept: true }
     : { enabled: await readEnabledClaudePlugins() };
 }
@@ -89,7 +99,11 @@ export function personalResources(
   // an earlier plugin's - wins over a plugin's skill, on every provider.
   const taken = new Set([...excluded, INFINITARY_COMMAND, ...skills.map((skill) => skill.name)]);
   const plugins = (
-    "kept" in source ? keptClaudePlugins(home) : turnedOnClaudePlugins(home, source.enabled)
+    "none" in source
+      ? []
+      : "kept" in source
+        ? keptClaudePlugins(home)
+        : turnedOnClaudePlugins(home, source.enabled)
   ).flatMap((plugin) => {
     const own = plugin.skills.flatMap((skill) => {
       if (taken.has(skill.name)) return [];

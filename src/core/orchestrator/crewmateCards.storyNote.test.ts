@@ -31,6 +31,8 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
+import { minutes, wakesThroughInbox } from "../../../tests/helpers/idleLadderHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { type ForgePull, presentationCardBody, presentationMarkdown } from "../forge";
@@ -487,6 +489,102 @@ describe("a crewmate's published story shows on a note and merges from its card"
         .timeline(taskId)
         .filter((event) => event.kind === "card_raised" && event.ref === shown.id),
     ).toHaveLength(1);
+  });
+
+  // INF-12216: a kept autonomous approval on failed checks must not leave the
+  // captain waiting for a question that exists only on a hidden story note.
+  it("escalates a captain wait past a held story note without releasing the merge", async () => {
+    const h = await heldStoryNote();
+    const { supervisor, tasks, taskId, note, specs, crewmate, ops, sorts } = h;
+    const held = note() as Card;
+    const headSha = tasks.get(taskId)?.delivery?.headSha;
+    if (!headSha) throw new Error("The merge offer had no checked version");
+    seedDelivery(tasks, taskId, {
+      ci: "red",
+      checks: {
+        headSha,
+        complete: true,
+        absenceDeclared: false,
+        items: [{ name: "Android journeys", state: "failure" }],
+      },
+    });
+    await supervisor.steer.steerCrewmate(taskId, "The Android journey checks failed.");
+    await tick();
+    const wait = { reason: "decide how to handle the failed journeys", cardId: held.id };
+    const report = "The new journeys failed on this change.";
+    const waitReceipt = await specs[0]?.onReport?.(report, undefined, { wait });
+    expect(waitReceipt).toContain("No card of yours is up, so the first mate is woken");
+    await endTurn(crewmate, taskId);
+    expect(sorts.at(-1)).toEqual({ taskId, verdict: "captain", rule: "captain-gate" });
+    await supervisor.steer.steerCrewmate(taskId, "Read the failing checks.");
+    await tick();
+    await specs[0]?.onReport?.(report, undefined, {
+      wait,
+      needsFirstmate: "Ask about the failed journeys",
+    });
+    await endTurn(crewmate, taskId);
+    const wake = ops.findLast((line) => line.includes(report));
+    expect(wake).toContain(
+      `It waits on the captain to ${wait.reason}, and no card of its is on their screen.`,
+    );
+    expect(wake).not.toContain(`(note) "${held.title}"`);
+    expect(wake).not.toContain("its card is still coming");
+    expect(sorts).toContainEqual({ taskId, verdict: "captain", rule: "needs-firstmate" });
+
+    const { tools } = await firstmateSeat(h);
+    const emit = tools.find((tool) => tool.name === "emit_card");
+    if (!emit) throw new Error("No first-mate card tool");
+    const comment = "The merge is still waiting on the failed checks.";
+    const receipt = await emit.run({ id: held.id, reply: comment });
+    expect(receipt.text).toContain("cannot see your line until the card shows");
+    expect(supervisor.cards.thread(held.id).messages.at(-1)?.text).toBe(comment);
+    // Its thread line counts as the first mate's act. The relay is answered,
+    // but the captain still has nothing they can answer on their stack.
+    wakesThroughInbox(h);
+    const since = tasks.get(taskId)?.idleSince ?? Date.now();
+    for (const m of [20, 50, 80]) supervisor.watch.reconcileIdle(since + minutes(m));
+    const stall = supervisor.cards.get(`card-stall-${taskId}`);
+    expect(stall?.actions.some((action) => action.id === "nudge")).toBe(true);
+    const question = {
+      id: "failed-journeys",
+      related: [taskId],
+      title: "What should happen to the failed journeys?",
+      body: "<p>The new journeys failed on this change.</p>",
+      actions: [
+        { id: "repair", label: "Repair the journeys", default: true },
+        { id: "defer", label: "Defer the journeys" },
+      ],
+    };
+    await emit.run(question);
+    const offered = supervisor.cards.snapshot().find((card) => card.title === question.title);
+    expect(offered?.author).toBe("firstmate");
+
+    expect(supervisor.cards.stackHold(held.id)).toEqual({ why: "merge" });
+    const delivery = tasks.get(taskId)?.delivery;
+    expect(delivery).toMatchObject({
+      ci: "red",
+      mergeAuthorization: { issuer: "autonomy", status: "standing" },
+    });
+    const evidence = process.env.INFINITARY_HELD_CARD_EVIDENCE;
+    if (evidence)
+      writeFileSync(
+        join(evidence, "host-transcript.json"),
+        JSON.stringify(
+          {
+            approval: delivery?.mergeAuthorization,
+            checks: delivery?.checks,
+            hold: supervisor.cards.stackHold(held.id),
+            wake,
+            sorts,
+            receipt: receipt.text,
+            thread: supervisor.cards.thread(held.id).messages.at(-1)?.text,
+            stall: stall?.title,
+            firstmateCard: offered?.title,
+          },
+          null,
+          2,
+        ),
+      );
   });
 
   // INF-2761, from INF-2695's crewmate: its reports waited on the captain to
@@ -1050,5 +1148,91 @@ describe("a crewmate's published story shows on a note and merges from its card"
       actor: "captain",
       text: "Merged #1 on GitHub.",
     });
+  });
+
+  // Outside issue #1135: the app's own local merge from a self-merging
+  // task's merge card is refused, the card comes back with the captain's
+  // buttons, and the captain's later press merges, where it was refused as
+  // a change to the card before.
+  it("lands on the captain's press of a merge card the app's refused merge gave back (#1135)", async () => {
+    const crewmate = fakeCrewmate();
+    const head = "5ca2d466ee21f9733827383f23df81f3874e0d10";
+    const story: ChangePresentation = {
+      version: 1,
+      taskId: "",
+      revision: 1,
+      destination: { kind: "local", project: "repo-meter" },
+      title: "The upload survives restart",
+      base: head,
+      head,
+      why: ["Confirmed uploads must not be sent twice."],
+      whatChanged: ["The task keeps each confirmed receipt."],
+      before: ["Restart lost the receipt."],
+      after: ["Restart reuses the receipt."],
+      views: [],
+      noPicture: "This changes upload recovery, not a visible view.",
+      verification: ["Restart recovery passed."],
+      risk: METER_RISK,
+      requiredActions: [],
+      unfinished: [],
+      projectText: "",
+      assets: [],
+      pictures: [],
+    };
+    const harness = setup(crewmate, {
+      completionPresentation: async () => ({
+        title: story.title,
+        body: presentationCardBody(story),
+        riskDeclaration: story.risk,
+        requiredActions: story.requiredActions,
+        pictures: story.pictures,
+      }),
+      validateLocalStory: async () => head,
+    });
+    const { supervisor, tasks, specs, workspace } = harness;
+    (workspace.taskWorkStatus as ReturnType<typeof vi.fn>).mockResolvedValue({
+      dirty: false,
+      unlandedCommits: 1,
+    });
+    const land = workspace.landTaskWork as ReturnType<typeof vi.fn>;
+    land.mockRejectedValueOnce(
+      new Error("The repository has uncommitted changes; commit or stash them first."),
+    );
+    const { taskId } = await supervisor.intake.commission({
+      title: "Share the completed change",
+      intent: intentOf("share the same story"),
+      shape: { rigor_ask: "quick" },
+    });
+    await tick();
+    vi.spyOn(supervisor.facts, "taskDelivery").mockReturnValue("local-only");
+    vi.spyOn(supervisor.facts, "taskAutonomy").mockReturnValue(true);
+    tasks.delivery.updateChangePresentation(taskId, () => ({
+      revisions: [{ ...story, taskId }],
+      receipts: [],
+      completion: { revision: 1, head, contentHash: "fixture-story-content" },
+    }));
+    seedDelivery(tasks, taskId, { ci: "green" });
+    await bindTool(EMIT_CARD_TOOL, specs[0] as CrewmateSpec).run({
+      id: "meter-story",
+      title: "Ignored",
+      presentation: 1,
+      actions: [MERGE_ACTION],
+    });
+    crewmate.finishPrompt();
+    await vi.waitFor(() => expect(land).toHaveBeenCalledTimes(1));
+    const returned = await vi.waitFor(() => {
+      const card = supervisor.cards
+        .snapshot()
+        .find((entry) => entry.taskId === taskId && entry.actions.length > 0);
+      expect(card?.actions.map((action) => action.effect?.kind)).toContain("merge");
+      return card as Card;
+    });
+    expect(onStage(returned)).toBe(true);
+    expect(tasks.get(taskId)?.status).not.toBe("done");
+    supervisor.cardActions.act(returned.id, "merge");
+    await vi.waitFor(() =>
+      expect(tasks.get(taskId)).toMatchObject({ status: "done", closedReason: "landed" }),
+    );
+    expect(land).toHaveBeenCalledTimes(2);
   });
 });

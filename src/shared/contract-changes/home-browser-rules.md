@@ -1,0 +1,3 @@
+Adds the optional field `rules` to the answer of `inf:work:browser-policy`: the home's own `browserBlockedUrls`, `browserAllowedUrls`, `browserRequestHeaders`, `disableBrowserDownloads` and `disableBrowserHttpOverride` (`docs/managed-policy.md`, "The crew's browser"), which a computer that runs work joins with its own policy, the strictest winning, and saves as the answer that stands while the home is out of reach.
+A computer reads the field only from a home that lists this change; from an older home, its task browsers follow its own policy alone, as before.
+An older computer ignores the field, so its task browsers follow its own policy alone until it updates.

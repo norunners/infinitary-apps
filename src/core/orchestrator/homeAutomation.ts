@@ -98,7 +98,10 @@ export function startHomeAutomation({
     removed: (rule) => supervisor.holdRules.ruleGone(rule),
     screen: eventScreen(decisions),
     heartbeat: (at) =>
-      heartbeatBeat({ schedules: scheduleStore, usage, tasks, inbox, waits: supervisor.waits }, at),
+      heartbeatBeat(
+        { schedules: scheduleStore, usage, tasks, inbox, waits: supervisor.waits, repos },
+        at,
+      ),
     enabled: (record) => void eventScreenOffer.offer(record),
     // A turn that handled several runs links each to its own rule's tasks (docs/automation.md, "Deliveries").
     startedBy: (taskId) => tasks.capture.automationStart(taskId),

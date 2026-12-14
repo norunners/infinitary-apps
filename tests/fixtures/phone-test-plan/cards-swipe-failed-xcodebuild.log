@@ -1,0 +1,47 @@
+Test Suite 'Selected tests' started at 2026-12-10 23:26:52.149.
+Test Suite 'InfinitaryUITests.xctest' started at 2026-12-10 23:26:52.149.
+Test Suite 'PhoneJourney' started at 2026-12-10 23:26:52.150.
+Test Case '-[InfinitaryUITests.PhoneJourney testCardsSwipeToDecide]' started.
+    t =   195.60s     Find the "card-action-critique" Button
+    t =   195.70s     Check for interrupting elements affecting "card-action-critique" Button
+    t =   195.74s     Synthesize event
+    t =   196.04s     Wait for com.getinfinitary.app to idle
+    t =   196.38s Checking existence of `"card-title" StaticText`
+ios/Infinitary/InfinitaryUITests/PhoneJourney+CardsSwipe.swift:338: error: -[InfinitaryUITests.PhoneJourney testCardsSwipeToDecide] : XCTAssertTrue failed - A Critique tap must leave its card on the deck
+    t =   196.84s Tear Down
+Test Case '-[InfinitaryUITests.PhoneJourney testCardsSwipeToDecide]' failed (196.826 seconds).
+2026-12-10 23:30:08.989660+0000 InfinitaryUITests-Runner[7644:34445] [Default] Flushing outgoing messages to the IDE with timeout 600.00s
+2026-12-10 23:30:08.989811+0000 InfinitaryUITests-Runner[7644:34572] [Default] Received confirmation that IDE processed remaining outgoing messages
+2026-12-10 23:30:09.378 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:09.383 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:09.388 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:09.686 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:09.686 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:09.687 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:09.689 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:11.826977+0000 InfinitaryUITests-Runner[8571:44992] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+
+Restarting after unexpected exit, crash, or test timeout; summary will include totals from previous launches.
+
+Test Suite 'Selected tests' started at 2026-12-10 23:30:14.795.
+Test Suite 'InfinitaryUITests.xctest' started at 2026-12-10 23:30:14.796.
+Test Suite 'InfinitaryUITests.xctest' passed at 2026-12-10 23:30:14.796.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'Selected tests' passed at 2026-12-10 23:30:14.796.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+2026-12-10 23:30:14.815 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:14.815 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:14.815 xcodebuild[7611:33716] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-10 23:30:15.094 xcodebuild[7611:33716] [MT] IDETestOperationsObserverDebug: 215.078 elapsed -- Testing started completed.
+2026-12-10 23:30:15.094 xcodebuild[7611:33716] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-10 23:30:15.094 xcodebuild[7611:33716] [MT] IDETestOperationsObserverDebug: 215.078 sec, +215.078 sec -- end
+
+Test session results, code coverage, and logs:
+
+Failing tests:
+	PhoneJourney.testCardsSwipeToDecide()
+
+** TEST EXECUTE FAILED **
+
+Testing started

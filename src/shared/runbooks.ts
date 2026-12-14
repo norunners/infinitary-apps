@@ -56,25 +56,6 @@ export type RunbookFacts = {
   /** Absent reads as false, as `sideEffect` does. */
   reader?: boolean;
 };
-/**
- * A naming runbook's data (docs/runbooks.md, "Built-ins"): the app holds no
- * naming convention of its own, so every name it checks or composes reads
- * the active runbook's.
- */
-export const namingRuleSchema = z.strictObject({
-  /** A commit subject or a pull request title must match it. */
-  pattern: z.string(),
-  /** What a refused name's author is told to do instead. */
-  message: z.string(),
-  /** The name of a commit the app writes itself; `{summary}` stands for its plain summary. */
-  compose: z
-    .string()
-    .regex(/\{summary\}/)
-    .optional(),
-  /** Each footer of a pull request's own text that its squash commit message carries. */
-  footer: z.string().optional(),
-});
-export type NamingRule = z.infer<typeof namingRuleSchema>;
 /** One crew section: a text file, served when the task's facts match its selector. */
 export const runbookSectionSchema = z.strictObject({
   file: z.string(),
@@ -88,20 +69,37 @@ export const runbookSectionSchema = z.strictObject({
   asks: z.array(cardSectionAskSchema).max(8).optional(),
 });
 export type RunbookSection = z.infer<typeof runbookSectionSchema>;
+/** A runbook's id: its folder's name in lower-case words joined by hyphens. */
+export const runbookIdSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
 export const runbookManifestSchema = z.strictObject({
-  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  id: runbookIdSchema,
   name: z.string().min(1),
   description: z.string(),
   author: z.string().min(1).optional(),
   version: z.string().min(1).optional(),
   panels: z.array(z.string()).optional(),
   firstmate: z.string().optional(),
+  /**
+   * The moment the first mate reads its first-mate guide, as the one line
+   * the guide index serves in its place (docs/runbooks.md, "Serving and
+   * switches"); absent, the description stands in.
+   */
+  firstmateWhen: z.string().min(1).optional(),
   crew: z.union([runbookSectionSchema, z.array(runbookSectionSchema)]).optional(),
   skills: z.string().optional(),
   parts: z.string().optional(),
   projects: z.array(z.string()).optional(),
   replaces: z.string().optional(),
-  naming: namingRuleSchema.optional(),
+  /** Kept when reading or copying older manifests, never interpreted by the host. */
+  naming: z
+    .object({
+      pattern: z.string(),
+      message: z.string(),
+      compose: z.string().optional(),
+      footer: z.string().optional(),
+    })
+    .optional(),
   /** Off until its switch is turned on, for a runbook that ships as an experiment. */
   startsOff: z.literal(true).optional(),
   /**
@@ -128,6 +126,23 @@ export const runbookViewSchema = z.strictObject({
   path: z.string().optional(),
   source: z.enum(["builtin", "installed", "personal"]).optional(),
   error: z.string().optional(),
+  /**
+   * The organization's policy keeps the person's own runbooks from being
+   * served (`disablePersonalResources`, docs/managed-policy.md): a personal
+   * one shows why, quietly, with no switch.
+   */
+  policyOff: z.literal(true).optional(),
+  /**
+   * The organization's policy locks this runbook on or off (`runbooks`,
+   * docs/managed-policy.md): it shows its state and who set it, with no switch.
+   */
+  policyLocked: z.literal(true).optional(),
+  /**
+   * The name of the runbook the policy keeps on in this built-in's place
+   * (`runbooks`, docs/managed-policy.md): the built-in is kept off, and its
+   * row says which runbook replaces it, with no switch.
+   */
+  policyReplacedBy: z.string().optional(),
   /**
    * The panels it shows on the rail while it is on (docs/runbooks.md,
    * "Panels"), each by its panel id and title; absent when it lists none.
@@ -192,3 +207,14 @@ export const runbookSkillFilesSchema = z.strictObject({
   files: z.record(z.string(), z.string()),
 });
 export type RunbookSkillFiles = z.infer<typeof runbookSkillFilesSchema>;
+
+/**
+ * A runbook the home served a crew session, by id and where it came from,
+ * so the computer that runs the session can hold it to its own policy's
+ * `runbooks` locks and `disablePersonalResources` (`sessionPolicy`).
+ */
+export const servedRunbookSchema = z.strictObject({
+  id: runbookIdSchema,
+  source: z.enum(["builtin", "installed", "personal"]),
+});
+export type ServedRunbook = z.infer<typeof servedRunbookSchema>;

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "sign-in-tests-crew-shell",
+      "reason": "Test helpers and docs only: the shared sign-in test helper hands each prompt out once, and a test run drops the app's git variables it inherits from the shell that started it, with no app behavior change."
+    }
+  ]
+}

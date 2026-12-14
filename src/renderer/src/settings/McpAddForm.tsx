@@ -5,6 +5,7 @@ import {
   INTEGRATIONS_BROWSER_SIGN_IN_WORDS,
   INTEGRATIONS_MCP_WORDS,
   type IntegrationMcpAdd,
+  type IntegrationOwnApp,
   MCP_RUNS_MAX,
   mcpOwnAppReturn,
 } from "@shared/integrations";
@@ -34,6 +35,39 @@ export function takeMcpFormAttempt(): string | undefined {
   const attempt = mcpFormAttempt;
   mcpFormAttempt = undefined;
   return attempt;
+}
+
+/**
+ * Adds an MCP server that may sign in in the browser, as the form's own
+ * attempt: the attempt is the form's until the answer, so a form opened in
+ * its place ends it (`takeMcpFormAttempt`). Answers the new row's id, or
+ * throws the home's words.
+ */
+export async function addSigningIn({
+  server,
+  app,
+  attempts,
+  onSigningIn,
+}: {
+  server: IntegrationMcpAdd;
+  app: IntegrationOwnApp | null;
+  attempts: boolean;
+  onSigningIn: (attempt: Omit<McpFormWait, "form"> | null) => void;
+}): Promise<string> {
+  const attempt = attempts ? crypto.randomUUID() : undefined;
+  mcpFormAttempt = attempt;
+  onSigningIn({ name: server.name.trim(), ...(attempt ? { attempt } : {}) });
+  try {
+    const { id } = await window.infinitary.integrations.addMcp(server, {
+      signIn: true,
+      ...(attempt ? { attempt } : {}),
+      ...(app ? { app } : {}),
+    });
+    return id;
+  } finally {
+    if (mcpFormAttempt === attempt) mcpFormAttempt = undefined;
+    onSigningIn(null);
+  }
 }
 
 const TOO_LONG_STYLE = { fontSize: "var(--text-sm)", color: "var(--danger)" } as const;
@@ -88,31 +122,21 @@ export function McpAddForm({
     if (!ready || connecting) return;
     setConnecting(true);
     setProblem("");
-    const attempt = attempts ? crypto.randomUUID() : undefined;
-    mcpFormAttempt = attempt;
-    onSigningIn({ name: name.trim(), ...(attempt ? { attempt } : {}) });
     try {
-      const { id } = await window.infinitary.integrations.addMcp(
-        { name, runs },
-        {
-          signIn: true,
-          ...(attempt ? { attempt } : {}),
-          ...(app
-            ? {
-                app: {
-                  clientId: app.clientId.trim(),
-                  ...(app.clientSecret ? { clientSecret: app.clientSecret } : {}),
-                },
-              }
-            : {}),
-        },
+      onAdded(
+        await addSigningIn({
+          server: { name, runs },
+          app: app && {
+            clientId: app.clientId.trim(),
+            ...(app.clientSecret ? { clientSecret: app.clientSecret } : {}),
+          },
+          attempts,
+          onSigningIn,
+        }),
       );
-      onAdded(id);
     } catch (caught) {
       setProblem(caught instanceof Error ? caught.message : String(caught));
     } finally {
-      if (mcpFormAttempt === attempt) mcpFormAttempt = undefined;
-      onSigningIn(null);
       setConnecting(false);
     }
   };

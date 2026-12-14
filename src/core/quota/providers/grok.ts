@@ -94,6 +94,8 @@ export const GROK_PRODUCT_LABELS: Record<number, { id: string; label: string }> 
 
 /** The shared credits window's label, the meter every Grok reading leads with. */
 export const GROK_CREDITS_LABEL = "credits";
+/** The shared credits window's id, which a Grok picture's gate reads (docs/image-generation.md). */
+export const GROK_CREDITS_WINDOW = "credits";
 
 const PERIOD_MONTHLY = 1n;
 const PERIOD_WEEKLY = 2n;
@@ -144,7 +146,7 @@ function windowsFromConfig(config: ReturnType<typeof scanProtobuf>, now: number)
   const windows: QuotaWindowView[] = [];
   const shared = floatAt(config, 1);
   if (shared !== undefined || validPeriod)
-    windows.push(window("credits", GROK_CREDITS_LABEL, shared ?? 0));
+    windows.push(window(GROK_CREDITS_WINDOW, GROK_CREDITS_LABEL, shared ?? 0));
   for (const raw of bytesAt(config, 7)) {
     const product = scanProtobuf(raw);
     const explicit = floatAt(product, 2);

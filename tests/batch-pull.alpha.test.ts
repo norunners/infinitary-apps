@@ -95,8 +95,8 @@ describe("the alpha's proof following a covered push to a batch pull request's r
 describe("the batch's verdict and the alpha's proof, as they stood with the first-failure job", () => {
   const SWEEP = "Merge batch · Desktop checks / Merge batch · ";
   const unit = `${SWEEP}${FAILED_JOB.slice(FAILED_JOB.lastIndexOf(" · ") + " · ".length)}`;
-  const macJourneys = `${SWEEP}Desktop journeys (Mac; group 2/6)`;
-  const macNative = `${SWEEP}Native tests, replay and package (Mac)`;
+  const macJourneys = `${SWEEP}Desktop journeys (Mac; group 2/10)`;
+  const macNative = `${SWEEP}Replay and package (Mac)`;
   const linuxJourney = runJobNames("batch-pull-request.yml", passedRun)
     .findLast((name) => name.includes("App journeys (Linux; serial group "))
     ?.slice(BATCH_PULL_CHECKS.length);

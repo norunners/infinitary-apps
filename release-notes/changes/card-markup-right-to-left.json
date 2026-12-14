@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "card-markup-right-to-left",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Cards the app writes mirror fully in Arabic",
+      "body": "In Arabic, a merge card's Before and After table now draws its line between the two columns, and its Checked list starts at the right edge without an extra indent. The welcome card's Back and Next sit at the end of their row, a request to use secrets keeps its gap between each secret and the variable it goes in as, and a queued note's mark sits where its line starts.",
+      "picture": {
+        "dark": "card-markup-right-to-left-dark.webp",
+        "light": "card-markup-right-to-left-light.webp",
+        "alt": "A merge card in Arabic whose After and Before pictures of a meter are divided by a line between the two columns"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

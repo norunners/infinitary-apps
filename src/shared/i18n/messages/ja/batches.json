@@ -17,8 +17,8 @@
   },
   "batchesPanelChecking": "チェック中 {duration}",
   "batchesPanelCheckingFix": "承認前の修正 {key} を含めてチェック中",
+  "batchesPanelCheckingFixFor": "修正をチェック中 {duration}",
   "batchesPanelChecksFull": "チェック：合格 {passed}、失敗 {failed}、実行中 {running}（{time} 時点）",
-  "batchesPanelChecksPassed": "{total}件中{passed}件のチェックに合格",
   "batchesPanelChecksUnread": "チェックをまだ読み取っていません",
   "batchesPanelClosed": "クローズ",
   "batchesPanelClosedNumber": "#{number} クローズ",
@@ -29,10 +29,16 @@
   "batchesPanelColumnHeld": "保留回数",
   "batchesPanelColumnTook": "所要時間",
   "batchesPanelCombining": "まとめ中",
+  "batchesPanelCountFailed": "失敗 {count}",
+  "batchesPanelCountPassed": "合格 {count}",
+  "batchesPanelCountRunning": "実行中 {count}",
   "batchesPanelEmpty": "このプロジェクトに一括プルリクエストはありません",
   "batchesPanelEndedTook": "{time} · 所要時間 {took}",
   "batchesPanelFailedNames": "失敗したチェック：{names}",
   "batchesPanelFix": "修正：{keys}",
+  "batchesPanelFixRunFailed": "承認前の修正 {key} を含めたチェックが失敗",
+  "batchesPanelFixRunPassed": "承認前の修正 {key} を含めたチェックに合格",
+  "batchesPanelFixRunRunningFailed": "承認前の修正 {key} を含めてチェック中、一部はすでに失敗",
   "batchesPanelHeld": "保留中 {duration}",
   "batchesPanelHoldChecks": "{time} から保留中：チェックに失敗しました",
   "batchesPanelHoldMergeWay": "{time} から保留中：プロジェクトのマージ設定で、このマージ方法が許可されていません",
@@ -93,7 +99,42 @@
   "batchesPanelPausedFor": "一時停止中 {duration}",
   "batchesPanelPausedHeading": "新しい一括プルリクエストは一時停止中",
   "batchesPanelPausedLine": "{time} に新しい一括プルリクエストを一時停止しました。",
+  "batchesPanelPracticeClashes": {
+    "plural": "count",
+    "other": "{count} 件が競合"
+  },
+  "batchesPanelPracticeFits": {
+    "plural": "count",
+    "other": "{count} 件適合"
+  },
   "batchesPanelPracticeHeldNote": "保留中の #{number} のスナップショットで確認済みです。待機中の変更は修復に含まれません。",
+  "batchesPanelPracticeOnHeld": "保留スナップショット上",
+  "batchesPanelPracticeOnTrial": "先行実行上",
+  "batchesPanelPracticeRebuilding": {
+    "plural": "count",
+    "other": "{count} 件再構築中"
+  },
+  "batchesPanelPracticeTrialNote": "保留中の #{number} の先行実行で確認済みです。そこで競合する変更は、その実行が一括のバージョンになってから再構築を依頼されます。",
+  "batchesPanelPracticeUnchecked": {
+    "plural": "count",
+    "other": "{count} 件未確認"
+  },
+  "batchesPanelPracticeWaitingRepair": {
+    "plural": "count",
+    "other": "{count} 件修復待ち"
+  },
+  "batchesPanelPracticeWaitsBatchCombine": {
+    "plural": "count",
+    "other": "{count} 件が #{number} の再結合を待機中"
+  },
+  "batchesPanelPracticeWaitsBatchRepair": {
+    "plural": "count",
+    "other": "{count} 件が #{number} の修復を待機中"
+  },
+  "batchesPanelPracticeWaitsFor": {
+    "plural": "count",
+    "other": "{count} 件が {key} を待機中"
+  },
   "batchesPanelRepairing": "修復中 {duration}",
   "batchesPanelRerunPassed": "再実行で合格",
   "batchesPanelResume": "再開",
@@ -103,6 +144,7 @@
   "batchesPanelStateCombining": "最新のメインブランチで変更をまとめ直しています",
   "batchesPanelStateOpening": "一括プルリクエストを作成しています",
   "batchesPanelStateQueue": "チェックに合格し、プロジェクトのマージキューで待機しています",
+  "batchesPanelStateWaitsForWords": "チェック合格。{time} から {key} の担当の乗組員があなたの新しい言葉に答えるのを待っています",
   "batchesPanelStop": "停止",
   "batchesPanelStopAsk": "一括プルリクエスト #{number} を停止しますか？",
   "batchesPanelStopConfirm": "停止する",
@@ -125,11 +167,16 @@
     "other": "{count}件待機中"
   },
   "batchesPanelWaitingHeading": "待機中",
-  "batchesPanelWaitsAfter": "{key} が先にマージされるのを待っています",
+  "batchesPanelWaitsAfter": "土台の {key} のすぐ後ろに入ります",
+  "batchesPanelWaitsBase": "次の一括プルリクエスト向けに確認される前に {key} を待っています",
   "batchesPanelWaitsBatch": "#{number} の次の一括プルリクエストに入ります",
+  "batchesPanelWaitsBatchCombine": "次の一括プルリクエスト向けに確認される前に #{number} の再結合を待っています",
+  "batchesPanelWaitsBatchRepair": "次の一括プルリクエスト向けに確認される前に #{number} の修復を待っています",
+  "batchesPanelWaitsClashesTrial": "#{number} の先行実行で競合しています。その実行が一括のバージョンになってから再構築します",
   "batchesPanelWaitsFits": "次のバッチに適合します",
   "batchesPanelWaitsFitsAfter": "{key} の直後で次のバッチに適合します",
   "batchesPanelWaitsFix": "保留中の一括プルリクエストに修正として入ります",
+  "batchesPanelWaitsForWords": "{key} を待機中 {duration}",
   "batchesPanelWaitsGap": "{time} に次の一括プルリクエストに入ります",
   "batchesPanelWaitsNow": "次の一括プルリクエストに入ります",
   "batchesPanelWaitsPaused": "新しい一括プルリクエストを開始または再開すると、次の一括プルリクエストに入ります",
@@ -140,6 +187,10 @@
   "batchesPanelWaitsRepairAhead": "再構築の前に {key} の修復を待機中",
   "batchesPanelWhoApprove": "{key} が修正しました。承認するとこのバッチがマージされます。",
   "batchesPanelWhoCard": "{key} が続行するため、あなたの返答が必要です。",
+  "batchesPanelWhoFixFailed": "{key} の修正を含めたチェックが失敗しました。",
+  "batchesPanelWhoFixPassed": "{key} の修正を含めたチェックに合格しました。",
+  "batchesPanelWhoFixRunning": "{key} の修正を含めてチェックを再実行中です。",
+  "batchesPanelWhoFixRunningFailed": "{key} の修正を含めてチェックを再実行中で、すでに一部が失敗しています。",
   "batchesPanelWhoFixing": "{key} が修正しました。このバッチに加わり、チェックが再実行されます。",
   "batchesPanelWhoNoWay": "プロジェクトのマージ設定で、このマージ方法が許可されていません。",
   "batchesPanelWhoNone": "このバッチを修正している人はいません。保留時に一等航海士へ伝えました。",

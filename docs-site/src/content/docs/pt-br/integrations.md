@@ -1,17 +1,21 @@
 ---
 source:
   start:
-    "2a45f040d3491b41"
+    "81e781a2166fb061"
   "#where-integrations-live":
-    "9267803a718b9a80"
+    "d14ffdb898f6a1da"
   "#github-gitlab-github-enterprise-and-bitbucket":
-    "aaf85f26d19f3420"
+    "b04272ea2607adcb"
   "#google-gmail-calendar-drive-docs-and-sheets":
     "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
+  "#on-a-computer-your-organization-manages":
+    "ce24689b954296dc"
   "#a-server-that-asks-you-to-sign-in":
     "1a7eba7bde140bc3"
+  "#slack":
+    "ac4e0d07820e5b76"
   "#a-server-that-needs-an-app-of-your-own":
     "6c3a81ca5eb21447"
   "#what-each-action-may-do-without-asking-you":
@@ -19,7 +23,7 @@ source:
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
-    "58b5aace04982033"
+    "f9bc5aa28ccae671"
   "#the-infinitary-command":
     "00ddff5c32438108"
   "#private-sites":
@@ -34,16 +38,21 @@ Uma integração é uma conexão com algo fora dos seus projetos, como o GitHub,
 Cada uma tem o login feito em seu nome.
 Seu imediato, sua tripulação, suas automações e seus painéis a alcançam do mesmo jeito, pelo mesmo login e com as mesmas regras.
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Ajustes, seção Integrações: um servidor Notes conectado com cada uma das suas leituras e a sua alteração definidas como Pergunta a você ao lado de uma chave ligada, depois botões para adicionar GitHub, Google, um servidor MCP, Notion, Linear, Bitbucket, GitLab ou GitHub Enterprise, o comando Infinitary desligado e uma lista de Sites privados vazia." width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="Ajustes, seção Integrações: um servidor Notes conectado com cada uma das suas leituras e a sua alteração definidas como Pergunta a você ao lado de uma chave ligada, depois botões para adicionar GitHub, Google, um servidor MCP, Notion, Linear, Bitbucket, GitLab ou GitHub Enterprise, o comando Infinitary desligado e uma lista de Sites privados vazia." width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Ajustes, seção Integrações: Onde seus projetos ficam, com o grupo deste computador, que tem um login do GitHub, sua linha Commits como e botões para adicionar GitHub Enterprise, GitLab ou Bitbucket, depois o grupo de outro computador com o próprio login do GitHub, depois Conexões com um servidor Notes que roda neste computador e botões para adicionar Google, um servidor MCP, Notion, Linear, Atlassian ou Slack." width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="Ajustes, seção Integrações: Onde seus projetos ficam, com o grupo deste computador, que tem um login do GitHub, sua linha Commits como e botões para adicionar GitHub Enterprise, GitLab ou Bitbucket, depois o grupo de outro computador com o próprio login do GitHub, depois Conexões com um servidor Notes que roda neste computador e botões para adicionar Google, um servidor MCP, Notion, Linear, Atlassian ou Slack." width="1100" height="665" />
 
 ## Onde ficam as integrações {#where-integrations-live}
 
 Abra **Ajustes** e depois **Integrações**.
 Você também pode buscar **Abrir Integrações** na busca de comandos.
 
+A aba tem duas listas.
+**Onde seus projetos ficam** tem um grupo para cada um dos seus computadores, começando pelo computador do seu imediato.
+Cada grupo mostra os logins desse computador no GitHub, GitLab, GitHub Enterprise ou Bitbucket e, abaixo de cada login, **Commits como**: o nome e o e-mail que os novos commits de tarefas levam ali.
+**Conexões** tem todo o resto que seu imediato e sua tripulação alcançam, de qualquer computador.
+
 Cada linha é uma conexão.
-Ela mostra o nome da conexão, com qual login ela está ou o que ela roda, e quantas das suas ações estão ativadas.
+Ela mostra o nome da conexão, com qual login ela está ou onde ela roda, e quantas das suas ações estão ativadas.
 Abra uma linha para ver as ações dela e o que ela pode avisar às suas automações.
 
 O menu no fim de uma linha tem:
@@ -53,7 +62,7 @@ O menu no fim de uma linha tem:
 - **Editar comando**, disponível para um servidor MCP local.
 - **Sair e remover**, ou **Remover** para um servidor MCP.
 
-Os botões abaixo da lista conectam algo novo, como **GitHub**, **Google** ou **Servidor MCP**.
+Os botões abaixo de cada grupo e abaixo de **Conexões** conectam algo novo, como **GitHub**, **Google** ou **Servidor MCP**.
 Você também pode pedir ao seu imediato que conecte algo.
 Fazer login é sempre com você, então seu imediato traz um cartão que abre esta aba.
 
@@ -74,7 +83,7 @@ Cada linha tem duas ações: uma que lê e outra que altera algo, como **Alterar
 São elas que seu imediato e sua tripulação usam para consultar coisas ou agir ali além do trabalho da própria tarefa.
 O branch de uma tarefa, a solicitação de pull dela, as verificações e a mesclagem seguem os ajustes do seu projeto.
 
-Se outro computador roda trabalho para você, o login do GitHub dele, para clonar e fazer push ali, também tem uma linha aqui.
+Se outro computador roda trabalho para você, ele tem seu próprio grupo aqui, com o próprio login do GitHub para clonar e fazer push ali.
 Veja [Seus outros computadores](/pt-br/your-other-computers/).
 
 Sair do GitHub interrompe clones privados e solicitações de pull até você fazer login de novo.
@@ -188,6 +197,20 @@ Você também pode pedir ao imediato que faça a mudança; dê a ele o novo coma
 Se o salvamento for interrompido, o Infinitary só restaura as aprovações anteriores ao reiniciar se puder verificar que o comando original continua salvo.
 Se você usa um app emparelhado antigo para abrir os Ajustes, atualize-o antes de escolher **Sempre permitir** para um comando MCP local. Você ainda pode remover aprovações sem atualizá-lo.
 
+### Em um computador gerenciado pela sua organização {#on-a-computer-your-organization-manages}
+
+Sua organização pode limitar os servidores MCP deste computador a `localhost` ou `127.0.0.1`, com uma porta de 1024 a 65535 escrita no endereço, como `http://localhost:3000/mcp`.
+**Ajustes**, **Geral** passa a mostrar **Servidores MCP neste computador** em **Definido pela sua organização**.
+Outro endereço neste computador, como `http://[::1]:3000/mcp`, `http://127.0.0.2:3000/mcp` ou `http://localhost/mcp`, é recusado, e o formulário diz por quê.
+Um servidor que você adicionou antes em um endereço assim continua na lista, parado, até você removê-lo ou sua organização retirar o limite.
+O mesmo limite vale para uma página de login neste computador.
+
+Sua organização também pode permitir somente alguns servidores MCP e bloquear algumas das ferramentas deles.
+Isso vale também para Notion, Linear, Atlassian, Slack e Google, que se conectam por servidores MCP.
+Um servidor que ela não permite não pode ser adicionado, e um que você adicionou antes mostra **Bloqueado pela sua organização** e não inicia, mantendo as chaves e o login dele, até você removê-lo ou sua organização permiti-lo.
+Uma ferramenta bloqueada continua na lista de ações do servidor, marcada **Bloqueado pela sua organização**, e a tripulação não pode chamá-la.
+**Ajustes**, **Geral** passa a mostrar **Servidores MCP permitidos** e **Ferramentas MCP bloqueadas** em **Definido pela sua organização**.
+
 ### Um servidor que pede login {#a-server-that-asks-you-to-sign-in}
 
 Alguns servidores que ficam em um endereço pedem um login, não uma chave.
@@ -204,6 +227,25 @@ O Infinitary guarda o login em [Segredos](/pt-br/secrets/) e o renova sozinho.
 Quando o serviço o encerra, a linha diz **precisa fazer login de novo**, com **Fazer login de novo** na linha e no menu dela.
 Fazer login de novo mantém o botão de cada ação como estava e volta todas as ações para **Pergunta a você**.
 Remover o servidor esquece o login e o encerra no serviço, quando o serviço permite isso.
+
+#### Slack {#slack}
+
+**Slack**, ao lado de **Servidor MCP**, conecta o Slack por um app que sua equipe cria no próprio workspace, já que o Slack não deixa entrar um app como o Infinitary de outro jeito.
+
+1. Pressione **Slack**, que abre **Conectar o Slack pelo app da sua equipe**.
+2. Pressione **Abrir a página do Slack**, escolha seu workspace e pressione **Create**.
+   O Infinitary preenche o app: o nome, o que ele pode fazer e o endereço de retorno `http://localhost:47613/callback`.
+3. Se o seu workspace exige que um administrador aprove apps novos, espere a aprovação.
+4. Na página **Basic Information** do app, copie o **Client ID** e o **Client Secret** dele para a configuração.
+5. Pressione **Conectar**, entre no Slack no navegador e pressione **Allow**.
+
+O Infinitary guarda o Client Secret em [Segredos](/pt-br/secrets/), e seu imediato e sua tripulação nunca o veem.
+As ações do Slack agem no Slack como você.
+Pesquisar e ler leem, enviar ou agendar uma mensagem e compartilhar um arquivo enviam, e todo o resto, como uma reação ou um canvas, altera.
+**Permitir nesta tarefa** e **Sempre permitir aqui** em uma mensagem ou um arquivo compartilhado cobrem uma conversa, então enviar para outra conversa ainda pergunta a você.
+Quando o Slack pede ao Infinitary para ir mais devagar, essa ação espera o tempo que o Slack disser antes de rodar de novo.
+Para conectar um segundo workspace, pressione **Slack** de novo e dê outro nome à linha dele.
+Seu imediato também pode oferecer o Slack em um cartão: o **Abrir Integrações** dele abre esta configuração, e nada começa até você pressionar **Conectar**.
 
 #### Um servidor que precisa de um app seu {#a-server-that-needs-an-app-of-your-own}
 
@@ -298,6 +340,11 @@ Uma linha aberta lista esses avisos marcados com **avisa**.
 - Gmail: **Chega uma mensagem**.
 - Agenda: **Um evento da agenda muda**.
 - Um servidor MCP que ofereça isso: **Um recurso mudou**.
+- Slack: **Alguém responde em uma conversa encadeada**, em uma que você indica pelo link; **Uma mensagem é publicada em uma conversa**, em uma que você indica pelo ID ou link; e **Alguém menciona você**, em qualquer lugar ou em uma conversa, e uma mensagem direta para você conta como menção.
+
+Uma automação do Slack olha a cada dois minutos em uma conversa encadeada ou conversa e a cada cinco nas menções, e suas próprias mensagens nunca a disparam, nem as que seu imediato e sua tripulação publicam.
+Para uma conversa encadeada ou uma conversa, você também pode indicar uma pessoa, para que só as mensagens dela a disparem.
+Ela fica sabendo onde, quem, quando e o link da mensagem, nunca as palavras; ler a mensagem é um passo à parte, que pergunta a você antes como qualquer outro.
 
 Uma automação do Gmail fica sabendo qual conversa recebeu e-mail novo em até cerca de seis minutos depois que ele chega, e mais tarde quando várias automações do Gmail dividem a cota diária do Google; ler o e-mail é uma etapa à parte, sobre a qual o Google pode perguntar a você antes.
 Para ouvir só parte do e-mail, dê a ela palavras de busca no formato do próprio Gmail, como `from:ada@example.com`: só o e-mail novo que corresponder a aciona, e o Google faz a comparação, então nada lê seu e-mail para decidir.

@@ -1,4 +1,10 @@
-import { type FmModelUsage, type FmUsage, usageCostSourceSchema } from "@shared/events";
+import {
+  CACHE_LIFETIMES,
+  type CacheLifetime,
+  type FmModelUsage,
+  type FmUsage,
+  usageCostSourceSchema,
+} from "@shared/events";
 import {
   OBSERVE_REREADS_SHOWN,
   type ObserveRequests,
@@ -61,6 +67,31 @@ export type UsageInput = {
    * kept in `usage_requests` for Observe alone, never in the ledger.
    */
   observed?: true;
+  /**
+   * When this home heard the request this reading closes begin
+   * (`TaskRuntime.lastRequestStartedAt`): the prompt cache's hour counts
+   * from a request's start.
+   */
+  requestStartedAt?: number;
+  /** The lane row of the quiet look whose turn made the request (`TaskRuntime.quietLook`). */
+  quietLook?: number;
+  at: number;
+};
+
+/**
+ * One ledger row as the quiet look reads it (`UsageStore.cacheReadings`):
+ * which provider served it, its counts, the lifetime of the conversation's
+ * newest cache write as of it, when its request began, and the quiet look
+ * that made it, each null where the record has none.
+ */
+export type CacheReading = {
+  provider: string | null;
+  input: number | null;
+  cacheRead: number | null;
+  cacheWrite: number | null;
+  cacheLifetime: CacheLifetime | null;
+  requestStartedAt: number | null;
+  quietLook: number | null;
   at: number;
 };
 
@@ -399,8 +430,8 @@ export class UsageStore {
          input, output, cache_read, cache_write, cost, cost_source,
          cost_input, cost_output, cost_cache_read, cost_cache_write, reasoning,
          request_kind, pause_ms, reread, assumed_lifetime, woken_by, measured_counts,
-         request_calls, at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         request_calls, cache_lifetime, request_started_at, quiet_look, at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ));
     const request = input.usage.request;
     const turn = request?.kind === "turn" ? request : undefined;
@@ -448,6 +479,9 @@ export class UsageStore {
         input.wokenBy ?? null,
         measured ? measured.join(",") : null,
         calls ?? null,
+        input.usage.cacheLifetime ?? null,
+        input.requestStartedAt ?? null,
+        input.quietLook ?? null,
         input.at,
       );
     };
@@ -943,6 +977,30 @@ export class UsageStore {
       FROM usage_events WHERE task_id = ? AND at >= ? ORDER BY at, id`)
         .all(taskId, since) as ReturnType<UsageStore["readingsSince"]>
     );
+  }
+
+  /**
+   * One task's newest ledger rows, newest first, as the quiet look reads
+   * them (`quietLook.ts`): the newest is the conversation's last request,
+   * and the run of quiet looks before any other turn's row lies among them.
+   */
+  cacheReadings(taskId: string, limit: number): CacheReading[] {
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT provider, input, cache_read AS cacheRead, cache_write AS cacheWrite,
+              cache_lifetime AS cacheLifetime, request_started_at AS requestStartedAt,
+              quiet_look AS quietLook, at
+         FROM usage_events WHERE task_id = ? ORDER BY at DESC, id DESC LIMIT ?`,
+    ).all(taskId, limit) as (Omit<CacheReading, "cacheLifetime"> & {
+      cacheLifetime: string | null;
+    })[];
+    return rows.map((row) => ({
+      ...row,
+      cacheLifetime: (CACHE_LIFETIMES as readonly string[]).includes(row.cacheLifetime ?? "")
+        ? (row.cacheLifetime as CacheLifetime)
+        : null,
+    }));
   }
 
   /** One task's newest reading: when its last request ended and which provider served it. */

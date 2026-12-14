@@ -247,15 +247,17 @@ describe("a Secrets ask that waits for the captain", () => {
     expect(f.cards.at(-1)?.body).toContain("--final");
     expect(await f.state(first.request)).toBe("cancelled");
     expect(f.withdrawn).not.toContain(card);
-    // Another task's ask for the same secret gets a card of its own.
-    await run(f, w, "upload-3", ["/bin/sh", w.script("upload.sh")], { task: OTHER });
-    expect(f.cards.at(-1)?.id).not.toBe(card);
-    await f.click(
-      SECRETS_WORDS.once,
-      f.cards.findLast((one) => one.id === card),
-    );
+    // Another task's ask for the same secret joins that card as a row of its
+    // own and revises nothing (INF-10968's plan, part 1).
+    const third = await run(f, w, "upload-3", ["/bin/sh", w.script("upload.sh"), "--other"], {
+      task: OTHER,
+    });
+    expect(f.cards.at(-1)?.id).toBe(card);
+    expect(await f.state(second.request)).toBe("waiting");
+    await f.click(SECRETS_WORDS.once, f.cards.at(-1));
     await f.settled(second.request);
-    expect(await w.ran()).toEqual(["--final"]);
+    await f.settled(third.request);
+    expect((await w.ran()).sort()).toEqual(["--final", "--other"]);
   });
 
   it("a card revised in place leaves when a recovery restore replaces protected storage", async () => {

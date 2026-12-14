@@ -2,5 +2,6 @@
   "id": "sequences",
   "name": "Common workflows",
   "description": "How the first mate approaches planning, building, fixing and research.",
-  "firstmate": "guide.md"
+  "firstmate": "guide.md",
+  "firstmateWhen": "before you plan, start or file project work, a fix, a question or research, and when one of its steps reports."
 }

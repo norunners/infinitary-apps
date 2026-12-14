@@ -11,26 +11,40 @@ type StandbyHandlers = {
 };
 
 /** Settings -> Devices' requests about the copies on other computers (docs/devices.md, "Keeping a copy on another computer"). */
-export function standbyHandlers(standbys: Standbys | undefined): StandbyHandlers {
+export function standbyHandlers(
+  read: (() => Standbys | undefined) | undefined,
+  /** The organization's refusal while it keeps another computer's work closed, or null. */
+  remoteRefused: () => string | null,
+): StandbyHandlers {
+  const remoteOff = () => remoteRefused() !== null;
+  const refuse = () => ({
+    ok: false,
+    text: remoteRefused() ?? STANDBY_WORDS.noCopies,
+  });
   return {
-    "inf:standby:list": () => standbys?.views() ?? { standbys: [] },
+    "inf:standby:list": () => read?.()?.views() ?? { standbys: [] },
     "inf:standby:saved-addresses": (id) =>
-      (standbys?.stream.kept().find((entry) => entry.deviceId === id)?.addresses ?? []).map(
-        (address) => ({
-          address,
-          network: reachedNetwork(splitDialAddress(address)?.host ?? ""),
-        }),
-      ),
+      (
+        read?.()
+          ?.stream.kept()
+          .find((entry) => entry.deviceId === id)?.addresses ?? []
+      ).map((address) => ({
+        address,
+        network: reachedNetwork(splitDialAddress(address)?.host ?? ""),
+      })),
     "inf:standby:name": (deviceId, on) =>
-      standbys ? standbys.name(deviceId, on) : { ok: false, text: STANDBY_WORDS.noCopies },
+      remoteOff() ? refuse() : (read?.()?.name(deviceId, on) ?? refuse()),
     "inf:standby:keep-secrets": (deviceId) =>
-      standbys ? standbys.keepSecrets(deviceId) : { ok: false, text: STANDBY_WORDS.noCopies },
+      remoteOff() ? refuse() : (read?.()?.keepSecrets(deviceId) ?? refuse()),
     "inf:standby:ready": (deviceId) => {
-      if (!standbys) throw new Error(STANDBY_WORDS.noCopies);
+      const standbys = read?.();
+      if (!standbys || remoteOff()) throw new Error(refuse().text);
       return standbys.ready(deviceId);
     },
-    "inf:standby:other-home": (other) => ({ ok: standbys?.otherHome(other).ok ?? false }),
+    "inf:standby:other-home": (other) => ({
+      ok: !remoteOff() && (read?.()?.otherHome(other).ok ?? false),
+    }),
     "inf:standby:keep-home": (choice) =>
-      standbys ? standbys.keepHome(choice) : { ok: false, text: STANDBY_WORDS.noCopies },
+      remoteOff() && choice !== "here" ? refuse() : (read?.()?.keepHome(choice) ?? refuse()),
   };
 }

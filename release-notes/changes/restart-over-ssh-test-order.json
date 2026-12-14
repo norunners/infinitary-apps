@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "restart-over-ssh-test-order",
+      "reason": "The test of a restart over SSH now starts the computer's next run only once the run before it has ended, as the service manager does, so it no longer fails when that run lets its folder go slowly; only how the project checks itself changes."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "repair-head-full-commit-id",
+      "reason": "A crewmate's check repair declaration is refused when its head is not a full commit id; only the crewmate meets the refusal, and nothing a person sees changes."
+    }
+  ]
+}

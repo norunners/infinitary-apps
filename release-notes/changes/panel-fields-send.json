@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "panel-fields-send",
+      "kind": "improvement",
+      "title": "Fields in your panels send from the keyboard",
+      "body": "A panel your crew builds now uses fields that send with the keyboard, and one built earlier gets them when your first mate updates it. In a one-line field, Enter sends. In a box of several lines, Enter adds a line and ⌘Enter, or Ctrl+Enter on Linux and Windows, sends. Neither sends while an input method is still choosing characters.",
+      "area": "other",
+      "noPicture": "The fields look as they did; what changed is what a key does in them, which a still picture does not show.",
+      "docsSite": ["panels"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

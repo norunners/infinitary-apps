@@ -186,6 +186,7 @@ describe("starting dropped work again", () => {
     const old = tasks.create({
       id: "old",
       title: "Finish it",
+      shortTitle: "Sketch finish",
       goal: "Finish the sketch",
       intent,
       prompt: "sketch",
@@ -216,6 +217,8 @@ describe("starting dropped work again", () => {
     });
     expect(fresh).toMatchObject({
       title: old.title,
+      // The short title its author wrote stays with the title it names.
+      shortTitle: "Sketch finish",
       goal: old.goal,
       intent,
       prompt: old.prompt,

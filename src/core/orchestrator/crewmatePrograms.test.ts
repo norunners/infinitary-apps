@@ -363,6 +363,37 @@ describe("a crewmate's start_program (INF-3022)", () => {
     expect(h.tasks.list()).toHaveLength(before);
   });
 
+  // INF-13224's plan, part task-short-title: the program's author writes its
+  // short title as with every title; a part's title is the host's, from its
+  // label, so a part carries none and readers fall back to its title.
+  it("files the program with the short title its crewmate wrote, refusing one past its room, and its parts with none", async () => {
+    const h = await started();
+    const before = h.tasks.list().length;
+    expect(
+      await h.spec?.onStartProgram?.({
+        title: "Cap each renderer",
+        shortTitle: "Crew label setting choice",
+        goal: "Cap the result each renderer draws at 4 KiB.",
+        script: TWO_PARTS,
+        args: { files: ["src/meter.ts"] },
+        bound: 1,
+      }),
+    ).toContain("Nothing was filed. The short title is 4 words and 25 characters");
+    expect(h.tasks.list()).toHaveLength(before);
+    await h.spec?.onStartProgram?.({
+      title: "Cap each renderer",
+      shortTitle: "Renderer caps",
+      goal: "Cap the result each renderer draws at 4 KiB.",
+      script: TWO_PARTS,
+      args: { files: ["src/meter.ts"] },
+      bound: 1,
+    });
+    const program = h.tasks.list().find((row) => row.shape?.program);
+    expect(program?.shortTitle).toBe("Renderer caps");
+    const part = await h.part(program?.id ?? "", 0);
+    expect(part.shortTitle).toBeNull();
+  });
+
   it("serves no start_program when the Programs runbook is off, and its brief says why", async () => {
     const h = await started({ runbooksOff: true });
     expect(h.spec?.onStartProgram).toBeUndefined();

@@ -1,18 +1,27 @@
-# The Windows installer (docs/windows.md): one per-user installer for x64
-# PCs, from the same app the Mac and Linux packages ship. Nothing here
-# signs or publishes: `publish` stays null, windows.yml keeps the
-# installer on its run, and each alpha's and stable's upload job publishes
-# the unsigned installer that run checked (release.yml).
+# The Windows installer and the zip of the same app folder (docs/windows.md):
+# one per-user installer for x64 PCs, and Infinitary-<version>-windows-x64.zip
+# for the work's own copy, from the same app the Mac and Linux packages ship.
+# Nothing here signs or publishes: `publish` stays null, windows.yml keeps
+# both on its run, and each alpha's and stable's upload job publishes the
+# unsigned files that run checked (release.yml). Signing must sign
+# Infinitary.exe before either file is packed.
 extends: ./electron-builder.yml
-artifactName: Infinitary-${version}-windows-${arch}-setup.${ext}
 # No rebuild of native modules for Electron, as on Linux: better-sqlite3
 # carries a Node-API build for Windows x64 that Electron loads as it is
 # (electron-builder.linux.yml says why a rebuild only risks a download).
 npmRebuild: false
 
 win:
+  # The zip's name. electron-builder's zip target reads the platform's
+  # pattern; the installer keeps its own `-setup` name under `nsis:`. The
+  # config schema has no top-level `zip:` key and refuses one.
+  artifactName: Infinitary-${version}-windows-${arch}.zip
   target:
     - target: nsis
+      arch:
+        - x64
+    # The same app folder the installer packs, as a zip the work can keep.
+    - target: zip
       arch:
         - x64
   executableName: Infinitary
@@ -52,6 +61,7 @@ win:
 # (electron-builder's StartApp, a shell open of the shortcut), so the app
 # starts as the Start menu starts it and never as the installer's child.
 nsis:
+  artifactName: Infinitary-${version}-windows-${arch}-setup.${ext}
   oneClick: true
   perMachine: false
   # Windows takes the app's identity from the Start menu entry; notifications

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "browser-looks-after-return",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate sees the page as soon as you return control of its browser",
+      "body": "After you signed in on a task's browser and pressed Return control, the crewmate's first look could still be told that you had control, when a page was slow to load while you took it. The crewmate now sees the page as it is at once.",
+      "noPicture": "No screen changes: the crewmate's first look after you return control now reads the page.",
+      "noDocsSite": "The crew's browser page already says the crewmate takes a fresh look once you return control; this fix makes it hold when a page loads slowly.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

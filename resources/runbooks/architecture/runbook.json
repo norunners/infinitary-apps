@@ -3,6 +3,7 @@
   "name": "Advanced architecture",
   "description": "Map a project's parts, links and state machines, and see what a change moves on that map. Experimental.",
   "firstmate": "guide.md",
+  "firstmateWhen": "an ask to map a project, show its map, or say what changed in a mapped project.",
   "crew": {
     "file": "crew.md",
     "when": {

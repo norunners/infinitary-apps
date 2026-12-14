@@ -1,4 +1,5 @@
-import { hereAs } from "@shared/deviceNames";
+import { hereAs, placesAs } from "@shared/deviceNames";
+import { englishOf, type Said, wordSaid } from "@shared/i18n/said";
 import { useShellStore } from "../app/store";
 import { firstMatePlace, isView } from "./viewWords";
 
@@ -24,4 +25,17 @@ export function useFirstMateName(): string | null {
 export function useHereAs(): (text: string) => string {
   const name = useShellStore((s) => (isView(s.thisMac) ? s.thisMac.name : null));
   return (text) => hereAs(text, name);
+}
+
+/**
+ * Words a fact the first mate's computer saved of itself where this app shows
+ * it: as said there, and on a computer that controls it with each place it
+ * named as this computer naming that computer instead (`placesAs`).
+ */
+export function useSaidAs(): (fact: Said) => string {
+  const name = useShellStore((s) => (isView(s.thisMac) ? s.thisMac.name : null));
+  return (fact) => {
+    const placed = name ? placesAs(fact, name) : fact;
+    return wordSaid(placed) ?? englishOf(placed);
+  };
 }

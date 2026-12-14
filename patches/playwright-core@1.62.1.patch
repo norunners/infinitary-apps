@@ -1,5 +1,5 @@
 diff --git a/lib/coreBundle.js b/lib/coreBundle.js
-index d9041dd0f009072511a7d808dec83121ff29e127..a68c6b866973cc78c2194cd57ab6c2d32a033a02 100644
+index d9041dd0f009072511a7d808dec83121ff29e127..9061919c5d232a797e4749a244807ade60dbdaff 100644
 --- a/lib/coreBundle.js
 +++ b/lib/coreBundle.js	
 @@ -4255,6 +4255,21 @@ function timeOrigin() {
@@ -155,7 +155,48 @@ index d9041dd0f009072511a7d808dec83121ff29e127..a68c6b866973cc78c2194cd57ab6c2d3
          } else {
            assert(!object.id, object?.error?.message || void 0);
            Promise.resolve().then(() => {
-@@ -57994,14 +58025,14 @@ var init_locator = __esm({
+@@ -35303,6 +35334,23 @@ var init_crDragDrop = __esm({
+ });
+ 
+ // packages/playwright-core/src/server/chromium/crExecutionContext.ts
++// Infinitary: the V8 15.0 inspector in Electron's main process holds a call's
++// awaited result only weakly, and its reaction runs only when the main-process
++// turn the call interrupted ends, so a full collection later in that turn lost
++// the answer with "Promise was collected" (V8 15.2 holds it strongly). Calls
++// into Electron's main process keep their result until that reaction has run:
++// the release is attached a microtask after the inspector's reaction, so it
++// runs after it.
++function keepAnswer(functionDeclaration) {
++  return `function (...args) {
++  const answer = Promise.resolve((${functionDeclaration}).apply(this, args));
++  const kept = (globalThis[Symbol.for("infinitary.keptAnswers")] ??= new Set());
++  kept.add(answer);
++  const release = () => { kept.delete(answer); };
++  queueMicrotask(() => answer.then(release, release));
++  return answer;
++}`;
++}
+ function rewriteError(error) {
+   if (error.message.includes("Object reference chain is too long") || error.message.includes("CBOR: stack limit exceeded"))
+     throw new Error("Cannot serialize result: object reference chain is too long.");
+@@ -35382,7 +35430,7 @@ var init_crExecutionContext = __esm({
+       }
+       async evaluateWithArguments(expression2, returnByValue, utilityScript, values, handles) {
+         const { exceptionDetails, result: remoteObject } = await this._client.send("Runtime.callFunctionOn", {
+-          functionDeclaration: expression2,
++          functionDeclaration: this.keepsAnswers ? keepAnswer(expression2) : expression2,
+           objectId: utilityScript._objectId,
+           arguments: [
+             { objectId: utilityScript._objectId },
+@@ -43891,6 +43939,7 @@ var init_electron = __esm({
+           if (!event.context.auxData || !event.context.auxData.isDefault)
+             return;
+           const crExecutionContext = new CRExecutionContext(this._nodeSession, event.context);
++          crExecutionContext.keepsAnswers = true;
+           this._nodeExecutionContext = new ExecutionContext(this, crExecutionContext, "electron");
+           const { result: remoteObject } = await crExecutionContext._client.send("Runtime.evaluate", {
+             expression: `require('electron')`,
+@@ -57994,14 +58043,14 @@ var init_locator = __esm({
        }
        async _withElement(task, options) {
          const timeout = this._frame._timeout({ timeout: options.timeout }).timeout;
@@ -172,7 +213,7 @@ index d9041dd0f009072511a7d808dec83121ff29e127..a68c6b866973cc78c2194cd57ab6c2d3
            } finally {
              await handle.dispose();
            }
-@@ -58410,10 +58441,11 @@ var init_waiter = __esm({
+@@ -58410,10 +58459,11 @@ var init_waiter = __esm({
            this._rejectOn(promise, () => signal.removeEventListener("abort", listener));
          }
          if (timeout) {
@@ -186,7 +227,7 @@ index d9041dd0f009072511a7d808dec83121ff29e127..a68c6b866973cc78c2194cd57ab6c2d3
          }
        }
        rejectImmediately(error) {
-@@ -62373,7 +62405,7 @@ var init_browser2 = __esm({
+@@ -62373,7 +62423,7 @@ var init_browser2 = __esm({
  
  // packages/playwright-core/src/client/connect.ts
  async function connectToBrowser(playwright2, params2) {
@@ -195,7 +236,7 @@ index d9041dd0f009072511a7d808dec83121ff29e127..a68c6b866973cc78c2194cd57ab6c2d3
    const nameParam = params2.browserName ? { "x-playwright-browser": params2.browserName } : {};
    const headers = { ...nameParam, ...params2.headers };
    const connectParams = {
-@@ -62584,7 +62616,7 @@ var init_android2 = __esm({
+@@ -62584,7 +62634,7 @@ var init_android2 = __esm({
        }
        async connect(endpoint, options = {}) {
          return await this._wrapApiCall(async () => {

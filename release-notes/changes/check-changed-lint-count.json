@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "check-changed-lint-count",
+      "reason": "Repo rule: the quick check's 40-file bound for its small place now counts only the files Biome and the adherence lint read; nothing in the app changes."
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import type { UpdateChannel } from "@shared/update";
 import { onSearchPath } from "../userBin";
 import { type BuildDownload, isLinuxPackage, type LinuxPackage } from "./releaseBuilds";
 import { ROOT_INSTALL_MISMATCH, rootInstallScript } from "./rootInstall";
+import type { RootUpdater } from "./rootUpdater";
 import { downloadChecked, rememberUpdateChannel, UpdateInstallProblem } from "./updateDownload";
 
 /**
@@ -161,6 +162,12 @@ export type LinuxInstallPlan = {
   download: BuildDownload;
   /** The file an AppImage installation replaces. */
   appImage?: string;
+  /**
+   * A deb or rpm: allow Infinitary's own updater first, the person's
+   * password asked once, so this install and every later one asks none
+   * (`RootUpdater.allow`).
+   */
+  allowPasswordFree?: boolean;
 };
 
 /**
@@ -210,6 +217,11 @@ export type LinuxInstallerOptions = {
   /** Quits and starts the app again, from `execPath` when the program moved. */
   relaunch: (execPath?: string) => void;
   spawnImpl?: typeof spawn;
+  /**
+   * A deb's or rpm's own updater (./rootUpdater.ts): where this account may
+   * run it with no password, a deb or rpm installs through it, asking none.
+   */
+  rootUpdater?: RootUpdater;
 };
 
 /**
@@ -217,6 +229,13 @@ export type LinuxInstallerOptions = {
  * refuses bytes whose checksum is not the published one, installs them,
  * remembers the channel it installed from - so an alpha installation that
  * took a stable version stays on alpha - and starts the new version.
+ *
+ * A deb or rpm whose account may run the package's own updater with no
+ * password (docs/linux-packages.md, "Updates with no password") hands the
+ * whole install to it instead: it downloads the version offered itself,
+ * checks it and installs it as root, so the app downloads nothing and the
+ * system asks nothing. With `allowPasswordFree` the password is asked once
+ * to allow it first; a refused or closed prompt installs nothing.
  */
 export function createLinuxInstaller(
   options: LinuxInstallerOptions,
@@ -293,6 +312,18 @@ export function createLinuxInstaller(
   // is replaced (docs/alpha.md, "Saving work before an update"); a throw
   // there replaces nothing.
   return async (plan, beforeReplace) => {
+    const root = options.rootUpdater;
+    if ((plan.package === "deb" || plan.package === "rpm") && root?.ships()) {
+      if (plan.allowPasswordFree && !(await root.allowed())) await root.allow();
+      if (await root.allowed()) {
+        await beforeReplace?.();
+        // Exactly the version offered and clicked, or nothing.
+        await root.run(plan.channel, plan.version);
+        await rememberChannel(plan);
+        options.relaunch();
+        return;
+      }
+    }
     if (plan.package === "deb" || plan.package === "rpm") {
       const folder = join(options.dataRoot, "updates");
       await rm(folder, { recursive: true, force: true });

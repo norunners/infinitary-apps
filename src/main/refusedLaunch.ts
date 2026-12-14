@@ -209,12 +209,14 @@ export function watchRefusedLaunch(deps: {
 export function followSecondLaunches(deps: {
   windowless: boolean;
   isDev: boolean;
+  /** The app's windows stay hidden, as every e2e run's do. */
+  hideWindow: boolean;
   asked: Set<string>;
   answers: Map<string, number | null>;
   keepsWorkingClosed: boolean;
   reopen: () => void;
 }): void {
-  const { windowless, isDev, asked, answers, keepsWorkingClosed } = deps;
+  const { windowless, isDev, hideWindow, asked, answers, keepsWorkingClosed } = deps;
   app.on("second-instance", (_event, _argv, _cwd, additionalData) => {
     if (windowless) return;
     const asker = windowAnswerAsker(additionalData);
@@ -227,7 +229,7 @@ export function followSecondLaunches(deps: {
       // as a panel's capture; with none, where closing the last window left the app working, as on
       // a Mac, a second launch opens it again.
       bringForward: () =>
-        bringWindowForward(personWindows(), keepsWorkingClosed ? deps.reopen : null),
+        bringWindowForward(personWindows(), keepsWorkingClosed ? deps.reopen : null, hideWindow),
       shown: () => personWindows().length > 0,
       whenMade: (then) => app.once("browser-window-created", () => setImmediate(then)),
       answer: (word) => {

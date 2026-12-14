@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "batch-rebuild-keeps-changes-ahead",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A waiting change is no longer rebuilt back and forth while its batch changes",
+      "body": "On a project with batched pull requests, a waiting change rebuilt behind another waiting change was sent back to the open batch's version whenever that batch dropped a change, then sent forward again at the next check. Now its crewmate rebuilds it only when its own work no longer fits, and then on a version that still carries the changes ahead of it.",
+      "noPicture": "Nothing on screen changes: a waiting change's crewmate gets fewer rebuild instructions.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

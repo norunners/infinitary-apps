@@ -321,7 +321,7 @@
     {
       "name": "policy",
       "path": "src/core/policy",
-      "about": "Reads the administrator's policy on each computer, keeps it current and says it to the home",
+      "about": "Reads the administrator's policy on each computer and at the address it names, keeps it current, says it to the home, and keeps the yes a computer's own policy asks for before another device drives it",
       "group": "The app's upkeep"
     },
     {
@@ -345,7 +345,7 @@
     {
       "name": "usageReport",
       "path": "src/core/usageReport",
-      "about": "Infinitary's own usage report, one format per destination",
+      "about": "Infinitary's own usage report, one format per destination, and the errors and heartbeat an administrator's managed setup gets",
       "group": "The app's upkeep"
     }
   ],
@@ -426,6 +426,10 @@
     {
       "name": "usage collectors",
       "about": "The OpenTelemetry collectors a company or a person points the usage report at"
+    },
+    {
+      "name": "policy addresses",
+      "about": "The HTTPS address an organization's administrator serves its signed policy from"
     }
   ],
   "links": [
@@ -561,6 +565,11 @@
     },
     {
       "from": "browser",
+      "to": "usageReport",
+      "why": "sends the home's pages and downloads, and those a computer that runs work crosses, on the audit stream"
+    },
+    {
+      "from": "browser",
       "to": "workspace",
       "why": "serves a project's page"
     },
@@ -687,7 +696,7 @@
     {
       "from": "devices",
       "to": "tasks",
-      "why": "names the tasks on a computer"
+      "why": "names the tasks on a computer and keeps the heavy runs that ended there on their tasks"
     },
     {
       "from": "devices",
@@ -877,7 +886,7 @@
     {
       "from": "integrations",
       "to": "storage",
-      "why": "scrubs saved outside data"
+      "why": "scrubs saved outside data and names the first mate's calls as the usage ledger does"
     },
     {
       "from": "integrations",
@@ -1480,11 +1489,6 @@
       "why": "keeps projects and cost limits"
     },
     {
-      "from": "workspace",
-      "to": "runbook files",
-      "why": "reads the naming runbook"
-    },
-    {
       "from": "pi",
       "to": "runbook files",
       "why": "reads the care guides"
@@ -1962,7 +1966,7 @@
     {
       "from": "homeMove",
       "to": "devices",
-      "why": "keeps the home number, dials the new computer pinned to its key before the move, and adds the old home's window"
+      "why": "keeps the home number, checks the new computer’s key, adds the old home’s window, and installs its checked address"
     },
     {
       "from": "homeMove",
@@ -1982,7 +1986,7 @@
     {
       "from": "helper",
       "to": "homeMove",
-      "why": "answers the move's orders and starts the first mate"
+      "why": "answers the move's orders, starts the first mate, and takes the sign-ins a first mate that moved away left"
     },
     {
       "from": "main",
@@ -2077,7 +2081,7 @@
     {
       "from": "storage",
       "to": "recordReads",
-      "why": "hands it Settings → Usage's reads"
+      "why": "hands it Settings → Usage's reads and the cost limit row's count"
     },
     {
       "from": "storage",
@@ -2127,7 +2131,17 @@
     {
       "from": "usageReport",
       "to": "usage collectors",
-      "why": "sends usage in each one's format, and the person's words to their own when they turn them on"
+      "why": "sends usage in each one's format, the person's words to their own when they turn them on, and errors, a heartbeat and the audit stream, kept on disk until taken, to an administrator's managed one"
+    },
+    {
+      "from": "usageReport",
+      "to": "session",
+      "why": "hears each failed turn and each shell command of the sessions this computer's own factories open"
+    },
+    {
+      "from": "helper",
+      "to": "usageReport",
+      "why": "sends that computer's own errors, heartbeat, and its browsers' and sessions' audit events to its managed collector"
     },
     {
       "from": "antigravity",
@@ -2211,6 +2225,11 @@
     },
     {
       "from": "policy",
+      "to": "policy addresses",
+      "why": "reads the signed policy a policy names, keeps its last good copy and reads it again on its refresh"
+    },
+    {
+      "from": "policy",
       "to": "the system",
       "why": "reads configuration profiles, the Windows policy keys and the policy files"
     },
@@ -2227,12 +2246,37 @@
     {
       "from": "helper",
       "to": "policy",
-      "why": "reads its own policy and says it to its home"
+      "why": "reads and follows its own policy before reaching its home, says its policy to the home, and holds its home's orders for its person's yes"
+    },
+    {
+      "from": "connection",
+      "to": "policy",
+      "why": "keeps the local door open, closes remote listeners and sockets when restricted, and admits another device's window only with a yes here"
+    },
+    {
+      "from": "devices",
+      "to": "policy",
+      "why": "suspends pairing, discovery and Remote Login on a managed computer"
+    },
+    {
+      "from": "standby",
+      "to": "policy",
+      "why": "refuses standby copies and take-over when remote access is restricted"
+    },
+    {
+      "from": "homeMove",
+      "to": "policy",
+      "why": "refuses moving the first mate when remote access is restricted"
     },
     {
       "from": "dispatcher",
       "to": "policy",
-      "why": "answers the policy read and hears a computer's policy"
+      "why": "answers the policy read, hears a computer's policy, and answers the yes at this computer"
+    },
+    {
+      "from": "orchestrator",
+      "to": "policy",
+      "why": "puts a start back in line while the computer it runs on waits for its person's yes"
     }
   ],
   "machines": [
@@ -2452,7 +2496,7 @@
         {
           "from": "held",
           "to": "shown",
-          "why": "its author's turn closes out, or its new version's checks end",
+          "why": "its author's turn closes out or is already over, or its new version's checks end",
           "by": "orchestrator"
         },
         {
@@ -2612,6 +2656,88 @@
       ]
     },
     {
+      "name": "Careful review of an approved change",
+      "in": "orchestrator",
+      "about": "Keeps the initial review and proof separate from permission to merge a repair",
+      "states": [
+        "initial review",
+        "approved change",
+        "impact assessment",
+        "identified repair",
+        "history only"
+      ],
+      "moves": [
+        {
+          "from": "initial review",
+          "to": "approved change",
+          "why": "the captain approves merging this change after review and proof",
+          "by": "orchestrator"
+        },
+        {
+          "from": "approved change",
+          "to": "impact assessment",
+          "why": "the builder cannot tell whether the repair changed the work",
+          "by": "orchestrator"
+        },
+        {
+          "from": "identified repair",
+          "to": "impact assessment",
+          "why": "a later repair leaves the builder unsure",
+          "by": "orchestrator"
+        },
+        {
+          "from": "approved change",
+          "to": "identified repair",
+          "why": "the host verifies the repair belongs to the approved change",
+          "by": "orchestrator"
+        },
+        {
+          "from": "impact assessment",
+          "to": "identified repair",
+          "why": "the independent assessor determines the impact",
+          "by": "orchestrator"
+        },
+        {
+          "from": "impact assessment",
+          "to": "history only",
+          "why": "the assessment does not settle the impact within its bound",
+          "by": "orchestrator"
+        },
+        {
+          "from": "approved change",
+          "to": "history only",
+          "why": "approval is withdrawn or the scope or destination changes",
+          "by": "orchestrator"
+        },
+        {
+          "from": "identified repair",
+          "to": "history only",
+          "why": "the captain withdraws approval or changes the scope",
+          "by": "orchestrator"
+        }
+      ]
+    },
+    {
+      "name": "a plan's critique",
+      "in": "orchestrator",
+      "about": "A second model's read of a ready plan card, started by the captain's Critique press",
+      "states": ["running", "done", "not run"],
+      "moves": [
+        {
+          "from": "running",
+          "to": "done",
+          "why": "its verdict arrives and goes to the planner once",
+          "by": "orchestrator"
+        },
+        {
+          "from": "running",
+          "to": "not run",
+          "why": "no model takes it, its start fails, or it closes without a verdict",
+          "by": "orchestrator"
+        }
+      ]
+    },
+    {
       "name": "a secret use",
       "in": "secrets",
       "about": "One approved use of a secret, from asking to its outcome",
@@ -2693,7 +2819,15 @@
       "name": "a batch of your own",
       "in": "batches",
       "about": "One project's approved changes, combined into one pull request",
-      "states": ["in line", "checking", "waiting for its merge", "held", "merged", "withdrawn"],
+      "states": [
+        "in line",
+        "checking",
+        "waiting for its merge",
+        "verifying delivered version",
+        "held",
+        "merged",
+        "withdrawn"
+      ],
       "moves": [
         {
           "from": "in line",
@@ -2704,7 +2838,7 @@
         {
           "from": "checking",
           "to": "merged",
-          "why": "the pull request's checks pass, and where its branch has a merge queue the host merges it from there",
+          "why": "the checks pass and the host confirms delivery of the approved batch version, directly or through its merge queue",
           "by": "batches"
         },
         {
@@ -2720,9 +2854,39 @@
           "by": "batches"
         },
         {
+          "from": "checking",
+          "to": "verifying delivered version",
+          "why": "a successful write retains its source, endpoint and sent members read-only until confirmation and receipt preparation succeed",
+          "by": "batches"
+        },
+        {
+          "from": "held",
+          "to": "verifying delivered version",
+          "why": "a matching delivery is saved before receipt reads, retiring the former hold and rejecting stale repair actions",
+          "by": "batches"
+        },
+        {
+          "from": "waiting for its merge",
+          "to": "verifying delivered version",
+          "why": "a matching delivery is saved before receipt reads, retiring the running timer and rejecting stale replacement actions",
+          "by": "batches"
+        },
+        {
+          "from": "verifying delivered version",
+          "to": "merged",
+          "why": "the requested pull request confirms the approved source with a consistent endpoint saved before receipt and credit reads, preserving foreign endpoint exclusions and sent members",
+          "by": "batches"
+        },
+        {
+          "from": "verifying delivered version",
+          "to": "verifying delivered version",
+          "why": "readback is missing, unmerged or conflicts with the saved source and endpoint, so no merge or recovery write is sent",
+          "by": "batches"
+        },
+        {
           "from": "waiting for its merge",
           "to": "merged",
-          "why": "the host finishes the merge, or its merge queue takes it and merges it from there",
+          "why": "the host confirms the approved source version merged, directly or through its merge queue",
           "by": "batches"
         },
         {
@@ -2992,6 +3156,44 @@
           "to": "outside",
           "why": "the renamed folder and its older copies are deleted",
           "by": "reset"
+        }
+      ]
+    },
+    {
+      "name": "a yes at this computer",
+      "in": "policy",
+      "about": "Another device's ask to drive a computer whose own policy asks its person first",
+      "states": ["asked", "allowed", "not now", "ended"],
+      "moves": [
+        {
+          "from": "asked",
+          "to": "allowed",
+          "why": "the person here allows it in the window, a notification or work allow",
+          "by": "policy"
+        },
+        {
+          "from": "asked",
+          "to": "not now",
+          "why": "the person here says Not now",
+          "by": "policy"
+        },
+        {
+          "from": "allowed",
+          "to": "ended",
+          "why": "8 hours pass, or the person ends it in Settings or with work end",
+          "by": "policy"
+        },
+        {
+          "from": "not now",
+          "to": "asked",
+          "why": "10 minutes pass and the device asks again",
+          "by": "policy"
+        },
+        {
+          "from": "ended",
+          "to": "asked",
+          "why": "the device asks again",
+          "by": "policy"
         }
       ]
     }

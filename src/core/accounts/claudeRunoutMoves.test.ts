@@ -8,7 +8,7 @@ import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { QuotaSnapshotView } from "@shared/quota";
 import { describe, expect, it } from "vitest";
 import { computerSelectors } from "../../../tests/helpers/accountSelectors";
-import { AccountSelector } from "../routing/accountRouter";
+import type { AccountFacts } from "../computers/accountFacts";
 import { openInMemoryDatabase } from "../storage/db";
 import { DecisionStore } from "../storage/decisionStore";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -27,6 +27,7 @@ type Account = {
 type Task = { id: string; title: string; accountId: string; busy: boolean; project?: string };
 type Move = { taskId: string; from: string; to: string; fromSpent: boolean };
 
+const DAY = 24 * 60 * 60 * 1000;
 const OPUS = { provider: CLAUDE_PROVIDER_ID, id: "claude-opus-5-5" };
 // A move never routes or records a decision, so one store serves every world.
 const decisions = new DecisionStore(openInMemoryDatabase());
@@ -58,8 +59,8 @@ function world(accounts: Account[], tasks: Task[]) {
   };
   const quota = {
     latest: (): QuotaSnapshotView => ({
-      generatedAt: "2026-12-03T12:00:00Z",
-      fetchedAt: 0,
+      generatedAt: new Date().toISOString(),
+      fetchedAt: Date.now(),
       providers: accounts.map((account) => ({
         provider: "claude",
         label: "Claude",
@@ -73,27 +74,26 @@ function world(accounts: Account[], tasks: Task[]) {
       })),
     }),
   };
-  const selector = new AccountSelector({
-    pool: {
-      list: () =>
-        accounts.map((account) => ({
-          id: account.id,
-          providerId: CLAUDE_PROVIDER_ID,
-          label: account.label,
-          enabled: true,
-        })) as never,
-      pinnedAccount: () => undefined,
-      connectedSync: () => true,
-      withheldReason: () => undefined,
-      markSelected: () => {},
-      limitedToSync: (id) => byId(id)?.useOn,
-      // A run-out's cut-off, as the vault holds it (`AccountVault.heldSpent`).
-      heldSpent: (id) => byId(id)?.spent ?? false,
-    },
-    quota,
-    flagshipAccountId: () => null,
-    decisions,
-    projectOf: (taskId) => tasks.find((task) => task.id === taskId)?.project ?? "site",
+  const projectOf = (taskId: string) => tasks.find((task) => task.id === taskId)?.project ?? "site";
+  // This Mac's own account facts as every computer builds them (`ownAccountFacts`):
+  // a run-out's cut-off stands until its reset, as the vault holds it.
+  const facts = (): AccountFacts => ({
+    accounts: accounts.map((account) => ({
+      id: account.id,
+      providerId: CLAUDE_PROVIDER_ID,
+      kind: "subscription_oauth" as const,
+      label: account.label,
+      enabled: true,
+      connected: true,
+      pinned: false,
+      createdAt: 0,
+      ...(account.useOn ? { useOn: account.useOn } : {}),
+      ...(account.spent
+        ? { cutOff: { class: "no_headroom" as const, since: 0, resetsAt: Date.now() + DAY } }
+        : {}),
+    })),
+    quota: quota.latest(),
+    served: [],
   });
   const records = () =>
     tasks.map(
@@ -110,11 +110,7 @@ function world(accounts: Account[], tasks: Task[]) {
   const host = startClaudeAccountCards({
     computerIds: () => [],
     computers: () => computers,
-    selectors: () =>
-      computerSelectors(() => null, {
-        home: selector,
-        projectOf: (taskId) => selector.projectOf(taskId),
-      }),
+    selectors: () => computerSelectors(() => null, { home: facts, projectOf, decisions }),
     tasks: { listActive: records },
     boundAccount: (record) => record.accountId ?? undefined,
     waitsToRun: () => false,

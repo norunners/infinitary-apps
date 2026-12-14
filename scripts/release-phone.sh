@@ -89,6 +89,8 @@ for folder, identifier, label in [('InfinitaryNotifications', 'com.getinfinitary
             raise SystemExit(label + ' part identity mismatch: ' + name)
 print('Archived Infinitary with the requested version, build and phone icon.')
 PY
+# Outside issue #1308: a required @rpath library only the bundle carries must be reachable on every iOS the app supports.
+node scripts/phone-bundle-loads.ts "$archive/Products/Applications/Infinitary.app"
 
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$export_path" \
   -exportOptionsPlist ios/ExportOptions.plist -allowProvisioningUpdates \

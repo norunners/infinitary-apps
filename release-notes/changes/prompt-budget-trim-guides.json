@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "prompt-budget-trim-guides",
+      "reason": "Moves a few rarely needed tool field details into the first mate's guides and shortens wording so its fixed prompt is back under budget; nothing a person sees changes."
+    }
+  ]
+}

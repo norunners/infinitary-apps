@@ -51,7 +51,7 @@ export const secretRecipientFactsSchema = z.strictObject({
 });
 
 /** A use's receipt as the home answers it there: its request and state, never a value. */
-const placedSecretReceiptSchema = z.strictObject({
+export const placedSecretReceiptSchema = z.strictObject({
   request: z.string().min(1),
   state: secretStateSchema,
   exitCode: z.number().int().optional(),
@@ -153,12 +153,14 @@ export const placedSecretAskInputSchema = z.discriminatedUnion("op", [
     how: z.string().optional(),
   }),
   z.strictObject({ op: z.literal("cancel"), id: z.string().min(1) }),
+  /** Reads a task's ask by its id, from a computer whose home lists `secret-ask-status`. */
+  z.strictObject({ op: z.literal("status"), id: z.string().min(1) }),
 ]);
 export type PlacedSecretAskInput = z.infer<typeof placedSecretAskInputSchema>;
 /**
  * What the home answers at once: the ask waiting for the captain, already
- * kept with its references, or unavailable with the home's words; or whether
- * a withdrawal found a waiting ask. Whether the captain kept it reaches the
+ * kept with its references, or unavailable with the home's words; whether
+ * a withdrawal found a waiting ask; or a status read's answer. Whether the captain kept it reaches the
  * task once, through its inbox.
  */
 export const placedSecretAskAnswerSchema = z.union([
@@ -174,6 +176,21 @@ export const placedSecretAskAnswerSchema = z.union([
     ]),
   }),
   z.strictObject({ withdrawn: z.boolean() }),
+  /** A status read: the ask waiting, or how it ended; null for an id the task never asked with. */
+  z.strictObject({
+    status: z
+      .union([
+        z.strictObject({ ask: z.string(), state: z.literal("waiting") }),
+        z.strictObject({
+          ask: z.string(),
+          state: z.literal("kept"),
+          secrets: z.array(placedKeptSecretSchema),
+        }),
+        z.strictObject({ ask: z.string(), state: z.literal("not-kept") }),
+        z.strictObject({ ask: z.string(), state: z.literal("withdrawn"), why: z.string() }),
+      ])
+      .nullable(),
+  }),
 ]);
 export type PlacedSecretAskAnswer = z.infer<typeof placedSecretAskAnswerSchema>;
 
@@ -227,6 +244,12 @@ export const placedSecretBringInputSchema = z.discriminatedUnion("op", [
       trim: z.literal("newline").optional(),
     }),
     source: placedBringSourceSchema,
+    /**
+     * A program that gets kept keys (`uses`): the recipient that computer
+     * bound for its run, whose `env` maps each variable to a kept reference;
+     * sent only to a home listing `secret-bring-uses-elsewhere`.
+     */
+    unlock: secretRecipientFactsSchema.optional(),
   }),
   z.strictObject({ op: z.literal("status"), id: z.string().min(1) }),
   z.strictObject({ op: z.literal("cancel"), id: z.string().min(1) }),
@@ -322,6 +345,11 @@ export const placedSecretBringAnswerSchema = z.union([
       reads: placedBringReadsSchema,
       trim: z.literal("newline").optional(),
       names: z.array(z.string()).nullable(),
+      /**
+       * A run whose program gets kept keys: each by variable, in base64, to
+       * this one call (`secret-bring-uses-elsewhere.md`).
+       */
+      keys: z.record(z.string(), z.string()).optional(),
     }),
   }),
   z.strictObject({ wait: z.literal(true) }),

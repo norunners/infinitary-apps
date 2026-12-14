@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "sent-back-change-wakes-its-crewmate",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A change sent back from its batch no longer waits silently in line",
+      "body": "When a batch sends an approved change back, its crewmate now hears when its checks finish and the idle watch keeps an eye on it until the crewmate says the repair is done. Before, the change could count as waiting in line and sit for hours while nobody worked on it.",
+      "noPicture": "Nothing on screen changes: the crewmate is woken and the task keeps moving instead of sitting idle.",
+      "noDocsSite": "The docs site does not describe how a batch sends a change back or when a crewmate is woken, so no page needs to change.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

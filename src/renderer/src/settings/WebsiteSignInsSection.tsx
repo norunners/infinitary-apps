@@ -86,7 +86,7 @@ function SignInList({
   now: number;
   busy: (site: string) => boolean;
   onRemove: (site: string) => void;
-  onAutomatic: (signIn: SavedSignIn, automatic: boolean) => void;
+  onAutomatic?: (signIn: SavedSignIn, automatic: boolean) => void;
 }) {
   return (
     <ul
@@ -128,35 +128,37 @@ function SignInList({
           const rule = signIn.automatic ? USE_WITHOUT_ASKING_LABEL : ASK_EACH_TIME_LABEL;
           const controls = (
             <>
-              <label
-                className="fm-site-select"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "var(--space-2)",
-                  fontSize: "var(--text-xs)",
-                  color: "var(--fg-2)",
-                }}
-              >
-                {SIGN_IN_RULE_LABEL}
-                <select
-                  data-website-sign-in-rule=""
-                  value={signIn.automatic ? "automatic" : "ask"}
-                  disabled={!signIn.id || busy(signIn.site)}
-                  onChange={(event) => onAutomatic(signIn, event.target.value === "automatic")}
+              {onAutomatic && (
+                <label
+                  className="fm-site-select"
                   style={{
-                    font: "inherit",
-                    color: "var(--fg-1)",
-                    background: "var(--bg-2)",
-                    border: "1px solid var(--line-2)",
-                    borderRadius: "var(--radius-s)",
-                    padding: "var(--space-1) var(--space-2)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--space-2)",
+                    fontSize: "var(--text-xs)",
+                    color: "var(--fg-2)",
                   }}
                 >
-                  <option value="ask">{ASK_EACH_TIME_LABEL}</option>
-                  <option value="automatic">{USE_WITHOUT_ASKING_LABEL}</option>
-                </select>
-              </label>
+                  {SIGN_IN_RULE_LABEL}
+                  <select
+                    data-website-sign-in-rule=""
+                    value={signIn.automatic ? "automatic" : "ask"}
+                    disabled={!signIn.id || busy(signIn.site)}
+                    onChange={(event) => onAutomatic(signIn, event.target.value === "automatic")}
+                    style={{
+                      font: "inherit",
+                      color: "var(--fg-1)",
+                      background: "var(--bg-2)",
+                      border: "1px solid var(--line-2)",
+                      borderRadius: "var(--radius-s)",
+                      padding: "var(--space-1) var(--space-2)",
+                    }}
+                  >
+                    <option value="ask">{ASK_EACH_TIME_LABEL}</option>
+                    <option value="automatic">{USE_WITHOUT_ASKING_LABEL}</option>
+                  </select>
+                </label>
+              )}
               <Button
                 variant="secondary"
                 size="sm"
@@ -302,7 +304,9 @@ export function WebsiteSignInsSectionView({
         now={now}
         busy={busy()}
         onRemove={(site) => onRemove(site, {})}
-        onAutomatic={(signIn, automatic) => onAutomatic?.(signIn, automatic, {})}
+        {...(onAutomatic
+          ? { onAutomatic: (signIn, automatic) => onAutomatic(signIn, automatic, {}) }
+          : {})}
       />
       {onRemoveAll && (
         <RemoveAll
@@ -326,9 +330,12 @@ export function WebsiteSignInsSectionView({
             now={now}
             busy={busy(computer.deviceId)}
             onRemove={(site) => onRemove(site, { deviceId: computer.deviceId })}
-            onAutomatic={(signIn, automatic) =>
-              onAutomatic?.(signIn, automatic, { deviceId: computer.deviceId })
-            }
+            {...(onAutomatic && !computer.browserDisabled
+              ? {
+                  onAutomatic: (signIn, automatic) =>
+                    onAutomatic(signIn, automatic, { deviceId: computer.deviceId }),
+                }
+              : {})}
           />
           {onRemoveAll && (
             <RemoveAll
@@ -351,6 +358,7 @@ export function WebsiteSignInsSectionView({
 
 export function WebsiteSignInsSection({ inSecrets = false }: { inSecrets?: boolean } = {}) {
   const place = useFirstMatePlace();
+  const disabled = useShellStore((s) => s.browserDisabled);
   const [view, setView] = useState<SavedSignInsView | null>(null);
   const [removing, setRemoving] = useState<(SignInPlace & { site: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -360,6 +368,7 @@ export function WebsiteSignInsSection({ inSecrets = false }: { inSecrets?: boole
   }, []);
   useEffect(() => {
     void load();
+    return window.infinitary.policy?.onWorkerChange?.(() => void load());
   }, [load]);
   const remove = async (site: string, where: SignInPlace) => {
     setRemoving({ site, ...where });
@@ -413,7 +422,9 @@ export function WebsiteSignInsSection({ inSecrets = false }: { inSecrets?: boole
       removing={removing}
       error={error}
       onRemove={(site, where) => void remove(site, where)}
-      onAutomatic={(signIn, allowed, where) => void automatic(signIn, allowed, where)}
+      {...(!disabled
+        ? { onAutomatic: (signIn, allowed, where) => void automatic(signIn, allowed, where) }
+        : {})}
       onRemoveAll={(where) => void removeAll(where)}
       inSecrets={inSecrets}
     />

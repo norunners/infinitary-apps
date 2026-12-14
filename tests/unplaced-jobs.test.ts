@@ -1,9 +1,18 @@
-import { readFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { planCutMacRetry, planMacRetry } from "../scripts/batch-mac-retry.mjs";
 import { judge, NEVER_PLACED, neverPlaced } from "../scripts/unplaced-jobs.mjs";
-import { githubScript, loadYamlFile, root, workflowValue } from "./helpers/releaseWorkflows";
+import {
+  githubScript,
+  hookedClient,
+  loadYamlFile,
+  root,
+  workflowString,
+  workflowValue,
+} from "./helpers/releaseWorkflows";
+import { scratchDir } from "./helpers/scratchDirs";
 
 // GitHub's own Macs run the batch's native tests and parallel journeys, and
 // GitHub at times cancels one of their jobs without ever placing it on a
@@ -494,6 +503,181 @@ describe("a batch run's jobs GitHub never placed on a runner", () => {
     ).toBe(false);
     expect(neverPlaced({ ...unplaced, steps: [{ name: "Set up job" }] }, words)).toBe(false);
     expect(neverPlaced({ ...unplaced, status: "queued" }, words)).toBe(false);
+  });
+});
+
+// Batch run 48409139967's "Read hosted Mac allocation cancellations" failed
+// on its first read, of the attempt's jobs: GitHub answered 502 "Server Error"
+// after eleven seconds, though no Mac lane of the run went unplaced, and the
+// job's own failed check held the batch. The error is the one its log printed,
+// sent to each recording's own read of its attempt's jobs.
+const serverError = ({
+  owner,
+  repo,
+  run_id,
+  attempt_number,
+  per_page,
+}: {
+  owner: string;
+  repo: string;
+  run_id: number;
+  attempt_number: number;
+  per_page: number;
+}) => {
+  const url = `https://api.github.com/repos/${owner}/${repo}/actions/runs/${run_id}/attempts/${attempt_number}/jobs?per_page=${per_page}`;
+  return Object.assign(new Error("Server Error"), {
+    name: "HttpError",
+    status: 502,
+    request: { method: "GET", url },
+    response: { status: 502, url, data: { message: "Server Error" } },
+  });
+};
+
+type ScriptJob = { steps: Step[] };
+const batchChecks = loadYamlFile(".github/workflows/batch-checks.yml") as {
+  jobs: Record<string, ScriptJob>;
+};
+const release = loadYamlFile(".github/workflows/release.yml") as {
+  jobs: Record<string, ScriptJob>;
+};
+
+/**
+ * The job's github-script step, run as GitHub runs it: in a workspace holding
+ * only what the job's first checkout writes, with the first read of the
+ * attempt's jobs answered by the server error and every later read by the
+ * recording, on fake timers until the step ends.
+ */
+async function runAfterServerError(
+  job: ScriptJob | undefined,
+  recording: Fixture,
+  needs: Record<string, unknown>,
+) {
+  const checkout = job?.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+  const step = job?.steps.find((each) => each.uses?.startsWith("actions/github-script@"));
+  if (!checkout || !step) throw new Error("The job must check out its scripts and run one.");
+  const workspace = scratchDir("mac-retry-workspace-");
+  for (const file of String(checkout.with?.["sparse-checkout"]).trim().split("\n")) {
+    mkdirSync(dirname(join(workspace, file)), { recursive: true });
+    cpSync(join(root, file), join(workspace, file));
+  }
+  const api = gitHub(recording);
+  const answered = api.github.rest.actions.listJobsForWorkflowRunAttempt;
+  let jobReads = 0;
+  const github = hookedClient({
+    ...api.github,
+    rest: {
+      ...api.github.rest,
+      actions: {
+        ...api.github.rest.actions,
+        listJobsForWorkflowRunAttempt: async (params: Parameters<typeof serverError>[0]) => {
+          jobReads += 1;
+          if (jobReads === 1) throw serverError(params);
+          return answered(params);
+        },
+      },
+    },
+  });
+  const lines: string[] = [];
+  const notices: string[] = [];
+  const outputs: Record<string, unknown> = {};
+  const env = Object.fromEntries(
+    Object.entries(step.env ?? {}).map(([name, value]) => [name, workflowString(value, { needs })]),
+  );
+  let failure: unknown;
+  vi.useFakeTimers();
+  try {
+    let ended = false;
+    const ran = githubScript(String(step.with?.script), [
+      "github",
+      "context",
+      "core",
+      "process",
+      "require",
+    ])(
+      github,
+      { repo: project, runId: recording.run.id },
+      {
+        info: (line: string) => lines.push(line),
+        notice: (text: string) => notices.push(text),
+        setOutput: (name: string, value: string) => {
+          outputs[name] = JSON.parse(value);
+        },
+      },
+      {
+        env: {
+          GITHUB_WORKSPACE: workspace,
+          GITHUB_RUN_ATTEMPT: String(recording.run.run_attempt),
+          ...env,
+        },
+      },
+      createRequire(import.meta.url),
+    ).then(
+      () => {
+        ended = true;
+      },
+      (error: unknown) => {
+        ended = true;
+        failure = error;
+      },
+    );
+    // Each tick also lets the step's imports of its checked-out scripts load.
+    for (let tick = 0; tick < 100 && !ended; tick++) await vi.advanceTimersByTimeAsync(5_000);
+    await ran;
+  } finally {
+    vi.useRealTimers();
+  }
+  return { failure, jobReads, lines, notices, outputs };
+}
+
+describe("each reading of the Mac lanes GitHub never placed waits out GitHub not answering", () => {
+  it("plans batch #91's retry after a server error on the batch's reading of its jobs", async () => {
+    const step = await runAfterServerError(batchChecks.jobs["read-mac-retry"], batch91, {});
+    expect(step.failure).toBeUndefined();
+    expect(step.jobReads).toBe(2);
+    expect(step.lines).toHaveLength(1);
+    expect(step.lines[0]).toContain(
+      "GitHub gave HTTP 502 for GET https://api.github.com/repos/infinitary-labs/infinitary-apps/actions/runs/45583608556/attempts/1/jobs?per_page=100",
+    );
+    expect(step.outputs).toEqual({ lanes: ["parallel-4"], replaced: [UNPLACED_91] });
+  });
+
+  it("records batch #91's recovery after a server error on the proof's reading of its jobs", async () => {
+    // Batch #91 predates the same-attempt retry, so its recording gains the
+    // passing retry of its unplaced group, named as the retry's call names it.
+    const unplaced = batch91.jobs.find((each) => each.id === UNPLACED_91);
+    if (!unplaced) throw new Error("Batch #91's recording must hold its unplaced group.");
+    const retry = {
+      ...unplaced,
+      id: 139104411209,
+      name: unplaced.name.replace(" · Desktop checks / ", " · Hosted Mac allocation retry / "),
+      conclusion: "success",
+      runner_id: 1000043336,
+      runner_name: "GitHub Actions 1000043336",
+      steps: [{ name: "Set up job" }],
+    };
+    const step = await runAfterServerError(
+      batchChecks.jobs["mac-retry-proof"],
+      { ...batch91, jobs: [...batch91.jobs, retry] },
+      { "read-mac-retry": { outputs: { replaced: `[${UNPLACED_91}]` } } },
+    );
+    expect(step.failure).toBeUndefined();
+    expect(step.jobReads).toBe(2);
+    expect(step.lines).toHaveLength(1);
+    expect(step.lines[0]).toContain("GitHub gave HTTP 502");
+    expect(step.notices).toEqual([`infinitary-recovered: ${UNPLACED_91}->139104411209`]);
+  });
+
+  it("plans alpha run 107's retry after a server error on the cut's reading of its jobs", async () => {
+    const step = await runAfterServerError(release.jobs["read-mac-retry"], alpha107, {
+      resolve: { outputs: { trigger: "Automatic alpha" } },
+    });
+    expect(step.failure).toBeUndefined();
+    expect(step.jobReads).toBe(2);
+    expect(step.lines).toHaveLength(1);
+    expect(step.lines[0]).toContain(
+      "GitHub gave HTTP 502 for GET https://api.github.com/repos/infinitary-labs/infinitary-apps/actions/runs/46892538067/attempts/1/jobs?per_page=100",
+    );
+    expect(step.outputs).toEqual({ lanes: ["parallel-2"], replaced: [143502618323] });
   });
 });
 

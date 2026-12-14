@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "card-chat-button-translated",
+      "kind": "fix",
+      "title": "The Chat button under every card speaks your language",
+      "body": "When Infinitary speaks a language other than English, the Chat button at the end of a card's choices now reads in that language too, on the Mac, iPhone and iPad.",
+      "area": "cards",
+      "noPicture": "The button keeps its place and look; only its word changes to the chosen language.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -617,3 +617,102 @@ test("Your devices marks which devices are on Tailscale on the map, the bar and 
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+/**
+ * A phone says whether it is on Tailscale (the approved Tailscale marks plan's
+ * phone part; docs/devices.md, "Who is on Tailscale"): a phone off reads as a
+ * gap on its line, in the count and on its row, which says where on the phone
+ * to turn it on and offers no switch; on in its app or through the Tailscale
+ * app it reads on; a phone that never says, as one on an older app, never warns.
+ */
+test("a phone's own Tailscale marks its line, the count and its row", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "inf-e2e-ts-phone-"));
+  const proStandIn = writeTailscaleStandIn(join(scratch, "pro-bin"), {
+    initialState: "Running",
+    account: "alex@example.com",
+    tailnet: "example.com",
+    dnsName: "infinitary-macbook-pro.tail1234.ts.net",
+    tailscaleIPs: ["100.64.0.70"],
+  });
+  const pro = await launchApp({
+    userDataDir: join(scratch, "pro"),
+    env: { INFINITARY_DEVICE_NAME: "MacBook Pro", INFINITARY_TAILSCALE_BIN: proStandIn },
+  });
+  const phones: Awaited<ReturnType<typeof connectClient>>[] = [];
+  try {
+    const user = { name: userInfo().username, uid: userInfo().uid };
+    const join_ = async (name: string) => {
+      const link = (
+        await pro.page.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }))
+      ).link;
+      const grant = await claimLink(link, { kind: "mac", name, window: true, user });
+      const client = await connectClient(grant, { system: { system: "ios", chip: "arm64" } });
+      phones.push(client);
+      return { id: grant.deviceId, client };
+    };
+    const iphone = await join_("iPhone");
+    const ipad = await join_("iPad");
+
+    await resizeWindow(pro.app, pro.page, { width: 1280, height: 1000 });
+    await openDevices(pro.page);
+    const map = pro.page.locator("[data-device-topology]");
+    const count = map.locator("[data-topology-tailscale]");
+    const line = (id: string) => map.locator(`[data-topology-line="${id}"]`);
+    await expect(map.locator('[data-layout="map"]')).toBeVisible();
+    // This computer turns built-in Tailscale on, so a gap on a line is the phone's own.
+    const homeWay = pro.page.locator('[data-device-way="tailscale"]').first();
+    await pressKey(homeWay.getByRole("switch", { name: "Built-in Tailscale" }), "Space");
+    await expect(homeWay).toHaveAttribute("data-on", "yes");
+    await expect(line(iphone.id)).toHaveText(m.settingsDevicesMapLive());
+    await expect(count).toHaveText(m.settingsDevicesMapTailscaleCount({ count: "1", total: "3" }));
+
+    // 1. The iPhone says it is off: its line, the count and its row read a gap, with no switch.
+    expect(
+      await iphone.client.invoke("inf:devices:phone-tailscale", [
+        { inApp: false, privateNetwork: false },
+      ]),
+    ).toEqual({ ok: true });
+    await expect(line(iphone.id)).toHaveAttribute("data-tone", "warn");
+    await expect(line(iphone.id)).toHaveText(m.settingsDevicesMapNoTailscale());
+    await expect(count).toHaveText(m.settingsDevicesMapTailscaleCount({ count: "1", total: "3" }));
+    await expect(count).toHaveAttribute("data-tone", "warn");
+    // The iPad never says, as a phone on an older app: it reads Connected and never warns.
+    await expect(line(ipad.id)).toHaveAttribute("data-tone", "live");
+    await expect(line(ipad.id)).toHaveText(m.settingsDevicesMapLive());
+    const row = await selectDevice(pro.page, iphone.id);
+    const way = row.locator("[data-phone-tailscale]");
+    await expect(way.locator('[data-tailscale-standing="gap"]')).toHaveText([
+      m.settingsDevicesTailscaleGap({ device: "iPhone", home: m.placeThisComputer() }),
+      m.settingsDevicesTailscalePhoneTurnOn({ device: "iPhone" }),
+    ]);
+    await expect(way.getByRole("switch")).toHaveCount(0);
+    const ipadRow = await selectDevice(pro.page, ipad.id);
+    await expect(ipadRow.locator("[data-phone-tailscale]")).toHaveCount(0);
+
+    // 2. Tailscale in its app turns on: Connected, counted, and its row says so.
+    await iphone.client.invoke("inf:devices:phone-tailscale", [
+      { inApp: true, privateNetwork: false },
+    ]);
+    await expect(line(iphone.id)).toHaveAttribute("data-tone", "live");
+    await expect(line(iphone.id)).toHaveText(m.settingsDevicesMapLive());
+    await expect(count).toHaveText(m.settingsDevicesMapTailscaleCount({ count: "2", total: "3" }));
+    await expect(count).not.toHaveAttribute("data-tone", "warn");
+    await selectDevice(pro.page, iphone.id);
+    await expect(way.locator('[data-tailscale-standing="on"]')).toHaveText(
+      m.settingsDevicesTailscalePhoneInApp(),
+    );
+
+    // 3. Only the Tailscale app's address: still on.
+    await iphone.client.invoke("inf:devices:phone-tailscale", [
+      { inApp: false, privateNetwork: true },
+    ]);
+    await expect(way.locator('[data-tailscale-standing="on"]')).toHaveText(
+      m.settingsDevicesTailscaleApp(),
+    );
+    await expect(line(iphone.id)).toHaveAttribute("data-tone", "live");
+  } finally {
+    for (const phone of phones) await phone.close().catch(() => {});
+    await pro.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

@@ -1,13 +1,13 @@
 ---
 source:
   start:
-    "379d9c01cf531a7a"
+    "660e0826e0708ebf"
   "#give-a-standing-direction":
-    "df4a995526148013"
+    "23e242a9526004f7"
   "#who-follows-a-direction":
-    "4aa1968b708d1d12"
+    "452ad73bf8c2e39a"
   "#see-change-or-retire-a-direction":
-    "1713f965491c6b21"
+    "d371a93804d555ac"
   "#tell-your-first-mate-about-yourself":
     "9bd023e405ba11f3"
   "#save-a-source":
@@ -15,7 +15,7 @@ source:
   "#concepts-and-findings":
     "2ed5abcb78e5f680"
   "#open-knowledge":
-    "c18bffdb0924177d"
+    "cd310fbaec38ff3e"
   "#where-it-is-kept":
     "092b0ef4921aa357"
 title: Wissen
@@ -29,8 +29,8 @@ Es umfasst drei Arten von Inhalten:
 - Persönlicher Kontext: was du deinem ersten Offizier über dich erzählst.
 - Gespeicherte Quellen: Artikel und Seiten, die deine Crew für dich aufbewahren soll, samt dem, was darin steht.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: drei Vorgaben in deinen eigenen Worten, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Neben der Liste ist die Vorgabe „Harbor-Release“ geöffnet und zeigt ihre Revision, ihre Markierung „Anweisung“, das Projekt, für das sie gilt, und woher sie stammt." width="967" height="544" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: drei Vorgaben in deinen eigenen Worten, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Neben der Liste ist die Vorgabe „Harbor-Release“ geöffnet und zeigt ihre Revision, ihre Markierung „Anweisung“, das Projekt, für das sie gilt, und woher sie stammt." width="967" height="544" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: vier Vorgaben in deinen eigenen Worten, eine für Überall, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Die Vorgabe „Harbor-Release“ ist ausgewählt." width="1031" height="580" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: vier Vorgaben in deinen eigenen Worten, eine für Überall, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Die Vorgabe „Harbor-Release“ ist ausgewählt." width="1031" height="580" />
 
 ## Eine dauerhafte Vorgabe machen {#give-a-standing-direction}
 
@@ -38,11 +38,23 @@ Sag deinem ersten Offizier in deinen eigenen Worten, wie etwas ab jetzt laufen s
 Zum Beispiel: „Frag mich ab jetzt, bevor du etwas in Website zusammenführst“ oder „Nimm für jede Aufgabe im Docs-Projekt Claude“.
 Dein erster Offizier entscheidet, wann deine Worte auf Dauer gemeint sind, und hält sie als Vorgabe fest.
 Er kann auch aus einer Wahl, die du auf einer Karte triffst, eine Vorgabe machen, wenn diese Wahl für spätere Arbeit gelten soll.
+Wenn du deine Crew in einer Antwort korrigierst, kann dein erster Offizier auf einer Karte mit dem Titel **Für künftige Arbeit behalten?** anbieten, deine Korrektur dort zu behalten, wo sie passt: für ein Projekt, überall oder nur für deinen ersten Offizier.
+Die Karte fragt nach dem Ort, den dein erster Offizier vorschlägt, etwa **Für Harbor behalten**, und kann einen weiteren anbieten, etwa **Überall behalten**; die Regel gilt dort, wo es der Knopf sagt, den du drückst.
+Wähle **Nur dieses Mal**, um nichts zu behalten, oder antworte auf der Karte, um vorher die Formulierung oder den Ort zu ändern.
+Ändert deine Korrektur eine Vorgabe, die du schon hast, zeigt die Karte die aktuelle Formulierung neben der vorgeschlagenen: Wörter, die wegfallen, sind durchgestrichen, und Wörter, die dazukommen, sind hervorgehoben.
+
+Willst du eine Regel ab sofort befolgt haben, während eine Aufgabe sie in die App einbaut, kann dein erster Offizier sie halten, bis diese Arbeit ausgeliefert ist: wenn die Aufgabe zusammengeführt ist oder, wenn die Änderung dich erst mit einer Version erreicht, sobald eine Version sie enthält.
+Dann beendet die App die Vorgabe und vermerkt das bei der Aufgabe.
+Wird die Arbeit ohne Auslieferung geschlossen, bleibt die Vorgabe, und dein erster Offizier fragt, ob du sie behalten willst.
 
 Eine Vorgabe gilt für eines davon, und das bestimmt, wer sie liest:
 
+- **Überall**: Dein erster Offizier liest sie, und ebenso jedes Crewmitglied in jedem Projekt, auch in Projekten, die du später hinzufügst.
 - **Nur erster Offizier**: Dein erster Offizier liest sie, und kein Crewmitglied.
 - Ein Projekt: Dein erster Offizier liest sie, und ebenso jedes Crewmitglied bei den Aufgaben dieses Projekts.
+
+Um eine Vorgabe, die du früher behalten hast, auszuweiten, bitte deinen ersten Offizier in deinen eigenen Worten darum, etwa „behalte diese Regel überall“.
+Er verschiebt die Vorgabe und behält ihren Verlauf.
 
 Eine Regel dazu, wie der eigene Code eines Projekts geschrieben, getestet oder committet wird, wird nicht als Vorgabe festgehalten.
 Dein erster Offizier lässt ein Crewmitglied sie in die eigenen Dokumente des Projekts schreiben, damit sie beim Code bleibt.
@@ -50,7 +62,7 @@ Dein erster Offizier lässt ein Crewmitglied sie in die eigenen Dokumente des Pr
 ## Wer einer Vorgabe folgt {#who-follows-a-direction}
 
 - Dein erster Offizier liest bei jeder Arbeit alle aktiven Vorgaben.
-- Ein Crewmitglied liest die Vorgaben für das Projekt seiner Aufgabe.
+- Ein Crewmitglied liest die Vorgaben für **Überall** und die Vorgaben für das Projekt seiner Aufgabe.
 - Eine Vorgabe mit **Nur erster Offizier** bleibt bei deinem ersten Offizier, und kein Crewmitglied liest sie.
 
 Eine Vorgabe in deinen eigenen Worten trägt die Markierung **Anweisung**, und deine Crew befolgt sie als deine Anweisung.
@@ -58,7 +70,7 @@ Eine Vorgabe, die aus einer anderen Quelle festgehalten wurde, trägt die Markie
 Keine Vorgabe erlaubt mehr, als ihre eigenen Worte sagen.
 Eine Vorgabe erlaubt etwas, etwa einen Schritt ohne Nachfrage, nur solange ihr aktueller Wortlaut von dir gehört wurde: in deinen Worten an deinen ersten Offizier, auf einer Karte oder im Tab **Crewmitglied** einer Aufgabe.
 Eine Vorgabe, die dein erster Offizier ohne deine Worte festgehalten oder umformuliert hat, leitet deine Crew, erlaubt aber für sich allein nichts.
-Dein erster Offizier kann eine Aufgabe auch ohne Nachfrage weiterlaufen lassen, so weit eine Vorgabe reicht, die du für ihr Projekt gesagt hast; sobald du diese Vorgabe änderst oder zurückziehst, fragt die Aufgabe dich wieder.
+Dein erster Offizier kann eine Aufgabe auch ohne Nachfrage weiterlaufen lassen, so weit eine Vorgabe reicht, die du für ihr Projekt oder für **Überall** gesagt hast; sobald du diese Vorgabe änderst oder zurückziehst, fragt die Aufgabe dich wieder.
 Nach einem Update von einer Version, die das noch nicht festhielt, fragt dich dein erster Offizier einmal auf einer Karte, welche deiner Vorgaben du gesagt hast, und die du ankreuzt, gelten als gehört.
 
 ## Eine Vorgabe ansehen, ändern oder zurückziehen {#see-change-or-retire-a-direction}
@@ -66,11 +78,13 @@ Nach einem Update von einer Version, die das noch nicht festhielt, fragt dich de
 Das Panel **Wissen** steht rechts im Fenster unter **Aufgaben**, sobald es etwas in Wissen gibt.
 Es listet bis zu vier deiner Vorgaben, die neueste zuerst.
 Neben jeder nennt es, für wen die Vorgabe gilt, etwa den Namen eines Projekts oder **Nur erster Offizier**.
+Neben einer Vorgabe für **Überall** steht kein Name, da alle sie lesen.
 Klick auf eine Vorgabe, um sie zu lesen, oder auf den Link, der sie zählt, etwa **Alle 6 Vorgaben**, um alle zu sehen.
 
 Um eine Vorgabe zu ändern oder zurückzuziehen, sag es deinem ersten Offizier, etwa „Frag mich nicht mehr vor dem Zusammenführen in Website“.
 Wissen hat keine Schaltfläche, die eine Vorgabe selbst ändert.
 Wenn dein erster Offizier erfährt, dass eine Vorgabe vielleicht nicht mehr gilt, kann er auf einer Karte anbieten, sie zurückzuziehen, und du entscheidest.
+Wenn du dieselbe Vorgabe für mehrere Projekte gegeben hast, bietet er einmal auf einer Karte an, sie stattdessen als eine Vorgabe für **Überall** festzuhalten.
 
 Eine zurückgezogene Vorgabe leitet deinen ersten Offizier und deine Crew nicht mehr an.
 Ihr früherer Wortlaut bleibt in ihrem Verlauf erhalten.
@@ -123,7 +137,7 @@ Drück in der Kopfzeile des Panels **Wissen** auf **Wissen öffnen**, oder such 
 Wissen öffnet sich auf einer eigenen Karte mit vier Tabs:
 
 - **Vorgaben**: alle Vorgaben.
-  **Projekt** begrenzt die Liste auf einen Geltungsbereich, etwa ein Projekt oder **Nur erster Offizier**.
+  **Projekt** begrenzt die Liste auf einen Geltungsbereich, etwa **Überall**, **Nur erster Offizier** oder ein Projekt.
   **Alle Projekte** zeigt wieder alle.
 - **Graph**: deine Begriffe, dreidimensional gezeichnet.
   Ein durchgezogener Pfeil ist eine Aussage, die eine Erkenntnis von einer Idee zu einer anderen macht, und eine gestrichelte Linie verbindet zwei Ideen, die man zusammen lesen sollte.

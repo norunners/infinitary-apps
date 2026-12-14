@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "idle-pass-keeps-closed-waits",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Fewer short pauses while many tasks wait on finished work",
+      "body": "When many tasks wait on work that already finished, such as replies held until a release, the app no longer reads that finished work from disk again every minute. The minute check on waiting tasks takes about half as long, so the window pauses less while you type or scroll.",
+      "noPicture": "No screen changes: the app reads less from disk while it is idle.",
+      "noDocsSite": "No docs site page describes how the app reads saved tasks while it is idle; this fix only makes that faster.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

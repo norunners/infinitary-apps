@@ -48,6 +48,45 @@ export function seedClockPanels(
   }
 }
 
+/**
+ * The panels that fill a right rail as the one in the "layout reflow is
+ * fighting" report was filled: a person's own clock at its top and two more
+ * of their panels at its foot, each only its header while collapsed.
+ */
+export function seedRightRailPanels(userDataDir: string): void {
+  const workspace = appPathsFor(userDataDir).personalWorkspaceDir;
+  for (const [id, title, y] of [
+    ["clock", "Clock", "top"],
+    ["notes", "Notes", "bottom"],
+    ["links", "Links", "bottom"],
+  ] as const) {
+    const dir = join(workspace, id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "manifest.json"),
+      JSON.stringify({ title, placement: { x: "right", y } }),
+    );
+    writeFileSync(
+      join(dir, "panel.tsx"),
+      `export default function Panel() {\n  return <p style={{ margin: 0 }}>${title}</p>;\n}\n`,
+    );
+  }
+}
+
+/** The folded "Plan usage" panel at the left rail's foot, as issue #420 describes the window. */
+export function seedPlanUsagePanel(userDataDir: string): void {
+  const dir = join(appPathsFor(userDataDir).personalWorkspaceDir, "usage");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "manifest.json"),
+    JSON.stringify({ title: "Plan usage", placement: { x: "left", y: "bottom" } }),
+  );
+  writeFileSync(
+    join(dir, "panel.tsx"),
+    "export default function Panel() {\n  return <p style={{ margin: 0 }}>Plan usage</p>;\n}\n",
+  );
+}
+
 /** INF-2205: a real panel process wedges during spin, rather than faking the stopped signal. */
 export function seedUnresponsivePanel(workspace: string): void {
   const spinner = join(workspace, "spinner");
@@ -232,5 +271,43 @@ export function seedChattyPanel(workspace: string): void {
       "  },",
       "};",
     ].join("\n"),
+  );
+}
+
+/** A stack of panels at one end of a rail, such as one tall enough that the main message stands on it. */
+export function seedHeaderStack(
+  userDataDir: string,
+  side: "left" | "right",
+  count: number,
+  end: "top" | "bottom" = "bottom",
+): void {
+  const workspace = appPathsFor(userDataDir).personalWorkspaceDir;
+  for (let index = 1; index <= count; index += 1) {
+    const id = `${side}${end === "top" ? "top" : ""}${index}`;
+    const dir = join(workspace, id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "manifest.json"),
+      JSON.stringify({ title: id, placement: { x: side, y: end } }),
+    );
+    writeFileSync(
+      join(dir, "panel.tsx"),
+      `export default function Panel() {\n  return <p style={{ margin: 0 }}>${id}</p>;\n}\n`,
+    );
+  }
+}
+
+/**
+ * A copy of a built-in runbook in the personal workspace, as Settings' copy
+ * makes it: its own id and name, and `replaces` naming the built-in.
+ * @journey-area src/core/runbooks/
+ */
+export function seedRunbookCopy(userDataDir: string, builtin: string, id: string, name: string) {
+  const copy = join(appPathsFor(userDataDir).personalWorkspaceDir, "runbooks", id);
+  cpSync(join(process.cwd(), "resources/runbooks", builtin), copy, { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(copy, "runbook.json"), "utf8"));
+  writeFileSync(
+    join(copy, "runbook.json"),
+    JSON.stringify({ ...manifest, id, name, author: "You", version: "1.0.0", replaces: builtin }),
   );
 }

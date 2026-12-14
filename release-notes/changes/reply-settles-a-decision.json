@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "reply-settles-a-decision",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A decision you answer in its thread no longer keeps its choices",
+      "body": "When you answer a decision card by typing in its thread, and your words decide what it asked, its author can now mark that answer as settling it. The card's choices go, and it stays in front of you marked Settled by your reply, with what was decided and one Close. Your words are kept as its answer, so the same question is not asked again. Before, the choices stayed on the card after the answer, ready to press.",
+      "picture": {
+        "dark": "reply-settles-a-decision-dark.webp",
+        "light": "reply-settles-a-decision-light.webp",
+        "alt": "A decision card about the report's export format with no choices left, its thread ending in the line Settled by your reply and one Close button"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

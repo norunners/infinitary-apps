@@ -36,6 +36,7 @@
   "uiCardPutEveryCardAside": "Убрать все карточки в сторону",
   "uiCardPutEveryCardAsideRest": "Убрать все карточки в сторону · каждая ждёт в Задачах и вернётся, когда изменится",
   "uiCardRestore": "Восстановить размер карточки",
+  "uiCardStackMarkShownRead": "Отметить эту карточку как прочитанную",
   "uiCardStackNew": {
     "plural": "count",
     "one": "{count} новая",
@@ -153,6 +154,7 @@
   "uiTaskFactsTask": "Задача",
   "uiTaskPriorityHigh": "Высокий",
   "uiTaskPriorityLow": "Низкий",
+  "uiTaskPriorityNormal": "Обычный",
   "uiTaskPriorityUrgent": "Срочно",
   "uiTaskResourceRun": "Запуск",
   "uiTaskResourceRunFree": {
@@ -164,6 +166,13 @@
   },
   "uiTaskResourceRunHigh": "высокий приоритет",
   "uiTaskResourceRunLow": "низкий приоритет",
+  "uiTaskResourceRunProgramEnded": {
+    "plural": "processes",
+    "one": "Программа завершилась на компьютере {computer} · остался {processes} процесс",
+    "few": "Программа завершилась на компьютере {computer} · осталось {processes} процесса",
+    "many": "Программа завершилась на компьютере {computer} · осталось {processes} процессов",
+    "other": "Программа завершилась на компьютере {computer} · осталось {processes} процесса"
+  },
   "uiTaskResourceRunUnavailable": "Состояние запуска недоступно на компьютере {computer}",
   "uiTaskResourceRunUrgent": "срочно",
   "uiTaskResourceRunWaited": {

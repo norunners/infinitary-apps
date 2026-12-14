@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "browser-limit-sized-to-computer",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Each computer runs as many task browsers at once as its memory allows",
+      "body": "A computer used to run at most four task browsers at once, however much memory it had. Each computer now works out its own number as Infinitary starts: one browser for every 4 GB of memory, at most one per processor, from 1 to 16. A 16 GB computer still runs four, a 64 GB computer with 14 processors runs fourteen, and an 8 GB computer runs two, so a small one is no longer pushed out of memory.",
+      "docsSite": ["the-crews-browser"],
+      "noPicture": "This changes how many browsers a computer runs at once, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

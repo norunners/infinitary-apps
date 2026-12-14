@@ -1,0 +1,2 @@
+A project's batch record adds the optional `regenerated`, when one of its batches last took a generated commit, and each batch member the optional `generatedKept`, the files whose clash with the batch it settled by keeping the batch's copy (`docs/forge.md`, "A clash only in generated files").
+A side without the change sends neither and reads none, and the batches it combines leave out a change that clashes only in generated files, as before.

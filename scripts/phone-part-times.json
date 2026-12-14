@@ -24,8 +24,8 @@
     "iphone": 112319
   },
   "panels": {
-    "ipad": 74197,
-    "iphone": 60858
+    "ipad": 172611,
+    "iphone": 168230
   },
   "panels-files": {
     "ipad": 68857,
@@ -138,6 +138,9 @@
   },
   "take-over": {
     "iphone": 135745
+  },
+  "move-reach": {
+    "ipad": 96543
   },
   "push": {
     "iphone": 84202

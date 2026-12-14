@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-photos-and-carried-choice",
+      "reason": "On Android a card's field takes photos from the library, and a choice or a note's button carries those photos and the card's queued notes, with the line over the buttons naming what goes, as the iPhone does; on a computer without that change the buttons wait until they go as a reply. No Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

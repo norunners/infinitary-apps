@@ -4,6 +4,8 @@
     {
       "id": "c-chart",
       "title": "Chart the northern entrance",
+      "model": "GPT-6.2 Astra",
+      "modelEffort": "medium",
       "author": "firstmate",
       "body": "<p>The chart of the northern entrance is ready to publish.</p>",
       "actions": [

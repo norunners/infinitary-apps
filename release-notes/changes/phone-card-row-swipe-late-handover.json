@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-card-row-swipe-late-handover",
+      "reason": "Test-only repair of the phone journeys that swipe the card row: their shared swipe now holds the finger down before the lift, so a busy simulator's late system gesture decision no longer loses it, with no app behavior change."
+    }
+  ]
+}

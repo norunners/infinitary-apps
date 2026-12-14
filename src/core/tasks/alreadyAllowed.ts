@@ -93,7 +93,10 @@ export function inheritedOverride(
  * Every consent source a validation request may rest
  * on (INF-4446): each kept yes by its card, the captain's standing
  * override by `standing` while it stands at `head`, the version under
- * validation, given when it was recorded, and each project direction whose
+ * validation, given when it was recorded, and each direction the task's
+ * crew reads - its project's and every everywhere one, a task with no
+ * project included (#395, the captain's pick "a yes in every project, like
+ * a project direction", and on its review "count a heard one as yes") - whose
  * current revision was heard from the captain (docs/knowledge.md, "Heard
  * from the captain"). One the first mate saved on its own judgment, or
  * from before heard marks were kept, is no yes until the captain is heard.
@@ -105,11 +108,11 @@ export function keptYeses(
   directions?: Pick<StandingDirections, "standing">,
 ): (ValidationAllowance & Pick<CaptainAllowance, "words">)[] {
   const override = standingOverride(record.delivery, head);
-  const projectDirections = record.repoId
-    ? (directions?.standing({ kind: "crewmate", taskId: record.id, repoId: record.repoId }) ?? [])
-    : [];
+  const crewDirections =
+    directions?.standing({ kind: "crewmate", taskId: record.id, repoId: record.repoId ?? "" }) ??
+    [];
   return [
-    ...projectDirections
+    ...crewDirections
       .filter((row) => row.origin === "captain-turn" && row.heard)
       .map((row) => ({
         card: `d:${row.id}`,

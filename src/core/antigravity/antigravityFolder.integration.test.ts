@@ -40,9 +40,8 @@ import { AntigravityAllowance } from "./antigravityUsage";
  * - Crewmates on a folder account keep their own crew folder and real `antigravity-cli`
  *   directory, linking only `antigravity-oauth-token` to the account folder, and pass
  *   `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`.
- * - The first mate seat keeps its own seatHome (agent.md, mcp_config.json, and its own
- *   `antigravity-cli` conversations) and links only `antigravity-oauth-token` to the
- *   folder account's sign-in.
+ * - A first mate folder kept from an earlier version keeps its conversations until
+ *   `FirstmateSeat.forget` removes it.
  * - Missing token file at run start fails closed with signed_out without spawning agy.
  * - Offer check runs on the folder with the file switch and keeps the folder intact.
  */
@@ -134,62 +133,6 @@ describe("Antigravity per-account folder isolation", () => {
     ).rejects.toThrow(/signed out|sign in/i);
     expect(cutOffs).toEqual([["acct_folder", { class: "signed_out" }]]);
     expect(agy.log()).toHaveLength(countBefore);
-  });
-
-  it("links only the seat's token file for a folder account and unlinks it for a legacy account without touching conversations", async () => {
-    const { geminiDir, tokenFile } = seedAccountFolder();
-    const home = scratchDir("infinitary-agy-seat-");
-    const paths = appPathsFor(home);
-    mkdirSync(paths.firstmateHomeDir, { recursive: true });
-    const seatHome = paths.firstmateAntigravityDir;
-    const seatConvDir = join(seatHome, "antigravity-cli", "conversations");
-    mkdirSync(seatConvDir, { recursive: true, mode: 0o700 });
-    writeFileSync(join(seatConvDir, "seat-1.pb"), "seat-conv");
-    const agy = acpStandIn({
-      version: "1.5.25",
-      commands: ["plan", "grill-me", "learn"],
-      models: [{ id: "gemini-4-neon", name: "Gemini 4 Neon" }],
-      currentModel: "gemini-4-neon",
-      turns: [],
-    });
-    const spec = seatSessionSpec({
-      paths,
-      binding: { backend: "antigravity", accountId: "acct_folder" },
-      model: { provider: ANTIGRAVITY_PROVIDER_ID, id: "gemini-4-neon" },
-      tools: [],
-    });
-
-    const folderSeat = await AntigravitySession.open(spec, {
-      clientVersion: "0.0.0",
-      launch: agy.launch,
-      seatHome,
-      accountFolder: () => geminiDir,
-    });
-    folderSeat.dispose();
-    await folderSeat.closed();
-
-    const started = agy.log().find((entry) => entry.started !== undefined);
-    expect(started).toMatchObject({
-      started: { geminiDir: seatHome, agent: "infinitary-firstmate" },
-      fileTokenStorage: "1",
-      autoUpdate: "true",
-      tokenLink: tokenFile,
-    });
-    expect(lstatSync(join(seatHome, "antigravity-cli")).isSymbolicLink()).toBe(false);
-    expect(lstatSync(antigravityTokenFile(seatHome)).isSymbolicLink()).toBe(true);
-    expect(readFileSync(join(seatConvDir, "seat-1.pb"), "utf8")).toBe("seat-conv");
-
-    // Switching the seat to a legacy terminal account removes only the token link, keeping conversations.
-    const legacySeat = await AntigravitySession.open(spec, {
-      clientVersion: "0.0.0",
-      launch: agy.launch,
-      seatHome,
-      accountFolder: () => undefined,
-    });
-    legacySeat.dispose();
-    await legacySeat.closed();
-    expect(existsSync(antigravityTokenFile(seatHome))).toBe(false);
-    expect(readFileSync(join(seatConvDir, "seat-1.pb"), "utf8")).toBe("seat-conv");
   });
 
   it("keeps each host's conversations in place, supports Windows hard links, lets FirstmateSeat.forget remove seat conversations, and wipes Windows hard links on account removal", async () => {

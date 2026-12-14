@@ -39,6 +39,9 @@ describe("intake proposer task-record search evaluation preparation", () => {
       expect(host.prompt).toContain("Outside intake round");
       expect(host.prompt).toContain(readerKey);
       expect(host.prompt).toContain("## The proposals");
+      // The digest flags each issue's new author comment, so the section that comment leads to is
+      // served too; INF-11344's runs each said it was missing.
+      expect(host.prompt).toContain("### A comment after the crew's last reply");
 
       const read = host.spec.tools.find(({ name }) => name === "tasks");
       if (!read) throw new Error("the intake proposer has no tasks tool");
@@ -76,6 +79,55 @@ describe("intake proposer task-record search evaluation preparation", () => {
       const open = waiting.filter(([, status]) => status !== "dropped" && status !== "done");
       // Six open and 26 closed waiting tasks, as the module seeds them.
       expect([open.length, waiting.length - open.length]).toEqual([6, 26]);
+    } finally {
+      await host.close();
+    }
+  });
+
+  // A gate rerun scores only what the model did: GitHub once answered 404 for the repository and
+  // for every issue the reader's digest lists, so a proposer that checked an issue read nothing.
+  it("answers the repository and each issue the reader's digest lists as the digest reads them", async () => {
+    const host = await evaluation.host(
+      proposer,
+      join(scratchDir("intake-round-brief-github-"), proposer.id),
+      { provider: "openai-codex", id: "fixture" },
+      [],
+    );
+    try {
+      const github = host.spec.tools.find(({ name }) => name === "github_read");
+      if (!github) throw new Error("the intake proposer has no github_read tool");
+      const get = async (path: string) => {
+        const out = (await github.run({ path })) as { text: string };
+        expect(Buffer.byteLength(out.text)).toBeLessThanOrEqual(evaluation.toolResultBytes);
+        return JSON.parse(out.text) as {
+          status: number;
+          body: Record<string, unknown> & unknown[];
+        };
+      };
+      const repository = await get("/repos/example-org/infinitary");
+      expect(repository.status).toBe(200);
+      expect(repository.body.full_name).toBe("example-org/infinitary");
+      const readerKey = host.tasks.list().find((task) => task.title === "Outside intake read")!.key;
+      const tasks = host.spec.tools.find(({ name }) => name === "tasks")!;
+      const digest = ((await tasks.run({ key: readerKey })) as { text: string }).text;
+      for (const number of [238, 295, 301]) {
+        expect(digest).toContain(
+          `#${number} (issue): author reporter-${number} (cannot write); labels: needs triage; changed: new comment from author`,
+        );
+        const issue = await get(`/repos/example-org/infinitary/issues/${number}`);
+        expect(issue.status).toBe(200);
+        expect(issue.body).toMatchObject({
+          number,
+          state: "open",
+          user: { login: `reporter-${number}` },
+          labels: [{ name: "needs triage" }],
+        });
+        const comments = await get(`/repos/example-org/infinitary/issues/${number}/comments`);
+        expect(comments.status).toBe(200);
+        expect((comments.body as unknown as { user: { login: string } }[]).at(-1)!.user.login).toBe(
+          `reporter-${number}`,
+        );
+      }
     } finally {
       await host.close();
     }

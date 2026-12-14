@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "28abd3412a9a3a92"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,7 +17,7 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
   "#when-an-allowance-runs-out":
@@ -42,8 +42,12 @@ source:
     "4687a2d45ad0cb59"
   "#usage":
     "b5ee4ecde9b11381"
+  "#web-search":
+    "10c7499e6c2c21a0"
+  "#image-generation":
+    "c71828a1d99f3fb1"
   "#long-conversations":
-    "929a6d93f00adcc5"
+    "f756a03c1df3f4c5"
 title: 订阅和额度
 description: 如何添加你的 AI 订阅、查看你的套餐额度还剩多少，以及额度用完时你的船员们会怎么做。
 ---
@@ -109,6 +113,11 @@ Anthropic 的条款不允许共享登录，其套餐限额也以普通的个人�
 
 ## 通过 Antigravity 使用 Google AI 套餐 {#your-google-ai-plan-through-antigravity}
 
+Antigravity 只运行你的船员，从不运行大副。
+Infinitary 按 Google 发布的原样运行 Antigravity CLI，并把一整项任务交给每位船员，这是 Google 条款和 [Google 在 Antigravity CLI 问题跟踪器上的回复](https://github.com/google-antigravity/antigravity-cli/issues/2065) 所允许的用法。
+它的按钮和标有 **仅限船员** 的订阅放在一起，你的大副在另一个订阅上运行。
+如果你的大副用的是 Antigravity 模型，Infinitary 会在它下次启动时把它换到你其他订阅中的自动选择，并用一张卡片说明新模型；如果没有连接其他订阅，首屏会请你连接一个。
+
 如果你的电脑上安装了 Google 的 Antigravity CLI（`agy`），**添加账户** 也会提供 **Antigravity**，让你的船员使用你 Google AI 套餐里的 Gemini 模型工作。
 Infinitary 运行的是 Antigravity CLI，Google 将它与 Antigravity 应用和 IDE 分开安装。
 没有它时，**Antigravity** 按钮显示为灰色并标有 **请先安装 Antigravity CLI**，旁边的 **安装 Antigravity CLI** 链接会打开 [Google 的安装页面](https://antigravity.google/docs/getting-started/?tab=cli)。
@@ -116,21 +125,17 @@ Infinitary 运行的是 Antigravity CLI，Google 将它与 Antigravity 应用和
 
 配对的工作电脑也可以使用自己安装的 Antigravity 和自己的 Google 登录。
 更新两台电脑后，在该电脑的添加账户选项中选择 **Antigravity**。
-在主电脑上打开 Google 链接并将代码粘贴回设置，即可在工作电脑上将该账户登录到它自己的文件夹。
-要切换工作电脑的 Google 账户，请在它的账户菜单中选择 **使用其他 Google 账户登录**；这会登录到该账户自己的文件夹，该电脑终端中的 Antigravity 保持不变。
-你的大副也可以用它工作：在 **大副模型** 里选一个 Gemini 模型。
-大副在 Antigravity 上运行时，不会自己读取 Gmail、日历或其他 Google 内容，因为 Antigravity 会保留自己的一份对话副本，**删除 Google 内容** 无法触及；你的船员仍然可以读取。
-登录之前，Infinitary 会显示 Google 条款的内容：条款允许其他应用不加修改地运行 Antigravity；如果 Google 认定某种用法违反条款，可以暂停你的 Antigravity 访问权限，你可以提出申诉。
-Antigravity 自己的 Google 登录会将每个账户登录到 Infinitary 内各自的专用文件夹，与终端中的 Antigravity 登录分开，因此 Infinitary 永远看不到你的密码或令牌。
-你可以连接多个 Antigravity 账户——每个都必须是你自己的 Google AI 套餐——每行只显示套餐等级和你起的名字，从不显示你的 Google 地址。
-每台电脑同一时间只有一个 Antigravity 账户处于当前状态，Infinitary 从不自动在账户之间轮换。
-一台电脑有两个或更多账户时，设置中的 **智能** 会把它们显示为标着 **一次一个** 的一组，正在使用的账户旁边的圆点亮起，其他账户显示 **非当前**。
-要切换，请按另一个账户的圆点，或在它的菜单中选择 **设为当前** 并确认；也可以在当前账户额度用尽时点击切换卡片。
-已有的 Antigravity 账户会继续使用终端的登录，直到你在 Infinitary 显示的卡片上再登录一次。
-Infinitary 会在启动时、每隔几小时以及你在设置中打开 **智能** 时询问 Antigravity 你的活跃套餐提供哪些 Gemini 模型，不发送任何消息，所以 Google 为活跃套餐新增的模型会自动出现；其他 Antigravity 行只在你从其菜单选择 **检查新模型** 时检查。
+登录之前，Infinitary 会显示 Google 条款的内容：条款允许其他应用不加修改地运行 Antigravity，只有你的船员在它上面运行；如果 Google 认定某种用法违反条款，可以暂停你的 Antigravity 访问权限，你可以提出申诉。
+当乘组成员的工作带着提供方的拒绝回来时（例如那次暂停），你的大副会把任务移到另一家提供方，并暂停这个账户：不再开始新的乘组工作，已在其上的乘组工作也会等待；一张卡片会引用提供方的原话，点卡片上的**恢复那里的乘组工作**即可解除。你的大副自己所用的账户永远不会这样被暂停。
+Infinitary 在每台电脑上使用 Antigravity CLI 已登录的 Google 账户，不保存自己的登录，因此永远看不到你的密码或令牌。
+如果 Antigravity CLI 还没有登录，**使用 Google 登录** 会启动它自己的登录：打开 Google 链接并把代码粘贴回设置；如果是工作电脑，就在主电脑上操作。
+每台电脑连接一个 Antigravity 账户，它必须是你自己的 Google AI 套餐；其所在行显示你的套餐等级和你起的名字，从不显示你的 Google 地址。
+要使用其他 Google 账户，请在这台电脑上用该账户登录 Antigravity CLI；Infinitary 会跟随它。
+请先停止那台电脑上的所有 Antigravity 工作，因为正在运行的 Antigravity CLI 可能会把之前的账户写回去。
+如果你在一台电脑上连接过多个 Antigravity 账户，Infinitary 会保留当前使用的那个，移除其他账户，删除它之前保存的 Antigravity 登录，并用一张卡片告诉你。
+Infinitary 会在你登录后、启动时、每隔几小时以及你在设置中打开 **智能** 时询问 Antigravity 你的套餐提供哪些 Gemini 模型，不发送任何消息，因此 Google 添加到你套餐中的模型会自动出现。
 Antigravity 的 Orchestrator 模型只能在 Antigravity 内使用，因此不包含在内。
-要在已有行上使用其他 Google 账户，请在账户菜单中选择 **使用其他 Google 账户登录**；它会登录到该行自己的文件夹，不影响终端中的 Antigravity。
-船员或大副使用活跃账户工作时，它的额度每五分钟读取一次；其他 Antigravity 账户只在你打开 **智能** 或点击 **刷新** 时读取，以及在活跃账户用尽时读取一次，以便切换卡片列出仍有余量的账户。
+它的额度在你的船员使用它时每五分钟读取一次，你打开 **智能** 或按 **刷新** 时也会读取。
 
 ## 查看你的套餐额度 {#read-your-plans-allowance}
 
@@ -200,6 +205,7 @@ Amazon Bedrock 请求（包括直接发往 AWS 的请求）不再经过你电脑
 - **已暂停** 的开关打开时，这个账户上的所有工作都会停止。
 - **用于** 设置哪些项目可以使用这个账户：默认的 **所有项目**，或在行下方打开的列表里勾选的 **选定的项目**。
   受限的账户会显示数量，例如 **2 个项目**。
+  可按项目名称或键搜索，或使用“**全选显示的项目**”。
 - **断开连接** 把这个账户从 Infinitary 中移除。
 
 项目的工作只使用设为 **所有项目** 或列出了该项目的账户，在这台电脑和你的其他电脑上都是如此。
@@ -369,6 +375,47 @@ Wrapped 会记住你的选择，供下次使用。
 在 **智能** 下，**任务花费超过此金额前先询问** 设置一个金额。
 超过这个金额的任务会在一个安全的节点停下，并在花费更多之前用卡片询问你。
 
+## 网页搜索 {#web-search}
+
+在 **智能** 下，**模型** 之后的 **网页搜索** 列出你的船员们可以用来搜索网页的来源，每个都有一个开关。
+
+- **Codex** 用你的 Codex 套餐搜索，计入其额度；你的船员们的搜索词发送给 OpenAI。连接了 Codex 订阅时才会显示。
+- **Claude** 用你的 Claude 套餐搜索，计入其额度；搜索词发送给 Anthropic。连接了 Claude 订阅时才会显示。
+- **Brave Search** 和 **Exa** 在你用自己的 API 密钥添加后显示，排在你的套餐之后；它们的搜索词发送给该服务，按你的密钥计费。
+- **Exa Free** 是 Exa 的免费公开搜索，无需账户；Exa 可能保留它收到的搜索词。它始终在列表最后。
+
+每个来源一开始都是允许的。
+船员在自己套餐的搜索被允许时用它搜索，否则用列表中第一个允许的来源。
+在你另一台电脑上工作的船员从那台电脑搜索，使用那里连接的订阅，并跳过那台电脑没有的套餐。
+只发送它搜索的词，从不发送你的项目。
+Exa Free 繁忙时，船员会得知它暂时受限，然后稍后再试，或使用它已经知道的地址。
+关闭所有来源，你的船员们就没有搜索工具。
+按 Tab 可以到达每个开关，按空格键打开或关闭它。
+
+列表下方的 **添加搜索服务** 提供 **Brave Search** 和 **使用你的密钥的 Exa**，用于你用自己的 API 密钥付费的搜索服务。
+选择一个，粘贴它的 API 密钥，然后选择 **添加**；输入框从不显示密钥，按 Escape 取消。
+Infinitary 将密钥保存在 [机密](/zh-hans/secrets/) 中，每次搜索时只发送给该服务。
+该服务随后出现在列表中你的套餐之后、Exa Free 之前，带有自己的开关。
+如果服务拒绝了你的密钥，它的行会说明：请移除该服务，然后用可用的密钥重新添加。
+要移除服务，在它的行上选择 **移除**，再选择 **移除服务**；Infinitary 会忘记它的密钥。
+
+## 图像生成 {#image-generation}
+
+在 **智能** 下，**网页搜索** 之后的 **图像生成** 列出你的船员们可以用来生成图片的来源，每个都有一个开关。
+
+- **Codex** 通过你的 Codex 套餐用 OpenAI 的图像模型生成图片，计入其额度；船员的提示词和它指定的图片发送给 OpenAI。在这台电脑或运行你工作的电脑上连接了付费套餐的 Codex 订阅时才会显示。
+- **Grok** 通过你的 Grok 订阅用 xAI 的 Grok Imagine 生成图片，计入其额度；船员的提示词和它指定的图片发送给 xAI。在这台电脑或运行你工作的电脑上连接了 Grok 订阅时才会显示；Grok API 密钥永远不会生成图片。
+
+每个都默认开启。
+当工作需要图片时，例如图标、精灵图或插图，船员会生成一张，并在其工作副本或任务文件夹中保存为新的 PNG 或 JPEG，绝不覆盖已有文件。
+使用前，它会先查看每张图片。
+你的船员们先试 Codex，再试 Grok。Grok 只生成没有透明背景的 JPEG 图片，所以 PNG 或透明图片只来自 Codex。
+在你另一台电脑上工作的船员会在那台电脑上，用那里连接的订阅生成图片。
+Codex 免费套餐不能生成图片；套餐额度用完后，除非该账户开启了 **用点数继续**，你的船员不会再用它生成图片。
+只有当 Grok 用量表显示还有共享点数时，你的船员才会用 Grok 生成图片。
+关闭某个开关后，你的船员就不会再用它生成图片。
+Tab 可移到每个开关，Space 可开启或关闭它。
+
 ## 长对话 {#long-conversations}
 
 对话变长时，你的大副和船员会总结它，并从总结继续，这样每条消息花费更少，对话也仍能放进模型。
@@ -378,6 +425,7 @@ Wrapped 会记住你的选择，供下次使用。
 - **150,000 个 token**、**200,000 个 token**、**300,000 个 token** 或 **500,000 个 token** 在这个数处总结；若模型自身的上限更小，则在其上限处总结。
 - **各模型自身的上限** 只在接近各模型自身的上限时才总结，这可能多达一百万个 token。
 
+接近模型自身的上限时，对话会比设定的位置稍早总结，趁总结还有空间写下。
 数越低花费越少；数越高，完整保留的对话越多。
 当你选的数让某个模型越过请求开始加价的位置时，这一行会列出该模型和那个位置。
 已经打开的对话从下一条消息起遵循更改，在你的其他电脑上也一样；与 Claude 的对话在下次开始时遵循。

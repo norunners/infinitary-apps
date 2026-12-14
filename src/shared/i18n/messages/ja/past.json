@@ -7,6 +7,7 @@
   "pastEndingDuplicate": "重複として閉じました",
   "pastEndingFirstmateChose": "一等航海士が「{label}」を選びました",
   "pastEndingHostWithdrawal": "アプリが取り下げました",
+  "pastEndingSettledByReply": "あなたの返信で決まりました",
   "pastEndingTaskRetired": "タスクの終了とともに取り下げられました",
   "pastEndingUnknown": "閉じました",
   "pastEndingYouChose": "「{label}」を選びました"

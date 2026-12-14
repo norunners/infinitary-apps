@@ -9,7 +9,7 @@ import { STARTER_SLOTS } from "@shared/modelSlots";
 import type { QuotaSnapshotView } from "@shared/quota";
 import type { ComputerForges } from "@shared/signIns";
 import { type PlacedSpec, placedTaskFolders } from "@shared/work";
-import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, TestRunner, vi } from "vitest";
 import { DevicePairing } from "../../src/core/devices/pairing";
 import { createForgeResolver, type Forge } from "../../src/core/forge";
 import type { ComputerAccounts } from "../../src/core/helper/accounts";
@@ -50,6 +50,7 @@ import { type PlacedHome, startPlacedHome } from "./placedHome";
 import { stopPlacedWorld, stops } from "./placedWorldStops";
 import { scratchDir } from "./scratchDirs";
 import type { ContractWorld } from "./sessionContract";
+import { untilHolds } from "./traceWait";
 import { moveWorkFolder, olderWorkFolder } from "./workFolderMove";
 
 /**
@@ -121,15 +122,18 @@ export async function stopPlacedModel(): Promise<void> {
 }
 
 /**
- * Waits until `holds`, with no vitest wait, so a browser test's trace can
- * build this world in its Node process; as long as `expect.poll` waits.
+ * Waits until `holds` as long as `expect.poll` waits. In a test, `vi.waitFor`
+ * gives it the test's budget on the worker's load clock (`waitWindow.ts`), so
+ * a runner too busy to schedule the worker never ends the wait. A browser
+ * test's trace builds this world in its command process, outside any test,
+ * where `expect.poll` refuses to run: there vitest's one second counts on that
+ * process's load clock (`traceWait.ts`).
  */
-async function until(holds: () => boolean, what: string, ms = 1_000): Promise<void> {
-  const by = Date.now() + ms;
-  while (!holds()) {
-    if (Date.now() > by) throw new Error(`Timed out waiting for ${what}`);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
+function until(holds: () => boolean, what: string): Promise<void> {
+  if (!TestRunner.getCurrentTest()) return untilHolds(holds, what, 1_000, 50);
+  return vi.waitFor(() => {
+    if (!holds()) throw new Error(`Timed out waiting for ${what}`);
+  });
 }
 
 /** What the model does on one request: call tools, answer, or answer once a test lets it. */
@@ -254,6 +258,9 @@ export function startHome(
     | "programProcess"
     | "secrets"
     | "runbooks"
+    | "policyOf"
+    | "workingBranch"
+    | "crewApproval"
     | "personal"
     | "build"
   > & {
@@ -292,6 +299,9 @@ export function startHome(
     ...(extra.programProcess ? { programProcess: extra.programProcess } : {}),
     ...(extra.secrets ? { secrets: extra.secrets } : {}),
     ...(extra.runbooks ? { runbooks: extra.runbooks } : {}),
+    ...(extra.policyOf ? { policyOf: extra.policyOf } : {}),
+    ...(extra.workingBranch ? { workingBranch: extra.workingBranch } : {}),
+    ...(extra.crewApproval ? { crewApproval: extra.crewApproval } : {}),
     ...(extra.personal ? { personal: extra.personal } : {}),
     ...(extra.build ? { build: extra.build } : {}),
     ...(extra.runsHere
@@ -341,6 +351,7 @@ export function signedInTo(
     setKeepGoingOnCredits: () => {},
     // Its conversations record cut-offs through their own stand-in below.
     noteCutOff: () => {},
+    recordClaudeRateLimit: () => {},
     close: () => {},
   } satisfies ComputerAccounts;
   const forges = {
@@ -407,14 +418,26 @@ export async function world(
     /** The contract changes the computer's hello lists; this build's own unless a test stands in an older one. */
     changes?: readonly string[];
     tools?: readonly CrewmateTool[];
+    /** How long the computer waits after its save for its home to update it; `UPDATE_RETURN_MS` unless named. */
+    updateReturnMs?: number;
+    /** Each line the computer logs, as its own log keeps them. */
+    computerLog?: (line: string) => void;
     /** The home's github.com sign-in, whose integrations its crew there reaches through its task channel. */
     github?: Parameters<typeof startPlacedHome>[0]["github"];
     secrets?: Parameters<typeof startPlacedHome>[0]["secrets"];
     runbooks?: Parameters<typeof startPlacedHome>[0]["runbooks"];
+    /** The administrator's policy each task's crew reads for its computer (`CrewSupervisorOptions.policyOf`). */
+    policyOf?: Parameters<typeof startPlacedHome>[0]["policyOf"];
+    /** A project's working branch, where its new work starts; absent, none. */
+    workingBranch?: Parameters<typeof startPlacedHome>[0]["workingBranch"];
+    /** The crew's approval where a task runs; absent, Full access. */
+    crewApproval?: Parameters<typeof startPlacedHome>[0]["crewApproval"];
     /** Google's stand-in, which the home's integrations reach. */
     google?: Parameters<typeof startPlacedHome>[0]["google"];
     /** The home's knowledge, whose standing directions its crew is told. */
     knowledge?: boolean;
+    /** The computer's errors and audit events for its administrator's collector, as the work mode builds them. */
+    orgTelemetry?: Parameters<typeof startHelper>[0]["orgTelemetry"];
     /** A task that moves home runs its conversation here on real Pi. */
     runsHere?: boolean;
     /** Where the computer's task browsers report on the home. */
@@ -429,6 +452,8 @@ export async function world(
      * otherwise it keeps none, and its roster says so.
      */
     taskChannel?: string;
+    /** Expose the command channel’s browser orders for legacy policy transition checks. */
+    taskBrowserOrders?: true;
     /**
      * The computer's own folder for a Secrets use's private copies, as
      * `startConversations` gives it, so its Secrets command takes uses and
@@ -517,6 +542,8 @@ export async function world(
   const bound: PlacedSpec["binding"][] = [];
   /** Every order the computer was sent, oldest first, by its channel. */
   const ordered: string[] = [];
+  /** Each spec the home asked the computer to open, oldest first. */
+  const openedSpecs: PlacedSpec[] = [];
   const startComputer = (
     tools: readonly CrewmateTool[] | undefined = options.tools,
     version = protocolVersion,
@@ -529,6 +556,7 @@ export async function world(
       retryMs: [20],
       ...(version ? { protocolVersion: version } : {}),
       ...(changes ? { changes } : {}),
+      ...(options.orgTelemetry ? { orgTelemetry: options.orgTelemetry } : {}),
       ...(ubuntu
         ? {
             appVersion,
@@ -662,7 +690,13 @@ export async function world(
                 },
               }
             : {}),
-          log: (line) => process.env.PLACED_DEBUG && process.stderr.write(`[computer] ${line}\n`),
+          ...(options.updateReturnMs !== undefined
+            ? { updateReturnMs: options.updateReturnMs }
+            : {}),
+          log: (line) => {
+            options.computerLog?.(line);
+            if (process.env.PLACED_DEBUG) process.stderr.write(`[computer] ${line}\n`);
+          },
         });
         const held = host;
         // The orders the computer is still answering when it stops, such as a
@@ -674,6 +708,8 @@ export async function world(
         const answer = held.answer.bind(held);
         held.answer = (channel, args) => {
           ordered.push(channel);
+          if (channel === "inf:session:open")
+            openedSpecs.push((args as [{ spec: PlacedSpec }])[0].spec);
           if (workOrderRefusal) return Promise.reject(workOrderRefusal);
           const answered = answer(channel, args);
           answering.add(answered);
@@ -683,6 +719,7 @@ export async function world(
         };
         return {
           host: held,
+          ...(options.taskBrowserOrders && channel ? { browsers: channel } : {}),
           close: async () => {
             await held.close();
             await Promise.allSettled(answering);
@@ -794,6 +831,7 @@ export async function world(
     /** Every binding the home asked the computer to resolve, oldest first. */
     bound,
     ordered,
+    openedSpecs,
     refuseOpens: (on: boolean) => {
       refusing = on;
     },

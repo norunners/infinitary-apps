@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "La app encontró en la carpeta de este proyecto una dirección distinta de la que guardó.",
+  "projectsAddressKept": "Hasta que apliques el cambio, el proyecto conserva su dirección guardada.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} tarea de {project} ahora se hace en local, sin solicitud de incorporación de cambios.",
@@ -62,6 +64,22 @@
   },
   "projectsMoveTitleInto": "¿Mover {repositories} a {project}?",
   "projectsMoveTitleOwn": "¿Mover {repositories} a un proyecto propio?",
+  "projectsPickerAll": "Todos los proyectos",
+  "projectsPickerCancel": "Cancelar",
+  "projectsPickerClear": "Borrar",
+  "projectsPickerCount": {
+    "plural": "count",
+    "one": "{count} de {total} elegido",
+    "many": "{count} de {total} elegidos",
+    "other": "{count} de {total} elegidos"
+  },
+  "projectsPickerList": "Proyectos",
+  "projectsPickerNoMatch": "Ningún proyecto coincide",
+  "projectsPickerNone": "Elige al menos un proyecto",
+  "projectsPickerSave": "Guardar",
+  "projectsPickerSearch": "Buscar por nombre o clave",
+  "projectsPickerSelectShown": "Elegir todos los mostrados",
+  "projectsPickerSelected": "Proyectos elegidos",
   "projectsSetupBatchAdd": "Añadir proyectos",
   "projectsSetupBatchLead": "Tu primer oficial pide añadir estos proyectos. Desmarca los que quieras omitir o abre una fila para cambiar sus ajustes. Nada cambia hasta que hagas clic en «Añadir proyectos».",
   "projectsSetupBatchListLegend": "Proyectos para añadir",
@@ -84,6 +102,13 @@
   "projectsSetupWorkTitleClone": "¿{work} en un clon de {name}?",
   "projectsSetupWorkTitleFolder": "¿{work} en {name}?",
   "projectsSetupWorkTitleNew": "¿{work} en un proyecto nuevo?",
+  "projectsTagCount": {
+    "plural": "count",
+    "one": "{count} proyecto",
+    "many": "{count} de proyectos",
+    "other": "{count} proyectos"
+  },
+  "projectsTagTitle": "Solo se muestra en {projects}",
   "projectsWorkingBranchMissing": "{branch} no es una rama donde vive este proyecto, así que el trabajo no puede empezar desde ella.",
   "projectsWorkingBranchUpdate": "{name} debe actualizarse antes de que el trabajo nuevo pueda empezar desde {branch}."
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "presentation-pass-own-turn",
+      "reason": "Internal main-thread timing: the status refresh that follows a task change now runs a quarter second later in a turn of its own, sharing that wait with any other change, instead of at the end of the change's own turn. Crew counts and indirectly moved rows can arrive up to a quarter second later; nothing else a person sees changes."
+    }
+  ]
+}

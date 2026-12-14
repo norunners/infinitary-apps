@@ -7,6 +7,7 @@
   "pastEndingDuplicate": "因重複而關閉",
   "pastEndingFirstmateChose": "你的大副選了{label}",
   "pastEndingHostWithdrawal": "已由程式撤下",
+  "pastEndingSettledByReply": "已按你的回覆定下",
   "pastEndingTaskRetired": "任務結束時已撤下",
   "pastEndingUnknown": "已關閉",
   "pastEndingYouChose": "你選了{label}"

@@ -1,6 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { FIRSTMATE_FAILURE_TITLE } from "../../src/core/orchestrator/hostCards";
+import { FEEDBACK_REQUEST_NOTE } from "../../src/core/orchestrator/wakes";
 import { FEEDBACK_DRAFT, FEEDBACK_WORD } from "../../src/shared/feedback";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { submitFeedbackWords } from "../../src/shared/vocabulary";
@@ -8,6 +10,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { HAS_APP_MENU } from "./desktop";
 import { cardBody } from "./frames";
 import { type GitHubStub, STUB_LOGIN, seedGitHubSignIn, startGitHubStub } from "./githubStub";
+import { bubbleWords, mateBubble } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { heroShot } from "./pictures";
@@ -19,7 +22,7 @@ import {
   FEEDBACK_WORDS,
   feedbackReport,
 } from "./scenarios/feedbackReport";
-import { shownCard } from "./stack";
+import { showCard, shownCard } from "./stack";
 import { MAC_ONLY_TAG } from "./tags";
 import { pressKey, runFromSearch } from "./windowKeys";
 
@@ -159,4 +162,87 @@ test("Send Feedback in the Help menu starts the message with /feedback", {
   await expect(page.locator('[data-voice-input-hint="command"]')).toHaveText(
     m.composerHintFeedback({ command: FEEDBACK_WORD }),
   );
+});
+
+// Source: the captain's Approve and build on INF-11615's plan, part
+// feedback-when-stuck - "Done when a journey with a failing first mate sends
+// /feedback and a feedback task starts with those words", and "the crewmate
+// drafts and asks as today, and nothing is published before the person's
+// click"; the first journey above owns the healthy first mate that still
+// receives /feedback, and the click that publishes.
+test("a /feedback while the first mate's turns fail starts the feedback task from the app", async () => {
+  test.setTimeout(180_000);
+  const userDataDir = scratchDir("infinitary-feedback-stuck-");
+  seedGitHubSignIn(userDataDir);
+  const stub = await startGitHubStub();
+  github = stub;
+  launched = await launchApp({
+    withMockProvider: true,
+    scenarios: [feedbackReport],
+    userDataDir,
+    env: stub.env,
+  });
+  const { app, page, mockProvider } = launched;
+  if (!mockProvider) throw new Error("no mock provider");
+  const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
+  const input = promptInput(page);
+  await expect(input).toBeVisible();
+  mockProvider.failFirstmate(true);
+
+  await input.fill("are you there");
+  await input.press("Enter");
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => (await window.infinitary.cards.list()).map((card) => card.title)),
+      { timeout: 30_000 },
+    )
+    .toContain(FIRSTMATE_FAILURE_TITLE);
+
+  const words = `${FEEDBACK_WORD} every message I send fails, and the answers stop after one line`;
+  await input.fill(words);
+  await input.press("Enter");
+  const title = m.feedbackTaskTitle();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          async (title) =>
+            (await window.infinitary.tasks.board()).tasks.filter((task) => task.title === title)
+              .length,
+          title,
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(1);
+  const started = await page.evaluate(async (title) => {
+    const task = (await window.infinitary.tasks.board()).tasks.find((each) => each.title === title);
+    return task ? window.infinitary.tasks.detail(task.id) : null;
+  }, title);
+  expect(started?.intent?.userWords).toBe(words);
+  expect(started?.repo ?? null).toBeNull();
+  await expect(bubbleWords(mateBubble(page))).toHaveText(`Started: ${title}`, { timeout: 20_000 });
+  expect(
+    mockProvider
+      .requestBodies()
+      .some((body) => body.includes(words) && body.includes(FEEDBACK_REQUEST_NOTE)),
+  ).toBe(false);
+  if (evidence) {
+    await resizeWindow(app, page, { width: 1100, height: 860 });
+    await page.screenshot({ path: join(evidence, "feedback-stuck-started.png") });
+  }
+
+  // The task's crewmate drafts the report and asks on its card, as from the first mate's start.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => (await window.infinitary.cards.list()).map((card) => card.title)),
+      { timeout: 60_000 },
+    )
+    .toContain(FEEDBACK_CARD_TITLE);
+  await showCard(page, FEEDBACK_CARD_TITLE);
+  const strip = cardBody(page, FEEDBACK_CARD_TITLE).locator("[data-inf-call-feedback]");
+  await expect(strip.locator("[data-inf-call-title]")).toHaveText(FEEDBACK_ISSUE_TITLE);
+  expect(stub.openedIssues()).toEqual([]);
+  if (evidence) await page.screenshot({ path: join(evidence, "feedback-stuck-review-card.png") });
 });

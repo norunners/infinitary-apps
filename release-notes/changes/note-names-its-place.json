@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "note-names-its-place",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A note you point at reaches the question you meant",
+      "body": "When you pick words on a card and write a note, your first mate or crewmate now reads where those words sit: the option or line holding them, the question or heading above them, and on an automation's card the task whose row you wrote in. Before, it read only the words and how far into the card they were, so a note on a word the card says many times, such as plan, could reach every plan on the card instead of the one you meant.",
+      "noPicture": "No screen changes: the words your first mate or crewmate reads with your note change.",
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

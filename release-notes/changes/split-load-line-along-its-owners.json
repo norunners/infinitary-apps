@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-load-line-along-its-owners",
+      "reason": "Moves the load line's cancel, peak and receipt calls out of src/core/placed/loadLine.ts into loadRunCalls.ts, unchanged, so the file stays under the size warning line; nothing a person sees changes."
+    }
+  ]
+}

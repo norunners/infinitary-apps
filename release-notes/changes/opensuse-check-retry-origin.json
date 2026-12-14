@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "opensuse-check-retry-origin",
+      "reason": "Internal: the openSUSE package checks retry a failed zypper call from openSUSE's own download server instead of the mirror that just failed; the packages and the app do not change."
+    }
+  ]
+}

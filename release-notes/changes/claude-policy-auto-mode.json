@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "claude-policy-auto-mode",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Claude crewmates keep working under a Claude Code policy that turns off permission bypass",
+      "body": "When your organization's Claude Code policy turns off permission bypass, Claude crewmates now work in Claude Code's auto mode instead of stopping, so Claude Code's own reviewer checks each action under your company's rules. An action it holds for a yes does not run, and the crewmate asks you about it instead. Settings, General shows the mode such a policy sets, and the note that Claude crewmates are stopped appears only when the policy turns off auto mode too.",
+      "picture": {
+        "dark": "claude-policy-auto-mode-dark.webp",
+        "light": "claude-policy-auto-mode-light.webp",
+        "alt": "Settings, General, with a Claude Code policy section: Claude crewmates read Auto mode, because the policy turns off permission bypass"
+      },
+      "noDocsSite": "No docs site page covers a company's Claude Code policy or the administrator policy yet; both belong on the administrator guide, a page of its own.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

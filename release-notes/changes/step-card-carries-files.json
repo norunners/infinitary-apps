@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "step-card-carries-files",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A step only you can do keeps the files and values it needs",
+      "body": "After a merge, the card for a step only you can do now carries the files the merge card offered, ready to save, so you no longer go back to a closed card for them. The crew is also asked to write every code, command and file name a step needs into the step itself. Copying a line from a card's thread no longer adds the line's time to the end.",
+      "noPicture": "The step card draws the same file rows the merge card already drew, and the thread looks unchanged; a release review takes a pair if this becomes a highlight.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

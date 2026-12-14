@@ -41,6 +41,7 @@ import {
 import { answersDir, savedAnswerText } from "../session/answerFiles";
 import { LOCAL_MACHINE_ID, type SessionEvent } from "../session/session";
 import {
+  CREWMATE_PICTURES_LINE,
   crewmateContractStamp,
   crewmateRestartText,
   crewmateResume,
@@ -626,4 +627,29 @@ it.each([
   );
   // An unsafe data reader has no web, so it is told of no search.
   expect(spec(false, true)).not.toContain("find pages on the web");
+});
+
+// INF-11689's approved plan, part 1: `generate_image` and its one line are
+// served together, and only to a session the serving rule marked (`images`),
+// so a crewmate is never told of a tool it lacks or given one it is not told of.
+it.each([
+  { images: true as const, bound: true, served: true },
+  { images: undefined, bound: true, served: false },
+  { images: true as const, bound: false, served: false },
+])("generate_image and its line: images $images, bound $bound", ({ images, bound, served }) => {
+  const root = scratchDir("crew-pictures-");
+  const session = crewmateSessionSpec(
+    appPathsFor(root),
+    {
+      machineId: LOCAL_MACHINE_ID,
+      taskId: "task-1",
+      cwd: root,
+      model: { provider: "openai-codex", id: "gpt-5.5" },
+      ...(images ? { images } : {}),
+      ...(bound ? { onGenerateImage: async () => ({ text: "made" }) } : {}),
+    },
+    fakeBinding("test-account"),
+  );
+  expect(session.tools.some((tool) => tool.name === "generate_image")).toBe(served);
+  expect(session.instructions.base.includes(CREWMATE_PICTURES_LINE)).toBe(served);
 });

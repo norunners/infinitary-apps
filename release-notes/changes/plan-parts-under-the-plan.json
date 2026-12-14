@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "plan-parts-under-the-plan",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "An approved plan keeps its parts under it",
+      "body": "When you approve a plan of two or more parts that sits under no other task, its parts are now filed under the plan itself instead of each standing alone in Tasks. Pin the plan and its open parts list together under it in Pinned. A plan closed more than seven days ago leaves Done in Tasks and on the task board unless you pin it, while its parts still name it. A plan that already sits under a task still files its parts there. For a plan under no task, a part in another project stays in that project with no parent.",
+      "picture": {
+        "dark": "plan-parts-under-the-plan-dark.webp",
+        "light": "plan-parts-under-the-plan-light.webp",
+        "alt": "The task board beside Tasks: three backlog tiles read part of SCR-3, a working tile reads part of SCR-1, Done · 7d counts one task, and Pinned lists the plan SCR-3 with its three parts under it"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

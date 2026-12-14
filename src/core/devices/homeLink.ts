@@ -35,6 +35,7 @@ import {
 } from "@shared/devices";
 import { HOME_MOVED_LIVE, type HomeMoved, homeMovedSchema } from "@shared/homeMove";
 import { type CoreInvokeChannel, invokeContract, PROTOCOL_VERSION, VIEW_FLOOR } from "@shared/ipc";
+import type { LocalYesRefusalShape } from "@shared/localYes";
 import {
   HOME_ROUTES_LIVE,
   homeRoutesSchema,
@@ -54,6 +55,7 @@ import { HELD_ANSWERS, HeldAnswers, type HeldRead } from "../connection/heldAnsw
 import { type LocalDoorRun, localDoorRunOf } from "../connection/localDoor";
 import { packInvokeFrames, STAGED_CHANNELS } from "../connection/stagedText";
 import { thisDeviceSystem } from "../platform";
+import { localYesRefusalOf } from "../policy/localYes";
 import { dialHome } from "./dial";
 import { FIRST_HOME_NUMBER, type HeardTakeOver } from "./homeNumber";
 import { keptRoutes } from "./reachAnother";
@@ -103,6 +105,8 @@ export type HomeLinkState = {
   readonly access: ContractAccess | null;
   /** The contract version the home speaks, from the newest welcome. */
   readonly homeVersion: string | null;
+  /** The home's own app version, from the newest welcome that carried one (`local-yes`). */
+  readonly homeAppVersion?: string | null;
   /**
    * The contract changes the home listed by name in the newest welcome
    * (`changes`, src/core/connection/contractChanges.ts): none when it listed
@@ -220,6 +224,13 @@ export type HomeLinkOptions = {
    */
   systemPackage?: () => boolean;
   canKeepCopy?: () => Promise<boolean>;
+  /**
+   * Its system package's own updater runs here with no password
+   * (docs/linux-packages.md, "Updates with no password"): read at each
+   * hello, which then says no `systemPackage`, so the home updates it by
+   * itself with the update order, as it does a computer that keeps its own copy.
+   */
+  updatesItself?: () => Promise<boolean>;
   keepsOwnCopy?: () => boolean;
   /**
    * Which system package it runs from (`package-install-order`), said beside
@@ -314,6 +325,8 @@ export type HomeLinkOptions = {
    * new addresses and number were taken, before the device dials there.
    */
   onMoved?: (moved: HomeMoved) => void;
+  /** The destination's worker alone can confirm the same home installed beside it. */
+  movedHere?: (moved: HomeMoved) => DeviceGrant | null;
   now?: () => number;
   /** Waits between attempts while the home is out of reach; the last repeats. */
   retryMs?: readonly number[];
@@ -394,6 +407,7 @@ export class HomeLink {
     contact: "reaching",
     access: null,
     homeVersion: null,
+    homeAppVersion: null,
     homeChanges: null,
     name: null,
     takesWork: null,
@@ -480,8 +494,19 @@ export class HomeLink {
     return this.open ? { welcome: this.welcomes, run: localDoorRunOf(this.open) } : null;
   }
 
+  private stopOnAbort: (() => void) | undefined;
+
   /** Starts dialing; it keeps dialing until it is closed or the home removes the device. */
-  start(): void {
+  start(signal?: AbortSignal): void {
+    if (signal?.aborted) {
+      this.close(true);
+      return;
+    }
+    if (signal && !this.stopOnAbort && !this.stopped) {
+      const abort = () => this.close(true);
+      signal.addEventListener("abort", abort, { once: true });
+      this.stopOnAbort = () => signal.removeEventListener("abort", abort);
+    }
     if (this.stopped || this.attempting || this.open) return;
     void this.attempt();
   }
@@ -574,15 +599,18 @@ export class HomeLink {
     return heard;
   }
 
-  close(): void {
+  close(immediately = false): void {
     if (this.stopped) return;
+    this.stopOnAbort?.();
+    this.stopOnAbort = undefined;
     this.stopped = true;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     const socket = this.socket;
     this.socket = null;
     this.open = null;
     try {
-      socket?.close(1000, "closing");
+      if (immediately) socket?.terminate();
+      else socket?.close(1000, "closing");
     } catch {
       socket?.terminate();
     }
@@ -665,6 +693,15 @@ export class HomeLink {
         socket.terminate();
       });
       socket.once("open", () => {
+        // Read once the connection is open, never before each dial: it asks
+        // sudo, which a home out of reach would have asked every few seconds.
+        void (this.options.updatesItself?.().catch(() => false) ?? Promise.resolve(false)).then(
+          (updatesItself) => {
+            if (socket.readyState === socket.OPEN) sendHello(updatesItself);
+          },
+        );
+      });
+      const sendHello = (updatesItself: boolean) => {
         const changes = this.options.changes ?? CONTRACT_CHANGES.names;
         socket.send(
           JSON.stringify({
@@ -672,8 +709,8 @@ export class HomeLink {
             protocolVersion: this.protocolVersion,
             ...(this.options.appVersion ? { appVersion: this.options.appVersion } : {}),
             ...failedUpdateOf(this.options.failedUpdate),
-            ...systemPackageSaid(this.options),
-            ...(canKeepCopy ? { canKeepCopy: true } : {}),
+            ...(updatesItself ? {} : systemPackageSaid(this.options)),
+            ...(canKeepCopy && !updatesItself ? { canKeepCopy: true } : {}),
             ...(this.options.keepsOwnCopy?.() ? { keepsOwnCopy: true } : {}),
             ...(this.options.build ? { build: this.options.build } : {}),
             ...(this.cursor ? { cursor: this.cursor } : {}),
@@ -691,7 +728,7 @@ export class HomeLink {
             ...changeLists(changes),
           }),
         );
-      });
+      };
       const heard = () => {
         this.lastHeard = this.now();
       };
@@ -877,6 +914,7 @@ export class HomeLink {
       contact: "in-reach",
       access: frame.access,
       homeVersion: frame.protocolVersion,
+      homeAppVersion: frame.appVersion ?? null,
       homeChanges: sameNames(frame.changes ?? [], this.current.homeChanges),
       name: frame.name ?? this.current.name,
       takesWork: frame.takesWork ?? null,
@@ -1077,7 +1115,11 @@ export class HomeLink {
     const moved = read.data;
     this.heardNumber(moved.homeNumber);
     const [at, ...also] = moved.addresses;
-    if (at && this.grant.via !== "ssh") {
+    const local = moved.to === this.grant.deviceId && this.options.movedHere?.(moved);
+    if (local) {
+      this.grant = local;
+      this.reachedAt = local.at;
+    } else if (at && this.grant.via !== "ssh") {
       this.grant = { ...this.grant, at, also };
       this.reachedAt = at;
       try {
@@ -1110,13 +1152,21 @@ export class HomeLink {
     socket: WebSocket,
     frame: Extract<HomeFrame, { t: "invoke" }>,
   ): Promise<void> {
-    let outcome: { ok: true; value: unknown } | { ok: false; error: string };
+    let outcome:
+      | { ok: true; value: unknown }
+      | { ok: false; error: string; refusal?: LocalYesRefusalShape };
     try {
       if (!this.options.onInvoke)
         throw new Error(`${frame.channel} is not a request this device answers.`);
       outcome = { ok: true, value: await this.options.onInvoke(frame.channel, frame.args) };
     } catch (error) {
-      outcome = { ok: false, error: error instanceof Error ? error.message : String(error) };
+      // A wait for this computer's own person is typed, so the home reads it by its kind (`local-yes`).
+      const refusal = localYesRefusalOf(error);
+      outcome = {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+        ...(refusal ? { refusal: refusal.refusal } : {}),
+      };
     }
     // An answer for a connection that went is dropped: the home asks again.
     if (socket.readyState !== socket.OPEN) return;
@@ -1286,6 +1336,7 @@ export class HomeLink {
       next.contact === this.current.contact &&
       next.access === this.current.access &&
       next.homeVersion === this.current.homeVersion &&
+      (next.homeAppVersion ?? null) === (this.current.homeAppVersion ?? null) &&
       next.homeChanges === this.current.homeChanges &&
       next.name === this.current.name &&
       next.takesWork === this.current.takesWork &&

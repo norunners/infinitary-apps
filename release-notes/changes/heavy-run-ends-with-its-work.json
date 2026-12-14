@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "heavy-run-ends-with-its-work",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A crewmate's heavy run leaves the line once nothing in it still runs",
+      "body": "A crewmate's heavy run could keep its place in this computer's line after its work had finished, holding back the runs behind it, when a finished process it left was still waiting for another program to collect it. Stopping the run then failed too. The run now leaves the line once nothing in it still runs, and stopping it works. When a run's program finishes while other processes it started keep running, the task's Run row now says the program ended and how many processes are left, where it used to say Running.",
+      "picture": {
+        "dark": "heavy-run-ends-with-its-work-dark.webp",
+        "light": "heavy-run-ends-with-its-work-light.webp",
+        "alt": "A task's Info tab whose Run row reads Program ended on this computer, 1 process left, 3 processors, 3.91 GB declared"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

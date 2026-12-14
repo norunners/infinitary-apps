@@ -1,6 +1,5 @@
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
-import { ANTIGRAVITY_TOOL_ANSWER_WHOLE } from "../antigravity/antigravitySession";
 import { pageToolAnswers, parseAnswerPage, READ_MORE_TOOL_NAME } from "./answerPages";
 import { type BoundTool, boundTool } from "./tools";
 
@@ -19,6 +18,9 @@ function random(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** A client that takes 9,000 bytes of a tool answer whole, as the program once did. */
+const WHOLE_UP_TO = 9_000;
 
 // The shapes a first mate's answers take: task rows as JSON, the captain's
 // words in the app's languages, emoji and pictographs (two UTF-16 units and
@@ -122,9 +124,9 @@ describe("first mate answers paged inside the client's whole answer", () => {
     }
   });
 
-  it("pages an Antigravity answer past the program's cut, which it served whole before", async () => {
+  it("pages an answer past a client's 9,000-byte whole limit", async () => {
     const answers = { text: `${"x".repeat(9_280)}\n${"y".repeat(1_429)}` };
-    const tools = pageToolAnswers([echoTool(answers).tool], ANTIGRAVITY_TOOL_ANSWER_WHOLE);
+    const tools = pageToolAnswers([echoTool(answers).tool], WHOLE_UP_TO);
     const first = parseAnswerPage((await tools[0].run({})).text);
     expect(first).toMatchObject({ offset: 1, length: 10_710 });
     expect(first?.nextOffset).toBeGreaterThan(1);
@@ -135,7 +137,7 @@ describe("first mate answers paged inside the client's whole answer", () => {
   // counts each round against the turn's 40 model requests.
   it("lists every later page on the first, so one round of calls reads a 200,000-character answer", async () => {
     const answers = { text: `${"row of the model list, with its words\n".repeat(5_300)}` };
-    const tools = pageToolAnswers([echoTool(answers).tool], ANTIGRAVITY_TOOL_ANSWER_WHOLE);
+    const tools = pageToolAnswers([echoTool(answers).tool], WHOLE_UP_TO);
     const first = parseAnswerPage((await tools[0].run({})).text);
     if (!first) throw new Error("the first page has no page line");
     expect(first.pageOffsets.length).toBeGreaterThan(20);

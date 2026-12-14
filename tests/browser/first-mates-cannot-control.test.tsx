@@ -12,7 +12,8 @@ import { openSize, openWindow } from "./window";
  * request #341: "With several first mates, the list shows 'MacBook Pro ·
  * this computer takes work for it · cannot control it', with no way to
  * switch to it." The switcher and Settings -> Devices say so, and neither
- * offers the switch.
+ * offers the switch; its row still offers Leave, as every other computer's
+ * does (outside report #886).
  */
 
 const FIRST_MATES: FirstMatesView = {
@@ -59,12 +60,14 @@ test("a first mate that cut this computer's control reads Cannot control it, wit
   expect(bridge.requests("inf:devices:show-first-mate")).toEqual([]);
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
-  // Settings -> Devices names it beside the work it runs here, with no Switch button.
+  // Settings -> Devices names it beside the work it runs here, with Leave and no Switch button.
   await openDevices();
   const row = await shown('[data-first-mate-row="pro"]');
   expect(row.querySelector(".fm-devices-detail")?.textContent).toBe(
     `${m.devicesFirstMatesCannotControl()} · ${m.settingsFirstMatesRunsWork()}`,
   );
-  expect([...row.querySelectorAll("button")]).toEqual([]);
+  expect(
+    [...row.querySelectorAll("button")].map((each) => each.getAttribute("aria-label")),
+  ).toEqual([m.settingsControllingLeaveNamed({ name: "MacBook Pro" })]);
   expect(unansweredOf(bridge)).toEqual([]);
 });

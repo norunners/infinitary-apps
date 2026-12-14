@@ -99,6 +99,12 @@ export type NoteDone = z.infer<typeof noteDoneSchema>;
 export const NOTE_GOT_IT_LABEL = "Got it";
 /** The id the note's button is recorded under, so its past card reads the label. */
 export const NOTE_DONE_ACTION_ID = "note-done";
+/**
+ * The action a saved answer's Done records on its task's `card_resolved`
+ * line. The note's own resolution is `close` for Done and Got it alike, so
+ * this line is what tells them apart before the task's close is recorded.
+ */
+export const ANSWER_DONE_ACTION_ID = "answer-done";
 
 export function noteDoneOf(key: string | undefined, closesTask: boolean): NoteDone {
   if (closesTask && key)

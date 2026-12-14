@@ -24,7 +24,14 @@ import { heroShot, regionShot } from "./pictures";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { latestServedTurn, servedContext } from "./providerRequest";
-import { activityFrame, dockSummary, dockSummaryParts, expandDock, nowFrame } from "./rails";
+import {
+  activityFrame,
+  dockFrameElement,
+  dockSummary,
+  dockSummaryParts,
+  expandDock,
+  nowFrame,
+} from "./rails";
 import { readSavedData } from "./savedData";
 import {
   backgroundPosture,
@@ -754,6 +761,112 @@ test("the pill and the collapsed Tasks summary count crew working now apart from
       await heroShot(app, page, { region: pill(page), name: "project-pill-split-counts" });
   } finally {
     if (jobDir) writeFileSync(join(jobDir, ".posture-release"), "done");
+    await launched.close();
+  }
+});
+
+/**
+ * INF-12223, the captain's ask: "can panels in infinitary be associated with
+ * some projects, so when i use the project filter control at the top, only
+ * related panels would show?" Settings → Panels sets Tasks to one project
+ * with the projects picker, by keys; a focus on another project takes Tasks
+ * off its rail with its page still there and its row saying why, a focus on
+ * its project or All projects brings it back in place, and the choice
+ * survives a restart.
+ */
+test("a panel set to one project leaves its rail under a focus on another, says so in Settings, and comes back in place", async () => {
+  test.setTimeout(180_000);
+  const userDataDir = scratchDir("infinitary-panel-projects-");
+  seed(userDataDir);
+  let launched = await launchApp({ userDataDir, withMockProvider: true });
+  const tasksRow = (page: Page) => page.locator('[data-panels-settings] [data-panels-row="now"]');
+  const tasksPanel = (page: Page) => page.locator('[data-side-panel="now"]');
+  // The row opens on the checked option, so a project is picked by its key, not by a count of arrows.
+  const pick = async (page: Page, key: string) => {
+    await pressKey(pill(page), "Enter");
+    await expect(row(page)).toBeVisible();
+    await pressKey(option(page, key), "Enter");
+    await expect(row(page)).toHaveCount(0);
+  };
+  try {
+    let { app, page } = launched;
+    const board = () => page.evaluate(() => window.infinitary.tasks.board());
+    await expect.poll(async () => (await board()).tasks.length).toBe(WORK.length + WAITS_ON.length);
+    const webId = (await board()).projects.find((project) => project.key === "WEB")?.id;
+    await expect(tasksPanel(page)).toBeVisible();
+    // A collapsed panel draws no page, so open Tasks to see its page stay while it is off.
+    await expandDock(page, "now");
+
+    await test.step("P on the Tasks row opens the picker under it, and Save sets Tasks to website", async () => {
+      await runFromSearch(app, page, "settings.panels");
+      await pressKey(tasksRow(page), "p");
+      const picker = page.locator('[data-panels-picker="now"]');
+      await expect(picker).toBeVisible();
+      await expect(tasksRow(page).locator("[data-panels-projects]")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      await expect(picker.locator("[data-projects-picker-all]")).toBeFocused();
+      await page.keyboard.press("ArrowRight");
+      await picker.locator("[data-projects-picker-search]").fill("web");
+      await expect(picker.locator("[data-projects-picker-project]")).toHaveCount(1);
+      await picker.locator("[data-projects-picker-select-shown]").click();
+      await picker.locator("[data-projects-picker-save]").click();
+      await expect(picker).toHaveCount(0);
+      await expect(tasksRow(page)).toBeFocused();
+      await expect(tasksRow(page).locator("[data-projects-tag]")).toHaveText(
+        m.projectsTagCount({ count: 1 }),
+      );
+      await expect
+        .poll(
+          async () =>
+            (await page.evaluate(() => window.infinitary.settings.getLayout())).panelProjects,
+        )
+        .toEqual({ now: [webId] });
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-panels-settings]")).toHaveCount(0);
+    });
+
+    await test.step("a focus on infinitary takes Tasks off its rail, still mounted, and its row says why", async () => {
+      await pick(page, "INF");
+      await expect(pill(page)).toContainText("infinitary");
+      await expect(tasksPanel(page)).toHaveAttribute("data-side-panel-off-rail", "");
+      await expect(tasksPanel(page)).toBeHidden();
+      // A hidden page runs no animation frame, so it may never mark itself
+      // drawn: the frame element staying is what this step can read.
+      await expect(dockFrameElement(page, "now")).toHaveCount(1);
+      await expect(page.locator('[data-side-panel="activity"]')).toBeVisible();
+      await runFromSearch(app, page, "settings.panels");
+      await expect(tasksRow(page)).toHaveAttribute("data-panels-state", "off-in-focus");
+      await expect(tasksRow(page)).toContainText(m.settingsPanelsOffIn({ project: "infinitary" }));
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-panels-settings]")).toHaveCount(0);
+    });
+
+    await test.step("a focus on website brings Tasks back, and so does All projects", async () => {
+      await pick(page, "WEB");
+      await expect(pill(page)).toContainText("website");
+      await expect(tasksPanel(page)).toBeVisible();
+      await expect(tasksPanel(page)).not.toHaveAttribute("data-side-panel-off-rail", "");
+      await expect(nowFrame(page).locator("body")).toHaveCount(1);
+      await pick(page, "INF");
+      await expect(tasksPanel(page)).toBeHidden();
+      await runFromSearch(app, page, "project-focus.clear");
+      await expect(tasksPanel(page)).toBeVisible();
+    });
+
+    await test.step("the choice survives a restart", async () => {
+      await pick(page, "INF");
+      await expect(tasksPanel(page)).toBeHidden();
+      await launched.close();
+      launched = await launchApp({ userDataDir, withMockProvider: true });
+      ({ app, page } = launched);
+      await expect(pill(page)).toContainText("infinitary");
+      await expect(page.locator('[data-side-panel="activity"]')).toBeVisible();
+      await expect(tasksPanel(page)).toHaveAttribute("data-side-panel-off-rail", "");
+      await expect(tasksPanel(page)).toBeHidden();
+    });
+  } finally {
     await launched.close();
   }
 });

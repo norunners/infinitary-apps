@@ -42,7 +42,9 @@ export const COMPOSER_NOTICE_WORDS: Record<ComposerNotice, string> = {
       max: formatNumber(MESSAGE_FILES_MAX_BYTES / (1024 * 1024)),
     });
   },
-  "file-too-big": "That text is over 5 MB.",
+  get "file-too-big"() {
+    return m.composerTextTooBig({ max: formatNumber(PASTE_FILE_MAX_BYTES / (1024 * 1024)) });
+  },
   get "file-over-1gb"() {
     return m.composerFileOver1gb();
   },
@@ -76,7 +78,11 @@ export const COMPOSER_NOTICE_WORDS: Record<ComposerNotice, string> = {
       max: formatNumber(MESSAGE_PICTURES_MAX_BYTES / (1024 * 1024)),
     });
   },
-  "picture-too-big": `That picture is over ${TURN_IMAGE_MAX_BYTES / (1024 * 1024)} MB.`,
+  // Says the picture was refused and names the cap as the limit, not as the
+  // picture's size, so nobody reads it as attached.
+  get "picture-too-big"() {
+    return m.composerPictureTooBig({ max: formatNumber(TURN_IMAGE_MAX_BYTES / (1024 * 1024)) });
+  },
   "too-long": "Too long to send. Trim it, or paste the long part so it goes as a file.",
   "not-sent": "That message did not send.",
   // A view's message past one frame, to a home that takes no message in parts (docs/connection.md).

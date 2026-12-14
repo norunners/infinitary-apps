@@ -13,7 +13,6 @@ import {
   METER_DESTINATION,
 } from "../../../tests/helpers/batchHost";
 import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
-import { BUNDLED_NAMING } from "../../../tests/helpers/namingRunbook";
 import {
   BRANCH,
   HEAD,
@@ -651,7 +650,7 @@ describe("the merge of a change that joins a batch", () => {
         branch: BRANCH,
         head: HEAD,
         title: STORY.title,
-        body: presentationCommitMessage(STORY, BUNDLED_NAMING),
+        body: presentationCommitMessage(STORY),
       },
     ]);
     expect(at.forge.calls.filter((call) => call.startsWith("putIn"))).toEqual([]);
@@ -1146,7 +1145,7 @@ describe("the merge of a change that joins a batch", () => {
     );
     await at.pass();
     expect(at.open()?.members).toMatchObject([
-      { taskId: TASK, head: HEAD, body: presentationCommitMessage(revised, BUNDLED_NAMING) },
+      { taskId: TASK, head: HEAD, body: presentationCommitMessage(revised) },
     ]);
     expect(at.forge.calls.filter((call) => call.startsWith("openChange"))).toHaveLength(1);
     expect(at.forge.calls.filter((call) => call.startsWith("close"))).toEqual([]);
@@ -1222,7 +1221,7 @@ describe("the merge of a change that joins a batch", () => {
           taskId: TASK,
           head: REPAIRED,
           title: STORY.title,
-          body: presentationCommitMessage(STORY, BUNDLED_NAMING),
+          body: presentationCommitMessage(STORY),
         },
       ]);
       const ledger = at.tasks.delivery.changePresentation(TASK, BRANCH);
@@ -1549,25 +1548,82 @@ describe("a change whose crewmate renamed its task's branch", () => {
     expect(opened(at)).toEqual([]);
   });
 
-  // The same reading must not take another branch the crewmate checked out to deliver
-  // (INF-2490) for a rename, nor guess one from a computer that sends no former names.
+  // The same reading must not take another branch for a rename, nor guess one from a computer
+  // that sends no former names. Such a branch is refused all the same, named or not, since it
+  // would open a pull request that merges alone: INF-10458 named a branch it made fresh with
+  // open_change branch and opened a pull request of its own in a batching project (INF-11955,
+  // the captain's "Start the fix now"). Only a stacked change's base opens one.
   it.each([
     ["renamed from another branch than the task's own", ["inf/draft"]],
     ["read by a computer that sends no former names", undefined],
-  ])("on another computer opens its own pull request for a branch %s", async (_case, former) => {
-    const there: CheckedOutReading = {
-      branch: RENAMED,
-      head: HEAD,
-      dirty: false,
-      ...(former ? { renamedFrom: former } : {}),
-    };
-    const at = home({ checkedOut: async () => there });
-    insertTask(at.tasks, { id: ID, repoId: REPO, branch: OWN, deviceId: "mini" });
-    prepared(at, ID, RENAMED);
-    expect(await at.service.publication.open(ID, { title: STORY.title, presentation: 1 })).not.toBe(
-      BATCH_OPEN_WORDS.renamed(OWN, RENAMED),
-    );
-    expect(opened(at)).toEqual([`openChange ${RENAMED} ${STORY.title}`]);
+  ])(
+    "on another computer refuses a branch %s, named or not, and opens it only stacked",
+    async (_case, former) => {
+      const there: CheckedOutReading = {
+        branch: RENAMED,
+        head: HEAD,
+        dirty: false,
+        ...(former ? { renamedFrom: former } : {}),
+      };
+      const at = home({ checkedOut: async () => there });
+      insertTask(at.tasks, { id: ID, repoId: REPO, branch: OWN, deviceId: "mini" });
+      prepared(at, ID, RENAMED);
+      const refused = BATCH_OPEN_WORDS.undeclared(OWN, RENAMED);
+      expect(await at.service.mergeCard.walk(ID)).toEqual({
+        did: [],
+        stop: { step: "push", missing: refused, by: "crewmate" },
+      });
+      for (const named of [{}, { branch: RENAMED }, { branch: RENAMED, base: "main" }])
+        expect(
+          await at.service.publication.open(ID, { title: STORY.title, presentation: 1, ...named }),
+        ).toBe(refused);
+      expect(opened(at)).toEqual([]);
+      await at.service.publication.open(ID, {
+        title: STORY.title,
+        presentation: 1,
+        branch: RENAMED,
+        base: "inf/parser-zones",
+      });
+      expect(opened(at)).toEqual([`openChange ${RENAMED} ${STORY.title}`]);
+    },
+  );
+
+  it("on this Mac refuses a branch made fresh from main, named or not, as INF-10458's rebuild was", async () => {
+    const { dir } = gitRepo("meter");
+    const git = (...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-C", dir, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
+        { encoding: "utf8" },
+      ).trim();
+    git("checkout", "-q", "-b", OWN);
+    writeFileSync(join(dir, "parser.ts"), "export const zone = 1;\n");
+    git("add", "parser.ts");
+    git("commit", "-q", "-m", STORY.title);
+    // The rebuild: a new branch from main, not a rename, so its log records no rename.
+    git("switch", "-q", "-c", RENAMED, "main");
+    writeFileSync(join(dir, "parser.ts"), "export const zone = true;\n");
+    git("add", "parser.ts");
+    git("commit", "-q", "-m", STORY.title);
+    const head = git("rev-parse", "HEAD");
+    const at = home({ head });
+    insertTask(at.tasks, { id: ID, repoId: REPO, branch: OWN, worktreeDir: dir });
+    prepared(at, ID, RENAMED, head);
+
+    const refused = BATCH_OPEN_WORDS.undeclared(OWN, RENAMED);
+    expect(await at.service.mergeCard.walk(ID)).toEqual({
+      did: [],
+      stop: { step: "push", missing: refused, by: "crewmate" },
+    });
+    expect(
+      await at.service.publication.open(ID, {
+        title: STORY.title,
+        presentation: 1,
+        branch: RENAMED,
+      }),
+    ).toBe(refused);
+    expect(opened(at)).toEqual([]);
+    expect(at.tasks.get(ID)?.branch).toBe(OWN);
   });
 
   it("on this Mac reads the rename from the branch's own log and is told the same", async () => {

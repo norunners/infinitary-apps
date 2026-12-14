@@ -1,4 +1,6 @@
+import type { McpServerFacts } from "@shared/mcpPolicy";
 import { secretRefSchema } from "@shared/secrets";
+import { hostPlatform } from "../../../platform";
 
 /**
  * What an MCP server runs (docs/integrations.md, "MCP servers"): the
@@ -46,10 +48,10 @@ function keptRef(value: string): string | undefined {
   return ref !== undefined && secretRefSchema.safeParse(ref).success ? ref : undefined;
 }
 
-export function parseRuns(line: string): McpRuns {
+export function parseRuns(line: string, platform: string = hostPlatform()): McpRuns {
   const runs = line.trim();
   if (/^https?:\/\//i.test(runs)) return { kind: "address", url: runs };
-  const words = splitWords(runs);
+  const words = splitWords(runs, platform === "win32");
   const env: Record<string, string> = {};
   const keys: Record<string, string> = {};
   let assignmentsEnd = 0;
@@ -80,17 +82,39 @@ export function parseRuns(line: string): McpRuns {
 }
 
 /**
+ * What the administrator's MCP entries match a server by
+ * (docs/managed-policy.md, "MCP servers"): its address as saved, or its
+ * program and arguments with the NAME=value settings before them left out.
+ */
+export function factsOf(runs: McpRuns): McpServerFacts {
+  return runs.kind === "address" ? { url: runs.url } : { command: [runs.command, ...runs.args] };
+}
+
+/** `factsOf` a saved line, or undefined for one this build cannot read. */
+export function serverFacts(line: string): McpServerFacts | undefined {
+  try {
+    return factsOf(parseRuns(line));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The line with every value before the program kept in Secrets: each
  * NAME=value word written NAME={secret:REF} from `refs`, which names every
  * plain value's variable but those that stay on the line, which keep their
  * own word as written, and the program and its arguments exactly as the
  * person wrote them.
  */
-export function runsWithKeys(line: string, refs: Readonly<Record<string, string>>): string {
+export function runsWithKeys(
+  line: string,
+  refs: Readonly<Record<string, string>>,
+  platform: string = hostPlatform(),
+): string {
   const runs = line.trim();
-  const parsed = parseRuns(runs);
+  const parsed = parseRuns(runs, platform);
   if (parsed.kind !== "program") return runs;
-  const words = splitWords(runs.slice(0, parsed.assignmentsEnd));
+  const words = splitWords(runs.slice(0, parsed.assignmentsEnd), platform === "win32");
   const nameOf = (word: Word) => ASSIGNMENT.exec(word.text)?.[1] as string;
   // Each name once, where its last word stood, in the line's own order.
   const written = words
@@ -109,8 +133,14 @@ export function runsWithKeys(line: string, refs: Readonly<Record<string, string>
 
 type Word = { text: string; start: number; end: number };
 
-/** Shell-like words: single quotes keep everything, double quotes and backslashes escape. */
-function splitWords(line: string): Word[] {
+/**
+ * Shell-like words: single quotes keep everything, and double quotes keep
+ * everything but $ and `. A backslash escapes the next character outside
+ * quotes, and a ", $, ` or another backslash inside double quotes; with
+ * `plainBackslash`, as on Windows, it is an ordinary character, so a " inside
+ * a word goes in single quotes there.
+ */
+function splitWords(line: string, plainBackslash: boolean): Word[] {
   const words: Word[] = [];
   let text = "";
   let open = false;
@@ -143,7 +173,7 @@ function splitWords(line: string): Word[] {
           closed = true;
           break;
         }
-        if (inner === "\\" && /["\\$`]/.test(line[index + 1] ?? "")) {
+        if (!plainBackslash && inner === "\\" && /["\\$`]/.test(line[index + 1] ?? "")) {
           text += line[index + 1];
           index++;
         } else if (inner === "$" || inner === "`") {
@@ -153,7 +183,7 @@ function splitWords(line: string): Word[] {
         } else text += inner;
       }
       if (!closed) throw new McpRunsError('Runs has a " with no closing ".');
-    } else if (char === "\\") {
+    } else if (char === "\\" && !plainBackslash) {
       const next = line[index + 1];
       if (next === undefined) throw new McpRunsError("Runs ends in a \\ with nothing after it.");
       text += next;

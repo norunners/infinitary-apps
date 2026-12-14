@@ -33,11 +33,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
  * The generators the batch runs, in order, each writing only files the
- * project marks generated. The app parts list goes first: the phone's card
- * bundle carries the app's parts, so its generator reads what the first one
- * writes.
+ * project marks generated. The message compiler goes first: it writes the
+ * phone's message files and the desktop's compiled messages, which the
+ * generators after it read, as `pnpm check` builds them first. The app parts
+ * list goes next: the phone's card bundle carries the app's parts, so its
+ * generator reads what that one writes.
  */
 export const BATCH_GENERATORS = [
+  "scripts/generate-messages.ts",
   "scripts/generate-runbook-parts.ts",
   "scripts/generate-contract.ts",
   "scripts/generate-phone-contract.ts",
@@ -46,6 +49,15 @@ export const BATCH_GENERATORS = [
   "scripts/generate-phone-cards.ts",
   "scripts/generate-phone-settings.ts",
 ] as const;
+
+/**
+ * What the batch runs a generator with, beside its path. The message
+ * compiler's bare run would also lay out the catalogs and glossaries, which
+ * are each change's own and not marked generated.
+ */
+export const BATCH_GENERATOR_ARGUMENTS: Partial<Record<(typeof BATCH_GENERATORS)[number], readonly string[]>> = {
+  "scripts/generate-messages.ts": ["--phone"],
+};
 
 /**
  * The trailer the regenerated commit carries, by which a version that is one
@@ -133,9 +145,8 @@ function main(): void {
   }
   // What the install or anything before it left in the checkout is not the generators'.
   const before = new Set(changedFiles(ROOT));
-  // The generators read the desktop's compiled messages, as `pnpm check` builds them first.
-  for (const script of ["scripts/generate-messages.ts", ...BATCH_GENERATORS])
-    execFileSync(process.execPath, script.endsWith("generate-messages.ts") ? [script, "--compiled"] : [script], {
+  for (const script of BATCH_GENERATORS)
+    execFileSync(process.execPath, [script, ...(BATCH_GENERATOR_ARGUMENTS[script] ?? [])], {
       cwd: ROOT,
       stdio: "inherit",
     });

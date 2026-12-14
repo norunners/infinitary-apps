@@ -6,6 +6,7 @@ import {
   LIVE_VALIDATION_WORDS,
   type LiveValidation,
   latestValidationRun,
+  observationEvidence,
   type SameFiles,
   validationConsentWords,
   validationEvidenceSchema,
@@ -115,7 +116,7 @@ export function liveValidationSummary(
         ]
           .filter(Boolean)
           .join("\n"),
-        evidence: run?.evidence.filter((item) => observation?.evidence.includes(item.id)) ?? [],
+        evidence: observationEvidence(state, run, observation),
       };
     }),
   };

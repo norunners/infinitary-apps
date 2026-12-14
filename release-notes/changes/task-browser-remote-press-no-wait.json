@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "task-browser-remote-press-no-wait",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Clicks reach a task's browser on another computer at once",
+      "body": "When you control a task's browser that runs on another computer, your clicks and keys reach the page right away, where on a Linux computer they could wait a moment or longer first. A site's copy button also brings its words to your clipboard when that computer's clipboard already held the same words.",
+      "noPicture": "The view looks as it did; what changes is how soon a press reaches the page and which copies reach the clipboard, which a still of the view cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -5,7 +5,9 @@ import type {
   IntegrationEffect,
   IntegrationKind,
   IntegrationOwnApp,
+  IntegrationView,
 } from "@shared/integrations";
+import type { McpServerFacts } from "@shared/mcpPolicy";
 import type { PanelIntegrationUse } from "@shared/personal/contracts";
 import type { IntegrationScope } from "@shared/writeAsk";
 import type { z } from "zod";
@@ -96,6 +98,11 @@ export type IntegrationActionSpec = {
    */
   unavailable?: string;
   /**
+   * The MCP tool this action calls, by the server's own name for it, which
+   * the administrator's `deniedMcpTools` names (docs/managed-policy.md).
+   */
+  mcpTool?: string;
+  /**
    * What one Allow for the rest of this task covers, read from a checked
    * input (INF-2993): calls whose keys are equal fall under one allowance.
    * Without one, an allowance covers every call of the action on the
@@ -185,6 +192,8 @@ export type IntegrationConnection = {
   name?: string;
   /** What it runs, for Settings alone (`IntegrationView.runs`). */
   runs?: string;
+  /** Where it runs, for Settings alone (`IntegrationView.runsAt`). */
+  runsAt?: IntegrationView["runsAt"];
   canEditRuns?: true;
   actions: readonly IntegrationActionSpec[];
   events?: readonly IntegrationEventSpec[];
@@ -192,6 +201,21 @@ export type IntegrationConnection = {
   door?: IntegrationDoorView;
   /** It signs in in the person's browser, and can be signed in again (`IntegrationView.signIn`). */
   signIn?: true;
+  /** What holds it unstarted, for Settings (`IntegrationView.held`). */
+  held?: IntegrationView["held"];
+  /** The administrator's `allowedMcpServers` does not allow it, so it never starts (`IntegrationView.blocked`). */
+  blocked?: true;
+  /**
+   * The MCP server it is, as the administrator's `allowedMcpServers` and
+   * `deniedMcpTools` name one: the service holds every caller's call to it
+   * to that caller's policy. Absent on a connection that is not one server.
+   */
+  mcpServer?: McpServerFacts;
+  /**
+   * What the crew reads about this connection before its actions, in
+   * `show`: how the place names what a person points at (a Slack link).
+   */
+  about?: string;
   /**
    * This connection's answers and event summaries carry words anyone can
    * write, in place of the binding's `fence`, with no days kept: an MCP
@@ -349,9 +373,12 @@ export type IntegrationBinding = {
    * throws words when it cannot, and ends when `signal` aborts. `settle`
    * takes the wait for good before the sign-in is saved or a failure undoes
    * what it would replace, so nothing ends it after; false when it had
-   * already ended.
+   * already ended. `over` aborts once the sign-in is kept and its view
+   * pushed, or once it failed: a computer that caught the browser's return
+   * hears the sign-in end only then (`SignInReturnTo.ended`), since a phone
+   * reads the connections as it hears it.
    */
-  signIn?: (signal: AbortSignal, settle: () => boolean) => Promise<string>;
+  signIn?: (signal: AbortSignal, settle: () => boolean, over: AbortSignal) => Promise<string>;
   /**
    * The client a kind signs in as, when it signs in as the person's own
    * (Google's): whether one is kept, and what the place said of it and of

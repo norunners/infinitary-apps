@@ -1,5 +1,5 @@
 import type { PanelTaskBoard, PanelTaskRow } from "@infinitary/contracts";
-import { PanelExpandChevron, useInPlaceReveal } from "@infinitary/ui";
+import { PanelExpandChevron, TaskPriorityGlyph, useInPlaceReveal } from "@infinitary/ui";
 import { useMemo } from "react";
 import { groupNavKey, rowNavKey } from "./nav";
 import { barSegments, barWords, PartsBar, useBarRest } from "./partsBar";
@@ -9,6 +9,8 @@ import {
   type FoldedRows,
   failedStartCount,
   foldedRowsOf,
+  isGatheredGroup,
+  isPriorityGroup,
   isTagGroup,
   type ListGroup,
   type NowRow,
@@ -17,6 +19,7 @@ import {
   type PanelGroup,
   partsBarOf,
   partsCountOf,
+  priorityGroupLevel,
   projectNameOf,
   rowControlsOf,
 } from "./rows";
@@ -57,9 +60,9 @@ export function Group({
   onPin,
 }: {
   group: ListGroup;
-  /** A tag group's name: its tag's, or No tag. */
+  /** A gathered group's name: its tag's or No tag, or its priority's word. */
   label?: string | undefined;
-  /** A folded tag group's bar: each task's state and id (`barWords`), drawn under its name. */
+  /** A folded gathered group's bar: each task's state and id (`barWords`), drawn under its name. */
   bar?: string | undefined;
   rows: NowRow[];
   /** The rows with the collapsed tasks' parts left out; all of them when absent. */
@@ -107,7 +110,9 @@ export function Group({
   onPin?: ((task: PanelTaskRow) => void) | undefined;
 }) {
   const tagGroup = isTagGroup(group) ? group : undefined;
-  const collapsible = tagGroup !== undefined || !OPEN_BY_DEFAULT.has(group as PanelGroup);
+  const gathered = isGatheredGroup(group);
+  const level = isPriorityGroup(group) ? priorityGroupLevel(group) : null;
+  const collapsible = gathered || !OPEN_BY_DEFAULT.has(group as PanelGroup);
   const reveal = useInPlaceReveal(open);
   const projects = board.projects;
   // A crew write in another group leaves this group's actual elements
@@ -117,10 +122,10 @@ export function Group({
     const listed = open ? (fold?.shown ?? rows) : foldedRowsOf(group, rows);
     if (listed.length === 0) return null;
     const names = { projects };
-    const starts = tagGroup ? new Map() : restStartsOf(listed);
+    const starts = gathered ? new Map() : restStartsOf(listed);
     return listed.flatMap(({ task, depth, home, group: rowGroup }) => {
       const rest = starts.get(task.id);
-      // A row in a tag group reads as it does in the group it lists in by status.
+      // A row in a gathered group reads as it does in the group it lists in by status.
       const controls = rowControlsOf(task, rowGroup, home);
       const navKey = rowNavKey(task.id, tagGroup);
       const start = press !== undefined ? controls.start : null;
@@ -186,9 +191,10 @@ export function Group({
     onFocusStart,
     onPin,
     tagGroup,
+    gathered,
     group,
   ]);
-  // A folded tag group's bar rests and presses as a collapsed task's does.
+  // A folded gathered group's bar rests and presses as a collapsed task's does.
   const segments = bar ? barSegments(bar) : [];
   const taskOf = (id: string) => rows.find((row) => row.task.id === id)?.task;
   const barRest = useBarRest(segments, {
@@ -222,12 +228,15 @@ export function Group({
         onFocus={collapsible ? () => onStop?.(groupNavKey(group)) : undefined}
         {...(bar ? barRest.handlers : {})}
       >
+        {/* Normal has no mark, as a normal row has none; the word names each level. */}
+        {level !== null && level !== "normal" && <TaskPriorityGlyph level={level} />}
         <span
           className={tagGroup ? "label tag" : "label"}
           data-now-group-label=""
           data-now-tag-group={tagGroup ? "" : undefined}
+          data-now-priority-group={level ?? undefined}
         >
-          {tagGroup ? label : PANEL_GROUP_LABELS[group as PanelGroup]}
+          {gathered ? label : PANEL_GROUP_LABELS[group as PanelGroup]}
         </span>
         {collapsible && (
           // A collapsed group is its count; the two open groups show their

@@ -7,7 +7,11 @@ import type { FarBuilds } from "../../src/core/devices/farBuilds";
 import type { LocalityChallenge } from "../../src/core/devices/locality";
 import { DevicePairing } from "../../src/core/devices/pairing";
 import type { PhoneDoor } from "../../src/core/devices/phoneDoor";
-import { type DeviceSetupEvent, RemoteLogin } from "../../src/core/devices/remoteLogin";
+import {
+  type DeviceSetupEvent,
+  RemoteLogin,
+  type RemoteLoginOptions,
+} from "../../src/core/devices/remoteLogin";
 import type { SshProgram } from "../../src/core/devices/ssh";
 import type { CoreDispatch } from "../../src/core/dispatcher";
 import { CoreEventBus } from "../../src/core/events";
@@ -98,6 +102,10 @@ export async function home(options: {
   builds?: FarBuilds;
   idleTimeoutMs?: number;
   sendTimeoutMs?: number;
+  /** This app's version, the copy an update sends. */
+  version?: string;
+  /** This Mac's own connections, as `connectionCuts` stands them in. */
+  connections?: RemoteLoginOptions["connections"];
   /** Hears each step as the home's own emit does, beside the list this keeps. */
   hears?: (event: DeviceSetupEvent) => void;
 }) {
@@ -126,12 +134,14 @@ export async function home(options: {
     builds: options.builds,
     idleTimeoutMs: options.idleTimeoutMs,
     sendTimeoutMs: options.sendTimeoutMs,
+    ...(options.version ? { version: options.version } : {}),
     listening: async () => {
       await listening?.settled();
     },
     ...(options.inReach ? { inReach: options.inReach } : {}),
     ...(options.here ? { here: options.here } : {}),
     ...(options.copyEveryMs !== undefined ? { copyEveryMs: options.copyEveryMs } : {}),
+    ...(options.connections ? { connections: options.connections } : {}),
     emit: (event) => {
       said.push(event);
       options.hears?.(event);
@@ -178,4 +188,36 @@ export async function server(): Promise<SshServer> {
 
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * This Mac's own connections to the computers it added, standing in for
+ * `SshConnections` only as far as when an operation ends its connection: each
+ * end reads `seen` there, in `cuts`, so a test tells what had happened there by then.
+ */
+export function connectionCuts(seen: () => string): {
+  connections: NonNullable<RemoteLoginOptions["connections"]>;
+  cuts: string[];
+} {
+  const cuts: string[] = [];
+  return {
+    cuts,
+    connections: {
+      hold: async (_deviceId, operation, how = {}) => {
+        let cut = false;
+        const end = async () => {
+          if (cut) return;
+          cut = true;
+          cuts.push(seen());
+        };
+        if (!how.keepUp) await end();
+        try {
+          return await operation(end);
+        } finally {
+          await end();
+        }
+      },
+      settingUp: (operation) => operation(),
+    },
+  };
 }

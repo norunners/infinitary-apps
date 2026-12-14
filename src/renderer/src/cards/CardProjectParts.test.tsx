@@ -1,7 +1,7 @@
 import type { Card, CardProject } from "@shared/cards";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CardList, listKeyWidth } from "../app/stage/CardList";
+import { CardList } from "../app/stage/CardList";
 import { CardProjectParts } from "./TaskKey";
 
 /**
@@ -103,13 +103,5 @@ describe("a first mate card's row in the Cards list", () => {
     expect(key("fm-two")).toBe("APP · WEB · First mate");
     expect(key("fm-three")).toBe("APP · WEB · +1 · First mate");
     expect(key("fm-none")).toBe("First mate");
-  });
-
-  it("widens the key column so the longest first mate row keeps First mate whole", () => {
-    // "APP · WEB · +1 · First mate" is 27 characters of mono.
-    expect(listKeyWidth([{ projects: [APP, WEB, DOC] }, { projects: [APP] }, {}])).toBe(
-      "max(72px, 27ch)",
-    );
-    expect(listKeyWidth([{}])).toBe("72px");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PANEL_STATE_WORDS, panelGroups, panelRowState, rowStep } from "./panelsWords";
+import { panelGroups, panelRowState, rowStep, stateWords } from "./panelsWords";
 
 /**
  * Settings → Panels' rows (INF-2344, captain: "Both: the tab, and arranging
@@ -22,7 +22,24 @@ describe("panelRowState", () => {
     expect(panelRowState({ ...facts, empty: true, present: "automation" })).toBe("waits-for-rule");
     expect(panelRowState({ ...facts, present: "knowledge" })).toBe("waits-for-knowledge");
     expect(panelRowState({ ...facts, present: "automation", hidden: true })).toBe("hidden");
-    expect(PANEL_STATE_WORDS[panelRowState({ ...facts, gathered: true })]).toBe("In the More row");
+    expect(stateWords(panelRowState({ ...facts, gathered: true }), undefined)).toBe(
+      "In the More row",
+    );
+  });
+
+  // INF-12223: a panel set to other projects is off under the project
+  // filter, which comes after the captain's Hide and a gate it waits on and
+  // before its own code's word, room and collapse.
+  it("says a panel is off for the project filter, naming the focused project when its name is read", () => {
+    expect(panelRowState({ ...facts, offInFocus: true, empty: true, gathered: true })).toBe(
+      "off-in-focus",
+    );
+    expect(panelRowState({ ...facts, offInFocus: true, hidden: true })).toBe("hidden");
+    expect(panelRowState({ ...facts, offInFocus: true, present: "knowledge" })).toBe(
+      "waits-for-knowledge",
+    );
+    expect(stateWords("off-in-focus", "acme-api")).toBe("Off in acme-api");
+    expect(stateWords("off-in-focus", undefined)).toBe("Off for the project filter");
   });
 });
 

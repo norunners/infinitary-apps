@@ -251,6 +251,11 @@ export class RunCards {
     return id && this.host.get(id) ? id : undefined;
   }
 
+  /** The cards a run card lists in its place, as the last reconcile left the stack: a read. */
+  listedIn(runCardId: string): string[] {
+    return [...this.shownIn].flatMap(([cardId, id]) => (id === runCardId ? [cardId] : []));
+  }
+
   /** Every rule's rows, oldest first. */
   rows(): Map<string, RunRow[]> {
     const byRule = new Map<string, RunRow[]>();

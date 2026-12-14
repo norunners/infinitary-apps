@@ -62,7 +62,7 @@ struct PhoneCrewSummary: View {
                 if !task.blockedBy.isEmpty { blockedBy() }
                 if task.program == true { parts() }
                 rows(facts, now: now)
-                if facts.model != nil || facts.delivery != nil { strip(facts, now: now) }
+                if facts.model != nil || facts.delivery != nil || facts.priority != nil { strip(facts, now: now) }
                 if !preview {
                     PhoneChoiceRow {
                         Button(PhoneMessages.phoneCrewSummaryOpenTask()) { open(shown) }.buttonStyle(PhoneChoiceStyle(.secondary))
@@ -177,7 +177,7 @@ struct PhoneCrewSummary: View {
                             ForEach(running) { part in
                                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                                     keyButton(part.key, task: part)
-                                    if let place = part.place?.where, !place.isEmpty {
+                                    if let place = part.place?.wordedWhere, !place.isEmpty {
                                         Text(" " + place).font(PhoneFont.label).foregroundStyle(PhoneTheme.muted)
                                     }
                                 }
@@ -199,7 +199,7 @@ struct PhoneCrewSummary: View {
     }
 
     @ViewBuilder private func rows(_ facts: PhoneTaskFacts, now: Double) -> some View {
-        let project = [session.board?.projects.first { $0.id == task.projectId }?.name, task.place?.where].compactMap { $0 }.filter { !$0.isEmpty }
+        let project = [session.board?.projects.first { $0.id == task.projectId }?.name, task.place?.wordedWhere].compactMap { $0 }.filter { !$0.isEmpty }
             .joined(separator: " · ")
         let plan = facts.status.mark == "done" || facts.status.mark == "dropped" ? nil : facts.plan.flatMap { $0.items.isEmpty ? nil : $0 }
         VStack(alignment: .leading, spacing: Self.rowGap) {
@@ -247,7 +247,8 @@ struct PhoneCrewSummary: View {
     /// INF-2528, the captain's direction B: one row that never wraps - the model with its intelligence badge, then the
     /// change with its checks as one state and its time (`#813 running for 11m`); a long model name gives way first,
     /// down to its label's width, then a long branch name, each ending in an ellipsis, as on the Mac; the badge and the
-    /// checks keep their width. A review's verdict takes a second row. Reasoning, its footnote, the check counts, a
+    /// checks keep their width. A priority other than normal and a review's verdict take a second row, the record's
+    /// Priority word first. Reasoning, its footnote, the check counts, a
     /// refusal's reason and when the checks finished are the task record's.
     private func strip(_ facts: PhoneTaskFacts, now: Double) -> some View {
         let change = facts.delivery?.change, checks = facts.delivery?.checks
@@ -286,9 +287,17 @@ struct PhoneCrewSummary: View {
                     Spacer(minLength: 0)
                 }
             }
-            if let review = facts.delivery?.review {
-                cell(PhoneMessages.uiTaskFactsReview()) {
-                    HStack(spacing: 4) { PhoneFactDot(state: review.dot); Text(review.words).accessibilityIdentifier("crew-summary-review") }
+            if facts.priority != nil || facts.delivery?.review != nil {
+                HStack(alignment: .top, spacing: PhoneTheme.space4) {
+                    if let priority = facts.priority {
+                        cell(PhoneMessages.uiTaskFactsPriority()) { Text(priority).accessibilityIdentifier("crew-summary-priority") }
+                    }
+                    if let review = facts.delivery?.review {
+                        cell(PhoneMessages.uiTaskFactsReview()) {
+                            HStack(spacing: 4) { PhoneFactDot(state: review.dot); Text(review.words).accessibilityIdentifier("crew-summary-review") }
+                        }
+                    }
+                    Spacer(minLength: 0)
                 }
             }
         }
@@ -372,6 +381,35 @@ struct PhoneTaskMark: View {
             }
         }
         .frame(width: 12, height: 12).accessibilityHidden(true)
+    }
+}
+
+/// TaskPriorityMark: a task's priority as a 12-point chevron in the desktop's 16-unit box - two up for urgent in warning,
+/// one up for high in secondary, one down for low in muted. Its word is its spoken label; a row that names the priority
+/// in its own label hides it.
+struct PhoneTaskPriorityMark: View {
+    let level: PhoneTaskList.Priority
+
+    var body: some View {
+        let color: Color = level == .urgent ? PhoneTheme.warning : level == .high ? PhoneTheme.secondary : PhoneTheme.muted
+        Canvas { context, _ in
+            context.scaleBy(x: 0.75, y: 0.75)
+            func chevron(_ y: CGFloat, up: Bool) -> Path {
+                var path = Path()
+                path.addLines(up ? [CGPoint(x: 4, y: y + 4), CGPoint(x: 8, y: y), CGPoint(x: 12, y: y + 4)]
+                    : [CGPoint(x: 4, y: y), CGPoint(x: 8, y: y + 4), CGPoint(x: 12, y: y)])
+                return path
+            }
+            let round = StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
+            switch level {
+            case .urgent:
+                context.stroke(chevron(4.5, up: true), with: .color(color), style: round)
+                context.stroke(chevron(8.5, up: true), with: .color(color), style: round)
+            case .high: context.stroke(chevron(6, up: true), with: .color(color), style: round)
+            case .low: context.stroke(chevron(6, up: false), with: .color(color), style: round)
+            }
+        }
+        .frame(width: 12, height: 12).accessibilityLabel(level.word).accessibilityIdentifier("task-priority-\(level.rawValue)")
     }
 }
 

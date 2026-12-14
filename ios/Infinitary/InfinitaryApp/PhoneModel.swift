@@ -48,6 +48,8 @@ struct AddressJoin: Equatable {
     /// In-app Tailscale sign-in URL presented from the first-join failure banner when turning on Tailscale.
     var tailscaleJoinSignInURL: URL?
     @ObservationIgnored private var dismissTailscaleTask: Task<Void, Never>?
+    /// Tells the computer shown whether this phone is on Tailscale, for its Settings → Devices (`phone-tailscale`).
+    @ObservationIgnored private let tailscaleReport = PhoneTailscaleReporter()
     var canOfferTailscaleForJoin: Bool { failedTailscaleJoinLink != nil && !tailscale.state.isRunning }
     /// The computer's row rules and words for those pages, built from its own code and carried in the app.
     private static let settingsScript = Bundle.main.url(forResource: "SettingsWords.generated", withExtension: "js")
@@ -505,7 +507,7 @@ struct AddressJoin: Equatable {
     }
 
     private func close() {
-        connection?.stop(); connection = nil; secrets = nil; google = nil; settings = nil
+        connection?.stop(); connection = nil; secrets = nil; google = nil; settings = nil; tailscaleReport.stop()
         pushes?.left()
     }
 
@@ -654,7 +656,20 @@ struct AddressJoin: Equatable {
         session.onSceneSignal = { signal in CharacterCues.signal(signal) }
         // INF-4794: each welcome hands the computer this phone's push registration, or null while notifications are off.
         session.onReached = { [weak self, weak session] in
-            guard let self, let session, self.connection === session, let pushes = self.pushes else { return }
+            guard let self, let session, self.connection === session else { return }
+            self.tailscaleReport.reached(
+                takesReport: session.homeTakesPhoneTailscale,
+                alive: { [weak self, weak session] in session != nil && self?.connection === session },
+                read: { [weak self] in
+                    guard let tailscale = self?.tailscale else { return nil }
+                    return PhoneTailscaleReading.of(enabled: tailscale.enabled, state: tailscale.state,
+                                                    privateNetwork: PhonePrivateNetwork.holds(PhonePrivateNetwork.ownAddresses()))
+                },
+                send: { [weak session] reading in
+                    guard let session else { return }
+                    _ = try await session.request(.devicesPhoneTailscale, args: [reading.argument], as: PhoneJSON.self)
+                })
+            guard let pushes = self.pushes else { return }
             // The list again first, so a key a failed write left unkept is made before it is handed.
             self.keptPushes()
             Task {

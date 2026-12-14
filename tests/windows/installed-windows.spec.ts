@@ -990,12 +990,12 @@ test("the Windows installer installs for this person, offers Git, starts the com
       keep("work-join-console.txt", consoleText(consolePid));
       if (evidence) screenshot(join(evidence, "work-join-console.png"));
 
-      // Task Scheduler runs `work run` as this person in their session, again each minute after it ends.
+      // Task Scheduler runs `work run --background` as this person in their session, again each minute after it ends.
       await expect.poll(() => runTask(label)?.state, { timeout: 120_000 }).toBe("Running");
       const task = runTask(label);
       keep("work-task.json", JSON.stringify(task, null, 2));
       expect(task?.execute.toLowerCase()).toBe(executable.toLowerCase());
-      expect(task?.arguments).toBe("work run");
+      expect(task?.arguments).toBe("work run --background");
       expect(task?.logonType).toBe("Interactive");
       const again = ps<string>(
         "@((Get-ScheduledTask -TaskPath '\\' -TaskName $env:WORK_TASK).Triggers | ForEach-Object { $_.Repetition.Interval } | Where-Object { $_ }) -join ' '",
@@ -1085,7 +1085,7 @@ test("the Windows installer installs for this person, offers Git, starts the com
       const task = runTask(label);
       keep("window-work-task.json", JSON.stringify(task, null, 2));
       expect(task?.execute.toLowerCase()).toBe(executable.toLowerCase());
-      expect(task?.arguments).toBe("work run");
+      expect(task?.arguments).toBe("work run --background");
       expect(task?.logonType).toBe("Interactive");
       await expect.poll(() => home.reached, { timeout: 120_000 }).toContain(device?.id);
       // The run the window started has gone while the joined work run reaches the home, before
@@ -1138,7 +1138,7 @@ test("the Windows installer installs for this person, offers Git, starts the com
     }
   });
 
-  await test.step("the window joins a home by its address with Windows' own ssh.exe and ssh-keyscan.exe, which read the server's check line and sign in with the person's key; a port nobody answers reads as SSH off, and the PC offers no add by address", async () => {
+  await test.step("the window joins a home by its address across a handshake as slow as a network's with Windows' own ssh.exe, which reads the server's check line and signs in with the person's key; a port nobody answers reads as SSH off, and the PC offers no add by address", async () => {
     const serverDir = process.env.INFINITARY_WINDOWS_SSHD;
     if (!serverDir) throw new Error("windows.yml named no SSH server (INFINITARY_WINDOWS_SSHD)");
     const dataDir = join(appData, "infinitary");
@@ -1159,6 +1159,9 @@ test("the Windows installer installs for this person, offers Git, starts the com
       bash: join(gitRoot, "bin", "bash.exe"),
       dataDir: homeData,
       user,
+      // Outside issue #735: across 10 ms or more, Windows' own ssh-keyscan.exe waited out its
+      // whole timeout and the join refused the server; a loopback connect never showed it.
+      handshakeDelayMs: 100,
     });
     const launched = await launchInstalled({ ownDataDir: dataDir });
     try {
@@ -1171,7 +1174,8 @@ test("the Windows installer installs for this person, offers Git, starts the com
       const addresses = await launched.page.evaluate(() => window.infinitary.devices.addresses());
       expect(addresses.addsByAddress).toBe(false);
 
-      // Nothing listens at that port: ssh-keyscan.exe is refused, and the join says SSH is off there.
+      // Nothing listens at that port: ssh.exe and the port probe are refused, and the join says SSH
+      // is off there.
       const nobody = `ssh://${user}@127.0.0.1:${await claimedPort()}`;
       const refused = await launched.page.evaluate(
         (address) => window.infinitary.devices.joinAt(address),
@@ -1180,15 +1184,19 @@ test("the Windows installer installs for this person, offers Git, starts the com
       keep("address-join-refused.json", JSON.stringify(refused, null, 2));
       expect(refused).toEqual({ refused: "remote-login-off" });
 
-      // The first ask reads the server's key and asks for the person's yes on its check line before
-      // any sign-in: the line names the key Windows' ssh-keygen made there. ssh-keyscan.exe stops at
-      // the key exchange this server picks, as every OpenSSH server from 8.5 on does, so ssh.exe
-      // reads the key instead (hostKey.ts).
+      // The first ask reads the server's key with ssh.exe and asks for the person's yes on its
+      // check line before any sign-in: the line names the key Windows' ssh-keygen made there.
+      // ssh-keyscan.exe cannot finish the key exchange this server picks, as every OpenSSH server
+      // from 8.5 on does, so the PC never runs it (hostKey.ts).
+      const asking = Date.now();
       const asked = await launched.page.evaluate(
         (address) => window.infinitary.devices.joinAt(address),
         sshd.address,
       );
-      keep("address-join-confirm.json", JSON.stringify(asked, null, 2));
+      keep(
+        "address-join-confirm.json",
+        JSON.stringify({ ...asked, answeredInMs: Date.now() - asking }, null, 2),
+      );
       if (!("asks" in asked) || asked.asks !== "confirm")
         throw new Error(`the join asked no check line: ${JSON.stringify(asked)}`);
       expect(sshd.fingerprint).not.toBe("");

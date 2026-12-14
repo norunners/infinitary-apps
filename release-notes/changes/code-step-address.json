@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "code-step-address",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Code sign-ins show the address to enter the code at",
+      "body": "When you sign in to GitHub, GitLab, Copilot or Grok with a code, the step now shows the full address to enter it at, with Copy address. If no browser opens, as can happen under WSL, it says so instead of staying silent, so you can open the address in any browser.",
+      "picture": {
+        "dark": "code-step-address-dark.png",
+        "light": "code-step-address-light.png",
+        "alt": "The GitHub code step in Settings, Integrations: the code, a No browser opened alert, the address github.com/login/device in a box, and Copy address beside Copy code and open GitHub"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

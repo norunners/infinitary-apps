@@ -359,6 +359,9 @@ describe("a conversation held on a computer that runs work", () => {
       first.reached();
       expect(refused).toHaveLength(1);
       expect(tasks.outbox(TASK, tasks.state(TASK).kept)).toEqual([]);
+      // Nor does a save before an update wait on them (INF-11578).
+      expect(await saveAnswer(first)).toEqual({ stopped: [] });
+      await first.answer("inf:session:release-update", []);
 
       // Nor does the run that starts next from the same folder.
       await first.close();
@@ -366,6 +369,8 @@ describe("a conversation held on a computer that runs work", () => {
       next.reached();
       expect(refused).toHaveLength(1);
       expect(tasks.state(TASK).closed).toBe(true);
+      expect(await saveAnswer(next)).toEqual({ stopped: [] });
+      await next.answer("inf:session:release-update", []);
     } finally {
       gate.open();
       await first.close();
@@ -646,3 +651,13 @@ describe("a conversation held on a computer that runs work", () => {
     expect(existsSync(folder)).toBe(false);
   });
 });
+
+/** The save before an update's answer, or undefined when it has none within a few seconds. */
+async function saveAnswer(host: SessionHost): Promise<unknown> {
+  let answer: unknown;
+  void host.answer("inf:session:save-for-update", []).then((answered) => {
+    answer = answered;
+  });
+  await expect.poll(() => answer, { timeout: 5_000 }).toBeDefined();
+  return answer;
+}

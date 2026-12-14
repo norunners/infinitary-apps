@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { openInMemoryDatabase } from "./db";
-import { TaskEventStore } from "./taskEventStore";
+import { ORIGIN_EVENT, TaskEventStore } from "./taskEventStore";
 
 // INF-6434: the open-message walk reads each open card's task origin on
 // card clicks, first mate turns and task closes. INF-6435 measured the read
@@ -43,13 +43,15 @@ it("seeks a task's ask and origin-note events without reading the rest of its hi
       (step) => step.detail,
     );
     console.info(JSON.stringify({ intent: "INF-6434 origin read", events: 202, plan }));
+    // The compaction index names '$.origin' too, to keep origin notes from
+    // folding, so the origin index is the one whose filter is the read's own term.
     const originIndexes = (
       db
         .prepare(
           "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'task_events'",
         )
         .all() as { name: string; sql: string | null }[]
-    ).filter((index) => index.sql?.includes("'$.origin'"));
+    ).filter((index) => index.sql?.includes(ORIGIN_EVENT));
     expect(originIndexes).toHaveLength(1);
     expect(plan).toEqual([`SEARCH task_events USING INDEX ${originIndexes[0]?.name} (task_id=?)`]);
   } finally {

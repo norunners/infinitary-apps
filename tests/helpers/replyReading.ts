@@ -1,5 +1,6 @@
 import type { Core } from "@core/index";
 import { seedTask } from "@core/tasks/seedTask";
+import type { FmEvent } from "@shared/events";
 import type { TaskService } from "../../src/core/tasks/taskService";
 import { plainProblem } from "../../src/shared/plainProblem";
 
@@ -27,7 +28,7 @@ export const THREAD_WORDS = {
 };
 
 /** Real saved-round shapes through the task owner, not a replacement reply store or renderer hook. */
-export function seedReplyReading(tasks: TaskService) {
+export function seedReplyReading(tasks: TaskService, broadcastEvent?: (event: FmEvent) => void) {
   const problemWords = plainProblem(undefined);
   const at = Date.now();
   for (const [index, round] of [
@@ -49,6 +50,14 @@ export function seedReplyReading(tasks: TaskService) {
     tasks.capture.closeAsk(round.id, "closed");
     tasks.capture.markAnswered(round.id, null);
   }
+  // A turn ends by sending its reply line, which is when a connected phone reads the last turn again. These rounds had
+  // no turn, so without the line a phone back from the background replays what it missed and keeps the older round.
+  broadcastEvent?.({
+    type: "firstmate_reply",
+    text: problemWords,
+    problem: true,
+    askId: "reading-picture",
+  });
   return { question: REPLY_READING_QUESTION, words: REPLY_NOTE_WORDS, problemWords };
 }
 

@@ -1,8 +1,10 @@
+import { X509Certificate } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { ACTIONS } from "@shared/actions";
+import { parsePairingLink } from "@shared/devices";
 import type { FeedLine } from "@shared/feed";
 import { providerLabel } from "@shared/modelSlots";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -12,6 +14,8 @@ import { latestContext } from "../../tests/e2e/providerRequest";
 import { fakeHost, quotaFixture, waitFor } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { interruptedJobNote } from "./bootRecovery";
+import { createKeyIdentity } from "./devices/identity";
+import { DevicePairing } from "./devices/pairing";
 import { ForgeSignInStore } from "./forge/signIns";
 import { type Core, startCore } from "./index";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
@@ -293,12 +297,16 @@ describe("the app wiring's own answers, through the booted core", () => {
   // task's posture to send the crew counts, twice, and the presentation pass after it read them
   // all again. A crew change asks for that pass, whose counts are the ones that go out.
   it("sends a crew change's counts from the presentation pass and reads none where the change happens", async () => {
+    // The boot hands the job the last run left running to its task, which starts a turn and ends
+    // it idle. That start moves the crew counts too, so it must be over before they are read here:
+    // otherwise it lands inside the pass's wait (PRESENTATION_WAIT_MS) and the pass counts it.
+    await waitFor(() => core.services.tasks.get("build-task")?.activity === "idle", 10_000);
     const counts: unknown[] = [];
     const stop = core.events.subscribe((channel, payload) => {
       if (channel === "inf:event" && (payload as { type?: string }).type === "crew_counts")
         counts.push(payload);
     });
-    // The boot leaves open work of its own; the planned task adds one to it.
+    // The planned task adds one to the open work.
     const before = core.services.supervisor.facts.crewCounts();
     const read = vi.spyOn(core.services.supervisor.facts, "crewCounts");
     try {
@@ -317,7 +325,7 @@ describe("the app wiring's own answers, through the booted core", () => {
       read.mockRestore();
       stop();
     }
-  });
+  }, 15_000);
 
   it("tells the first mate each readable account's quota left in one line", async () => {
     const before = mock.requestBodies().length;
@@ -428,6 +436,58 @@ describe("the core's stop", () => {
       delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
       rmSync(userDataDir, { recursive: true, force: true });
       rmSync(quotaDir, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
+describe("stopping a copy outside the row", () => {
+  // The #341 plan: "A listed computer keeps at least one of control, take work or can run.
+  // Turning off the last one asks to remove it." Stopping a copy outside the row, as the
+  // first mate's or a panel's copy-stop does, holds the same rule (docs/devices.md, "What a
+  // computer can do").
+  it("keeps the copy of a computer whose copy is its last switch on, and says to remove it instead", async () => {
+    const userData = scratchDir("infinitary-core-copy-last-");
+    const seeded = new DevicePairing({
+      dir: join(userData, "devices"),
+      onProblem: () => {},
+      interfaces: () => ({}),
+      ownUid: 501,
+    });
+    const key = createKeyIdentity("Build box");
+    const joined = seeded.claim(
+      {
+        code: parsePairingLink(seeded.invite({ kind: "work" }).link).code,
+        kind: "work",
+        name: "Build box",
+        user: { name: "builder", uid: 502 },
+      },
+      {
+        headers: {},
+        socket: {
+          remoteAddress: "192.168.1.30",
+          getPeerX509Certificate: () => new X509Certificate(key.cert),
+        },
+      } as unknown as IncomingMessage,
+    );
+    if (!joined.ok) throw new Error(joined.reason);
+    const id = joined.grant.deviceId;
+    // Its Can run is on and Can take work off: its copy is its last switch on.
+    writeFileSync(
+      join(userData, "devices", "standbys.json"),
+      `${JSON.stringify({ version: 1, standbys: [{ deviceId: id, copyAt: null }], dropping: [] })}\n`,
+    );
+    expect(seeded.setAbility(id, "work", false)).toEqual({ ok: true });
+    seeded.dispose();
+    const movable = await startCore(fakeHost(userData).host, { onHomeMoved: () => {} });
+    try {
+      expect(await movable.dispatch("inf:standby:name", [id, false])).toEqual({
+        ok: false,
+        text: "Build box would have nothing left to do, so it keeps its copy. Remove it instead.",
+      });
+      const listed = await movable.dispatch("inf:standby:list", []);
+      expect(listed.standbys.map((one: { deviceId: string }) => one.deviceId)).toEqual([id]);
+    } finally {
+      await movable.dispose();
     }
   }, 60_000);
 });

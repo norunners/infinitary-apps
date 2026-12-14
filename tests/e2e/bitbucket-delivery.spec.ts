@@ -12,7 +12,6 @@ import { checkSnapshotState } from "../../src/shared/checkSnapshot";
 import { englishOf, said } from "../../src/shared/i18n/said";
 import type { TaskDetail } from "../../src/shared/tasks";
 import { MERGE_WORDS } from "../../src/shared/vocabulary";
-import { BUNDLED_NAMING } from "../helpers/namingRunbook";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
 import {
@@ -228,7 +227,7 @@ test("a crewmate opens a pull request on bitbucket.org, its build statuses read 
         id: 1,
         head: sentUp,
         strategy: "squash",
-        message: `${MOCK_GITHUB_CHANGE.title}\n\n${presentationCommitMessage(MOCK_GITHUB_STORY, BUNDLED_NAMING)}`,
+        message: `${MOCK_GITHUB_CHANGE.title}\n\n${presentationCommitMessage(MOCK_GITHUB_STORY)}`,
       },
     ]);
     await expect

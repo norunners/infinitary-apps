@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batches-panel-from-another-computer",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Panels change settings from your other computers",
+      "body": "On a computer that controls your first mate, the Batches panel now shows Start now, Pause, Resume, Stop and Try again, and they work as they do on the computer where your first mate lives. Any panel you allowed to change settings works there too: your first mate's settings change where it lives, and that computer's own look changes on that computer. Both computers need this update.",
+      "picture": {
+        "dark": "batches-panel-from-another-computer-dark.webp",
+        "light": "batches-panel-from-another-computer-light.webp",
+        "alt": "The Batches panel in a window on another computer, one change waiting, with Start now and Pause buttons"
+      },
+      "docsSite": ["projects", "your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

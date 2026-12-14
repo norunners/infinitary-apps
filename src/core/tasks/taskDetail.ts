@@ -126,6 +126,7 @@ export function taskDetailOf(
   const reasoning = reasoningOf(record, timeline);
   const browser = options.browser?.(id);
   const cost = options.cost?.(record);
+  const time = options.time?.(record, timeline);
   const hold = holdOf(record);
   const cards = options.cards.forTask?.(id, cardIdsOf(timeline)) ?? [];
   const cardTitle = (cardId: string) => cards.find((card) => card.id === cardId)?.title;
@@ -231,6 +232,7 @@ export function taskDetailOf(
     cards,
     events,
     ...(options.timeline ? { timeline: options.timeline.history(id) } : {}),
+    ...(time ? { time } : {}),
     activityLog: condenseActivity(events, modelLabel, {
       cardTitle,
       concerned,
@@ -259,6 +261,7 @@ export function taskDetailOf(
     }),
     ...(isUnstartedWork(record) ? { dropEffects: tasks.dropEffects(id) } : {}),
     ...(browser ? { browser } : {}),
+    ...(options.browserDisabled?.(id) ? { browserDisabled: true as const } : {}),
   };
 }
 

@@ -2,9 +2,11 @@ import { BATCH_STATUS_WORDS } from "@shared/batches";
 import { describe, expect, it, vi } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { LEFT_OUT_WORDS } from "../batches/combine";
+import type { ForgeReadiness } from "../forge";
 import { REQUEST_QUIET_MS } from "../session/requestLimit";
 import { openInMemoryDatabase } from "../storage/db";
 import { InboxStore } from "../storage/inboxStore";
+import type { MergeWait } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import {
@@ -707,6 +709,141 @@ describe("CheckWatcher at a version the captain's approval covers (INF-4018)", (
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// Issue #1170: GitHub's branch rules held a kept merge for a minute after its
+// checks passed, and a quiet read that then found the pull request clean did
+// nothing, so the merge waited for its next timed try. The rule, from the kept
+// merge's own words ("runs once GitHub allows it"): a quiet read runs the
+// approval exactly when it waits on the branch's rules at the version read and
+// GitHub reads that version clean; any other wait, readiness or version runs nothing.
+describe("CheckWatcher while a kept merge waits on the branch's rules (#1170)", () => {
+  const PUSHED = "cafe0002feedbeef";
+  const OLDER = "cafe0000feedbeef";
+  const EVERY_WAIT: Record<MergeWait, true> = {
+    conflict: true,
+    repair: true,
+    evidence: true,
+    checks: true,
+    cap: true,
+    protected: true,
+    review: true,
+    computing: true,
+    draft: true,
+    "sign-in": true,
+    transient: true,
+    outcome: true,
+    refused: true,
+    guidance: true,
+    queue: true,
+    "host-queue": true,
+    "host-removed": true,
+    questions: true,
+  };
+  const EVERY_READINESS: (ForgeReadiness | undefined)[] = [
+    "clean",
+    "conflict",
+    "behind",
+    "blocked",
+    "computing",
+    "draft",
+    undefined,
+  ];
+  /** Where the reading and the recorded wait stand against the approved version. */
+  const VERSIONS = [
+    { name: "both at the approved version", read: HEAD, waited: HEAD },
+    { name: "a push the approval does not cover", read: PUSHED, waited: HEAD },
+    { name: "a wait recorded at an older version", read: HEAD, waited: OLDER },
+  ] as const;
+
+  /**
+   * Records the pull request's checks as read and told at `ciAt`, its approval
+   * waiting on `on` at `waited`.
+   */
+  function wait(
+    watched: ReturnType<typeof setup>,
+    on: MergeWait,
+    waited: string,
+    observation: { forwarded: boolean },
+    ciAt: number,
+  ) {
+    seedDelivery(watched.tasks, "t1", {
+      ciWatch: undefined,
+      ci: "green",
+      ciAt,
+      prNumber: 7,
+      headSha: HEAD,
+      ciObservation: { id: "passed-once", signature: "passed-once", ...observation },
+      mergeAuthorization: {
+        version: 1,
+        id: "kept-1",
+        generation: 1,
+        issuer: "captain",
+        at: 1,
+        card: { id: "card-t1-merge", offerId: "offer-1", actionId: "merge" },
+        target: {
+          repoId: "meter",
+          host: "github.com",
+          owner: "octo",
+          name: "meter",
+          prNumber: 7,
+          branch: "fm/task-t1",
+          delivery: "direct-pr",
+          method: "squash",
+        },
+        approvedHead: HEAD,
+        lineage: [],
+        proceedWithOpen: false,
+        status: "standing",
+        waiting: { on, head: waited, at: 1 },
+      },
+    });
+  }
+
+  const passed = (head: string, readiness: ForgeReadiness | undefined): WatchedReading => ({
+    kind: "finished",
+    observationId: "passed-once",
+    head,
+    change: "PR #7",
+    checks: [{ name: "typecheck-lint-build", state: "success" }],
+    ...(readiness ? { readiness } : {}),
+  });
+
+  it("runs the approval exactly when it waits on the rules at the version GitHub reads clean, for every wait, readiness and version", async () => {
+    // One record and watcher serve every case, since a database per case
+    // takes minutes: each case writes its own wait and reading, and its quiet
+    // refresh comes due one interval after the last case's.
+    const watched = setup();
+    const { answer, at, kept, start, steers } = watched;
+    let due = 0;
+    for (const on of Object.keys(EVERY_WAIT) as MergeWait[])
+      for (const readiness of EVERY_READINESS)
+        for (const version of VERSIONS) {
+          wait(watched, on, version.waited, { forwarded: true }, start + due);
+          kept.length = 0;
+          steers.length = 0;
+          answer(passed(version.read, readiness));
+          due += CHECK_REFRESH_MS;
+          await at(due);
+          const runs =
+            on === "protected" &&
+            readiness === "clean" &&
+            version.read === HEAD &&
+            version.waited === HEAD;
+          const named = `${on}, ${readiness ?? "unread"}, ${version.name}`;
+          // Soft, so a failing run names every case the rule breaks.
+          expect.soft(kept, named).toEqual(runs ? ["t1"] : []);
+          expect.soft(steers, named).toEqual([]);
+        }
+  });
+
+  it("runs the approval once when the same read also brings passed checks nobody was told of", async () => {
+    const watched = setup();
+    wait(watched, "protected", HEAD, { forwarded: false }, watched.start);
+    watched.answer(passed(HEAD, "clean"));
+    await watched.at(CHECK_REFRESH_MS);
+    expect(watched.kept).toEqual(["t1"]);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { FmEvent, FmModelUsage, FmUsage } from "@shared/events";
+import type { CacheLifetime, FmEvent, FmModelUsage, FmUsage } from "@shared/events";
 
 /** The only fields kept from a local Claude cost report; no content or identity metadata. */
 export type ClaudeCallCost = {
@@ -13,6 +13,25 @@ export type ClaudeCallCost = {
 };
 
 const COUNTS = ["input", "output", "cacheRead", "cacheWrite", "cost", "reasoning"] as const;
+
+/**
+ * The lifetime one reply's cache write asked for, from its usage's
+ * `cache_creation` split; undefined when it wrote nothing or named no split.
+ * Any five-minute share counts as five minutes: the conversation's tail then
+ * ends with it, whatever the hour kept before it.
+ */
+export function cacheWriteLifetime(usage: unknown): CacheLifetime | undefined {
+  if (!usage || typeof usage !== "object") return undefined;
+  const split = (usage as { cache_creation?: unknown }).cache_creation;
+  if (!split || typeof split !== "object") return undefined;
+  const { ephemeral_5m_input_tokens: short, ephemeral_1h_input_tokens: hour } = split as Record<
+    string,
+    unknown
+  >;
+  if (typeof short === "number" && short > 0) return "5m";
+  if (typeof hour === "number" && hour > 0) return "1h";
+  return undefined;
+}
 
 /**
  * Approved local-cost direction: a provider request ID joins the client's
@@ -37,6 +56,13 @@ export class ClaudeCallUsage {
     }
   >();
 
+  /**
+   * The lifetime of the main conversation's newest cache write, kept across
+   * turns: a request that wrote nothing reads entries at the lifetime they
+   * were written with. A subagent's own requests never set it.
+   */
+  private lifetime: CacheLifetime | undefined;
+
   constructor(
     private readonly emit: (usage: FmUsage) => void,
     private readonly modelId: (model: string) => string = (model) => model,
@@ -49,10 +75,10 @@ export class ClaudeCallUsage {
       error?: unknown;
       request_id?: unknown;
       parent_tool_use_id?: unknown;
-      message?: { id?: unknown; model?: unknown };
+      message?: { id?: unknown; model?: unknown; usage?: unknown };
       event?: {
         type?: string;
-        message?: { id?: unknown; model?: unknown };
+        message?: { id?: unknown; model?: unknown; usage?: unknown };
         usage?: { iterations?: unknown };
       };
     } | null;
@@ -63,6 +89,7 @@ export class ClaudeCallUsage {
       // flush its predecessor without cutting live text or open tools.
       if (scope === "") for (const usage of this.drain()) this.emit(usage);
       const body = row.event.message;
+      if (scope === "") this.lifetime = cacheWriteLifetime(body?.usage) ?? this.lifetime;
       if (typeof body?.id === "string" && typeof body.model === "string")
         this.streams.set(scope, {
           id: body.id,
@@ -70,6 +97,9 @@ export class ClaudeCallUsage {
           unsupported: false,
         });
     }
+    // Every reply of the main conversation says what it wrote, streamed or not.
+    if (row.type === "assistant" && scope === "")
+      this.lifetime = cacheWriteLifetime(row.message?.usage) ?? this.lifetime;
     const stream = this.streams.get(scope);
     if (!stream) return;
     if (row.type === "assistant" && row.message?.id === stream.id) {
@@ -128,8 +158,12 @@ export class ClaudeCallUsage {
       }
       this.live.set(part.model, sum);
       const { model: _model, ...counts } = part;
-      return { ...counts, models: [part] };
+      return { ...counts, models: [part], ...this.lifetimeFact() };
     });
+  }
+
+  private lifetimeFact(): Pick<FmUsage, "cacheLifetime"> {
+    return this.lifetime ? { cacheLifetime: this.lifetime } : {};
   }
 
   /** Consume the ordinary turn delta, charging only what local reports did not already record. */
@@ -142,7 +176,9 @@ export class ClaudeCallUsage {
       ? this.drain().map((usage) => ({ type: "turn_end", taskId: end.taskId, usage }))
       : [];
     const settled = events.map((event): FmEvent => {
-      if (event.type !== "turn_end" || !event.usage?.models || this.live.size === 0) return event;
+      if (event.type !== "turn_end" || !event.usage) return event;
+      if (!event.usage.models || this.live.size === 0)
+        return { ...event, usage: { ...event.usage, ...this.lifetimeFact() } };
       const parts = event.usage.models
         .map((part) => {
           const live = this.live.get(this.modelId(part.model));
@@ -178,7 +214,7 @@ export class ClaudeCallUsage {
           if (part[field] !== undefined) usage[field] = (usage[field] ?? 0) + part[field];
         }
       if (usage.cost !== undefined) usage.costSource = "claude";
-      return { ...end, usage };
+      return { ...end, usage: { ...usage, ...this.lifetimeFact() } };
     });
     this.streams.clear();
     this.requests.clear();

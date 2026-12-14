@@ -1,9 +1,12 @@
+import type { AuditBody } from "@shared/auditEvents";
 import type { IntegrationsView } from "@shared/integrations";
+import type { McpPolicy } from "@shared/mcpPolicy";
 import type { AheadAnswer } from "./askAhead";
 import type { IntegrationAskStore } from "./askStore";
 import type {
   IntegrationAnswer,
   IntegrationBinding,
+  IntegrationCaller,
   IntegrationEventFilter,
   IntegrationEventSpec,
   IntegrationLook,
@@ -21,6 +24,20 @@ import type { OpenTaskAllowances } from "./yeses";
 export type IntegrationsServiceOptions = {
   bindings: readonly IntegrationBinding[];
   store: IntegrationSettingsStore;
+  /**
+   * The administrator's MCP limits a caller's call is held to
+   * (docs/managed-policy.md, "MCP servers"): a task's are its effective
+   * policy, the strictest of its home's and its computer's; every other
+   * caller's, and what Settings and the lists show, the home's own.
+   */
+  mcpPolicy?: (caller?: IntegrationCaller) => McpPolicy;
+  /**
+   * Each call that reached a rule's decision, for the organization's audit
+   * stream (docs/audit-stream.md): who called, what let it run, and how it
+   * ended. Its input leaves only where the managed setup allows a tool's
+   * details.
+   */
+  audit?: (caller: IntegrationCaller, call: IntegrationCallAudit) => void;
   /**
    * An unapproved action is kept with its reason and exact input - on the
    * caller's task, or for the first mate on the row the host files - the
@@ -161,13 +178,10 @@ export type IntegrationListen = {
   atOnce?: boolean;
   /** Paused in Settings → Integrations: it answers no look until resumed. */
   paused?: boolean;
-  /**
-   * The first mate's model cannot read this integration (`undeletableWords`):
-   * a look for the first mate is refused until the captain picks another
-   * model, however often it is tried.
-   */
-  withheldFromFirstmate?: true;
 };
 
 /** A refusal the catalog line's caller reads as the reason. */
 export class IntegrationRefusal extends Error {}
+
+/** One integration call as the audit stream hears it (`AuditBody`'s `integration.call`). */
+export type IntegrationCallAudit = Extract<AuditBody, { name: "integration.call" }>;

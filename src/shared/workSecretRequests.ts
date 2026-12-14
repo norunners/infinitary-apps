@@ -14,9 +14,10 @@ import {
 /**
  * The Secrets command's work requests from a computer that runs work
  * (docs/secrets.md, "On a computer that runs work"), spread into
- * `workRequests` (`work.ts`). Only `inf:work:secret-take` answers values and
- * only `inf:work:secret-bring`'s delivery carries them; the home answers both
- * outside the call ledger.
+ * `workRequests` (`work.ts`). Only `inf:work:secret-take` and
+ * `inf:work:secret-bring` carry values: a take's answer, a bring's delivery
+ * and the kept keys a bring's `next` answer hands its program; the home
+ * answers both outside the call ledger.
  */
 export const secretWorkRequests = {
   /**
@@ -51,7 +52,8 @@ export const secretWorkRequests = {
   /**
    * The Secrets command's ask to keep a secret there, raised on the home's
    * own card (`secret-asks-elsewhere.md`; docs/secrets.md, "Asking to keep a
-   * secret"): names, places, a reason and the asker's id, or a withdrawal,
+   * secret"): names, places, a reason and the asker's id, a withdrawal or a
+   * status read (`secret-ask-status.md`),
    * never a value. Asked again with a waiting ask's id, it raises nothing new.
    */
   "inf:work:secret-ask": {
@@ -64,8 +66,9 @@ export const secretWorkRequests = {
    * The Secrets command's bring from another tool there, raised on the
    * home's own card (`secret-brings-elsewhere.md`; docs/secrets.md,
    * "Bringing secrets from another tool"): the source bound there, then the
-   * captain's press, and what it read sent once. Never kept in the call
-   * ledger, since a delivery carries values.
+   * captain's press, the kept keys its program `uses` answered once to the
+   * call that takes them, and what it read sent once. Never kept in the call
+   * ledger, since those keys and a delivery carry values.
    */
   "inf:work:secret-bring": {
     effect: "change",

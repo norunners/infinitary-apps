@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "task-timeline-tab",
+      "kind": "feature",
+      "title": "See where a task's time went on its Timeline tab",
+      "body": "A task's card now has a Timeline tab next to Info. It draws the task's time from when it was created to when it closed, or to now, in lanes on one clock: Working, Checks, Review, Waiting on you, Waiting in line, Merging and Nothing recorded, each with its total. Every stretch comes from what the task already recorded, such as its crewmate's turns, its checks, a card waiting on you or a plan's limit, and whatever nothing covers reads as Nothing recorded. Move between lanes with the arrow keys to hear each total and see its stretches, or open the tab with Show Timeline.",
+      "area": "tasks",
+      "picture": {
+        "dark": "task-timeline-tab-dark.webp",
+        "light": "task-timeline-tab-light.webp",
+        "alt": "A finished task's card on its Timeline tab, next to Info, with seven lanes on one clock from 2:37 PM to 4:12 PM and each lane's total in mono, Waiting in line showing two stretches"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

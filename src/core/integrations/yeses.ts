@@ -246,11 +246,14 @@ export class IntegrationYeses {
   /**
    * Forget places that have ended - their connection gone or replaced, their
    * action gone, its signature or rule mark changed - not just ignore them,
-   * so changing an action back must ask again.
+   * so changing an action back must ask again. A connection in `away`, kept
+   * but missing from this read as one signed out is, keeps its places until
+   * it is back to check them against.
    */
-  prune(rows: readonly YesRow[]): void {
+  prune(rows: readonly YesRow[], away: readonly string[] = []): void {
     const all = this.store.places();
     const valid: Record<string, Record<string, IntegrationPlaceGrant[]>> = {};
+    for (const ref of away) if (all[ref]) valid[ref] = all[ref];
     for (const row of rows)
       for (const spec of row.actions) {
         const kept = (all[row.ref]?.[spec.name] ?? []).filter((grant) =>

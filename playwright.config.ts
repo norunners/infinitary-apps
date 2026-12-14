@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 import { ciModeRefusal } from "./scripts/checks-mode.ts";
+// Each listing and worker loads this config's imports through Playwright's
+// compiler, so none of them reaches the message catalog (src/shared/loadCommand.ts).
 import { ciJourneyWorkers, LOCAL_JOURNEY_WORKERS } from "./scripts/heavy-run-place.ts";
 import { jobCores, jobMemory } from "./scripts/job-cores.ts";
 // Each worker reloads this config, so each starts the load clock its waits run on (INF-1083).

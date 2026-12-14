@@ -56,4 +56,22 @@ struct PhoneWordsTests {
         #expect(decoded[1].since == 1_795_975_200_000)
         #expect(decoded[2].line == "Waiting for a computer to start it · start of wait not recorded")
     }
+
+    /// INF-6917's goal: the phone's Tasks and crew summary read where a task runs in the phone's language, from the
+    /// place facts the Mac sends beside its English (`TaskPlacement.taskPlace`), and an older Mac's place with no facts
+    /// as the Mac wrote it. This package's tests run in English, where the facts word as the Mac's own English, so the
+    /// words beside the facts here are German, as `wordsAPremiumWaitFromItsFact` does, to see which of the two it read.
+    @Test func readsWhereATaskRunsFromItsFacts() throws {
+        let places: [[String: Any]] = [
+            ["name": "Läuft als Builder", "where": "als Builder", "reach": "out-of-reach",
+             "said": ["name": ["m": "placeRunningAs", "a": ["user": "Builder"]], "where": ["m": "placeAs", "a": ["user": "Builder"]]]],
+            ["name": "Mac mini", "where": "auf Mac mini", "reach": "connecting",
+             "said": ["name": "Mac mini", "where": ["m": "placeOn", "a": ["computer": "Mac mini"]]]],
+            ["name": "Mac mini", "where": "auf Mac mini", "reach": "out-of-reach"],
+        ]
+        let decoded = try JSONDecoder().decode([PhoneTask.Place].self, from: JSONSerialization.data(withJSONObject: places))
+        #expect(decoded.map(\.wordedWhere) == ["as Builder", "on Mac mini", "auf Mac mini"])
+        #expect(decoded.map(\.wordedName) == ["Running as Builder", "Mac mini", "Mac mini"])
+        #expect(decoded.map(\.reach) == ["out-of-reach", "connecting", "out-of-reach"])
+    }
 }

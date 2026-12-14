@@ -9,6 +9,7 @@ import electronPath from "electron";
 import { appPathsFor } from "../../src/core/paths";
 import type { RowAct } from "../../src/renderer/src/settings/devicesWords";
 import { COMPUTER } from "../../src/shared/deviceNames";
+import type { FirstMateRole } from "../../src/shared/firstMateRoles";
 import { claimedPort } from "../helpers/claimedPort";
 import { scratchDir } from "../helpers/scratchDirs";
 import { startSshServer } from "../helpers/sshServer";
@@ -92,17 +93,30 @@ export async function selectDevice(page: Page, id: string) {
   return row;
 }
 
-/**
- * Opens a device's ⋯ menu by keys, as a person on the keyboard does (design
- * skill components/devices/DevicesTab, "The row"): Enter on its kebab, then
- * the arrows down to the item for `act` (a `RowAct`: rename, address, home-move,
- * standby-ready, standby-keep or remove), which it returns focused for the
- * caller's own key. The row must be drawn; `selectDevice` draws it.
- */
 /** A device row's dot, whose `data-tone` is `ok` while the device is in reach. */
 export function reachDot(row: Locator): Locator {
   return row.locator("[data-device-dot]");
 }
+
+/**
+ * One of a computer's switches under What it can do (design skill
+ * components/devices/DevicesTab, "What a computer can do"): `control`,
+ * `work`, `run` (Can run your first mate) or `runs` (Runs your first mate).
+ * The home's own row is `this`. The row must be drawn; `selectDevice` draws it.
+ */
+export function abilitySwitch(page: Page, id: string, role: FirstMateRole): Locator {
+  return page
+    .locator(`[data-device-abilities="${id}"] [data-ability="${role}"]`)
+    .getByRole("switch");
+}
+
+/**
+ * Opens a device's ⋯ menu by keys, as a person on the keyboard does (design
+ * skill components/devices/DevicesTab, "The row"): Enter on its kebab, then
+ * the arrows down to the item for `act` (a `RowAct`: rename, address or
+ * remove), which it returns focused for the caller's own key. The row must be
+ * drawn; `selectDevice` draws it.
+ */
 
 export async function rowAction(page: Page, id: string, act: RowAct): Promise<Locator> {
   const row = page.locator(`[data-device-row="${id}"]`);

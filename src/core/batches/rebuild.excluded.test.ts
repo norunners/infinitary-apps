@@ -1,7 +1,15 @@
 import { type BatchChange, EMPTY_BATCH_RECORD } from "@shared/batches";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BatchHostForge } from "../../../tests/helpers/batchHost";
-import { AT, change, host, PARSER, run } from "../../../tests/helpers/combineHost";
+import {
+  AT,
+  change,
+  type Host,
+  host,
+  PARSER,
+  run,
+  write,
+} from "../../../tests/helpers/combineHost";
 import { STORY } from "../../../tests/helpers/ownBatchChangeHome";
 import { insertTask, setup } from "../../../tests/helpers/prCiHarness";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
@@ -38,8 +46,13 @@ function required<T>(value: T | undefined): T {
 
 // Intent: approved INF-9122 part 1 requires exact-delta reconciliation across membership moves,
 // with historical bases preserved and no admission from revoked or stale reads.
-async function excluded(replays = new Map<string, StackReplay>()) {
+async function excluded(
+  replays = new Map<string, StackReplay>(),
+  /** What the default branch holds before any change starts from it. */
+  prepare?: (at: Host) => void,
+) {
   const at = host();
+  prepare?.(at);
   const branch = "infinitary-batch/meter";
   const approved = (candidate: BatchChange) => ({ ...candidate, approval: candidate.taskId });
   const parent = approved(change(at, PARSER));
@@ -126,7 +139,6 @@ async function excluded(replays = new Map<string, StackReplay>()) {
     approved: (task, head) => approvals.get(task) === head,
     live: () => true,
     repos,
-    naming: () => null,
     story: async () => undefined,
     sentBack: () => {},
     addressMoved: () => {},
@@ -241,7 +253,16 @@ describe("reconciling an already-directed exclusion", () => {
     delivery.readHead.mockResolvedValue(head);
     const body = "Reject invalid date values in reports.";
     const title = "fix(report): reject invalid date values";
-    const story = { ...STORY, taskId, base: home.first.base, head, title, whatChanged: [body] };
+    const squashSubject = "REPORT-24 Reject invalid dates";
+    const story = {
+      ...STORY,
+      taskId,
+      base: home.first.base,
+      head,
+      title,
+      whatChanged: ["Reports reject dates the parser cannot read."],
+      squash: { subject: squashSubject, body },
+    };
     delivery.tasks.delivery.updateChangePresentation(taskId, () => ({
       revisions: [story],
       receipts: [],
@@ -272,6 +293,7 @@ describe("reconciling an already-directed exclusion", () => {
     await home.scheduler.pass(home.repo.id);
     expect(home.record().line.find((entry) => entry.taskId === taskId)).toMatchObject({
       title,
+      squashSubject,
       body,
       at: approvedAt,
     });
@@ -533,6 +555,49 @@ describe("reconciling an already-directed exclusion", () => {
     expect(home.settled).toContainEqual([child.taskId]);
     expect(home.record().leftOut.some(({ taskId }) => taskId === child.taskId)).toBe(false);
     expect(home.record().open?.members.map(({ taskId }) => taskId)).toEqual([home.report.taskId]);
+  });
+
+  // Intent: INF-10669's approved plan, from the captain's pick "a clash only in files a project
+  // marks generated no longer leaves a change out": the excluded candidate's try against the
+  // moved batch reads a clash as the combine does, so in a project whose batches regenerate, a
+  // rebuilt change whose own difference clashes only in a marked file goes back in line and its
+  // crewmate is not told to rebuild.
+  it("carries an invalidated carrier whose own difference clashes only in a generated file back in line once the batches regenerate", async () => {
+    const home = await excluded(new Map(), (at) => {
+      write(at.work, ".gitattributes", "src/parser.ts linguist-generated\n");
+      run(at.work, "add", "-A");
+      run(at.work, "commit", "-m", "chore: mark the parser generated");
+      run(at.work, "push", "origin", "HEAD:refs/heads/main");
+    });
+    run(home.at.work, "fetch", "origin", home.branch);
+    const child = {
+      ...change(home.at, {
+        taskId: "report-rebuilt",
+        title: "fix(report): include the invoice number",
+        approvedAt: 6_000,
+        from: home.first.head,
+        files: {
+          "src/report.ts": "export const rows = ['date', 'total', 'due', 'invoice'];\n",
+          "src/parser.ts":
+            "export const parse = (text: string) => new Date(text.concat('Z').trim());\n",
+        },
+      }),
+      approval: "report-rebuilt",
+      onBatch: {
+        head: home.first.head,
+        members: home.first.members.map(({ taskId, head }) => ({ taskId, head })),
+      },
+    };
+    home.approvals.set(child.taskId, child.head);
+    const prior = await home.move([home.parent, child]);
+    expect(prior.leftOut[0]?.reason).toBe(git.LEFT_OUT_WORDS.batchChanged(home.first.head));
+    home.save(home.repo.id, toldRebuild(home.record(), child, AT).record);
+    await home.move([home.report]);
+    home.save(home.repo.id, { ...home.record(), regenerated: AT });
+    await home.reload().reconcileExcluded(home.repo);
+    expect(home.wakes.filter(({ taskId }) => taskId === child.taskId)).toEqual([]);
+    expect(home.settled).toContainEqual([child.taskId]);
+    expect(home.record().leftOut.some(({ taskId }) => taskId === child.taskId)).toBe(false);
   });
 
   it.each(["line", "batch"] as const)(

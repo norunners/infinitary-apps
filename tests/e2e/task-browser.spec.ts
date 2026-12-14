@@ -463,7 +463,7 @@ test("one task's browser reaches nothing of another's, nor a private address a r
     return (await detail(title)) as TaskDetail;
   };
   try {
-    // Two browsers of its own, under the cap of four.
+    // Two browsers of its own, under the cap of four its stand-in computer size runs.
     await stopTaskBrowsers(page);
     const first =
       await test.step("one task's browser opens a page on this Mac and keeps its visits", async () => {

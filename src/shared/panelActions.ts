@@ -7,7 +7,8 @@ import {
   pickToEdge,
   resetLayout,
 } from "./panelArrangement";
-import type { Layout } from "./preferences";
+import { withPanelProjects } from "./panelProjects";
+import { type Layout, PANEL_PROJECTS_MAX } from "./preferences";
 
 /**
  * Settings → Panels' move, hide, show, More pick and reset of one panel: one
@@ -16,7 +17,14 @@ import type { Layout } from "./preferences";
 export const panelLines = {
   panel: {
     // A reset takes the places saved before the arrangement existed too, as Settings → Panels does.
-    fields: ["hiddenPanels", "arrangement", "morePick", "placements", "panelOrder"],
+    fields: [
+      "hiddenPanels",
+      "arrangement",
+      "morePick",
+      "placements",
+      "panelOrder",
+      "panelProjects",
+    ],
     sets: (v) =>
       v.reset === true
         ? ["arrangement", "morePick", "placements", "panelOrder"]
@@ -30,6 +38,7 @@ export const panelLines = {
                 ? ["arrangement"]
                 : []),
             ...(v.visible === undefined ? [] : ["hiddenPanels"]),
+            ...(v.projects === undefined ? [] : ["panelProjects"]),
           ],
     area: "panels",
     tier: "asked",
@@ -44,6 +53,12 @@ export const panelLines = {
         below: z.string().trim().min(1).max(64).optional(),
         visible: z.boolean().optional(),
         pick: z.literal(true).optional(),
+        projects: z
+          .union([
+            z.literal("all"),
+            z.array(z.string().trim().min(1).max(64)).min(1).max(PANEL_PROJECTS_MAX),
+          ])
+          .optional(),
         reset: z.literal(true).optional(),
       })
       .refine((v) => (v.reset === true) !== (v.surface !== undefined), {
@@ -58,9 +73,10 @@ export const panelLines = {
           v.above !== undefined ||
           v.below !== undefined ||
           v.visible !== undefined ||
-          v.pick !== undefined,
+          v.pick !== undefined ||
+          v.projects !== undefined,
         // i18n-exempt: served to the first mate, a model, never shown
-        { message: "panel needs rail, position, above, below, visible or pick" },
+        { message: "panel needs rail, position, above, below, visible, pick or projects" },
       )
       .refine((v) => v.reset === undefined || Object.keys(v).every((key) => key === "reset"), {
         // i18n-exempt: served to the first mate, a model, never shown
@@ -88,7 +104,7 @@ export const panelLines = {
         { message: "above or below already names the rail and position; leave those out" },
       ),
     // i18n-exempt: served to the first mate, a model, never shown
-    line: "Move, hide or show one panel by its surface id when asked. rail and position move it to that slot's middle; above or below put it just above or below another panel; pick is a full rail's More pick, which moves it to its slot's edge and keeps its header on screen. reset alone puts every panel back where it asks to be, as Settings → Panels' Reset to defaults; shown, hidden and collapsed stay. Removal stays in personalize.",
+    line: "Move, hide or show one panel by its surface id when asked. rail and position move it to that slot's middle; above or below put it just above or below another panel; pick is a full rail's More pick, which moves it to its slot's edge and keeps its header on screen. projects is the projects it shows in, each by id, key or name, or \"all\" for every project (the default): while the window is focused on another project it leaves its rail. A new panel's build asks you for the projects the captain's words named once it is placed: set exactly those, never ones read from what the panel shows. reset alone puts every panel back where it asks to be, as Settings → Panels' Reset to defaults; shown, hidden, collapsed and projects stay. Removal stays in personalize.",
     // actionRequest resolves the surface, the panel it goes next to and
     // every surface before adapting (INF-2344: one saved arrangement).
     toRequest: (v, c) => {
@@ -99,12 +115,14 @@ export const panelLines = {
         declaredOrder: number;
         place?: number;
       };
-      const { layout, surface, neighbour, surfaces, known } = c as {
+      const { layout, surface, neighbour, surfaces, known, projects } = c as {
         layout: Layout;
         surface?: Surface;
         neighbour?: Surface;
         surfaces: Surface[];
         known: ArrangedPanel[];
+        /** The ids `projects` named, as the request resolved them; null for "all". */
+        projects?: string[] | null;
       };
       if (v.reset === true) return [resetLayout(layout, known)];
       if (!surface) throw new Error("Name the panel's surface.");
@@ -115,7 +133,7 @@ export const panelLines = {
         neighbour !== undefined ||
         v.pick === true;
       // The create-your-own-panel slot is the only surface with no place.
-      if (moves && surface.place === undefined)
+      if ((moves || v.projects !== undefined) && surface.place === undefined)
         throw new Error(
           `${surface.id} always sits at the top of the left rail; it can only be hidden or shown.`,
         );
@@ -146,6 +164,7 @@ export const panelLines = {
       }
       if (v.visible === true) delete next.hiddenPanels[surface.id];
       else if (v.visible === false) next.hiddenPanels[surface.id] = true;
+      if (projects !== undefined) return [withPanelProjects(next, surface.id, projects)];
       return [next];
     },
     readValue: (c) => ({
@@ -154,6 +173,8 @@ export const panelLines = {
       morePick: (c as Layout).morePick ?? null,
       // Places saved before the arrangement existed, which a reset takes too.
       placements: (c as Layout).placements,
+      // Each panel's projects by id; a panel with none is on All projects.
+      panelProjects: (c as Layout).panelProjects ?? {},
     }),
     done: (v) => `${v.surface} ${v.description}`,
   },
@@ -168,4 +189,27 @@ export const PANEL_LINE_WORDS = {
   reset: "put back where each asks to be",
   rearranged: "rearranged",
   morePick: "is the More pick",
+  /** A panel set to every project again. */
+  // i18n-exempt: a catalog action's Activity line without doneSaid stays English (docs/i18n.md, "Saved facts")
+  allProjects: "shown in every project",
+  /** A panel set to some projects, before their names. */
+  // i18n-exempt: a catalog action's Activity line without doneSaid stays English (docs/i18n.md, "Saved facts")
+  someProjects: "shown only in",
 } as const;
+
+/**
+ * The panel line's words for a panel's projects: every project, or the
+ * names of the ones it shows in, in its list's order. An id no project
+ * holds any more is left out, as the rails ignore it.
+ */
+export function panelProjectsWords(
+  projects: readonly string[] | null,
+  known: readonly { id: string; name: string }[],
+): string {
+  if (projects === null) return PANEL_LINE_WORDS.allProjects;
+  const names = projects.flatMap((id) => {
+    const project = known.find((entry) => entry.id === id);
+    return project ? [project.name] : [];
+  });
+  return `${PANEL_LINE_WORDS.someProjects} ${names.join(", ")}`;
+}

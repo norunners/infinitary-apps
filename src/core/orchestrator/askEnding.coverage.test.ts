@@ -28,6 +28,9 @@ function readsDuring(db: Database.Database, run: () => void) {
   statement.all = function (...args: unknown[]) {
     if (/\bFROM (?:task_records|tasks) WHERE parent_id = \?/i.test(this.source))
       childLookups.push(String(args[0]));
+    // The open threads' read-ahead looks up a whole level's children at once.
+    if (/\bFROM tasks WHERE parent_id IN \(SELECT value FROM json_each\(\?\)\)/i.test(this.source))
+      childLookups.push(...(JSON.parse(String(args[0])) as string[]));
     const rows = all.apply(this, args as never);
     for (const row of rows) observe(this.source, row);
     return rows;

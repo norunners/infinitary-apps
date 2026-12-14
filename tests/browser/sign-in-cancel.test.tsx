@@ -48,7 +48,8 @@ test("a pending Grok browser sign-in offers Cancel, by click and by keyboard", a
     await userEvent.click(cancel);
     expect(cancelled).toBe(1);
 
-    button(aside, "Copy code and open accounts.x.ai").focus();
+    // Copy address sits just before Cancel, as on the address step.
+    button(aside, "Copy address").focus();
     await userEvent.tab();
     expect(document.activeElement).toBe(cancel);
     await userEvent.keyboard("{Enter}");

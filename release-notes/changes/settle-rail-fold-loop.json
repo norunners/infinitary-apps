@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "settle-rail-fold-loop",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "A short window no longer flickers between two layouts",
+      "body": "At some window sizes, a side panel kept folding and reopening while the message box jumped. The layout now holds still, with the panel folded until the window has room for it. In some very short windows, a side shows its panels as headers.",
+      "noPicture": "The defect is movement over time, which a still picture does not show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

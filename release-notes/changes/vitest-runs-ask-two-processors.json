@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "vitest-runs-ask-two-processors",
+      "reason": "Repository-only change: this repository's local vitest run and test:repeats scripts ask the heavy-run load line for at most 2 processors instead of 4, with no change to the Infinitary app."
+    }
+  ]
+}

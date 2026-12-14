@@ -28,6 +28,8 @@
   "settleFollowupDeferredSentence": "Espera a que esto se fusione y luego a que pulses Iniciar. No retrasa esta fusión.",
   "settleFollowupFilingVerdict": "Veredicto de tu primer oficial: {verdict}",
   "settleIntoBranch": "a {branch}",
+  "settleLinesGenerated": "{lines} generadas",
+  "settleLinesGeneratedRest": "{lines} en archivos generados",
   "settleMerging": "Fusionando",
   "settleMergingAfterTurn": "Fusionando cuando su tripulante termine lo que está haciendo",
   "settleMergingChange": "Fusionando {change}",

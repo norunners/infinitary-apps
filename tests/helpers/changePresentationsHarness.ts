@@ -146,7 +146,7 @@ export async function arrange(options: { shape?: WorkShape } = {}) {
   };
   const staged = await stageChangePresentation(draft, { taskId: TASK, worktree, dir: media });
   const readHead = vi.fn(async () => head);
-  // The map part and naming rule the app ships, read as the app reads them.
+  // Read the same map part shipped to the app.
   const runbooks = bundledRunbooks();
   const create = () =>
     new ChangePresentations({
@@ -154,7 +154,6 @@ export async function arrange(options: { shape?: WorkShape } = {}) {
       mediaDir: () => media,
       head: readHead,
       mapPart: () => runbooks.mapPart(),
-      namingRule: () => runbooks.naming(),
     });
   let service = create();
   return {
@@ -209,4 +208,30 @@ export async function arrange(options: { shape?: WorkShape } = {}) {
         around,
       ),
   };
+}
+
+/** The agent reads the refusal's version token before it chooses the actual Git words. */
+export async function squashToken(
+  at: { service: ChangePresentations; forge: Forge },
+  change: ForgeChange,
+  taskId = TASK,
+) {
+  try {
+    await at.service.assertPublished(taskId, change, at.forge);
+  } catch (error) {
+    const token = /reading: "([0-9a-f]{64})"/.exec(String(error))?.[1];
+    if (token) return token;
+    throw error;
+  }
+  throw new Error("Expected reconciliation for a changed description");
+}
+export async function reconcileDescription(
+  at: Awaited<ReturnType<typeof arrange>>,
+  change: ForgeChange,
+  revision = 1,
+) {
+  const reading = await squashToken(at, change);
+  await at.publish(revision, {
+    squash: { reading, subject: at.draft.title, body: at.draft.whatChanged.join("\n\n") },
+  });
 }

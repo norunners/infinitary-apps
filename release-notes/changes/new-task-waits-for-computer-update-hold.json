@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "new-task-waits-for-computer-update-hold",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A new task sent to a computer still finishing an update waits instead of failing",
+      "body": "When another computer runs your work, a new task sent there while it still held new work for an update could fail within a second, close, and lose its working copy. The task now stays open, Infinitary asks that computer to carry on, and the task starts there once it does.",
+      "noPicture": "Nothing on screen changes: the task simply starts a moment later instead of failing.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

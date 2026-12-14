@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "run-in-terminal",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Run a step that needs your administrator password in your own terminal",
+      "body": "A step only you can do, such as rebuilding a Mac's system with your administrator password, now shows its exact command whole with Copy. Run in Terminal opens it in your own terminal on the computer the step names, which shows the command again and runs it only when you press Return. How it ended comes back to the card, and a step that is done when its command succeeds completes on its own.",
+      "picture": {
+        "dark": "run-in-terminal-dark.webp",
+        "light": "run-in-terminal-light.webp",
+        "alt": "A step's card showing a sudo command in full with a Copy button, the computer where it opens, and a Run in Terminal button"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

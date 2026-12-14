@@ -18,8 +18,8 @@
   },
   "batchesPanelChecking": "prüft seit {duration}",
   "batchesPanelCheckingFix": "Überprüfungen laufen mit Korrektur {key} vor ihrer Freigabe",
+  "batchesPanelCheckingFixFor": "prüft Korrektur seit {duration}",
   "batchesPanelChecksFull": "Überprüfungen: {passed} erfolgreich, {failed} fehlgeschlagen, {running} laufen, Stand {time}",
-  "batchesPanelChecksPassed": "{passed} von {total} Überprüfungen erfolgreich",
   "batchesPanelChecksUnread": "Überprüfungen noch nicht gelesen",
   "batchesPanelClosed": "geschlossen",
   "batchesPanelClosedNumber": "#{number} geschlossen",
@@ -30,10 +30,16 @@
   "batchesPanelColumnHeld": "Mal angehalten",
   "batchesPanelColumnTook": "Dauer",
   "batchesPanelCombining": "wird zusammengestellt",
+  "batchesPanelCountFailed": "{count} fehlgeschlagen",
+  "batchesPanelCountPassed": "{count} erfolgreich",
+  "batchesPanelCountRunning": "{count} laufen",
   "batchesPanelEmpty": "Keine Bündel in diesem Projekt",
   "batchesPanelEndedTook": "{time} · Dauer {took}",
   "batchesPanelFailedNames": "Fehlgeschlagene Überprüfungen: {names}",
   "batchesPanelFix": "Korrektur {keys}",
+  "batchesPanelFixRunFailed": "Überprüfungen mit Korrektur {key} vor ihrer Freigabe fehlgeschlagen",
+  "batchesPanelFixRunPassed": "Überprüfungen mit Korrektur {key} vor ihrer Freigabe erfolgreich",
+  "batchesPanelFixRunRunningFailed": "Überprüfungen laufen mit Korrektur {key} vor ihrer Freigabe, einige schon fehlgeschlagen",
   "batchesPanelHeld": "seit {duration} angehalten",
   "batchesPanelHoldChecks": "Seit {time} angehalten: Die Überprüfungen sind fehlgeschlagen",
   "batchesPanelHoldMergeWay": "Seit {time} angehalten: Die Einstellungen deines Projekts erlauben diese Art des Zusammenführens nicht",
@@ -97,7 +103,50 @@
   "batchesPanelPausedFor": "pausiert seit {duration}",
   "batchesPanelPausedHeading": "Neue Bündel pausiert",
   "batchesPanelPausedLine": "Du hast neue Bündel um {time} pausiert.",
+  "batchesPanelPracticeClashes": {
+    "plural": "count",
+    "one": "{count} kollidiert",
+    "other": "{count} kollidieren"
+  },
+  "batchesPanelPracticeFits": {
+    "plural": "count",
+    "one": "{count} passt",
+    "other": "{count} passen"
+  },
   "batchesPanelPracticeHeldNote": "Auf einem Schnappschuss von angehaltenem #{number} geprüft. Wartende Änderungen bleiben außerhalb der Reparatur.",
+  "batchesPanelPracticeOnHeld": "auf angehaltenem Stand",
+  "batchesPanelPracticeOnTrial": "auf frühem Lauf",
+  "batchesPanelPracticeRebuilding": {
+    "plural": "count",
+    "one": "{count} baut neu",
+    "other": "{count} bauen neu"
+  },
+  "batchesPanelPracticeTrialNote": "Auf dem frühen Lauf von angehaltenem #{number} geprüft. Eine Änderung, die dort kollidiert, soll erst neu bauen, wenn dieser Lauf die Version des Bündels wird.",
+  "batchesPanelPracticeUnchecked": {
+    "plural": "count",
+    "one": "{count} noch nicht geprüft",
+    "other": "{count} noch nicht geprüft"
+  },
+  "batchesPanelPracticeWaitingRepair": {
+    "plural": "count",
+    "one": "{count} wartet auf Reparatur",
+    "other": "{count} warten auf Reparatur"
+  },
+  "batchesPanelPracticeWaitsBatchCombine": {
+    "plural": "count",
+    "one": "{count} wartet, bis #{number} neu zusammengeführt ist",
+    "other": "{count} warten, bis #{number} neu zusammengeführt ist"
+  },
+  "batchesPanelPracticeWaitsBatchRepair": {
+    "plural": "count",
+    "one": "{count} wartet auf die Reparatur von #{number}",
+    "other": "{count} warten auf die Reparatur von #{number}"
+  },
+  "batchesPanelPracticeWaitsFor": {
+    "plural": "count",
+    "one": "{count} wartet auf {key}",
+    "other": "{count} warten auf {key}"
+  },
   "batchesPanelRepairing": "wird seit {duration} repariert",
   "batchesPanelRerunPassed": "Wiederholung bestanden",
   "batchesPanelResume": "Fortsetzen",
@@ -107,6 +156,7 @@
   "batchesPanelStateCombining": "Die Änderungen werden auf dem neuesten Hauptbranch neu zusammengestellt",
   "batchesPanelStateOpening": "Der Pull Request des Bündels wird geöffnet",
   "batchesPanelStateQueue": "Überprüfungen erfolgreich, wartet in der Merge-Warteschlange deines Projekts",
+  "batchesPanelStateWaitsForWords": "Überprüfungen bestanden; wartet seit {time} darauf, dass das Crewmitglied von {key} deine neueren Worte beantwortet",
   "batchesPanelStop": "Stoppen",
   "batchesPanelStopAsk": "Bündel #{number} stoppen?",
   "batchesPanelStopConfirm": "Bündel stoppen",
@@ -132,11 +182,16 @@
     "other": "{count} warten"
   },
   "batchesPanelWaitingHeading": "wartend",
-  "batchesPanelWaitsAfter": "Wartet, bis {key} zuerst zusammengeführt ist",
+  "batchesPanelWaitsAfter": "Kommt direkt hinter {key}, auf dem es aufbaut",
+  "batchesPanelWaitsBase": "Wartet auf {key}, bevor es für das nächste Bündel geprüft wird",
   "batchesPanelWaitsBatch": "Kommt ins Bündel nach #{number}",
+  "batchesPanelWaitsBatchCombine": "Wartet, bis #{number} neu zusammengeführt ist, bevor es für das nächste Bündel geprüft wird",
+  "batchesPanelWaitsBatchRepair": "Wartet auf die Reparatur von #{number}, bevor es für das nächste Bündel geprüft wird",
+  "batchesPanelWaitsClashesTrial": "Kollidiert auf dem frühen Lauf von #{number}; soll neu bauen, sobald dieser Lauf die Version des Bündels wird",
   "batchesPanelWaitsFits": "Passt in den nächsten Batch",
   "batchesPanelWaitsFitsAfter": "Passt in den nächsten Batch direkt hinter {key}",
   "batchesPanelWaitsFix": "Kommt als Korrektur ins angehaltene Bündel",
+  "batchesPanelWaitsForWords": "wartet seit {duration} auf {key}",
   "batchesPanelWaitsGap": "Kommt um {time} ins nächste Bündel",
   "batchesPanelWaitsNow": "Kommt ins nächste Bündel",
   "batchesPanelWaitsPaused": "Kommt ins nächste Bündel, sobald du neue Bündel startest oder fortsetzt",
@@ -147,6 +202,10 @@
   "batchesPanelWaitsRepairAhead": "Wartet vor dem Neubau auf die Reparatur von {key}",
   "batchesPanelWhoApprove": "{key} hat eine Korrektur erstellt. Bestätige sie, um dieses Bündel zusammenzuführen.",
   "batchesPanelWhoCard": "{key} braucht deine Antwort, um weiterzumachen.",
+  "batchesPanelWhoFixFailed": "Die Überprüfungen mit der Korrektur von {key} sind fehlgeschlagen.",
+  "batchesPanelWhoFixPassed": "Die Überprüfungen mit der Korrektur von {key} waren erfolgreich.",
+  "batchesPanelWhoFixRunning": "Die Überprüfungen laufen erneut mit der Korrektur von {key}.",
+  "batchesPanelWhoFixRunningFailed": "Die Überprüfungen laufen erneut mit der Korrektur von {key}, und einige sind schon fehlgeschlagen.",
   "batchesPanelWhoFixing": "{key} hat eine Korrektur erstellt. Sie kommt in dieses Bündel und die Überprüfungen laufen erneut.",
   "batchesPanelWhoNoWay": "Die Einstellungen deines Projekts erlauben diese Art des Zusammenführens nicht.",
   "batchesPanelWhoNone": "Niemand korrigiert dieses Bündel. Dein Erster Offizier wurde beim Anhalten informiert.",

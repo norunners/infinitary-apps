@@ -11,8 +11,9 @@ import {
   REVISION_TARGETS_MAX,
   type RevisionTarget,
 } from "@shared/cards";
+import { actionsKey } from "@shared/quietRevision";
 import { cutText } from "@shared/textCut";
-import { actionsKey, mediaOf } from "./cardChanges";
+import { mediaOf } from "./cardChanges";
 
 type Version = Pick<Card, "title" | "body" | "actions" | "pictures">;
 
@@ -20,8 +21,23 @@ function parts(version: Version, identities = true): NavigationPart[] {
   return cardNavigationParts(version.body, mediaOf(version, identities));
 }
 
-export function revisionLinks(previous: Card, next: Card): CardRevisionLinks | undefined {
-  if (!previous.offerId || !next.offerId || !next.lifecycleId) return undefined;
+/**
+ * Where a revision changed a card, in the order its links name them: a body
+ * area by its heading's words, numbered when the heading repeats, and a
+ * change under no heading by its place alone.
+ */
+export type RevisionPlace =
+  | { kind: "title" }
+  | { kind: "preview" }
+  | { kind: "whole" }
+  | { kind: "buttons" }
+  | { kind: "area"; label: string; number: number | undefined; start: number }
+  | { kind: "unnamed"; start: number };
+
+export function revisionPlaces(
+  previous: Version,
+  next: Version,
+): { places: RevisionPlace[]; removed: number } {
   const identities = [...(previous.pictures ?? []), ...(next.pictures ?? [])].every(
     (p) => p.sha256,
   );
@@ -41,6 +57,47 @@ export function revisionLinks(previous: Card, next: Card): CardRevisionLinks | u
     before.filter((p) => p.heading),
     after.filter((p) => p.heading),
   ).added;
+  const places: RevisionPlace[] = [];
+  if (previous.title !== next.title) places.push({ kind: "title" });
+  const bodyChanged =
+    normalizedCardMarkup(previous.body, mediaOf(previous, identities)) !==
+    normalizedCardMarkup(next.body, mediaOf(next, identities));
+  if (bodyChanged && isPreviewBody(next.body)) places.push({ kind: "preview" });
+  else if (
+    (added.length > 0 || changedHeadings.length > 0) &&
+    (before.length > REVISION_TARGETS_MAX ||
+      after.length > REVISION_TARGETS_MAX ||
+      (added.length - edited) * 2 > after.filter((p) => !p.heading).length)
+  )
+    places.push({ kind: "whole" });
+  else {
+    const areas = new Set<number>();
+    const headings = after.filter((p) => p.heading);
+    for (const part of [...added, ...changedHeadings].sort((a, b) => a.start - b.start)) {
+      const area = part.area;
+      if (!area) {
+        places.push({ kind: "unnamed", start: part.start });
+        continue;
+      }
+      if (areas.has(area.start)) continue;
+      areas.add(area.start);
+      const repeated = headings.filter((p) => p.area?.label === area.label);
+      places.push({
+        kind: "area",
+        label: area.label,
+        number:
+          repeated.length > 1 ? repeated.findIndex((p) => p.start === area.start) + 1 : undefined,
+        start: part.start,
+      });
+    }
+  }
+  if (actionsKey(previous.actions) !== actionsKey(next.actions)) places.push({ kind: "buttons" });
+  return { places, removed };
+}
+
+export function revisionLinks(previous: Card, next: Card): CardRevisionLinks | undefined {
+  if (!previous.offerId || !next.offerId || !next.lifecycleId) return undefined;
+  const { places, removed } = revisionPlaces(previous, next);
   const targets: RevisionTarget[] = [];
   const add = (label: string, region: RevisionTarget["region"], start?: number) =>
     targets.push({
@@ -49,37 +106,18 @@ export function revisionLinks(previous: Card, next: Card): CardRevisionLinks | u
       region,
       ...(start === undefined ? {} : { start }),
     });
-  if (previous.title !== next.title) add("Title", "title");
-  const bodyChanged =
-    normalizedCardMarkup(previous.body, mediaOf(previous, identities)) !==
-    normalizedCardMarkup(next.body, mediaOf(next, identities));
-  if (bodyChanged && isPreviewBody(next.body)) add("Preview updated", "preview");
-  else if (
-    (added.length > 0 || changedHeadings.length > 0) &&
-    (before.length > REVISION_TARGETS_MAX ||
-      after.length > REVISION_TARGETS_MAX ||
-      (added.length - edited) * 2 > after.filter((p) => !p.heading).length)
-  )
-    add("Whole card", "whole");
-  else {
-    const areas = new Set<number>();
-    let unheaded = 0;
-    const headings = after.filter((p) => p.heading);
-    for (const part of [...added, ...changedHeadings].sort((a, b) => a.start - b.start)) {
-      const area = part.area;
-      if (!area) {
-        add(`Change ${++unheaded}`, "body", part.start);
-        continue;
-      }
-      if (areas.has(area.start)) continue;
-      areas.add(area.start);
-      const repeated = headings.filter((p) => p.area?.label === area.label);
-      const number =
-        repeated.length > 1 ? ` ${repeated.findIndex((p) => p.start === area.start) + 1}` : "";
-      add(`${cutText(area.label || "Change", 160 - number.length)}${number}`, "body", part.start);
+  let unheaded = 0;
+  for (const place of places) {
+    if (place.kind === "title") add("Title", "title");
+    else if (place.kind === "preview") add("Preview updated", "preview");
+    else if (place.kind === "whole") add("Whole card", "whole");
+    else if (place.kind === "buttons") add("Buttons", "buttons");
+    else if (place.kind === "unnamed") add(`Change ${++unheaded}`, "body", place.start);
+    else {
+      const number = place.number === undefined ? "" : ` ${place.number}`;
+      add(`${cutText(place.label || "Change", 160 - number.length)}${number}`, "body", place.start);
     }
   }
-  if (actionsKey(previous.actions) !== actionsKey(next.actions)) add("Buttons", "buttons");
   return {
     lifecycleId: next.lifecycleId,
     offerId: next.offerId,

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { CostLimit } from "@shared/costLimit";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { AT, FINISHED, GROK, row, snapshot } from "../../../tests/helpers/placedWorkRecord";
 import { bundleRecordProcess } from "../../../tests/helpers/recordProcessBundle";
@@ -6,11 +7,12 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { outsideCensus } from "../../../tests/helpers/statementCheck";
 import { PlacedWorkScores } from "../routing/placedWork";
 import { forkChildProcess } from "../sql/forkChildProcess";
+import { CostLimitStore } from "../storage/costLimitStore";
 import { openDatabase } from "../storage/db";
 import { DecisionStore } from "../storage/decisionStore";
-import { usageReads } from "../storage/homeUsage";
+import { homeUsage, usageReads } from "../storage/homeUsage";
 import { SettingsStore } from "../storage/settingsStore";
-import { UsageStore } from "../storage/usageStore";
+import { FIRSTMATE_USAGE_TASK_ID, UsageStore } from "../storage/usageStore";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { RecordReader } from "./recordReader";
@@ -23,6 +25,7 @@ beforeAll(async () => {
 // Finding A's audit counted 6,630 tasks and nine concurrent starts.
 const AUDIT_RECORD_TASKS = 6_630;
 const AUDIT_STARTS = 9;
+const DAY = 86_400_000;
 // The long-record check measured 7.4 s: five times that, rounded up to 5 s.
 vi.setConfig({ testTimeout: 40_000 });
 
@@ -267,6 +270,129 @@ describe("finding A: the actual background record reader", () => {
       await reader.dispose();
       db.close();
     }
+  });
+
+  // Issue #1144: Settings → Intelligence's cost limit row counted the task
+  // families of the last 30 days on the core's thread, reading every usage
+  // record in them; on a long record each read held the window past 50 ms.
+  describe("the cost limit row's count of recent task families", () => {
+    const limit = { current: { usd: 50 } as CostLimit };
+    const facts = {
+      appLimit: () => limit.current,
+      projectLimit: () => null,
+      isTask: () => true,
+      hearEvents: () => {},
+    };
+    /**
+     * A plan with a piece and the piece's review ($54.35), a task alone
+     * ($45.80 and an unpriced response), a program's two parts ($52.90), a
+     * task 40 days back and the first mate's own conversation, which is no
+     * task family: at $50, two of the three recent families would have asked.
+     */
+    function costLedger(dir: string) {
+      const db = openDatabase(dir);
+      const tasks = new TaskService({ db, now: () => AT - 41 * DAY });
+      const usage = new UsageStore(db);
+      const task = (id: string, parentId?: string) =>
+        seedTask(tasks, { id, title: id, status: "idle", ...(parentId ? { parentId } : {}) });
+      task("plan");
+      task("piece", "plan");
+      task("review", "piece");
+      task("alone");
+      task("program");
+      task("part-one", "program");
+      task("part-two", "program");
+      task("old");
+      const spend = (taskId: string, cost: number | undefined, at: number) =>
+        usage.record({
+          taskId,
+          accountId: "mini-grok",
+          model: GROK,
+          usage: {
+            input: 120_000,
+            output: 4_000,
+            ...(cost !== undefined ? { cost, costSource: "listed-prices" as const } : {}),
+          },
+          at,
+        });
+      spend("plan", 24.2, AT - 3 * DAY);
+      spend("piece", 21.78, AT - 2 * DAY);
+      spend("review", 8.37, AT - DAY);
+      spend("alone", 45.8, AT - 5 * DAY);
+      spend("alone", undefined, AT - 5 * DAY);
+      spend("part-one", 29.22, AT - 10 * DAY);
+      spend("part-two", 23.68, AT - 9 * DAY);
+      spend("old", 126.02, AT - 40 * DAY);
+      spend(FIRSTMATE_USAGE_TASK_ID, 100.63, AT - DAY);
+      return { db, spend };
+    }
+
+    it("counts them in the record process, with usage the core recorded since the last read", async () => {
+      const dir = scratchDir("infinitary-record-cost-limit-");
+      const { db, spend } = costLedger(dir);
+      const reader = new RecordReader(forkChildProcess(entry), join(dir, "firstmate.db"));
+      const now = vi.spyOn(Date, "now").mockReturnValue(AT);
+      try {
+        const background = homeUsage(db, { ...facts, records: reader });
+        const here = homeUsage(db, facts);
+        const onParent = vi.spyOn(CostLimitStore.prototype, "recent");
+        let parentTurns = 0;
+        let progress: ReturnType<typeof setImmediate> | undefined;
+        const tick = () => {
+          parentTurns++;
+          progress = setImmediate(tick);
+        };
+        progress = setImmediate(tick);
+        const view = await background.appCostLimitView().finally(() => clearImmediate(progress));
+        expect(onParent).not.toHaveBeenCalled();
+        expect(parentTurns).toBeGreaterThan(0);
+        expect(view).toEqual({ limit: { usd: 50 }, recent: { asked: 2, tasks: 3, days: 30 } });
+        expect(view).toEqual(await here.appCostLimitView());
+
+        // Written after that read: the task alone reaches $54.17.
+        spend("alone", 8.37, AT - 1_000);
+        onParent.mockClear();
+        expect((await background.appCostLimitView()).recent).toEqual({
+          asked: 3,
+          tasks: 3,
+          days: 30,
+        });
+        limit.current = { none: true };
+        expect((await background.appCostLimitView()).recent).toEqual({
+          asked: 0,
+          tasks: 3,
+          days: 30,
+        });
+        expect(onParent).not.toHaveBeenCalled();
+      } finally {
+        limit.current = { usd: 50 };
+        now.mockRestore();
+        vi.restoreAllMocks();
+        await reader.dispose();
+        db.close();
+      }
+    });
+
+    it("counts them on the core's thread when the record process cannot answer", async () => {
+      const dir = scratchDir("infinitary-record-cost-limit-failed-");
+      const { db } = costLedger(dir);
+      // A record the process cannot open: its read fails as a stopped process's would.
+      const reader = new RecordReader(forkChildProcess(entry), join(dir, "missing.db"));
+      const now = vi.spyOn(Date, "now").mockReturnValue(AT);
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const onParent = vi.spyOn(CostLimitStore.prototype, "recent");
+        const view = await homeUsage(db, { ...facts, records: reader }).appCostLimitView();
+        expect(view).toEqual({ limit: { usd: 50 }, recent: { asked: 2, tasks: 3, days: 30 } });
+        expect(onParent).toHaveBeenCalledTimes(1);
+        expect(warned).toHaveBeenCalledTimes(1);
+      } finally {
+        now.mockRestore();
+        vi.restoreAllMocks();
+        await reader.dispose();
+        db.close();
+      }
+    });
   });
 
   it("rejects pending reads on shutdown instead of running them on the parent's thread", async () => {

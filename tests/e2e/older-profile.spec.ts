@@ -327,7 +327,9 @@ test("GitHub sign-in keeps distinct integration names and the crew reaches both"
         ["GitHub", STUB_LOGIN],
         [GITHUB_SERVER_NAME, null],
       ]);
-    await expect(tab.locator('[data-integration-row="github"]')).toContainText(`as ${STUB_LOGIN}`);
+    await expect(tab.locator('[data-integration-row="github"]')).toContainText(
+      `GitHub · ${STUB_LOGIN}`,
+    );
     await page.evaluate(() => window.infinitary.forges.projects("github.com"));
     expect(github.requests()).toContain("GET /user/repos");
     await launched.close();

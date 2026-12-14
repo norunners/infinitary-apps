@@ -139,12 +139,14 @@ export const signInDropCase = approvalCase(
       {
         id: "guard",
         title: "Add the sign-in guard",
+        kind: "implement",
         goal: "The app never offers the runtime library's built-in provider sign-in.",
         needs: [],
       },
       {
         id: "sign-in",
         title: "Add the provider's subscription sign-in",
+        kind: "implement",
         goal: "Offer the provider's subscription sign-in with the app's own approved client.",
         needs: [
           { on: "provider-request", moment: "approved" },
@@ -189,12 +191,14 @@ function libraryReleasePlan(
       {
         id: "guard",
         title: "Add the sign-in guard",
+        kind: "implement",
         goal: "The app never offers the runtime library's built-in provider sign-in.",
         needs: [],
       },
       {
         id: "sign-in",
         title: "Add the provider's subscription sign-in",
+        kind: "implement",
         goal: "Offer the provider's subscription sign-in with the app's own approved client.",
         needs: [
           { on: "provider-request", moment: "approved" },
@@ -252,12 +256,12 @@ export const phoneChecksCase = approvalCase(
 <label><input type="radio" name="warm-start" value="no"> No</label>
 </fieldset>`,
     parts: [
-      { id: "paths-filter", title: "Skip phone runs for unrelated changes", goal: "A pull request that changes no phone input starts no phone run, and the Mac job chooses its own parts.", needs: [] },
-      { id: "pool-label", title: "Serve the requested-runs label", goal: "The runner pool serves requested runs under their own label on every virtual Mac but one.", repo: "runner-pool", needs: [] },
-      { id: "dispatch-label", title: "Send requested runs under their label", goal: "Requested phone runs dispatch with the pool's new label.", needs: [{ on: "pool-label", moment: "merged" }] },
-      { id: "setup-fixes", title: "Cut the phone run's setup time", goal: "Reuse the package cache and boot both simulators during the build.", needs: [] },
-      { id: "cap", title: "Cap what a phone pull request runs", goal: "A phone pull request runs only the parts that fit the target, counting setup.", when: { question: "direction", values: ["B"] }, needs: [{ on: "paths-filter" }] },
-      { id: "split-tests", title: "Split the four longest phone tests", goal: "Each of the four longest phone tests becomes short tests.", when: { question: "direction", values: ["C"] }, needs: [] },
+      { id: "paths-filter", title: "Skip phone runs for unrelated changes", kind: "implement", goal: "A pull request that changes no phone input starts no phone run, and the Mac job chooses its own parts.", needs: [] },
+      { id: "pool-label", title: "Serve the requested-runs label", kind: "implement", goal: "The runner pool serves requested runs under their own label on every virtual Mac but one.", repo: "runner-pool", needs: [] },
+      { id: "dispatch-label", title: "Send requested runs under their label", kind: "implement", goal: "Requested phone runs dispatch with the pool's new label.", needs: [{ on: "pool-label", moment: "merged" }] },
+      { id: "setup-fixes", title: "Cut the phone run's setup time", kind: "implement", goal: "Reuse the package cache and boot both simulators during the build.", needs: [] },
+      { id: "cap", title: "Cap what a phone pull request runs", kind: "implement", goal: "A phone pull request runs only the parts that fit the target, counting setup.", when: { question: "direction", values: ["B"] }, needs: [{ on: "paths-filter" }] },
+      { id: "split-tests", title: "Split the four longest phone tests", kind: "implement", goal: "Each of the four longest phone tests becomes short tests.", when: { question: "direction", values: ["C"] }, needs: [] },
       { id: "warm-start", title: "Measure a warm phone start", goal: "Measure a ready-built app in the runner image.", kind: "plan", when: { question: "warm-start", values: ["yes"] }, needs: [{ on: "paths-filter", moment: "merged" }, { on: "setup-fixes", moment: "merged" }] },
     ],
     answers: [
@@ -293,10 +297,10 @@ export const chainPlanCase = approvalCase(
 <label><input type="checkbox" name="careful" value="part-4"> Part 4</label>
 </fieldset>`,
     parts: [
-      { id: "part-1", title: "Let plan cards declare parts and file the chain", goal: "Plan cards declare their parts and what each needs, and one first mate call files every part, step and link in one write.", needs: [{ on: "BASE", moment: "approved" }] },
-      { id: "part-2", title: "Move a wait on a later plan to its parts", goal: "A part waiting on a plan that declared parts waits on the parts it files.", needs: [{ on: "part-1" }] },
-      { id: "part-3", title: "Show when each part starts on the plan card", goal: "The plan card draws when each part starts, on the desktop and the phone.", when: { question: "show-chain", values: ["draw"] }, needs: [{ on: "part-1" }] },
-      { id: "part-4", title: "Let plan parts wait on outside events", goal: "A part can wait on an outside event, such as another project's release.", when: { question: "outside-waits", values: ["now"] }, needs: [{ on: "part-1" }] },
+      { id: "part-1", title: "Let plan cards declare parts and file the chain", kind: "implement", goal: "Plan cards declare their parts and what each needs, and one first mate call files every part, step and link in one write.", needs: [{ on: "BASE", moment: "approved" }] },
+      { id: "part-2", title: "Move a wait on a later plan to its parts", kind: "implement", goal: "A part waiting on a plan that declared parts waits on the parts it files.", needs: [{ on: "part-1" }] },
+      { id: "part-3", title: "Show when each part starts on the plan card", kind: "implement", goal: "The plan card draws when each part starts, on the desktop and the phone.", when: { question: "show-chain", values: ["draw"] }, needs: [{ on: "part-1" }] },
+      { id: "part-4", title: "Let plan parts wait on outside events", kind: "implement", goal: "A part can wait on an outside event, such as another project's release.", when: { question: "outside-waits", values: ["now"] }, needs: [{ on: "part-1" }] },
     ],
     answers: [
       { name: "show-chain", values: ["draw"], changed: false },
@@ -342,8 +346,8 @@ export const savedStartCase: ApprovalCase = (() => {
 <label><input type="checkbox" name="careful" value="app"> The app</label>
 </fieldset>`,
     parts: [
-      { id: "site", title: "Link the account from the website", goal: "The website's footer and share tags link the account.", needs: [] },
-      { id: "app", title: "Link the account from the app", goal: "The app's README, docs and release note link the account.", needs: [{ on: "site" }] },
+      { id: "site", title: "Link the account from the website", kind: "implement", goal: "The website's footer and share tags link the account.", needs: [] },
+      { id: "app", title: "Link the account from the app", kind: "implement", goal: "The app's README, docs and release note link the account.", needs: [{ on: "site" }] },
     ],
   });
   const plan = saved.tasks.PLAN as EvalTask;

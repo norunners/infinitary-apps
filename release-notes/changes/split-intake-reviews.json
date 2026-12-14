@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-intake-reviews",
+      "reason": "Internal code layout: the review and plan-critique commissions moved from intake.ts to their own file with their bodies unchanged; nothing in the app changes."
+    }
+  ]
+}

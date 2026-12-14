@@ -111,9 +111,9 @@ export type ClaudeSessionDeps = {
    */
   onLoginMissing?: (accountId: string) => void;
   /**
-   * The client reported a permission mode other than bypass at start: a
-   * Claude Code policy turned bypass off for this account's sessions
-   * (`ClaudeRollingSession.notePermissionMode`).
+   * The client reported at start a mode in which a crewmate's work would
+   * stop: a Claude Code policy leaves it in neither permission bypass nor
+   * auto mode on this account (`ClaudeRollingSession.notePermissionMode`).
    */
   onBypassWithheld?: (accountId: string) => void;
   /** A turn succeeded on this account: the provider accepted its login. */

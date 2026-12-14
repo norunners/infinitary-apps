@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "claude-background-command-wakes",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Claude crewmates no longer stall waiting on their own builds",
+      "body": "A crewmate running on Claude now ends its turn while a long build or test runs in the background, and picks up when it finishes. Before, it could keep checking whether the command was still running, and sometimes stayed stuck for 15 minutes after the command had already ended.",
+      "noPicture": "This changes how long a crewmate's turn waits, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

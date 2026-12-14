@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-message-box-photos-turn-and-paste",
+      "reason": "On Android the message box keeps its photos through a turn on its side and back, and a picture copied to the clipboard pastes into it as one more photo, as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

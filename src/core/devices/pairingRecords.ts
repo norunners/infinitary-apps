@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   ADDED_ADDRESSES_MAX,
   automaticStartupSchema,
@@ -11,6 +13,12 @@ import {
 } from "@shared/devices";
 import { remoteLoginAddressSchema } from "@shared/remoteLogin";
 import { z } from "zod";
+
+/** A saved file in `dir` read through its schema; undefined when it is not there, and throws when it cannot be read. */
+export function readSaved<T>(dir: string, file: string, schema: z.ZodType<T>): T | undefined {
+  const path = join(dir, file);
+  return existsSync(path) ? schema.parse(JSON.parse(readFileSync(path, "utf8"))) : undefined;
+}
 
 /**
  * The files `DevicePairing` keeps in `userData/devices/` (docs/devices.md):
@@ -39,6 +47,18 @@ export const returningKeySchema = z.object({
   cert: z.string().min(1),
 });
 export type ReturningIdentity = { deviceId: string; key: string; cert: string };
+
+/** The way back a home made, whose key it keeps in the devices folder `dir`; null on a home that made none. */
+export function readReturningKey(dir: string): ReturningIdentity | null {
+  try {
+    const read = returningKeySchema.parse(
+      JSON.parse(readFileSync(join(dir, RETURNING_KEY_FILE), "utf8")),
+    );
+    return { deviceId: read.deviceId, key: read.key, cert: read.cert };
+  } catch {
+    return null;
+  }
+}
 export const returningIdSchema = z.object({ deviceId: z.string().min(1).max(64) });
 
 export const LIST_FILE = "devices.json";
@@ -80,7 +100,8 @@ export const whenBackFileSchema = z.strictObject({
  * (docs/devices.md, "Remove"): its key's pin is kept, so the home listens for
  * it and refuses it, which it reads as removed, and then removes what
  * Firstmate set up there. Kept until it has been refused `FAREWELL_TELLS`
- * times - a device needs two refusals in a row - or for `FAREWELL_MS`.
+ * times - a device needs two refusals in a row - or for `FAREWELL_MS`
+ * (`PairingFarewells`, `./pairingFarewells.ts`).
  */
 export const FAREWELL_FILE = "removed.json";
 export const farewellFileSchema = z.strictObject({

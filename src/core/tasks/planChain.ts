@@ -1,15 +1,20 @@
 import type { CardAnswer } from "@shared/cards";
 import {
+  isAnswerPart,
   type PlanChain,
   type PlanChange,
   type PlanEvent,
   type PlanNeed,
   type PlanPart,
+  type PlanPartKind,
+  type PlanTagWait,
   planChangesSchema,
   planPartsSchema,
 } from "@shared/planParts";
 import type { RepoView } from "@shared/repos";
 import type { RequiredAction } from "@shared/requiredActions";
+import { KINDS_BY_DELIVERABLE } from "@shared/routingPolicy";
+import { tagExpressionRefusal } from "@shared/tagExpression";
 import { zodRefusal } from "@shared/zodRefusal";
 import type { SpawnIntent } from "../orchestrator/intentBrief";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
@@ -102,6 +107,103 @@ export function mergedNeedRefusal(
 }
 
 /**
+ * Why a new card's part names no kind, or undefined: the planner says what
+ * each part delivers, so a part that finds something out is never filed as a
+ * change by omission (#401, INF-10746; the captain's answer on INF-10751's
+ * plan, "Refuse the card until the planner names a kind"). A chain saved
+ * before kinds were asked for files as it was, so emit_card checks it, never
+ * the saved chain.
+ */
+export function missingKindRefusal(
+  parts: readonly { id: string; kind?: PlanPartKind | undefined }[],
+): string | undefined {
+  const unnamed = parts.find((part) => part.kind === undefined);
+  return unnamed
+    ? // i18n-exempt: served only to the model that declares the chain
+      `part ${unnamed.id} names no kind. Give each part the kind of what it delivers: ${KIND_WORDS}.`
+    : undefined;
+}
+
+/** Each part kind and what it files, as a refusal names them. */
+// i18n-exempt: served only to the model that declares the chain
+const KIND_WORDS = `a change kind (${KINDS_BY_DELIVERABLE.change.join(", ")}) ships through its project's delivery; an answer kind (${KINDS_BY_DELIVERABLE.answer.join(", ")}) finds something out, changes nothing and opens no pull request`;
+
+/**
+ * Why a new declaration asks of an answer part what only a change has, or
+ * undefined: a careful review (`review`), since an answer has no merge
+ * policy to review, or a merged need on it, since an answer never merges.
+ * `needing` names the parts whose needs are new words; `parts` gives every
+ * part's kind.
+ */
+export function answerPartRefusal(
+  parts: readonly Pick<PlanPart, "id" | "kind" | "review">[],
+  needing: readonly { id: string; needs?: readonly PlanNeed[] | undefined }[],
+): string | undefined {
+  const answers = new Set(parts.filter(isAnswerPart).map((part) => part.id));
+  const reviewed = parts.find((part) => answers.has(part.id) && part.review);
+  if (reviewed)
+    // i18n-exempt: served only to the model that declares the chain
+    return `part ${reviewed.id} is an answer (${reviewed.kind}) with a review reason. An answer ships nothing to review, so its row has no careful review tick: drop review, or give a change kind if the part ships a change.`;
+  for (const part of needing)
+    for (const need of part.needs ?? [])
+      if (need.moment === "merged" && answers.has(need.on))
+        // i18n-exempt: served only to the model that declares the chain
+        return `part ${part.id} needs ${need.on} merged, but ${need.on} is an answer, which never merges. Give approved: a need on an answer waits for its answer.`;
+  return undefined;
+}
+
+/**
+ * Why a part's or step's outside event cannot be watched, or undefined
+ * (`HoldRules.eventRefusal`): a step's card waits for one as a part's start does.
+ */
+export function eventWaitRefusal(
+  deps: Pick<Deps, "events">,
+  named: string,
+  event: PlanEvent | undefined,
+): string | undefined {
+  if (!event) return undefined;
+  const unwatched = deps.events
+    ? deps.events(event)
+    : // i18n-exempt: served only to the model that declared or files the chain
+      "Automation is not running, so nothing could watch for it";
+  return unwatched
+    ? // i18n-exempt: served only to the model that declared or files the chain
+      `${named} waits for ${event.event} from ${event.integration}, which cannot be watched: ${unwatched} Name an event the integrations roster lists, with its required filters, or leave waits_for out.`
+    : undefined;
+}
+
+/**
+ * Why a part's or step's tag wait cannot stand, or undefined: `moment_tag`
+ * comes with `moment` tag and compiles, as update_task checks it, and the
+ * part or step waits on work a tag can hold - a part that ships a change or
+ * an existing task - since a wait on answers and steps alone never merges
+ * anything a tag could hold. `waitsOn` names its needs or prerequisites.
+ */
+export function tagWaitRefusal(
+  named: string,
+  wait: PlanTagWait,
+  waitsOn: readonly string[],
+  parts: readonly PlanPart[],
+  steps: readonly string[],
+): string | undefined {
+  if (wait.moment_tag && wait.moment !== "tag")
+    // i18n-exempt: served only to the model that declared or files the chain
+    return `${named} gives moment_tag without moment tag: set moment tag too, or leave moment_tag out.`;
+  if (wait.moment !== "tag") return undefined;
+  const badTag = tagExpressionRefusal(wait.moment_tag);
+  // i18n-exempt: served only to the model that declared or files the chain
+  if (badTag) return `${named}: ${badTag}`;
+  const merges = waitsOn.some((on) => {
+    const part = parts.find((one) => one.id === on);
+    return part ? !isAnswerPart(part) : !steps.includes(on);
+  });
+  return merges
+    ? undefined
+    : // i18n-exempt: served only to the model that declared or files the chain
+      `${named} waits for a tag but needs no part that ships a change and no existing task, so no tag could ever hold its work: name the work the tag must hold, or leave moment out.`;
+}
+
+/**
  * Why a declaration cannot stand, or undefined: every id once, every need
  * on a part, a step or another existing task (never the plan or its
  * ancestors), every step's part prerequisite a part, every project known,
@@ -129,15 +231,18 @@ export function planChainRefusal(
     if (part.repo !== undefined && !resolveRepo(deps.repos, part.repo))
       // i18n-exempt: served only to the model that declared or files the chain
       return `part ${part.id} names project ${part.repo}, which is not a project here; name one by its name or id, or leave repo out for the plan's own.`;
-    if (part.waits_for) {
-      const unwatched = deps.events
-        ? deps.events(part.waits_for)
-        : // i18n-exempt: served only to the model that declared or files the chain
-          "Automation is not running, so nothing could watch for it";
-      if (unwatched)
-        // i18n-exempt: served only to the model that declared or files the chain
-        return `part ${part.id} waits for ${part.waits_for.event} from ${part.waits_for.integration}, which cannot be watched: ${unwatched} Name an event the integrations roster lists, with its required filters, or leave waits_for out.`;
-    }
+    // i18n-exempt: served only to the model that declared or files the chain
+    const unwatched = eventWaitRefusal(deps, `part ${part.id}`, part.waits_for);
+    if (unwatched) return unwatched;
+    const untagged = tagWaitRefusal(
+      // i18n-exempt: served only to the model that declared or files the chain
+      `part ${part.id}`,
+      part,
+      part.needs.map((need) => need.on),
+      parts,
+      steps,
+    );
+    if (untagged) return untagged;
     for (const need of part.needs) {
       // i18n-exempt: served only to the model that declared or files the chain
       if (need.on === part.id) return `part ${part.id} needs itself.`;
@@ -205,13 +310,15 @@ export function splitPlanDeclaration(
 }
 
 /**
- * Whether a plan card's strip draws a careful review tick on each part's
- * row: on every card that declares parts, one included, since a plan of one
- * part is the captain's only place to ask for a careful build of it
- * (INF-9056, the captain: "one part still needs to offer that option").
+ * Whether a plan card's strip draws careful review ticks: on every card
+ * with a part that ships a change, one included, since a plan of one part
+ * is the captain's only place to ask for a careful build of it (INF-9056,
+ * the captain: "one part still needs to offer that option"). Each change
+ * part's row takes a tick; an answer part ships nothing to review, so a plan
+ * of answers alone draws none (`isAnswerPart`).
  */
 export function drawsCarefulTicks(parts: readonly PlanPart[]): boolean {
-  return parts.length > 0;
+  return parts.some((part) => !isAnswerPart(part));
 }
 
 /** The plan's parts a step waits on; the tasks it names stay on the action's prerequisites. */
@@ -228,8 +335,8 @@ export type ResolvedPlan = {
 };
 
 /**
- * The declaration as approved: the captain's answers decide each part with
- * a `when`, then the first mate's changes apply. A dropped part or step
+ * The declaration as approved: the captain's answers decide each part and
+ * step with a `when`, then the first mate's changes apply. A dropped part or step
  * hands its own needs to whatever needed it, so the chain keeps its order
  * and no wait on it is left behind. A dropped part's outside event is not
  * handed on, since a part waits for one event at most and the event was the
@@ -259,14 +366,21 @@ export function resolvePlan(
     if (
       !part &&
       (change.title ||
+        change.short_title ||
         change.goal ||
         change.repo ||
-        change.needs ||
-        change.include ||
-        change.waits_for !== undefined)
+        change.kind ||
+        change.needs)
     )
       // i18n-exempt: served only to the model that declared or files the chain
-      return { refused: `changes may only drop step ${change.id}.` };
+      return {
+        refused: `changes may only drop or include step ${change.id}, or replace its outside event.`,
+      };
+    const step = steps.get(change.id);
+    if (step && change.waits_for !== undefined) {
+      const { waits_for: _was, ...rest } = step;
+      steps.set(change.id, change.waits_for ? { ...rest, waits_for: change.waits_for } : rest);
+    }
     // i18n-exempt: served only to the model that declared or files the chain
     if (change.drop) dropped.set(change.id, "dropped by the approval's words");
     if (change.include) included.add(change.id);
@@ -274,23 +388,34 @@ export function resolvePlan(
       const changed: PlanPart = {
         ...part,
         ...(change.title ? { title: change.title } : {}),
+        ...(change.short_title ? { short_title: change.short_title } : {}),
         ...(change.goal ? { goal: change.goal } : {}),
         ...(change.repo ? { repo: change.repo } : {}),
+        ...(change.kind ? { kind: change.kind } : {}),
         ...(change.needs ? { needs: change.needs } : {}),
         ...(change.waits_for ? { waits_for: change.waits_for } : {}),
       };
       if (change.waits_for === null) delete changed.waits_for;
+      // A new title without a short title of its own drops the one that named the old title.
+      if (change.title && change.title !== part.title && !change.short_title)
+        delete changed.short_title;
       parts.set(change.id, changed);
     }
   }
-  for (const part of parts.values()) {
-    if (!part.when || included.has(part.id) || dropped.has(part.id)) continue;
-    const answer = answers.find((entry) => entry.name === part.when?.question);
-    if (!answer?.values.some((value) => part.when?.values.includes(value)))
+  // A review reason is the planner's recommendation, never the approval's words, so only new needs are read.
+  const merging = answerPartRefusal(
+    [...parts.values()].map(({ id, kind }) => ({ id, kind })),
+    changes.filter((change) => parts.has(change.id)),
+  );
+  if (merging) return { refused: merging };
+  for (const { id, when } of [...parts.values(), ...steps.values()]) {
+    if (!when || included.has(id) || dropped.has(id)) continue;
+    const answer = answers.find((entry) => entry.name === when.question);
+    if (!answer?.values.some((value) => when.values.includes(value)))
       dropped.set(
-        part.id,
+        id,
         // i18n-exempt: served only to the model that declared or files the chain
-        `only when ${part.when.question} is ${part.when.values.join(" or ")}; the captain answered ${answer?.values.join(", ") || "nothing"}`,
+        `only when ${when.question} is ${when.values.join(" or ")}; the captain answered ${answer?.values.join(", ") || "nothing"}`,
       );
   }
   const needsOf = (id: string): PlanNeed[] =>
@@ -387,6 +512,7 @@ export function carefulFromAnswers(
 /** One part as plan() files it, by the ids its needs already resolved to. */
 export type PlanPartFiling = {
   title: string;
+  shortTitle?: string;
   intent: SpawnIntent;
   repoId?: string;
   parent?: string;
@@ -396,8 +522,12 @@ export type PlanPartFiling = {
   startPolicy: "when-ready";
   shape: {
     basis: string;
-    kind: "implement" | "plan";
+    kind: PlanPartKind;
     needs_merge?: string[];
+    /** A part that waits for a tag is filed as a side-effect task with the tag moment. */
+    side_effect?: true;
+    side_effect_moment?: "tag";
+    side_effect_tag?: string;
   };
 };
 
@@ -408,10 +538,16 @@ export type StartedPlan = {
     task: TaskRecord;
     kind: "part" | "step";
     waits: string[];
-    /** The outside event a part's start waits for, as filed. */
+    /** The outside event a part's start or a step's card waits for, as filed. */
     event?: PlanEvent;
   }[];
   left: { id: string; why: string }[];
+  /**
+   * Each filed step no filed part needs, on a plan that declared parts, so
+   * the first mate reads whether the approval still wants it, as when the
+   * part it was for was left out (INF-10718, finding 1).
+   */
+  unneeded: string[];
   careful: string[];
   /** Each unstarted task whose wait on the plan moved to the filed parts, in the same write. */
   carried: { waiter: TaskRecord; to: TaskRecord[] }[];
@@ -466,6 +602,20 @@ export function startPlan(
     resolved.stepNeeds,
   );
   if (refusal) return { refused: refusal };
+  for (const step of resolved.steps) {
+    // i18n-exempt: served only to the model that declared or files the chain
+    const unwatched = eventWaitRefusal(deps, `step ${step.id}`, step.waits_for);
+    if (unwatched) return { refused: unwatched };
+    const untagged = tagWaitRefusal(
+      // i18n-exempt: served only to the model that declared or files the chain
+      `step ${step.id}`,
+      step,
+      [...step.prerequisites, ...(resolved.stepNeeds[step.id] ?? [])],
+      resolved.parts,
+      resolved.steps.map((one) => one.id),
+    );
+    if (untagged) return { refused: untagged };
+  }
   const partIds = new Set(resolved.parts.map((part) => part.id));
   const careful = input.careful ? [...input.careful] : carefulFromAnswers(chain, input.answers);
   const unknownCareful = careful.find((id) => !chain.parts.some((part) => part.id === id));
@@ -473,12 +623,23 @@ export function startPlan(
     // i18n-exempt: served only to the model that declared or files the chain
     return { refused: `careful names ${unknownCareful}, which is no part on the plan card.` };
   const stepIds = new Set(resolved.steps.map((step) => step.id));
+  const answered = new Set(resolved.parts.filter(isAnswerPart).map((part) => part.id));
   try {
     return tasks.atomic(
       () => {
         const filed = new Map<string, TaskRecord>();
         const planRepo = plan.repoId ?? undefined;
         const repoOf = (part: PlanPart) => partRepoId(deps.repos, part, planRepo);
+        // A stream of parts keeps one head: the plan's parent, or, when the plan has none, the
+        // plan itself, which keeps its answered close while its parts carry the work on, so no
+        // container task is added. A part in another project stays out: a child lives in its
+        // parent's project, so under the plan it would leave its own.
+        const streamParent = (repoId: string | undefined) =>
+          plan.parentId ??
+          (resolved.parts.length >= 2 &&
+          (!repoId || tasks.projects.forRepo(repoId)?.id === plan.projectId)
+            ? planId
+            : undefined);
         for (const part of partsInOrder(resolved.parts)) {
           const own = part.needs.filter((need) => !stepIds.has(need.on));
           const ids = own.map((need) =>
@@ -491,32 +652,41 @@ export function startPlan(
               ? (filed.get(need.on)?.key as string)
               : (tasks.resolve(need.on)?.key as string);
           const repoId = repoOf(part);
+          const parent = streamParent(repoId);
+          // An answer part never merges, so a need on it waits for its answer; every other
+          // wait of a tag-moment part, a side-effect task, needs the merge.
           const waitsForMerge = (need: PlanNeed) =>
-            needWaitsForMerge(
-              need,
-              partIds.has(need.on)
-                ? repoOf(resolved.parts.find((other) => other.id === need.on) as PlanPart)
-                : (tasks.resolve(need.on)?.repoId ?? undefined),
-              repoId,
-            );
+            !answered.has(need.on) &&
+            (part.moment === "tag" ||
+              needWaitsForMerge(
+                need,
+                partIds.has(need.on)
+                  ? repoOf(resolved.parts.find((other) => other.id === need.on) as PlanPart)
+                  : (tasks.resolve(need.on)?.repoId ?? undefined),
+                repoId,
+              ));
+          const clears = (need: PlanNeed) =>
+            waitsForMerge(need) ? "merged" : answered.has(need.on) ? "answered" : "approved";
           const merged = own.filter(waitsForMerge).map(keyOf);
           const named = [
             ...part.needs.map((need) =>
               // i18n-exempt: served only to the model that declared or files the chain
               stepIds.has(need.on)
                 ? `the captain's step ${need.on}`
-                : `${partIds.has(need.on) ? `part ${need.on}` : need.on} ${waitsForMerge(need) ? "merged" : "approved"}${need.moment === "merged" && need.why ? ` (${need.why})` : ""}`,
+                : `${partIds.has(need.on) ? `part ${need.on}` : need.on} ${clears(need)}${waitsForMerge(need) && need.moment === "merged" && need.why ? ` (${need.why})` : ""}`,
             ),
             // i18n-exempt: served only to the model that declared or files the chain
             ...(part.waits_for ? [`the outside event: ${part.waits_for.why}`] : []),
+            ...(part.moment === "tag" ? [tagWaitWords(part.moment_tag)] : []),
           ];
           const record = deps.file({
             title: part.title,
+            ...(part.short_title ? { shortTitle: part.short_title } : {}),
             intent: {
               goal: part.goal,
               userWords: plan.intent?.userWords ?? "",
               constraints: [
-                ...(part.kind === "plan" ? [{ kind: "read-only" as const }] : []),
+                ...(isAnswerPart(part) ? [{ kind: "read-only" as const }] : []),
                 {
                   kind: "free",
                   // i18n-exempt: served only to the model that declared or files the chain
@@ -525,7 +695,7 @@ export function startPlan(
               ],
             },
             ...(repoId ? { repoId } : {}),
-            ...(plan.parentId ? { parent: plan.parentId } : {}),
+            ...(parent ? { parent } : {}),
             blockedBy: ids,
             // The event's rule is made once the write commits, and names itself in the gate's ref then.
             ...(part.waits_for
@@ -534,13 +704,16 @@ export function startPlan(
             startPolicy: "when-ready",
             shape: {
               basis: planId,
+              // A part saved before kinds were asked for builds.
               kind: part.kind ?? "implement",
               ...(merged.length ? { needs_merge: merged } : {}),
+              ...(part.moment === "tag" ? sideEffectTagShape(part) : {}),
             },
           });
           filed.set(part.id, record);
         }
-        const steps = resolved.steps.map((step) => ({
+        // A filed step's condition was met or included, so its task keeps no `when`.
+        const steps = resolved.steps.map(({ when: _met, ...step }) => ({
           ...step,
           prerequisites: [
             ...step.prerequisites,
@@ -559,15 +732,31 @@ export function startPlan(
           true,
         );
         const stepTasks = stepTasksOf(tasks, planId, offer.offerId);
+        // The tag wait update_task sets on a filed step, set in the same write.
+        for (const step of resolved.steps) {
+          const task = stepTasks.get(step.id);
+          if (task && step.moment === "tag")
+            tasks.updateFields(
+              task.id,
+              {
+                sideEffect: true,
+                moment: "tag",
+                ...(step.moment_tag ? { momentTag: step.moment_tag } : {}),
+              },
+              "host",
+            );
+        }
         for (const part of resolved.parts)
           for (const need of part.needs) {
             const step = stepTasks.get(need.on);
             const waiting = filed.get(part.id);
             if (step && waiting) tasks.graph.link(step.id, waiting.id, "blocks", "host");
           }
+        // An answer has no merge policy to set, so its tick files it without Careful, never refusing the filing.
         for (const id of careful) {
           const part = filed.get(id);
-          if (part) tasks.updateFields(part.id, { policies: { rigor: "reviewed" } }, "firstmate");
+          if (part && !answered.has(id))
+            tasks.updateFields(part.id, { policies: { rigor: "reviewed" } }, "firstmate");
         }
         for (const [id, task] of filed) record.tasks[id] = task.id;
         for (const [id, task] of stepTasks) record.tasks[id] = task.id;
@@ -579,7 +768,17 @@ export function startPlan(
         });
         // Work waiting on the plan needs it built, so its wait moves to the parts now on record.
         const carried = tasks.graph.carryPlanWaits(planId, "host");
-        return { ...summary(tasks, chain, record, resolved.left, careful, false), carried };
+        return {
+          ...summary(
+            tasks,
+            chain,
+            record,
+            resolved.left,
+            careful.filter((id) => !answered.has(id)),
+            false,
+          ),
+          carried,
+        };
       },
       () => {},
     );
@@ -587,6 +786,26 @@ export function startPlan(
     if (caught instanceof TaskGraphRefusal) return { refused: caught.message };
     throw caught;
   }
+}
+
+/** A part's tag wait as filed: the side-effect task's tag moment and its expression. */
+function sideEffectTagShape(
+  wait: PlanTagWait,
+): Pick<
+  NonNullable<PlanPartFiling["shape"]>,
+  "side_effect" | "side_effect_moment" | "side_effect_tag"
+> {
+  return {
+    side_effect: true,
+    side_effect_moment: "tag",
+    ...(wait.moment_tag ? { side_effect_tag: wait.moment_tag } : {}),
+  };
+}
+
+/** A tag wait in the words a part's constraint and start_plan's answer name it. */
+export function tagWaitWords(expression: string | undefined): string {
+  // i18n-exempt: served only to the model that declared or files the chain
+  return `a tag${expression ? ` matching ${expression}` : ""} holding that merged work`;
 }
 
 /** The step tasks the plan's offer filed, by step id. */
@@ -612,11 +831,15 @@ function summary(
   again: boolean,
 ): Omit<StartedPlan, "carried"> {
   const parts = new Map(record.parts.map((part) => [part.id, part]));
+  const needed = new Set(record.parts.flatMap((part) => part.needs.map((need) => need.on)));
   const filed = Object.entries(record.tasks).flatMap(([id, taskId]) => {
     const task = tasks.get(taskId);
     if (!task) return [];
     const waits = tasks.graph.waitingOn(task.id).map((row) => row.key || row.id);
-    const event = parts.get(id)?.waits_for;
+    const event =
+      parts.get(id)?.waits_for ??
+      task.delivery?.captainAction?.requirements.find((requirement) => requirement.action.id === id)
+        ?.action.waits_for;
     return [
       {
         id,
@@ -627,5 +850,8 @@ function summary(
       },
     ];
   });
-  return { filed, left, careful, again };
+  const unneeded = chain.parts.length
+    ? filed.flatMap((entry) => (entry.kind === "step" && !needed.has(entry.id) ? [entry.id] : []))
+    : [];
+  return { filed, left, unneeded, careful, again };
 }

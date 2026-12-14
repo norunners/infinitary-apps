@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "gpt-6-3-astra-listed-from-the-start",
+      "kind": "improvement",
+      "title": "GPT-6.3 Astra is listed from the start",
+      "body": "Codex and OpenRouter list GPT-6.3 Astra before the newest model list has been read, and OpenCode Go adds MiniMax M4, Muse Ember 1.1 Free and SubQ Savant 1.4 Free. Models Copilot and OpenCode Go no longer offer, such as Claude Fable 5, Kimi K3 and Grok 4.6 on Copilot and HY3 and HY4 Preview on OpenCode Go, leave the lists. Your levels' starting models stay as they are, so GPT-6.3 Astra starts in no level until you place it.",
+      "area": "subscriptions",
+      "noPicture": "Existing model lists gain and retire rows; no view changes its look.",
+      "noDocsSite": "The docs site names no individual models, so no page describes these lists.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

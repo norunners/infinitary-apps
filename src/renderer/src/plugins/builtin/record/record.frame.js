@@ -1338,14 +1338,17 @@
     }
   };
   /**
-   * The shown tab, as the host's state names it (INF-2261). Files is the
-   * window's own (docs/task-card-tabs.md, "The Files tab"): this body then
-   * shows none of its parts.
+   * The shown tab, as the host's state names it (INF-2261). Timeline and
+   * Files are the window's own (docs/task-card-tabs.md, "The Timeline tab"
+   * and "The Files tab"): this body then shows none of its parts.
    * @param {unknown} state
    */
   const showView = (state) => {
     const view = /** @type {{ view?: unknown } | null} */ (state)?.view;
-    root.dataset.view = view === "cards" || view === "files" || view === "activity" ? view : "info";
+    root.dataset.view =
+      view === "cards" || view === "files" || view === "activity" || view === "timeline"
+        ? view
+        : "info";
   };
   showView(bridge.state);
   restoreSections(bridge.state);

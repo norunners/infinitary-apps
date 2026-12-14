@@ -1,0 +1,6 @@
+# A fresh conversation repairs an approved change
+
+INF-10951's approved plan, part 2 (the captain's "i want to reopen the plan", choosing a fresh conversation at Normal to repair an approved change once its builder rested): a host row that asks for work on a task whose builder rested opens a new conversation on the same task, routed as a grounded fix, and the captain's words bring the builder back.
+What the first mate reads changes in one place, the kept merge's settle line under `merge-pr (kept)` (`keptStopSentNote`, its one home): when a kept merge stops on a conflict, a version past the approved one or a removal from the host's merge queue, the host now sends that stop to the task's crewmate itself as a typed row, and the first mate is told once that it was sent, that a fresh conversation repairs it when the builder's ended, and to steer nothing unless the crewmate asks, in place of the words that asked it to steer the crewmate.
+The crewmate's new words are host wakes on its lane, not the first mate's contract: the repair reason (`conversation-restart`, `repair`), the stop itself (`kept-merge-stopped`) and the builder's return (`repair-returned`).
+No prompt sentence, tool description or parameter changes, and the first mate's fixed context does not grow.

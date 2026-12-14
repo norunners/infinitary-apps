@@ -49,8 +49,14 @@ export function viewTailscale(
   userDataDir: string,
   packaged: boolean,
   resourcesDir: string,
+  remoteAccessDisabled?: () => boolean,
 ): { dialTailscale: ClientTailscaleDialer; privateNetwork?: () => boolean } {
-  const dialTailscale = createViewTailscaleDialer(userDataDir, packaged, resourcesDir);
+  const dialTailscale = createViewTailscaleDialer(
+    userDataDir,
+    packaged,
+    resourcesDir,
+    remoteAccessDisabled,
+  );
   const privateNetwork = standInPrivateNetwork(readStandIns(packaged, process.env));
   return privateNetwork ? { dialTailscale, privateNetwork } : { dialTailscale };
 }

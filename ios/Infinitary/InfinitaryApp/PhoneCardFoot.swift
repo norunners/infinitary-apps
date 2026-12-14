@@ -1,5 +1,4 @@
 import InfinitaryKit
-import PhotosUI
 import SwiftUI
 
 /// The card pane's pinned footer: the Mac's footer order, the choice row, the question stepper, the reply field and the
@@ -91,7 +90,7 @@ extension PhoneCardPane {
                     .accessibilityIdentifier("note-done")
                 }
             }
-            if !card.isPast, let secrets, let use = secrets.use(card: card.id) {
+            if !card.isPast, let secrets, let use = secrets.use(card: card.id, answers: host.reading["answers"].list) {
                 approvalFoot(use, secrets)
             } else if !card.actions.isEmpty {
                 PhoneChoiceRow {
@@ -274,23 +273,24 @@ extension PhoneCardPane {
                 Text("\(name)  \(detail)")
                     .accessibilityLabel(use.named(secret)).accessibilityIdentifier("approval-secret-\(secret.ref)")
             }
-            let choices = footerOrder.map { ($0, secrets.choice($0["id"].text, for: use)) }, computer = session.mac.name, choose = { (choice: PhoneSecrets.Choice) in
+            let choices = footerOrder.map { ($0, secrets.choice($0["id"].text, for: use)) }, computer = session.mac.name, choose = { (action: PhoneJSON, choice: PhoneSecrets.Choice) in
                 if choice == .setUpFirst || choice == .onComputer {
                     if let words = choice.notice(computer: computer, approvers: secrets.approvals?.approvers) { host.notice = words }
-                } else { decide { try await secrets.decide(choice, use) } } }
+                } else if choice == .deny && secrets.shares(card: card.id) { self.choose(action) }
+                else { decide { try await secrets.decide(choice, use, card: card.id, pass: action["id"].text, answers: host.reading["answers"].list) } } }
             PhoneCaptionLinks {
                 if let note = secrets.note(use, computer: computer) {
                     Text(note).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).accessibilityIdentifier("approval-note")
                 }
             } links: {
                 ForEach(Array(choices.enumerated()).filter { $0.element.1 == .onComputer }, id: \.offset) { _, pair in
-                    Button(card.label(of: pair.0) ?? PhoneMessages.phoneCardsChooseFallback()) { choose(pair.1) }.font(PhoneFont.caption)
+                    Button(card.label(of: pair.0) ?? PhoneMessages.phoneCardsChooseFallback()) { choose(pair.0, pair.1) }.font(PhoneFont.caption)
                         .foregroundStyle(PhoneTheme.accent).buttonStyle(.plain).accessibilityIdentifier(pair.1.identifier(pair.0["id"].text))
                 }
             }.disabled(host.changing || !session.canChange || !host.revealed)
             PhoneChoiceRow {
                 ForEach(Array(choices.enumerated()).filter { $0.element.1 != .onComputer }, id: \.offset) { _, pair in
-                    Button(card.label(of: pair.0) ?? PhoneMessages.phoneCardsChooseFallback()) { choose(pair.1) }
+                    Button(card.label(of: pair.0) ?? PhoneMessages.phoneCardsChooseFallback()) { choose(pair.0, pair.1) }
                         .buttonStyle(PhoneChoiceStyle(footerKind(pair.0))).accessibilityIdentifier(pair.1.identifier(pair.0["id"].text))
                 }
             // As on every card (INF-1083, INF-1574), a press waits for the revealed body, so it cannot land beside a moving choice.

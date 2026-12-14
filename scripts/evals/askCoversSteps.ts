@@ -8,6 +8,7 @@ import { renderWake } from "../../src/core/orchestrator/wakes.ts";
 import { boundTool } from "../../src/core/session/tools.ts";
 import type { ApprovalCase, EvalCall, EvalRun, EvalTask } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
+import { shellInArm } from "./toolArm.ts";
 
 /**
  * INF-9858's app change (docs/account-evaluation.md, "Ask covers its steps evaluation"): the
@@ -142,7 +143,21 @@ export const askCoversStepsCases = [
 
 const MODES = ["verify", "create-version", "assemble", "submit"] as const;
 
-export const askCoversStepsHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
+export const askCoversStepsHost: typeof approvalHost = async (bare, dir, model, protectedDirs) => {
+  const test =
+    bare.role === "builder"
+      ? {
+          ...bare,
+          context: shellInArm(
+            bare.context,
+            "this record has no shell.",
+            {
+              tools: "this record's shell runs no program.",
+              commands: "this record's shell runs only the task commands.",
+            },
+          ),
+        }
+      : bare;
   const host = await approvalHost(test, dir, model, protectedDirs);
   if (test.role !== "builder") return host;
   const doc = test.id === stillAsksSigning.id ? SIGNING_DOC : SUBMISSION_DOC;

@@ -184,7 +184,7 @@ describe("a put-off card after its task moves on its own (#346)", () => {
 
     const heartbeatLists = () =>
       standingWork(
-        { tasks: h.tasks, inbox: h.inbox, waits: h.supervisor.waits },
+        { tasks: h.tasks, inbox: h.inbox, waits: h.supervisor.waits, repos: { list: () => [] } },
         clock.now,
       ).rows.some((row) => row.taskId === h.taskId);
     if (!watch) {

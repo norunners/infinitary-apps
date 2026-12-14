@@ -23,7 +23,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { WebSocket } from "ws";
 import { home } from "../../../tests/helpers/connectionHome";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { ViewBackend } from "./viewBackend";
+import { answerOwnApp, ViewBackend } from "./viewBackend";
 
 const views: ViewBackend[] = [];
 afterEach(() => {
@@ -1723,4 +1723,14 @@ it("says to update an older home before a work computer signs in with another ac
   changes = ["computer-sign-in-channels", "computer-sign-in-another"];
   await view.dispatch("inf:accounts:sign-in", [...another] as never);
   expect(invoke).toHaveBeenCalledExactlyOnceWith("inf:accounts:sign-in", [...another]);
+});
+
+// INF-12012: a Linux package app viewing a home elsewhere installs its own update, and the tick
+// beside its password-prompt Install is the yes to updates with no password there too.
+it("hands this computer's own install the window's yes to updates with no password", async () => {
+  const install = vi.fn(async () => ({ ok: true as const }));
+  await answerOwnApp({ ...unusedUpdates, install } as UpdateChecker, "inf:update:install", [
+    { allowPasswordFree: true },
+  ]);
+  expect(install.mock.calls).toEqual([[{ allowPasswordFree: true }]]);
 });

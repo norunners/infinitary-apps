@@ -87,6 +87,8 @@ export const WORK_TOOL_REQUESTS = {
     request: asked({
       input: z.object({
         title: z.string(),
+        // An older home drops it, and the task reads its title's first three words (`short-titles.md`).
+        shortTitle: z.string().optional(),
         goal: z.string(),
         why: z.string(),
         blocksMe: z.boolean().optional(),
@@ -108,6 +110,7 @@ export const WORK_TOOL_REQUESTS = {
     request: asked({
       input: z.object({
         title: z.string().optional(),
+        shortTitle: z.string().optional(),
         goal: z.string().optional(),
         script: z.string().optional(),
         args: z.unknown().optional(),
@@ -164,6 +167,8 @@ export const WORK_TOOL_REQUESTS = {
           files: z.array(handoverFileSchema).optional(),
           /** The tasks its task waits on (`report-waits-on.md`); the home resolves and links them. */
           waitsOn: z.array(z.string()).optional(),
+          /** A stop the crew declares (`crew-stop.md`); the home moves the task to the backlog. */
+          stop: z.object({ why: z.string(), until: z.string() }).optional(),
         })
         .optional(),
     }),
@@ -183,6 +188,8 @@ export const WORK_TOOL_REQUESTS = {
       answersMessage: z.number().int().optional(),
       /** The captain's message says they are done with the answer. */
       signsOff: z.boolean().optional(),
+      /** What the captain's message decided, settling the card (`reply-settles.md`). */
+      settles: z.string().optional(),
       operationId: z.string().optional(),
       response: crewResponseSchema.optional(),
     }),
@@ -391,6 +398,45 @@ export const WORK_TOOL_REQUESTS = {
     effect: "change",
     repeats: "safe",
     request: asked({ input: recordKnowledgeInputSchema }),
+    response: toolTextSchema,
+  },
+  /**
+   * An unsafe data reader's integrations, its use_integration and its
+   * web_read (docs/agents-reach.md, "An unsafe data reader"): the home
+   * answers each under the reader's own rules and fences, so a reader held
+   * on a computer that lists `fenced-reader.md` is served them there.
+   */
+  "inf:work:reader-integrations": {
+    tool: "integrations",
+    slot: "onIntegrations",
+    carries: ["input"],
+    effect: "read",
+    request: asked({ input: z.object({ name: z.string().optional() }) }),
+    response: toolTextSchema,
+  },
+  "inf:work:reader-use-integration": {
+    tool: "use_integration",
+    slot: "onUseIntegration",
+    carries: ["input"],
+    effect: "change",
+    request: asked({
+      input: z.object({
+        name: z.string().min(1),
+        action: z.string().min(1),
+        input: z.record(z.string(), z.unknown()).optional(),
+        reason: z.string().optional(),
+      }),
+    }),
+    response: toolTextSchema,
+  },
+  "inf:work:web-read": {
+    tool: "web_read",
+    slot: "onWebRead",
+    carries: ["input"],
+    effect: "read",
+    request: asked({
+      input: z.object({ url: z.string(), part: z.number().int().positive().optional() }),
+    }),
     response: toolTextSchema,
   },
 } as const satisfies Record<`inf:work:${string}`, WorkToolRequest>;

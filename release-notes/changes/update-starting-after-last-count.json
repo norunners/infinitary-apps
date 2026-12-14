@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "update-starting-after-last-count",
+      "kind": "fix",
+      "title": "A Mac being updated shows Starting once its update starts",
+      "body": "When Infinitary sends its own copy to update a Mac reached by its address, Devices could go back to saying it was still sending after the update had started there, and stay that way until it finished. It now says Starting until the update is done.",
+      "area": "devices",
+      "noPicture": "The row and the feed line look as before; what changes is that Starting is no longer followed by an earlier count.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

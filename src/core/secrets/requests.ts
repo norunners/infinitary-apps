@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { SecretAskAnswer, SecretAskInput } from "./asks";
+import type { SecretAskAnswer, SecretAskInput, SecretAskStatus } from "./asks";
 import { type BrokeredUse, brokerInputDigest, validBrokeredUse } from "./brokers";
 import { keepsHostVariable, type LaunchResult, type RecipientFacts } from "./recipient";
 
@@ -787,6 +787,8 @@ export type SecretsCommand = Pick<
   ask?: (input: SecretAskInput) => Promise<SecretAskAnswer>;
   /** Withdraws this task's waiting ask by its id; false when none waits. */
   cancelAsk?: (id: string) => boolean | Promise<boolean>;
+  /** This task's ask by its id: waiting, or how it ended; none for an id it never asked with. */
+  askStatus?: (id: string) => SecretAskStatus | undefined | Promise<SecretAskStatus | undefined>;
 } & Partial<SecretBringCommand>;
 /**
  * Discovery alone, for a task on another computer (docs/secrets.md, "Current

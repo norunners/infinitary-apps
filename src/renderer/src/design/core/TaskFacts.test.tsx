@@ -53,7 +53,7 @@ const task = {
   kind: "work",
   title: "Speed up the first paint",
   goal: null,
-  priority: 2,
+  priority: 1,
   status: "active",
   activity: "idle",
   workPosture: { state: "idle", reason: "checks" },
@@ -143,11 +143,21 @@ describe("one task's facts on the crew summary and the task record", () => {
     expect(shown.map(([id]) => id)).toEqual(TASK_FACTS.filter((id) => !recordOnly.includes(id)));
     const onRecord = factsOf(record);
     const { why, reasoning, reason, ...recordShared } = Object.fromEntries(onRecord);
-    expect(recordShared).toEqual(Object.fromEntries(shown));
+    // The record names its priority in its own top cell (RecordCard), beside
+    // its status, not among these rows; the summary's Priority cell is the
+    // approved priority mark plan's (form A).
+    const { priority, ...summaryShared } = Object.fromEntries(shown);
+    expect(priority).toBe("High");
+    expect(recordShared).toEqual(summaryShared);
     expect(reasoning).toBe("Extra high");
     expect(reason).toBe("Reasoning one step lower for Quick rigor.");
-    expect(why).toBe("Why this modelBuilding from the plan in SCR-1.Comparison not recorded");
-    expect(onRecord.map(([id]) => id)).toEqual(TASK_FACTS.filter((id) => id !== "browser"));
+    // INF-11730: the steps in a row, kind then difficulty then the model.
+    expect(why).toBe(
+      "Why this model1 KindBuildFrom the plan in SCR-12 DifficultyHardThis kind of work asks for Hard3 ModelNano Banana ProComparison not recorded",
+    );
+    expect(onRecord.map(([id]) => id)).toEqual(
+      TASK_FACTS.filter((id) => id !== "browser" && id !== "priority"),
+    );
     const stripAt = record.indexOf("data-record-strip");
     const rowsAt = record.indexOf("data-record-rows");
     expect(rowsAt).toBeGreaterThan(-1);
@@ -160,6 +170,7 @@ describe("one task's facts on the crew summary and the task record", () => {
       model: "Nano Banana Pro",
       change: "#57",
       checks: "running for 15m",
+      priority: "High",
       review: "passed · risk low",
     });
     // Every strip cell has its micro label over its value, as the merge card's do.
@@ -229,7 +240,10 @@ describe("one task's facts on the crew summary and the task record", () => {
       });
       rows.push(row);
     });
-    expect(rows).toEqual([["Model", "Difficulty", "Pull request"], ["Review"]]);
+    expect(rows).toEqual([
+      ["Model", "Difficulty", "Pull request"],
+      ["Priority", "Review"],
+    ]);
     expect(labels(summary)).not.toContain("Intelligence");
     expect(Object.fromEntries(factsOf(summary))).toMatchObject({
       model: "Nano Banana Pro",
@@ -347,5 +361,127 @@ describe("the crew summary of a reviewer", () => {
     expect(
       renderToStaticMarkup(<CrewSummary taskId={task.id} facts={{ task, modelName }} />),
     ).not.toContain("data-crew-reviewing");
+  });
+});
+
+// INF-11730, the captain's drawing A: Why this model draws the kind of work,
+// then the difficulty, then the model, its allowance as a bar beside the
+// other models weighed, those that could not take it dimmed with why; the
+// sentence it replaced is only the drawing's accessible name.
+describe("Why this model's drawing", () => {
+  /** The review INF-9296 made, as a decision saves it today (`tests/e2e/modelWhyRecords.ts`, reviewFell). */
+  const fell = {
+    ...task,
+    model: "google-antigravity/gemini-4-neon",
+    modelReason: {
+      rule: "R2",
+      asked: "high",
+      served: "medium",
+      work: "review",
+      fell: "used-up",
+      kind: "review",
+    },
+    modelChoice: {
+      decidedBy: "only-candidate",
+      floorPercent: 10,
+      candidates: [
+        {
+          model: "google-antigravity/gemini-4-neon",
+          picked: true,
+          outcome: "chosen",
+          levels: ["medium"],
+        },
+      ],
+      dropped: [
+        {
+          model: "anthropic-claude/claude-opus-5-5",
+          picked: false,
+          band: "near_floor",
+          percentRemaining: 0,
+          outcome: "used-up",
+          levels: ["high", "medium"],
+        },
+      ],
+      unplaced: 2,
+    },
+  } as unknown as TaskDetail;
+
+  /** Each drawn element's words, by the attribute that marks it. */
+  function drawingOf(detail: TaskDetail) {
+    const html = renderToStaticMarkup(<TaskFactStrip facts={taskFactsOf(detail, modelName)} why />);
+    const seen = {
+      label: null as string | null,
+      steps: [] as { step: string; skipped: boolean; text: string }[],
+      asked: [] as string[],
+      others: [] as { model: string; dimmed: boolean; outcome?: string; text: string }[],
+      unplaced: null as string | null,
+      text: "",
+    };
+    walk(parseDocument(html) as unknown as Node, (node) => {
+      const at = node.attribs ?? {};
+      if (at["data-task-why-steps"] !== undefined) {
+        seen.label = at["aria-label"] ?? null;
+        seen.text = textOf(node);
+      }
+      if (at["data-task-why-step"])
+        seen.steps.push({
+          step: at["data-task-why-step"],
+          skipped: at["data-skip"] !== undefined,
+          text: textOf(node),
+        });
+      if (at["data-task-why-asked"] !== undefined) seen.asked.push(textOf(node));
+      if (at["data-task-why-other"])
+        seen.others.push({
+          model: at["data-task-why-other"],
+          dimmed: at["data-dimmed"] !== undefined,
+          ...(at["data-outcome"] ? { outcome: at["data-outcome"] } : {}),
+          text: textOf(node),
+        });
+      if (at["data-task-why-unplaced"] !== undefined) seen.unplaced = textOf(node);
+    });
+    return seen;
+  }
+
+  it("draws a review that fell from Hard: kind, the struck level beside the one that served, then the model", () => {
+    const drawn = drawingOf(fell);
+    expect(drawn.steps.map(({ step, skipped }) => [step, skipped])).toEqual([
+      ["kind", false],
+      ["difficulty", false],
+      ["model", false],
+    ]);
+    expect(drawn.steps[0]?.text).toBe("1 KindReview");
+    expect(drawn.asked).toEqual(["Hard"]);
+    expect(drawn.steps[1]?.text).toContain("Every model at Hard had used up its allowance");
+    expect(drawn.steps[2]?.text).toContain("The only model at Normal that could take it");
+    expect(drawn.others).toEqual([
+      {
+        model: "anthropic-claude/claude-opus-5-5",
+        dimmed: true,
+        outcome: "used-up",
+        text: "claude-opus-5-5Used up0%",
+      },
+    ]);
+    expect(drawn.unplaced).toBe("2 more offered models sit at no level");
+  });
+
+  it("keeps the sentence it replaced as the drawing's name, never as its words", () => {
+    const drawn = drawingOf(fell);
+    expect(drawn.label).toBe(
+      "None of your models for hard tasks could take it. It was the only model that could take this work.",
+    );
+    expect(drawn.text).not.toContain("None of your models");
+  });
+
+  it("marks kind and difficulty as not used for a named model", () => {
+    const named = {
+      ...task,
+      modelReason: { rule: "R0", asked: "medium", served: "medium", named: true },
+      modelChoice: { decidedBy: "named", floorPercent: 10, candidates: [] },
+    } as unknown as TaskDetail;
+    expect(drawingOf(named).steps.map(({ step, skipped, text }) => [step, skipped, text])).toEqual([
+      ["kind", true, "1 KindNot usedYou named the model"],
+      ["difficulty", true, "2 DifficultyNot usedYou named the model"],
+      ["model", false, expect.stringContaining("You named this model")],
+    ]);
   });
 });

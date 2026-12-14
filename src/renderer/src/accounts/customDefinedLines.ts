@@ -23,6 +23,7 @@ export function checkedFromSource(
     saved.reasoningProfile === line.reasoningProfile &&
     saved.cacheRetention === line.cacheRetention &&
     JSON.stringify(saved.statedReasoning) === JSON.stringify(line.statedReasoning) &&
+    JSON.stringify(saved.requestFields) === JSON.stringify(line.requestFields) &&
     (!line.context || line.context === saved.context) &&
     (!line.output || line.output === saved.output);
   return taken
@@ -36,6 +37,7 @@ export function fileModelFacts(defined: CustomFileDefinition | undefined, modelI
   return {
     ...(stated?.input ? { input: stated.input } : {}),
     ...(stated?.statedReasoning ? { statedReasoning: stated.statedReasoning } : {}),
+    ...(stated?.requestFields ? { requestFields: stated.requestFields } : {}),
     ...(stated?.compaction ? { compaction: stated.compaction } : {}),
   };
 }

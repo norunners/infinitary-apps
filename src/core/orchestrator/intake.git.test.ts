@@ -1,7 +1,7 @@
 /**
  * How the crew takes in work on a real project folder (`TaskIntake`):
  * the settle facts naming a change's pull request and checks, task-level
- * delivery overrides, typed results and branch_from.
+ * delivery overrides, typed results, branch_from and merge_from.
  * Each case drives a real CrewSupervisor through the crew harness
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  * The cases drive real git.
@@ -908,15 +908,141 @@ describe("typed results and branch_from (INF-799 piece 1)", () => {
       expect(tasks.list()).toHaveLength(count);
     });
   });
+
+  // INF-10622 part firstmate-merge-from, the captain's "Yes, the first mate's
+  // tasks take a list too" on the plan for parts that combine.
+  describe("merge_from", { timeout: 60_000 }, () => {
+    function git(dir: string, ...args: string[]) {
+      return execFileSync(
+        "git",
+        ["-C", dir, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
+        { encoding: "utf8" },
+      ).trim();
+    }
+
+    it("waits for each listed task, then starts at the branch work goes into and names each saved commit, begun at two default-branch versions", async () => {
+      const crewmate = fakeCrewmate();
+      const h = setup(crewmate, { realWorkspace: true });
+      const { dir } = gitRepo();
+      writeFileSync(join(dir, "meter.ts"), "export const meter = 1;\n");
+      writeFileSync(join(dir, "gauge.ts"), "export const gauge = 1;\n");
+      git(dir, "add", ".");
+      git(dir, "commit", "-m", "feat: the meter and gauge");
+      const { repo } = await h.repos.setup({ kind: "adopt", path: dir, name: "meterlab" });
+
+      /** A task the first mate spawned, its crewmate's turn over and one commit made. */
+      const stage = async (title: string, file: string, turn: number) => {
+        const { taskId } = await h.supervisor.intake.commission({
+          title,
+          intent: intentOf(`${title}.`),
+          repoId: repo.id,
+        });
+        const started = await vi.waitFor(() => {
+          const current = h.tasks.get(taskId);
+          if (!current?.worktreeDir || !existsSync(current.worktreeDir)) throw new Error("not yet");
+          return current;
+        }, REAL_GIT_WAIT);
+        await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(turn), REAL_GIT_WAIT);
+        crewmate.finishPrompt();
+        await vi.waitFor(() => expect(h.tasks.get(taskId)?.activity).toBe("idle"), REAL_GIT_WAIT);
+        const base = git(started.worktreeDir, "rev-parse", "HEAD");
+        writeFileSync(join(started.worktreeDir, file), `export const ${file.slice(0, -3)} = 2;\n`);
+        git(started.worktreeDir, "commit", "-am", `feat: cap the ${file.slice(0, -3)}`);
+        return { task: started, base };
+      };
+
+      const meter = await stage("Cap the meter", "meter.ts", 1);
+      // The default branch moves on before the second task begins.
+      writeFileSync(join(dir, "readme.md"), "Meter lab.\n");
+      git(dir, "add", "readme.md");
+      git(dir, "commit", "-m", "docs: name the lab");
+      const v2 = git(dir, "rev-parse", "main");
+      const gauge = await stage("Cap the gauge", "gauge.ts", 2);
+      expect(meter.base).not.toBe(v2);
+      expect(gauge.base).toBe(v2);
+
+      // create_task's delegate: filed while both still run, so it waits for each.
+      const combining = h.supervisor.intake.plan({
+        title: "Combine the caps",
+        intent: intentOf("Combine the meter and gauge caps."),
+        repoId: repo.id,
+        shape: { merge_from: [meter.task.key, gauge.task.key] },
+      });
+      expect(h.tasks.get(combining.id)?.shape?.merge_from).toEqual([
+        meter.task.key,
+        gauge.task.key,
+      ]);
+      expect(
+        h.tasks.graph
+          .waitingOn(combining.id)
+          .map((row) => row.id)
+          .sort(),
+      ).toEqual([meter.task.id, gauge.task.id].sort());
+
+      // Each closes done, its work saved home on its kept ref as its copy goes.
+      for (const stage of [meter, gauge])
+        await h.supervisor.settling.closing.closeTask(stage.task.id, {
+          status: "done",
+          reason: "answered",
+          actor: "captain",
+        });
+      const saved = (id: string) =>
+        h.tasks
+          .timeline(id)
+          .map((event) => (event.data as { saved?: { sha?: string } } | null)?.saved?.sha)
+          .find(Boolean) as string;
+      await vi.waitFor(() => {
+        expect(saved(meter.task.id)).toBeTruthy();
+        expect(saved(gauge.task.id)).toBeTruthy();
+      }, REAL_GIT_WAIT);
+      expect(h.tasks.graph.waitingOn(combining.id)).toEqual([]);
+
+      await h.supervisor.starts.startQueuedNow(combining.key);
+      const started = await vi.waitFor(() => {
+        const current = h.tasks.get(combining.id);
+        if (!current?.worktreeDir || !existsSync(current.worktreeDir)) throw new Error("not yet");
+        return current;
+      }, REAL_GIT_WAIT);
+      // It starts at the branch work goes into as it stands, not at either task's commit.
+      expect(git(started.worktreeDir, "rev-parse", "HEAD")).toBe(v2);
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(3), REAL_GIT_WAIT);
+      const brief = crewmate.promptCalls[2] ?? "";
+      expect(brief).toContain(
+        "Combining tasks: your task brings together the work of 2 earlier tasks. Your working copy starts at the branch work goes into, not at any task's commit.",
+      );
+      expect(brief).toContain(
+        `Bring in each task's work in this order, each as one commit of its own that names the task, for example git merge --squash <commit> and then git commit: 1. ${meter.task.key} "Cap the meter": ${saved(meter.task.id)}; 2. ${gauge.task.key} "Cap the gauge": ${saved(gauge.task.id)}.`,
+      );
+
+      // What the brief asks, as a crewmate runs it: each task one commit of its own.
+      for (const [id, subject] of [
+        [meter.task.id, "feat: bring in the meter's cap"],
+        [gauge.task.id, "feat: bring in the gauge's cap"],
+      ] as const) {
+        git(started.worktreeDir, "merge", "--squash", saved(id));
+        git(started.worktreeDir, "commit", "-m", subject);
+      }
+      expect(git(started.worktreeDir, "log", "--format=%s", `${v2}..HEAD`).split("\n")).toEqual([
+        "feat: bring in the gauge's cap",
+        "feat: bring in the meter's cap",
+      ]);
+      expect(readFileSync(join(started.worktreeDir, "meter.ts"), "utf8")).toBe(
+        "export const meter = 2;\n",
+      );
+      expect(readFileSync(join(started.worktreeDir, "gauge.ts"), "utf8")).toBe(
+        "export const gauge = 2;\n",
+      );
+      expect(readFileSync(join(started.worktreeDir, "readme.md"), "utf8")).toBe("Meter lab.\n");
+      await h.supervisor.disposeAll();
+    });
+  });
 });
 
-// INF-4195's plan, piece 2: the first mate names a task's branch by the naming
-// runbook's words; the app adds the task's code, and names one left unnamed
-// from its title.
+// Issue #755: only an omitted branch gets a generated name; exact project names survive the tool and worktree boundaries.
 describe("a task's branch name", { timeout: 60_000 }, () => {
   const REAL_GIT_WAIT = { timeout: 20_000, interval: 25 };
 
-  it("puts the first mate's name, with the task's code, on the started task's branch, names an unnamed one from its title, and refuses one git would not take", async () => {
+  it("keeps an exact supplied name, generates an omitted name and refuses invalid refs without rewriting them", async () => {
     const crewmate = fakeCrewmate();
     const h = setup(crewmate, { realWorkspace: true });
     const { repo } = await h.repos.setup({ kind: "adopt", path: gitRepo().dir, name: "meterlab" });
@@ -958,19 +1084,30 @@ describe("a task's branch name", { timeout: 60_000 }, () => {
         repo_id: repo.id,
       });
 
-      const bad = "inf/branch names";
-      const refusal = branchNameRefusal(bad);
-      if (!refusal) throw new Error("git takes a branch name with a space");
-      const filed = await run("create_task", { ...ask("Plan the branch names"), branch: bad });
-      expect(filed.text).toBe(`Nothing was filed. ${refusal}`);
-      expect(h.tasks.list()).toEqual([]);
+      for (const bad of ["inf/branch names", " work/APP-42", "work/APP-42 "]) {
+        const refusal = branchNameRefusal(bad);
+        if (!refusal) throw new Error("git takes a branch name with a space");
+        const filed = await run("create_task", { ...ask("Plan the branch names"), branch: bad });
+        expect(filed.text).toBe(`Nothing was filed. ${refusal}`);
+        expect(h.tasks.list()).toEqual([]);
+      }
+
+      await run("create_task", { ...ask("Review the meter"), branch: "work/APP-42" });
+      const planned = h.tasks.list().find((task) => task.title === "Review the meter");
+      if (!planned) throw new Error("The task was not filed");
+      expect(planned.shape?.branch).toBe("work/APP-42");
+      const badEdit = await run("update_task", { task: planned.id, branch: " work/APP-43" });
+      expect(badEdit.text).toContain("has a space");
+      expect(h.tasks.get(planned.id)?.shape?.branch).toBe("work/APP-42");
+      await run("update_task", { task: planned.id, branch: "" });
+      expect(h.tasks.get(planned.id)?.shape?.branch).toBeUndefined();
 
       await run("spawn_crewmate", {
         ...ask("Name branches from the naming runbook"),
         branch: "inf/branch-names-runbook",
       });
       const named = await started("Name branches from the naming runbook");
-      expect(named.branch).toBe(`inf/branch-names-runbook-${named.id.slice(0, 4)}`);
+      expect(named.branch).toBe("inf/branch-names-runbook");
       expect(gitIn(named.worktreeDir, "symbolic-ref", "--short", "HEAD")).toBe(named.branch);
 
       await run("spawn_crewmate", ask("Count every press of the meter"));

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-task-moves",
+      "reason": "Internal: taskMoves.ts moves its switch-line helpers and error classes into their own files; nothing a person sees changes."
+    }
+  ]
+}

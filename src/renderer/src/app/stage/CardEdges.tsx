@@ -68,10 +68,11 @@ function RailTab({ side, onShow }: { side: "left" | "right"; onShow: () => void 
 }
 
 /**
- * One end of a maximized card's Tab round: focus that reaches it goes on to
- * the card's other end, so Tab and ⇧Tab stay with the card and its pager
- * while the rest of the window is aside (design skill ResponseCard,
- * "Maximize"). Nothing is drawn, and a pointer never lands on it.
+ * One end of a maximized card's Tab round: focus that reaches it from the
+ * card goes on to the card's other end, so Tab and ⇧Tab stay with the card
+ * and its pager, and focus that reaches it from a side panel beside the card
+ * goes on to the card's near end (design skill ResponseCard, "Maximize").
+ * Nothing is drawn, and a pointer never lands on it.
  */
 export function FocusEdge({ onFocus }: { onFocus: () => void }) {
   return (

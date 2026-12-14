@@ -4,7 +4,7 @@ import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import { catalogEntry } from "@shared/providers";
 import type { ComputerSignIns, signInPlace } from "@shared/signIns";
 import type { AccountSelectors } from "../computers/accountChoice";
-import { choiceThere, heldThere } from "../computers/accountChoice";
+import { choiceThere, heldBySignIn } from "../computers/accountChoice";
 import type { QuotaCatalogModel } from "../quota/auth";
 import {
   actualComputerPool,
@@ -15,8 +15,11 @@ import {
   type ServedPool,
 } from "../routing/computerPool";
 import type { ModelSession } from "../session/session";
+import { accountKey, parseAccountKey } from "./accountKeys";
 import type { CrewMachines } from "./crewMachines";
 import { PlacedSession } from "./placedSession";
+
+export { accountKey, accountKeyOn, accountOnKey, parseAccountKey } from "./accountKeys";
 
 /**
  * What the crew reads of a computer's own sign-ins and accounts (docs/helper.md,
@@ -191,7 +194,7 @@ export class PlacedAccounts
     machine: string,
   ): { account: string; provider: string; class: CutOffClass; resetsAt?: number } | undefined {
     const now = this.options.now();
-    const held = heldThere(this.options.saidSignIns?.(machine), now);
+    const held = heldBySignIn(this.options.saidSignIns?.(machine), now);
     const cutOff = held ? standingCutOff(held, now) : undefined;
     return held && cutOff
       ? {
@@ -212,36 +215,7 @@ export class PlacedAccounts
   }
 }
 
-/**
- * A computer's own account, keyed apart from this Mac's own account ids (a
- * device id is a UUID and an account id holds no `@`), so the cut-off
- * contract's wakes and once-names can name it beside them.
- */
-export function accountKey(deviceId: string, accountId: string): string {
-  return `${accountId}@${deviceId}`;
-}
-
-export function parseAccountKey(
-  account: string,
-): { deviceId: string; accountId: string } | undefined {
-  const at = account.lastIndexOf("@");
-  if (at <= 0 || at === account.length - 1) return undefined;
-  return { accountId: account.slice(0, at), deviceId: account.slice(at + 1) };
-}
-
-/**
- * How the home names an account on any computer: its own by its id, one of
- * a computer that runs work by its key there (`accountKey`). Null is the home.
- */
-export function accountKeyOn(deviceId: string | null, accountId: string): string {
-  return deviceId === null ? accountId : accountKey(deviceId, accountId);
-}
-
-/** The computer an account named by `accountKeyOn` lives on (null for the home), and its id there. */
-export function accountOnKey(key: string): { deviceId: string | null; accountId: string } {
-  return parseAccountKey(key) ?? { deviceId: null, accountId: key };
-}
-
-function providerWord(providerId: string | undefined): string {
+/** A provider's name as wait words say it, its id when the catalog has none. */
+export function providerWord(providerId: string | undefined): string {
   return (providerId && catalogEntry(providerId)?.name) || providerId || "its subscription";
 }

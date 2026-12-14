@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "resting-builder-hears-own-job-end",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "An approved change's crewmate carries on when its background work is cut off",
+      "body": "When one of your approved changes waits to merge and the background work its crewmate started ends, the crewmate now hears it and carries on, even when the app quit or stopped unexpectedly while that work ran. Before, the end showed only as a line on the task's timeline, so work such as a repair could be left unfinished.",
+      "noPicture": "No view changes: the crewmate takes a turn on its background work's end instead of the task's timeline noting it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

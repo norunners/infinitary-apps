@@ -39,6 +39,7 @@ Remove, Stop approvals and Delete history ask the same way on their own rows, wi
 Each answer is a one-time pass the app made for that question, so the page never forgets or removes by itself.
 A sign-in the app keeps for one of its own services, such as Google's, opens to one line saying Infinitary keeps it for a sign-in made in Integrations and uses it without asking, and one secondary button, Manage in Integrations, reached with Tab after the row; it has no Copy value, Replace, Forget or decisions.
 A server's key opens the same way and also offers Copy value before Manage in Integrations.
+A key the app keeps for one of its own settings opens the same way to its own line and the button to manage it where it was added: a search service's key in Web search says it is sent without asking and offers Manage in Intelligence, and a decision model's key says turning the model on with it was the consent and offers Manage in Intelligence, which opens the Decisions row's actions.
 A temporary read shows on the secret's own row as Reading until a time, beside End access; there is no separate temporary-access section.
 Discovery is global: crew can find the names without receiving the values or permission to use them.
 There is no project/computer linking control.

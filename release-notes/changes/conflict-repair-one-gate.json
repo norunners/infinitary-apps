@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "conflict-repair-one-gate",
+      "reason": "Repo rule for how this repository's crewmates gate a conflict repair (docs and agent memory only); no product behavior changes."
+    }
+  ]
+}

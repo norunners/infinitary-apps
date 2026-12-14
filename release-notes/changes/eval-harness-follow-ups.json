@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "eval-harness-follow-ups",
+      "reason": "Internal: the model evaluations' harness writes a resumed fork's help reads into its history, answers every task command on a shell line, tells two more fixtures their shell runs only the task commands, gives the thank-you senders 16 requests, scores the round brief case by type and replaces the placeholder recording with drawn ones; nothing a person using the app sees changes."
+    }
+  ]
+}

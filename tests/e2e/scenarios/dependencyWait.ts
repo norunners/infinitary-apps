@@ -46,13 +46,16 @@ function dependencyWaitMove(
     return { text: "Started it behind the fixture fix." };
   }
   if (user.includes(DEPENDENCY_WAIT_MARKER)) {
+    // The steer's own line, found by the closed work's title: the turn can
+    // serve more after it, such as its standing directions (`directionsFor`).
+    const steer = user.split("\n").findLast((line) => line.includes(DEPENDENCY_WAIT_MARKER));
     return results.length
       ? { text: "Reported." }
       : {
           calls: [
             {
               name: "report",
-              args: { text: `${DEPENDENCY_RESUMED_REPORT} ${user.trim().split("\n").at(-1)}` },
+              args: { text: `${DEPENDENCY_RESUMED_REPORT} ${steer?.trim()}` },
             },
           ],
         };

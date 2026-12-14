@@ -301,4 +301,89 @@ describe("what a crewmate reports", () => {
       "Kept validation proof changed; record and review fresh evidence.",
     );
   });
+
+  it("re-reads a carried observation's kept proof on the run that kept it", async () => {
+    // INF-11899 part F: a run carries an unchanged scenario by reference, and
+    // its evidence stays on the earlier run, which the draft's check re-reads.
+    const h = await builder();
+    const transcript = "pressed three times; the meter read 3\n";
+    const file = `${h.taskId}-count.txt`;
+    const dir = crewmateCardPicturesDir(h.paths, h.taskId);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, file), transcript);
+    const scenario = {
+      id: "count-press",
+      source: "The meter counts each press.",
+      importance: "required" as const,
+      action: "Press the meter three times",
+      expected: "It reads 3.",
+      adverse: "Any other count is a failure.",
+      environment: "The running app",
+      signal: "The meter's count",
+      boundary: "The running app",
+    };
+    h.tasks.delivery.recordLiveValidation(
+      h.taskId,
+      {
+        kind: "plan",
+        previousRevision: 0,
+        reason: "The count is read in the app.",
+        scenarios: [scenario],
+      },
+      { head: HEAD },
+    );
+    const observed = {
+      scenario: scenario.id,
+      result: "pass" as const,
+      live: true,
+      actual: "The meter read 3.",
+      evidence: ["count"],
+      standIns: [],
+      unproven: [],
+      attempted: [],
+    };
+    const run = {
+      kind: "run" as const,
+      head: HEAD,
+      scenarioRevision: 1,
+      completion: "complete" as const,
+      verdict: "go" as const,
+      reason: "The meter read three after three presses.",
+    };
+    h.tasks.delivery.recordLiveValidation(
+      h.taskId,
+      {
+        ...run,
+        id: "count",
+        observations: [observed],
+        evidence: [
+          {
+            id: "count",
+            description: "The meter's count after three presses",
+            digest: createHash("sha256").update(transcript).digest("hex"),
+            bytes: Buffer.byteLength(transcript),
+            file,
+            text: transcript,
+          },
+        ],
+      },
+      { head: HEAD },
+    );
+    h.tasks.delivery.recordLiveValidation(
+      h.taskId,
+      {
+        ...run,
+        id: "carried",
+        observations: [{ scenario: scenario.id, carriedFrom: 1 }],
+        evidence: [],
+      },
+      { head: HEAD },
+    );
+    expect(() => h.supervisor.reportIntake.verifyValidationEvidence(h.taskId)).not.toThrow();
+
+    writeFileSync(join(dir, file), transcript.replace("3", "2"));
+    expect(() => h.supervisor.reportIntake.verifyValidationEvidence(h.taskId)).toThrow(
+      "Kept validation proof changed; record and review fresh evidence.",
+    );
+  });
 });

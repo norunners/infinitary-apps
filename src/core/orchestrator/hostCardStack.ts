@@ -239,8 +239,8 @@ export class HostCardStack {
   private bypassNoticed = new Set<string>();
 
   /**
-   * The notice that a Claude Code policy turned permission bypass off
-   * (`claudeBypassWithheldCard`): one card a run for each computer, named
+   * The notice that a Claude Code policy left the client in neither
+   * permission bypass nor auto mode (`claudeBypassWithheldCard`): one card a run for each computer, named
    * when it is a computer that runs work, whichever session there met the
    * policy first; the captain who put it away has read it.
    */

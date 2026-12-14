@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "crew-galaxy-hover-mark-wait",
+      "reason": "Internal: the galaxy hover browser test waits for the program mark's button, which the stage seats on a later render than the crew's glyph targets, before pressing it; the app is unchanged."
+    }
+  ]
+}

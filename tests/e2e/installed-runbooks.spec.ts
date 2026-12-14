@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { runbookIndexEntry } from "../../src/core/runbooks/runbooks";
 import {
   runbookAddedLine,
   runbookConsentTitle,
@@ -152,8 +153,9 @@ test("add a runbook only on consent, keep its replacement and remove it by talki
     ).toBeVisible();
     await waitForFirstmateIdle(at.page);
     const served = (at.mockProvider?.requestBodies() ?? []).map(servedInstructions);
-    expect(served.some((text) => text.includes(guide.trim()))).toBe(true);
-    expect(served.some((text) => text.includes("# Common workflows"))).toBe(false);
+    // INF-10098: the instructions name an on runbook's guide by its index line.
+    expect(served.some((text) => text.includes(runbookIndexEntry(manifest)))).toBe(true);
+    expect(served.some((text) => text.includes(runbookIndexEntry(workflows)))).toBe(false);
     expect(
       (await at.page.evaluate(() => window.infinitary.settings.getRunbooks())).some(
         (book) => book.id === manifest.id,

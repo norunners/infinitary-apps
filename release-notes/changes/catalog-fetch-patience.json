@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "catalog-fetch-patience",
+      "reason": "Internal: a release build's release notes catalog fetch now waits out GitHub's artifact service not answering its machine, then fetches once more, so a few minutes of lost connection no longer stops an alpha; the app people install is unchanged."
+    }
+  ]
+}

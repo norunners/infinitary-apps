@@ -1,5 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
 import { providerLabel } from "@shared/modelSlots";
+import type { CrewStop } from "@shared/tasks";
 import type { TaskWait } from "@shared/taskWaits";
 import type { AccountHold, WorkPosture } from "@shared/workPosture";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -60,8 +61,10 @@ export function taskWaitsOf(input: {
   handed?: boolean;
   /** Its crew filing state (`crewFilingStateOf`), which names its wait for Start. */
   filing?: CrewFilingState;
+  /** The stop its crew declared, which keeps it in the backlog (#357). */
+  stop?: CrewStop;
 }): TaskWait[] {
-  const { record, holding, since, posture, facts, decision, parts, handed, filing } = input;
+  const { record, holding, since, posture, facts, decision, parts, handed, filing, stop } = input;
   if (record.status !== "open" && record.status !== "active") return [];
   const waits: TaskWait[] = holding.map((task) => ({
     id: `dependency:${task.id}`,
@@ -172,7 +175,14 @@ export function taskWaitsOf(input: {
     waits.push({
       id: "backlog",
       kind: "backlog",
-      label: filing ? crewFilingWaitWords(filing) : "Waiting for Start",
+      // The board's tile shows this label, so a stop names who stopped it and why.
+      label: stop
+        ? stop.by === "review"
+          ? m.taskStatusStoppedByReview({ review: stop.review ?? "", why: stop.why })
+          : m.taskStatusStoppedByCrewmate({ why: stop.why })
+        : filing
+          ? crewFilingWaitWords(filing)
+          : "Waiting for Start",
       ...(record.backlogSince != null
         ? { since: record.backlogSince }
         : record.shape?.start_wait_since?.policy !== undefined

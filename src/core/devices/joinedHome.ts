@@ -1,5 +1,5 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { colorThemeSchema } from "@shared/colorThemes";
 import { COMPUTER } from "@shared/deviceNames";
 import {
@@ -16,12 +16,18 @@ import { type OwnList, ownListSchema } from "@shared/ownList";
 import {
   type Appearance,
   appearanceSchema,
+  joinSize,
   type Layout,
   layoutSchema,
+  type PanelProjects,
+  panelProjectsSchema,
+  splitSize,
   themeSchema,
 } from "@shared/preferences";
 import { z } from "zod";
+import { LOOPBACK_ADDRESS } from "../connection/addresses";
 import {
+  FIRST_HOME_NUMBER,
   type HeardTakeOver,
   HOME_NUMBER_FILE,
   HOME_TAKE_OVER_FILE,
@@ -30,7 +36,7 @@ import {
   writeHeardTakeOver,
   writeHomeNumber,
 } from "./homeNumber";
-import { writePrivate } from "./identity";
+import { ownHomePin, writePrivate } from "./identity";
 
 /**
  * What an app that controls Firstmate on another Mac keeps (docs/view.md):
@@ -88,6 +94,22 @@ const colorThemeFileSchema = z.strictObject({
  * older version reads `appearance.json` strictly.
  */
 const WASH_MOVED_FILE = "wash-default-forty.json";
+/**
+ * The look's size when it is below 100, beside the look for the same reason:
+ * `appearance.json` keeps 100 meanwhile, and a size an older version chose
+ * since wins (`joinSize`; docs/saved-data-compatibility.md, "Sizes below 100%").
+ */
+const SMALLER_SIZE_FILE = "smaller-size.json";
+/**
+ * The projects each panel shows in (`Layout.panelProjects`), beside the look
+ * for the same reason: an older version reads `appearance.json` strictly.
+ */
+const PANEL_PROJECTS_FILE = "panel-projects.json";
+const panelProjectsFileSchema = z.strictObject({
+  version: z.literal(1),
+  panels: panelProjectsSchema,
+});
+const smallerSizeFileSchema = z.strictObject({ version: z.literal(1), size: z.number() });
 /** The person's own color themes, beside the look for the same reason (docs/themes.md, "Your own themes"). */
 const OWN_THEMES_FILE = "own-color-themes.json";
 const ownThemesFileSchema = z.strictObject({
@@ -321,12 +343,29 @@ export class JoinedHome {
    * The other Mac answers at another address now (docs/devices.md, "Finding
    * the home again"): the grant dials there from now on, with the same key,
    * name and joining time. With `via`, it reaches that Mac only through that
-   * Mac's own SSH connection from now on; nothing takes that away.
+   * Mac's own SSH connection until a confirmed move brings the home here.
    */
   dialAt(at: string, via?: DeviceGrant["via"]): void {
     const joined = this.read();
     if (!joined || (joined.grant.at === at && (!via || joined.grant.via === via))) return;
     this.writeHome({ ...joined, grant: { ...joined.grant, at, ...(via ? { via } : {}) } });
+  }
+
+  /** Only the confirmed destination replaces its tunnel, and only with loopback, never an advertised address. */
+  moveWorkHere(move: { to: string; homeNumber: number }, port: number): DeviceGrant | null {
+    const home = dirname(this.dir);
+    if (
+      move.homeNumber <= FIRST_HOME_NUMBER ||
+      readHomeNumber(join(home, "devices")) !== move.homeNumber
+    )
+      return null;
+    const joined = this.read();
+    if (!joined || move.to !== joined.grant.deviceId || joined.grant.homeKey !== ownHomePin(home))
+      return null;
+    const { via: _via, also: _also, ...kept } = joined.grant;
+    const grant = { ...kept, at: `${LOOPBACK_ADDRESS}:${port}` };
+    this.writeHome({ ...joined, grant });
+    return grant;
   }
 
   /**
@@ -420,6 +459,8 @@ export class JoinedHome {
       rmSync(join(this.dir, LOOK_FILE), { force: true });
       rmSync(join(this.dir, WASH_MOVED_FILE), { force: true });
       rmSync(join(this.dir, COLOR_THEME_FILE), { force: true });
+      rmSync(join(this.dir, SMALLER_SIZE_FILE), { force: true });
+      rmSync(join(this.dir, PANEL_PROJECTS_FILE), { force: true });
     }
     this.noteLeft(note, unfinished, deviceId);
   }
@@ -535,12 +576,16 @@ export class JoinedHome {
     if (!existsSync(path)) return null;
     try {
       const read = lookSchema.parse(JSON.parse(readFileSync(path, "utf8")));
-      const { layout, keyboard } = read;
+      const { keyboard } = read;
+      const panelProjects = this.panelProjects();
+      const layout = panelProjects ? { ...read.layout, panelProjects } : read.layout;
       const saved = this.washMoved(read);
       const colorTheme = this.colorTheme(saved.theme);
       const ownColorThemes = this.ownThemes();
+      const size = joinSize(saved.size, this.smallerSize());
       const appearance = {
         ...saved,
+        ...(size === undefined ? {} : { size }),
         ...(colorTheme === null ? {} : { colorTheme }),
         ...(ownColorThemes.length === 0 ? {} : { ownColorThemes }),
       };
@@ -551,7 +596,11 @@ export class JoinedHome {
   }
 
   setLook(look: OwnLook): void {
-    const { colorTheme, ownColorThemes, ...appearance } = look.appearance;
+    const { colorTheme, ownColorThemes, size: chosenSize, ...rest } = look.appearance;
+    const size = splitSize(chosenSize);
+    const appearance = { ...rest, ...(size.look === undefined ? {} : { size: size.look }) };
+    if (size.below === undefined) rmSync(join(this.dir, SMALLER_SIZE_FILE), { force: true });
+    else this.write(SMALLER_SIZE_FILE, { version: 1, size: size.below });
     // The marker goes first for a 0% look, and its failure fails the save:
     // a 0% saved unmarked would read as an older version's and move to 40%.
     // An older 0% still on disk moves before the marker does, so a save that
@@ -562,8 +611,15 @@ export class JoinedHome {
         this.write(LOOK_FILE, { ...older, appearance: { ...older.appearance, washStrength: 40 } });
       this.write(WASH_MOVED_FILE, { version: 1 });
     }
-    this.write(LOOK_FILE, { version: 1, ...look, appearance });
+    const { panelProjects, ...layout } = look.layout;
+    this.write(LOOK_FILE, { version: 1, ...look, appearance, layout });
     this.markWashMoved();
+    // A layout without them keeps the saved ones, as the home's own store does.
+    if (panelProjects !== undefined) {
+      if (Object.keys(panelProjects).length === 0)
+        rmSync(join(this.dir, PANEL_PROJECTS_FILE), { force: true });
+      else this.write(PANEL_PROJECTS_FILE, { version: 1, panels: panelProjects });
+    }
     if (colorTheme === undefined) rmSync(join(this.dir, COLOR_THEME_FILE), { force: true });
     else this.write(COLOR_THEME_FILE, { version: 1, theme: colorTheme, base: appearance.theme });
     // A look without them keeps the saved ones, as the home's own store does.
@@ -615,6 +671,17 @@ export class JoinedHome {
     } catch {}
   }
 
+  /** The saved size below 100; a file that cannot be read is none. */
+  private smallerSize(): number | undefined {
+    const path = join(this.dir, SMALLER_SIZE_FILE);
+    if (!existsSync(path)) return undefined;
+    try {
+      return smallerSizeFileSchema.parse(JSON.parse(readFileSync(path, "utf8"))).size;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** The saved own color themes; a file that cannot be read is none. */
   private ownThemes(): NonNullable<Appearance["ownColorThemes"]> {
     const path = join(this.dir, OWN_THEMES_FILE);
@@ -623,6 +690,17 @@ export class JoinedHome {
       return ownThemesFileSchema.parse(JSON.parse(readFileSync(path, "utf8"))).themes;
     } catch {
       return [];
+    }
+  }
+
+  /** Each panel's projects as saved beside the look, or null when none are. */
+  private panelProjects(): PanelProjects | null {
+    const path = join(this.dir, PANEL_PROJECTS_FILE);
+    if (!existsSync(path)) return null;
+    try {
+      return panelProjectsFileSchema.parse(JSON.parse(readFileSync(path, "utf8"))).panels;
+    } catch {
+      return null;
     }
   }
 

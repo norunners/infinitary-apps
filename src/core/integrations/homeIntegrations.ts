@@ -1,6 +1,9 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { settingFrom } from "@shared/envSettings";
 import { SERVER_INTEGRATION_KINDS } from "@shared/forgeKinds";
+import type { EffectivePolicy } from "@shared/managedPolicy";
+import type { McpPolicy } from "@shared/mcpPolicy";
 import type { CoreEventSink } from "../events";
 import type { ForgeSignIns } from "../forge";
 import type { HostCapabilities } from "../host";
@@ -10,10 +13,13 @@ import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
 import type { GithubGatewayService } from "../orchestrator/githubGateway";
 import type { AppPaths } from "../paths";
 import type { PanelOutsideData } from "../personal/panelOutsideData";
+import type { ManagedPolicyOwner } from "../policy/managedPolicy";
 import type { SignInReturnTo } from "../signInReturns";
 import type { StandIns } from "../standIns";
+import { FIRSTMATE_USAGE_TASK_ID } from "../storage/usageStore";
 import type { TaskService } from "../tasks/taskService";
 import { atUtilityQos } from "../utilityQos";
+import type { IntegrationCaller } from "./binding";
 import { INFINITARY_COMMAND } from "./commandWords";
 import type { InsideJobModels } from "./insideJob";
 import { OutsideReads } from "./outsideReads";
@@ -27,6 +33,7 @@ import { mcpIntegration } from "./providers/mcp/mcpIntegration";
 import { standInIntegration } from "./providers/standIn";
 import type { IntegrationKeys } from "./secrets";
 import { IntegrationsService } from "./service";
+import type { IntegrationCallAudit } from "./serviceTypes";
 import { IntegrationSettingsStore } from "./store";
 
 /**
@@ -72,13 +79,37 @@ export function startHomeIntegrations(options: {
   crew: () => IntegrationsCrew;
   /** The delete of words from outside, built after the integrations (`IntegrationsServiceOptions.deleteOutside`). */
   deleteOutside: () => Promise<unknown>;
+  /** This computer's administrator policy (docs/managed-policy.md): MCP servers run here, on the home. */
+  policy: {
+    home: Pick<ManagedPolicyOwner, "current" | "subscribe">;
+    /**
+     * The effective policy of work on a computer, null naming the home: the
+     * strictest of the home's and that computer's (`taskPolicy`), which a
+     * task's integration calls follow.
+     */
+    on: (deviceId: string | null) => EffectivePolicy;
+  };
   now: () => number;
   emit: CoreEventSink;
+  /** The home's sender of the organization's audit events (`OrgTelemetry.audit`, docs/audit-stream.md). */
+  audit?: (owner: string, call: IntegrationCallAudit) => void;
 }): HomeIntegrations {
   const { host, paths, standIns, forgeSignIns, gateway: githubGateway, tasks, now } = options;
+  // The administrator's MCP limits (docs/managed-policy.md, "MCP servers"):
+  // a task's call follows its task's policy, everything else the home's own.
+  const mcpPolicy = (caller?: IntegrationCaller): McpPolicy => {
+    const effective = options.policy.on(
+      caller?.kind === "task" ? (tasks.get(caller.taskId)?.deviceId ?? null) : null,
+    );
+    return {
+      allowedMcpServers: effective.allowedMcpServers,
+      deniedMcpTools: effective.deniedMcpTools,
+    };
+  };
   // Google signs in as the person's own client; a packaged run names none, so
   // a sign-in made with Infinitary's retired client cannot renew.
   const google = googleSetup({ packaged: host.app.packaged });
+  const slackReach = host.app.packaged ? undefined : settingFrom(process.env, "SLACK_URL")?.trim();
   // A binding's own change reaches the service once it exists.
   let integrationsChanged: () => void = () => {};
   const outsideReads = new OutsideReads(paths.integrationsDir);
@@ -113,6 +144,7 @@ export function startHomeIntegrations(options: {
         now,
         changed: () => integrationsChanged(),
         version: host.app.version,
+        mcpPolicy,
       })
     : undefined;
   const mcpBinding = mcpIntegration({
@@ -129,6 +161,14 @@ export function startHomeIntegrations(options: {
       await (host.openSignInPage ? host.openSignInPage(url, to) : host.openExternal(url));
     },
     now,
+    restrictLoopback: () => options.policy.home.current().effective.restrictLoopbackMcp === true,
+    mcpPolicy,
+    // An unpackaged run may name a stand-in Slack, reached in Slack's place.
+    ...(slackReach ? { slackReach } : {}),
+  });
+  options.policy.home.subscribe(() => {
+    void mcpBinding.policyChanged();
+    integrationsChanged();
   });
   const integrationSettings = new IntegrationSettingsStore(paths.integrationsDir);
   // The inbox's switch is its connection's pause (INF-1567): off, its door refuses.
@@ -169,6 +209,21 @@ export function startHomeIntegrations(options: {
       ...(standIns.integrationDir ? [standInIntegration({ dir: standIns.integrationDir })] : []),
     ],
     store: integrationSettings,
+    mcpPolicy,
+    // The first mate's calls are its own, a task's its task's, and a panel's by the panel's key.
+    ...(options.audit
+      ? {
+          audit: (caller: IntegrationCaller, call: IntegrationCallAudit) =>
+            options.audit?.(
+              caller.kind === "task"
+                ? caller.taskId
+                : caller.kind === "firstmate"
+                  ? FIRSTMATE_USAGE_TASK_ID
+                  : `panel:${caller.panel.key}`,
+              call,
+            ),
+        }
+      : {}),
     asks: {
       keep: (taskId, ask) => tasks.delivery.keepWriteAsk(taskId, ask),
       present: (taskId, ask) => options.crew().integrationAsks.askIntegration(taskId, ask),

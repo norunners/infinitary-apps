@@ -694,6 +694,24 @@ describe("stack visibility (WI-18)", () => {
     expect(reconciled.state.cardIndex).toBe(0);
   });
 
+  // INF-11095's plan: a task priority change re-sorts the stack the core
+  // sends, and the shown card stays shown at its new place.
+  it("keeps the shown card shown when a push moves it to another place", () => {
+    const a = ready("a", { actions: DECIDE });
+    const b = ready("b", { actions: DECIDE });
+    const c = ready("c", { actions: DECIDE });
+    state().applyCards([a, b, c]);
+    state().nextCard();
+    state().nextCard();
+    expect(shownId()).toBe("c");
+    const reconciled = reconcileStack(state(), [c, a, b]);
+    expect(reconciled.lostCard).toBe(false);
+    expect(reconciled.noticed).toBe(0);
+    state().applyCards([c, a, b]);
+    expect(shownId()).toBe("c");
+    expect(state().cardIndex).toBe(0);
+  });
+
   it("marks a card unread when its author answers, unless it is the shown one", () => {
     const a = ready("a", { actions: DECIDE });
     const b = ready("b", { actions: DECIDE });

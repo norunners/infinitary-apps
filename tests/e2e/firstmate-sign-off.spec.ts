@@ -13,7 +13,7 @@ import {
   FM_SIGN_OFF_PROMPT_MARKER,
   firstmateSignOff,
 } from "./scenarios/firstmateSignOff";
-import { cardReply, closeEndedCard, expectEndedCard, shownCard } from "./stack";
+import { cardReply, closeEndedCard, expectCardSeen, expectEndedCard, shownCard } from "./stack";
 
 /**
  * Saying you are done under the first mate's own card answers the message it
@@ -43,6 +43,10 @@ test("the first mate's signed-off line under its own card ends it and answers th
     );
     if (!card) throw new Error("the answering card never reached the stack");
     await waitForFirstmateIdle(page);
+    // The card stays up, ended, only for a captain who had seen it; on a slow
+    // Mac the first mate's sign-off can land before the window records the
+    // sighting.
+    await expectCardSeen(page, FM_SIGN_OFF_CARD_TITLE);
     await page.screenshot({ path: test.info().outputPath("fm-sign-off-before.png") });
 
     const box = cardReply(page).field;

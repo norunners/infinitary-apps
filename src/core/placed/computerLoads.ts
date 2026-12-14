@@ -1,8 +1,10 @@
 import {
   type ComputerLoadReading,
   LOAD_ORDER,
+  type LoadEndedRun,
   type LoadRun,
   type LoadSnapshot,
+  loadEndedRunSchema,
   loadPriority,
   loadRunsKey,
   loadSnapshotSchema,
@@ -49,10 +51,16 @@ export class ComputerLoads {
   private readonly sentPriorities = new Map<string, Map<string, number>>();
   /** The priority each task in this computer's own line was last seen at. */
   private readonly localPriorities = new Map<string, number>();
+  /**
+   * The ended runs each computer's newest kept answer carried that the home
+   * kept, named in its next order so that line stops answering them.
+   */
+  private readonly endedKept = new Map<string, string[]>();
 
   constructor(
     private readonly options: {
-      local: Pick<LoadLine, "snapshot" | "reconsider" | "taskIds">;
+      local: Pick<LoadLine, "snapshot" | "reconsider" | "taskIds"> &
+        Partial<Pick<LoadLine, "endedRuns" | "endedKept">>;
       work: Pick<WorkDevices, "ask" | "inReach" | "takesCurrentWork" | "onWorkDevice">;
       overrides: (computerId: string) => string[];
       /** Tasks whose move off this computer waits: their waiting runs leave its line. */
@@ -68,6 +76,15 @@ export class ComputerLoads {
       now?: () => number;
       /** Times what a computer's answer sets off here for the freeze recorder (`PassSteps.run`), tallied. */
       step?: StepRunner;
+      /**
+       * Keeps runs that left a line on their tasks (docs/heavy-runs.md, "A run
+       * that ended"): the computer whose line held them, null for this one,
+       * and the home's wall-clock time they were heard at. Answers the ids it
+       * kept, or that name no task here, which that line then stops answering.
+       */
+      ended?: (computerId: string | null, runs: readonly LoadEndedRun[], at: number) => string[];
+      /** The home's wall clock for placing ended runs (`keptLoadRunOf`); admission ages keep `now`. */
+      wallClock?: () => number;
     },
   ) {
     this.unsubscribe = options.work.onWorkDevice(({ deviceId }) => {
@@ -179,6 +196,7 @@ export class ComputerLoads {
       this.projection?.delete(null);
       this.localTasks = undefined;
       this.options.local.reconsider();
+      this.keepLocalEnded();
       return true;
     }
     const { work } = this.options;
@@ -202,6 +220,7 @@ export class ComputerLoads {
           moving: this.options.moving(computerId),
           // Only tasks not at normal, so an order for a line of normal runs reads as before.
           ...(priorities.size > 0 ? { priorities: Object.fromEntries(priorities) } : {}),
+          ...(this.options.ended ? { endedKept: this.endedKept.get(computerId) ?? [] } : {}),
         },
       ]);
       this.asking.set(computerId, request);
@@ -254,6 +273,7 @@ export class ComputerLoads {
     if (order < (this.kept.get(computerId) ?? 0)) return true;
     const snapshot = loadSnapshotSchema.parse(raw);
     this.kept.set(computerId, order);
+    this.keepEnded(computerId, raw);
     const waiters = this.waiting.get(computerId) ?? [];
     this.waiting.set(
       computerId,
@@ -271,6 +291,48 @@ export class ComputerLoads {
     if (before?.known !== known || loadRunsKey(before.snapshot.runs) !== loadRunsKey(snapshot.runs))
       this.options.changed?.();
     return true;
+  }
+
+  /**
+   * The ended runs a computer's answer carried, each read on its own so one
+   * this build cannot read never loses the rest or the reading; an answer
+   * from an older computer carries none. What the home kept is named in the
+   * next order, so a run repeated before that order arrives is kept once by
+   * its task's writer, never twice.
+   */
+  private keepEnded(computerId: string, raw: unknown): void {
+    if (!this.options.ended) return;
+    const list = (raw as { ended?: unknown } | null)?.ended;
+    const runs = Array.isArray(list)
+      ? list.flatMap((row) => {
+          const run = loadEndedRunSchema.safeParse(row);
+          return run.success ? [run.data] : [];
+        })
+      : [];
+    let kept: string[] = [];
+    try {
+      if (runs.length > 0) kept = this.options.ended(computerId, runs, this.wallNow());
+    } catch {
+      // Nothing is named kept, so that line answers them again for the next try.
+    }
+    this.endedKept.set(computerId, kept);
+  }
+
+  /** This computer's own line's ended runs, through the same builder and keeper as any other's. */
+  private keepLocalEnded(): void {
+    const { ended } = this.options;
+    if (!ended || !this.options.local.endedRuns) return;
+    const runs = this.options.local.endedRuns();
+    if (runs.length === 0) return;
+    try {
+      this.options.local.endedKept?.(ended(null, runs, this.wallNow()));
+    } catch {
+      // Left in the line's list for the next pass to keep.
+    }
+  }
+
+  private wallNow(): number {
+    return (this.options.wallClock ?? Date.now)();
   }
 
   /**
@@ -367,6 +429,7 @@ export class ComputerLoads {
     this.held.clear();
     this.sentPriorities.clear();
     this.localPriorities.clear();
+    this.endedKept.clear();
   }
 
   private now(): number {

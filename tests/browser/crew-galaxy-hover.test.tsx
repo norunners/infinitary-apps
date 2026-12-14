@@ -48,6 +48,7 @@ const glyphTargets = () =>
       ".fm-computer-crew-target[data-crew-model-name]",
     ),
   ].filter((button) => !button.hidden);
+const programMark = () => document.querySelector<HTMLButtonElement>("button[data-crew-mark]");
 
 async function openGalaxy() {
   await commands.emulateReducedMotion("reduce");
@@ -67,6 +68,13 @@ async function openGalaxy() {
     })
     .toBe("home");
   await expect.poll(() => glyphTargets().length, { timeout: 30_000 }).toBe(CREW);
+  // The frame that first makes the crew's names glyph targets writes them in
+  // place, but only asks React for the program mark's button, which lands on
+  // a later commit. The window ends inside the test's limit, so a mark that
+  // never gets its button fails here by name.
+  await expect
+    .poll(programMark, { message: "the program's painted mark has no button", timeout: 5_000 })
+    .not.toBeNull();
 }
 
 // The focus brackets surround the painted glyph independently of its offset name button.
@@ -93,7 +101,7 @@ async function coveredCrewmate() {
 
 test("pressing a program mark or a covered galaxy crewmate focuses and opens the painted task", async () => {
   await openGalaxy();
-  const mark = document.querySelector<HTMLButtonElement>("button[data-crew-mark]");
+  const mark = programMark();
   if (!mark) throw new Error("the program's painted mark has no button");
   const markFocus: Element[] = [];
   mark.addEventListener("focus", () => markFocus.push(mark), { once: true });

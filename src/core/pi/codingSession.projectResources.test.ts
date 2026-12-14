@@ -103,8 +103,11 @@ async function world() {
     const request = await next;
     return JSON.stringify(request.body.system ?? "");
   };
-  const served = async (personalResources = false): Promise<string> => {
-    const session = await open({ personalResources });
+  const served = async (
+    personalResources = false,
+    extra: Partial<SessionSpec> = {},
+  ): Promise<string> => {
+    const session = await open({ personalResources, ...extra });
     const sent = await system(session);
     session.dispose();
     return sent;
@@ -216,6 +219,43 @@ it("serves a turned-on Claude Code plugin's skills below the person's own, namin
   expect(on).toContain("Your own rivets.");
   for (const absent of ["Plugin rivets, shadowed.", "hookify", "scan-verifier", OUTSIDE_THE_PLUGIN])
     expect(on, absent).not.toContain(absent);
+});
+
+// The approved plan for organizations adopting the app: an administrator's
+// disableRepositorySkills leaves a working copy's skills out and its
+// AGENTS.md in, and the person's own skills still load (docs/managed-policy.md).
+it("lists no working-copy skill under the repository skills policy, keeping its AGENTS.md and the person's own skills", async () => {
+  const { cwd, served, home } = await world();
+  vi.stubEnv("HOME", home);
+  put(join(cwd, "AGENTS.md"), "Rivets are counted in pairs.\n");
+  plantSkill(join(cwd, ".claude", "skills"), "design", "The project's design rules.");
+  plantSkill(join(cwd, ".agents", "skills"), "release", "The project's release steps.");
+  plantSkill(join(home, ".agents", "skills"), "personal-rivets", "Personal rivet guidance.");
+  const on = await served(true);
+  expect(on).toContain("<name>design</name>");
+  const off = await served(true, { noRepositorySkills: true });
+  expect(off).toContain("Rivets are counted in pairs.");
+  expect(off).toContain("Personal rivet guidance.");
+  for (const absent of ["<name>design</name>", "<name>release</name>", "The project's design"])
+    expect(off, absent).not.toContain(absent);
+});
+
+// The approved plan's disableClaudePluginSkills: no Claude Code plugin skill
+// is served, while the person's own skills still are (docs/managed-policy.md).
+it("serves no Claude Code plugin skill under the plugin skills policy, keeping the person's own", async () => {
+  const { served, home } = await world();
+  vi.stubEnv("HOME", home);
+  vi.stubEnv("CLAUDE_CONFIG_DIR", join(home, ".claude"));
+  const plugin = installClaudePlugin(home, { name: "claude-security" });
+  put(
+    join(home, ".claude", "settings.json"),
+    JSON.stringify({ enabledPlugins: { [plugin.id]: true } }),
+  );
+  plantSkill(join(home, ".agents", "skills"), "rivets", "Your own rivets.");
+  expect(await served(true)).toContain("<name>claude-security</name>");
+  const off = await served(true, { noClaudePluginSkills: true });
+  expect(off).toContain("Your own rivets.");
+  expect(off).not.toContain("claude-security");
 });
 
 it("INF-2054 keeps a session's runbook skills where its prompt names them while another session of its task opens", async () => {

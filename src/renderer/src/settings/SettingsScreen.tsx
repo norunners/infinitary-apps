@@ -11,9 +11,11 @@ import type { SettingsSectionContribution } from "../plugins/contributions";
 import { FrameMount } from "../plugins/frames/FrameMount";
 import { orderSettingsSections, pluginHost, useContributions } from "../plugins/host";
 import { HomeUpdateRow } from "./HomeUpdateRow";
+import { SettingsFindField } from "./SettingsFindField";
 import { SharingAsk } from "./SharingSection";
 import "./settingsScreen.css";
 import { SETTINGS_TOP_PAD_PX } from "./settingRows";
+import { useSettingsLanding } from "./settingsLanding";
 
 /**
  * Settings as a shell state (not a route). The tabs are the
@@ -117,6 +119,9 @@ export function SettingsScreen() {
   const tabDomId = (id: string) => `${ids}-tab-${id}`;
   const panelDomId = `${ids}-panel`;
   const tabList = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // A row a card, show-settings or a panel named, landed on once drawn.
+  const missing = useSettingsLanding(tab?.id, panel);
   // The tabs pattern (docs/keyboard.md, "Lists and Settings"): one Tab stop,
   // the arrows move to the next tab in the column and open it, Home and End
   // to the ends.
@@ -162,31 +167,37 @@ export function SettingsScreen() {
         <SharingAsk />
         <div style={{ display: "flex", alignItems: "flex-start", gap: TAB_GAP_PX }}>
           <div
-            ref={tabList}
-            role="tablist"
-            aria-label={m.settingsScreenSections()}
-            aria-orientation="vertical"
-            // One of the window's parts F6 moves between (app/regions.ts).
-            data-window-region="settings-tabs"
-            data-settings-tabs=""
-            onKeyDown={onTabKey}
+            data-settings-nav=""
             style={{ flex: `0 0 ${TAB_COLUMN_PX}px`, width: TAB_COLUMN_PX }}
           >
-            {offered.map((section) => (
-              <SettingsTab
-                key={section.id}
-                id={section.id}
-                domId={tabDomId(section.id)}
-                label={section.label}
-                selected={tab?.id === section.id}
-                controls={panelDomId}
-                onPick={() => setTabId(section.id)}
-              />
-            ))}
+            <SettingsFindField />
+            <div
+              ref={tabList}
+              role="tablist"
+              aria-label={m.settingsScreenSections()}
+              aria-orientation="vertical"
+              // One of the window's parts F6 moves between (app/regions.ts).
+              data-window-region="settings-tabs"
+              data-settings-tabs=""
+              onKeyDown={onTabKey}
+            >
+              {offered.map((section) => (
+                <SettingsTab
+                  key={section.id}
+                  id={section.id}
+                  domId={tabDomId(section.id)}
+                  label={section.label}
+                  selected={tab?.id === section.id}
+                  controls={panelDomId}
+                  onPick={() => setTabId(section.id)}
+                />
+              ))}
+            </div>
           </div>
           {tab && (
             <div
               key={tab.id}
+              ref={panel}
               id={panelDomId}
               role="tabpanel"
               aria-labelledby={tabDomId(tab.id)}
@@ -197,6 +208,11 @@ export function SettingsScreen() {
               data-in-place-reveal={changed.current ? "fade" : undefined}
               style={{ flex: "1 1 0", minWidth: 0, maxWidth: sectionMaxWidth(tab.width) }}
             >
+              {missing && (
+                <p role="status" data-setting-missing={missing.item}>
+                  {m.settingsPlaceMissing({ setting: missing.title() })}
+                </p>
+              )}
               {tab.frame ? (
                 <FrameSection key={tab.id} section={tab} />
               ) : sectionWaitsForUpdate(thisMac, tab) ? (

@@ -13,7 +13,7 @@ import { DevicePairing, type DevicePairingOptions } from "./pairing";
 /**
  * The addresses windows gave a home (docs/devices.md, "An address a window
  * gave"), through `DevicePairing` on a clock the test moves. The rest of
- * pairing is ./pairing.test.ts.
+ * pairing is in ./pairing.test.ts and ./pairingRecords.test.ts.
  */
 
 const made: DevicePairing[] = [];

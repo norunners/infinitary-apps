@@ -56,13 +56,19 @@ type Job = {
  * by the name GitHub gave it before it had one. */
 export const JOURNEY_STEP = "Run this job's journeys";
 const LEGACY_JOURNEY_STEP = /^Run cores="\$\(node scripts\/job-cores\.ts\)"/;
+/** The Mac unit files' step, which a native tests, replay and package job
+ * ran before those files left it for a job of their own: its time is no
+ * longer the replay and package job's. */
+const LEGACY_UNIT_STEP = /^Run mac_tests="\$\(node scripts\/mac-unit-tests\.ts\)"/;
 
 /** The Mac jobs whose time outside the journeys a group starts with, by the
  * end of their name (verify.yml's lane names): the parallel journeys job is
- * one job, or one of several groups on GitHub's Macs. */
+ * one job, or one of several groups on GitHub's Macs, and the mac job is the
+ * replay and package job, or before the Mac's unit files left it, the native
+ * tests, replay and package job. */
 const MAC_JOBS: Record<string, RegExp> = {
   parallel: / · Parallel journeys \(Mac(; group \d+\/\d+)?\)$/,
-  mac: / · Native tests, replay and package \(Mac\)$/,
+  mac: / · (Replay and package|Native tests, replay and package) \(Mac\)$/,
 };
 
 const seconds = (ms: number) => Math.max(0.1, Math.round(ms / 100) / 10);
@@ -90,7 +96,8 @@ function macFileTimes(report: MacReport): Map<string, number> {
   return work;
 }
 
-/** Each Mac job's seconds outside its journeys step, from GitHub's job list. */
+/** Each Mac job's seconds outside its journeys step, and for the mac job outside
+ * the unit files it no longer runs, from GitHub's job list. */
 export function macJobTimes(jobs: readonly Job[]): Record<string, number> {
   const times: Record<string, number> = {};
   const span = (from: string | null, to: string | null) =>
@@ -98,11 +105,16 @@ export function macJobTimes(jobs: readonly Job[]): Record<string, number> {
   for (const [lane, name] of Object.entries(MAC_JOBS)) {
     for (const job of jobs.filter((candidate) => name.test(candidate.name))) {
       const whole = span(job.started_at, job.completed_at);
-      const journeys = (job.steps ?? [])
-        .filter((step) => step.name === JOURNEY_STEP || LEGACY_JOURNEY_STEP.test(step.name))
+      const elsewhere = (job.steps ?? [])
+        .filter(
+          (step) =>
+            step.name === JOURNEY_STEP ||
+            LEGACY_JOURNEY_STEP.test(step.name) ||
+            (lane === "mac" && LEGACY_UNIT_STEP.test(step.name)),
+        )
         .reduce((sum, step) => sum + span(step.started_at, step.completed_at), 0);
-      if (Number.isFinite(whole) && Number.isFinite(journeys))
-        keepLongest(times, lane, seconds(whole - journeys));
+      if (Number.isFinite(whole) && Number.isFinite(elsewhere))
+        keepLongest(times, lane, seconds(whole - elsewhere));
     }
   }
   return times;

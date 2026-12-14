@@ -13,9 +13,9 @@ source:
   "#add-pictures-and-files":
     "db34374a8b8bda8c"
   "#talk-instead-of-typing":
-    "78d2c6a8f9f154f6"
+    "3adc744187b46873"
   "#answer-it-on-a-card":
-    "82d07dfd17f22414"
+    "677d2fa50dbf1d37"
   "#the-whole-conversation":
     "4b139bdd46dd4da0"
   "#choosing-its-model":
@@ -90,9 +90,12 @@ Pressione ou segure a tecla de ditado para falar.
 A dica na caixa de mensagem diz qual é: “digite, ou pressione/segure o ⌥ direito para falar”.
 No Linux e no Windows, a tecla é o Ctrl direito.
 O que você diz vira texto no seu próprio computador, e você pode editá-lo antes de enviar.
+Você pode falar o quanto precisar: a cada dois minutos, mais ou menos, as palavras até ali entram na mensagem enquanto o Infinitary continua ouvindo. Depois de 20 minutos ele para de ouvir, mantém cada palavra e avisa abaixo da caixa de mensagem; o toque que você quis dar para parar não começa nada novo.
 Para trocar a tecla ou desativar o ditado, use **Ditado** em [Ajustes → Geral](/pt-br/settings/#general).
 
 ### Responder em um cartão {#answer-it-on-a-card}
+
+O cabeçalho de um cartão do seu imediato mostra qual modelo escreveu aquela versão e, quando conhecido, seu nível de raciocínio.
 
 Quando o seu imediato ou um tripulante traz um cartão, responda no próprio cartão.
 O que você digita embaixo de um cartão vai para quem o escreveu.

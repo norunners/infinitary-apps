@@ -177,7 +177,11 @@ export function CardSound({ sound }: { sound: PlayingSound }) {
           whiteSpace: "nowrap",
         }}
       >
-        {failed ? m.cardSoundUnplayable() : `${soundClock(time)} / ${soundClock(length)}`}
+        {failed ? (
+          m.cardSoundUnplayable()
+        ) : (
+          <span dir="ltr">{`${soundClock(time)} / ${soundClock(length)}`}</span>
+        )}
       </span>
     </div>
   );

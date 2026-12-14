@@ -1,4 +1,5 @@
-import type { CardDraft } from "@shared/cardDrafts";
+import { CARD_DRAFTS, type CardDraft } from "@shared/cardDrafts";
+import type { CardNote } from "@shared/cardNotes";
 import type { Card } from "@shared/cards";
 import { CARD_MAX_ANSWERS } from "@shared/cards";
 import type { FrameAnswer } from "@shared/plugins/bridge";
@@ -10,6 +11,8 @@ import {
   intentOf,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { asAView } from "../askedFromAView";
+import { asTheCommand } from "../askedFromTheCommand";
 import { CardStore } from "../storage/cardStore";
 import { openInMemoryDatabase } from "../storage/db";
 import { exportTaskRecords } from "../tasks/taskExport";
@@ -57,6 +60,15 @@ function setup() {
   const drafts = new CardDrafts(db, (draft) => pushed.push(draft));
   return { db, cards, drafts, pushed };
 }
+
+const note: CardNote = {
+  start: 0,
+  key: "p0",
+  kind: "paragraph",
+  excerpt: "Format",
+  comment: "Say why",
+  line: 1,
+};
 
 function draftOf(result: ReturnType<CardDrafts["change"]>): CardDraft {
   if (!("draft" in result)) throw new Error(`refused: ${result.refused}`);
@@ -170,6 +182,7 @@ describe("CardDrafts", () => {
       storedCard: (id: string) => h.cardStore.get(id),
       pastCard: (id: string) => h.supervisor.cards.past(id),
       owed: (id: string) => h.supervisor.cards.owed(id),
+      stackHold: (id: string) => h.supervisor.cards.stackHold(id),
       thread: (id: string) => h.supervisor.cards.thread(id),
       served: h.supervisor.cards.threads,
     };
@@ -207,6 +220,107 @@ describe("CardDrafts", () => {
       true,
     ]);
     expect(answered.filter(([read]) => canary(JSON.stringify(read ?? null)))).toEqual([]);
+  });
+
+  // INF-12482: words already sent came back in the card's field after a
+  // restart within the window's pause, and rode the card's next choice.
+  it("empties the words and notes a reply took, keeps the picks, and passes over a window's older words", () => {
+    const { cards, drafts, pushed } = setup();
+    cards.upsert({ ...card, lifecycleId: "opening-1" });
+    const words = "Keep the header row";
+    draftOf(
+      drafts.change(card.id, {
+        since: 0,
+        lifecycle: "opening-1",
+        answers: [pick("format", "csv")],
+        words,
+        notes: [note],
+      }),
+    );
+    drafts.replied(card.id);
+    const emptied = drafts.read()[0];
+    expect(emptied).toMatchObject({
+      lifecycle: "opening-1",
+      revision: 2,
+      answers: [pick("format", "csv")],
+      words: "",
+      notes: [],
+    });
+    expect(pushed.at(-1)).toEqual(emptied);
+    // The window's own change emptying its field, sent after its pause, moves nothing.
+    draftOf(drafts.change(card.id, { since: 2, lifecycle: "opening-1", words: "", notes: [] }));
+    expect(pushed).toHaveLength(2);
+    // A window that had not heard the reply sends the words it held: the emptied field stays.
+    const late = drafts.change(card.id, { since: 1, lifecycle: "opening-1", words });
+    expect(late).toMatchObject({ draft: { words: "" }, passed: { words: true } });
+    // Having heard it, the captain's next words are taken.
+    const next = drafts.change(card.id, {
+      since: 2,
+      lifecycle: "opening-1",
+      words: "Sort by date",
+    });
+    expect(draftOf(next).words).toBe("Sort by date");
+  });
+
+  it("pushes nothing for a reply while the field holds nothing, or once the card closed", () => {
+    const { cards, drafts, pushed } = setup();
+    draftOf(drafts.change(card.id, { since: 0, answers: [pick("format", "csv")], words: "" }));
+    drafts.replied(card.id);
+    expect(pushed).toHaveLength(1);
+    expect(drafts.read()[0]?.revision).toBe(1);
+    drafts.replied("missing");
+    draftOf(drafts.change(card.id, { since: 1, words: "Ship it" }));
+    cards.resolve(card.id, "go");
+    drafts.replied(card.id);
+    expect(drafts.read()).toEqual([]);
+    expect(pushed).toHaveLength(2);
+  });
+
+  it("empties the field's draft with a reply from a window or the phone, and keeps it for words sent from elsewhere", async () => {
+    const crew = fakeCrewmate();
+    const h = crewSetup(crew);
+    await h.supervisor.intake.commission({
+      title: card.title,
+      intent: intentOf("choose how the export runs"),
+    });
+    await tick();
+    await h.specs[0]?.onCard?.({
+      id: "reply-card",
+      title: card.title,
+      body: card.body,
+      actions: [],
+    });
+    const shown = h.supervisor.cards.snapshot()[0];
+    if (!shown) throw new Error("no card");
+    const words = "Use this wording instead";
+    const opening = shown.lifecycleId ? { lifecycle: shown.lifecycleId } : {};
+    const field = () => {
+      const draft = h.cardDrafts.read().find((held) => held.cardId === shown.id);
+      return { words: draft?.words, notes: draft?.notes, revision: draft?.revision };
+    };
+    const typed = () => {
+      const since = field().revision ?? 0;
+      draftOf(h.cardDrafts.change(shown.id, { since, ...opening, words, notes: [note] }));
+    };
+    const reply = (text: string) =>
+      h.supervisor.cardActions.replyFromView(shown.id, { text }, undefined, null);
+    const air = { view: "air-device" };
+
+    typed();
+    // The captain's command, and a view that keeps no drafts, send words typed elsewhere.
+    asTheCommand(() => reply("Ship it as csv"));
+    asAView(() => reply("Ship it as csv"), { ...air, changes: [] });
+    expect(field()).toMatchObject({ words, notes: [note] });
+    // This computer's window sends its field whole and empties it.
+    reply(words);
+    expect(field()).toMatchObject({ words: "", notes: [] });
+    // So does a view or a phone that keeps its field in the draft.
+    typed();
+    asAView(() => reply(words), { ...air, changes: [CARD_DRAFTS] });
+    expect(field()).toMatchObject({ words: "", notes: [] });
+    expect(
+      h.supervisor.cards.thread(shown.id).messages.filter((line) => line.who === "captain"),
+    ).toHaveLength(4);
   });
 
   it("refuses a change naming no opening once the card holds one, and one naming an opening the card lacks", () => {

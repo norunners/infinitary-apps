@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "device-handoff-policy-stand-ins",
+      "reason": "Test-only repair: the first mate's device hand-off tests answer the managed policy read their offers now make, with no app behavior change."
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { resolveClaudeExecutable } from "../../src/core/claude/claudeCli";
 import { seatMovedLine } from "../../src/core/orchestrator/seat";
+import { runbookIndexEntry } from "../../src/core/runbooks/runbooks";
 import { builtinManifest } from "../../src/renderer/src/plugins/builtin/manifest";
 import { catalogEntry } from "../../src/shared/providers";
 import { runbookManifestSchema } from "../../src/shared/runbooks";
@@ -40,7 +41,8 @@ const workflows = runbookManifestSchema.parse(
   JSON.parse(readFileSync(join(workflowRoot, "runbook.json"), "utf8")),
 );
 if (!workflows.firstmate) throw new Error("Common workflows has no first-mate section.");
-const workflowGuide = readFileSync(join(workflowRoot, workflows.firstmate), "utf8").trim();
+// INF-10098: the instructions name an on runbook's guide by its index line, read whole on demand.
+const workflowGuide = runbookIndexEntry(workflows);
 
 let launched: LaunchedApp;
 let mockProvider: MockProviderServer;

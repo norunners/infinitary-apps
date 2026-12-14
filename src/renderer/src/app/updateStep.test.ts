@@ -211,9 +211,9 @@ describe("the update ladder", () => {
     ]);
   });
 
-  // INF-7992's approved plan: the save is bounded at 30 minutes, the line says
-  // when it passes, and an update it let go offers Update now.
-  it("says when a saving update is let go, and offers Update now once it was", () => {
+  // INF-12196, the captain's pick: wait 2 minutes, then cut what still runs.
+  // The line says when the cut comes; an older core's let-go reads as its offer.
+  it("says when a saving update stops what still runs, and reads an older core's let-go as its offer", () => {
     const until = new Date(2026, 10, 30, 21, 5).getTime();
     expect(
       step({
@@ -222,16 +222,9 @@ describe("the update ladder", () => {
         work: { state: "saving", tasks: ["Release notes"], until },
       })?.line,
     ).toBe(
-      `${UPDATE_WORK_WORDS.saving} If work still runs at ${new Date(until).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}, the update is let go and waits for you.`,
+      `${UPDATE_WORK_WORDS.saving} If work still runs at ${new Date(until).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}, it is stopped then and carries on after the update.`,
     );
-    expect(
-      step({ ...OFFERED, letGo: { tasks: ["Watch the checks"] } }, { later: UPDATE_LATER }),
-    ).toMatchObject({
-      state: "let-go",
-      line: `${UPDATE_NOTICES.available("0.1.31")} Checked just now. The update was let go: Watch the checks still ran after 30 minutes, and your work carries on. Update now stops that work and updates; it carries on after the restart.`,
-      primary: { action: "now", label: "Update now" },
-      secondary: { action: "check", label: UPDATE_WORDS.check },
-    });
+    expect(step({ ...OFFERED, letGo: { tasks: ["Watch the checks"] } })).toEqual(step(OFFERED));
   });
 
   it("offers Restart for a staged update, with the problem when restarting did not finish", () => {

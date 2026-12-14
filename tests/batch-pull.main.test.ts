@@ -8,6 +8,7 @@ import {
   batchRunCheckFiles,
   windowsOnlyCheckFiles,
 } from "../scripts/batch-pull.mjs";
+import { DESKTOP_GROUPS, JOURNEY_GROUPS, PARALLEL_GROUPS } from "../scripts/check-lanes.mjs";
 import {
   confirmedRun,
   FAILED_JOB,
@@ -72,7 +73,7 @@ describe("main's check sorting a push that merged a batch pull request", () => {
     id: rehearsal.run,
     jobs: jobsOf(confirmedRun, [`${BATCH_PULL_CHECKS}${FAILED_JOB}`]),
   };
-  // Its one lane that failed first, Integration tests (Linux; group 2/2),
+  // Its one lane that failed first, Integration tests (Linux; group 2/3),
   // is the one main reruns; every journey lane passed on the first try.
   const confirmedPartly = {
     kind: "partial",
@@ -133,24 +134,26 @@ describe("main's check sorting a push that merged a batch pull request", () => {
     const left: Record<string, { lanes?: string[]; journeys?: string[] }> = {
       "Check verification request": {},
       "Code checks and build (Linux)": { lanes: ["linux-checks"] },
-      "Native tests, replay and package (Mac)": { lanes: ["mac"] },
+      "Replay and package (Mac)": { lanes: ["mac"] },
+      "Unit tests (Mac)": { lanes: ["mac-unit"] },
       ...Object.fromEntries(
-        [1, 2, 3, 4, 5, 6].map((group) => [
-          `Parallel journeys (Mac; group ${group}/6)`,
+        PARALLEL_GROUPS.map((_, at) => [
+          `Parallel journeys (Mac; group ${at + 1}/${PARALLEL_GROUPS.length})`,
           { journeys: ["parallel"] },
         ]),
       ),
       ...Object.fromEntries(
-        [1, 2, 3, 4, 5, 6].map((group) => [
-          `Desktop journeys (Mac; group ${group}/6)`,
+        DESKTOP_GROUPS.map((_, at) => [
+          `Desktop journeys (Mac; group ${at + 1}/${DESKTOP_GROUPS.length})`,
           { journeys: ["desktop"] },
         ]),
       ),
       "Unit tests (Linux; group 1/3)": { lanes: ["unit-1"] },
       "Unit tests (Linux; group 2/3)": { lanes: ["unit-2"] },
       "Unit tests (Linux; group 3/3)": { lanes: ["unit-3"] },
-      "Integration tests (Linux; group 1/2)": { lanes: ["integration-1"] },
-      "Integration tests (Linux; group 2/2)": { lanes: ["integration-2"] },
+      "Integration tests (Linux; group 1/3)": { lanes: ["integration-1"] },
+      "Integration tests (Linux; group 2/3)": { lanes: ["integration-2"] },
+      "Integration tests (Linux; group 3/3)": { lanes: ["integration-3"] },
       "Environment checks (Linux; group 1/2)": { lanes: ["environment-1"] },
       "Environment checks (Linux; group 2/2)": { lanes: ["environment-2"] },
       "Browser tests (Linux)": { lanes: ["browser"] },
@@ -184,8 +187,11 @@ describe("main's check sorting a push that merged a batch pull request", () => {
   // Batch run 47594742496, as GitHub listed its jobs and its pull request's
   // files: it changed batch-checks.yml, and two lanes passed only on its
   // confirm, so main check 130 ran its whole full check and alpha.130 every
-  // journey (the plan the captain approved on INF-9670).
-  it("names the lanes batch run 47594742496 did not pass on its first try: one for main, one journey lane for the alpha", () => {
+  // journey (the plan the captain approved on INF-9670). Its Linux serial
+  // journeys ran in six groups, of which group 2 failed first; the lanes are
+  // ten groups now (INF-10880), and no one of the six stands for one of the
+  // ten, so the alpha reruns the whole serial lane.
+  it("names the lanes batch run 47594742496 did not pass on its first try: one for main, the serial journey lane it split another way for the alpha", () => {
     const recorded = JSON.parse(
       readFileSync("tests/fixtures/batch-runs/run-47594742496.json", "utf8"),
     ) as {
@@ -208,7 +214,9 @@ describe("main's check sorting a push that merged a batch pull request", () => {
       kind: "partial",
       run: 47594742496,
       lanes: ["browser"],
-      journeys: ["linux-serial-2"],
+      journeys: JOURNEY_GROUPS.filter((group) => group.lane === "desktop").map(
+        (group) => `linux-serial-${group.shard}`,
+      ),
     });
   });
 

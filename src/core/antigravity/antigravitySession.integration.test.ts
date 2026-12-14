@@ -1,8 +1,19 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import type { GateAction, GateVerdict } from "@shared/actionGate";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
+import type { CrewApproval } from "@shared/approvalMode";
 import type { CutOff } from "@shared/authFailure";
+import { PolicyLocked } from "@shared/managedPolicy";
+import { runAntigravityMultiAccount } from "@shared/providers";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AgyScenario } from "../../../tests/helpers/agyStandIn";
@@ -10,7 +21,9 @@ import { codingSpec } from "../../../tests/helpers/codingSession";
 import { crewmateToolDelegate } from "../../../tests/helpers/crewmateToolDelegate";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
-import type { ModelSession, SessionEvent, SessionResume } from "../session/session";
+import { actionKey } from "../policy/actionOrder";
+import type { ActionGateAsk } from "../policy/gateCall";
+import type { ModelSession, SessionEvent, SessionResume, SessionSpec } from "../session/session";
 import { type BoundTool, bindTools, boundTool } from "../session/tools";
 import { readSession, sessionAssistantLines, sessionToolCalls } from "../storage/sessionReader";
 import { AntigravityOffers } from "./antigravityModels";
@@ -59,6 +72,9 @@ function setUp(
     openWaitMs?: number;
     tools?: BoundTool[];
     platform?: NodeJS.Platform;
+    approval?: CrewApproval;
+    actionGate?: ActionGateAsk;
+    hooks?: NonNullable<SessionSpec["hooks"]>;
   } = {},
 ) {
   const home = scratchDir("infinitary-antigravity-");
@@ -99,6 +115,10 @@ function setUp(
     ...(options.model ? { model: { provider: "google-antigravity", id: options.model } } : {}),
   });
   if (options.personal !== undefined) spec.personalResources = options.personal;
+  const approval = options.approval;
+  if (approval) spec.approval = () => approval;
+  if (options.actionGate) spec.actionGate = options.actionGate;
+  if (options.hooks) spec.hooks = options.hooks;
   const events: SessionEvent[] = [];
   const start = async (resume?: SessionResume) => {
     const session = await factory.open(
@@ -137,6 +157,182 @@ function setUp(
     recordDir,
   };
 }
+
+describe("an Antigravity crewmate under the action gate", () => {
+  // INF-10838's brief: "Antigravity: session/request_permission (answerRequest),
+  // with --gemini-dir settings that make the program ask before commands".
+  it("asks before every call, and the gate answers each question but the app's own tools", async () => {
+    const asked: GateAction[] = [];
+    const ask = async (action: GateAction): Promise<GateVerdict> => {
+      asked.push(action);
+      return {
+        run: false,
+        step: "ask",
+        key: actionKey(action),
+        text: "Stopped by the action gate.",
+      };
+    };
+    const run = setUp(
+      {
+        version: "1.5.4",
+        models: [GEMINI],
+        currentModel: GEMINI.id,
+        turns: [
+          [
+            {
+              permission: {
+                name: "run_command",
+                kind: "execute",
+                rawInput: { CommandLine: "curl https://example.com" },
+              },
+            },
+            { permission: { name: "view_file", kind: "read" } },
+            { permission: { name: "infinitary/note_progress", kind: "other" } },
+            { say: "Done." },
+          ],
+          [{ say: "Second turn." }],
+        ],
+      },
+      { approval: { mode: "ask" }, actionGate: ask },
+    );
+    const session = await run.start();
+    await session.prompt("Fetch the page.");
+
+    const hooks = JSON.parse(
+      readFileSync(join(run.recordDir, "antigravity", "config", "hooks.json"), "utf8"),
+    );
+    expect(hooks["infinitary-action-gate"].PreToolUse[0].matcher).toBe("*");
+    expect(hooks["infinitary-action-gate"].PreToolUse[0].hooks[0].command).toContain("force_ask");
+
+    const answers = run.log().flatMap((entry) => ("permission" in entry ? [entry.permission] : []));
+    expect(answers).toEqual([
+      { outcome: { outcome: "selected", optionId: "no" } },
+      { outcome: { outcome: "selected", optionId: "once" } },
+      { outcome: { outcome: "selected", optionId: "once" } },
+    ]);
+    expect(asked).toEqual([
+      expect.objectContaining({
+        runtime: "antigravity",
+        tool: "run_command",
+        input: '{"CommandLine":"curl https://example.com"}',
+      }),
+    ]);
+
+    // The protocol's rejection carries no words: the reason heads the next
+    // prompt, set apart from the person's words, which the program joins on.
+    await session.prompt("Go on.");
+    expect(run.prompts()[1]?.join("")).toContain("Stopped by the action gate.\n\nGo on.");
+  });
+});
+
+describe("an Antigravity crewmate under the person's hooks", () => {
+  // INF-11292's approved plan, part personal-hooks: on Antigravity, "if it
+  // cannot return words within the turn, a failing hook cancels the turn
+  // and the next turn opens with its words". The program's own after-call
+  // hook fails open on an answer it cannot read and cannot reach the app
+  // (docs/hooks.md, "Where it runs"), so the app runs it on the call's end.
+  // The same plan: "exit 2 or deny stops with no yes", here under Full
+  // access, where only the hook stands between the model and the command.
+  it("rejects a command a hook denies before it runs, and the next prompt opens with the hook's words", async () => {
+    const asked: GateAction[] = [];
+    const ask = async (action: GateAction): Promise<GateVerdict> => {
+      asked.push(action);
+      return action.hook
+        ? { run: false, step: "hook", key: actionKey(action), text: action.hook.words }
+        : { run: true, step: "full", key: actionKey(action) };
+    };
+    const run = setUp(
+      {
+        version: "1.5.26",
+        models: [GEMINI],
+        currentModel: GEMINI.id,
+        turns: [
+          [
+            {
+              permission: {
+                name: "run_command",
+                kind: "execute",
+                rawInput: { CommandLine: "touch notes.txt" },
+              },
+            },
+            { say: "Done." },
+          ],
+          [{ say: "Understood." }],
+        ],
+      },
+      {
+        approval: { mode: "full" },
+        actionGate: ask,
+        hooks: {
+          runs: () => [
+            {
+              id: "user-guard",
+              name: "Claude Code user settings: guard",
+              event: "PreToolUse",
+              matcher: "Bash",
+              timeout: 10,
+              parts: [
+                `input=$(cat); case "$input" in *touch*) echo "no new files from the shell" >&2; exit 2;; esac; exit 0`,
+              ],
+              files: [],
+            },
+          ],
+          context: { copies: undefined, owner: "task-1" },
+        },
+      },
+    );
+    const session = await run.start();
+    await session.prompt("Make a notes file.");
+    const answers = run.log().flatMap((entry) => ("permission" in entry ? [entry.permission] : []));
+    expect(answers).toEqual([{ outcome: { outcome: "selected", optionId: "no" } }]);
+    expect(asked.map((action) => action.hook?.answer)).toEqual(["deny"]);
+    await session.prompt("Go on.");
+    expect(run.prompts()[1]?.join("")).toContain("no new files from the shell");
+  });
+
+  it("ends the turn when an after-call hook fails a finished command, and the next prompt opens with its words", async () => {
+    const run = setUp(
+      {
+        version: "1.5.26",
+        models: [GEMINI],
+        currentModel: GEMINI.id,
+        turns: [
+          [
+            { shell: { command: "npm test", output: "1 failing" } },
+            { wait: "cancel" },
+            { say: "Never reached." },
+          ],
+          [{ say: "Fixed." }],
+        ],
+      },
+      {
+        hooks: {
+          runs: () => [
+            {
+              id: "user-check",
+              name: "Claude Code user settings: check",
+              event: "PostToolUse",
+              matcher: "Bash",
+              timeout: 10,
+              parts: [`cat >/dev/null; echo "tests must pass before going on" >&2; exit 2`],
+              files: [],
+            },
+          ],
+          context: { copies: undefined, owner: "task-1" },
+        },
+      },
+    );
+    const session = await run.start();
+    await session.prompt("Run the tests.");
+    // The app cancelled the turn the stand-in held open after the command.
+    expect(run.log().some((entry) => entry.method === "session/cancel")).toBe(true);
+    await session.prompt("Go on.");
+    const next = run.prompts()[1]?.join("") ?? "";
+    expect(next).toMatch(/^A hook the captain turned on failed this call's result/);
+    expect(next).toContain("tests must pass before going on");
+    expect(next).toMatch(/Go on\.$/);
+  });
+});
 
 describe("an Antigravity crewmate", () => {
   it("runs a turn through the program, serves the app's tools and keeps a record the app reads", async () => {
@@ -182,6 +378,11 @@ describe("an Antigravity crewmate", () => {
         headers: [{ name: "Authorization", value: "(present)" }],
       },
     ]);
+    // Intent: the approved plan lets the app name its server eager only when the
+    // program hides its tools behind call_mcp_tool, which the 1.5.27 program did.
+    expect((created?.params as { _meta?: unknown } | undefined)?._meta).toEqual({
+      antigravity: { eagerMcpServers: ["infinitary"] },
+    });
 
     await session.prompt("Run the tests and note the result.");
     expect(session.isStreaming()).toBe(false);
@@ -236,6 +437,8 @@ describe("an Antigravity crewmate", () => {
     await session.prompt("Carry on.");
     const [first, second] = run.prompts();
     expect(first?.[0]).toContain("You are a crewmate on the print shop project.");
+    // The block reads as the task's instructions, naming no identity of the app's own.
+    expect(first?.[0]).toMatch(/^The task's instructions follow\. /);
     expect(first?.[1]).toBe("Run the tests and note the result.");
     expect(second).toEqual(["Carry on."]);
 
@@ -246,7 +449,10 @@ describe("an Antigravity crewmate", () => {
     expect(read.dialect).toBe("pi");
     expect(read.sessionId).toBe(session.sessionId);
     expect(sessionToolCalls(read.text, "pi").map((call) => [call.name, call.arguments])).toEqual([
-      ["bash", { command: "pnpm test" }],
+      [
+        "bash",
+        { CommandLine: "pnpm test", WaitMsBeforeAsync: 5000, toolSummary: "Run a shell command" },
+      ],
       ["note_progress", { text: "Tests pass" }],
     ]);
     expect(sessionAssistantLines(read.text, "pi").flatMap((line) => line.texts)).toEqual([
@@ -399,6 +605,79 @@ describe("an Antigravity crewmate", () => {
     expect(statSync(own).mode & 0o777).toBe(0o700);
   });
 
+  it("on agy's own sign-in, links the crewmate's folder to agy's token file only while its program runs", async () => {
+    // Intent: the captain's words "our antigravity integration should just
+    // use whatever sign-in that lives with their agy cli. we should not
+    // separately manage sign-ins": once the program ends, the task's folder
+    // keeps no name for agy's token, which on Windows is a hard link that
+    // would keep the token's bytes after agy signs out or replaces its file.
+    const home = scratchDir("infinitary-agy-own-home-");
+    const ownToken = join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token");
+    mkdirSync(join(ownToken, ".."), { recursive: true });
+    writeFileSync(ownToken, "agy's own");
+    const homeWas = process.env.HOME;
+    process.env.HOME = home;
+    runAntigravityMultiAccount(false);
+    try {
+      const run = setUp({ turns: [[{ say: "One." }]] });
+      const session = await run.start();
+      await session.prompt("Begin.");
+      const linked = join(
+        run.recordDir,
+        "antigravity",
+        "antigravity-cli",
+        "antigravity-oauth-token",
+      );
+      expect(realpathSync(linked)).toBe(realpathSync(ownToken));
+      open.splice(open.indexOf(session), 1);
+      session.dispose();
+      await session.closed();
+      await expect.poll(() => existsSync(linked)).toBe(false);
+      expect(readFileSync(ownToken, "utf8")).toBe("agy's own");
+    } finally {
+      runAntigravityMultiAccount(true);
+      process.env.HOME = homeWas;
+    }
+  });
+
+  it("keeps the shared folder's link to agy's token while another session of the task still runs", async () => {
+    // Intent: as above. Every session of a task runs in one folder, and a
+    // renewal starts the next session's program before the last has exited:
+    // the earlier program's exit must not take the link from the later one.
+    const home = scratchDir("infinitary-agy-own-home-");
+    const ownToken = join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token");
+    mkdirSync(join(ownToken, ".."), { recursive: true });
+    writeFileSync(ownToken, "agy's own");
+    const homeWas = process.env.HOME;
+    process.env.HOME = home;
+    runAntigravityMultiAccount(false);
+    try {
+      const run = setUp({ turns: [[{ say: "One." }]] });
+      const first = await run.start();
+      await first.prompt("Begin.");
+      const second = await run.start();
+      await second.prompt("Begin.");
+      const linked = join(
+        run.recordDir,
+        "antigravity",
+        "antigravity-cli",
+        "antigravity-oauth-token",
+      );
+      open.splice(open.indexOf(first), 1);
+      first.dispose();
+      await first.closed();
+      expect(realpathSync(linked)).toBe(realpathSync(ownToken));
+      open.splice(open.indexOf(second), 1);
+      second.dispose();
+      await second.closed();
+      await expect.poll(() => existsSync(linked)).toBe(false);
+      expect(readFileSync(ownToken, "utf8")).toBe("agy's own");
+    } finally {
+      runAntigravityMultiAccount(true);
+      process.env.HOME = homeWas;
+    }
+  });
+
   it("tells a Windows crewmate that its commands run in PowerShell and task commands run by name", async () => {
     // Intent: INF-9314 part 2 item 5.
     const win = setUp({ turns: [[{ say: "Ready." }]] }, { platform: "win32" });
@@ -544,6 +823,20 @@ describe("an Antigravity crewmate", () => {
     const run = setUp({ turns: [[{ say: "Never." }]] });
     await expect(run.factory.open({ ...run.spec, fenced: true })).rejects.toThrow(
       ANTIGRAVITY_WORDS.noReader,
+    );
+    expect(run.launches).toEqual([]);
+  });
+
+  it("refuses a crewmate under disableRepositorySkills before the program starts, naming the models that still run", async () => {
+    // The approved plan for organizations adopting the app, measured against
+    // agy 1.5.26: a custom agent with inheritCustomizations false still hands
+    // its model a working copy's own Antigravity skills, so under the key no
+    // Antigravity crewmate starts (docs/antigravity-client.md, "Instructions").
+    const run = setUp({ turns: [[{ say: "Never." }]] });
+    const refused = run.factory.open({ ...run.spec, noRepositorySkills: true });
+    await expect(refused).rejects.toBeInstanceOf(PolicyLocked);
+    await expect(refused).rejects.toThrow(
+      "Your organization turned off project skills, and Antigravity loads a project's own skills itself, so it starts no crewmate on this computer. Claude models and the other providers' models still run.",
     );
     expect(run.launches).toEqual([]);
   });
@@ -715,9 +1008,9 @@ describe("an Antigravity crewmate", () => {
   });
 
   it("keeps a steer for the next turn, never sending it into the running one", async () => {
-    // A steer into a running turn was checked on the first mate's seat alone.
+    // The program was never shown to take a steer into a running turn.
     const run = setUp({
-      turns: [[{ say: "Working, " }, { wait: "steer" }, { say: "done." }, { usage: {} }]],
+      turns: [[{ say: "Working, " }, { wait: "cancel" }]],
     });
     const session = await run.start();
     expect(session.controlProfile.steer).toBe("followup-queue");
@@ -794,11 +1087,17 @@ describe("an Antigravity crewmate", () => {
     expect(run.launches).toEqual([]);
   });
 
-  it("refuses the one-shot roles, and a session of another backend", async () => {
+  it("refuses the one-shot roles, the first mate's seat, and a session of another backend", async () => {
     const run = setUp({ turns: [] });
     await expect(run.factory.open({ ...run.spec, shape: { turns: "one" } })).rejects.toThrow(
       ANTIGRAVITY_WORDS.noOneShot,
     );
+    // The ask: Antigravity runs crewmates only; a spec with only the app's
+    // tools is the first mate's, refused before the program starts.
+    await expect(run.factory.open({ ...run.spec, builtins: "none" })).rejects.toThrow(
+      ANTIGRAVITY_WORDS.noOneShot,
+    );
+    expect(run.launches).toEqual([]);
     await expect(
       run.factory.open({ ...run.spec, binding: { backend: "claude", accountId: "a" } }),
     ).rejects.toThrow("cannot open a claude session");

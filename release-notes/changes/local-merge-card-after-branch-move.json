@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "local-merge-card-after-branch-move",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Work set to Local merge can be merged after a crewmate moves it to a new branch",
+      "body": "In a project set to Local merge, a crewmate that rebuilt its work on a new branch, such as onto a newer version of the project, could never show its merge card, so the work could not be merged. The crewmate can now make the new branch the task's own, and its merge card then shows and your click merges that branch. Until it does, the crewmate is told which two branches differ and how to fix it.",
+      "noPicture": "The merge card looks the same; it now shows for this work where before it was refused.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

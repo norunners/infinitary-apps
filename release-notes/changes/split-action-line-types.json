@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-action-line-types",
+      "reason": "Internal: the action catalog's line types move to their own file to stay under the size line; nothing a person sees changes."
+    }
+  ]
+}

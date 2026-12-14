@@ -1,0 +1,446 @@
+{
+  "rule": [
+    {
+      "hidden": false,
+      "projects": null,
+      "focus": null,
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": null,
+      "focus": "north-pier",
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": null,
+      "focus": "south-pier",
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": null,
+      "focus": "tide-tables",
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "north-pier"
+      ],
+      "focus": null,
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "north-pier"
+      ],
+      "focus": "north-pier",
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "north-pier"
+      ],
+      "focus": "south-pier",
+      "shows": false
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "north-pier"
+      ],
+      "focus": "tide-tables",
+      "shows": false
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "south-pier"
+      ],
+      "focus": null,
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "south-pier"
+      ],
+      "focus": "north-pier",
+      "shows": false
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "south-pier"
+      ],
+      "focus": "south-pier",
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "south-pier"
+      ],
+      "focus": "tide-tables",
+      "shows": false
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "north-pier",
+        "south-pier"
+      ],
+      "focus": null,
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "north-pier",
+        "south-pier"
+      ],
+      "focus": "north-pier",
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "north-pier",
+        "south-pier"
+      ],
+      "focus": "south-pier",
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "north-pier",
+        "south-pier"
+      ],
+      "focus": "tide-tables",
+      "shows": false
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "archived"
+      ],
+      "focus": null,
+      "shows": true
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "archived"
+      ],
+      "focus": "north-pier",
+      "shows": false
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "archived"
+      ],
+      "focus": "south-pier",
+      "shows": false
+    },
+    {
+      "hidden": false,
+      "projects": [
+        "archived"
+      ],
+      "focus": "tide-tables",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": null,
+      "focus": null,
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": null,
+      "focus": "north-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": null,
+      "focus": "south-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": null,
+      "focus": "tide-tables",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "north-pier"
+      ],
+      "focus": null,
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "north-pier"
+      ],
+      "focus": "north-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "north-pier"
+      ],
+      "focus": "south-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "north-pier"
+      ],
+      "focus": "tide-tables",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "south-pier"
+      ],
+      "focus": null,
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "south-pier"
+      ],
+      "focus": "north-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "south-pier"
+      ],
+      "focus": "south-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "south-pier"
+      ],
+      "focus": "tide-tables",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "north-pier",
+        "south-pier"
+      ],
+      "focus": null,
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "north-pier",
+        "south-pier"
+      ],
+      "focus": "north-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "north-pier",
+        "south-pier"
+      ],
+      "focus": "south-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "north-pier",
+        "south-pier"
+      ],
+      "focus": "tide-tables",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "archived"
+      ],
+      "focus": null,
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "archived"
+      ],
+      "focus": "north-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "archived"
+      ],
+      "focus": "south-pier",
+      "shows": false
+    },
+    {
+      "hidden": true,
+      "projects": [
+        "archived"
+      ],
+      "focus": "tide-tables",
+      "shows": false
+    }
+  ],
+  "layout": {
+    "collapsedPanels": {
+      "open-prs": true
+    },
+    "hiddenPanels": {
+      "now-playing": true
+    },
+    "placements": {},
+    "arrangement": {
+      "left": {
+        "top": [
+          "open-prs",
+          "crew-reports"
+        ],
+        "bottom": [
+          "tokyo-clock",
+          "now-playing"
+        ]
+      },
+      "right": {
+        "top": [
+          "quota-glance"
+        ],
+        "bottom": [
+          "token-watch"
+        ]
+      }
+    },
+    "panelProjects": {
+      "open-prs": [
+        "north-pier",
+        "south-pier"
+      ],
+      "crew-reports": [
+        "south-pier"
+      ],
+      "token-watch": [
+        "archived"
+      ],
+      "now-playing": [
+        "north-pier"
+      ]
+    }
+  },
+  "panels": [
+    {
+      "id": "open-prs",
+      "preferred": {
+        "x": "left",
+        "y": "top"
+      },
+      "order": 100
+    },
+    {
+      "id": "quota-glance",
+      "preferred": {
+        "x": "right",
+        "y": "top"
+      },
+      "order": 20
+    },
+    {
+      "id": "crew-reports",
+      "preferred": {
+        "x": "left",
+        "y": "top"
+      },
+      "order": 100
+    },
+    {
+      "id": "tokyo-clock",
+      "preferred": {
+        "x": "left",
+        "y": "bottom"
+      },
+      "order": 5
+    },
+    {
+      "id": "token-watch",
+      "preferred": {
+        "x": "right",
+        "y": "bottom"
+      },
+      "order": 50
+    },
+    {
+      "id": "now-playing",
+      "preferred": {
+        "x": "left",
+        "y": "bottom"
+      },
+      "order": 7
+    }
+  ],
+  "columns": [
+    {
+      "focus": null,
+      "column": [
+        "open-prs",
+        "crew-reports",
+        "tokyo-clock",
+        "quota-glance",
+        "token-watch"
+      ]
+    },
+    {
+      "focus": "north-pier",
+      "column": [
+        "open-prs",
+        "tokyo-clock",
+        "quota-glance"
+      ]
+    },
+    {
+      "focus": "south-pier",
+      "column": [
+        "open-prs",
+        "crew-reports",
+        "tokyo-clock",
+        "quota-glance"
+      ]
+    },
+    {
+      "focus": "tide-tables",
+      "column": [
+        "tokyo-clock",
+        "quota-glance"
+      ]
+    }
+  ]
+}

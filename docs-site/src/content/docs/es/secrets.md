@@ -3,7 +3,7 @@ source:
   start:
     "db66a3082a8aaf6b"
   "#where-your-secrets-live":
-    "5130f5fde9ccc432"
+    "16852abef944707e"
   "#keep-a-secret":
     "b7dcb4bb45ef7e5d"
   "#when-a-crewmate-needs-one-you-have-not-kept":
@@ -11,19 +11,21 @@ source:
   "#copy-a-value":
     "1cc54d3483dc7550"
   "#allow-a-use":
-    "b30feafe695be6d4"
+    "fa8a79cde4c8ae41"
+  "#when-several-runs-wait":
+    "9a2d13b3580ea915"
   "#saved-decisions":
     "764dcaf5f8b2a097"
   "#approve-from-your-phone":
-    "891d80216ffce79a"
+    "b52e6b6584befbef"
   "#move-secrets-from-another-tool":
-    "7b2810b82d0fe005"
+    "7d70b65ca7f3fe05"
   "#keys-for-your-integrations":
     "c72fde7454e5ffb9"
   "#use-history-and-backups":
-    "b44ee82ee559b556"
+    "027ef3c0cb929478"
   "#when-your-computer-cannot-confirm-you":
-    "74f5e2a158b80ce3"
+    "44b4eb3914c7fc03"
   "#when-secrets-cannot-open":
     "8afb7d7f8c1f1271"
   "#signed-in-sites":
@@ -56,6 +58,7 @@ En una computadora que controla a tu primer oficial desde otro lugar, **Configur
 Ahí puedes agregar, reemplazar y olvidar un secreto, terminar un acceso, revisar o cancelar una petición en espera, y exportar o eliminar el **Historial de uso**.
 **Desbloquear o volver a revisar**, **Copia de seguridad y restauración**, **Empezar de nuevo** y configurar dispositivos que aprueban se quedan en la computadora donde vive tu primer oficial.
 Si el almacén de secretos de tu primer oficial es GNOME Keyring en Linux, también puedes desbloquearlo o configurarlo desde allí ([Cuando Secretos no se abre](#when-secrets-cannot-open)).
+Mientras esa computadora no pueda confirmar que eres tú, configuras un dispositivo que aprueba desde una computadora que la controla ([Cuando tu computadora no puede confirmar que eres tú](#when-your-computer-cannot-confirm-you)).
 **Copiar valor** también funciona en una ventana vinculada de Mac configurada para aprobar, tras confirmar con Touch ID en ese Mac.
 Una ventana enlazada de una Mac o una PC con Windows ya configurada para aprobar te permite quitar una decisión guardada o detener las aprobaciones de un dispositivo con Touch ID, la contraseña o Windows Hello de esa computadora.
 Los cambios en secretos, accesos e historial de uso aparecen en **Actividad** con el nombre de la computadora.
@@ -121,25 +124,38 @@ Luego elige:
 - **Solo esta vez** da el secreto solo a esta ejecución.
 - **Permitir para esta tarea** lo da a esta ejecución, y deja que el mismo programa, como python3, vuelva a usar el mismo secreto en esa tarea con cualquier argumento o script.
   Dura hasta que la tarea se cierra, Infinitary se reinicia, reemplazas el secreto o pulsas **Terminar acceso** en la fila del secreto en Configuración → Secretos.
-  Solo se ofrece en la ventana de la computadora donde está tu primer oficial, y nunca para un secreto configurado para preguntar cada vez.
+  Solo se ofrece para la tarea de un tripulante, y nunca para un secreto configurado para preguntar cada vez.
+  También puedes elegirlo en un teléfono, Mac o PC con Windows que aprueba usos de secretos, para que una serie de ejecuciones de un mismo script en una tarea te pregunte una sola vez.
   Cuando el programa se ejecuta en otra computadora que ejecuta trabajo, cubre solo las ejecuciones de ese programa desde esa tarea en esa computadora, y la línea junto al botón nombra la computadora.
 - **Permitir siempre** lo da a esta ejecución y guarda esta ejecución exacta, para cualquier tarea: el mismo programa, archivos, argumentos y carpeta.
-  Una ejecución dentro de la copia de trabajo de una tarea se guarda por su lugar en el proyecto, así que otra tarea del mismo proyecto puede ejecutarla sin cambios.
+  Una ejecución dentro de la copia de trabajo de una tarea se guarda por su lugar en el proyecto, así que otra tarea del mismo proyecto puede ejecutarla sin cambios, en esta computadora o en cualquier computadora que ejecute tu trabajo.
   Cualquier diferencia vuelve a preguntar.
 - **Ahora no** lo rechaza, y la próxima ejecución vuelve a preguntar.
 
 Una línea encima de los botones dice hasta dónde llega cada uno.
 
 Cada permiso te pide confirmar primero: en una Mac con Touch ID o tu contraseña, en Linux con tu contraseña, y en Windows con Windows Hello o tu contraseña de Windows.
+Donde Windows Hello está configurado, Windows te pide tu cara, tu huella o tu PIN en lugar de tu contraseña.
 Lo que recibe un secreto puede guardarlo.
 Permitir nunca aprueba una acción aparte, como desplegar o enviar algo.
 El tripulante se entera de cuándo empieza su programa, para seguir trabajando, y de si la ejecución terminó, nunca de lo que imprimió.
 Una petición te espera mientras su tarea siga abierta, así que puedes responderla horas después.
 Si mientras tanto cambió algo que usaría, como el programa o el secreto, Infinitary no ejecuta nada y el tripulante vuelve a preguntar.
-Un tripulante que vuelve a pedir el mismo secreto actualiza la tarjeta en espera en lugar de añadir otra.
+Un tripulante que vuelve a pedir el mismo programa con los mismos secretos actualiza su ejecución en espera en lugar de añadir otra.
 Si Infinitary se cierra mientras una petición espera o su programa se ejecuta, el tripulante se entera de cómo terminó cuando Infinitary vuelve a abrirse.
 
 Mientras una petición espera, Configuración → Secretos la muestra arriba, con **Revisar la petición** para abrir su tarjeta.
+
+### Cuando esperan varias ejecuciones {#when-several-runs-wait}
+
+Cuando los tripulantes piden varias ejecuciones a la vez, de una tarea o de muchas, una sola tarjeta muestra cada ejecución en una fila, con la tarea que la pidió.
+Cada fila viene marcada, y el número encima de los botones dice cuántas estás permitiendo; desmarca la ejecución que no quieras.
+Una sola confirmación permite cada ejecución marcada, cada una exactamente como la muestra su fila, y una ejecución desmarcada se rechaza, y su tripulante se entera.
+**Permitir para cada tarea** y **Permitir siempre** aparecen solo cuando todas las ejecuciones de la tarjeta podrían tenerlos, y cada ejecución conserva el suyo.
+Una ejecución que pide mientras la tarjeta está a la vista se suma a ella, y pulsar la tarjeta tal como estaba antes no hace nada, así que vuelve a leerla y elige.
+Una petición que Infinitary hace para sí mismo, no para un tripulante, conserva una tarjeta propia.
+Un teléfono, una Mac o una PC con Windows que aprueba por esta computadora permite todas las ejecuciones marcadas con una pulsación y una confirmación en ella, como Face ID, Touch ID o Windows Hello, para esta vez o para cada tarea.
+Uno con una versión anterior de Infinitary permite una ejecución marcada por cada pulsación.
 
 ## Decisiones guardadas {#saved-decisions}
 
@@ -158,9 +174,9 @@ Puedes permitir un uso desde tu iPhone o iPad mientras estás lejos de tu comput
 3. Elige **Comparar códigos**, y comprueba que el código de la tarjeta de tu computadora coincide con el de la Configuración del teléfono.
 4. Elige **Confirmar y permitir** en tu computadora, que te pide confirmar.
 
-A partir de entonces, la tarjeta de una petición en el teléfono ofrece **Solo esta vez** y **Ahora no**.
+A partir de entonces, la tarjeta de una petición en el teléfono ofrece **Solo esta vez** y **Ahora no**, y **Permitir para esta tarea** cuando la tarjeta lo ofrece.
 Cada permiso pide Face ID, Touch ID o el código del teléfono.
-Una decisión que siempre permite una ejecución, o que la permite para una tarea, solo se toma en tu computadora.
+Una decisión que siempre permite una ejecución, o que la permite durante 10 minutos, solo se toma en tu computadora.
 Una Mac que controla a tu primer oficial desde otro lugar también puede aprobar usos, configurada de la misma forma desde su fila.
 También puede hacerlo una PC con Windows, con Windows Hello en cada permiso.
 Si Windows Hello no está configurado en esa PC, su fila indica que primero lo configures allí; tu contraseña de Windows nunca aprueba en su lugar.
@@ -186,6 +202,7 @@ Si la herramienta está en otra de tus computadoras que hacen trabajo, nombra es
 La tarjeta sigue apareciendo en la computadora donde vive tu primer oficial, con una línea **En la computadora** que nombra la computadora donde se ejecuta el comando.
 Cuando eliges **Traer a Secretos**, esa computadora ejecuta el comando y envía solo los secretos que marcaste, una vez, por la conexión entre tus computadoras.
 **Leerlo** envía una vez cada valor que contiene el archivo, para que la tarjeta pueda enumerar sus nombres, y Secretos sigue guardando solo lo que marcas.
+Cuando ese comando necesita una clave que guarda Secretos, lo confirmas de la misma manera, e Infinitary envía la clave a esa computadora solo para esa ejecución.
 
 ## Claves de tus integraciones {#keys-for-your-integrations}
 
@@ -201,6 +218,7 @@ Consulta [Integraciones](/es/integrations/).
 ## Historial de uso y copias de seguridad {#use-history-and-backups}
 
 **Historial de uso** enumera cada uso: qué secretos, el motivo, el programa, cómo se permitió y cómo terminó, nunca un valor.
+Los usos que la app hace por su cuenta con una clave o un inicio de sesión que le diste, como **Búsqueda web** o un modelo de decisión, muestran sus diez más recientes uno por uno y cuentan los anteriores en una línea por día, con cómo terminaron.
 Se queda hasta que lo eliminas, con **Exportar historial** y **Eliminar historial**.
 
 **Copia de seguridad y restauración** tiene **Guardar copia de seguridad cifrada**, que guarda una copia cifrada y una clave de recuperación aparte.
@@ -212,11 +230,20 @@ Guárdalas por separado: cualquiera que tenga las dos puede leer los valores gua
 Algunas computadoras no tienen forma de confirmar que eres tú, como una computadora Linux que ejecuta la AppImage.
 Allí, Secretos sigue guardando los inicios de sesión de **Integraciones**, pero no se puede permitir ningún uso nuevo de tu tripulación.
 Un aviso arriba de la sección Secretos lo dice, y cómo cambiarlo, por ejemplo instalando el paquete .deb, .rpm o Arch.
-**Agregar secreto** y **Traer de otra herramienta** quedan desactivados, y también **Aprueba usos de secretos** en Configuración → **Dispositivos**, **Quitar** en **Decisiones guardadas** y **Dejar de aprobar**.
+En una computadora Linux con el paquete .deb, .rpm o Arch que no tiene escritorio en su propia pantalla, o a la que llegas por un escritorio remoto o SSH, el aviso indica en su lugar configurar un dispositivo que apruebe usos de secretos, como se describe abajo.
+**Agregar secreto** y **Traer de otra herramienta** quedan desactivados, y también **Aprueba usos de secretos** en Configuración → **Dispositivos** en esa computadora, **Quitar** en **Decisiones guardadas** y **Dejar de aprobar**.
 Un uso que guardaste con **Permitir siempre** sigue ejecutándose.
-Si un teléfono, Mac o PC con Windows ya aprueba usos de secretos, la sección lo nombra, y también cada uso en espera: permite cada uso una vez desde allí, y **Agregar secreto** y **Traer de otra herramienta** siguen activados.
+Si un teléfono, Mac o PC con Windows ya aprueba usos de secretos, la sección lo nombra, y también cada uso en espera: permite cada uso desde allí, una vez o para su tarea, y **Agregar secreto** y **Traer de otra herramienta** siguen activados.
 Si una ventana enlazada de Mac o de PC con Windows ya puede aprobar, Quitar y Dejar de aprobar vuelven a estar disponibles en Secretos del primer oficial.
 Responde la pregunta allí y abre Secretos en la computadora indicada para confirmar con su Touch ID, contraseña o Windows Hello.
+
+Para configurar un dispositivo que aprueba, usa una Mac, una PC con Windows o una computadora Linux que controle a tu primer oficial:
+
+1. En Configuración → **Dispositivos** en esa computadora, activa **Aprueba usos de secretos** en la fila del teléfono, Mac o PC con Windows que debe aprobar.
+2. Cuando aparezca la tarjeta, comprueba que su código coincide con el que muestra ese dispositivo.
+3. Elige **Confirmar y permitir** en la tarjeta, en la computadora que estás usando, que pide su propio Touch ID, Windows Hello o contraseña.
+
+**Actividad** nombra luego la computadora que lo confirmó.
 
 ## Cuando Secretos no puede abrirse {#when-secrets-cannot-open}
 

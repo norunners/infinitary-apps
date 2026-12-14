@@ -1,0 +1,2 @@
+An ask to keep a secret from a computer that runs work, `inf:work:secret-ask`, may carry the order `{ op: "status", id }`, which the home answers with `{ status }`: the task's ask by that id waiting, kept with each secret's reference, not kept, or withdrawn with why, or `null` for an id that task never asked with.
+A computer sends it only to a home that lists this change; with an older home, its command's `status <ask>` answers that the ask's state cannot be read from this computer, and the outcome still reaches the task's inbox once.

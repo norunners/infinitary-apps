@@ -12,9 +12,9 @@ The selected download destination is `downloads.getinfinitary.com`; its Cloudfla
 The workflow keeps each immutable signed `v<version>` record on the active source repository using its own token.
 The source moves to the public development repository `infinitary-apps` at the cutover below; the preparation changes do not switch publication.
 Bucket-scoped R2 credentials publish the public copy only after storage is configured.
-Without those settings, the approved fallback keeps a stable's Homebrew and Linux publishing through the taps and skips disk images and direct feeds, its Windows installer reaching the release record alone; a live alpha refuses to publish, since its Windows installer reaches testers only through download storage.
+Without those settings, the approved fallback keeps a stable's Homebrew and Linux publishing through the taps and skips disk images and direct feeds, its Windows installer and zip reaching the release record alone; a live alpha refuses to publish, since its Windows installer and zip reach testers only through download storage.
 
-Each release carries the finalized universal ZIP, a signed and notarized disk image, the Linux files and the unsigned Windows installer, with checksum sidecars.
+Each release carries the finalized universal ZIP, a signed and notarized disk image, the Linux files, the unsigned Windows installer and the zip of that same Windows app, with checksum sidecars.
 The ZIP remains the native updater's payload and the download paired computers use.
 The disk image places Infinitary on the left, an instruction to drag it across, and the Applications shortcut on the right; its artwork and dimensions are owned by the design skill and `electron-builder.yml`.
 The release publishes the verified ZIP to the Homebrew tap as well as the configured direct-download destination, then advances each path after its own credential-free fetch-back.
@@ -27,6 +27,7 @@ Historical download URLs stay available; the readers retain their exact-version 
 
 ## Update channels
 
+Every app update design follows the home-first rule (`docs/principles.md`, "The home computer updates first (captain, 2026-12-11)").
 `src/core/update/macUpdates.ts` owns the saved subscription, logical-version ordering and consent.
 `src/main/host/macUpdates.ts` owns `electron-updater` and Electron's native signed replacement.
 The host enables native replacement only for an installed release Mac, not a development or hermetic source run.
@@ -61,12 +62,16 @@ The host enables native replacement only for an installed release Mac, not a dev
   The notice shows progress and bounded errors, with a link to the release page for recovery.
   The app refuses updates from a mounted or translocated copy, an unwritable installation, or an unsupported system.
   Such a problem cannot pass on a retry, so the core withdraws Update and restart for the rest of that run (`blocked` in `src/core/update/macUpdates.ts`) and Open the releases page becomes the next step; a failure that can pass, such as a stopped download, offers Try again beside Check for updates.
+- **An administrator's lock.**
+  An organization's policy can lock the channel (`updateChannel`, `docs/managed-policy.md`, "The update channel"): every copy reads the locked channel, the person's saved choice stays saved for later, and changing the channel is refused.
+  A copy on an alpha locked to Stable waits for a newer stable, never an older one, and an app open on another computer locked to Stable does not follow a home on an alpha.
+  A Homebrew copy names the cask it follows, and a Linux copy from a recipe shows its update command, beside the lock.
 - **Switching invalidates pending work.**
   A channel change saves first, invalidates prior checks and offers, and cancels an unfinished download.
   Native staging locks the channel until restart.
   If shutdown fails after staging, the ready state preserves the staged update and retries restart without downloading or staging it again.
 - **Settings and controlling views.**
-  Settings → General places keyboard-accessible Stable and Alpha choices next to Version.
+  Settings → General places keyboard-accessible Stable and Alpha choices next to Version; under a policy's lock the row shows the locked channel and its sources instead, on every kind of copy.
   The Version row and the top-right update notice draw one update part (`src/renderer/src/app/UpdateStepView.tsx`) from one ladder (`updateStep`, `src/renderer/src/app/updateStep.ts`): for every state a line that says where the update stands and, beside it, a button that takes the next step, with at most one more control.
   Up to date, a copy ahead of its channel, or no release yet: the line says so and when the release source last answered (`checkedAt`; "Up to date on Stable.
   Checked just now."), with Check for updates.
@@ -78,7 +83,7 @@ The host enables native replacement only for an installed release Mac, not a dev
   A failed check keeps a version already found ("Updates could not be checked.
   Version 0.6.5 is still available."), and the quiet read keeps it without a word, on every system.
   Once an update downloads, saves work, updates or waits to restart, the row offers no check, and a check from the menu or command search changes nothing.
-  While an update downloads the line shows its progress; while it saves the crew's work it says Saving work and whose running work it waits for, with Update later and when its 30-minute limit passes, then Updating, and after the restart Resuming work until every turn the update stopped has started again.
+  While an update downloads the line shows its progress; while it saves the crew's work it says Saving work and whose running work it waits for, with Update later and when its 2-minute limit passes, when what still runs is cut, then Updating, and after the restart Resuming work until every turn the update stopped has started again.
   A staged update whose restart did not finish offers Restart; a copy of unknown installation explains itself beside Open the releases page.
   The Update channel row shows only its own problem, a failed channel change.
   A Mac controlling another Mac changes and checks its own installed app, never the remote computer's.
@@ -90,7 +95,7 @@ The selected Cloudflare snapshot serves `feeds/latest-mac.yml` for Stable and `f
 The same snapshot carries schema-1 `infinitary-updates.json`, `infinitary-builds.json`, and `versions/<version>.json` with immutable ZIP and disk-image identities.
 `releaseFeedFiles` reuses the existing forward-only target and builds producers and validates URLs against the configured destination.
 
-The builds file carries `macos` → `arm64` and `x64` → `zip` and `dmg`, `linux` → `x64` and `arm64` → `deb`, `rpm`, `appimage`, `arch` and `nix`, and `windows` → `x64` → `exe`, the unsigned installer the release's Windows check tested (`docs/windows.md`, "Published on every release").
+The builds file carries `macos` → `arm64` and `x64` → `zip` and `dmg`, `linux` → `x64` and `arm64` → `deb`, `rpm`, `appimage`, `arch` and `nix`, and `windows` → `x64` → `exe` and `zip`, the unsigned installer and the zip of the same app the release's Windows check tested (`docs/windows.md`, "Published on every release").
 The feed writer runs the app's own builds reader on the next file and refuses one it would not accept, before the feed switches.
 Every build names a file on that version's release and its SHA-256.
 Both channels naming one version must agree on channel-neutral bytes; the Arch and Nix recipes may differ because their package names encode the channel.
@@ -116,8 +121,15 @@ A Linux installation updates through the one update reader (`src/core/update/upd
   The app downloads the build into its own data folder, refuses bytes whose SHA-256 is not the published one, saves the crew's work ("Saving work before an update" below), and asks the system for the person's password (`pkexec`).
   The command that runs then copies the package into a folder only the superuser can write, checks that copy's checksum again before the folder opens for the installer to read, so the bytes it installs are the bytes it checked, and hands it to `apt-get`, `dnf` or, on openSUSE, which has no dnf, `zypper` with `--allow-unsigned-rpm`, as the package carries no signature; each brings anything the package needs, and only a system with none of them falls back to `dpkg` or `rpm`, which bring nothing; it is the one root install a computer that runs work runs too (`rootInstallScript`, `src/core/update/rootInstall.ts`).
   The app then writes its channel marker with the version it installed and starts again.
+- **A deb or an rpm with no password.**
+  Each package ships its own updater, which a person may let run with no password once (`docs/linux-packages.md`, "Updates with no password").
+  While Install asks for the password, the Version row offers a tick beside it that gives that yes with the install's one password prompt, and the one line that gives it at the computer, with Copy.
+  Once given, Install asks nothing: the app saves the crew's work and runs the updater through `sudo -n` with its channel and the version offered, which it installs from that version's own release files and their published SHA-256 (still the version offered when a newer one was published meanwhile), and the app writes its channel marker with that version and starts again (`src/core/update/rootUpdater.ts`).
+  The row then says updates install with no password, with Turn off, which removes the rule with no password.
+  A pressed check reads the rule again, so a line run at a terminal shows at once; otherwise the reader reads it at most every 30 seconds.
 - **An AppImage.**
   The panel offers Install; the app downloads the build beside the AppImage it runs from, checks its checksum, saves the crew's work, replaces the file in one rename and starts the new one, with no password.
+  The new file is started from this process once this process has ended, not through the shell's relaunch helper, which would start it without the privileges its mount needs.
   An AppImage in a folder the person cannot write is refused in plain words.
 - **Arch, Omarchy and NixOS.**
   Their packages update through their own package manager, so the notice names the command: for Arch and Omarchy, fetch the channel's recipe, check its checksum and `makepkg -si`; for NixOS, `nix-env -iE` with the recipe's address and checksum.
@@ -129,6 +141,7 @@ A Linux installation updates through the one update reader (`src/core/update/upd
   An rpm's command names `dnf`, or `zypper` with `--allow-unsigned-rpm` where the system has zypper and no dnf, as on openSUSE.
 - **Development and tests.**
   Only an unpackaged run reads `INFINITARY_UPDATE_BUILDS_URL` and `INFINITARY_UPDATE_LINUX_PACKAGE` (with `APPIMAGE` for an AppImage), which point the reader at a stand-in download source and stand in for a package; a run from source on Linux without them reads what a Mac reads.
+  Only an unpackaged run reads `INFINITARY_UPDATE_ROOT_COMMANDS`, a folder holding stand-in `sudo` and `pkexec` through which a stand-in deb or rpm reads and runs its own updater; without it a run from source has no updater of its own and never asks this computer's `sudo`.
 
 ## Updates on Windows
 
@@ -180,17 +193,10 @@ The Mac updater asks once the download is done and before native installation; t
   Each running turn stops safely (`ModelSession.stopSafely`, `src/core/session/session.ts`): a call it already began finishes and its result is kept in the conversation, a call asked for after the stop is refused and tells the model why, and only then is the turn cut.
   Pi's gate is its `beforeToolCall`; Claude's is a `PreToolUse` hook (`docs/claude-client.md`).
   A Claude call the client begins with its hooks off, as a staged skill that declares hooks turns them off, is waited for once the client says it began.
-- **A limit of 30 minutes.**
-  The save waits while the calls run, for at most `UPDATE_SAVE_LIMIT_MS` (30 minutes, `src/shared/workUpdate.ts`) counted from its start, and the update panel names each task whose running work it waits for and when the limit passes: Waiting for “Release notes” to finish what it is running.
-  A save still waiting then lets the update go as Update later does: nothing is replaced, the work carries on, the install answers that it waits, and the feed says the update was let go, naming the tasks whose work still ran (`updateLetGoFeed`).
-  The update panel then offers Update now beside Check for updates, and says why it was let go (`UpdateStatus.letGo`), until the next install.
-  An idle task held by the save gets its turn once the update is let go.
-- **Update now.**
-  Update now in the update panel or in command search (`updates.now`, `inf:update:install` with `{ now: true }`) installs with no wait: the save cuts each running turn where it stands rather than stopping it safely, its `turn-resumed` row is written as for a safe stop, and the turn carries on after the restart.
-  The save waits for the cut turns as a quit does, at most `QUIT_SETTLE_MS`, even for a call that outlives its abort, and then counts as saved with their rows kept.
-  Its status names no deadline meanwhile, since only an ordinary save is let go at the limit; the held window and the paired desktop repeat it without one.
-  It is offered only once the save's limit let that same version go (`UpdateSaving.letGo`, keyed by the version): a press before then, or for a newer version, saves as any update does and cuts nothing.
-  An install held by the window (`inf:update:hold`) and the first mate's computer's update asked from another Mac (`inf:home-update:install`) carry the same `now`.
+- **A limit of 2 minutes, then a cut.**
+  The save waits while the calls run, for at most `UPDATE_SAVE_LIMIT_MS` (2 minutes, `src/shared/workUpdate.ts`) counted from its start, and the update panel names each task whose running work it waits for and when the limit passes: Waiting for “Release notes” to finish what it is running.
+  A save still waiting then cuts each turn still running where it stands, as a quit cuts it, and the update goes on, an update the app starts by itself included: a command that waits on something that never comes, such as a test that hangs, holds the update and every task behind it no longer than that.
+  The save waits for the cut turns as a quit does, at most `QUIT_SETTLE_MS`, even for a call that outlives its abort, and then counts as saved; each cut turn keeps its `turn-resumed` row and carries on after the restart, its first words telling it to check what took effect before it repeats a step.
 - **What it records.**
   Each turn it stops gets one `turn-resumed` lane row, `stopped: "update"` with no computer, written before the stop (`docs/inbox.md`, "A turn a quit or crash cut").
   A turn a crewmate carries on by itself after its earlier turn stopped stops too, the same row carries both on, and the save waits for it.
@@ -301,9 +307,9 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   The gate starts the app in a process group of its own; afterwards it asks the app to quit and waits for it, stops outright whatever of that group, or whatever names the profile, is still running, reaps the app, and removes the profile only once nothing can write into it.
   Every launch runs the workflow's own copy of the gate and its probe: the signing job puts them in place of the source's once the app is packaged, and the publication job and the old-cask check before they launch anything, so a stable promoting an older alpha launches through the current gate while its app stays the alpha's.
 - **The Windows check in every release.**
-  The `windows` job calls `windows.yml` at the release's version on its one source commit, for both channels, a stable promotion included: it builds the unsigned Windows installer and installs and runs it on a fresh Windows 11 virtual machine (`docs/windows.md`, "The checks").
+  The `windows` job calls `windows.yml` at the release's version on its one source commit, for both channels, a stable promotion included: it builds the unsigned Windows installer and the zip of the same app, checks the zip unpacks and answers `work version`, and installs and runs the installer on a fresh Windows 11 virtual machine (`docs/windows.md`, "The checks").
   The upload and publication wait for it to succeed, so a failed Windows check holds an alpha or a stable.
-  The upload job checks its own copy of the `windows-installer` artifact against the windows job's `sums` output and uploads it beside the zip to the record and Cloudflare, never a tap; the publication job fetches it back from both before the builds file names it (`docs/windows.md`, "Published on every release").
+  The upload job checks its own copy of the `windows-installer` artifact against the windows job's `sums` output and uploads the installer and the zip beside the Mac zip to the record and Cloudflare, never a tap; the publication job fetches both back from the record and Cloudflare before the builds file names them (`docs/windows.md`, "Published on every release").
 - **Linux in every release.**
   The `linux` job calls `linux-packages.yml` at the release's version on its one source commit, with the notes job's catalog, for both channels, a stable promotion included: it builds the Linux packages and installs and opens each on a clean copy of its system (`docs/linux-packages.md`) while verify runs.
   The upload job waits for it and checks its own copy of the artifact against the linux job's `SHA256SUMS` before anything renders or uploads (`docs/linux-packages.md`, "The checks").
@@ -313,7 +319,7 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   Every alpha needs every Playwright journey passed on its exact files, on Linux in shards (`docs/testing.md`, "The Linux source desktop") and on the Mac, since main runs none of the old journey set (INF-2480, the captain: "old set at the release check only, from the first piece on").
   An automatic alpha whose files a green swept batch checked with every journey reuses that run and runs no lane itself (the captain on INF-2508: "Keep every journey in the batch, and let an alpha reuse them"; `docs/testing.md`, "The swept batch").
   Any other automatic alpha calls `verify.yml` with `part: journeys` for them, and reuses the rest of the completed rolling-main run's full check without running it again: its Linux checks, the `linux-checks` lane's typecheck, lint, adherence lint and build and every Linux test group's unit, integration, probe and browser tests, and its Mac lanes' macOS unit tests, tests tagged `MAC_ONLY_TAG`, installed Claude client check, replay gate, and development package with its signature, data-folder and bundled-git checks.
-  Since INF-2779 the full check's Mac work is native tests, replay and package; parallel journeys; and, since INF-6249, desktop journeys in two groups (`docs/testing.md`, "E2E scheduling and launch diagnostics").
+  Since INF-2779 the full check's Mac work is native tests, replay and package, in two jobs since INF-10880 (the Mac's unit files, and the replay gate and package); parallel journeys; and, since INF-6249, desktop journeys in two groups (`docs/testing.md`, "E2E scheduling and launch diagnostics").
   The journeys part runs only the two journey jobs, each with only the install, the build, the recorder and the suite.
   The release also runs the update check (`mac-update.yml`, "The update check" below) on Apple silicon: the real update from the signing job's zip, once every check passed, before publication.
   There is no Linux-only bypass.
@@ -348,7 +354,7 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   It never carries the app, the workspace, a credential or the environment, nor the Linux files, which come from the linux job; both artifacts' ids, the zip's on its own and the manifest's checksum are the signing job's outputs, and every reader fetches the artifacts by id into one folder.
   The `upload` job starts only after the signing job, the update check and every check succeeded, on GitHub's hosted `ubuntu-24.04`, one run of a version at a time.
   Before any effect it validates the handoff: the manifest is the one the signing job wrote, names this run, an attempt no later than this one, this workflow revision and this release, and the files are exactly those it lists, byte for byte.
-  Then it lays out the Linux files and reads every place - the record, Cloudflare through its storage API, the Homebrew tap and the Firstmate 3000 tap - for the disk image, the Windows installer and the Linux files, adopts a copy any of them already holds, and fails before anything is written when two places hold different bytes or a held Windows installer is not the one this run's Windows check built and checked.
+  Then it lays out the Linux files and reads every place - the record, Cloudflare through its storage API, the Homebrew tap and the Firstmate 3000 tap - for the disk image, the Windows installer, the Windows app zip and the Linux files, adopts a copy any of them already holds, and fails before anything is written when two places hold different bytes or a held Windows installer or zip is not the one this run's Windows check built and checked.
   Only then does it record the zip in the source record, its first effect and alone, so no place can hold a zip the record lacks.
   It compares each place's copies as soon as it reads them and keeps only the adopted copy of each file, and a copy fetched back only to prove an upload's bytes the same is deleted once checked, so a retry after every place took every file holds one copy of each on the hosted machine's disk, not one per place.
   It then uploads to every place at once, the recipes rendered from the adopted packages, and hands the publication job each file's name and checksum; its summary names the places and how long the uploads took.
@@ -488,8 +494,8 @@ The app keeps naming `/alpha-downloads/` as its release page, since older copies
 The storage and serving Worker belong to `infinitary-infra`; creating or deploying them is separate from merging this release code.
 Repository variable `R2_BUCKET` and secrets `R2_ENDPOINT` (`https://<account-id>.r2.cloudflarestorage.com`), `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` activate direct publication.
 The endpoint stays secret because it contains the Cloudflare account identifier; the two upload keys are bucket-scoped.
-With all four absent, a live stable skips the disk image and direct feeds but still publishes Homebrew and Linux to both activated taps, and puts its Windows installer on the release record alone.
-A live alpha with all four absent refuses before anything is signed or written: its Windows installer reaches testers only through download storage (`docs/windows.md`).
+With all four absent, a live stable skips the disk image and direct feeds but still publishes Homebrew and Linux to both activated taps, and puts its Windows installer and zip on the release record alone.
+A live alpha with all four absent refuses before anything is signed or written: its Windows installer and zip reach testers only through download storage (`docs/windows.md`).
 Its Linux recipes use the tap's download URLs in that mode (`RECIPE_HOST=tap`), never the not-yet-configured storage address.
 A partial configuration fails before publication.
 Upload credentials are passed only through the recipient's environment and signed HTTPS request headers; they are never placed on a command line or printed.
@@ -670,6 +676,7 @@ Read the named job's log on a failure wake; a release run outcome is not a pull 
    The captain picks the three highlights a stable shows, from every change since the last stable (captain, FI3-1392); each alpha review's ranks stay with its alpha users.
    Before anything runs, the crewmate preparing the promotion builds the stable's catalog the way the release run does, with the alpha's own tooling, in a scratch working copy at the alpha's tag (`git worktree add --detach <copy> v<alpha>`): `node <copy>/scripts/release-notes.ts generate --version <X.Y.Z> --source HEAD --out <dir>/release-notes.json`.
    The script does not start through a path with a symbolic link in it, such as macOS's `/tmp`, so the copy lives at a real path.
+   The build takes several minutes, past a foreground command's limit: run it as a background command, then end the turn until its completion notice arrives, never polling it with a sleep, an `until` loop or `pgrep -f`.
    From main, `node scripts/release-notes.ts stable-highlights --catalog <dir>/release-notes.json` lists every change since the last stable, with the rank each alpha review gave it and whether it has a hero picture.
    The crewmate puts up one decision card titled for the stable, with three required slots: 01, the lead, then 02 and 03.
    Each slot lists every one of those changes, the lead's only the ones with a picture, and the card shows each change's hero picture beside its title.
@@ -978,7 +985,7 @@ An item is done when its result is recorded where it names; it is never ticked h
 - `src/core/update/macUpdates.test.ts` owns subscription persistence, consent, ordering, stale replies, cancellation and staged-restart recovery.
 - `src/main/host/macUpdates.test.ts` owns native configuration, writable-install checks, signature failure and shutdown ordering.
 - `src/core/update/releaseFeeds.test.ts` exercises the actual updater metadata parser, immutable manifests and channel advancement.
-- `tests/e2e/mac-updates.spec.ts` drives keyboard selection, restart persistence, progress, recovery, cancellation, Saving work, Update later, and Update now once the save's limit let the update go, from the panel and from command search, through the hermetic app.
+- `tests/e2e/mac-updates.spec.ts` drives keyboard selection, restart persistence, progress, recovery, cancellation, Saving work and Update later, through the hermetic app.
 - `src/core/orchestrator/crewSessions.reopen.test.ts` ("saving work before this computer's update") owns the hold, the safe stop, a later turn of a task already stopped, Update later and the carry-on after the restart, and a later turn on a computer that runs work held by the same row; `tests/helpers/sessionContract.ts` owns each backend's safe stop.
 - `src/core/update/linuxInstall.test.ts` and `src/core/update/updateChecker.test.ts` own the Linux save before replacement and its Update later.
 - `src/core/update/updateChecker.test.ts` ("choosing Stable or Alpha outside a Mac") and `src/core/update/updateDownload.test.ts` own the Windows and Linux channel choice and how an update keeps it; `tests/e2e/update-channels.spec.ts` drives it from Settings on a deb copy and on a deb window controlling another computer.

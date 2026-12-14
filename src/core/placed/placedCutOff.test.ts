@@ -6,7 +6,7 @@ import { placementUseOnWait } from "@shared/placement";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { devicePlace } from "@shared/signIns";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { computerSelectors } from "../../../tests/helpers/accountSelectors";
+import { computerSelectors, homeAttachment } from "../../../tests/helpers/accountSelectors";
 import { startStubApi } from "../../../tests/helpers/anthropicDialect";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
 import { manualClock } from "../../../tests/helpers/manualClock";
@@ -31,6 +31,7 @@ import { CLAUDE_MODELS, claudeAvailableModels } from "../claude/claudeModels";
 import { CLAUDE_CONTROL_PROFILE } from "../claude/claudeQueryCore";
 import { resetStoreLeasesForTest } from "../claude/claudeStoreLease";
 import { createClaudeSessionFactory } from "../claude/session";
+import { ownAccountFacts } from "../computers/accountFacts";
 import { type HomeConnection, startConnection } from "../connection/connection";
 import { DeviceSignIns } from "../devices/deviceSignIns";
 import { DevicePairing } from "../devices/pairing";
@@ -56,7 +57,6 @@ import { createPiSessionFactory } from "../pi/sessionFactory";
 import type { ModelRuntime } from "../pi/types";
 import { buildModelsCatalog } from "../quota/catalog";
 import type { QuotaService } from "../quota/quotaService";
-import { AccountSelector } from "../routing/accountRouter";
 import { ModelSlots } from "../routing/modelSlots";
 import { Router } from "../routing/router";
 import { SessionBinder } from "../session/binding";
@@ -264,12 +264,6 @@ function startHome(options: {
       providerId === CLAUDE_PROVIDER_ID ? claudeAvailableModels() : [],
   });
   const decisions = new DecisionStore(db);
-  const selector = new AccountSelector({
-    pool: vault,
-    quota: { latest: () => undefined },
-    flagshipAccountId: () => null,
-    decisions,
-  });
   const binder = new SessionBinder({
     runtimeFor: (accountId) => vault.runtimeFor(accountId),
     baseRuntime: options.piRuntime,
@@ -288,10 +282,14 @@ function startHome(options: {
     broadcastEvent: (event) => events.push(event),
     changed: () => signInsChanged(),
   });
+  // This Mac's own account facts as every computer builds them, its allowance unread.
+  const homeFacts = ownAccountFacts({ rows: () => vault.viewsNow(), vault, allowance: () => null });
   const accountSelectors = computerSelectors((deviceId) => signIns.lastSaid(deviceId), {
     now,
     decisions,
+    home: () => homeFacts,
   });
+  const selector = accountSelectors.at(null);
   const placed = new PlacedSessions({
     selectors: () => accountSelectors,
     tasks,
@@ -360,7 +358,7 @@ function startHome(options: {
     cardStore: new CardStore(db),
     inbox,
     router,
-    accounts: selector,
+    accounts: homeAttachment(accountSelectors),
     noteCutOff,
     serveability: {
       cutOff: (accountId) => vault.cutOff(accountId),
@@ -522,6 +520,8 @@ async function world(options: { api?: boolean } = {}) {
   // A Claude API connection there (a custom Anthropic Messages
   // connection, as Settings adds one for a computer that runs work), serving
   // Fable 5.2 through a local stand-in of the API; nothing reaches Anthropic.
+  // Settings there removed the Claude API connection.
+  let apiRemoved = false;
   const apiThere = options.api
     ? await piStubRuntime(api.url, { provider: API_PROVIDER, id: FABLE })
     : undefined;
@@ -554,17 +554,23 @@ async function world(options: { api?: boolean } = {}) {
   const signInVault = options.api
     ? (new Proxy(computerVault, {
         get(target, prop, receiver) {
-          if (prop === "views") return async () => [...(await target.views()), apiView];
-          if (prop === "customViews") return () => [...target.customViews(), apiCustom];
+          if (prop === "views")
+            return async () => [...(await target.views()), ...(apiRemoved ? [] : [apiView])];
+          if (prop === "customViews")
+            return () => [...target.customViews(), ...(apiRemoved ? [] : [apiCustom])];
           if (prop === "availableModelsByAccount")
             return () => [
               ...target.availableModelsByAccount(),
-              {
-                accountId: API_ACCOUNT,
-                accountLabel: "Claude API",
-                providerId: API_PROVIDER,
-                models: [{ provider: API_PROVIDER, id: FABLE, name: "Claude Fable 5.2" }],
-              },
+              ...(apiRemoved
+                ? []
+                : [
+                    {
+                      accountId: API_ACCOUNT,
+                      accountLabel: "Claude API",
+                      providerId: API_PROVIDER,
+                      models: [{ provider: API_PROVIDER, id: FABLE, name: "Claude Fable 5.2" }],
+                    },
+                  ]),
             ];
           const value = Reflect.get(target, prop, receiver);
           return typeof value === "function" ? value.bind(target) : value;
@@ -578,6 +584,7 @@ async function world(options: { api?: boolean } = {}) {
     readAllowance: async () => null,
     setKeepGoingOnCredits: () => {},
     noteCutOff,
+    recordClaudeRateLimit: () => {},
     close: () => {},
   };
   // Its minute's health read, as `startComputerAccounts` composes it.
@@ -735,6 +742,9 @@ async function world(options: { api?: boolean } = {}) {
     signInThere: async () => {
       credential.signInAgain();
       await computerHealth.tick();
+    },
+    removeApiThere: () => {
+      apiRemoved = true;
     },
   };
 }
@@ -917,7 +927,7 @@ describe("a task on another Mac while that Mac's own sign-in is cut off", () => 
     await expect.poll(() => signInCards(at)).toEqual([]);
   });
 
-  it("out of allowance there: held until its reset, and then goes on by itself with the task that waited", async () => {
+  it("out of allowance there: held until its reset, then goes on by itself, while a later start stops on the spent-allowance card", async () => {
     const at = await world();
     const { home } = at;
     const resetsAtMs = at.clock.now() + 60 * MINUTE;
@@ -935,25 +945,34 @@ describe("a task on another Mac while that Mac's own sign-in is cut off", () => 
       where: "on Mac mini",
     });
     await at.dispatch("t2", "website header", "Fix the header.");
-    expect(home.tasks.get("t2")?.status).toBe("open");
-    expect(feed(at).join("\n")).toContain("Mac mini's Claude plan's allowance");
-    expect(feed(at).join("\n")).not.toContain("own Claude sign-in");
+    // INF-11370 (INF-11366's plan, one wait-or-fail rule): a spent allowance holds no start in
+    // a sign-in wait on any computer; the start routes, finds the allowance spent there and
+    // stops on the card that lists every task it stopped, naming the spent allowance and never
+    // a missing sign-in (docs/routing.md, "A start a spent allowance stops").
     expect(await home.supervisor.starts.startQueuedNow("t2")).toContain(
       '"website header" is starting.',
     );
-    await expect.poll(() => askedStartWaits(at, "t2").at(-1)).toContain("plan's allowance");
+    await expect
+      .poll(() => home.tasks.get("t2")?.startNotice)
+      .toContain("Mac mini's Claude allowance");
+    expect(home.tasks.get("t2")?.status).toBe("open");
+    expect(home.cards().map((card) => card.id)).toContain(
+      `card-spent-start-${home.tasks.get("t2")?.deviceId}-high`,
+    );
+    expect(feed(at).join("\n")).not.toContain("own Claude sign-in");
 
-    // Nothing goes there before the reset; at it, both go on by themselves.
+    // Nothing goes there before the reset; at it, the footer goes on by itself, and the header
+    // stays stopped for the first mate to start at the reset, as that card's Wait says.
     await at.ticks(55 * MINUTE, 5 * MINUTE);
     await at.ticks(4 * MINUTE);
     expect(at.claude.turns).toHaveLength(1);
-    expect(home.tasks.get("t2")?.status).toBe("open");
     await at.ticks(2 * MINUTE);
     // Its conversation read the footer's brief on the refused turn, so the footer goes on with the
     // retry line alone and the brief went there once (docs/inbox.md, "The honest retry").
     await expect
       .poll(() => at.claude.turns.filter((turn) => turn.kind === "ok").map((turn) => turn.text))
-      .toEqual([PROVIDER_FAILED_RETRY_LINE, expect.stringContaining("Fix the header.")]);
+      .toEqual([PROVIDER_FAILED_RETRY_LINE]);
+    expect(home.tasks.get("t2")?.status).toBe("open");
     await at.settle();
     expect(at.claude.turns.filter((turn) => turn.text.includes("Fix the footer."))).toHaveLength(1);
     expect(postureOf(at, "t1").state).not.toBe("paused");
@@ -1063,6 +1082,34 @@ describe("moving a crewmate off a spent subscription on another computer (INF-49
       await at.settle();
     },
   );
+});
+
+// INF-11370 (INF-11366's plan, gap 4): a custom connection lives on the computer the task runs
+// on, so one removed there refuses a resume with the words a removed one here gives.
+describe("a custom connection removed on another computer", () => {
+  it("refuses the task's resume there with the disconnect words", async () => {
+    const at = await world({ api: true });
+    at.home.settings.setModelSlots({
+      version: 1,
+      assignments: { [`${API_PROVIDER}/${FABLE}`]: ["premium", "high", "medium", "low"] },
+      seen: [`${API_PROVIDER}/${FABLE}`],
+    });
+    await at.dispatch("t1", "website footer", "Fix the footer.");
+    await expect.poll(() => at.home.tasks.get("t1")?.activity).toBe("idle");
+    expect(at.home.accountOf(at.deviceId, "t1")).toBe(`${API_ACCOUNT}@${at.deviceId}`);
+
+    at.removeApiThere();
+    await at.restartHome();
+    await expect.poll(() => at.home.ready(at.deviceId)).toBe(true);
+    await at.settle();
+    // Its conversation there was let go, so the next message resumes it.
+    at.home.supervisor.placedLetGo("t1");
+    const before = at.api.requests.length;
+    await expect(at.home.supervisor.sessions.resumeTask("t1")).rejects.toThrow(
+      "This task’s custom connection was disconnected.",
+    );
+    expect(at.api.requests.length).toBe(before);
+  });
 });
 
 // The captain's account Use on ask (docs/subscriptions-tab.md, "Use on"), on a

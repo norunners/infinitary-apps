@@ -2,6 +2,9 @@ import type { RailSide } from "@shared/plugins/manifest";
 import { useSyncExternalStore } from "react";
 import type { RailRoom } from "./railRoom";
 
+/** A rail's room, and which of its panels are folded only to clear the input (`heldByLift`). */
+export type RailFold = RailRoom & { held?: ReadonlySet<string> };
+
 /**
  * What each rail's room ladder did with its panels (docs/ui-plugins.md,
  * "When a rail runs out of room"), as `Rail.tsx` last measured it: the
@@ -12,12 +15,14 @@ import type { RailRoom } from "./railRoom";
  * a record: a rail that is not drawn holds nothing.
  */
 
-const EMPTY: RailRoom = { folded: new Set(), hidden: new Set() };
+const EMPTY: RailFold = { folded: new Set(), hidden: new Set() };
 
-let rooms: Readonly<Record<RailSide, RailRoom>> = { left: EMPTY, right: EMPTY };
+let rooms: Readonly<Record<RailSide, RailFold>> = { left: EMPTY, right: EMPTY };
 const listeners = new Set<() => void>();
 
-function same(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+const NONE: ReadonlySet<string> = new Set();
+
+function same(a: ReadonlySet<string> = NONE, b: ReadonlySet<string> = NONE): boolean {
   return a.size === b.size && [...a].every((id) => b.has(id));
 }
 
@@ -29,13 +34,18 @@ export const railFolds = {
     };
   },
   /** One rail's room as last measured; the same object until it changes. */
-  of(side: RailSide): RailRoom {
+  of(side: RailSide): RailFold {
     return rooms[side];
   },
   /** The rail measured again: kept, and heard, only when its folds changed. */
-  note(side: RailSide, room: RailRoom): void {
+  note(side: RailSide, room: RailFold): void {
     const before = rooms[side];
-    if (same(before.folded, room.folded) && same(before.hidden, room.hidden)) return;
+    if (
+      same(before.folded, room.folded) &&
+      same(before.hidden, room.hidden) &&
+      same(before.held, room.held)
+    )
+      return;
     rooms = { ...rooms, [side]: room };
     for (const listener of [...listeners]) listener();
   },
@@ -45,7 +55,7 @@ export const railFolds = {
   },
 };
 
-export function useRailFolds(side: RailSide): RailRoom {
+export function useRailFolds(side: RailSide): RailFold {
   const read = () => railFolds.of(side);
   return useSyncExternalStore(railFolds.subscribe, read, read);
 }

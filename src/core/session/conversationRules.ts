@@ -82,6 +82,8 @@ export type KeptExit = {
   tail: string;
   /** It ended with the Claude client it ran in, while its computer ran on. */
   interrupted?: "client";
+  /** Its owner stopped it by its id (`JobExit.stopped`). */
+  stopped?: "owner";
 };
 
 /**
@@ -182,6 +184,7 @@ export class JobEnds {
         durationMs: exit.durationMs,
         tail: exit.tail,
         ...(exit.interrupted === "client" ? { interrupted: "client" as const } : {}),
+        ...(exit.stopped === "owner" ? { stopped: "owner" as const } : {}),
       },
     };
     this.settle(row, true);

@@ -8,7 +8,7 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import { claimedPort } from "../helpers/claimedPort";
 import { databaseDigest, recordDigest } from "../helpers/recordDigest";
 import { scratchDir } from "../helpers/scratchDirs";
-import { BUILDER, openDevices, rowAction, selectDevice } from "./deviceFixtures";
+import { abilitySwitch, BUILDER, openDevices, selectDevice } from "./deviceFixtures";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -20,7 +20,7 @@ import { pressKey } from "./windowKeys";
  * 7; docs/devices.md, "Keeping a copy on another computer"). The home is the
  * built app on a scratch data folder; Mac mini and Mac Studio are two work
  * modes in this process, each joined to it as another Mac. The captain
- * presses Keep a copy here on each row in Settings, Devices, by keys. Both
+ * turns on Can run your first mate in each row in Settings, Devices, by keys. Both
  * take a full copy and follow each change; Mac Studio stops while the first
  * mate keeps saving, starts again and catches up. After a quiet moment the
  * home's record and both copies compare equal, neither computer can act on
@@ -116,13 +116,13 @@ test("two computers keep a live copy: one follows, one stops and catches up, all
   const rowOf = (there: Computer) => selectDevice(pro.page, there.deviceId);
   const lineOf = async (there: Computer) => (await rowOf(there)).locator("[data-standby]");
 
-  await test.step("Keep a copy here on each row, by keys: both take a full copy and read in sync", async () => {
+  await test.step("Can run your first mate turned on in each row, by keys: both take a full copy and read in sync", async () => {
     await openDevices(pro.page);
     for (const there of [mini, studio]) {
       await rowOf(there);
-      const keep = await rowAction(pro.page, there.deviceId, "standby-keep");
-      await expect(keep).toHaveText(m.settingsDevicesStandbyKeep());
-      await pressKey(keep, "Enter");
+      const keep = abilitySwitch(pro.page, there.deviceId, "run");
+      await expect(keep).toHaveAttribute("aria-checked", "false");
+      await pressKey(keep, "Space");
     }
     for (const there of [mini, studio])
       await expect(await lineOf(there)).toHaveAttribute("data-standby", "in-sync", {
@@ -142,7 +142,7 @@ test("two computers keep a live copy: one follows, one stops and catches up, all
 
   await test.step("Ready to take over lists the copy first, in sync, then what a move there would show", async () => {
     await rowOf(mini);
-    await pressKey(await rowAction(pro.page, mini.deviceId, "standby-ready"), "Enter");
+    await pressKey(pro.page.locator(`[data-standby-ready-open="${mini.deviceId}"]`), "Enter");
     const ready = pro.page.locator(`[data-standby-ready="${mini.deviceId}"]`);
     const copy = ready.locator('[data-gap="copy"]');
     await expect(copy).toHaveAttribute("data-level", "notes");
@@ -205,8 +205,15 @@ test("two computers keep a live copy: one follows, one stops and catches up, all
       expect(existsSync(join(there.dataDir, "firstmate.db"))).toBe(false);
     }
     // The home is still the only first mate: both rows offer a copy's list, never a home of their own.
-    for (const there of [mini, studio])
-      await expect(await rowOf(there)).toHaveAttribute("data-device-acts", /\bstandby-ready\b/);
+    for (const there of [mini, studio]) {
+      await expect(
+        (await rowOf(there)).locator(`[data-standby-ready-open="${there.deviceId}"]`),
+      ).toBeVisible();
+      await expect(abilitySwitch(pro.page, there.deviceId, "runs")).toHaveAttribute(
+        "aria-checked",
+        "false",
+      );
+    }
   });
 
   await test.step("the home is killed in the middle of saving: both copies open whole", async () => {
@@ -268,7 +275,7 @@ test("two computers keep a live copy: one follows, one stops and catches up, all
         { timeout: 60_000 },
       );
     await rowAgain(studio);
-    await pressKey(await rowAction(again.page, studio.deviceId, "standby-ready"), "Enter");
+    await pressKey(again.page.locator(`[data-standby-ready-open="${studio.deviceId}"]`), "Enter");
     const ready = again.page.locator(`[data-standby-ready="${studio.deviceId}"]`);
     await pressKey(ready.getByRole("button", { name: m.settingsDevicesStandbyStop() }), "Enter");
     await expect((await rowAgain(studio)).locator("[data-standby]")).toHaveCount(0);

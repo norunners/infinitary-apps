@@ -1352,7 +1352,7 @@ describe("CrewSupervisor: the card thread", () => {
 
     const messages = harness.supervisor.cards.thread(card.id).messages;
     expect(messages.map((message) => message.who)).toEqual(["captain", "host", "crewmate"]);
-    expect(messages[1]?.text).toBe("revised: Pick one");
+    expect(messages[1]?.text).toBe("Changed the card");
     expect(messages[2]?.text).toBe("You are right; I corrected the second option.");
   });
 
@@ -1625,7 +1625,7 @@ describe("CrewSupervisor: the card thread", () => {
     ).toEqual([
       ["captain", "the second option is wrong"],
       ["firstmate", "You are right; B is wrong."],
-      ["host", "revised: Pick one"],
+      ["host", "Changed “Options”"],
       ["firstmate", "I replaced B with C under Options."],
     ]);
   });

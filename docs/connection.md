@@ -9,6 +9,10 @@ The window on the home is one of them, through the local door below (`docs/view.
 The envelope around the contract's own requests and pushes is `src/shared/connection.ts`, which every client parses; both are published as JSON Schema in `docs/contract.json` with the version rule (`docs/contract.md`).
 How a device pairs, and the keys both sides prove themselves with, is `docs/devices.md`.
 
+When the administrator sets `disableRemoteAccess`, only the local door listens.
+The connection closes existing device sockets, unbinds every device address, and refuses forwarded sockets, including Tailscale, without touching the local door.
+With `allowRemoteAccess` it admits only the kinds the list allows ("Who gets in"; `docs/managed-policy.md`, "Remote access by kind"), and while no network kind is allowed it listens on loopback alone and refuses forwarded sockets.
+
 ## When and where it listens
 
 - **For devices, only while something is paired, a link is open, or a reset's computer out of reach has yet to hear it was removed.**
@@ -50,6 +54,9 @@ Every refusal happens on the upgrade, before the device can send a frame:
 | Carries an `Origin` header (every browser sends one, so no web page reaches the home) | 403 |
 | Asks for another path | 404 |
 | Is not admitted by the pairing seam, or its device's pairing went while it was asked | 401 |
+
+The pairing seam admits a device only while the organization's policy allows some role its kind has, by the device and the way its socket came: from this computer itself (loopback or its own address), a Tailscale forward or the network (`remoteMayConnect`, `docs/managed-policy.md`, "Remote access by kind").
+Its hello is then held to its role: a role whose kind the policy leaves out is closed at its welcome, and a policy change closes every connection whose kind it no longer allows.
 
 The pairing seam is `any()`, `subscribe(listener)`, `identity()` (the home's TLS key and certificate), `admit(request)` (the paired device the upgrade request's TLS socket proves to be, or null), `holds(deviceId)` and `claim(body, request)` (a device using its link at `/pair`).
 Pairing decides how a device proves itself; the connection never reads a secret from an address.
@@ -205,6 +212,7 @@ A computer that runs work asks its work requests again after a drop under the sa
 Every core channel of the contract (`src/shared/ipc.ts`, with its groups of channels in `src/shared/channels/`) declares its `reach`, and the type of the contract refuses one that does not.
 A view of any first mate, with its window or started by a command, asks everything but what stays with that first mate's computer (`reach: "home"`): a Secrets use's rehearsal, and what is only ever that computer's own (look, dictation, voice model, Observe, release notes, Dock and update), with what only the window on that computer may ask of a first mate a command started (`docs/run.md`, "The window opened beside it").
 The captain's panels, their files and data, and the SQL they read reach every view (`panels-in-every-window`, `docs/view.md`, "Panels in every window"), and so does the panel library their files import, for a phone (`panels-on-the-phone`, `docs/view.md`, "Panels on the phone").
+A panel's setting change reaches every view too (`panel-settings-from-a-view`): the home runs a setting that lives with it, asks a window's own of the window of the computer that pressed it, and refuses one that stays with its computer (`docs/ui-plugins.md`, "Changing settings").
 Its computers and phones, the addresses they find it at, and its Knowledge reach a view (`devices-from-a-view`, `docs/devices.md`, "Settings -> Devices"), and so does Settings → Secrets for a computer's window that lists `secrets-from-a-view`, never a phone, whose controller checks which window asked (`docs/secrets.md`, "From a window on another computer").
 An approving Mac window and home that both list `signed-secret-removals` exchange a short-lived authority challenge and signed answer through those Settings requests; only a removal can be saved.
 A page the first mate would open in a browser for a view's request goes to its views as the push `inf:app:open-page`, and a first mate started by a command, with nobody at its computer, sends every such page that way.
@@ -219,7 +227,7 @@ The connection ends every watch it holds when it closes, so a view watches again
 Per task, one picture is written at a time through the outbox; a newer one that comes meanwhile replaces any still waiting, so a slow link shows the page as it is now rather than a queue of old pictures, and `behind` still cuts a device that stops reading.
 A view older than major 16 whose hello does not list the change is sent no `live` frame, since it never watches; a home older than major 16 that does not list it answers no watch, and its views say to update it.
 
-What is happening in a turn now is live too (`streamed-events-live`): a streamed piece of a reply or its thinking (`assistant_delta`, `thinking_delta`), and a tool's start or an end that reports no usage (`tool_start`, `tool_end`), go on `inf:event` as `live` frames (`isStreamedEvent`, `src/shared/events.ts`).
+What is happening in a turn now is live too (`streamed-events-live`): a streamed piece of a reply or its thinking (`assistant_delta`, `thinking_delta`), the first mate's words so far (`firstmate_writing`), and a tool's start or an end that reports no usage (`tool_start`, `tool_end`), go on `inf:event` as `live` frames (`isStreamedEvent`, `src/shared/events.ts`).
 They take no place in the journal, so a stream of them never pushes a dropped device's place out of what is kept, and a short gap still replays.
 A view reads each again whole on its next event (the crewmate transcript and what it is writing now), so a replay that skips the ones it missed leaves it current at the next one.
 A tool's end that reports usage, or requests Observe alone records (`observed`), stays numbered, since the usage reads follow it.

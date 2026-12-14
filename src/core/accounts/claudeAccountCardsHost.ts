@@ -3,7 +3,7 @@ import type { Said } from "@shared/i18n/said";
 import { CLAUDE_PROVIDER_ID, isOneActiveProvider } from "@shared/providers";
 import { wordedPlace } from "@shared/signIns";
 import type { AccountSelectors } from "../computers/accountChoice";
-import type { Computer } from "../computers/computers";
+import type { Computer, SignInsNow } from "../computers/computers";
 import { TICK_PERIOD_MS, type Ticker } from "../orchestrator/ticker";
 import { accountKeyOn, accountOnKey } from "../placed/placedAccounts";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -129,11 +129,36 @@ export function startClaudeAccountCards(deps: {
   signInEnded: (accountKey: string) => void;
   tasksChanged: () => void;
 } {
-  const target = claudeRunOutTarget(deps);
+  // One sync reads each computer's sign-ins once. The rules look an account
+  // up again for each question they ask (is it spent, its organization, the
+  // task's target), and the home's read opens every Claude account's folder
+  // record from disk, so reading anew per lookup made a sync's folder reads
+  // grow with the square of the accounts (INF-10903).
+  let reading: Map<string | null, SignInsNow | null> | undefined;
+  const computers = (): ClaudeComputers => {
+    const port = deps.computers();
+    const read = reading;
+    if (!read) return port;
+    return {
+      at: (computer) => {
+        const at = port.at(computer);
+        return {
+          ...at,
+          signIns: {
+            now: () => {
+              if (!read.has(computer)) read.set(computer, at.signIns.now());
+              return read.get(computer) ?? null;
+            },
+          },
+        };
+      },
+    };
+  };
+  const target = claudeRunOutTarget({ ...deps, computers });
   const kept = new Map<string | null, ClaudeAccountsAt>();
   const open = (computer: string | null): ClaudeAccountsAt => {
-    const claudeAccounts = () => claudeAccountsAt(deps.computers(), computer) ?? [];
-    const cardAccounts = () => cardAccountsAt(deps.computers(), computer) ?? [];
+    const claudeAccounts = () => claudeAccountsAt(computers(), computer) ?? [];
+    const cardAccounts = () => cardAccountsAt(computers(), computer) ?? [];
     const account = (key: string) => cardAccounts().find((row) => row.id === key);
     const startedOn = (key: string) =>
       deps.tasks
@@ -152,7 +177,7 @@ export function startClaudeAccountCards(deps: {
     const cards = new ClaudeAccountCards({
       accounts: cardAccounts,
       where: () => {
-        const place = deps.computers().at(computer).place;
+        const place = computers().at(computer).place;
         return place ? wordedPlace(place).where : undefined;
       },
       organization: (key) => account(key)?.organization,
@@ -213,6 +238,17 @@ export function startClaudeAccountCards(deps: {
       },
       cards: deps.cards,
       offerAnswers: deps.offerAnswers,
+      antigravityMoved: () => {
+        const moved = computers().at(computer).signIns.now()?.antigravityMoved;
+        return moved
+          ? {
+              label: moved.label,
+              removed: moved.removed.map((id) => accountKeyOn(computer, id)),
+              at: moved.at,
+              computer,
+            }
+          : undefined;
+      },
     });
     return { cards, moves };
   };
@@ -233,7 +269,7 @@ export function startClaudeAccountCards(deps: {
         gone.cards.withdrawAll();
         kept.delete(computer);
       }
-    return ids.filter((computer) => deps.computers().at(computer).signIns.now() !== null).map(at);
+    return ids.filter((computer) => computers().at(computer).signIns.now() !== null).map(at);
   };
   const readFacts = deps.readFacts ?? (<T>(read: () => T): T => read());
   // A sync asks a computer's selector about each task on a spent account,
@@ -242,10 +278,14 @@ export function startClaudeAccountCards(deps: {
   // the sync narrows each report once (docs/claude-client.md, "On a
   // computer that runs work").
   const guarded = (run: () => void) => {
+    const outer = reading === undefined;
+    if (outer) reading = new Map();
     try {
       readFacts(run);
     } catch (error) {
       console.warn("[claude-cards] could not sync:", error);
+    } finally {
+      if (outer) reading = undefined;
     }
   };
   const sync = () =>
@@ -278,7 +318,7 @@ export function startClaudeAccountCards(deps: {
         const computer = accountOnKey(key).deviceId;
         if (!listed().includes(computer)) return;
         // A computer that has said nothing keeps what it had, as on the tick.
-        if (deps.computers().at(computer).signIns.now() === null) return;
+        if (computers().at(computer).signIns.now() === null) return;
         at(computer).cards.signInEnded(key);
       }),
     tasksChanged,

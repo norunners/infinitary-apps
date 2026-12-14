@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "line-names-wait-behind",
+      "kind": "fix",
+      "area": "cards",
+      "title": "An approved change says which task it waits behind",
+      "body": "When an approved change is built on another task whose own merge has stopped, such as on failed checks, its batch check no longer reads only \"Waiting for the batch check\". It names that task and why it is not in line, and each batch that goes without it notes this on the task.",
+      "noPicture": "The batch check line keeps its place on the merge card; only its words name the task it waits behind.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

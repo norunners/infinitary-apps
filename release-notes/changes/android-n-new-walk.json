@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-n-new-walk",
+      "reason": "Adds the iPhone's \"N new\" beside the Android pager, which shows each new card once and comes back once to a card passed before it drew, marks a card seen only once its body drew at rest, sends a refused sighting again once the computer is back in reach, and brings an unread card up first when the shown one leaves; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

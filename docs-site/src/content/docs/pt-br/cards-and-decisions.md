@@ -3,33 +3,41 @@ source:
   start:
     "9d7e569be61670c2"
   "#the-stack":
-    "708592d99e378612"
+    "825662c3f206eb1f"
   "#which-project-a-card-is-about":
     "18593b55bd1241fb"
   "#the-list":
-    "0e3838dbc6218dd8"
+    "67cce1561ba5ecb6"
+  "#side-by-side-on-a-wide-window":
+    "2de24cc20d9b6468"
   "#notes-and-decisions":
     "bf6b3aee1900440d"
   "#answering-a-decision":
-    "1a7c11089dffd9a4"
+    "bcfa5ef78ceec0be"
+  "#old-and-new-wording":
+    "c05bed1b00287465"
   "#the-reply-field-and-the-thread":
-    "f631f5ce0887530a"
+    "8861058583725f9d"
   "#pointing-at-part-of-a-card":
-    "e8a0fea915178768"
+    "59a116f170d01d5d"
   "#pointing-at-a-picture":
     "fcd6ef23f15f740f"
   "#putting-a-card-aside":
     "991e188c22a3d426"
+  "#maximizing-a-card":
+    "85b900b8ab9b6012"
   "#when-a-card-no-longer-fits":
     "7933ab3dbe226270"
   "#finding-words-in-a-card":
     "b8d71a7e044ef381"
   "#links-in-a-card":
-    "258c94a7e72b5fe8"
+    "385e226415cbfc72"
   "#merge-cards":
     "2d88f0eeb6edcf79"
+  "#critique-a-plan":
+    "b0dd380476e9a04a"
   "#things-only-you-can-do":
-    "57e2669030332ef6"
+    "025ed1270e1337c3"
   "#past-cards":
     "db44c21a731ab8a2"
 title: Cartões e decisões
@@ -44,6 +52,7 @@ Os cartões aparecem no meio da janela, por cima do seu imediato.
 
 Quando há mais de um cartão esperando, eles formam uma pilha, e você vê um de cada vez.
 Um cartão novo chega sem tirar do lugar o que você está lendo.
+Entre cartões do mesmo tipo, os de tarefas mais urgentes vêm primeiro, depois os mais antigos; quando a prioridade de uma tarefa muda, os cartões se reordenam sem tirar do lugar o que você está lendo.
 
 - **Mostrar o próximo cartão**: ⇧⌘] (Ctrl+Shift+] no Linux e no Windows).
 - **Mostrar o cartão anterior**: ⇧⌘[ (Ctrl+Shift+[ no Linux e no Windows).
@@ -70,6 +79,7 @@ Aponte para um projeto, ou chegue a ele com Tab, para ver o resumo; clicar nele 
 
 Para ver todos os cartões em espera de uma vez, pressione **Lista** no seletor de visualizações à esquerda dos números dos cartões, ou ⇧⌘U (Ctrl+Shift+U no Linux e no Windows).
 O seletor tem três partes, **Lista**, **Pilha** e **Conversa**, e destaca a visualização que você vê; ⌥⌘← e ⌥⌘→ mostram a visualização à esquerda ou à direita dela.
+Em repouso, ele mostra só a visualização em que você está; as outras duas aparecem quando o ponteiro ou o teclado chega até ele.
 Cada cartão vira uma linha, na mesma ordem da pilha, com o tipo, a chave da tarefa, o título e quando chegou; um ponto azul marca um cartão que você ainda não leu, e um ponto laranja marca um cujo tripulante está trabalhando agora (substituindo o ponto azul enquanto o título continua claro e em negrito).
 Pressione uma linha, ou vá até ela com ↑ e ↓ e pressione Enter, para abrir o cartão.
 Depois que você responde ou deixa o cartão de lado, a lista volta com o próximo cartão selecionado; Esc ou **Lista** no seletor volta sem responder.
@@ -77,6 +87,16 @@ Sob o ponteiro, uma linha oferece **Deixar de lado**, e uma nota oferece também
 O sinal de menos no canto superior direito da barra de título da lista deixa todos os cartões de lado de uma vez, como faz ⌥⇧⌘M (Ctrl+Alt+Shift+M no Linux e no Windows), para liberar o meio da janela.
 Os cartões deixados de lado ficam recolhidos no fim da lista.
 Pressione **Pilha** para voltar a ver um cartão por vez; o app lembra a sua escolha.
+
+## Lado a lado em uma janela larga {#side-by-side-on-a-wide-window}
+
+Em uma janela larga, a lista, o cartão e a conversa aparecem lado a lado como colunas, onde o meio da janela ficaria vazio ao lado de um cartão.
+Com espaço para duas, a lista fica ao lado do cartão, e abrir a conversa a mostra no lugar da lista; com espaço para três, as três aparecem.
+Só uma coluna por vez recebe ↑, ↓ e Enter, e a parte dela no seletor fica sublinhada: ⌥⌘← e ⌥⌘→ passam de uma coluna para outra, e ⇧⌘U (Ctrl+Shift+U no Linux e no Windows) passa entre a lista e o cartão.
+Na lista, ↑ e ↓ mostram cada cartão ao lado conforme você avança, e Enter passa para o cartão.
+Esc volta para a coluna de onde você veio; com duas colunas, Esc na conversa a fecha e traz a lista de volta.
+Um cartão maximizado continua cobrindo as colunas, e Esc traz as colunas de volta.
+Para ver uma visualização por vez, desative **Mostrar as visualizações lado a lado em janelas largas** em Ajustes, Aparência.
 
 ## Notas e decisões {#notes-and-decisions}
 
@@ -100,6 +120,7 @@ Pressione um botão para escolher.
 Alguns cartões fazem mais de uma pergunta no corpo, ao lado da parte de que cada pergunta trata.
 Escolha uma resposta para cada uma e depois pressione um botão para enviar todas juntas.
 Clicar dentro do cartão nunca envia nada por conta própria.
+Para enviar suas respostas sem escolher, pressione ⌘Enter (Ctrl+Enter no Linux e no Windows) em uma pergunta: elas vão como resposta, com o que estiver no campo de resposta, e o cartão continua.
 
 - Nada é escolhido por você.
   A opção que o autor recomenda leva a marca **Recomendado**.
@@ -109,6 +130,13 @@ Clicar dentro do cartão nunca envia nada por conta própria.
   Quando os botões não cabem em uma linha, a contagem e **Recusar** ficam ao lado do campo de resposta.
 - Cada pergunta com opções termina com **Outra coisa**.
   Escolha essa opção e escreva sua própria resposta no campo que se abre.
+
+## Redação antiga e nova {#old-and-new-wording}
+
+Quando um cartão pede que você confirme uma nova redação para algo que já está em vigor, como uma diretriz, o pedido de uma automação, um manual ou o arquivo de instruções de um projeto, ele mostra a redação atual ao lado da redação proposta.
+As palavras que a nova redação remove aparecem riscadas, e as que ela acrescenta aparecem destacadas.
+Em um cartão estreito, a redação proposta fica abaixo da atual.
+Uma redação muito longa, ou que quase não tem nada em comum com a atual, aparece inteira e sem marcas.
 
 ## O campo de resposta e a conversa {#the-reply-field-and-the-thread}
 
@@ -127,6 +155,10 @@ Para recolher a conversa de volta para dentro do cartão, pressione ⌘\ (Ctrl+\
 
 O cartão fica no lugar enquanto o autor trabalha na sua resposta.
 Um tripulante redesenha o cartão uma única vez, quando termina.
+
+Quando suas palavras na conversa decidem o que um cartão de decisão pergunta, o autor pode marcar a resposta dele como a que resolve o cartão.
+As opções do cartão somem, e ele fica na sua frente marcado como "Resolvido pela sua resposta", com o que foi decidido e um único **Fechar**.
+Suas palavras ficam como a resposta do cartão, então a mesma pergunta não é feita de novo.
 
 ## Apontar para uma parte de um cartão {#pointing-at-part-of-a-card}
 
@@ -152,7 +184,9 @@ Uma faixa no pé da janela lista as teclas ativas de cada modo.
 Cada nota espera na conversa do cartão, marcada **Não enviada**, com **Editar** e **Remover**.
 **Apontar para** se desliga depois de cada nota, então pressione de novo para a próxima parte.
 Com duas notas esperando, **Chat** mostra **Enviar 2 notas**, e as envia juntas como uma única resposta.
-O autor do cartão lê cada nota com a parte para a qual ela aponta.
+O autor do cartão lê cada nota com a parte para a qual ela aponta, e com onde ela está em palavras: a opção ou a linha que contém as palavras escolhidas, a pergunta ou o título acima delas e, no cartão de uma automação, a tarefa em cuja linha elas estão.
+Assim, uma nota sobre uma palavra que o cartão repete muitas vezes ainda chega à única pergunta que você quis dizer.
+Seu imediato passa uma nota só para a tarefa ou o item que esse lugar nomeia; quando o lugar pode indicar vários, ele pergunta na conversa do cartão qual você quis dizer antes de passar a nota.
 
 ### Apontar para um lugar em uma imagem {#pointing-at-a-picture}
 
@@ -179,6 +213,13 @@ Em uma decisão, o trabalho que aguarda essa decisão continua parado até você
 - **Deixar todos os cartões de lado ou trazê-los de volta**: ⌥⇧⌘M (Ctrl+Alt+Shift+M no Linux e no Windows).
 
 Para trazer um cartão de volta, clique na tarefa dele em Tarefas.
+
+## Maximizar um cartão {#maximizing-a-card}
+
+**Maximizar o cartão**, as setas logo antes do menos no canto de um cartão, dá ao cartão toda a altura da janela para uma leitura longa; **Restaurar o cartão** ou Esc devolve o tamanho habitual.
+A caixa de mensagem sai do caminho enquanto um cartão está maximizado.
+Seus painéis laterais abertos ficam ao lado do cartão enquanto o espaço entre eles ainda comporta um cartão Completo, e F6 continua chegando até eles.
+Numa janela mais estreita, eles saem do caminho e o cartão ocupa a janela; recolha seus painéis para dar a janela inteira a ele também numa janela larga.
 
 ## Quando um cartão não faz mais sentido {#when-a-card-no-longer-fits}
 
@@ -214,6 +255,7 @@ Um endereço da web em um cartão abre no seu navegador padrão quando você cli
 Isso inclui um endereço que um tripulante escreveu como texto comum, como um passo que diz para abrir uma página de login, no seu computador e no seu iPhone ou iPad.
 Vale para endereços que começam com https:// e para endereços http:// do seu próprio computador.
 Um endereço longo quebra a linha dentro do cartão.
+Um endereço que o app não consegue abrir fica como texto, no cartão e na conversa, para nunca parecer um link que não faz nada.
 Um endereço na conversa de um cartão, nas suas respostas e nas da tripulação, abre do mesmo jeito.
 
 ## Cartões de mesclagem {#merge-cards}
@@ -247,6 +289,15 @@ Quando o servidor do projeto ainda precisa da revisão de uma pessoa, o botão d
 Quando as mesclagens de um projeto precisam de revisão, a solicitação de pull abre como um rascunho, e o botão diz **Enviar para revisão**: seu clique a marca como pronta para quem o cartão nomeia, ou o cartão diz quem pode aprovar quando o serviço não chama ninguém, e a mudança é mesclada quando aprovada.
 Veja [Sua primeira tarefa](/pt-br/your-first-task/) para saber o que cada botão faz enquanto as verificações rodam ou depois que elas falham.
 
+## Pedir uma crítica de um plano {#critique-a-plan}
+
+Um cartão de plano pronto para aprovar tem um botão **Criticar** à esquerda do botão principal.
+Aperte para que um revisor independente leia o plano antes de você aprovar: ele lê o cartão, suas palavras e o relatório do planejador, nunca a conversa do planejador, e vê se a direção e a forma do plano estão certas.
+Nada é aprovado nem fechado, e o cartão continua aberto com uma linha de crítica que diz qual modelo está lendo.
+Quando a crítica termina, a linha conta os apontamentos por gravidade, e o planejador revisa o mesmo cartão: muda o plano onde concorda, pergunta a você onde só sua escolha decide e recolhe os apontamentos no cartão.
+Depois que o plano muda, o botão passa a ser **Criticar de novo**.
+Decidir automaticamente e deslizar nunca apertam esse botão.
+
 ## Coisas que só você pode fazer {#things-only-you-can-do}
 
 Às vezes uma mudança precisa, depois de mesclada, de algo que só você pode fazer, como atualizar um app em outro computador.
@@ -256,16 +307,25 @@ O cartão dele lista isso em “Etapas que só você pode fazer”, e depois que
 Um plano dividido em partes mostra “Quando cada parte e etapa começa” como um gráfico depois do próprio texto e das perguntas, com essas etapas logo em seguida; qualquer outro plano lista as etapas no topo.
 No gráfico, cada parte e etapa é uma barra onde começa, como quando você aprova o plano ou quando uma parte anterior é mesclada, com uma linha tracejada saindo de cada coisa que ela espera.
 Todas as barras têm o mesmo tamanho: o app sabe a ordem em que as partes começam, não quanto tempo cada uma leva.
-Uma legenda abaixo do gráfico nomeia cada marca que ele desenha, e a caixa de revisão cuidadosa de cada parte fica na linha dela.
+Uma legenda abaixo do gráfico nomeia cada marca que ele desenha, e uma parte que entrega uma mudança tem sua caixa de revisão cuidadosa na linha dela; uma parte que só encontra uma resposta diz que não altera nada e não tem caixa.
 Quando cada parte e etapa começa assim que você aprova o plano, o cartão as lista sem o gráfico, cada uma com seu início, sua condição e sua caixa de revisão cuidadosa.
 O cartão de uma etapa só chega depois que a tripulação termina o trabalho de que a etapa precisa.
+Uma etapa também pode esperar uma versão publicada: o cartão dela volta assim que uma das tags do seu projeto contém esse trabalho, e diz o nome da tag.
+Um plano pode dizer isso no próprio cartão, para uma etapa ou para uma parte que só deve começar quando uma versão publicada contiver o trabalho de que precisa, e o gráfico mostra essa espera na linha dela.
 
 O cartão que anuncia a etapa e o cartão da própria etapa explicam por que a tripulação não pode realizá-la por você.
 Depois que você mescla a mudança ou aprova o plano, cada um desses itens volta como um cartão próprio.
 Faça o que ele diz e depois pressione o botão dele para confirmar.
 Se não deu certo, cole o que você viu no campo dele e escolha **Falhou**, e o seu imediato providencia uma correção.
+Uma etapa feita num site também pode oferecer **Fazer no navegador da tripulação**: o seu imediato inicia uma tarefa que faz a etapa no navegador da tripulação, e lá você só entra na conta, digita um código, paga ou escolhe.
 **Agora não** deixa o cartão em Aguardando você, em Tarefas.
 **Recusar** diz que você não vai fazer: o cartão fecha, a etapa é descartada e o seu imediato recebe a sua recusa com o que você escreveu.
+
+Uma etapa que precisa de permissões de administrador, como reconstruir o sistema de um Mac, mostra o comando exato por inteiro, com **Copiar**.
+Na janela do Infinitary em um computador que a etapa indica, **Executar no Terminal** abre o comando no seu próprio terminal lá.
+Seu terminal mostra o comando de novo e só o executa quando você pressiona Return; fechar a janela não executa nada.
+Como terminou volta para a conversa do cartão com o final da saída, e uma etapa concluída pelo sucesso do comando se conclui sozinha.
+Em uma janela em outro computador, ou no seu celular, o cartão diz onde tocar em **Executar no Terminal**.
 
 ## Cartões anteriores {#past-cards}
 

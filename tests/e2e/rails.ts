@@ -569,6 +569,19 @@ export async function expectRecordSized(page: Page): Promise<void> {
 }
 
 /**
+ * How far the shown record's body page reaches past its own frame, in px: 0
+ * when the card's body is the record's one scroller, more when the page
+ * scrolls inside it and the window draws a second scroll bar. Measured in the
+ * frame itself: it can report that it drew before Chromium applies the host's
+ * new height to its viewport, so a journey polls it.
+ */
+export function recordFrameScroll(page: Page): Promise<number> {
+  return recordFrame(page)
+    .locator(":root")
+    .evaluate((root) => Math.max(0, root.scrollHeight - innerHeight));
+}
+
+/**
  * The facts the Info tab's window-drawn rows carry above its body frame
  * (INF-2261): what the task is part of, waits on and holds up, and its parts.
  */
@@ -593,8 +606,8 @@ export function recordAttention(page: Page): Locator {
   return recordCard(page).locator("[data-record-attention]");
 }
 
-/** One of the record's own tabs (INF-2261): Info, Cards, Files or Activity. */
-export type RecordView = "info" | "cards" | "files" | "activity";
+/** One of the record's own tabs (INF-2261): Info, Timeline, Cards, Files or Activity. */
+export type RecordView = "info" | "timeline" | "cards" | "files" | "activity";
 
 export function recordTab(page: Page, view: RecordView | "crewmate"): Locator {
   return recordCard(page).locator(`[data-task-tab="${view}"]`);

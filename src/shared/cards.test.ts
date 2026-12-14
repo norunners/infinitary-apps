@@ -427,4 +427,25 @@ describe("stack order", () => {
       "note",
     ]);
   });
+
+  // INF-11095: "within each card priority group we order by task priority
+  // (important first)".
+  it("orders a group by the task rank passed in, after card priority and before age", () => {
+    const ranks: Record<string, number> = { low: 3, urgent: 0, ask: 3, unranked: 2 };
+    const rank = (c: { id: string }) => ranks[c.id] ?? 2;
+    const low = { ...card, id: "low", priority: 15, createdAt: 1 };
+    const urgent = { ...card, id: "urgent", priority: 15, createdAt: 2 };
+    const ask = { ...card, id: "ask", priority: 30, createdAt: 3 };
+    const unranked = { ...card, id: "unranked", priority: 15, createdAt: 0 };
+    expect(
+      [low, urgent, ask, unranked].sort((a, b) => compareStack(a, b, rank)).map((c) => c.id),
+    ).toEqual(["ask", "urgent", "unranked", "low"]);
+    // With no ranks every card ranks normal: card priority, then oldest.
+    expect([low, urgent, ask, unranked].sort(compareStack).map((c) => c.id)).toEqual([
+      "ask",
+      "unranked",
+      "low",
+      "urgent",
+    ]);
+  });
 });

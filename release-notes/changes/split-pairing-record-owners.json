@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-pairing-record-owners",
+      "reason": "Moves device pairing's Remote Login records, what each device said it is, the removed computers that have yet to hear it, and this home's way back and takeover record into their own files to keep the file under the size warning line, with no behavior change."
+    }
+  ]
+}

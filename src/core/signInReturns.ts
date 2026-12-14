@@ -29,7 +29,10 @@ export type SignInReturnAnswer = { status: number; page: string };
 export type SignInReturnTo = {
   /** The port of this computer's loopback address the sign-in listens on. */
   port: number;
-  /** Aborts once the sign-in stops waiting, whatever ended it. */
+  /**
+   * Aborts once the sign-in stops waiting, whatever ended it; Google's only
+   * once the sign-in it brought is kept (`IntegrationBinding.signIn`).
+   */
   ended: AbortSignal;
 };
 

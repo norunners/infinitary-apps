@@ -17,7 +17,8 @@ import type { PluginSource } from "./manifest";
  * - `loading`: on its rail, its module still importing;
  * - `stopped`: on its rail, its body threw or would not import;
  * - `off`: registered, but nothing on the rail - its presence rule finds
- *   nothing, it has no compiled panel, or its own code has it off;
+ *   nothing, it has no compiled panel, its own code has it off, or the
+ *   window is focused on a project the captain did not set it to show in;
  * - `hidden`: the captain's layout keeps it off the rails;
  * - `refused`: the window would not mount it (`why` is the refusal).
  */

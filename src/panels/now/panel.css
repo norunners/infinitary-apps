@@ -256,6 +256,12 @@
 [data-now-row-group="waiting"] .title {
   color: var(--fg-1);
 }
+/* The priority mark leads the title, before the key, so a normal row keeps
+   its title's whole width (design skill TaskPriorityMark). */
+.title > [data-task-priority] {
+  vertical-align: middle;
+  margin-inline-end: var(--space-1);
+}
 .title-key {
   font-family: var(--font-mono);
   font-size: var(--text-xs);

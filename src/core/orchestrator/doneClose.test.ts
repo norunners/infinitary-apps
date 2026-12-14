@@ -27,6 +27,7 @@ import {
 } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { combined, hold, repaired, sendBack } from "../batches/line";
+import { type HomeCopiesWorkspace, homeCopies, recordedCopy } from "../computers/homeCopies";
 import type { ForgePull } from "../forge";
 import { seedTask } from "../tasks/seedTask";
 
@@ -404,6 +405,32 @@ describe("why the work is done", () => {
     expect(recorded(world).facts).toContainEqual(
       expect.objectContaining({ kind: "commit", basis: "checked" }),
     );
+  });
+
+  // Review finding (INF-11366's plan, part copy-shape): a task whose working
+  // copy is already gone holds nothing to save, and no reading calls it clean.
+  it("names no work and no change for a task whose working copy is already gone, read through the computer port", async () => {
+    let tasks: SettleWorld["tasks"] | undefined;
+    const world = settleWorld({
+      copiesOf: () =>
+        homeCopies(
+          { listWorktreeDirs: () => [] } as unknown as HomeCopiesWorkspace,
+          recordedCopy({ get: (taskId) => tasks?.get(taskId) }, { workspaceAt: async () => null }),
+        ),
+    });
+    tasks = world.tasks;
+
+    const closed = await world.done.close(TASK, {
+      why: "finished",
+      evidence: EVIDENCE,
+      captainWords: WORDS,
+    });
+
+    expect(closed).toMatchObject({ ok: true });
+    expect(world.tasks.get(TASK)?.status).toBe("done");
+    const { data, facts } = recorded(world);
+    expect(facts.filter((fact) => fact.kind === "work")).toEqual([]);
+    expect(data?.noChange).toBeUndefined();
   });
 
   it("refuses what no words change: missing evidence, a missing carrier and an unreadable name", async () => {

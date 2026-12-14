@@ -134,6 +134,7 @@
   "nowPanelCloseSearch": "Suche schließen",
   "nowPanelFilterLabel": "Aufgaben filtern",
   "nowPanelFilterPlaceholder": "Schlüssel oder Titel",
+  "nowPanelGroupByPriority": "Nach Priorität",
   "nowPanelGroupByStatus": "Nach Status",
   "nowPanelGroupByTag": "Nach Tag",
   "nowPanelGroupEarlier": "früher",

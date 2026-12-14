@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heartbeat-reads-requests-only-when-quiet",
+      "kind": "fix",
+      "area": "other",
+      "title": "Shorter pause each minute while the Heartbeat waits to send a beat",
+      "body": "With the Heartbeat on, once a beat is due the app checks every minute whether to send it. Each check read every request your first mate made since its last 13 beats, even when no quiet beat could go, so the app could pause briefly every minute. It now reads those requests only in the few minutes when a quiet beat could go.",
+      "noPicture": "The fix changes how long a background check takes, not how any view looks.",
+      "noDocsSite": "No docs site page describes how long the minute check takes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

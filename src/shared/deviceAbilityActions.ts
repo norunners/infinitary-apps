@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { ActionLine } from "./actions";
-import type { DeviceAbility } from "./deviceAbilities";
+import type { AbilityAnswer, DeviceAbility } from "./deviceAbilities";
 import { HERE } from "./deviceNames";
-import { type DeviceView, deviceWords } from "./devices";
+import { type DeviceView, deviceWords, wordedDeviceLabel } from "./devices";
 import * as m from "./i18n/messages.generated";
 
 function slug(id: string): string {
@@ -29,7 +29,7 @@ export const deviceAbilityLines = {
       on: z.boolean(),
     }),
     // i18n-exempt: served to the first mate, a model, never shown
-    line: `Offer to turn one of a computer's switches when the captain asks: ability control is Can control your first mate (Infinitary open there shows you and your cards, and approves secret uses), work is Can take work (new tasks may start there). app_change offers one card whose button opens that computer's row in Settings -> Devices; turning one off asks there first, and only the captain's click there changes it. A computer with control off keeps running its tasks; one with take work off finishes the tasks already there, and its projects run on ${HERE.this} after. A switch the computer lacks the part for, and its last switch on, cannot be turned off this way: removing it is device-remove. Name it by its id from app_state.`,
+    line: `Offer to turn one of a computer's switches when the captain asks: ability control is Can control your first mate (Infinitary open there shows you and your cards, and approves secret uses), work is Can take work (new tasks may start there). app_change offers one card whose button opens that computer's row in Settings -> Devices; turning one off asks there first, and only the captain's click there changes it. A computer with control off keeps running its tasks; one with take work off finishes the tasks already there, and its projects run on ${HERE.this} after. A switch the computer lacks the part for cannot be turned this way. When it is the computer's last switch on, counting a copy it keeps, the row asks there to remove the computer instead. Name it by its id from app_state.`,
     toRequest: (v) => [v.deviceId, v.ability, v.on],
     readValue: (c) => ({
       devices: (c as DeviceView[]).map(({ id, kind, name, abilities }) => ({
@@ -39,6 +39,17 @@ export const deviceAbilityLines = {
         ...(abilities ? { control: abilities.control.on, work: abilities.work.on } : {}),
       })),
     }),
+    // One computer's one switch, read from the request and its row before: the
+    // devices list says neither which computer nor which switch (#1325).
+    trailOf: ([deviceId, ability, on], result, before) => {
+      const was = (before as DeviceView[]).find((device) => device.id === deviceId)?.abilities?.[
+        ability as DeviceAbility
+      ]?.on;
+      return (result as AbilityAnswer).ok && was !== undefined && was !== on
+        ? { deviceId, ability, on, was }
+        : null;
+    },
+    settlesAs: (v) => ({ target: `${v.deviceId}/${v.ability}`, from: v.was, to: v.on }),
     // i18n-exempt: served to the first mate, a model, never shown
     done: (v) =>
       `turned ${v.on ? "on" : "off"} ${v.ability === "control" ? "Can control your first mate" : "Can take work"}`,
@@ -58,13 +69,10 @@ export const deviceAbilityLines = {
         );
       // i18n-exempt: tool answer served to the first mate, never shown to a person
       if (one.on === on) throw new Error(`That switch is already ${on ? "on" : "off"}.`);
-      const other = device.abilities?.[ability === "control" ? "work" : "control"];
-      if (!on && !other?.on)
-        throw new Error(
-          // i18n-exempt: tool answer served to the first mate, never shown to a person
-          "That is its last switch on. To stop it doing anything, offer device-remove.",
-        );
-      const label = deviceWords.label(device);
+      // Whether this is the computer's last switch on also counts a copy it keeps, which the
+      // devices list does not carry: the row's question the card opens decides it
+      // (lastSwitch in firstMateRoles.ts).
+      const label = wordedDeviceLabel(device);
       const title =
         ability === "control"
           ? on

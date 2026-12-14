@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-kit-batch-wait-and-done-week",
+      "reason": "Brings the new Android Tasks list in step with the batch wait wording and the seven-day Done rule, whose own notes already describe them, and brings two check lists up to the work computer requests that carrying the whole session adds; nothing a person sees differs from those notes."
+    }
+  ]
+}

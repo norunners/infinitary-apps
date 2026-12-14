@@ -9,8 +9,17 @@ The up and down arrows move between them, and Escape or **Back** leaves Settings
 
 You can also ask your first mate to change a setting for you, such as "switch to the light theme" or "turn on ambient music".
 
-<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Settings open on General: the sections down the left, from General to Devices with Observe below them, and the Start at login, Show in dock, notification, Dictation, Your panels, Keep a closed task's working files, Purge task data and Reset Infinitary rows." width="1100" height="764" />
-<img class="picture-light" src="/pictures/settings-light.webp" alt="Settings open on General: the sections down the left, from General to Devices with Observe below them, and the Start at login, Show in dock, notification, Dictation, Your panels, Keep a closed task's working files, Purge task data and Reset Infinitary rows." width="1100" height="764" />
+When a card asks you to change a setting, its button names where that setting lives, such as **Settings › Integrations › Infinitary command**, when you rest on it or reach it with Tab.
+Pressing it opens that section with the setting in view and its control ready, and changing it stays your own choice.
+
+To find a setting by its words, type in **Find a setting** at the top of the section list, or press ⌘K (Ctrl+K on Linux and Windows) and type there.
+Words such as inbox, theme or spending find the setting even where its name lacks them; choose one with the arrows and press Enter to open it as a card's button does.
+
+<img class="picture-dark" src="/pictures/command-search-settings-dark.webp" alt="Command search after typing inbox: a Settings group lists Infinitary command, with Integrations, its section, on the line below. A window command whose words hold inbox is listed above it." width="600" height="300" />
+<img class="picture-light" src="/pictures/command-search-settings-light.webp" alt="Command search after typing inbox: a Settings group lists Infinitary command, with Integrations, its section, on the line below. A window command whose words hold inbox is listed above it." width="600" height="300" />
+
+<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Settings open on General: the sections down the left, from General to Devices with Observe below them, and the Start at login, Show in dock, notification, Dictation, Your panels, Keep a closed task's working files, Purge task data and Reset Infinitary rows. A Find a setting field sits above the sections, and the Crew actions row sits below the notification row." width="1280" height="866" />
+<img class="picture-light" src="/pictures/settings-light.webp" alt="Settings open on General: the sections down the left, from General to Devices with Observe below them, and the Start at login, Show in dock, notification, Dictation, Your panels, Keep a closed task's working files, Purge task data and Reset Infinitary rows. A Find a setting field sits above the sections, and the Crew actions row sits below the notification row." width="1280" height="866" />
 
 ## The sections
 
@@ -37,6 +46,14 @@ See [Your other computers](/your-other-computers/).
 - **Start at login** opens Infinitary when you sign in to your computer.
 - **Show in dock**, on a Mac, hides the dock icon when it is off, while the window stays.
 - **Notify me when my first mate needs me** sends a quiet notification for decisions and reports while the window is in the background.
+- **Hooks** runs your own Claude Code hooks before and after each crewmate call, on Claude, Pi and Antigravity models alike.
+  It is off at first; turned on, it lists each hook from your Claude Code user settings, your projects' `.claude` settings and the ones you add there, with its exact command and the files it runs.
+  None runs until you press its **Turn on**, and a hook can stop a call or fail its result.
+  If a hook's command or files change later, it shows **Changed**, and the version you turned on keeps running until you press **Turn on again**.
+  Each file a command runs has a **Read** button that shows its text, and the row says hooks run on the computer that runs the crewmate, in its working copy.
+  On a computer your organization manages, its hooks list first under **Set by your organization**, with where each was set; they run before yours on every model, whether or not Hooks is on, and you cannot change them.
+  On a Claude crewmate, a hook that Claude Code's own managed settings also hold is left to Claude Code, which answers it by its own rules and runs it beside yours.
+  If your organization runs only its own hooks, Hooks shows **Off** with where that was set, and yours stay off.
 - **Dictation** lets you press or hold a key to talk instead of typing, turned into words on your computer.
   Off leaves the key and the microphone to other apps.
   See [The first mate](/the-first-mate/#talk-instead-of-typing).
@@ -63,15 +80,19 @@ See [Your other computers](/your-other-computers/).
   Under it, Infinitary says whether you are up to date, with a button such as **Check for updates**.
   See [Update and remove Infinitary](/update-and-remove/).
 
+On a computer your organization manages, General also shows **Set by your organization**: what its policy turns off, and where each setting comes from.
+Nothing there can be changed in the app; see [Manage Infinitary in your organization](/manage-in-your-organization/).
+
 On a computer that controls your first mate from elsewhere, General also lists **Website sign-ins**: the sites you signed in to in a [task's browser](/the-crews-browser/#signed-in-sites) there.
 On the computer where your first mate lives, they are under **Signed-in sites** in **Secrets**.
 
 ## Appearance
 
-- **Size** makes text and everything around it larger, at 100, 110, 125 or 150%.
+- **Size** makes text and everything around it larger or smaller, at 80, 90, 100, 110, 125 or 150%.
 - **Default card size** chooses how cards open: **Usual**, **Wide**, **Full** or **Maximized**.
   You can still resize each card.
 - **Keep cards maximized** keeps every card maximized after you maximize one, until you restore one.
+- **Show views side by side on wide windows** is on by default and shows the card list, the card and the conversation as columns on a wide window.
 - **Crew model names** shows model names while your crewmates use only one orbit.
 - **Group crew animation by project** seats each project's crew together in the crew animation, whichever computer runs them.
   It is off by default, and shows while you have two projects or more.

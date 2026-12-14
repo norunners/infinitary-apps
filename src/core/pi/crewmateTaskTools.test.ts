@@ -171,6 +171,11 @@ const CALLS: Record<string, { params: Record<string, unknown>; callback: string 
     callback: "onUseIntegration",
   },
   web_read: { params: { url: "https://example.com/docs", part: 2 }, callback: "onWebRead" },
+  web_search: { params: { query: "electron showInactive" }, callback: "onWebSearch" },
+  generate_image: {
+    params: { prompt: "A red fox sprite", path: "art/fox.png", background: "transparent" },
+    callback: "onGenerateImage",
+  },
   prepare_change: {
     params: {
       story: {

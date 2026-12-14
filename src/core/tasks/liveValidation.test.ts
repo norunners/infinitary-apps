@@ -4,6 +4,10 @@ import {
   checkApproval,
   type KeptValidationInput,
   type LiveValidation,
+  observationEvidence,
+  proofAwaitingReader,
+  proofReadHold,
+  runWithCarried,
   type ValidationScenario,
 } from "@shared/liveValidation";
 import { liveValidationSummary } from "@shared/liveValidationSummary";
@@ -1060,7 +1064,9 @@ describe("INF-1824: one approval per check and one card for a version's gaps", (
     });
   });
 
-  it("INF-6250 finding 2: a yes to a check counts after the crewmate commits again, and a gap's yes does not", () => {
+  // INF-11899 part G: a gap's yes counts after a commit too, while the gap it
+  // showed still stands, so a builder's fix need not wait on its gap card.
+  it("INF-6250 finding 2: a yes to a check or a standing gap counts after the crewmate commits again", () => {
     // INF-2279: the crewmate committed a repair while its check card waited,
     // and the captain's Allow click approved nothing.
     let state = observed(planned([claudeCheck, codexCheck]), head, "no-sign-ins", [
@@ -1090,7 +1096,10 @@ describe("INF-1824: one approval per check and one card for a version's gaps", (
         head: later,
         at: 5,
       });
-    expect(() => click("gap-card")).toThrow("The validation request's version changed");
+    state = click("gap-card");
+    expect(state.permissions.find((item) => item.request.id === "claude-gap")?.state).toBe(
+      "approved",
+    );
     state = click("check-card");
     expect(state.permissions.find((item) => item.request.id === "codex-run")).toMatchObject({
       state: "approved",
@@ -1685,5 +1694,85 @@ describe("public validation table", () => {
     expect(summary).toMatchObject({ live: 1, total: 2 });
     expect(summary.rows[1]).toMatchObject({ supplementary: true, result: "Not run" });
     expect(validationMarkdown(summary)).toContain("(supplementary)");
+  });
+});
+
+// INF-11899 part F (the captain's approved plan): plan live proof the checks
+// can reach and judge it once. On INF-10458 seven runs, each restating all
+// seven scenarios, went to proof reads that could only say inconclusive.
+describe("reachable live proof", () => {
+  it("a run with an unobserved required scenario and no gap request starts no proof read", () => {
+    const held = run(plan(), head, true);
+    expect(proofReadHold(held)?.scenarios).toEqual([scenario.id]);
+    expect(proofReadHold(held)?.words).toContain("carriedFrom 1");
+    expect(acceptedValidation(held, head)).toMatchObject({ ready: false, by: "crewmate" });
+    expect(proofAwaitingReader(held, head)).toBeUndefined();
+    const asked = askGap(held);
+    expect(proofReadHold(asked)).toBeUndefined();
+    expect(proofAwaitingReader(asked, head)).toEqual({ run: 1, head });
+  });
+
+  it("a complete run starts one", () => {
+    const complete = run(plan());
+    expect(proofReadHold(complete)).toBeUndefined();
+    expect(proofAwaitingReader(complete, head)).toEqual({ run: 1, head });
+  });
+
+  it("a carried scenario keeps its earlier evidence", () => {
+    const first = run(plan());
+    const carry = (state: LiveValidation, from: number, id: string) =>
+      recordValidation(
+        state,
+        {
+          kind: "run",
+          id,
+          head: later,
+          scenarioRevision: state.scenarioRevision,
+          completion: "complete",
+          verdict: "go",
+          reason: "The change since reaches no scenario.",
+          observations: [{ scenario: scenario.id, carriedFrom: from }],
+          evidence: [],
+        },
+        { ...ctx, head: later },
+      );
+    const carried = carry(first, 1, "run-2");
+    const earlier = first.runs[0]!.observations[0]!;
+    const kept = carried.runs[1]!.observations[0]!;
+    expect(kept).toEqual({ ...earlier, carriedFrom: 1 });
+    expect(observationEvidence(carried, carried.runs[1], kept).map((item) => item.id)).toEqual([
+      "recording",
+    ]);
+    expect(liveValidationSummary(carried, later, false)?.rows[0]?.evidence[0]?.id).toBe(
+      "recording",
+    );
+    expect(runWithCarried(carried, carried.runs[1]).map((item) => item.revision)).toEqual([1, 2]);
+    expect(carry(carried, 2, "run-3").runs[2]!.observations[0]!.carriedFrom).toBe(1);
+    expect(() => carry(carried, 7, "run-3")).toThrow("carriedFrom 7 names no recorded run");
+    // Naming how a scenario is observed does not change what it claims.
+    const observer = recordValidation(
+      carried,
+      {
+        kind: "plan",
+        previousRevision: 1,
+        reason: "A journey observes it.",
+        scenarios: [{ ...scenario, observedBy: "The focus journey" }],
+      },
+      ctx,
+    );
+    expect(carry(observer, 1, "run-3").runs[2]!.observations[0]!.carriedFrom).toBe(1);
+    const replanned = recordValidation(
+      carried,
+      {
+        kind: "plan",
+        previousRevision: 1,
+        reason: "The captain also asks for recovery.",
+        scenarios: [{ ...scenario, expected: "Focus returns after a cancel too." }],
+      },
+      ctx,
+    );
+    expect(() => carry(replanned, 1, "run-3")).toThrow(
+      `Scenario ${scenario.id} changed since run 1`,
+    );
   });
 });

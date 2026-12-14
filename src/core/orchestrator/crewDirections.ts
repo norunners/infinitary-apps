@@ -59,10 +59,10 @@ export function handedDirections(
  * the input that carried the copy, or a model request after it, makes the
  * copy held; a fold forgets it, so the next turn carries the set again.
  */
-export function heardDirections(
-  held: HeldDirections | undefined,
+export function heardDirections<Held extends HeldDirections>(
+  held: Held | undefined,
   event: SessionEvent,
-): HeldDirections | undefined {
+): Held | undefined {
   if (!held) return held;
   if (event.type === "context_compacted") return undefined;
   if (held.read) return held;

@@ -16,6 +16,7 @@ import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hostEnv } from "../src/core/hostEnv";
+import { pathWithOwnPython } from "./helpers/ownPython";
 import {
   loadYamlFile,
   PUBLICATION_TOKEN,
@@ -268,6 +269,7 @@ describe("the signed channel workflow", () => {
       [`${prefix}APP_STORE_CONNECT_ISSUER_ID`]: "69a6de70-03db-47e3-e053-5b8c7c11a4d1",
       [`${prefix}APP_STORE_CONNECT_API_KEY`]: Buffer.from(pem).toString("base64"),
     };
+    const path = pathWithOwnPython(process.env.PATH);
     // A step with no `steps` context is one that runs after the restore
     // stopped before writing its output, as a cancel can leave it.
     const run = (found: Step) => {
@@ -285,7 +287,7 @@ describe("the signed channel workflow", () => {
         cwd: scratch,
         encoding: "utf8",
         env: {
-          PATH: process.env.PATH,
+          PATH: path,
           HOME: home,
           RUNNER_TEMP: temp,
           GITHUB_OUTPUT: output,
@@ -778,6 +780,8 @@ describe("the signed channel workflow", () => {
         packages?: Record<string, Buffer | string>;
         /** The installer the artifact holds, when it differs from the one the windows job built. */
         windows?: Buffer | string;
+        /** The zip the artifact holds, when it differs from the one the windows job built. */
+        windowsZip?: Buffer | string;
       } = {},
     ) => {
       const temp = consumed.temp;
@@ -789,10 +793,11 @@ describe("the signed channel workflow", () => {
         writeFileSync(join(packagesX64, name), options.packages?.[name] ?? bytes);
       for (const name of linuxPackagesArm64)
         writeFileSync(join(packagesArm64, name), options.packages?.[name] ?? bytes);
-      const windowsSums = `${shaOf(windowsBytes)} *${windowsName}`;
+      const windowsSums = `${shaOf(windowsBytes)} *${windowsName}\n${shaOf(windowsZipBytes)} *${windowsZipName}`;
       const download = join(temp, "windows-download");
       mkdirSync(download);
       writeFileSync(join(download, windowsName), options.windows ?? windowsBytes);
+      writeFileSync(join(download, windowsZipName), options.windowsZip ?? windowsZipBytes);
       writeFileSync(join(download, "SHA256SUMS"), `${windowsSums}\n`);
       const tooling = join(temp, "workflow-tooling");
       const checkout = uploadSteps.find((candidate) => candidate.with?.path === ".release-tooling");
@@ -882,7 +887,9 @@ describe("the signed channel workflow", () => {
     const deb = `infinitary-${version}-linux-amd64.deb`;
     // INF-5230's piece 1: the Windows installer the alpha's Windows check built and tested.
     const windowsName = `Infinitary-${version}-windows-x64-setup.exe`;
+    const windowsZipName = `Infinitary-${version}-windows-x64.zip`;
     const windowsBytes = Buffer.concat([bytes, Buffer.from("windows")]);
+    const windowsZipBytes = Buffer.concat([bytes, Buffer.from("windows-zip")]);
     const linuxPackagesX64 = [
       deb,
       `infinitary-${version}-linux-x86_64.rpm`,
@@ -927,15 +934,26 @@ describe("the signed channel workflow", () => {
       });
       // The list the virtual Mac checks every copy against.
       const files = JSON.parse(outputs.files?.files ?? "{}") as Record<string, string>;
-      expect(Object.keys(files).slice(0, 3)).toEqual([zipName, dmgName, windowsName]);
+      expect(Object.keys(files).slice(0, 4)).toEqual([
+        zipName,
+        dmgName,
+        windowsName,
+        windowsZipName,
+      ]);
       expect(files[zipName]).toBe(produced.job.sha256);
       expect(files[dmgName]).toBe(sha(produced.dmg));
       expect(files[windowsName]).toBe(shaOf(windowsBytes));
+      expect(files[windowsZipName]).toBe(shaOf(windowsZipBytes));
       expect(Object.keys(files)).toEqual(expect.arrayContaining([...linuxPackages, "SHA256SUMS"]));
       // Every place holds exactly those bytes: the record and Cloudflare the
-      // disk image and the Windows installer too, the taps the zip and the
-      // Linux files.
-      const { [dmgName]: _image, [windowsName]: _installer, ...tapFiles } = files;
+      // disk image, the Windows installer and the Windows zip too, the taps
+      // the Mac zip and the Linux files.
+      const {
+        [dmgName]: _image,
+        [windowsName]: _installer,
+        [windowsZipName]: _windowsZip,
+        ...tapFiles
+      } = files;
       expect(held(releaseFiles(places, recordRepository, tag))).toEqual(files);
       expect(held(releaseFiles(places, tapRepository, tapTag))).toEqual(tapFiles);
       expect(held(releaseFiles(places, oldTapRepository, oldTapTag))).toEqual(tapFiles);
@@ -1185,6 +1203,21 @@ describe("the signed channel workflow", () => {
       expect(Object.keys(cloudflare(consumed))).toEqual([`releases/v${version}/${windowsName}`]);
     });
 
+    it("refuses a held Windows zip that is not the one this run's Windows check built, before any write", () => {
+      const places = standInGh(source);
+      const produced = produce({ record: places });
+      const consumed = consume(produced);
+      seedCloudflare(consumed, { [windowsZipName]: "zip from an earlier build" });
+      const uploaded = uploadAfterChecks(produced, consumed, places);
+      expect(uploaded.results["windows-file"]?.status).toBe(0);
+      expect(uploaded.results.adopt?.status).not.toBe(0);
+      expect(uploaded.results.adopt?.stderr).toMatch(
+        /cloudflare holds Infinitary-.*-windows-x64\.zip with sha256 [0-9a-f]{64}, not the [0-9a-f]{64} this run's Windows check built and checked/,
+      );
+      expect(uploaded.results.private).toBeUndefined();
+      expect(places.published(recordRepository, tag)).toBeNull();
+    });
+
     it("refuses before any write when two places hold different bytes", () => {
       const places = standInGh(source);
       places.seed(recordRepository, tag, source, { [deb]: "deb from one attempt" });
@@ -1216,6 +1249,7 @@ describe("the signed channel workflow", () => {
       expect(files[zipName]).toBe(produced.job.sha256);
       expect(files[dmgName]).toBe(sha(produced.dmg));
       expect(files[windowsName]).toBe(shaOf(windowsBytes));
+      expect(files[windowsZipName]).toBe(shaOf(windowsZipBytes));
       expect(Object.keys(files)).toEqual(expect.arrayContaining([...linuxPackages, "SHA256SUMS"]));
     });
 
@@ -1228,6 +1262,20 @@ describe("the signed channel workflow", () => {
       expect(uploaded.results["windows-file"]?.status).not.toBe(0);
       expect(uploaded.results["windows-file"]?.stderr).toMatch(
         /Infinitary-.*-windows-x64-setup\.exe has sha256 [0-9a-f]{64}, not the [0-9a-f]{64} the windows job built and checked/,
+      );
+      expect(uploaded.results.private).toBeUndefined();
+      expect(places.published(recordRepository, tag)).toBeNull();
+      expect(cloudflare(consumed)).toEqual({});
+    });
+
+    it("refuses a Windows zip that is not the one the windows job built, before any upload", () => {
+      const places = standInGh(source);
+      const produced = produce({ record: places });
+      const consumed = consume(produced);
+      const uploaded = uploadAfterChecks(produced, consumed, places, { windowsZip: "altered zip" });
+      expect(uploaded.results["windows-file"]?.status).not.toBe(0);
+      expect(uploaded.results["windows-file"]?.stderr).toMatch(
+        /Infinitary-.*-windows-x64\.zip has sha256 [0-9a-f]{64}, not the [0-9a-f]{64} the windows job built and checked/,
       );
       expect(uploaded.results.private).toBeUndefined();
       expect(places.published(recordRepository, tag)).toBeNull();
@@ -1439,6 +1487,7 @@ describe("the publication job's fetch-back", () => {
       [dmgName]: Buffer.from("the disk image"),
       // INF-5230's piece 1: an alpha's Windows installer, on the record and Cloudflare only.
       [`Infinitary-${version}-windows-x64-setup.exe`]: Buffer.from("the Windows installer"),
+      [`Infinitary-${version}-windows-x64.zip`]: Buffer.from("the Windows app zip"),
       ...Object.fromEntries(linuxNames.map((name) => [name, readFileSync(join(linux, name))])),
     };
     // The upload job's list and the Linux names, as the job's earlier step writes them.
@@ -1512,13 +1561,14 @@ describe("the publication job's fetch-back", () => {
     return { status, output, outcomes, gated: gated(), linux: join(temp, "linux-release") };
   }
 
-  /** The files a place holds: the disk image and Windows installer only on the record and Cloudflare. */
+  /** The files a place holds: the disk image, Windows installer and Windows zip only on the record and Cloudflare. */
+  const windowsZipName = `Infinitary-${version}-windows-x64.zip`;
   const heldBy = (place: Place) =>
     Object.keys(files).filter(
       (name) =>
         place === "record" ||
         place === "cloudflare" ||
-        (name !== dmgName && !name.endsWith(".exe")),
+        (name !== dmgName && name !== windowsZipName && !name.endsWith(".exe")),
     );
 
   /** Each Mac gate that ran, with the folder it read, whatever order the places ran in. */
@@ -1562,11 +1612,17 @@ describe("the publication job's fetch-back", () => {
         expect(asked).toContain(`${places[place]}/${name}`);
         expect(asked).toContain(`${places[place]}/${name}.sha256`);
       }
-    // No tap carries the Windows installer, so neither tap's check asks for it.
-    for (const place of ["tap", "old-tap"] as const)
+    // No tap carries the Windows installer or the Windows app zip, so neither tap's check asks for them.
+    for (const place of ["tap", "old-tap"] as const) {
       expect(
         asked.filter((path) => path.startsWith(`${places[place]}/`) && /\.exe/.test(path)),
       ).toEqual([]);
+      expect(
+        asked.filter(
+          (path) => path.startsWith(`${places[place]}/`) && path.includes(windowsZipName),
+        ),
+      ).toEqual([]);
+    }
     expect(output.match(new RegExp(`${zipName.replaceAll(".", "\\.")}: OK`, "g"))).toHaveLength(4);
     // The Mac gates ran on what came back from each place but Firstmate 3000's.
     expect(gatesRun(gated)).toEqual(everyGate);

@@ -79,6 +79,47 @@ describe("a frozen simulator's command ends at its deadline", () => {
     expect(alive(grandchild!)).toBe(false);
   }, 25_000);
 
+  // INF-12060: the iPhone panels-files part in run 48717586309 failed when its simulator's screen froze, and its
+  // xcodebuild then waited eight minutes on a test program it could not start again, until the part's deadline. The
+  // stand-in plays that xcodebuild once every test it selected has ended. 25 s, as the case above.
+  it("ends a part's command that never returns a minute after its tests ended, long before the part's deadline", async () => {
+    const evidence = scratchDir("phone-deadlines-");
+    const child = spawn(process.execPath, ["-e", STAND_IN], {
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const closed = new Promise<number | null>((resolve) => child.once("close", resolve));
+    await new Promise<void>((resolve) => child.stdout!.once("data", () => resolve()));
+    const error = await withinPhoneDeadline(
+      "xcodebuild test-without-building",
+      11.3 * 60_000,
+      closed,
+      () =>
+        endPhoneHang({ name: "xcodebuild test-without-building", pid: child.pid, evidence, env }),
+      { after: Promise.resolve(), budget: 1_000 },
+    ).catch((problem: unknown) => problem);
+    expect(error).toBeInstanceOf(PhoneDeadlinePassed);
+    expect((error as Error).message).toMatch(
+      /^xcodebuild test-without-building did not finish within 0\.0 minutes of its last test's end, so the check ended it and retried nothing; what it waited on is in hung-xcodebuild-test-without-building-\d+\.txt$/,
+    );
+    await closed;
+    expect(alive(child.pid!)).toBe(false);
+  }, 25_000);
+
+  it("gives a test still running its part's whole deadline", async () => {
+    // xcodebuild's exit status once its one test passed, 300 ms in; no line has said that the test ended.
+    const passed = new Promise<number>((resolve) => setTimeout(() => resolve(0), 300));
+    await expect(
+      withinPhoneDeadline(
+        "xcodebuild test-without-building",
+        60_000,
+        passed,
+        async () => undefined,
+        { after: new Promise(() => {}), budget: 50 },
+      ),
+    ).resolves.toBe(0);
+  });
+
   it("leaves a diagnostic whose close never returns, so the rest of the clean-up runs", async () => {
     const reports: string[] = [];
     const closes: string[] = [];

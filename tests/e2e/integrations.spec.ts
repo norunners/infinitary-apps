@@ -57,7 +57,8 @@ test("Open Integrations reaches the GitHub row, its actions and its menu by keys
   const tab = settingsSection(page, "integrations");
   await expect(tab).toContainText(INTEGRATIONS_WORDS.intro);
   const row = tab.locator('[data-integration-row="github"]');
-  await expect(row).toContainText(`as ${STUB_LOGIN}`);
+  await expect(row).toContainText(`GitHub · ${STUB_LOGIN}`);
+  await expect(row).toContainText(m.settingsForgeDeviceRole());
   const toggle = row.locator('[data-integration-toggle="github"]');
   await untilFocused(toggle);
 

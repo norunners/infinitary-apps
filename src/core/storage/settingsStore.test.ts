@@ -145,6 +145,73 @@ describe("SettingsStore preferences", () => {
     expect(new SettingsStore(db).getAppearance().crewGrouping).toBeUndefined();
   });
 
+  // INF-10197's approved plan: "Show views side by side on wide windows" is
+  // on by default and its off is kept in its own row, which an older build's
+  // stricter look never meets; a later write of the look keeps the choice.
+  it("keeps side-by-side views turned off only in their own row, and reads on without one", () => {
+    const db = openInMemoryDatabase();
+    const settings = new SettingsStore(db);
+    const readRow = (key: string) =>
+      db.prepare("SELECT value FROM settings WHERE key = ?").get(key);
+    expect(settings.getAppearance().sideBySideViews).toBeUndefined();
+    settings.setAppearance({ theme: "dark", sideBySideViews: false });
+    expect(readRow("side-by-side-views")).toBeDefined();
+    expect(String((readRow("appearance") as { value: string }).value)).not.toContain(
+      "sideBySideViews",
+    );
+    settings.setAppearance({ theme: "light", washStrength: 30 });
+    expect(new SettingsStore(db).getAppearance().sideBySideViews).toBe(false);
+    settings.setAppearance({ theme: "light", sideBySideViews: true });
+    expect(readRow("side-by-side-views")).toBeUndefined();
+    expect(new SettingsStore(db).getAppearance().sideBySideViews).toBeUndefined();
+  });
+
+  // #430's approved plan: Size gains 90% and 80%, kept in a row of their own
+  // while the appearance row keeps 100, because an older build reads that row
+  // strictly and would reset the whole look on a size it does not know.
+  // Bounded check: every saved size (or none) followed by every size chosen.
+  it("reads back every size it saved, and leaves the appearance row a size an older build knows", () => {
+    const OLDER_BUILD_SIZES = [100, 110, 125, 150];
+    const CHOSEN = [80, 90, 100, 110, 125, 150] as const;
+    for (const before of [undefined, ...CHOSEN]) {
+      for (const size of CHOSEN) {
+        const db = openInMemoryDatabase();
+        const settings = new SettingsStore(db);
+        const row = (key: string) => {
+          const read = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as
+            | { value: string }
+            | undefined;
+          return read && JSON.parse(read.value);
+        };
+        if (before !== undefined) settings.setAppearance({ theme: "dark", size: before });
+        settings.setAppearance({ theme: "light", size });
+        const where = `${before ?? "none"} then ${size}`;
+        expect(new SettingsStore(db).getAppearance().size, where).toBe(size);
+        expect(OLDER_BUILD_SIZES, where).toContain(row("appearance").size);
+        expect(row("smaller-size"), where).toBe(size < 100 ? size : undefined);
+        // A later write without a size, such as a theme switch, keeps it.
+        settings.setAppearance({ theme: "dark" });
+        expect(new SettingsStore(db).getAppearance().size, `${where}, theme switched`).toBe(size);
+      }
+    }
+  });
+
+  it("lets a size an older build chose since win over a kept size below 100", () => {
+    const db = openInMemoryDatabase();
+    const settings = new SettingsStore(db);
+    const write = (value: unknown) =>
+      db
+        .prepare("UPDATE settings SET value = ? WHERE key = 'appearance'")
+        .run(JSON.stringify(value));
+    settings.setAppearance({ theme: "dark", size: 90 });
+    // An older build switched the theme: the row still holds 100, so 90 stays.
+    write({ theme: "light", size: 100 });
+    expect(new SettingsStore(db).getAppearance()).toMatchObject({ theme: "light", size: 90 });
+    // An older build chose 125.
+    write({ theme: "light", size: 125 });
+    expect(new SettingsStore(db).getAppearance().size).toBe(125);
+  });
+
   // INF-8704's plan: "the app reopens in List" once List is chosen; a saved
   // look without the choice reads as the stack, and the choice lives in its
   // own row, which an older build's stricter look never meets.
@@ -628,6 +695,49 @@ describe("SettingsStore preferences", () => {
       arrangement,
       morePick: "tokyo-clock",
     });
+  });
+
+  // INF-12223: each panel's projects live in a row of their own for the same
+  // reason, and Reset to defaults and an older build's writes keep them.
+  it("keeps each panel's projects out of the layout row an older build reads, and through a write that carries none", () => {
+    const db = openInMemoryDatabase();
+    const settings = new SettingsStore(db);
+    const row = (key: string) =>
+      (
+        db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as
+          | { value: string }
+          | undefined
+      )?.value;
+    settings.setLayout({
+      collapsedPanels: {},
+      hiddenPanels: {},
+      placements: {},
+      panelProjects: { now: ["proj-api", "proj-site"] },
+    });
+    expect(Object.keys(JSON.parse(row("layout") ?? "{}")).sort()).toEqual([
+      "collapsedPanels",
+      "hiddenPanels",
+      "placements",
+    ]);
+    expect(JSON.parse(row("panel-projects") ?? "null")).toEqual({
+      panels: { now: ["proj-api", "proj-site"] },
+    });
+    settings.setLayout({ collapsedPanels: { now: true }, hiddenPanels: {}, placements: {} });
+    expect(new SettingsStore(db).getLayout()).toEqual({
+      collapsedPanels: { now: true },
+      hiddenPanels: {},
+      placements: {},
+      panelProjects: { now: ["proj-api", "proj-site"] },
+    });
+    // Every panel back on All projects leaves no row.
+    settings.setLayout({
+      collapsedPanels: {},
+      hiddenPanels: {},
+      placements: {},
+      panelProjects: {},
+    });
+    expect(row("panel-projects")).toBeUndefined();
+    expect(settings.getLayout().panelProjects).toBeUndefined();
   });
 
   it("answers the default for an unreadable row rather than throwing", () => {

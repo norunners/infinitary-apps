@@ -76,7 +76,7 @@ brew install --cask infinitary-labs/tap/infinitary
 
 What you need:
 
-- A Mac with Apple silicon or Intel, a Linux computer with an x64 chip, or a Windows 11 PC with an x64 chip (experimental).
+- A Mac with Apple silicon or Intel, a Linux computer with an x64 or ARM64 chip, or a Windows 11 PC with an x64 chip (experimental).
 - At least one AI subscription or API key. For Claude, install Claude Code first; Infinitary uses your copy.
 - Ideally a computer that stays on. The first mate works while that computer is awake, and your other devices reach it there.
 

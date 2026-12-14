@@ -1,7 +1,6 @@
 import { crc32, deflateSync, inflateSync } from "node:zlib";
+import { PNG_BYTES_PER_PIXEL, unfilteredRows } from "../../core/pngRows";
 
-/** Bytes per pixel of each 8-bit colour type: grey, RGB, palette, grey with alpha, RGBA. */
-const BYTES_PER_PIXEL: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 export type PngBox = { x: number; y: number; width: number; height: number };
@@ -13,15 +12,6 @@ function chunk(type: string, data: Buffer): Buffer {
   const tail = Buffer.alloc(4);
   tail.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])) >>> 0, 0);
   return Buffer.concat([head, data, tail]);
-}
-
-function paeth(left: number, up: number, upLeft: number): number {
-  const estimate = left + up - upLeft;
-  const toLeft = Math.abs(estimate - left);
-  const toUp = Math.abs(estimate - up);
-  const toUpLeft = Math.abs(estimate - upLeft);
-  if (toLeft <= toUp && toLeft <= toUpLeft) return left;
-  return toUp <= toUpLeft ? up : upLeft;
 }
 
 /**
@@ -52,7 +42,7 @@ export function cropPng(png: Buffer, box: PngBox): Buffer {
   const depth = header[8] ?? 0;
   const colour = header[9] ?? 0;
   const interlaced = header[12] !== 0;
-  const pixel = BYTES_PER_PIXEL[colour];
+  const pixel = PNG_BYTES_PER_PIXEL[colour];
   if (depth !== 8 || interlaced || pixel === undefined) {
     throw new Error(`a PNG this cannot cut: depth ${depth}, colour ${colour}`);
   }
@@ -64,26 +54,11 @@ export function cropPng(png: Buffer, box: PngBox): Buffer {
 
   const raw = inflateSync(Buffer.concat(data));
   const stride = width * pixel;
-  let previous = Buffer.alloc(stride);
   const rows: Buffer[] = [];
-  for (let row = 0; row < bottom; row++) {
-    const start = row * (stride + 1);
-    const filter = raw[start];
-    const line = Buffer.from(raw.subarray(start + 1, start + 1 + stride));
-    for (let i = 0; i < stride; i++) {
-      const leftByte = i >= pixel ? (line[i - pixel] ?? 0) : 0;
-      const up = previous[i] ?? 0;
-      const upLeft = i >= pixel ? (previous[i - pixel] ?? 0) : 0;
-      const value = line[i] ?? 0;
-      if (filter === 1) line[i] = value + leftByte;
-      else if (filter === 2) line[i] = value + up;
-      else if (filter === 3) line[i] = value + ((leftByte + up) >> 1);
-      else if (filter === 4) line[i] = value + paeth(leftByte, up, upLeft);
-    }
-    if (row >= top) {
-      rows.push(Buffer.from([0]), line.subarray(left * pixel, right * pixel));
-    }
-    previous = line;
+  let row = 0;
+  for (const line of unfilteredRows(raw, stride, pixel, bottom)) {
+    if (row >= top) rows.push(Buffer.from([0]), line.subarray(left * pixel, right * pixel));
+    row += 1;
   }
 
   const cutHeader = Buffer.from(header);

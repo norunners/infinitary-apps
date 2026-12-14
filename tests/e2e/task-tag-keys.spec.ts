@@ -21,16 +21,22 @@ import { focusedRegion, regionAfter, runFromSearch } from "./windowKeys";
  * closing the search lets go of it. Group tasks opens its menu on the
  * current choice, and ↓ and Enter pick By tag, which a restart keeps. In a
  * tag group, → opens it, ↓ reaches its rows, and ← from a task with parts
- * goes back to the group's header, folding nothing in By status. Show tasks
- * by tag opens the board's By tag table with the keyboard on its first row,
- * and ↓ and Enter open the Board on that row's tag.
+ * goes back to the group's header, folding nothing in By status. Group tasks
+ * lists By priority third (INF-11097's plan, the captain's words "support
+ * grouping by priority"): ↓ and Enter pick it, Urgent lists open and Normal
+ * and Low folded, → opens a level, ← from a task with parts or from a part
+ * goes back to its level's header, ← there folds it, and a restart keeps
+ * the choice and the folds. Show tasks by tag opens the board's By tag
+ * table with the keyboard on its first row, and ↓ and Enter open the Board
+ * on that row's tag.
  *
  * Data: one project with the tags bug and ios. A plan tagged bug has two
- * untagged parts, a photo task carries bug and ios, and a settings task
- * carries none; every task is queued on request, so all list under Backlog.
+ * untagged parts, a photo task carries bug and ios and is low priority, and
+ * an urgent settings task carries none; every task is queued on request, so
+ * all list under Backlog.
  * Completion: the pressed chip and the listed rows, the list's grouping and
- * the focused stop after each key, the parts still listed by status, and
- * the board's view, pressed chip and tiles.
+ * the focused stop after each key, each level's fold, the parts still listed
+ * by status, and the board's view, pressed chip and tiles.
  * Platforms: any; no Mac-only part. Shared resources: none beyond the app.
  */
 
@@ -64,6 +70,8 @@ function seeded(): string {
   seed("tg-test", "Test a restart mid-sign-in", [], "tg-plan");
   seed("tg-photo", "Crash when a photo is too large", ["bug", "ios"]);
   seed("tg-tidy", "Tidy the settings page", []);
+  tasks.updateFields("tg-photo", { priority: 3 }, "firstmate");
+  tasks.updateFields("tg-tidy", { priority: 0 }, "firstmate");
   db.close();
   return userDataDir;
 }
@@ -154,17 +162,73 @@ test("tags filter and group Tasks and the board by keys", async () => {
       );
     });
 
-    await test.step("a restart keeps By tag, and By status still lists the plan's parts", async () => {
+    await test.step("a restart keeps By tag", async () => {
       await launched.close();
       launched = await launchApp(options);
       ({ app, page } = launched);
       await expandDock(page, "now");
       await expect(grouping()).toHaveAttribute("data-now-grouping", "tag");
+    });
+
+    const level = (name: string) => list().locator(`[data-now-group-header="priority:${name}"]`);
+
+    await test.step("Group tasks lists By priority third, and ↓ and Enter pick it", async () => {
+      await runFromSearch(app, page, panelCommandId("now", GROUP_ASK));
+      const menu = list().locator('[role="menu"]');
+      const choices = menu.locator('[role="menuitemradio"]');
+      await expect(choices).toHaveCount(3);
+      await expect(choices.nth(2)).not.toHaveAttribute("aria-disabled", "true");
+      await expect(choices.nth(1)).toHaveAttribute("aria-checked", "true");
+      await page.keyboard.press("ArrowDown");
+      await expect(choices.nth(2)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(menu).toHaveCount(0);
+      await expect(grouping()).toHaveAttribute("data-now-grouping", "priority");
+      await expect(level("urgent")).toHaveAttribute("aria-expanded", "true");
+      await expect(level("normal")).toHaveAttribute("aria-expanded", "false");
+      await expect(level("low")).toHaveAttribute("aria-expanded", "false");
+      await expect(level("high")).toHaveCount(0);
+    });
+
+    await test.step("a level opens by →, ← from a task with parts or a part goes to its header, and ← folds it", async () => {
+      await intoTasks(app, page);
+      await page.keyboard.press("Home");
+      await expect(focusedStop("group:priority:urgent")).toHaveCount(1);
+      await page.keyboard.press("ArrowDown");
+      await expect(focusedStop("row:tg-tidy")).toHaveCount(1);
+      await page.keyboard.press("ArrowDown");
+      await expect(focusedStop("group:priority:normal")).toHaveCount(1);
+      await page.keyboard.press("ArrowRight");
+      await expect(level("normal")).toHaveAttribute("aria-expanded", "true");
+      await page.keyboard.press("ArrowDown");
+      await expect(focusedStop("row:tg-plan")).toHaveCount(1);
+      await page.keyboard.press("ArrowLeft");
+      await expect(focusedStop("group:priority:normal")).toHaveCount(1);
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowDown");
+      await expect(focusedStop("row:tg-keep")).toHaveCount(1);
+      await page.keyboard.press("ArrowLeft");
+      await expect(focusedStop("group:priority:normal")).toHaveCount(1);
+      await page.keyboard.press("Home");
+      await page.keyboard.press("ArrowLeft");
+      await expect(level("urgent")).toHaveAttribute("aria-expanded", "false");
+    });
+
+    await test.step("a restart keeps By priority and its folds, and By status still lists the plan's parts", async () => {
+      await launched.close();
+      launched = await launchApp(options);
+      ({ app, page } = launched);
+      await expandDock(page, "now");
+      await expect(grouping()).toHaveAttribute("data-now-grouping", "priority");
+      await expect(level("urgent")).toHaveAttribute("aria-expanded", "false");
+      await expect(level("normal")).toHaveAttribute("aria-expanded", "true");
+      await expect(level("low")).toHaveAttribute("aria-expanded", "false");
       await runFromSearch(app, page, panelCommandId("now", GROUP_ASK));
       const menu = list().locator('[role="menu"]');
       await expect(menu.locator('[role="menuitemradio"][aria-checked="true"]:focus')).toHaveCount(
         1,
       );
+      await page.keyboard.press("ArrowUp");
       await page.keyboard.press("ArrowUp");
       await page.keyboard.press("Enter");
       await expect(grouping()).toHaveAttribute("data-now-grouping", "status");

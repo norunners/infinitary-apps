@@ -7,7 +7,7 @@ source:
   "#turn-a-runbook-on-or-off":
     "4a743c64bda75e82"
   "#the-built-in-runbooks":
-    "3e6642ea58927cab"
+    "c2a98d4013104fb3"
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
@@ -66,7 +66,7 @@ Seis começam desativados até você ativá-los: **Batched pull requests**, **Pu
 - **Rigor levels**: o que cada nível pede de uma mudança: **Rápido**, **Padrão** e **Cuidadoso**.
   Veja [Cuidado](/pt-br/tasks-and-crewmates/#rigor).
 - **Commit and PR naming**: como commits, solicitações de pull e branches de trabalho são nomeados.
-  Com ele desativado, e sem nenhum manual seu que os nomeie, o Infinitary não verifica nenhum nome.
+  A tripulação segue primeiro as instruções do projeto e as orientações permanentes aplicáveis. O manual oferece padrões de nomenclatura, mas as expressões de manuais antigos não rejeitam nomes.
 - **Programs**: em trabalhos que um script consegue dividir, um tripulante escreve um script curto que registra cada parte como uma tarefa própria.
 - **Casual projects**: como seu imediato monta projetos pequenos por diversão ou para uso pessoal.
   Veja [O que você pode pedir](/pt-br/what-you-can-ask-for/#a-small-project-for-fun).

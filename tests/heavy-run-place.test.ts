@@ -1,7 +1,8 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import {
   checkChangedLanes,
@@ -17,8 +18,10 @@ import {
 } from "../scripts/heavy-run-place";
 import { jobCores, jobMemory } from "../scripts/job-cores";
 import { recordProof, workingTree } from "../scripts/rebase-recheck";
+import { vitestArgsSize } from "../scripts/vitest-run";
 import { AXI_ADDRESS_ENV, AXI_KEY_ENV, AXI_VERSION_ENV } from "../src/core/axi/channel";
 import { hostEnv } from "../src/core/hostEnv";
+import { loadGroupExists } from "../src/core/placed/loadLine";
 import { LOAD_COMMAND } from "../src/shared/load";
 import type { ResourceObservation } from "../src/shared/resources";
 import { E2E_MAX_WORKERS } from "./e2e/lanes";
@@ -67,6 +70,7 @@ const reading: ResourceObservation = {
     fileBackedBytes: 6_852_624 * 1024,
   },
 };
+const execFileAsync = promisify(execFile);
 const module = pathToFileURL(join(repoRoot, "scripts", "heavy-run-place.ts")).href;
 const computerLine = computerLines();
 
@@ -387,6 +391,8 @@ function checkChangedRepo() {
   git("config", "user.name", "Test");
   git("config", "user.email", "test@example.com");
   write("package.json", JSON.stringify({ scripts: { check: "" } }));
+  // check:changed sizes its place from the files this configuration has Biome read.
+  write("biome.json", readFileSync("biome.json", "utf8"));
   write("src/other.ts", "export const a = 1;\n");
   write("src/branch.ts", "export const b = 1;\n");
   const start = commit("chore: start");
@@ -398,10 +404,11 @@ function checkChangedRepo() {
 }
 
 // INF-9271 part 1 (captain choice `run_size = up-to-four`): repo check and test commands
-// ask the load line themselves within 4 processors, ride an outer hold without asking,
+// ask the load line themselves within 4 processors, Vitest runs within 2 (INF-10863,
+// captain choice `vitest-two`), ride an outer hold without asking,
 // and leave CI, BORROWED_PLACE and no-line shells unchanged.
 describe("repo checks and local Vitest runs in this computer's load line", () => {
-  it("sizes check:changed scopes and Vitest workers within 4 processors", () => {
+  it("sizes check:changed scopes within 4 processors and Vitest workers within 2", () => {
     expect(LOCAL_RUN_MAX_PROCESSORS).toBe(4);
     expect(checkChangedNeeds("none", 0)).toBeUndefined();
     expect(checkChangedNeeds("typecheck", 0)).toEqual({ processors: 2, memoryMib: 2048 });
@@ -421,11 +428,19 @@ describe("repo checks and local Vitest runs in this computer's load line", () =>
       workers: 2,
       needs: { processors: 2, memoryMib: 3072 },
     });
-    expect(vitestRunNeeds(12)).toEqual({
-      workers: 4,
-      needs: { processors: 4, memoryMib: 5120 },
+    expect(vitestRunNeeds(3)).toEqual({
+      workers: 2,
+      needs: { processors: 2, memoryMib: 3072 },
     });
-    expect(vitestRunNeeds(12, 2)).toEqual({
+    expect(vitestRunNeeds(12)).toEqual({
+      workers: 2,
+      needs: { processors: 2, memoryMib: 3072 },
+    });
+    expect(vitestRunNeeds(12, 1)).toEqual({
+      workers: 1,
+      needs: { processors: 1, memoryMib: 2048 },
+    });
+    expect(vitestRunNeeds(12, 8)).toEqual({
       workers: 2,
       needs: { processors: 2, memoryMib: 3072 },
     });
@@ -478,6 +493,38 @@ describe("repo checks and local Vitest runs in this computer's load line", () =>
       run.child.kill("SIGKILL");
     }
   });
+
+  // INF-11058 fix 4 (captain: "wrapping never delays a command placing itself"): build and
+  // typecheck take their own place, so a wrapper around either adds no wait of its own.
+  it.each([
+    { kind: "typecheck" as const, script: "typecheck.ts", args: ["--pretty"] },
+    { kind: "build" as const, script: "build.ts", args: [] },
+  ])(
+    "$script asks the line for its own size before any work and leaves the line when stopped",
+    async ({ kind, script, args }) => {
+      const { shell, runs } = await computerLine();
+      const run = start(
+        process.execPath,
+        [join(repoRoot, "scripts", script), ...args],
+        shell(`own-${kind}`),
+      );
+      try {
+        await expect.poll(runs).toEqual([
+          {
+            taskId: `own-${kind}`,
+            state: "waiting",
+            demand: declared(kind, HEAVY_RUN_NEEDS[kind]),
+          },
+        ]);
+        expect(run.output()).toContain(heavyRunWords.asking(kind));
+        run.child.kill("SIGKILL");
+        await run.exited;
+        await expect.poll(runs).toEqual([]);
+      } finally {
+        run.child.kill("SIGKILL");
+      }
+    },
+  );
 
   // INF-10790 (INF-10719 fix 1): the place follows the files the check lints, counted by the script.
   it.each([
@@ -544,6 +591,126 @@ describe("repo checks and local Vitest runs in this computer's load line", () =>
     }
   });
 
+  // INF-11500: a self-placing run held its place with a group that ran only `cat`, so the line
+  // measured about 3 MB there and reserved the whole declaration beside work it already read as
+  // used. The run's own work is now the hold's program, in the group the line measures.
+  it("a self-placing run does its work as its own hold's program, in the held process group", async () => {
+    const { line, shell, runs } = await computerLine();
+    line.observe(reading, null);
+    const program = `
+import { execFileSync } from "node:child_process";
+import { takeHeavyRunPlace, thisRun } from ${JSON.stringify(module)};
+const place = await takeHeavyRunPlace("build", { rerun: thisRun(), log: (line) => console.log(line) });
+const group = execFileSync("ps", ["-o", "pgid=", "-p", String(process.pid)], { encoding: "utf8" }).trim();
+console.log(JSON.stringify({ hold: place.hold, needs: place.needs, group: Number(group) }));
+process.stdin.resume();
+`;
+    const run = start(process.execPath, ["--input-type=module", "-e", program], shell("own-build"));
+    try {
+      await expect.poll(run.output).toContain('"group"');
+      const answer = JSON.parse(
+        run
+          .output()
+          .split("\n")
+          .find((text) => text.startsWith("{")) as string,
+      );
+      const [held] = line.forTask("own-build").groups();
+      expect(held?.state).toBe("running");
+      expect(answer).toEqual({ hold: held?.id, needs: HEAVY_RUN_NEEDS.build, group: held?.pid });
+      expect(runs()).toEqual([
+        { taskId: "own-build", state: "running", demand: declared("build") },
+      ]);
+      // The asking process and its payload each say their part once.
+      expect(run.output().split(heavyRunWords.asking("build")).length).toBe(2);
+      expect(run.output().split(heavyRunWords.admitted("build")).length).toBe(2);
+      // Stopping the asking process ends the payload and gives the place back.
+      run.child.kill("SIGKILL");
+      await run.exited;
+      await expect.poll(runs).toEqual([]);
+    } finally {
+      run.child.kill("SIGKILL");
+    }
+  });
+
+  it("pnpm test asks the line before Vitest starts and runs Vitest as its hold's program", {
+    timeout: COLD_VITEST_BUDGET_MS,
+  }, async () => {
+    const { line, shell, runs } = await computerLine();
+    const needs = vitestRunNeeds(1).needs;
+    const env: NodeJS.ProcessEnv = {
+      ...shell("pnpm-test"),
+      TMPDIR: scratchDir("infinitary-heavy-vitest-tmp-"),
+    };
+    delete env.INFINITARY_UNIT_TEMP_ROOT_OWNED;
+    const vitestIn = (group: number) =>
+      execFileSync("ps", ["-axo", "pgid=,command="], { encoding: "utf8" })
+        .split("\n")
+        .map((row) => row.trim().split(/\s+(.*)/s))
+        .some(
+          ([pgid, command]) =>
+            Number(pgid) === group &&
+            command?.startsWith(`${process.execPath} `) &&
+            command.includes("vitest.mjs run"),
+        );
+    const run = start(
+      process.execPath,
+      [join(repoRoot, "scripts", "vitest-run.ts"), "tests/job-cores.test.ts"],
+      env,
+    );
+    try {
+      await expect
+        .poll(runs)
+        .toEqual([{ taskId: "pnpm-test", state: "waiting", demand: declared("vitest", needs) }]);
+      const [waiting] = line.forTask("pnpm-test").groups();
+      // Waiting, the run holds no Vitest: its group has only the waiting wrapper.
+      expect(vitestIn(waiting?.pid as number)).toBe(false);
+      expect(run.output()).toContain(heavyRunWords.asking("vitest", needs));
+      line.observe(reading, null);
+      let seen = false;
+      await expect
+        .poll(
+          () => {
+            const [held] = line.forTask("pnpm-test").groups();
+            seen ||= held !== undefined && vitestIn(held.pid);
+            return seen || runs().length === 0;
+          },
+          { interval: 50 },
+        )
+        .toBe(true);
+      expect(await run.exited).toBe(0);
+      expect(seen).toBe(true);
+      await expect.poll(runs).toEqual([]);
+      expect(run.output()).toContain(heavyRunWords.admitted("vitest", needs));
+    } finally {
+      run.child.kill("SIGKILL");
+    }
+  });
+
+  it("pnpm test sizes its place from the test files its arguments name", () => {
+    expect(vitestArgsSize(["tests/job-cores.test.ts"], repoRoot)).toEqual({ files: 1 });
+    expect(
+      vitestArgsSize(
+        [
+          "tests/job-cores.test.ts",
+          "-t",
+          "a name",
+          "--project=unit",
+          "tests/heavy-run-place.test.ts",
+        ],
+        repoRoot,
+      ),
+    ).toEqual({ files: 2 });
+    // A directory, a name filter or no filter can match any number of files.
+    expect(vitestArgsSize(["tests"], repoRoot).files).toBe(Number.POSITIVE_INFINITY);
+    expect(vitestArgsSize(["job-cores"], repoRoot).files).toBe(Number.POSITIVE_INFINITY);
+    expect(vitestArgsSize(["--project", "unit"], repoRoot).files).toBe(Number.POSITIVE_INFINITY);
+    expect(vitestArgsSize(["--maxWorkers", "1"], repoRoot)).toEqual({
+      files: Number.POSITIVE_INFINITY,
+      maxWorkers: 1,
+    });
+    expect(vitestArgsSize(["--maxWorkers=50%"], repoRoot).maxWorkers).toBeUndefined();
+  });
+
   it("a nested repo check or vitest run rides INFINITARY_LOAD_HOLD without asking the line, saying when an outside wrapper holds it", async () => {
     const { line, shell, runs } = await computerLine();
     line.observe(reading, null);
@@ -585,7 +752,13 @@ vitest.close();
     );
     try {
       expect(await outer.exited).toBe(0);
-      const answer = JSON.parse(outer.output().trim().split("\n").at(-1) as string);
+      // The wrapper's peak line follows the program's answer on standard error.
+      const answer = JSON.parse(
+        outer
+          .output()
+          .split("\n")
+          .findLast((line) => line.startsWith("{")) as string,
+      );
       expect(answer.hold).toBeTruthy();
       expect(answer.holds).toEqual([answer.hold, answer.hold, answer.hold]);
       expect(answer.needs).toEqual([null, null, null]);
@@ -641,6 +814,115 @@ vitest.close();
       ]);
       expect(run.output()).not.toContain("Asking this computer's load line");
       await expect.poll(runs).toEqual([]);
+    } finally {
+      run.child.kill("SIGKILL");
+    }
+  });
+});
+
+/** Whether a process is still running: a zombie waiting for its parent to read its status has ended. */
+function running(pid: number): boolean {
+  const state = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], {
+    encoding: "utf8",
+  }).stdout.trim();
+  return state !== "" && !state.startsWith("Z");
+}
+
+/**
+ * A self-placed run's program as `pnpm test:repeats` has it: the runner takes its
+ * place, then waits blocked in `spawnSync` on a child that starts a child of its
+ * own, as the repeat script waits on Vitest and Vitest on its workers. Each says
+ * its process number when it starts.
+ */
+function selfPlacedRun() {
+  const grandchild = "console.log('grandchild ' + process.pid); setInterval(() => {}, 60000)";
+  const child = `console.log('child ' + process.pid); require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: 'inherit' }); setInterval(() => {}, 60000)`;
+  return `
+import { spawnSync } from "node:child_process";
+import { takeHeavyRunPlace } from ${JSON.stringify(module)};
+const place = await takeHeavyRunPlace("unit-repeats", { log: (line) => console.log(line) });
+console.log("runner " + process.pid);
+spawnSync(process.execPath, ["-e", ${JSON.stringify(child)}], { stdio: "inherit" });
+place.close();
+console.log("runner went on");
+`;
+}
+
+const pidsOf = (output: string) =>
+  ["runner", "child", "grandchild"].map((name) =>
+    Number(new RegExp(`^${name} (\\d+)$`, "m").exec(output)?.[1]),
+  );
+
+/**
+ * INF-11464: a cancelled `pnpm test:repeats` left its repeat script and Vitest
+ * running and writing results after the line had let its place go, since the
+ * place-keeping program it held was all the cancel stopped.
+ * Fixture: the real task channel, native wrappers and supervisor over a
+ * disposable line, a runner blocked on a child with a child of its own, and
+ * the crewmate's own `infinitary-load-axi cancel`.
+ * Failure: a runner, child or grandchild still running when the line finds the
+ * place's group ended, a cancel needing the kill, or a place closed by its run
+ * stopping the run that closed it.
+ */
+describe("a self-placed run's place in this computer's load line", () => {
+  it("a cancel stops the runner and the programs under it before the line lets the place go", async () => {
+    const { line, shell, runs, groupExists } = await computerLine();
+    line.observe(reading, null);
+    const env = shell("repeats");
+    const run = start(process.execPath, ["--input-type=module", "-e", selfPlacedRun()], env);
+    try {
+      // Admission and three program starts, on a computer that may be busy.
+      await expect.poll(run.output, { timeout: 10_000 }).toMatch(/^grandchild \d+$/m);
+      const pids = pidsOf(run.output());
+      expect(pids.every(running)).toBe(true);
+      const [held] = line.forTask("repeats").groups();
+      if (!held) throw new Error("the run holds a place");
+      // The line lets a place go once it finds the place's group ended.
+      let stillRunning: number[] | undefined;
+      groupExists.mockImplementation((group) => {
+        const exists = loadGroupExists(group);
+        if (!exists && group === held.pid) stillRunning ??= pids.filter(running);
+        return exists;
+      });
+      const cancelled = await execFileAsync(join(axiBin, LOAD_COMMAND), ["cancel", held.id], {
+        env,
+        encoding: "utf8",
+      });
+      expect(cancelled.stdout).toContain(`cancelled: ${held.id}\nwas: running\nsignal: TERM`);
+      expect(stillRunning).toEqual([]);
+      expect(runs()).toEqual([]);
+      expect(await run.exited).not.toBe(0);
+      expect(run.output()).not.toContain("runner went on");
+      expect(pids.filter(running)).toEqual([]);
+    } finally {
+      for (const pid of pidsOf(run.output())) if (pid && running(pid)) process.kill(pid, "SIGKILL");
+    }
+  });
+
+  it("a run that lets its place go itself goes on", async () => {
+    const { line, shell, runs } = await computerLine();
+    line.observe(reading, null);
+    const run = start(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
+import { takeHeavyRunPlace } from ${JSON.stringify(module)};
+const place = await takeHeavyRunPlace("unit-repeats", { log: (line) => console.log(line) });
+place.close();
+console.log("closed");
+process.stdin.once("data", () => console.log("runner went on"));
+`,
+      ],
+      shell("repeats"),
+    );
+    try {
+      await expect.poll(run.output, { timeout: 10_000 }).toContain("closed");
+      await expect.poll(runs, { timeout: 10_000 }).toEqual([]);
+      run.child.stdin.end("go\n");
+      expect(await run.exited).toBe(0);
+      expect(run.output()).toContain("runner went on");
     } finally {
       run.child.kill("SIGKILL");
     }

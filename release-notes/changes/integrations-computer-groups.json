@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "integrations-computer-groups",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Integrations groups sign-ins by computer",
+      "body": "Settings → Integrations now opens with Where your projects live: one group for each of your computers, your first mate's computer first, each with its own GitHub, GitLab, GitHub Enterprise or Bitbucket sign-ins and the buttons to add another. Under each sign-in, Commits as shows the name and email new task commits carry on that computer, and Change edits them in place. Everything else, such as Google and MCP servers, sits under Connections, and an MCP server's row says where it runs instead of its whole command.",
+      "picture": {
+        "dark": "integrations-computer-groups-dark.webp",
+        "light": "integrations-computer-groups-light.webp",
+        "alt": "Settings, Integrations: the Where your projects live box with the first mate's computer's group holding a GitHub sign-in and its Commits as row, then another computer's group with its own GitHub sign-in, each group ending in buttons to add GitHub Enterprise, GitLab or Bitbucket"
+      },
+      "docsSite": ["integrations", "projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -26,6 +26,7 @@ import { DEFAULT_USAGE_WRAPPED_QUERY } from "@shared/usageWrapped";
 import { z } from "zod";
 import type { CoreDispatch } from "../dispatcher";
 import { AUTOMATION_RULE_READ } from "../orchestrator/rulePointer";
+import { FIRSTMATE_GUIDES, type FirstmateGuideName, GUIDE_READ } from "../prompts/firstmateGuides";
 import type { Runbooks } from "../runbooks/runbooks";
 
 /**
@@ -53,8 +54,8 @@ export type ReadHost = {
   platform?: string;
   /** The window's installed keys (`HostCapabilities.installedKeys`); null or absent with no window open. */
   installedKeys?: () => KeymapSnapshot | null;
-  /** The runbooks, which `runbooks.crew` reads; absent with none connected. */
-  runbooks?: Pick<Runbooks, "crewPart">;
+  /** The runbooks, which `runbooks.crew` and a runbook's `firstmate.guide` read; absent with none connected. */
+  runbooks?: Pick<Runbooks, "crewPart" | "firstmateGuide">;
 };
 
 /**
@@ -111,6 +112,7 @@ function overChannel<C extends CoreInvokeChannel>(
 const deviceArgs = z.strictObject({ id: z.string().min(1).max(64) });
 const ownStyleArgs = z.strictObject({ name: z.string().min(1).max(40) });
 const runbookArgs = z.strictObject({ runbook: z.string().min(1).max(80) });
+const guideArgs = z.strictObject({ name: z.string().min(1).max(80) });
 const ruleArgs = z.strictObject({ id: z.string().min(1).max(200) });
 const offeredArgs = z.strictObject({ text: z.string().min(1).max(80).optional() });
 /** A provider can offer hundreds of models by name; past this the answer asks for words. */
@@ -253,6 +255,30 @@ export const APP_READS = {
       const { runbook } = runbookArgs.parse(args);
       if (!host.runbooks) throw new Error("Runbooks are not connected.");
       return host.runbooks.crewPart(runbook);
+    },
+  },
+  [GUIDE_READ]: {
+    // i18n-exempt: served to the first mate, a model, never shown
+    about:
+      "A guide your instructions name, whole, by its name: one of your own or an on runbook's first-mate guide by its runbook id. Read it when the moment its line names comes.",
+    args: guideArgs,
+    run: async (_dispatch, args, host) => {
+      const { name } = guideArgs.parse(args);
+      const own = name.trim().toLowerCase();
+      if (Object.hasOwn(FIRSTMATE_GUIDES, own))
+        return { guide: own, text: FIRSTMATE_GUIDES[own as FirstmateGuideName] };
+      if (!host.runbooks)
+        throw new Error(
+          `No guide "${name}". Guides: ${Object.keys(FIRSTMATE_GUIDES).join(", ")}; runbooks are not connected.`,
+        );
+      try {
+        const guide = host.runbooks.firstmateGuide(name);
+        return { guide: guide.runbook, runbook: guide.name, text: guide.text };
+      } catch (error) {
+        throw new Error(
+          `${error instanceof Error ? error.message : String(error)} Your own guides: ${Object.keys(FIRSTMATE_GUIDES).join(", ")}.`,
+        );
+      }
     },
   },
   "keyboard.keys": {

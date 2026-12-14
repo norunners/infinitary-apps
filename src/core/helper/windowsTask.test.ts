@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { Launchctl } from "./serviceLifecycle";
 import {
+  markLegacyWorkTask,
   RUN_STOP_FILE,
   RUN_STOP_FOR_FILE,
   readRunTask,
@@ -18,6 +19,8 @@ import {
   watchRunStop,
   windowsAccount,
   windowsWord,
+  workTaskXml,
+  writeTaskFile,
 } from "./windowsTask";
 
 // A Mac's file change service can drop a change and tell the watch nothing; a deaf watch stands
@@ -53,6 +56,40 @@ function schtasks(ok = true) {
   };
   return { asked, program };
 }
+
+// The managed remote-off rule suspends an enrolled service without treating a terminal invocation as one.
+it("marks a registered legacy work task without starting it or changing its other settings", async () => {
+  const file = join(scratchDir("legacy-work-task-"), "work.xml");
+  const label = "com.getinfinitary.infinitary.work";
+  const legacy = workTaskXml({ launcher: LAUNCHER, account: "DESKTOP-7Q2\\ada" }).replace(
+    "work run --background",
+    "work run",
+  );
+  writeTaskFile(file, legacy);
+  const calls: string[][] = [];
+  let registered = legacy;
+  const scheduler: Schtasks = async (args) => {
+    calls.push([...args]);
+    if (args[0] === "/Query") return { ok: true, output: registered };
+    if (args[0] === "/Create") {
+      registered = readFileSync(args[4] as string)
+        .toString("utf16le")
+        .slice(1);
+      return { ok: true, output: "" };
+    }
+    return { ok: false, output: "Unexpected Task Scheduler command" };
+  };
+  await markLegacyWorkTask(scheduler, { label, file });
+  expect(registered).toBe(
+    legacy.replace(
+      "<Arguments>work run</Arguments>",
+      "<Arguments>work run --background</Arguments>",
+    ),
+  );
+  expect(readFileSync(file).toString("utf16le").slice(1)).toBe(registered);
+  await markLegacyWorkTask(scheduler, { label, file });
+  expect(calls.map(([verb]) => verb)).toEqual(["/Query", "/Create"]);
+});
 
 describe("the task's command line", () => {
   it("quotes each word the way Windows reads a program's command line back", () => {

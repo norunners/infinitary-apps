@@ -1,5 +1,4 @@
 import InfinitaryKit
-import PhotosUI
 import SwiftUI
 
 /// What the card pane does on a press: secret fields, choosing, replying, notes, putting aside and connecting the host.
@@ -78,9 +77,24 @@ extension PhoneCardPane {
             pending = id
             defer { pending = nil }
             let prepared = try await buildSwipeRequest(.action(action, label: label))
+            guard let flyDirection else { try await sendStaying(prepared); return }
             let sent = await dispatchPrepared(prepared, flyOff: flyDirection)
             if sent { host.chosen = true; onSent() }
         }
+    }
+
+    /// A press that answers nothing, a plan's Critique (#426): it goes with no choice intent, so the card neither leaves
+    /// the stage nor turns chosen, and the computer redraws it in place, as the Mac's `cardActions.ts` keeps it. The
+    /// field's words, photos and notes went with it, so they leave the field once it is accepted.
+    private func sendStaying(_ prepared: PhoneSwipePreparedSend) async throws {
+        CharacterCues.pressed(card.id)
+        let result = try await session.ask(prepared.channel, prepared.args)
+        if let refusal = result["refusal"].text { throw PhoneRequestError(refusal) }
+        if prepared.clearsDraft {
+            if replyWords == prepared.words { reply = "" }
+            PhoneCardHeld(photos: prepared.photos, notes: prepared.notes).take(from: $photos, $notes)
+        }
+        onSent()
     }
 
     /// The answers as the home reads them: one that does not list `card-answer-skipped` reads them strictly, so each skip's
@@ -152,7 +166,10 @@ extension PhoneCardPane {
 
     /// Plays deck fly-off while the tapped card is still on stage, clears its draft (when carried), and sends through `session.change`.
     private func dispatchPrepared(_ prepared: PhoneSwipePreparedSend, flyOff: PhoneSwipeTapDirection) async -> Bool {
-        await deckBridge?.tapFlyOff?(flyOff)
+        // INF-11143: a fly-off that Undo, a chevron, the count's menu, the switch or a close took over sends nothing.
+        if let fly = deckBridge?.tapFlyOff, !(await fly(card.id, flyOff)) { return false }
+        let id = card.id
+        defer { deckBridge?.tapSettled?(id) }
         let held = PhoneCardHeld(photos: prepared.photos, notes: prepared.notes)
         // INF-2553: the card leaves at the tap with its words; a refusal brings it back to its place with them.
         if prepared.clearsDraft {
@@ -379,12 +396,14 @@ extension PhoneCardPane {
 
     /// Runs a popover menu row whose button has special handling (`onMac` or Secrets approval/save/bring).
     func runMenuDirectAction(_ action: PhoneJSON) {
-        if !card.isPast, let secrets, let use = secrets.use(card: card.id) {
+        if !card.isPast, let secrets, let use = secrets.use(card: card.id, answers: host.reading["answers"].list) {
             let choice = secrets.choice(action["id"].text, for: use)
             if let words = choice.notice(computer: session.mac.name) {
                 host.notice = words
+            } else if choice == .deny && secrets.shares(card: card.id) {
+                choose(action)
             } else {
-                decide { try await secrets.decide(choice, use) }
+                decide { try await secrets.decide(choice, use, card: card.id, pass: action["id"].text, answers: host.reading["answers"].list) }
             }
             return
         }

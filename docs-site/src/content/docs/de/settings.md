@@ -1,13 +1,13 @@
 ---
 source:
   start:
-    "7c080db9059e33bf"
+    "fbd0ab74252b686a"
   "#the-sections":
     "acc8f324980df860"
   "#general":
-    "dc60d6e31ea377f5"
+    "29a5c99d0d2bd918"
   "#appearance":
-    "ab2db7813aa64607"
+    "edcfa9907ae23156"
   "#fonts":
     "1aabbfb466bd221d"
   "#language":
@@ -26,8 +26,17 @@ Die Pfeiltasten nach oben und unten wechseln zwischen ihnen, und Escape oder **Z
 
 Du kannst deinen ersten Offizier auch bitten, eine Einstellung für dich zu ändern, etwa „Wechsle zum hellen Design“ oder „Schalte Ambient-Musik ein“.
 
-<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Die Einstellungen sind auf „Allgemein“ geöffnet: links die Bereiche von „Allgemein“ bis „Geräte“, darunter „Beobachten“, daneben die Zeilen „Bei Anmeldung starten“, „Im Dock anzeigen“, Benachrichtigung, „Diktat“, „Deine Panels“, „Arbeitsdateien abgeschlossener Aufgaben behalten“, „Aufgabendaten endgültig löschen“ und „Infinitary zurücksetzen“." width="1100" height="764" />
-<img class="picture-light" src="/pictures/settings-light.webp" alt="Die Einstellungen sind auf „Allgemein“ geöffnet: links die Bereiche von „Allgemein“ bis „Geräte“, darunter „Beobachten“, daneben die Zeilen „Bei Anmeldung starten“, „Im Dock anzeigen“, Benachrichtigung, „Diktat“, „Deine Panels“, „Arbeitsdateien abgeschlossener Aufgaben behalten“, „Aufgabendaten endgültig löschen“ und „Infinitary zurücksetzen“." width="1100" height="764" />
+Wenn eine Karte dich bittet, eine Einstellung zu ändern, nennt ihre Schaltfläche, wo diese Einstellung liegt, etwa **Einstellungen › Integrationen › Infinitary-Befehl**, sobald du darauf zeigst oder sie mit Tab erreichst.
+Ein Klick öffnet diesen Bereich mit der Einstellung im Blick und ihrem Bedienelement bereit; ändern tust du sie weiterhin selbst.
+
+Um eine Einstellung über ihre Wörter zu finden, tippe in **Eine Einstellung finden** oben über der Bereichsliste oder drücke ⌘K (Strg+K unter Linux und Windows) und tippe dort.
+Wörter wie Posteingang, Design oder Ausgaben finden die Einstellung, auch wenn ihr Name sie nicht enthält; wähle eine mit den Pfeiltasten und drücke Enter, um sie zu öffnen wie die Schaltfläche einer Karte.
+
+<img class="picture-dark" src="/pictures/command-search-settings-dark.webp" alt="Die Befehlssuche nach der Eingabe von inbox: Eine Gruppe Einstellungen nennt den Infinitary-Befehl, darunter seinen Bereich Integrationen. Darüber steht ein Befehl des Fensters, dessen Wörter inbox enthalten." width="600" height="300" />
+<img class="picture-light" src="/pictures/command-search-settings-light.webp" alt="Die Befehlssuche nach der Eingabe von inbox: Eine Gruppe Einstellungen nennt den Infinitary-Befehl, darunter seinen Bereich Integrationen. Darüber steht ein Befehl des Fensters, dessen Wörter inbox enthalten." width="600" height="300" />
+
+<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Die Einstellungen sind auf „Allgemein“ geöffnet: links die Bereiche von „Allgemein“ bis „Geräte“, darunter „Beobachten“, daneben die Zeilen „Bei Anmeldung starten“, „Im Dock anzeigen“, Benachrichtigung, „Diktat“, „Deine Panels“, „Arbeitsdateien abgeschlossener Aufgaben behalten“, „Aufgabendaten endgültig löschen“ und „Infinitary zurücksetzen“. Über den Bereichen steht das Feld „Eine Einstellung finden“, und unter der Zeile für Benachrichtigungen steht die Zeile für die Aktionen der Crew." width="1280" height="866" />
+<img class="picture-light" src="/pictures/settings-light.webp" alt="Die Einstellungen sind auf „Allgemein“ geöffnet: links die Bereiche von „Allgemein“ bis „Geräte“, darunter „Beobachten“, daneben die Zeilen „Bei Anmeldung starten“, „Im Dock anzeigen“, Benachrichtigung, „Diktat“, „Deine Panels“, „Arbeitsdateien abgeschlossener Aufgaben behalten“, „Aufgabendaten endgültig löschen“ und „Infinitary zurücksetzen“. Über den Bereichen steht das Feld „Eine Einstellung finden“, und unter der Zeile für Benachrichtigungen steht die Zeile für die Aktionen der Crew." width="1280" height="866" />
 
 ## Die Bereiche {#the-sections}
 
@@ -54,6 +63,14 @@ Siehe [Deine anderen Computer](/de/your-other-computers/).
 - **Bei Anmeldung starten** öffnet Infinitary, wenn du dich an deinem Computer anmeldest.
 - **Im Dock anzeigen** blendet auf einem Mac das Dock-Symbol aus, wenn es aus ist, während das Fenster bleibt.
 - **Benachrichtigen, wenn mein erster Offizier mich braucht** sendet eine leise Benachrichtigung bei Entscheidungen und Berichten, solange das Fenster im Hintergrund ist.
+- **Hooks** führt deine eigenen Claude-Code-Hooks vor und nach jedem Aufruf eines Crewmitglieds aus, auf Claude-, Pi- und Antigravity-Modellen gleichermaßen.
+  Anfangs ist es aus; eingeschaltet listet es jeden Hook aus deinen Claude-Code-Benutzereinstellungen, den `.claude`-Einstellungen deiner Projekte und denen, die du dort hinzufügst, mit seinem genauen Befehl und den Dateien, die er ausführt.
+  Keiner läuft, bevor du sein **Einschalten** drückst, und ein Hook kann einen Aufruf stoppen oder sein Ergebnis als fehlgeschlagen werten.
+  Ändern sich später Befehl oder Dateien eines Hooks, zeigt er **Geändert**, und die Version, die du eingeschaltet hast, läuft weiter, bis du **Wieder einschalten** drückst.
+  Jede Datei, die ein Befehl ausführt, hat eine Schaltfläche **Lesen**, die ihren Text zeigt, und die Zeile sagt, dass Hooks auf dem Computer laufen, der das Crewmitglied ausführt, in seiner Arbeitskopie.
+  Auf einem Computer, den deine Organisation verwaltet, stehen ihre Hooks zuerst unter **Von deiner Organisation festgelegt**, jeweils mit der Stelle, an der sie festgelegt wurden; sie laufen auf jedem Modell vor deinen, ob Hooks eingeschaltet ist oder nicht, und du kannst sie nicht ändern.
+  Bei einem Claude-Crewmitglied bleibt ein Hook, den auch die verwalteten Einstellungen von Claude Code enthalten, Claude Code überlassen: Es beantwortet ihn nach seinen eigenen Regeln und führt ihn neben deinen aus.
+  Führt deine Organisation nur ihre eigenen Hooks aus, zeigt Hooks **Aus** mit der Stelle, an der das festgelegt wurde, und deine bleiben aus.
 - **Diktat** lässt dich eine Taste drücken oder halten, um zu sprechen statt zu tippen, auf deinem Computer in Text umgewandelt.
   Aus lässt die Taste und das Mikrofon anderen Apps.
   Siehe [Der erste Offizier](/de/the-first-mate/#talk-instead-of-typing).
@@ -79,6 +96,9 @@ Siehe [Deine anderen Computer](/de/your-other-computers/).
   Darunter sagt Infinitary, ob du auf dem neuesten Stand bist, mit einer Schaltfläche wie **Nach Updates suchen**.
   Siehe [Infinitary aktualisieren und entfernen](/de/update-and-remove/).
 
+Auf einem Computer, den deine Organisation verwaltet, zeigt Allgemein außerdem **Von deiner Organisation festgelegt**: was ihre Richtlinie ausschaltet und woher jede Einstellung kommt.
+Dort lässt sich in der App nichts ändern; siehe [Infinitary in deiner Organisation verwalten](/de/manage-in-your-organization/).
+
 Auf einem Computer, der deinen ersten Offizier von anderswo steuert, listet Allgemein außerdem **Website-Anmeldungen**: die Websites, bei denen du dich dort im [Browser einer Aufgabe](/de/the-crews-browser/#signed-in-sites) angemeldet hast.
 Auf dem Computer, auf dem dein erster Offizier lebt, stehen sie unter **Angemeldete Websites** in **Geheimnisse**.
 
@@ -87,10 +107,11 @@ Wenn **Deine Panels** ausgeschaltet ist, steht die Liste unter dem Schalter in *
 
 ## Erscheinungsbild {#appearance}
 
-- **Größe** macht Text und alles um ihn herum größer, bei 100, 110, 125 oder 150 %.
+- **Größe** macht Text und alles um ihn herum größer oder kleiner, bei 80, 90, 100, 110, 125 oder 150 %.
 - **Standardgröße der Karten** legt fest, wie Karten sich öffnen: **Normal**, **Breit**, **Voll** oder **Maximiert**.
   Du kannst jede Karte trotzdem in der Größe ändern.
 - **Karten maximiert lassen** hält jede Karte maximiert, nachdem du eine maximiert hast, bis du eine wiederherstellst.
+- **Ansichten in breiten Fenstern nebeneinander zeigen** ist standardmäßig an und zeigt in einem breiten Fenster die Kartenliste, die Karte und die Unterhaltung als Spalten.
 - **Modellnamen der Crew** zeigt Modellnamen, während deine Crewmitglieder nur eine Umlaufbahn nutzen.
 - **Crew-Animation nach Projekt gruppieren** setzt die Crew jedes Projekts in der Crew-Animation zusammen, egal auf welchem Computer sie läuft.
   Es ist standardmäßig aus und erscheint, solange du zwei oder mehr Projekte hast.

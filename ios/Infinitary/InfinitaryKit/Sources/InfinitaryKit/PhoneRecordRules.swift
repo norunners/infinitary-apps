@@ -199,10 +199,11 @@ public enum PhoneRecord {
     // MARK: The tabs
 
     public enum Tab: Hashable, Sendable {
-        case info, cards(Int), files(Int), activity, crewmate
+        case info, timeline, cards(Int), files(Int), activity, crewmate
         public var label: String {
             switch self {
             case .info: PhoneRecordWords.info
+            case .timeline: PhoneMessages.taskTabTimeline()
             case .cards: PhoneRecordWords.cards
             case .files: PhoneMessages.taskTabFiles()
             case .activity: PhoneRecordWords.activity
@@ -212,6 +213,7 @@ public enum PhoneRecord {
         public var id: String {
             switch self {
             case .info: "info"
+            case .timeline: "timeline"
             case .cards: "cards"
             case .files: "files"
             case .activity: "activity"
@@ -227,14 +229,18 @@ public enum PhoneRecord {
         }
     }
 
-    /// Info, then Cards with its count once the task showed one, Files with its count once a card held a file,
-    /// picture, recording or sound clip, Activity once it has a line, Crewmate once a crewmate ran it; none while there
-    /// is only Info. The captain placed Files on INF-9315: "Info, Cards, Files, Activity, Crewmate, Browser".
+    /// Info, then Timeline once the record has an Activity line and the computer sent where its time went, Cards with
+    /// its count once the task showed one, Files with its count once a card held a file, picture, recording or sound
+    /// clip, Activity once it has a line, Crewmate once a crewmate ran it; none while there is only Info. The captain
+    /// placed Files on INF-9315: "Info, Cards, Files, Activity, Crewmate, Browser", and Timeline next to Info on the
+    /// plan for outside request #457. A computer on an older app sends no time, so its records show no Timeline.
     public static func tabs(_ task: PhoneTask) -> [Tab] {
         var tabs: [Tab] = [.info]
+        let activity = !(task.activityLog ?? []).isEmpty
+        if activity && task.timeRead != nil { tabs.append(.timeline) }
         if let count = task.cards?.count, count > 0 { tabs.append(.cards(count)) }
         if case let count = PhoneTaskFiles.list(task.cards ?? []).count, count > 0 { tabs.append(.files(count)) }
-        if !(task.activityLog ?? []).isEmpty { tabs.append(.activity) }
+        if activity { tabs.append(.activity) }
         if task.startedAt != nil { tabs.append(.crewmate) }
         return tabs.count > 1 ? tabs : []
     }

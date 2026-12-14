@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "action-gate",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Automatic review and Ask first now work on every model",
+      "body": "Crew actions now applies to your crew on every subscription, not only Claude. Under Automatic review, the decision model you picked checks each command, web request and outside edit against your organization's rules, and stops one that would send secrets or personal data somewhere untrusted or sign in for you. Under Ask first, or when the reviewer cannot answer, the crewmate asks you on a card that shows the exact command, and your yes lets it run once. Each decision appears on the task's timeline.",
+      "picture": {
+        "dark": "action-gate-dark.webp",
+        "light": "action-gate-light.webp",
+        "alt": "Settings → Intelligence with the new Review crew actions use among the decision model's uses, turned on"
+      },
+      "noDocsSite": "The docs site's guide to organization controls, a later part of the same plan, covers Crew actions and the policy keys together; no page describes Crew actions yet.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

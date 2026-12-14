@@ -182,6 +182,40 @@ test("remote Settings send a prompt answer once, draw a forge code and cancel th
   }
 });
 
+// The approved Settings -> Integrations redesign: a card's sign-in for another
+// computer starts under that computer's group's row, scrolled into view and
+// marked as Subscriptions marks a landed account row.
+test("a card's sign-in for another computer lands on its row in that computer's group", async () => {
+  const bridge = fakeBridge({
+    "inf:devices:shown": { shown: true },
+    "inf:devices:sign-ins": [DEVICE],
+    "inf:forges:sign-in": () => ({ signInId: "forge-sign-in" }),
+  });
+  Object.defineProperty(window, "infinitary", { configurable: true, value: bridge.api });
+  const mount = document.createElement("div");
+  document.body.append(mount);
+  const root = createRoot(mount);
+  root.render(<DeviceForgeRows />);
+  try {
+    const group = await shown('[data-forge-group="work"]');
+    expect(group.querySelector("[data-forge-group-label]")?.textContent).toBe(DEVICE.name);
+    useShellStore.setState({ pendingDeviceForgeSignIn: { deviceId: "work", host: "github.com" } });
+    await expect
+      .poll(() => bridge.requests("inf:forges:sign-in"))
+      .toEqual([["github.com", "work"]]);
+    const block = group
+      .querySelector('[data-device-forge-row="work"]')
+      ?.closest("[data-forge-block]");
+    await expect.poll(() => block?.getAttribute("data-setting-landed")).toBe("on");
+    expect(useShellStore.getState().pendingDeviceForgeSignIn).toBeNull();
+    expect(bridge.unanswered).toEqual([]);
+  } finally {
+    root.unmount();
+    mount.remove();
+    useShellStore.setState({ pendingDeviceForgeSignIn: null });
+  }
+});
+
 test("an older home keeps accounts, allowance, custom connections and forge management while only sign-in starts are off", async () => {
   const now = Date.now();
   const account = {

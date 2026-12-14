@@ -150,3 +150,49 @@ describe("protected authority record", () => {
     expect(existsSync(join(dir, "authority.next.json"))).toBe(false);
   });
 });
+
+// Intent: outside request #372, the approved plan's part B - a computer that
+// controls a home that cannot confirm the person confirms only setting up one
+// approving device there; that way never changes a decision or another device.
+describe("a setup a controlling computer confirmed", () => {
+  const STUDIO = {
+    device: "studio-key",
+    label: "Studio Mac",
+    generation: 1,
+    publicKey: "MFkw-studio",
+  };
+  const air = (generation: number, confirmedOn = "paired-macbook-air") => ({
+    device: "air-key",
+    label: "MacBook Air",
+    generation,
+    publicKey: `MFkw-air-${generation}`,
+    paired: "paired-macbook-air",
+    confirmedOn,
+  });
+
+  it("adds or replaces one device recorded as confirmed there, and nothing else", async () => {
+    const authority = await loaded((await owner(scratchDir("secrets-authority-"))).load);
+    expect(
+      await authority.save(
+        authority.proposal({ rules: [allowDeploy], devices: [STUDIO] }).authority,
+      ),
+    ).toBe("stored");
+    const controller = "paired-macbook-air";
+    const rules = [allowDeploy];
+    // Each refused: another rule set, a device dropped, two added, a wrong
+    // generation, or confirmed on another computer than the one named.
+    for (const next of [
+      { rules: [], devices: [STUDIO, air(1)] },
+      { rules, devices: [air(1)] },
+      { rules, devices: [STUDIO, air(1), { ...air(1), device: "second-key" }] },
+      { rules, devices: [STUDIO, air(2)] },
+      { rules, devices: [STUDIO, air(1, "paired-studio-pc")] },
+      { rules, devices: [{ ...STUDIO, label: "Renamed" }, air(1)] },
+    ])
+      expect(authority.enrollment(next, controller)).toBeUndefined();
+    const added = authority.enrollment({ rules, devices: [STUDIO, air(1)] }, controller);
+    expect(added && (await authority.save(added.authority))).toBe("stored");
+    const replaced = authority.enrollment({ rules, devices: [STUDIO, air(2)] }, controller);
+    expect(replaced?.authority.devices).toEqual([STUDIO, air(2)]);
+  });
+});

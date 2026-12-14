@@ -28,6 +28,12 @@ const codex: AccountModels = {
     { provider: "openai-codex", id: "gpt-6.1-sol" },
   ],
 };
+const custom: AccountModels = {
+  accountId: "acct-custom",
+  accountLabel: "personal",
+  providerId: "fm-mock",
+  models: [{ provider: "fm-mock", id: "mock-1" }],
+};
 const catalog: ModelsCatalogView = {
   generatedAt: "now",
   models: [
@@ -82,10 +88,11 @@ describe("the model list's off models", () => {
 
   it("says routing uses every listed model at medium when nothing is placed", async () => {
     // No starter-map row among these, so routing falls past the starter rung to the listed one.
-    const list = await modelList([ANTIGRAVITY_WITHOUT_STARTERS], false);
+    // A custom provider answers the first mate, which Antigravity never serves; it has no starter row either.
+    const list = await modelList([custom, ANTIGRAVITY_WITHOUT_STARTERS], false);
     expect(list).toContain("none placed");
     expect(list).toContain(
-      "nothing placed, so automatic routing uses every listed model at medium (Normal); all offered also run when named: 1 on Antigravity - app_state read models.offered lists their keys and names",
+      "nothing placed, so automatic routing uses every listed model at medium (Normal); all offered also run when named: 1 on Antigravity, 1 on fm-mock - app_state read models.offered lists their keys and names",
     );
   });
 });

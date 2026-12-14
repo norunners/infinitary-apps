@@ -48,6 +48,13 @@ export type ApprovalDevice = {
    * Pairing alone grants nothing without the enrolled key; older keys omit it.
    */
   paired?: string;
+  /**
+   * The paired computer that controls the home whose system confirmed this
+   * device's setting up, while the home could not confirm the person
+   * (docs/secrets.md, "Setting up from a computer that controls it"); absent
+   * when the home confirmed it itself.
+   */
+  confirmedOn?: string;
 };
 
 /** The protected record that produces authority: rules, approval devices and the home they bind to. */
@@ -194,6 +201,36 @@ export class ProtectedAuthority {
     };
   }
 
+  /**
+   * A setup a computer that controls the home confirmed (`controller`): the
+   * next revision keeps every rule and every other device as they are and
+   * adds, or replaces at a higher generation, exactly one device recorded as
+   * confirmed on that computer. Undefined for any other change, so this way
+   * never removes a device or touches a decision.
+   */
+  enrollment(
+    next: Pick<Authority, "rules" | "devices">,
+    controller: string,
+  ): { authority: Authority; digest: string } | undefined {
+    const current = this.current;
+    const added = next.devices.filter(
+      (device) => !current.devices.some((kept) => canonical(kept) === canonical(device)),
+    );
+    const [device] = added;
+    if (!controller || added.length !== 1 || !device || device.confirmedOn !== controller)
+      return undefined;
+    const before = current.devices.find((kept) => kept.device === device.device);
+    const others = (devices: readonly ApprovalDevice[]) =>
+      devices.filter((one) => one.device !== device.device);
+    if (
+      canonical(next.rules) !== canonical(current.rules) ||
+      canonical(others(next.devices)) !== canonical(others(current.devices)) ||
+      device.generation !== (before?.generation ?? 0) + 1
+    )
+      return undefined;
+    return this.proposal(structuredClone(next));
+  }
+
   /** Save a revision the caller has already checked fresh authentication for. */
   async save(authority: Authority): Promise<"stored" | "invalid" | "locked" | "unavailable"> {
     if (authority.home !== this.current.home || authority.revision !== this.current.revision + 1)
@@ -314,7 +351,9 @@ function validAuthority(authority: Authority): boolean {
         typeof device.publicKey === "string" &&
         device.publicKey.length > 0 &&
         (device.paired === undefined ||
-          (typeof device.paired === "string" && device.paired.length > 0))
+          (typeof device.paired === "string" && device.paired.length > 0)) &&
+        (device.confirmedOn === undefined ||
+          (typeof device.confirmedOn === "string" && device.confirmedOn.length > 0))
       );
     })
   );

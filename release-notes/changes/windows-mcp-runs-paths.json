@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "windows-mcp-runs-paths",
+      "kind": "fix",
+      "area": "settings",
+      "title": "MCP servers on Windows start from the paths you write",
+      "body": "On Windows, an MCP server's Runs line now keeps the backslashes in its paths and finds a program such as node by its name, as Windows does. A script Windows cannot start by itself is refused with words naming the program to put in front of it, instead of opening Windows' app chooser. The form's hint also says to put a path with spaces in quotes.",
+      "noPicture": "The fix is in how Windows starts a server's program; on screen only one sentence of the form's hint changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

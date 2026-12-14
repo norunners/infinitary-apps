@@ -964,18 +964,31 @@ export class InboxStore {
    * flight, not set aside, not stuck at its provider, budget not spent -
    * due now or waiting out its grace or backoff. `CrewFacts.servesTurn`
    * reads which of them a turn would serve for the idle ladder's "moving"
-   * witness.
+   * witness, and only those created, last tried or due after `since`: the
+   * presentation refresh asks for every started task's lane, and decoding
+   * each leftover's payload only to drop it was a measured share of the
+   * refresh's time on a long-lived record (INF-10903).
    */
-  deliverable(recipient: string, maxAttempts: number): InboxRow[] {
-    return (
-      prepared(
-        this.db,
-        `SELECT * FROM inbox
-         WHERE recipient = ? AND delivered_at IS NULL AND escalated_at IS NULL AND stuck_at IS NULL
-           AND ${NOT_CRASH_HELD} AND attempts < ?
-         ORDER BY id`,
-      ).all(recipient, maxAttempts) as Row[]
-    ).map(fromRow);
+  deliverable(recipient: string, maxAttempts: number, since?: number): InboxRow[] {
+    const rows =
+      since === undefined
+        ? prepared(
+            this.db,
+            `SELECT * FROM inbox
+             WHERE recipient = ? AND delivered_at IS NULL AND escalated_at IS NULL AND stuck_at IS NULL
+               AND ${NOT_CRASH_HELD} AND attempts < ?
+             ORDER BY id`,
+          ).all(recipient, maxAttempts)
+        : prepared(
+            this.db,
+            // i18n-exempt: SQL, never shown
+            `SELECT * FROM inbox
+             WHERE recipient = ? AND delivered_at IS NULL AND escalated_at IS NULL AND stuck_at IS NULL
+               AND ${NOT_CRASH_HELD} AND attempts < ?
+               AND MAX(created_at, COALESCE(last_attempt_at, 0), COALESCE(next_attempt_at, 0)) > ?
+             ORDER BY id`,
+          ).all(recipient, maxAttempts, since);
+    return (rows as Row[]).map(fromRow);
   }
 
   /**

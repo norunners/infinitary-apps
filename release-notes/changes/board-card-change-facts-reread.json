@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "board-card-change-facts-reread",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Fewer pauses when cards change on a large task board",
+      "body": "When a card goes up or is answered, or a computer's running work changes, the desktop app no longer checks every task on the board again at once. It checks only the open and running tasks, a quarter of a second later, so the app pauses less on a long task history.",
+      "noPicture": "The cards and task rows look the same; the change removes work the app did twice.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

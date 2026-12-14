@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "move-reaches-over-tailscale",
+      "kind": "fix",
+      "title": "Moving your first mate reaches the new computer over built-in Tailscale",
+      "body": "When built-in Tailscale is on at the computer your first mate moves to, the move now offers its Tailscale address beside its own, and checks it through this computer's built-in Tailscale, as your devices reach it after the move. The list before the move names the address that answered, and says when it answered over Tailscale, so a computer reached only over Tailscale, such as a Linux guest on a Windows PC, no longer keeps Move now off, and your devices try that address first.",
+      "area": "devices",
+      "picture": {
+        "dark": "move-reaches-over-tailscale-dark.webp",
+        "light": "move-reaches-over-tailscale-light.webp",
+        "alt": "Settings, Devices, the list before moving your first mate to Mac mini: Mac mini answered over Tailscale at its Tailscale address, and Move now on"
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

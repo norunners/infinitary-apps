@@ -1,3 +1,4 @@
+import { MAC_WINDOW_BUTTONS_CLEARANCE, TOP_BAR_HEIGHT } from "@shared/macWindowButtons";
 import type React from "react";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -14,8 +15,8 @@ import { IconButton } from "../core/IconButton";
  * `components/cards/PictureViewer.prompt.md`.
  */
 
-/** The header: the top bar's height, which the viewer covers. */
-const HEADER_HEIGHT = 52;
+/** The header: the top bar's height, which the viewer covers, so a Mac's window buttons sit on its line too. */
+const HEADER_HEIGHT = TOP_BAR_HEIGHT;
 
 export const VIEWER_ICON = {
   fill: "none",
@@ -174,7 +175,7 @@ export function ViewerShell({
             padding:
               thisDesktop().windowControls === "app"
                 ? `0 ${WINDOW_CONTROLS_CLEARANCE}px 0 var(--space-4)`
-                : "0 var(--space-4) 0 calc(var(--space-8) + var(--space-4))",
+                : `0 var(--space-4) 0 ${MAC_WINDOW_BUTTONS_CLEARANCE}px`,
             WebkitAppRegion: "drag",
           } as React.CSSProperties
         }

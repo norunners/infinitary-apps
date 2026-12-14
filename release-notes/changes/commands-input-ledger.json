@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "commands-input-ledger",
+      "reason": "Evaluation work: the tools-or-commands comparison gains an input ledger, an efficiency rule and a replay over recorded runs, and its test shell runs several task commands on one line; nothing in the app changes."
+    }
+  ]
+}

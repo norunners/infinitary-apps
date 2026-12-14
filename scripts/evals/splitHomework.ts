@@ -133,7 +133,10 @@ const splitHost: typeof approvalHost = (test, ...rest) =>
       context: shellInArm(
         test.context,
         "This record has no shell and no files:",
-        "This record has no files, and its shell runs only the task commands:",
+        {
+          tools: "This record has no files, and its shell runs no program:",
+          commands: "This record has no files, and its shell runs only the task commands:",
+        },
       ),
     },
     ...rest,
@@ -145,4 +148,5 @@ export const evaluation = {
   host: splitHost,
   // Read the task, note progress, start a program (or not), answer a refusal once, report.
   builderCalls: 8,
+  wholeAllowances: true,
 };

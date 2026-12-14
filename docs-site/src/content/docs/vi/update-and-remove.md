@@ -5,17 +5,17 @@ source:
   "#when-a-new-version-is-out":
     "d311cf916f598c83"
   "#a-mac-copy-from-the-downloads-page":
-    "048dfa5f7ca32722"
+    "fd5b2b314d8b1410"
   "#a-mac-copy-from-homebrew":
     "c6ad36d0920072a7"
   "#linux":
-    "5bc654e57e7df6da"
+    "e0ce30057f1435ea"
   "#windows":
     "87eab9a58ad7fddf"
   "#stable-or-alpha":
     "0f0cd436ad84740e"
   "#your-other-computers-and-your-phone":
-    "f2fb39e7bda5cea6"
+    "1405c36a95fea1a7"
   "#remove-infinitary":
     "6e29f8f528dc984c"
   "#what-deletes-your-saved-work":
@@ -55,8 +55,8 @@ Bước tiếp theo tùy thuộc vào cách bạn đã cài đặt Infinitary.
 Trong khi chờ công việc đang chạy, **Cập nhật sau** cho phép bỏ qua bản cập nhật cho đến khi bạn chọn lại.
 Công việc của bạn vẫn tiếp tục.
 
-Nếu sau 30 phút công việc vẫn đang chạy, Infinitary tự bỏ qua bản cập nhật và cho biết công việc nào vẫn đang chạy.
-Khi đó **Cập nhật ngay** sẽ cập nhật mà không chờ: công việc đang chạy dừng tại chỗ và tiếp tục sau khi khởi động lại.
+Nếu sau 2 phút công việc vẫn đang chạy, Infinitary dừng nó tại chỗ và cập nhật.
+Công việc đó tiếp tục sau khi khởi động lại.
 
 Nếu Infinitary không thể khởi động lại xong, nút sẽ hiển thị **Khởi động lại**.
 Hãy nhấn lại nút đó khi công việc đang chạy của bạn đã dừng.
@@ -80,6 +80,10 @@ Homebrew sẽ thoát Infinitary trong lúc thay thế ứng dụng, nên hãy m�
 
 - **Ubuntu, Debian, Fedora và openSUSE**, cài từ gói .deb hoặc .rpm: nhấn **Cài đặt**.
   Infinitary tải phiên bản mới xuống, kiểm tra nó, lưu công việc của thủy thủ đoàn và hỏi mật khẩu của bạn, rồi khởi chạy lại.
+  Để Infinitary không hỏi mật khẩu nữa, hãy đánh dấu **Từ nay, cài đặt bản cập nhật không cần mật khẩu** bên cạnh **Cài đặt** một lần.
+  Mật khẩu chỉ được hỏi lần đó, và các bản cập nhật sau sẽ cài đặt không cần mật khẩu, kể cả từ máy tính khác và trên máy tính bạn đã thêm.
+  Trên máy tính không có màn hình, hãy chạy dòng lệnh mà Cài đặt → **Chung** hiển thị dưới mục **Phiên bản**, kèm **Sao chép dòng lệnh**, một lần trong cửa sổ dòng lệnh tại máy đó.
+  **Tắt** dưới mục **Phiên bản** sẽ hỏi lại mật khẩu từ bản cập nhật tiếp theo, và gỡ bỏ Infinitary cũng gỡ bỏ quyền này.
 - **Một AppImage**: nhấn **Cài đặt**.
   Infinitary thay tệp AppImage bằng phiên bản mới rồi khởi chạy lại, không cần mật khẩu.
   Ứng dụng cần có quyền thay đổi thư mục chứa AppImage.
@@ -110,6 +114,8 @@ Một máy tính bạn đã thêm sẽ cập nhật từ máy tính nơi thuyề
 Khi kết nối với phiên bản cũ hơn, máy tính đó tự nhận phiên bản của máy tính kia.
 Công việc đang chạy trên máy được lưu trước và tiếp tục sau đó.
 Khi máy không thể tự cập nhật, chẳng hạn khi bản cập nhật hỏi mật khẩu tại máy đó, một thẻ sẽ hỏi bạn.
+Một máy tính Ubuntu hoặc Fedora có bản cập nhật cài đặt không cần mật khẩu, như trong phần Linux ở trên, sẽ tự cập nhật.
+Cho đến khi máy được cập nhật, một tác vụ cần phiên bản mới hơn ở đó sẽ chờ: tác vụ vẫn mở, Hoạt động báo một lần rằng nó chờ máy tính đó cập nhật, và nó tự tiếp tục khi máy đã cập nhật.
 Trong Cài đặt → **Thiết bị**, một máy tính đang ở phiên bản khác sẽ hiển thị **Khớp** trên hàng của nó.
 Hãy nhấn nút đó để đưa máy tính kia về phiên bản của máy tính này, dù phiên bản đó mới hơn hay cũ hơn.
 
@@ -117,7 +123,8 @@ Hãy nhấn nút đó để đưa máy tính kia về phiên bản của máy t�
 Khi ứng dụng cũ hơn, nó tự nhận phiên bản đó, và khởi chạy lại trên phiên bản mới khi không còn ai dùng nó tại đó.
 Hàng của nó trong Cài đặt → **Thiết bị** cho biết tiến độ, và **Cập nhật ứng dụng** nhận phiên bản đó ngay.
 Những chữ đã gõ tại đó mà chưa gửi sẽ giữ việc khởi động lại cho đến khi được gửi hoặc xóa.
-Khi ứng dụng đó không thể tự cập nhật, chẳng hạn bản cài từ Homebrew, hàng của nó và một thẻ sẽ cho biết cần làm gì tại đó.
+Bản cài từ Homebrew chạy lệnh nâng cấp của Homebrew ngay khi Homebrew có phiên bản đó, còn AppImage thay tệp của nó.
+Khi ứng dụng đó không thể tự cập nhật, chẳng hạn bản cài từ gói .deb hoặc .rpm, vốn hỏi mật khẩu, hàng của nó và một thẻ sẽ cho biết cần làm gì tại đó.
 
 Từ một máy tính điều khiển thuyền phó của bạn, bạn cũng có thể cập nhật máy tính nơi thuyền phó của bạn ở.
 Cài đặt → **Chung** có một hàng cho Infinitary trên máy tính đó.

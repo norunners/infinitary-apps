@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "policy-address-disabled-on-windows",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Turning off Read the policy from an address on Windows keeps the rest of the policy",
+      "body": "When an administrator set Read the policy from an address to Disabled in the Windows template, Infinitary read the whole Windows policy as unreadable and turned every part off. Disabled now reads no address, and every other policy the administrator set still applies as set.",
+      "noPicture": "Settings shows the same rows it shows for any Windows policy that reads whole; only which parts are off changes.",
+      "docsSite": ["manage-in-your-organization"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,5 +1,6 @@
-import type { AskRecord } from "../storage/askStore";
+import { type AskRecord, FEEDBACK_FROM_APP_VIA } from "../storage/askStore";
 import type { TaskCoverageFields, TaskRecord } from "../storage/taskRecords";
+import type { TaskReferenceKind } from "../storage/taskReferenceFields";
 import { type ThreadOrigin, threadOrigin } from "./taskOrigin";
 import type { TaskService } from "./taskService";
 import type { TaskWriter } from "./taskWriter";
@@ -27,6 +28,41 @@ export type NextWork = { id: string; inherit: boolean }[];
  * one thread per message: the one-time step marks them so (INF-6115).
  */
 export const CARRIED_VIA = "host:carried";
+
+/**
+ * How many levels of work `AskThreads.readAhead` reads ahead. Each level
+ * costs one statement per kind, and the walk reads anything deeper itself,
+ * so a long chain of handovers is never read ahead past where the walk may
+ * stop.
+ */
+const READ_AHEAD_LEVELS = 6;
+
+/**
+ * The work after one task, in the order the walk follows it: its parts,
+ * its handovers, what builds on it, its retries and branches, its
+ * stronger-model move, and the tasks its merge filed. Both the walk's own
+ * reads and the read-ahead build it here, so they agree.
+ */
+function nextWork(after: {
+  children: readonly string[];
+  replaced: readonly string[];
+  basis: readonly string[];
+  retries: readonly string[];
+  branches: readonly string[];
+  escalated: readonly string[];
+  continuations: readonly string[];
+}): NextWork {
+  const mark = (inherit: boolean) => (id: string) => ({ id, inherit });
+  return [
+    ...after.children.map(mark(true)),
+    ...after.replaced.map(mark(false)),
+    ...after.basis.map(mark(true)),
+    ...after.retries.map(mark(false)),
+    ...after.branches.map(mark(false)),
+    ...after.escalated.map(mark(false)),
+    ...after.continuations.map(mark(true)),
+  ];
+}
 
 /**
  * Which work belongs to which captain's message (INF-6115,
@@ -60,7 +96,8 @@ export class AskThreads {
    * gives the time a merge linked each task it filed or started, which
    * stands in for when that task was filed (INF-3846 piece 4). `acted` is
    * the part of that work the first mate's own tools attached these
-   * messages to, and the work the update carried for them - never the
+   * messages to, the work the update carried for them, and the feedback
+   * task the app started for one (`FEEDBACK_FROM_APP_VIA`) - never the
    * host's fallback to the task a message pointed at. `origins` false walks
    * every link, as a merged thread did before the update; only the one-time
    * update reads that.
@@ -72,13 +109,21 @@ export class AskThreads {
   ): ThreadCoverage {
     const stop = options.origins !== false;
     const asked = new Set(askIds);
-    const attributions = this.writer.events.askAttributions(askIds);
+    const ahead =
+      askIds.length === 1
+        ? this.writer.projection?.attributions.get(askIds[0] as string)
+        : undefined;
+    const attributions = ahead ?? this.writer.events.askAttributions(askIds);
     const worked = attributions.filter((entry) => !entry.tie);
     const attached = [...new Set(worked.map((entry) => entry.taskId))];
     const acted = new Set(
       worked
         .filter(
-          (entry) => entry.carried || entry.via?.startsWith("tool:") || entry.via === CARRIED_VIA,
+          (entry) =>
+            entry.carried ||
+            entry.via?.startsWith("tool:") ||
+            entry.via === CARRIED_VIA ||
+            entry.via === FEEDBACK_FROM_APP_VIA,
         )
         .map((entry) => entry.taskId),
     );
@@ -204,12 +249,83 @@ export class AskThreads {
       .sort((a, b) => b.at - a.at);
   }
 
+  /**
+   * Reads ahead into the current projection what `coverage` reads for each
+   * of these messages alone - their attached tasks, then level by level each
+   * task's fields, origin events and the work after it - with one statement
+   * per kind for a whole level, where the walk reads each task alone. The
+   * walk takes what it finds there and reads the rest itself, so its answer
+   * is the same. The read-ahead follows every link, past a task with an
+   * origin of its own and past the time a message was answered, so it can
+   * read work the walk leaves out; `READ_AHEAD_LEVELS` bounds that.
+   */
+  readAhead(askIds: readonly string[]): void {
+    const projection = this.writer.projection;
+    if (!projection) return;
+    const unread = askIds.filter((id) => !projection.attributions.has(id));
+    for (const [id, entries] of this.writer.events.askAttributionsByAsk(unread))
+      projection.attributions.set(id, entries);
+    const entries = askIds.flatMap((id) => projection.attributions.get(id) ?? []);
+    // A task a message is only tied to is read, never walked from.
+    this.writer.store.primeCoverageFields([...new Set(entries.map((entry) => entry.taskId))]);
+    const seen = new Set<string>();
+    let level: NextWork = entries
+      .filter((entry) => !entry.tie)
+      .map((entry) => ({ id: entry.taskId, inherit: false }));
+    for (let depth = 0; depth < READ_AHEAD_LEVELS && level.length > 0; depth += 1) {
+      const fresh = level.filter((next) => !seen.has(next.id));
+      for (const next of fresh) seen.add(next.id);
+      const ids = [...new Set(fresh.map((next) => next.id))];
+      this.writer.store.primeCoverageFields(ids);
+      // The walk reads an origin only for work reached through a link it
+      // inherits, which another message's walk may reach after reading it
+      // as that message's own work.
+      const inherited = [
+        ...new Set(level.filter((next) => next.inherit).map((next) => next.id)),
+      ].filter((id) => !projection.originEvents.has(id));
+      for (const [id, events] of this.writer.events.originEventsOf(inherited))
+        projection.originEvents.set(id, events);
+      const records = ids.flatMap((id) => this.writer.store.coverageFields(id) ?? []);
+      const unwalked = records.filter((record) => !projection.workAfter.has(record.id));
+      const walked = unwalked.map((record) => record.id);
+      const linking = walked.filter((id) => !projection.linksTo.has(id));
+      for (const [id, links] of this.writer.links.listToEach(linking))
+        projection.linksTo.set(id, links);
+      const children = this.writer.store.childIdsOf(walked);
+      const replaced = this.writer.links.listFromEach(walked, "replaced-by");
+      const naming = this.writer.references.namingEach(
+        unwalked.map((record) => ({ id: record.id, key: record.key || null })),
+      );
+      const escalated = this.writer.events.escalationRefsOf(walked, "escalated_to");
+      for (const id of walked) {
+        const named = naming.get(id) ?? [];
+        const of = (kind: TaskReferenceKind) =>
+          named.filter((entry) => entry.kind === kind).map((entry) => entry.taskId);
+        projection.workAfter.set(
+          id,
+          nextWork({
+            children: children.get(id) ?? [],
+            replaced: (replaced.get(id) ?? []).map((link) => link.toId),
+            basis: of("basis"),
+            retries: of("retry-of"),
+            branches: of("branch-source"),
+            escalated: escalated.get(id) ?? [],
+            continuations: this.tasks.graph.continuations(id).map((next) => next.id),
+          }),
+        );
+      }
+      level = records.flatMap((record) => projection.workAfter.get(record.id) ?? []);
+    }
+  }
+
   /** A task's own origin (`threadOrigin`). */
   private originOf(id: string): ThreadOrigin | undefined {
     return threadOrigin(
       {
         hostRaised: (taskId) => this.writer.store.hostRaised(taskId),
-        events: (taskId) => this.writer.events.listOriginEvents(taskId),
+        events: (taskId) =>
+          this.writer.projection?.originEvents.get(taskId) ??
+          this.writer.events.listOriginEvents(taskId),
         ask: (askId) => this.writer.asks.get(askId),
         typedAsk: (cardId, line) => this.writer.asks.getTypedUnder(cardId, line),
         cardReply: (cardId, line) => this.writer.asks.cardReply(cardId, line),
@@ -239,23 +355,17 @@ export class AskThreads {
     const known = this.writer.projection?.workAfter.get(record.id);
     if (known) return known;
     const key = record.key || null;
-    const mark = (inherit: boolean) => (id: string) => ({ id, inherit });
-    const next: NextWork = [
-      ...this.writer.store.childIds(record.id).map(mark(true)),
-      ...this.writer.links
-        .listFrom(record.id, "replaced-by")
-        .map((link) => link.toId)
-        .map(mark(false)),
-      ...this.writer.references.taskIdsNaming("basis", record.id, key).map(mark(true)),
-      ...(["retry-of", "branch-source"] as const).flatMap((kind) =>
-        this.writer.references.taskIdsNaming(kind, record.id, key).map(mark(false)),
-      ),
-      ...this.escalations(record.id, "escalated_to").map(mark(false)),
-      ...this.tasks.graph
-        .continuations(record.id)
-        .map((next) => next.id)
-        .map(mark(true)),
-    ];
+    const naming = (kind: TaskReferenceKind) =>
+      this.writer.references.taskIdsNaming(kind, record.id, key);
+    const next = nextWork({
+      children: this.writer.store.childIds(record.id),
+      replaced: this.writer.links.listFrom(record.id, "replaced-by").map((link) => link.toId),
+      basis: naming("basis"),
+      retries: naming("retry-of"),
+      branches: naming("branch-source"),
+      escalated: this.escalations(record.id, "escalated_to"),
+      continuations: this.tasks.graph.continuations(record.id).map((next) => next.id),
+    });
     this.writer.projection?.workAfter.set(record.id, next);
     return next;
   }

@@ -1,9 +1,9 @@
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../../core/hostEnv";
 import type { CustodyRead, CustodyWrite, SecretCustody } from "../../core/secrets/custody";
@@ -23,6 +23,7 @@ import { SecretRequests } from "../../core/secrets/requests";
  * itself first, and there it never skips.
  */
 const ADAPTER = join(import.meta.dirname, "linuxSecretCustody.ts");
+const APT_INSTALL = join(import.meta.dirname, "..", "..", "..", "scripts", "apt-install.sh");
 const KEYRING_PASSWORD = "infinitary-scratch-keyring";
 
 function installed(command: string): boolean {
@@ -275,17 +276,55 @@ function secretService(env: NodeJS.ProcessEnv) {
   return { locked, lock };
 }
 
+/** The package install while it runs: its helper, and its end as status and signal. */
+let installing:
+  | { child: ChildProcess; ended: Promise<[number | null, NodeJS.Signals | null]> }
+  | undefined;
+
 describe.skipIf(!runs)("Linux Secret Service custody", () => {
-  beforeAll(() => {
+  // Every install on a runner machine goes through scripts/apt-install.sh
+  // (docs/testing.md, "The runner's automatic updates"), which ends a list
+  // refresh that stalls on a slow mirror and starts it again. The hook awaits
+  // it as a child, never synchronously: a synchronous child holds the
+  // worker's event loop, so the hook's limit can never fire, and a stalled
+  // refresh holds a whole CI test group until the job's own limit, with no
+  // failed test file to name. Its output comes through pipes, so a
+  // process the hook leaves behind never holds the job's own output open.
+  beforeAll(async () => {
     if (daemons() || !throwaway) return;
-    const apt = (...args: string[]) =>
-      execFileSync("sudo", ["-n", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-q", ...args], {
-        env: hostEnv(),
-        stdio: "inherit",
-      });
-    apt("update");
-    apt("install", "-y", "--no-install-recommends", ...PACKAGES);
+    const child = spawn(APT_INSTALL, ["--no-install-recommends", ...PACKAGES], {
+      env: hostEnv(),
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
+    });
+    child.stdout.pipe(process.stdout, { end: false });
+    child.stderr.pipe(process.stderr, { end: false });
+    const ended = new Promise<[number | null, NodeJS.Signals | null]>((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", (code, signal) => resolve([code, signal]));
+    });
+    installing = { child, ended };
+    const [code, signal] = await ended;
+    installing = undefined;
+    if (code !== 0)
+      throw new Error(
+        `scripts/apt-install.sh ended with ${signal ?? `status ${code}`} before installing ${PACKAGES.join(", ")}; its lines above say why`,
+      );
   }, 450_000);
+
+  // The install's limit passed while it still ran: end its process group,
+  // apt under it included. apt runs as root under sudo, so only root may
+  // signal it; the wait for the helper's end is what shows the group ended.
+  afterAll(async () => {
+    const running = installing;
+    installing = undefined;
+    if (!running) return;
+    spawnSync("sudo", ["-n", "kill", "-TERM", "--", `-${running.child.pid}`], {
+      env: hostEnv(),
+      stdio: "inherit",
+    });
+    await running.ended;
+  });
 
   it("keeps each slot in the unlocked login keyring, encrypted at rest, and serves a protected owner", async () => {
     expect(daemons()).toBe(true);

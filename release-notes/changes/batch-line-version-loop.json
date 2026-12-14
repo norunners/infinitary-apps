@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "batch-line-version-loop",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A batch no longer stalls changes that wait on an older version",
+      "body": "An approved change rebuilt on a batch version now waits only while the line still holds a carried change at that version. A carried change now in line at another version no longer holds it back. When approved changes wait on each other in a loop, each one says which change it waits on, in its batch check and in the Batches panel, instead of waiting with no word.",
+      "noPicture": "The new note appears on a task's batch check and as a left-out row in the Batches panel only while a loop is in line, a moment a still of the app at rest does not reach.",
+      "noDocsSite": "The Projects page already says the Batches panel names a change that waits for another change it is built on, and this note is that case.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

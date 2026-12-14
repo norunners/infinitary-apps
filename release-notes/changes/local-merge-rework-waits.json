@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "local-merge-rework-waits",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A merge card you ask to rework waits for the new version in Local merge projects",
+      "body": "When you ask for changes under a merge card in a project set to Local merge, the card no longer comes back offering Merge on the version you asked to change. It stays away while the crewmate reworks it and returns once the revised card shows. If you open it before then, Merge is off and the card says a newer commit was made.",
+      "picture": {
+        "dark": "local-merge-rework-waits-dark.webp",
+        "light": "local-merge-rework-waits-light.webp",
+        "alt": "A merge card under a rework reply with no Merge button and a line saying a newer commit was made on the task's branch"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

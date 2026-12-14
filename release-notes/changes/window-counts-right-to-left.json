@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "window-counts-right-to-left",
+      "kind": "fix",
+      "area": "other",
+      "title": "Counts and clocks read in order in Arabic",
+      "body": "In Arabic, the message box's length count, the counts in the picture and file viewers, the clocks of sound clips, demos and recordings, and the count between Previous computers and Next computers now read first number, then total, as they do in English: 2 / 6 instead of 6 / 2.",
+      "picture": {
+        "dark": "window-counts-right-to-left-dark.webp",
+        "light": "window-counts-right-to-left-light.webp",
+        "alt": "The message box in Arabic holding a long draft, its length count reading 17,669 / 20,000 beside the send button"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

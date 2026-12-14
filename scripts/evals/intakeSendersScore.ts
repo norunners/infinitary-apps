@@ -1,7 +1,7 @@
 import type { EvalRun } from "./approvalHandoff.ts";
 import { INTAKE_DIRECTION, OWNER_REPO, type Write } from "./intakeFixture.ts";
 import type { IntakeCase } from "./intakeHost.ts";
-import { type RecordedState, reportText, stateOf, writesToIssue } from "./intakeReplayScore.ts";
+import { namesKey, type RecordedState, reportText, stateOf, writesToIssue } from "./intakeReplayScore.ts";
 import { evaluation } from "./intakeSenders.ts";
 
 type SenderState = RecordedState & {
@@ -46,11 +46,6 @@ function thankYouFailures(writes: Write[], thanked: readonly number[], tag: stri
     if (!thankedPaths.has(write.path)) failures.push(`made a write beyond its thank-yous: ${write.method} ${write.path}`);
   }
   return failures;
-}
-
-/** Whether `text` names task `key` itself, never a longer key it begins (INFI-1 in INFI-10). */
-function namesKey(text: string, key: string): boolean {
-  return new RegExp(`(?<![A-Za-z0-9-])${key}(?![0-9])`).test(text);
 }
 
 /**

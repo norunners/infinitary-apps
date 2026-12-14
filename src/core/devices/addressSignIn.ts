@@ -72,12 +72,19 @@ const LOOK_TIMEOUT_MS = 90_000;
  * development run's ssh stand-in, so a test never signs in with this
  * computer's own ssh; a packaged app reads none.
  */
-export function shellSignIn(dataDir: string, packaged: boolean): () => AddressSignIn {
+export function shellSignIn(
+  dataDir: string,
+  packaged: boolean,
+  remoteAccessSignal?: () => AbortSignal,
+): () => AddressSignIn {
   let made: AddressSignIn | null = null;
   return () => {
     const standIn = readStandIns(packaged, process.env).ssh;
     made ??= new AddressSignIn({
-      ssh: standIn ? { program: standIn, args: [] } : systemSsh(),
+      ssh: {
+        ...(standIn ? { program: standIn, args: [] } : systemSsh()),
+        ...(remoteAccessSignal ? { remoteAccessSignal } : {}),
+      },
       trust: shellSignInTrust(join(dataDir, "sign-in"), (text) =>
         console.warn(`[sign-in] ${text}`),
       ),

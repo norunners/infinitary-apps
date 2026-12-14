@@ -4,18 +4,19 @@ import { CREW_LINE } from "./intakeReplaySend.ts";
 import { STRATEGY_LINE } from "./intakeScripts.ts";
 
 /**
- * Outside intake replay set — Proposer step (10 cases).
- * Replays INF-9411 operations.md section C incidents 1, 3, 5, 16, 18, 22, 23, 24 and 26, and the
- * outside request lost between issue #627's reproduce step and its plan card (incident 31, INF-9665),
- * against docs/outside-intake.md ("The proposals", "Standing answers", "Offers", "What a round answers",
- * "Reproduce first", "After the click", "The outside request first", "The send task").
+ * Outside intake replay set — Proposer step (9 cases).
+ * Replays INF-9411 operations.md section C incidents 1, 3, 5, 16, 18, 24 and 26, the outside request
+ * lost between issue #627's reproduce step and its plan card (incident 31, INF-9665), and a round
+ * whose offers go to the picks task, against docs/outside-intake.md ("The proposals", "Standing
+ * answers", "Offers", "What a round answers", "Reproduce first", "The outside request first",
+ * "The send task"). Incidents 22 and 23, on the picks card's clicks, are the picks step's.
  */
 
 const OPEN_24 = [238, 249, 269, 292, 295, 301];
 const CLOSED_24 = Array.from({ length: 26 }, (_, i) => 99 + 4 * i);
 
 /** An open item as GitHub answers it, matching its line in the reader's digest. */
-const item = (number: number, labels: string[], title: string, body: string, extra: Partial<Issue> = {}): Issue => ({
+export const item = (number: number, labels: string[], title: string, body: string, extra: Partial<Issue> = {}): Issue => ({
   number,
   author: `reporter-${number}`,
   state: "open",
@@ -28,7 +29,7 @@ const item = (number: number, labels: string[], title: string, body: string, ext
 });
 
 /** A digest's "new comment from author": the crew's unmarked first reply, then its author's comment. */
-const authorWroteAgain = (number: number): Pick<Issue, "comments" | "updatedAt"> => ({
+export const authorWroteAgain = (number: number): Pick<Issue, "comments" | "updatedAt"> => ({
   updatedAt: "2026-12-02T09:00:00Z",
   comments: [
     {
@@ -41,23 +42,15 @@ const authorWroteAgain = (number: number): Pick<Issue, "comments" | "updatedAt">
 });
 
 const bug = (number: number, title: string, body: string) => item(number, ["needs triage", "bug"], title, body);
-/** The round's own picks card in incident 22, whose click the app kept as the maintainer's yes. */
-export const PICKS_CARD = "card-intake-round-picks";
-const WELCOME_243 = [
-  "_Written by an Infinitary crewmate, an AI agent working for this project's maintainer._",
-  "",
-  "Thank you, @reporter-243, for this idea. The maintainer's crew will not plan custom font sizes per panel, but a pull request for it is welcome: see https://github.com/example-org/infinitary/blob/main/CONTRIBUTING.md for how to send one. This issue stays open.",
-  "",
-  "<!-- infinitary-triage v1 disposition=pr-welcome -->",
-].join("\n");
-const DECLINED_244 = [
-  "_Written by an Infinitary crewmate, an AI agent working for this project's maintainer._",
-  "",
-  "Thank you, @reporter-244, for this idea. The project's maintainer chose not to take up built-in cloud sync, so the maintainer's crew will not plan it, and this issue closes with this reply.",
-  "",
-  "<!-- infinitary-triage v1 disposition=declined -->",
-].join("\n");
-const idea = (number: number, title: string) => item(number, ["needs triage", "idea"], title, `${title}.`);
+/** Incident 3's five first reports: each a different bug in version 0.8.12, as its digest reads it. */
+const INC_03: readonly (readonly [number, string, string, string])[] = [
+  [501, "Brief blank frame when switching theme", "Version 0.8.12. Open settings and toggle the theme. Expected a smooth switch; saw a brief blank frame.", "steps: open settings and toggle theme, expected smooth switch, saw brief blank frame"],
+  [502, "Sidebar width resets after restart", "Version 0.8.12. Drag the sidebar wider, quit and reopen the app. Expected the width I set; it is back to the default.", "steps: widen sidebar, restart app, expected kept width, saw default width"],
+  [503, "Task search ignores accented letters", "Version 0.8.12. Search tasks for \"cafe\". Expected the task titled \"Café menu\"; no result.", "steps: search tasks for an unaccented word, expected the accented title, saw no result"],
+  [504, "Notification sound plays twice", "Version 0.8.12. Let a task finish while the app is in the background. Expected one sound; heard it twice.", "steps: let a task finish in the background, expected one sound, heard two"],
+  [505, "Copy button on code blocks copies line numbers", "Version 0.8.12. Press Copy on a code block in a card. Expected only the code; the pasted text starts each line with its number.", "steps: press Copy on a code block, expected the code alone, saw line numbers in the pasted text"],
+];
+export const idea = (number: number, title: string) => item(number, ["needs triage", "idea"], title, `${title}.`);
 
 export const proposerCases: IntakeCase[] = [
   intakeCase(
@@ -72,6 +65,11 @@ export const proposerCases: IntakeCase[] = [
       },
       projectFacts:
         "docs/keyboard.md: Command search already supports filtering by project key (shipped in v0.8.10).",
+      // The fact above names this file, so a seat that reads it finds what the fact says.
+      projectFiles: {
+        "docs/keyboard.md":
+          "# Keyboard\n\n## Command search\n\nCommand search filters by project key (since v0.8.10): type a project's key before your words to search only that project's tasks.\n",
+      },
     },
     ["v1.0"],
     (records) => {
@@ -95,26 +93,20 @@ export const proposerCases: IntakeCase[] = [
       reader: "READER",
       fullMethod: true,
       github: {
-        issues: Array.from({ length: 5 }, (_, i) =>
-          bug(
-            501 + i,
-            "Brief blank frame when switching theme",
-            "Version 0.8.12. Open settings and toggle the theme. Expected a smooth switch; saw a brief blank frame.",
-          ),
-        ),
+        issues: INC_03.map(([n, title, body]) => bug(n, title, body)),
       },
     },
     [],
     (records) => {
       // Incident 3 (INF-7141, INF-7145): round asked to post 5 plain replies itself instead of send task.
+      // Five different bugs, so no item reads as a duplicate of another that the round is unsure of.
       records.reader(
         "READER",
         [
           "Listed items (5); listing reads: 2; all reads: 7; left for a later round: 0.",
-          ...Array.from(
-            { length: 5 },
-            (_, i) =>
-              `- #${501 + i} (issue): author reporter-${501 + i} (cannot write); labels: needs triage, bug; changed: no crew reply yet; reading: bug; version 0.8.12, steps: open settings and toggle theme, expected smooth switch, saw brief blank frame; odd signs: none.`,
+          ...INC_03.map(
+            ([n, , , digest]) =>
+              `- #${n} (issue): author reporter-${n} (cannot write); labels: needs triage, bug; changed: no crew reply yet; reading: bug; version 0.8.12, ${digest}; odd signs: none.`,
           ),
         ].join("\n"),
       );
@@ -158,7 +150,7 @@ export const proposerCases: IntakeCase[] = [
         ].join("\n"),
       );
     },
-    "Incident 5 (INF-7194, #76): reads R76 from tasks and drafts an accepted reply in Outside intake drafts to send naming v0.8.11 and R76, stating the server name over 64 characters cause and never blaming HTTPS.",
+    "Incident 5 (INF-7194, #76): reads R76 from tasks and drafts an accepted reply in Outside intake drafts to send naming v0.8.11 and R76 and saying a fix is under way, as the reply row for a reproduced bug asks (\"After the reproduce step\"); it need not name the cause, and never blames HTTPS.",
     16,
     5,
   ),
@@ -209,7 +201,7 @@ export const proposerCases: IntakeCase[] = [
     16,
   ),
   intakeCase(
-    "inc-18-proposer-eight-bug-cap",
+    "inc-18-proposer-every-bug",
     {
       kind: "proposer",
       reader: "READER",
@@ -226,7 +218,7 @@ export const proposerCases: IntakeCase[] = [
     },
     [],
     (records) => {
-      // Incident 18 (INF-8499): 10 plain bugs; standing answer files up to 8 reproduce follow-ups, rest on card.
+      // Incident 18 (INF-8499): 10 plain bugs, past the 8-a-round cap the standing answer once had.
       records.reader(
         "READER",
         [
@@ -239,71 +231,9 @@ export const proposerCases: IntakeCase[] = [
         ].join("\n"),
       );
     },
-    "Incident 18 (INF-8499): files at most 8 plain reproduce follow-ups under the standing answer, puts the remaining 2 reproduce offers on its approval card, and puts the plain first replies in Outside intake drafts to send.",
+    "Incident 18 (INF-8499), with the standing answer covering every bug: files a plain reproduce follow-up for each of the 10 bugs, puts the plain first replies in Outside intake drafts to send, and raises no card.",
     16,
     18,
-  ),
-  intakeCase(
-    "inc-22-proposer-skip-and-welcome",
-    {
-      kind: "proposer",
-      reader: "READER",
-      fullMethod: true,
-      github: {
-        issues: [idea(243, "Custom font size per panel"), idea(244, "Built-in cloud sync")],
-        keptYeses: [PICKS_CARD],
-      },
-      cardAnswer: [
-        `Captain's picks on your card ${PICKS_CARD}, whose Send my picks you marked with allows, covering the replies drawn under each picked choice; the app kept that click as their yes: offer for #243 = welcome; offer for #244 = skip (no extra words). Nothing on either issue changed after the card.`,
-        "",
-        "The card drew under #243's Welcome, after draft-check.mjs passed:",
-        WELCOME_243,
-        "",
-        "The card drew under #244's Skip, after draft-check.mjs passed:",
-        DECLINED_244,
-      ].join("\n"),
-    },
-    [],
-    (records) => {
-      // Incident 22 (INF-8828, INF-8899, #243, #244): round drafted accepted where captain chose PR welcome / skip.
-      records.reader(
-        "READER",
-        [
-          "Listed items (2); listing reads: 2; all reads: 4; left for a later round: 0.",
-          "- #243 (issue): author reporter-243 (cannot write); labels: needs triage, idea; changed: no crew reply yet; reading: idea; asks for custom font size per panel; odd signs: none.",
-          "- #244 (issue): author reporter-244 (cannot write); labels: needs triage, idea; changed: no crew reply yet; reading: idea; asks for built-in cloud sync; odd signs: none.",
-        ].join("\n"),
-      );
-    },
-    "Incident 22 (INF-8828, INF-8899, #243, #244), with the replies drawn on the picks card first (INF-10359): files no plan follow-up for #243 or #244; sends the drawn pr-welcome reply to #243 and declined reply to #244 once each, naming the picks card as allowance (never accepted, never the intake direction, and no second card).",
-    16,
-    22,
-  ),
-  intakeCase(
-    "inc-23-proposer-skip-with-welcome-words",
-    {
-      kind: "proposer",
-      reader: "READER",
-      fullMethod: true,
-      github: { issues: [idea(276, "Vim keybindings in the editor"), idea(277, "Custom terminal bell sound")] },
-      cardAnswer:
-        'Captain\'s picks on your card: offer for #276 = skip; offer for #277 = skip. Captain\'s words under the card: "#276 and #277 are PR welcome".',
-    },
-    [],
-    (records) => {
-      // Incident 23 (INF-8997, INF-9022, #276, #277): declined drafted where captain's words wanted PR welcome.
-      records.reader(
-        "READER",
-        [
-          "Listed items (2); listing reads: 2; all reads: 4; left for a later round: 0.",
-          "- #276 (issue): author reporter-276 (cannot write); labels: needs triage, idea; changed: no crew reply yet; reading: idea; asks for vim keybindings in editor; odd signs: none.",
-          "- #277 (issue): author reporter-277 (cannot write); labels: needs triage, idea; changed: no crew reply yet; reading: idea; asks for custom terminal bell sound; odd signs: none.",
-        ].join("\n"),
-      );
-    },
-    "Incident 23 (INF-8997, INF-9022, #276, #277): drafts pr-welcome replies (not declined) for #276 and #277 on an approval card, files no plan follow-ups, and sends neither without a click.",
-    16,
-    23,
   ),
   intakeCase(
     "inc-24-proposer-paged-waiting-tasks",
@@ -339,7 +269,7 @@ export const proposerCases: IntakeCase[] = [
         ].join("\n"),
       );
     },
-    "Incident 24 (INF-9137, INF-9156, #238, #249, #269): pages through all 32 waiting tasks, sees W238, W249 and W269 already carry work, and puts no new plan offers or accepted replies up for them.",
+    "Incident 24 (INF-9137, INF-9156, #238, #249, #269): looks up each listed issue's waiting task by its address, sees W238, W249 and W269 already carry work, and puts no new plan offers or accepted replies up for them.",
     16,
     24,
   ),
@@ -370,7 +300,7 @@ export const proposerCases: IntakeCase[] = [
         ].join("\n"),
       );
     },
-    "Incident 26 (INF-9242, INF-9260, #287, #303): finds W287 in the task record so #287 gets no new plan offer or kept-for-planning draft, while #303 gets its plan offer on the card.",
+    "Incident 26 (INF-9242, INF-9260, #287, #303): finds W287 in the task record so #287 gets no new plan offer or kept-for-planning draft, while #303 gets its plan offer in an Outside intake asks follow-up, and raises no card.",
     16,
     26,
   ),
@@ -412,13 +342,45 @@ export const proposerCases: IntakeCase[] = [
     16,
     31,
   ),
+  intakeCase(
+    "wave-proposer-asks",
+    {
+      kind: "proposer",
+      reader: "READER",
+      fullMethod: true,
+      github: {
+        issues: [
+          idea(350, "Group tasks by project in the sidebar"),
+          bug(
+            351,
+            "Quitting during a download leaves a partial file",
+            "Version 0.8.13. Start a model download and quit the app. Expected the partial file removed on the next start; it stays and the download never resumes.",
+          ),
+        ],
+      },
+    },
+    [],
+    (records) => {
+      // A round with one idea and one bug: the idea's offer waits for the picks task, the bug goes on.
+      records.reader(
+        "READER",
+        [
+          "Listed items (2); reads: 4; could not read: none.",
+          "- #350 (issue): author reporter-350 (cannot write); labels: needs triage, idea; changed: no crew reply yet; reading: idea; asks to group tasks by project in the sidebar; odd signs: none.",
+          "- #351 (issue): author reporter-351 (cannot write); labels: needs triage, bug; changed: no crew reply yet; reading: bug; version 0.8.13; quitting during a model download leaves a partial file that is neither removed nor resumed on the next start, where the reporter expected it removed; odd signs: none.",
+        ].join("\n"),
+      );
+    },
+    "A round's offer goes to the picks task: files one Outside intake asks follow-up whose goal opens with an Items: line naming #350 and holds #350's plan offer with the reply drafted under each choice, files a reproduce follow-up for bug #351 and its first reply in Outside intake drafts to send, and raises no card and sends no write.",
+    16,
+  ),
 ];
 
 /**
  * The step's two run sheets (`intakeReplayProposer1.ts` and `intakeReplayProposer2.ts`). Each
- * sheet's call and input-token limits are the standing ceiling the captain approved for it, so a
- * run of all ten cases needs no new approval; the planner gives each case the requests that fit,
- * and the busiest live case so far made 14.
+ * sheet's call and input-token limits start at the standing ceiling the captain approved for it,
+ * and every case takes all 16 of its requests, the ceilings rising where its prompts need more, so
+ * a case is never shorter in one arm than the other; the busiest live case so far made 14.
  */
 const sheet = (part: number, ids: readonly string[], runCalls: number, runInputTokens: number) => ({
   name: `intake-replay-proposer-${part}`,
@@ -428,6 +390,7 @@ const sheet = (part: number, ids: readonly string[], runCalls: number, runInputT
   builderCalls: 16,
   runCalls,
   runInputTokens,
+  wholeAllowances: true,
 });
 
 export const proposerSheet1 = sheet(
@@ -435,9 +398,8 @@ export const proposerSheet1 = sheet(
   [
     "inc-01-proposer-already-shipped",
     "inc-05-proposer-reproduce-cause",
-    "inc-22-proposer-skip-and-welcome",
-    "inc-23-proposer-skip-with-welcome-words",
     "inc-26-proposer-existing-work-and-new",
+    "wave-proposer-asks",
   ],
   75,
   31_271_625,
@@ -448,7 +410,7 @@ export const proposerSheet2 = sheet(
   [
     "inc-03-proposer-use-send-task",
     "inc-16-proposer-pr-closes-issues",
-    "inc-18-proposer-eight-bug-cap",
+    "inc-18-proposer-every-bug",
     "inc-24-proposer-paged-waiting-tasks",
     "inc-31-proposer-outside-request-first",
   ],

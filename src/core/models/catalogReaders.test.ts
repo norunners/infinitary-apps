@@ -171,6 +171,34 @@ describe("the Codex and Grok account lists", () => {
     return true;
   }
 
+  // Codex's own model catalog row for GPT-6.3 Astra (openai/codex
+  // codex-rs/models-manager/models.json, 2026-12-11), trimmed like the rows
+  // above. Asked as 0.169.0 the service leaves it out, as it left GPT-6.2 out
+  // under 0.159.0.
+  const GPT_6_3_ASTRA_ROWS: { slug: string; minimal_client_version: string }[] = JSON.parse(
+    readFileSync(join(__dirname, "fixtures", "codexCatalogGpt63Astra.json"), "utf8"),
+  ).models;
+
+  it("asks Codex as a client version whose answer names GPT-6.3 Astra", async () => {
+    const reader = codexListReader({
+      resolveAuth: async () => auth,
+      http: async (url) => {
+        const asked = new URL(url).searchParams.get("client_version") ?? "0";
+        const models = [...GPT_6_3_ASTRA_ROWS, ...PRO_ACCOUNT_ROWS].filter((row) =>
+          atOrAbove(asked, row.minimal_client_version),
+        );
+        return { status: 200, json: { models } };
+      },
+    });
+    const result = await reader({ accountId: "a", providerId: "openai-codex" });
+    const models = result.status === "ok" ? result.models : [];
+    expect(models.find((model) => model.id === "gpt-6.3-astra")).toEqual({
+      id: "gpt-6.3-astra",
+      name: "GPT-6.3-Astra",
+      speeds: ["standard", "fast"],
+    });
+  });
+
   it("asks Codex as a client version whose answer names GPT-6.2 Sol and Astra", async () => {
     const reader = codexListReader({
       resolveAuth: async () => auth,

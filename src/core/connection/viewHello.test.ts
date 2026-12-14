@@ -53,6 +53,33 @@ describe("a device list sent to a view that may not know android", () => {
   });
 });
 
+// #430's approved plan: Size gains 80% and 90%, and a view whose hello does
+// not list `smaller-sizes` reads the look's size strictly, so it hears 100 in
+// their place and every other size and choice as it was. Bounded check over
+// every size, on both ways the home hands a view the look.
+describe("a look sent to a view that may not know sizes below 100", () => {
+  const older = { protocolVersion: "16.0.0", system: "macos", changes: ["side-by-side-views"] };
+  const newer = { ...older, changes: ["side-by-side-views", "smaller-sizes"] };
+  const HEARD_BY_OLDER = { 80: 100, 90: 100, 100: 100, 110: 110, 125: 125, 150: 150 };
+
+  it("sends an older view 100 for a size below 100, and a newer view the size", () => {
+    for (const [size, heard] of Object.entries(HEARD_BY_OLDER).map(([a, b]) => [Number(a), b])) {
+      const look = { theme: "dark", size, sideBySideViews: false };
+      expect(lookFor("inf:settings:appearance:get", look, unreadLook(older)), `${size}`).toEqual({
+        ...look,
+        size: heard,
+      });
+      expect(
+        lookFor("inf:shell:preferences", { appearance: look, layout: {} }, unreadLook(older)),
+        `${size} pushed`,
+      ).toEqual({ appearance: { ...look, size: heard }, layout: {} });
+      expect(lookFor("inf:settings:appearance:get", look, unreadLook(newer)), `${size}`).toEqual(
+        look,
+      );
+    }
+  });
+});
+
 it("answers and pushes an android phone as ios to a connected view that does not list android-system", async () => {
   const pixel: DeviceView = {
     id: "pixel",

@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "heartbeat-lists-approved-work-left-behind",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The heartbeat names approved changes the batches leave behind",
+      "body": "With the Heartbeat runbook on, the first mate now hears about every approved change a new batch formed without, including one whose merge stopped on its checks and the changes waiting behind it. Each comes with the checks that failed, and the first mate acts on those instead of an earlier summary saying the checks passed.",
+      "noPicture": "This changes what the first mate is told in its heartbeat; no screen changes.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

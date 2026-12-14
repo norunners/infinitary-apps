@@ -79,7 +79,7 @@ test("a task's Files tab gathers what its cards hold, open and past, and opens, 
       const kinds = await tabs.evaluateAll((all) =>
         all.map((tab) => tab.getAttribute("data-task-tab")),
       );
-      expect(kinds.slice(0, 3)).toEqual(["info", "cards", "files"]);
+      expect(kinds.slice(0, 4)).toEqual(["info", "timeline", "cards", "files"]);
       // Three files, three pictures, one recording and one clip: the letter and a picture once.
       await expect(recordTab(page, "files").locator("[data-task-tab-count]")).toHaveText("8");
       await expect(recordTab(page, "files").locator("[data-task-tab-count]")).toHaveCSS(

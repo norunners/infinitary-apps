@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "Its result went to the step's card. Press Return to close this window.",
+  "terminalStepCommand": "The command, exactly as it will run:",
+  "terminalStepExited": "Done. Exit status:",
+  "terminalStepFolder": "Folder: {folder}",
+  "terminalStepFolderEdits": "That folder has uncommitted edits, so nothing ran.",
+  "terminalStepFolderMissing": "That folder is not here, so nothing ran.",
+  "terminalStepFolderVersion": "That folder is at another version, so nothing ran. It is at:",
+  "terminalStepFrom": "From your step: {title}",
+  "terminalStepNotRun": "You typed something before Return, so nothing ran.",
+  "terminalStepPress": "Press Return to run it, or close this window to cancel.",
+  "terminalStepVersion": "At version {version}, with nothing uncommitted."
+}

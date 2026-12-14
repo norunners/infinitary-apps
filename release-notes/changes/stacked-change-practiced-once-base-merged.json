@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "stacked-change-practiced-once-base-merged",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A change stacked on another is checked against the waiting line once the work under it merges",
+      "body": "A pull request built on another pull request's branch was never checked against the changes waiting for the next batch, even after the branch under it had merged. A clash then showed only when the batch formed, so the change was left out of it. Once the work under it is merged, Infinitary now checks such a change like any other while it waits, and its crewmate rebuilds it before the next batch forms.",
+      "noPicture": "The result uses the existing batch line and rebuild instructions without changing the interface.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

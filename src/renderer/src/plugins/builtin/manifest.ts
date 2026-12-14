@@ -1,4 +1,5 @@
 import * as m from "@shared/i18n/messages.generated";
+import { BUILTIN_PLUGIN_ID, GATED_PLUGIN_ID } from "@shared/plugins/appPlugin";
 import { type PluginManifest, parsePluginManifest } from "@shared/plugins/manifest";
 import {
   APP_PANEL_FOLDERS,
@@ -40,17 +41,7 @@ import {
  * among them. Declared like any plugin would, so the host refuses a frame
  * anything it did not ask for.
  */
-export const BUILTIN_PLUGIN_ID = "firstmate";
-
-/**
- * The app's own panels that wait on a gate (`AppPanelFolder.gate`): each
- * gate's folders registered as one more first-party plugin while it is
- * open, so where it is shut there is no panel, card or command of theirs,
- * one gate coming or going never remounts another's panel, and the
- * built-in plugin's own panels keep their place in the order commands take
- * their keys.
- */
-export const GATED_PLUGIN_ID = "firstmate-gated";
+export { BUILTIN_PLUGIN_ID, GATED_PLUGIN_ID };
 
 export function gatedPluginId(gate: AppPanelGate): string {
   return `${GATED_PLUGIN_ID}-${gate}`;

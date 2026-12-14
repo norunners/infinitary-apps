@@ -8,6 +8,7 @@ import {
   resetLayout,
   stepPanel,
 } from "@shared/panelArrangement";
+import { panelProjectsOf, withPanelProjects } from "@shared/panelProjects";
 import type { RailSide, RailY } from "@shared/plugins/manifest";
 import {
   DEFAULT_LAYOUT,
@@ -37,7 +38,7 @@ import { useSyncExternalStore } from "react";
  * missing key means that default. Only the captain's own clicks are
  * persisted from here - a collapse toggle, the whisper's reveal, a Hide or
  * Show, a panel moved by its header or in Settings → Panels, a More pick,
- * Reset to defaults and the project focus.
+ * Reset to defaults, the project focus and a panel's projects.
  *
  * The arrangement (INF-2344) is the one saved record of where every panel
  * sits; a move here is computed over it with the panels this window has
@@ -95,6 +96,13 @@ function copyLayout(next: Layout): Layout {
     ...(next.arrangement ? { arrangement: copyArrangement(next.arrangement) } : {}),
     ...(next.morePick ? { morePick: next.morePick } : {}),
     ...(next.focusedProjectId ? { focusedProjectId: next.focusedProjectId } : {}),
+    ...(next.panelProjects
+      ? {
+          panelProjects: Object.fromEntries(
+            Object.entries(next.panelProjects).map(([id, projects]) => [id, [...projects]]),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -265,6 +273,20 @@ export const railStore = {
     if (railStore.focusedProject() === projectId) return;
     const { focusedProjectId: _was, ...rest } = current();
     layout = projectId === null ? rest : { ...rest, focusedProjectId: projectId };
+    persist(layout);
+    notify();
+  },
+  /** The projects a panel shows in, or undefined for All projects (`src/shared/panelProjects.ts`). */
+  projectsOf(panelId: string): readonly string[] | undefined {
+    return panelProjectsOf(current(), panelId);
+  },
+  /**
+   * The captain's own Save in a panel's projects picker (Settings → Panels):
+   * a list of project ids, or null for All projects. Saved with the layout,
+   * so the core's one writer keeps it.
+   */
+  setProjects(panelId: string, projects: readonly string[] | null): void {
+    layout = withPanelProjects(current(), panelId, projects);
     persist(layout);
     notify();
   },

@@ -85,6 +85,25 @@ class PhoneMessagesTest {
         }
     }
 
+    /**
+     * INF-11906: the debug build these tests read carries Android's pseudo-language en-XA, so the languages journey
+     * finds a word that skipped the catalog by its missing brackets. Every catalog message, each blank filled apart and
+     * a plural at each of English's forms, reads bracketed.
+     */
+    @Test
+    fun bracketsEveryMessageInThePseudoLanguage() {
+        speak("en-XA")
+        for (name in catalogMessages("en").keys) {
+            val fills = PhoneWords.fills(name)!!
+            val count = PhoneWords.count(name)
+            for (n in if (count == null) listOf(0) else listOf(1, 2)) {
+                val values = fills.map { blank -> if (blank == count) n else "‹$blank›" }
+                val words = PhoneWords.format(name, values, count?.let { n })
+                assertTrue("en-XA $name $n reads \"$words\"", words.startsWith("[") && words.endsWith("]"))
+            }
+        }
+    }
+
     /** The languages the app offers Android's own language setting, its `locales_config`, are the catalog's, and Arabic lays the app out right to left. */
     @Test
     fun offersEveryCatalogLanguageAndReadsArabicRightToLeft() {

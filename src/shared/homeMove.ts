@@ -100,6 +100,7 @@ export const homeMoveManifestSchema = z.object({
   from: z.object({ userData: z.string().min(1).max(4096), homeDir: z.string().min(1).max(4096) }),
   /** The old home's own name, which the new one says it came from. */
   name: z.string().min(1).max(160),
+  checkedAddress: z.object({ at: dialAddressSchema, by: z.string().min(1).max(64) }).optional(),
   /**
    * The old home's sign-ins, by name only: nothing of them crosses, and the
    * new home asks the captain for each (docs/devices.md, "What stays").
@@ -176,6 +177,31 @@ export const HOME_LOCK_ORDER = "inf:home:lock";
 export const HOME_PACK_ORDER = "inf:home:pack";
 export const HOME_HOLDS_ORDER = "inf:home:holds";
 export const HOME_REACH_ORDER = "inf:home:reach";
+export const HOME_DIAL_ORDER = "inf:home:dial";
+export const HOME_ARRIVE_STEPS_ORDER = "inf:home:arrive-steps";
+export const HOME_PROGRAMS_ORDER = "inf:home:programs";
+
+/**
+ * The Ready list asking the destination whether each local server's
+ * program is there (docs/devices.md, "The Ready list"): the contract
+ * change's name (`src/shared/contract-changes/home-move-programs.md`). A
+ * home asks `inf:home:programs` only of a computer whose hello lists it.
+ */
+export const HOME_MOVE_PROGRAMS_CHANGE = "home-move-programs";
+
+/** How many local servers' programs one `inf:home:programs` names at most. */
+export const HOME_PROGRAMS_MAX = 64;
+
+/**
+ * One local server's program as its command names it: a path, read from the
+ * home folder when relative, or a name found on `path`, the search path the
+ * command sets, or else the computer's own.
+ */
+export const homeProgramAskSchema = z.object({
+  program: z.string().min(1).max(4096),
+  path: z.string().max(32_768).optional(),
+});
+export type HomeProgramAsk = z.infer<typeof homeProgramAskSchema>;
 
 /**
  * Small files crossing many to an order, and a large file's pieces with
@@ -201,6 +227,35 @@ export const HOME_MOVE_RESUME_CHANGE = "home-move-resume";
  * computer whose hello lists it.
  */
 export const HOME_MOVE_REACH_CHANGE = "home-move-reach";
+export const HOME_MOVE_ADDED_ADDRESS_CHANGE = "home-move-added-address";
+
+/**
+ * The destination saying how far its arrive went while it runs
+ * (docs/devices.md, "Where a move stands"): the contract change's name
+ * (`src/shared/contract-changes/home-move-arrive-steps.md`). A home asks
+ * `inf:home:arrive-steps` only of a computer whose hello lists it.
+ */
+export const HOME_MOVE_ARRIVE_STEPS_CHANGE = "home-move-arrive-steps";
+
+/**
+ * The arrive's own steps on the destination, in the order it takes them:
+ * checking every file the list names, putting the record in place,
+ * cloning each project, and starting the first mate.
+ */
+export const HOME_ARRIVE_PHASES = ["check", "place", "clone", "starting"] as const;
+export type HomeArrivePhase = (typeof HOME_ARRIVE_PHASES)[number];
+
+/**
+ * Where a running arrive stands: files checked or put in place of the
+ * list's files, or the project being cloned of all, by its place from 1.
+ * `starting` counts nothing.
+ */
+export const homeArriveStepSchema = z.object({
+  phase: z.enum(HOME_ARRIVE_PHASES),
+  done: z.number().int().nonnegative().optional(),
+  total: z.number().int().nonnegative().optional(),
+});
+export type HomeArriveStep = z.infer<typeof homeArriveStepSchema>;
 
 /** How long the destination listens after `inf:home:reach`, in milliseconds. */
 export const HOME_REACH_LISTEN_MS = 60_000;
@@ -225,6 +280,46 @@ export const homeReachAnswerSchema = z.object({
   firewall: z.union([deviceFirewallSchema, windowsFirewallSchema]).optional(),
 });
 export type HomeReachAnswer = z.infer<typeof homeReachAnswerSchema>;
+
+/**
+ * Your other devices checking the destination too (docs/devices.md, "The
+ * Ready list"): the contract change's name
+ * (`src/shared/contract-changes/home-move-reach-devices.md`). A home asks a
+ * computer that runs work `inf:home:dial`, and a window `inf:devices:reach`,
+ * only when its hello lists it.
+ */
+export const HOME_MOVE_REACH_DEVICES_CHANGE = "home-move-reach-devices";
+
+/**
+ * A phone answering the same check (`src/shared/contract-changes/home-move-reach-phone.md`):
+ * the home asks a phone `inf:devices:reach`, as a window, only when its hello lists it.
+ */
+export const HOME_MOVE_REACH_PHONE_CHANGE = "home-move-reach-phone";
+
+/** What a device is asked to dial: the destination's addresses, and the pin of the key it must answer with. */
+export const homeDialAskSchema = z.strictObject({
+  addresses: z
+    .array(dialAddressSchema)
+    .min(1)
+    .max(PAIRING_LINK_ALSO_MAX + 1),
+  pin: z.string().min(1).max(128),
+});
+export type HomeDialAsk = z.infer<typeof homeDialAskSchema>;
+
+/**
+ * Why a device did not reach an address: `no-answer` in time, `refused` or
+ * dropped, or `other-key`, another computer answered there.
+ */
+export const homeDialWhySchema = z.enum(["no-answer", "refused", "other-key"]);
+export type HomeDialWhy = z.infer<typeof homeDialWhySchema>;
+
+/** A device's answer: each address it was asked, with why where its key did not answer. */
+export const homeDialAnswerSchema = z.object({
+  addresses: z
+    .array(z.object({ address: dialAddressSchema, why: homeDialWhySchema.optional() }))
+    .max(PAIRING_LINK_ALSO_MAX + 1),
+});
+export type HomeDialAnswer = z.infer<typeof homeDialAnswerSchema>;
 
 /** How many orders of a move's copy are on their way at once, unanswered. */
 export const HOME_MOVE_ORDERS_IN_FLIGHT = 8;
@@ -362,6 +457,40 @@ export const homeMoveOrders = {
     response: homeReachAnswerSchema,
   },
   /**
+   * Dials each address at once, pinned to `pin`, for `REACH_DIAL_MS` each,
+   * and answers each with why where that key did not answer: the old home
+   * asks each computer that runs work this while the destination listens
+   * for its reach check (`home-move-reach-devices`).
+   */
+  /**
+   * Which of these programs the destination does not have, by their place
+   * in the list (`home-move-programs`): what each local server the
+   * integrations run would start there after the move.
+   */
+  [HOME_PROGRAMS_ORDER]: {
+    effect: "read",
+    request: z.tuple([z.array(homeProgramAskSchema).min(1).max(HOME_PROGRAMS_MAX)]),
+    response: z.object({
+      missing: z.array(z.number().int().nonnegative()).max(HOME_PROGRAMS_MAX),
+    }),
+  },
+  [HOME_DIAL_ORDER]: {
+    effect: "read",
+    request: z.tuple([homeDialAskSchema]),
+    response: homeDialAnswerSchema,
+  },
+  /**
+   * Where this move's arrive stands while it runs, or null while none runs
+   * here (`home-move-arrive-steps`). It reads only: the old home asks it
+   * every few seconds beside the arrive, for the move panel's start row,
+   * and nothing the move decides waits on it.
+   */
+  [HOME_ARRIVE_STEPS_ORDER]: {
+    effect: "read",
+    request: z.tuple([z.object({ move: homeMoveIdSchema })]),
+    response: homeArriveStepSchema.nullable(),
+  },
+  /**
    * The lock the Secrets cross sealed to, for this move: the destination
    * reads its own lock, or makes one when it keeps none, and answers its
    * public half (X25519, SPKI DER as base64); null when it cannot keep one
@@ -438,6 +567,12 @@ export const homeMoveGapSchema = z.object({
     .max(PAIRING_LINK_ALSO_MAX + 1)
     .optional(),
   way: z.string().min(1).max(2000).optional(),
+  /**
+   * A note shown in `--warn` that still lets the move start: a device that
+   * reached none of the destination's addresses (`home-move-reach-devices`),
+   * with `tried`. An older view shows it as any note.
+   */
+  tone: z.literal("warn").optional(),
   /** The disk's free space and what the move needs there, in bytes, beside `offer`. */
   space: z
     .object({
@@ -452,15 +587,68 @@ export const homeMoveReadySchema = z.object({
   deviceId: z.string().min(1).max(64),
   name: z.string().min(1).max(160),
   gaps: z.array(homeMoveGapSchema).max(64),
+  canGiveAddress: z.literal(true).optional(),
+  addressCheck: z.enum(["reached", "other-key", "no-answer"]).optional(),
 });
 export type HomeMoveReady = z.infer<typeof homeMoveReadySchema>;
+
+/**
+ * The move's six steps in the order they run, each one segment of the move
+ * panel's bar (docs/devices.md, "Where a move stands").
+ */
+export const HOME_MOVE_STEPS = ["tasks", "projects", "list", "copy", "last", "start"] as const;
+export type HomeMoveStepId = (typeof HOME_MOVE_STEPS)[number];
+
+/** Times are milliseconds since the epoch on the computer the first mate moves from. */
+export const homeMoveStepSchema = z.object({
+  id: z.enum(HOME_MOVE_STEPS),
+  /** `waiting` and `failed` are the running step's own states: it waits for the destination, or the move failed there. */
+  state: z.enum(["next", "now", "waiting", "failed", "done"]),
+  /** Whole percent of the move this step stands for; the six add up to 100. */
+  share: z.number().int().min(0).max(100),
+  /** How much of this step is done, from 0 to 1; it only grows across one move. */
+  fill: z.number().min(0).max(1),
+  /** Items: started tasks moved of those asked, projects sent of all, files listed of the files counted. */
+  done: z.number().int().nonnegative().optional(),
+  total: z.number().int().nonnegative().optional(),
+  /** Bytes crossed of the bytes to cross; before the step starts, `ofBytes` is its measured size. */
+  bytes: z.number().int().nonnegative().optional(),
+  ofBytes: z.number().int().nonnegative().optional(),
+  startedAt: z.number().int().nonnegative().optional(),
+  endedAt: z.number().int().nonnegative().optional(),
+  /**
+   * The start's own step on the destination while it runs, as its arrive
+   * last answered, with `done` and `total` its count (`home-move-arrive-steps`);
+   * absent while the destination has not said, or cannot.
+   */
+  phase: z.enum(HOME_ARRIVE_PHASES).optional(),
+});
+export type HomeMoveStep = z.infer<typeof homeMoveStepSchema>;
+
+/** Each step of a move with when it began, when the first mate stopped, and the copy's recent rate. */
+export const homeMoveStepsSchema = z.object({
+  /** Absent on a move a launch took up again after the stop, whose start this computer no longer knows. */
+  startedAt: z.number().int().nonnegative().optional(),
+  pausedAt: z.number().int().nonnegative().optional(),
+  steps: z.array(homeMoveStepSchema).max(HOME_MOVE_STEPS.length),
+  /** Bytes a minute the record's copy crossed over its last two minutes, once it has copied for a minute. */
+  rate: z.number().nonnegative().optional(),
+  /** The Secrets are kept here and do not go along, as the move's first and last words say. */
+  secretsStay: z.literal(true).optional(),
+});
+export type HomeMoveSteps = z.infer<typeof homeMoveStepsSchema>;
+
+/** The whole move's share done, from 0 to 1: each step's share times how much of it is done. */
+export function moveShare(steps: readonly Pick<HomeMoveStep, "share" | "fill">[]): number {
+  return steps.reduce((sum, step) => sum + step.share * step.fill, 0) / 100;
+}
 
 /** Where a move stands, pushed whole at each change (`inf:home-move:progress`). */
 export const homeMoveProgressSchema = z.object({
   deviceId: z.string().min(1).max(64),
   name: z.string().min(1).max(160),
   stage: z.enum(["tasks", "copying", "stopping", "arriving", "moved", "failed", "cancelled"]),
-  /** Bytes or tasks done of the stage's total, when it counts any. */
+  /** Bytes of the record's copy crossed of its total, on a step of the copy; any other count is in `text`. */
   done: z.number().int().nonnegative().optional(),
   total: z.number().int().nonnegative().optional(),
   text: z.string().min(1).max(HOME_MOVE_TEXT_MAX),
@@ -469,5 +657,7 @@ export const homeMoveProgressSchema = z.object({
    * the first mate here again (docs/devices.md, "A destination that never answers").
    */
   startHere: z.literal(true).optional(),
+  /** Each step of the move, beside `stage` and `text` (contract change `home-move-steps`); an older home sends none. */
+  move: homeMoveStepsSchema.optional(),
 });
 export type HomeMoveProgress = z.infer<typeof homeMoveProgressSchema>;

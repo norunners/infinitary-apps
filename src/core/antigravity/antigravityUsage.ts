@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
+import { join } from "node:path";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
+import { keepsOneAccount } from "@shared/providers";
 import { hostEnv } from "../hostEnv";
 import { killGroup } from "../jobs/jobManager";
 import { windowsJobs } from "../placed/windowsProcesses";
@@ -9,7 +11,9 @@ import type { PushedWindow } from "../quota/pushedQuota";
 import { resolveAgyExecutable } from "./agyExecutable";
 import {
   buildAgyFolderLaunch,
+  dropAgyOwnSignInLink,
   hasAntigravityTokenFile,
+  linkAgyOwnSignIn,
   prepareAntigravityReadHome,
   removeAntigravityReadHome,
   usageEnv,
@@ -115,6 +119,9 @@ export async function readUsageReport(options: {
   } else if (options.readHome) {
     try {
       prepareAntigravityReadHome(options.readHome, baseEnv.HOME ?? homedir(), platform);
+      // On agy's own sign-in, a sign-in agy keeps as a file is linked in, never read.
+      if (keepsOneAccount(ANTIGRAVITY_PROVIDER_ID))
+        linkAgyOwnSignIn(join(options.readHome, ".gemini"), baseEnv, platform);
     } catch (caught) {
       // i18n-exempt: a log detail for developers
       return { status: "unreadable", detail: `read home: ${(caught as Error).message}` };
@@ -157,6 +164,7 @@ export async function readUsageReport(options: {
       : { status: "unreadable", detail: "no plan windows" };
   } finally {
     if (!options.geminiDir && options.readHome) {
+      dropAgyOwnSignInLink(join(options.readHome, ".gemini"));
       try {
         removeAntigravityReadHome(options.readHome);
       } catch {

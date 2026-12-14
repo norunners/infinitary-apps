@@ -1,6 +1,7 @@
+import type { BatchChange } from "@shared/batches";
 import { describe, expect, it, vi } from "vitest";
 import { AT, change, host, PARSER, run } from "../../../tests/helpers/combineHost";
-import { combine } from "./combine";
+import { combine, LEFT_OUT_WORDS } from "./combine";
 import { stackRefsStand } from "./stackReplay";
 
 vi.mock("../utilityQos", async (original) =>
@@ -456,5 +457,81 @@ describe("mixed-base child descending from an older batch and its approved paren
     ]);
     expect(result.leftOut).toHaveLength(1);
     expect(result.leftOut[0]?.reason).toContain(oldBatch.head);
+  });
+});
+
+// Intent: docs/forge.md, "a batch carries it only once that base is already in", and
+// BatchChange.base: a stacked pull request never goes without its stacked branch's work, whether
+// or not it was rebuilt on a batch version (INF-10927's review of INF-10875's fix A).
+describe("a stacked pull request in a batch", () => {
+  it("goes only while the batch holds its stacked branch, for every base place and rebuilt or not", async () => {
+    const at = host();
+    const parser = change(at, PARSER);
+    const zones = { "src/zones.ts": "export const zone = 'UTC';\n" };
+    const stacked: BatchChange = {
+      ...change(at, {
+        taskId: "task-zones",
+        title: "feat(parser): name the time zone in errors",
+        files: zones,
+        from: parser.head,
+        approvedAt: 3_000,
+      }),
+      base: parser.branch,
+    };
+    // A batch version that carried the stacked branch, and the change rebuilt on it.
+    const batch = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [parser],
+      at: AT,
+    });
+    run(at.home, "push", "--quiet", "origin", `${batch.head}:refs/heads/infinitary-batch/40`);
+    const rebuiltOn = change(at, {
+      taskId: "task-zones-rebuilt",
+      title: stacked.title,
+      files: { "src/zones.ts": "export const zone = 'Etc/UTC';\n" },
+      from: "origin/infinitary-batch/40",
+      approvedAt: 3_000,
+    });
+    const rebuilt: BatchChange = {
+      ...stacked,
+      branch: rebuiltOn.branch,
+      head: rebuiltOn.head,
+      onBatch: { head: batch.head, members: [{ taskId: parser.taskId, head: parser.head }] },
+    };
+
+    let cases = 0;
+    for (const place of ["absent", "ahead", "merged"] as const) {
+      if (place === "merged") {
+        // The stacked branch merged as one rewritten commit.
+        run(at.work, "checkout", "--quiet", "-B", "main", "origin/main");
+        run(at.work, "checkout", parser.head, "--", "src/parser.ts");
+        run(at.work, "commit", "-qm", "fix(parser): read dates with a time zone (#31)");
+        run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+      }
+      for (const version of [stacked, rebuilt]) {
+        const result = await combine({
+          repoDir: at.home,
+          defaultBranch: "main",
+          changes: place === "ahead" ? [parser, version] : [version],
+          at: AT,
+        });
+        const label = `${place}, ${version.onBatch ? "rebuilt" : "as approved"}`;
+        if (place === "absent") {
+          expect(result.members, label).toEqual([]);
+          expect(result.leftOut, label).toEqual([
+            { change: version, reason: LEFT_OUT_WORDS.stacked(parser.branch) },
+          ]);
+        } else {
+          expect(result.leftOut, label).toEqual([]);
+          expect(result.members.at(-1)?.head, label).toBe(version.head);
+          expect(run(at.home, "show", `${result.head}:src/parser.ts`), label).toBe(
+            PARSER.files["src/parser.ts"].trim(),
+          );
+        }
+        cases++;
+      }
+    }
+    expect(cases).toBe(6);
   });
 });

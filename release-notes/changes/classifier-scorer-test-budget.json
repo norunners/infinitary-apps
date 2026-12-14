@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "classifier-scorer-test-budget",
+      "reason": "Sizes the boxed kind scorer integration case's time limit to its measured Linux work, so branch checks stop timing it out; tests and docs only, no app behavior change."
+    }
+  ]
+}

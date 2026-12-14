@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "audit-stream-held-download-marker",
+      "reason": "Internal: the audit stream test's download made while the captain holds the browser is now marked with letters, so a random audit ID or timestamp holding the same four digits no longer fails the test; nothing a person sees changes."
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { readsSeenUpdate } from "@shared/contractFeatures";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reportDrawnUpdate, reportWhileHere, type Touches } from "./useSeenReport";
+import { reportDrawnUpdate, reportWhileHere, sendUntilTaken, type Touches } from "./useSeenReport";
 
 // INF-2022: an updated desktop against an older home must send no unsupported request.
 const drawn = {
@@ -160,5 +160,51 @@ describe("a drawn update is reported only while someone is at the computer", () 
     pc.touchWindow();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(report).not.toHaveBeenCalled();
+  });
+});
+
+// INF-13019, piece 2: a sighting the owner did not take was never sent again.
+describe("a sighting the owner did not take goes again", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is sent again after each wait until one is taken", async () => {
+    const attempt = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("the link dropped"))
+      .mockRejectedValueOnce(new Error("refused"))
+      .mockResolvedValue(undefined);
+    sendUntilTaken(attempt);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(attempt).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(attempt).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(attempt).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(attempt).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(attempt).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the last wait between tries for as long as it runs", async () => {
+    const attempt = vi.fn(() => Promise.reject(new Error("refused")));
+    sendUntilTaken(attempt);
+    const waits = 2_000 + 5_000 + 15_000 + 30_000;
+    await vi.advanceTimersByTimeAsync(waits + 2 * 30_000);
+    expect(attempt).toHaveBeenCalledTimes(1 + 4 + 2);
+  });
+
+  it("sends nothing more once stopped, as when the update leaves the front", async () => {
+    const attempt = vi.fn(() => Promise.reject(new Error("refused")));
+    const stop = sendUntilTaken(attempt);
+    await vi.advanceTimersByTimeAsync(0);
+    stop();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(attempt).toHaveBeenCalledTimes(1);
   });
 });

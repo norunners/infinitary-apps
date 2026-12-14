@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-muted-default-choice",
+      "reason": "On Android a card's default choice is drawn muted while a required question in its body has no answer, as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

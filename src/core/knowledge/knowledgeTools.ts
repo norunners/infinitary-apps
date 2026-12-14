@@ -1,6 +1,7 @@
 import { Type } from "typebox";
 import type { CrewmateTool, KnowledgeBinding, KnowledgeReadInput } from "../session/tools";
 import { callWithSignal, crewmateTool, stringEnum } from "../session/tools";
+import type { FileOrigin } from "../storage/knowledgeStore";
 import { type KnowledgeActor, KnowledgeRefusal, PRIVATE_SCOPE } from "./access";
 import { renderDirection } from "./directions";
 import type { KnowledgeService } from "./knowledgeService";
@@ -11,7 +12,7 @@ import {
   renderSearch,
   renderSource,
 } from "./render";
-import type { SourceInput } from "./sources";
+import type { SourceCheck, SourceInput } from "./sources";
 import type { RecordInput, RecordOutcome } from "./writes";
 
 /**
@@ -260,15 +261,71 @@ export function knowledgeBinding(
   service: KnowledgeService,
   actor: () => KnowledgeActor,
   onRecorded?: (outcome: RecordOutcome, input: RecordInput) => void,
+  /**
+   * A crewmate's file sources checked in its task's working copy, on this
+   * Mac or the computer that runs it, in order; undefined when that
+   * computer cannot check them.
+   */
+  checkFilesInCopy?: (files: readonly FileOrigin[]) => Promise<readonly SourceCheck[] | undefined>,
 ): KnowledgeBinding {
   return {
-    read: (input) => readKnowledge(service, actor(), input),
+    read: (input) =>
+      checkFilesInCopy
+        ? readCheckedInCopy(service, actor(), input, checkFilesInCopy)
+        : readKnowledge(service, actor(), input),
     record: async (input) => {
       const outcome = await service.record(actor(), input);
       if (outcome.committed) onRecorded?.(outcome, input);
       return outcome.text;
     },
   };
+}
+
+/**
+ * A read whose file sources are checked in the task's working copy, on the
+ * computer the task runs on: a first pass names the files the answer
+ * checks, that computer checks them in one order, and the read runs again
+ * with its answers. Reads write nothing, so running one twice changes
+ * nothing.
+ */
+async function readCheckedInCopy(
+  service: KnowledgeService,
+  actor: KnowledgeActor,
+  input: KnowledgeReadInput,
+  checkFilesInCopy: (files: readonly FileOrigin[]) => Promise<readonly SourceCheck[] | undefined>,
+): Promise<string> {
+  if (actor.kind !== "crewmate") return readKnowledge(service, actor, input);
+  const wanted = new Map<string, FileOrigin>();
+  const first = readKnowledge(
+    service,
+    {
+      ...actor,
+      fileCheck: (origin) => {
+        wanted.set(fileKey(origin), origin);
+        return undefined;
+      },
+    },
+    input,
+  );
+  if (wanted.size === 0) return first;
+  const files = [...wanted.values()];
+  const checks = await checkFilesInCopy(files).catch(() => undefined);
+  if (!checks) return first;
+  const answered = new Map(
+    files.flatMap((origin, at) => {
+      const check = checks[at];
+      return check ? [[fileKey(origin), check] as const] : [];
+    }),
+  );
+  return readKnowledge(
+    service,
+    { ...actor, fileCheck: (origin) => answered.get(fileKey(origin)) },
+    input,
+  );
+}
+
+function fileKey(origin: FileOrigin): string {
+  return JSON.stringify([origin.path, origin.fileDigest, origin.commit, origin.dirty]);
 }
 
 function readKnowledge(

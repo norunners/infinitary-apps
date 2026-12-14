@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "summary-cut-and-policy-choices-ledgers",
+      "reason": "Two build-time ledgers gain the rows two merged changes needed together: the session crossing ledger names the summary cut as staying at the home, and the Settings place check lists the unknown policy choices row; neither is read while the app runs, so nothing a person sees changes."
+    }
+  ]
+}

@@ -7,7 +7,12 @@
  * as unknown.
  */
 
-import { type ProjectFileBlob, parseProjectFolder, projectFileReach } from "@shared/projectFiles";
+import {
+  ownPlaceCommandsOf,
+  type ProjectFileBlob,
+  parseProjectFolder,
+  projectFileReach,
+} from "@shared/projectFiles";
 import { describe, expect, it } from "vitest";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";
 
@@ -66,6 +71,29 @@ describe("project files", () => {
     expect(parsed.faults).toEqual([
       { kind: "grant", path: ".infinitary/settings.json", key: "autonomy" },
     ]);
+  });
+
+  // INF-11058 fix 4, the captain's pick "wrapping never delays a command placing itself":
+  // a project lists the commands that take their own place, which only the load wrapper
+  // reads, so the list is no fault and sets none of the settings the app lays over its own.
+  it("reads listed self-placing commands for the load wrapper alone, never as a setting", () => {
+    const settings = JSON.stringify({
+      rigor: "standard",
+      ownPlaceCommands: ["pnpm check:changed", "  pnpm   test:repeats ", "pnpm exec vitest run"],
+    });
+    const parsed = folder({ ".infinitary/settings.json": settings });
+    expect(parsed.faults).toEqual([]);
+    expect(parsed.settings).toEqual({ rigor: "standard" });
+    expect(ownPlaceCommandsOf(settings)).toEqual([
+      "pnpm check:changed",
+      "pnpm test:repeats",
+      "pnpm exec vitest run",
+    ]);
+    // A file the app holds back lists nothing either.
+    expect(
+      ownPlaceCommandsOf(JSON.stringify({ autonomy: "on", ownPlaceCommands: ["pnpm build"] })),
+    ).toEqual([]);
+    expect(ownPlaceCommandsOf(JSON.stringify({ ownPlaceCommands: [""] }))).toEqual([]);
   });
 
   it("names an unpaired file, a file it does not read, a bad key and the floor", () => {

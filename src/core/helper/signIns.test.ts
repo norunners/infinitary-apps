@@ -402,6 +402,46 @@ describe("a computer that runs work signs in to its own subscriptions from its h
     ).rejects.toThrow("Builder has no account with that id.");
   });
 
+  // The session audit's finding 1, picked to build: the first mate's reading of a
+  // provider's refusal holds a computer's own account there until the captain resumes it.
+  it("holds a computer's own account as refused from home, so no crew work routes there, until it resumes", async () => {
+    standInProviders();
+    const world = await joined();
+    await signInToCodex(world);
+    const account = await vi.waitFor(() => {
+      const found = world
+        .group()
+        ?.signIns?.accounts.find((row) => row.providerId === "openai-codex");
+      if (!found) throw new Error("not yet");
+      return found;
+    });
+    const seen = () => world.group()?.signIns?.accounts.find((row) => row.id === account.id);
+    const pooled = () => {
+      const signIns = world.group()?.signIns ?? null;
+      const models = (signIns?.served ?? []).flatMap((served) =>
+        served.models.map((model) => ({ ...model, name: model.name ?? model.id })),
+      );
+      return (
+        actualComputerPool("Mac mini", signIns, models, Date.now(), choiceOver("Mac mini", signIns))
+          ?.catalog.length ?? 0
+      );
+    };
+    await expect.poll(pooled).toBeGreaterThan(0);
+
+    await world.signIns.setRefusal(world.deviceId, account.id, true);
+    expect(seen()?.cutOff?.class).toBe("refused");
+    // Held, not paused: the switch and the sign-in stay the captain's.
+    expect(seen()).toMatchObject({ enabled: true, connected: true });
+    expect(pooled()).toBe(0);
+
+    await world.signIns.setRefusal(world.deviceId, account.id, false);
+    expect(seen()?.cutOff).toBeUndefined();
+    await expect.poll(pooled).toBeGreaterThan(0);
+    await expect(world.signIns.setRefusal(world.deviceId, "acct_elsewhere", true)).rejects.toThrow(
+      "Builder has no account with that id.",
+    );
+  });
+
   // INF-4280's audit, fix 3: Refresh asks each computer to read its allowance now, not at its next tick.
   it("has a computer read its own allowance now when the home refreshes", async () => {
     standInProviders();

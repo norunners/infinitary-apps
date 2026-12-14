@@ -10,7 +10,12 @@ import type { TaskIntake } from "../orchestrator/intake";
 import { parseSpawnIntent, renderIntentBrief, type SpawnIntent } from "../orchestrator/intentBrief";
 import type { SettleOwners } from "../orchestrator/settleOwners";
 import type { TypedWake } from "../orchestrator/wakes";
-import { handOffShape, withDeliverable, workShape } from "../orchestrator/workShape";
+import {
+  handOffShape,
+  mergeFromShape,
+  withDeliverable,
+  workShape,
+} from "../orchestrator/workShape";
 import { tierFor } from "../routing/policy";
 import type { TaskRecord } from "../storage/taskRecords";
 import { resultRefusal } from "../tasks/taskResult";
@@ -63,6 +68,28 @@ function errorText(caught: unknown): string {
   return caught instanceof Error ? caught.message : String(caught);
 }
 
+/**
+ * The labels a task() call's `from` names: none for null, no from or an
+ * empty list, one for a label or a list of one, and two or more for a part
+ * that combines their work. A label that is not a non-empty string, or one
+ * listed twice, refuses the call before anything is filed.
+ */
+function fromLabels(from: unknown): { labels: string[] } | { refused: string } {
+  if (from === undefined) return { labels: [] };
+  const listed = Array.isArray(from) ? from : [from];
+  const labels: string[] = [];
+  for (const label of listed) {
+    if (typeof label !== "string" || !label)
+      // i18n-exempt: a refusal the script's await throws, read by the crewmate's model.
+      return { refused: "task()'s from names an earlier part's label, or a list of labels." };
+    if (labels.includes(label))
+      // i18n-exempt: a refusal the script's await throws, read by the crewmate's model.
+      return { refused: `task()'s from names "${label}" twice.` };
+    labels.push(label);
+  }
+  return { labels };
+}
+
 /** Parts one program keeps open at once: one per processor, as Claude's runtime does. */
 export const PROGRAM_PARTS_CAP = Math.max(1, availableParallelism());
 
@@ -78,6 +105,11 @@ export type ProgramPartAsk = {
   model?: string;
   /** The part, by id, whose last commit its working copy starts at. */
   from?: string;
+  /**
+   * The parts, by id in the order listed, whose saved work it brings in,
+   * when its `from` listed two or more (`merge_from`); never beside `from`.
+   */
+  mergeFrom?: string[];
   /** The parts, by id, whose results it builds on: each a `blocks` link to it. */
   after: string[];
   call: number;
@@ -135,9 +167,9 @@ class RunningProgram {
   /** Calls not yet filed: past the bound, or waiting for a part to close. */
   private readonly queue: {
     call: Call;
-    part: Omit<ProgramPartAsk, "call" | "from" | "after">;
-    /** The labels it names, resolved to parts when it is filed. */
-    from?: string;
+    part: Omit<ProgramPartAsk, "call" | "from" | "mergeFrom" | "after">;
+    /** The labels it names, resolved to parts when it is filed: one for from, two or more to combine. */
+    from: string[];
     after: string[];
   }[] = [];
   private calls = 0;
@@ -236,6 +268,11 @@ class RunningProgram {
     }
     // A chain's first call often says from: null (no earlier part yet): null is no from.
     const opts: Record<string, unknown> = { ...options, from: options?.from ?? undefined };
+    const from = fromLabels(opts.from);
+    if ("refused" in from) {
+      this.refuse(call, from.refused);
+      return;
+    }
     const number = this.calls++;
     const explicit =
       typeof opts.label === "string" && opts.label.trim() ? opts.label.trim() : undefined;
@@ -270,7 +307,7 @@ class RunningProgram {
       : opts.after === undefined
         ? []
         : [opts.after];
-    const refs = [...(opts.from === undefined ? [] : [opts.from]), ...afterRefs];
+    const refs = [...from.labels, ...afterRefs];
     const unknown = refs.find((ref) => typeof ref !== "string" || !this.named.has(ref));
     if (unknown !== undefined) {
       this.refuse(
@@ -286,7 +323,9 @@ class RunningProgram {
       {
         label: explicit,
         schema,
-        from: opts.from,
+        // A list of one keys the call as its label, and an empty list as no
+        // from, so each reads as the call it equals; a string keeps its digest.
+        from: from.labels.length > 1 ? from.labels : from.labels[0],
         after: opts.after,
         intelligence: intelligence.data,
         // Absent keys drop out of the digest, so a call without model keeps an older journal's.
@@ -311,7 +350,7 @@ class RunningProgram {
         ...(schema ? { schema: schema as Record<string, unknown> } : {}),
         hash,
       },
-      ...(typeof opts.from === "string" ? { from: opts.from } : {}),
+      from: from.labels,
       after: afterRefs as string[],
     });
     this.pump();
@@ -337,20 +376,19 @@ class RunningProgram {
       const next = this.queue.shift();
       if (!next) return;
       // Queued in call order, so a part it names was filed before it, unless refused.
-      const missing = [...(next.from ? [next.from] : []), ...next.after].find(
-        (ref) => !this.labels.has(ref),
-      );
+      const missing = [...next.from, ...next.after].find((ref) => !this.labels.has(ref));
       if (missing !== undefined) {
         this.refuse(next.call, `task() names "${missing}", whose own task() call was refused.`);
         continue;
       }
-      const from = next.from ? this.labels.get(next.from) : undefined;
+      const from = next.from.map((ref) => this.labels.get(ref) ?? ref);
       const after = next.after.map((ref) => this.labels.get(ref) ?? ref);
       let filed: TaskRecord | { refused: string };
       try {
         filed = this.host.filePart(program, {
           ...next.part,
-          ...(from ? { from } : {}),
+          ...(from.length === 1 ? { from: from[0] } : {}),
+          ...(from.length > 1 ? { mergeFrom: from } : {}),
           after,
           call: counts.parts,
         });
@@ -669,6 +707,20 @@ export type CrewProgramsHost = {
 };
 
 /**
+ * The parts a part waits on, each a `blocks` link: every part its `from`
+ * names, as `after` does, then its `after`, each once. A `from` part
+ * already dropped is closed for good and holds nothing to wait for: a part
+ * that combines others leaves it out (`mergeFromSources`), and a link from
+ * it would hold the start forever.
+ */
+function partWaits(tasks: TaskService, part: ProgramPartAsk): string[] {
+  const from = [...(part.from ? [part.from] : []), ...(part.mergeFrom ?? [])].filter(
+    (id) => tasks.get(id)?.status !== "dropped",
+  );
+  return [...new Set([...from, ...part.after])];
+}
+
+/**
  * The crew's side of a running program (INF-799 piece 2, docs/programs.md):
  * the `ProgramHost` callbacks the runner calls. The crew supervisor
  * composes it and wires the runner to it.
@@ -687,8 +739,9 @@ export class CrewPrograms {
    * child of the program, when-ready, an internal step that delivers its
    * branch and its result (local-only, never a pull request), with the
    * script's schema as its result shape, the part it starts from as its
-   * branch_from, and a `blocks` link from each part whose result it builds
-   * on. It carries the captain's words the program was filed with.
+   * branch_from, or the parts it combines as its merge_from, and a `blocks`
+   * link from each of those parts and each part whose result it builds on
+   * (`partWaits`). It carries the captain's words the program was filed with.
    */
   fileProgramPart(program: TaskRecord, part: ProgramPartAsk): TaskRecord | { refused: string } {
     if (part.intelligence === "premium" && !program.shape?.premium_ask) {
@@ -721,6 +774,10 @@ export class CrewPrograms {
     };
     const handOff = handOffShape(this.options.tasks, ask, program.repoId);
     if ("refused" in handOff) return { refused: handOff.refused };
+    const merging = part.mergeFrom?.length
+      ? mergeFromShape(this.options.tasks, part.mergeFrom, program.repoId)
+      : undefined;
+    if (merging && "refused" in merging) return { refused: merging.refused };
     let intent: SpawnIntent;
     try {
       // A part carries no words of the captain's: the script's prompt is its
@@ -734,7 +791,7 @@ export class CrewPrograms {
     }
     const placement = this.host.resolveGraphPlacement({
       parent: program.id,
-      blockedBy: part.after,
+      blockedBy: partWaits(this.options.tasks, part),
       intent,
       shape: ask,
     });
@@ -742,6 +799,7 @@ export class CrewPrograms {
       {
         ...workShape(this.options.tasks, ask),
         ...handOff,
+        ...(merging ? merging : {}),
         program_part: {
           call: part.call,
           hash: part.hash,

@@ -200,3 +200,52 @@ describe("a folded tag group", () => {
     expect(html).toContain('data-now-count="tag:tag-b">2<');
   });
 });
+
+// INF-11097's plan: a priority group's heading is the level's mark beside
+// its word, normal with no mark, as a normal row has none; folded, it says
+// its count and still lists its rows waiting on you.
+describe("a priority group's heading", () => {
+  const heading = (level: "urgent" | "normal" | "low", label: string) =>
+    renderToStaticMarkup(
+      <Group
+        group={`priority:${level}`}
+        label={label}
+        rows={[
+          {
+            task: task({ id: "pw", key: "FI3-40", waitingCardId: "card-p" }),
+            group: "waiting",
+            depth: 0,
+          },
+          { task: task({ id: "pq", key: "FI3-41" }), group: "queued", depth: 0 },
+        ]}
+        board={board()}
+        open={false}
+        selectedTaskIds={[]}
+        litTaskId={null}
+        onToggle={() => {}}
+        onOpen={() => {}}
+      />,
+    );
+
+  it("draws the level's mark, hidden from assistive technology, before its word", () => {
+    const html = heading("urgent", "Urgent");
+    expect(html).toMatch(
+      /<span aria-hidden="true" data-task-priority="urgent"[^>]*>[\s\S]*?<\/span><span class="label" data-now-group-label="" data-now-priority-group="urgent">Urgent</,
+    );
+    expect(heading("low", "Low")).toContain('data-task-priority="low"');
+  });
+
+  it("draws no mark for normal", () => {
+    const html = heading("normal", "Normal");
+    expect(html).not.toContain("data-task-priority");
+    expect(html).toContain(">Normal<");
+  });
+
+  it("folded, says its count and lists only its rows waiting on you", () => {
+    const html = heading("normal", "Normal");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('data-now-count="priority:normal">2<');
+    expect(html).toContain('data-now-row="pw"');
+    expect(html).not.toContain('data-now-row="pq"');
+  });
+});

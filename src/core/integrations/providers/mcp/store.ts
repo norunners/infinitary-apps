@@ -158,6 +158,14 @@ const SIGN_INS_FILE = "mcp-sign-ins.json";
 const OWN_APPS_FILE = "mcp-sign-in-apps.json";
 const ownAppsSchema = z.object({ servers: z.array(z.string().min(1).max(48)) }).strict();
 
+/**
+ * The longest scope this file keeps. An older build rejects the whole file
+ * when a scope is longer, so this build never writes one past it, and a
+ * longer scope already in the file is left out on read rather than failing
+ * the record.
+ */
+const SCOPE_MAX = 2048;
+
 const signInSchema = z
   .object({
     /** The server's id in `mcp.json`. */
@@ -178,7 +186,7 @@ const signInSchema = z
     clientKey: z.string().min(1).max(64).optional(),
     /** The Secrets reference of the lasting key; none when the sign-in gave none. */
     key: z.string().min(1).max(64).optional(),
-    scope: z.string().max(2048).optional(),
+    scope: z.string().max(SCOPE_MAX).optional(),
     signedInAt: z.number(),
   })
   .strict();
@@ -191,28 +199,90 @@ export type McpSavedSignIn = z.infer<typeof signInSchema> & {
   ownApp?: true;
 };
 
-const signInsFileSchema = z.object({ signIns: z.array(signInSchema) }).strict();
+const UNREADABLE = "[integrations] the MCP sign-ins file could not be read; using none";
+
+function withoutOverlongScope(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  if (typeof record.scope !== "string" || record.scope.length <= SCOPE_MAX) return value;
+  const { scope: _over, ...rest } = record;
+  return rest;
+}
+
+function storedSignIn(signIn: Omit<McpSavedSignIn, "ownApp">): Omit<McpSavedSignIn, "ownApp"> {
+  if (signIn.scope === undefined || signIn.scope.length <= SCOPE_MAX) return signIn;
+  const { scope: _over, ...rest } = signIn;
+  return rest;
+}
+
+function skippedId(value: unknown): string {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+  const id = (value as { id?: unknown }).id;
+  // i18n-exempt: part of a log line, never shown to a person
+  return typeof id === "string" && id.length > 0 && id.length <= 48 ? ` for ${id}` : "";
+}
 
 export class McpSignInStore {
+  /**
+   * Records this build does not understand (a key it does not know), kept
+   * to write back unchanged. A file of only such records is not read as
+   * empty, so a newer build's sign-ins are not replaced for seeming absent.
+   */
+  private unread: unknown[] = [];
+
   constructor(readonly root: string) {}
 
-  /** Every sign-in, none when there is no file yet, or undefined, with a warning, when it cannot be read whole. */
+  /**
+   * Every sign-in this build can use, none when there is no file yet, or
+   * undefined, with a warning, when the file is not a list of sign-ins.
+   * One record that does not fit costs only that server; a scope longer
+   * than `SCOPE_MAX` is left out and the record is kept.
+   */
   read(): McpSavedSignIn[] | undefined {
+    this.unread = [];
     let raw: string;
     try {
       raw = readFileSync(join(this.root, SIGN_INS_FILE), "utf8");
     } catch (error) {
       return (error as NodeJS.ErrnoException).code === "ENOENT" ? [] : undefined;
     }
-    let signIns: McpSavedSignIn[];
+    let parsed: unknown;
     try {
-      signIns = signInsFileSchema.parse(JSON.parse(raw)).signIns;
+      parsed = JSON.parse(raw);
     } catch {
-      console.warn("[integrations] the MCP sign-ins file could not be read; using none");
+      console.warn(UNREADABLE);
+      return undefined;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      console.warn(UNREADABLE);
+      return undefined;
+    }
+    const file = parsed as Record<string, unknown>;
+    if (Object.keys(file).some((key) => key !== "signIns") || !Array.isArray(file.signIns)) {
+      console.warn(UNREADABLE);
+      return undefined;
+    }
+    const kept: McpSavedSignIn[] = [];
+    for (const item of file.signIns) {
+      const result = signInSchema.safeParse(withoutOverlongScope(item));
+      if (result.success) {
+        kept.push(result.data);
+        continue;
+      }
+      // A key this build does not know: leave the record for a newer build.
+      if (result.error.issues.some((issue) => issue.code === "unrecognized_keys"))
+        this.unread.push(item);
+      else
+        console.warn(
+          `[integrations] one MCP sign-in${skippedId(item)} could not be read; that server alone has no sign-in`,
+        );
+    }
+    if (kept.length === 0 && this.unread.length > 0) {
+      console.warn(UNREADABLE);
       return undefined;
     }
     const marked = this.readOwnApps();
-    return signIns.map((signIn) => (marked.has(signIn.id) ? { ...signIn, ownApp: true } : signIn));
+    return kept.map((signIn) => (marked.has(signIn.id) ? { ...signIn, ownApp: true } : signIn));
   }
 
   private readOwnApps(): Set<string> {
@@ -233,7 +303,10 @@ export class McpSignInStore {
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
     const marked = signIns.filter((signIn) => signIn.ownApp).map((signIn) => signIn.id);
     this.writeWhole(SIGN_INS_FILE, {
-      signIns: signIns.map(({ ownApp: _mark, ...signIn }) => signIn),
+      signIns: [
+        ...signIns.map(({ ownApp: _mark, ...signIn }) => storedSignIn(signIn)),
+        ...this.unread,
+      ],
     });
     if (marked.length > 0) this.writeWhole(OWN_APPS_FILE, { servers: marked });
     else rmSync(join(this.root, OWN_APPS_FILE), { force: true });

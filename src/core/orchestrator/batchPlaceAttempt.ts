@@ -1,5 +1,7 @@
 import { englishOf, said } from "@shared/i18n/said";
 import type { Batches } from "../batches/batches";
+import { loopNotePlain } from "../batches/line";
+import { behindNotePlain } from "../batches/lineBehind";
 import { BATCH_WAITING_WORDS, type Forge } from "../forge";
 import { numberLabel } from "./changeContext";
 import type { MergeAttempt, MergeGuard } from "./changeMerge";
@@ -31,6 +33,26 @@ export function batchPlaceAttempt(
         head: guard.head,
         ...(place.receipt.sha ? { sha: place.receipt.sha } : {}),
       },
+    };
+  }
+  if (place?.state === "waiting" && place.loop) {
+    const note = loopNotePlain(place.loop);
+    return {
+      ok: false,
+      // i18n-exempt: served to the crewmate in the merge answer, stays English
+      text: `Cannot merge yet: ${note}. The change stays in line until that loop breaks, then goes in this project's next batch.`,
+      plain: note,
+      stop: "queue",
+    };
+  }
+  if (place?.state === "waiting" && place.behind) {
+    const note = behindNotePlain(place.behind);
+    return {
+      ok: false,
+      // i18n-exempt: served to the crewmate in the merge answer, stays English
+      text: `Cannot merge yet: ${note}. The change stays in line until that task's change is back in line or that task closes, then goes in this project's next batch.`,
+      plain: note,
+      stop: "queue",
     };
   }
   if (place?.state === "waiting")
@@ -88,4 +110,34 @@ export function batchPlaceAttempt(
       stop: "checks",
     };
   return undefined;
+}
+
+/**
+ * The answer that puts a change in line when the line holds it from the next batch: a loop
+ * of waits, or a task out of the line it waits behind. `subject` names the change and `then`
+ * says how it merges once it can go. Undefined for a change that goes with the next batch.
+ */
+export function heldInLine(
+  place: ReturnType<Batches["standing"]>,
+  subject: string,
+  then: string,
+): MergeAttempt | undefined {
+  if (place?.state !== "waiting") return undefined;
+  // i18n-exempt: served to the crewmate in the merge answer, stays English
+  const held = place.loop
+    ? { note: loopNotePlain(place.loop), until: "that loop breaks" }
+    : place.behind
+      ? {
+          note: behindNotePlain(place.behind),
+          until: "that task's change is back in line or that task closes",
+        }
+      : undefined;
+  if (!held) return undefined;
+  return {
+    ok: false,
+    // i18n-exempt: served to the crewmate in the merge answer, stays English
+    text: `Approved and in line: ${held.note}. ${subject} stays in line until ${held.until}, then ${then}`,
+    plain: held.note,
+    stop: "queue",
+  };
 }

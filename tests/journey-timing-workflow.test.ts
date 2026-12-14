@@ -6,7 +6,7 @@ import { data, Evaluator, Lexer, Parser } from "@actions/expressions";
 import { expect, it } from "vitest";
 import type { journeyTiming } from "../scripts/journey-timing";
 import { hostEnv } from "../src/core/hostEnv";
-import { firstTry } from "./helpers/releaseWorkflows";
+import { firstTry, isCheckout } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // INF-2018: a pinned candidate predating the workflow's exporter still yields
@@ -16,6 +16,7 @@ import { scratchDir } from "./helpers/scratchDirs";
 const require = createRequire(import.meta.url);
 const yaml = createRequire(require.resolve("electron-builder/package.json"))("js-yaml");
 type Step = {
+  id?: string;
   name?: string;
   uses?: string;
   run?: string;
@@ -74,7 +75,7 @@ it.each(["success", "failure", "missing"])(
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],
       }).trim();
-    git(repository, "init", "-q");
+    git(repository, "init", "-q", "-b", "main");
     const save = () => {
       git(repository, "add", ".");
       git(
@@ -108,19 +109,36 @@ it.each(["success", "failure", "missing"])(
     );
     const latest = save();
     const contexts = {
-      github: { ref: latest, workflow_sha: workflow },
+      github: { sha: latest, workflow_sha: workflow, token: "local-fixture" },
       inputs: { ref: candidate, suite: "full", files: "", "artifact-suffix": "source" },
       runner: { os: "Linux", temp },
       matrix: { lane: "desktop", shard: 1 },
       steps: { journeys: { outcome: outcome === "missing" ? "failure" : outcome } },
     };
-    // Model checkout's ref/path/sparse inputs with local git; no candidate files
-    // are supplied from the workflow checkout or from the current working copy.
-    // Each checkout as GitHub takes the job's token the first time.
-    for (const step of firstTry(job.steps).filter((step) =>
-      step.uses?.startsWith("actions/checkout@"),
-    )) {
+    // The source uses its real checkout, while the timing action's sparse checkout
+    // is modeled with local git so the two revisions never share files.
+    for (const step of firstTry(job.steps).filter(isCheckout)) {
       if (step.if && !value(step.if, contexts)) continue;
+      if (step.run) {
+        const result = spawnSync("bash", ["-e", "-c", step.run], {
+          cwd: temp,
+          env: {
+            ...env,
+            GITHUB_WORKSPACE: workspace,
+            GITHUB_SERVER_URL: `file://${root}`,
+            GITHUB_REPOSITORY: "repository",
+            ...Object.fromEntries(
+              Object.entries(step.env ?? {}).map(([key, template]) => [
+                key,
+                text(template, contexts),
+              ]),
+            ),
+          },
+          encoding: "utf8",
+        });
+        expect(result.status, result.stderr).toBe(0);
+        continue;
+      }
       const inputs = step.with ?? {};
       const destination = join(workspace, String(inputs.path ?? "."));
       git(root, "clone", "--shared", "--no-checkout", repository, destination);
@@ -133,12 +151,7 @@ it.each(["success", "failure", "missing"])(
           String(inputs["sparse-checkout"]),
         );
       }
-      git(
-        destination,
-        "checkout",
-        "--detach",
-        inputs.ref ? text(String(inputs.ref), contexts) : contexts.github.ref,
-      );
+      git(destination, "checkout", "--detach", text(String(inputs.ref), contexts));
     }
     const cwd = join(workspace, job.defaults.run["working-directory"]);
     const candidateReport = join(cwd, "playwright-report/source-results.json");

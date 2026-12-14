@@ -43,6 +43,9 @@ export type SecretAskEnded =
   /** The asker cancelled it, or it named something that no longer exists. */
   | { ask: string; state: "withdrawn"; why: string };
 
+/** What `status <ask>` reads: the ask still waiting for the captain, or how it ended. */
+export type SecretAskStatus = { ask: string; state: "waiting" } | SecretAskEnded;
+
 /** The shape of a secret's reference, and of an ask's own id. */
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 

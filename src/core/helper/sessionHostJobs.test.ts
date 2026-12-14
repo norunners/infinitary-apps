@@ -38,6 +38,33 @@ describe("a conversation held on a computer that runs work", () => {
     });
   });
 
+  // INF-11899 part H: a crewmate's stop of its own job reaches the home as
+  // that stop only where the home lists the change; an older home, which reads
+  // the request strictly, hears the same end as an ordinary exit.
+  it.each([
+    { home: "lists the change", changes: ["job-stopped-by-owner"], stopped: "owner" },
+    { home: "predates the change", changes: [], stopped: undefined },
+  ])("tells a home that $home a job its crewmate stopped", async ({ changes, stopped }) => {
+    const at = await placed({ homeChanges: changes });
+    await at.open();
+    at.host().jobExit({
+      jobId: "30d411a0",
+      ownerId: TASK,
+      command: "pnpm test:repeats",
+      exitCode: 143,
+      durationMs: 60_000,
+      tail: "",
+      stopped: "owner",
+    });
+    await expect
+      .poll(() => at.home.effects.map((effect) => effect.channel))
+      .toEqual(["inf:work:job-exit"]);
+    const exit = at.home.effects[0]?.request.exit;
+    expect(exit).toMatchObject({ jobId: "30d411a0" });
+    if (stopped) expect(exit).toHaveProperty("stopped", stopped);
+    else expect(exit).not.toHaveProperty("stopped");
+  });
+
   // Intent: INF-416 piece A (audit R6): a cut-off knowledge write is safe to
   // ask again on the work computer, as the home already treats it, instead of
   // reading as though the change may already be done.

@@ -119,6 +119,29 @@ describe("the personal set a computer keeps", () => {
     }
   });
 
+  // INF-11292's plan, part personal-hooks: the approved copies of a hook's
+  // files travel in the personal set and run there.
+  it("keeps a hook's approved copy under its fingerprint, executable, and refuses any other hook path", () => {
+    const data = Buffer.from("#!/bin/sh\nexit 0\n");
+    const sha = "a".repeat(64);
+    const dir = scratchDir("infinitary-personal-copy-");
+    const copy = new PersonalCopy(dir);
+    copy.keep(set([{ path: `.infinitary-hooks/${sha}/guard.sh`, data, exec: true }]));
+    const kept = join(copy.root(), ".infinitary-hooks", sha, "guard.sh");
+    expect(readFileSync(kept)).toEqual(data);
+    expect(statSync(kept).mode & 0o100).toBe(0o100);
+    for (const path of [
+      ".infinitary-hooks/guard.sh",
+      `.infinitary-hooks/${sha.slice(1)}/guard.sh`,
+      `.infinitary-hooks/${sha}/nested/guard.sh`,
+      `.infinitary-hooks/${sha}/..`,
+    ]) {
+      const refused = scratchDir("infinitary-personal-copy-");
+      const files = [{ path, data, exec: false }];
+      expect(() => new PersonalCopy(refused).keep(set(files)), path).toThrow(/outside its folders/);
+    }
+  });
+
   // The captain's feature request: plugin skills reach every computer without
   // manual links, and follow plugin updates.
   it("keeps a turned-on plugin's skills and own files under its id, never its other parts", async () => {

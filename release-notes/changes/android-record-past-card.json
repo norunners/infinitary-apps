@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-record-past-card",
+      "reason": "On Android a closed card's row on a task's record, and its Files tab link, now open that card on Home as a read-only past card, as on the iPhone, and a message sent beside it names that card; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

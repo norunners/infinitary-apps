@@ -27,6 +27,8 @@ import type { IntegrationAsks } from "./integrationAsks";
 import type { ReportIntake } from "./reportIntake";
 import type { WakeOpenReview } from "./reportWakes";
 import type { RestartWatch } from "./restartWatch";
+import type { ReviewRead } from "./reviewHandoff";
+import type { ReviewServed } from "./reviewReads";
 import type { Reviews } from "./reviews";
 import type { RuleNotes } from "./ruleNotes";
 import type { SettleOwners } from "./settleOwners";
@@ -109,11 +111,15 @@ export type CrewCore = {
     before?: EffectiveTaskPolicies | null,
   ): string;
   /** Refresh only between review turns; never move a checkout under a running reviewer. */
-  refreshReview(task: TaskRuntime, rows?: readonly number[]): Promise<string | undefined>;
+  refreshReview(
+    task: TaskRuntime,
+    rows?: readonly number[],
+    held?: ReviewRead,
+  ): Promise<ReviewServed | undefined>;
   /** The builder a review task reads: its parent, the one stored join. */
   reviewBuilderOf(record: PlacementRecord | undefined): TaskRecord | undefined;
   /** A builder's open review whose last verdict was findings or blocked, while no cap holds its re-reviews. */
-  reviewToReread(builder: TaskRecord): WakeOpenReview | undefined;
+  reviewToReread(builder: TaskRecord, currentHead?: string): WakeOpenReview | undefined;
   /** The one router for crew lifecycle events. */
   routeCrewEvent(taskId: string, wake: TypedWake, origin: ServedWakeOrigin): number | null | void;
 };

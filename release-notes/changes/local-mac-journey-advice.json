@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "local-mac-journey-advice",
+      "reason": "The repository's journey selector advises a local Mac run before pushing a change to a Mac-tagged journey; the app is unchanged."
+    }
+  ]
+}

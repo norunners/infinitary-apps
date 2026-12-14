@@ -1,7 +1,9 @@
 import type { Core } from "@core/index";
 import { JUDGEABLE_DELIVERY } from "@core/orchestrator/answerDelivery";
 import type { AskRecord } from "@core/storage/askStore";
-import { ANSWER_PROMPT_MARKER } from "../e2e/mockProvider";
+import * as m from "@shared/i18n/messages.generated";
+import { MOCK_MODEL_LABEL } from "../e2e/mockModels";
+import { ANSWER_PROMPT_MARKER, MOCK_ANSWER_TITLE } from "../e2e/mockProvider";
 
 /** The captain's requests the talk parts read back from the test home as its writes. */
 export const TALK_WRITES: readonly string[] = [
@@ -26,6 +28,22 @@ export function phoneTalkControls(
   const asks = () => core.services.tasks.capture.listAsks();
   const lastTurn = () => core.dispatch("inf:conversation:last-turn", []);
   return {
+    async contextSent() {
+      await until(
+        () =>
+          asks().some(
+            (ask) => ask.text.startsWith("Keep this reference") && ask.turnState !== "open",
+          ) &&
+          core.services.supervisor.cards
+            .snapshot()
+            .some((card) => card.title === MOCK_ANSWER_TITLE),
+      );
+      return {
+        writes: structuredClone(writes),
+        title: MOCK_ANSWER_TITLE,
+        writer: m.cardModelAndEffort({ model: MOCK_MODEL_LABEL, level: m.settingsReasoningNone() }),
+      };
+    },
     /** The harbour ask's turn ended on the computer. */
     async sent() {
       await until(() =>

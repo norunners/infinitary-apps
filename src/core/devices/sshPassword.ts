@@ -131,6 +131,11 @@ export type PlaceKeyOptions = {
 /** Places Firstmate's own key there with the password, typed at most once. */
 export async function placeOwnKey(options: PlaceKeyOptions): Promise<PlaceKeyOutcome> {
   const { password } = options;
+  const signal = options.ssh.remoteAccessSignal?.();
+  if (signal?.aborted) {
+    password.fill(0);
+    signal.throwIfAborted();
+  }
   if (options.trusted.length === 0) {
     password.fill(0);
     return { refusal: "host-unknown" };
@@ -166,7 +171,11 @@ export async function placeOwnKey(options: PlaceKeyOptions): Promise<PlaceKeyOut
       stderr: string;
       typed: boolean;
     }>((resolve) => {
-      const child = spawn(options.ssh.program, args, { env, stdio: ["pipe", "pipe", "pipe"] });
+      const child = spawn(options.ssh.program, args, {
+        env,
+        stdio: ["pipe", "pipe", "pipe"],
+        ...(signal ? { signal, killSignal: "SIGKILL" } : {}),
+      });
       let stdout = "";
       let stderr = "";
       let held = "";

@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { copiesThere, THERE } from "../../../tests/helpers/copiesThere";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { WorkingCopies } from "../helper/workingCopies";
 import { appPathsFor } from "../paths";
-import { takeBundle } from "../workspace/bundles";
 import { git } from "../workspace/git";
 import { holdsUnmergedWork } from "../workspace/unmergedWork";
 import { keptRefFor, type TaskWorkspace, WorkspaceService } from "../workspace/workspaceService";
@@ -15,16 +15,19 @@ import { homeCopies } from "./homeCopies";
  * The rule (docs/helper.md, "One rule on every computer"): removing a
  * task's working copy at its close or in a leftover pass, at the home or on
  * a computer that runs work, deletes no uncommitted edit and no commit that
- * has not merged and is not kept at the home. A bounded check: every
- * combination below runs that removal (`retireCopy`) on each side's real
- * copy keeper over real git, and the expected answer is worked out from
- * what the case made, never from the code's own reading. A discard, a
- * failed start, a purge and a move remove copies by their own owners and
- * are outside it.
+ * has not merged and is not kept at the home. A task branch whose folder a
+ * removal cut short left behind is a copy too, and goes by the same rule.
+ * A bounded check: every combination below runs that removal
+ * (`retireCopy`) on each side's real copies side over real git - the
+ * home's `homeCopies`, and for a computer that runs work the home's
+ * `PlacedCopies.copiesOn` with each order answered by that computer's own
+ * handler - and the expected answer is worked out from what the case made,
+ * never from the code's own reading. A discard, a failed start, a purge
+ * and a move remove copies by their own owners and are outside it.
  */
 
 // Integration budget (docs/test-cohorts.md): real git on every case, about
-// thirty gits a case and forty-eight cases a side in four lanes at once;
+// thirty gits a case and fifty-six cases a side in four lanes at once;
 // each side's sweep is one test, so its budget is the whole sweep's.
 vi.setConfig({ testTimeout: 90_000 });
 
@@ -41,6 +44,8 @@ type Case = {
   edits: boolean;
   merged: boolean;
   homeHasRepository: boolean;
+  /** Its folder is gone and only its task branch is left, as a removal cut short leaves it. */
+  branchOnly: boolean;
 };
 
 function cases(): Case[] {
@@ -50,12 +55,25 @@ function cases(): Case[] {
       for (const edits of [false, true])
         for (const merged of [false, true])
           for (const homeHasRepository of [false, true])
-            all.push({ checkout, taskCommit, edits, merged, homeHasRepository });
+            all.push({ checkout, taskCommit, edits, merged, homeHasRepository, branchOnly: false });
+  // A branch with no folder holds no edit and has nothing checked out.
+  for (const taskCommit of [false, true])
+    for (const merged of [false, true])
+      for (const homeHasRepository of [false, true])
+        all.push({
+          checkout: "task branch",
+          taskCommit,
+          edits: false,
+          merged,
+          homeHasRepository,
+          branchOnly: true,
+        });
   return all;
 }
 
 function named(c: Case): string {
   return [
+    c.branchOnly ? "branch only" : "folder",
     c.checkout,
     c.taskCommit ? "task commit" : "no task commit",
     c.edits ? "edits" : "no edits",
@@ -116,11 +134,27 @@ async function makeWork(cwd: string, c: Case, task: string) {
     await git(cwd, ["update-ref", "refs/heads/main", await git(cwd, ["rev-parse", "HEAD"])]);
   const edit = `draft of ${task}\n`;
   if (c.edits) writeFileSync(join(cwd, "draft.txt"), edit);
+  const head = await git(cwd, ["rev-parse", "HEAD"]);
+  const branch = await git(cwd, ["symbolic-ref", "--short", "HEAD"]).catch(() => "");
+  if (c.branchOnly) {
+    const repo = await git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    await git(repo, ["worktree", "remove", "--force", cwd]);
+  }
   return {
     unmergedCommits: c.merged ? [] : commits,
     edit: c.edits ? edit : null,
-    head: await git(cwd, ["rev-parse", "HEAD"]),
+    head,
+    branch,
   };
+}
+
+/** Whether the case's copy is still there: its folder, or for a branch-only case its branch. */
+async function stays(c: Case, copy: { cwd: string; repo: string }, branch: string) {
+  if (!c.branchOnly) return existsSync(copy.cwd);
+  return git(copy.repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).then(
+    () => true,
+    () => false,
+  );
 }
 
 /**
@@ -139,7 +173,7 @@ async function check(
   const repo = await git(copy.cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
   const main = await git(repo, ["rev-parse", "refs/heads/main"]);
   try {
-    await checkCase(c, task, side, copy, home);
+    await checkCase(c, task, side, { ...copy, repo }, home);
   } finally {
     // The next case starts from the project's main line as it was.
     await git(repo, ["update-ref", "refs/heads/main", main]);
@@ -150,13 +184,16 @@ async function checkCase(
   c: Case,
   task: string,
   side: ComputerCopiesSide,
-  copy: { cwd: string },
+  copy: { cwd: string; repo: string },
   home: string,
 ): Promise<void> {
   const work = await makeWork(copy.cwd, c, task);
   const unmerged = work.unmergedCommits.length > 0 || work.edit !== null;
   const status = await side.status(task);
   expect(status.present && holdsUnmergedWork(status), named(c)).toBe(unmerged);
+  const shape = await side.shape(task);
+  expect(shape.folder, named(c)).toBe(c.branchOnly ? null : copy.cwd);
+  expect(shape.leftoverBranches, named(c)).toEqual(c.branchOnly ? [work.branch] : []);
 
   const retired = await retireCopy(side, task, {
     home: async () => (c.homeHasRepository ? home : undefined),
@@ -164,14 +201,17 @@ async function checkCase(
 
   if (unmerged && !c.homeHasRepository) {
     expect(retired.outcome, named(c)).toBe("nowhere");
-    expect(existsSync(copy.cwd), named(c)).toBe(true);
-    expect(await git(copy.cwd, ["rev-parse", "HEAD"]), named(c)).toBe(work.head);
+    expect(await stays(c, copy, work.branch), named(c)).toBe(true);
+    const at = c.branchOnly ? `refs/heads/${work.branch}` : "HEAD";
+    expect(await git(c.branchOnly ? copy.repo : copy.cwd, ["rev-parse", at]), named(c)).toBe(
+      work.head,
+    );
     if (work.edit !== null)
       expect(readFileSync(join(copy.cwd, "draft.txt"), "utf8"), named(c)).toBe(work.edit);
     return;
   }
   expect(retired.outcome, named(c)).toBe("removed");
-  expect(existsSync(copy.cwd), named(c)).toBe(false);
+  expect(await stays(c, copy, work.branch), named(c)).toBe(false);
   if (!unmerged) return;
   const kept = await git(home, ["rev-parse", "--verify", keptRefFor(task)]);
   for (const sha of work.unmergedCommits)
@@ -233,45 +273,27 @@ describe("removing a working copy at a close or in a leftover pass deletes no wo
       for (const c of lane) {
         const task = `t${index}-${++n}`;
         const { dir } = await copies.prepare(task, { origin });
-        await check(c, task, thereSide(copies, dataDir), { cwd: dir }, home);
+        // A branch left with no folder is found as the computer finds one at its start.
+        const side = copiesThere({ dataDir, copies }).copiesOn(THERE);
+        await check(c, task, c.branchOnly ? leftoverFound(side, copies) : side, { cwd: dir }, home);
       }
     });
   });
 });
 
-/**
- * A stand-in for `PlacedCopies.copiesOn`: the same steps called directly on
- * that computer's real working copies, where `copiesOn` sends each as an
- * order over the link. Neither the link nor `copiesOn`'s own code is
- * checked here.
- */
-function thereSide(copies: WorkingCopies, dataDir: string): ComputerCopiesSide {
+/** The side, once the computer's scan found the branches left with no folder (`WorkingCopies.sweep`). */
+function leftoverFound(side: ComputerCopiesSide, copies: WorkingCopies): ComputerCopiesSide {
+  let found: Promise<unknown> | undefined;
+  const scanned =
+    <T>(run: () => Promise<T>) =>
+    async () => {
+      found ??= copies.findLeftovers();
+      await found;
+      return run();
+    };
   return {
-    list: async () => copies.list(),
-    status: async (task) => {
-      const status = await copies.status(task);
-      return status.present
-        ? { present: true, dirty: status.dirty, unlandedCommits: status.unlandedCommits }
-        : { present: false };
-    },
-    keep: async (task) => (await copies.keep(task)).kept,
-    take: async (task, kept, repoDir) => {
-      const main = await git(repoDir, ["rev-parse", "HEAD"]);
-      const made = await copies.bundle(task, "kept", [main]);
-      if (!made.bundle) return;
-      const file = join(dataDir, `${task}.bundle`);
-      const parts: Buffer[] = [];
-      let offset = 0;
-      for (;;) {
-        const piece = copies.read(task, "kept", offset);
-        const bytes = Buffer.from(piece.data, "base64");
-        parts.push(bytes);
-        offset += bytes.length;
-        if (offset >= piece.size || bytes.length === 0) break;
-      }
-      writeFileSync(file, Buffer.concat(parts));
-      await takeBundle(repoDir, file, made.bundle, keptRefFor(task), keptRefFor(task), kept.sha);
-    },
-    retire: (task, kept) => copies.retire(task, kept),
+    ...side,
+    status: (task) => scanned(() => side.status(task))(),
+    shape: (task) => scanned(() => side.shape(task))(),
   };
 }

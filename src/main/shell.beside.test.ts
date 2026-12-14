@@ -281,16 +281,27 @@ describe("the window beside a command's first mate", () => {
     await at.start();
     const report = shown("report", { title: "Tests fixed", body: "<p>All green.</p>" });
     command.run.core.events.emit("inf:cards", [old, report]);
-    await expect
-      .poll(() => at.program.notified)
-      .toEqual([
-        {
-          kind: "card",
-          title: m.uiCardKindNote(),
-          body: "Tests fixed\nAll green.",
-          cardId: "report",
-        },
-      ]);
+    // What this computer posts, beside what its click does first (`opening`), which shows the
+    // command's first mate again only while the window shows another (docs/view.md, "Several
+    // first mates").
+    const posted = () =>
+      at.program.notified.map((notification) => {
+        const { opening: _, ...rest } = notification as typeof notification & {
+          opening?: unknown;
+        };
+        return rest;
+      });
+    await expect.poll(posted).toEqual([
+      {
+        kind: "card",
+        title: m.uiCardKindNote(),
+        body: "Tests fixed\nAll green.",
+        cardId: "report",
+      },
+    ]);
+    // The window shows the command's first mate already, so the click changes nothing first.
+    const click = at.program.notified[0] as { opening?: () => Promise<boolean> };
+    await expect(click.opening?.()).resolves.toBe(false);
   });
 
   // The extras, same piece: coming back to the window refreshes the plan's allowance.

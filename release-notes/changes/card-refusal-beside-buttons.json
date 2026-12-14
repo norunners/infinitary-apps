@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "card-refusal-beside-buttons",
+      "kind": "fix",
+      "area": "cards",
+      "title": "The reason a card's button was turned down now shows above its buttons",
+      "body": "When Infinitary turns down a press on a card's button, the reason now reads under the card's text, just above its reply field and buttons, so you see it where you pressed. Before, it read at the top of the card's text, out of sight on a long card you had scrolled to its end.",
+      "picture": {
+        "dark": "card-refusal-beside-buttons-dark.webp",
+        "light": "card-refusal-beside-buttons-light.webp",
+        "alt": "The bottom of a long card scrolled to its end: a red line saying the choice is not available sits under the card's text, above its reply field and its two buttons."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

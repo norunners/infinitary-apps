@@ -14,6 +14,11 @@ import type { OtlpSignal } from "./usageReportFormats";
  * a new body field cannot reach a collector silently wrong.
  */
 
+/** A body the table cannot write: a fault in the body, never in the collector or the network. */
+export class OtlpTableError extends Error {
+  override name = "OtlpTableError";
+}
+
 type Scalar =
   | "string"
   | "hexBytes"
@@ -90,8 +95,12 @@ const MESSAGES: Record<string, Record<string, [number, Shape]>> = {
     name: [1, "string"],
     description: [2, "string"],
     unit: [3, "string"],
+    gauge: [5, { message: "Gauge" }],
     sum: [7, { message: "Sum" }],
     histogram: [9, { message: "Histogram" }],
+  },
+  Gauge: {
+    dataPoints: [1, { message: "NumberDataPoint", repeated: true }],
   },
   Sum: {
     dataPoints: [1, { message: "NumberDataPoint", repeated: true }],
@@ -194,7 +203,7 @@ class Writer {
 function integer(value: unknown, where: string): bigint {
   if (typeof value === "number" && Number.isInteger(value)) return BigInt(value);
   if (typeof value === "string" && /^-?\d+$/.test(value)) return BigInt(value);
-  throw new Error(`${where} is not an integer`);
+  throw new OtlpTableError(`${where} is not an integer`);
 }
 
 function fixed64(value: bigint): Buffer {
@@ -204,7 +213,7 @@ function fixed64(value: bigint): Buffer {
 }
 
 function double(value: unknown, where: string): Buffer {
-  if (typeof value !== "number") throw new Error(`${where} is not a number`);
+  if (typeof value !== "number") throw new OtlpTableError(`${where} is not a number`);
   const bytes = Buffer.alloc(8);
   bytes.writeDoubleLE(value);
   return bytes;
@@ -213,16 +222,16 @@ function double(value: unknown, where: string): Buffer {
 function writeScalar(out: Writer, field: number, shape: Scalar, value: unknown, where: string) {
   switch (shape) {
     case "string":
-      if (typeof value !== "string") throw new Error(`${where} is not a string`);
+      if (typeof value !== "string") throw new OtlpTableError(`${where} is not a string`);
       out.delimited(field, Buffer.from(value, "utf8"));
       return;
     case "hexBytes":
       if (typeof value !== "string" || !/^(?:[\da-f]{2})*$/i.test(value))
-        throw new Error(`${where} is not hex`);
+        throw new OtlpTableError(`${where} is not hex`);
       out.delimited(field, Buffer.from(value, "hex"));
       return;
     case "bool":
-      if (typeof value !== "boolean") throw new Error(`${where} is not a boolean`);
+      if (typeof value !== "boolean") throw new OtlpTableError(`${where} is not a boolean`);
       out.tag(field, WIRE.varint);
       out.varint(value ? 1n : 0n);
       return;
@@ -249,7 +258,7 @@ function writeScalar(out: Writer, field: number, shape: Scalar, value: unknown, 
       return;
     case "packedFixed64":
     case "packedDouble": {
-      if (!Array.isArray(value)) throw new Error(`${where} is not a list`);
+      if (!Array.isArray(value)) throw new OtlpTableError(`${where} is not a list`);
       out.delimited(
         field,
         Buffer.concat(
@@ -267,20 +276,21 @@ function writeScalar(out: Writer, field: number, shape: Scalar, value: unknown, 
 
 function writeMessage(type: string, value: unknown): Buffer {
   const fields = MESSAGES[type];
-  if (!fields) throw new Error(`${type} is not an OTLP message here`);
+  if (!fields) throw new OtlpTableError(`${type} is not an OTLP message here`);
   if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error(`${type} is not an object`);
+    throw new OtlpTableError(`${type} is not an object`);
   const out = new Writer();
   for (const [name, item] of Object.entries(value)) {
     if (item === undefined) continue;
     const field = fields[name];
-    if (!field) throw new Error(`${type}.${name} is not in the OTLP table`);
+    if (!field) throw new OtlpTableError(`${type}.${name} is not in the OTLP table`);
     const [number, shape] = field;
     if (typeof shape === "string") {
       writeScalar(out, number, shape, item, `${type}.${name}`);
       continue;
     }
-    if (shape.repeated && !Array.isArray(item)) throw new Error(`${type}.${name} is not a list`);
+    if (shape.repeated && !Array.isArray(item))
+      throw new OtlpTableError(`${type}.${name} is not a list`);
     for (const one of shape.repeated ? (item as unknown[]) : [item])
       out.delimited(number, writeMessage(shape.message, one));
   }

@@ -1,7 +1,6 @@
 import type { AttachedFile } from "@shared/attachments";
 import { markNumbers, placeKey, queuedNotesWords, sendNotesLabel } from "@shared/cardNotes";
 import {
-  CARD_CHAT_LABEL,
   CARD_REPLY_MAX_CHARS,
   type Card,
   type CardAnswer,
@@ -18,6 +17,7 @@ import { ENDED_CLOSE_CARD_LABEL } from "@shared/endedCard";
 import { formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { hasNotTypingKeys } from "@shared/keyboard";
+import { questionSendKeyLabel } from "@shared/questionSend";
 import { CAPTAIN_COMMAND } from "@shared/through";
 import {
   type CSSProperties,
@@ -46,6 +46,7 @@ import { Button, focusWithRing, IconButton, type ImageAttachment, MicroLabel } f
 import { CardSizeContext } from "../design/cards/CardSize";
 import { ComposerCount, ComposerCountAnnouncer, ComposerField } from "../design/core/ComposerField";
 import { isComposing } from "../design/core/composing";
+import { thisDesktop } from "../design/core/desktop";
 import {
   AddFilesButton,
   FilesStatus,
@@ -60,6 +61,7 @@ import { AnnotationPopovers, NO_NOTES, NoteAnchor, QueuedNotes } from "./Annotat
 import { FOLLOW_SLACK_PX } from "./CrewmateView";
 import { LinkedText } from "./LinkedText";
 import type { CollectAnswers } from "./PrototypeBody";
+import { useAsking } from "./questionSend";
 import { ReplyPictureChips } from "./ReplyPictureChips";
 import { RevisionLinks } from "./RevisionNavigation";
 import { useMessageEntrance, useWorkingEntrance } from "./SurfaceReveal";
@@ -156,6 +158,18 @@ function timeOf(at: number): string {
   return formatTime(at, { hour: "2-digit", minute: "2-digit" });
 }
 
+/**
+ * A line's time trails its words inside their span, so it wraps with them; it takes no
+ * selection, so words copied from the line never end glued to its time (#494).
+ */
+const TIME_STYLE = {
+  fontFamily: "var(--font-mono)",
+  fontSize: "var(--text-xs)",
+  marginInlineStart: 6,
+  whiteSpace: "nowrap",
+  userSelect: "none",
+} as const;
+
 /** Chat's speech bubble (Lucide's message-square). */
 const chatIcon = (
   <svg
@@ -174,7 +188,11 @@ const chatIcon = (
   </svg>
 );
 
-/** The key Chat shows: Enter in the field sends the same reply. */
+/**
+ * The key Chat shows: Enter in the field sends the same reply, and while
+ * focus rests on one of the body's questions, the send key there does
+ * (docs/keyboard.md, "Moving between a card's questions").
+ */
 const CHAT_KEY = "⏎";
 
 /**
@@ -232,6 +250,7 @@ export function ChatButton({
   const length = composeTurnText(draft, []).length;
   const over = limitBand(length, CARD_REPLY_MAX_CHARS) === "over";
   const notes = useShellStore((s) => s.replyNotes[cardId] ?? NO_NOTES);
+  const asking = useAsking(cardId);
   const something =
     length > 0 ||
     images.length > 0 ||
@@ -252,7 +271,7 @@ export function ChatButton({
           onOpen();
         }}
       >
-        {CARD_CHAT_LABEL}
+        {m.cardChat()}
       </Button>
     );
   return (
@@ -264,7 +283,7 @@ export function ChatButton({
       // Named, it needs no icon or key: the thread's column keeps room for the field,
       // whose Enter still sends.
       icon={naming ? undefined : chatIcon}
-      keys={naming ? undefined : CHAT_KEY}
+      keys={naming ? undefined : asking ? questionSendKeyLabel(thisDesktop().keys) : CHAT_KEY}
       disabled={sending}
       // Past a reply's limit nothing leaves: Chat is off, as Enter is.
       off={over}
@@ -276,7 +295,7 @@ export function ChatButton({
         if (lit) void sendReply(cardId, collect);
       }}
     >
-      {naming ? sendNotesLabel(notes.length) : CARD_CHAT_LABEL}
+      {naming ? sendNotesLabel(notes.length) : m.cardChat()}
     </Button>
   );
 }
@@ -863,16 +882,7 @@ function EndedLine({ card }: { card: Pick<Card, "id" | "ended" | "lifecycleId" |
       >
         <span style={{ alignSelf: "stretch", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
           {card.ended.line}
-          <span
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-xs)",
-              marginInlineStart: 6,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {timeOf(card.ended.at)}
-          </span>
+          <span style={TIME_STYLE}>{timeOf(card.ended.at)}</span>
         </span>
         <Button
           size="sm"
@@ -1283,17 +1293,7 @@ function Message({ message }: { message: CardMessage }) {
         {/* Line breaks kept: a multi-line reply reads the way it was typed. */}
         <span style={{ alignSelf: "stretch", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
           <LinkedText text={shownText(message)} />
-          <span
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-xs)",
-              color: "var(--fg-3)",
-              marginInlineStart: 6,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {timeOf(message.at)}
-          </span>
+          <span style={{ ...TIME_STYLE, color: "var(--fg-3)" }}>{timeOf(message.at)}</span>
         </span>
         {message.contributor || message.clarification ? (
           <span

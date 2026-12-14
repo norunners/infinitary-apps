@@ -6,6 +6,7 @@
  * ended, and the retry when the captain's message
  * moved nothing, and the message the captain took back.
  */
+import { describe, expect, it } from "vitest";
 import {
   type FirstmateCaptainWakeKind,
   pinWakeWords,
@@ -13,6 +14,7 @@ import {
   WAKE_TASK as TASK,
   type WordsCases,
 } from "../../../tests/helpers/wakeWords";
+import { renderWake } from "./wakes";
 
 const CASES: WordsCases<FirstmateCaptainWakeKind> = {
   "validation-question-stale": [
@@ -27,6 +29,47 @@ const CASES: WordsCases<FirstmateCaptainWakeKind> = {
       },
       words:
         "The captain tried to answer validation question card-validate-1, but nothing was approved: The version it asked about is no longer the pull request's head. Its unusable actions were removed. Record a fresh request with a new identity and revise that same card for the current facts; do not repeat an unknown effect.",
+    },
+    {
+      name: "on the first mate's gap card",
+      wake: {
+        facts: {
+          kind: "validation-question-stale",
+          card: "card-fm-10-709d37",
+          reason: "The required gap changed; ask again.",
+          firstmateCard: true,
+        },
+      },
+      words:
+        "The captain tried to accept your gaps on the first mate's card card-fm-10-709d37, but nothing was approved: The required gap changed; ask again. Its unusable actions were removed. Record a fresh gap request for the current gap and ask about it on your own card.",
+    },
+  ],
+  "validation-gaps-decided": [
+    {
+      name: "some accepted, some held",
+      wake: {
+        facts: {
+          kind: "validation-gaps-decided",
+          card: "card-fm-10-709d37",
+          accepted: ["gap-outgoing-off", "gap-move-reach"],
+          held: ["gap-local-only-start"],
+        },
+      },
+      words:
+        "The captain answered your gap requests on the first mate's card card-fm-10-709d37. Accepted without live proof: gap-outgoing-off, gap-move-reach. Still held: gap-local-only-start. An accepted gap stays accepted on every later version until its check runs and fails or leaves the list of checks, so ask about it on no card again.",
+    },
+    {
+      name: "none accepted",
+      wake: {
+        facts: {
+          kind: "validation-gaps-decided",
+          card: "card-fm-11-a1b2c3",
+          accepted: [],
+          held: ["gap-outgoing-off"],
+        },
+      },
+      words:
+        "The captain answered your gap requests on the first mate's card card-fm-11-a1b2c3. Accepted without live proof: none. Still held: gap-outgoing-off. An accepted gap stays accepted on every later version until its check runs and fails or leaves the list of checks, so ask about it on no card again.",
     },
   ],
   "answer-closed": [
@@ -46,7 +89,7 @@ const CASES: WordsCases<FirstmateCaptainWakeKind> = {
         },
       },
       words:
-        '[fm-op] {"version":1,"event":"answer_task_closed","task":{"id":"bc46286c","key":"INF-2625","title":"Verify the large-file audit"},"card":{"id":"card-bc46286c-large-files-plan","title":"Restructure 39 files"},"choice":{"id":"approve","label":"Approve and build","effect":null},"close":{"status":"done","reason":"answered","actor":"captain"},"read":{"tool":"tasks","arguments":{"key":"INF-2625"}},"next":"This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, closing offer and submitted answers before acting. Judge the choice by meaning, not its label: Approve and build, Start the next step and Save and defer are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, Abandon) need no read. Follow HANDOFF: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates."}',
+        '[fm-op] {"version":1,"event":"answer_task_closed","task":{"id":"bc46286c","key":"INF-2625","title":"Verify the large-file audit"},"card":{"id":"card-bc46286c-large-files-plan","title":"Restructure 39 files"},"choice":{"id":"approve","label":"Approve and build","effect":null},"close":{"status":"done","reason":"answered","actor":"captain"},"read":{"tool":"tasks","arguments":{"key":"INF-2625"}},"next":"This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, closing offer and submitted answers before acting. Judge the choice by meaning, not its label: Approve and build, Start the next step and Save and defer are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, Abandon) need no read. Follow HANDOFF and the plans guide: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates."}',
     },
     {
       name: "with no key",
@@ -64,7 +107,7 @@ const CASES: WordsCases<FirstmateCaptainWakeKind> = {
         },
       },
       words:
-        '[fm-op] {"version":1,"event":"answer_task_closed","task":{"id":"bc46286c","key":"","title":"Verify the large-file audit"},"card":{"id":"card-plan","title":"Restructure 39 files"},"choice":{"id":"abandon","label":"Abandon","effect":null},"close":{"status":"done","reason":"answered","actor":"captain"},"read":{"tool":"tasks","arguments":{"key":"bc46286c"}},"next":"This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, closing offer and submitted answers before acting. Judge the choice by meaning, not its label: Approve and build, Start the next step and Save and defer are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, Abandon) need no read. Follow HANDOFF: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates."}',
+        '[fm-op] {"version":1,"event":"answer_task_closed","task":{"id":"bc46286c","key":"","title":"Verify the large-file audit"},"card":{"id":"card-plan","title":"Restructure 39 files"},"choice":{"id":"abandon","label":"Abandon","effect":null},"close":{"status":"done","reason":"answered","actor":"captain"},"read":{"tool":"tasks","arguments":{"key":"bc46286c"}},"next":"This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, closing offer and submitted answers before acting. Judge the choice by meaning, not its label: Approve and build, Start the next step and Save and defer are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, Abandon) need no read. Follow HANDOFF and the plans guide: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates."}',
     },
   ],
   "project-setup": [
@@ -191,6 +234,38 @@ const CASES: WordsCases<FirstmateCaptainWakeKind> = {
       },
       words:
         '[fm-op] the captain finished signing in to GitHub (github.com) after choosing Sign in to GitHub on card "Sign in to GitHub to clone alori" (alori-sign-in). Continue from where that card left off.',
+    },
+  ],
+  "terminal-step": [
+    {
+      name: "the command exited non-zero, with the end of its output (docs/required-actions.md, outside issue #399)",
+      wake: {
+        facts: {
+          kind: "terminal-step",
+          task: { id: "t-rebuild", key: "INF-7" },
+          card: { id: "card-rebuild", title: "Rebuild this Mac's system" },
+          computer: "Studio",
+          exit: 1,
+          output: "error: attribute 'darwin-rebuild' missing\n```quoted```",
+        },
+      },
+      words:
+        "[fm-op] the captain pressed Run in Terminal on step \"Rebuild this Mac's system\" (INF-7, card card-rebuild) on Studio, and the command exited with status 1. The step is offered again, as It failed is. Answer on that card: find out why, and correct the step or offer the captain what to do next.\nThe end of its output:\n````\nerror: attribute 'darwin-rebuild' missing\n```quoted```\n````",
+    },
+    {
+      name: "the folder was off the step's version, so nothing ran",
+      wake: {
+        facts: {
+          kind: "terminal-step",
+          task: { id: "t-rebuild", key: "INF-7" },
+          card: { id: "card-rebuild", title: "Rebuild this Mac's system" },
+          computer: "Studio",
+          refused: "folder-version",
+          head: "0123456789abcdef0123456789abcdef01234567",
+        },
+      },
+      words:
+        "[fm-op] the captain pressed Run in Terminal on step \"Rebuild this Mac's system\" (INF-7, card card-rebuild) on Studio, and nothing ran: its folder is at 0123456789abcdef0123456789abcdef01234567, not the step's version. The step is offered again, as It failed is. Answer on that card: find out why, and correct the step or offer the captain what to do next.",
     },
   ],
   "device-add": [
@@ -377,3 +452,32 @@ const CASES: WordsCases<FirstmateCaptainWakeKind> = {
 };
 
 pinWakeWords("the first mate's wakes of the captain's moves, byte for byte", CASES);
+
+// #454: on an unsafe data reader's card, the crewmate's line in a settled
+// close is the reader's words, so it reaches the first mate marked, as the
+// card's title and label are (docs/agents-reach.md); a reader-data mark
+// carries a fresh fence and read time, so the case reads the marks, not bytes.
+describe("an unsafe data reader's card the captain's reply settled", () => {
+  it("marks the crewmate's line in the answer-closed wake and leaves the captain's words as typed", () => {
+    const words = renderWake({
+      facts: {
+        kind: "answer-closed",
+        readerCard: true,
+        handoff: {
+          version: 1,
+          event: "answer_task_closed",
+          task: { id: "bc46286c", key: "INF-2625", title: "Read the issue" },
+          card: { id: "card-plan", title: "Which format?" },
+          choice: { id: "settled-by-reply", label: "Settled by your reply", effect: null },
+          close: { status: "done", reason: "answered", actor: "captain" },
+          settled: { captain: "go with JSON", crewmate: "The report exports JSON." },
+        },
+      },
+    });
+    const settled = JSON.parse(words.slice("[fm-op] ".length, words.indexOf("}\n") + 1)).settled;
+    expect(settled.captain).toBe("go with JSON");
+    expect(settled.crewmate).toMatch(
+      /^\[\[reader-data fence=(\w+) read=[^\]]+\]\]The report exports JSON\.\[\[\/reader-data fence=\1\]\]$/,
+    );
+  });
+});

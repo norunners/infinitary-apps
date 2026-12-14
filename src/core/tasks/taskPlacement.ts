@@ -1,4 +1,5 @@
 import { englishOf, type Said } from "@shared/i18n/said";
+import type { ModelSwitch } from "@shared/modelSwitch";
 import {
   type AwayCopy,
   type CommittedPlacement,
@@ -26,6 +27,33 @@ export class TaskPlacement {
   constructor(private readonly writer: TaskWriter) {}
 
   /**
+   * A task's conversation changed between its builder and a repair
+   * (INF-10951 part 2, `repairLane.ts`): the record names the model and
+   * account the conversation about to open runs on, and its resume pointer
+   * the conversation it reopens; a fresh one's open records its own.
+   */
+  recordConversation(
+    id: string,
+    input: {
+      model?: { provider: string; id: string };
+      accountId?: string | null;
+      sessionFile?: string;
+    },
+  ): void {
+    const at = this.writer.now();
+    const run = this.writer.write(() => {
+      this.writer.mustGet(id);
+      this.writer.patch(id, {
+        ...(input.model ? { model: `${input.model.provider}/${input.model.id}` } : {}),
+        ...(input.accountId !== undefined ? { accountId: input.accountId } : {}),
+        ...(input.sessionFile !== undefined ? { sessionFile: input.sessionFile } : {}),
+        updatedAt: at,
+      });
+    });
+    run();
+  }
+
+  /**
    * A started task moved to another provider between turns (INF-849): the
    * record names the model and account that serve it from here on, and one
    * timeline row and feed line, written as whoever asked, says so - the
@@ -39,15 +67,28 @@ export class TaskPlacement {
       accountId: string | null;
       actor: "captain" | "firstmate" | "host";
       text: string;
+      /** The line as a fact beside its English (docs/i18n.md, "Saved facts"). */
+      said?: Said;
       data: Record<string, unknown>;
+      /**
+       * The switch's choice kept on the shape, so a later repair or reopen
+       * routes the same way: each key given is written, undefined clearing it.
+       */
+      choice?: Partial<Pick<WorkShape, "override_model_id" | "premium_ask" | "level_ask">>;
     },
   ): void {
     const at = this.writer.now();
     const run = this.writer.write(() => {
-      this.writer.mustGet(id);
+      const record = this.writer.mustGet(id);
+      // The switch that waited for this moment is spent in the same write.
+      let shape = withShapeKey(record.shape, "model_switch", undefined);
+      for (const key of ["override_model_id", "premium_ask", "level_ask"] as const)
+        if (input.choice && Object.hasOwn(input.choice, key))
+          shape = withShapeKey(shape, key, input.choice[key] as never);
       this.writer.patch(id, {
         model: `${input.model.provider}/${input.model.id}`,
         accountId: input.accountId,
+        ...(record.shape || input.choice ? { shape } : {}),
         updatedAt: at,
       });
       this.writer.addEvent({
@@ -56,7 +97,7 @@ export class TaskPlacement {
         actor: input.actor,
         kind: "note",
         text: input.text,
-        data: { ...input.data, news: true },
+        data: { ...input.data, news: true, ...(input.said ? { said: input.said } : {}) },
         feed: true,
       });
     });
@@ -101,6 +142,49 @@ export class TaskPlacement {
           feed: line.feed === true,
         });
     })();
+  }
+
+  /**
+   * A switch to another model waiting for its crewmate's turn to end
+   * (docs/task-record.md, "Switching a started task to another model"), or
+   * null once none waits. It replaces one already waiting. A `line` is one
+   * timeline row in the Activity tab, never a feed line, written as whoever
+   * acted. Returns the switch that waited before.
+   */
+  setModelSwitch(
+    id: string,
+    next: ModelSwitch | null,
+    line?: { text: string; said?: Said; actor: "captain" | "firstmate" | "host" },
+    /** A choice kept with no switch, as `recordMove`'s: each key given is written. */
+    choice?: Partial<Pick<WorkShape, "override_model_id" | "premium_ask" | "level_ask">>,
+  ): ModelSwitch | undefined {
+    const at = this.writer.now();
+    let before: ModelSwitch | undefined;
+    this.writer.write(() => {
+      const record = this.writer.mustGet(id);
+      before = record.shape?.model_switch;
+      if (!before && !next && !choice) return;
+      let shape = withShapeKey(record.shape, "model_switch", next ?? undefined);
+      for (const key of ["override_model_id", "premium_ask", "level_ask"] as const)
+        if (choice && Object.hasOwn(choice, key))
+          shape = withShapeKey(shape, key, choice[key] as never);
+      this.writer.patch(id, { shape, updatedAt: at });
+      if (line)
+        this.writer.addEvent({
+          taskId: id,
+          at,
+          actor: line.actor,
+          kind: "note",
+          text: line.text,
+          data: {
+            news: false,
+            ...(next ? { modelSwitch: next } : {}),
+            ...(line.said ? { said: line.said } : {}),
+          },
+          feed: false,
+        });
+    })();
+    return before;
   }
 
   /** Marks a move confirmed once the computer it leaves answered for it, when it is still the move `at` names. */
@@ -200,6 +284,62 @@ export class TaskPlacement {
         data: { news: true, computerMove: input.move },
         feed: true,
       });
+    })();
+  }
+
+  /**
+   * A task the work service on this same computer ran, taken over by the
+   * first mate arriving here (docs/devices.md, "The work already there"):
+   * it runs on this computer from now on, its working copy where it was and
+   * its conversation file in its folder here. An open task with a
+   * conversation opens a new one told what changed (`move`); one not
+   * started goes back in line to start here; a closed one keeps only its
+   * history. `line` is one timeline row, never a feed line.
+   */
+  takeOverHere(
+    id: string,
+    input: {
+      worktreeDir: string;
+      sessionFile?: string;
+      accountId?: string | null;
+      move?: ComputerMove;
+      line?: Said;
+    },
+  ): void {
+    const at = this.writer.now();
+    this.writer.write(() => {
+      const record = this.writer.mustGet(id);
+      let shape = record.shape;
+      if (input.move) {
+        shape = withShapeKey(shape, "computer_move", input.move);
+        shape = withShapeKey(shape, "home_copy", undefined);
+      }
+      this.writer.patch(id, {
+        deviceId: null,
+        placement: null,
+        worktreeDir: input.worktreeDir,
+        ...(input.worktreeDir && !TaskService.isClosed(record)
+          ? { workspaceState: "present" as const }
+          : {}),
+        ...(input.sessionFile !== undefined ? { sessionFile: input.sessionFile } : {}),
+        ...(input.accountId !== undefined ? { accountId: input.accountId } : {}),
+        ...(shape !== record.shape ? { shape } : {}),
+        updatedAt: at,
+      });
+      if (input.line)
+        this.writer.addEvent({
+          taskId: id,
+          at,
+          actor: "host",
+          kind: "note",
+          text: englishOf(input.line),
+          data: {
+            news: false,
+            said: input.line,
+            ...(input.move ? { computerMove: input.move } : {}),
+          },
+          feed: false,
+        });
     })();
   }
 

@@ -1,10 +1,20 @@
 import type { DeviceView } from "@shared/devices";
-import { deviceLabel } from "@shared/devices";
+import { wordedDeviceLabel } from "@shared/devices";
+import { KEEP_BOTH, type MoveLeave } from "@shared/firstMateRoles";
 import type { HomeMoveGap, HomeMoveProgress, HomeMoveReady } from "@shared/homeMove";
 import * as m from "@shared/i18n/messages.generated";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../design";
 import { useHereAs } from "../devices/useFirstMatePlace";
+import { MovePanel } from "./MovePanel";
+import { ReadyAddress } from "./ReadyAddress";
+
+/** What this computer keeps on once the first mate left it (`MoveLeave`). */
+export function leaveLine(leave: MoveLeave): string {
+  if (!leave.control) return m.settingsDevicesMoveLeavesNoControl();
+  if (!leave.run) return m.settingsDevicesMoveLeavesNoRun();
+  return m.settingsDevicesMoveLeavesBoth();
+}
 
 /** The steps after which the first mate is already stopping: no cancel from there. */
 const PAST_CANCEL: readonly HomeMoveProgress["stage"][] = ["stopping", "arriving", "moved"];
@@ -16,38 +26,55 @@ const ENDED: readonly HomeMoveProgress["stage"][] = ["moved", "failed", "cancell
  */
 export function useHomeMove(devices: readonly DeviceView[]): {
   asking: string | null;
+  /** What this computer keeps on once the first mate left, as the switch that opened the list said. */
+  leave: MoveLeave;
   progress: HomeMoveProgress | null;
-  ask: (deviceId: string | null) => void;
+  ask: (deviceId: string | null, leave?: MoveLeave) => void;
 } {
   const [asking, setAsking] = useState<string | null>(null);
+  const [leave, setLeave] = useState<MoveLeave>(KEEP_BOTH);
   const [progress, setProgress] = useState<HomeMoveProgress | null>(null);
   useEffect(() => {
     const homeMove = window.infinitary?.devices?.homeMove;
     if (!homeMove) return;
-    return homeMove.onProgress((next) => {
+    let heard = false;
+    const off = homeMove.onProgress((next) => {
+      heard = true;
       setProgress(next);
       setAsking(next.deviceId);
     });
+    // A tab opened mid-move shows where it stands at once; a push heard
+    // meanwhile is newer. A home without `home-move-steps` answers nothing.
+    homeMove
+      .now?.()
+      .then((latest) => {
+        if (heard || !latest) return;
+        setProgress(latest);
+        setAsking(latest.deviceId);
+      })
+      .catch(() => {});
+    return off;
   }, []);
   useEffect(() => {
     if (asking && !progress && !devices.some((device) => device.id === asking)) setAsking(null);
   }, [asking, devices, progress]);
   return {
     asking,
+    leave,
     progress,
-    ask: (deviceId) => {
+    ask: (deviceId, kept = KEEP_BOTH) => {
       setAsking(deviceId);
+      setLeave(kept);
       if (deviceId === null || (progress && ENDED.includes(progress.stage))) setProgress(null);
     },
   };
 }
 
+/** How much of the record crossed, in either pass: only the copy counts, in bytes, so it reads as a share. */
 function countOf(progress: HomeMoveProgress): string | null {
   if (progress.total === undefined || progress.done === undefined || progress.total === 0)
     return null;
-  if (progress.stage === "copying")
-    return `${Math.min(100, Math.floor((progress.done / progress.total) * 100))}%`;
-  return `${progress.done}/${progress.total}`;
+  return `${Math.min(100, Math.floor((progress.done / progress.total) * 100))}%`;
 }
 
 /**
@@ -141,47 +168,67 @@ export function ReachTried({ gap }: { gap: HomeMoveGap }) {
  */
 export function HomeMoveQuestion({
   device,
+  leave = KEEP_BOTH,
   progress,
   onClose,
 }: {
   device: DeviceView;
+  /** What this computer keeps on once the first mate runs on `device`. */
+  leave?: MoveLeave;
   progress: HomeMoveProgress | null;
   onClose: () => void;
 }) {
   const here = useHereAs();
-  const label = deviceLabel(device);
+  const label = wordedDeviceLabel(device);
   const [ready, setReady] = useState<HomeMoveReady | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const [sure, setSure] = useState(false);
+  const [sureShown, setSure] = useState(false);
+  const [checkedAddress, setCheckedAddress] = useState<string | null>(null);
+  const [readyRead, setReadyRead] = useState(0);
+  const notNow = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (checkedAddress) notNow.current?.focus();
+  }, [checkedAddress]);
   const ours = progress?.deviceId === device.id ? progress : null;
   const running = ours !== null && !ENDED.includes(ours.stage);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A refused start invalidates the current Ready list.
   useEffect(() => {
     if (running) return;
     let current = true;
     setReady(null);
+    setCheckedAddress(null);
     window.infinitary.devices.homeMove
-      .ready(device.id)
+      .ready(device.id, leave)
       .then((answer) => {
         if (current) setReady(answer);
       })
       .catch(() => {
-        if (current) setProblem(m.settingsDevicesMoveCouldNot({ device: label }));
+        if (current)
+          setProblem((earlier) => earlier ?? m.settingsDevicesMoveCouldNot({ device: label }));
       });
     return () => {
       current = false;
     };
-  }, [device.id, label, running]);
+  }, [device.id, label, leave, readyRead, running]);
   const blocks = ready?.gaps.filter((gap) => gap.level === "blocks") ?? [];
   const move = () => {
     setStarting(true);
     setProblem(null);
+    const refused = (text: string) => {
+      setProblem(text);
+      if (checkedAddress) {
+        setCheckedAddress(null);
+        setReady(null);
+        setReadyRead((read) => read + 1);
+      }
+    };
     void window.infinitary.devices.homeMove
-      .start(device.id)
+      .start(device.id, leave, checkedAddress ?? undefined)
       .then((answer) => {
-        if (!answer.ok) setProblem(answer.text);
+        if (!answer.ok) refused(answer.text);
       })
-      .catch(() => setProblem(m.settingsDevicesMoveCouldNot({ device: label })))
+      .catch(() => refused(m.settingsDevicesMoveCouldNot({ device: label })))
       .finally(() => setStarting(false));
   };
   const cancel = () => {
@@ -203,11 +250,129 @@ export function HomeMoveQuestion({
       .finally(() => setSure(false));
   };
   const count = ours ? countOf(ours) : null;
+  const panel = ours?.move ? ours : null;
+  const stopped = ours?.stage === "failed" || ours?.stage === "cancelled";
+  const sure = running && ours.startHere && sureShown;
+  const actions = (
+    <>
+      {running && ours.startHere ? (
+        sureShown ? (
+          <>
+            <Button size="sm" onClick={startHere}>
+              {m.settingsDevicesMoveStartHereConfirm()}
+            </Button>
+            <Button variant="ghost" size="sm" autoFocus onClick={() => setSure(false)}>
+              {m.settingsDevicesMoveKeepWaiting()}
+            </Button>
+          </>
+        ) : (
+          <Button variant="secondary" size="sm" onClick={() => setSure(true)}>
+            {m.settingsDevicesMoveStartHere()}
+          </Button>
+        )
+      ) : running ? (
+        !PAST_CANCEL.includes(ours.stage) && (
+          <Button variant="ghost" size="sm" onClick={cancel}>
+            {m.settingsDevicesMoveCancel()}
+          </Button>
+        )
+      ) : (
+        <>
+          {ours?.stage !== "moved" && (
+            <Button
+              size="sm"
+              disabled={ready === null || blocks.length > 0}
+              pending={starting}
+              onClick={move}
+            >
+              {m.settingsDevicesMoveNow()}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" autoFocus ref={notNow} onClick={onClose}>
+            {m.settingsDevicesMoveNotNow()}
+          </Button>
+        </>
+      )}
+    </>
+  );
+  const problemLine = problem && (
+    <div className="fm-devices-aside-say" data-tone="warn" role="alert">
+      {here(problem)}
+    </div>
+  );
+  const sureLine = sure && (
+    <div className="fm-devices-aside-say" data-tone="warn" role="alert" data-home-move-sure="">
+      {m.settingsDevicesMoveStartHereSure({ device: label })}
+    </div>
+  );
+  if (panel?.move) {
+    const waits = panel.move.steps.some((step) => step.state === "waiting");
+    // The move's own words, where the rows cannot say them: a wait, a failure, a cancel, the start-here offer.
+    const says = stopped || waits || panel.startHere === true;
+    return (
+      <div className="fm-devices-aside" data-home-move={device.id} data-stage={panel.stage}>
+        {stopped && (
+          <>
+            <div className="fm-devices-question">
+              {m.settingsDevicesMoveQuestion({ device: label })}
+            </div>
+            <div className="fm-devices-aside-say">
+              {m.settingsDevicesMoveSay({ device: label })}
+            </div>
+            <div className="fm-devices-aside-say" data-home-move-switches="">
+              {m.settingsDevicesMoveSwitchesOn({ device: label })} {leaveLine(leave)}
+            </div>
+          </>
+        )}
+        <MovePanel
+          progress={panel}
+          move={panel.move}
+          computer={label}
+          say={
+            <>
+              {says && (
+                <div
+                  className="fm-move-panel-say"
+                  role="status"
+                  data-tone={panel.stage === "failed" || waits ? "warn" : undefined}
+                >
+                  {here(panel.text)}
+                </div>
+              )}
+              {/* The Ready list may have said the Secrets go: until the move ends, the panel says they stay. */}
+              {panel.move.secretsStay && running && (
+                <div className="fm-move-panel-say" data-home-move-secrets="">
+                  {m.devicesMovePanelSecretsStay({ computer: label })}
+                </div>
+              )}
+              {problemLine}
+              {sureLine}
+            </>
+          }
+          {...(stopped
+            ? {}
+            : {
+                foot:
+                  panel.stage === "moved"
+                    ? m.devicesMovePanelFootMoved()
+                    : PAST_CANCEL.includes(panel.stage)
+                      ? m.devicesMovePanelFootStopped()
+                      : m.devicesMovePanelFoot(),
+              })}
+          actions={actions}
+        />
+      </div>
+    );
+  }
   return (
     <div className="fm-devices-aside" data-home-move={device.id} data-stage={ours?.stage}>
       <div className="fm-devices-question">{m.settingsDevicesMoveQuestion({ device: label })}</div>
       <div className="fm-devices-aside-say">{m.settingsDevicesMoveSay({ device: label })}</div>
+      <div className="fm-devices-aside-say" data-home-move-switches="">
+        {m.settingsDevicesMoveSwitchesOn({ device: label })} {leaveLine(leave)}
+      </div>
       {ours ? (
+        // An older home sends no steps: its line says each step as before.
         <div
           className="fm-devices-aside-say fm-devices-move-step"
           role="status"
@@ -225,64 +390,34 @@ export function HomeMoveQuestion({
       ) : ready ? (
         <ul className="fm-devices-move-gaps" data-home-move-gaps="">
           {ready.gaps.map((gap) => (
-            <li key={gap.id} data-level={gap.level} data-gap={gap.id}>
+            <li key={gap.id} data-level={gap.level} data-tone={gap.tone} data-gap={gap.id}>
               {here(gap.text)}
               <ReachTried gap={gap} />
+              {gap.id === "reach" && ready.canGiveAddress && (
+                <ReadyAddress
+                  deviceId={device.id}
+                  name={label}
+                  leave={leave}
+                  accept={(address, answer) => {
+                    setProblem(null);
+                    setCheckedAddress(address);
+                    setReady(answer);
+                  }}
+                />
+              )}
               <LookForSpace deviceId={device.id} label={label} gap={gap} />
             </li>
           ))}
         </ul>
       ) : null}
-      {problem && (
-        <div className="fm-devices-aside-say" data-tone="warn" role="alert">
-          {here(problem)}
+      {checkedAddress && !ours && (
+        <div className="fm-devices-aside-say" role="status">
+          {m.devicesMoveGivenAddressReached({ name: label, address: checkedAddress })}
         </div>
       )}
-      {running && ours.startHere && sure && (
-        <div className="fm-devices-aside-say" data-tone="warn" role="alert" data-home-move-sure="">
-          {m.settingsDevicesMoveStartHereSure({ device: label })}
-        </div>
-      )}
-      <div className="fm-devices-aside-actions">
-        {running && ours.startHere ? (
-          sure ? (
-            <>
-              <Button size="sm" onClick={startHere}>
-                {m.settingsDevicesMoveStartHereConfirm()}
-              </Button>
-              <Button variant="ghost" size="sm" autoFocus onClick={() => setSure(false)}>
-                {m.settingsDevicesMoveKeepWaiting()}
-              </Button>
-            </>
-          ) : (
-            <Button variant="secondary" size="sm" onClick={() => setSure(true)}>
-              {m.settingsDevicesMoveStartHere()}
-            </Button>
-          )
-        ) : running ? (
-          !PAST_CANCEL.includes(ours.stage) && (
-            <Button variant="ghost" size="sm" onClick={cancel}>
-              {m.settingsDevicesMoveCancel()}
-            </Button>
-          )
-        ) : (
-          <>
-            {ours?.stage !== "moved" && (
-              <Button
-                size="sm"
-                disabled={ready === null || blocks.length > 0}
-                pending={starting}
-                onClick={move}
-              >
-                {m.settingsDevicesMoveNow()}
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" autoFocus onClick={onClose}>
-              {m.settingsDevicesMoveNotNow()}
-            </Button>
-          </>
-        )}
-      </div>
+      {problemLine}
+      {sureLine}
+      <div className="fm-devices-aside-actions">{actions}</div>
     </div>
   );
 }

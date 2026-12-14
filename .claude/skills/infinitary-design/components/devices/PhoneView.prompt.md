@@ -58,7 +58,10 @@ Its first row is the computer shown, in the shape the Mac gives a device: the co
 A small Leave in the hairline outline, Forget while out of reach, sits at that row's trailing edge beside the name, and drops under the row's lines when the name does not fit beside it; the red is kept for its alert.
 Each other kept computer follows as a row, the computer glyph, its name and one line, Answers now with an accent dot before the glyph, Not answering from here, or Looking… while the phone checks; a tap shows it, and the phone never switches by itself.
 The last row is Add another computer with a plus glyph, which offers the first screen's three ways in.
-With other computers kept, the page opens with the first of them focused, and the arrows, Return and Space reach every row; a key pressed with Command held presses no row.
+While the computer is out of reach, the first row also offers "Reach <computer> at another address" under its reach line, a link in the accent color in the callout face at a 44-point height; pressed, it opens in that row the address field in the shared field shape with "host or host:port" as its placeholder, one caption line in the muted color that a host alone is dialed at port 47623 and that the address is kept only if that computer answers there with its own key, then a choice row of a secondary Cancel and a primary Try it, Trying... and off while a try runs or the field is empty; Return in the field tries too, and Escape or Cancel closes the field and gives the link back its focus.
+One caption line above the field says what the try found, in the text color when that computer answered and in the warning color when nothing was kept; the line goes once the field's words change, and the offer goes once the phone reaches the computer.
+With the link to another address offered or other computers kept, the page opens with the first of those rows focused, and the arrows, Return and Space reach every row; a key pressed with Command held presses no row.
+Once Escape closes the other-address field, the link holds the keys: Return or Space opens the field again and the arrows stay on the link.
 The Settings button, the Lucide gear, opens a sheet at full height on a list of Your computer, General, Appearance, Projects, Intelligence, Runbooks, Usage, Automation, Integrations and Devices, the desktop's names in the desktop's order.
 Each row has no icon: its section name, one current-state line and a trailing chevron, in the shared list shape; Your computer's line is the computer shown and its reach, such as Test Mac mini · Live.
 A row opens its page in the same sheet, on iPad as on iPhone, never a sidebar.
@@ -113,13 +116,13 @@ Command-1 to Command-4 switch tabs in the strip's order, Command-Comma opens Set
 The sheet shows a joining time only if the saved connection supplies one; it never invents one for an older record.
 Leave on the computer's row asks in an alert that keeps Keep it beside a red Leave and explains that a new link is needed to return; VoiceOver hears the button as Leave <computer>.
 **Taking over** (INF-4207 piece 9).
-Out of reach, while the computer lists other computers that keep a copy, the sheet adds a section under its list, headed "Take over" in the headline face, with one callout sentence in the secondary color: "Another computer that keeps a copy of your first mate's record can take over while MacBook Pro is out of reach."
+Out of reach, while the computer lists other computers that can run your first mate (their Can run your first mate is on, `DevicesTab.prompt.md`, "What it can do"), the sheet adds a section under its list, headed "Take over" in the headline face, with one callout sentence in the secondary color: "Another computer that can run your first mate can take over while MacBook Pro is out of reach."
 Each computer that keeps a copy is one box on the surface fill inside a hairline, at the control radius: a 6-point dot, in the accent while it can take over and the warning color while not, then its name in the headline face.
 Under it, its own words in callout lines, read live from that computer, in the order its window says them: "Its copy is from 9:05 AM.", "It cannot reach MacBook Pro either."
 (or that MacBook Pro said it was going to sleep, or that Infinitary quit there), each other copy ("Mac Studio's copy is from 9:01 AM."), with a micro "may be newer" in the warning color under one that held more changes.
 While it is being read the box says "Asking..."; one the phone cannot reach says so, and one from before says to update Infinitary there first.
 A secondary Take over ends the box, disabled while that computer cannot take over; the press asks in an alert, "Take over on Mac mini?", with the detail "Your first mate starts on Mac mini from its copy, once you confirm it is you.
-If MacBook Pro comes back, it stops and keeps a copy instead.", a destructive Take over and Not now.
+If MacBook Pro comes back, it stops running your first mate and keeps a copy instead.", a destructive Take over and Not now.
 Take over then asks Face ID or the passcode; while that computer starts the first mate the button reads "Taking over...", and its answer reads in place in the primary color.
 Once it started, the phone finds the first mate there and reads Live again, with nothing to join.
 Out of reach, Forget replaces Leave in the same place and shape, asking in the same kind of alert before clearing only the local saved computer and explaining that the computer may still list this device.
@@ -163,7 +166,7 @@ A sideways swipe anywhere on the card moves the row with the finger, the dragged
 On release the row carries on from the finger's speed on a spring with no bounce that settles over `--dur-page` and never overshoots, and the card it brings arrives with its body already drawn.
 A swipe that starts on the body's own slider, canvas, dragged drawing or sideways scroller stays the body's, a mostly vertical drag scrolls, two fingers never swipe, and while the keyboard is up only the chevrons change cards.
 The chevrons slide the row one card as a swipe does; under reduced motion the row stays still, the card dims toward a chevron at the side it heads to, and the next card fades in over `--dur-fade`.
-With Swipe to decide on, Home draws the cards as a deck (up to two peeking edges 8 points apart above the shown card at 97% scale) and a sideways throw leans the card up to 8 degrees about its foot with an angled stamp that fills at the decide line (40% of width, 160 points at most, or an 800 pt/s flick); throwing toward the main button presses the default or a note's button, throwing the other way puts a note aside, presses one non-danger other button, or opens a popover menu above the pager's centre (danger rows first and set apart, the card's no lowest) with a 4-second Undo capsule (revert icon, choice label, draining ring) taking the count's place.
+With Swipe to decide on, Home draws the cards as a deck (up to two peeking edges 8 points apart above the shown card at 97% scale) and a sideways throw, on the card's face or its thread, leans the card up to 8 degrees about its foot with a bookmark behind its trailing edge that slides out to stay on screen (the choice's label at 20 points semibold, a notched ribbon tail, one solid shape outlined while dragging) and fills at the decide line (40% of width, 160 points at most, or an 800 pt/s flick), while a throw that cannot decide shows its reason in a dashed pill in the tab strip's place; throwing toward the main button presses the default or a note's button, throwing the other way puts a note aside, presses one non-danger other button, or opens a popover menu above the pager's centre (danger rows first and set apart, the card's no lowest) with a 4-second Undo capsule (revert icon, choice label, draining ring) taking the count's place; while a card moves, the next card behind it keeps the shown card's height.
 The card stage fits the shell's available column, up to 560 logical points, and owns neither navigation nor Settings' Your computer page; on an iPad the card's head can maximize it to the stage's whole width.
 A card is the Mac's raised surface: a solid fill, a thin edge, a light line inside its top and a soft drop shadow, and the cards beside it in the row are raised the same way.
 The head, footer buttons and reply field are native controls outside the body’s web view.
@@ -271,3 +274,30 @@ On Home a new card is counted beside the pager instead, in the desktop's badge l
 A press on it shows the first new card in the pager's order, as the desktop's badge does; the chevrons go round past either end and carry the new-card dot on either side (INF-4541).
 A tap opens the card on Home and a swipe dismisses it; a reply notice leaves after a few seconds, a new-card notice when its card is read, and VoiceOver offers Dismiss.
 No notice requests background delivery, and an initial snapshot does not announce old cards.
+
+## Android
+
+The Android app is the same view of a computer in Jetpack Compose, and every rule above holds on it unless a line here replaces it; where a rule names an Apple control, Android draws the Compose control that does the same job in this skill's look.
+It keeps Infinitary's own tokens, Space Grotesk and JetBrains Mono and its color themes, never Material's Dynamic Color or the Material type scale; Material 3 components take the generated palette (`PhoneTheme.generated.kt`) and radii.
+The screen draws edge to edge under transparent system bars, on the shared void, with the launch window already that void in each appearance.
+Touch targets are at least 48 dp, Android's size, around the same 37 dp button and 32 dp circles the iPhone draws.
+Text sizes follow the phone's font scale, and the layout holds at 200%.
+Back is the system's back gesture or button: it closes the open sheet, then a card's thread, then leaves the app; there is no back arrow in the top bar.
+
+The iPhone's Liquid Glass surfaces (the top strip, the floating message box, the change notice and sheets) are frosted on Android 12 and later: the content behind blurred at 24 dp, under the panel color at 72% and a hairline.
+Where Android 12 is missing, window blur is off (Battery Saver, or the developer option), the crew scene runs below its Light level, or Home keeps a card body taller than the GPU's largest texture, they draw the solid panel with its hairline that the iPhone draws before iOS 26.
+Both looks keep the same size, radius and words, so nothing moves when one replaces the other.
+
+The joining screen is the iPhone's: the greeting, the headline, the line under it, and Scan the code and Paste its link as rows in one list; Join by its address waits for Phase 2 and has no row until then.
+Scan the code opens the camera full screen with a square guide at the card radius and one line under it; a refused camera says how to allow it in Android's settings, with Paste its link as the other way.
+Paste its link opens a bottom sheet titled Paste its link on the panel color, with the app's field and Continue at the trailing edge, and fills the field from the clipboard only when the person taps Paste in it.
+Nearby lists computers that announce Infinitary on this network, found while the screen is open through Android's network service discovery; a press opens the scanner, never trusts the announcement.
+An `infinitary://join` link opened from anywhere on the phone shows the same Join alert as the iPhone, naming the address before anything is sent.
+
+Once joined, the top bar is the Settings button at the leading edge and the Home, Tasks and Activity strip in its middle, as segmented buttons in the panel fill with the accent on the one shown; a tab the app does not have yet is not drawn, and with Home alone the strip is not drawn.
+Until the other Settings pages exist, Settings opens Your computer alone, as a bottom sheet with the computer's row and its Leave or Forget.
+The reach line under the bar, Out of reach with its dot and since time, the catching-up words and the dimmed reply row with "Changes are off until <computer> is back." follow the iPhone's rules.
+Home's row of cards pages sideways with the Compose pager and the same 8 dp neighbour edges and pager under it; each card's body is a sandboxed Android System WebView, kept for the card shown and its neighbours only as far as the phone's memory class allows.
+A card's picture or diagram, and a part that opens live such as the map, opens in a full-screen dialog and its recording and proof log in bottom sheets, each headed by its title with Done at the trailing edge; Back or Escape closes each as Done does.
+A sound clip's strip and a recording's controls use the Material slider in the accent, with the time in JetBrains Mono, and a caption or log takes its direction from its own first letter, so English words stay left to right in Arabic.
+The one soft haptic is Android's confirm feedback (`HapticFeedbackConstants.CONFIRM`), played on the same moments as the iPhone's, and nothing else taps.

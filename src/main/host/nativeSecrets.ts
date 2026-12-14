@@ -9,7 +9,7 @@ import type { UserDataChoice } from "../userDataDir";
 import { createDarwinFreshAuthentication } from "./darwinFreshAuthentication";
 import { createDarwinSecretCustody, loadDarwinCustodyApi } from "./darwinSecretCustody";
 import type { KeychainFile } from "./keychainProcess";
-import { createLinuxFreshAuthentication } from "./linuxFreshAuthentication";
+import { createLinuxFreshAuthentication, linuxDesktop } from "./linuxFreshAuthentication";
 import { createLinuxSecretCustody, loadLibsecretApi } from "./linuxSecretCustody";
 import { createWindowsFreshAuthentication, type WindowHandle } from "./windowsFreshAuthentication";
 import { createWindowsHelloSigner, loadWindowsHelloApi } from "./windowsHelloKey";
@@ -296,6 +296,7 @@ export const NATIVE_SECRETS: NativeSecretsPlatforms = {
       unlock: () => custody.unlock(),
       keyringPassword: custody.keyringPassword,
       screen: host.screen,
+      desktop: linuxDesktop(),
     };
   },
   // Credential Manager opens with the person's Windows session and has no

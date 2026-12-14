@@ -107,9 +107,7 @@ function notJoined(from: BatchRecord, to: BatchRecord, where: string) {
 
 async function runCase(seed: number) {
   const next = random(seed);
-  const home = setup(undefined, {
-    moreBranchNames: Array.from({ length: STEPS }, (_, n) => `infinitary-batch/p${seed}-${n}`),
-  });
+  const home = setup();
   home.repos.configure(REPO, { batchGap: 180 });
   const unapproved = [...CHANGES];
   /** Every version the captain stopped. */
@@ -301,9 +299,7 @@ function heldStepOf(next: () => number): HeldStep {
 
 async function runHeldCase(seed: number) {
   const next = random(seed);
-  const home = setup(undefined, {
-    moreBranchNames: Array.from({ length: HELD_STEPS }, (_, n) => `infinitary-batch/h${seed}-${n}`),
-  });
+  const home = setup();
   // Start with a 2-change batch held on failed checks.
   home.approve(CHANGES[0] as BatchChange);
   home.approve(CHANGES[1] as BatchChange);

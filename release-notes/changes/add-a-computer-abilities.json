@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "add-a-computer-abilities",
+      "kind": "feature",
+      "title": "Choose what a computer can do when you add it",
+      "body": "+ A computer in Settings → Devices now shows What it can do above the address, the link and the command: Can control your first mate and Can take work, both on as before. Turn one off to add a computer that only takes work, or one that only controls your first mate. The computer joins with no more than you chose, and its link, its command in Terminal and Activity each say what it will do. Your first mate can open the form with a switch already off when you ask for a computer that only takes work.",
+      "area": "devices",
+      "noPicture": "A release review takes the + A computer form with its switches if this becomes a highlight.",
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

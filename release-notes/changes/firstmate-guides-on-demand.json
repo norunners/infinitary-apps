@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "firstmate-guides-on-demand",
+      "reason": "The first mate reads situational guidance through a read when its moment comes instead of carrying it on every request; what a person sees and the first mate's choices stay the same."
+    }
+  ]
+}

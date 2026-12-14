@@ -237,3 +237,31 @@ export function answerText(request: { n: number }, res: ServerResponse, text: st
   writeAnthropicText(res, 0, text);
   finishAnthropicStream(res, "end_turn", 7);
 }
+
+/**
+ * A whole, non-streamed Messages answer, as the client's auto-mode reviewer
+ * asks for one: it sends no `stream`, stops at `</block>`, and reads the
+ * verdict from the text before that stop.
+ */
+export function answerMessage(
+  request: { n: number },
+  res: ServerResponse,
+  text: string,
+  stop: { reason: "end_turn" } | { reason: "stop_sequence"; sequence: string } = {
+    reason: "end_turn",
+  },
+): void {
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(
+    JSON.stringify({
+      id: `msg_${request.n}`,
+      type: "message",
+      role: "assistant",
+      model: "claude-stub",
+      content: [{ type: "text", text }],
+      stop_reason: stop.reason,
+      stop_sequence: stop.reason === "stop_sequence" ? stop.sequence : null,
+      usage: { input_tokens: 42, output_tokens: 7 },
+    }),
+  );
+}

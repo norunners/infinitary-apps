@@ -22,7 +22,8 @@ function computer(over: Partial<DeviceSignIns> & Pick<DeviceSignIns, "deviceId">
 }
 
 describe("a computer's own GitHub row", () => {
-  it("reads 'GitHub · login' over where it runs and what it does, in its health's tone", () => {
+  // The computer's name heads its group, so the row says only what the sign-in does.
+  it("reads 'GitHub · login' over what it does, in its health's tone", () => {
     const signedIn = (state: "ok" | "needs_reauth" | "unavailable") =>
       deviceForgeRows([
         computer({
@@ -46,7 +47,7 @@ describe("a computer's own GitHub row", () => {
       tone: "ok",
       label: "signed in",
       title: "GitHub · octo",
-      line: "Running as Builder · clones and pushes its own work",
+      line: "clones and pushes",
       reauth: false,
     });
     const refused = signedIn("needs_reauth");
@@ -68,9 +69,10 @@ describe("a computer's own GitHub row", () => {
       computer({ deviceId: "silent", signIns: null }),
     ]);
     expect(rows.map((row) => row.deviceId)).toEqual(["mini"]);
-    expect(rows[0] && computerForgeRowView(rows[0]).line).toBe(
-      "not signed in to GitHub · out of reach",
-    );
+    expect(rows[0] && computerForgeRowView(rows[0])).toMatchObject({
+      title: "GitHub",
+      line: "not signed in to GitHub · out of reach",
+    });
   });
 
   it("says a computer whose connection is being made is connecting", () => {

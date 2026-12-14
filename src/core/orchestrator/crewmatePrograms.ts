@@ -61,6 +61,7 @@ export class CrewmatePrograms {
     const program = this.core.intake.plan(
       {
         title,
+        ...(input.shortTitle !== undefined ? { shortTitle: input.shortTitle } : {}),
         intent: { goal, userWords: origin.intent?.userWords ?? "" },
         ...(origin.repoId ? { repoId: origin.repoId } : {}),
         startPolicy: "when-ready",
@@ -134,8 +135,9 @@ export function programsWithheld(
   record: Pick<TaskRecord, "repoId">,
 ): "personal" | "off" | undefined {
   if (record.repoId && options.repos.get(record.repoId)?.kind === "personal") return "personal";
-  if (options.runbooks?.list().find((book) => book.id === PROGRAMS_RUNBOOK_ID)?.enabled === false)
-    return "off";
+  // Asked for every crew brief and session, so from the last walk.
+  const books = options.runbooks?.list({ kept: true });
+  if (books?.find((book) => book.id === PROGRAMS_RUNBOOK_ID)?.enabled === false) return "off";
   return undefined;
 }
 

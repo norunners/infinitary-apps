@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "dictation-keeps-listening",
+      "kind": "improvement",
+      "title": "Dictation keeps listening for as long as you talk",
+      "body": "A recording no longer stops after two minutes. Every two minutes or so, the words so far go into the message while Infinitary keeps listening, so after you stop you wait only for your last few words. A recording left on by mistake stops after 20 minutes, keeps every word and says so under the message box, and the next press of the key starts nothing new.",
+      "area": "message-box",
+      "picture": {
+        "dark": "dictation-keeps-listening-dark.webp",
+        "light": "dictation-keeps-listening-light.webp",
+        "alt": "The message box holds a long dictated plan, and the line under it says dictation stopped after 20 minutes and everything said is kept, with Close"
+      },
+      "docsSite": ["the-first-mate"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-work-orders-along-its-owners",
+      "reason": "Moves the working-copy orders out of src/shared/work.ts into workCopyOrders.ts, and the since-read shape and shared order helpers into workCopies.ts and workIdentity.ts, unchanged, so the file stays under the size warning line; nothing a person sees changes."
+    }
+  ]
+}

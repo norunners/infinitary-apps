@@ -15,8 +15,11 @@ import type { Witnesses } from "./reportSort";
  * - `read`: the change has not been read since the crewmate's work ended,
  *   so a push from its shell is not known yet;
  * - `tip`: the task's working copy holds commits past the version the card
- *   shows that were never pushed (`TaskDelivery.unpushed`, INF-8206), so
- *   the captain would see the card before the version their reply asked for;
+ *   shows that were never pushed (`TaskDelivery.unpushed`, INF-8206), or,
+ *   on a local-only change, its committed tip read since the card's version
+ *   was offered is no version the card offers (`TaskDelivery.localTip`,
+ *   #483), so the captain would see the card before the version their reply
+ *   asked for;
  * - `checks`: a check watch or a run watch stands on the task;
  * - `wake`: a wake waits for the crewmate on a lane that can deliver it.
  *
@@ -26,7 +29,8 @@ import type { Witnesses } from "./reportSort";
  * hold ends at the background-job bound (`JOB_BOUND_MS`), as the idle
  * ladder's does: past it, a card with no newer version returns. The tip
  * hold ends at the same bound counted from the captain's reply, so a
- * crewmate that never pushes cannot keep the card away for good.
+ * crewmate that never pushes, or never shows its revised card, cannot keep
+ * the card away for good.
  */
 export type ReworkHold = "job" | "turn" | "read" | "tip" | "checks" | "wake";
 
@@ -60,9 +64,11 @@ export type ReworkHoldHost = {
  * when it returns as every other card does. Only a merge card of the task's
  * own change, under a captain's reply, is ever held: while its crewmate's
  * work or the read after it is pending, while its working copy holds
- * commits past the card's version that were never pushed, then while its
- * change is at a newer version than the one the card showed. Every fact is read from the record,
- * never from anyone's words, so a restart derives the same hold.
+ * commits past the card's version that were never pushed or, on a
+ * local-only change, a commit its card does not offer yet, then while its
+ * change is at a newer version than the one the card showed. Every fact is
+ * read from the record, never from anyone's words, so a restart derives
+ * the same hold.
  */
 export function reworkHold(card: Card, host: ReworkHoldHost): ReworkVerdict | undefined {
   if (card.author !== "crewmate" || !card.taskId || !card.lifecycleId) return undefined;
@@ -84,10 +90,24 @@ export function reworkHold(card: Card, host: ReworkHoldHost): ReworkVerdict | un
   // The working copy's tip, when it is past both the card's version and the
   // pushed one: read against the pushed version the record holds now.
   const unpushed = delivery.unpushed;
+  // A local change's committed tip, read since the shown version was
+  // offered: held until the card's newest write offers that tip, which a
+  // revision written while held does before it reaches the stage.
+  const local = delivery.localTip;
+  const written =
+    card.offerId === shownOffer
+      ? offer
+      : delivery.completionOffers?.find(
+          (entry) => entry.cardId === card.id && entry.offerId === card.offerId,
+        );
   const tipAhead =
-    unpushed !== undefined &&
-    unpushed.pushed === delivery.headSha &&
-    unpushed.head !== offer.headSha &&
+    ((unpushed !== undefined &&
+      unpushed.pushed === delivery.headSha &&
+      unpushed.head !== offer.headSha) ||
+      (local !== undefined &&
+        local.at >= offer.at &&
+        local.head !== offer.headSha &&
+        local.head !== written?.headSha)) &&
     host.now() - card.sentBackAt < JOB_BOUND_MS;
   const hold = holdOf(record, newer, watched, tipAhead, host);
   return hold ? { hold, checking: newer && watched } : undefined;

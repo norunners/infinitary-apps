@@ -112,6 +112,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: true
+      # The same patience as android.yml's Gradle jobs, for the same reason: Gradle asks Maven Central again for a
+      # file main's cache recorded missing once a day has passed, and stops reading a repository after three refusals.
+      - &retries
+        name: Give a refused download minutes to recover
+        env:
+          MAX_TENTATIVES: 7
+          INITIAL_BACKOFF_MS: 5000
+        run: |
+          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$home"
+          printf 'systemProp.org.gradle.internal.repository.%s\n' \
+            "max.tentatives=$MAX_TENTATIVES" "initial.backoff=$INITIAL_BACKOFF_MS" >> "$home/gradle.properties"
+      # Restored from main or built before the upload key exists; the bundle links it for every ABI.
+      - uses: ./.github/actions/android-tailscale
       - name: Lay out the upload key
         env:
           UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
@@ -222,6 +236,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: true
+      - *retries
       - name: Check the listing
         run: node scripts/android-release.ts check-listing packaging/play-store --move
       # Gradle Play Publisher reads a listing only from the app's src/main/play folder, which git ignores.

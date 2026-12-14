@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { englishOf, type Said, said, wordSaid } from "./i18n/said";
+import { englishOf, type Said, type SaidPart, said, wordSaid } from "./i18n/said";
 
 /**
  * Restart (docs/devices.md, "Restarting"): what Settings → Devices and the
@@ -39,7 +39,10 @@ export type DeviceRestartResult = z.infer<typeof deviceRestartResultSchema>;
 export type DeviceRestartRoute = "ssh" | "connection";
 
 /** A refusal's two lines as saved facts, naming the computer, for the feed (docs/i18n.md, "Saved facts"). */
-export function restartRefusalSaid(refusal: DeviceRestartRefusal, device: string): [Said, Said] {
+export function restartRefusalSaid(
+  refusal: DeviceRestartRefusal,
+  device: string | SaidPart,
+): [Said, Said] {
   switch (refusal) {
     case "out-of-reach":
       return [said("devicesRestartOutOfReach", { device }), said("devicesRestartOutOfReachNext")];
@@ -65,7 +68,7 @@ export function restartRefusalSaid(refusal: DeviceRestartRefusal, device: string
 /** A refusal's two lines in the reader's language, naming the computer. */
 export function restartRefusalLines(
   refusal: DeviceRestartRefusal,
-  device: string,
+  device: string | SaidPart,
 ): [string, string] {
   const [first, next] = restartRefusalSaid(refusal, device);
   const word = (fact: Said) => wordSaid(fact) ?? englishOf(fact);

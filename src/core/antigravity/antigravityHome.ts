@@ -3,9 +3,8 @@ import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { CutOff } from "@shared/authFailure";
 import type { ModelCheckOutcome } from "@shared/modelCheck";
 import type { QuotaSnapshotView } from "@shared/quota";
-import type { IntegrationsService } from "../integrations/service";
+import type { AntigravityMoved } from "@shared/signIns";
 import type { ServedModels } from "../models/servedModels";
-import type { AppPaths } from "../paths";
 import type { AccountVault } from "../pi/accountVault";
 import type { PushedQuotaStore } from "../quota/pushedQuota";
 import type { QuotaService } from "../quota/quotaService";
@@ -21,6 +20,7 @@ import {
   antigravityAccounts,
   type UsageRead,
 } from "./antigravityUsage";
+import { type AntigravitySettled, settleAntigravityAccounts } from "./oneAccount";
 import { createAntigravitySessionFactory } from "./session";
 
 /**
@@ -51,7 +51,6 @@ export class AntigravityHome {
       }
     | undefined;
   private noteCutOff: ((accountId: string, cutOff: CutOff) => void) | undefined;
-  private kept: Pick<IntegrationsService, "kept"> | undefined;
   private vault:
     | Pick<
         AccountVault,
@@ -64,12 +63,16 @@ export class AntigravityHome {
   private accountsDir: string | undefined;
   private readonly now: () => number;
   private readonly log: (line: string) => void;
-  /** When each account's last background check started. */
+  /** When each account's last background check started, forgotten when the account signs in. */
   private readonly checkedAt = new Map<string, number>();
   /** The last failure logged for each account, so a failure logs once until its reason changes. */
   private readonly loggedFailure = new Map<string, string>();
   /** The pass of background checks running now; a trigger meanwhile joins it. */
   private checks: Promise<void> | undefined;
+  /** This start's move onto one account (`settleAntigravityAccounts`), begun in `connect`. */
+  private settling: Promise<AntigravitySettled | undefined> = Promise.resolve(undefined);
+  /** What that move did, once it ended with something moved. */
+  private movedNow: AntigravityMoved | undefined;
 
   /**
    * Stand-ins for the program a test plays: its conversations, its usage
@@ -97,6 +100,12 @@ export class AntigravityHome {
       onOffered: (accountId, models) => {
         this.offers.note(accountId, models);
       },
+      // A check that failed before the sign-in says nothing about the new one,
+      // so the next opening of Settings checks again unless the sign-in's own
+      // read heard the offers (#808).
+      onSignedIn: (accountId) => {
+        this.checkedAt.delete(accountId);
+      },
     });
   }
 
@@ -113,6 +122,18 @@ export class AntigravityHome {
     this.vault = vault;
     this.served = offers.served;
     this.accountsDir = offers.accountsDir;
+    // Before any allowance read or offer check below can start: those wait for it.
+    this.settling = settleAntigravityAccounts(vault, offers.accountsDir).catch((caught) => {
+      this.log(
+        // i18n-exempt: a log line, never shown to a person
+        `one-account move failed: ${caught instanceof Error ? caught.message : String(caught)}`,
+      );
+      return undefined;
+    });
+    void this.settling.then((settled) => {
+      if (settled)
+        this.movedNow = { label: settled.label, removed: settled.removed, at: Date.now() };
+    });
     this.quota = quota;
     this.noteCutOff = noteCutOff;
     this.allowance = new AntigravityAllowance({
@@ -152,18 +173,12 @@ export class AntigravityHome {
   }
 
   /**
-   * The crewmates' and the first mate's session factory, the seat in its own
-   * folder (`seatHome`): a changed offer re-reads that account's list, and
-   * each turn's start and end pace the allowance's working reads.
+   * The crewmates' session factory: a changed offer re-reads that account's
+   * list, and each turn's start and end pace the allowance's working reads.
    */
-  sessions(
-    clientVersion: string,
-    served: Pick<ServedModels, "refresh">,
-    paths?: Pick<AppPaths, "firstmateAntigravityDir">,
-  ): SessionFactory {
+  sessions(clientVersion: string, served: Pick<ServedModels, "refresh">): SessionFactory {
     return createAntigravitySessionFactory({
       clientVersion,
-      ...(paths ? { seatHome: paths.firstmateAntigravityDir } : {}),
       accountFolder: (accountId) => this.folderOf(accountId),
       ...(this.standIns.launch ? { launch: this.standIns.launch } : {}),
       ...(this.standIns.home ? { home: this.standIns.home } : {}),
@@ -173,16 +188,7 @@ export class AntigravityHome {
       },
       onTurn: (running) => this.allowance?.onTurn(running),
       onCutOff: (accountId, cutOff) => this.noteCutOff?.(accountId, cutOff),
-      seatWithheld: () => this.kept?.kept().map((kind) => kind.label) ?? [],
     });
-  }
-
-  /**
-   * The integrations whose kinds kept for a while the first mate's seat
-   * never receives (`withoutKeptWords`), each by its fence label.
-   */
-  withholdFromSeat(integrations: Pick<IntegrationsService, "kept">): void {
-    this.kept = integrations;
   }
 
   /**
@@ -190,8 +196,22 @@ export class AntigravityHome {
    * every enabled signed-in Antigravity account sequentially, active first.
    * True when at least one new reading was kept.
    */
-  press(): Promise<boolean> {
-    return this.allowance?.onPress() ?? Promise.resolve(false);
+  async press(): Promise<boolean> {
+    await this.settling;
+    return (await this.allowance?.onPress()) ?? false;
+  }
+
+  /**
+   * What this start's move onto one Antigravity account did, once it ends
+   * (`settleAntigravityAccounts`): nothing when there was nothing to move.
+   */
+  settled(): Promise<AntigravitySettled | undefined> {
+    return this.settling;
+  }
+
+  /** What this start's move did, as the computer's sign-ins report says it; absent until it moved something. */
+  moved(): AntigravityMoved | undefined {
+    return this.movedNow;
   }
 
   /**
@@ -214,7 +234,8 @@ export class AntigravityHome {
    * A changed list re-reads that account's served models; a new plan tier
    * re-reads its row. Any other answer keeps the offers in hand and logs
    * once until its reason changes. With `staleOnly`, an account whose offers
-   * or last check are inside `OFFERS_FRESH_MS` is skipped. Never rejects.
+   * or last check since its last sign-in are inside `OFFERS_FRESH_MS` is
+   * skipped. Never rejects.
    */
   checkOffers(options: { staleOnly?: boolean } = {}): Promise<void> {
     if (this.checks) return this.checks;
@@ -234,6 +255,7 @@ export class AntigravityHome {
    * are left alone, as a pass leaves them. Never rejects.
    */
   async checkAccount(accountId: string): Promise<ModelCheckOutcome> {
+    await this.settling;
     while (this.checks) await this.checks;
     let outcome: ModelCheckOutcome = "none";
     const pass = this.checkOne(accountId)
@@ -263,6 +285,7 @@ export class AntigravityHome {
   }
 
   private async runChecks(staleOnly: boolean): Promise<void> {
+    await this.settling;
     const activeId = this.vault?.pinnedAccount(ANTIGRAVITY_PROVIDER_ID);
     if (!activeId) return;
     if (staleOnly && this.fresh(activeId)) return;
@@ -311,7 +334,10 @@ export class AntigravityHome {
     }
   }
 
-  /** Whether an account's offers, or its last check, are too recent to check again on opening. */
+  /**
+   * Whether an account's offers, or its last check since it signed in, are
+   * too recent to check again on opening.
+   */
   private fresh(accountId: string): boolean {
     const last = Math.max(this.offers.heardAt(accountId) ?? 0, this.checkedAt.get(accountId) ?? 0);
     return last > 0 && this.now() - last < OFFERS_FRESH_MS;

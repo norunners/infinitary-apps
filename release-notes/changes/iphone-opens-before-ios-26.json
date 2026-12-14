@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "iphone-opens-before-ios-26",
+      "kind": "fix",
+      "area": "devices",
+      "title": "The iPhone and iPad app and its widget open again on iOS 18 to 25",
+      "body": "On an iPhone or iPad running iOS 18 to 25, such as an iPhone XS, the app showed a black screen for a moment and closed, and its Home Screen widget failed the same way. The app now finds a library it carries inside itself, so it opens and its widget draws on every iOS version it supports.",
+      "noPicture": "The fix is in how the app loads at launch; once it opens, every screen looks as it does on newer iOS versions.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "heavy-run-large-ask-warning",
+      "reason": "Crew guidance: a waiting heavy run whose processor or memory ask is over half of what an empty computer gives one run now prints a warning to its crewmate's shell, so the crewmate can cancel it and ask for less; nothing on a screen changes and the line admits runs exactly as before."
+    }
+  ]
+}

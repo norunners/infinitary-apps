@@ -237,3 +237,26 @@ export class SavedResets {
     return this.options.vault.codexSignedIn(accountId);
   }
 }
+
+/**
+ * The home's two saved-reset calls, handed out before its `SavedResets` is
+ * built late in start-up: each refuses until `current` holds one.
+ */
+export function lateSavedResetCalls(current: () => SavedResets | undefined) {
+  const started = (): SavedResets => {
+    const resets = current();
+    if (!resets) throw new Error("Infinitary is still starting.");
+    return resets;
+  };
+  return {
+    redeemSavedReset: (
+      accountId: string,
+      options: { deviceId?: string; bridge?: AuthInteractionBridge },
+    ): Promise<SavedResetResult> => started().use(accountId, options),
+    setUseSavedResets: (
+      accountId: string,
+      on: boolean,
+      options: { deviceId?: string; bridge?: AuthInteractionBridge },
+    ): Promise<void> => started().setUseSavedResets(accountId, on, options),
+  };
+}

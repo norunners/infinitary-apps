@@ -102,7 +102,9 @@ export function cardPlacement(
 
 /**
  * Reserve equal room on both sides of a window-centered card or thread pair.
- * Expanded rails need clearance; collapsed headers report zero from the shell.
+ * Expanded rails, and rails with a held panel (docs/renderer.md, "The
+ * header-only fallback"), need clearance; a rail of other headers reports zero
+ * from the shell (design/styles.css).
  */
 export function centeredRailsWidth(left: number, right: number): number {
   return 2 * Math.max(left, right);
@@ -118,28 +120,63 @@ export function shownCardSize(width: number): CardWidth {
   return "full";
 }
 
-/** Where a maximized card goes: its thread's home, and the two columns' widths. */
+/**
+ * The room a maximized view must keep between the docked side panels for
+ * them to stay beside it (#362's approved plan, question 2, "Full card
+ * width"): a Full card's width, so a maximized card is never narrower than
+ * any card size. Under it the panels fold and the view takes the window.
+ */
+export const MAXIMIZED_PANELS_ROOM = CARD_SIZES.full;
+
+/** The stage a maximized view stands in, and whether the docks folded to give it. */
+export type MaximizedStage = { folded: boolean; stage: number };
+
+/**
+ * A maximized view's stage (design skill `components/cards/ResponseCard.prompt.md`,
+ * "Maximize"): the window less the docked panels' symmetric room, as on the
+ * ordinary stage and as the side-by-side columns count it (`columnBand`),
+ * while that leaves `MAXIMIZED_PANELS_ROOM` inside its margin; else the
+ * panels fold and the window is the stage. With no panel expanded the
+ * window is the stage and the rails fold too, as they always did: their
+ * collapsed headers would stand under a view that runs to the window's foot
+ * (#362's review, finding F1).
+ */
+export function maximizedStage(windowWidth: number, railsWidth: number): MaximizedStage {
+  if (railsWidth <= 0) return { folded: true, stage: windowWidth };
+  const docked = windowWidth - railsWidth;
+  return docked - THREAD_STAGE_MARGIN >= MAXIMIZED_PANELS_ROOM
+    ? { folded: false, stage: docked }
+    : { folded: true, stage: windowWidth };
+}
+
+/** Where a maximized card goes: its thread's home, the two columns' widths and the fold. */
 export type MaximizedPlacement = {
   /** `none` with no thread open; else the thread ladder's rung. */
   home: "beside" | "in-place" | "none";
+  /** The docked rails gave their width back (`maximizedStage`). */
+  folded: boolean;
   card: number;
   /** The thread column beside the card; 0 otherwise. */
   thread: number;
 };
 
 /**
- * A maximized card (design skill `components/cards/ResponseCard.prompt.md`,
- * "Maximize"): the side panels and the main message step aside, so the card
- * takes the window's whole width less `THREAD_STAGE_MARGIN` (16 px each
- * side), with no ceiling of its own and no drag. A thread already open beside
- * it keeps its own width rules and the card takes the rest; where the two
+ * A maximized card: the main message steps aside, and the card takes its
+ * stage (`maximizedStage`) less `THREAD_STAGE_MARGIN` (16 px each side),
+ * with no ceiling of its own and no drag. A thread already open beside it
+ * keeps its own width rules and the card takes the rest; where the two
  * cannot both fit, the thread goes in place, as on the ordinary stage.
  */
-export function maximizedPlacement(windowWidth: number, threadOpen: boolean): MaximizedPlacement {
+export function maximizedPlacement(
+  windowWidth: number,
+  railsWidth: number,
+  threadOpen: boolean,
+): MaximizedPlacement {
+  const { folded, stage } = maximizedStage(windowWidth, railsWidth);
   if (!threadOpen)
-    return { home: "none", card: cardWidth(windowWidth, Number.POSITIVE_INFINITY), thread: 0 };
-  const { home, card, thread } = threadPlacement(windowWidth, 0, Number.POSITIVE_INFINITY);
-  return { home, card, thread };
+    return { home: "none", folded, card: cardWidth(stage, Number.POSITIVE_INFINITY), thread: 0 };
+  const { home, card, thread } = threadPlacement(stage, 0, Number.POSITIVE_INFINITY);
+  return { home, folded, card, thread };
 }
 
 export type RequestPlacement = {
@@ -162,7 +199,7 @@ export type RequestPlacement = {
  * while the page keeps `WIDE_CARD_ROOM`; below that the column folds to its
  * latest line under the page, which takes the stage alone. The captain's
  * Command-backslash choice (`choice`) wins over the width either way.
- * Maximized, the window is the stage and nothing folds the docks.
+ * Maximized, its stage is a maximized card's (`maximizedStage`).
  */
 export function requestPlacement(
   windowWidth: number,
@@ -172,12 +209,13 @@ export function requestPlacement(
   maximized = false,
 ): RequestPlacement {
   if (maximized) {
-    const column = threadColumnWidth(windowWidth);
-    const beside = windowWidth - THREAD_STAGE_MARGIN - column;
+    const { folded, stage } = maximizedStage(windowWidth, railsWidth);
+    const column = threadColumnWidth(stage);
+    const beside = stage - THREAD_STAGE_MARGIN - column;
     const open = choice === "open" || (choice !== "folded" && beside >= WIDE_CARD_ROOM);
     return open
-      ? { open, folded: false, page: beside, column }
-      : { open, folded: false, page: cardWidth(windowWidth, Number.POSITIVE_INFINITY), column: 0 };
+      ? { open, folded, page: beside, column }
+      : { open, folded, page: cardWidth(stage, Number.POSITIVE_INFINITY), column: 0 };
   }
   const asked = requestedCardWidth(page);
   const pairIn = (stage: number) => {

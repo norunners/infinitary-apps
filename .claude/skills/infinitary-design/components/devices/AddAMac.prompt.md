@@ -6,6 +6,20 @@ Pairing's rules - one use, ten minutes, the captain's own click, and a yes on th
 Macs, and Linux computers with an x64 or ARM64 chip (FI3-1432, piece 9; INF-9050, part 3): a Mac home or a Linux home adds either.
 The examples name the computer where the first mate lives "MacBook Pro", the added computer "Mac mini", its address `sam@mini.local` and the other user "Builder"; the app always uses the real names.
 
+**What it can do.**
++ A computer opens with a "What it can do" group above the address field, the link and the command, in the same `fm-device-abilities` fieldset a device's row uses (`DevicesTab.prompt.md`): Can control your first mate, "Infinitary open there shows your first mate and its cards.", and Can take work, "New tasks can start there.", each with its switch, both on (captain's pick on INF-9920: "Yes, as today.
+  Every way of adding grants both.").
+  Turning off the only switch still on turns the other on, so the form never adds a computer that can do nothing.
+  Under them a `--text-sm --fg-2` line says "Can run your first mate is set later, on its row."
+  (captain's pick on INF-9920: no choice of where the first mate runs while adding).
+  Whatever the switches say holds for the address, the link and the command alike, and Mac mini joins with no more than that: a link made with one switch off says so wherever it is pasted or run (`JoinAnotherMac.prompt.md`).
+  Asked for a computer that only takes work, the first mate offers "Add your Mac mini to only take work": "Your first mate stays on this computer.
+  That computer runs only the projects you give it and cannot control your first mate." and "Open the form here with only that switch on, then add it by its address, a link or a command.", with a ghost "Not now" and a primary "Open the form"; one that only controls reads "Add your MacBook Air to only control your first mate" and "That computer can control it from Infinitary opened there and takes no work.".
+  Its feed line says the switch that is off: "Mac mini joined.
+  It takes work only and cannot control your first mate." or "MacBook Air joined.
+  It can control your first mate and takes no work.
+  Your first mate's tasks and conversation stay on this computer.", and a computer that only controls gets no setup card.
+
 **By its address.**
 "add my mini at sam@mini.local" yields one decision from the first mate, "Add the computer at sam@mini.local": "Your first mate stays on this computer, and the computer at sam@mini.local runs work for it.
 Once it is added, I can move your first mate there instead.", "I set it up over SSH, with your own SSH key.

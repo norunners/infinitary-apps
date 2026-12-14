@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "direction-until-its-build-merges",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "A rule you want now is kept until the work building it ships",
+      "body": "When you give a rule you want followed now, and also ask for a task that builds it into the app, your first mate can offer to keep it as a direction until that work ships: when the task merges, or, when the change reaches you only in a release, once a release holds it. New work follows the rule right away, so you no longer repeat it while the build waits. The app then retires the direction and says so on the task. If the work closes without shipping, the direction stays and your first mate asks whether to keep it.",
+      "noPicture": "The visible part is one sentence on the keep-this-rule card naming the task, and a line on that task when the direction is retired.",
+      "docsSite": [
+        "knowledge"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

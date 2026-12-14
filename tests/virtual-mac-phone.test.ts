@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { hostEnv } from "../src/core/hostEnv";
+import { pathWithOwnPython } from "./helpers/ownPython";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // INF-524 (the captain's approved plan INF-517): with PHONE_VIRTUAL_MAC set, both device gates
@@ -455,11 +456,12 @@ else: sys.exit(64)
 `,
       { mode: 0o755 },
     );
+    const path = pathWithOwnPython(`${bin}:${hostEnv().PATH}`);
     const run = async (mode: string) =>
       execute("bash", ["scripts/virtual-mac/guest-services.sh", mode], {
         env: {
           ...hostEnv(),
-          PATH: `${bin}:${hostEnv().PATH}`,
+          PATH: path,
           HOME: root,
           GUEST_SERVICES_STATE: state,
         },

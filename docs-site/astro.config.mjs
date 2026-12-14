@@ -250,6 +250,7 @@ export default defineConfig({
             { slug: "settings" },
             { slug: "update-and-remove" },
             { slug: "what-leaves-your-computer" },
+            { slug: "manage-in-your-organization" },
             { slug: "whats-new" },
             { slug: "glossary" },
             { slug: "troubleshooting" },

@@ -154,6 +154,7 @@
   "nowPanelCloseSearch": "إغلاق البحث",
   "nowPanelFilterLabel": "تصفية المهام",
   "nowPanelFilterPlaceholder": "المعرّف أو العنوان",
+  "nowPanelGroupByPriority": "حسب الأولوية",
   "nowPanelGroupByStatus": "حسب الحالة",
   "nowPanelGroupByTag": "حسب الوسم",
   "nowPanelGroupEarlier": "أقدم",

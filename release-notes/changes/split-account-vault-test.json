@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-account-vault-test",
+      "reason": "Internal test layout: the account vault's cut-off tests moved to their own file with no change to what runs; nothing in the app changes."
+    }
+  ]
+}

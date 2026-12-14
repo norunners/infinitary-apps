@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "phone-move-reach",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Your iPhone or iPad reaches your computer at another address",
+      "body": "While your computer is out of reach, Your computer in your phone's Settings now offers to reach it at another address: type the address and tap Try it. Your phone keeps the address only if your computer answers there with its own key, then connects there; another computer's key, or no answer, keeps nothing and says which. Before your first mate moves to another computer, your iPhone or iPad also checks that it can reach that computer, as your other devices do.",
+      "picture": {
+        "dark": "phone-move-reach-dark.webp",
+        "light": "phone-move-reach-light.webp",
+        "alt": "Test Mac mini's row in the phone's Your computer settings while out of reach, with the other-address field open under its reach line, a typed address, the hint, Cancel and Try it, above Add another computer"
+      },
+      "docsSite": ["iphone-and-ipad"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

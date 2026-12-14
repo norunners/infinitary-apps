@@ -4,6 +4,8 @@ import {
   applyTaskBoardDelta,
   BOARD_RECENT_MS,
   type TaskBoard,
+  type TaskBoardDelta,
+  type TaskPlace,
   taskBoardSchema,
 } from "@shared/tasks";
 import type { WorkPosture } from "@shared/workPosture";
@@ -40,7 +42,10 @@ describe("the task protocol (task-system P3)", () => {
         prompt: "",
         repoId: "r1",
       });
+      reachable = false;
       f.protocol.board();
+      // The computer comes back, which writes nothing, so the refresh publishes the row.
+      reachable = true;
       place.mockClear();
       posture.mockClear();
       f.protocol.refreshPresentation();
@@ -78,12 +83,8 @@ describe("the task protocol (task-system P3)", () => {
 
   // INF-2255: a nested owner's publication must not inherit the older live facts.
   it("keeps a nested presentation invalidation fresh during refresh publication", () => {
-    let reachable = true;
-    const place = () => ({
-      name: "Studio Mac",
-      where: "on Studio Mac",
-      reach: reachable ? ("in-reach" as const) : ("out-of-reach" as const),
-    });
+    let reach: TaskPlace["reach"] = "in-reach";
+    const place = () => ({ name: "Studio Mac", where: "on Studio Mac", reach });
     const f = taskProtocolFixture({ place });
     const decisions = new DecisionStore(f.db);
     const route = (served: "medium" | "low") =>
@@ -102,10 +103,12 @@ describe("the task protocol (task-system P3)", () => {
       f.tasks.create({ id: "work", title: "Keep nested reach current", prompt: "", repoId: "r1" });
       route("medium");
       f.protocol.board();
+      // The computer starts reconnecting, which writes nothing, so the refresh publishes the row.
+      reach = "connecting";
       const off = f.tasks.onChange((change) => {
         if (!change.republish || nested) return;
         nested = true;
-        reachable = false;
+        reach = "out-of-reach";
         route("low");
         f.tasks.refreshPresentation(["work"]);
         observed = f.protocol.board();
@@ -474,5 +477,121 @@ describe("the task protocol (task-system P3)", () => {
     expect(moved?.captainWait).toBeUndefined();
     expect(moved && nowGroupOf(moved)).toBe("working");
     expect(tasks.turns.clearDeclaration("w")).toBe(false);
+  });
+
+  // INF-11967: the refresh no longer publishes a row whose board row and newest task change
+  // already carry what it reads, so a write's refresh 250 ms later sends no second board push.
+  // The rule it must keep: once a refresh has run and the push after it has gone out, every live
+  // row on the board and its newest task change carry the posture and place that refresh read,
+  // whatever order writes, host changes no write announces, board reads, pushes and refreshes
+  // came in before it. A bounded check: every sequence of up to four such events, after the first
+  // board and refresh a running app has already made. "b" waits on "a", so a push that rebuilds
+  // "a" rebuilds "b" too, as a blocker's write moves its waiter with no write of the waiter's own.
+  it("leaves each live row's board row and newest change carrying what the refresh read, across every order of four events", () => {
+    type Kind = "write" | "write-both" | "silent-a" | "silent-b" | "read" | "push" | "refresh";
+    const kinds: readonly Kind[] = [
+      "write",
+      "write-both",
+      "silent-a",
+      "silent-b",
+      "read",
+      "push",
+      "refresh",
+    ];
+    const sequences: Kind[][] = [[]];
+    for (let length = 1; length <= 4; length++)
+      for (const prefix of sequences.filter((sequence) => sequence.length === length - 1))
+        for (const kind of kinds) sequences.push([...prefix, kind]);
+    const idle: WorkPosture = { state: "idle", reason: "inactive" };
+    const working: WorkPosture = { state: "active", reason: "turn" };
+    const other = (posture: WorkPosture | undefined) => (posture === working ? idle : working);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let checked = 0;
+      for (const sequence of sequences) {
+        const posture = new Map<string, WorkPosture>([
+          ["a", idle],
+          ["b", idle],
+        ]);
+        const reach = new Map<string, TaskPlace["reach"]>([
+          ["a", "in-reach"],
+          ["b", "in-reach"],
+        ]);
+        const f = taskProtocolFixture({
+          workPosture: (record) => posture.get(record.id) ?? idle,
+          place: (record) => ({
+            name: "Mac mini",
+            where: "on Mac mini",
+            reach: reach.get(record.id) ?? "in-reach",
+          }),
+          nextTurn: (run) => {
+            run();
+            return () => {};
+          },
+        });
+        try {
+          for (const id of ["a", "b"])
+            f.tasks.create({
+              id,
+              title: `Task ${id}`,
+              prompt: "p",
+              repoId: "r1",
+              status: "active",
+            });
+          f.tasks.graph.link("a", "b", "blocks", "firstmate");
+          vi.runOnlyPendingTimers();
+          f.protocol.refreshPresentation();
+          vi.runOnlyPendingTimers();
+          const writeA = () =>
+            f.tasks.turns.setActivity(
+              "a",
+              f.tasks.get("a")?.activity === "running" ? "idle" : "running",
+            );
+          for (const kind of sequence) {
+            if (kind === "write") {
+              posture.set("a", other(posture.get("a")));
+              writeA();
+            } else if (kind === "write-both") {
+              posture.set("a", other(posture.get("a")));
+              posture.set("b", other(posture.get("b")));
+              writeA();
+            } else if (kind === "silent-a") posture.set("a", other(posture.get("a")));
+            else if (kind === "silent-b")
+              reach.set("b", reach.get("b") === "in-reach" ? "out-of-reach" : "in-reach");
+            else if (kind === "read") f.protocol.board();
+            else if (kind === "push") vi.runOnlyPendingTimers();
+            else f.protocol.refreshPresentation();
+          }
+          f.protocol.refreshPresentation();
+          vi.runOnlyPendingTimers();
+          const where = sequence.join(", ") || "no events";
+          let board: TaskBoard | null | undefined;
+          for (const push of f.carried())
+            board =
+              push.channel === "inf:tasks"
+                ? (push.payload as TaskBoard)
+                : board && applyTaskBoardDelta(board, push.payload as TaskBoardDelta);
+          for (const id of ["a", "b"]) {
+            const row = board?.tasks.find((task) => task.id === id);
+            expect(row?.workPosture, `${id}'s pushed posture (${where})`).toEqual(posture.get(id));
+            expect(row?.place?.reach, `${id}'s pushed place (${where})`).toBe(reach.get(id));
+            const change = f.events.findLast(
+              (event) => event.type === "task_changed" && event.taskId === id,
+            );
+            expect(
+              change?.type === "task_changed" ? change.workPosture : undefined,
+              `${id}'s newest change (${where})`,
+            ).toEqual(posture.get(id));
+          }
+        } finally {
+          f.protocol.dispose();
+          f.db.close();
+        }
+        checked += 1;
+      }
+      expect(checked).toBe(1 + 7 + 49 + 343 + 2401);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "pointer-copy-drawn-body-corner",
+      "reason": "Internal: the pointer copy journey reads the card body's corner only once the body frame has drawn, so its right-click on nothing no longer lands on the reply row while the card is still growing; no app behavior changes."
+    }
+  ]
+}

@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "28abd3412a9a3a92"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,7 +17,7 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
   "#when-an-allowance-runs-out":
@@ -42,8 +42,12 @@ source:
     "4687a2d45ad0cb59"
   "#usage":
     "b5ee4ecde9b11381"
+  "#web-search":
+    "10c7499e6c2c21a0"
+  "#image-generation":
+    "c71828a1d99f3fb1"
   "#long-conversations":
-    "929a6d93f00adcc5"
+    "f756a03c1df3f4c5"
 title: Assinaturas e franquia
 description: Como adicionar suas assinaturas de IA, ver quanto ainda resta da franquia do seu plano e o que sua tripulação faz quando ela acaba.
 ---
@@ -109,6 +113,11 @@ Os termos da Anthropic não permitem compartilhar um login, e os limites dos pla
 
 ## Seu plano do Google AI pelo Antigravity {#your-google-ai-plan-through-antigravity}
 
+O Antigravity roda só os seus tripulantes, nunca o seu imediato.
+O Infinitary executa o Antigravity CLI como o Google o distribui e entrega a cada tripulante uma tarefa inteira, o uso que os termos do Google e [a resposta do Google no rastreador de problemas do Antigravity CLI](https://github.com/google-antigravity/antigravity-cli/issues/2065) permitem.
+O chip dele fica com as assinaturas marcadas **só tripulação**, e o seu imediato roda em outra assinatura.
+Se o seu imediato estava num modelo do Antigravity, o Infinitary o passa, na próxima vez que ele iniciar, para a escolha automática entre suas outras assinaturas, e um cartão nomeia o novo modelo; sem outra assinatura conectada, a primeira tela pede que você conecte uma.
+
 Se o Antigravity CLI (`agy`) do Google estiver instalado no seu computador, **Adicionar conta** também oferece **Antigravity**, para que seus tripulantes trabalhem com os modelos Gemini do seu plano do Google AI.
 O Infinitary executa o Antigravity CLI, que o Google instala separado do app e do IDE Antigravity.
 Sem ele, o chip **Antigravity** fica esmaecido com **instale o Antigravity CLI primeiro**, e o link **Instalar o Antigravity CLI** ao lado abre [a página de instalação do Google](https://antigravity.google/docs/getting-started/?tab=cli).
@@ -116,21 +125,17 @@ Em um Mac com o app ou o IDE Antigravity, mas sem o Antigravity CLI, o chip diz 
 
 Um computador de trabalho emparelhado também pode usar sua própria instalação do Antigravity e seu próprio login do Google.
 Atualize os dois computadores e escolha **Antigravity** nas opções para adicionar uma conta desse computador.
-Abra o link do Google no computador principal e cole o código nos ajustes para entrar com essa conta na própria pasta dela no computador de trabalho.
-Para trocar a conta do Google do computador de trabalho, escolha **Fazer login com outra conta do Google** no menu da conta dele; isso entra na pasta própria dessa conta e deixa como está o Antigravity do terminal desse computador.
-Seu imediato também pode usá-lo: escolha um modelo Gemini em **Modelo do imediato**.
-Enquanto roda no Antigravity, seu imediato não lê Gmail, Agenda nem outro conteúdo do Google por conta própria, porque o Antigravity guarda a própria cópia da conversa, que **Excluir conteúdo do Google** não alcança; seus tripulantes continuam lendo.
-Antes de você entrar, o Infinitary mostra o que dizem os termos do Google: eles permitem que outro app execute o Antigravity sem alterações, e se o Google decidir que um uso viola os termos, pode suspender seu acesso ao Antigravity, e você pode recorrer.
-O próprio login do Google do Antigravity entra cada conta em sua própria pasta dentro do Infinitary, separada do login do Antigravity do seu terminal, então o Infinitary nunca vê sua senha nem seus tokens.
-Você pode conectar mais de uma conta do Antigravity — cada uma deve ser o seu próprio plano do Google AI — e cada linha mostra o nível do plano e o nome que você der, nunca o seu endereço do Google.
-Apenas uma conta do Antigravity fica ativa por vez em cada computador, e o Infinitary nunca alterna entre contas sozinho.
-Quando um computador tem duas ou mais, **Inteligência** nos Ajustes as mostra como um só grupo marcado **uma por vez**, com um ponto aceso ao lado da conta em uso e **não ativa** nas outras.
-Para trocar, toque no ponto de outra conta ou escolha **Tornar ativa** no menu dela e confirme, ou clique no cartão de troca quando a conta ativa acabar.
-Contas do Antigravity já conectadas continuam usando o login do seu terminal até você entrar mais uma vez no cartão que o Infinitary mostra.
-O Infinitary pergunta ao Antigravity quais modelos Gemini seu plano ativo oferece ao iniciar, a cada poucas horas e quando você abre **Inteligência** nos Ajustes, sem enviar nenhuma mensagem, então um modelo que o Google adiciona ao seu plano ativo aparece sozinho; as outras linhas do Antigravity só verificam quando você escolhe **Verificar novos modelos** no menu delas.
+Antes de você entrar, o Infinitary mostra o que dizem os termos do Google: eles permitem que outro app execute o Antigravity sem alterações, só os seus tripulantes rodam nele, e se o Google decidir que um uso viola os termos, pode suspender seu acesso ao Antigravity, e você pode recorrer.
+Quando o trabalho de um tripulante volta com a recusa de um provedor, como essa suspensão, seu imediato move a tarefa para outro provedor e segura essa conta, então nenhum trabalho novo da tripulação começa ali e o que já está nela espera; um cartão cita as palavras do provedor, e **Retomar o trabalho da tripulação lá** nele encerra a retenção. A conta em que o próprio imediato roda nunca é retida assim.
+O Infinitary usa a conta do Google em que o Antigravity CLI fez login em cada computador e não salva nenhum login próprio, então nunca vê sua senha nem seus tokens.
+Se o Antigravity CLI ainda não estiver com login, **Fazer login com o Google** inicia o próprio login dele: abra o link do Google e cole o código nas Configurações, no computador principal se for um computador de trabalho.
+Cada computador conecta uma conta do Antigravity, que precisa ser o seu próprio plano do Google AI, e a linha dela mostra o nível do seu plano e o nome que você der, nunca o seu endereço do Google.
+Para usar outra conta do Google, faça login no Antigravity CLI com essa conta no computador; o Infinitary acompanha.
+Pare antes qualquer trabalho do Antigravity nesse computador, porque um Antigravity CLI em execução pode gravar a conta anterior de volta.
+Se você tinha conectado mais de uma conta do Antigravity em um computador, o Infinitary mantém a ativa, remove as outras, apaga os logins do Antigravity que tinha salvado e um cartão avisa.
+O Infinitary pergunta ao Antigravity quais modelos Gemini o seu plano oferece logo depois que você faz login, quando inicia, a cada poucas horas e quando você abre **Inteligência** nas Configurações, sem enviar mensagem, então um modelo que o Google adiciona ao seu plano aparece sozinho.
 Os modelos Orchestrator do Antigravity ficam de fora porque funcionam só dentro do Antigravity.
-Para usar outra conta do Google em uma linha existente, escolha **Fazer login com outra conta do Google** no menu da conta; isso entra na pasta própria dessa linha e deixa o Antigravity do seu terminal intacto.
-A franquia da conta ativa é lida a cada cinco minutos enquanto sua tripulação ou seu imediato trabalham nela; as outras contas do Antigravity são lidas apenas quando você abre **Inteligência** ou pressiona **Atualizar**, e uma vez quando a conta ativa acaba para que o cartão de troca possa indicar uma com folga.
+A cota é lida a cada cinco minutos enquanto sua tripulação trabalha nela, e quando você abre **Inteligência** ou toca em **Atualizar**.
 
 ## Ver a franquia do seu plano {#read-your-plans-allowance}
 
@@ -200,6 +205,7 @@ As configurações vêm primeiro, cada uma com um interruptor que mostra se est�
 - **Pausada** para todo o trabalho nesta conta enquanto o interruptor estiver ligado.
 - **Usar em** define quais projetos podem usar esta conta: **Todos os projetos**, o padrão, ou **Projetos escolhidos**, que você marca numa lista que se abre embaixo da linha.
   Uma conta limitada mostra quantos são, por exemplo **2 projetos**.
+  Busque pelo nome ou pela chave de um projeto, ou use **Escolher todos os mostrados**.
 - **Desconectar** remove a conta do Infinitary.
 
 O trabalho de um projeto usa só contas em **Todos os projetos** ou que o incluem, neste computador e nos seus outros computadores.
@@ -369,6 +375,47 @@ Ela é desenhada no seu computador, e nada é enviado.
 Em **Inteligência**, **Perguntar antes que uma tarefa gaste mais de** define um valor.
 Uma tarefa que passa dele para em um ponto seguro e pergunta a você em um cartão antes de gastar mais.
 
+## Pesquisa na web {#web-search}
+
+Em **Inteligência**, depois de **Modelos**, **Pesquisa na web** lista com o que sua tripulação pode pesquisar na web, cada um com um botão.
+
+- **Codex** pesquisa com seu plano do Codex e conta na franquia dele; as pesquisas da sua tripulação vão para a OpenAI. Ele aparece enquanto uma assinatura do Codex está conectada.
+- **Claude** pesquisa com seu plano do Claude e conta na franquia dele; as pesquisas vão para a Anthropic. Ele aparece enquanto uma assinatura do Claude está conectada.
+- **Brave Search** e **Exa** aparecem quando você os adiciona com sua própria chave de API, depois dos seus planos; as pesquisas vão para esse serviço, cobradas na sua chave.
+- **Exa Free** é a pesquisa pública gratuita da Exa, sem conta; a Exa pode guardar as pesquisas que recebe. Ela está sempre lá, por último.
+
+Toda fonte começa permitida.
+Um tripulante pesquisa com a pesquisa do próprio plano quando essa fonte está permitida e, caso contrário, com a primeira fonte permitida da lista.
+Um tripulante que trabalha em outro dos seus computadores pesquisa a partir desse computador, com as assinaturas conectadas lá, e pula um plano que esse computador não tem.
+Só as palavras que ele pesquisa são enviadas, nunca o seu projeto.
+Quando a Exa Free está ocupada, o tripulante fica sabendo que ela está limitada por enquanto e tenta de novo mais tarde ou usa endereços que já conhece.
+Desligue todas as fontes e sua tripulação fica sem ferramenta de pesquisa.
+Tab chega a cada botão, e Espaço liga ou desliga.
+
+Abaixo da lista, **Adicionar serviço de pesquisa** oferece **Brave Search** e **Exa com sua chave**, para um serviço de pesquisa que você paga com sua própria chave de API.
+Escolha um, cole a chave de API e escolha **Adicionar**; o campo nunca mostra a chave, e Esc cancela.
+O Infinitary guarda a chave em [Segredos](/pt-br/secrets/) e a envia só para esse serviço, com cada pesquisa.
+O serviço aparece então na lista depois dos seus planos e antes da Exa Free, com seu próprio botão.
+Se o serviço recusar sua chave, a linha dele avisa: remova o serviço e adicione-o de novo com uma chave que funcione.
+Para remover um serviço, escolha **Remover** na linha dele e depois **Remover serviço**; o Infinitary esquece a chave.
+
+## Geração de imagens {#image-generation}
+
+Em **Inteligência**, depois de **Pesquisa na web**, **Geração de imagens** lista com o que sua tripulação pode criar imagens, cada um com um botão.
+
+- **Codex** cria imagens com o modelo de imagens da OpenAI pelo seu plano do Codex e conta na franquia dele; o prompt do tripulante e as imagens que ele indica vão para a OpenAI. Ele aparece enquanto uma assinatura do Codex com plano pago está conectada, neste computador ou em um que executa o seu trabalho.
+- **Grok** cria imagens com o Grok Imagine da xAI pela sua assinatura do Grok e conta na franquia dela; o prompt do tripulante e as imagens que ele indica vão para a xAI. Ele aparece enquanto uma assinatura do Grok está conectada, neste computador ou em um que executa o seu trabalho; uma chave de API do Grok nunca cria imagens.
+
+Cada um começa ligado.
+Um tripulante cria uma imagem quando o trabalho precisa de uma, como um ícone, um sprite ou uma ilustração, e a salva como um PNG ou JPEG novo na cópia de trabalho ou na pasta da tarefa, nunca por cima de um arquivo.
+Ele olha cada imagem antes de usá-la.
+Sua tripulação tenta primeiro o Codex, depois o Grok. O Grok só cria imagens JPEG sem fundo transparente, então um PNG ou uma imagem transparente vem só do Codex.
+Um tripulante que trabalha em outro dos seus computadores cria as imagens lá, com as assinaturas conectadas naquele computador.
+Os planos Free do Codex não criam imagens, e quando a franquia de um plano acaba sua tripulação não cria mais nenhuma com ele, a menos que **Continuar com créditos** esteja ligado para essa conta.
+Sua tripulação só cria imagens com o Grok enquanto o medidor do Grok mostra créditos compartilhados restantes.
+Desligue um botão e sua tripulação não cria imagens com ele.
+Tab chega a cada botão, e Espaço liga ou desliga.
+
 ## Conversas longas {#long-conversations}
 
 Quando uma conversa fica longa, seu imediato e sua tripulação a resumem e continuam a partir do resumo, para que cada mensagem custe menos e ainda caiba no modelo.
@@ -378,6 +425,7 @@ Em **Inteligência**, **Resumir conversas longas em** define onde isso acontece.
 - **150.000 tokens**, **200.000 tokens**, **300.000 tokens** ou **500.000 tokens** resume nesse número, ou no limite do próprio modelo quando ele é menor.
 - **O limite de cada modelo** só resume perto do limite de cada modelo, que pode chegar a um milhão de tokens.
 
+Perto do limite do próprio modelo, uma conversa resume um pouco antes do seu ponto, enquanto o resumo ainda tem espaço para ser escrito.
 Um número menor custa menos; um maior mantém mais da conversa inteira.
 Quando o número que você escolhe deixa um modelo passar de um ponto em que as solicitações dele custam mais, a linha nomeia esse modelo e esse ponto.
 Uma conversa já aberta segue uma mudança na próxima mensagem, também nos seus outros computadores; uma conversa com o Claude segue quando começa de novo.

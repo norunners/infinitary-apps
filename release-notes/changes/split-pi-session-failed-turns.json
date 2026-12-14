@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-pi-session-failed-turns",
+      "reason": "Pi's failed-turn handling moves to its own file without changing what the app does or shows."
+    }
+  ]
+}

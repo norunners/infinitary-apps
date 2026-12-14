@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "codex-list-shows-gpt-6-3-astra",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "GPT-6.3 Astra now appears in Intelligence for Codex accounts",
+      "body": "The app now asks Codex for its model list as a newer Codex version, so GPT-6.3 Astra shows up in Intelligence when your account has it. Before, the older version it asked as left that model out.",
+      "noPicture": "No screen changes: one more model row appears in Intelligence for accounts that have it.",
+      "noDocsSite": "No page names the Codex client version the app asks as.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -197,7 +197,7 @@ export async function declarePassedAnswer(
     const trial = repairTrialOf(record);
     const isHeld = open?.hold?.head === head && open.head === head;
     const isTrial = Boolean(trial && trial.head === head && open?.hold?.head === open?.head);
-    if (!open?.hold) refused = "not-held";
+    if (!open?.hold || open.unconfirmed?.result) refused = "not-held";
     else if (!isHeld && !isTrial) refused = "other-version";
     else if (open.hold.reason !== "checks") refused = "not-checks";
     else if (isHeld && rs?.awaits !== undefined) refused = "sent-back";
@@ -243,6 +243,7 @@ export async function answerHeldBatch(
     const repo = owner.repo(repoId);
     let record = owner.record(repoId);
     const open = record.open;
+    if (open?.unconfirmed?.result) return BATCH_WORDS.ended;
     // A merge the host still reads as running takes Try again alone (`mergeWait`).
     const waiting = answer.action === "try-again" && mergeWait(open)?.head === answer.head;
     if (!repo || !open || (!waiting && open.hold?.head !== answer.head)) return BATCH_WORDS.ended;
@@ -258,6 +259,7 @@ export async function answerHeldBatch(
         // as on any hold, on the same pull request.
         record = await owner.follow(repo, record);
         const now = record.open;
+        if (now?.unconfirmed?.result) return BATCH_WORDS.ended;
         // The reading itself moved a batch whose changes left or changed (`settleUnconfirmed`).
         if (now && now.branch !== open.branch) return undefined;
         if (now && mergeWait(now)?.head === answer.head) {

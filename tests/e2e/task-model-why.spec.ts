@@ -8,6 +8,7 @@ import { DecisionStore } from "../../src/core/storage/decisionStore";
 import { SettingsStore } from "../../src/core/storage/settingsStore";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { MODEL_WHY_WORDS, modelChoiceLine } from "../../src/shared/modelChoice";
 import { modelReasonLine } from "../../src/shared/modelReason";
 import type { CatalogModelView } from "../../src/shared/quota";
@@ -31,8 +32,9 @@ import { starterFor } from "./starters";
 import { pressKey } from "./windowKeys";
 
 // INF-1714, the captain's pick A: the full task record explains why its
-// crewmate got its model under Why this model, the model's reason folded in,
-// and the hover summary shows none of it. The readings are INF-1680's
+// crewmate got its model under Why this model, and the hover summary shows
+// none of it; INF-11730 draws it as kind, then difficulty, then model, the
+// sentence it replaced kept as the drawing's accessible name. The readings are INF-1680's
 // recorded burst: Claude at 20% and Codex at 4%, both projected to run out
 // before reset; the acceptance is that Claude wins.
 const HOUR = 3600_000;
@@ -207,30 +209,35 @@ async function openRecord(app: LaunchedApp, key: string): Promise<Locator> {
 }
 
 /**
- * Why this model as the record draws it: open, its sentence, and each ranked
- * model's name and whether it was chosen. Read once the model list has named
- * the chosen model, which loads after launch.
+ * Why this model as the record draws it (INF-11730, the captain's drawing A):
+ * open, its accessible name, the three steps in order with their values, and
+ * each other model weighed. Read once the Model step has named the chosen
+ * model, which loads after launch.
  */
 async function readWhy(why: Locator) {
-  const rows = why.locator("li");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.first().locator("[data-task-why-name]")).not.toContainText(CLAUDE.id, {
-    timeout: 20_000,
-  });
-  // INF-2384: the chosen row must resolve to the catalog's friendly name,
-  // not merely to any string that happens to omit the raw id.
-  const name = CLAUDE_MODELS.find((model) => model.id === CLAUDE.id)?.name;
-  expect(name).toBeDefined();
-  await expect(rows.first().locator("[data-task-why-name]")).toHaveText(
-    `${name} · ${MODEL_WHY_WORDS.chosen}`,
+  const drawing = why.locator("[data-task-why-steps]");
+  const model = drawing.locator(
+    '[data-task-why-step="model"] [data-task-why-value] [data-task-why-name]',
   );
+  await expect(model).not.toContainText(CLAUDE.id, { timeout: 20_000 });
+  // INF-2384: the chosen model must resolve to the catalog's friendly name,
+  // not merely to any string that happens to omit the raw id.
+  const name = CLAUDE_MODELS.find((each) => each.id === CLAUDE.id)?.name;
+  expect(name).toBeDefined();
+  await expect(model).toHaveText(name ?? "");
   return {
     open: await why.evaluate((el) => (el as HTMLDetailsElement).open),
-    line: await why.locator("[data-task-why-line]").textContent(),
-    models: await rows.evaluateAll((items) =>
-      items.map((item) => ({
-        name: item.querySelector("[data-task-why-name]")?.textContent ?? "",
-        picked: item.hasAttribute("data-picked"),
+    label: await drawing.getAttribute("aria-label"),
+    steps: await drawing.locator("[data-task-why-step]").evaluateAll((boxes) =>
+      boxes.map((box) => ({
+        step: box.getAttribute("data-task-why-step"),
+        value: box.querySelector("[data-task-why-value]")?.textContent ?? "",
+      })),
+    ),
+    others: await drawing.locator("[data-task-why-other]").evaluateAll((rows) =>
+      rows.map((row) => ({
+        model: row.getAttribute("data-task-why-other"),
+        name: row.querySelector("[data-task-why-name]")?.textContent ?? "",
       })),
     ),
   };
@@ -306,24 +313,24 @@ test("the task record explains why its crewmate got its model, and the hover sum
     const shown = await readWhy(why);
     if (evidence) {
       await regionShot(recordCard(launched.page), join(evidence, "after-record-open.png"));
-      await heroShot(launched.app, launched.page, {
-        region: recordCard(launched.page).locator("[data-record-strip]"),
-        name: "crew-allowance-band",
-      });
+      await heroShot(launched.app, launched.page, { region: why, name: "why-this-model-steps" });
     }
-    const names = new Map(
-      detail.modelChoice.candidates.map((candidate, index) => [
-        candidate.model,
-        (shown.models[index]?.name ?? "").replace(` · ${MODEL_WHY_WORDS.chosen}`, ""),
-      ]),
-    );
+    const names = new Map([
+      [
+        `${CLAUDE.provider}/${CLAUDE.id}`,
+        CLAUDE_MODELS.find((each) => each.id === CLAUDE.id)?.name,
+      ],
+      ...shown.others.map((other) => [other.model, other.name] as const),
+    ]);
     expect(shown).toEqual({
       open: true,
-      line: `${reason}. ${modelChoiceLine(detail.modelChoice, (model) => names.get(model) ?? model)}`,
-      models: [
-        { name: expect.stringContaining(MODEL_WHY_WORDS.chosen), picked: true },
-        { name: expect.not.stringContaining(MODEL_WHY_WORDS.chosen), picked: false },
+      label: `${reason}. ${modelChoiceLine(detail.modelChoice, (model) => names.get(model) ?? model)}`,
+      steps: [
+        { step: "kind", value: m.modelWhyKindBuild() },
+        { step: "difficulty", value: expect.any(String) },
+        { step: "model", value: expect.stringContaining("20%") },
       ],
+      others: [{ model: `${CODEX.provider}/${CODEX.id}`, name: expect.not.stringContaining("/") }],
     });
     // The model's reason lives only there: the footnote no longer says it.
     await expect(taskFact(recordCard(launched.page), "reason")).toHaveCount(0);

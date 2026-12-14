@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "spent-start-card-retires",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "The card about work a used-up allowance stopped goes once that work starts",
+      "body": "When a used-up allowance stops work from starting, the card asking whether to run it on another model now goes by itself once that work starts, closes or is dropped, or once a new reading shows the allowance has room again. Leave them is now Wait for Claude, or whichever provider ran out, and the card says your first mate starts the work when the allowance resets; it does. You can also answer the card by telling your first mate which model to use or to wait.",
+      "picture": {
+        "dark": "spent-start-card-retires-dark.webp",
+        "light": "spent-start-card-retires-light.webp",
+        "alt": "The card asking whether to start stopped work on another model, listing two tasks Claude's used-up allowance stopped, with Run on GPT-6.2 Sol, Run on Claude Haiku 5.5 and Wait for Claude, and a line saying the first mate starts them when it resets at 5:00 PM"
+      },
+      "noDocsSite": "The docs site does not describe this card; Subscriptions and quota covers the first mate's own used-up allowance, which this does not change.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

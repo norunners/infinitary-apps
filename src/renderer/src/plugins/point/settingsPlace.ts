@@ -1,6 +1,7 @@
 import type { ThisMac } from "@shared/devices";
 import type { SettingsShow } from "@shared/showActions";
 import { showsSection } from "../../devices/viewWords";
+import { landingOf } from "../../settings/settingsLanding";
 import { pluginHost } from "../host";
 
 /**
@@ -43,5 +44,6 @@ export function settingsPlaceState(place: SettingsShow) {
     view: "settings" as const,
     settingsSection: place.section,
     settingsItem: place.item === undefined ? null : { section: place.section, item: place.item },
+    settingsLanding: landingOf(place.section, place.item).settingsLanding ?? null,
   };
 }

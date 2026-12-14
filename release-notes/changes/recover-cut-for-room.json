@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "recover-cut-for-room",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "A nearly full conversation starts fresh instead of answering in fragments",
+      "body": "When your first mate's or a crewmate's conversation fills so close to its model's limit that a reply or its summary is cut off for lack of room, the app now treats it as a full conversation: the first mate opens a fresh conversation and sends your waiting messages again, and a crewmate goes on in a new conversation. Before, every reply could come back as a few cut-off words, with no error and no way out.",
+      "noPicture": "No screen changes: a full conversation now takes the existing fresh-conversation recovery.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

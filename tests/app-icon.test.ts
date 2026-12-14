@@ -1,13 +1,20 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { expect, it } from "vitest";
 
 // Read the actual packaging input, not a second copy of the source artwork.
 const require = createRequire(import.meta.url);
 const builder = createRequire(require.resolve("electron-builder/package.json"));
-const yaml = builder("js-yaml") as { load(text: string): { mac: { icon: string } } };
+const yaml = builder("js-yaml") as {
+  load(text: string): {
+    mac: { icon: string };
+    linux: { icon: string };
+    directories: { buildResources: string };
+  };
+};
 
 // The Mac package's icon, as electron-builder.yml hands it to the packager,
 // which ships an .icns unchanged.
@@ -66,10 +73,16 @@ function iconPixels(png: Buffer) {
       pixels[i] = ((raw[y * (stride + 1) + x + 1] ?? 0) + prediction) & 255;
     }
   }
+  const alpha = (x: number, y: number) =>
+    channels === 4 ? (pixels[(y * width + x) * 4 + 3] ?? 0) : 255;
   return {
     width,
     height,
-    alpha: (x: number, y: number) => (channels === 4 ? pixels[(y * width + x) * 4 + 3] : 255),
+    alpha,
+    // Red, green or blue scaled by the pixel's alpha, so a transparent
+    // pixel's colour, which no screen shows, never counts.
+    premultiplied: (x: number, y: number, c: number) =>
+      ((pixels[(y * width + x) * channels + c] ?? 0) * alpha(x, y)) / 255,
   };
 }
 
@@ -170,3 +183,85 @@ function unpackBits(data: Buffer, length: number) {
   }
   return out.slice(0, length);
 }
+
+// Issue #1169: the Ubuntu package installed its one 1024px picture as
+// hicolor/1024x1024/apps/infinitary.png, a folder the hicolor theme's index
+// does not list, so GTK and GNOME Shell found no icon named infinitary and the
+// dock and search drew a generic gear. These are the application folders
+// /usr/share/icons/hicolor/index.theme lists in Ubuntu 24.04's
+// hicolor-icon-theme 0.17-2 (and Debian 13's 0.18-2), read from the packages.
+const HICOLOR_APP_SIZES = [16, 22, 24, 32, 36, 48, 64, 72, 96, 128, 192, 256, 512];
+
+it("installs the Linux icon at each application size the hicolor index lists", async () => {
+  const shared = yaml.load(readFileSync(resolve("electron-builder.yml"), "utf8"));
+  const linux = yaml.load(readFileSync(resolve("electron-builder.linux.yml"), "utf8"));
+  // The icons electron-builder's Linux targets install, resolved as its
+  // LinuxTargetHelper.computeDesktopIcons does; fpm and the AppImage put each
+  // at hicolor/<size>x<size>/apps/infinitary.png.
+  const { convertIcon } = builder("app-builder-lib/out/util/iconConverter") as {
+    convertIcon(options: {
+      sources: string[];
+      fallbackSources: string[];
+      roots: string[];
+      format: "set";
+      outDir: string;
+    }): Promise<{ icons: { file: string; size: number }[]; isFallback: boolean }>;
+  };
+  const outDir = join(mkdtempSync(join(tmpdir(), "linux-icons-")), "out");
+  try {
+    const { icons, isFallback } = await convertIcon({
+      sources: [linux.linux.icon, shared.mac.icon],
+      fallbackSources: [],
+      roots: [resolve(shared.directories.buildResources), resolve(".")],
+      format: "set",
+      outDir,
+    });
+    expect(isFallback, "electron-builder fell back to Electron's own icon").toBe(false);
+    expect(
+      icons.map((icon) => icon.size),
+      "one picture in each hicolor application folder, and none elsewhere",
+    ).toEqual(HICOLOR_APP_SIZES);
+    // Committed pictures, installed as they are: a picture electron-builder
+    // made would come from a tool it downloads at build time.
+    for (const icon of icons) expect(dirname(icon.file)).toBe(resolve(linux.linux.icon));
+    expect(() => readdirSync(outDir), "electron-builder converted a picture").toThrow();
+
+    const source = iconPixels(readFileSync(resolve("packaging/build/icon.png")));
+    expect([source.width, source.height]).toEqual([1024, 1024]);
+    for (const { file, size } of icons) {
+      const picture = iconPixels(readFileSync(file));
+      expect([picture.width, picture.height], file).toEqual([size, size]);
+      // The app's own icon at this size: each pixel against the average of the
+      // 1024px pixels it covers, by alpha and premultiplied colour. sips
+      // sharpens as it shrinks, up to 13 a channel at 16px; Electron's default
+      // icon differs by 68 or more, and the art before the current
+      // app-icon.svg by 21 or more.
+      let difference = 0;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const x0 = Math.floor((x * 1024) / size);
+          const x1 = Math.floor(((x + 1) * 1024) / size);
+          const y0 = Math.floor((y * 1024) / size);
+          const y1 = Math.floor(((y + 1) * 1024) / size);
+          const covered = (value: (sx: number, sy: number) => number) => {
+            let sum = 0;
+            for (let sy = y0; sy < y1; sy++) for (let sx = x0; sx < x1; sx++) sum += value(sx, sy);
+            return sum / ((x1 - x0) * (y1 - y0));
+          };
+          for (let c = 0; c < 3; c++) {
+            const average = covered((sx, sy) => source.premultiplied(sx, sy, c));
+            difference += Math.abs(picture.premultiplied(x, y, c) - average);
+          }
+          difference += Math.abs(picture.alpha(x, y) - covered(source.alpha));
+        }
+      }
+      const mean = difference / (size * size * 4);
+      expect(
+        mean,
+        `${file} differs from packaging/build/icon.png by ${mean.toFixed(1)} a channel`,
+      ).toBeLessThan(16);
+    }
+  } finally {
+    rmSync(dirname(outDir), { recursive: true, force: true });
+  }
+});

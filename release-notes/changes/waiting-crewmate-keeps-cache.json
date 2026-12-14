@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "waiting-crewmate-keeps-cache",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Claude crewmates use less of your plan while they wait",
+      "body": "When a Claude crewmate waits more than an hour for its checks, a run or its own check-back, Infinitary now gives it a short look before Claude forgets its conversation, so the wake that follows does not read the whole conversation again. The look changes nothing you see on the task.",
+      "noPicture": "The look happens out of sight and leaves no line, card or report behind; only plan usage changes.",
+      "noDocsSite": "No docs site page describes how a waiting crewmate's conversation is kept ready.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -297,15 +297,18 @@ export class StandbyKeeper {
     this.writeState(NO_COPY);
   }
 
-  private piece(order: { sha256: string; size: number; offset: number; data: string }): {
+  private piece(order: { sha256: string; size: number; offset: number; data: string }): Promise<{
     complete: boolean;
-  } {
+  }> {
     return this.pieceOf({ ...order, data: Buffer.from(order.data, "base64") });
   }
 
-  private pieceOf(order: { sha256: string; size: number; offset: number; data: Buffer }): {
-    complete: boolean;
-  } {
+  private async pieceOf(order: {
+    sha256: string;
+    size: number;
+    offset: number;
+    data: Buffer;
+  }): Promise<{ complete: boolean }> {
     const blobs = this.at(BLOBS);
     const done = join(blobs, order.sha256);
     if (this.trusted.has(order.sha256) && existsSync(done)) return { complete: true };
@@ -322,7 +325,8 @@ export class StandbyKeeper {
     } finally {
       closeSync(fd);
     }
-    const sha256 = createHash("sha256").update(readFileSync(part)).digest("hex");
+    // Read in pieces: Node reads no file over 2 GiB whole, and a record's database may be larger.
+    const sha256 = await hashFile(part);
     if (sha256 !== order.sha256) {
       rmSync(part, { force: true });
       throw new Error("A blob arrived unlike its hash and is asked again.");
@@ -344,7 +348,7 @@ export class StandbyKeeper {
   }): Promise<{ kept: number }> {
     const bytes = await unpackBytes(order);
     if (order.piece)
-      return { kept: this.pieceOf({ ...order.piece, data: bytes }).complete ? 1 : 0 };
+      return { kept: (await this.pieceOf({ ...order.piece, data: bytes })).complete ? 1 : 0 };
     const files = order.files ?? [];
     const parts = splitPack(files, bytes);
     const blobs = this.at(BLOBS);

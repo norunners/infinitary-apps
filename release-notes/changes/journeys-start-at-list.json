@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "journeys-start-at-list",
+      "reason": "Repo rule: .github/workflows/ci.yml now reads a branch's journey list in its own short journeys-list job so journeys start without waiting for the rest of code-checks and cancel if code-checks fails. Internal CI workflow change only; nothing a person using Infinitary sees changes."
+    }
+  ]
+}

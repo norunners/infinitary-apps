@@ -3,13 +3,8 @@
   "name": "Commit and PR naming",
   "description": "Conventional names for commits, pull requests and work branches.",
   "firstmate": "guide.md",
+  "firstmateWhen": "before you file or start a task, for its branch name.",
   "crew": {
     "file": "guide.md"
-  },
-  "naming": {
-    "pattern": "^(feat|fix|chore|test|refactor|docs|perf)(?:\\([a-z0-9][a-z0-9./-]*\\))?!?: \\S.+$",
-    "message": "Use a name such as \"fix(crew): correct naming\" or \"feat: add a feature\". Choose the accurate type (feat, fix, chore, test, refactor, docs, perf); do not call a fix a feature just to make a release.",
-    "compose": "chore: {summary}",
-    "footer": "^BREAKING[ -]CHANGE:[^\\r\\n]*(?:\\r?\\n[^\\r\\n]+)*"
   }
 }

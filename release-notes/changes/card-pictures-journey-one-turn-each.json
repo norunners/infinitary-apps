@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-pictures-journey-one-turn-each",
+      "reason": "Internal: the card pictures journey waits for its first crewmate's task before typing its second request, so both requests get a turn of their own even when the first mate's first turn is slow to start; nothing in the app changes."
+    }
+  ]
+}

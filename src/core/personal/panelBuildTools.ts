@@ -187,11 +187,9 @@ export class PanelBuildTools {
           theme,
         });
       } catch (error) {
-        return {
-          ok: false,
-          id,
-          reason: `"${id}" could not be photographed: ${(error as Error).message}`,
-        };
+        // The tool's line ends the reason with its own period.
+        const why = (error as Error).message.replace(/[.\s]+$/, "");
+        return { ok: false, id, reason: `"${id}" could not be photographed: ${why}` };
       }
       // Whatever the window last said of the panel, no window was there to photograph it in.
       if (shot === "no-window") {

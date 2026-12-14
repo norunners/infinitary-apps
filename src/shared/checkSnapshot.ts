@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BATCH_CHECK } from "./batches";
 import type { FactDotState } from "./factDot";
+import * as m from "./i18n/messages.generated.ts";
 
 /** Reported check states, shared by the forge reader and every displayed fact. */
 export const checkStateSchema = z.enum([
@@ -125,6 +126,23 @@ export const CHECK_WAITING_TO_START_WORDS = "waiting to be started";
 
 export const CHECK_FAILURE_ALLOWED_WORDS = "allowed to fail";
 
+/**
+ * What a reading says of the batch check while the change waits for its
+ * batch: the app's own marker, never one of the change's checks running.
+ */
+export function checksWaitingForBatchWords(): string {
+  return m.taskChecksWaitingForBatch();
+}
+
+/**
+ * Whether the batch check is the reading's only check still queued or
+ * running: the change waits for its batch, with nothing of its own running.
+ */
+function waitsOnlyForBatch(items: readonly { name: string; state: ForgeCheckState }[]): boolean {
+  const pending = items.filter((item) => item.state === "pending");
+  return pending.length > 0 && pending.every((item) => item.name === BATCH_CHECK);
+}
+
 export const CHECKS_NOT_REPORTED_WORDS = "none reported";
 export const CHECKS_ABSENT_WORDS = "no checks";
 /** What the checks say when the app could not read them all; the task card adds the reason. */
@@ -181,19 +199,39 @@ export function checkSnapshotSummary(reading: CheckSnapshot): {
       dot: absent ? "idle" : reading.problem ? "warn" : "running",
     };
   }
+  // The batch check waiting in line is counted apart, ahead of the change's
+  // own checks, so its marker never reads as a check running (INF-11418).
+  const waiting = reading.items.some(
+    (check) => check.name === BATCH_CHECK && check.state === "pending",
+  );
+  const counted = waiting
+    ? reading.items.filter((check) => check.name !== BATCH_CHECK)
+    : reading.items;
   const counts = new Map<string, number>();
-  for (const check of reading.items) {
+  for (const check of counted) {
     const word = itemWords(check);
     counts.set(word, (counts.get(word) ?? 0) + 1);
   }
   const words =
-    [...counts]
-      .map(([word, count]) => (reading.items.length === 1 ? word : `${count} ${word}`))
-      .join(" · ") + (incomplete ? ` · ${unknownWords}` : "");
+    [
+      ...(waiting ? [checksWaitingForBatchWords()] : []),
+      ...[...counts].map(([word, count]) =>
+        reading.items.length === 1 ? word : `${count} ${word}`,
+      ),
+    ].join(" · ") + (incomplete ? ` · ${unknownWords}` : "");
   if (reading.items.some((check) => isRedCheckState(check.state)))
     return { ...problem, overall: "red", words, dot: "failed" };
   if (incomplete || reading.items.some((check) => check.state === "pending"))
-    return { ...problem, overall: "pending", words, dot: reading.problem ? "warn" : "running" };
+    return {
+      ...problem,
+      overall: "pending",
+      words,
+      dot: reading.problem
+        ? "warn"
+        : !incomplete && waitsOnlyForBatch(reading.items)
+          ? "idle"
+          : "running",
+    };
   // A check a person must start holds, with nothing running for a wake;
   // a finished neutral one does not (`checkItemSchema`).
   if (reading.items.some(waitsToStart)) return { overall: "pending", words, dot: "warn" };
@@ -225,6 +263,8 @@ export function checkSnapshotState(reading: CheckSnapshot): string {
   // Only skipped checks never read passed, even once declared (INF-3915).
   if (noCheckRan(reading.items) && reading.complete !== false) return STATE_WORDS.skipped;
   if (overall === "green") return STATE_WORDS.success;
+  if (reading.complete !== false && waitsOnlyForBatch(reading.items))
+    return checksWaitingForBatchWords();
   if (reading.items.some((check) => check.state === "pending")) return STATE_WORDS.pending;
   if (reading.complete === false) return CHECKS_INCOMPLETE_WORDS;
   return CHECK_WAITING_TO_START_WORDS;

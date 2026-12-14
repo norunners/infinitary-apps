@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { wordSaidMarks } from "@shared/i18n/said";
@@ -6,9 +8,14 @@ import { type UpdateDownload, WORK_SAVE_ORDER } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
 import { deferred } from "../../../tests/helpers/deferred";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import * as platform from "../platform";
+import { createManagedPolicy } from "../policy/managedPolicy";
+import type { RootUpdater } from "../update/rootUpdater";
+import { readUpdateMarker } from "../update/updateChannels";
+import { rememberUpdateChannel } from "../update/updateDownload";
 import { RemoteLoginRefusedError } from "./remoteLogin";
 import { saveThereFor } from "./saveThere";
 
@@ -111,6 +118,136 @@ describe("a joined Linux computer on its system package", () => {
     const german = inLanguage("de", () => wordSaidMarks(body));
     expect(german).toContain(inLanguage("de", () => m.devicesPackageOnlyCard()));
     expect(german).toContain(inLanguage("de", () => m.devicesPackageOnly({ device: "Mac mini" })));
+  });
+});
+
+// INF-12012 (INF-12006's approved allowed-once route, part C): a package whose
+// own updater the person allowed once updates by itself, with no password and
+// no card; without that yes it stays the card's, as above. The captain's rule
+// for every update: the home updates first, on a click, and every other
+// computer catches up to the home's version, never one of its own choosing.
+describe("a joined Ubuntu package computer whose updates need no password", () => {
+  /** `refuses` is what the updater says when its run fails, as a refused or failed root run does. */
+  function rootUpdater(allowed: boolean, refuses?: string) {
+    const ran: [string, string][] = [];
+    const updater: RootUpdater = {
+      ships: () => true,
+      allowed: async () => allowed,
+      allow: async () => {},
+      turnOff: async () => {},
+      run: async (channel, version) => {
+        ran.push([channel, version]);
+        if (refuses) throw new Error(refuses);
+        return version;
+      },
+    };
+    return { updater, ran };
+  }
+
+  /** The new version starts, so the home's nudge settles before the world goes. */
+  async function restarted(
+    at: Awaited<ReturnType<typeof world>>,
+    root: ReturnType<typeof rootUpdater>,
+    version: string,
+  ) {
+    at.start({ appVersion: version, systemPackage: true, rootUpdater: root.updater });
+    await expect.poll(() => at.view()).toMatchObject({ inReach: true, workVersion: version });
+  }
+
+  it("says no system package, so the nudge updates it by itself to exactly the home's version", async () => {
+    // In the app's data folder, where the channel it remembers is kept.
+    const at = await world({ fromAnotherMac: true, nudge: true, inDataFolder: true });
+    const root = rootUpdater(true);
+    const before = at.start({
+      appVersion: "0.1.20",
+      systemPackage: true,
+      rootUpdater: root.updater,
+    });
+    expect(await before.ended).toBe("updated");
+    expect(root.ran).toEqual([["stable", HOME_APP]]);
+    await restarted(at, root, HOME_APP);
+    expect(at.view()?.otherVersion).toBeUndefined();
+    expect(at.view()?.systemPackage).toBeUndefined();
+    expect(at.nudged.updates).toEqual([at.deviceId]);
+    expect(at.nudged.raised).toEqual([]);
+  });
+
+  it("follows an alpha home on the alpha channel, and an alpha computer keeps alpha after following a stable home", async () => {
+    const alpha = "0.1.30-alpha.2";
+    const at = await world({
+      fromAnotherMac: true,
+      nudge: true,
+      inDataFolder: true,
+      homeApp: alpha,
+    });
+    const root = rootUpdater(true);
+    const before = at.start({
+      appVersion: "0.1.20",
+      systemPackage: true,
+      rootUpdater: root.updater,
+    });
+    expect(await before.ended).toBe("updated");
+    expect(root.ran).toEqual([["alpha", alpha]]);
+    await restarted(at, root, alpha);
+
+    const stable = await world({ fromAnotherMac: true, nudge: true, inDataFolder: true });
+    const appFolder = dirname(stable.dataDir);
+    // What the app remembers after installing a stable build on the alpha channel.
+    await rememberUpdateChannel(appFolder, "alpha", "0.1.20");
+    const again = rootUpdater(true);
+    const second = stable.start({
+      appVersion: "0.1.20",
+      systemPackage: true,
+      rootUpdater: again.updater,
+    });
+    expect(await second.ended).toBe("updated");
+    expect(again.ran).toEqual([["stable", HOME_APP]]);
+    expect(readUpdateMarker(appFolder)).toMatchObject({ channel: "alpha", version: HOME_APP });
+    await restarted(stable, again, HOME_APP);
+  });
+
+  it("never follows an alpha home past its administrator's Stable lock", async () => {
+    const at = await world({ fromAnotherMac: true, inDataFolder: true, homeApp: "0.1.30-alpha.2" });
+    const policyDir = scratchDir("package-worker-policy-");
+    writeFileSync(join(policyDir, "managed-policy.json"), '{"updateChannel":"stable"}');
+    const managedPolicy = await createManagedPolicy({ standIns: { policyDir } });
+    const root = rootUpdater(true);
+    at.start({
+      appVersion: "0.1.20",
+      systemPackage: true,
+      rootUpdater: root.updater,
+      managedPolicy,
+    });
+    await expect.poll(() => at.view()?.inReach).toBe(true);
+    await expect(at.computers.update(at.deviceId)).rejects.toThrow();
+    expect(root.ran).toEqual([]);
+  });
+
+  it("answers failed when its root run fails, restarting nothing and remembering no new version", async () => {
+    const at = await world({ fromAnotherMac: true, inDataFolder: true });
+    const root = rootUpdater(
+      true,
+      "The release source names no package this computer can install.",
+    );
+    at.start({ appVersion: "0.1.20", systemPackage: true, rootUpdater: root.updater });
+    await expect.poll(() => at.view()?.inReach).toBe(true);
+    await expect(at.computers.update(at.deviceId)).rejects.toThrow();
+    expect(root.ran).toEqual([["stable", HOME_APP]]);
+    expect(at.view()).toMatchObject({
+      inReach: true,
+      otherVersion: { app: "0.1.20", than: "older" },
+    });
+    expect(readUpdateMarker(dirname(at.dataDir))).toBeNull();
+  });
+
+  it("without the yes, stays a system package the card asks a password for, and runs no updater", async () => {
+    const at = await world({ fromAnotherMac: true, nudge: true });
+    const root = rootUpdater(false);
+    at.start({ appVersion: "0.1.20", systemPackage: true, rootUpdater: root.updater });
+    await expect.poll(() => at.nudged.raised.length).toBe(1);
+    expect(at.view()?.systemPackage).toBe(true);
+    expect(at.nudged.updates).toEqual([]);
+    expect(root.ran).toEqual([]);
   });
 });
 

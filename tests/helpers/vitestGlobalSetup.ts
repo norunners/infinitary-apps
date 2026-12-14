@@ -48,12 +48,15 @@ export default async function setup(project: TestProject): Promise<() => Promise
     const sized = vitestRunNeeds(files, configured);
     runPlace = await takeHeavyRunPlace("vitest", { needs: sized.needs });
     if (runPlace.needs || runPlace.hold) {
+      // `pnpm test` asked its own hold before Vitest counted the files (scripts/vitest-run.ts):
+      // the workers stay within what that hold holds.
+      const workers = Math.min(sized.workers, runPlace.needs?.processors ?? sized.workers);
       project.vitest.config.maxWorkers = Math.min(
-        project.vitest.config.maxWorkers ?? sized.workers,
-        sized.workers,
+        project.vitest.config.maxWorkers ?? workers,
+        workers,
       );
       for (const p of project.vitest.projects) {
-        p.config.maxWorkers = Math.min(p.config.maxWorkers ?? sized.workers, sized.workers);
+        p.config.maxWorkers = Math.min(p.config.maxWorkers ?? workers, workers);
       }
     }
     if (runPlace.hold) Object.assign(process.env, passHold(runPlace.hold));

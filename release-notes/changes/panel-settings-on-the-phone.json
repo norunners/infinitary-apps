@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "panel-settings-on-the-phone",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Panel buttons work on your iPhone and iPad",
+      "body": "A panel's buttons now work from the Panels tab on your iPhone and iPad. Start now, Pause, Resume, Stop and Try again in the Batches panel change your batches, and a panel that starts, queues or pins tasks does that too. Each happens only when you tap it, and Activity names the panel. A window's own look, such as its theme, stays with each computer. The computer where your first mate lives needs this update too.",
+      "picture": {
+        "dark": "panel-settings-on-the-phone-dark.webp",
+        "light": "panel-settings-on-the-phone-light.webp",
+        "alt": "The Panels tab on an iPhone showing the Batches panel with a change waiting and its Start now and Pause buttons"
+      },
+      "docsSite": ["iphone-and-ipad"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

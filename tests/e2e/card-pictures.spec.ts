@@ -23,6 +23,7 @@ import {
   WORKING_COPY_PICTURES,
 } from "./pictureFixtures";
 import { promptInput } from "./prompt";
+import { taskKey } from "./rails";
 import {
   CARD_DIAGRAM,
   CARD_PICTURES_PROMPT_MARKER,
@@ -35,6 +36,7 @@ import {
 } from "./scenarios/cardPictures";
 import { clickInBody, pager, showCard, shownCard } from "./stack";
 import { focusOn, pressWindowKey } from "./windowKeys";
+import { DISPOSABLE_DESKTOP } from "./windowMenu";
 
 /**
  * The picture viewer, card pictures phase 3 of the locked plan: the binding
@@ -108,6 +110,8 @@ test.beforeAll(async () => {
   launched = await launchApp({
     withMockProvider: true,
     scenarios: [cardPictures, storyPictures],
+    // The native Copy check reads the clipboard back, which no other journey's app may replace.
+    ownScreen: true,
   });
   const { page } = launched;
   await encodeInBrowser(page, WORKING_COPY_PICTURES);
@@ -116,6 +120,12 @@ test.beforeAll(async () => {
     await input.click();
     await input.fill(`${SPAWN_PROMPT_MARKER} ${marker}`);
     await input.press("Enter");
+    // The first mate's turn takes every captain message waiting once its
+    // session is set up, which on a fresh profile can outlast the next
+    // prompt's typing, and the mock first mate commissions one crewmate per
+    // turn. The task on the board says the turn that read this prompt has
+    // begun, so the next prompt gets a turn of its own.
+    await taskKey(page, marker);
   }
   // The four picture cards and the story card.
   await expect(pager(page, 5)).toBeVisible({ timeout: 30_000 });
@@ -499,7 +509,7 @@ test("a right-click opens the picture's menu: Copy, Save to Downloads, and Esc c
   expect(sha256(readFileSync(join(downloads, savedAs)))).toBe(sha256(own));
 
   // Native Copy is exercised only on the disposable Linux CI desktop, never this computer's clipboard.
-  if (process.platform === "linux" && process.env.CI === "true") {
+  if (DISPOSABLE_DESKTOP) {
     await app.evaluate(({ clipboard }) => clipboard.clear());
     await page.mouse.click(inside.x, inside.y, { button: "right" });
     await menu.getByRole("menuitem", { name: m.uiPictureViewerCopyPicture() }).click();

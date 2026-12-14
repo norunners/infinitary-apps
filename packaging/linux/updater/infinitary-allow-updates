@@ -1,0 +1,115 @@
+#!/bin/sh
+# The person's one yes to updates with no password, and its Turn off
+# (docs/linux-packages.md, "Updates with no password"), installed beside
+# infinitary-update, owned by root and writable by nobody else.
+#
+#   sudo /opt/infinitary/resources/updater/infinitary-allow-updates on
+#   sudo /opt/infinitary/resources/updater/infinitary-allow-updates off
+#
+# `on` writes /etc/sudoers.d/infinitary-<account> for the account that ran
+# it through sudo, or through pkexec from the app, never for root: it lets
+# that account run infinitary-update with `check`, or with each channel and a
+# version, which the updater itself checks, and this command's own `off`,
+# with no password, and nothing else. The rule is written beside
+# its place under a name sudo skips (one with a dot), checked with visudo,
+# then moved into place and the whole configuration checked again, so a rule
+# sudo would refuse never stands. `off` removes the account's rule. Removing
+# the package removes every rule this command wrote
+# (packaging/linux/scripts/after-remove.tpl), which each one's first line
+# names.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 077
+
+UPDATER=/opt/infinitary/resources/updater/infinitary-update
+SELF=/opt/infinitary/resources/updater/infinitary-allow-updates
+MARK="# Infinitary: updates with no password"
+RULES=/etc/sudoers.d
+
+case "${1:-}" in
+  on | off) ;;
+  *)
+    echo "usage: sudo $SELF on|off" >&2
+    exit 2
+    ;;
+esac
+if [ "$#" != 1 ]; then
+  echo "usage: sudo $SELF on|off" >&2
+  exit 2
+fi
+if [ "$(id -u)" != 0 ]; then
+  echo "Run it with sudo: sudo $SELF $1" >&2
+  exit 2
+fi
+
+# The account that asked: sudo's caller, else pkexec's. sudo sets SUDO_UID
+# itself and pkexec sets PKEXEC_UID itself; neither keeps the other's.
+uid="${SUDO_UID:-${PKEXEC_UID:-}}"
+user=""
+if [ -n "$uid" ] && [ "$uid" != 0 ]; then
+  user="$(getent passwd "$uid" | cut -d: -f1)"
+fi
+# Only a name a sudoers line holds as it is.
+case "$user" in
+  "" | root | -* | *[!A-Za-z0-9._-]*)
+    echo "Run it with sudo from the account that runs Infinitary, not as root." >&2
+    exit 2
+    ;;
+esac
+# sudo skips a file in its folder whose name has a dot.
+rule="$RULES/infinitary-$(printf '%s' "$user" | tr . _)"
+
+# Whether a rule file is this command's, for this account.
+ours() {
+  [ -f "$1" ] && [ "$(head -n 1 "$1")" = "$MARK for $user" ]
+}
+
+if [ "$1" = off ]; then
+  if [ -e "$rule" ] && ! ours "$rule"; then
+    echo "$rule is not Infinitary's rule for $user, so it stays." >&2
+    exit 4
+  fi
+  rm -f "$rule"
+  echo "infinitary:removed=$user"
+  exit 0
+fi
+
+if ! command -v visudo >/dev/null 2>&1; then
+  echo "This computer has no sudo, so updates keep asking for a password." >&2
+  exit 3
+fi
+if [ -e "$rule" ] && ! ours "$rule"; then
+  echo "$rule is not Infinitary's rule for $user, so nothing changed." >&2
+  exit 4
+fi
+mkdir -p "$RULES"
+next="$(mktemp "$RULES/.infinitary-XXXXXX")"
+trap 'rm -f "$next"' EXIT
+cat > "$next" <<EOF
+$MARK for $user
+# Written by $SELF on $user's yes. It lets $user install the Infinitary
+# version they chose, once published and newer than the installed one,
+# with no password. Turn it off in Infinitary's Settings or with: sudo $SELF off
+# Removing the infinitary package removes it.
+Defaults!$UPDATER !requiretty
+$user ALL=(root) NOPASSWD: $UPDATER check, $UPDATER stable *, $UPDATER alpha *, $SELF off
+EOF
+chmod 0440 "$next"
+if ! visudo -c -q -f "$next" >/dev/null 2>&1; then
+  echo "visudo refused the rule, so nothing changed." >&2
+  exit 5
+fi
+mv -f "$next" "$rule"
+if ! visudo -c -q >/dev/null 2>&1; then
+  rm -f "$rule"
+  echo "visudo refused this computer's sudo rules with Infinitary's, so nothing changed." >&2
+  exit 5
+fi
+# A sudo that does not read its folder never lets the rule stand.
+if ! sudo -n -l -U "$user" "$UPDATER" check >/dev/null 2>&1; then
+  rm -f "$rule"
+  echo "This computer's sudo does not read $RULES, so nothing changed." >&2
+  exit 5
+fi
+echo "infinitary:allowed=$user"

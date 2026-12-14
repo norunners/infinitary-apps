@@ -16,7 +16,7 @@ import {
   siteOf,
 } from "./browserRecord";
 import { browserCommand } from "./commandWords";
-import { type BrowserAnswer, refused } from "./crewmateCommands";
+import { type BrowserAnswer, heldRefusal, refused } from "./crewmateCommands";
 import { askedAppWords, blockedPageWords } from "./pageNotices";
 import { signInSite } from "./webSignIns";
 
@@ -230,12 +230,14 @@ export class BrowserControl {
     if (control === undefined || control === "crewmate") return undefined;
     if (control === "waiting") {
       if (options?.waiting === false) return undefined;
-      return refused(
+      return heldRefusal(
         `You asked the captain to take over this task's browser, so it is paused: your browser commands refuse until the captain takes control and returns it, and then you are woken once to take a fresh look. Do other work that does not need the browser, or end your turn. ${browserCommand("withdraw")} takes the request back and keeps the browser as it is; ${browserCommand("stop")} takes it back and stops the browser.`,
+        "waiting",
       );
     }
-    return refused(
+    return heldRefusal(
       "The captain has control of this task's browser: you cannot see or use the page until the captain returns it, and then you are woken once to take a fresh look. Do other work that does not need the browser, or end your turn.",
+      "captain",
     );
   }
 

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "finding-relay-awaits-wait-end",
+      "reason": "Test only: the finding relay journey waits for the first mate to remove the rerun's wait instead of reading it once, since the rerun's own report can land before that removal; no app behavior changes."
+    }
+  ]
+}

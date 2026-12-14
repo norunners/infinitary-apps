@@ -1,4 +1,4 @@
-import type { PanelBatchRepo, PanelTaskRow } from "@infinitary/contracts";
+import type { PanelBatchRepo, PanelBatchTask, PanelTaskRow } from "@infinitary/contracts";
 import * as m from "./messages.generated";
 
 /**
@@ -176,6 +176,43 @@ export function toneOf(open: Open, hold: HoldState | null = null): "busy" | "dan
   return "busy";
 }
 
+/**
+ * Where the early run with a held batch's declared fix stands: its checks
+ * running, still running after one failed, failed or passed. `running-failed`
+ * needs the batch's reading at the run's own commit, which is any reading not
+ * at the held version (`Batches.checksReading`).
+ */
+export type FixRunPhase = "running" | "running-failed" | "failed" | "passed";
+
+/**
+ * The early run with a held batch's declared fix, or null with none: its
+ * fix, when its commit was pushed and where it stands. An older home sends
+ * only `checkingFix`, which names a run that has not failed, with no time.
+ */
+export function fixRunOf(
+  open: Open,
+): { fix: PanelBatchTask; since: number | null; phase: FixRunPhase } | null {
+  const run =
+    open.fixRun ??
+    (open.checkingFix ? { ...open.checkingFix, since: null, outcome: "running" as const } : null);
+  if (!run) return null;
+  const { since, outcome, ...fix } = run;
+  const atRun = open.checks !== null && open.checks.head !== open.head;
+  const phase: FixRunPhase =
+    outcome === "failed"
+      ? atRun && (open.checks?.running ?? 0) > 0
+        ? "running-failed"
+        : "failed"
+      : outcome;
+  return { fix, since, phase };
+}
+
+/** Whether the early run with a held batch's fix still has checks running. */
+export function fixRunActive(open: Open): boolean {
+  const phase = fixRunOf(open)?.phase;
+  return phase === "running" || phase === "running-failed";
+}
+
 /** A held batch's sentence: who has the hold, with the repair's key where `{key}` stands. */
 export function holdSentence(open: Open, hold: HoldState): string {
   const key = open.repair ? taskName(open.repair) : "";
@@ -185,7 +222,18 @@ export function holdSentence(open: Open, hold: HoldState): string {
     case "own":
       return m.batchesPanelWhoOwn({ key });
     case "fixing":
-      return m.batchesPanelWhoFixing({ key });
+      switch (fixRunOf(open)?.phase) {
+        case "running":
+          return m.batchesPanelWhoFixRunning({ key });
+        case "running-failed":
+          return m.batchesPanelWhoFixRunningFailed({ key });
+        case "failed":
+          return m.batchesPanelWhoFixFailed({ key });
+        case "passed":
+          return m.batchesPanelWhoFixPassed({ key });
+        default:
+          return m.batchesPanelWhoFixing({ key });
+      }
     case "sent-back":
       return m.batchesPanelWhoSentBack({ key });
     case "passed": {
@@ -206,6 +254,41 @@ export function holdSentence(open: Open, hold: HoldState): string {
       return m.batchesPanelWhoNone();
     case "stalled":
       return m.batchesPanelWhoStalled({ key });
+  }
+}
+
+/**
+ * A checks reading's counts as the bar's caption says them, in order, each
+ * with its kind: passed, then failed only when one failed, then running.
+ */
+export function checksCounts(checks: {
+  passed: number;
+  failed: number;
+  running: number;
+}): { kind: "passed" | "failed" | "running"; text: string }[] {
+  return [
+    { kind: "passed" as const, text: m.batchesPanelCountPassed({ count: String(checks.passed) }) },
+    ...(checks.failed > 0
+      ? [{ kind: "failed" as const, text: m.batchesPanelCountFailed({ count: String(checks.failed) }) }]
+      : []),
+    { kind: "running" as const, text: m.batchesPanelCountRunning({ count: String(checks.running) }) },
+  ];
+}
+
+/** The details card's line for the early run with the fix, by where it stands. */
+export function fixRunLine(open: Open): string | null {
+  const run = fixRunOf(open);
+  if (!run) return null;
+  const key = taskName(run.fix);
+  switch (run.phase) {
+    case "running":
+      return m.batchesPanelCheckingFix({ key });
+    case "running-failed":
+      return m.batchesPanelFixRunRunningFailed({ key });
+    case "failed":
+      return m.batchesPanelFixRunFailed({ key });
+    case "passed":
+      return m.batchesPanelFixRunPassed({ key });
   }
 }
 
@@ -235,6 +318,11 @@ export function stateShort(open: Open, now: number, hold: HoldState | null = nul
     case "held": {
       const duration = took(now - (open.hold?.at ?? now));
       if (hold === "passed") return m.batchesPanelRerunPassed();
+      // While the run with the fix has checks running, the clock is that run's, from its push;
+      // an older home sends no push time, so its clock stays the hold's.
+      const since = fixRunOf(open)?.since ?? null;
+      if (hold && crewHolds(hold) && fixRunActive(open) && since !== null)
+        return m.batchesPanelCheckingFixFor({ duration: took(now - since) });
       if (hold && crewHolds(hold)) return m.batchesPanelRepairing({ duration });
       if (hold === "approve" || hold === "card" || hold === "setting")
         return m.batchesPanelNeedsYou({ duration });
@@ -246,8 +334,13 @@ export function stateShort(open: Open, now: number, hold: HoldState | null = nul
       return m.batchesPanelCombining();
     case "opening":
       return m.batchesPanelOpening();
-    case "checking":
-      return m.batchesPanelChecking({ duration: took(now - open.since) });
+    case "checking": {
+      // Ready to merge, it waits for a member's crewmate to answer the captain's newer words.
+      const wait = open.waits?.[0];
+      return wait
+        ? m.batchesPanelWaitsForWords({ key: taskName(wait), duration: took(now - wait.since) })
+        : m.batchesPanelChecking({ duration: took(now - open.since) });
+    }
   }
 }
 
@@ -270,8 +363,12 @@ export function stateFull(open: Open): string {
       return m.batchesPanelStateCombining();
     case "opening":
       return m.batchesPanelStateOpening();
-    default:
-      return m.batchesPanelStateChecking({ time: clock(open.since) });
+    default: {
+      const wait = open.waits?.[0];
+      return wait
+        ? m.batchesPanelStateWaitsForWords({ key: taskName(wait), time: clock(wait.since) })
+        : m.batchesPanelStateChecking({ time: clock(open.since) });
+    }
   }
 }
 
@@ -311,9 +408,75 @@ export function waitShort(repo: PanelBatchRepo): string | undefined {
   return undefined;
 }
 
+/**
+ * The waiting row's counts: how many fit, are rebuilding, wait on an earlier
+ * repair, wait for another change named by its key, or are not checked yet,
+ * with a held batch's declared fix named by its key, so every change in line
+ * is counted once and the parts add up to the row's total. A declared fix
+ * joins the held batch and is never practiced, so it is not counted as
+ * unchecked. Empty when nothing waits.
+ */
+export function practiceSummary(repo: PanelBatchRepo): string[] {
+  let fits = 0;
+  let rebuilding = 0;
+  let waitingRepair = 0;
+  let clashes = 0;
+  let waitsBatch = 0;
+  let unchecked = 0;
+  const waitsFor = new Map<string, number>();
+  const fixes: string[] = [];
+  const batch = waitedBatch(repo);
+  for (const change of repo.line) {
+    if (change.fix) fixes.push(taskName(change));
+    else if (change.practice === "fits") fits++;
+    else if (change.practice === "rebuilding") rebuilding++;
+    else if (change.practice === "waiting-repair") waitingRepair++;
+    else if (change.practiceWaitsKey)
+      waitsFor.set(change.practiceWaitsKey, (waitsFor.get(change.practiceWaitsKey) ?? 0) + 1);
+    else if (change.practiceClashes) clashes++;
+    else if (change.practiceWaitsBatch && batch) waitsBatch++;
+    else unchecked++;
+  }
+  const parts: string[] = [];
+  if (fits > 0) parts.push(m.batchesPanelPracticeFits({ count: fits }));
+  if (rebuilding > 0) parts.push(m.batchesPanelPracticeRebuilding({ count: rebuilding }));
+  if (waitingRepair > 0) parts.push(m.batchesPanelPracticeWaitingRepair({ count: waitingRepair }));
+  for (const [key, count] of waitsFor) parts.push(m.batchesPanelPracticeWaitsFor({ count, key }));
+  if (clashes > 0) parts.push(m.batchesPanelPracticeClashes({ count: clashes }));
+  if (waitsBatch > 0 && batch)
+    parts.push(
+      batch.held
+        ? m.batchesPanelPracticeWaitsBatchRepair({ count: waitsBatch, number: batch.number })
+        : m.batchesPanelPracticeWaitsBatchCombine({ count: waitsBatch, number: batch.number }),
+    );
+  if (unchecked > 0) parts.push(m.batchesPanelPracticeUnchecked({ count: unchecked }));
+  if (fixes.length > 0) parts.push(m.batchesPanelFix({ keys: fixes.join(", ") }));
+  if (parts.length > 0 && repo.practiceOnTrial) parts.push(m.batchesPanelPracticeOnTrial());
+  else if (parts.length > 0 && repo.practiceOnHeld) parts.push(m.batchesPanelPracticeOnHeld());
+  return parts;
+}
+
+/**
+ * The stale open batch the waiting line waits on (`practiceWaitsBatch`), by its number and
+ * whether it is held; null while it has no pull request number to name.
+ */
+function waitedBatch(repo: PanelBatchRepo): { number: string; held: boolean } | null {
+  const open = repo.open;
+  return open?.number != null ? { number: String(open.number), held: Boolean(open.hold) } : null;
+}
+
 /** Why one change in line waits, in full, for the details card. */
 export function waitFull(repo: PanelBatchRepo, change: PanelBatchRepo["line"][number]): string {
   if (change.fix) return m.batchesPanelWaitsFix();
+  if (!change.practice && change.practiceWaitsKey)
+    return m.batchesPanelWaitsBase({ key: change.practiceWaitsKey });
+  const batch = waitedBatch(repo);
+  if (!change.practice && change.practiceClashes && batch)
+    return m.batchesPanelWaitsClashesTrial({ number: batch.number });
+  if (!change.practice && change.practiceWaitsBatch && batch)
+    return batch.held
+      ? m.batchesPanelWaitsBatchRepair({ number: batch.number })
+      : m.batchesPanelWaitsBatchCombine({ number: batch.number });
   const base = change.afterKey
     ? m.batchesPanelWaitsAfter({ key: change.afterKey })
     : repo.paused != null
@@ -484,6 +647,9 @@ export function nextSentence(entry: LeftOut, next: LeftOutNext): string {
 
 /** Why a change was left out, in a sentence; the reason's own words stay English, as the crewmate reads them. */
 export function leftOutWhy(entry: LeftOut): string {
+  // A wait loop's note is already a sentence. Wrapping it would read "because Waits on".
+  if (entry.reason.startsWith("Waits on "))
+    return entry.reason.endsWith(".") ? entry.reason : `${entry.reason}.`;
   return m.batchesPanelLeftOutBecause({
     reason: entry.aheadKey
       ? m.batchesPanelLeftOutAhead({ reason: entry.reason, key: entry.aheadKey })

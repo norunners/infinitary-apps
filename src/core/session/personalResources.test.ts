@@ -1,12 +1,12 @@
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { installClaudePlugin, pluginSettings } from "../../../tests/helpers/claudePluginHome";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { SKILL_TEXT } from "../axi/captainCommands";
-import { readEnabledClaudePlugins } from "../claude/claudePlugins";
+import { PLUGIN_SET_ROOT, readEnabledClaudePlugins } from "../claude/claudePlugins";
 import { INFINITARY_COMMAND } from "../integrations/commandWords";
-import { PERSONAL_FILE_BYTES, personalResources } from "./personalResources";
+import { PERSONAL_FILE_BYTES, personalPluginSource, personalResources } from "./personalResources";
 
 function put(path: string, content: string) {
   mkdirSync(dirname(path), { recursive: true });
@@ -161,5 +161,34 @@ describe("the skills of the person's turned-on Claude Code plugins", () => {
       "rivets@skills-dir",
     ]);
     expect(await ids({ blockedMarketplaces: [{ source: "skills-dir" }] })).toEqual([]);
+  });
+});
+
+// The approved plan for organizations adopting the app: an administrator's
+// disableClaudePluginSkills serves no plugin skill, from this computer's own
+// settings or from a set kept from the home (docs/managed-policy.md).
+describe("the Claude Code plugin skills policy", () => {
+  it("reads no plugin from a kept set, and leaves the person's own skills in", async () => {
+    const source = scratchDir("infinitary-personal-plugin-source-");
+    const plugin = installClaudePlugin(source, { name: "claude-security" });
+    const kept = scratchDir("infinitary-personal-kept-");
+    cpSync(plugin.root, join(kept, ...PLUGIN_SET_ROOT.split("/"), plugin.id), { recursive: true });
+    put(
+      join(kept, ".agents", "skills", "rivets", "SKILL.md"),
+      "---\nname: rivets\ndescription: Your own rivets.\n---\n",
+    );
+    const read = async (noClaudePluginSkills?: true) =>
+      personalResources(
+        kept,
+        new Set(),
+        await personalPluginSource({
+          personalRoot: kept,
+          ...(noClaudePluginSkills ? { noClaudePluginSkills } : {}),
+        }),
+      );
+    expect((await read()).plugins.map((one) => one.id)).toEqual([plugin.id]);
+    const off = await read(true);
+    expect(off.plugins).toEqual([]);
+    expect(off.skills.map((skill) => skill.name)).toEqual(["rivets"]);
   });
 });

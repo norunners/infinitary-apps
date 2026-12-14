@@ -1,5 +1,8 @@
 import { statSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { deviceLabel, wordedDeviceLabel } from "@shared/devices";
+import { setCurrentLanguage } from "@shared/i18n/current";
+import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import { describe, expect, it, vi } from "vitest";
 import { destination, GB, move, oldHome } from "../../../tests/helpers/homeMoveHarness";
 import type { MoveSpaceLook } from "./outgoing";
@@ -168,6 +171,39 @@ describe("the Ready list's room for a move", () => {
       text: "Mac mini has room for the move now.",
     });
     expect(told).toHaveLength(1);
+  });
+
+  // Asked for: Move names another user on this Mac in the app's language, as the sign-in views do.
+  it("names another user on this Mac in the app's language, and in English to the first mate", async () => {
+    const old = oldHome();
+    largeRecord(old);
+    const builder = { name: "Mac mini", user: "builder", onThisMac: true };
+    const told: MoveSpaceLook[] = [];
+    const { outgoing } = move(
+      old,
+      destination(undefined, () => 50 * GB),
+      {
+        // As the app's own wiring names a computer on the list.
+        computer: (id) =>
+          id === "mini"
+            ? { name: deviceLabel(builder), shown: wordedDeviceLabel(builder), runsWork: true }
+            : undefined,
+        cleanupOffered: () => true,
+        askLook: (look) => told.push(look),
+      },
+    );
+    setCurrentLanguage("de");
+    try {
+      expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "space")?.text).toBe(
+        "Läuft als Builder hat 50,0 GB frei, und der Umzug braucht etwa 60,0 GB. Gib dort zuerst etwa 10,0 GB frei.",
+      );
+      expect((await outgoing.lookForSpace("mini", "space")).text).toBe(
+        "Dein erster Offizier beginnt eine Durchsicht auf Läuft als Builder. Seine Karte listet, was weg kann.",
+      );
+    } finally {
+      setCurrentLanguage(SOURCE_LANGUAGE);
+    }
+    expect(told.map((look) => look.label)).toEqual(["Running as Builder"]);
   });
 
   it("tells nothing when no runbook offers the look, and names this computer for its own line", async () => {

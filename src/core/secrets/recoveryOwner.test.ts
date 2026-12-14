@@ -3,9 +3,12 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { writePrivateFile } from "./custody";
+import type { SecretBroker } from "./brokers";
+import { sha256, writePrivateFile } from "./custody";
+import { WHOLE_SIGN_IN_USES } from "./historyCounts";
 import { ProtectedSecrets } from "./protected";
 import { openRecovery, type RecoveryFiles } from "./recoveryArchive";
+import { SecretRequests } from "./requests";
 import { SecretVault } from "./vault";
 
 // Intent: INF-1109's recovery export is a fresh, private native operation. A
@@ -111,6 +114,79 @@ describe("protected recovery export", () => {
     expect(await f.owner.backupRecovery(writer)).toBe("unavailable");
     expect(writer).not.toHaveBeenCalled();
     expect(opened).toEqual(Buffer.alloc(Buffer.byteLength(TOKEN)));
+  });
+
+  // INF-11957's captain choice to count an app sign-in's older uses by day
+  // (docs/secrets.md, "History" and "Recovery boundary"): a build that
+  // predates counted lines reads an archive strictly, so its history holds
+  // the whole uses alone.
+  it("keeps the counted line out of an archive's history and the whole uses in it", async () => {
+    const searched: string[] = [];
+    const search: SecretBroker = {
+      id: "web-search",
+      signIn: true,
+      async prepare(input) {
+        const query = (input as { query?: unknown } | undefined)?.query;
+        if (typeof query !== "string") return undefined;
+        return {
+          facts: {
+            broker: "web-search",
+            label: "Web search",
+            destination: "https://api.exa.ai",
+            operation: "Search the web with Exa",
+            inputDigest: sha256(query),
+            read: true,
+            result: "Pages for the crewmate that asked",
+            secrets: { key: "exa-search-key" },
+          },
+          async run() {
+            searched.push(query);
+            return { pages: 1 };
+          },
+        };
+      },
+    };
+    const dir = scratchDir("secret-recovery-counted-");
+    const owner = await ProtectedSecrets.open({
+      dir,
+      custody: disposableCustody(),
+      initialize: true,
+      environment: () => ({}),
+      authentication: { available: async () => true, confirm: async () => true },
+      brokers: [search],
+    });
+    await owner.putSecret("exa-search-key", "Exa search key", Buffer.from(TOKEN), {
+      discoverable: false,
+    });
+    const requests = new SecretRequests(owner);
+    const searches = WHOLE_SIGN_IN_USES + 2;
+    for (let n = 0; n < searches; n += 1) {
+      const receipt = await requests.broker({
+        id: `search-${n}`,
+        reason:
+          "Infinitary searches the web with Exa for a crewmate, as your Web search list allows.",
+        broker: "web-search",
+        input: { query: `electron showInactive ${n}` },
+      });
+      await expect.poll(() => requests.status(receipt.request)?.state).toBe("completed");
+    }
+    expect(searched).toHaveLength(searches);
+    const whole = owner.history().filter((use) => !use.counted);
+    expect(whole).toHaveLength(WHOLE_SIGN_IN_USES);
+    expect(owner.history().find((use) => use.counted)?.counted?.uses).toBe(2);
+
+    let archive: Buffer | undefined;
+    let key: Buffer | undefined;
+    expect(
+      await owner.backupRecovery(async (files) => {
+        archive = Buffer.from(files.archive);
+        key = Buffer.from(files.key);
+        return "saved";
+      }),
+    ).toBe("saved");
+    const recovered = openRecovery(archive as Buffer, key as Buffer);
+    expect(recovered?.history.map((use) => use.request)).toEqual(whole.map((use) => use.request));
+    expect(recovered?.history.some((use) => "counted" in use)).toBe(false);
   });
 
   it("reports an uncertain writer once and clears its buffers without retrying or deleting files", async () => {

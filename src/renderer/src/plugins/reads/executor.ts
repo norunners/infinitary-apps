@@ -27,8 +27,8 @@ import type { z } from "zod";
  */
 
 export type ReadApi = {
-  /** Local presentation overlay; the raw value remains the delta base. */
-  present?: (name: ReadName, value: unknown) => unknown;
+  /** Local presentation overlay; the raw value remains the delta base. `grant` is the read's own. */
+  present?: (name: ReadName, value: unknown, grant?: ReadGrant) => unknown;
   onPresentation?: (listener: () => void) => () => void;
   /** `grant` is what the host adds for the plugin (src/shared/reads.ts ReadGrant). */
   /** `held` names the value the reader holds, for a read that declares `held` (src/shared/reads.ts). */
@@ -171,7 +171,7 @@ export class ReadExecutor {
       epoch += 1;
       current = value;
       hasValue = true;
-      const shown = this.api.present?.(readName, value) ?? value;
+      const shown = this.api.present?.(readName, value, grant) ?? value;
       each((listener) => listener.onValue(shown));
     };
 
@@ -252,7 +252,7 @@ export class ReadExecutor {
           // its own declared pushes, and a re-read here would rebuild the
           // whole board once per subscriber on every card change.
           epoch += 1;
-          const shown = this.api.present?.(readName, current) ?? current;
+          const shown = this.api.present?.(readName, current, grant) ?? current;
           each((listener) => listener.onValue(shown));
         }),
       );
@@ -331,7 +331,7 @@ export class ReadExecutor {
           const joined = epoch;
           queueMicrotask(() => {
             if (disposed || !listeners.has(listener) || epoch !== joined) return;
-            listener.onValue(this.api.present?.(readName, current) ?? current);
+            listener.onValue(this.api.present?.(readName, current, grant) ?? current);
           });
         } else if (!inFlight) {
           // An earlier read failed and nothing has arrived since: try again.

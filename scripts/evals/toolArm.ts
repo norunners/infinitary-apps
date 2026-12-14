@@ -64,9 +64,11 @@ export function toolArm(): ToolArm {
 }
 
 /**
- * Why a prepared builder seat does not serve `arm`, or undefined when it does: in `tools` no
- * stand-in shell; in `commands` the stand-in and no bridged app tool. A first mate keeps its tools
- * in both arms. A module whose host ignores the arm is refused here rather than run as tools twice.
+ * Why a prepared builder seat does not serve `arm`, or undefined when it does: in `commands` the
+ * stand-in and no bridged app tool. A first mate and a fenced reader keep their tools and get no
+ * stand-in in either arm. A tools-arm builder gains its stand-in in `servedInArm` itself, whatever
+ * its module did, so only the commands arm can be ignored by a module, and is refused here rather
+ * than run as tools twice.
  */
 export function armMismatch(
   arm: ToolArm,
@@ -77,8 +79,9 @@ export function armMismatch(
   const shell = tools.some((tool) => tool.name === SHELL_STAND_IN);
   const bridged = tools.filter((tool) => isBridgedAppTool(tool.name)).map((tool) => tool.name);
   const seat = fenced ? "fenced reader" : role;
-  if (role === "firstmate" || fenced || arm === "tools")
+  if (role === "firstmate" || fenced)
     return shell ? `A ${seat} seat in the ${arm} arm was served the shell stand-in` : undefined;
+  if (arm === "tools") return undefined;
   if (!shell) return "A builder seat in the commands arm was not served the shell stand-in";
   if (bridged.length > 0)
     return `A builder seat in the commands arm was still served ${bridged.join(", ")} as tools`;
@@ -101,20 +104,19 @@ export function inCommandWords(text: string): string {
 }
 
 /**
- * A fixture's `text` as the arm its host is prepared in (`toolArm`) serves it: unchanged in the tools
- * arm, which gives a builder no shell, and in the commands arm with its `tools` words on the shell
- * replaced by `commands`, since that arm hands the seat the stand-in, which runs only the task
- * commands. Throws when `text` no longer holds `tools`, so a reworded fixture cannot keep telling one
- * arm it has no shell.
+ * A fixture's `text` as the arm its host is prepared in (`toolArm`) serves it: its `fixture` words on
+ * the shell replaced by `tools` or `commands`, since both arms hand a builder the stand-in, which runs
+ * no program in the tools arm and only the task commands in the commands arm. Throws when `text` no
+ * longer holds `fixture`, so a reworded fixture cannot keep telling a seat it has no shell.
  */
-export function shellInArm(text: string, tools: string, commands: string): string {
-  if (!text.includes(tools)) throw new Error(`The fixture no longer says: ${tools}`);
-  return toolArm() === "commands" ? text.replace(tools, commands) : text;
+export function shellInArm(text: string, fixture: string, words: { tools: string; commands: string }): string {
+  if (!text.includes(fixture)) throw new Error(`The fixture no longer says: ${fixture}`);
+  return text.replace(fixture, words[toolArm()]);
 }
 
 /** What `servedInArm` reads and rewrites of a prepared case host. */
 type ArmSeat = {
-  spec: { tools: readonly BoundTool[]; instructions: { base: string } };
+  spec: { tools: readonly BoundTool[]; instructions: { base: string }; builtins?: string };
   prompt: string;
   fenced?: boolean;
   commands?: { home?: AppToolGrant["appHome"] | undefined; note?: string | undefined } | undefined;
@@ -164,15 +166,23 @@ export async function commandHelpBytes(
 }
 
 /**
- * A builder seat as `arm` serves it, after its module added and wrapped its own tools: in the
- * commands arm every bridged tool the seat holds, the shared host's and the module's alike, moves
- * into the shell stand-in, the commands note names exactly those, and the module's own words name
- * them as commands. A first mate, a fenced reader and every seat in the tools arm pass unchanged.
+ * A builder seat as `arm` serves it, after its module added and wrapped its own tools: in the tools
+ * arm it keeps every tool and gains the shell stand-in, which runs no program; in the commands arm
+ * every bridged tool the seat holds, the shared host's and the module's alike, moves into the
+ * stand-in, the commands note names exactly those, and the module's own words name them as commands.
+ * A first mate and a fenced reader pass unchanged in both arms.
  */
 export function servedInArm<H extends ArmSeat>(arm: ToolArm, role: "firstmate" | "builder", host: H): H {
-  if (arm === "tools" || role === "firstmate" || host.fenced) return host;
+  if (role === "firstmate" || host.fenced) return host;
   const held = host.spec.tools.filter((tool) => isBridgedAppTool(tool.name));
   if (held.length === 0) return host;
+  // The tools arm's stand-in holds no tool, so every line it is handed answers as a shell without
+  // that program would: a builder that spends requests trying git or npm spends them in both arms.
+  // A seat with the client's own coding tools already has a real shell.
+  if (arm === "tools") {
+    if (host.spec.builtins === "coding") return host;
+    return { ...host, spec: { ...host.spec, tools: [...host.spec.tools, commandShell({ appTools: [] })] } };
+  }
   const kept = host.spec.tools.filter((tool) => !isBridgedAppTool(tool.name));
   const shell = commandShell({ appTools: held, ...(host.commands?.home ? { appHome: host.commands.home } : {}) });
   const note = appCommandsNote(held) ?? "";

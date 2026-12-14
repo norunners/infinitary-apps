@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { cardAnswerLines } from "@shared/cardAnswerLines";
+import { withAppDecline } from "@shared/cardDecline";
 import { NOTE_DONE_ACTION_ID } from "@shared/cardLeave";
 import {
   CARD_REPLY_MAX_CHARS,
@@ -17,19 +18,21 @@ import { readyPresentation } from "@shared/changePresentation";
 import { mergeActionsOf, withoutHeldMark } from "@shared/mergeHeld";
 import { PANEL_READ_NAMES } from "@shared/personal/manifest";
 import { isPublishedView } from "@shared/sql";
-import { revisedLineWords } from "@shared/threadLines";
 import { appTool } from "../axi/appToolWords";
 import { parseStableCardId, resolveFirstmateCardId } from "../pi/cardTool";
 import { decidedCardWidth } from "../pi/cardWidth";
+import type { WritingModel } from "../session/session";
 import type { EmittedCardInput } from "../session/tools";
 import { TaskService } from "../tasks/taskService";
 import { answeredQuestionRefusal } from "./answeredQuestion";
+import { withRevisionWriter } from "./cardEvidence";
 import { FIRSTMATE_CARD_PREFIX } from "./cardIds";
 import { revisionLinks } from "./cardNavigation";
 import type { CardServiceHost, CardStack } from "./cardStackTypes";
 import type { CardThreads } from "./cardThreads";
 import { waitingCardWords } from "./idleWakes";
 import type { PutOffs } from "./putOffs";
+import { revisionLineWords } from "./revisionLine";
 import { emittedSettleFacts, settleFactsTargetOf } from "./settleCardFacts";
 
 /**
@@ -71,6 +74,7 @@ type EmitContext = {
   author: "crewmate" | "firstmate";
   meta: string;
   model?: string;
+  modelEffort?: WritingModel["modelEffort"];
   place?: string;
   /**
    * False when the author's computer cannot send `asks_again`
@@ -155,12 +159,13 @@ export class CardEmits {
    * channel (report section 4a). Decision answers route back to the agent
    * as [fm-op] messages through `CardActions.act`.
    */
-  addFirstmateCard(input: EmittedCardInput, written?: OwnCardWrite): string {
+  addFirstmateCard(input: EmittedCardInput, written?: OwnCardWrite, writer?: WritingModel): string {
     return this.upsertEmitted(
       input,
       {
         ...(input.taskId ? { taskId: input.taskId } : {}),
         author: "firstmate",
+        ...writer,
         // The first mate's card is its own (INF-2714): its head names no
         // task. The app's own note about a task heads with that task.
         meta:
@@ -507,13 +512,21 @@ export class CardEmits {
       // does one still waiting on its author after the captain's reply,
       // whoever its author is. The Firstmate's own revision of any other
       // card on the stage redraws at once. One the captain put aside stays
-      // aside while its reply leaves their question waiting (INF-1623).
+      // aside while its reply leaves their question waiting (INF-1623), and
+      // through a revision that asks what the stage last showed, with no
+      // answer (INF-11335). A write that changes nothing is its author
+      // showing the card again, so it brings it back.
       const stillAsked =
         waiting &&
         named.facts.answersMessage !== this.host.cardStore.newestCaptainMessage(resolved)?.id;
-      const aside = existing.minimized === true && stillAsked;
+      const quiet =
+        changed &&
+        !answer &&
+        existing.lifecycleId !== undefined &&
+        this.host.cardStore.quiet.next(resolved, existing.lifecycleId, withAppDecline(revised));
+      const aside = existing.minimized === true && (stillAsked || quiet);
       const stamped = this.stack.evidence.stamp({
-        ...revised,
+        ...(context.author === "firstmate" ? withRevisionWriter(existing, revised) : revised),
         ...(aside ? { minimized: true as const } : {}),
         ...(existing.awaiting ? { awaiting: existing.awaiting } : {}),
         ...(existing.sentBackAt !== undefined ? { sentBackAt: existing.sentBackAt } : {}),
@@ -549,7 +562,7 @@ export class CardEmits {
         this.stack.addMessage(
           resolved,
           "host",
-          revisedLineWords(updated.title),
+          revisionLineWords(existing, updated),
           undefined,
           undefined,
           revisionLinks(existing, updated),
@@ -677,7 +690,7 @@ export class CardEmits {
     const store = this.host.cardStore;
     const earlier = () =>
       [...scope].flatMap((id) =>
-        store.closedByCaptain(id).flatMap((card) => store.past(card.id) ?? []),
+        store.closedByCaptain(id, true).flatMap((card) => store.past(card.id) ?? []),
       );
     const refusal = answeredQuestionRefusal(
       input.body,
@@ -749,6 +762,7 @@ export function buildEmittedCard(
     author: "crewmate" | "firstmate";
     meta: string;
     model?: string;
+    modelEffort?: WritingModel["modelEffort"];
     place?: string;
   },
   createdAt: number,
@@ -778,6 +792,7 @@ export function buildEmittedCard(
         ...(danger ? { danger: true } : {}),
         ...(action.declines ? { declines: true as const } : {}),
         ...(action.care ? { care: action.care } : {}),
+        ...(action.critique ? { critique: true as const } : {}),
         ...(action.until ? { until: action.until } : {}),
       };
     });
@@ -791,6 +806,7 @@ export function buildEmittedCard(
     title: input.title,
     meta: context.meta,
     ...(context.model ? { model: context.model } : {}),
+    ...(context.modelEffort ? { modelEffort: context.modelEffort } : {}),
     ...(context.place ? { place: context.place } : {}),
     body: input.body,
     actions: declared,

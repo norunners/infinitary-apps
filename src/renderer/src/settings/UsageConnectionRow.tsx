@@ -2,11 +2,13 @@ import * as m from "@shared/i18n/messages.generated";
 import type {
   UsageConnectionFormat,
   UsageConnectionProblem,
+  UsageConnectionProtocol,
   UsageConnectionView,
 } from "@shared/usageConnection";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button, Input, SecretField, Switch } from "../design";
 import { focusWithRing } from "../design/focus";
+import { PolicyLockedLine, PolicyLockedValue, useManagedPolicy } from "./policyLock";
 import { SettingError, SettingRow } from "./settingRows";
 import "./usageConnection.css";
 
@@ -25,14 +27,18 @@ type HeaderDraft = { key: number; name: string; value: string; kept: boolean };
 
 const ROW = '[data-setting="usage-connection"]';
 /** Where the keyboard goes when the form or the remove question closes: the row's own button. */
-const ROW_BUTTON = "[data-usage-connection-edit], [data-usage-connection-add]";
+const ROW_BUTTON =
+  "[data-usage-connection-edit], [data-usage-connection-add], [data-usage-connection-remove]";
 
 /**
  * Moves focus, with its ring, to what `selector` names under `within` once
  * the next render has drawn it, since the control a key pressed has just
  * unmounted (docs/keyboard.md).
  */
-function useFocusAfter(within: () => ParentNode | null | undefined, deps: readonly unknown[]) {
+export function useFocusAfter(
+  within: () => ParentNode | null | undefined,
+  deps: readonly unknown[],
+) {
   const [selector, setSelector] = useState<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: it runs after each render the callers name
   useEffect(() => {
@@ -52,11 +58,17 @@ function useFocusAfter(within: () => ParentNode | null | undefined, deps: readon
  * beside the cost limit, saying where the crew's usage goes, with a form
  * to add, edit or remove it. Save is the consent to send there, and to
  * send prompts and replies too only when its switch is on; a kept header's
- * value never comes back to the window.
+ * value never comes back to the window. While the administrator's policy
+ * turns it off, the row says so with the policy's source, offers no Add or
+ * Edit, and keeps Remove for a saved one (docs/managed-policy.md).
  */
 export function UsageConnectionRow() {
   const [view, setView] = useState<UsageConnectionView | undefined>();
-  const [editing, setEditing] = useState(false);
+  const policy = useManagedPolicy();
+  const locked = policy?.effective.disableUsageConnection === true;
+  const [editingAsked, setEditing] = useState(false);
+  // A lock that lands while the form is open closes it: nothing it holds could be saved.
+  const editing = editingAsked && !locked;
   const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(() => {
@@ -70,21 +82,38 @@ export function UsageConnectionRow() {
   const focusAfter = useFocusAfter(() => document.querySelector(ROW), [view, editing, armed]);
   if (view === undefined) return null;
   const host = view ? new URL(view.endpoint).host : null;
+  const removeButton = (
+    <Button
+      variant="ghost"
+      size="sm"
+      data-usage-connection-remove=""
+      onClick={() => {
+        setArmed(true);
+        focusAfter("[data-usage-connection-confirm]");
+      }}
+    >
+      {m.settingsUsageConnectionRemove()}
+    </Button>
+  );
   return (
     <SettingRow
       id="usage-connection"
       title={m.settingsUsageConnectionTitle()}
       error={error}
       description={
-        view && host
-          ? view.format === "claude-code"
-            ? view.words
-              ? m.settingsUsageConnectionClaudeCodeWords({ host })
-              : m.settingsUsageConnectionClaudeCode({ host })
-            : view.words
-              ? m.settingsUsageConnectionStandardWords({ host })
-              : m.settingsUsageConnectionStandard({ host })
-          : m.settingsUsageConnectionNone()
+        locked
+          ? host
+            ? m.settingsUsageConnectionLockedSaved({ host })
+            : m.settingsUsageConnectionLockedNone()
+          : view && host
+            ? view.format === "claude-code"
+              ? view.words
+                ? m.settingsUsageConnectionClaudeCodeWords({ host })
+                : m.settingsUsageConnectionClaudeCode({ host })
+              : view.words
+                ? m.settingsUsageConnectionStandardWords({ host })
+                : m.settingsUsageConnectionStandard({ host })
+            : m.settingsUsageConnectionNone()
       }
       detail={
         editing ? (
@@ -134,10 +163,17 @@ export function UsageConnectionRow() {
               </Button>
             </div>
           </div>
+        ) : locked ? (
+          <PolicyLockedLine policy={policy} policyKey="disableUsageConnection" />
         ) : null
       }
       control={
-        editing || armed ? null : view ? (
+        editing || armed ? null : locked ? (
+          <div className="fm-usage-conn-acts">
+            <PolicyLockedValue>{m.settingsPolicyOff()}</PolicyLockedValue>
+            {view ? removeButton : null}
+          </div>
+        ) : view ? (
           <div className="fm-usage-conn-acts">
             <Button
               variant="ghost"
@@ -147,16 +183,7 @@ export function UsageConnectionRow() {
             >
               {m.settingsUsageConnectionEdit()}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setArmed(true);
-                focusAfter("[data-usage-connection-confirm]");
-              }}
-            >
-              {m.settingsUsageConnectionRemove()}
-            </Button>
+            {removeButton}
           </div>
         ) : (
           <Button
@@ -185,6 +212,7 @@ function UsageConnectionForm({
   const id = useId();
   const [endpoint, setEndpoint] = useState(original?.endpoint ?? "");
   const [format, setFormat] = useState<UsageConnectionFormat>(original?.format ?? "standard");
+  const [protocol, setProtocol] = useState<UsageConnectionProtocol>(original?.protocol ?? "http");
   const [words, setWords] = useState(original?.words === true);
   const [headers, setHeaders] = useState<HeaderDraft[]>(
     (original?.headers ?? []).map((header, key) => ({
@@ -208,6 +236,7 @@ function UsageConnectionForm({
       .saveUsageConnection({
         endpoint: endpoint.trim(),
         format,
+        protocol,
         words,
         headers: headers.map((header) => ({
           name: header.name.trim(),
@@ -242,7 +271,24 @@ function UsageConnectionForm({
           placeholder="https://"
           onChange={(event) => setEndpoint(event.target.value)}
         />
-        <span className="fm-usage-conn-hint">{m.settingsUsageConnectionAddressHint()}</span>
+        <span className="fm-usage-conn-hint">
+          {protocol === "grpc"
+            ? m.settingsUsageConnectionAddressHintGrpc()
+            : m.settingsUsageConnectionAddressHint()}
+        </span>
+      </div>
+      <div className="fm-usage-conn-field" data-usage-connection-protocol="">
+        <label htmlFor={`${id}-protocol`}>{m.settingsUsageConnectionProtocol()}</label>
+        <select
+          id={`${id}-protocol`}
+          value={protocol}
+          onChange={(event) => setProtocol(event.target.value as UsageConnectionProtocol)}
+        >
+          {/* i18n-exempt: the protocols' own names */}
+          <option value="http">OTLP/HTTP</option>
+          {/* i18n-exempt: the protocols' own names */}
+          <option value="grpc">OTLP/gRPC</option>
+        </select>
       </div>
       <div className="fm-usage-conn-field">
         <label htmlFor={`${id}-format`}>{m.settingsUsageConnectionReads()}</label>

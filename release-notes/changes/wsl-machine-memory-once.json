@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "wsl-machine-memory-once",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Checks start beside work running in WSL on Windows",
+      "body": "On a Windows computer whose work runs in WSL 2, a check that fits now starts beside a running one instead of waiting while the computer sits mostly idle. While checks are running or waiting, Infinitary reads how much of WSL's memory Linux can give back, such as its file cache, and counts each check's memory once.",
+      "noPicture": "No screen changes: only how much memory the heavy-run line counts as free on Windows with WSL 2.",
+      "noDocsSite": "The docs site has no page on how the heavy-run line counts memory; this fix changes that count, not anything a page describes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

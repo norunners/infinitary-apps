@@ -83,6 +83,23 @@ describe("CrewFacts.servesTurn", () => {
     expect(supervisor.facts.servesTurn(taskId, due + SERVABLE_BOUND_MS - 1)).toBe(true);
     expect(supervisor.facts.servesTurn(taskId, due + SERVABLE_BOUND_MS)).toBe(false);
   });
+
+  // INF-10903 measured the presentation refresh decoding every leftover on a
+  // started task's lane only for this witness to drop it.
+  it("reads off the lane only the rows inside the bound, never the leftovers before it", async () => {
+    const { supervisor, inbox, crewmate, taskId } = await idleTask();
+    crewmate.finishPrompt();
+    await tick();
+    for (const words of ["Rebase first.", "Then run the gate.", "Then report."])
+      inbox.enqueue(taskId, words);
+    vi.setSystemTime(Date.now() + SERVABLE_BOUND_MS + 60_000);
+    const fresh = inbox.enqueue(taskId, "Open the Careful code review before you report again.");
+    const read = vi.spyOn(inbox, "deliverable");
+    expect(supervisor.facts.servesTurn(taskId, Date.now())).toBe(true);
+    expect(read.mock.results.map((result) => result.value)).toEqual([
+      [expect.objectContaining({ id: fresh })],
+    ]);
+  });
 });
 
 // The approved INF-7116 plan: with only a notice on the lane "the stall

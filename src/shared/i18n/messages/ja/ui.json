@@ -30,6 +30,7 @@
   "uiCardPutEveryCardAside": "すべてのカードを脇に置く",
   "uiCardPutEveryCardAsideRest": "すべてのカードを脇に置く · 各カードはタスクで待機し、変化があると戻ります",
   "uiCardRestore": "カードを元に戻す",
+  "uiCardStackMarkShownRead": "このカードを既読にする",
   "uiCardStackNew": {
     "plural": "count",
     "other": "{count}件の新着"
@@ -135,6 +136,7 @@
   "uiTaskFactsTask": "タスク",
   "uiTaskPriorityHigh": "高",
   "uiTaskPriorityLow": "低",
+  "uiTaskPriorityNormal": "通常",
   "uiTaskPriorityUrgent": "緊急",
   "uiTaskResourceRun": "実行",
   "uiTaskResourceRunFree": {
@@ -143,6 +145,10 @@
   },
   "uiTaskResourceRunHigh": "優先度高",
   "uiTaskResourceRunLow": "優先度低",
+  "uiTaskResourceRunProgramEnded": {
+    "plural": "processes",
+    "other": "{computer} でプログラム終了 · 残りのプロセス {processes} 個"
+  },
   "uiTaskResourceRunUnavailable": "{computer} の実行状況を取得できません",
   "uiTaskResourceRunUrgent": "緊急",
   "uiTaskResourceRunWaited": {

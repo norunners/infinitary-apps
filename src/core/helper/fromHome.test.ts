@@ -8,12 +8,17 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { workOutcomeLine } from "@shared/remoteLogin";
-import { afterEach, describe, expect, it } from "vitest";
+import { PassThrough } from "node:stream";
+import { OWN_IDENTITY } from "@shared/codeNames";
+import { readWorkOutcome, workOutcomeLine } from "@shared/remoteLogin";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { claudeOnComputer } from "../../../tests/helpers/computerClaude";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { createKeyIdentity } from "../devices/identity";
 import { JoinedHome } from "../devices/joinedHome";
+import { createLocalYes } from "../policy/localYes";
+import { LocalYesDoorServer } from "../policy/localYesDoor";
+import * as policyRuntime from "../policy/managedPolicy";
 import {
   type BackgroundContext,
   launchctlAt,
@@ -22,7 +27,14 @@ import {
   startInBackground,
 } from "./background";
 import { cleanUp, LEFT_CLAUDE_ACCOUNTS } from "./cleanUp";
-import { removeFromHome, restartFromHome, updateFromHome } from "./fromHome";
+import { runCli } from "./cli";
+import {
+  askUpdateFromHome,
+  removeFromHome,
+  restartFromHome,
+  restartInstalled,
+  updateFromHome,
+} from "./fromHome";
 import { finishRemoval, helperStatus } from "./run";
 import { helperWords } from "./words";
 
@@ -121,6 +133,282 @@ describe("the work mode started by its home over Remote Login", () => {
     expect(new JoinedHome(at.dataDir, () => {}).read()?.grant.deviceId).toBe("mini");
   });
 
+  // An administrator's lock at Stable (docs/managed-policy.md, "The update
+  // channel"): a work computer kept on Stable refuses to follow its home to
+  // an alpha and says why; a policy it cannot read keeps it on Stable too.
+  it("refuses an alpha copy under a Stable lock, or an unreadable policy, before touching anything", async () => {
+    const at = await joined();
+    const sent = bundleAt(scratchDir("infinitary-from-home-sent-"), "the home's version");
+    for (const keepsStable of [
+      async () => true,
+      async (): Promise<boolean> => {
+        throw new Error("The policy could not be read.");
+      },
+    ]) {
+      expect(
+        await updateFromHome(
+          {
+            dataDir: at.dataDir,
+            background: at.background,
+            backgroundEnv: {},
+            expected: EXPECTED,
+            version: "0.9.1-alpha.3",
+            keepsStable,
+          },
+          sent,
+        ),
+      ).toEqual({ firstmate: "refused", reason: "policy-stable" });
+    }
+    expect(at.asked).toEqual([]);
+    expect(readFileSync(join(at.kept, "Contents", "MacOS", "Firstmate 3000"), "utf8")).toContain(
+      "the old version",
+    );
+  });
+
+  // A yes on this computer (docs/managed-policy.md; INF-10846's approved plan:
+  // another device drives nothing there until the person there says yes, and
+  // an update always asks again with both versions named): the home's update
+  // over Remote Login asks the running work's person and leaves everything as
+  // it was until they allow that one update.
+  it("waits for the person here to allow an update over Remote Login, naming both versions", async () => {
+    const at = await joined();
+    const sent = bundleAt(scratchDir("infinitary-from-home-sent-"), "the home's version");
+    const policy = scratchDir("infinitary-from-home-policy-");
+    writeFileSync(join(policy, "managed-policy.json"), '{"requireLocalApproval":true}');
+    const stdout = new PassThrough();
+    let output = "";
+    stdout.on("data", (chunk) => {
+      output += String(chunk);
+    });
+    const update = async (how: readonly string[] = ["--fetched", sent]) => {
+      output = "";
+      const code = await runCli(
+        [
+          "update",
+          "--from-home",
+          "--home",
+          EXPECTED.homeKey,
+          "--device",
+          EXPECTED.deviceId,
+          ...how,
+        ],
+        {
+          version: "0.8.2",
+          place: {
+            packaged: false,
+            flavor: "dev",
+            spelling: OWN_IDENTITY,
+            folderSpelling: OWN_IDENTITY,
+            dataDir: at.dataDir,
+            move: null,
+            retired: false,
+          },
+          launcher: { executable: join(at.kept, "Contents", "MacOS", "Firstmate 3000"), args: [] },
+          serviceManager: { launchctl: at.background.launchctl },
+          backgroundEnv: {},
+          env: { INFINITARY_MANAGED_POLICY_DIR: policy },
+          stdin: new PassThrough(),
+          stdout,
+          stopSignal: () => new Promise(() => {}),
+        },
+      );
+      return { code, outcome: readWorkOutcome(output) };
+    };
+    const untouched = () => {
+      expect(at.asked).toEqual([]);
+      expect(readFileSync(join(at.kept, "Contents", "MacOS", "Firstmate 3000"), "utf8")).toContain(
+        "the old version",
+      );
+    };
+
+    // No run here keeps a door, so nothing here can ask its person: the update waits for one.
+    expect(await update()).toEqual({
+      code: 1,
+      outcome: { firstmate: "refused", reason: "local-yes-no-run" },
+    });
+    untouched();
+
+    const yes = createLocalYes({
+      folder: at.dataDir,
+      required: () => true,
+      computer: () => "Mac mini",
+    });
+    const door = new LocalYesDoorServer({
+      folder: at.dataDir,
+      yes,
+      // The person here asks: which program holds the other end is the door's own test's.
+      caller: async () => ({ status: "checked", crew: false }),
+      update: (to) =>
+        yes.gate({
+          deviceId: EXPECTED.homeKey,
+          device: "MacBook Pro",
+          kind: "update",
+          versions: { from: "0.8.1", to },
+        }),
+    });
+    await door.open();
+    try {
+      expect(await update()).toEqual({
+        code: 1,
+        outcome: { firstmate: "refused", reason: "local-yes-waiting" },
+      });
+      untouched();
+      const [ask] = yes.state().asks;
+      expect(yes.state().asks).toHaveLength(1);
+      expect(ask).toMatchObject({
+        device: "MacBook Pro",
+        kind: "update",
+        versions: { from: "0.8.1", to: "0.8.2" },
+      });
+
+      // The Ubuntu package's question before its install names the version it would install.
+      expect(await update(["--ask", "0.9.0"])).toEqual({
+        code: 1,
+        outcome: { firstmate: "refused", reason: "local-yes-waiting" },
+      });
+      untouched();
+      expect(yes.state().asks.map((each) => each.versions)).toEqual([
+        { from: "0.8.1", to: "0.8.2" },
+        { from: "0.8.1", to: "0.9.0" },
+      ]);
+
+      // Not now: refused, and still nothing touched.
+      yes.answer({ ask: ask?.id }, "not-now");
+      expect(await update()).toEqual({
+        code: 1,
+        outcome: { firstmate: "refused", reason: "local-yes-refused" },
+      });
+      untouched();
+    } finally {
+      door.close();
+      yes.stop();
+    }
+  });
+
+  // The Ubuntu package route asks before the home installs anything
+  // (`work update --from-home --ask`), and the restart from that package after
+  // its install asks nothing again.
+  it("asks the person here before the home installs a package, then restarts from it unasked", async () => {
+    const at = await joined();
+    const yes = createLocalYes({
+      folder: at.dataDir,
+      required: () => true,
+      computer: () => "Mac mini",
+    });
+    const context = {
+      dataDir: at.dataDir,
+      background: at.background,
+      backgroundEnv: {},
+      expected: EXPECTED,
+      askYes: async (): Promise<"allowed" | "waiting" | "refused"> => {
+        const verdict = yes.gate({
+          deviceId: EXPECTED.homeKey,
+          device: "MacBook Pro",
+          kind: "update",
+          versions: { from: "0.8.1", to: "0.9.0" },
+        });
+        return verdict.allowed ? "allowed" : verdict.refusal.state;
+      },
+    };
+    try {
+      expect(await askUpdateFromHome(context)).toEqual({
+        firstmate: "refused",
+        reason: "local-yes-waiting",
+      });
+      expect(at.asked).toEqual([]);
+      yes.answer({ ask: yes.state().asks[0]?.id }, "allow");
+      expect(await askUpdateFromHome(context)).toEqual({ firstmate: "allowed" });
+      expect(at.asked).toEqual([]);
+      const launcher = {
+        executable: join(at.kept, "Contents", "MacOS", "Firstmate 3000"),
+        args: [],
+      };
+      expect(await restartInstalled(context, launcher)).toEqual({
+        firstmate: "updated",
+        background: "running",
+      });
+      expect(yes.state().asks).toEqual([]);
+    } finally {
+      yes.stop();
+    }
+  });
+
+  it("updates over Remote Login once the person here allows that one update", async () => {
+    const at = await joined();
+    const sent = bundleAt(scratchDir("infinitary-from-home-sent-"), "the home's version");
+    const yes = createLocalYes({
+      folder: at.dataDir,
+      required: () => true,
+      computer: () => "Mac mini",
+    });
+    const asked = (): Promise<"allowed" | "waiting" | "refused"> =>
+      Promise.resolve(
+        ((verdict) => (verdict.allowed ? "allowed" : verdict.refusal.state))(
+          yes.gate({
+            deviceId: EXPECTED.homeKey,
+            device: "MacBook Pro",
+            kind: "update",
+            versions: { from: "0.8.1", to: "0.8.2" },
+          }),
+        ),
+      );
+    const context = {
+      dataDir: at.dataDir,
+      background: at.background,
+      backgroundEnv: {},
+      expected: EXPECTED,
+      askYes: asked,
+    };
+    try {
+      expect(await updateFromHome(context, sent)).toEqual({
+        firstmate: "refused",
+        reason: "local-yes-waiting",
+      });
+      expect(at.asked).toEqual([]);
+      yes.answer({ ask: yes.state().asks[0]?.id }, "allow");
+      expect(await updateFromHome(context, sent)).toEqual({
+        firstmate: "updated",
+        background: "running",
+      });
+      expect(readFileSync(join(at.kept, "Contents", "MacOS", "Firstmate 3000"), "utf8")).toContain(
+        "the home's version",
+      );
+      // The yes let that one update run: the next asks again.
+      expect(await updateFromHome(context, sent)).toEqual({
+        firstmate: "refused",
+        reason: "local-yes-waiting",
+      });
+    } finally {
+      yes.stop();
+    }
+  });
+
+  it("updates to a stable copy under a Stable lock, and to an alpha where nothing keeps it on Stable", async () => {
+    for (const [version, keepsStable] of [
+      ["0.9.0", true],
+      ["0.9.1-alpha.3", false],
+    ] as const) {
+      const at = await joined();
+      const sent = bundleAt(scratchDir("infinitary-from-home-sent-"), "the home's version");
+      expect(
+        await updateFromHome(
+          {
+            dataDir: at.dataDir,
+            background: at.background,
+            backgroundEnv: {},
+            expected: EXPECTED,
+            version,
+            keepsStable: async () => keepsStable,
+          },
+          sent,
+        ),
+      ).toEqual({ firstmate: "updated", background: "running" });
+      expect(readFileSync(join(at.kept, "Contents", "MacOS", "Firstmate 3000"), "utf8")).toContain(
+        "the home's version",
+      );
+    }
+  });
+
   // Restart (docs/helper.md, "Restarted by its home"; the captain's ask on INF-7554).
   it("restarts its run through launchd from the agent as it is, changing nothing here", async () => {
     const at = await joined();
@@ -142,6 +430,87 @@ describe("the work mode started by its home over Remote Login", () => {
     );
     expect(new JoinedHome(at.dataDir, () => {}).read()?.grant.deviceId).toBe("mini");
   });
+
+  it.each(["restart", "remove"] as const)(
+    "finishes an admitted local %s when managed access turns off during the agent stop",
+    async (command) => {
+      const at = await joined();
+      const dir = scratchDir("infinitary-from-home-policy-");
+      const off = join(dir, "managed-policy.json");
+      const create = policyRuntime.createManagedPolicy;
+      let owner: policyRuntime.ManagedPolicyOwner | undefined;
+      const created = vi
+        .spyOn(policyRuntime, "createManagedPolicy")
+        .mockImplementation(async (options) => {
+          owner = await create(options);
+          return owner;
+        });
+      const stdout = new PassThrough();
+      let output = "";
+      stdout.on("data", (chunk) => {
+        output += String(chunk);
+      });
+      let toggled = false;
+      const launchctl = async (args: readonly string[]) => {
+        at.asked.push([...args]);
+        if (args[0] === "bootout" && !toggled) {
+          if (!owner) throw new Error("The CLI did not open its policy reader");
+          toggled = true;
+          writeFileSync(off, '{"disableRemoteAccess":true}');
+          await owner.refresh();
+          expect(owner.remoteAccessSignal().aborted).toBe(true);
+        }
+        return { ok: true, output: "" };
+      };
+      const invoke = () =>
+        runCli(
+          [command, "--from-home", "--home", EXPECTED.homeKey, "--device", EXPECTED.deviceId],
+          {
+            version: "0.8.2",
+            place: {
+              packaged: false,
+              flavor: "dev",
+              spelling: OWN_IDENTITY,
+              folderSpelling: OWN_IDENTITY,
+              dataDir: at.dataDir,
+              move: null,
+              retired: false,
+            },
+            launcher: {
+              executable: join(at.kept, "Contents", "MacOS", "Firstmate 3000"),
+              args: [],
+            },
+            serviceManager: { launchctl },
+            backgroundEnv: {},
+            env: { INFINITARY_MANAGED_POLICY_DIR: dir },
+            stdin: new PassThrough(),
+            stdout,
+            stopSignal: () => new Promise(() => {}),
+          },
+        );
+      try {
+        expect(await invoke()).toBe(0);
+        expect(toggled).toBe(true);
+        if (command === "restart") {
+          expect(readWorkOutcome(output)).toEqual({ firstmate: "restarted" });
+          expect(at.asked.some(([verb]) => verb === "bootstrap")).toBe(true);
+          expect(new JoinedHome(at.dataDir).read()?.grant.deviceId).toBe(EXPECTED.deviceId);
+        } else {
+          expect(readWorkOutcome(output)).toEqual({ firstmate: "removed", kept: [] });
+          expect(new JoinedHome(at.dataDir).read()).toBeNull();
+          expect(existsSync(at.kept)).toBe(false);
+        }
+        output = "";
+        expect(await invoke()).toBe(1);
+        expect(readWorkOutcome(output)).toMatchObject({
+          firstmate: "refused",
+          reason: "remote-access-disabled",
+        });
+      } finally {
+        created.mockRestore();
+      }
+    },
+  );
 
   it("waits for launchd to let a run that is still stopping go before it starts it again", async () => {
     const at = await joined();

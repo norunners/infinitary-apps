@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "standing-still-card-stays-down",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A paused task's standing-still card stays down after Leave it",
+      "body": "When you keep a task in the backlog and choose Leave it on the card saying it is standing still, the card no longer comes back each time you answer another question about the task. It comes back only when something about the task itself changes.",
+      "noPicture": "This changes when an existing card appears, not how any view looks.",
+      "noDocsSite": "The docs site does not describe the standing-still card.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

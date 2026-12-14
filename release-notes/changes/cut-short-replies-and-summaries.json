@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "cut-short-replies-and-summaries",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "A reply cut off at its length limit now says so, and long summaries get time to finish",
+      "body": "When a reply from your first mate or a crewmate runs into its model's length limit, the turn now ends with an error saying so, instead of passing the cut-off words along as the answer. A summary of a long conversation now gets the model's full answer length, and a crewmate's summary gets up to ten minutes. If a summary still cannot be written because the conversation is too large or it runs out of time, the next message starts a fresh conversation instead of trying the same costly summary again.",
+      "noPicture": "No screen changes: a cut-off reply shows as an ordinary failed turn, and a failed summary takes the existing fresh-conversation recovery.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

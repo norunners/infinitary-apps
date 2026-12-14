@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-deliveries-split",
+      "reason": "Internal: the task delivery records' after-merge steps and merge clicks move to files of their own; nothing a person sees changes."
+    }
+  ]
+}

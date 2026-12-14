@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-world-in-reach-wait",
+      "reason": "Internal: the test helper for a computer that runs work waits for that computer to be in reach for as long as the test's other waits do, counted on its load clock, instead of one second on the wall clock that a busy runner overran; nothing a person sees changes."
+    }
+  ]
+}

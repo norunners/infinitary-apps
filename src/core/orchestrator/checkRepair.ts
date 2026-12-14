@@ -1,9 +1,10 @@
 import { type CheckChangeInput, type CheckRepairLedger, failingRun } from "@shared/checkRepair";
 import { appTool } from "../axi/appToolWords";
-import { type ForgeCheck, isRedCheckState } from "../forge";
+import { type ForgeCheck, isFullCommitId, isRedCheckState } from "../forge";
 import type { TaskDelivery, TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
 import { liveWaitCycle, waitCycleWords } from "../tasks/waitCycles";
+import { approvalOwner } from "./mergeIssuerWords";
 
 export const BASELINE_OBSERVATIONS_NEXT =
   "changed default-branch check observations and the named task closing wake you to judge whether the wait is cleared.";
@@ -98,6 +99,14 @@ export function declareCheckAction(
       read: false,
       text: "Check declaration refused: provide one declaration with evidence.",
     };
+  // A settlement matches its repair's head exactly, so a head that names no version (a
+  // placeholder, a shortened id) could never be settled and would stay listed as open in
+  // every reading's facts (INF-12362).
+  if (input.repair && !isFullCommitId(input.repair.headSha))
+    return {
+      read: false,
+      text: `Repair refused: its headSha, "${input.repair.headSha}", is not a full commit id. Commit and push the fix, then declare it with its new head's full id as git rev-parse HEAD prints it; the settlement names that same id.`,
+    };
   const declaration = input.declaration;
   if (declaration) {
     if (
@@ -172,7 +181,7 @@ export function declareCheckAction(
     text: input.diagnosis
       ? `Diagnosis recorded with evidence.${input.diagnosis.dependencyTask && tasks.resolve(input.diagnosis.dependencyTask) ? dependencyWords(tasks, tasks.resolve(input.diagnosis.dependencyTask)!) : ""}`
       : input.declaration?.verdict === "answered"
-        ? `Answer to the merge queue's removal recorded with evidence. The captain's kept merge approval sends ${input.declaration.headSha} to that queue once more, when your turn ends. Put up no card for it.`
+        ? `Answer to the merge queue's removal recorded with evidence. ${approvalOwner(task.delivery?.mergeAuthorization?.issuer, true)} kept merge approval sends ${input.declaration.headSha} to that queue once more, when your turn ends. Put up no card for it.`
         : "Crew check declaration recorded with evidence. No merge was authorized.",
   };
 }

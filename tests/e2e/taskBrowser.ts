@@ -289,7 +289,8 @@ export function windowCount(app: ElectronApplication): Promise<number> {
 /**
  * Stop every task browser the app runs, as the captain's Stop browser does:
  * a journey that opens browsers of its own makes room under the cap of four
- * (docs/task-browser.md, "What a crewmate has") rather than borrowing what
+ * its stand-in computer size runs (`INFINITARY_COMPUTER_SIZE` in launch.ts;
+ * docs/task-browser.md, "What a crewmate has") rather than borrowing what
  * an earlier journey left open.
  */
 export async function stopTaskBrowsers(page: Page): Promise<void> {

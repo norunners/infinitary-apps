@@ -647,10 +647,19 @@ export async function joined(
       .toBe(true);
     return steps(signInId).find((step) => step.kind === "ended");
   };
+  // Each step reaches the home as its own message, so a poll can land after a
+  // notice and before the prompt sent beside it, when the newest prompt is
+  // still the one already answered (#1148). Each prompt is handed out once.
+  const handedOut = new Set<string>();
   const prompt = async (signInId: string) => {
-    await expect.poll(() => steps(signInId).some((step) => step.kind === "prompt")).toBe(true);
-    const step = steps(signInId).findLast((entry) => entry.kind === "prompt");
+    const waiting = () =>
+      steps(signInId).findLast(
+        (entry) => entry.kind === "prompt" && !handedOut.has(entry.prompt.promptId),
+      );
+    await expect.poll(() => waiting() !== undefined).toBe(true);
+    const step = waiting();
     if (step?.kind !== "prompt") throw new Error("no prompt");
+    handedOut.add(step.prompt.promptId);
     return step.prompt;
   };
   const group = () => signIns.view().find((device) => device.deviceId === deviceId);

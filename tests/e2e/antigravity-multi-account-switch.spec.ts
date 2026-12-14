@@ -5,10 +5,12 @@ import { TaskStore } from "../../src/core/storage/taskRecords";
 import { ANTIGRAVITY_PROVIDER_ID, ANTIGRAVITY_SIGN_IN_WORDS } from "../../src/shared/antigravity";
 import * as m from "../../src/shared/i18n/messages.generated";
 import type { AgyCommandScenario } from "../helpers/agyCommandStandIn";
-import { agyHome, standInAgy } from "./agyStandIn";
+import { scratchDir } from "../helpers/scratchDirs";
+import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
+import { ANTIGRAVITY_ON, agyHome, standInAgy } from "./agyStandIn";
 import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
-import { MOCK_MODEL_ID, MOCK_PROVIDER_ID } from "./mockModels";
+import { MOCK_KEY_PROVIDER_ID, mockProviderOverrideModelsJson } from "./mockModels";
 import { SPAWN_PROMPT_MARKER, STEER_PROMPT_MARKER } from "./mockProvider";
 import { reportLine, taskKey } from "./rails";
 import { readSavedData } from "./savedData";
@@ -38,6 +40,29 @@ const CODE_FIRST = "4/0Abc-personal-code";
 const CODE_SECOND = "4/0Abc-work-code";
 const TIER = "Antigravity Starter Quota";
 const TASK_TITLE = "Check Antigravity account switch";
+/**
+ * The first mate's account: an OpenRouter key the app's models.json points
+ * at the stand-in provider, since Antigravity runs crewmates only
+ * (INF-11256's plan) and cannot answer the first mate itself.
+ */
+const FIRSTMATE_ACCOUNT = "acct_openrouter_firstmate";
+
+function seedFirstmateAccount(userDataDir: string) {
+  seedAccountStore(userDataDir, MOCK_KEY_PROVIDER_ID, FIRSTMATE_ACCOUNT);
+  seedAccountAuth(userDataDir, MOCK_KEY_PROVIDER_ID, FIRSTMATE_ACCOUNT, {
+    [MOCK_KEY_PROVIDER_ID]: { type: "api_key", key: "sk-or-mock-key" },
+  });
+  seedAccountRegistry(userDataDir, [
+    {
+      id: FIRSTMATE_ACCOUNT,
+      providerId: MOCK_KEY_PROVIDER_ID,
+      kind: "api_key",
+      label: "Keys",
+      enabled: true,
+      createdAt: Date.parse("2026-08-01T00:00:00Z"),
+    },
+  ]);
+}
 
 test("connects two Antigravity accounts, runs the active one out, clicks the switch card and moves work", async () => {
   test.setTimeout(3 * 60_000);
@@ -66,12 +91,17 @@ test("connects two Antigravity accounts, runs the active one out, clicks the swi
   const updateScenario = (next: AgyCommandScenario) =>
     writeFileSync(agy.scenarioPath, JSON.stringify(next));
 
+  const userDataDir = scratchDir("infinitary-e2e-");
+  seedFirstmateAccount(userDataDir);
   const launched = await launchApp({
     withMockProvider: true,
+    modelsJson: mockProviderOverrideModelsJson,
+    userDataDir,
     prepareHome: agyHome(agy),
+    env: ANTIGRAVITY_ON,
   });
   try {
-    const { app, page, userDataDir } = launched;
+    const { app, page } = launched;
     await app.evaluate(({ shell }) => {
       shell.openExternal = async () => {};
     });
@@ -113,6 +143,16 @@ test("connects two Antigravity accounts, runs the active one out, clicks the swi
       const first = accounts.find((a) => a.providerId === ANTIGRAVITY_PROVIDER_ID);
       if (!first) throw new Error("First Antigravity account missing.");
       personalId = first.id;
+
+      // The OpenRouter key is already an account, so a new one asks where it is used first.
+      const useOn = list.locator("[data-use-on]");
+      const saveUseOn = useOn.getByRole("button", {
+        name: m.projectsPickerSave(),
+        exact: true,
+      });
+      await focusOn(saveUseOn);
+      await pressKey(saveUseOn, "Enter");
+      await expect(useOn).toHaveCount(0);
 
       const row = list.locator(`[data-account-row="${personalId}"]`);
       const name = row.getByRole("textbox");
@@ -200,7 +240,7 @@ test("connects two Antigravity accounts, runs the active one out, clicks the swi
 
       const useOn = list.locator("[data-use-on]");
       const saveUseOn = useOn.getByRole("button", {
-        name: m.settingsSubscriptionsUseOnSave(),
+        name: m.projectsPickerSave(),
         exact: true,
       });
       await focusOn(saveUseOn);
@@ -236,16 +276,16 @@ test("connects two Antigravity accounts, runs the active one out, clicks the swi
     });
 
     await test.step("run a task on Personal, exhaust Personal, click switch card, and see work move to Work", async () => {
-      // Keep first mate on mockProvider while routing crewmate tasks to Antigravity.
+      // Nothing is placed: the first mate takes the Auto pick on the OpenRouter
+      // key, which has no starter rows beside Antigravity's, and a pin sends
+      // crewmate tasks to Antigravity.
       await page.evaluate(
-        async ([fmProvider, fmModel, modelId]) => {
-          await window.infinitary.settings.setFirstmateModel({ provider: fmProvider, id: fmModel });
-          await window.infinitary.settings.setRouting({
+        ([agyProvider, modelId]) =>
+          window.infinitary.settings.setRouting({
             dynamicRouting: true,
-            pins: [{ provider: "antigravity", id: modelId }],
-          });
-        },
-        [MOCK_PROVIDER_ID, MOCK_MODEL_ID, model.id] as const,
+            pins: [{ provider: agyProvider, id: modelId }],
+          }),
+        [ANTIGRAVITY_PROVIDER_ID, model.id] as const,
       );
 
       // Close Settings back to the main stage.

@@ -75,7 +75,22 @@ export const FRAME_TAG_SCRIPT = `  // A question the captain may skip (INF-4425)
       Array.from(control.labels || []).forEach(function (owner) {
         if (on && !owner.hasAttribute(mark)) owner.setAttribute(mark, "");
         else if (!on && owner.hasAttribute(mark)) owner.removeAttribute(mark);
+        else return;
+        rename(control);
       });
+    }
+    // A tag is its label's ::after text, part of the control's accessible
+    // name. Chromium (Android System WebView 133 at least) does not name a
+    // control again when the ::after of a label wrapping it changes, so a tag
+    // landing after the frame's first accessibility pass stays out of what a
+    // screen reader hears until something else touches the control. An
+    // attribute change on the control itself makes Chromium name it again;
+    // aria-busy, flipped and put back in one task, leaves it as it was.
+    function rename(control) {
+      var busy = control.getAttribute("aria-busy");
+      control.setAttribute("aria-busy", busy === "true" ? "false" : "true");
+      if (busy === null) control.removeAttribute("aria-busy");
+      else control.setAttribute("aria-busy", busy);
     }
     document.querySelectorAll("input[data-inf-current]:is([type=radio], [type=checkbox])").forEach(function (control) {
       label(control, "data-inf-current-label", true);

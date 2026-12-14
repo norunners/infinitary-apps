@@ -21,6 +21,7 @@ export function startHomeNotifier({
   settings,
   devices,
   relayUrl,
+  remoteAccessSignal,
   tasks,
   repos,
   cardStore,
@@ -31,6 +32,7 @@ export function startHomeNotifier({
   devices: Parameters<typeof cardNotifiers>[0]["phones"];
   /** A stand-in relay for development and end-to-end runs; absent, Infinitary's own. */
   relayUrl: string | undefined;
+  remoteAccessSignal?: () => AbortSignal;
   tasks: Pick<TaskService, "get">;
   repos: Pick<RepoRegistry, "get">;
   cardStore: Pick<CardStore, "messages">;
@@ -44,6 +46,7 @@ export function startHomeNotifier({
     switchedOn: () => settings.getNotificationsEnabled(),
     phones: devices,
     relay: relayUrl ?? PHONE_PUSH_RELAY,
+    ...(remoteAccessSignal ? { remoteAccessSignal } : {}),
     board,
     // The words' typed facts (INF-5030's plan): the task's project, its title
     // when the card shows its saved change story, and an author's answer.

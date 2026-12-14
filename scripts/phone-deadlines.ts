@@ -16,6 +16,13 @@ export const PHONE_BUILD_BUDGET_MS = 10 * 60_000;
 export const PHONE_PACKAGE_TESTS_BUDGET_MS = 5 * 60_000;
 /** The least a part is given, however short its recorded time: its app's start and its own test home. */
 export const PHONE_PART_BUDGET_FLOOR_MS = 3 * 60_000;
+/** INF-12060: what a part's `xcodebuild` has left once every test it selected has ended. On the phone Macs it printed
+ * its last line 0.3 to 0.8 seconds after a passed test ended (twelve iPhone parts, run 48717586309) and 6.1 seconds
+ * after a failed one (run 48669516378): after a failure in an async test XCTest exits its test program with code 75, and
+ * xcodebuild starts that program once more before it can finish. On a simulator whose screen froze, that start never
+ * returns, and the part waited eight more minutes for its own deadline. A minute is about ten times the longest
+ * wrap-up seen. */
+export const PHONE_WRAP_UP_BUDGET_MS = 60_000;
 
 /** INF-5387's plan, piece 2, and INF-5546: the recorded minutes (`scripts/phone-part-times.json`) one job of a manual
  * request holds at most, each device past its first counted as `PHONE_DEVICE_START_MS` (`phoneJobMs`). The recorded
@@ -79,20 +86,33 @@ export function phoneCommandName(command: string, args: readonly string[]): stri
 export class PhoneDeadlinePassed extends Error {}
 
 /** Waits for `work` within `budget` on the load clock. Past it, `late` keeps what the work waited on and ends it, and
- * the wait fails naming `name` and its minutes; the work is never started again, and its own end is not awaited. */
+ * the wait fails naming `name` and its minutes; the work is never started again, and its own end is not awaited.
+ * `wrapUp`, a part's `xcodebuild` alone has: once `after` settles, when every test it selected has ended, the work
+ * has only `budget` more, and the wait fails naming that. */
 export async function withinPhoneDeadline<T>(name: string, budget: number, work: Promise<T>,
-  late: () => Promise<string | undefined>): Promise<T> {
-  let timer: DeadlineTimer | undefined;
-  const passed = new Promise<"passed">((resolve) => { timer = budgetTimer(() => resolve("passed"), budget); });
+  late: () => Promise<string | undefined>, wrapUp?: { after: Promise<unknown>; budget: number }): Promise<T> {
+  const timers: DeadlineTimer[] = [];
+  let settled = false;
+  const passed = new Promise<string>((resolve) => {
+    timers.push(budgetTimer(() => resolve(`its ${phoneMinutes(budget)}-minute deadline`), budget));
+    const ending = wrapUp;
+    if (ending) void ending.after.then(() => {
+      if (!settled) timers.push(budgetTimer(() => resolve(`${phoneMinutes(ending.budget)} minutes of its last test's end`),
+        ending.budget));
+    }, () => {});
+  });
+  let missed: string;
   try {
     const first = await Promise.race([work.then((value) => ({ value })), passed]);
-    if (first !== "passed") return first.value;
+    if (typeof first !== "string") return first.value;
+    missed = first;
   } finally {
-    timer?.cancel();
+    settled = true;
+    for (const timer of timers) timer.cancel();
   }
   work.catch(() => {});
   const kept = await late().catch((error: unknown) => `what it waited on could not be kept: ${String(error)}`);
-  throw new PhoneDeadlinePassed(`${name} did not finish within its ${phoneMinutes(budget)}-minute deadline, so the check `
+  throw new PhoneDeadlinePassed(`${name} did not finish within ${missed}, so the check `
     + `ended it and retried nothing${kept ? `; ${kept}` : ""}`);
 }
 

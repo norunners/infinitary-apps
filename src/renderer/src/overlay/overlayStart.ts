@@ -11,15 +11,20 @@ import { useShellStore } from "../app/store";
  * The card overlay page's reads (docs/card-overlay.md): the cards, their
  * threads and drafts, whether this is a view of another computer's first
  * mate, and what its message box needs - the first-launch gate, the last
- * turn and the three events that draw the newest round - and nothing else -
+ * turn and the events that draw the newest round - and nothing else -
  * no board, crew, voice or first mate's pointing, which would change the
  * card being read. It never takes a notification's card
  * (`inf:cards:take-notified`): that is the click's.
  */
 let drafts: DraftSync | null = null;
 
-/** The events the message box's round reads: a message sent, the first mate working, its reply line. */
-const ROUND_EVENTS = new Set(["user_turn", "firstmate_state", "firstmate_reply"]);
+/** The events the message box's round reads: a message sent, the first mate working, its words so far, its reply line. */
+const ROUND_EVENTS = new Set([
+  "user_turn",
+  "firstmate_state",
+  "firstmate_writing",
+  "firstmate_reply",
+]);
 
 export function startOverlayStore(): Promise<void> {
   const { getState: get, setState: set, subscribe } = useShellStore;

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { batchBase } from "../scripts/affected-phone.ts";
+import { pathWithOwnPython } from "./helpers/ownPython";
 import { loadCi, loadYamlFile, root } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -95,7 +96,10 @@ describe("the change's base (ci.yml)", () => {
    * each path it was asked for.
    */
   async function standIn(
-    answer: { runs: { run: Run; jobs: Job[] }[] } | { status: number } | { slow: true },
+    answer:
+      | { runs: { run: Run; jobs: Job[] }[]; pushes?: Run[] }
+      | { status: number }
+      | { slow: true },
   ) {
     const asked: { path: string; authorization?: string }[] = [];
     const server = createServer((request, response) => {
@@ -112,9 +116,17 @@ describe("the change's base (ci.yml)", () => {
         return;
       }
       const jobsOf = /\/actions\/runs\/(\d+)\/jobs\?/.exec(path);
-      const body = jobsOf
-        ? { jobs: answer.runs.find(({ run }) => String(run.id) === jobsOf[1])?.jobs ?? [] }
-        : { total_count: answer.runs.length, workflow_runs: answer.runs.map(({ run }) => run) };
+      // ci.yml's runs, which GitHub narrows to the head_sha asked for.
+      const pushed = path.includes("/actions/workflows/ci.yml/runs?")
+        ? (answer.pushes ?? []).filter(
+            (run) => run.head_sha === new URL(path, "http://x").searchParams.get("head_sha"),
+          )
+        : undefined;
+      const body = pushed
+        ? { total_count: pushed.length, workflow_runs: pushed }
+        : jobsOf
+          ? { jobs: answer.runs.find(({ run }) => String(run.id) === jobsOf[1])?.jobs ?? [] }
+          : { total_count: answer.runs.length, workflow_runs: answer.runs.map(({ run }) => run) };
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify(body));
     });
@@ -133,7 +145,7 @@ describe("the change's base (ci.yml)", () => {
   function scratch() {
     const dir = scratchDir("infinitary-change-base-");
     const env = {
-      PATH: process.env.PATH,
+      PATH: pathWithOwnPython(process.env.PATH),
       HOME: dir,
       GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_CONFIG_NOSYSTEM: "1",
@@ -188,11 +200,13 @@ describe("the change's base (ci.yml)", () => {
      * version it names, if any, and what it wrote to its log.
      */
     const changeBase = async (
-      api: { url: string } = { url: "http://127.0.0.1:9" },
+      api?: { url: string },
       event = "push",
       deadlineSeconds = "20",
       { origin, serverUrl }: { origin?: string; serverUrl?: string } = {},
     ) => {
+      // GitHub with no run naming any commit of the branch, unless the test gives its own.
+      const github = api ?? (await standIn({ runs: [] }));
       const cwd = checkout(event);
       const at = (...args: string[]) => execFileSync("git", args, { cwd, env });
       // The remote the step lists after the checkout fetched it, such as a
@@ -214,7 +228,9 @@ describe("the change's base (ci.yml)", () => {
             FROM: event === "pull_request" ? "HEAD^1" : "origin/main",
             EVENT: event,
             BATCH_RUNS_TOKEN: "token-of-this-run",
-            GITHUB_API_URL: api.url,
+            GITHUB_API_URL: github.url,
+            OWN_BRANCH: git("rev-parse", "--abbrev-ref", "HEAD"),
+            DEFAULT_BRANCH: "main",
             GITHUB_REPOSITORY: repository,
             GITHUB_ACTION_PATH: join(root, ".github/actions/change-base"),
             BATCH_RUNS_DEADLINE_SECONDS: deadlineSeconds,
@@ -573,6 +589,98 @@ describe("the change's base (ci.yml)", () => {
     git("checkout", "-q", "-b", "inf/ordinary", left);
     commit("own.txt");
     expect(await changeBase()).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
+  });
+
+  /** A ci.yml run GitHub recorded for a push of a branch of this repository at the commit given. */
+  const pushRun = (sha: string, branch: string): Run => ({
+    id: nextRun++,
+    head_sha: sha,
+    head_branch: branch,
+    head_repository: { full_name: repository },
+  });
+
+  // INF-11264, the captain's "why this merge card showed up before checks
+  // passed? bug?": a new change started on a held batch's approved fix sat on
+  // the practice version under that fix, so its check skipped every step and
+  // its merge card went up with no check of its own. Only a fix or a told
+  // rebuild, which add their own commits alone, leave their steps to the batch.
+  it("runs every step on a new change started on a held batch's fix, measured from the batch's version", async () => {
+    const { git, commit, changeBase } = scratch();
+    commit("main.txt");
+    git("checkout", "-q", "-b", "infinitary-batch/7");
+    const held = commit("change-1.txt");
+    git("checkout", "-q", "-b", "inf/repair-held");
+    const fix = commit("repair.txt");
+    git("checkout", "-q", "-b", "inf/started-on-the-fix");
+    commit("own.txt");
+    const api = await standIn({
+      runs: [],
+      pushes: [pushRun(fix, "inf/repair-held")],
+    });
+    const result = await changeBase(api);
+    expect(result).toMatchObject({ env: `CHANGE_BASE=${held}`, output: "" });
+    expect(result.log).toContain(
+      `::notice title=Checked on its own::This branch is built on the batch version ${held}, and carries commit ${fix}, which branch inf/repair-held pushed`,
+    );
+    // The fix's own branch, whose runs name only its own commits, still skips.
+    git("checkout", "-q", "inf/repair-held");
+    expect(await changeBase(api)).toMatchObject({
+      env: `CHANGE_BASE=${held}`,
+      output: `batch=${held}`,
+    });
+  });
+
+  it("runs every step on a new change started on a fix over a held batch's practice version", async () => {
+    const repo = scratch();
+    const { git, commit, changeBase } = repo;
+    const left = commit("main.txt");
+    const practice = practiceOn(repo, left, ["held-change-1.txt", "held-change-2.txt"]);
+    git("checkout", "-q", "-b", "inf/repair-held", practice);
+    const fix = commit("repair.txt");
+    git("checkout", "-q", "-b", "inf/started-on-the-fix");
+    commit("own.txt");
+    const api = await standIn({ runs: [], pushes: [pushRun(fix, "inf/repair-held")] });
+    const result = await changeBase(api);
+    expect(result).toMatchObject({ env: `CHANGE_BASE=${practice}`, output: "" });
+    expect(result.log).toContain(
+      "::notice title=Checked on its own::This branch is built on the practice version",
+    );
+  });
+
+  it("keeps a fix in the batch when its own earlier pushes and main's runs name its commits", async () => {
+    const { git, commit, changeBase } = scratch();
+    commit("main.txt");
+    git("checkout", "-q", "-b", "infinitary-batch/7");
+    const held = commit("change-1.txt");
+    git("checkout", "-q", "-b", "inf/repair-held");
+    const first = commit("repair.txt");
+    const second = commit("repair-again.txt");
+    const api = await standIn({
+      runs: [],
+      pushes: [pushRun(first, "inf/repair-held"), pushRun(second, "main")],
+    });
+    expect(await changeBase(api)).toMatchObject({
+      env: `CHANGE_BASE=${held}`,
+      output: `batch=${held}`,
+    });
+    // Each commit the fix adds was asked about, with the run's token.
+    const asked = api.asked.filter(({ path }) => path.includes("/actions/workflows/ci.yml/runs?"));
+    expect(
+      asked.map(({ path }) => new URL(path, api.url).searchParams.get("head_sha")).sort(),
+    ).toEqual([first, second].sort());
+    expect(asked[0]?.authorization).toBe("Bearer token-of-this-run");
+  });
+
+  it("runs every step on a branch over a batch version when GitHub's runs cannot be read", async () => {
+    const { git, commit, changeBase } = scratch();
+    commit("main.txt");
+    git("checkout", "-q", "-b", "infinitary-batch/7");
+    const held = commit("change-1.txt");
+    git("checkout", "-q", "-b", "inf/repair-unread");
+    commit("repair.txt");
+    const result = await changeBase(await standIn({ status: 403 }));
+    expect(result).toMatchObject({ env: `CHANGE_BASE=${held}`, output: "" });
+    expect(result.log).toContain("::warning title=Branch runs unread::");
   });
 
   // Fix 7 of a daily velocity review, the captain's "Give the practice-version

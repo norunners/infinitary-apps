@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "refresh-test-times-weights-2",
+      "reason": "Refreshes the measured test-file weights the project's own CI uses to balance its test groups; nothing a person using the app sees changes."
+    }
+  ]
+}

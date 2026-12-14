@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "batch-delivered-version",
+      "kind": "fix",
+      "title": "A batch completes only when its approved version merged",
+      "body": "A batch no longer marks your approved changes as delivered when the host reports a different or unknown version. After a merge rewrites commits, a change's delivery record uses the host's merge result and the changes actually sent, never a later commit with the same title. An unconfirmed merge response cannot permit another send after restart.",
+      "area": "projects",
+      "noPicture": "This corrects delivery records and completion checks without adding or changing a view.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "cursor-crew-principle-exception",
+      "reason": "Records Cursor, through Grok Build and crew only, as a third exception to the rule that subscriptions run through Pi. Nothing in the app changes; a stored Cursor account is still skipped."
+    }
+  ]
+}

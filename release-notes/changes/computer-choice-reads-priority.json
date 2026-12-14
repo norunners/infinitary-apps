@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "computer-choice-reads-priority",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "New tasks start where your directions say, priority included",
+      "body": "When Choose a computer for new work is on and more than one computer can run a new task, and your own models answer decisions, the choice now asks, for each computer, whether the task can run there and what your standing directions say about it, and reads the task's priority. A standing direction can then keep a computer for urgent work: a normal task waits for another computer instead of taking its room. With Jev or another chosen decision model answering, the choice works as before. With the use off, tasks start as before.",
+      "noPicture": "Where a task starts shows in its Details, which look the same; the only words that change are the use's line in Settings, Decisions.",
+      "noDocsSite": "The docs site names Runs on Automatic without saying how it chooses among computers; the use's own line in Settings says what it reads.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

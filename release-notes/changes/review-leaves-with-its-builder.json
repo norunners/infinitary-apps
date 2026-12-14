@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "review-leaves-with-its-builder",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A change's review ends as soon as its change merges or closes",
+      "body": "When a reviewed change merges, is discarded or closes any other way, its review now ends at the same moment. On a busy computer the review used to stay on the crew board for several more seconds while the change's working copy was cleaned up.",
+      "noPicture": "This changes when the review leaves the crew board, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

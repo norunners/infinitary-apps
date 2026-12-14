@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "cards-by-task-priority",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Cards about urgent work come first in the stack",
+      "body": "Among cards of the same kind, the ones about more urgent tasks now come before the ones about less urgent tasks, then the oldest first. When a task's priority changes, the stack reorders at once, and the card you are reading stays in front of you.",
+      "picture": {
+        "dark": "cards-by-task-priority-dark.webp",
+        "light": "cards-by-task-priority-light.webp",
+        "alt": "The card list with a decision first, then a note about an urgent release check above two notes about less urgent tasks"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

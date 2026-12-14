@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "board-pages-find-focus-after-stage",
+      "reason": "Test-only fix: the task board paging journey brings focus into the board once the stage has prepared the card that All projects brings back, before it types into Find, so a typed search is no longer lost to that new page's focus hand-off. No app behavior changes."
+    }
+  ]
+}

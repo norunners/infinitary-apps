@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "computer-trusted-certificates",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Sign-ins work behind a company proxy your computer trusts",
+      "body": "Behind a company HTTPS proxy whose certificate your computer already trusts, the ChatGPT sign-in, every subscription's allowance and the app's requests to GitHub and other project hosts now connect instead of failing with UNABLE_TO_VERIFY_LEAF_SIGNATURE. Certificate checks stay on.",
+      "noPicture": "The change is in which certificates the app's connections trust; no screen or control changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

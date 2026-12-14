@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "standby-copy-memory",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Keeping a copy of a very large record no longer runs Infinitary out of memory",
+      "body": "When another computer keeps a copy of your first mate's record, the first mate's computer now remembers far less about each file of the record. A record of a million files or more no longer risks running Infinitary out of memory there once a copy is kept, and a file that keeps growing, such as a conversation, still crosses as only what it added.",
+      "noPicture": "Nothing on screen changes; only how much memory the first mate's computer holds while copies follow it changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

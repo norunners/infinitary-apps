@@ -267,7 +267,11 @@ describe("GitLabForge", () => {
       title: "fix: the meter",
       body: "Why",
     };
-    expect(await forge.putIn(change, change.headSha, "squash")).toEqual({ sha: "b".repeat(40) });
+    // A confirmed merge must bind receipts to its source version, not just its merge commit.
+    expect(await forge.putIn(change, change.headSha, "squash")).toEqual({
+      sha: "b".repeat(40),
+      mergedHead: "a".repeat(40),
+    });
     after = "locked";
     // Still merging is no verdict: a transient failure the merge reads back.
     await expect(forge.putIn(change, change.headSha, "squash")).rejects.toMatchObject({

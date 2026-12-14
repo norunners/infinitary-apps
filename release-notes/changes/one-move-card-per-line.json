@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "one-move-card-per-line",
+      "kind": "fix",
+      "area": "devices",
+      "title": "One card offers every task you can move off a computer's long line",
+      "body": "When big builds or tests wait long in line on a computer, your first mate now keeps one card for that computer, updated in place, listing each task that could move and where. Choosing a destination moves the task on the first try, and the card says what each move would still wait for. A task whose review is still open keeps its runs in line, so the two never wait on each other. When your first mate cancels a move or ends a merge you chose on a card, it says why in that card's thread.",
+      "noPicture": "Your first mate writes the move card itself, and the only other visible change is your first mate's line of text in a card's thread when it cancels your choice.",
+      "noDocsSite": "Your other computers already says a task moves once its crewmate finishes and that a move can be cancelled; this fix changes which card offers it and what its thread says.",
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "custom-model-summary-output-budget",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Custom models try shorter conversation summaries first",
+      "body": "The app asks for a shorter summary to leave room for the next reply. If the shorter attempt fails or runs out of room, the app tries once at the model's normal reply limit.",
+      "noPicture": "The fix changes the requests behind a conversation, not how a successful reply is drawn.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

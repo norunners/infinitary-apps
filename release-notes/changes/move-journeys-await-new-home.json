@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "move-journeys-await-new-home",
+      "reason": "Test-only fixes: two move journeys wait for the new home's app to start before they end, so a launch still under way when the apps close no longer fails the run, and the shared Secrets card journey polls the first use's state until its run is recorded as done. No app behavior changes."
+    }
+  ]
+}

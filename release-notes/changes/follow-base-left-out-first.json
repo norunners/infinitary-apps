@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "follow-base-left-out-first",
+      "reason": "Test-only: the follow-base journey's scripted crewmate waits for the base-moved steer when the batch's left-out stop reaches it first, and a replay test holds both orders; no app behavior changes."
+    }
+  ]
+}

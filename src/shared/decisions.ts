@@ -30,7 +30,7 @@ import { catalogEntry } from "./providers";
  * record as free-text `detail` - never as a typed answer field.
  */
 
-export const decisionModelIdSchema = z.literal("jev");
+export const decisionModelIdSchema = z.enum(["jev", "gemini"]);
 export type DecisionModelId = z.infer<typeof decisionModelIdSchema>;
 
 /**
@@ -186,9 +186,33 @@ export const DECISION_MODEL_CATALOG = [
     /** Where the user's own key comes from, for the turn-on form. */
     keysUrl: "https://console.typesafe.ai/keys",
   },
+  {
+    id: "gemini",
+    // i18n-exempt: a model's name
+    name: "Gemini Decision 1",
+    // i18n-exempt: a maker's name
+    vendor: "Google",
+    endpoint: "https://generativelanguage.googleapis.com/v1beta/decisions",
+    model: "gemini-decision-1",
+    abstainBelow: 0.6,
+    keysUrl: "https://aistudio.google.com/api-keys",
+    /** The billed rate in dollars per million input tokens; a free-tier key is not charged. */
+    inputPrice: 0.1,
+  },
 ] as const;
 
 export type DecisionModelCatalogRow = (typeof DECISION_MODEL_CATALOG)[number];
+
+/**
+ * The catalog rows a view may offer: only the models the home sends. An older
+ * home never sends a row this build's catalog added, and its key call would
+ * refuse the id.
+ */
+export function offeredDecisionModels(
+  natives: readonly { readonly id: string }[],
+): DecisionModelCatalogRow[] {
+  return DECISION_MODEL_CATALOG.filter((row) => natives.some((native) => native.id === row.id));
+}
 
 export function decisionModelRow(id: DecisionModelId): DecisionModelCatalogRow {
   const row = DECISION_MODEL_CATALOG.find((entry) => entry.id === id);
@@ -316,6 +340,16 @@ export const DEFAULT_DECISIONS: DecisionsSettings = {
  * makes no claim on the vendor's behalf about what happens next.
  */
 export function decisionConsent(row: DecisionModelCatalogRow): DecisionConsentText {
+  // The app cannot tell a free-tier key from a billed one, so the Shared row
+  // warns that a free-tier key lets Google use what is sent.
+  if (row.id === "gemini") {
+    const words = { model: row.name, vendor: row.vendor, price: decisionPrice(row.inputPrice) };
+    return [
+      m.settingsDecisionsGoogleShared(words),
+      m.settingsDecisionsGoogleChoice(words),
+      m.settingsDecisionsGoogleCost(words),
+    ];
+  }
   return [
     `${row.name} (${row.vendor}) answers Infinitary's decision questions, like your other models. Questions can include task details, your replies, nearby conversation and code.`,
     `Turn off any use in the Decisions list, or remove ${row.name}.`,
@@ -465,9 +499,24 @@ export function providerDecisionLine(
   });
 }
 
+/**
+ * What a decision model last answered, for the row's mono line. The row
+ * names the use and words each answer from the catalog
+ * (`decisionAnswerWords.ts`), never an option id.
+ */
 const lastAnswerSchema = z
-  .strictObject({ value: z.string(), tokens: z.number().int(), at: z.number() })
+  .strictObject({
+    /** The call's first option id, the only answer a view before `decision-last-use` reads. */
+    value: z.string(),
+    tokens: z.number().int(),
+    at: z.number(),
+    /** The use that asked (`DecisionUseId`); absent from a home before `decision-last-use`. */
+    use: z.string().optional(),
+    /** Every answer of that call, by the question's id in it, in the order asked. */
+    answers: z.array(z.strictObject({ question: z.string(), value: z.string() })).optional(),
+  })
   .nullable();
+export type DecisionLastAnswer = NonNullable<z.infer<typeof lastAnswerSchema>>;
 
 /** One enabled, signed-in provider whose catalog lists decision models. */
 export const decisionProviderViewSchema = z.strictObject({
@@ -527,13 +576,36 @@ export const decisionsViewSchema = z.strictObject({
       /** Whether the person has approved it on any approval screen. */
       consented: z.boolean(),
       /** The last answer this model gave, for the row's mono line. */
-      last: z
-        .strictObject({ value: z.string(), tokens: z.number().int(), at: z.number() })
-        .nullable(),
+      last: lastAnswerSchema,
     }),
   ),
 });
 export type DecisionsView = z.infer<typeof decisionsViewSchema>;
+
+/**
+ * The view as a home before `decision-last-use` drew it, for a view that
+ * reads each last answer strictly: its first option id alone. The same view
+ * when no last answer names its use.
+ */
+export function decisionsViewBeforeLastUse(view: DecisionsView): DecisionsView {
+  const rows = [
+    ...view.natives,
+    ...(view.providers ?? []),
+    ...(view.openrouter ? [view.openrouter] : []),
+  ];
+  if (rows.every((row) => !row.last || (row.last.use === undefined && !row.last.answers)))
+    return view;
+  const bare = <Row extends { last: DecisionLastAnswer | null }>(row: Row): Row =>
+    row.last
+      ? { ...row, last: { value: row.last.value, tokens: row.last.tokens, at: row.last.at } }
+      : row;
+  return {
+    ...view,
+    natives: view.natives.map(bare),
+    ...(view.providers ? { providers: view.providers.map(bare) } : {}),
+    ...(view.openrouter ? { openrouter: bare(view.openrouter) } : {}),
+  };
+}
 
 /**
  * The view as a home before `decision-checks` drew it, for a view that reads
@@ -547,6 +619,24 @@ export function decisionsViewBeforeChecks(view: DecisionsView): DecisionsView {
       ...row,
       models: row.models.map(({ refused: _refused, ...model }) => model),
     })),
+  };
+}
+
+/**
+ * The view as a home before `gemini-decision-model` drew it, for a view that
+ * reads the decision model ids strictly: a Gemini pick reads as auto and
+ * Gemini's row is left out. The same view when it names no Gemini.
+ */
+export function decisionsViewBeforeGemini(view: DecisionsView): DecisionsView {
+  const { answerer } = view.settings;
+  const picked = answerer.kind === "native" && answerer.id === "gemini";
+  if (!picked && view.natives.every((native) => native.id !== "gemini")) return view;
+  return {
+    ...view,
+    settings: picked
+      ? { ...view.settings, answerer: { kind: "adapted", offering: "auto" } }
+      : view.settings,
+    natives: view.natives.filter((native) => native.id !== "gemini"),
   };
 }
 

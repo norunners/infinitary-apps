@@ -69,22 +69,35 @@ export function SlotBadge({ slot = "medium", style }: SlotBadgeProps) {
         ...style,
       }}
     >
-      <span style={{ display: "inline-flex", gap: 2, alignItems: "flex-end" }}>
-        {[0, 1, 2, 3].map((i) => (
-          <span
-            key={i}
-            style={{
-              width: 3,
-              height: 4 + i * 2,
-              borderRadius: 1,
-              background: i < b.bars ? b.color : "var(--bg-3)",
-            }}
-          />
-        ))}
-      </span>
+      <SlotBars slot={slot} />
       {b.label}
     </span>
   );
+}
+
+/** The badge's bars alone, in its color: a menu row names the level beside them (the record's model menu). */
+export function SlotBars({ slot }: { slot: Slot }) {
+  const b = slotMeta[slot] || slotMeta.medium;
+  return (
+    <span aria-hidden="true" style={{ display: "inline-flex", gap: 2, alignItems: "flex-end" }}>
+      {[0, 1, 2, 3].map((i) => (
+        <span
+          key={i}
+          style={{
+            width: 3,
+            height: 4 + i * 2,
+            borderRadius: 1,
+            background: i < b.bars ? b.color : "var(--bg-3)",
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** A level's word as the badge says it: a menu row's label beside its bars. */
+export function slotWords(slot: Slot): string {
+  return (slotMeta[slot] || slotMeta.medium).label;
 }
 
 /** @deprecated Use SlotBadge. */

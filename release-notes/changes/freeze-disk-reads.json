@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "freeze-disk-reads",
+      "reason": "The alpha-only freeze record now notes the process's file system reads and voluntary context switches across each stall, for diagnosing stalls; nothing a person sees or does changes."
+    }
+  ]
+}

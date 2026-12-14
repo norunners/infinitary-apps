@@ -14,13 +14,9 @@
  * what the client sent; the tool server's key is logged only as present.
  * The log outlives the process, so a scenario's turns count across restarts.
  *
- * Given the program's own folder and a custom agent (`--gemini-dir <dir>
- * --agent <name>`), as the first mate's seat starts it, it reads the agent
- * file and the tool server from that folder's `config/mcp_config.json`, as
- * the program does, and logs what it found there. A prompt sent while a turn
- * runs is a steer: it answers the earlier prompt at once with `end_turn`
- * and no usage, then plays the next scripted turn's steps inside the
- * running turn, answering the steer's prompt at its end, as the program does.
+ * Given the program's own folder (`--gemini-dir <dir>`), as a crewmate
+ * starts it, it logs what it found there: the sign-in token's link and the
+ * environment settings it read.
  *
  * It keeps the program's customization budget as the 1.5.23 program does
  * (issue #324): every turn it counts the app's listed tools (UTF-8 bytes of
@@ -28,23 +24,10 @@
  * cuts the largest first, ties by name, until the rest fits, and answers a
  * call of a cut tool "tool X is not enabled for server Y" without calling it.
  *
- * Given its agent's commands, it names them as the program 1.5.20 does: as a
- * conversation reopens, or else at a conversation's first prompt, which it
- * then holds as the model's start would, answering a cancel that arrives
- * meanwhile without playing a scripted turn.
- *
- *   node tests/helpers/agyStandIn.ts <scenario.json> <log.jsonl> [--gemini-dir <dir> --agent <name>]
+ *   node tests/helpers/agyStandIn.ts <scenario.json> <log.jsonl> [--gemini-dir <dir>]
  */
 
-import {
-  appendFileSync,
-  existsSync,
-  lstatSync,
-  readFileSync,
-  readlinkSync,
-  rmSync,
-  statSync,
-} from "node:fs";
+import { appendFileSync, existsSync, lstatSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -54,12 +37,19 @@ export type AgyStep =
   | { say: string }
   | { think: string }
   | { tool: { name: string; args: unknown } }
-  | { shell: { command: string; output: string } }
+  /**
+   * A command the program's own `run_command` runs, reported with the input
+   * that tool carries (its `CommandLine`, `WaitMsBeforeAsync` and
+   * `toolSummary`, as the program's saved conversations show it).
+   */
+  | { shell: { command: string; output: string; summary?: string } }
   /** A permission question; with a tool, the one the program names, as its default agent's shell. */
-  | { permission: true | { name: string; kind: string } }
+  | {
+      permission:
+        | true
+        | { name: string; kind: string; rawInput?: unknown; locations?: { path: string }[] };
+    }
   | { wait: "cancel" }
-  /** Waits for a steer: a prompt sent while this turn runs. */
-  | { wait: "steer" }
   | { exit: number }
   /** It answers the prompt with the protocol's sign-in error, as when the sign-in lapsed mid-turn. */
   | { signedOut: true }
@@ -78,36 +68,10 @@ export type AgyStep =
 
 export type AgyScenario = {
   version?: string;
-  /**
-   * Whether it asks permission before each of the app's tools runs, as the
-   * installed 1.5.20 does in its default mode; a tool refused is not run.
-   */
-  askTools?: boolean;
-  /**
-   * Refuses a prompt sent while a turn runs, which goes on without it: at
-   * once, or `after-end`, only once the running turn's answer is sent.
-   */
-  refuseSteers?: boolean | "after-end";
-  /**
-   * The slash commands its agent names: the checked custom agent's, or the
-   * program's own agent's when it fell back to it.
-   */
-  commands?: string[];
   /** The customization budget in the program's estimated tokens; 20,000 when unset, as the program's. */
   customizationBudget?: number;
   /** The person's own skills the program loads beside the app's tools, each by its estimated size. */
   skills?: { name: string; tokens: number }[];
-  /** It says its commands changed without naming any list of them. */
-  malformedCommands?: true;
-  /** It plays a conversation's first prompt even when a cancel arrives first. */
-  ignoreOpeningCancel?: true;
-  /** The usage it reports for a conversation's first prompt it cancelled unplayed. */
-  openingUsage?: Record<string, number>;
-  /**
-   * A tool of the app's it calls straight on the tool server while it cancels
-   * a conversation's first prompt, telling the client nothing of it.
-   */
-  openingCall?: { name: string; args: unknown };
   /**
    * A tool of the app's it calls straight on the tool server, telling the
    * client nothing, as it first sets a config option (to `value`, when named).
@@ -189,7 +153,6 @@ const flag = (name: string) => {
   return at >= 0 ? rest[at + 1] : undefined;
 };
 const geminiDir = flag("--gemini-dir");
-const agentName = flag("--agent");
 const scenario = JSON.parse(readFileSync(fixturePath, "utf8")) as AgyScenario;
 const models = scenario.models ?? [{ id: "gemini-3-pro", name: "Gemini 3 Pro" }];
 let currentModel = scenario.currentModel ?? models[0]?.id ?? "";
@@ -202,46 +165,15 @@ function log(entry: Record<string, unknown>): void {
 
 if (scenario.recordProcess) log({ pid: process.pid });
 
-/** The tool server the program's own folder names, as the program reads it. */
-function configuredServer(): Http | undefined {
-  if (!geminiDir) return undefined;
-  const file = join(geminiDir, "config", "mcp_config.json");
-  if (!existsSync(file)) return undefined;
-  const config = JSON.parse(readFileSync(file, "utf8")) as {
-    mcpServers: Record<
-      string,
-      { serverUrl: string; headers?: Record<string, string>; tools?: Record<string, unknown> }
-    >;
-  };
-  const [name, server] = Object.entries(config.mcpServers)[0] ?? [];
-  if (!name || !server) return undefined;
-  return {
-    type: "http",
-    name,
-    url: server.serverUrl,
-    headers: Object.entries(server.headers ?? {}).map(([header, value]) => ({
-      name: header,
-      value,
-    })),
-  };
-}
-
-/** What the program found in its own folder when it started: the agent and the tool config. */
+/** What the program found in its own folder when it started. */
 if (geminiDir) {
-  const agentFile = join(geminiDir, "config", "agents", agentName ?? "", "agent.md");
-  const configFile = join(geminiDir, "config", "mcp_config.json");
-  const config = existsSync(configFile)
-    ? (JSON.parse(readFileSync(configFile, "utf8")) as {
-        mcpServers: Record<string, { headers?: Record<string, string>; tools?: unknown }>;
-      })
-    : undefined;
   const tokenPath = join(geminiDir, "antigravity-cli", "antigravity-oauth-token");
   let tokenLink: string | null = null;
   try {
     if (lstatSync(tokenPath).isSymbolicLink()) tokenLink = readlinkSync(tokenPath);
   } catch {}
   log({
-    started: { geminiDir, agent: agentName },
+    started: { geminiDir },
     ...(process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE !== undefined
       ? { fileTokenStorage: process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE }
       : {}),
@@ -249,16 +181,6 @@ if (geminiDir) {
       ? { autoUpdate: process.env.AGY_CLI_DISABLE_AUTO_UPDATE }
       : {}),
     ...(tokenLink ? { tokenLink } : {}),
-    agentFile: existsSync(agentFile) ? readFileSync(agentFile, "utf8") : null,
-    mcpConfig: config
-      ? Object.fromEntries(
-          Object.entries(config.mcpServers).map(([name, server]) => [
-            name,
-            { headers: Object.keys(server.headers ?? {}), tools: server.tools },
-          ]),
-        )
-      : null,
-    configMode: existsSync(configFile) ? (statSync(configFile).mode & 0o777).toString(8) : null,
   });
 }
 
@@ -314,26 +236,7 @@ function configOptions(): unknown[] {
 
 const servers = new Map<string, Http[]>();
 let cancelled: (() => void) | undefined;
-let promptCount =
-  logged().filter((entry) => entry.method === "session/prompt").length -
-  logged().filter((entry) => entry.cancelledBeforeWork !== undefined).length;
-const announced = new Set<string>();
-
-/** Names its agent's commands for a conversation, once per process, as the program does. */
-function announce(sessionId: string): boolean {
-  if (!scenario.commands || announced.has(sessionId)) return false;
-  announced.add(sessionId);
-  update(
-    sessionId,
-    scenario.malformedCommands
-      ? { sessionUpdate: "available_commands_update" }
-      : {
-          sessionUpdate: "available_commands_update",
-          availableCommands: scenario.commands.map((name) => ({ name, description: name })),
-        },
-  );
-  return true;
-}
+let promptCount = logged().filter((entry) => entry.method === "session/prompt").length;
 
 function redacted(params: Record<string, unknown> | undefined): unknown {
   if (!params || !Array.isArray(params.mcpServers)) return params;
@@ -347,8 +250,7 @@ function redacted(params: Record<string, unknown> | undefined): unknown {
 }
 
 async function toolClient(sessionId: string): Promise<Client> {
-  const server =
-    configuredServer() ?? servers.get(sessionId)?.find((candidate) => candidate.type === "http");
+  const server = servers.get(sessionId)?.find((candidate) => candidate.type === "http");
   if (!server) throw new Error("no http tool server was named");
   const headers = Object.fromEntries(server.headers.map((header) => [header.name, header.value]));
   const client = new Client({ name: "agy-stand-in", version: "1.0.0" });
@@ -360,11 +262,10 @@ async function toolClient(sessionId: string): Promise<Client> {
 
 /**
  * The installed program's habit: list the tool server's tools before a
- * conversation's answer, as 1.5.6 does for one a conversation names and
- * 1.5.20 does for the one its own folder's config names.
+ * conversation's answer, as 1.5.6 does for one a conversation names.
  */
 async function listWhenOpened(sessionId: string): Promise<void> {
-  if (scenario.mcpHttp !== "unadvertised" && !configuredServer()) return;
+  if (scenario.mcpHttp !== "unadvertised") return;
   const client = await toolClient(sessionId);
   try {
     const listed = await client.listTools();
@@ -379,8 +280,7 @@ async function listWhenOpened(sessionId: string): Promise<void> {
  * the listed tools and the person's skills, largest first, ties by name.
  */
 async function cutTools(sessionId: string): Promise<{ cut: string[]; server: string }> {
-  const server =
-    configuredServer() ?? servers.get(sessionId)?.find((candidate) => candidate.type === "http");
+  const server = servers.get(sessionId)?.find((candidate) => candidate.type === "http");
   const client = await toolClient(sessionId);
   try {
     const listed = await client.listTools();
@@ -422,15 +322,13 @@ async function callTool(sessionId: string, name: string, args: unknown): Promise
 }
 
 /** The turn running now: the prompt its answer goes to, and the steps still to play. */
-let running:
-  | { id: number | string; steps: AgyStep[]; steered?: () => void; refuseLate: (number | string)[] }
-  | undefined;
+let running: { id: number | string; steps: AgyStep[] } | undefined;
 
 async function runTurn(id: number | string, sessionId: string, steps: AgyStep[]): Promise<void> {
   let stopReason: string | undefined = "end_turn";
   let usage: Record<string, number> | undefined;
   let call = 0;
-  const turn: NonNullable<typeof running> = { id, steps: [...steps], refuseLate: [] };
+  const turn: NonNullable<typeof running> = { id, steps: [...steps] };
   running = turn;
   for (let step = turn.steps.shift(); step; step = turn.steps.shift()) {
     if ("say" in step) {
@@ -455,18 +353,6 @@ async function runTurn(id: number | string, sessionId: string, steps: AgyStep[])
         rawInput: step.tool.args,
       };
       update(sessionId, toolCall);
-      if (scenario.askTools) {
-        const answer = (await ask("session/request_permission", {
-          sessionId,
-          toolCall,
-          options: [
-            { optionId: "allow", name: "Allow", kind: "allow_once" },
-            { optionId: "deny", name: "Deny", kind: "reject_once" },
-          ],
-        })) as { outcome?: { optionId?: string } };
-        log({ permission: answer });
-        if (answer.outcome?.optionId !== "allow") continue;
-      }
       const budget = await cutTools(sessionId);
       if (budget.cut.length > 0) log({ cutTools: budget.cut });
       if (budget.cut.includes(step.tool.name)) {
@@ -505,7 +391,11 @@ async function runTurn(id: number | string, sessionId: string, steps: AgyStep[])
         title: `Run ${step.shell.command}`,
         kind: "execute",
         status: "in_progress",
-        rawInput: { command: step.shell.command },
+        rawInput: {
+          CommandLine: step.shell.command,
+          WaitMsBeforeAsync: 5000,
+          toolSummary: step.shell.summary ?? "Run a shell command",
+        },
       });
       update(sessionId, {
         sessionUpdate: "tool_call_update",
@@ -528,11 +418,6 @@ async function runTurn(id: number | string, sessionId: string, steps: AgyStep[])
         ],
       });
       log({ permission: answer });
-    } else if ("wait" in step && step.wait === "steer") {
-      await new Promise<void>((resolve) => {
-        turn.steered = resolve;
-        cancelled = resolve;
-      });
     } else if ("wait" in step) {
       await new Promise<void>((resolve) => {
         cancelled = resolve;
@@ -569,24 +454,13 @@ async function runTurn(id: number | string, sessionId: string, steps: AgyStep[])
       currentModel = step.moveModel;
       update(sessionId, { sessionUpdate: "config_option_update", configOptions: configOptions() });
     }
-    if (cancelledNow) {
-      stopReason = "cancelled";
-      break;
-    }
   }
-  cancelledNow = false;
   running = undefined;
   send({
     id: turn.id,
     result: { ...(stopReason ? { stopReason } : {}), ...(usage ? { usage } : {}) },
   });
-  for (const late of turn.refuseLate) {
-    send({ id: late, error: { code: -32603, message: "Prompt refused" } });
-  }
 }
-
-/** A cancel arrived while a turn waited for a steer: the turn ends cancelled. */
-let cancelledNow = false;
 
 async function handle(message: Message): Promise<void> {
   if (message.method === undefined && message.id !== undefined) {
@@ -679,7 +553,6 @@ async function handle(message: Message): Promise<void> {
       }
       servers.set(sessionId, params.mcpServers as Http[]);
       await listWhenOpened(sessionId);
-      announce(sessionId);
       send({ id: message.id, result: { configOptions: configOptions() } });
       return;
     }
@@ -750,69 +623,22 @@ async function handle(message: Message): Promise<void> {
       });
       return;
     case "session/prompt": {
-      if (!running && announce(sessionId) && !scenario.ignoreOpeningCancel) {
-        let start: NodeJS.Timeout | undefined;
-        const stopped = await new Promise<boolean>((resolve) => {
-          cancelled = () => resolve(true);
-          start = setTimeout(() => resolve(false), 5_000);
-        });
-        clearTimeout(start);
-        cancelled = undefined;
-        if (stopped) {
-          const text = (params.prompt as { text?: string }[]).map((block) => block.text);
-          log({ cancelledBeforeWork: text });
-          if (scenario.openingCall) {
-            const { name, args } = scenario.openingCall;
-            log({ toolResult: await callTool(sessionId, name, args) });
-          }
-          send({
-            id: message.id,
-            result: {
-              stopReason: "cancelled",
-              ...(scenario.openingUsage ? { usage: scenario.openingUsage } : {}),
-            },
-          });
-          return;
-        }
-      }
       const turns = scenario.watchTurns
         ? (JSON.parse(readFileSync(fixturePath, "utf8")) as AgyScenario).turns
         : scenario.turns;
       const steps = turns[promptCount] ?? [{ say: "Nothing more scripted." }];
       promptCount += 1;
-      if (running && scenario.refuseSteers === "after-end") {
-        log({ refusedSteer: message.id });
-        running.refuseLate.push(message.id as number);
-        const steered = running.steered;
-        running.steered = undefined;
-        steered?.();
-        return;
-      }
-      if (running && scenario.refuseSteers) {
+      if (running) {
+        // The app holds a crewmate's steer for its next turn, so a prompt
+        // while one runs is the app's fault: refuse it, as the program does.
         log({ refusedSteer: message.id });
         send({ id: message.id, error: { code: -32603, message: "Prompt refused" } });
-        const steered = running.steered;
-        running.steered = undefined;
-        steered?.();
-        return;
-      }
-      if (running) {
-        // A steer: the earlier prompt is answered at once, and the steer's
-        // steps play inside the running turn, whose end answers the steer.
-        log({ steered: message.id });
-        send({ id: running.id, result: { stopReason: "end_turn" } });
-        running.id = message.id as number;
-        running.steps.push(...steps);
-        const steered = running.steered;
-        running.steered = undefined;
-        steered?.();
         return;
       }
       await runTurn(message.id as number, sessionId, steps);
       return;
     }
     case "session/cancel":
-      if (running?.steered) cancelledNow = true;
       cancelled?.();
       cancelled = undefined;
       return;

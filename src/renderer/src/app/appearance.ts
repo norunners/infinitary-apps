@@ -16,6 +16,7 @@ import {
 } from "@shared/preferences";
 import { DEFAULT_USAGE_UNIT, type UsageUnit } from "@shared/usage";
 import type { UsageWrappedSaved } from "@shared/wrappedPicture";
+import { isCardOverlayPage } from "../overlay/overlayPage";
 import { SettingSave } from "../settings/settingSave";
 import { forgetConversationVisit } from "./conversationVisit";
 import { LIST_LEAST, stackOf } from "./stack";
@@ -60,6 +61,8 @@ export type AppearanceSlice = {
   crewGrouping: CrewGrouping;
   /** Whether the main stage shows the stack or the list of its cards (docs/renderer.md, "The list view"). */
   cardView: CardView;
+  /** Whether a wide window shows the views side by side as columns (docs/renderer.md, "Side-by-side views"). */
+  sideBySideViews: boolean;
   /**
    * Whether the ambient music plays, and how loud, 0-100 (docs/ambient-music.md):
    * one on/off for the sound button, its key and Settings' switch.
@@ -107,6 +110,7 @@ export type AppearanceSlice = {
   setShowCrewModelNames: (shown: boolean) => void;
   setCrewGrouping: (grouping: CrewGrouping) => void;
   setCardView: (view: CardView) => void;
+  setSideBySideViews: (on: boolean) => void;
   setAmbientMusic: (on: boolean) => void;
   setAmbientPlaysWhenAway: (plays: boolean) => void;
   setAmbientVolume: (volume: number) => void;
@@ -121,6 +125,7 @@ export type AppearanceSlice = {
 
 /** The window's state for a saved look. Idempotent, so an echo of its own write is a no-op. */
 function lookOf(s: ShellState, appearance: Appearance): Partial<ShellState> {
+  const overlay = isCardOverlayPage();
   const look = {
     theme: appearance.theme,
     colorTheme: appearance.colorTheme ?? null,
@@ -132,7 +137,11 @@ function lookOf(s: ShellState, appearance: Appearance): Partial<ShellState> {
     washStrength: appearance.washStrength ?? DEFAULT_APPEARANCE.washStrength ?? 0,
     showCrewModelNames: appearance.showCrewModelNames ?? true,
     crewGrouping: appearance.crewGrouping ?? "computer",
-    cardView: appearance.cardView ?? "stack",
+    // The card overlay always shows the stack, one card alone, whatever view
+    // the window keeps (docs/card-overlay.md). A save starts from the look on
+    // disk, never from these, so the overlay leaves the window's look as it is.
+    cardView: overlay ? "stack" : (appearance.cardView ?? "stack"),
+    sideBySideViews: overlay ? false : (appearance.sideBySideViews ?? true),
     ambientMusic: appearance.ambientMusic ?? false,
     ambientPlaysWhenAway: appearance.ambientPlaysWhenAway ?? false,
     ambientVolume: appearance.ambientVolume ?? DEFAULT_AMBIENT_VOLUME,
@@ -224,6 +233,7 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
         showCrewModelNames: s.showCrewModelNames,
         crewGrouping: s.crewGrouping,
         cardView: s.cardView,
+        sideBySideViews: s.sideBySideViews,
         ambientMusic: s.ambientMusic,
         ambientPlaysWhenAway: s.ambientPlaysWhenAway,
         ambientVolume: s.ambientVolume,
@@ -253,6 +263,7 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
     showCrewModelNames: DEFAULT_APPEARANCE.showCrewModelNames ?? true,
     crewGrouping: "computer",
     cardView: "stack",
+    sideBySideViews: true,
     ambientMusic: false,
     ambientPlaysWhenAway: false,
     ambientVolume: DEFAULT_AMBIENT_VOLUME,
@@ -339,6 +350,10 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
         ),
       }));
       saveAppearance("cardView", { cardView });
+    },
+    setSideBySideViews: (sideBySideViews) => {
+      set({ sideBySideViews });
+      saveAppearance("sideBySideViews", { sideBySideViews });
     },
     setAmbientMusic: (ambientMusic) => {
       set({ ambientMusic });

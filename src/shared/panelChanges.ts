@@ -90,6 +90,7 @@ export const PANEL_CHANGES = {
   "delete-outside": ["destructive", "Deletes saved Google content"],
   "integration-settings": true,
   "integration-action-rule": ["consent", "An action's allowance is the captain's consent"],
+  hooks: ["consent", "Only the captain's click in Settings turns a hook on"],
   "integration-key": ["credential", "An integration's key"],
   "integration-check": true,
   "forge-commit-identity": [
@@ -129,12 +130,20 @@ export const PANEL_CHANGES = {
     "not-a-setting",
     "The first mate's own record of its offer to have a crewmate write a reader, not a setting",
   ],
+  "spent-start": [
+    "consent",
+    "Answering the app's spent-start card stays the captain's, by its buttons or their words",
+  ],
   "projects-folder": true,
   "custom-connection-file": true,
   "project-batch-answer": true,
   "project-batch-control": true,
   "cost-limit": true,
   "summary-point": true,
+  "crew-actions": [
+    "consent",
+    "Crew actions is the captain's choice of how much the crew does without a yes",
+  ],
   notifications: true,
   runbook: true,
   "runbook-copy": true,
@@ -143,6 +152,7 @@ export const PANEL_CHANGES = {
   "window-size": true,
   "crew-model-names": true,
   "crew-grouping": true,
+  "side-by-side-views": true,
   "ambient-music": true,
   // Saves only: panelChange.ts refuses a panel's `remove`, since a panel never deletes.
   "ambient-own-style": true,

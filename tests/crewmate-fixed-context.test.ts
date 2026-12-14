@@ -168,11 +168,13 @@ type Home = "prompt" | { command: string; verb: string; flag?: string };
 
 type DecodedVerbHelp = {
   description?: string;
-  flags?: Record<string, { description?: string }>;
+  required?: { flag: string; description?: string }[];
+  optional?: { flag: string; description?: string }[];
 };
 
 const verbHelpCache = new Map<string, DecodedVerbHelp>();
 
+/** A verb's whole help (`--help --full`), the home that carries every word of its tool's text. */
 async function loadVerbHelp(command: string, verb: string): Promise<DecodedVerbHelp> {
   const key = `${command}:${verb}`;
   const cached = verbHelpCache.get(key);
@@ -192,7 +194,7 @@ async function loadVerbHelp(command: string, verb: string): Promise<DecodedVerbH
       appToolAxi(command, specs, "0.0.0-test", async () => {
         throw new Error("command help must not connect to the task channel");
       }),
-      [verb, "--help"],
+      [verb, "--help", "--full"],
       {
         write: (chunk) => {
           stdout += chunk;
@@ -201,7 +203,7 @@ async function loadVerbHelp(command: string, verb: string): Promise<DecodedVerbH
     );
     const exitCode = Number(process.exitCode ?? 0);
     if (exitCode !== 0) {
-      throw new Error(`${command} ${verb} --help exited with code ${exitCode}`);
+      throw new Error(`${command} ${verb} --help --full exited with code ${exitCode}`);
     }
   } finally {
     process.exitCode = savedExitCode;
@@ -228,9 +230,14 @@ const LEDGER: { rule: string; home: Home; says: string }[] = [
     says: "Do no unrelated work on the side.",
   },
   {
-    rule: "a stronger model is the first mate's to arrange, never the crewmate's own switch",
+    rule: "another model for the same work is the first mate's to arrange, and the card stays up through the switch",
     home: "prompt",
-    says: "For merging, discarding, a stronger model or unrelated work, close your card and report the captain's words verbatim with needs_firstmate, naming the card's id; the first mate acts.",
+    says: "When their words ask to continue this same work on another model, named or described, report them verbatim with needs_firstmate, naming the card's id, and leave the card up: a model switch keeps the task's cards and the captain's unsent picks.",
+  },
+  {
+    rule: "a fresh try after a rejected result is the first mate's to arrange, never the crewmate's own switch",
+    home: "prompt",
+    says: "For merging, discarding, a fresh try after they reject the result or unrelated work, close your card and report the captain's words verbatim with needs_firstmate, naming the card's id; the first mate acts.",
   },
   {
     rule: "a blocker names the decision or access only the captain can give",
@@ -266,7 +273,12 @@ async function textOf(
 ): Promise<string> {
   if (home === "prompt") return promptFor(runtime, kind);
   const decoded = await loadVerbHelp(home.command, home.verb);
-  if (home.flag) return decoded.flags?.[home.flag]?.description ?? "";
+  if (home.flag)
+    return (
+      [...(decoded.required ?? []), ...(decoded.optional ?? [])].find(
+        (row) => row.flag === home.flag,
+      )?.description ?? ""
+    );
   return decoded.description ?? "";
 }
 
@@ -287,7 +299,7 @@ const PROTECTED: { intent: ProtectedIntent; rule: string; home: Home; says: stri
     intent: "consent",
     rule: "sensitive or costly validation asks the captain first",
     home: "prompt",
-    says: "Before anything sensitive or costly - the captain's sign-ins or accounts, plan allowance or money, real data or production, keychain or signing access, credential access, or anything others can see - ask for consent on a card unless a captain-origin project direction's words or the served Already allowed list cover it.",
+    says: "Before anything sensitive or costly - the captain's sign-ins or accounts, plan allowance or money, real data or production, keychain or signing access, credential access, or anything others can see - ask for consent on a card unless a served captain-origin direction's words or the served Already allowed list cover it.",
   },
   {
     intent: "consent",
@@ -311,7 +323,7 @@ const PROTECTED: { intent: ProtectedIntent; rule: string; home: Home; says: stri
     intent: "consent",
     rule: "a kept write goes without the captain's click only on a yes still standing whose words cover it",
     home: { command: FORGE_AXI_COMMAND, verb: "write", flag: "--allowance" },
-    says: "Only for a write your task would keep, on your own project or through the github.com sign-in: a yes still standing whose words cover it - a heard project direction's d: id, an Already allowed card, or standing.",
+    says: "Only for a write your task would keep, on your own project or through the github.com sign-in: a yes still standing whose words cover it - a heard direction's d: id, an Already allowed card, or standing.",
   },
   {
     intent: "what reaches the captain",
@@ -336,6 +348,18 @@ const PROTECTED: { intent: ProtectedIntent; rule: string; home: Home; says: stri
     rule: "approval, saved answers and passing checks never grant a merge",
     home: "prompt",
     says: "Implementation approval, plan closure, saved answers and passing validation never grant merge permission.",
+  },
+  {
+    intent: "tests",
+    rule: "a newly added test has no failing baseline on main (INF-12216 part 3)",
+    home: { command: CHANGE_AXI_COMMAND, verb: "check", flag: "--diagnosis" },
+    says: "For baseline-blocked, show the same failure on untouched main and name its separate owner; for a test, show that same test failing there. A test your change adds has no baseline: own-regression.",
+  },
+  {
+    intent: "tests",
+    rule: "a deferred test without an owner is not filed as a main-line failure",
+    home: { command: TASK_AXI_COMMAND, verb: "followup" },
+    says: "Also file deferred coverage when a test your change adds needs unbuilt work and no task owns it; this is not a main-line test failure.",
   },
   {
     intent: "tests",
@@ -629,6 +653,20 @@ describe("the crewmate's protected sentences (INF-6559 part 4)", () => {
       }
     }
   });
+
+  // INF-12216 part 3: only branch-delivery prompts carry the repair and handoff procedure.
+  it.each(["direct-pr", "queue-pr"] as const)(
+    "protects the new-test handoff for %s",
+    (delivery) => {
+      const prompt = promptFor("pi", { delivery, rigor: "standard" });
+      expect(prompt).toContain(
+        "Make it pass for the work you owe. If it tests work outside your change that is not built yet, take it out of your change and hand the test to the task that builds that work.",
+      );
+      expect(prompt).toContain(
+        "Name its key in your report; if none owns it, use file_followup for the deferred coverage. Record what you left out in the story's Not done. For a test that was there before, follow the project's rules on removal.",
+      );
+    },
+  );
 
   it("keeps a sentence for each intent it protects", () => {
     expect(intentsWithoutSentence(PROTECTED)).toEqual([]);

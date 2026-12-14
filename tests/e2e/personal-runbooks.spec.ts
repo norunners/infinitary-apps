@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { runbookIndexEntry } from "../../src/core/runbooks/runbooks";
 import { ACTIONS } from "../../src/shared/actions";
 import { runbookManifestSchema } from "../../src/shared/runbooks";
 import { askFirstmate } from "./lastTurn";
@@ -15,7 +16,8 @@ import { pressKey } from "./windowKeys";
 
 // Intent: INF-1177 piece 4. Real bundled guidance, the asked catalog action, isolated
 // personal files, keyboard switches and saved state. No accounts or shared resources.
-// Completion: editing the copy reaches the prompt, enabling leaves one replacement line,
+// Completion: the enabled copy is the guide the first mate's instructions name (its edited
+// text is what the guide read answers, runbooks.test.ts), enabling leaves one replacement line,
 // restart preserves it, and the captain can restore the untouched built-in.
 // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture argument before testInfo.
 test("copy a built-in, edit it in place, replace it and restore it", async ({}, testInfo) => {
@@ -81,14 +83,14 @@ test("copy a built-in, edit it in place, replace it and restore it", async ({}, 
     // A harmless no-op switch ask records the actual replacement prompt at an idle boundary.
     await ask("runbook", { id: copy.id, enabled: true });
     const served = (at.mockProvider?.requestBodies() ?? []).map(servedInstructions);
-    expect(served.some((text) => text.includes("# My workflows"))).toBe(true);
-    expect(served.some((text) => text.includes("# Common workflows"))).toBe(false);
+    expect(served.some((text) => text.includes(runbookIndexEntry(copy)))).toBe(true);
+    expect(served.some((text) => text.includes(runbookIndexEntry(builtin)))).toBe(false);
     await ask("runbook", { id: copy.id, enabled: false });
     await ask("runbook", { id: builtin.id, enabled: true });
     await ask("runbook", { id: builtin.id, enabled: true });
     expect(
       (at.mockProvider?.requestBodies() ?? []).some((body) =>
-        servedInstructions(body).includes("# Common workflows"),
+        servedInstructions(body).includes(runbookIndexEntry(builtin)),
       ),
     ).toBe(true);
     expect(readFileSync(guidePath, "utf8")).toContain("# My workflows");

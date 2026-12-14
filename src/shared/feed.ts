@@ -1,5 +1,6 @@
 import { cutText } from "@shared/textCut";
 import { z } from "zod";
+import { deviceJoinedOnlySaid } from "./deviceJoined";
 import { deviceJoinedLine } from "./devices";
 import type { FmEvent } from "./events";
 import {
@@ -176,20 +177,43 @@ function deviceAbilityLine(
   );
 }
 
-export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
-  if (!isFeedEvent(event)) return null;
+/**
+ * Whether an event writes an Activity line (`feedLineFrom`). It words
+ * nothing, so code that only asks whether - the read catalog's re-run check,
+ * which the preload bundles too - carries no message catalog with it.
+ */
+function writesFeedLine(event: FeedEvent): boolean {
   switch (event.type) {
     case "task_event":
       // Already authored by the core from the record; the line is in
       // task_events, so the persistence seam must not record it again.
-      return event.feed
-        ? {
-            kind: taskFeedKind(event.kind),
-            text: event.text,
-            taskKey: event.key,
-            ...(event.said ? { said: event.said } : {}),
-          }
-        : null;
+      return event.feed;
+    case "personalized":
+      // A settled run that came back where it started leaves no line.
+      return !event.run?.withdrawn;
+    case "turn_failed":
+      // The Firstmate's own failed turn has no task record, so it is the one
+      // failed turn still authored here; a crewmate's lands on its timeline
+      // (`failed` event) and reaches the feed as a task_event.
+      // A cut-off the seat paused on is a designed path, not a problem: the
+      // seat's own line says what stopped it and what is kept ("Firstmate
+      // paused: ..."). One that paused nothing is an ordinary failure.
+      return event.taskId === FIRSTMATE_SESSION_ID && !event.paused;
+    default:
+      return true;
+  }
+}
+
+export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
+  if (!isFeedEvent(event) || !writesFeedLine(event)) return null;
+  switch (event.type) {
+    case "task_event":
+      return {
+        kind: taskFeedKind(event.kind),
+        text: event.text,
+        taskKey: event.key,
+        ...(event.said ? { said: event.said } : {}),
+      };
     case "firstmate_note":
       // The captain's call: show the note's own words. Activity and the
       // whisper paint this text as saved; lines already stored keep the
@@ -203,8 +227,6 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
     case "memory_noted":
       return line("info", said("feedRemembered", { text: event.text }));
     case "personalized":
-      // A settled run that came back where it started leaves no line.
-      if (event.run?.withdrawn) return null;
       if (event.said) return line("info", event.said);
       // Tier A of talk-to-personalize: the change is the line, no card.
       return line(
@@ -271,6 +293,8 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
         said("feedProjectRemoved", { who: byWho(event.actor), name: event.name }),
       );
     case "device_joined":
+      if (event.can && !event.again)
+        return line("info", deviceJoinedOnlySaid({ ...event, can: event.can }));
       return { kind: "info", text: deviceJoinedLine(event) };
     case "device_update":
       return { kind: event.tone, text: event.text, ...(event.said ? { said: event.said } : {}) };
@@ -292,19 +316,10 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
       );
     case "device_signed_out":
       return deviceSignedOutLine(event);
-    case "turn_failed": {
-      // The Firstmate's own failed turn has no task record, so it is the one
-      // failed turn still authored here; a crewmate's lands on its timeline
-      // (`failed` event) and reaches the feed as a task_event.
+    case "turn_failed":
       // The raw error stays on the Firstmate's failure card and in Observe;
       // the feed says what it means (the vocabulary's error row).
-      if (event.taskId !== FIRSTMATE_SESSION_ID) return null;
-      // A cut-off the seat paused on is a designed path, not a problem: the
-      // seat's own line says what stopped it and what is kept ("Firstmate
-      // paused: ..."). One that paused nothing is an ordinary failure.
-      if (event.paused) return null;
       return line("danger", said("feedFirstMateProblem", { problem: plainProblem(event.error) }));
-    }
     default: {
       // Adding a listed type without its author, or an author without its type, fails typecheck.
       const unhandled: never = event;
@@ -333,5 +348,5 @@ export function feedRunOf(event: FmEvent): { id: string; withdrawn?: boolean } |
  * (docs/orchestrator-contract.md, "Settled runs").
  */
 export function changesFeed(event: FmEvent): boolean {
-  return feedLineFrom(event) !== null || feedRunOf(event)?.withdrawn === true;
+  return (isFeedEvent(event) && writesFeedLine(event)) || feedRunOf(event)?.withdrawn === true;
 }

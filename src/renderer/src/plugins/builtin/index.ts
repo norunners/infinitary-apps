@@ -11,7 +11,7 @@ import {
   runbookGatesOf,
 } from "@shared/surfaces";
 import { useShellStore } from "../../app/store";
-import { isView } from "../../devices/viewWords";
+import { isView, linkCameBack } from "../../devices/viewWords";
 import {
   FramedPanelBody,
   type FramedPanelContent,
@@ -284,8 +284,8 @@ function gateHolder(host: PluginHost, gate: AppPanelGate, title: string) {
  * The Knowledge panel (docs/knowledge.md, "The browser") while this build
  * keeps knowledge and there is some to show: the window asks the core at
  * start, and again after each change to knowledge, each project that comes
- * or goes, each home-window resync or link return, and each time a view's
- * first mate comes back in reach; the panel, its card and its command come
+ * or goes, each home-window resync, and each time the window's link comes
+ * back, a view's included when it stayed in reach; the panel, its card and its command come
  * and go with the answer, a view's from the first mate's computer. A build
  * that keeps no knowledge - a stable one, or a view of a first mate too old
  * to answer the question - asks once and registers nothing.
@@ -298,8 +298,8 @@ function gateHolder(host: PluginHost, gate: AppPanelGate, title: string) {
  *
  * A built-in runbook's panels (docs/runbooks.md, "Panels") while that
  * runbook is on, as Settings → Runbooks lists them, asked again on every
- * `runbooks_changed`, each home-window resync or link return, and each time
- * a view's first mate comes back in reach.
+ * `runbooks_changed`, each home-window resync, and each time the window's
+ * link comes back.
  *
  * Returns the stop function.
  */
@@ -384,8 +384,8 @@ export function startGatedPanels(host: PluginHost): () => void {
 
   // A built-in runbook's panels while it is on (docs/runbooks.md, "Panels"):
   // asked at start, after every change to which runbooks are on, on each
-  // home-window resync or link return, and each time a view's first mate
-  // comes back in reach. A refused or unanswered ask leaves each panel as it was.
+  // home-window resync, and each time the window's link comes back. A
+  // refused or unanswered ask leaves each panel as it was.
   const runbookGates = new Map(
     (Object.keys(runbookGatesOf([])) as RunbookPanelGate[]).map((gate) => [
       gate,
@@ -409,25 +409,15 @@ export function startGatedPanels(host: PluginHost): () => void {
 
   // A window can ask before its first mate answers or lose its link to it,
   // and a refused ask leaves each gate as it was: ask both again on a resync
-  // (when a home window catches up), when a home window's link returns, and
-  // each time a view's first mate comes back in reach.
+  // (when a home window catches up) and each time the window's link comes
+  // back, on a home window or a view, even when a view stayed in reach.
   const askBoth = () => {
     ask();
     askRunbooks();
   };
   const offResync = onResync(askBoth);
   const offReach = useShellStore.subscribe((state, before) => {
-    const thisMac = state.thisMac;
-    const prev = before.thisMac;
-    if (
-      (thisMac?.role === "home" &&
-        prev?.role === "home" &&
-        (thisMac.linkBack ?? 0) > (prev.linkBack ?? 0)) ||
-      (isView(thisMac) &&
-        thisMac.contact === "in-reach" &&
-        !(isView(prev) && prev.contact === "in-reach"))
-    )
-      askBoth();
+    if (state.thisMac !== before.thisMac && linkCameBack(before.thisMac, state.thisMac)) askBoth();
   });
 
   return () => {

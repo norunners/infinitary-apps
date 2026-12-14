@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-tailscale-in-app",
+      "reason": "Adds Tailscale in this app to the Android app, as the iPhone has it: an embedded Tailscale device in Your computer, its sign-in in a Custom Tab, dial rounds that fall back to the computer's Tailscale address, Live over Tailscale, the join error's Turn on Tailscale offer and the report to the computer's Devices; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

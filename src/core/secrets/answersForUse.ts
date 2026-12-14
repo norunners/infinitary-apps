@@ -129,7 +129,12 @@ export function answersForUse(context: {
       : short
         ? allow(SECRETS_WORDS.short, () => confirm("short"), "allow-short")
         : allow(SECRETS_WORDS.always, always, "allow-always")),
-    ...(lasting && forTask ? allow(SECRETS_WORDS.task, () => confirm("task"), "allow-task") : []),
+    // An approving device signs Allow for this task too, so it stays wherever
+    // Only this time does: on a computer that cannot confirm the person it is
+    // the one lasting allow (INF-10968's plan, part 3).
+    ...(where !== "nowhere" && forTask
+      ? allow(SECRETS_WORDS.task, () => confirm("task"), "allow-task")
+      : []),
   ];
 }
 

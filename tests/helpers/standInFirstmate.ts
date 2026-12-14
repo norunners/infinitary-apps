@@ -56,6 +56,14 @@ export function standInFirstmate(
   background: {
     joined: BackgroundState;
     updated: BackgroundState;
+    /** What `work update` answers in place of an update that went through, such as a refusal. */
+    updateRefused?: WorkOutcome;
+    /**
+     * What `work update --ask`, the question to the person there before the
+     * home installs a package, answers: `allowed`, as where no policy asks
+     * for a yes, by default. It is written down beside the record, in `<record>.asked`, never as a start.
+     */
+    askAnswer?: WorkOutcome;
     removed?: WorkOutcome;
     /** What `work restart` answers; `usage`, a copy from before the restart, which prints its usage and exits 2. */
     restarted?: WorkOutcome | "usage";
@@ -77,8 +85,12 @@ export function standInFirstmate(
      * for `resume` to exist.
      */
     startGate?: { when: "update" | "join"; ready: string; resume: string };
-    /** An external app crash before it claims a join or returns an update result. */
-    startExit?: { when: "update" | "join"; code: number };
+    /**
+     * An external app crash before it claims a join or returns an update
+     * result, after printing `stdout` and `stderr` as an AppImage that could
+     * not mount itself does.
+     */
+    startExit?: { when: "update" | "join"; code: number; stdout?: string; stderr?: string };
     /**
      * What `start-at-boot` exits with, which the welcome screen's setup runs
      * there (`HOME_START`): 0, as a first mate it started, by default.
@@ -109,6 +121,10 @@ export function standInFirstmate(
       "#!/bin/sh",
       ...(linux ? ["# marker: the home's own copy"] : []),
       `R=${shellWord(record)}`,
+      'if [ "$2" = update ]; then case " $* " in *" --ask "*)',
+      '  printf "%s\\n" "$*" >> "$R.asked"',
+      `  echo ${shellWord(workOutcomeLine(background.askAnswer ?? { firstmate: "allowed" }))}; exit 0;;`,
+      "esac; fi",
       'printf "started: %s\\n" "$*" >> "$R"',
       `if [ "$1" = start-at-boot ]; then exit ${background.boot ?? 0}; fi`,
       linux
@@ -120,7 +136,7 @@ export function standInFirstmate(
         : 'CURL="$(dirname "$0")/../Resources/curl"',
       ...(background.startExit
         ? [
-            `if [ "$2" = ${shellWord(background.startExit.when)} ]; then exit ${background.startExit.code}; fi`,
+            `if [ "$2" = ${shellWord(background.startExit.when)} ]; then printf %s ${shellWord(background.startExit.stdout ?? "")}; printf %s ${shellWord(background.startExit.stderr ?? "")} >&2; exit ${background.startExit.code}; fi`,
           ]
         : []),
       ...(background.startGate
@@ -131,7 +147,9 @@ export function standInFirstmate(
             "fi",
           ]
         : []),
-      `if [ "$2" = update ]; then echo '{"firstmate":"updated","background":"${background.updated}"}'; exit 0; fi`,
+      background.updateRefused
+        ? `if [ "$2" = update ]; then echo ${shellWord(workOutcomeLine(background.updateRefused))}; exit 0; fi`
+        : `if [ "$2" = update ]; then echo '{"firstmate":"updated","background":"${background.updated}"}'; exit 0; fi`,
       background.restarted === "usage"
         ? 'if [ "$2" = restart ]; then echo "usage: work join|update|remove|connect" >&2; exit 2; fi'
         : `if [ "$2" = restart ]; then echo ${shellWord(workOutcomeLine(background.restarted ?? { firstmate: "restarted" }))}; exit 0; fi`,

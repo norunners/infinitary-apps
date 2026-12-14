@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "managed-policy-admin-guide",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "A guide and ready-made files help administrators manage Infinitary on the computers they look after",
+      "body": "The docs site has a new page for administrators, Manage Infinitary in your organization, in every language it speaks. It names each setting an organization can turn off - the crew's browser, connections from other devices, Diagnostics and a person's own usage reporting - where to set it on a Mac, a Windows PC or Linux, and what people see on a managed computer. It offers a Mac configuration profile, Windows Group Policy templates and a policy file to download, each ready to deploy, and shows how to serve a signed policy from an organization's own address.",
+      "noPicture": "Nothing in the app changes; the guide and its files are on the docs site.",
+      "docsSite": ["manage-in-your-organization", "settings", "what-leaves-your-computer"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

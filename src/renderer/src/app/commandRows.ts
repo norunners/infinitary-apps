@@ -6,6 +6,7 @@ import {
   COMMAND_IDS,
   type CommandId,
   type CommandSections,
+  isBrowserCommand,
   isCatalogCommand,
   isWindowCommand,
   KEYBOARD_COMMANDS,
@@ -77,6 +78,7 @@ function catalogSearchWords(command: KeyboardCommand): readonly string[] {
  * (docs/keyboard.md, "A command").
  */
 export function commandOffered(id: CommandId, sections: CommandSections): boolean {
+  if (sections.browserDisabled && isBrowserCommand(id)) return false;
   const { section } = KEYBOARD_COMMANDS[id] as KeyboardCommand;
   return section === undefined || sections[section] === true;
 }

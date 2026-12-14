@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "local-yes",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Organizations can require a yes at a computer before another device drives it",
+      "body": "When your organization's policy asks for it, another computer or a phone does nothing on that computer until the person there says yes. The yes comes from a sheet in the window, a notification, or the work allow command. It names the device and lasts 8 hours. An update asks every time and names both versions. After Not now, Automatic placement chooses another computer, and a task you put on that computer waits in your backlog until you start it.",
+      "picture": {
+        "dark": "local-yes-dark.webp",
+        "light": "local-yes-light.webp",
+        "alt": "A sheet says Studio Mac asks to control this computer's first mate, names the device, what it asks and that the yes lasts 8 hours, and offers Not now and Allow."
+      },
+      "docsSite": ["manage-in-your-organization"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

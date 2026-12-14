@@ -19,6 +19,15 @@ import {
   PICTURE_STRIP_SHOWN,
 } from "./bridge";
 
+/**
+ * How long a mouse click on a diagram's words waits for a second click
+ * before it opens the diagram, in milliseconds: the Mac's own double-click
+ * time out of the box, half a second. A frame cannot read the system's
+ * setting, and a double- or triple-click there selects words, so its first
+ * click must not have opened the viewer over them.
+ */
+export const DIAGRAM_WORDS_WAIT_MS = 500;
+
 export const FRAME_PICTURE_SCRIPT = `  var STRIP_SHOWN = ${PICTURE_STRIP_SHOWN};
   function groupPictures(group) {
     var pictures = [];
@@ -213,6 +222,8 @@ export const FRAME_PICTURE_SCRIPT = `  var STRIP_SHOWN = ${PICTURE_STRIP_SHOWN};
   // drawn the width of what holds it. A small mark beside words, a drawing
   // inside a control and one in a caption are not diagrams.
   var DRAWING_CONTROL = PICTURE_CONTROL + ", input, select, textarea, figcaption, [data-inf-tradeoff-pick]";
+  // A diagram's words: its drawn text, or an HTML text box inside it.
+  var DRAWING_WORDS = "text, foreignObject";
   function outermostDrawing(element) {
     var drawing = element && element.closest ? element.closest("svg") : null;
     while (drawing && drawing.parentElement && drawing.parentElement.closest("svg")) {
@@ -312,6 +323,31 @@ export const FRAME_PICTURE_SCRIPT = `  var STRIP_SHOWN = ${PICTURE_STRIP_SHOWN};
   function openDrawing(drawing) {
     post({ type: "image", index: 0, pictures: [drawingPicture(drawing)] });
   }
+  // A mouse click on a diagram's words opens it only once a second click,
+  // which would select them, has had its time (outside issue #466): a press,
+  // the frame's focus leaving, or words selected meanwhile keep it shut.
+  var wordsWait = null;
+  function stopWaitingOnWords() {
+    clearTimeout(wordsWait);
+    wordsWait = null;
+  }
+  function openAfterWords(drawing) {
+    stopWaitingOnWords();
+    var was = getSelection();
+    var ends = [was.anchorNode, was.anchorOffset, was.focusNode, was.focusOffset];
+    wordsWait = setTimeout(function () {
+      wordsWait = null;
+      var now = getSelection();
+      var moved = [now.anchorNode, now.anchorOffset, now.focusNode, now.focusOffset].some(function (end, at) {
+        return end !== ends[at];
+      });
+      if (moved && String(now)) return;
+      if (drawing.isConnected) openDrawing(drawing);
+    }, ${DIAGRAM_WORDS_WAIT_MS});
+  }
+  window.addEventListener("blur", function (event) {
+    if (event.target === window) stopWaitingOnWords();
+  });
   function tagPictures() {
     decorateSounds();
     if (!caps.pictures || !document.body) return;

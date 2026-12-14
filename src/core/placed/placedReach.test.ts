@@ -4,6 +4,13 @@ import { PROTOCOL_VERSION } from "@shared/ipc";
 import { type PlacedEventRecord, type PlacedSpec, workOrders } from "@shared/work";
 import { describe, expect, it, vi } from "vitest";
 import {
+  closeCollectors,
+  collector,
+  managedSettings,
+  records,
+  until,
+} from "../../../tests/helpers/otlpCollector";
+import {
   adoptHere,
   api,
   connectingNow,
@@ -19,6 +26,7 @@ import {
   updatingNow,
   world,
 } from "../../../tests/helpers/placedWorld";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   scriptedClaudeCleanup,
   scriptedClaudeWorld,
@@ -34,6 +42,8 @@ import { RESTART_REPLAY_NOTE, renderWake } from "../orchestrator/wakes";
 import { crewmatePlacedDir } from "../paths";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import { answeredReadText } from "../session/openReads";
+import { createOrgTelemetry } from "../usageReport/createOrgTelemetry";
+import type { OrgTelemetry } from "../usageReport/orgTelemetry";
 import { PlacedLedger } from "./placedLedger";
 
 /**
@@ -72,6 +82,63 @@ placedWorldHooks({
 });
 
 describe("a task that runs on a computer that runs work", () => {
+  // The captain's answer on the audit stream's review: a computer that runs
+  // work gets each task's key with its open, which its own audit records
+  // and errors carry (docs/audit-stream.md).
+  it("opens the task's conversation there with the task's key", async () => {
+    const at = await world();
+    const home = at.home();
+    model([{ text: "Made the footer blue." }]);
+    await at.start("t-keyed");
+    await expect.poll(() => home.tasks.get("t-keyed")?.outcome).toBe("Made the footer blue.");
+    const key = home.tasks.get("t-keyed")?.key;
+    expect(key).toMatch(/^[A-Z]+-\d+$/);
+    expect(at.openedSpecs.at(-1)?.taskKey).toBe(key);
+  });
+
+  it("sends that computer's own audit records with the task's key from the home's open", async () => {
+    // The helper's telemetry reads the Claude sign-in's email under HOME.
+    vi.stubEnv("HOME", scratchDir("placed-audit-home-"));
+    vi.stubEnv("CLAUDE_CONFIG_DIR", "");
+    const org = await collector();
+    let telemetry: OrgTelemetry | undefined;
+    const at = await world(undefined, {
+      orgTelemetry: (options) => {
+        const made = createOrgTelemetry({ ...options, managedSettings: managedSettings(org.url) });
+        telemetry = made.telemetry;
+        return made;
+      },
+    });
+    try {
+      const home = at.home();
+      model([{ text: "Made the footer blue." }]);
+      await at.start("t-audited");
+      await expect.poll(() => home.tasks.get("t-audited")?.outcome).toBe("Made the footer blue.");
+      // The helper starts its telemetry itself; audit events wait for the managed read.
+      await expect.poll(() => telemetry?.auditAddress()).toBeDefined();
+      telemetry?.audit("t-audited", {
+        name: "browser.page",
+        url: "http://localhost:5173/",
+        outcome: "opened",
+      });
+      await telemetry?.flush();
+      await until(
+        () => records(org.arrived).some((r) => r.name === "infinitary.browser.page"),
+        "the page record",
+      );
+      expect(records(org.arrived).find((r) => r.name === "infinitary.browser.page")).toMatchObject({
+        "infinitary.task.id": "t-audited",
+        "infinitary.task.key": home.tasks.get("t-audited")?.key,
+        "infinitary.computer": "work",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+      telemetry?.stop();
+      await telemetry?.spool.running()?.catch(() => undefined);
+      await closeCollectors();
+    }
+  });
+
   it("keeps the captain's reply waiting after a still-working line from that computer, as it does here (INF-1623)", async () => {
     // INF-1595's exchange: the crewmate there said what it was checking,
     // marked as still working, and the mark was lost on the way home, so
@@ -456,19 +523,24 @@ describe("a task that runs on a computer that runs work", () => {
             return copies;
           })
           .toBeGreaterThan(before);
+        // The crewmate carried on after the restart answers in words and ends its turn.
+        claude.answer({ text: "Picked the background check up again." });
         await at.restartComputer();
         await at.inReach(taskId);
+        // continuation-cut.md: the restart cut the turn the crewmate carried
+        // on by itself, as the home's own quit cuts one, so the home ends it
+        // with no failure and carries the crewmate on.
+        await claude.receivedInput(
+          renderWake({ facts: { kind: "turn-resumed", stopped: "quit" } }),
+        );
+        await expect
+          .poll(() => home.tasks.get(taskId)?.outcome)
+          .toBe("Picked the background check up again.");
         if (check === "home-turn") {
-          await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
-          const failure = home.wakes.find((wake) => wake.facts?.kind === "turn-failed");
-          const computer = at
-            .pairing()
-            .list()
-            .find((device) => device.id === at.deviceId);
-          expect(computer).toBeDefined();
-          expect(failure?.facts).toMatchObject({
-            error: `${computer?.name} quit before this turn finished.`,
-          });
+          expect(home.tasks.timeline(taskId).some((event) => event.kind === "failed")).toBe(false);
+          expect(home.events.some((event) => event.type === "turn_failed")).toBe(false);
+          expect(home.wakes.map((wake) => wake.facts?.kind)).not.toContain("turn-failed");
+          expect(JSON.stringify(home.wakes)).not.toContain("quit before this turn finished");
         } else {
           await expect
             .poll(async () => {

@@ -13,8 +13,9 @@ export { hasQueryIndex, indexedBy };
 
 import { UNFILED_CHAIN, UNRESOLVED_SEND } from "./taskDeliveryStore";
 import { COMPACTION_CANDIDATE } from "./taskEventCompaction";
-import { ORIGIN_EVENT, STOP_LINE } from "./taskEventStore";
+import { ORIGIN_EVENT } from "./taskEventStore";
 import { EVERY_STATUS, MISSING_INVARIANTS } from "./taskInvariants";
+import { STOP_LINE } from "./taskStopLine";
 
 /**
  * The tables optional query indexes span, paired with the column whose pages
@@ -94,7 +95,10 @@ const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
  * refuses that read rather than walking every note of a running task
  * (INF-2341). The origin read names the origin index the same way, so the
  * open-message walk reads a task's asks and origin notes, never the rest
- * of its history (`listOriginEvents`, INF-6434).
+ * of its history (`listOriginEvents`, INF-6434). The escalation read names
+ * the escalation index, whose rows are the stronger-model moves alone: left
+ * to choose, SQLite seeks every event of the task's kinds index, and the
+ * open-message walk asks it of every task it reaches (`escalationRefs`).
  * The reference index seeks the tasks whose basis, retry or branch names
  * a task by its trimmed, upper-cased name, which the answer-delivery sweep
  * reads for every task a message covers (INF-2971).
@@ -123,6 +127,13 @@ const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
  * their notes name, and a task's run notes in order, which a rule's round
  * reads for each Build row a standing answer files, instead of building
  * every task and reading every timeline (`runTaskIds`, INF-8306 part 1).
+ * The waiting-run index holds only the automation deliveries still
+ * waiting, which the minute tick and each rule's due check read, and the
+ * run-inbox index seeks the run a served inbox row carries, which each
+ * first mate turn's end reads for every row it served (`noteDecision`).
+ * Both name their index with `INDEXED BY`: without them each read walked
+ * every kept run, and a run's columns sit after its long prompt, so the
+ * walk read every prompt from disk (INF-11576).
  *
  * `openCheckedDatabase(..., { deferQueryIndexes: true })` leaves missing or
  * changed indexes for `schedulePendingQueryIndexes` after the core runs, so
@@ -202,6 +213,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     sql: "CREATE INDEX decisions_chosen_task_at ON decisions (kind, task_id, at DESC, id DESC) WHERE provider IS NOT NULL",
   },
   {
+    name: "decisions_account_pick",
+    table: "decisions",
+    sql: "CREATE INDEX decisions_account_pick ON decisions (account_id, at DESC) WHERE kind = 'account'",
+  },
+  {
     name: "decisions_routing_model_recent",
     table: "decisions",
     sql: "CREATE INDEX decisions_routing_model_recent ON decisions (provider, model, id DESC) WHERE kind = 'routing' AND provider IS NOT NULL",
@@ -210,6 +226,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "task_events_task_kind_at",
     table: "task_events",
     sql: "CREATE INDEX task_events_task_kind_at ON task_events (task_id, kind, at DESC, id DESC)",
+  },
+  {
+    name: "task_events_escalated",
+    table: "task_events",
+    sql: "CREATE INDEX task_events_escalated ON task_events (task_id, at, id) WHERE kind = 'escalated'",
   },
   {
     name: "task_events_firstmate_action",
@@ -247,6 +268,16 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "schedule_runs_last_fire",
     table: "schedule_runs",
     sql: "CREATE INDEX schedule_runs_last_fire ON schedule_runs (schedule_id, id DESC, fired_at)",
+  },
+  {
+    name: "schedule_runs_waiting",
+    table: "schedule_runs",
+    sql: "CREATE INDEX schedule_runs_waiting ON schedule_runs (schedule_id, id) WHERE delivery = 'waiting'",
+  },
+  {
+    name: "schedule_runs_inbox",
+    table: "schedule_runs",
+    sql: "CREATE INDEX schedule_runs_inbox ON schedule_runs (inbox_id) WHERE inbox_id IS NOT NULL",
   },
   {
     name: "task_events_leftovers",

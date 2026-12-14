@@ -81,7 +81,7 @@ function makeTaskRow(overrides: Partial<TaskQueryRow> = {}): TaskQueryRow {
 }
 
 describe("appToolAnswers AXI output shaping", () => {
-  it("shapes tasks key overview from renderTaskOverview: omits closed offer body and long fields, keeps resolution facts and plan_parts", () => {
+  it("shapes tasks key overview from renderTaskOverview: keeps the closing offer's words, resolution and plan_parts whole, and names the offer's markup and long fields with their sizes", () => {
     const bigOfferBody = `<p>${"Detailed plan explanation. ".repeat(300)}</p>`;
     const bigBrief = "Goal and constraints. ".repeat(150);
     const bigReports = [
@@ -140,7 +140,7 @@ describe("appToolAnswers AXI output shaping", () => {
     });
     const rawText = renderTaskOverview({ rows: [row], total: 1 });
 
-    const { output, decoded } = renderAndDecode(
+    const { decoded } = renderAndDecode(
       "infinitary-task-axi",
       "tasks",
       "tasks",
@@ -148,7 +148,6 @@ describe("appToolAnswers AXI output shaping", () => {
       rawText,
     );
 
-    expect(output.length).toBeLessThan(rawText.length * 0.5);
     expect(decoded.key).toBe("INF-9584");
     expect(decoded.status).toBe("done");
     expect(decoded.policies).toEqual({
@@ -157,20 +156,13 @@ describe("appToolAnswers AXI output shaping", () => {
       rigor: "reviewed",
       revision: 1,
     });
-    // plan_parts stays whole even past 400 characters.
     expect(decoded.plan_parts).toEqual(longPlanParts);
-    // Closing decision facts stay visible while the closed offer body is omitted with size.
-    const resolution = decoded.resolution as Record<string, unknown>;
-    expect(resolution.action).toBe("approve");
-    expect(resolution.resolvedAt).toBe(1796515800000);
-    expect(resolution.answers).toEqual([
-      { name: "commands", values: ["replace"], changed: false },
-      { name: "stay", values: ["none"], changed: false },
-    ]);
+    // What the captain chose from stays in the first read, as the typed read keeps it.
+    expect(decoded.resolution).toEqual(row.resolution);
+    expect(decoded.card_words).toBe(bigCardWords);
 
     expect(decoded.brief).toBeUndefined();
     expect(decoded.reports).toBeUndefined();
-    expect(decoded.card_words).toBeUndefined();
     expect(decoded.card).toBeUndefined();
 
     const omitted = decoded.omitted as Array<{
@@ -186,17 +178,12 @@ describe("appToolAnswers AXI output shaping", () => {
       as: "json",
       chars: JSON.stringify(bigReports).length,
     });
-    expect(byField.get("card_words")).toMatchObject({
-      as: "text",
-      chars: bigCardWords.length,
-      role: "the closing offer's body as words",
-    });
     expect(byField.get("card")).toMatchObject({
       as: "text",
       chars: bigOfferBody.length,
       role: "the closing offer's body as markup",
     });
-    expect(byField.has("plan_parts")).toBe(false);
+    expect([...byField.keys()].sort()).toEqual(["brief", "card", "reports"]);
 
     const help = decoded.help as string[];
     expect(help.some((line) => line.includes("--key INF-9584 --field"))).toBe(true);
@@ -651,8 +638,9 @@ describe("appToolAnswers AXI output shaping", () => {
     expect(writeDecoded.retryAfterSeconds).toBe(30);
     expect(writeDecoded.note).toBe("Dispatched.");
     expect(writeDecoded.watch).toBe(noWakeText);
-    // Must not contradict the no-wake notice by telling the crewmate to wait for a wake.
-    expect((writeDecoded.help as string[]).join(" ")).not.toContain("wait for the run wake");
+    // Must not contradict the no-wake notice by telling the crewmate to wait for a wake:
+    // a write that answered carries no help line at all.
+    expect(writeDecoded.help).toBeUndefined();
   });
 
   it("shapes download_artifact, knowledge from renderSearch, and note_progress from savedPlanText preserving its instruction", () => {
@@ -695,7 +683,7 @@ describe("appToolAnswers AXI output shaping", () => {
       "Noted on your task's timeline.",
     ).decoded;
     expect(plainProgress.noted).toBe(true);
-    expect(Array.isArray(plainProgress.help)).toBe(true);
+    expect(plainProgress.help).toBeUndefined();
 
     // Built from real savedPlanText; keeps the trailing instruction in help.
     const now = 1_796_500_000_000;

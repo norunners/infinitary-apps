@@ -13,9 +13,9 @@ source:
   "#add-pictures-and-files":
     "db34374a8b8bda8c"
   "#talk-instead-of-typing":
-    "78d2c6a8f9f154f6"
+    "3adc744187b46873"
   "#answer-it-on-a-card":
-    "82d07dfd17f22414"
+    "677d2fa50dbf1d37"
   "#the-whole-conversation":
     "4b139bdd46dd4da0"
   "#choosing-its-model":
@@ -90,9 +90,12 @@ Appuyez sur la touche de dictée, ou maintenez-la, pour parler.
 L’indication dans la zone de message la nomme : « tapez, ou appuyez/maintenez ⌥ droite pour parler ».
 Sous Linux et Windows, la touche est Ctrl droite.
 Ce que vous dites est transformé en texte sur votre ordinateur, et vous pouvez le modifier avant de l’envoyer.
+Vous pouvez parler aussi longtemps qu'il le faut : toutes les deux minutes environ, les mots déjà dits entrent dans le message pendant qu'Infinitary continue d'écouter. Après 20 minutes, il arrête d'écouter, garde chaque mot et l'indique sous la zone du message ; l'appui que vous vouliez pour arrêter ne relance rien.
 Pour changer la touche, ou désactiver la dictée, utilisez **Dictée** dans [Réglages → Général](/fr/settings/#general).
 
 ### Lui répondre sur une carte {#answer-it-on-a-card}
+
+L’en-tête d’une carte de votre second indique le modèle qui a rédigé cette version et, s’il est connu, son niveau de raisonnement.
 
 Quand votre second ou un équipier apporte une carte, répondez sur la carte elle-même.
 Ce que vous tapez sous une carte va à celui qui l’a écrite.

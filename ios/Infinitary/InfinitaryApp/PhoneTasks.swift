@@ -364,6 +364,7 @@ struct PhoneTasks: View {
         let word = PhoneTaskList.word(task)
         let trailing = list.trailing(of: task)
         let wait = part.waitLine(of: task)
+        let priority = PhoneTaskList.priority(task)
         var title = Text("\(task.key) ").font(PhoneFont.mono).foregroundStyle(PhoneTheme.muted)
             + Text(task.title).font(PhoneFont.body)
             .foregroundStyle(part.section == .group(.waiting) ? PhoneTheme.text : PhoneTheme.secondary)
@@ -372,7 +373,7 @@ struct PhoneTasks: View {
                 .foregroundStyle(word == PhoneTaskRowWords.couldNotStart ? PhoneTheme.warning : PhoneTheme.muted)
         }
         // The spoken label still names the project and where the task runs; the row shows neither.
-        let ends = [list.projectName(of: task), task.place?.where ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        let ends = [list.projectName(of: task), task.place?.wordedWhere ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
         // What the Mac's row shows at rest. INF-2928 piece 3: a Backlog row's Start, which a swipe shows, says why under the
         // row when it cannot start. A pinned backlog task keeps it, as on the Mac (INF-3127).
         let controls = PhoneRowMoves.rowControls(task, home: part.home(of: task))
@@ -389,6 +390,11 @@ struct PhoneTasks: View {
                     .frame(width: Self.markWidth)
                 VStack(alignment: .leading, spacing: PhoneTheme.space2) {
                     HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
+                        // The priority mark sits between the status mark and the key, as on the Mac's row.
+                        if let priority {
+                            PhoneTaskPriorityMark(level: priority).accessibilityHidden(true)
+                                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                        }
                         title.lineLimit(titleLines).layoutPriority(1)
                         Spacer(minLength: PhoneTheme.space2)
                         if trailing.outOfReach {
@@ -406,7 +412,7 @@ struct PhoneTasks: View {
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("task-\(task.id)")
             .accessibilityLabel([task.key, task.title, word.isEmpty ? nil : word, ends.isEmpty ? nil : ends,
-                                 trailing.outOfReach ? trailing.reach : nil, status.label].compactMap(\.self).joined(separator: ", "))
+                                 trailing.outOfReach ? trailing.reach : nil, status.label, priority?.word].compactMap(\.self).joined(separator: ", "))
             // A long press stands in for resting the pointer on the Mac's row: the crew summary, with the row's moves
             // under it.
             .contextMenu { moves(task, lane: lane, controls: controls) } preview: {

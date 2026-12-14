@@ -85,12 +85,12 @@ See [Your other computers](/your-other-computers/#the-computer-where-your-first-
 ### Controlling
 
 What another computer you added does while Infinitary is open there: it shows your first mate from the computer where it lives.
-The top of its window reads "Controlling your first mate on" and that computer's name.
+The top of its window shows that computer's name after a dot; rest on the dot, or reach it with Tab, to read "Controlling" and that name.
 See [Your other computers](/your-other-computers/#control-your-first-mate-from-another-computer).
 
 ### Copy of your first mate
 
-A live copy of your first mate's record, kept by a computer that runs work, so that computer can [take over](#take-over).
+A live copy of your first mate's record, kept by a computer whose **Can run your first mate** is on, so that computer can [take over](#take-over).
 See [Your other computers](/your-other-computers/#keep-a-copy-on-another-computer).
 
 ### Crew's browser
@@ -285,6 +285,7 @@ See [The crew's browser](/the-crews-browser/#signed-in-sites).
 How you want your work run from now on, in your own words, which your first mate keeps and follows.
 A direction for one project is read by your first mate and by every crewmate on that project's tasks.
 A **First mate only** direction is read by your first mate alone.
+An **Everywhere** direction is read by your first mate and by every crewmate in every project.
 See [Knowledge](/knowledge/#give-a-standing-direction).
 
 ### Subscription
@@ -303,7 +304,7 @@ See [Tasks and crewmates](/tasks-and-crewmates/#tags).
 
 ### Take over
 
-Starting your first mate on a computer that keeps a copy of it, while the computer where it lives is out of reach.
+Starting your first mate on a computer that can run it, from the copy it keeps, while the computer that runs it is out of reach.
 Only your click starts it.
 See [Your other computers](/your-other-computers/#take-over).
 

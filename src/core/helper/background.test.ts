@@ -94,7 +94,7 @@ describe("running in the background", () => {
     const plist = readFileSync(file, "utf8");
     expect(plist).toContain(`<string>${label}</string>`);
     expect(plist).toContain(
-      "<string>/Applications/Infinitary.app/Contents/MacOS/Infinitary</string>\n\t\t<string>work</string>\n\t\t<string>run</string>",
+      "<string>/Applications/Infinitary.app/Contents/MacOS/Infinitary</string>\n\t\t<string>work</string>\n\t\t<string>run</string>\n\t\t<string>--background</string>",
     );
     // Kept alive only while its grant is there: a removal is its last stop.
     expect(plist).toContain(`<key>${join(ctx.dataDir, "home.json")}</key>`);
@@ -315,7 +315,7 @@ describe("running in the background on Windows", () => {
     ]);
     const xml = readFileSync(file).subarray(2).toString("utf16le");
     expect(xml).toContain(`<Command>${PC_LAUNCHER.executable}</Command>`);
-    expect(xml).toContain("<Arguments>work run</Arguments>");
+    expect(xml).toContain("<Arguments>work run --background</Arguments>");
     // Only this account, only in its signed-in session, with no administrator.
     expect(xml).toContain("<UserId>DESKTOP-7Q2\\ada</UserId>");
     expect(xml).toContain("<LogonType>InteractiveToken</LogonType>");

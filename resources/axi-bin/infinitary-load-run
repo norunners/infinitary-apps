@@ -146,9 +146,9 @@ usage() {
 
 group=
 # The outer wrapper's process number: the admitted group signals it just
-# before its program starts, so a signal that later ends the run is said as
-# coming before or after that. A signal leaves nothing on disk when a wrapper
-# is killed outright, as a temporary file would.
+# before its program starts, and waits for its answer, so a signal that later
+# ends the run is said as coming before or after that. A signal leaves nothing
+# on disk when a wrapper is killed outright, as a temporary file would.
 outerWrapper=
 # It also starts this child with error output on /dev/null and the caller's
 # on a spare descriptor, named next; the child takes it back before it can
@@ -162,6 +162,13 @@ fi
 
 # Signals the outer wrapper only while it is still this group's parent: a
 # wrapper that already ended may have left its number to an unrelated program.
+# The program starts only once the outer wrapper has taken the signal and
+# answered with WINCH: bash runs a trap in its wait builtin by jumping out of
+# its child bookkeeping, so a signal still pending as it reaps a quick run
+# would lose the program's status, and the run would end 127 or 255.
+# WINCH is ignored by default, so an answer that arrives after the program
+# started changes nothing. An outer wrapper that ends, or that gives no answer
+# for about ten seconds, lets the program start without one.
 started_signal() {
   [ -n "$outerWrapper" ] || return 0
   parent=
@@ -172,7 +179,21 @@ started_signal() {
   else
     parent=$(ps -o ppid= -p "$$" 2>/dev/null | tr -d ' ')
   fi
-  [ "$parent" = "$outerWrapper" ] && kill -USR1 "$outerWrapper" 2>/dev/null
+  [ "$parent" = "$outerWrapper" ] || return 0
+  answered=
+  trap 'answered=1' WINCH
+  # An outer wrapper already gone leaves nothing to wait for.
+  kill -USR1 "$outerWrapper" 2>/dev/null || answered=1
+  # Short pauses in the foreground, never a trap ending the wait builtin:
+  # bash 3.2 can crash when a trap lands just as that wait begins.
+  pause=0.01
+  paused=0
+  while [ -z "$answered" ] && [ "$paused" -lt 100 ] && kill -0 "$outerWrapper" 2>/dev/null; do
+    sleep "$pause" </dev/null >/dev/null 2>&1
+    pause=0.1
+    paused=$((paused + 1))
+  done
+  trap - WINCH
   return 0
 }
 [ "${1:-}" = run ] || invalid 'Use run before the resource declarations.'
@@ -195,12 +216,36 @@ while [ "$#" -gt 0 ]; do
 done
 [ -n "$cpu" ] && [ -n "$memory" ] && [ -n "$separator" ] && [ "$#" -gt 0 ] || invalid 'Name processors, memory and the program after --.'
 
+# A program whose leading words match a command the working copy's project
+# lists as taking its own place (.infinitary/settings.json, ownPlaceCommands)
+# starts at once, with no hold: it asks the line for its own needs, and a hold
+# here would first wait for this declaration and then let it ride that one.
+# An app that answers no list, or a failed request, leaves the wait as it was.
+if [ -z "$group" ]; then
+  listed=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
+    /bin/sh "${0%/*}/infinitary-load-axi" own 2>/dev/null) || listed=
+  while IFS= read -r line; do
+    words=()
+    read -r -a words <<< "$line"
+    [ "${#words[@]}" -gt 0 ] && [ "${#words[@]}" -le "$#" ] || continue
+    at=0
+    for word in "${words[@]}"; do
+      at=$((at + 1))
+      [ "${!at}" = "$word" ] || continue 2
+    done
+    printf 'state: started at once with no hold, since its project lists "%s" as taking its own place in this computer'"'"'s line\n' "$line" >&2
+    exec -- "$@"
+  done <<< "$listed"
+fi
+
 # A nested wrapper stays in the already admitted group. The app checks its
 # identity and refuses a demand larger than the outer declaration.
 if [ -z "$group" ] && [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
   started=
   trapped=
-  trap 'started=1; trapped=1' USR1
+  # The group's program waits for this answer (started_signal). The trap names
+  # the group by $!, since it can run before the line that saves it as child.
+  trap 'started=1; trapped=1; kill -WINCH "$!" 2>/dev/null' USR1
   # Job control moves the child into its own group from both sides of the
   # fork. On macOS the child's own move can lose that race and bash prints
   # "child setpgid (N to N): Operation not permitted", though the parent's
@@ -244,6 +289,17 @@ if [ -z "$group" ] && [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
       else
         printf 'ended: signal %s from outside the program ended this run while it waited in line; its program never started\n' "$signal" >&2
       fi
+    fi
+    # A run whose program started ends with the line's measured peak beside
+    # its declaration, after everything the program printed. The line finds
+    # the run by its recorded caller, this wrapper: on Windows by the number
+    # it named in its claims. A request that fails prints nothing.
+    if [ -n "$started" ]; then
+      asker=$$
+      if [ -r "/proc/$$/winpid" ]; then read -r asker < "/proc/$$/winpid"; fi
+      peak=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
+        /bin/sh "${0%/*}/infinitary-load-axi" peak --caller "$asker" 2>/dev/null) && [ -n "$peak" ] &&
+        printf '%s\n' "$peak" >&2
     fi
     exit "$code"
   done

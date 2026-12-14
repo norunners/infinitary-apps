@@ -215,6 +215,52 @@ describe("the strip's rounds", () => {
     expect(pageOnly[1]).toMatchObject({ key: pasted.id, round: { words, files } });
   });
 
+  it.each([
+    [false, false, undefined],
+    [false, true, true],
+    [true, false, true],
+    [true, true, true],
+  ] as const)(
+    "keeps the Reverted mark from the matching live row (%s) or saved row (%s), as docs/composer.md requires",
+    (liveTakenBack, savedTakenBack, mark) => {
+      const older = {
+        you: "move the nightly backup to Sunday",
+        reply: null,
+        sentAt: 1_000,
+      };
+      const replacement = {
+        you: "keep the nightly backup on Saturday",
+        reply: null,
+        sentAt: 2_000,
+      };
+      const strip = stripRounds({
+        turn: {
+          ...replacement,
+          previous: { ...older, ...(liveTakenBack ? { takenBack: true } : {}) },
+        },
+        seq: 2,
+        page: {
+          seq: 2,
+          rounds: [
+            { ...replacement, id: "a:42", at: replacement.sentAt, kind: "message" },
+            {
+              ...older,
+              id: "a:41",
+              at: older.sentAt,
+              kind: "message",
+              ...(savedTakenBack ? { takenBack: true } : {}),
+            },
+          ],
+        },
+        limit: 2,
+      });
+      expect(strip.map((row) => (row.kind === "message" ? row.round.takenBack : null))).toEqual([
+        mark,
+        undefined,
+      ]);
+    },
+  );
+
   it("keeps to messages on a home that refuses the read", () => {
     expect(shown(stripRounds({ turn, seq: 2, page: null, limit: 2 }))).toEqual([
       "message:m:1:",

@@ -54,7 +54,7 @@ export function SettingRow({
   error,
 }: {
   /** A stable hook for the row, so a control with no visible label is findable. */
-  id?: string;
+  id: string;
   title: string;
   description: React.ReactNode;
   /** What the setting holds, when the words alone do not show it (a folder's path). */

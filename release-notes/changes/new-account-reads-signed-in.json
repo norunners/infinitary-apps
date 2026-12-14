@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "new-account-reads-signed-in",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A newly added account no longer asks you to sign in again",
+      "body": "Right after you added an account, its first check could miss the key or sign-in it had just saved. For the next half minute the account read as needing you to sign in again, and choosing it for the first mate was refused.",
+      "noPicture": "The fix removes a wrong state that lasted half a minute; the account's row looks the way a signed-in account's row already does.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

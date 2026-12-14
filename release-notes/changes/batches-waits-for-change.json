@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batches-waits-for-change",
+      "kind": "fix",
+      "area": "projects",
+      "title": "The Batches panel names the change a waiting change waits for",
+      "body": "A waiting change built on another approved change could read not checked yet for hours while that change was out of line or at a newer version. The Batches panel now says, for example, 1 waits for INF-42, and its details card says the change waits for that one before it is checked for the next batch.",
+      "picture": {
+        "dark": "batches-waits-for-change-dark.webp",
+        "light": "batches-waits-for-change-light.webp",
+        "alt": "The Batches panel with 4 changes waiting and new batches paused, and a line reading 3 fit · 1 waits for METE-4."
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

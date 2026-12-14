@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "org-telemetry-grpc-limit-test-order",
+      "reason": "Tests only: the managed collector tests open the usage ledger's database before telemetry starts, so the gRPC time-limit check no longer loses its margin while that database opens on a busy runner. Nothing in the app changes."
+    }
+  ]
+}

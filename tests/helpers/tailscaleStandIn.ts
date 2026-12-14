@@ -30,6 +30,12 @@ export type StandInTailscaleConfig = {
   dialMap?: Record<string, string>;
   /** Optional file path where the stand-in writes its own process PID on startup. */
   pidFile?: string;
+  /**
+   * Where a listen asked through the dial proxy is heard, as the helper's
+   * `listen` request listens on the tailnet: port -> "127.0.0.1:port" this
+   * stand-in binds for it. A port not named is refused.
+   */
+  listenMap?: Record<string, string>;
 };
 
 /**
@@ -63,6 +69,7 @@ export function writeTailscaleStandIn(dir: string, config: StandInTailscaleConfi
     signInAfterMs: config.signInAfterMs ?? 0,
     dialMap: config.dialMap ?? {},
     pidFile: config.pidFile ?? "",
+    listenMap: config.listenMap ?? {},
   });
 
   const source = `#!${process.execPath}
@@ -107,6 +114,38 @@ function statusEvent() {
   };
 }
 
+// A listen held open by its proxy connection, as the helper's own: each
+// connection heard is forwarded to the asker's loopback channel with its token.
+function listenFor(control, req) {
+  const at = cfg.listenMap[String(req.listen)];
+  if (!at) {
+    control.end(JSON.stringify({ ok: false, error: "listen not mapped" }) + "\\n");
+    return;
+  }
+  const server = createServer((peerSock) => {
+    const [fHost, fPortStr] = req.forwardAddr.split(":");
+    const fwd = createConnection({ host: fHost, port: Number(fPortStr) });
+    fwd.once("connect", () => {
+      fwd.write(JSON.stringify({ token: req.token, caller: cfg.caller }) + "\\n");
+      peerSock.pipe(fwd);
+      fwd.pipe(peerSock);
+    });
+    fwd.once("error", () => peerSock.destroy());
+    peerSock.once("error", () => fwd.destroy());
+  });
+  server.once("error", (err) => {
+    control.end(JSON.stringify({ ok: false, error: err.message }) + "\\n");
+  });
+  const lastColon = at.lastIndexOf(":");
+  server.listen(Number(at.slice(lastColon + 1)), at.slice(0, lastColon), () => {
+    control.write(JSON.stringify({ ok: true, tailscaleIPs: cfg.tailscaleIPs, dnsName: cfg.dnsName }) + "\\n");
+  });
+  const stop = () => { try { server.close(); } catch {} };
+  control.on("data", () => {});
+  control.once("close", stop);
+  control.once("error", stop);
+}
+
 function startServers(cmd) {
   hostname = cmd.hostname || hostname;
   token = cmd.token || "";
@@ -124,6 +163,7 @@ function startServers(cmd) {
       let req;
       try { req = JSON.parse(line); } catch { localSock.destroy(); return; }
       if (req.token !== token) { localSock.destroy(); return; }
+      if (req.listen) { listenFor(localSock, req); return; }
       const mapped = cfg.dialMap[req.target] || req.target;
       const lastColon = mapped.lastIndexOf(":");
       const host = mapped.slice(0, lastColon);

@@ -45,6 +45,21 @@ case "$1" in
         ;;
 esac
 
+# Added: each rule infinitary-allow-updates wrote, which lets an account run
+# this package's updater with no password, goes with this package on a
+# removal alone, never on an upgrade; only a file whose first line is that
+# command's own is taken (docs/linux-packages.md, "Updates with no password").
+case "$1" in
+    0|remove|purge)
+        for RULE in /etc/sudoers.d/infinitary-*; do
+            [ -f "$RULE" ] || continue
+            case "$(head -n 1 "$RULE")" in
+                '# Infinitary: updates with no password for '*) rm -f "$RULE" ;;
+            esac
+        done
+        ;;
+esac
+
 APPARMOR_PROFILE_DEST='/etc/apparmor.d/${executable}'
 
 # Remove and unload apparmor profile.

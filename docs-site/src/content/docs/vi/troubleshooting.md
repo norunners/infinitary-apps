@@ -5,7 +5,7 @@ source:
   "#a-subscription-needs-you-to-sign-in-again":
     "f42f9260cfecf48f"
   "#your-plans-allowance-ran-out":
-    "a6055740cf71959b"
+    "80737f491e714212"
   "#your-first-mate-is-not-answering":
     "5387c94a2c8542df"
   "#a-crewmate-is-waiting":
@@ -56,7 +56,7 @@ Công việc sẽ tự tiếp tục khi hạn mức được đặt lại.
 - Nhấn **Kiểm tra lại hạn mức** nếu bạn đã thay đổi gì đó ở phía nhà cung cấp.
 - Nếu lần kiểm tra lại không thấy gì thay đổi, thẻ cũng đề nghị thử lại nhà cung cấp của bạn, chẳng hạn **Thử lại Claude**: lời nhắn của bạn được gửi một lần, và nếu hạn mức vẫn đã dùng hết, thuyền phó sẽ tạm dừng lại.
 - Nhấn **Chuyển sang** một nhà cung cấp khác, khi thẻ đề nghị.
-- Nhờ thuyền phó của bạn chuyển công việc sang một mô hình khác.
+- Nhờ thuyền phó của bạn chuyển công việc sang một mô hình khác, hoặc tự [đổi mô hình của tác vụ](/vi/tasks-and-crewmates/#switch-a-tasks-model).
 
 Cài đặt → **Trí tuệ** cho biết hạn mức của từng gói còn lại bao nhiêu, và khi nào được đặt lại.
 Với Claude và Codex, **Tiếp tục dùng tín dụng** cho phép một tài khoản tiếp tục bằng tín dụng đã thiết lập với nhà cung cấp của bạn.

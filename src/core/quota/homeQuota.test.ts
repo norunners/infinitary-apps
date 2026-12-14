@@ -2,13 +2,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { QuotaProviderView, QuotaSnapshotView } from "@shared/quota";
+import { devicePlace } from "@shared/signIns";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type AccountBackend, statusFromHealth } from "../accounts/accountBackend";
 import { createOwnAccounts } from "../accounts/ownAccounts";
 import { CLAUDE_HAIKU_CATALOG_VERSION, type ClaudeModelRow } from "../claude/claudeModelCatalog";
 import { acquireSessionLease, resetStoreLeasesForTest } from "../claude/claudeStoreLease";
+import type { Computer } from "../computers/computers";
 import { absentKeychain } from "../host";
+import { ActivityStore } from "../storage/activityStore";
 import { openInMemoryDatabase } from "../storage/db";
 import { limitingResetOf } from "./catalog";
 import { CLAUDE_ASK_INTERVAL_MS } from "./fetchQuota";
@@ -50,7 +53,13 @@ const ROWS: ClaudeModelRow[] = [
  * deferred list read is tried again at each allowance read. Two Claude
  * accounts, each with its own store, both held by a session.
  */
-async function heldHome(options: { held?: boolean; plan?: string } = {}) {
+async function heldHome(
+  options: {
+    held?: boolean;
+    plan?: string;
+    computers?: () => readonly Pick<Computer, "place" | "signIns">[];
+  } = {},
+) {
   const dir = scratchDir("infinitary-home-quota-");
   const claude: AccountBackend = {
     id: "claude",
@@ -124,6 +133,7 @@ async function heldHome(options: { held?: boolean; plan?: string } = {}) {
     broadcast: () => {
       pushes += 1;
     },
+    ...(options.computers ? { computers: options.computers } : {}),
   });
   // A cap on pushes, so a wiring that loops fails this test instead of hanging it.
   onSettled = () => {
@@ -193,6 +203,103 @@ describe("a Claude account's plan", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// INF-11511: a panel reading v_feed_v1 never receives a Claude account's
+// sign-in email in a feed line, while the line still says which account it
+// means - an account removed before the app restarted included.
+describe("the names a Claude sign-in goes by in the published views", () => {
+  it("keeps a removed account's name past a restart, after this computer's accounts and those of a computer that runs work", async () => {
+    const dir = scratchDir("infinitary-home-quota-names-");
+    const emails = new Map<string, string>();
+    const claude: AccountBackend = {
+      id: "claude",
+      authTypes: () => ["oauth"],
+      login: async () => {},
+      logout: async () => undefined,
+      health: async (account) => ({
+        state: "healthy",
+        authType: "oauth",
+        stamp: { login: "login", written: "file:1", client: CLAUDE_HAIKU_CATALOG_VERSION },
+        ...(emails.has(account.accountId)
+          ? { identity: { label: emails.get(account.accountId) } }
+          : {}),
+      }),
+      renew: async () => ({ outcome: "renewed" }),
+      status: async () => statusFromHealth({ state: "healthy", authType: "oauth" }),
+      binding: (account) => ({ via: "own-folder", configDir: join(dir, account.accountId) }),
+    };
+    const store = createOwnAccounts({
+      paths: { accountsDir: join(dir, "accounts") },
+      store: {
+        backends: [claude],
+        packaged: false,
+        claudeConfigDir: () => join(dir, "default"),
+        claudeList: {
+          read: async () => ROWS,
+          clientVersion: async () => CLAUDE_HAIKU_CATALOG_VERSION,
+        },
+        rail: { protectedIds: () => [] },
+      },
+      claude: { access: async () => undefined, keychain: absentKeychain, mayAsk: true },
+    });
+    const home = await store.vault.add(CLAUDE_PROVIDER_ID, "oauth", bridge);
+    const work = await store.vault.add(CLAUDE_PROVIDER_ID, "oauth", bridge);
+    emails.set(home.id, "sam@example.com");
+    emails.set(work.id, "sam@work.example.org");
+    // The client's read names each sign-in, and the vault takes it as the label.
+    for (const id of [home.id, work.id]) await store.vault.health(id, { refresh: true });
+    expect(store.vault.list(CLAUDE_PROVIDER_ID).map((account) => account.label)).toEqual([
+      "sam@example.com",
+      "sam@work.example.org",
+    ]);
+    const db = openInMemoryDatabase();
+    const start = (computers: Pick<Computer, "place" | "signIns">[] = []) =>
+      startHomeQuota({
+        standIns: {},
+        db,
+        own: store,
+        auth: { catalogModels: () => [] } as never,
+        broadcast: () => {},
+        computers: () => computers,
+      });
+    await start().quota.refresh("startup");
+    new ActivityStore(db).record({
+      kind: "info",
+      text: "Your first mate is answering again on sam@example.com.",
+    });
+
+    await store.vault.remove(home.id);
+    const mini: Pick<Computer, "place" | "signIns"> = {
+      place: devicePlace([{ id: "mini", name: "Mac mini" }], "mini"),
+      signIns: {
+        now: () => ({
+          accounts: [
+            {
+              id: "acct_mini",
+              providerId: CLAUDE_PROVIDER_ID,
+              label: "alex@example.net",
+              enabled: true,
+              onTerminalLogin: false,
+              onAccess: false,
+              spent: false,
+            },
+          ],
+          allowance: null,
+        }),
+      } as unknown as Computer["signIns"],
+    };
+    const restarted = start([mini]);
+    await restarted.quota.refresh("startup");
+    expect(restarted.quota.latest()?.panelSignInNames).toEqual([
+      { signIn: "sam@work.example.org", name: "Account 1" },
+      { signIn: "alex@example.net", name: "Account 2" },
+      { signIn: "sam@example.com", name: "Account 3" },
+    ]);
+    expect(db.prepare("SELECT text FROM v_feed_v1").all()).toEqual([
+      { text: "Your first mate is answering again on Account 3." },
+    ]);
   });
 });
 
@@ -285,4 +392,41 @@ it("bounded check: no exhausted scope announces a reset before a later exhausted
       }
     }
   }
+});
+
+// INF-11366's plan, part 2 (gap 10): the line served to the first mate
+// follows the home's own accounts with each computer that runs work's, as
+// the computer port says them.
+it("serves the first mate's allowance line with each computer that runs work's accounts after the home's", async () => {
+  const refusedAt = Date.parse("2026-12-04T17:40:00.000Z");
+  const miniAccess = {
+    provider: "claude",
+    label: "Claude",
+    accountId: "acct_mini_access",
+    accountLabel: "Claude Code access",
+    status: "not_measured",
+    reason: "claude_access",
+    stale: false,
+    windows: [],
+  } as QuotaProviderView;
+  const mini: Pick<Computer, "place" | "signIns"> = {
+    place: devicePlace([{ id: "mini", name: "Mac mini" }], "mini"),
+    signIns: {
+      now: () => ({
+        accounts: [],
+        allowance: {
+          generatedAt: new Date(refusedAt).toISOString(),
+          fetchedAt: refusedAt,
+          providers: [miniAccess],
+        },
+        limitRefused: [{ accountId: "acct_mini_access", at: refusedAt }],
+        readerless: [],
+      }),
+    } as unknown as Computer["signIns"],
+  };
+  const { home, releases } = await heldHome({ held: false, computers: () => [mini] });
+  expect(releases).toEqual([]);
+  expect(home.contextLine()).toContain(
+    "claude/Claude Code access on Mac mini not measured (account acct_mini_access: Claude Code access with no allowance reader, refused for its limit at 2026-12-04T17:40:00.000Z, reader offer none;",
+  );
 });

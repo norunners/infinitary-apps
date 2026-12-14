@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "held-self-merge-issuer",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A stalled self-merge can reach you on its merge card",
+      "body": "When a task approved its own merge, the first mate no longer hears that you approved it. If failed checks need your decision, the crew can bring the change to you on its usual merge card without waiting for you to ask.",
+      "noPicture": "The merge card looks as before; the change is how the crew learns to bring it to you.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

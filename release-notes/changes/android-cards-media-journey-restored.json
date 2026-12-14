@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-cards-media-journey-restored",
+      "reason": "Adds the Android emulator journey for card pictures and body back now its features are built; it changes only how the Android app is checked, and the app is not published yet."
+    }
+  ]
+}

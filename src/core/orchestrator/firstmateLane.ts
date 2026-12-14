@@ -1,11 +1,11 @@
 import { frameServedInput, type ServedSegmentInput } from "@shared/servedFrame";
 import { withAppToolWords } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
-import { classifyInboxBatch, type KnowledgeOrigin } from "../knowledge/origin";
+import { classifyInboxBatch } from "../knowledge/origin";
+import type { SelfSourceFacts } from "../selfSource/resolve";
 import type { ModelSession } from "../session/session";
 import { FIRSTMATE_RECIPIENT, type InboxRow, WAKE_COALESCE_MS } from "../storage/inboxStore";
 import type { AnswerDeliveryCheck } from "./answerDeliveryCheck";
-import type { TurnOrigin } from "./askCapture";
 import type { ServedInput } from "./decisionCapture";
 import type { FirstmateAgentOptions } from "./firstmateAgentOptions";
 import type { FirstmateContext } from "./firstmateContext";
@@ -19,23 +19,8 @@ import {
 } from "./seat";
 import type { TakeBacks } from "./takeBack";
 import { turnOriginOf } from "./turnOrigins";
+import { type HeldRead, heldReadOf } from "./turnSources";
 import { aboutCardIdFromRef, drainWakes, leadingFirst } from "./wakes";
-
-/** Whether a batch of inbox rows carries a message the captain typed, not only a choice. */
-function captainTypedIn(rows: readonly InboxRow[]): boolean {
-  return rows.some((row) => row.origin === "captain" && row.facts?.kind === "captain-turn");
-}
-
-/** The captain's words a batch of inbox rows carries, oldest first. */
-export function captainWordsOf(rows: readonly InboxRow[]): string[] {
-  return rows.flatMap((row) => {
-    if (row.origin !== "captain") return [];
-    if (row.facts?.kind === "captain-turn") return [row.facts.words];
-    if (row.facts?.kind === "card-choice" && row.facts.to === "firstmate")
-      return [row.facts.choice.label];
-    return row.text ? [row.text] : [];
-  });
-}
 
 /**
  * One served turn in the frame (R2): the context block, then each inbox
@@ -81,18 +66,17 @@ export type FirstmateLaneHost = {
   takeBacks: TakeBacks;
   pictures: FirstmatePictures;
   announceLimitCut(): void;
-  beginOriginTurn(origin: KnowledgeOrigin, canCreate: boolean): void;
   runTurn(
     session: ModelSession,
     input: ServedInput,
     thinkingLevel: FirstmateThinkingLevel,
     images?: Array<{ mimeType: string; data: string }>,
     inboxRows?: { id: number; attempts: number }[],
-    asked?: readonly string[],
-    typed?: boolean,
   ): Promise<void>;
   /** The coalescing re-poke drains through the agent's own `drainInbox`, as every other drain does. */
   drain(): Promise<void>;
+  /** The app's own source facts, read now (`./sourceFactsRead`). */
+  sourceFacts(): Promise<SelfSourceFacts | undefined>;
 };
 
 /**
@@ -112,8 +96,11 @@ export class FirstmateLane {
    */
   private coalesceTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly coalesceMs: number;
-  /** The origins the served batch's wakes offer, by inbox row (INF-2326). */
-  servedOrigins = new Map<number, TurnOrigin>();
+  /**
+   * The source each served row is once read, by inbox row, with the origin
+   * a task filed from it keeps (INF-2326).
+   */
+  servedSources = new Map<number, HeldRead>();
 
   constructor(private readonly host: FirstmateLaneHost) {
     this.coalesceMs = host.options.coalesceMs ?? WAKE_COALESCE_MS;
@@ -158,6 +145,7 @@ export class FirstmateLane {
         this.host.delivery.waitingOn(row).length > 0 ||
         row.facts?.kind === "project-setup" ||
         row.facts?.kind === "device-add" ||
+        row.facts?.kind === "terminal-step" ||
         row.facts?.kind === "panel-update-asked" ||
         row.facts?.kind === "move-space-asked" ||
         (row.facts?.kind === "captain-start" && row.facts.move === "start") ||
@@ -168,8 +156,9 @@ export class FirstmateLane {
       return;
     }
     this.clearCoalesceTimer();
+    // Without a source reader the drain goes on in the same tick, as turn order relies on.
     const sourceFacts = this.host.options.selfSourceFactsAsync
-      ? await this.host.options.selfSourceFactsAsync()
+      ? await this.host.sourceFacts()
       : undefined;
     if (this.host.disposed() || this.host.running()) return;
     // A quit that lands while the drain waits ends it before it reads the
@@ -215,29 +204,11 @@ export class FirstmateLane {
     if (batch.length === 0) return;
     // A choice's turn carries only that choice's own pictures (`choice-attachments.md`).
     const batchImages = choice ? this.host.pictures.serve([choice]).images : served.images;
-    const classified = classifyInboxBatch(batch);
-    this.host.beginOriginTurn(classified.origin, classified.canCreate);
-    // A report passing on captain's words the host read lets a hands card go up
-    // (INF-8837); only `captain-choice` limits more than `captain`.
-    const relayed = batch.some((row) => row.facts?.kind === "report" && row.facts.captainWords);
-    this.host.turn.appWake =
-      classified.kind === "captain" || relayed
-        ? choice
-          ? "captain-choice"
-          : "captain"
-        : classified.kind === "scheduled" &&
-            batch.every(
-              (row) =>
-                row.origin === "scheduled" &&
-                row.facts?.kind === "scheduled" &&
-                row.facts.captainRequested === true,
-            )
-          ? "scheduled"
-          : "other";
     // WI-13: a parked captain turn keeps its judgment budget; operational
-    // wakes run at the low default.
+    // wakes run at the low default. Only the budget reads the batch as one:
+    // each action's authority is its own source's (`./turnSources`).
     const thinkingLevel =
-      classified.origin === "captain-turn" || retry
+      classifyInboxBatch(batch).origin === "captain-turn" || retry
         ? (this.host.options.captainThinking ?? FIRSTMATE_CAPTAIN_THINKING_LEVEL)
         : FIRSTMATE_OPERATIONAL_THINKING_LEVEL;
     admitted.setThinkingLevel(thinkingLevel);
@@ -293,19 +264,7 @@ export class FirstmateLane {
       batch,
     );
     this.host.options.inbox.markDelivered(batch.map((row) => row.id));
-    this.servedOrigins = new Map(
-      batch.flatMap((row) => {
-        const origin = turnOriginOf(
-          row,
-          (id) => this.host.options.tasks.get(id)?.key || undefined,
-          (id) =>
-            this.host.options.tasks.get(id)
-              ? this.host.options.tasks.capture.automationLead(id)
-              : undefined,
-        );
-        return origin ? [[row.id, origin] as const] : [];
-      }),
-    );
+    this.serveSources(batch);
     this.host.delivery.adopt(batch);
     this.host.takeBacks.serving(batch);
     this.host.turn.aboutCardId = aboutCardId;
@@ -315,8 +274,28 @@ export class FirstmateLane {
       thinkingLevel,
       batchImages,
       batch.map((row) => ({ id: row.id, attempts: row.attempts })),
-      captainWordsOf(batch),
-      captainTypedIn(batch),
+    );
+  }
+
+  /**
+   * The rows a turn serves, each as the source it is once read: a captain
+   * turn serves the rows it carries through here too, so a wake riding the
+   * captain's words is held as itself, never as the captain's.
+   */
+  serveSources(rows: readonly InboxRow[]): void {
+    this.servedSources = new Map(
+      rows.flatMap((row) => {
+        const origin = turnOriginOf(
+          row,
+          (id) => this.host.options.tasks.get(id)?.key || undefined,
+          (id) =>
+            this.host.options.tasks.get(id)
+              ? this.host.options.tasks.capture.automationLead(id)
+              : undefined,
+        );
+        const held = heldReadOf(row, origin);
+        return held ? [[row.id, held] as const] : [];
+      }),
     );
   }
 

@@ -44,13 +44,15 @@ import { createClaudeSessionFactory } from "./session";
  * account is `decisionKindClassifier.test.ts`'s.
  */
 
-// Measured 2026-09-26 on the Mac mini, six runs (docs/test-cohorts.md): the
-// slowest tests (a cut-short answer and a cancel, each ending with the
-// SDK's roughly 2 s close of a stopped client) took 2.6 s in their fastest
-// run and 2.7 s at worst; five times, rounded up to a whole 5 s. A cold classifier call - the client's spawn plus one turn - took 0.6
-// to 1.4 s. INF-1614: ordinary runs now count the existing load clock in
-// both the adapter and scorer deadlines; only performance runs grade those
-// 15 seconds on the wall clock. Pi SDK imports stay refused in the scorer.
+// Measured on the Linux checks' hosted machines at the project's own worker
+// count (docs/test-cohorts.md, "Budgets"): the slowest client case, a
+// cut-short answer ending with the SDK's roughly 2 s close of a stopped
+// client, took 2.5 s at its fastest; five times, rounded up to a whole 5 s.
+// A cold classifier call - the client's spawn plus one turn - took 0.4 to
+// 1.5 s. The kind scorer's case carries a budget of its own. INF-1614:
+// ordinary runs count the existing load clock in both the adapter and scorer
+// deadlines; only performance runs grade those 15 seconds on the wall clock.
+// Pi SDK imports stay refused in the scorer.
 vi.setConfig({ testTimeout: 15_000 });
 
 const MODEL = "claude-haiku-4-5";
@@ -418,6 +420,10 @@ describe("the kind classifier on the real Claude client", () => {
 });
 
 describe("the kind scorer with a Claude binding", () => {
+  // A cold Node child loads the scorer's roughly 590 core modules through
+  // Vite's module runner before it asks anything: Linux fastest 4.6 s in
+  // fourteen runs at the project's own worker count, so five times, rounded
+  // up to a whole 5 s (docs/test-cohorts.md, "Budgets").
   it("scores the corpus on the machine's Claude client, no models.json needed", async () => {
     const b = box();
     api.answer((request, res) => answerText(request, res, "fix"));
@@ -516,5 +522,5 @@ registerHooks({
     expect(served[0]?.body.max_tokens).toBeGreaterThan(CLASSIFIER_MAX_OUTPUT_TOKENS);
     expect(served[0]?.body.tools ?? []).toEqual([]);
     expect(transcripts(b)).toEqual([]);
-  });
+  }, 25_000);
 });

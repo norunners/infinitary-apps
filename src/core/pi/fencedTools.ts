@@ -3,6 +3,7 @@ import {
   createGrepToolDefinition,
   createLsToolDefinition,
   createReadToolDefinition,
+  detectSupportedImageMimeTypeFromFile,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { outsideWorkingCopy } from "../session/fencedReads";
@@ -22,6 +23,8 @@ function fence(cwd: string, path: string): void {
  * given, with nothing of ours asked first.
  */
 export function fencedPiReadTools(cwd: string): ToolDefinition[] {
+  // Pi's operations replace its defaults whole, so without detectImageMimeType
+  // every file, a picture included, is read as UTF-8 text.
   const read = createReadToolDefinition(cwd, {
     operations: {
       readFile: async (path) => {
@@ -31,6 +34,10 @@ export function fencedPiReadTools(cwd: string): ToolDefinition[] {
       access: async (path) => {
         fence(cwd, path);
         await access(path);
+      },
+      detectImageMimeType: async (path) => {
+        fence(cwd, path);
+        return detectSupportedImageMimeTypeFromFile(path);
       },
     },
   });

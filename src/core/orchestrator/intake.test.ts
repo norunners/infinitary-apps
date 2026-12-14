@@ -32,6 +32,7 @@ import {
   type SpawnIntent,
   UNSAFE_DATA_READER_WORDS,
 } from "./intentBrief";
+import { READER_FACTS_WORDS } from "./reportWakes";
 import { sourceFacts, UNSAFE_DATA_READER_ANSWERS, UNSAFE_DATA_READER_PROJECT } from "./workShape";
 
 fakeCrewTimersEachTest();
@@ -237,6 +238,10 @@ describe("new work", () => {
     await tick();
     const wake = h.ops.find((text) => text.includes(`reported on task ${taskId}`)) ?? "";
     expect(wake).toContain("It asks the first mate to act:");
+    // INF-12051 finding 3: the reader cannot search the captain's saved
+    // knowledge or projects, so its ask carries how the first mate answers
+    // a request for the captain's facts: each one found or not found.
+    expect(wake).toContain(READER_FACTS_WORDS);
     expect(
       fencedSpans(wake)
         .filter((span) => span.label === "reader-data" && span.closed)

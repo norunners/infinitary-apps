@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-short-trip-keeps-connection",
+      "reason": "The Android app keeps its connection for 30 seconds after it leaves the screen, so a short trip away comes back in reach on the same connection as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

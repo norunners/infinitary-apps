@@ -11,20 +11,32 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ChangePresentation } from "@shared/changePresentation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   completionBody,
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
+  METER_RISK,
   reboot,
   SETTLE_MERGE,
   type SetupExtras,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
-import type { Forge, ForgeChange, ForgeCheckState, ForgeError, ForgePull } from "../forge";
+import {
+  type Forge,
+  type ForgeChange,
+  type ForgeCheckState,
+  type ForgeError,
+  type ForgePull,
+  presentationCardBody,
+} from "../forge";
+import { EMIT_CARD_TOOL } from "../pi/cardTool";
+import { bindTool } from "../session/tools";
 import type { TaskRecord } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -33,6 +45,7 @@ import { RepoRegistry } from "../workspace/repoRegistry";
 import type { WorkspaceService as RealWorkspaceService } from "../workspace/workspaceService";
 import { type ChangeDelivery, createChangeDelivery } from "./changeDelivery";
 import { ciFactOf } from "./ciFact";
+import type { CrewmateSpec } from "./crewSession";
 import { QUIET_CARD_MS } from "./crewWatch";
 import { CHECK_OBSERVATIONS_LEAD } from "./deliveryWakes";
 import { renderWake } from "./wakes";
@@ -912,5 +925,104 @@ describe('the host\'s check watch (docs/forge.md, "The check watch")', () => {
     expect(third.crewmate.promptCalls).toEqual([]);
     expect(third.tasks.get(taskId)?.delivery?.ciWatch).toBeUndefined();
     third.supervisor.disposeAll();
+  });
+});
+
+// Outside issue #1074: a local-only task whose branch someone merged into
+// main by hand, its merge card still open, closes on the watch's next pass
+// with no press, as a pull request merged outside the app does.
+describe("a local-only branch merged by hand (#1074)", () => {
+  it("closes the task its open merge card offered once that version is in main, and not before", async () => {
+    const crewmate = fakeCrewmate();
+    let story: ChangePresentation | undefined;
+    const { supervisor, tasks, repos, specs } = setup(crewmate, {
+      realWorkspace: true,
+      completionPresentation: async () => ({
+        title: story?.title ?? "",
+        body: story ? presentationCardBody(story) : "",
+        riskDeclaration: METER_RISK,
+        requiredActions: [],
+        pictures: [],
+      }),
+      validateLocalStory: async () => story?.head ?? "",
+    });
+    const project = gitRepo("meter");
+    const { repo } = await repos.setup({ kind: "adopt", path: project.dir, name: "meter" });
+    repos.configure(repo.id, { delivery: "local-only", autonomy: false, rigor: "quick" });
+    const { taskId, started } = await supervisor.intake.commission({
+      title: "Keep the upload receipt",
+      intent: intentOf("keep the upload receipt across restarts"),
+      repoId: repo.id,
+    });
+    await started;
+    await tick();
+    const { worktreeDir, branch } = tasks.get(taskId) ?? {};
+    if (!worktreeDir || !branch) throw new Error("no working copy");
+    const inProject = (dir: string, ...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-C", dir, "-c", "user.name=Test", "-c", "user.email=t@localhost", ...args],
+        {
+          encoding: "utf8",
+        },
+      ).trim();
+    writeFileSync(join(worktreeDir, "receipt.ts"), "export const receipt = 1;\n");
+    inProject(worktreeDir, "add", "receipt.ts");
+    inProject(worktreeDir, "commit", "--quiet", "-m", "fix: keep the upload receipt");
+    const head = inProject(worktreeDir, "rev-parse", "HEAD");
+    story = {
+      version: 1,
+      taskId,
+      revision: 1,
+      destination: { kind: "local", project: "meter" },
+      title: "The upload receipt survives restart",
+      base: inProject(project.dir, "rev-parse", "main"),
+      head,
+      why: ["Confirmed uploads must not be sent twice."],
+      whatChanged: ["The task keeps each confirmed receipt."],
+      before: ["Restart lost the receipt."],
+      after: ["Restart reuses the receipt."],
+      views: [],
+      noPicture: "This changes upload recovery, not a visible view.",
+      verification: ["Restart recovery passed."],
+      risk: METER_RISK,
+      requiredActions: [],
+      unfinished: [],
+      projectText: "",
+      assets: [],
+      pictures: [],
+    };
+    const shown = story;
+    tasks.delivery.updateChangePresentation(taskId, () => ({
+      revisions: [shown],
+      receipts: [],
+      completion: { revision: 1, head, contentHash: "fixture-story-content" },
+    }));
+    await bindTool(EMIT_CARD_TOOL, specs[0] as CrewmateSpec).run({
+      id: "receipt-story",
+      title: "Ignored",
+      presentation: 1,
+      actions: [{ id: "merge", effect: SETTLE_MERGE }],
+    });
+    crewmate.finishPrompt();
+    await vi.waitFor(() => expect(tasks.get(taskId)?.activity).not.toBe("running"));
+    expect(supervisor.cards.openMergeAction(taskId)?.after).toBe("close");
+
+    await supervisor.watch.readLocalLands();
+    expect(tasks.get(taskId)?.status).not.toBe("done");
+
+    inProject(project.dir, "merge", "--quiet", "--ff-only", branch);
+    await supervisor.watch.readLocalLands();
+    expect(tasks.get(taskId)).toMatchObject({
+      status: "done",
+      closedReason: "landed",
+      delivery: { landedHead: head },
+    });
+    expect(tasks.timeline(taskId).find((event) => event.kind === "landed")).toMatchObject({
+      actor: "host",
+      text: `Merged in commit ${head.slice(0, 12)}`,
+    });
+    await supervisor.disposeAll();
+    project.dispose();
   });
 });

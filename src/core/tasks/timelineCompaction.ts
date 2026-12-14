@@ -12,7 +12,10 @@ import type { InsertTaskEvent, TaskEvent, TaskEventStore } from "../storage/task
  * exceed the target rather than discard its evidence, and so is every
  * event another task's Activity reads (docs/task-record.md, "Whom an event
  * concerns"), and so is every event whose data marks it `journal: true`,
- * a record a replay reads back (docs/programs.md, "The journal and replay").
+ * a record a replay reads back (docs/programs.md, "The journal and replay"),
+ * and so is every line a once-per-stay guard reads back: a card's raised
+ * line and a line that stopped or started the task, and every note naming
+ * where the task's work came from or its automation run (`COMPACTION_CANDIDATE`).
  */
 export const TIMELINE_CAP = 500;
 export const TIMELINE_KEEP = 400;

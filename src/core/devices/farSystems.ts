@@ -313,10 +313,16 @@ export const MACOS: FarSystem = {
     ].join("\n"),
   },
   update: {
+    // Each form reads its copy whole before anything goes on: its input
+    // ends only once this Mac's connection there has ended.
+    // i18n-exempt: a shell command run there, never shown
     bundle: [
       'T="$(mktemp -d -t firstmate)" || exit 3',
       "trap 'rm -rf \"$T\"' EXIT",
-      'tar -xzf - -C "$T" || exit 4',
+      'F="$T/.firstmate.tgz"',
+      'cat > "$F" || exit 4',
+      'tar -xzf "$F" -C "$T" || exit 4',
+      'rm -f "$F"',
       'B=""',
       'for b in "$T"/*.app; do B="$b"; break; done',
       '[ -d "$B" ] || exit 4',

@@ -242,12 +242,14 @@ export const panelChannels = {
   // A panel's change to one app setting on the captain's own press in it
   // (docs/ui-plugins.md, "Changing settings"): the core reads the panel's
   // grant again, builds the request as the first mate's action line does,
-  // and runs it as the captain, naming the panel on Activity. Only this
-  // computer's own window asks it: a window elsewhere keeps its own look.
+  // and runs it as the captain, naming the panel on Activity. Any window or
+  // phone may ask it (`panel-settings-from-a-view.md`): a shared setting runs
+  // as the captain, a window's own goes to the window of the computer that
+  // asked, and one that stays with the first mate's computer is refused.
   "inf:plugins:settings:change": {
     effect: "change",
     surface: "core",
-    reach: "home",
+    reach: "views",
     request: z.tuple([personalIdSchema, actionNameSchema, z.record(z.string(), z.unknown())]),
     response: z.discriminatedUnion("ok", [
       okSchema,

@@ -9,6 +9,7 @@ import { TabItem, Tabs } from '@astrojs/starlight/components';
 
 Everything in Infinitary works from the keyboard.
 Tab moves between controls, and the arrows move inside a list.
+In a card's question, <kbd>⌘Enter</kbd> (<kbd>Ctrl+Enter</kbd> on Linux and Windows) sends your answers and the reply field's words as a reply, without choosing.
 
 ## Command search
 
@@ -17,6 +18,8 @@ Type a few words, choose a command with the arrows and press Enter.
 Every command on this page is there, with its key beside it, including the ones that have no key.
 Typing also finds open cards by title, project, task key or author.
 Choose **Go to a card** to list open cards without a filter.
+Typing also finds a setting by its name or words such as inbox or theme, and Enter opens Settings at that setting.
+Choose **Find a setting** to list only settings.
 
 ## Presets
 
@@ -112,6 +115,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
+| Show Timeline | — | — |
 | Show Cards | — | — |
 | Show Files | — | — |
 | Show Activity | — | — |
@@ -121,6 +125,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the browser page | — | — |
 | Back to the card | — | — |
 | Move the task to another computer | — | — |
+| Switch the task's model | — | — |
 | Close the task as done | — | — |
 | Edit the task's tags | — | — |
 | Show Browser | — | — |
@@ -144,7 +149,6 @@ Two keys with a space between them are pressed one after the other.
 | Arrange panels | — | — |
 | Show available update | — | — |
 | Update later | — | — |
-| Update now | — | — |
 | Check for updates | — | — |
 | Update the first mate's computer | — | — |
 | Show what's new | — | — |
@@ -171,6 +175,7 @@ Two keys with a space between them are pressed one after the other.
 | Make everything smaller | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
 | Return to the usual size | <kbd>⌘0</kbd>, <kbd>⌃0</kbd> | <kbd>Ctrl+0</kbd> |
 | Go to a card | — | — |
+| Find a setting | — | — |
 
 **In the main message and a card's reply**
 
@@ -253,6 +258,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
+| Show Timeline | — | — |
 | Show Cards | — | — |
 | Show Files | — | — |
 | Show Activity | — | — |
@@ -262,6 +268,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the browser page | — | — |
 | Back to the card | — | — |
 | Move the task to another computer | — | — |
+| Switch the task's model | — | — |
 | Close the task as done | — | — |
 | Edit the task's tags | — | — |
 | Show Browser | — | — |
@@ -285,7 +292,6 @@ Two keys with a space between them are pressed one after the other.
 | Arrange panels | — | — |
 | Show available update | — | — |
 | Update later | — | — |
-| Update now | — | — |
 | Check for updates | — | — |
 | Update the first mate's computer | — | — |
 | Show what's new | <kbd>⌃H N</kbd> when not typing | <kbd>Ctrl+H N</kbd> when not typing |
@@ -312,6 +318,7 @@ Two keys with a space between them are pressed one after the other.
 | Make everything smaller | <kbd>⌃X ⌃-</kbd>, <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+X Ctrl+Minus</kbd> when not typing, <kbd>Ctrl+Minus</kbd> |
 | Return to the usual size | <kbd>⌃X ⌃0</kbd>, <kbd>⌘0</kbd>, <kbd>⌃0</kbd> | <kbd>Ctrl+X Ctrl+0</kbd> when not typing, <kbd>Ctrl+0</kbd> |
 | Go to a card | — | — |
+| Find a setting | — | — |
 
 **In the main message and a card's reply**
 
@@ -394,6 +401,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
+| Show Timeline | — | — |
 | Show Cards | — | — |
 | Show Files | — | — |
 | Show Activity | — | — |
@@ -403,6 +411,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the browser page | — | — |
 | Back to the card | — | — |
 | Move the task to another computer | — | — |
+| Switch the task's model | — | — |
 | Close the task as done | — | — |
 | Edit the task's tags | — | — |
 | Show Browser | — | — |
@@ -426,7 +435,6 @@ Two keys with a space between them are pressed one after the other.
 | Arrange panels | — | — |
 | Show available update | — | — |
 | Update later | — | — |
-| Update now | — | — |
 | Check for updates | — | — |
 | Update the first mate's computer | — | — |
 | Show what's new | — | — |
@@ -453,6 +461,7 @@ Two keys with a space between them are pressed one after the other.
 | Make everything smaller | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
 | Return to the usual size | <kbd>⌘0</kbd>, <kbd>⌃0</kbd> | <kbd>Ctrl+0</kbd> |
 | Go to a card | — | — |
+| Find a setting | — | — |
 
 **In the main message and a card's reply**
 
@@ -535,6 +544,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
+| Show Timeline | — | — |
 | Show Cards | — | — |
 | Show Files | — | — |
 | Show Activity | — | — |
@@ -544,6 +554,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the browser page | — | — |
 | Back to the card | — | — |
 | Move the task to another computer | — | — |
+| Switch the task's model | — | — |
 | Close the task as done | — | — |
 | Edit the task's tags | — | — |
 | Show Browser | — | — |
@@ -567,7 +578,6 @@ Two keys with a space between them are pressed one after the other.
 | Arrange panels | — | — |
 | Show available update | — | — |
 | Update later | — | — |
-| Update now | — | — |
 | Check for updates | — | — |
 | Update the first mate's computer | — | — |
 | Show what's new | — | — |
@@ -594,6 +604,7 @@ Two keys with a space between them are pressed one after the other.
 | Make everything smaller | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
 | Return to the usual size | <kbd>⌘0</kbd>, <kbd>⌃0</kbd> | <kbd>Ctrl+0</kbd> |
 | Go to a card | — | — |
+| Find a setting | — | — |
 
 **In the main message and a card's reply**
 
@@ -676,6 +687,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the thread's new messages | — | — |
 | Play or pause the card's sound | — | — |
 | Show Info | — | — |
+| Show Timeline | — | — |
 | Show Cards | — | — |
 | Show Files | — | — |
 | Show Activity | — | — |
@@ -685,6 +697,7 @@ Two keys with a space between them are pressed one after the other.
 | Go to the browser page | — | — |
 | Back to the card | — | — |
 | Move the task to another computer | — | — |
+| Switch the task's model | — | — |
 | Close the task as done | — | — |
 | Edit the task's tags | — | — |
 | Show Browser | — | — |
@@ -708,7 +721,6 @@ Two keys with a space between them are pressed one after the other.
 | Arrange panels | — | — |
 | Show available update | — | — |
 | Update later | — | — |
-| Update now | — | — |
 | Check for updates | — | — |
 | Update the first mate's computer | — | — |
 | Show what's new | — | — |
@@ -735,6 +747,7 @@ Two keys with a space between them are pressed one after the other.
 | Make everything smaller | <kbd>⌘-</kbd>, <kbd>⌃-</kbd> | <kbd>Ctrl+Minus</kbd> |
 | Return to the usual size | <kbd>⌘0</kbd>, <kbd>⌃0</kbd> | <kbd>Ctrl+0</kbd> |
 | Go to a card | — | — |
+| Find a setting | — | — |
 
 **In the main message and a card's reply**
 

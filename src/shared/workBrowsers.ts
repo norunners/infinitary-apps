@@ -34,6 +34,12 @@ function aboutBrowser<T extends z.ZodRawShape>(shape: T) {
  * crosses between computers.
  */
 export const browserOrders = {
+  /** The home's browser policy applies in addition to this computer's own. */
+  "inf:task-browser:policy": {
+    effect: "change",
+    request: z.tuple([z.strictObject({ disabled: z.boolean() })]),
+    response: doneSchema,
+  },
   /** Every browser fact it keeps, by task: asked each time it comes into reach. */
   "inf:task-browser:facts": {
     effect: "read",

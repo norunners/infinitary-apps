@@ -101,6 +101,18 @@ export const upkeepChannels = {
     request: z.tuple([updateInstallOptionsSchema.optional()]),
     response: updateInstallResultSchema,
   },
+  // Turn off beside "Updates install with no password" on the Version row
+  // (docs/linux-packages.md, "Updates with no password"): removes this
+  // account's rule with no password, as the rule allows, and answers the
+  // status, whose Install asks for the password again. An app controlling
+  // another computer turns off its own, never the other's.
+  "inf:update:password-free-off": {
+    effect: "change",
+    surface: "core",
+    reach: "home",
+    request: z.tuple([]),
+    response: updateStatusSchema,
+  },
   // Update later (docs/alpha.md, "Saving work before an update"): lets an
   // update go while it saves the crew's work, so nothing is replaced and
   // the work carries on. An app controlling another computer lets its own
@@ -135,7 +147,7 @@ export const upkeepChannels = {
     request: z.tuple([]),
     response: homeUpdateSchema,
   },
-  // `now` is Update now, once the home's save let its update go (`update-save-limit.md`).
+  // `now`, an older view's Update now (`update-save-limit.md`), installs as without it.
   "inf:home-update:install": {
     effect: "change",
     surface: "core",

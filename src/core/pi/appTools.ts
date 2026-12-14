@@ -18,9 +18,12 @@ import type { IntegrationsView } from "@shared/integrations";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import type { KeymapSnapshot } from "@shared/keymap";
 import type { KnowledgeDirectionChanged, KnowledgeDirectionHeard } from "@shared/knowledge";
+import { REMOTE_ACCESS_DISABLED } from "@shared/managedPolicy";
 import { knownPanels } from "@shared/panelArrangement";
 import type { Layout } from "@shared/preferences";
+import { someRemoteAllowed } from "@shared/remoteAccess";
 import { runbookGatesOf } from "@shared/surfaces";
+import type { ProjectView } from "@shared/tasks";
 import { isWindowChannel, WINDOW_ONLY_CHANNELS } from "@shared/windowAsks";
 import { parseWithZodRefusal } from "@shared/zodRefusal";
 import { Type } from "typebox";
@@ -63,7 +66,7 @@ export type AppToolsDelegate = {
   platform?: string;
   /** The window's installed keys, which `keyboard.keys` reads; null or absent with no window open, which reads the saved keys. */
   installedKeys?: () => KeymapSnapshot | null;
-  /** The runbooks, which `runbooks.crew` reads; absent reads that none are connected. */
+  /** The runbooks, which `runbooks.crew` and a runbook's `firstmate.guide` read; absent reads that none are connected. */
   runbooks?: ReadHost["runbooks"];
 };
 
@@ -105,6 +108,20 @@ export async function handoverOffer(
   platform = "darwin",
 ): Promise<HandoverOffer> {
   const line: ActionLine = ACTIONS[action];
+  if (
+    [
+      "device-invite",
+      "device-remove",
+      "device-address",
+      "device-update",
+      "device-tailscale",
+      "device-sign-in",
+    ].includes(action)
+  ) {
+    const policy = await dispatch("inf:policy:get", []);
+    // Every kind closed; a kind closed alone is refused where its path is.
+    if (!someRemoteAllowed(policy.effective)) throw new Error(REMOTE_ACCESS_DISABLED);
+  }
   if (!line.offer)
     return {
       cardId: `app-${action}`,
@@ -193,6 +210,17 @@ export async function actionRequest(
       surfaces,
       known: knownPanels(personal),
       ...(next !== undefined ? { neighbour: find(next) } : {}),
+      ...(value.projects !== undefined
+        ? {
+            projects:
+              value.projects === "all"
+                ? null
+                : panelProjectIds(
+                    value.projects as string[],
+                    await dispatch("inf:projects:list", []),
+                  ),
+          }
+        : {}),
     };
   }
   return line.toRequest(
@@ -203,6 +231,30 @@ export async function actionRequest(
     evidence,
   );
 }
+
+/**
+ * The project ids a panel action's `projects` names, each by id, key or
+ * name; an archived or unknown one is refused with the projects it may name.
+ */
+export function panelProjectIds(
+  names: readonly string[],
+  projects: readonly Pick<ProjectView, "id" | "key" | "name" | "archived">[],
+): string[] {
+  const open = projects.filter((project) => !project.archived);
+  return names.map((name) => {
+    const lower = name.toLowerCase();
+    const found =
+      open.find((project) => project.id === name) ??
+      open.find((project) => project.key.toLowerCase() === lower) ??
+      open.find((project) => project.name.toLowerCase() === lower);
+    if (!found)
+      throw new Error(
+        `No project "${name}". Your projects: ${open.map((project) => `${project.name} (${project.key})`).join(", ")}.`,
+      );
+    return found.id;
+  });
+}
+
 export function actionValue(action: ActionName, current: unknown): Record<string, unknown> {
   return ACTIONS[action].readValue(current);
 }

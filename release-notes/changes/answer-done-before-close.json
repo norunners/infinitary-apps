@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "answer-done-before-close",
+      "reason": "The first mate's context now names a Done on a saved answer as Done even when its turn is built before the answer task's close is recorded, and an earlier note's Got it as Got it after it; this corrects what the first mate is told, with no result a person notices."
+    }
+  ]
+}

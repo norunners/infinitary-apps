@@ -25,6 +25,16 @@ export const SALUTE_PROMPT_MARKER = "salute me";
 
 export const WORDLESS_CLOSE_PROMPT_MARKER = "and close without words";
 
+/**
+ * A captain turn carrying this phrase is answered in one request whose first
+ * words, WRITING_LEAD, stream at once and whose rest waits
+ * MOCK_SLOW_CLOSE_MS: the reply line shows the first words while the turn
+ * is still open (docs/composer.md, "The last turn").
+ */
+export const WRITING_PROMPT_MARKER = "and say it as you write it";
+
+export const WRITING_LEAD = "Reading the crew's work now.";
+
 export const lastTurnWords: Scenario =
   () =>
   ({ isFirstmate, wantsStream, latestUserTail, hasToolResults }) => {
@@ -35,6 +45,13 @@ export const lastTurnWords: Scenario =
       return latestUserTail.includes(SLOW_CLOSE_PROMPT_MARKER)
         ? { text, lead: salute, afterMs: MOCK_SLOW_CLOSE_MS }
         : { text };
+    }
+    if (!hasToolResults && latestUserTail.includes(WRITING_PROMPT_MARKER)) {
+      return {
+        text: `${WRITING_LEAD} ${MOCK_FM_DONE_TEXT}`,
+        lead: WRITING_LEAD,
+        afterMs: MOCK_SLOW_CLOSE_MS,
+      };
     }
     if (hasToolResults && latestUserTail.includes(WORDLESS_CLOSE_PROMPT_MARKER)) {
       return { text: "" };

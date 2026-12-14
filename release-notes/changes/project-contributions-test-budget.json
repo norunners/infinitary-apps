@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "project-contributions-test-budget",
+      "reason": "The fork contribution tests get a time budget sized to their measured Linux work, so a loaded check machine no longer ends them at the 5 s default; only how the project is checked changes."
+    }
+  ]
+}

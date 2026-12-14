@@ -11,8 +11,10 @@
     "plural": "count",
     "other": "{count} 行"
   },
+  "composerPictureTooBig": "该图片太大，未添加。每张图片最大 {max} MB。",
   "composerPicturesBudget": "一条消息的图片合计最多 {max} MB。",
   "composerReplacesLast": "替换你的上一条消息",
+  "composerTextTooBig": "该文本太大，未添加。粘贴的文本最大 {max} MB。",
   "composerTooLargeForHome": "这条消息太长，无法一次发送到另一台电脑。请少附一些图片或缩短文件，或者更新那边的 Infinitary。",
   "composerTooLongShorten": "太长了，无法发送。请先缩短。",
   "composerWordsOnly": "在 Infinitary 更新之前只能发送文字。请移除图片和文件后再发送。"

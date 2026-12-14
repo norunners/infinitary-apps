@@ -5,23 +5,27 @@ source:
   "#where-a-task-stands":
     "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "031faab8fbe2762e"
+    "b439081ad954bb46"
   "#the-task-board":
-    "dcf26d19e2edd05a"
+    "3e251e34b174a872"
   "#a-tasks-card":
-    "997a51cc0eb237c2"
+    "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "426aecd18febc4fa"
+    "c785bee0ef72aedb"
   "#tags":
-    "98285e6f6a3a52b1"
+    "6bed00f97966b8f6"
   "#steering-a-crewmate":
     "1d3f51a22bed8474"
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "ec0584cf67df91ec"
+    "6a247cbcabfa7cff"
+  "#when-a-live-check-cannot-run":
+    "9eacaca65498afce"
   "#which-model-reviews":
     "aafa49e9940f1417"
+  "#switch-a-tasks-model":
+    "d0c2bc351801c401"
   "#asking-before-merging":
     "253f96cb080d6559"
   "#a-step-that-waits-on-work":
@@ -88,6 +92,12 @@ Una tarea dividida en partes enumera sus partes debajo.
 Cuando una de sus partes empieza, la tarea aparece en Trabajando, con sus partes abiertas debajo.
 Una tarea en cola conserva ahí la marca de En cola, mientras que una tarea de Pendientes cuyas partes hacen el trabajo toma la marca de su parte abierta más urgente, como Esperándote mientras la tarjeta de una parte espera.
 
+Mientras una tarea está abierta o en curso, una prioridad urgente, alta o baja añade una marca junto a su marca de estado: <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5 8 4.5 12 8.5 M4 12.5 8 8.5 12 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Urgente**, <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10 8 6 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Alta**, <svg class="task-mark task-mark-dim" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 8 10 12 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Baja**.
+Una tarea con prioridad normal no muestra ninguna.
+Su ficha en el tablero y sus tarjetas muestran la misma marca, su registro nombra su prioridad, y al dejar el puntero sobre la marca se ve su palabra.
+En cada grupo de Tareas, las tareas más urgentes aparecen primero.
+**Agrupar tareas**, en la cabecera de Tareas, también puede enumerar tus tareas **Por prioridad**: un grupo por cada prioridad, con Urgente y Alta abiertos y Normal y Baja contraídos hasta que los abras.
+
 Para leer en palabras el estado de una tarea y su motivo, deja el puntero sobre su fila, o ve a la fila con el teclado.
 
 ## El tablero de tareas {#the-task-board}
@@ -113,12 +123,18 @@ Para mover una tarea, arrastra su ficha a otra columna, o usa su menú ⋯:
 Un movimiento que iniciaría trabajo o lo abandonaría pregunta primero una vez.
 El tablero nunca fusiona nada: una fusión solo ocurre en la tarjeta de fusión de la tarea.
 
+Un tripulante puede detener su propia tarea cuando las instrucciones del proyecto, una comprobación o tus palabras dicen que se pause antes de que siga su revisión.
+La tarea vuelve a Pendientes, y su estado dice quién la detuvo y por qué.
+Nada vuelve a revisión hasta que presiones **Iniciar**, o tu primer oficial la inicie por tus palabras o cuando se haya resuelto lo que esperaba.
+Su **Actividad** dice quién la volvió a iniciar y por qué.
+
 ## La tarjeta de una tarea {#a-tasks-card}
 
 Abre una tarea para ver su tarjeta.
 Debajo de su título hay una fila de pestañas:
 
 - **Info**: lo que pediste, en qué punto está, sus etiquetas y cómo se entrega.
+- **Cronología**: en qué se fue el tiempo de la tarea, desde que se creó hasta que se cerró, o hasta ahora. Cada carril - Trabajando, Comprobaciones, Revisión, Esperándote, Esperando turno, Fusión y Nada registrado - muestra sus tramos en un mismo reloj y su total. Los carriles pueden solaparse, así que sus totales pueden sumar más que el conjunto. Muévete entre carriles con las flechas arriba y abajo para oír el total de cada uno y ver sus tramos. Cuando una tarea se cierra, la app guarda su tiempo total y el total de cada carril, así que puedes preguntar al primer oficial en qué se fue el tiempo de las tareas de una semana, o mostrarlo en un panel propio.
 - **Tarjetas**: las tarjetas que la tarea te ha mostrado, con cuántas son.
 - **Archivos**: cada archivo, imagen, grabación y clip de sonido de las tarjetas de la tarea, cada uno una vez, con cuántos son. Guarda o abre los archivos, guárdalos todos a la vez y abre las imágenes y grabaciones en el visor de imágenes. Un archivo que es un PDF, una grabación, una imagen o un sonido tiene **Ver**, que lo abre en el visor propio de la app.
 - **Actividad**: cada línea que la tarea ha escrito, en orden.
@@ -138,6 +154,9 @@ Para abrir la tarjeta de una parte, haz clic en ella, o llega a ella con el tecl
 Una tarea de tus pendientes cuyas partes hacen el trabajo nunca te pide su propio **Iniciar**.
 En su lugar, lo alto de su pestaña **Info** dice qué esperan sus partes, como «Su última parte espera que presiones Iniciar», y la tarea se cierra sola cuando se cierran sus partes.
 
+Cuando apruebas un plan de dos o más partes que no está bajo ninguna otra tarea, sus partes se archivan bajo el propio plan.
+El plan sigue cerrado como respondido, y al fijarlo sus partes abiertas quedan juntas debajo de él en **Fijadas**.
+
 ## Etiquetas {#tags}
 
 Una tarea puede llevar cualquiera de las etiquetas de su proyecto, como error o función.
@@ -154,7 +173,7 @@ Puedes encontrar tareas por etiqueta en tres lugares:
   Presiona una etiqueta para ver solo las tareas que la llevan, **Sin etiqueta** para las tareas que no llevan ninguna, o **Todas las etiquetas** para volver a ver todas las tareas.
 - **Agrupar tareas**, a su lado, enumera tus tareas **Por etiqueta** en lugar de **Por estado**.
   Cada etiqueta es un grupo, contraído hasta que lo abres.
-  Una tarea **Esperándote** aparece primero en el grupo de cada etiqueta que lleva, y sigue a la vista aunque ese grupo esté contraído.
+  En cada grupo, las tareas más urgentes aparecen primero; una tarea **Esperándote** sigue a la vista aunque su grupo esté contraído.
 - El tablero de tareas tiene su propia fila de etiquetas, y su vista **Por etiqueta** cuenta las tareas de cada etiqueta según en qué punto están.
 
 Las etiquetas se muestran para un proyecto a la vez: el proyecto que está en el centro, o tu único proyecto con etiquetas.
@@ -192,10 +211,21 @@ En una tarjeta de fusión, **Revisar con cuidado** sube esa tarea a Cuidadoso.
 En Cuidadoso, la revisión independiente y la prueba cubren la versión que leyeron.
 Un envío posterior conserva las dos cuando sus archivos son los mismos, como un envío que solo cambia el texto de los commits, los reordena o los combina.
 El dato **Revisión** de la tarea dice entonces «mismos archivos que esta versión».
+Las comprobaciones que tu proyecto exige antes de un envío, como repetir las pruebas, corren junto a la revisión en vez de detenerla: quien revisa aprueba el código mientras corren, y la última revisión antes del envío confirma que pasaron en esa versión.
 Un envío que pone la tarea al día con su rama principal conserva la revisión del código cuando el cambio en sí se lee igual, y quien revisa juzga si la prueba sigue valiendo.
 Un envío que reconstruye el cambio sobre otros cambios aprobados que se fusionan con él conserva la revisión del código de la misma forma: solo cuentan las líneas propias del cambio, y quedan fuera los archivos que el proyecto marca como generados.
-Un envío que cambia archivos recibe una revisión de lo que cambió, y el tripulante vuelve a ejecutar las comprobaciones a las que llega ese cambio.
+Antes de aprobar la fusión, un envío que cambie el trabajo puede necesitar una revisión de las diferencias y nuevas pruebas de los casos afectados.
+Después de que apruebes la fusión de ese cambio, el miembro de la tripulación comprueba las actualizaciones y reparaciones posteriores sin otra revisión rutinaria.
+Una reparación que modifica el trabajo aprobado termina esa aprobación; las comprobaciones obligatorias, las revisiones solicitadas y las reglas del proyecto siguen vigentes.
 Cada paso entre la revisión y el tripulante se lee en la **Actividad** de la tarea como una línea, como «La ronda de revisión 2 en 7551832 encontró 8 cosas que corregir; la app se las envió al tripulante.», y las palabras que recibió el tripulante quedan en su pestaña **Tripulante**.
+Una línea de una ronda de revisión también dice cuánto medía el cambio en esa versión, como «El cambio en 7551832 suma +4.621 −0 líneas.», contando aparte los archivos que el proyecto marca como generados, para que veas crecer un cambio de una ronda a la siguiente.
+Cuando un cambio crece mucho más allá de su plan aprobado a lo largo de las rondas de revisión, el revisor, o el tripulante si no hay una revisión abierta, deja de añadir al mismo diseño y te pregunta en una tarjeta: un paso más pequeño que ya funcione, un diseño más simple que mantenga cada garantía, o seguir tal como está. Tu respuesta vale hasta que el cambio supere lo que aceptaste.
+
+### Cuando una comprobación en vivo no puede ejecutarse {#when-a-live-check-cannot-run}
+
+Cuando una comprobación de la prueba no puede ejecutarse, como una que necesita un segundo ordenador, el tripulante te pregunta en una tarjeta qué comprobaciones pueden seguir sin prueba en vivo; el resto queda retenido.
+Tu primer oficial puede hacer la misma pregunta en su propia tarjeta, y tu respuesta allí cuenta para esa tarea.
+El tripulante puede seguir corrigiendo el trabajo mientras la tarjeta espera: tu respuesta sigue contando mientras las comprobaciones que nombra digan lo mismo y nada más reciente las haya ejecutado.
 
 ### Qué modelo revisa {#which-model-reviews}
 
@@ -212,6 +242,35 @@ Para elegir tú el modelo, díselo a tu primer oficial:
 
 - "Revisa mis cambios con" y el nombre del modelo: tu primer oficial lo guarda como una indicación permanente para las revisiones siguientes, y la usa mientras ese modelo pueda hacer la revisión.
 - "Mueve" la clave de una revisión "a" un modelo: tu primer oficial mueve esa revisión en curso.
+
+## Cambiar el modelo de una tarea {#switch-a-tasks-model}
+
+Una tarea que ya empezó puede cambiar a otro modelo y seguir donde está.
+Conserva su clave, su rama, su copia de trabajo, su registro y su pull request; solo cambia el modelo que hace el trabajo.
+
+En la pestaña **Info** de la tarea, presiona el valor de **Modelo**, o ejecuta **Cambiar el modelo de la tarea** desde la búsqueda de comandos.
+El menú lista los cuatro niveles de **Dificultad**: Premium, Difícil, Normal y Simple.
+Cada nivel abre al lado una lista:
+
+- **Auto** nombra el modelo que la app elegiría ahora en ese nivel; elígelo para dejar que la app elija.
+- Después, cada modelo que pusiste en ese nivel en Configuración → **Inteligencia**. El que trabaja ahora dice **En uso**.
+
+Un modelo que no puede tomar la tarea ahora sigue en la lista, atenuado, con el motivo: por ejemplo, que se agotó la asignación de su plan o que no puede leer las imágenes de lo que pediste.
+Usa las flechas para moverte por el menú, la flecha derecha para abrir un nivel, la izquierda para volver y Escape para cerrarlo.
+
+También puedes pedírselo a tu primer oficial, por ejemplo «Cambia WEB-12 a» y el nombre de un modelo.
+
+Un tripulante en medio de un turno lo termina primero: el cambio espera, y el registro de la tarea dice «Cambiará a» el modelo nuevo «cuando termine este turno», con el modelo actual trabajando hasta entonces.
+El valor de **Modelo** muestra el modelo actual, una flecha y el nuevo, y **Dificultad** muestra el nuevo nivel igual cuando cambia.
+Mientras espera:
+
+- **Cambiar ahora** detiene el turno y cambia de inmediato, y el modelo nuevo sigue con el trabajo.
+- **Mantener**, seguido del nombre del modelo actual, se queda con el modelo actual.
+
+Cada paso recibe una línea en la **Actividad** de la tarea.
+
+Cambiar no es lo mismo que pedir un mejor resultado.
+Un reintento con un modelo más fuerte inicia una tarea nueva que sigue con el trabajo, con su propia clave; un cambio conserva la misma tarea.
 
 ## Preguntar antes de fusionar {#asking-before-merging}
 

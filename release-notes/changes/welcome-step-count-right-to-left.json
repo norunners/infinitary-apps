@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "welcome-step-count-right-to-left",
+      "kind": "fix",
+      "area": "cards",
+      "title": "The welcome card counts its steps in order in Arabic",
+      "body": "In Arabic, the How we work card's step count now reads 1 / 5 on its first step, as it does in English, instead of 5 / 1.",
+      "picture": {
+        "dark": "welcome-step-count-right-to-left-dark.webp",
+        "light": "welcome-step-count-right-to-left-light.webp",
+        "alt": "The How we work card in Arabic, its step count reading 1 / 5 beside the step dots under the picture"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

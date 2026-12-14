@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { removalAnswer } from "@shared/checkRepair";
 import { failedBatch } from "@shared/checkSnapshot";
 import { hasChangeRequests } from "@shared/forge";
+import { said, saidLine } from "@shared/i18n/said";
 import { deliveryForRecord, opensPullRequest, ownsBatches } from "@shared/repos";
 import { forgeLocationOf } from "../forge";
 import { currentChange } from "../storage/changeProjection";
@@ -13,6 +14,7 @@ import type {
 } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
+import { currentCarefulApproval, endCarefulApproval, recordCarefulApproval } from "./carefulRepair";
 import type { MergeGuard, PrOutcome } from "./changeMerge";
 import {
   approvableOffer,
@@ -30,6 +32,7 @@ import {
   standingAuthorization,
   taskPull,
 } from "./mergeAuthorization";
+import { approvalOwner } from "./mergeIssuerWords";
 import { publicationRepo } from "./publicationRepo";
 import { readingBasesOf } from "./reviewCarry";
 import type { SettleOutcome, SettleServiceHost } from "./settleHost";
@@ -153,14 +156,29 @@ export class KeptApproval {
     void this.queueMarksSettled(taskId).catch(() => {});
   }
 
-  /** Restore eligibility removals implied by a durable held/ended approval from an older app. */
+  /**
+   * Restore eligibility removals implied by a durable ended approval from an older app. A
+   * standing approval held by the captain's words keeps its place: only the batch's last
+   * look waits on them (docs/forge.md, "Words to a change's crewmate").
+   */
   restoreQueueMarks(taskId: string, approval: MergeAuthorization): void {
-    const guidance = outstandingGuidance(approval) !== undefined;
-    if (!guidance && (approval.status === "standing" || approval.status === "consumed")) return;
+    if (approval.status === "standing" || approval.status === "consumed") return;
     this.removeQueueMark(taskId, approval);
-    const drop = guidance ? () => true : endsWith(approval);
+    const drop = endsWith(approval);
     if (drop)
       for (const item of approval.queued ?? []) if (drop(item)) this.removeQueueMark(taskId, item);
+  }
+
+  /**
+   * Its crewmate declared that the captain's words change the approved work, which ended the
+   * approval (`declareMergeGuidance`): its change leaves the line and the batch at once, with
+   * every approval waiting behind it, since that end holds the task's merge for the captain.
+   */
+  guidanceChangedWork(taskId: string): void {
+    const ended = this.host.tasks.get(taskId)?.delivery?.mergeAuthorization;
+    if (!ended || ended.status === "standing" || ended.status === "consumed") return;
+    this.removeQueueMark(taskId, ended);
+    for (const item of ended.queued ?? []) this.removeQueueMark(taskId, item);
   }
 
   async queueMarksSettled(taskId: string): Promise<void> {
@@ -263,6 +281,12 @@ export class KeptApproval {
       reviewId,
       declared,
     );
+    if (minted && declared.fromWords && !reviewId) {
+      const offer = record.delivery?.completionOffers?.find(
+        (item) => item.cardId === approval.cardId && item.offerId === approval.offerId,
+      );
+      if (offer) recordCarefulApproval(this.host.tasks, record, offer, now);
+    }
     const approvedBy = (authorization: MergeAuthorization) =>
       authorization.issuer === "autonomy"
         ? `The app approved merging ${changeName(record, authorization.target.prNumber)} at ${authorization.approvedHead}, because this task merges on its own.`
@@ -649,7 +673,9 @@ export class KeptApproval {
   ): boolean {
     const record = this.host.tasks.get(taskId);
     const authorization = standingAuthorization(record?.delivery);
-    if (!record || !authorization) return false;
+    if (!record) return false;
+    if (status === "revoked" && options.holds) endCarefulApproval(this.host.tasks, record);
+    if (!authorization) return false;
     const ended = endedAuthorization(authorization, {
       status,
       reason: why,
@@ -666,7 +692,7 @@ export class KeptApproval {
     if (this.host.tasks.get(taskId)?.delivery?.mergeAuthorization?.queued?.length)
       this.locks.retryWhenFree(taskId);
     if (!TaskService.isClosed(record)) {
-      const whose = authorization.issuer === "autonomy" ? "The app's" : "The captain's";
+      const whose = approvalOwner(authorization.issuer, true);
       this.host.tasks.note(taskId, `${whose} kept merge approval ended: ${why}.`, {
         news: true,
         feed: options.feed ?? false,
@@ -689,11 +715,18 @@ export class KeptApproval {
    * under `guidance.scope`; undefined when no approval stands. A waiting
    * message re-marked behind rows put back names its earlier mark,
    * `vacates`, which no declaration names after (`guidance.vacated`).
+   * Its change keeps its place in line and in an open batch, whose last look
+   * waits for the declaration (docs/forge.md, "Words to a change's crewmate").
    */
   holdForGuidance(taskId: string, vacates?: { mark: number; scope?: string }): number | undefined {
     const record = this.host.tasks.get(taskId);
     const authorization = standingAuthorization(record?.delivery);
-    if (!record || !authorization || TaskService.isClosed(record)) return undefined;
+    if (!record || TaskService.isClosed(record)) return undefined;
+    if (!authorization) {
+      const approval = currentCarefulApproval(record);
+      if (approval) endCarefulApproval(this.host.tasks, record, approval.offerId);
+      return undefined;
+    }
     const now = this.host.now();
     const before = authorization.guidance ?? {
       latest: 0,
@@ -703,8 +736,6 @@ export class KeptApproval {
     };
     const mark = before.latest + 1;
     const began = outstandingGuidance(authorization) === undefined;
-    this.removeQueueMark(taskId, authorization);
-    for (const item of authorization.queued ?? []) this.removeQueueMark(taskId, item);
     // Words that move to the new mark leave theirs in the same write, so no declaration of the old
     // one can stand for them.
     const vacated =
@@ -714,7 +745,6 @@ export class KeptApproval {
     this.host.tasks.delivery.recordPermissionRecords(taskId, {
       mergeAuthorization: {
         ...authorization,
-        queueRemovals: this.pendingRemovals(taskId),
         guidance: { ...before, latest: mark, at: now, ...(vacated ? { vacated } : {}) },
       },
     });
@@ -726,7 +756,7 @@ export class KeptApproval {
     if (began) {
       this.host.broadcastEvent({
         type: "firstmate_note",
-        text: `Your merge of "${record.title}" is kept and waits until its crewmate says whether your newer words change the work you approved.`,
+        ...saidLine(said("feedGuidanceKeepsPlace", { task: record.title })),
         taskId,
       });
     }
@@ -770,12 +800,9 @@ export class KeptApproval {
       (entry) => !unread.some((row) => row.row === entry.row),
     );
     const stranded = [...kept, ...unread.map(({ row, mark }) => ({ row, mark }))];
-    this.removeQueueMark(taskId, authorization);
-    for (const item of authorization.queued ?? []) this.removeQueueMark(taskId, item);
     this.host.tasks.delivery.recordPermissionRecords(taskId, {
       mergeAuthorization: {
         ...authorization,
-        queueRemovals: this.pendingRemovals(taskId),
         guidance: { ...guidance, stranded },
       },
     });
@@ -853,6 +880,7 @@ export class KeptApproval {
     const guard: MergeGuard = {
       head,
       approval: authorization.id,
+      issuer: authorization.issuer,
       prNumber: authorization.target.prNumber,
       unattended,
       approvedAt: authorization.at,
@@ -888,12 +916,13 @@ export class KeptApproval {
             removalAnswer(delivery, head, handed.removed) !== undefined,
         };
       },
+      markUnbound: () => this.markUnbound(taskId, sent),
       beforeDispatch: (dispatchHead, mark) => {
         const record = this.host.tasks.get(taskId);
         const now = standingAuthorization(record?.delivery);
         if (!record || TaskService.isClosed(record)) return "the task closed";
         if (now?.id !== authorization.id || now.generation !== authorization.generation) {
-          return "the captain's merge approval ended";
+          return `${approvalOwner(authorization.issuer)} merge approval ended`;
         }
         const identity = this.authorizationIdentity(record, now);
         if (identity) {
@@ -919,6 +948,30 @@ export class KeptApproval {
       },
     };
     return guard;
+  }
+
+  private markUnbound(taskId: string, token: string | undefined): void {
+    const top = this.host.tasks.get(taskId)?.delivery?.mergeAuthorization;
+    if (!token || !top) return;
+    let changed = false;
+    const attempt = (value: NonNullable<MergeAuthorization["attempt"]>) => {
+      if (value.token !== token || value.unbound) return value;
+      changed = true;
+      return { ...value, unbound: true as const };
+    };
+    const mark = (value: MergeAuthorization): MergeAuthorization => ({
+      ...value,
+      ...(value.attempt ? { attempt: attempt(value.attempt) } : {}),
+      ...(value.unsettled
+        ? {
+            unsettled: value.unsettled.map((send) => ({ ...send, attempt: attempt(send.attempt) })),
+          }
+        : {}),
+      ...(value.queued ? { queued: value.queued.map(mark) } : {}),
+    });
+    const marked = mark(top);
+    if (changed)
+      this.host.tasks.delivery.recordPermissionRecords(taskId, { mergeAuthorization: marked });
   }
 
   /** The forge kind a managed project configured for a host's address. */
@@ -966,7 +1019,9 @@ export class KeptApproval {
     taskId: string,
     authorization: MergeAuthorization,
     result: SettleOutcome,
-  ): { wait: MergeWait; head: string; changed: boolean } | undefined {
+  ):
+    | { wait: MergeWait; head: string; changed: boolean; issuer: MergeAuthorization["issuer"] }
+    | undefined {
     const record = this.host.tasks.get(taskId);
     const current = standingAuthorization(record?.delivery);
     if (
@@ -1030,7 +1085,7 @@ export class KeptApproval {
             : {}),
       },
     });
-    return { wait, head, changed };
+    return { wait, head, changed, issuer: authorization.issuer };
   }
 
   /**

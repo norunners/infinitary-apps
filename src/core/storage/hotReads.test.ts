@@ -103,6 +103,69 @@ it("reads the last recorded fire without sorting or loading the run bodies", () 
   }
 });
 
+// INF-11576: the minute tick's waiting runs and a first mate turn's served inbox
+// rows must seek their runs, not read every kept run and its prompt.
+it("seeks waiting runs and a served inbox row's run through their own indexes", () => {
+  const db = freshDatabase();
+  try {
+    const store = new ScheduleStore(db);
+    const now = Date.parse("2026-12-01T12:00:00Z");
+    const scheduler = new Scheduler({
+      store,
+      now: () => now,
+      notify: () => {},
+      broadcastEvent: () => {},
+    });
+    const rule = scheduler.create(
+      { kind: "every", minutes: 30 },
+      "Review new project issues",
+      true,
+    );
+    const fire = (plannedAt: number, inboxId: number): number => {
+      let runId = 0;
+      store.recordFire(
+        {
+          scheduleId: rule.id,
+          revision: rule.revision,
+          plannedAt,
+          firedAt: plannedAt + 400,
+          catchUp: false,
+          missed: 0,
+          prompt: rule.prompt,
+        },
+        { state: "enabled", nextFire: plannedAt + 1_800_000 },
+        now,
+        (id) => {
+          runId = id;
+          return inboxId;
+        },
+      );
+      return runId;
+    };
+    const handled = fire(now - 1_800_000, 41);
+    store.settle(handled, { delivery: "handled", at: now - 1_700_000, tasks: [], cards: [] });
+    const waiting = fire(now, 42);
+    const { result, plans } = seekPlans(db, "schedule_runs", () => [
+      store.waiting().map(({ id }) => id),
+      store.waiting(rule.id).map(({ id }) => id),
+      store.runByInbox(41)?.id,
+      store.runByInbox(42)?.id,
+      // A served captain message carries no run.
+      store.runByInbox(43),
+    ]);
+    expect(result).toEqual([[waiting], [waiting], handled, waiting, undefined]);
+    expect(plans).toEqual([
+      ["SCAN schedule_runs USING INDEX schedule_runs_waiting", "USE TEMP B-TREE FOR ORDER BY"],
+      ["SEARCH schedule_runs USING INDEX schedule_runs_waiting (schedule_id=?)"],
+      ...Array.from({ length: 3 }, () => [
+        "SEARCH schedule_runs USING INDEX schedule_runs_inbox (inbox_id=?)",
+      ]),
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
 // INF-8155: idle reconcile must seek stop lines, not walk an on-request task's timeline.
 it("checks for a captain stop through only the stop-line index", () => {
   const db = freshDatabase();

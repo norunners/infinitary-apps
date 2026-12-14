@@ -342,6 +342,7 @@ describe("a line its computer's link refused as longer than one frame", () => {
     // The first mate's line on the kept merge's wait names the same way on.
     expect(
       keptNote(
+        "captain",
         "guidance",
         "a".repeat(40),
         "GitHub",
@@ -697,7 +698,16 @@ describe("a line its computer's link refused as longer than one frame", () => {
       unfit: "context",
     });
     expect(
-      keptNote("guidance", "a".repeat(40), "GitHub", undefined, undefined, undefined, hold()),
+      keptNote(
+        "captain",
+        "guidance",
+        "a".repeat(40),
+        "GitHub",
+        undefined,
+        undefined,
+        undefined,
+        hold(),
+      ),
     ).toContain("too long for the order that would carry them now");
     expect(wakes()).toHaveLength(1);
 
@@ -940,6 +950,7 @@ describe("a line its computer's link refused as longer than one frame", () => {
     expect(held()).toContain(steerWay);
     expect(
       keptNote(
+        "captain",
         "guidance",
         "a".repeat(40),
         "GitHub",

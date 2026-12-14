@@ -1,0 +1,34 @@
+{
+  "entries": [
+    {
+      "id": "phone-swipe-bookmark",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Swipe to decide names your choice on a bookmark that stays on screen",
+      "body": "With Swipe to decide on, the choice you are about to make now shows on a bookmark that slides out from behind the card as you swipe, so its whole name stays readable until you let go. It turns solid when letting go will decide. When a swipe cannot decide, the reason shows at the top of the screen in place of the tabs.",
+      "picture": {
+        "alt": "A card on Home pulled to the right with a solid bookmark reading Use the sunflowers sticking out from behind its left edge.",
+        "dark": "phone-swipe-bookmark-dark.webp",
+        "light": "phone-swipe-bookmark-light.webp"
+      },
+      "docsSite": [
+        "iphone-and-ipad"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "phone-swipe-from-thread",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Swipe to decide works while a card shows its thread",
+      "body": "With Swipe to decide on, swiping a card that shows its chat thread now makes the same choices as swiping its front, and the next card no longer flashes its lower half below a shorter card while you swipe.",
+      "noPicture": "A swipe from the thread looks the same as one from the card's front, and the removed flash lasted only while the finger moved.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

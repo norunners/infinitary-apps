@@ -5,17 +5,17 @@ source:
   "#when-a-new-version-is-out":
     "d311cf916f598c83"
   "#a-mac-copy-from-the-downloads-page":
-    "048dfa5f7ca32722"
+    "fd5b2b314d8b1410"
   "#a-mac-copy-from-homebrew":
     "c6ad36d0920072a7"
   "#linux":
-    "5bc654e57e7df6da"
+    "e0ce30057f1435ea"
   "#windows":
     "87eab9a58ad7fddf"
   "#stable-or-alpha":
     "0f0cd436ad84740e"
   "#your-other-computers-and-your-phone":
-    "f2fb39e7bda5cea6"
+    "1405c36a95fea1a7"
   "#remove-infinitary":
     "6e29f8f528dc984c"
   "#what-deletes-your-saved-work":
@@ -55,8 +55,8 @@ La suite dépend de la façon dont vous avez installé Infinitary.
 Pendant qu’il attend le travail en cours, **Mettre à jour plus tard** laisse la mise à jour de côté jusqu’à ce que vous la choisissiez de nouveau.
 Votre travail continue.
 
-Si du travail tourne encore après 30 minutes, Infinitary abandonne la mise à jour de lui-même et dit quel travail tournait encore.
-**Mettre à jour maintenant** met alors à jour sans attendre : le travail en cours s’arrête là où il en est et reprend après le redémarrage.
+Si du travail tourne encore après 2 minutes, Infinitary l’arrête là où il en est et met à jour.
+Ce travail reprend après le redémarrage.
 
 Si Infinitary n’a pas pu finir de redémarrer, le bouton indique **Redémarrer**.
 Appuyez de nouveau dessus une fois votre travail en cours arrêté.
@@ -80,6 +80,10 @@ Homebrew quitte Infinitary pendant qu’il le remplace, alors rouvrez Infinitary
 
 - **Ubuntu, Debian, Fedora et openSUSE**, depuis le paquet .deb ou .rpm : appuyez sur **Installer**.
   Infinitary télécharge la nouvelle version, la vérifie, enregistre le travail de votre équipage et demande votre mot de passe, puis redémarre.
+  Pour qu’il ne demande plus votre mot de passe, cochez une fois **Désormais, installer les mises à jour sans mot de passe** à côté d’**Installer**.
+  Votre mot de passe est demandé cette seule fois, puis les mises à jour suivantes s’installent sans mot de passe, aussi depuis un autre ordinateur et sur un ordinateur que vous avez ajouté.
+  Sur un ordinateur sans écran, exécutez une fois, dans un terminal sur place, la ligne que Réglages → **Général** affiche sous **Version**, avec **Copier la ligne**.
+  **Désactiver** sous **Version** redemande le mot de passe dès la prochaine mise à jour, et supprimer Infinitary retire l’autorisation.
 - **Une AppImage** : appuyez sur **Installer**.
   Infinitary remplace le fichier AppImage par la nouvelle version et redémarre, sans mot de passe.
   Il doit pouvoir modifier le dossier où se trouve l’AppImage.
@@ -110,6 +114,8 @@ Un ordinateur que vous avez ajouté se met à jour depuis l’ordinateur où vit
 Quand il se connecte sur une version plus ancienne, il reçoit de lui-même la version de cet ordinateur.
 Son travail en cours est d’abord enregistré, puis reprend.
 Quand il ne peut pas se mettre à jour de lui-même, par exemple parce que la mise à jour demande un mot de passe là-bas, une carte vous le demande à la place.
+Un ordinateur Ubuntu ou Fedora dont les mises à jour s’installent sans mot de passe, comme sous Linux plus haut, se met à jour de lui-même.
+Tant qu’il n’est pas à jour, une tâche qui a besoin de la version plus récente là-bas attend : elle reste ouverte, l’Activité indique une fois qu’elle attend la mise à jour de cet ordinateur, et elle reprend d’elle-même dès qu’il est à jour.
 Dans Réglages → **Appareils**, un ordinateur sur une autre version affiche **Aligner** sur sa ligne.
 Appuyez dessus pour l’amener à la version de cet ordinateur-ci, qu’elle soit plus récente ou plus ancienne.
 
@@ -117,7 +123,8 @@ L’app ouverte sur un ordinateur qui pilote votre second suit la même version.
 Quand elle est plus ancienne, elle récupère cette version d’elle-même, et redémarre dessus dès que personne ne l’utilise là-bas.
 Sa ligne dans Réglages → **Appareils** indique où elle en est, et **Mettre à jour l’app** récupère la version tout de suite.
 Les mots tapés là-bas et pas encore envoyés retiennent le redémarrage jusqu’à ce qu’ils soient envoyés ou effacés.
-Quand cette app ne peut pas se mettre à jour d’elle-même, comme une copie venue de Homebrew, sa ligne et une carte disent quoi faire là-bas.
+Une copie venue de Homebrew lance sa mise à niveau Homebrew dès que Homebrew propose cette version, et un AppImage remplace son fichier.
+Quand cette app ne peut pas se mettre à jour d’elle-même, comme une copie venue d’un paquet .deb ou .rpm, qui demande un mot de passe, sa ligne et une carte disent quoi faire là-bas.
 
 Depuis un ordinateur qui pilote votre second, vous pouvez aussi mettre à jour l’ordinateur où vit votre second.
 Réglages → **Général** comporte une ligne pour Infinitary sur cet ordinateur.

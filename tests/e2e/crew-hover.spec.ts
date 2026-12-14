@@ -5,6 +5,7 @@ import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { CREW_HOVER } from "../../src/renderer/src/character/crew/hoverMeasures";
 import { type ChecksSpan, checksSpanOf, checksSpanWords } from "../../src/shared/checksSpan";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { MODEL_WHY_WORDS } from "../../src/shared/modelChoice";
 import { modelDisplayName } from "../../src/shared/modelDisplayName";
 import { modelReasonLine } from "../../src/shared/modelReason";
@@ -253,7 +254,7 @@ test("pointing at a crewmate opens its summary, Escape closes it and clicking op
       await expect(crewSummary(page)).toHaveCount(0);
       // The record shows the summary's facts: the same values, and Why this
       // model, which is the record's alone (INF-1714). The fixture's routing
-      // row saved no comparison, so it says the model's reason and no list.
+      // row saved no comparison, so it draws the steps and no other models.
       // The checks' running time counts on, so it is read below.
       const shared = shown.filter(([id]) => id !== "project" && id !== "checks");
       const detail = await page.evaluate((id) => window.infinitary.tasks.detail(id), task.id);
@@ -270,8 +271,17 @@ test("pointing at a crewmate opens its summary, Escape closes it and clicking op
           ...Object.fromEntries(shared),
           reasoning: readout.reasoning,
           ...(readout.reason ? { reason: readout.reason } : {}),
-          why: `${MODEL_WHY_WORDS.summary}${reason}.${MODEL_WHY_WORDS.notRecorded}`,
+          // INF-11730: the record draws the steps that chose the model, its
+          // reason kept as the drawing's accessible name.
+          why: expect.stringMatching(
+            new RegExp(
+              `^${MODEL_WHY_WORDS.summary}${m.modelWhyStepKind()}.*${m.modelWhyStepModel()}.*${MODEL_WHY_WORDS.notRecorded}$`,
+            ),
+          ),
         });
+      await expect(
+        taskFact(recordCard(page), "why").locator("[data-task-why-steps]"),
+      ).toHaveAttribute("aria-label", `${reason}.`);
       // The same checks by the same start, counted to the record's own minute:
       // never less than the summary said, never more than the clock says.
       const { checks } = Object.fromEntries(await shownTaskFacts(recordCard(page)));

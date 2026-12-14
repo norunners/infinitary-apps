@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "over-long-card-address-stays-words",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A web address too long to open stays as words in cards and their threads",
+      "body": "A very long web address in a card, or in a card's thread, no longer shows as a link that opens nothing when you press it. It now stays as plain words you can still select and copy. A link a crewmate wrote with such an address shows only its words.",
+      "picture": {
+        "dark": "over-long-card-address-stays-words-dark.webp",
+        "light": "over-long-card-address-stays-words-light.webp",
+        "alt": "A card with two report links, where only the short one is drawn as a link and the long one reads as plain words"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

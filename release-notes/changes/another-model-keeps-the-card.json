@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "another-model-keeps-the-card",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Asking for another model under a card keeps the card",
+      "body": "When you reply under a crewmate's card asking it to carry on with another model, such as a stronger or cheaper one, the card now stays up with the answers you picked but had not sent. Your first mate switches the task to that model where it stands, keeping its record, branch and cards. Saying a result is wrong still starts a fresh try on a stronger model.",
+      "noPicture": "No screen changes: the card simply stays where it was while the task switches models.",
+      "noDocsSite": "The troubleshooting page already tells you to ask your first mate to move the work to another model; what you do is unchanged.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

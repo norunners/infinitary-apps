@@ -10,6 +10,7 @@ import { reachMark } from "../../../tests/helpers/reachMark";
 import {
   addChecked,
   closeEach,
+  connectionCuts,
   home,
   otherUser,
   server,
@@ -67,6 +68,7 @@ describe.runIf(SSH_SERVER_AVAILABLE && process.platform === "darwin")(
         realVerifier?: boolean;
         backstopMs?: number;
         gate?: { when: "update" | "join"; ready: string; resume: string };
+        connections?: Parameters<typeof home>[0]["connections"];
       } = {},
     ) {
       const sshd = await server();
@@ -111,6 +113,7 @@ describe.runIf(SSH_SERVER_AVAILABLE && process.platform === "darwin")(
         builds,
         idleTimeoutMs,
         sendTimeoutMs: options.backstopMs,
+        ...(options.connections ? { connections: options.connections } : {}),
       });
       return { at, release, record, fetched, address: sshd.address, ssh, them, bundle };
     }
@@ -184,6 +187,35 @@ describe.runIf(SSH_SERVER_AVAILABLE && process.platform === "darwin")(
         }
       },
     );
+
+    // A Mac on a published version is updated from its download: the
+    // connection there ends only once the copy is fetched and checked, and
+    // before it is told to install, so its controller never runs from a copy
+    // being replaced (docs/devices.md, "Updating").
+    it("ends this Mac's connection there after the download is ready and before it installs", async () => {
+      let read = () => "";
+      const { connections, cuts } = connectionCuts(() => read());
+      const { at, release, record, address } = await fixture(0, undefined, { connections });
+      read = () =>
+        JSON.stringify({
+          started: existsSync(record) ? readFileSync(record, "utf8") : "",
+          fetched: at.said.some((event) => event.copy?.download?.received === release.size),
+        });
+      try {
+        const device = await addChecked(at.remote, address);
+        cuts.splice(0);
+        at.said.splice(0);
+        await at.remote.update(device.id);
+        const [atCut] = cuts.map(
+          (each) => JSON.parse(each) as { started: string; fetched: boolean },
+        );
+        expect(atCut?.fetched).toBe(true);
+        expect(atCut?.started).not.toContain("work update --fetched");
+        expect(readFileSync(record, "utf8")).toContain("work update --fetched");
+      } finally {
+        await release.stop();
+      }
+    });
 
     it("reports bytes so far without inventing a total when release storage sends no size", async () => {
       const { at, release, address } = await fixture();

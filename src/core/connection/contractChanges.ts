@@ -157,7 +157,8 @@ export function listsChange(
 
 /**
  * Something a computer that runs work cannot do until it is updated: its
- * hello did not list `change`. A crewmate turn it refuses waits for that
+ * hello did not list `change`. Any order it refuses this way - a turn, a
+ * start's working copy or conversation, a reopen, a move - waits for that
  * computer's update with its task open, and carries on once the computer
  * lists the change (docs/helper.md, "Waiting for its update").
  */
@@ -166,10 +167,27 @@ export class ComputerBehindError extends Error {
     message: string,
     readonly deviceId: string,
     readonly change: ContractChangeName,
+    readonly stillRequired?: () => boolean,
   ) {
     super(message);
     this.name = "ComputerBehindError";
   }
+}
+
+/**
+ * The refusal a computer gave as behind, carried as is or as the cause of an
+ * error a step wrapped it in (an open's `NotAcceptedError`, a start's), so
+ * every order waits for that computer's update alike.
+ */
+export function computerBehind(caught: unknown): ComputerBehindError | undefined {
+  const seen = new Set<unknown>();
+  let at: unknown = caught;
+  while (at instanceof Error && !seen.has(at)) {
+    if (at instanceof ComputerBehindError) return at;
+    seen.add(at);
+    at = at.cause;
+  }
+  return undefined;
 }
 
 /**

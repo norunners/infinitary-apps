@@ -24,9 +24,9 @@ import { LINUX_APP_FILE } from "./farSystems";
 /**
  * The Firstmate published for another system, at this computer's own
  * version (docs/devices.md, "Infinitary for another system"): a Mac's
- * universal zip, or Linux's AppImage or Ubuntu package on x64 or arm64,
- * from this version's release on the public tap. Its SHA-256 is the one the
- * tap's builds file names for this
+ * universal zip, a Windows x64 app zip, or Linux's AppImage or Ubuntu
+ * package on x64 or arm64, from this version's release on the public tap.
+ * Its SHA-256 is the one the tap's builds file names for this
  * version (`infinitary-builds.json`), written after the release fetched
  * every file back and checked it; a version the file no longer names is
  * checked against the `.sha256` its release publishes beside the file. The
@@ -44,7 +44,7 @@ export type PublishedKind = "zip" | "appimage" | "deb";
  * download only the builds file names (`downloadFor`), with no file of its own here.
  */
 export type PublishedWant = {
-  system: "macos" | "linux";
+  system: "macos" | "linux" | "windows";
   chip: DeviceChip;
   kind: PublishedKind | SystemPackageKind;
 };
@@ -96,9 +96,11 @@ const LINUX_ASSET_NAMES: Record<
   },
 };
 
-/** The name each kind's file has on a release (`electron-builder.yml`, `electron-builder.linux.yml`). */
+/** The name each kind's file has on a release (`electron-builder.yml`, `electron-builder.linux.yml`, `electron-builder.win.yml`). */
 export function publishedAssetName(version: string, want: PublishedWant): string | null {
   if (want.kind === "zip" && want.system === "macos") return `Infinitary-${version}-universal.zip`;
+  if (want.kind === "zip" && want.system === "windows" && want.chip === "x64")
+    return `Infinitary-${version}-windows-x64.zip`;
   if (
     want.system === "linux" &&
     (want.chip === "x64" || want.chip === "arm64") &&

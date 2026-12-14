@@ -5,8 +5,9 @@ import {
   restartRefusalLines,
   restartRefusalSaid,
 } from "@shared/deviceRestart";
-import { type DeviceView, deviceLabel, deviceRunsWork } from "@shared/devices";
-import { type Said, said } from "@shared/i18n/said";
+import { type DeviceView, deviceLabel, deviceLabelSaid, deviceRunsWork } from "@shared/devices";
+import { englishOf, type Said, said, wordSaid } from "@shared/i18n/said";
+import { REMOTE_ACCESS_DISABLED_REASON } from "@shared/managedPolicy";
 import { runsForAnotherFirstmate } from "@shared/sshConnection";
 import {
   RESTART_SAVE_MS,
@@ -20,6 +21,7 @@ import type { WorkDevices } from "../placed/workDevices";
 
 /** What a restart over SSH came to there (`RemoteLogin.restartThere`). */
 export type RestartOverSsh =
+  | typeof REMOTE_ACCESS_DISABLED_REASON
   | "restarted"
   | "update-instead"
   | "not-logged-in"
@@ -75,13 +77,15 @@ export class ComputerRestarts {
     if (!device) throw new Error("No device with that id is on the list.");
     const view = host.view(deviceId) ?? device;
     const label = deviceLabel(device);
+    // Its notes are saved facts, so the computer's label is worded where each is read.
+    const named = deviceLabelSaid(device);
     const note = (line: Said, tone: "info" | "warn" = "info") => {
       host.heard(deviceId);
       host.onNote?.(line, tone);
     };
     const refuse = (refused: DeviceRestartRefusal): DeviceRestartResult => {
-      for (const line of restartRefusalSaid(refused, label)) note(line, "warn");
-      return { refused, lines: restartRefusalLines(refused, label) };
+      for (const line of restartRefusalSaid(refused, named)) note(line, "warn");
+      return { refused, lines: restartRefusalLines(refused, named) };
     };
     if (!deviceRunsWork(device.kind))
       throw new Error(`${label} controls your first mate, and runs no work to restart.`);
@@ -100,7 +104,7 @@ export class ComputerRestarts {
     const back = this.backAfterRestart(deviceId);
     let paused = false;
     try {
-      note(said("devicesRestarting", { device: label }));
+      note(said("devicesRestarting", { device: named }));
       if (host.work.inReach(deviceId)) {
         paused = true;
         let goOn = true;
@@ -110,16 +114,24 @@ export class ComputerRestarts {
           // A save that could not finish never holds a restart: its program is restarted anyway.
         }
         if (!goOn) {
-          note(said("devicesRestartLetGo", { device: label }));
+          note(said("devicesRestartLetGo", { device: named }));
           return { letGo: true };
         }
       }
       const refused = await this.ask(device, route);
+      if (refused === REMOTE_ACCESS_DISABLED_REASON) {
+        const heading = said("settingsPolicyHeading");
+        const reason = said("settingsPolicyRemoteOff");
+        const words = (fact: Said) => wordSaid(fact) ?? englishOf(fact);
+        note(heading, "warn");
+        note(reason, "warn");
+        return { refused: "failed", lines: [words(heading), words(reason)] };
+      }
       if (refused) return refuse(refused);
       const came = await back.came();
-      if (came) note(said("devicesRestarted", { device: label }));
+      if (came) note(said("devicesRestarted", { device: named }));
       else {
-        note(said("devicesRestartNotBack", { device: label }), "warn");
+        note(said("devicesRestartNotBack", { device: named }), "warn");
         note(said("devicesRestartNotBackNext"), "warn");
       }
       return { restarted: true, back: came };
@@ -135,7 +147,7 @@ export class ComputerRestarts {
   private async ask(
     device: DeviceView,
     route: "ssh" | "connection",
-  ): Promise<DeviceRestartRefusal | null> {
+  ): Promise<DeviceRestartRefusal | typeof REMOTE_ACCESS_DISABLED_REASON | null> {
     if (route === "ssh") {
       const outcome = (await this.host.restartOverSsh?.(device)) ?? "out-of-reach";
       return outcome === "restarted" ? null : outcome;

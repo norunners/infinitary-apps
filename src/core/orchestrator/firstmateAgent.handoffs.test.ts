@@ -4,6 +4,7 @@ import { cardChannels } from "@shared/channels/cards";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { wordedCardText, wordSaidMarks } from "@shared/i18n/said";
+import { UNMANAGED } from "@shared/managedPolicy";
 import { remoteLoginWords } from "@shared/remoteLogin";
 import { SECRETS_AREAS } from "@shared/secrets";
 import { describe, expect, it, vi } from "vitest";
@@ -26,6 +27,7 @@ describe("FirstmateAgent", () => {
     const asked: string[] = [];
     agent.bindAppDispatch(async (channel) => {
       asked.push(channel);
+      if (channel === "inf:policy:get") return UNMANAGED as never;
       return (channel === "inf:devices:list" ? devices : true) as never;
     });
     await agent.converse("connect my MacBook Air");
@@ -146,6 +148,7 @@ describe("FirstmateAgent", () => {
     const asked: string[] = [];
     agent.bindAppDispatch(async (channel) => {
       asked.push(channel);
+      if (channel === "inf:policy:get") return UNMANAGED as never;
       return (channel === "inf:devices:list" ? devices : true) as never;
     });
     await agent.converse("add my mini by a command");
@@ -298,6 +301,7 @@ describe("FirstmateAgent", () => {
     const asked: string[] = [];
     agent.bindAppDispatch(async (channel) => {
       asked.push(channel);
+      if (channel === "inf:policy:get") return UNMANAGED as never;
       return (channel === "inf:devices:list" ? devices : true) as never;
     });
     await agent.converse("add my mini at sam@mini.local");
@@ -420,9 +424,26 @@ describe("FirstmateAgent", () => {
       label: m.devicesAddressFormNotNow(),
     });
     const openForm = form.actions.find((action) => action.default);
-    expect(supervisor.cardActions.act(form.id, openForm?.id ?? "")).toEqual({
-      effect: { kind: "open", target: "devices", addressForm: true },
+    const formAnswer = supervisor.cardActions.act(form.id, openForm?.id ?? "");
+    expect(formAnswer).toEqual({ effect: { kind: "open", target: "devices", addressForm: true } });
+    // What reaches the view, through the channel's own answer shape.
+    expect(cardChannels["inf:cards:act"].response.parse(formAnswer)).toEqual(formAnswer);
+    // INF-9920's spec, part 2: a computer asked to only take work opens the form with that
+    // switch alone on, and the click carries it to Settings -> Devices.
+    expect(
+      (await change("device-invite", { how: "link", name: "Mac mini", can: "work" })).text,
+    ).toMatch(/offered on/);
+    const workOnly = card(m.devicesAddWorkOnlyTitleNamed({ device: "Mac mini" }));
+    const openWorkOnly = workOnly.actions.find((action) => action.default);
+    expect(openWorkOnly).toMatchObject({
+      label: m.devicesAddressFormOpenButton(),
+      effect: { kind: "open", target: "devices", addFormCan: "work" },
     });
+    const workOnlyAnswer = supervisor.cardActions.act(workOnly.id, openWorkOnly?.id ?? "");
+    expect(workOnlyAnswer).toEqual({
+      effect: { kind: "open", target: "devices", addFormCan: "work" },
+    });
+    expect(cardChannels["inf:cards:act"].response.parse(workOnlyAnswer)).toEqual(workOnlyAnswer);
 
     session.emitTurnEnd("Offered.");
     session.resolveNextPrompt();
@@ -433,7 +454,10 @@ describe("FirstmateAgent", () => {
   // asking to add the next computer was refused under that card's fixed id.
   it("offers a new add card for the next computer once the captain answered the last one", async () => {
     const { agent, session, specs, supervisor } = setup();
-    agent.bindAppDispatch(async (channel) => (channel === "inf:devices:list" ? [] : true) as never);
+    agent.bindAppDispatch(async (channel) => {
+      if (channel === "inf:policy:get") return UNMANAGED as never;
+      return (channel === "inf:devices:list" ? [] : true) as never;
+    });
     await agent.converse("add my mini at sam@mini.local");
     const app = specs[0]?.tools.find((entry) => entry.name === "app_change");
     if (!app) throw new Error("Missing app_change");
@@ -530,6 +554,7 @@ describe("FirstmateAgent", () => {
     const asked: string[] = [];
     agent.bindAppDispatch(async (channel) => {
       asked.push(channel);
+      if (channel === "inf:policy:get") return UNMANAGED as never;
       if (channel === "inf:devices:sign-ins") return computers as never;
       if (channel === "inf:accounts:list") return [] as never;
       if (channel === "inf:settings:decisions") return { settings: {} } as never;

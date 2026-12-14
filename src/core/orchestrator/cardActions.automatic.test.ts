@@ -302,10 +302,17 @@ describe("a crewmate's decision card under the Decision cards setting", () => {
         { id: "build", label: "Approve and build", default: true },
       ],
       parts: [
-        { id: "export", title: "Add the readings export", goal: "Export the readings.", needs: [] },
+        {
+          id: "export",
+          title: "Add the readings export",
+          kind: "implement",
+          goal: "Export the readings.",
+          needs: [],
+        },
         {
           id: "chart",
           title: "Chart the export",
+          kind: "implement",
           goal: "Draw the export as a chart.",
           when: { question: "show", values: ["chart"] },
           needs: [{ on: "export" }],
@@ -313,6 +320,7 @@ describe("a crewmate's decision card under the Decision cards setting", () => {
         {
           id: "table",
           title: "Tabulate the export",
+          kind: "implement",
           goal: "Show the export as a table.",
           when: { question: "show", values: ["table"] },
           review: "It changes what every reading page shows.",

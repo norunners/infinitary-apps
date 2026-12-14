@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "automation-runs-seek-waiting-deliveries",
+      "kind": "fix",
+      "area": "other",
+      "title": "Shorter pauses each minute and after each first mate reply when you use Automation",
+      "body": "Each minute, and each time your first mate finished a reply, the app read the whole history of your Automation runs, every prompt included, to find the few deliveries still waiting. With a long history the app could pause briefly at those moments. It now looks up only the waiting deliveries and the runs a reply handled.",
+      "noPicture": "The fix changes how long background checks take, not how any view looks.",
+      "noDocsSite": "No docs site page describes how long the minute check or the end of a reply takes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

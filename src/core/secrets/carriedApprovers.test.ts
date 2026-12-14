@@ -40,4 +40,19 @@ describe("the approving devices a move carries", () => {
     changed[changed.length - 1] = (changed.at(-1) ?? 0) ^ 1;
     expect(openApprovers(moved, changed.toString("base64"), lock)).toBeUndefined();
   });
+
+  // Outside request #372, part B of its approved plan: a phone set up while
+  // the home could not confirm records the computer that confirmed it
+  // (docs/secrets.md, "Setting up from a computer that controls it"), and a
+  // move still carries it, in the format every destination opens.
+  it("carries a device a controlling computer confirmed, without that computer's name", () => {
+    const moved = files();
+    const lock = makeLock().publicKey;
+    const confirmed = { ...phone, paired: "planning-phone", confirmedOn: "work-laptop" };
+    const sealed = sealApprovers(moved, lock, [confirmed, mac]);
+    expect(openApprovers(moved, sealed, lock)).toEqual([
+      { ...phone, paired: "planning-phone" },
+      mac,
+    ]);
+  });
 });

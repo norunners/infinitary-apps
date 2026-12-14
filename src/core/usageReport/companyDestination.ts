@@ -1,5 +1,9 @@
 import type { UsageReporting } from "@shared/usage";
-import { type ResolveClaudeSettings, resolveSettings } from "../claude/claudeAccess";
+import {
+  type ResolveClaudeSettings,
+  resolvePlacedClaudePolicyFixture,
+  resolveSettings,
+} from "../claude/claudeAccess";
 import { claudeCostReportingAllowed } from "../claude/claudeCostPolicy";
 import { hasClaudeReporting } from "../claude/claudeCostReports";
 import { claudeLoginEmail, defaultClaudeConfigDir } from "../claude/claudeQuota";
@@ -15,6 +19,7 @@ import {
   recordCompanyAnswer,
 } from "../claude/claudeReporting";
 import { hostEnv } from "../hostEnv";
+import { type ManagedTarget, toolDetailsOn } from "./orgTelemetry";
 import type { UsageReportDestination } from "./usageReporter";
 
 /**
@@ -48,6 +53,17 @@ export type CompanyDestinationDeps = {
   email(env: NodeJS.ProcessEnv): Promise<string | undefined>;
   /** When a send's answer came, for the collector's run of failures; the clock by default. */
   now?(): number;
+  /**
+   * Only the administrator's managed setup, never the person's own: a
+   * computer that runs work sends its own errors and heartbeat to its own
+   * managed setup, while the home alone sends usage.
+   */
+  managedOnly?: true;
+  /**
+   * The managed collector's run of failed sends of kept batches
+   * (`OrgTelemetry.refusal`), which Settings → Usage's line warns of.
+   */
+  keptRefusal?(): UsageReporting["refusal"];
 };
 
 /**
@@ -64,8 +80,10 @@ export type CompanyDestinationDeps = {
  * Each signal goes in the protocol the setup names for it, OTLP/HTTP with
  * JSON or protobuf or OTLP/gRPC, with its certificate files and time limit.
  * The line warns while the person's own setup's collector keeps refusing the
- * receiver's forward or the report (`lastingRefusal`); a managed setup's line
- * carries no refusal, since Claude's client hears its collector's answers.
+ * receiver's forward or the report (`lastingRefusal`), and while a managed
+ * collector keeps failing to take the report's own kept batches (`keptRefusal`).
+ * A managed setup's destination is kept (`kept`): its batches wait on disk
+ * until the collector takes them, and only it gets errors and the heartbeat.
  */
 export function companyDestination(deps: CompanyDestinationDeps): {
   destinations(): readonly UsageReportDestination[];
@@ -73,8 +91,11 @@ export function companyDestination(deps: CompanyDestinationDeps): {
   hosts(): CompanyHosts;
   refresh(): Promise<void>;
   reporting(): Promise<UsageReporting>;
+  /** The managed setup's destination as read last, or null where none is set or it cannot be sent to. */
+  managed(): ManagedTarget | null;
 } {
   let held: readonly UsageReportDestination[] = [];
+  let managedHeld: ManagedTarget | null = null;
   /** The person's own setup read last, whose collector the receiver passes Claude's records on to. */
   let ownSetup: ClaudeCompanyReporting | undefined;
   let readAt = Number.NEGATIVE_INFINITY;
@@ -88,11 +109,18 @@ export function companyDestination(deps: CompanyDestinationDeps): {
       const setup =
         managed !== undefined
           ? (managed ?? undefined)
-          : !receiverStepsAside(env) && (await deps.costReportingAllowed().catch(() => false))
+          : !deps.managedOnly &&
+              !receiverStepsAside(env) &&
+              (await deps.costReportingAllowed().catch(() => false))
             ? await deps.read(env).catch(() => undefined)
             : undefined;
       const email = setup ? await deps.email(env).catch(() => undefined) : undefined;
-      held = setup ? toDestination(setup, deps.env, email, deps.now ?? Date.now) : [];
+      held = setup
+        ? toDestination(setup, deps.env, email, deps.now ?? Date.now, managed !== undefined)
+        : [];
+      const kept = held[0];
+      managedHeld =
+        managed && kept ? { ...kept, toolDetails: toolDetailsOn(managed.clientEnv) } : null;
       ownSetup = managed === undefined ? setup : undefined;
     })().finally(() => {
       reading = undefined;
@@ -117,10 +145,19 @@ export function companyDestination(deps: CompanyDestinationDeps): {
      */
     async reporting() {
       await refresh();
-      const refusal = ownSetup ? lastingRefusal(ownSetup) : undefined;
+      const refusal = ownSetup
+        ? lastingRefusal(ownSetup)
+        : managedHeld
+          ? deps.keptRefusal?.()
+          : undefined;
       const endpoint = held[0]?.endpoints.logs ?? held[0]?.endpoints.metrics;
       const line: UsageReporting = { host: endpoint ? new URL(endpoint).host : null };
-      return refusal ? { ...line, refusal } : line;
+      const managedLine = managedHeld ? { managed: true as const } : {};
+      return { ...line, ...managedLine, ...(refusal ? { refusal } : {}) };
+    },
+    managed: () => {
+      if (Date.now() - readAt >= SETUP_REREAD_MS) void refresh();
+      return managedHeld;
     },
   };
 }
@@ -130,6 +167,7 @@ function toDestination(
   env: () => NodeJS.ProcessEnv,
   email: string | undefined,
   now: () => number,
+  kept: boolean,
 ): UsageReportDestination[] {
   const endpoints: UsageReportDestination["endpoints"] = {};
   const protocols: NonNullable<UsageReportDestination["protocols"]> = {};
@@ -168,18 +206,32 @@ function toDestination(
         const to = signal === "traces" ? undefined : setup.signals[signal];
         if (to) recordCompanyAnswer(to.endpoint, failure, now(), () => {});
       },
+      ...(kept ? { kept: true as const } : {}),
     },
   ];
 }
 
-/** The production source: the app's environment, the managed policy and the person's setup. */
-export function companyUsageDestinations(): ReturnType<typeof companyDestination> {
+/**
+ * The production source: the app's environment, the managed policy and the
+ * person's setup. `managedSettings`, a development stand-in only, names a
+ * file read as the managed tier's settings (`resolvePlacedClaudePolicyFixture`).
+ */
+export function companyUsageDestinations(
+  options: Pick<CompanyDestinationDeps, "managedOnly" | "keptRefusal"> & {
+    managedSettings?: string;
+  } = {},
+): ReturnType<typeof companyDestination> {
+  const resolve = options.managedSettings
+    ? resolvePlacedClaudePolicyFixture(options.managedSettings)
+    : resolveSettings;
   return companyDestination({
     env: () => hostEnv(),
-    managed: (env) => readManagedReporting(env),
+    managed: (env) => readManagedReporting(env, resolve),
     costReportingAllowed: () => claudeCostReportingAllowed(),
     read: (env) => readClaudeCompanyReporting(env),
     email: (env) => claudeLoginEmail(defaultClaudeConfigDir(env), env),
+    ...(options.managedOnly ? { managedOnly: true as const } : {}),
+    ...(options.keptRefusal ? { keptRefusal: options.keptRefusal } : {}),
   });
 }
 

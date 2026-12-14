@@ -33,6 +33,7 @@
 
 import { isolatedWorkspace, unplayedProgram, wireIsolatedHost } from "./isolatedHost.ts";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -731,10 +732,22 @@ class Replay {
       prompt: async (text) => {
         streaming = true;
         this.inflight += 1;
+        // The recorded model read each input it played, as a live session
+        // says: the host takes the captain's authority only from messages the
+        // turn read (docs/task-capture.md, "Mechanics").
+        const read = (input: string) => {
+          const event: SessionEvent = {
+            type: "input_read",
+            textSha256: createHash("sha256").update(input).digest("hex"),
+          };
+          for (const listener of listeners) listener(event);
+        };
         try {
+          read(text);
           endTurn(await this.onFirstmatePrompt(text, tools));
           while (this.pendingCaptainSteers.length > 0) {
             const steer = this.pendingCaptainSteers.shift() as string;
+            read(steer);
             endTurn(await this.onFirstmatePrompt(steer, tools));
           }
         } finally {
@@ -1045,12 +1058,24 @@ class Replay {
         if (SPAWN_TOOLS.has(call.name) && recorded) {
           this.pendingSpawnAlias = taskIdFromSpawnResult(recorded.text);
         }
+        const attempt = async (): Promise<[string, boolean]> => {
+          try {
+            return [(await tool.run(args)).text, false];
+          } catch (caught) {
+            return [caught instanceof Error ? caught.message : String(caught), true];
+          }
+        };
         try {
-          text = (await tool.run(args)).text;
-          isError = false;
-        } catch (caught) {
-          text = caught instanceof Error ? caught.message : String(caught);
-          isError = true;
+          [text, isError] = await attempt();
+          // A recorded call that left its source to a turn holding the
+          // captain's message beside another source is refused today
+          // (docs/task-capture.md, "Mechanics"); the live model names the
+          // message the refusal lists and calls again, so the replay does too.
+          const listed = isError && args.ask_id === undefined ? refusedMessage(text) : undefined;
+          if (listed) {
+            args.ask_id = listed;
+            [text, isError] = await attempt();
+          }
         } finally {
           if (SPAWN_TOOLS.has(call.name)) this.pendingSpawnAlias = null;
         }
@@ -1540,6 +1565,12 @@ class Replay {
       },
     };
   }
+}
+
+/** The newest captain message a refusal for leaving the source to the turn lists. */
+function refusedMessage(text: string): string | undefined {
+  if (!text.includes("name the one this action answers")) return undefined;
+  return [...text.matchAll(/the captain's message (\w+) \(ask_id\)/g)].at(-1)?.[1];
 }
 
 export async function replaySession(sources: ReplaySources): Promise<SessionReport> {

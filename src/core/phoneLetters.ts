@@ -73,6 +73,7 @@ export function openLetter(key: string, sealed: string): PhonePushLetter | null 
 }
 
 export type PhoneLettersOptions = {
+  remoteAccessSignal?: () => AbortSignal;
   phones: Pick<DevicePairing, "letterBoxes" | "noteLetterRead" | "takeLetter">;
   /** Where card pushes go: Infinitary's relay, or a development run's stand-in. */
   relay: string;
@@ -124,6 +125,8 @@ export class PhoneLetters {
 
   private async readBox(deviceId: string, key: string): Promise<LetterTaken | "none"> {
     const { phones, relay, onProblem } = this.options;
+    const policySignal = this.options.remoteAccessSignal?.();
+    if (policySignal?.aborted) return "none";
     let response: Response;
     try {
       response = await this.fetchImpl(phoneLetterReadRelay(relay), {
@@ -131,7 +134,10 @@ export class PhoneLetters {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ box: letterBox(key) }),
         redirect: "error",
-        signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(READ_TIMEOUT_MS),
+          ...(policySignal ? [policySignal] : []),
+        ]),
       });
     } catch (error) {
       // i18n-exempt: a log line, never shown to a person
@@ -163,6 +169,7 @@ export class PhoneLetters {
       onProblem("a letter in a phone's box did not open with its key");
       return "none";
     }
+    if (policySignal?.aborted) return "none";
     return phones.takeLetter(deviceId, key, letter);
   }
 }

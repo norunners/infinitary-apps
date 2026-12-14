@@ -6,7 +6,6 @@ import { Batches } from "../src/core/batches/batches";
 import { GitHubForge } from "../src/core/forge/providers/github/githubForge";
 import { seedProject } from "../src/core/workspace/seedProject";
 import { type GitHubStub, startGitHubStub } from "./e2e/githubStub";
-import { BUNDLED_NAMING } from "./helpers/namingRunbook";
 import { type FakeForge, insertTask, setup } from "./helpers/prCiHarness";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -98,7 +97,6 @@ async function meterlab(project: {
     {
       token: async () => "gho_e2e_sign_in",
       apiBaseUrl: github.url,
-      namingRule: () => BUNDLED_NAMING,
       fetch: fetcher,
     },
   );
@@ -119,7 +117,6 @@ async function meterlab(project: {
     repos: h.repos,
     forgeFor: () => forge,
     now: () => clock,
-    naming: () => BUNDLED_NAMING,
     approved: (taskId, head) => approvals.get(taskId) === head,
     live: () => true,
     story: async (member) => ({ region: `## Why\n${member.title}`, projectText: "" }),

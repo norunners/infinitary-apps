@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { join } from "node:path";
+import { setWorkDisplay } from "@core/helper/workDisplay";
 import { hostEnv } from "@core/hostEnv";
 import { findOnPath } from "@core/userBin";
 import * as m from "@shared/i18n/messages.generated";
@@ -177,8 +178,13 @@ export async function startOwnDisplay(options: {
   (errors as Socket | null)?.unref();
   keeper.unref();
   const display = `:${number}`;
+  const session = {
+    ...(env.DISPLAY ? { DISPLAY: env.DISPLAY } : {}),
+    ...(env.XAUTHORITY ? { XAUTHORITY: env.XAUTHORITY } : {}),
+  };
   env.DISPLAY = display;
   env.XAUTHORITY = auth;
+  setWorkDisplay({ display, session });
   return { kind: "started", display, stop };
 }
 
@@ -225,9 +231,12 @@ export function xvfbFailedWords(failed: XvfbFailed): string[] {
  * and another work mode's Xvfb both leave the display alone; `release`
  * removes it once Xvfb is gone. A work mode keeps no `stop`, and one may be
  * killed while it waits for Xvfb, so its lock outlives it: a lock whose
- * process has ended is taken over, as X servers take one over. Where no
- * lock can be written at all - a read-only /tmp - Xvfb starts on the free
- * number unclaimed, so its own words say why it cannot run there.
+ * process has ended is taken over, as X servers take one over, unless this
+ * user may not remove it. /tmp is sticky, so where two users run work on one
+ * computer, one user's stopped work leaves a lock only that user can remove,
+ * and the other's skips that display as held. Where no lock can be written
+ * at all - a read-only /tmp - Xvfb starts on the free number unclaimed, so
+ * its own words say why it cannot run there.
  */
 async function claimFreeDisplay(): Promise<{ number: number; release: () => void } | null> {
   for (let number = 0; number <= LAST_DISPLAY; number += 1) {
@@ -235,7 +244,7 @@ async function claimFreeDisplay(): Promise<{ number: number; release: () => void
     const abandoned = present(lock) && lockAbandoned(lock);
     if ((present(lock) && !abandoned) || present(`${X_SOCKET_DIR}/X${number}`)) continue;
     if (!(await abstractNameFree(`${X_SOCKET_DIR}/X${number}`))) continue;
-    if (abandoned) rmSync(lock, { force: true });
+    if (abandoned && !removed(lock)) continue;
     try {
       writeFileSync(lock, `${String(process.pid).padStart(10)}\n`, { mode: 0o444, flag: "wx" });
     } catch (error) {
@@ -264,6 +273,16 @@ function lockAbandoned(lock: string): boolean {
     return false;
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === "ESRCH";
+  }
+}
+
+/** Removes `path`, or answers that this user may not, as with another user's file in /tmp. */
+function removed(path: string): boolean {
+  try {
+    rmSync(path, { force: true });
+    return true;
+  } catch {
+    return false;
   }
 }
 

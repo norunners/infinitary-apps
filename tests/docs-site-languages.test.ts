@@ -170,6 +170,16 @@ describe("the docs site's languages check", () => {
     expect(problemsOf(drafted, name).join("\n")).toContain('"draft: true"');
   });
 
+  // A file the site serves, such as an administrator's sample policy, is the same file in every language.
+  it("keeps a link to a file the site serves at its one address", () => {
+    const name = pageWith(/\]\(\/policy\/[^)]+\.[a-z]+\)/);
+    expect(problemsOf(site, name)).toEqual([]);
+    const moved = withPage(name, (text) =>
+      text.replace(/\]\(\/policy\/([^)]+)\)/, `](/${language?.segment}/policy/$1)`),
+    );
+    expect(problemsOf(moved, name).join("\n")).toContain("its links");
+  });
+
   it("refuses a changed nested frontmatter value, and keeps a worded field's own lines", () => {
     const name = pageWith(/^title:/m);
     const english = site.english.get(name) ?? "";

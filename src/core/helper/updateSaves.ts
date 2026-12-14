@@ -136,10 +136,33 @@ export class UpdateSaves<H extends SavedConversation> {
   }
 
   /**
+   * The first mate arriving on this computer takes its work over
+   * (docs/devices.md, "The work already there"): each conversation working
+   * here stops where nothing is lost, as `saveForUpdate` stops it, and no
+   * turn starts here again. Nothing waits for the home to take each end:
+   * the home that would is stopped for its move. What the old home never
+   * kept for good, these ends included, stays in each task's outbox, which
+   * the hand-over carries into the task's record (`carryOutbox`), and the
+   * conversation reopens from its own file. A stop not over in `limitMs` is
+   * left to `close`, which cuts its turn.
+   */
+  async saveForHandOver(limitMs: number): Promise<void> {
+    if (this.updateSave) clearTimeout(this.updateSave.timer);
+    const own: UpdateSave = {
+      stops: new UpdateStops(),
+      stopping: new Set(),
+      saving: Promise.resolve(),
+      timer: undefined,
+    };
+    this.updateSave = own;
+    for (const held of this.host.held.values()) this.stopForUpdate(held, own);
+    await own.stops.settle({ current: () => this.updateSave === own, limitMs });
+  }
+
+  /**
    * Waits for every stop, including one a turn begun meanwhile needed, then
-   * for the home to have every event written by then. It has no limit and
-   * no Update now of its own: its home counts the limit and lets the save
-   * go from there (`../devices/computerWorkSaves.ts`).
+   * for the home to have every event written by then. It has no limit of
+   * its own: its home counts the limit and cuts what still runs there (`../devices/computerWorkSaves.ts`).
    */
   private async saveTurns(save: UpdateSave): Promise<void> {
     await save.stops.settle({

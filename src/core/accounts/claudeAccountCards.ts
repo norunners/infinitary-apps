@@ -2,8 +2,9 @@ import { asksOwnFolderSignInOn } from "@shared/accounts";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { Card } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
-import { catalogEntry, isOneActiveProvider } from "@shared/providers";
+import { catalogEntry, isOneActiveProvider, keepsOneAccount } from "@shared/providers";
 import {
+  antigravityAgySignInCard,
   antigravityOwnFolderCard,
   antigravityOwnFolderCardId,
   claudeOwnFolderCard,
@@ -102,11 +103,23 @@ export type ClaudeAccountCardsOptions = {
   };
   /** Persistent offer-decline record at the home (`OfferAnswers`, INF-9313 part 2). */
   offerAnswers?: Pick<OfferAnswers, "isDeclined" | "clear">;
+  /**
+   * What that computer's start did when it moved its saved Antigravity setup
+   * onto one account (`AntigravityMoved`), its removed accounts by key, with
+   * the computer's id for a computer that runs work; absent, nothing moved.
+   */
+  antigravityMoved?: () =>
+    | { label: string; removed: readonly string[]; at: number; computer: string | null }
+    | undefined;
 };
 
 export class ClaudeAccountCards {
   /** Account id -> providerId (`ANTIGRAVITY_PROVIDER_ID` or Claude) for each raised own-folder card. */
   private readonly askedToMove = new Map<string, string>();
+  /** Antigravity accounts whose own-folder card an earlier version may have left up, already taken down. */
+  private readonly ownFolderCleared = new Set<string>();
+  /** When the Antigravity move this card rule last said was made (`AntigravityMoved.at`). */
+  private movedAt: number | undefined;
   /** Each offered account's offer as raised (`offerKey`), so a changed one is raised again. */
   private readonly offered = new Map<string, string>();
   /** One switch card per one-active provider while no account of that provider is active. */
@@ -140,8 +153,20 @@ export class ClaudeAccountCards {
         }
       }
     }
+    this.syncAntigravityMoved(where);
     for (const account of accounts) {
       const isAntigravity = account.providerId === ANTIGRAVITY_PROVIDER_ID;
+      if (
+        isAntigravity &&
+        keepsOneAccount(ANTIGRAVITY_PROVIDER_ID) &&
+        !this.ownFolderCleared.has(account.id)
+      ) {
+        this.ownFolderCleared.add(account.id);
+        this.options.cards.withdrawHostCard(
+          antigravityOwnFolderCardId(account.id),
+          m.cardAntigravityAgySignInTitle(),
+        );
+      }
       const legacy = this.asksToMove(account);
       if (legacy && !this.askedToMove.has(account.id)) {
         this.askedToMove.set(account.id, account.providerId ?? "");
@@ -251,6 +276,32 @@ export class ClaudeAccountCards {
     const account = this.options.accounts().find((entry) => entry.id === accountId);
     if (account && this.asksToMove(account)) this.askedToMove.delete(accountId);
     this.sync();
+  }
+
+  /**
+   * One card for each start that moved the computer's saved Antigravity setup
+   * onto one account (docs/antigravity-client.md, "One account on agy's own
+   * sign-in"); an own-folder card an earlier version raised for an account
+   * the move removed comes down with it.
+   */
+  private syncAntigravityMoved(where: string | undefined): void {
+    const moved = this.options.antigravityMoved?.();
+    if (!moved || moved.at === this.movedAt) return;
+    this.movedAt = moved.at;
+    for (const id of moved.removed)
+      this.options.cards.withdrawHostCard(
+        antigravityOwnFolderCardId(id),
+        m.cardAntigravityAgySignInTitle(),
+      );
+    this.options.cards.raiseHostCard(
+      antigravityAgySignInCard({
+        label: moved.label,
+        removedAny: moved.removed.length > 0,
+        ...(moved.computer !== null && where !== undefined
+          ? { there: { computer: moved.computer, where } }
+          : {}),
+      }),
+    );
   }
 
   private asksToMove(account: { id: string; enabled: boolean }): boolean {

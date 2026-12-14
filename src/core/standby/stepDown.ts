@@ -34,6 +34,7 @@ export type WatchedCopy = {
 export const NEVER_SENT_FILE = "never-sent.json";
 
 export type StepDownOptions = {
+  remoteAccessSignal?: () => AbortSignal;
   /**
    * Who this home dials the copies as: the Mac it was before it took over,
    * which every copy from before lists, or else the way back it made
@@ -170,7 +171,7 @@ export class StepDownWatch {
 
   /** Looks now, once at a time; a look asked meanwhile runs after it. */
   look(): void {
-    if (this.disposed || this.steppedDown) return;
+    if (this.disposed || this.steppedDown || this.options.remoteAccessSignal?.().aborted) return;
     if (this.looking) {
       this.again = true;
       return;
@@ -191,7 +192,7 @@ export class StepDownWatch {
   }
 
   private later(): void {
-    if (this.disposed || this.steppedDown) return;
+    if (this.disposed || this.steppedDown || this.options.remoteAccessSignal?.().aborted) return;
     const copies = this.options.copies();
     if (!copies.some((copy) => !copy.inReach && copy.addresses.length > 0)) return;
     const waits = this.options.lookMs ?? LOOK_MS;
@@ -205,8 +206,9 @@ export class StepDownWatch {
   }
 
   private async lookOnce(): Promise<void> {
+    const signal = this.options.remoteAccessSignal?.();
     const returning = this.options.returning();
-    if (!returning) return;
+    if (signal?.aborted || !returning) return;
     const own = this.options.homeNumber();
     const ownTakeOver = this.options.takeOver();
     let secondSeen: { copy: WatchedCopy; heard: HeardHome } | null = null;
@@ -214,7 +216,7 @@ export class StepDownWatch {
     const before = this.second;
     let secondStays = before !== null;
     for (const copy of this.options.copies()) {
-      if (this.disposed || this.steppedDown) return;
+      if (this.disposed || this.steppedDown || signal?.aborted) return;
       const isSecond = copy.deviceId === before?.copy.deviceId;
       // A copy this home reaches has not taken over: it refuses while its home answers it.
       if (copy.inReach) {
@@ -234,6 +236,7 @@ export class StepDownWatch {
           cert: returning.cert,
         })
         .catch(() => null);
+      if (this.disposed || signal?.aborted) return;
       if (!heard) continue;
       if (heard.homeNumber > own) {
         this.down(copy, heard);
@@ -259,7 +262,13 @@ export class StepDownWatch {
   /** Lists what never reached that copy, and opens this computer as a Mac of the home there. */
   private down(copy: WatchedCopy, heard: HeardHome): boolean {
     const returning = this.options.returning();
-    if (!returning || this.steppedDown) return false;
+    if (
+      !returning ||
+      this.steppedDown ||
+      this.disposed ||
+      this.options.remoteAccessSignal?.().aborted
+    )
+      return false;
     this.steppedDown = true;
     const now = this.options.now ?? Date.now;
     const name = (heard.name ?? copy.name).slice(0, 160) || copy.name;
@@ -335,9 +344,19 @@ export function neverSentLines(db: AppDatabase, since: number | null): SteppedDo
 export function hearHomeAs(
   grant: DeviceGrant,
   dial: (grant: DeviceGrant) => Promise<WebSocket>,
+  signal?: AbortSignal,
 ): Promise<HeardHome | null> {
   return new Promise((resolve) => {
+    if (signal?.aborted) return resolve(null);
     let settled = false;
+    const finish = (heard: HeardHome | null) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener("abort", abort);
+      link.close(signal?.aborted);
+      resolve(heard);
+    };
+    const abort = () => finish(null);
     let homeNumber = FIRST_HOME_NUMBER;
     let takeOver: string | null = null;
     const link = new HomeLink({
@@ -354,12 +373,11 @@ export function hearHomeAs(
         takeOver = heard.id;
       },
       onState: (state) => {
-        if (settled || state.contact === "reaching") return;
-        settled = true;
-        link.close();
-        resolve(state.contact === "in-reach" ? { homeNumber, takeOver, name: state.name } : null);
+        if (state.contact === "reaching") return;
+        finish(state.contact === "in-reach" ? { homeNumber, takeOver, name: state.name } : null);
       },
     });
-    link.start();
+    signal?.addEventListener("abort", abort, { once: true });
+    link.start(signal);
   });
 }

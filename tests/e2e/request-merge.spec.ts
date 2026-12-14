@@ -13,7 +13,6 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import { type MergeReview, mergeRuleWords } from "../../src/shared/mergeReview";
 import { MERGE_WORDS, SKIP_RULES_MERGE_WORDS } from "../../src/shared/vocabulary";
 import { NEVER_SENT_AGAIN } from "../../src/shared/writeAsk";
-import { BUNDLED_NAMING } from "../helpers/namingRunbook";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
 import {
@@ -1420,7 +1419,7 @@ for (const kind of ["github", "gitlab"] as const) {
         format: "mp4",
       });
       await expect.poll(approval).toMatchObject({ status: "consumed", receipt: { head } });
-      const summary = presentationCommitMessage(MOCK_GITHUB_STORY, BUNDLED_NAMING);
+      const summary = presentationCommitMessage(MOCK_GITHUB_STORY);
       if (github)
         expect(github.merges()).toEqual([
           {

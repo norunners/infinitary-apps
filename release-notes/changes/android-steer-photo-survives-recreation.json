@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-steer-photo-survives-recreation",
+      "reason": "On Android a photo added to a task's Steer box stays there, beside its words, when the app redraws its window for a change between light and dark, a turn on its side or a new language, as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-debug-pseudo-languages",
+      "reason": "Internal: the Android debug build carries Android's pseudo-languages so its language checks find words that skipped the catalog; the released app is unchanged."
+    }
+  ]
+}

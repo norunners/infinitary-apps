@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "home-move-keeps-destination-work",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Moving your first mate keeps the new home’s existing tasks in reach",
+      "body": "If the new home ran tasks over SSH before the move, they now connect on that computer without the old SSH connection. Devices shows the new home once instead of listing it again as out of reach.",
+      "picture": {
+        "dark": "home-move-keeps-destination-work-dark.webp",
+        "light": "home-move-keeps-destination-work-light.webp",
+        "alt": "The Ready list explains how tasks on the destination connect after the move."
+      },
+      "noDocsSite": "The move now preserves existing tasks as described; the correction does not add a setup step.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

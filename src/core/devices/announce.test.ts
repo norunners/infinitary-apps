@@ -1,6 +1,6 @@
 import type { DeviceView } from "@shared/devices";
 import { describe, expect, it } from "vitest";
-import { ANNOUNCE_SERVICE, dnsSdAnnounceArgs, HomeAnnouncement } from "./announce";
+import { ANNOUNCE_SERVICE, announcedFor, dnsSdAnnounceArgs, HomeAnnouncement } from "./announce";
 import { avahiAnnounceArgs } from "./avahi";
 import type { DnsSdRun } from "./dnsSd";
 
@@ -190,5 +190,31 @@ describe("announcing to a phone", () => {
     await settle();
     expect(started).toHaveLength(1);
     expect(announcement.announcing).toBe(false);
+  });
+});
+
+// The approved remote allow list (docs/managed-policy.md, "Remote access by
+// kind"): the announcement goes on for each paired device whose own kind the
+// organization still allows over the network, and stops for the rest.
+describe("the announcement under an organization's list", () => {
+  const allowing =
+    (...kinds: string[]) =>
+    (kind: string) =>
+      kinds.includes(kind);
+  const phone = device("view", "ios");
+  const window = device("view", "macos");
+  const work = device("work", "macos");
+  const paired = [phone, window, work, here("work")];
+
+  it("keeps announcing for a phone while only phones are allowed", () => {
+    expect(announcedFor(paired, allowing("phones"))).toEqual([phone]);
+  });
+
+  it("keeps announcing for a window while only windows are allowed", () => {
+    expect(announcedFor(paired, allowing("computer-windows"))).toEqual([window]);
+  });
+
+  it("announces for no one while only other users here are allowed, who never dial an address", () => {
+    expect(announcedFor(paired, allowing("this-computer-users"))).toEqual([]);
   });
 });

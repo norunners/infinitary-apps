@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "remove-opencode-go-decision-wrap",
+      "reason": "Pi 1.8.0 lists and classifies OpenCode Go's three decision models itself, so the add-on that supplied them is removed and Decisions offers the same models as before."
+    }
+  ]
+}

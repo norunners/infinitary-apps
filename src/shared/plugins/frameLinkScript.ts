@@ -45,8 +45,12 @@
  * Its ADDRESSES written as words are linked on a card's mount alone, once the
  * host's `keys` message says `addresses` (INF-7045): each https address, and
  * each http one to this computer, that src/shared/linkify.ts counts and the
- * safe opener takes, becomes `<a href data-inf-address>` with the address as
- * written for its words, its trailing punctuation left outside. Addresses
+ * safe opener takes, and that the bridge's `link` message can carry
+ * (`ADDRESS_MAX`), becomes `<a href data-inf-address>` with the address as
+ * written for its words, its trailing punctuation left outside. An address
+ * longer than that stays words, and a link the author already wrote with
+ * such an address is unwrapped to its words, so a press never posts a
+ * message the bridge drops. Addresses
  * link first, so a key inside an address stays part of it, and where keys do
  * (the same skip list, a choice's label included), at load and again whenever
  * the document changes. A press on one is any link's: the bridge's click
@@ -79,8 +83,9 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     }
     return depth < 0;
   }
-  // The safe opener's rule (linkify's isSafeCardHref): an address it would refuse stays words.
+  // The safe opener's rule (linkify's isSafeCardHref), and the bridge's length cap: an address either would refuse stays words.
   function opens(address) {
+    if (address.length > ADDRESS_MAX) return false;
     var url;
     try { url = new URL(address); } catch (e) { return false; }
     if (url.protocol === "https:") return true;
@@ -221,7 +226,26 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     keyWatch.takeRecords();
     resize();
   }
+  // An author link longer than the bridge can carry becomes its own words, so it never looks openable.
+  function flattenLongLinks() {
+    if (!document.body) return false;
+    var changed = false;
+    document.querySelectorAll("a[href]").forEach(function (link) {
+      var href = link.getAttribute("href") || "";
+      if (href.length <= ADDRESS_MAX) return;
+      var parent = link.parentNode;
+      if (!parent) return;
+      while (link.firstChild) parent.insertBefore(link.firstChild, link);
+      parent.removeChild(link);
+      changed = true;
+    });
+    return changed;
+  }
   var keyWatch = new MutationObserver(function () {
+    if (flattenLongLinks()) {
+      keyWatch.takeRecords();
+      sizeWatch.takeRecords();
+    }
     if (keys.known || entries.known || addresses.on) linkWords();
     tagPictures();
     if (decorateDemos()) {
@@ -229,9 +253,13 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
       keyWatch.takeRecords();
     }
   });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", decorateDemos, { once: true });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () {
+    flattenLongLinks();
+    decorateDemos();
+  }, { once: true });
   else decorateDemos();
   keyWatch.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  flattenLongLinks();
   function keyOf(link) {
     return link.getAttribute("data-inf-task");
   }

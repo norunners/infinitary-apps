@@ -4,6 +4,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { crewProblem, typedFailureOf } from "@shared/plainProblem";
 import { formatDurationShort } from "@shared/quotaSignals";
 import { withoutDigest, workWaitSchema } from "@shared/recovery";
+import { currentChange } from "../storage/changeProjection";
 import type { InboxStore } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
@@ -34,6 +35,22 @@ export type StallCardHost = {
   raiseCard(card: Card): void;
   inbox: Pick<InboxStore, "stuck">;
 };
+
+/**
+ * The task's current pull request, linked from the record's typed facts
+ * (outside issue #407): the words the card repeats from the crew name it as
+ * plain text. Empty unless the record knows both the number and its page,
+ * and the page is the current change's own (a selected pull request moves
+ * both, `changeProjection.ts`).
+ */
+function pullRequestLine(record: TaskRecord): string {
+  const { number } = currentChange(record.delivery, record.branch);
+  const url = record.delivery?.prUrl;
+  if (number === undefined || number !== record.delivery?.prNumber) return "";
+  if (!url || !/^https:\/\//.test(url)) return "";
+  const link = `<a class="inf-mono" href="${escapeCardText(url)}">PR #${number}</a>`;
+  return `<p>${m.cardStallPullRequest({ pullRequest: link })}</p>`;
+}
 
 /**
  * Rung 3 of the idle ladder (the captain's Q3, a decision of 2026-09-26
@@ -126,6 +143,7 @@ export function raiseStallCard(
     meta: "",
     body: [
       opening,
+      pullRequestLine(record),
       recovery,
       lastLine,
       `<p>${nudges} Back to backlog parks it with its work kept until you start it, and your first mate hears once if news reaches it. Discard ends it and throws its work away. For anything else, reply here.</p>`,

@@ -28,6 +28,7 @@ The main entry (`src/main/index.ts`) reads the words before anything of the app 
   The last of them closing is no reason to quit.
 - **A display of its own on Linux.**
   Before Chromium opens a display, it starts Xvfb with a key of its own in the data folder, as the work mode does (`startOwnDisplay`, `src/main/ownDisplay.ts`; `docs/helper.md`, "No screen needed"), so its hidden pages draw with nobody logged in.
+  Its graphics then run as a thread of the run (`--in-process-gpu`) and off the hardware, as the work mode's do, so they composite on that display too: a GPU process of its own would keep the desktop's `DISPLAY` the run started with, as the Linux user service starts it inside a desktop session, ask it for a window only the run's display has, and crash (#610).
   With no Xvfb and no display, it says "Infinitary needs Xvfb to run on a computer with no screen." and "Install Xvfb with your system's software, then run this again." and exits 1.
   With Xvfb that would not start and no display, it says so and why, in the work mode's words, and exits 1 (`docs/helper.md`, "No screen needed", "Xvfb that would not start").
 - **Nobody to ask.**
@@ -103,9 +104,12 @@ When it cannot start, it says why on its error output and exits 1, where the app
 | --- | --- |
 | The app is already open in this account, or another command runs it | "Infinitary is already open here, as this user." and "Quit it, then run this again." |
 | Infinitary's one-time move from Firstmate 3000 cannot go on now ("Before it starts" above) | what stopped it and what to do, such as "Firstmate 3000 is still open here, and it holds your saved work. Quit Firstmate 3000, then run this again." |
-| The folder moved, a move holds it, or newer saved work is in it | the refusal page's title and reason, as two lines |
+| A move holds the folder | the refusal page's title and reason, as two lines |
+| The folder moved, or newer saved work is in it | the refusal page's title and reason, as two lines, and it exits 65 (`EX_DATAERR`) instead of 1 |
 | This account's Infinitary controls a first mate on another computer (`docs/view.md`) | "Infinitary here controls your first mate on another computer, so there is nothing for a command to run here." and "Leave it from Infinitary's window here first, then run this again." |
 | Anything else stopped its start | "Infinitary could not start: " and the reason |
+
+The folder moved and newer saved work stay until a person acts, so starting the same version again only meets the same refusal; their 65 lets a starter that starts a failed run again spare them (`RUN_REFUSED_EXIT`, `src/main/runCommand.ts`), as the Linux service does ("Starting at boot" below), while a move's hold goes by itself.
 
 A run whose first mate moved to another computer ends for good (`docs/devices.md`, "Moving the first mate"): it says "Your first mate moved to another computer, so this run ends for good.", forgets its background so nothing starts it again, and exits 0.
 A run reset from a computer that controls it ends for good the same way (`docs/reset.md`, "A first mate with no window"): it says "Infinitary here was reset, so this run ends for good, and Infinitary opens on the welcome screen next time.", and a window beside it starts again, which finishes the reset.
@@ -222,6 +226,7 @@ A command never starts itself again: it would come back as a window.
 On Windows the installer runs only once the command has ended, and opens the new copy's window, which starts the command again (`docs/alpha.md`, "Updates on Windows").
 On a Mac whose installed app updates itself, only a program in the person's own session can replace the copy, so the window opened beside the command installs it while the command holds the crew's saved work, and the command ends with 75 once the window says the copy is replaced (`docs/alpha.md`, "Saving work before an update").
 A window that started the command lets its agent go then, so the agent does not start the old copy again before the installer replaces it, and the new copy's window starts the command.
+A deb or an rpm asks the system for a password to install, which a command with no screen cannot answer, unless the person gave the one yes that lets the package's own updater run with no password (`docs/linux-packages.md`, "Updates with no password"): then an Update from a window controlling it installs with nothing asked there, and the run ends with 75 as above.
 
 ## The window starts it
 
@@ -252,7 +257,7 @@ An installed app reads neither, and never starts one for an isolated data folder
 On a Mac the file in `~/Library/LaunchAgents` is the agent `start-at-boot` writes too, so the switch reads it as on, and turning the switch off moves that agent into the data folder, as the Linux service is one for both.
 A login item the window had before moves to the command the first time the window starts beside it, and the window's own is turned off.
 
-**Joining another computer** from beside the command: the command's first mate is this computer's own, so joining stops it and lets the agent go, its files and the Linux service with it, and the window becomes a view of the other computer (`Shell.join`, `src/main/shell.ts`).
+**Joining another computer** from beside the command: the command's first mate is this computer's own, so joining stops it and lets the agent go, its files and the Linux service with it, and the window becomes a view of the other computer (`ShellJoins.join`, `src/main/shellJoin.ts`).
 It is offered only while the command running is the one the window's agent started, and stops that run, and on a Mac or Linux the agent's job with any run it started again meanwhile, never a run started by hand; beside a command started by hand it is not offered (`docs/view.md`, "Following along").
 While no command runs, and none the window started or restarted is still waiting to welcome it, the shell accepts a pasted link's join as well, though the window shows its stopped notice then rather than the first-launch group: it starts no command, lets the agent go with no stop file or signal, so only a run its own Mac or Linux job started meanwhile ends with that job, and a command started by hand meanwhile keeps going; joining by its address and following along wait for the command the window starts (`joinTarget`'s `owned: null`, `followsAdded`'s `pastes`).
 Joining by its address works there too, as an installed app's first launch offers it (INF-1827, INF-4935): the command's first mate keeps this computer's SSH trust and Infinitary's own key, so the window asks it each step with `inf:devices:link-at`, and it signs in to the other computer and answers the link to the window's program alone, never its page (`BesideWindow.linkAt`, `PROGRAM_ONLY_CHANNELS`).
@@ -278,8 +283,9 @@ One rule splits the work between the two programs (INF-3660's plan and the capta
 The first mate stores each setting once and tells the window, the window applies it to its own program, and the command's program applies nothing to a window (`BesideWindow`, `src/main/besideWindow.ts`; `startCore`'s `startedByCommand`, `src/core/index.ts`).
 
 - **No first mate of its own.**
-  The window's process starts no core, connection or scheduler: every core request goes to the command's first mate through its local door, as the captain, and every push comes back the same way, as for the window of a first mate it runs itself (`docs/view.md`, "The window on the first mate's own computer"; `BesideMode`, `src/main/shell.ts`).
+  The window's process starts no core, connection or scheduler: every core request goes to the command's first mate through its local door, as the captain, and every push comes back the same way, as for the window of a first mate it runs itself (`docs/view.md`, "The window on the first mate's own computer"; `BesideMode`, `src/main/shellOptions.ts`).
   It is this computer's own window, not a device: it has no row in Settings -> Devices and nothing to leave.
+  It keeps every other first mate this computer keeps, with a link to each, and switches to one, back, and leaves one, as the window of a first mate it runs itself does, while the command's first mate keeps running (`docs/view.md`, "Several first mates").
 - **Drawn before the first welcome.**
   The window is made at once, drawn with the look it keeps, while the command's first mate is still starting, instead of after its welcome (`BesideWindow.start`).
   What the window asks the first mate before that welcome, a message typed meanwhile among them, waits and goes in the order it was asked once the welcome was read and the window said it is here (`held`).
@@ -330,7 +336,7 @@ While the first mate is out of reach the window reads the command's own records 
 - **How it ended.**
   The command records why it stopped only on a clean stop, so a stop record that names another command than the one the window joined, by its process and start time, means the joined one left none: it crashed (`runEnd`, `src/main/besideRun.ts`).
 - **Waiting for the start entry.**
-  Where the start entry the app wrote is in place - the user's systemd service on Linux, the agent the window loaded or `start-at-boot` wrote on a Mac, or a system job an administrator put in place there for an earlier version (`startEntryInPlace`, `src/main/startAtBoot.ts`) - and it starts the command again after that end, the notice says the window waits for it and offers only Quit (`entryRestarts`: after a crash or a failed exit such as an update's 75, never after a clean stop, and on Linux never after 78).
+  Where the start entry the app wrote is in place - the user's systemd service on Linux, the agent the window loaded or `start-at-boot` wrote on a Mac, or a system job an administrator put in place there for an earlier version (`startEntryInPlace`, `src/main/startAtBoot.ts`) - and it starts the command again after that end, the notice says the window waits for it and offers only Quit (`entryRestarts`: after a crash or a failed exit such as an update's 75, never after a clean stop, and on Linux never after 78 or 65).
   The wait is the entry's own ten seconds plus the ten seconds a window allows a command to welcome it, counted from the command's own record of its stop, or from when the window first saw it gone where it left none; after it the notice offers Start it here (`entryWaitMs`).
   A start entry a person wrote by hand is not recognised, so the notice offers Start it here at once.
 - **Start it here.**
@@ -455,7 +461,8 @@ While the first mate is out of reach the window reads the command's own records 
 On Linux it writes this user's own systemd service, `<bundle id>.run.service` (`.dev.run` for the local dev bundle and an isolated run from source, `runLabelOf`, `src/shared/codeNames.ts`) in `~/.config/systemd/user` (or `$XDG_CONFIG_HOME`), and the link in `default.target.wants` that `systemctl --user enable` makes, so the user's systemd starts `<app> run` at their login (`bootUnit`, `src/core/helper/background.ts`, written through `systemdLifecycle`, `src/core/helper/serviceLifecycle.ts`).
 Its command names Chromium's X11 platform (`--ozone-platform=x11` before `run`), as the work mode's does (`docs/helper.md`, "In the background"), so the run draws on its own display whatever session the user's systemd describes.
 To start it at boot with nobody logged in, the user must linger: it asks `loginctl enable-linger --no-ask-password <user>`, which systemd allows some accounts, and otherwise prints "To start it whenever this computer starts, before anyone logs in, an administrator runs this once:" and `sudo loginctl enable-linger <user>`, the line the Linux join prints (`afterLogout`, `docs/devices.md`).
-The service starts the run again ten seconds after a failure, so an update's exit 75 runs the new version, but not after a clean stop (0) or a settings file to fix (78, `RestartPreventExitStatus`); what the run says goes to the user's journal (`journalctl --user -u <label>.service`), which the command names.
+The service starts the run again ten seconds after a failure, so an update's exit 75 runs the new version, but not after a clean stop (0), a settings file to fix (78) or a data folder this version refuses (65, both `RestartPreventExitStatus`, `BOOT_UNIT_KEEPS_STOPPED`); what the run says goes to the user's journal (`journalctl --user -u <label>.service`), which the command names.
+After every end of its run, a clean stop, a refused start and a crash alike, the service lets go of this user's AppImage mounts nothing serves any more (`ExecStopPost`, `LEFT_MOUNTS`, `src/core/helper/serviceLifecycle.ts`): systemd ends what is left in the run's group as soon as the run has ended, the AppImage's own FUSE server among them, nearly always before that server took its mount down, and each mount it left would count against FUSE's limit (`mount_max`, 1000 by default) until no AppImage could start there.
 It starts the service now, unless another Infinitary holds the data folder (the window, or a run started by hand): then it says the service starts the next time instead, so it never fails beside it; a run of the service itself restarts with the new file.
 `--settings <file>` names a settings file ("A settings file" above) for the service's run, by its full path; a file it cannot use is said now with the run's own words and exit 78, and nothing is written.
 `--off` takes the service and its link away and stops it; when the user lingers it also prints how an administrator turns that off (`lingerStays`), since the app never turns linger off itself.
@@ -475,7 +482,7 @@ A run in that session sees the login keychain the log in unlocked, so Secrets wo
 A system job started before anyone logs in never does: the keychain's lock is kept per session, and logging in later unlocks only the logged-in session's (INF-1659's check on a disposable Mac).
 So the agent loads only in the logged-in session (`LimitLoadToSessionType` `Aqua`), never a remote connection's, and the run stops when the account logs out; a Mac waiting at its login window runs nothing, and the command says both.
 It runs at the priority of an app the person started, as the home's own work runs (INF-247).
-It starts the run again after a failure, so an update's exit 75 runs the new version, but not after a clean stop (0); launchd cannot spare one exit code, so a settings file to fix (78) is started again every ten seconds, launchd's own wait, and is said in the log each time.
+It starts the run again after a failure, so an update's exit 75 runs the new version, but not after a clean stop (0); launchd cannot spare one exit code, so a settings file to fix (78) and a data folder this version refuses (65) are started again every ten seconds, launchd's own wait, and said in the log each time.
 What the run says goes to `~/Library/Logs/<label>.log`, which the command names.
 When the account is logged in it starts the agent now (`launchctl bootstrap gui/<uid>`), unless another Infinitary holds the data folder, as on Linux; a run of the agent itself starts again with the new file.
 Otherwise it says the agent starts the next time the account logs in.
@@ -504,6 +511,7 @@ An installed app's window on a PC with no Git yet starts no command: a run canno
 A development run may stand in `schtasks` with `INFINITARY_SCHTASKS`; an installed app reads `%SystemRoot%\System32\schtasks.exe`.
 
 `<app> help` lists the commands, and `<app> help run` prints the run's usage and the ways to start it, each with this app's own path: by hand in a terminal, and `start-at-boot` (INF-1228's plan: "infinitary help run prints examples for other setups").
+On an Ubuntu or Fedora package that ships its own updater, `help run` also prints the one line that lets its updates install with no password (`updatePasswordFreeHelp`).
 On Windows both are lines for PowerShell, which reads a quoted path as a string, so each calls the program with `&` and quotes its path PowerShell's way, as in `& 'C:\Program Files\Infinitary\Infinitary.exe' run`; cmd.exe, which reads no single quotes, is not the shell these lines are for.
 
 ## Not yet

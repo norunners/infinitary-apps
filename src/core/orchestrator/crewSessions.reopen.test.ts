@@ -656,6 +656,37 @@ describe("CrewSupervisor", () => {
       await h.supervisor.disposeAll();
     });
 
+    // INF-11644: a lane sweep while the update holds the lane - the minute's
+    // sweep, or its computer's work catching up - read the computer as out of
+    // reach and replaced the pause's restart record, flaking placedUpdateSave's
+    // resumed-turn case under load. With this computer's own update below, a
+    // bounded check over each kind of update, swept while it holds the lane.
+    it.each([
+      ["updated", false],
+      ["restarted", true],
+    ])(
+      "keeps the pause for its computer being %s as the restart record through a lane sweep",
+      async (_done, restarting) => {
+        const crewmate = fakeCrewmate();
+        const h = setup(
+          crewmate,
+          restarting ? { restartingOf: (deviceId) => deviceId === "mac-mini" } : {},
+        );
+        const { taskId } = await h.supervisor.intake.commission({
+          title: "Update sweep",
+          intent: intentOf("keep working"),
+        });
+        await tick();
+        h.tasks.placement.setDevice(taskId, "mac-mini");
+        await h.supervisor.updates.pauseForUpdate("mac-mini");
+        const restart = () => h.supervisor.facts.crewStatus(taskId)[0]?.restart;
+        const paused = restart();
+        await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
+        expect(restart()).toEqual(paused);
+        await h.supervisor.disposeAll();
+      },
+    );
+
     // INF-2245 (INF-2223's approved stop-and-resume update): this computer's
     // own update saves its crew's work, and the restart carries it on once.
     describe("saving work before this computer's update", () => {
@@ -693,6 +724,29 @@ describe("CrewSupervisor", () => {
           .allFor(taskId)
           .filter((row) => row.facts?.kind === "turn-resumed")
           .map((row) => row.facts);
+
+      // INF-11644: a lane sweep while this computer's update holds the lane
+      // named the task's subscription instead, replacing the stop's restart record;
+      // swept while the stop waits on the turn's call and again once it was cut.
+      it("keeps the stop for this computer's update as the restart record through lane sweeps", async () => {
+        const crewmate = safelyStoppingCrewmate();
+        const h = setup(crewmate);
+        const { taskId } = await h.supervisor.intake.commission({
+          title: "Release notes",
+          intent: intentOf("write the notes"),
+        });
+        await tick();
+        const saving = h.supervisor.updates.saveForUpdate();
+        const restart = () => h.supervisor.facts.crewStatus(taskId)[0]?.restart;
+        const stopped = restart();
+        await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
+        expect(restart()).toEqual(stopped);
+        crewmate.stops[0]?.finish();
+        expect(await saving).toBe("saved");
+        await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
+        expect(restart()).toEqual(stopped);
+        await h.supervisor.disposeAll();
+      });
 
       it("waits for the running call, holds new words, and carries the turn on after the restart", async () => {
         let now = 1000;

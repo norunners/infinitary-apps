@@ -1,0 +1,292 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "appId": "6838484382",
+    "bundleId": "com.getinfinitary.app",
+    "platform": "IOS"
+  },
+  "release": {
+    "version": "0.28.0",
+    "build": "66.1",
+    "baselineVersion": "0.27.0",
+    "reviewCycle": "0.28.0",
+    "releaseType": "AFTER_APPROVAL"
+  },
+  "whatsNew": "- In Settings → Appearance, turn on Swipe to decide to answer cards by swiping them. A bookmark names your choice before you let go, and Undo takes a swipe back for 4 seconds.\n- In Settings → Devices, turn on Tailscale in this app to join your Tailscale network without the Tailscale app, even while another VPN is on.\n- A task's new Files tab gathers every file, picture, recording and sound clip its cards hold.\n- A panel that shows you a PDF or a video now opens it on your iPhone and iPad.\n- Paste a copied picture into the message box, a card's reply or a task's Crewmate tab.\n- Focusing on a project now narrows your conversation to that project too.\n- When more than 48 crewmates are out at once, they gather into a slowly turning galaxy.\n- The app now speaks Russian and Vietnamese, and draws Vietnamese, Polish, Czech and Turkish letters in its own typeface.\n- Long Crewmate tabs open at once, and tasks and cards stay quick over a slow connection.\n\nSome of these need the latest Infinitary on your computer.",
+  "content": {
+    "metadataHashes": {
+      "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+      "subtitle": "633d4cab332e7333bd1c547fda319bddddc90e6a23455be7a0f16f9fddc30e7f",
+      "promotionalText": "5d0433514c7eea3bb8cd51f9487de39400d923c4d727234ccab0b17fc7bcc4b5",
+      "description": "f4eade8bd4fe0263b6d73c4dfac3cff9af211b2965611f0fb6c8349dfad23eb5",
+      "keywords": "2a41df09d1b4d61926c048d0a92517c24d8f8f8639d6bdeb8e6b6f5f598dc3c0",
+      "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+      "supportUrl": "63e70233e21379d539c74b9b9cceddd9d699f9c6cb6f3079d5849b7a13cd9b5d",
+      "marketingUrl": "3adee2acf17af542a9af4ede9299a77767d06969f8ba33bbfe4c8bf6b6480a13",
+      "whatsNew": "5c7df4e0673cec808cd5be5e602bd6a27060752d6d673a3330ea89f6b2cdc4ac"
+    },
+    "localizations": [
+      {
+        "locale": "zh-Hans",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "edfebbf79cd37cee7d545761ebd46a1b321f1f80274130381a14d024999fd82e",
+          "promotionalText": "4329a1abf50f4dff179ddf2a5365a0b5fc2fe8dc8cec7624bd5af417767bb01c",
+          "description": "44c9302f712605d4df917d559ac5a684cd9fdc0a8ae703e169bb826bb5d1ef2e",
+          "keywords": "e037852797e80894d1e9f790b4c413881a99ab3a0bc647d2aeb591b1bf4e45ab",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "02855f1da3748d275d9e81dc2a264b23108d3e5f5a6b8f16286c70b81ef48fc3",
+          "marketingUrl": "7b971c1a221c98cd363117b9e89430e60cf74272b8c2fbf4ebf7922ea056dbeb",
+          "whatsNew": "08f97aa18c7f7943a5a187e546fd468f8a17018a7e317ed56e5502e8f1afa6d8"
+        }
+      },
+      {
+        "locale": "zh-Hant",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "c5ed75e94c980906e92573cc782857fabe7a4549d569bd51595924fd9d294ed5",
+          "promotionalText": "2838e1c75fd698fa695904ba1d35c136fb5332bd92c62c2911ed544022e217dd",
+          "description": "e868255395cdea8b132e75c5a647e0ec035293cfdd94ed5b032e41fe3b5f2872",
+          "keywords": "782e9895664bc9e3469b2c4d308e594aefeb9c8f78e0d63e90a7872029a96390",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "11ff85e7b21b8afa306f85d9cfbee8f54423568ed6f96c9b04882347543b4396",
+          "marketingUrl": "8eef64a3e4ef3f42dc16f8829972476742ee27f69121176ad5676129c1e18399",
+          "whatsNew": "bd1e36085008ac3e3766da3b0c5d1e9f38bba88a80e323178daa6f161a52feb3"
+        }
+      },
+      {
+        "locale": "ja",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "0aa4763ce68a09905fde417c157e5be73a76c6ddbbe57c9e05a262107a6419ae",
+          "promotionalText": "4471a6e5572bc801307b64e4fb3f6e64d574452eff1c8142ba058f6f26e3e419",
+          "description": "3d5df1015ed24b52759ca55a3a2cdb6d02dc9010c501cb9199b401555177be57",
+          "keywords": "de22850e5889c1f070d6f097304d45debc053b5f3ba56b0a40939124b05ad7a1",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "89b98e553e30edc72a5614b1ea5328d4b81340444a343a9b3f2356a334854d24",
+          "marketingUrl": "ad6bc2ec591885c7cfcc8b7e6bdb46a1bf6d5fba3b893f8b62558ca2e41267a1",
+          "whatsNew": "607bce2d29f9edb51c5222a7ce202ea6882a4ead77eb1f8034f9e3e6bb635c84"
+        }
+      },
+      {
+        "locale": "ko",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "a9b78394ba00e619df67aefa18d8f7863855f419ae2410314f58736b9a8ef680",
+          "promotionalText": "215f2ac07951a640e85e8b853aba707d9369d2b12beb6ee5f8e6650593fed2e5",
+          "description": "f9c51fc90fc51d969077989b656a04de7066febed070a254144f469d97f4ec33",
+          "keywords": "6a8df53f25f5896097810fb4818ebc74fd48f225b18d18128ebd7b39cd2c3101",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "304a64fd874859506ceae54e12c7aee472f7a1158e0379d080b6668d6ff5b5ab",
+          "marketingUrl": "7fbfa013b65a29538248c49748cf8def15332f3adf875c62298a3af835f9b04f",
+          "whatsNew": "51a0d2510c3cc1235375a691bf868e2d8cf2e647c6f070f121d8e63060addc28"
+        }
+      },
+      {
+        "locale": "es-ES",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "2b0da8af05146cdc5458362ee938ab8369d5154d89517468c0b39a9ddab0c6f5",
+          "promotionalText": "d6da624bcc052b8f44f8effc6295e9d0fd541661eba8beafbff47a94bc2e354e",
+          "description": "3babb5eead7af47504f3bcb35da6835c41763c254e8111e91ec43e0c250f70f6",
+          "keywords": "470d82be33addda1104fd23b7ece908e47d18d145e768b621f5fee8cfc360f35",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "2155aa2f620df33079cae9bdad04e96a5f14084b0e638f5462ad0b093c745482",
+          "marketingUrl": "6d8ae016e4521aa4d60cb6b686109cfa42b708adb985007e509a77310c00d147",
+          "whatsNew": "b7fdd1805d0ad66369f13b839d277372fce255d8b1c7c17d8c126842d6f26430"
+        }
+      },
+      {
+        "locale": "fr-FR",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "95a1bb766ecf23470a789aa0f8121cdd532cdbe4657ef74010e80a5d2e72ab1d",
+          "promotionalText": "0ba997d22f60580d0524ab717b0f81df3ca1e75b2c6da0302414ab1693dab349",
+          "description": "ce413822c3bbf6461b9c9ab56eb0f1acb1104be493380899fa38fa5c5eed78f5",
+          "keywords": "b6af68cac64a1da96e205eb310dd4304bb655a17ee9263557d64c2e9d19c2157",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "adfb89ded1bc0e6833f48fc6a8c6bfeff7ad173b496a6c5b0f40bacedd9d6ee0",
+          "marketingUrl": "6da550970353025ff02203004b0706686bff9a0d0cd451d7a5208252a4f8ec4e",
+          "whatsNew": "48ddcec4e6bf46a6d5f16111f41725496ef91a7a0f783c181dfe1c37ba4d0991"
+        }
+      },
+      {
+        "locale": "de-DE",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "b389bc0236f7b6e87d973c12e18970b77ac5da1a6f65617b90683baf6324c589",
+          "promotionalText": "3d6f2220aaa9c90a3a43154685ccdcbbfaf88460c2ab14ccf2cf2814008bfb83",
+          "description": "ac217387ff8425db655d278292e2b1cee53601d32ce56756998318909bbda1bd",
+          "keywords": "282ddc00e817ce47fa2c1c74e9eb9f6c323b1b8d7c8e34ffa4e71b05a743355c",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "473db175d53bfa316c62c89f43431e347c89ed8f2d7fe9d876fe2b2e1a0d3c7a",
+          "marketingUrl": "5b93def8782f4bdf1a7dfaa069f3271aecca1d431d50592b9a36db4862441393",
+          "whatsNew": "5dad8ccfe4900751ad80187b99090f4cf31d2007eca1aaee419d9d1b4c6302ad"
+        }
+      },
+      {
+        "locale": "pt-BR",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "0ef4b50465b7a11596fa85ec50f339359efe4c0890b9e0c5e8eaf184d8a2593e",
+          "promotionalText": "800b75bd3db1fa2c30080fa7add51d731ab753c8d21703139c117beb16913d84",
+          "description": "e656a70e9ce287068a0f5fa277cccaec67f5ca19d6c075f8ce869fe0fd372ecd",
+          "keywords": "97dbabd3e880f5cb7935be7976887696611efd4e6187590273175593415b5c66",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "7b641166ac6154645cd8fb82e3eaad3cba2d838eafd8f2cb72f8df08fcd274ed",
+          "marketingUrl": "cb626eb806091495ed9cef3ae3c7fa00c39ee68967c15e6730342e91a8f4088b",
+          "whatsNew": "08fadc3d4276f69408c2cfe547493fd8a88029bd01a142d0997f58051805ee56"
+        }
+      },
+      {
+        "locale": "ar-SA",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "fc0e6fd2289ba1a07f8424edb8b9733742fbafea77f75c7791ae11372b374750",
+          "promotionalText": "cac7df7b80434e3308b322cf52f1f4b1749870efed5d235396155945beb19a8c",
+          "description": "1d6c7fd6559eeffe93cc8e4c42996a624f6b072efdb1f78cbb3e411632675804",
+          "keywords": "c0252ec2e096af6485d5250e008086c15595ea22091b91027ba4b9e0003cac7f",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "698b60fbc50d075fd1fa2e62c85bb319b8aeca5be9326b82e5616c297f80eaa4",
+          "marketingUrl": "de66753edafd1269ca50b370285e1bf7db178541408dda1e0e9f21a54cf12f25",
+          "whatsNew": "ba0f35bcf67b10f5ce01f5698f9c2a386a5c8712939486c11b8aa9505b693c1a"
+        }
+      },
+      {
+        "locale": "vi",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "04d6b3cf889fdf5303288c1d6b71787f9e58c0e183293d5e961a45ec66d918a2",
+          "promotionalText": "eb423fa4ade0ebcdcd81587814249dd5945bb778e6e7d45b9a6fe47502744e8e",
+          "description": "abc3533d16404c45d49a9912baf598a01bef134fe50d31dccaee5a18602cc8f7",
+          "keywords": "9e66d4b277646aecce71b1f34381d89b8491ccd85ef558b79798e2ab7f17386f",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "b79f18c216a1dd429527633039c776f07ba6b7a42ab16ce13c54e84726044dc5",
+          "marketingUrl": "9987a5411e29a5b65fabdf9600b2eb93441c3407aac5a799788a172c181657f9",
+          "whatsNew": "d992279d70ffd95cf78be13b73d7d4bc8f61e65b1f5672826a300ec71c1c81a0"
+        }
+      },
+      {
+        "locale": "ru",
+        "metadataHashes": {
+          "appName": "2bbc9e60b9d19f62988f24789ba0da72f5b8f109807ebb64ab3a5c8e51950bac",
+          "subtitle": "6eca02a410d1175002ecc57a56f383b30051b905b9cf27a59a1ad3808a94014a",
+          "promotionalText": "58bb0b77c24a8890a601d05f75d397f8d5db53abda3c99177febbf7d60e01297",
+          "description": "ab84e26ef3efb7b3e85f3d9726d28314bf6db5b496ae2eeaf65b6a5968a35851",
+          "keywords": "fb9b49bfbd8d9dc828fcad933bb9c9200fd8066c1bb4c9993b58157670e3c817",
+          "privacyPolicyUrl": "8faf2d01082d57b96f2cc6d668ea6270a9d2846f2fcd847f961e1987c7a8a754",
+          "supportUrl": "46e7588b9f4962e3704f99c971456933f7675996a4f10a64b6d71f2eb8d90f57",
+          "marketingUrl": "347cfca775af301e0d43d5335bac33c3b1643fecdcc3b0ad082955cc700e0081",
+          "whatsNew": "16b81b7c891ed275cb8b077f04cb78d6bf52500524109208fd3c2e1be4d2c4f3"
+        }
+      }
+    ],
+    "screenshots": [
+      {
+        "displayType": "APP_IPHONE_67",
+        "width": 1320,
+        "height": 2868,
+        "files": [
+          {
+            "fileName": "iphone-hero.png",
+            "fileSize": 591345,
+            "sha256": "c404b206eae22622562e8bdcbc65743de18ae77b71dcdfdae37f314e994be08b"
+          },
+          {
+            "fileName": "iphone-crew.png",
+            "fileSize": 591160,
+            "sha256": "92d7e82168155bb47ddf0ffbb472640d756a94fc8d4bee68feb4573b6901a3e9"
+          },
+          {
+            "fileName": "iphone-deck.png",
+            "fileSize": 638655,
+            "sha256": "dc3b75163c85e961a4e95fbebeec25501ab570ea1f5471d3ec74c767eec5dd75"
+          },
+          {
+            "fileName": "iphone-rigor.png",
+            "fileSize": 638041,
+            "sha256": "61835fc8eb8b833acf8705602d7687ec88740d0087e0368bd20e0072ac0c0f8a"
+          },
+          {
+            "fileName": "iphone-vendor.png",
+            "fileSize": 606692,
+            "sha256": "d61c29d0f3bbedd498b4a61df50a543302fb9dc8a393b826aed57a7b07b57467"
+          },
+          {
+            "fileName": "iphone-automation.png",
+            "fileSize": 649528,
+            "sha256": "d19460d30b8ba139f10c2ea00517ef5060f2f633dbba1ce051af3ac2b48851bb"
+          },
+          {
+            "fileName": "iphone-panels.png",
+            "fileSize": 463528,
+            "sha256": "a52405e4f5576cc7bec2d23bf6993a4a0dc82fa98be523575e116c5ddb6b85f1"
+          },
+          {
+            "fileName": "iphone-close.png",
+            "fileSize": 613595,
+            "sha256": "b7920527d0a5c7ff62ea12a78d9c0091166eb5d121ae04d7621a09575379e288"
+          }
+        ]
+      },
+      {
+        "displayType": "APP_IPAD_PRO_3GEN_129",
+        "width": 2752,
+        "height": 2064,
+        "files": [
+          {
+            "fileName": "ipad-hero.png",
+            "fileSize": 591410,
+            "sha256": "746f4d8f752e2682bc2c6b6d33d11d873b11e3e7c98483876c8fe47886ddf329"
+          },
+          {
+            "fileName": "ipad-crew.png",
+            "fileSize": 689856,
+            "sha256": "1c375f0163f703851839a56f6bf20c2d5ca75a215c67700da9cf7024f06656aa"
+          },
+          {
+            "fileName": "ipad-deck.png",
+            "fileSize": 727712,
+            "sha256": "dc7cd004f7d567f9805deb79ddfb12393f993844dba1b2a332fd5d6c3db53f4b"
+          },
+          {
+            "fileName": "ipad-rigor.png",
+            "fileSize": 784831,
+            "sha256": "e3b273226c15b7654f9de1fade572d2443f9b8de8a180cd5650bc4f648207b6a"
+          },
+          {
+            "fileName": "ipad-vendor.png",
+            "fileSize": 705687,
+            "sha256": "88a0edd7354d3787b012278f50a651d60112ce2c1ae80eaa02ab416f1d8f58f7"
+          },
+          {
+            "fileName": "ipad-automation.png",
+            "fileSize": 755706,
+            "sha256": "b0ddb6cbb81528f024fe800d685648fe4225f48915688fc9eb7dfc26a72163bd"
+          },
+          {
+            "fileName": "ipad-panels.png",
+            "fileSize": 664202,
+            "sha256": "9ad567c5c57015f397f22a987920d498d80ed199b2e22c101355eb1062c879a7"
+          },
+          {
+            "fileName": "ipad-close.png",
+            "fileSize": 578722,
+            "sha256": "291936172695a6813afdfb4a8c8e6155df0b158fd038e2fb4394e3f7516e80ad"
+          }
+        ]
+      }
+    ]
+  },
+  "contentHash": "3e52985c738fb489fd296d50679373cd2d26d6d0be497576cf1e3ba13536bdb8",
+  "approval": {
+    "approved": true,
+    "approvedBy": "captain",
+    "approvedUtc": "2026-12-10T22:04:43Z",
+    "statement": "let’s submit current testflight version to app review - it works well"
+  },
+  "binding": {
+    "algorithm": "infinitary-app-store-manifest-v1",
+    "manifestHash": "ff4a6c5843a0f6317ac38a6681bbcabd752ec7993f9c22314a679e0cc03ad0d6"
+  }
+}

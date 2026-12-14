@@ -166,4 +166,39 @@ describe("Google asks alone before its reads and changes", () => {
       "search_mail",
     ]);
   });
+
+  // INF-10853, the captain's yes to "a reader runs a Google read only when the
+  // captain saved an explicit Always allowed grant for it": a read automation's
+  // reader had run search_mail at Always allow until Google asks held it.
+  it("runs an unsafe data reader's Google read the captain saved at Always allow, and keeps its card before a change and a read left at Google asks", async () => {
+    const world = await signedIn();
+    const id = world.google.deliver(ARRIVING);
+    const labels = [...(world.google.mail.get(id)?.labelIds ?? [])];
+    world.integrations.setRule("google", "search_mail", true, google(world).runsRevision);
+    world.integrations.setRule("google", "label_message", true, google(world).runsRevision);
+    world.readers.add("task-1");
+    const reader = world.integrations.forReader("task-1");
+    const shown = (await reader.show("Google")) as { actions: { name: string; rule: string }[] };
+    const readerRule = (name: string) => shown.actions.find((action) => action.name === name)?.rule;
+    expect(readerRule("search_mail")).toBe("allow");
+    expect(readerRule("label_message")).toBe("ask");
+    expect(readerRule("read_message")).toBe("ask");
+
+    const read = await reader.call(
+      "Google",
+      "search_mail",
+      { query: "invoice", max: 5 },
+      undefined,
+      REASON,
+    );
+    expect(read.refused).toBeUndefined();
+    expect(read.text).toContain("Invoice 2214");
+    expect(asksOf(world)).toEqual([]);
+
+    await reader.call("Google", "read_message", { id }, undefined, REASON);
+    await reader.call("Google", "label_message", { id, add: ["receipts"] }, undefined, REASON);
+    const held = asksOf(world).map((ask) => (ask.kind === "integration" ? ask.action : ""));
+    expect(held.sort()).toEqual(["label_message", "read_message"]);
+    expect(world.google.mail.get(id)?.labelIds).toEqual(labels);
+  });
 });

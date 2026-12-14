@@ -1,3 +1,4 @@
+import { isAppPlugin } from "@shared/plugins/appPlugin";
 import {
   FRAME_BRIDGE_VERSION,
   FRAME_MAX_SUBSCRIPTIONS,
@@ -25,9 +26,12 @@ export type FrameReadRefusal = { code: FrameError["code"]; message: string };
  * them through, the desktop's `FrameController` and the phone's card page
  * alike (docs/ios.md, "Cards on the phone"). A read must be one the frame
  * declared; each runs on the shared `ReadExecutor` under the declaration's
- * grant, and its values reach the frame as `data` messages. A declaration
- * that drops a read, or changes the views a `sql` read runs under, ends
- * that subscription at once and tells the frame why.
+ * grant, and its values reach the frame as `data` messages. A frame that is
+ * not the app's own reads as a panel (`ReadGrant.panel`), whatever its host
+ * granted, so no panel's or card's feed or task record holds a Claude
+ * sign-in email. A declaration that drops a read, or changes the views a
+ * `sql` read runs under, ends that subscription at once and tells the frame
+ * why.
  */
 export class FrameSubscriptions {
   private readonly live = new Map<number, () => void>();
@@ -92,7 +96,9 @@ export class FrameSubscriptions {
               this.post({ fm: FRAME_BRIDGE_VERSION, type: "data", sub, error });
           },
         },
-        declaration.grant,
+        isAppPlugin(declaration.pluginId)
+          ? declaration.grant
+          : { ...declaration.grant, panel: true },
       );
     } catch (caught) {
       if (caught instanceof ReadSubscriptionError)

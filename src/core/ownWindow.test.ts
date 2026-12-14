@@ -1,7 +1,7 @@
 import { OWN_WINDOW_WORDS, type OwnWindowAsked } from "@shared/ownWindow";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { BrowserViewer } from "./browser/browserViews";
-import { OwnWindow } from "./ownWindow";
+import { OwnWindow, PANEL_CAPTURE_ANSWER_MS } from "./ownWindow";
 
 // INF-3660's plan, the rule the captain approved: a first mate a command started keeps the
 // settings, and only this computer's window touches the desktop (docs/run.md, "The window
@@ -106,6 +106,34 @@ describe("this computer's window, as a first mate a command started asks it", ()
         picture: { png: png.toString("base64"), width: 300, height: 120 },
       });
       await expect(asked).resolves.toEqual({ png, width: 300, height: 120 });
+    });
+
+    it("stops waiting for a window that never answers, and says so", async () => {
+      // Outside issue #1111: a capture waited more than 20 minutes with no
+      // answer. The window bounds its own picture; a window that answers
+      // nothing at all, such as one from before that bound, is bounded here.
+      vi.useFakeTimers();
+      try {
+        const { own, sent } = firstMate();
+        own.here(connection(["window-panel-capture"]).viewer);
+        const asked = own.capturePanel(panel);
+        let settled = false;
+        asked.then(
+          () => (settled = true),
+          () => (settled = true),
+        );
+        const ended = expect(asked).rejects.toThrow(
+          "Infinitary's window on this computer gave no answer within 30 seconds",
+        );
+        await vi.advanceTimersByTimeAsync(PANEL_CAPTURE_ANSWER_MS - 1);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        await ended;
+        // Its answer arriving after that changes nothing.
+        own.answer(sent[0]?.id ?? "", { kind: "capture-panel", picture: "no-panel" });
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("hears from the window that it draws no such panel, or has no window of its own", async () => {

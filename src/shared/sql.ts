@@ -40,11 +40,12 @@ export const SQL_VIEWS = [
   "v_placements_v1",
   "v_projects_v1",
   "v_repos_v1",
+  "v_task_time_v1",
 ] as const satisfies readonly SqlViewName[];
 
 /** The major and minor `v_version_v1` reports; see the file comment for when each moves. */
 export const SQL_VIEWS_MAJOR = 1;
-export const SQL_VIEWS_MINOR = 2;
+export const SQL_VIEWS_MINOR = 3;
 
 /** What a versioned view name looks like, published or not. */
 export const SQL_VIEW_NAME_PATTERN = /^v_[a-z][a-z0-9_]*_v[1-9][0-9]*$/;

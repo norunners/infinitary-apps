@@ -129,9 +129,9 @@ describe("the batch's confirm", () => {
     const runsOn = String(batch.jobs["confirm-later"]!["runs-on"]);
     const failed = (jobs: string) => ({ failures: { outputs: { jobs } } });
     const hostedGroup =
-      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 2/6)";
+      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 2/10)";
     const projectMacGroup =
-      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 6/6)";
+      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 10/10)";
     const on = (platform: string, jobs: string) =>
       workflowString(runsOn, { matrix: { platform }, vars, needs: failed(jobs) });
     expect(on("mac", hostedGroup)).toBe("macos-15");

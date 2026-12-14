@@ -96,13 +96,12 @@ export function listenableOf(
   }[],
 ): Listenable[] {
   return rows.flatMap((integration) => {
-    // A GitHub Enterprise row tells GitHub's events under its own id.
-    const labels = integration.kind === "github-enterprise" ? "github" : integration.id;
+    const labels = labelsOf(integration);
     return (integration.events ?? []).map((event) => ({
       value: `${integration.id}/${event.name}`,
       when: automationEventWords(event.label, integration.name),
       label: m.settingsAutomationEventIn({
-        event: APP_EVENT_LABELS[`${labels}/${event.name}`]?.() ?? event.label,
+        event: integrationEventLabel(integration, event),
         integration: integration.name,
       }),
       every: event.every,
@@ -115,6 +114,26 @@ export function listenableOf(
 }
 
 /**
+ * Where a row's event and filter labels are kept in the catalog: a GitHub
+ * Enterprise row tells GitHub's events under its own id, and every MCP
+ * server row, Slack's among them, has an id of its own, so its events are
+ * kept under the kind.
+ */
+function labelsOf(integration: { id: string; kind?: string }): string {
+  if (integration.kind === "github-enterprise") return "github";
+  if (integration.kind === "mcp") return "mcp";
+  return integration.id;
+}
+
+/** An integration's event in the person's language, where the catalog holds it. */
+export function integrationEventLabel(
+  integration: { id: string; kind?: string },
+  event: { name: string; label: string },
+): string {
+  return APP_EVENT_LABELS[`${labelsOf(integration)}/${event.name}`]?.() ?? event.label;
+}
+
+/**
  * The app's own events, and an integration's where the catalog holds them,
  * in the person's language; the core keeps each label in English for the
  * agents (src/core/integrations/appEvents.ts).
@@ -123,6 +142,9 @@ const APP_EVENT_LABELS: Record<string, (() => string) | undefined> = {
   "tasks/task_closed": m.settingsAutomationEventTaskClosed,
   "github/release_published": m.settingsAutomationEventReleasePublished,
   "tasks/task_tagged": m.settingsAutomationEventTaskTagged,
+  "mcp/thread_replied": m.settingsAutomationEventSlackThreadReplied,
+  "mcp/message_posted": m.settingsAutomationEventSlackMessagePosted,
+  "mcp/mentioned": m.settingsAutomationEventSlackMentioned,
 };
 
 /**
@@ -135,6 +157,11 @@ const FILTER_LABELS: Record<string, (() => string) | undefined> = {
   "github/release_published/at_least": m.settingsAutomationFilterReleaseAtLeast,
   "tasks/task_tagged/tasks": m.settingsAutomationFilterTaggedTasks,
   "tasks/task_tagged/tag": m.settingsAutomationFilterTaggedTag,
+  "mcp/thread_replied/thread": m.settingsAutomationFilterSlackThread,
+  "mcp/message_posted/channel": m.settingsAutomationFilterSlackChannel,
+  "mcp/mentioned/channel": m.settingsAutomationFilterSlackMentionChannel,
+  "mcp/thread_replied/from": m.settingsAutomationFilterSlackFrom,
+  "mcp/message_posted/from": m.settingsAutomationFilterSlackFrom,
 };
 
 /** The prompt exactly as Firstmate gets it. */

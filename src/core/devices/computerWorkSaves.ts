@@ -1,23 +1,18 @@
-import { randomUUID } from "node:crypto";
-import { type DeviceView, deviceLabel } from "@shared/devices";
-import { formatList } from "@shared/i18n/format";
+import { type DeviceView, deviceLabel, wordedDeviceLabel } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
+import { QUIT_SETTLE_MS } from "../orchestrator/crewRuntime";
 import type { ComputersOptions, DeviceUpdateEvent } from "./computersOptions";
 
-/**
- * How saving a computer's crew's work before its update ended (`save`):
- * `later` when Update later let it go, `letGo` when its limit passed and
- * the update was let go, naming the tasks it still waited for then.
- */
-export type WorkSave = "saved" | "later" | { letGo: string[] };
+/** How saving a computer's crew's work before its update ended (`save`): `later` when Update later let it go. */
+export type WorkSave = "saved" | "later";
 
 /**
- * Nothing there was replaced once its crew's work was saved: Update later, or
- * the save's limit, let it go, or it already ran this Mac's version (`caught-up`).
+ * Nothing there was replaced once its crew's work was saved: Update later
+ * let it go, or it already ran this Mac's version (`caught-up`).
  */
 export class UpdateLetGo extends Error {
-  constructor(readonly why: Exclude<WorkSave, "saved"> | "caught-up") {
+  constructor(readonly why: "later" | "caught-up") {
     // i18n-exempt: an internal signal the update route catches, never shown; its feed line is the catalog's.
     super("The update was let go before anything was replaced.");
     this.name = "UpdateLetGo";
@@ -38,8 +33,8 @@ export type WorkSavesHost = Pick<ComputersOptions, "pauseTasks" | "now" | "sched
 
 /**
  * Each computer's crew's work saved before its update (docs/devices.md,
- * "Saving work before an update"), with Update later while it saves and
- * Update now once its limit let the update go. Kept only in memory.
+ * "Saving work before an update"), with Update later while it saves. Kept
+ * only in memory.
  */
 export class ComputerWorkSaves {
   /**
@@ -49,25 +44,6 @@ export class ComputerWorkSaves {
   private readonly saving = new Map<
     string,
     { controller: AbortController; tasks: string[]; until: number }
-  >();
-  /**
-   * Computers whose last update's save passed its limit and let the update
-   * go, each with the tasks it still waited for and what that update brought
-   * it to (`target`): the row offers Update now for that same target until
-   * that computer's next update's save starts - an answer to a question asked
-   * again (`askAgain`) never ends it - or it no longer needs that update.
-   */
-  private readonly letGo = new Map<string, { tasks: string[]; target: string | undefined }>();
-  /**
-   * The let-go each computer's last save cut for (`cut`), and the question
-   * its update asked again with the cut it carries, if any (`asked`): Update
-   * now cuts again only for that question's answer, never shown as an offer
-   * of its own; any other update's save there drops it.
-   */
-  private readonly cut = new Map<string, { tasks: string[]; target: string | undefined }>();
-  private readonly asked = new Map<
-    string,
-    { id: string; offer: { tasks: string[]; target: string | undefined } | undefined }
   >();
 
   constructor(private readonly host: WorkSavesHost) {}
@@ -81,64 +57,38 @@ export class ComputerWorkSaves {
    * computer went out of reach and did not come back - is `lost`'s refusal.
    *
    * This computer counts the limit from the save's start, whatever version
-   * the computer runs, even when it never hears its stop: an update's save
-   * (`UPDATE_SAVE_LIMIT_MS`) is let go there, answering the tasks it still
-   * waited for, and its row offers Update now; a restart's (`RESTART_SAVE_MS`)
-   * goes on. An update's save ends the row's Update now, unless it answers a
-   * question asked again (`answering`), which takes only that question's cut
-   * and leaves the row's Update now offered; with `now` (Update
-   * now) it cuts the turns there from here, as for a computer that does not
-   * save its own work, with no wait - only when the last save let go an
-   * update to this same `target`, which is taken here, past every question
-   * the update asked first. Any other save waits as Update does. Once
-   * `caughtUp` reads true the computer runs this Mac's version: it is saved.
+   * the computer runs, even when it never hears its stop: past an update's
+   * (`UPDATE_SAVE_LIMIT_MS`) it cuts each turn still running there through
+   * `cut`, waits for them as a quit does (`QUIT_SETTLE_MS`), and is saved;
+   * past a restart's (`RESTART_SAVE_MS`) it goes on. Once `caughtUp` reads
+   * true the computer runs this Mac's version: it is saved.
    */
   async save(
     device: DeviceView,
     lost?: () => never,
     how: {
       limitMs?: number;
-      atLimit?: "go-on" | "let-go";
-      now?: boolean;
+      atLimit?: "go-on" | "cut";
       caughtUp?: () => boolean;
-      /** What this update brings the computer to: a let-go offers Update now for it alone. */
-      target?: string | undefined;
-      /** The id the question its update asked again named (`askAgain`): only its answer takes that kept cut. */
-      answering?: string | undefined;
     } = {},
   ): Promise<WorkSave> {
     const pause = this.host.pauseTasks;
     if (!pause) return "saved";
-    // A restart's save (`go-on`) leaves the update's offers as they stand.
-    let offer: { tasks: string[]; target: string | undefined } | undefined;
-    if (how.atLimit !== "go-on") {
-      const asked = this.asked.get(device.id);
-      // An answer to a question asked again (`answering`) takes only the cut
-      // that question kept: a let-go since is no one's click yet, and stays offered.
-      if (how.answering === undefined) {
-        offer = this.letGo.get(device.id);
-        if (this.letGo.delete(device.id)) this.host.changed();
-      } else if (asked?.id === how.answering) offer = asked.offer;
-      this.asked.delete(device.id);
-      this.cut.delete(device.id);
-    }
-    // A computer that caught up meanwhile (`caughtUp`) needs no update: its turns are never cut.
-    const cut =
-      how.now === true && offer !== undefined && offer.target === how.target && !how.caughtUp?.()
-        ? offer
-        : undefined;
-    if (cut) this.cut.set(device.id, cut);
     const limitMs = how.limitMs ?? UPDATE_SAVE_LIMIT_MS;
     const own = {
       controller: new AbortController(),
       tasks: [] as string[],
       until: this.host.now() + limitMs,
     };
+    const cutting = new AbortController();
+    const schedule = this.host.schedule ?? this.host.timer;
     let open = true;
     let stopLimit = () => {};
     const limit = new Promise<"timed-out">((resolve) => {
-      stopLimit = (this.host.schedule ?? this.host.timer)(limitMs, () => {
-        own.controller.abort();
+      stopLimit = schedule(limitMs, () => {
+        // A restart goes on as it is; an update cuts what still runs there.
+        if (how.atLimit === "go-on") own.controller.abort();
+        else cutting.abort();
         resolve("timed-out");
       });
     });
@@ -147,21 +97,35 @@ export class ComputerWorkSaves {
         ...(how.caughtUp ? { caughtUp: how.caughtUp } : {}),
         signal: own.controller.signal,
         waiting: (tasks) => {
-          if (!open || own.controller.signal.aborted) return;
+          if (!open || own.controller.signal.aborted || cutting.signal.aborted) return;
           own.tasks = tasks;
           this.saving.set(device.id, own);
           this.host.changed();
         },
-        ...(cut ? { now: true } : {}),
+        cut: cutting.signal,
       });
       const outcome = await Promise.race([saving, limit]);
       if (outcome === "saved") return "saved";
       if (outcome === "withdrawn") return "later";
-      saving.catch(() => {});
-      if (how.atLimit === "go-on") return "saved";
-      const tasks = [...own.tasks];
-      this.letGo.set(device.id, { tasks, target: how.target });
-      return { letGo: tasks };
+      if (how.atLimit === "go-on") {
+        saving.catch(() => {});
+        return "saved";
+      }
+      // The cut turns end within a quit's settle time; one whose end never
+      // comes back from there is read as the pause once the update is over.
+      let stopSettle = () => {};
+      const settled = new Promise<"saved">((resolve) => {
+        stopSettle = schedule(QUIT_SETTLE_MS, () => resolve("saved"));
+      });
+      try {
+        const after = await Promise.race([saving, settled]);
+        if (after === "withdrawn") return "later";
+        return "saved";
+      } finally {
+        stopSettle();
+        saving.catch(() => {});
+        own.controller.abort();
+      }
     } catch (caught) {
       console.warn(`[devices] could not save the work on ${deviceLabel(device)}:`, caught);
       if (how.caughtUp?.()) return "saved";
@@ -191,41 +155,14 @@ export class ComputerWorkSaves {
     return true;
   }
 
-  /**
-   * Its update asks a question again past its save (a password sudo did not
-   * take, or a drop that left the computer on its old version): the answer's
-   * save names the id this returns (`answering`). Past a save that cut, that
-   * save cuts for the same let-go too, with no wait, as the first did, and no
-   * other save takes it, not even another window's answer to a question
-   * asked before; past one that did not, it waits as Update does, whatever
-   * the row offers since.
-   */
-  askAgain(deviceId: string): string {
-    const id = randomUUID();
-    this.asked.set(deviceId, { id, offer: this.cut.get(deviceId) });
-    return id;
-  }
-
-  /**
-   * The update was let go before anything there stopped: the feed says so,
-   * once, and why - Update later, or the save's limit passing, naming the
-   * tasks whose work still ran there, or none when the save had named none
-   * yet, as while it waited on the last save's release there.
-   */
-  sayLetGo(device: DeviceView, why: Exclude<WorkSave, "saved">): void {
-    const name = deviceLabel(device);
-    const minutes = String(UPDATE_SAVE_LIMIT_MS / 60_000);
+  /** Update later let the update go before anything there stopped: the feed says so, once. */
+  sayLetGo(device: DeviceView): void {
     this.host.emitUpdate?.({
       type: "device_update",
       deviceId: device.id,
-      name,
+      name: deviceLabel(device),
       stage: "done",
-      text:
-        why === "later"
-          ? m.devicesUpdateLetGo({ device: name })
-          : why.letGo.length > 0
-            ? m.devicesUpdateLetGoLimit({ device: name, minutes, tasks: formatList(why.letGo) })
-            : m.devicesUpdateLetGoLimitUnnamed({ device: name, minutes }),
+      text: m.devicesUpdateLetGo({ device: wordedDeviceLabel(device) }),
       tone: "info",
     });
     this.host.changed();
@@ -233,15 +170,13 @@ export class ComputerWorkSaves {
 
   /**
    * What the crew's work is doing around the computer's update, for its row:
-   * saving before it, naming the tasks it waits for, resuming after it until
-   * each turn it stopped has started again, or let go at its limit - offered
-   * only while it is still behind that same `target`, and retired otherwise.
+   * saving before it, naming the tasks it waits for, or resuming after it
+   * until each turn it stopped has started again.
    */
   workOf(
     deviceId: string,
     resuming: ReadonlyMap<string, readonly string[]>,
-    target: { behind: boolean; target: string | undefined },
-  ): Pick<DeviceView, "updateWork" | "updateLetGo"> {
+  ): Pick<DeviceView, "updateWork"> {
     const saving = this.saving.get(deviceId);
     if (saving)
       return {
@@ -252,14 +187,7 @@ export class ComputerWorkSaves {
         },
       };
     if (this.host.updating(deviceId)) return {};
-    const kept = this.letGo.get(deviceId);
-    // Caught up by other means, or behind another target: that update is not needed.
-    if (kept && (!target.behind || kept.target !== target.target)) this.letGo.delete(deviceId);
-    const letGo = this.letGo.get(deviceId)?.tasks;
     const tasks = resuming.get(deviceId) ?? [];
-    return {
-      ...(tasks.length > 0 ? { updateWork: { state: "resuming", tasks: [...tasks] } } : {}),
-      ...(letGo ? { updateLetGo: { tasks: [...letGo] } } : {}),
-    };
+    return tasks.length > 0 ? { updateWork: { state: "resuming", tasks: [...tasks] } } : {};
   }
 }

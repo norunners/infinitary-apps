@@ -27,6 +27,7 @@ Implementations of the `DecisionModel` interface:
 
 - `AdaptedDecisionModel` (session-backed): renders the question as a byte-stable instruction plus one user message and parses one word back, over the one-question session `questionSessionSpec` ([`../src/core/session/questionSession.ts`](../src/core/session/questionSession.ts)), walking the routable pool low-first, never premium.
 - `JevDecisionModel` (native, [`../src/core/decisions/jev/jevClient.ts`](../src/core/decisions/jev/jevClient.ts)): TypeSafe's Jev, serving the typed question as its own API.
+- `GeminiDecisionModel` (native, [`../src/core/decisions/gemini/geminiClient.ts`](../src/core/decisions/gemini/geminiClient.ts)): Google's Gemini Decision 1 on the person's own AI Studio key, over the same key store as Jev's.
 - `ProviderDecisionModel` (native through Pi, [`../src/core/decisions/providerDecisionModel.ts`](../src/core/decisions/providerDecisionModel.ts)): a decision model a signed-in provider such as OpenRouter or OpenCode Go serves, with Pi's side in [`../src/core/pi/decisionModels.ts`](../src/core/pi/decisionModels.ts).
 
 ## Operations and lifecycle
@@ -44,7 +45,7 @@ Usage lands in `usage_events` under the caller's task, or under its `purpose` wh
 Jev is fenced to `src/core/decisions/`: a Biome rule (`biome.json`) lets only that folder import `decisions/jev/`, the home's decision wiring (`homeDecisions.ts`) among it, so nothing else may build a request to that endpoint or read that key.
 A native model is off by default: `DecisionModels` builds no client unless the row names it, its egress is on, an approval is recorded, and the user's own key is stored.
 Before any model or key is read, the service checks the caller's use: its switch, and whether the answering Jev or provider approval covers it; a use that is off or predates the approval asks nothing, and the person's own models do not answer in its place.
-The key is entered only in Settings and stored 0600 under `userData/decisions/<id>/` (`DecisionKeyStore`), never in the settings table, an environment variable, a log, a feed line or a card.
+The key is entered only in Settings and kept in Secrets as a hidden `decision-models` entry that the `decision-keys` setting names, or 0600 under `userData/decisions/<id>/` (`DecisionKeyStore`) only on a computer without Secrets; never in the settings table, an environment variable, a log, a feed line or a card.
 The approval screen's three rows (`decisionConsent`, `providerDecisionConsent`) treat a decision model like the person's other models: they name who answers, that the listed uses can send words and code, how to turn a use off, and who pays.
 The egress entry's `consentedVersion` records which approval screen the person saw; an approval from the first screen keeps task classification working and holds every newer use until the person allows it once.
 The view's `stateVersion` and the key call keep the first screen's meaning, so an older view's approval counts as old, and a view approves only the screen bundled with its own code.

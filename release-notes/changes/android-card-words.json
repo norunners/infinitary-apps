@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-card-words",
+      "reason": "In the Android app a card's title, its buttons and the chosen button on a past card read in the app's language when the computer saved the words they came from, as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

@@ -220,12 +220,14 @@ function makeServices(deviceSignIns: DeviceSignIns, homeAccounts = [MINI_ACCOUNT
           setKeepGoingOnCredits: () => {},
           setAllowanceReader: async () => {},
           checkReader: async () => ({ ok: true, windows: [] }),
+          refusedForLimit: () => [],
         },
         upkeep: {
           served: {
             forget: () => {},
             refresh: () => {},
             read: () => undefined,
+            reads: () => false,
             speeds: () => undefined,
             speedExpiresAt: () => undefined,
           },

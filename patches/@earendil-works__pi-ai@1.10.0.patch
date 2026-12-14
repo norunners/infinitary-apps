@@ -1,0 +1,368 @@
+diff --git a/dist/api/bedrock-converse-stream.js b/dist/api/bedrock-converse-stream.js
+index 9834c67..fa749ec 100644
+--- a/dist/api/bedrock-converse-stream.js
++++ b/dist/api/bedrock-converse-stream.js
+@@ -51,9 +51,11 @@ export const stream = (model, context, options = {}) => {
+         // over ambient AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY. The SDK default
+         // chain already prefers a configured profile over env keys, but only when
+         // `credentials` is not set on the client config. See #6957.
++        // Explicit account auth never reads a bearer key, endpoint, or skip-auth flag from the process.
++        const scoped = options.env?.AWS_BEDROCK_SCOPED_AUTH === "1";
+         const optionsProfile = options.profile || options.env?.AWS_PROFILE;
+         const config = {
+-            profile: optionsProfile || getProviderEnvValue("AWS_PROFILE", options.env),
++            profile: optionsProfile || (!scoped ? getProviderEnvValue("AWS_PROFILE", options.env) : undefined),
+             customUserAgent: bedrockUserAgent(options.identity),
+         };
+         const configuredRegion = getConfiguredBedrockRegion(options);
+@@ -63,14 +65,14 @@ export const stream = (model, context, options = {}) => {
+         // Only pin standard AWS Bedrock runtime endpoints when no region or ambient AWS_PROFILE is configured.
+         // This preserves custom endpoints (VPC/proxy) from #3402 without forcing built-in
+         // catalog defaults such as us-east-1 to override AWS_REGION/AWS_PROFILE.
+-        if (useExplicitEndpoint) {
++        if (scoped || useExplicitEndpoint) {
+             config.endpoint = model.baseUrl;
+         }
+         // Resolve bearer token for Bedrock API key auth.
+-        const skipAuth = getProviderEnvValue("AWS_BEDROCK_SKIP_AUTH", options.env) === "1";
++        const skipAuth = !scoped && getProviderEnvValue("AWS_BEDROCK_SKIP_AUTH", options.env) === "1";
+         const bearerToken = options.bearerToken ||
+             options.apiKey ||
+-            getProviderEnvValue("AWS_BEARER_TOKEN_BEDROCK", options.env) ||
++            (!scoped && getProviderEnvValue("AWS_BEARER_TOKEN_BEDROCK", options.env)) ||
+             undefined;
+         const useBearerToken = bearerToken !== undefined && !skipAuth;
+         // in Node.js/Bun environment only
+@@ -98,12 +100,25 @@ export const stream = (model, context, options = {}) => {
+                     secretAccessKey: "dummy-secret-key",
+                 };
+             }
+-            const credentials = getConfiguredBedrockCredentials(options.env);
++            const credentials = !scoped ? getConfiguredBedrockCredentials(options.env) : undefined;
++            if (scoped && options.credentials) config.credentials = options.credentials;
+             if (!skipAuth && credentials && !optionsProfile) {
+                 config.credentials = credentials;
+             }
+-            const proxyUrl = resolveHttpProxyUrlForTarget(model.baseUrl, options.env);
+-            if (proxyUrl) {
++            // A scoped caller's own connection wins over the process's proxy variables.
++            const proxyUrl = scoped && (options.httpAgents || options.http2ConnectOptions)
++                ? undefined
++                : resolveHttpProxyUrlForTarget(model.baseUrl, options.env);
++            if (scoped && options.httpAgents) {
++                config.requestHandler = new NodeHttpHandler(options.httpAgents);
++            }
++            else if (scoped && options.http2ConnectOptions) {
++                config.requestHandler = {
++                    disableConcurrentStreams: true,
++                    nodeHttp2ConnectOptions: options.http2ConnectOptions,
++                };
++            }
++            else if (proxyUrl) {
+                 // Bedrock runtime uses NodeHttp2Handler by default since v3.798.0, which is based
+                 // on `http2` module and has no support for http agent.
+                 // Use NodeHttpHandler to support HTTP(S) proxy agents.
+@@ -119,7 +134,7 @@ export const stream = (model, context, options = {}) => {
+                 // need no proxy.
+                 config.credentialDefaultProvider = (init) => defaultProvider({ ...init, clientConfig: { ...init.clientConfig, requestHandler } });
+             }
+-            else if (getProviderEnvValue("AWS_BEDROCK_FORCE_HTTP1", options.env) === "1") {
++            else if ((scoped ? options.env?.AWS_BEDROCK_FORCE_HTTP1 : getProviderEnvValue("AWS_BEDROCK_FORCE_HTTP1", options.env)) === "1") {
+                 // Some custom endpoints require HTTP/1.1 instead of HTTP/2
+                 config.requestHandler = new NodeHttpHandler();
+             }
+@@ -137,6 +152,7 @@ export const stream = (model, context, options = {}) => {
+         // Kept outside the try so the catch can still correlate a mid-stream failure:
+         // exceptions delivered as stream events carry no HTTP metadata of their own.
+         let responseRequestId;
++        let streamErrorCode;
+         try {
+             // The AWS SDK sends through its own request handler and has no fetch hook.
+             if (options.fetch && options.fetch !== globalThis.fetch) {
+@@ -144,6 +160,22 @@ export const stream = (model, context, options = {}) => {
+             }
+             const supportsStrictMode = model.compat?.supportsStrictMode ?? false;
+             const client = new BedrockRuntimeClient(config);
++            // The SDK has its own ambient bearer provider; a preference alone permits fallback.
++            if (scoped && options.noAuth) {
++                // No identity is resolved at all, so no credential chain is ever asked.
++                client.config.httpAuthSchemeProvider = () => [{ schemeId: "smithy.api#noAuth" }];
++                client.config.httpAuthSchemes = [{
++                    schemeId: "smithy.api#noAuth",
++                    identityProvider: () => async () => ({}),
++                    signer: { sign: async (request) => request },
++                }];
++            }
++            else if (scoped) {
++                const scheme = useBearerToken ? "smithy.api#httpBearerAuth" : "aws.auth#sigv4";
++                client.config.httpAuthSchemes = client.config.httpAuthSchemes.filter(
++                    ({ schemeId }) => schemeId === scheme,
++                );
++            }
+             let observedRawResponse = false;
+             if (options.onResponse) {
+                 addResponseHeadersMiddleware(client, options.onResponse, model, () => {
+@@ -239,18 +271,23 @@ export const stream = (model, context, options = {}) => {
+                     handleMetadata(item.metadata, model, output);
+                 }
+                 else if (item.internalServerException) {
++                    streamErrorCode = "InternalServerException";
+                     throw item.internalServerException;
+                 }
+                 else if (item.modelStreamErrorException) {
++                    streamErrorCode = "ModelStreamErrorException";
+                     throw item.modelStreamErrorException;
+                 }
+                 else if (item.validationException) {
++                    streamErrorCode = "ValidationException";
+                     throw item.validationException;
+                 }
+                 else if (item.throttlingException) {
++                    streamErrorCode = "ThrottlingException";
+                     throw item.throttlingException;
+                 }
+                 else if (item.serviceUnavailableException) {
++                    streamErrorCode = "ServiceUnavailableException";
+                     throw item.serviceUnavailableException;
+                 }
+             }
+@@ -273,7 +310,7 @@ export const stream = (model, context, options = {}) => {
+             output.stopReason = options.signal?.aborted ? "aborted" : "error";
+             output.errorMessage = formatBedrockError(error);
+             if (output.stopReason === "error") {
+-                appendBedrockFailureDiagnostic(output, error, responseRequestId);
++                appendBedrockFailureDiagnostic(output, error, responseRequestId, streamErrorCode);
+             }
+             stream.push({ type: "error", reason: output.stopReason, error: output });
+             stream.end();
+@@ -346,15 +383,21 @@ function extractBedrockErrorCode(error) {
+ }
+ /**
+  * Structured metadata alongside `errorMessage`, which stays byte-identical because `isRetryableAssistantError`
+- * matches against it. Unknown fields are omitted, never guessed: a modeled mid-stream exception reaches us as
+- * a bare object literal, leaving only `fallbackRequestId`. `details` only, as the throw is not always `Error`.
++ * matches against it. Modeled stream exceptions carry the name of their event discriminator.
+  */
+-function appendBedrockFailureDiagnostic(output, error, fallbackRequestId) {
++function appendBedrockFailureDiagnostic(output, error, fallbackRequestId, streamErrorCode) {
+     const metadata = error?.$metadata;
+     const details = {};
++    if (error?.bedrockStage === "credential_resolution") details.stage = error.bedrockStage;
+     if (typeof metadata?.httpStatusCode === "number")
+         details.status = metadata.httpStatusCode;
+-    const errorCode = extractBedrockErrorCode(error);
++    // A request that never got an answer keeps Node's connection code, such as a refused certificate; HTTP/2 cancels the stream and keeps that code on the cancel's cause.
++    else {
++        const connectionCode = normalizeDiagnosticValue(error?.code === "ERR_HTTP2_STREAM_CANCEL" ? (error.cause?.code ?? error.code) : error?.code);
++        if (connectionCode !== undefined)
++            details.connectionCode = connectionCode;
++    }
++    const errorCode = streamErrorCode ?? extractBedrockErrorCode(error);
+     if (errorCode !== undefined)
+         details.errorCode = errorCode;
+     const requestId = normalizeDiagnosticValue(metadata?.requestId) ?? fallbackRequestId;
+@@ -440,6 +483,10 @@ export const streamSimple = (model, context, options) => {
+     const base = {
+         ...buildBaseOptions(model, context, options, undefined),
+         toolChoice: options?.toolChoice,
++        credentials: options?.credentials,
++        httpAgents: options?.httpAgents,
++        http2ConnectOptions: options?.http2ConnectOptions,
++        noAuth: options?.noAuth,
+     };
+     if (!options?.reasoning) {
+         return stream(model, context, { ...base, reasoning: undefined });
+diff --git a/dist/api/openai-completions-reasoning.d.ts b/dist/api/openai-completions-reasoning.d.ts
+index f3a8b0a..3bc1529 100644
+--- a/dist/api/openai-completions-reasoning.d.ts
++++ b/dist/api/openai-completions-reasoning.d.ts
+@@ -29,6 +29,8 @@ export type OpenAIReasoningDetail = OpenAIReasoningSummaryDetail | OpenAIEncrypt
+  * - `details`: a JSON array of OpenRouter `reasoning_details`, replayed as is.
+  * - `opaque`: a JSON object `{ field?, reasoning_opaque }` with GitHub Copilot's opaque reasoning state, replayed
+  *   next to the text. No `field` means the opaque value came without text.
++ * - `blocks`: a JSON object `{ field?, thinking_blocks }` with the signed and redacted thinking blocks LiteLLM sent
++ *   for Claude, replayed unchanged as `thinking_blocks` next to the text in `field`.
+  */
+ export type CompletionsThinkingSignature = {
+     kind: "field";
+@@ -40,7 +42,27 @@ export type CompletionsThinkingSignature = {
+     kind: "opaque";
+     field?: OpenAICompletionsReasoningField;
+     opaque: string;
++} | {
++    kind: "blocks";
++    field?: OpenAICompletionsReasoningField;
++    blocks: CompletionsThinkingBlock[];
++};
++/** A finished block of Claude's thinking in LiteLLM's `thinking_blocks`. */
++export type CompletionsThinkingBlock = {
++    type: "thinking";
++    thinking: string;
++    signature: string;
++} | {
++    type: "redacted_thinking";
++    data: string;
++};
++/** The finished blocks of a stream and the thinking text of the block not yet signed. */
++export type ThinkingBlocksState = {
++    blocks: CompletionsThinkingBlock[];
++    text: string;
+ };
++/** Reads one streamed `thinking_blocks` entry into the finished blocks, as LiteLLM's stream builder merges them. */
++export declare function appendThinkingBlockDelta(state: ThinkingBlocksState, entry: unknown): void;
+ /** Decodes a stored `thinkingSignature`; undefined when it is empty or not one of the known formats. */
+ export declare function decodeThinkingSignature(signature: string | undefined): CompletionsThinkingSignature | undefined;
+ /** Encodes replay data for `thinkingSignature`, in the format `decodeThinkingSignature` reads. */
+diff --git a/dist/api/openai-completions-reasoning.js b/dist/api/openai-completions-reasoning.js
+index 9892987..b946650 100644
+--- a/dist/api/openai-completions-reasoning.js
++++ b/dist/api/openai-completions-reasoning.js
+@@ -26,6 +26,8 @@ export function encodeThinkingSignature(signature) {
+             return JSON.stringify(signature.details);
+         case "opaque":
+             return JSON.stringify({ field: signature.field, reasoning_opaque: signature.opaque });
++        case "blocks":
++            return JSON.stringify({ field: signature.field, thinking_blocks: signature.blocks });
+     }
+ }
+ function isOpenAICompletionsReasoningField(field) {
+@@ -41,6 +43,8 @@ function decodeOpaqueSignature(signature) {
+     const parsed = parseJson(signature);
+     if (!isJsonObject(parsed))
+         return undefined;
++    if (parsed.thinking_blocks !== undefined)
++        return decodeThinkingBlocksSignature(parsed);
+     const { field, reasoning_opaque: opaque } = parsed;
+     if (typeof opaque !== "string" || opaque.length === 0)
+         return undefined;
+@@ -50,6 +54,48 @@ function decodeOpaqueSignature(signature) {
+         ? { kind: "opaque", field, opaque }
+         : undefined;
+ }
++function decodeThinkingBlocksSignature(parsed) {
++    const { field, thinking_blocks: blocks } = parsed;
++    if (!Array.isArray(blocks) || blocks.length === 0 || !blocks.every(isThinkingBlock))
++        return undefined;
++    if (field !== undefined && (typeof field !== "string" || !isOpenAICompletionsReasoningField(field)))
++        return undefined;
++    return field === undefined ? { kind: "blocks", blocks } : { kind: "blocks", field, blocks };
++}
++/** A finished block of Claude's thinking as LiteLLM sends it: signed thinking, or redacted thinking's data. */
++function isThinkingBlock(block) {
++    if (!isJsonObject(block))
++        return false;
++    if (block.type === "thinking")
++        return typeof block.thinking === "string" && typeof block.signature === "string" && block.signature.length > 0;
++    if (block.type === "redacted_thinking")
++        return typeof block.data === "string" && block.data.length > 0;
++    return false;
++}
++/**
++ * Reads one streamed `thinking_blocks` entry into the finished blocks, as LiteLLM's own stream builder merges them
++ * (`get_combined_thinking_content`): thinking text accumulates until a signature ends the block, and a redacted block
++ * stands alone. A whole block, text and signature in one entry, ends at once. Thinking left unsigned at the end of
++ * the stream is never sent back, since Claude refuses an unsigned block. The stream-only `index` is not kept.
++ */
++export function appendThinkingBlockDelta(state, entry) {
++    if (!isJsonObject(entry))
++        return;
++    if (entry.type === "redacted_thinking") {
++        state.text = "";
++        if (typeof entry.data === "string" && entry.data.length > 0)
++            state.blocks.push({ type: "redacted_thinking", data: entry.data });
++        return;
++    }
++    if (entry.type !== "thinking")
++        return;
++    if (typeof entry.thinking === "string")
++        state.text += entry.thinking;
++    if (typeof entry.signature === "string" && entry.signature.length > 0) {
++        state.blocks.push({ type: "thinking", thinking: state.text, signature: entry.signature });
++        state.text = "";
++    }
++}
+ function parseJson(text) {
+     try {
+         return JSON.parse(text);
+diff --git a/dist/api/openai-completions.js b/dist/api/openai-completions.js
+index add2925..886e727 100644
+--- a/dist/api/openai-completions.js
++++ b/dist/api/openai-completions.js
+@@ -15,7 +15,7 @@ import { getSystemMessageText, renderSystemMessageUpdate } from "../utils/text.j
+ import { getDeclaredTools, resolveTranscript, resolveTranscriptTools, } from "../utils/transcript.js";
+ import { appendGrammarToolInputJsonDelta, closeGrammarToolInputJson, createGrammarToolInputProperties, getGrammarToolInput, getJsonSchemaToolParameters, resolveGrammarConstrainedSampling, resolveJsonSchemaStrictSampling, } from "./constrained-sampling.js";
+ import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "./github-copilot-headers.js";
+-import { appendOpenAIReasoningDetail, decodeLegacyToolCallReasoningDetail, decodeThinkingSignature, encodeThinkingSignature, OPENAI_COMPLETIONS_REASONING_FIELDS, parseOpenAIReasoningDetail, } from "./openai-completions-reasoning.js";
++import { appendOpenAIReasoningDetail, appendThinkingBlockDelta, decodeLegacyToolCallReasoningDetail, decodeThinkingSignature, encodeThinkingSignature, OPENAI_COMPLETIONS_REASONING_FIELDS, parseOpenAIReasoningDetail, } from "./openai-completions-reasoning.js";
+ import { clampOpenAIPromptCacheKey } from "./openai-prompt-cache.js";
+ import { buildBaseOptions, clampThinkingBudgetToAnswerRoom, resolveSamplingParams, thinkingBudgetForLevel, } from "./simple-options.js";
+ import { transformMessages } from "./transform-messages.js";
+@@ -103,7 +103,10 @@ export const stream = (model, context, options) => {
+         // Copilot sends one opaque value per reasoning segment; like its VS Code client, the latest one is
+         // replayed with the concatenated reasoning text.
+         let streamedReasoningOpaque;
+-        // Without either, the block keeps the reasoning field name it was created with.
++        // LiteLLM sends Claude's signed and redacted thinking as `thinking_blocks`; Claude refuses a tool turn sent
++        // back without them, so they are kept to replay unchanged. Only a server that sent them gets them back.
++        const streamedThinkingBlocks = { blocks: [], text: "" };
++        // Without any of these, the block keeps the reasoning field name it was created with.
+         const applyStreamedReplayData = (block) => {
+             if (streamedReasoningDetails !== undefined) {
+                 block.thinkingSignature = encodeThinkingSignature({ kind: "details", details: streamedReasoningDetails });
+@@ -115,6 +118,13 @@ export const stream = (model, context, options) => {
+                     opaque: streamedReasoningOpaque,
+                 });
+             }
++            else if (streamedThinkingBlocks.blocks.length > 0) {
++                block.thinkingSignature = encodeThinkingSignature({
++                    kind: "blocks",
++                    field: streamedReasoningField,
++                    blocks: streamedThinkingBlocks.blocks,
++                });
++            }
+         };
+         try {
+             const apiKey = getClientApiKey(model.provider, options?.apiKey, options?.headers);
+@@ -354,6 +364,13 @@ export const stream = (model, context, options) => {
+                         ensureThinkingBlock("");
+                         streamedReasoningOpaque = reasoningOpaque;
+                     }
++                    const thinkingBlockDeltas = deltaFields.thinking_blocks;
++                    if (Array.isArray(thinkingBlockDeltas)) {
++                        for (const entry of thinkingBlockDeltas) {
++                            ensureThinkingBlock("");
++                            appendThinkingBlockDelta(streamedThinkingBlocks, entry);
++                        }
++                    }
+                     const reasoningDetails = choice.delta.reasoning_details;
+                     if (Array.isArray(reasoningDetails)) {
+                         for (const rawDetail of reasoningDetails) {
+@@ -977,6 +994,10 @@ export function convertMessages(model, context, compat, options) {
+                     };
+                 });
+             }
++            const thinkingBlocksReplay = resolveThinkingBlocksReplay(thinkingBlocks);
++            if (thinkingBlocksReplay.length > 0) {
++                assistantMsg.thinking_blocks = thinkingBlocksReplay;
++            }
+             if (reasoningReplay?.kind === "details") {
+                 assistantMsg.reasoning_details = reasoningReplay.details;
+             }
+@@ -1086,8 +1107,17 @@ function resolveReasoningReplay(thinkingBlocks, toolCalls) {
+     if (opaque)
+         return opaque;
+     const firstWithText = signatures[thinkingBlocks.findIndex((block) => block.thinking.trim().length > 0)];
++    if (firstWithText?.kind === "blocks")
++        return firstWithText.field ? { kind: "field", field: firstWithText.field } : undefined;
+     return firstWithText?.kind === "field" ? firstWithText : undefined;
+ }
++/** The `thinking_blocks` LiteLLM sent with one assistant message, in order; empty when the server sent none. */
++function resolveThinkingBlocksReplay(thinkingBlocks) {
++    return thinkingBlocks.flatMap((block) => {
++        const signature = decodeThinkingSignature(block.thinkingSignature);
++        return signature?.kind === "blocks" ? signature.blocks : [];
++    });
++}
+ function convertTools(tools, compat) {
+     return tools.map((tool) => {
+         const grammar = resolveGrammarConstrainedSampling(tool, compat.supportsOpenAIGrammarTools);

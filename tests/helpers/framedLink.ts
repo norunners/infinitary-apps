@@ -114,6 +114,7 @@ export function framedPlaced(
     },
     inReach: () => true,
     takesIdleLetGo: () => false,
+    takesFirstSteer: () => false,
     copy: async () => {},
     interrupted: () => "",
     unheard: () => "",

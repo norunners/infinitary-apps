@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "first-mate-combines-tasks",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "The first mate can start a task that brings several tasks' work together",
+      "body": "When you ask the first mate to put the work of several tasks into one change, it can now start a task that combines them. That task waits for each of the others to finish and send their work home, starts from the newest version of your project, adds each task's work as one change of its own, sorts out any clashes and makes sure the whole project still builds. A task that was dropped or left no work is named and left out.",
+      "noPicture": "No screen changes: the result is the branch the combining task builds and its report.",
+      "noDocsSite": "The docs site does not describe how the first mate files tasks that build on other tasks' work; that stays the first mate's own guidance.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

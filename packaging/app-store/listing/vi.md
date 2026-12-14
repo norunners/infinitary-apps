@@ -36,13 +36,15 @@ Chưa có máy tính? Chạm Xem thử bản mẫu để dùng thử ứng dụn
 
 ## What's New
 
-- Mở các tệp mà một thủy thủ đưa cho bạn trên thẻ, kể cả trên những thẻ bạn đã trả lời.
-- Gửi cả một loạt ảnh cùng lúc, và đưa ảnh cho một thủy thủ từ tab Thủy thủ của tác vụ.
-- Ảnh bạn gửi hiển thị nhỏ bên dưới lời của bạn. Chạm vào một ảnh để xem lớn hơn.
-- Chụm hai ngón để xem được nhiều hơn thủy thủ đoàn của bạn.
-- Thẻ kế hoạch cho thấy khi nào mỗi phần bắt đầu dưới dạng biểu đồ, sau phần lời của kế hoạch.
-- Lọc và tiện ích trên Màn hình chính đếm riêng các tác vụ thủy thủ đoàn đang làm lúc này với các tác vụ đang nghỉ.
-- Cuộn và kéo vẫn mượt khi thủy thủ đoàn làm việc, và danh sách tác vụ giữ nguyên các hàng khi tác vụ thay đổi.
+- Bật Vuốt để quyết định trong Cài đặt → Giao diện rồi vuốt thẻ để trả lời. Một dấu trang hiện lựa chọn của bạn trước khi bạn thả tay, và trong 4 giây, Hoàn tác lấy lại lần vuốt đó.
+- Bật Tailscale trong ứng dụng này ở Cài đặt → Thiết bị để tham gia mạng Tailscale của bạn mà không cần ứng dụng Tailscale, kể cả khi một VPN khác đang bật.
+- Tab Tệp mới của tác vụ gom mọi tệp, ảnh, bản ghi hình và đoạn âm thanh trên các thẻ của tác vụ đó.
+- Bảng hiển thị cho bạn tệp PDF hoặc video giờ mở được tệp đó trên iPhone và iPad.
+- Dán ảnh đã sao chép vào ô tin nhắn, vào câu trả lời của thẻ hoặc vào tab Thủy thủ của tác vụ.
+- Khi bạn tập trung vào một dự án, cuộc trò chuyện giờ cũng thu hẹp theo dự án đó.
+- Khi có hơn 48 thủy thủ cùng làm việc, họ tụ lại thành một thiên hà xoay chậm.
+- Ứng dụng giờ nói tiếng Nga và tiếng Việt, và hiển thị chữ tiếng Việt, tiếng Ba Lan, tiếng Séc và tiếng Thổ Nhĩ Kỳ bằng phông chữ riêng của ứng dụng.
+- Các tab Thủy thủ dài mở ngay lập tức, và tác vụ cùng thẻ vẫn nhanh khi kết nối chậm.
 
 Một số thay đổi cần phiên bản Infinitary mới nhất trên máy tính của bạn.
 

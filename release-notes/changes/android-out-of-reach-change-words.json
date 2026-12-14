@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-out-of-reach-change-words",
+      "reason": "On Android a card choice or other change tapped while the computer is out of reach now comes back saying changes are off and nothing will be sent later, as on the iPhone, instead of the join screen's network advice; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

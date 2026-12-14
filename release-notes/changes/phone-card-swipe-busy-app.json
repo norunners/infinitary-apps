@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "phone-card-swipe-busy-app",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A swipe on your phone's cards turns the card even while the phone is busy",
+      "body": "On your iPhone or iPad, a sideways swipe across a card could glide back or do nothing when the app or the phone was busy at that moment, such as while a card was still drawing. The cards now measure your swipe from where your finger landed and when it first moved, so the card turns as you swiped. A swipe made when nothing is busy moves the cards exactly as before.",
+      "noPicture": "A card that turns looks the same as before; what changed is that a swipe made while the phone is busy is no longer lost.",
+      "noDocsSite": "The iPhone and iPad page says a swipe turns the card and gives no timing, which stays true.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

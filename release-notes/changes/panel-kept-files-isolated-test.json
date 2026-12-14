@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "panel-kept-files-isolated-test",
+      "reason": "Runs the panel kept-files test, whose file-system mock must reach the store, in the isolated unit cohort so a test that loaded the store earlier in the same worker cannot defeat it; no app behavior changes."
+    }
+  ]
+}

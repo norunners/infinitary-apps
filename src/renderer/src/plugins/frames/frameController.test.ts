@@ -376,7 +376,7 @@ describe("FrameController", () => {
     expect(api.read).toHaveBeenCalledWith(
       "sql",
       { sql: "SELECT COUNT(*) AS n FROM v_usage_v1" },
-      { sql: ["v_usage_v1"] },
+      { sql: ["v_usage_v1"], panel: true },
     );
     expect(posted.at(-1)).toMatchObject({ type: "data", sub: 1, value: { rows: [{ n: 1 }] } });
     controller.receive({

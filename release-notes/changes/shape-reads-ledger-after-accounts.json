@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "shape-reads-ledger-after-accounts",
+      "reason": "Internal: the build check's ledger of direct account and allowance reads follows the account readers' move to every computer, carrying a moved read to its new file and holding the quota-reset gate's read of the readings it is handed; nothing in the app changes."
+    }
+  ]
+}

@@ -101,7 +101,8 @@ const PROTOCOLS: readonly ReportingProtocol[] = ["http/json", "http/protobuf", "
 const DEFAULT_PROTOCOL: ReportingProtocol = "http/protobuf";
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-function truthy(value: string | undefined): boolean {
+/** How Claude Code reads a setting that turns something on. */
+export function truthy(value: string | undefined): boolean {
   return /^(?:1|true|yes|on)$/i.test((value ?? "").trim());
 }
 

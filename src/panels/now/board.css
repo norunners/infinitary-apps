@@ -401,10 +401,6 @@
   min-width: 0;
 }
 
-.fm-board-tile-word[data-board-word="urgent"] {
-  color: var(--warn);
-}
-
 .fm-board-tile-project {
   margin-inline-start: auto;
   white-space: nowrap;

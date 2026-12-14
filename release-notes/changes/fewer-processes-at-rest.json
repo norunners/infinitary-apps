@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "fewer-processes-at-rest",
+      "reason": "Memory at rest only: the background run rechecks free space on a thread instead of a new process every 30 seconds, the card stage lets its prepared card go after a minute untouched, and the window's preload no longer carries the message catalog. No view, words or steps change."
+    }
+  ]
+}

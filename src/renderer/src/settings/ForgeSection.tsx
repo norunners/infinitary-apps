@@ -1,5 +1,5 @@
 import { hereAs } from "@shared/deviceNames";
-import { hostOfAddress } from "@shared/forge";
+import { hostOfAddress, kindByName } from "@shared/forge";
 import {
   changeRequestHostAt,
   isServerIntegration,
@@ -35,6 +35,7 @@ import { useShellStore } from "../app/store";
 import { Button, Input, type InputProps, type StatusDotTone } from "../design";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import { ForgeBrowserAside } from "./ForgeBrowserAside";
+import { landOnForge } from "./forgeLanding";
 import { GitHubCliLine } from "./GitHubCliLine";
 import "../accounts/connectChips.css";
 import "./forges.css";
@@ -147,6 +148,7 @@ export function useForgeHostSignIn() {
   useEffect(() => {
     if (!pending || !loaded || pending === "github.com" || pending === "google") return;
     useShellStore.getState().clearPendingForgeSignIn();
+    landOnForge({ host: pending });
     if (isServerIntegration(pending)) {
       const { kind } = serverIntegrationHost(pending);
       openKeyForm({ host: keyFormStartHost(kind), server: SERVER_VIEWS[kind] });
@@ -209,7 +211,13 @@ export function useForgeHostSignIn() {
       />
     ));
 
+  const flowInFoot = !keyForm && flowHost !== undefined && !signedIn.has(flowHost);
+  const keyInFoot = keyForm !== null && !signedIn.has(keyForm.host);
   return {
+    /** Whether any host is left to add, so the foot draws its chips. */
+    hasChips: chips.length + servers.length > 0,
+    /** Whether a code or key form for a host not yet signed in draws in the foot. */
+    footOpen: flowInFoot || keyInFoot,
     connect: (host: string) => {
       const known = [...view.hosts, ...view.signIns].find((entry) => entry.host === host);
       openKeyForm({
@@ -225,51 +233,73 @@ export function useForgeHostSignIn() {
     ),
     chips: (
       <>
-        {chips.map((host) => (
-          <HostChip
-            key={host.host}
-            host={host}
-            busy={starting === host.host || view.flow?.host === host.host}
-            onConnect={() => openKeyForm({ host: host.host, server: host.server ?? GITLAB })}
-          />
-        ))}
-        {servers.map((server) => (
-          <HostChip
-            key={server.kind}
-            host={{ host: "", name: server.name }}
-            busy={false}
-            onConnect={() => openKeyForm({ host: "", server })}
-          />
-        ))}
+        {[
+          ...chips.map((host) => ({
+            kind: host.server?.kind ?? kindByName(host.host),
+            chip: (
+              <HostChip
+                key={host.host}
+                host={host}
+                busy={starting === host.host || view.flow?.host === host.host}
+                onConnect={() => openKeyForm({ host: host.host, server: host.server ?? GITLAB })}
+              />
+            ),
+          })),
+          ...servers.map((server) => ({
+            kind: server.kind,
+            chip: (
+              <HostChip
+                key={server.kind}
+                host={{ host: "", name: server.name }}
+                busy={false}
+                onConnect={() => openKeyForm({ host: "", server })}
+              />
+            ),
+          })),
+        ]
+          .sort((a, b) => forgeChipRank(a.kind) - forgeChipRank(b.kind))
+          .map((entry) => entry.chip)}
       </>
     ),
     foot: (
       <>
-        {!keyForm && flowHost && !signedIn.has(flowHost) && (
-          <ForgeSignInStep view={view} onRetry={signIn} />
-        )}
-        {keyForm && !signedIn.has(keyForm.host) && keyAside}
+        {flowInFoot && <ForgeSignInStep view={view} onRetry={signIn} />}
+        {keyInFoot && keyAside}
       </>
     ),
   };
+}
+
+/** The order every computer's chips come in, by the kind they sign in to: GitHub's, then GitLab, then Bitbucket. */
+const FORGE_CHIP_ORDER: readonly string[] = ["github", "gitlab", "bitbucket"];
+
+export function forgeChipRank(kind: string | undefined): number {
+  const at = FORGE_CHIP_ORDER.indexOf(kind ?? "");
+  return at === -1 ? FORGE_CHIP_ORDER.length : at;
 }
 
 export function HostChip({
   host,
   busy,
   onConnect,
+  label = m.settingsForgeSignInTo({ host: host.name }),
+  chip = host.host || host.name,
 }: {
   host: ForgeHostView;
   busy: boolean;
   onConnect: () => void;
+  /** The spoken name, when the chip's own words leave out which computer it signs in on. */
+  label?: string;
+  /** Its data-forge-chip mark, when one host's chip draws in more than one computer's group. */
+  chip?: string;
 }) {
   return (
     <button
       type="button"
       className="fm-connect-chip"
-      data-forge-chip={host.host || host.name}
-      aria-label={m.settingsForgeSignInTo({ host: host.name })}
-      title={m.settingsForgeSignInTo({ host: host.name })}
+      data-forge-chip={chip}
+      aria-label={label}
+      title={label}
       disabled={busy}
       onClick={onConnect}
     >

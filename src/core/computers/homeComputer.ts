@@ -11,10 +11,12 @@ import type {
   ForgesView,
 } from "@shared/forges";
 import type { ProviderView } from "@shared/providers";
-import { CLAUDE_PROVIDER_ID, isOneActiveProvider } from "@shared/providers";
+import { CLAUDE_PROVIDER_ID, isOneActiveProvider, keepsOneAccount } from "@shared/providers";
 import type { QuotaSnapshotView, RoutingSettings } from "@shared/quota";
+import type { AntigravityMoved, LimitRefusal } from "@shared/signIns";
 import type { AccountVault } from "../pi/accountVault";
 import type { ManagedPolicyOwner } from "../policy/managedPolicy";
+import { customTokenConnectionsWithoutReader } from "../quota/readerless";
 import type { AccountChange, Computer, SignInBridge, SignInsNow } from "./computers";
 import type { ComputerCopiesSide } from "./copies";
 import { computerForgesOf, type ServedLists, servedLists, signInsReport } from "./signInsReport";
@@ -73,6 +75,8 @@ export type HomeComputerOptions = {
     /** Saves or removes an allowance reader here and reads the allowance with it now. */
     setAllowanceReader: (accountId: string, command: string | null) => Promise<void>;
     checkReader: (command: string) => Promise<AllowanceReaderCheck>;
+    /** Each of its accounts refused for its limit while this run lasts (`OwnAllowance.refusedForLimit`). */
+    refusedForLimit: () => readonly LimitRefusal[];
   };
   upkeep: HomeUpkeep;
   /** Read at each change: the first-run gate starts after the port does. */
@@ -82,6 +86,8 @@ export type HomeComputerOptions = {
   copies: ComputerCopiesSide;
   /** Its own administrator's policy, read where it lives. */
   policy: Pick<ManagedPolicyOwner, "current">;
+  /** What this start's move onto one Antigravity account did (`AntigravityHome.moved`). */
+  antigravityMoved?: () => AntigravityMoved | undefined;
 };
 
 /** The home through the computer port (`./computers.ts`): its own store, called directly. */
@@ -91,6 +97,8 @@ export function homeComputer(options: HomeComputerOptions): Computer {
       vault: options.vault,
       providers: options.providers,
       allowance: () => options.homeQuota.quota.latest() ?? null,
+      refusedForLimit: options.homeQuota.refusedForLimit,
+      ...(options.antigravityMoved ? { antigravityMoved: options.antigravityMoved } : {}),
       forges: () => computerForgesOf(options.forges.view()),
       ...servedLists(options.upkeep.served),
     }),
@@ -147,6 +155,7 @@ export function homeComputer(options: HomeComputerOptions): Computer {
 /** The home's own accounts as they stand now, from its store's last reads. */
 function nowHere(options: HomeComputerOptions): SignInsNow {
   const { vault } = options;
+  const moved = options.antigravityMoved?.();
   return {
     accounts: vault.list().map((account) => {
       const claude = account.providerId === CLAUDE_PROVIDER_ID;
@@ -157,15 +166,22 @@ function nowHere(options: HomeComputerOptions): SignInsNow {
         providerId: account.providerId,
         label: account.label,
         enabled: account.enabled,
+        kind: account.kind,
         onTerminalLogin:
           (claude && vault.binding(account.id).via === "default-login") ||
-          (antigravity && vault.binding(account.id).via === "antigravity-login"),
+          // With one account there is no folder of its own to move into.
+          (antigravity &&
+            !keepsOneAccount(ANTIGRAVITY_PROVIDER_ID) &&
+            vault.binding(account.id).via === "antigravity-login"),
         onAccess: claude && vault.accessSync(account.id) !== undefined,
         spent: vault.heldSpent(account.id),
         ...(organization ? { organization } : {}),
       };
     }),
     allowance: options.homeQuota.quota.latest() ?? null,
+    limitRefused: options.homeQuota.refusedForLimit(),
+    readerless: customTokenConnectionsWithoutReader(vault),
+    ...(moved ? { antigravityMoved: moved } : {}),
   };
 }
 
@@ -285,6 +301,10 @@ async function setHere(options: HomeComputerOptions, change: AccountChange): Pro
     case "allow-new-project":
       vault.allowNewProject(change.accountId, change.projectId);
       modelsChanged(upkeep);
+      return;
+    case "refusal":
+      if (change.refused) vault.noteCutOff(change.accountId, { class: "refused" });
+      else vault.tryAgain(change.accountId);
       return;
     case "remove":
       return removeHere(options, change.accountId);

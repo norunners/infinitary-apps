@@ -1,6 +1,11 @@
 import { type CardFile, cardFileSchema } from "@shared/cardFiles";
 import { cardReadsSchema, cardViewsSchema } from "@shared/cardReads";
-import { type Card, type LiveAttachment, liveAttachmentSchema } from "@shared/cards";
+import {
+  type Card,
+  type LiveAttachment,
+  liveAttachmentSchema,
+  oneMergeEffect,
+} from "@shared/cards";
 import { type RiskAssessment, riskAssessmentSchema } from "@shared/risk";
 import { z } from "zod";
 
@@ -71,4 +76,45 @@ export function liveReadsOf(row: CardRowJson): Pick<Card, "reads" | "sql"> {
   } catch {
     return {};
   }
+}
+
+export type CardRevision = {
+  cardId: string;
+  revision: number;
+  title: string;
+  body: string;
+  actions: Card["actions"];
+  createdAt: number;
+  replacedAt: number;
+  replacedBy: string;
+  model?: string;
+  modelEffort?: Card["modelEffort"];
+};
+
+export type RevisionRow = {
+  card_id: string;
+  revision: number;
+  title: string;
+  body: string;
+  actions_json: string;
+  created_at: number;
+  replaced_at: number;
+  replaced_by: string;
+  model: string | null;
+  model_effort: Card["modelEffort"] | null;
+};
+
+export function revisionOf(row: RevisionRow): CardRevision {
+  return {
+    cardId: row.card_id,
+    revision: row.revision,
+    title: row.title,
+    body: row.body,
+    actions: oneMergeEffect(JSON.parse(row.actions_json)),
+    createdAt: row.created_at,
+    replacedAt: row.replaced_at,
+    replacedBy: row.replaced_by,
+    ...(row.model ? { model: row.model } : {}),
+    ...(row.model_effort ? { modelEffort: row.model_effort } : {}),
+  };
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-body-reads-whole",
+      "reason": "On Android a card's body starts its accessibility before its page loads, so TalkBack and the Android journeys read the whole body every time instead of sometimes only the card's title; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

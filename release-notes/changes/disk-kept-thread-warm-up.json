@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "disk-kept-thread-warm-up",
+      "reason": "Test-only repair: the kept disk thread case waits for a read its kept thread answered in time before counting thread starts, so a slow first thread start on a busy runner no longer fails it; no app behavior changes."
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { APPROVE_AND_BUILD, SAVE_AND_DEFER } from "../../../src/core/prompts/cardContract";
+import { GUIDE_READ } from "../../../src/core/prompts/firstmateGuides";
 import { runbookManifestSchema } from "../../../src/shared/runbooks";
 import { completionCardBody } from "../../helpers/completionCard";
 import type { ScriptedArgs, ScriptedCall } from "../../helpers/scriptedCalls";
@@ -10,7 +11,6 @@ import {
   answering,
   calledTool,
   lookUpTask,
-  servedInstructions,
   sinceLastUser,
   spawnedTaskOf,
 } from "../providerRequest";
@@ -148,6 +148,11 @@ export const SEQ_SAVED_CARD_BODY = `<p>The about page keeps one paragraph and th
 export const SEQ_SAVED_SPEC =
   "Agreed spec: the about page keeps one paragraph and the version line, and drops the credits list.";
 
+/** The guide text an `app_state` guide read answered, as the tool result carries it. */
+function guideTextOf(result: string): string {
+  const json = result.slice(result.indexOf("{"));
+  return (JSON.parse(json) as { value?: { text?: string } }).value?.text ?? "";
+}
 /**
  * The ideation plan line of a sequences document, as the Firstmate relays a
  * step's line (one line, no bullet; `SEQ_IMPLEMENT_LINE`).
@@ -173,7 +178,7 @@ function stepLineOf(document: string, section: string, step: string): string | u
 /** The guide's plan line, which says what an ask for a prototype is. */
 export const SEQ_PLAN_LINE = planLineOf(WORKFLOW_GUIDE) ?? "the guide has no plan line";
 /**
- * An ask for a prototype (FI3-872): the plan line it was served sends it to
+ * An ask for a prototype (FI3-872): the plan line its sequences guide holds sends it to
  * one read-only plan step whose card is a playable preview; Approve and
  * build closes that answer, and the Firstmate starts a builder grounded on it.
  */
@@ -318,11 +323,16 @@ function sequencesFirstmateMove(
       ],
     };
   }
-  // An ask for a prototype: the plan line the Firstmate was served says it
-  // is that plan, so it relays the line beside the read-only constraint.
+  // An ask for a prototype: the plan line of the sequences guide the Firstmate
+  // reads before it plans (INF-10098) says it is that plan, so it relays the
+  // line beside the read-only constraint.
   if (user.includes("[user]") && userSegment.includes(SEQ_PROTOTYPE_ASK)) {
-    if (results.length > 0) return { text: "Opened." };
-    const line = planLineOf(servedInstructions(body));
+    if (results.length === 0)
+      return {
+        calls: [{ name: "app_state", args: { read: GUIDE_READ, args: { name: "sequences" } } }],
+      };
+    if (results.length > 1) return { text: "Opened." };
+    const line = planLineOf(guideTextOf(results[0] ?? ""));
     return {
       calls: [
         {

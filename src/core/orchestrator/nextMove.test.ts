@@ -22,6 +22,7 @@ import {
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
+import { TIMELINE_CAP } from "../tasks/timelineCompaction";
 import { STALL_WAKE_MS } from "./idleLadder";
 import { nextMoveCardId, nextMoveCardTitle } from "./nextMove";
 
@@ -160,6 +161,51 @@ describe("the next-move check (INF-3846 piece 2)", () => {
     for (const later of [30, 120, 600]) await h.at(minutes(later));
     expect(h.card(part.id)).toBeUndefined();
     expect(h.told(part.id)).toHaveLength(1);
+  });
+
+  /**
+   * #1110: a long task's reports, which timeline compaction never folds,
+   * past the cap, so every other line is folded in the write that adds it.
+   */
+  function longTask(h: ReturnType<typeof harness>, id: string, title: string) {
+    seedTask(h.tasks, { id, title, status: "idle", createdAt: h.start });
+    for (let index = 0; index <= TIMELINE_CAP; index += 1)
+      h.tasks.turns.recordReport(id, {
+        text: `Still watching the nightly run: pass ${index + 1} is green.`,
+      });
+  }
+
+  // #1110: the card came back every minute after Leave it once the task's
+  // timeline passed the cap, because compaction folded its raised line.
+  it("does not bring the card back after Leave it on started work whose timeline is past the compaction cap", async () => {
+    const h = harness();
+    longTask(h, "long", "Watch the nightly build");
+    h.supervisor.hostOps.moveToBacklog("long", { actor: "firstmate", via: "tool", decision: null });
+    await settle();
+    await h.at(STALL_WAKE_MS);
+    await h.at(STALL_WAKE_MS + minutes(1));
+    expect(h.card("long")).toBeDefined();
+    h.supervisor.cardActions.act(nextMoveCardId("long"), "leave");
+    await settle();
+    for (let minute = 2; minute <= 30; minute += 1) await h.at(STALL_WAKE_MS + minutes(minute));
+    expect(h.card("long")).toBeUndefined();
+    expect(h.sorts.filter((row) => row.taskId === "long").map((row) => row.rule)).toEqual([
+      "next-move-wake",
+      "next-move-card",
+    ]);
+  });
+
+  // #1110: past the cap, compaction folded the captain's own move to the
+  // backlog, so their stop read as none and the wake and card came.
+  it("keeps the captain's own move to the backlog as their stop on started work whose timeline is past the compaction cap", async () => {
+    const h = harness();
+    longTask(h, "parked", "Watch the nightly build");
+    h.supervisor.hostOps.moveToBacklog("parked", { actor: "captain", via: "tool", decision: null });
+    await settle();
+    for (const later of [10, 11, 30, 120]) await h.at(minutes(later));
+    expect(h.tasks.starts.stoppedByCaptain(h.tasks.get("parked") as TaskRecord)).toBe(true);
+    expect(h.told("parked")).toEqual([]);
+    expect(h.card("parked")).toBeUndefined();
   });
 
   it("counts a part as begun when started work waits on it", async () => {
@@ -302,7 +348,7 @@ describe("the next-move check (INF-3846 piece 2)", () => {
     expect(h.told(part.id)[0]).toContain("has waited on request for 10m");
   });
 
-  it("begins a new stay when another card about the part ends", async () => {
+  it("waits the settle time again after another card about the part ends", async () => {
     const h = harness();
     const { part } = workstream(h);
     const asked = h.supervisor.cards.addFirstmateCard({
@@ -428,6 +474,30 @@ describe("the next-move check (INF-3846 piece 2)", () => {
     expect(h.told(part.id)).toEqual([]);
   });
 
+  // INF-12216: a captain gate must not conceal a part's missing next move
+  // just because its off-stack card is still open.
+  it("wakes for an on-request part that names an off-stack card in its captain gate", async () => {
+    const h = harness();
+    const { part } = workstream(h);
+    const id = h.supervisor.cards.emitCrewmateCard(
+      part.id,
+      {
+        title: "The second part needs a decision",
+        body: "<p>Should the second part start?</p>",
+        actions: [
+          { id: "start", label: "Start it", default: true },
+          { id: "wait", label: "Wait" },
+        ],
+      },
+      "Second part",
+    );
+    h.tasks.placement.setGate(part.id, { kind: "captain", ref: id });
+    await h.at(STALL_WAKE_MS);
+    expect(h.told(part.id)).toHaveLength(1);
+    await h.at(STALL_WAKE_MS + minutes(1));
+    expect(h.card(part.id)).toBeDefined();
+  });
+
   // INF-5004: a builder moved to the backlog while its reviewer's question
   // card was up was reported as begun work standing still.
   it("leaves alone started work whose reviewer's question card asks the captain something", async () => {
@@ -459,6 +529,7 @@ describe("the next-move check (INF-3846 piece 2)", () => {
       },
       "Review",
     );
+    h.supervisor.cards.closeOut({ kind: "crewmate", taskId: "review" }, "report");
     h.supervisor.hostOps.moveToBacklog("builder", {
       actor: "firstmate",
       via: "tool",
@@ -499,11 +570,106 @@ describe("the next-move check (INF-3846 piece 2)", () => {
     for (const later of [60, 600]) await h.at(minutes(later));
     expect(h.card(part.id)).toBeUndefined();
     expect(h.told(part.id)).toHaveLength(1);
-    // Once that question is answered, the part stands again and is told anew.
+    // #1001: the captain's answer that keeps it waiting changes nothing about
+    // the part, so neither the wake nor the card comes back.
     h.supervisor.cardActions.act(asked, "wait");
     await settle();
-    await h.at(minutes(601) + STALL_WAKE_MS);
-    expect(h.told(part.id)).toHaveLength(2);
+    for (const later of [601 + 10, 601 + 11, 720]) await h.at(minutes(later));
+    expect(h.told(part.id)).toHaveLength(1);
+    expect(h.card(part.id)).toBeUndefined();
+  });
+
+  /** #1001: the first mate's own decision on the task, answered Keep it paused by the captain. */
+  function keptPaused(h: ReturnType<typeof harness>, taskId: string): string {
+    const asked = h.supervisor.cards.addFirstmateCard({
+      taskId,
+      title: `Keep ${h.tasks.get(taskId)?.title} paused?`,
+      body: "<p>It went back to the backlog and nothing will start it.</p>",
+      actions: [
+        { id: "start", label: "Start it", default: true },
+        { id: "paused", label: "Keep it paused" },
+      ],
+    });
+    h.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+    return asked;
+  }
+
+  // #1001: after Leave it, each Keep it paused the captain gave on a first mate
+  // card about the parked task began a new stay, so the standing-still card
+  // came back every 12 minutes.
+  it("does not bring the card back after Leave it when the captain keeps the parked task paused on first mate cards", async () => {
+    const h = harness();
+    seedTask(h.tasks, {
+      id: "parked",
+      title: "Tidy the export",
+      status: "idle",
+      createdAt: h.start,
+    });
+    h.supervisor.hostOps.moveToBacklog("parked", {
+      actor: "firstmate",
+      via: "tool",
+      decision: null,
+    });
+    await settle();
+    await h.at(STALL_WAKE_MS);
+    await h.at(STALL_WAKE_MS + minutes(1));
+    expect(h.card("parked")).toBeDefined();
+    h.supervisor.cardActions.act(nextMoveCardId("parked"), "leave");
+    await settle();
+    for (let minute = 12; minute <= 90; minute += 1) {
+      if (minute % 12 === 0) {
+        h.supervisor.cardActions.act(keptPaused(h, "parked"), "paused");
+        await settle();
+      }
+      await h.at(minutes(minute));
+    }
+    expect(h.card("parked")).toBeUndefined();
+    expect(h.sorts.filter((row) => row.taskId === "parked").map((row) => row.rule)).toEqual([
+      "next-move-wake",
+      "next-move-card",
+    ]);
+  });
+
+  // #1001: when the first mate answered each wake with its own card and the
+  // captain kept the task paused, the wake came back every 11 minutes.
+  it("asks the captain once after the first mate's card about a parked task is answered Keep it paused", async () => {
+    const h = harness();
+    seedTask(h.tasks, {
+      id: "parked",
+      title: "Tidy the export",
+      status: "idle",
+      createdAt: h.start,
+    });
+    h.supervisor.hostOps.moveToBacklog("parked", {
+      actor: "firstmate",
+      via: "tool",
+      decision: null,
+    });
+    await settle();
+    await h.at(STALL_WAKE_MS);
+    const first = keptPaused(h, "parked");
+    await h.at(STALL_WAKE_MS + minutes(1));
+    expect(h.card("parked")).toBeUndefined();
+    h.supervisor.cardActions.act(first, "paused");
+    await settle();
+    await h.at(STALL_WAKE_MS + minutes(1) + STALL_WAKE_MS - minutes(1));
+    expect(h.card("parked")).toBeUndefined();
+    await h.at(STALL_WAKE_MS + minutes(1) + STALL_WAKE_MS);
+    expect(h.card("parked")).toBeDefined();
+    h.supervisor.cardActions.act(nextMoveCardId("parked"), "leave");
+    await settle();
+    for (let minute = 25; minute <= 90; minute += 1) {
+      if (minute % 11 === 0) {
+        h.supervisor.cardActions.act(keptPaused(h, "parked"), "paused");
+        await settle();
+      }
+      await h.at(minutes(minute));
+    }
+    expect(h.card("parked")).toBeUndefined();
+    expect(h.sorts.filter((row) => row.taskId === "parked").map((row) => row.rule)).toEqual([
+      "next-move-wake",
+      "next-move-card",
+    ]);
   });
 
   it("does not count a first mate question that names other work, or a note naming the part", async () => {

@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-journey-inputs-cache",
+      "reason": "The Android check's run on main now also downloads what the emulator journeys read, such as the Android Gradle plugin's test platform, so requests restore it from the cache instead of fetching it from Maven Central; CI only, nothing in the app changes."
+    }
+  ]
+}

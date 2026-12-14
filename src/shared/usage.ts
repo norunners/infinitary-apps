@@ -207,13 +207,16 @@ export type UsageReportingRefusalReason = z.infer<typeof usageReportingRefusalRe
  * the host of the person's own reporting connection.
  * `claudeOnly` when only Claude's own records go there, as for a setup the
  * report cannot send every other model's work to.
- * `refusal` names the collector of the person's own setup whose failures have
- * gone on for a minute or more, with no batch taken between its first and
- * latest, and why.
+ * `refusal` names the collector of the person's own setup, or of an
+ * administrator's managed setup, whose failures have gone on for a minute or
+ * more, with no batch taken between its first and latest, and why.
+ * `managed` when the host is an administrator's managed setup's, which a
+ * person cannot change and which also gets errors and a heartbeat.
  */
 export const usageReportingSchema = z.object({
   host: z.string().nullable(),
   claudeOnly: z.literal(true).optional(),
+  managed: z.literal(true).optional(),
   refusal: z.object({ host: z.string(), reason: usageReportingRefusalReasonSchema }).optional(),
   /** The host of the reporting connection the person added, which gets every model's work. */
   connection: z.string().optional(),

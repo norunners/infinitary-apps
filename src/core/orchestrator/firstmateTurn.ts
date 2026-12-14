@@ -3,10 +3,9 @@ import { type CutOff, isAuthFailureMessage } from "@shared/authFailure";
 import type { TurnFailureReason } from "@shared/diagnostics";
 import { isRunawayProviderError } from "@shared/plainProblem";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
-import type { KnowledgeOrigin } from "../knowledge/origin";
-import type { TurnOrigin } from "./askCapture";
 import type { ReplyFacts } from "./replyLine";
 import type { TagSuggestionFacts } from "./tagSuggestionNote";
+import type { HeldRead } from "./turnSources";
 
 /**
  * The running turn, field by field: what it read, did and met. One record
@@ -26,40 +25,24 @@ export type FirstmateTurn = {
   error?: string;
   /** The coarse kind of this turn's first failure, for Diagnostics; never its text. */
   failureKind?: TurnFailureReason;
-  /**
-   * Origin and create-gate for the in-flight turn, stamped from the wake
-   * (never from model prose). Default is fail-closed for creates.
-   */
-  origin: KnowledgeOrigin;
-  canCreate: boolean;
-  appWake: "captain" | "captain-choice" | "scheduled" | "other";
   /** The closing assistant text of the running turn: its reply line, a card-thread answer, a fallback question's answer. */
   closingText?: string;
   delivered: boolean;
   replyFacts: ReplyFacts;
-  /**
-   * Exact inputs waiting for the backend's read witness, in send order.
-   * `steered` marks the captain's words steered into a running turn: once
-   * the model reads them, the turn is the captain's for hands cards
-   * (`appWake`), never when the session merely queues them (INF-8837).
-   */
-  pendingReads: { sha: string; asks: string[]; inboxIds: number[]; steered?: true }[];
+  /** Exact inputs waiting for the backend's read witness, in send order. */
+  pendingReads: { sha: string; asks: string[]; inboxIds: number[] }[];
   read: Set<string>;
-  /** The automation runs, clicks and reports the running turn has read, in reading order. */
-  originsRead: TurnOrigin[];
+  /**
+   * Every inbox row the running turn has read other than a message of the
+   * captain's, in reading order: the sources an action may name for its
+   * authority (`./turnSources`), beside the messages in `read`.
+   */
+  sourcesRead: HeldRead[];
   /**
    * The Firstmate card this captain turn is about (phase 2). Set only for
    * an idle runTurn so closing prose can land in that card's thread.
    */
   aboutCardId?: string;
-  /** The captain's words the running turn answers, for the digest. */
-  asked: string[];
-  /**
-   * The running turn carries words the captain typed - a message, parked or
-   * live, or a steer - never only a card choice's label or a choice the app
-   * carried out (INF-6091; the hold `card-question` reads it).
-   */
-  typed: boolean;
   /** The tools the running turn called, for the digest. */
   tools: string[];
   cutOff?: CutOff;
@@ -69,8 +52,8 @@ export type FirstmateTurn = {
   liveCaptain?: AcceptedSteer;
 };
 
-/** What each turn starts afresh: its origin, wake, card and live words were stamped before it. */
-export function beginTurn(turn: FirstmateTurn, asked: readonly string[], typed: boolean): void {
+/** What each turn starts afresh: its card and live words were stamped before it. */
+export function beginTurn(turn: FirstmateTurn): void {
   Object.assign(turn, {
     failed: false,
     contextOverflow: false,
@@ -80,9 +63,7 @@ export function beginTurn(turn: FirstmateTurn, asked: readonly string[], typed: 
     delivered: false,
     replyFacts: {},
     pendingReads: [],
-    originsRead: [],
-    asked: [...asked],
-    typed,
+    sourcesRead: [],
     tools: [],
     cutOff: undefined,
     pausing: false,

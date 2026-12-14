@@ -1,15 +1,16 @@
 import { BATCH_BRANCH_PREFIX } from "@shared/batches";
+import { defaultBranchName } from "./changeReading";
 import { git } from "./git";
 
 /**
  * A task's branch (docs/architecture.md, "A task's branch"): how a new one
  * is named, and which branches are the app's own task branches.
  *
- * A new task's branch is the name the first mate wrote from the naming
- * runbook's words, or `inf/` and a slug of its title when it wrote none,
- * followed by a short code from the task's id (`nameTaskBranch`). The name
+ * A new task's branch is the exact name the first mate wrote. Only an
+ * unnamed task gets a title slug and a short code (`nameTaskBranch`). The name
  * is chosen once, when the task's working copy is first made, and the
- * record keeps it from then on.
+ * record keeps it until its builder declares the work rebuilt on another
+ * branch (`adoptTaskBranch`, docs/forge.md "A rebuild on a new branch").
  *
  * The repository says which task a branch belongs to with a per-branch git
  * setting, `branch.<name>.infinitaryTask=<task id>`, which git moves with a
@@ -84,39 +85,66 @@ function gitRefusal(name: string): string | undefined {
 }
 
 /**
- * Why a branch name the first mate wrote is refused, in words, or
- * undefined when it is taken as written: a name git refuses, or one under
- * the app's own batch branches. The app never rewrites a name to fit.
+ * Filing checks Git syntax and reserves `fm/task-` names, `infinitary-batch`
+ * and its descendants. Ownership and collisions need the destination at start.
  */
 export function branchNameRefusal(name: string): string | undefined {
   const refused = gitRefusal(name);
   if (refused) return `The branch name "${name}" ${refused}; git takes no such branch name.`;
-  if (name.startsWith(BATCH_BRANCH_PREFIX))
+  if (name.startsWith(TASK_BRANCH_PREFIX))
+    // i18n-exempt: the agent receives this refusal when filing a branch or declaring a rebuild.
+    return `The branch name "${name}" starts with ${TASK_BRANCH_PREFIX}, which the app keeps for existing tasks.`;
+  if (name === BATCH_BRANCH_PREFIX.slice(0, -1) || name.startsWith(BATCH_BRANCH_PREFIX))
     return `The branch name "${name}" starts with ${BATCH_BRANCH_PREFIX}, which the app keeps for its batches.`;
   return undefined;
 }
 
-/** The name a task's branch starts with: the first mate's, or `inf/` and its title's slug, else its key's. */
-export function taskBranchStem(task: {
-  id: string;
-  key: string;
-  title: string;
-  written?: string;
-}): string {
-  const written = task.written?.trim();
-  if (written) return written;
+/** The stem of an unnamed task, from its title or, without slug characters, its key. */
+export function taskBranchStem(task: { id: string; key: string; title: string }): string {
   return `${TITLE_BRANCH_PREFIX}${branchSlug(task.title) || branchSlug(task.key) || task.id}`;
 }
 
 /** What a new task's branch is named from: its stem, and the names other tasks of its project saved. */
-export type TaskBranchStem = {
-  stem: string;
+export type TaskBranchStem = ({ name: string } | { stem: string }) & {
   savedByAnother: (branch: string) => boolean;
 };
 
+/** A placed working copy receives the home's final name; older orders carry the task ID's branch. */
+function taskBranchRequest(
+  named: string | TaskBranchStem | undefined,
+  taskId: string,
+): TaskBranchStem | undefined {
+  return typeof named !== "string"
+    ? named
+    : named && named !== defaultTaskBranch(taskId)
+      ? { name: named, savedByAnother: () => false }
+      : undefined;
+}
+
+/** A retry reuses the marked branch; only the task's own legacy name may predate a mark. */
+export async function branchForWorktree(
+  repoDir: string,
+  taskId: string,
+  named: string | TaskBranchStem | undefined,
+  targets: (string | null | undefined)[],
+) {
+  const owned = await markedTaskBranch(repoDir, taskId);
+  if (owned) return { branch: owned, mayExist: true };
+  const request = taskBranchRequest(named, taskId);
+  if (!request) return { branch: defaultTaskBranch(taskId), mayExist: true };
+  if (
+    "name" in request &&
+    (targets.includes(request.name) || request.name === (await defaultBranchName(repoDir)))
+  )
+    throw new Error(
+      `${request.name} is the branch work goes into. Give this task another branch name.`,
+    );
+  return { branch: await unusedTaskBranch({ taskId, repoDir, ...request }), mayExist: false };
+}
+
 /**
- * A new task's branch (docs/architecture.md, "A task's branch"): `stem`
- * and a hyphen, then the first characters of the task's id, one more for
+ * A written name is final. Only a generated name extends its stem with
+ * a hyphen and the first characters of the task's id, one more for
  * as long as that name is taken - among the project's branches and
  * remote-tracking branches in `repoDir`, or as another task's saved branch
  * (`savedByAnother`). A branch the repository already marks as this
@@ -126,13 +154,22 @@ export type TaskBranchStem = {
 export async function nameTaskBranch(
   input: { taskId: string; repoDir: string | undefined } & TaskBranchStem,
 ): Promise<string> {
-  const { taskId, stem, repoDir } = input;
+  const { taskId, repoDir } = input;
   const mine = repoDir ? await markedTaskBranch(repoDir, taskId) : undefined;
-  if (mine) return mine;
+  return mine ?? unusedTaskBranch(input);
+}
+
+async function unusedTaskBranch(
+  input: { taskId: string; repoDir: string | undefined } & TaskBranchStem,
+): Promise<string> {
+  const { taskId, repoDir } = input;
   const refs = repoDir
-    ? await git(repoDir, ["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes"])
-        .then((out) => out.split("\n"))
-        .catch(() => [])
+    ? await git(repoDir, [
+        "for-each-ref",
+        "--format=%(refname)",
+        "refs/heads",
+        "refs/remotes",
+      ]).then((out) => out.split("\n"))
     : [];
   const names = new Set<string>();
   for (const ref of refs) {
@@ -141,22 +178,31 @@ export async function nameTaskBranch(
     const remote = /^refs\/remotes\/[^/]+\/(.+)$/.exec(ref);
     if (remote?.[1]) names.add(remote[1]);
   }
-  for (let length = CODE_START; length <= Math.max(CODE_START, taskId.length); length++) {
-    const name = `${stem}-${taskId.slice(0, length)}`;
-    // Git keeps no branch beside branches under a folder of its name.
+  const available = (name: string) => {
     const blocker = [...names].find((other) => name.startsWith(`${other}/`));
     if (blocker)
       throw new Error(
         `The branch ${blocker} blocks ${name}, because git cannot keep a branch and branches under it of one name. Rename ${blocker}, or give this task another branch name.`,
       );
-    const taken =
-      names.has(name) ||
-      [...names].some((other) => other.startsWith(`${name}/`)) ||
-      input.savedByAnother(name);
-    if (!taken) return name;
+    return (
+      !names.has(name) &&
+      ![...names].some((other) => other.startsWith(`${name}/`)) &&
+      !input.savedByAnother(name)
+    );
+  };
+  if ("name" in input) {
+    const refused = branchNameRefusal(input.name);
+    if (refused) throw new Error(refused);
+    if (!available(input.name))
+      throw new Error(`The branch ${input.name} is taken. Give this task another branch name.`);
+    return input.name;
+  }
+  for (let length = CODE_START; length <= Math.max(CODE_START, taskId.length); length++) {
+    const name = `${input.stem}-${taskId.slice(0, length)}`;
+    if (available(name)) return name;
   }
   throw new Error(
-    `Every branch name from ${stem} for this task is taken in this project. Give this task another branch name.`,
+    `Every branch name from ${input.stem} for this task is taken in this project. Give this task another branch name.`,
   );
 }
 
@@ -178,6 +224,11 @@ export async function markTaskBranch(
   taskId: string,
 ): Promise<void> {
   await git(repoDir, ["config", `branch.${branch}.${MARK}`, taskId]);
+}
+
+/** Takes the task's mark off `branch`, which stays as an ordinary branch (`adoptTaskBranch`). */
+export async function unmarkTaskBranch(repoDir: string, branch: string): Promise<void> {
+  await git(repoDir, ["config", "--unset-all", `branch.${branch}.${MARK}`]);
 }
 
 /**

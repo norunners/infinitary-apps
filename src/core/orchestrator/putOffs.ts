@@ -12,7 +12,11 @@ import { isStandingNotice } from "./crewFacts";
 import { lookOnClose, TASK_CLOSED_EVENT, TASK_EVENTS_ID } from "./taskEvents";
 
 /** Lane rows that carry on an earlier turn or conversation rather than start new work. */
-const CARRIES_ON_KINDS: ReadonlySet<string> = new Set(["conversation-restart", "turn-resumed"]);
+const CARRIES_ON_KINDS: ReadonlySet<string> = new Set([
+  "conversation-restart",
+  "turn-resumed",
+  "repair-returned",
+]);
 
 /** The card a captain's choice or thread reply row answers. */
 function rowCardId(row: InboxRow): string | undefined {

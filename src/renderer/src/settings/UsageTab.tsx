@@ -449,7 +449,7 @@ function DailyUsage({ summary, unit }: { summary: UsageSummary; unit: UsageUnit 
   );
 }
 
-function ModelList({
+export function ModelList({
   summary,
   unit,
   open,
@@ -483,7 +483,7 @@ function ModelList({
               >
                 {modelName(model)}
               </button>
-              <span className="fm-usage-muted">{modelLine(model)}</span>
+              <span className="fm-usage-muted">{modelLine(model, unit)}</span>
             </div>
             <span className="fm-usage-mono">{formatUsage(value, unit)}</span>
             <span className="fm-usage-track" aria-hidden="true">
@@ -568,18 +568,33 @@ function WhereItWent({
 
 /**
  * Where usage is also reported, or, while the collector of the person's own
- * setup keeps refusing, that the crew's usage is not reaching it and why.
+ * setup or of the organization's managed setup keeps refusing, that the
+ * crew's usage is not reaching it and why. A setup the organization's
+ * managed Claude Code settings name also says the app keeps the reports
+ * until the collector takes them (docs/usage-report.md, "Kept until the
+ * collector takes it"); a setup in the person's own settings keeps nothing.
  */
 export function ReportingLine({ reporting }: { reporting: UsageReporting }) {
-  const { refusal, host, claudeOnly } = reporting;
+  const { refusal, host, claudeOnly, managed } = reporting;
   if (refusal)
     return (
-      <p className="fm-usage-muted" data-usage-reporting="" data-tone="warn">
-        {refusal.reason === "unreachable"
-          ? m.settingsUsageReportingUnreachable({ host: refusal.host })
-          : refusal.reason === "secure-connection"
-            ? m.settingsUsageReportingSecure({ host: refusal.host })
-            : m.settingsUsageReportingRefused({ host: refusal.host })}
+      <p
+        className="fm-usage-muted"
+        data-usage-reporting=""
+        data-tone="warn"
+        {...(managed ? { "data-usage-reporting-managed": "" } : {})}
+      >
+        {managed
+          ? refusal.reason === "unreachable"
+            ? m.settingsUsageReportingManagedUnreachable({ host: refusal.host })
+            : refusal.reason === "secure-connection"
+              ? m.settingsUsageReportingManagedSecure({ host: refusal.host })
+              : m.settingsUsageReportingManagedRefused({ host: refusal.host })
+          : refusal.reason === "unreachable"
+            ? m.settingsUsageReportingUnreachable({ host: refusal.host })
+            : refusal.reason === "secure-connection"
+              ? m.settingsUsageReportingSecure({ host: refusal.host })
+              : m.settingsUsageReportingRefused({ host: refusal.host })}
       </p>
     );
   if (!host) return null;

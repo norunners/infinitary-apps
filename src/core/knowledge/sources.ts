@@ -305,6 +305,14 @@ export function checkSource(
 ): SourceCheck {
   const origin = row.origin;
   if (origin.kind === "file") {
+    if (actor.kind === "crewmate" && actor.repoId === origin.project && actor.fileCheck)
+      return (
+        actor.fileCheck(origin) ?? {
+          state: "unknown",
+          // i18n-exempt: served to the crewmate's model, which reads English
+          detail: `${origin.path} could not be read in the working copy on the computer this task runs on`,
+        }
+      );
     const root =
       actor.kind === "crewmate" && actor.repoId === origin.project && actor.cwd
         ? actor.cwd

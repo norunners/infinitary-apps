@@ -91,6 +91,8 @@ describe("the command catalog", () => {
       "cards.thread-new",
       "cards.sound", // INF-4543's plan: the sound strip's Play or Pause, chosen by name.
       "cards.show-info",
+      // The plan for outside request #457: the record's Timeline tab, chosen by name.
+      "cards.show-timeline",
       "cards.show-cards",
       "cards.show-files", // INF-9315's plan: the record's Files tab, chosen by name.
       "cards.show-activity",
@@ -99,6 +101,7 @@ describe("the command catalog", () => {
       "browser.page",
       "browser.card", // INF-4578's direction A, piece 3: chosen by name.
       "task.move-computer",
+      "task.switch-model", // INF-11647's plan, the model menu: chosen by name.
       "task.close-done",
       "task.edit-tags",
       "cards.show-browser",
@@ -108,7 +111,6 @@ describe("the command catalog", () => {
       "settings.panels", // INF-2344: Arrange panels is chosen by name.
       "updates.show", // INF-640: the update notice is also chosen by name.
       "updates.later", // INF-2245: Update later is chosen by name while work saves.
-      "updates.now", // INF-7992: Update now is chosen by name once an update's save let it go.
       "updates.check", // INF-2073: Check for updates is chosen by name.
       "updates.home", // INF-4012: the first mate's computer's update row is chosen by name.
       "whats-new.show",
@@ -133,9 +135,9 @@ describe("the command catalog", () => {
       "allowance.reader",
       "allowance.budget",
       "models.check",
-      "devices.update-now", // INF-7992: Update now on Devices is chosen by name.
       "devices.try-again",
       "cards.go-to",
+      "settings.find", // #385's plan, part 3: Find a setting is chosen by name.
     ]);
   });
 
@@ -221,6 +223,8 @@ describe("the command catalog", () => {
       // INF-4543's plan: the shown card's sound strip.
       "cards.sound",
       "cards.show-info",
+      // The plan for outside request #457: a Show Timeline command reaches the record's Timeline tab.
+      "cards.show-timeline",
       "cards.show-cards",
       // INF-9315's plan: a Show Files command reaches the record's Files tab.
       "cards.show-files",
@@ -232,6 +236,7 @@ describe("the command catalog", () => {
       "browser.page",
       "browser.card", // INF-4578's direction A, piece 3: chosen by name.
       "task.move-computer",
+      "task.switch-model", // INF-11647's plan, the model menu: chosen by name.
       "task.close-done",
       "task.edit-tags",
       "cards.show-browser",
@@ -242,7 +247,6 @@ describe("the command catalog", () => {
       "settings.panels", // INF-2344: the shell opens Settings → Panels.
       "updates.show",
       "updates.later",
-      "updates.now",
       "updates.check",
       "updates.home",
       "whats-new.show",
@@ -268,9 +272,9 @@ describe("the command catalog", () => {
       "allowance.reader",
       "allowance.budget",
       "models.check",
-      "devices.update-now",
       "devices.try-again",
       "cards.go-to",
+      "settings.find", // #385's plan, part 3: Find a setting is chosen by name.
     ]);
     expect(MAIN_COMMAND_IDS).toEqual([
       "move.left",

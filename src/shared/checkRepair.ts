@@ -212,7 +212,16 @@ export type CheckChangeInput = {
    * each named by its task and with its reason.
    */
   batch?: BatchDeclaration;
+  /**
+   * The builder rebuilt the task's work on the branch its working copy has
+   * checked out, which becomes the task's change (docs/forge.md, "A rebuild
+   * on a new branch").
+   */
+  rebuild?: RebuildDeclaration;
 };
+
+/** A rebuild's branch and why the work moved there; the old branch is kept. */
+export type RebuildDeclaration = { branch: string; evidence: string };
 
 /**
  * The workflow run whose newest reading still lists `check` failed at
@@ -324,6 +333,7 @@ export const checkChangeInputSchema = z.object({
     .optional(),
   skipRules: z.object({ headSha: z.string(), method: z.literal("squash") }).optional(),
   batch: batchDeclarationSchema.optional(),
+  rebuild: z.object({ branch: z.string().min(1).max(255), evidence: z.string() }).optional(),
   diagnosis: z
     .object({
       headSha: z.string(),

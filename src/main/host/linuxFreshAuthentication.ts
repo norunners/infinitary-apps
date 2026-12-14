@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
+import type { SecretsDesktop } from "@shared/secrets";
 import { hostPlatform } from "../../core/platform";
 import type { FreshAuthentication } from "../../core/secrets/approvals";
 import { changeable } from "../../core/secrets/recipient";
@@ -169,6 +170,83 @@ async function sessionAgent(busctl: string | undefined): Promise<"agent" | "none
   ]);
   if (registered.code === 0) return "none";
   return registered.stderr.includes(AGENT_EXISTS) ? "agent" : "unknown";
+}
+
+// i18n-exempt: logind's D-Bus names, never shown
+const LOGIND = "org.freedesktop.login1";
+
+/**
+ * Why the person's own desktop at this computer is out of polkit's reach,
+ * read from logind without a prompt (docs/secrets.md, "On a computer that
+ * cannot confirm you"): `none` where logind lists no seat that can show a
+ * desktop, as on a computer with no screen or only a text console, and
+ * `remote` where the session polkit asks for this process - logind's `auto`,
+ * as `sessionAgent` reads it - is remote, as an SSH login or a remote
+ * desktop is. A seat that shows a desktop with a local session, or any
+ * reading logind does not answer, is undefined. `busctl` names the command
+ * outright for a test's stand-in; otherwise it is found as `available` finds it.
+ */
+export function linuxDesktop(busctl?: string): () => Promise<SecretsDesktop | undefined> {
+  let resolved: Promise<string | undefined> | undefined;
+  return async () => {
+    resolved ??= busctl ? Promise.resolve(busctl) : trustedBusctl();
+    const program = await resolved;
+    if (!program) return undefined;
+    const listed = await run(program, [
+      "--system",
+      "call",
+      LOGIND,
+      "/org/freedesktop/login1",
+      "org.freedesktop.login1.Manager",
+      "ListSeats",
+    ]);
+    const seats = listed.code === 0 ? seatPaths(listed.stdout) : undefined;
+    if (!seats) return undefined;
+    let graphical = false;
+    for (const seat of seats) {
+      const can = await busBoolean(program, seat, "org.freedesktop.login1.Seat", "CanGraphical");
+      if (can === undefined) return undefined;
+      if (can) {
+        graphical = true;
+        break;
+      }
+    }
+    if (!graphical) return "none";
+    const remote = await busBoolean(
+      program,
+      "/org/freedesktop/login1/session/auto",
+      "org.freedesktop.login1.Session",
+      // i18n-exempt: logind's property name, never shown
+      "Remote",
+    );
+    return remote ? "remote" : undefined;
+  };
+}
+
+/**
+ * The seats' object paths from busctl's answer to `ListSeats`, as
+ * `a(so) 1 "seat0" "/org/freedesktop/login1/seat/seat0"`: its count, then
+ * each seat's id and path. Undefined when the pairs do not add up to it.
+ */
+function seatPaths(answer: string): string[] | undefined {
+  const head = /^a\(so\) (\d+)/.exec(answer.trim());
+  if (!head) return undefined;
+  const paths = [...answer.matchAll(/"[^"]*" "(\/org\/freedesktop\/login1\/seat\/[^"]+)"/g)].map(
+    (pair) => pair[1] ?? "",
+  );
+  return paths.length === Number(head[1]) ? paths : undefined;
+}
+
+/** A logind boolean property as busctl prints it (`b true`), undefined when it does not answer one. */
+async function busBoolean(
+  busctl: string,
+  path: string,
+  face: string,
+  property: string,
+): Promise<boolean | undefined> {
+  const read = await run(busctl, ["--system", "get-property", LOGIND, path, face, property]);
+  const value = /^b (true|false)$/.exec(read.stdout.trim())?.[1];
+  return read.code !== 0 || !value ? undefined : value === "true";
 }
 
 /** The program's real path when root owns it and this user can change neither it nor a folder above it. */

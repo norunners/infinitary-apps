@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-reads-name-stack-hold",
+      "reason": "The first mate's open-work read and the agents' card read now say when the stack holds an open card back and why; nothing a person sees on the stack or the phone changes."
+    }
+  ]
+}

@@ -29,10 +29,15 @@ const SPI = {
   createTime: 0x20,
   userTime: 0x28,
   kernelTime: 0x30,
+  /** `UNICODE_STRING ImageName`: length in bytes, then its buffer pointer at 0x40. */
+  imageLength: 0x38,
+  imageBuffer: 0x40,
   pid: 0x50,
   parent: 0x58,
   workingSet: 0x90,
 } as const;
+/** An image name longer than this is not a program name this reading trusts. */
+const IMAGE_NAME_BYTES = 1024;
 
 /** `AF_INET`, `TCP_TABLE_OWNER_PID_CONNECTIONS` and `MIB_TCP_STATE_ESTAB`. */
 const AF_INET = 2;
@@ -113,6 +118,59 @@ export function processesFromSystemInformation(buffer: Buffer): ProcessReading[]
           : row;
       })
     : null;
+}
+
+/** One program's image name and working set, from the same system table. */
+export type WindowsImage = { pid: number; name: string; residentBytes: number };
+
+/**
+ * Image names in a `SystemProcessInformation` answer. Each name's pointer is into
+ * this same buffer, so its offset is the pointer minus `base`, the buffer's address.
+ * A name that does not land in the buffer is skipped. Null when a number is not a
+ * safe integer, as the process table is.
+ */
+export function imagesFromSystemInformation(buffer: Buffer, base: bigint): WindowsImage[] | null {
+  const rows: WindowsImage[] = [];
+  for (let offset = 0; offset + SPI.workingSet + 8 <= buffer.length; ) {
+    const pid = Number(buffer.readBigUInt64LE(offset + SPI.pid));
+    if (pid > 0) {
+      const residentBytes = Number(buffer.readBigUInt64LE(offset + SPI.workingSet));
+      if (!Number.isSafeInteger(pid) || !Number.isSafeInteger(residentBytes)) return null;
+      const name = imageNameAt(buffer, offset, base);
+      if (name) rows.push({ pid, name, residentBytes });
+    }
+    const next = buffer.readUInt32LE(offset + SPI.next);
+    if (next === 0) break;
+    offset += next;
+  }
+  return rows;
+}
+
+/** The image name at one row, or nothing when its pointer does not land in this buffer. */
+function imageNameAt(buffer: Buffer, offset: number, base: bigint): string | null {
+  const length = buffer.readUInt16LE(offset + SPI.imageLength);
+  if (length === 0 || length % 2 !== 0 || length > IMAGE_NAME_BYTES) return null;
+  const pointer = buffer.readBigUInt64LE(offset + SPI.imageBuffer);
+  if (pointer < base) return null;
+  const nameOffset = Number(pointer - base);
+  if (!Number.isSafeInteger(nameOffset) || nameOffset < 0 || nameOffset + length > buffer.length)
+    return null;
+  const name = buffer.toString("utf16le", nameOffset, nameOffset + length).replace(/\0/g, "");
+  return name.length > 0 ? name : null;
+}
+
+/** The WSL 2 machine's program, not the older inbox WSL's shared `vmmem`. */
+export function isVmmemWsl(name: string): boolean {
+  return name.replace(/\.exe$/i, "").toLowerCase() === "vmmemwsl";
+}
+
+/**
+ * Working set of the one `vmmemWSL` program. None or more than one, such as another
+ * account's machine, is no figure: the reading cannot tell which machine it would read.
+ */
+export function vmmemWslResidentBytes(images: readonly WindowsImage[]): number | undefined {
+  const matches = images.filter((row) => isVmmemWsl(row.name));
+  return matches.length === 1 ? matches[0]?.residentBytes : undefined;
 }
 
 /** A loopback connection's two ends, by port: the caller's and the app's own. */
@@ -285,8 +343,8 @@ function system(): Native {
   return native;
 }
 
-/** The whole process table in one answer, or null when the system would not give it. */
-export function readWindowsTable(): ProcessReading[] | null {
+/** The system's process-table bytes, or null when it would not give them. Callers parse the same bytes. */
+function systemInformationBuffer(): Buffer | null {
   try {
     const { querySystem } = system();
     let size = 512 * 1024;
@@ -294,8 +352,7 @@ export function readWindowsTable(): ProcessReading[] | null {
       const buffer = Buffer.alloc(size);
       const needed = [0];
       const status = querySystem(SYSTEM_PROCESS_INFORMATION, buffer, size, needed);
-      if (status === 0)
-        return processesFromSystemInformation(buffer.subarray(0, needed[0] || size));
+      if (status === 0) return buffer.subarray(0, needed[0] || size);
       if (status !== STATUS_INFO_LENGTH_MISMATCH) return null;
       // The table can grow between the two calls; ask with room to spare.
       size = Math.max(size * 2, (needed[0] ?? 0) + 64 * 1024);
@@ -304,6 +361,24 @@ export function readWindowsTable(): ProcessReading[] | null {
   } catch {
     return null;
   }
+}
+
+/** The whole process table in one answer, or null when the system would not give it. */
+export function readWindowsTable(): ProcessReading[] | null {
+  const buffer = systemInformationBuffer();
+  return buffer ? processesFromSystemInformation(buffer) : null;
+}
+
+/** Image names from the same table, or null when the system would not give it. */
+export function readWindowsImages(): WindowsImage[] | null {
+  const buffer = systemInformationBuffer();
+  return buffer ? imagesFromSystemInformation(buffer, koffi.address(buffer)) : null;
+}
+
+/** Working set of the one `vmmemWSL`, or nothing when the table lists none or more than one. */
+export function readVmmemWslResident(): number | undefined {
+  const images = readWindowsImages();
+  return images ? vmmemWslResidentBytes(images) : undefined;
 }
 
 /** The programs holding the client end of a loopback connection, or null when unreadable. */

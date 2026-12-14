@@ -269,6 +269,47 @@ function lintEmptyStates(files: PanelSourceFile[]): PanelLintFinding[] {
   return findings;
 }
 
+const RAW_TEXTAREA = /<textarea\b/g;
+const SUBMIT_HANDLER = /\bonSubmit\s*=|\.addEventListener\s*\(\s*["'`]submit["'`]|\.onsubmit\s*=/g;
+
+/**
+ * A field that sends from the keyboard (#429): a panel's frame is sandboxed
+ * with scripts alone, so a form's submit never fires there, and a raw
+ * textarea has no send key. The library's `Input` and `TextArea` take the
+ * panel's send as `onSend`. A note, never a refusal: a textarea that only
+ * collects words sends nothing, and the author knows which.
+ */
+function lintSendFields(files: PanelSourceFile[]): PanelLintFinding[] {
+  const findings: PanelLintFinding[] = [];
+  for (const file of files) {
+    if (!/\.tsx?$/.test(file.path) || isServerFile(file.path)) continue;
+    const source = withoutComments(file.text);
+    for (const found of matches(source, RAW_TEXTAREA)) {
+      findings.push({
+        rule: "raw-send-field",
+        severity: "note",
+        file: file.path,
+        line: found.line,
+        // i18n-exempt: a lint finding served only to the panel-building crewmate's model
+        message:
+          "A raw <textarea> has no send key. Use TextArea from @infinitary/ui and pass what the panel sends as onSend: ⌘Enter or Ctrl+Enter sends, and Enter adds a line.",
+      });
+    }
+    for (const found of matches(source, SUBMIT_HANDLER)) {
+      findings.push({
+        rule: "raw-send-field",
+        severity: "note",
+        file: file.path,
+        line: found.line,
+        // i18n-exempt: a lint finding served only to the panel-building crewmate's model
+        message:
+          "A panel's frame never fires a form's submit, so this handler never runs. Pass what the panel sends as onSend to Input or TextArea from @infinitary/ui, and as onClick to its Button.",
+      });
+    }
+  }
+  return findings;
+}
+
 /** A literal call on a panel's integrations: `integrations.call("GitHub", "read"`, `.on(`, `.show(`. */
 const INTEGRATION_CALL =
   /\bintegrations\s*\.\s*(call|on|show)\s*\(\s*(["'`])([^"'`]+)\2(?:\s*,\s*(["'`])([^"'`]+)\4)?/g;
@@ -347,6 +388,7 @@ export function lintPanelSources(files: PanelSourceFile[]): PanelLintFinding[] {
     ...files.flatMap(lintFile),
     ...lintAccentBudget(files),
     ...lintEmptyStates(files),
+    ...lintSendFields(files),
     ...lintIntegrations(files),
   ];
   return findings.sort(

@@ -28,8 +28,29 @@ export function crewmateToolDelegate(): Required<
     calls,
     contributionNotes: false,
     requestedSpeed: () => "standard",
+    providerSearch: () => true,
+    webSearchChoice: async () => ({ choice: {}, models: {} }),
+    onWebSearchUsage: (input) => {
+      calls.push({ callback: "onWebSearchUsage", input });
+    },
+    onWebSearchService: async (service, query) => {
+      calls.push({ callback: "onWebSearchService", input: { service, query } });
+      return { searched: true, sources: [] };
+    },
+    onGenerateImage: async (input) => {
+      calls.push({ callback: "onGenerateImage", input });
+      return { text: "made" };
+    },
+    imageChoice: () => ({ choice: {} }),
+    onImageUsage: (input) => {
+      calls.push({ callback: "onImageUsage", input });
+    },
     onSpeed: (model, selection) => {
       calls.push({ callback: "onSpeed", input: { model, selection } });
+    },
+    actionGate: async (action) => {
+      calls.push({ callback: "actionGate", input: action });
+      return { run: true, step: "full", key: "action-gate" };
     },
     taskId: "task-1",
     cwd: "/nowhere",
@@ -82,6 +103,7 @@ export function crewmateToolDelegate(): Required<
     onIntegrations: async (input) => answer("onIntegrations", "integrations listed")(input),
     onUseIntegration: async (input) => answer("onUseIntegration", "integration answered")(input),
     onWebRead: async (input) => answer("onWebRead", "page read")(input),
+    onWebSearch: async (input) => answer("onWebSearch", "searched")(input),
     onPrepareChange: async (input) => answer("onPrepareChange", "story prepared")(input),
     onOpenChange: async (input) => answer("onOpenChange", "change opened")(input),
     onShowMergeCard: async (input) => answer("onShowMergeCard", "merge card shown")(input),

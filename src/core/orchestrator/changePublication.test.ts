@@ -27,6 +27,7 @@ import type { MergeAuthorization } from "../storage/taskRecords";
 import { readChangeReading } from "../workspace/changeReading";
 import { git } from "../workspace/git";
 import { seedProject } from "../workspace/seedProject";
+import { ChangeContext } from "./changeContext";
 import { BATCH_OPEN_WORDS } from "./changePublication";
 import { reviewCoversHead } from "./reviewCarry";
 
@@ -40,6 +41,27 @@ import { reviewCoversHead } from "./reviewCarry";
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+/** Stop before a public write, reporting the base the real publication route resolved. */
+async function measuredBase(open: () => Promise<string>) {
+  const original = ChangeContext.prototype.checkRange;
+  let measured: string | undefined;
+  const probe = vi
+    .spyOn(ChangeContext.prototype, "checkRange")
+    .mockImplementationOnce(async function (
+      this: ChangeContext,
+      ...args: Parameters<typeof original>
+    ) {
+      measured = (await original.apply(this, args)).rangeBase;
+      throw new Error("Publication stopped after reading the commit range.");
+    });
+  try {
+    expect(await open()).toContain("Publication stopped after reading the commit range.");
+    return measured;
+  } finally {
+    probe.mockRestore();
+  }
+}
 
 describe("ChangePublication", () => {
   it.each([
@@ -573,7 +595,7 @@ describe("ChangePublication", () => {
   });
 });
 
-describe("the commit-name check measures only the branch's own commits", () => {
+describe("the branch’s incoming history", () => {
   it("ignores merged commits a stale local main lacks, and merge commits that take in newer work", async () => {
     // FI3-755: the Mac's main sat behind the fetched origin/main, so commits
     // already merged where the project lives were judged as the branch's own.
@@ -618,20 +640,19 @@ describe("the commit-name check measures only the branch's own commits", () => {
     const merged = await service.merges.merge("ab12cd34");
     expect(merged).toMatchObject({ ok: true });
 
-    // The branch's own badly named commit is still refused.
+    // A project can keep an incoming plain commit, too.
     forge.change = {
       ...forge.opened,
       branch: "fm/task-ab12cd34",
       headSha: commit("wip.ts", "wip"),
     };
     await service.checks.checkOverall("ab12cd34");
-    const refused = await service.merges.merge("ab12cd34");
-    expect(refused.ok).toBe(false);
-    expect(refused.text).toContain('Received: "wip"');
+    expect((await service.merges.merge("ab12cd34")).ok).toBe(true);
+    expect(run("log", "-1", "--format=%s")).toBe("wip");
   });
 });
 
-describe("the commit-name check of a held batch's fix", () => {
+describe("the measured base of a held batch’s fix", () => {
   // Intent: the captain's approved plan to stop changes bouncing between batches, piece 3:
   // a fix built on the held batch's version is published and approved as its own commits,
   // never refused for a member's commit it carries; the independent review's finding, a bug
@@ -665,19 +686,13 @@ describe("the commit-name check of a held batch's fix", () => {
     commit("report.md", "fix(docs): list the time zone column");
     const ask = { title: "fix(docs): list the time zone column", body: "b" };
 
-    // Measured from the default branch, the member's commit reads as the fix's own.
-    expect(await service.publication.open("ab12cd34", ask)).toContain(
-      'Received: "Generate the report\'s column page"',
-    );
-
-    // A version that held, with no fix declared by this task: the branch names every commit
-    // past the default branch, the member's included.
+    const defaultBase = run("rev-parse", "origin/main");
+    const readBase = () => measuredBase(() => service.publication.open("ab12cd34", ask));
+    expect(await readBase()).toBe(defaultBase);
     record = { ...EMPTY_BATCH_RECORD, held: [held] };
-    const inherited = 'Received: "Generate the report\'s column page"';
-    expect(await service.publication.open("ab12cd34", ask)).toContain(inherited);
-    // Declared the fix, but on a project whose pull requests merge whole: still every commit.
+    expect(await readBase()).toBe(defaultBase);
     record = { ...EMPTY_BATCH_RECORD, held: [held], fixes: ["ab12cd34"] };
-    expect(await service.publication.open("ab12cd34", ask)).toContain(inherited);
+    expect(await readBase()).toBe(defaultBase);
 
     // On a project that merges in batches, which carries the fix as its own difference.
     const repoId = tasks.get("ab12cd34")?.repoId as string;
@@ -691,7 +706,7 @@ describe("the commit-name check of a held batch's fix", () => {
     const elsewhere = commit("other.md", "chore: an unrelated version");
     run("checkout", "fm/task-ab12cd34");
     record = { ...record, fixBases: { ab12cd34: elsewhere } };
-    expect(await service.publication.open("ab12cd34", ask)).toContain(inherited);
+    expect(await readBase()).toBe(defaultBase);
     // With its verified version, a call that opens a pull request of its own, as one with a
     // body does, still merges the branch whole and names every commit; the route that confirms
     // the story on the branch is owned by ownBatchChange.test.ts.
@@ -701,7 +716,7 @@ describe("the commit-name check of a held batch's fix", () => {
       fixes: ["ab12cd34"],
       fixBases: { ab12cd34: held },
     };
-    expect(await service.publication.open("ab12cd34", ask)).toContain(inherited);
+    expect(await readBase()).toBe(defaultBase);
   });
 });
 
@@ -786,6 +801,7 @@ describe("the route a held batch's fix is published on", () => {
         destination: METER_DESTINATION,
         why: ["A date with a time zone was read an hour off."],
         whatChanged: ["Dates with a time zone are read as written."],
+        squash: { subject: title, body: "Dates with a time zone are read as written." },
         before: ["A date with a zone lost its offset."],
         after: ["The date keeps the offset it was written with."],
         noPicture: "The change is in how a date is read, which no screen shows.",
@@ -823,10 +839,12 @@ describe("the route a held batch's fix is published on", () => {
       expect(await at.service.publication.open("ab12cd34", { title, presentation: 1 })).toContain(
         "its branch no longer builds on the batch's version",
       );
-      const inherited = 'Received: "Generate the report\'s column page"';
-      expect(
-        await at.service.publication.open("ab12cd34", { title, presentation: 1, base: "main" }),
-      ).toContain(inherited);
+      const defaultBase = run("rev-parse", "origin/main");
+      const onBase = (base?: string) =>
+        measuredBase(() =>
+          at.service.publication.open("ab12cd34", { title, presentation: 1, base }),
+        );
+      expect(await onBase("main")).toBe(defaultBase);
       // Another task's repair declared at another commit: this branch carries no declaration,
       // and names every commit past the default branch.
       const declared = record;
@@ -839,9 +857,7 @@ describe("the route a held batch's fix is published on", () => {
           fixes: [{ taskId: "repair09", boundCommit: held }],
         },
       };
-      expect(await at.service.publication.open("ab12cd34", { title, presentation: 1 })).toContain(
-        inherited,
-      );
+      expect(await onBase()).toBe(defaultBase);
       // The third review's finding, a bug being fixed: the held version kept with an earlier
       // version of this task in line was read for this one, refusing it for a version it never
       // built on. Only the one kept with this exact version is, and it comes first, with a
@@ -902,9 +918,7 @@ describe("the route a held batch's fix is published on", () => {
       expect(enqueued).toEqual([expect.objectContaining({ head: fix, heldBase: held })]);
       // Opened as a pull request of its own against a branch it names, it merges whole: every
       // commit past the default branch is its own.
-      expect(
-        await at.service.publication.open("ab12cd34", { title, presentation: 1, base: "main" }),
-      ).toContain(inherited);
+      expect(await onBase("main")).toBe(defaultBase);
     },
   );
 });
@@ -919,25 +933,24 @@ describe("the route a held batch's fix is published on", () => {
 describe("the change delivery and the sign-in where the project lives", () => {
   const notSignedIn = () => new ForgeError("sign-in", "Not signed in to GitHub (github.com)");
 
-  it("refuses a renamed plain GitHub title at put-in after successful checks", async () => {
+  it("accepts a renamed plain GitHub title at put-in after successful checks", async () => {
     const { tasks, repos, service, forge } = setup();
     await insertDirectPrTask(tasks, repos);
     forge.change = { ...(forge.change as ForgeChange), title: "Plain renamed title" };
     const result = await service.merges.merge("ab12cd34");
-    expect(result.ok).toBe(false);
-    expect(result.text).toContain("does not follow the naming runbook");
-    expect(forge.calls.some((call) => call.startsWith("putIn"))).toBe(false);
+    expect(result.ok).toBe(true);
+    expect(forge.calls.some((call) => call.startsWith("putIn"))).toBe(true);
   });
 
-  it("refuses a plain proposed title before opening it", async () => {
+  it("opens the change with its plain proposed title", async () => {
     const forge = new FakeForge();
     forge.change = null;
     const { tasks, repos, service } = setup({ forge });
     await insertDirectPrTask(tasks, repos);
     expect(
       await service.publication.open("ab12cd34", { title: "Fix it", body: "## Intent" }),
-    ).toContain("does not follow the naming runbook");
-    expect(forge.calls).not.toContain("openChange fm/task-ab12cd34 Fix it");
+    ).toContain("Opened pull request #42");
+    expect(forge.calls).toContain("openChange fm/task-ab12cd34 Fix it");
   });
 
   // INF-290 F4: an evidence upload refusal is answered in its own words; the branch is pushed.

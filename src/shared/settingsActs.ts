@@ -5,7 +5,7 @@ import type { DecisionsView } from "./decisions";
 import { offersRestart, restartRoute } from "./deviceActs";
 import { HERE } from "./deviceNames";
 import type { DeviceRestartResult, DeviceRestartRoute } from "./deviceRestart";
-import { type DeviceView, deviceRunsWork, deviceWords } from "./devices";
+import { type DeviceView, deviceRunsWork, deviceWords, wordedDeviceLabel } from "./devices";
 import * as m from "./i18n/messages.generated";
 import type { IntegrationsView } from "./integrations";
 import type { KeptJobsView, KeptJobView } from "./keptJobs";
@@ -352,7 +352,7 @@ export const settingsActs = {
     current: "inf:standby:list",
     value: z.strictObject({ deviceId: idSchema }),
     // i18n-exempt: served to the first mate, a model, never shown
-    line: "Stop keeping a copy of the record on a computer, as its Stop keeping a copy does, when asked. Starting one stays with the captain in Settings.",
+    line: "Stop keeping a copy of the record on a computer, as turning off its Can run your first mate does, when asked. A computer whose Can control and Can take work are both off keeps its copy: removing it is device-remove. Starting one stays with the captain in Settings.",
     toRequest: (v) => [v.deviceId, false],
     refuses: (args) =>
       // i18n-exempt: served to the first mate, a model, never shown
@@ -438,7 +438,7 @@ export const settingsActs = {
       return "refused" in answer ? { refused: answer.refused } : answer;
     },
     // Not the restart's own started-again line, which it notes in Activity itself.
-    done: (v) => m.devicesRestartDone({ device: deviceWords.label(v.device as DeviceView) }),
+    done: (v) => m.devicesRestartDone({ device: wordedDeviceLabel(v.device as DeviceView) }),
   },
   "kept-job-check": {
     area: "automation",

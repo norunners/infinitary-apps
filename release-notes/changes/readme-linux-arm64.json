@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "readme-linux-arm64",
+      "reason": "Documentation only: the README's requirements line now names Linux computers with an ARM64 chip, which the docs site already names; the ARM64 Linux packages are the release change's note."
+    }
+  ]
+}

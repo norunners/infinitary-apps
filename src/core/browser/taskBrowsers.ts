@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
 import { HERE } from "@shared/deviceNames";
+import * as m from "@shared/i18n/messages.generated";
 import { listsPrivateSite } from "@shared/privateSites";
 import {
   type OfferedSignIn,
@@ -19,17 +21,25 @@ import {
   type TaskBrowserSize,
   type TaskBrowserStop,
 } from "@shared/taskBrowser";
-import type { HostBrowserPage, HostBrowserViewport, HostLoadOutcome } from "../host";
+import {
+  type HostBrowserPage,
+  type HostBrowserViewport,
+  HostEngineRefused,
+  type HostLoadOutcome,
+} from "../host";
+import { auditDownload, auditSender } from "./browserAudit";
 import { BrowserControl } from "./browserControl";
+import { taskBrowserLimit, thisComputerSize } from "./browserLimit";
+import { browserPolicyRefusal, browserPolicyResult } from "./browserPolicy";
 import {
   addressOf,
   allowsHttp,
   type Browser,
   type BrowsersCore,
   bareAddress,
+  browserCountWord,
   heldRefusal,
   loadOwn,
-  NUMBER_WORDS,
   type PageEntry,
   pageAddress,
   Queues,
@@ -43,13 +53,14 @@ import {
 import { CaptainInput } from "./captainInput";
 import { type ConnectionGuardHandle, startConnectionGuard } from "./connectionGuard";
 import { CrewmateCommands, refused } from "./crewmateCommands";
-import { checkOpenable, decidePageRequest, originKey, pageBlock } from "./destinations";
+import { checkOpenable, decidePageRequest, headersOf, originKey, pageBlock } from "./destinations";
 import { PageDiagnostics } from "./diagnostics";
+import { captainEngineRefusal } from "./engineRefusal";
 import { saveDownload } from "./evidenceFiles";
 import { RefBook } from "./outline";
 import { PageActions } from "./pageActions";
 import { PageEvents } from "./pageEvents";
-import { PageNotices, refusalWords } from "./pageNotices";
+import { downloadsOffWords, PageNotices, refusalWords } from "./pageNotices";
 import { PageOutages } from "./pageOutages";
 import { startAfterOpen, startBeforeOpen, startMissing } from "./pageStartSteps";
 import { pagePlaces } from "./places";
@@ -85,8 +96,8 @@ export type {
  * its task closes, it sits unused for half an hour, or the app quits;
  * whatever stopped it is told to the crewmate once, and the next open is a
  * fresh browser, signed in only where the captain let the task use a kept
- * sign-in. At most `TASK_BROWSERS_MAX` run at
- * once: the next one is refused in words, never made room for by stopping
+ * sign-in. At most the computer's own limit run at once (`browserLimit.ts`):
+ * the next one is refused in words, never made room for by stopping
  * another.
  *
  * Policy lives here, effects in the host (`HostTaskBrowser`): which request
@@ -139,8 +150,12 @@ export type {
  * Removing a saved sign-in signs out every browser using it.
  */
 
-/** Task browsers this Mac runs at once. */
-const TASK_BROWSERS_MAX = 4;
+/**
+ * The longest an installed browser under the organization's policy key is
+ * carried by its guard without the sign-in while it starts, as long as the
+ * host waits for its forced extensions.
+ */
+const UNSIGNED_INSTALL_MS = 30_000;
 /** A browser no command touched for this long stops, and says so on its task's record. */
 export const TASK_BROWSER_IDLE_MS = 30 * 60 * 1000;
 
@@ -168,8 +183,12 @@ function reachesOrigin(browser: Browser, host: string, port: number): boolean {
   });
 }
 
+const reopenGone = () => ({ ok: false as const, text: "This task has no browser to open again." });
+
 export class TaskBrowsers {
   private readonly browsers = new Map<string, Browser>();
+  /** Why each task's last open failed under the managed key, until it is told. */
+  private readonly engineRefusals = new Map<string, HostEngineRefused>();
   /** Why a task's last browser stopped, told to its crewmate once. */
   private readonly stopped = new Map<string, string>();
   /**
@@ -249,10 +268,11 @@ export class TaskBrowsers {
    * so they share its way to the internet. It starts with the first kept
    * page and closes as the app quits.
    */
+  private policyEpoch = 0;
   private keptGuard?: Promise<ConnectionGuardHandle | undefined>;
 
   constructor(private readonly options: TaskBrowsersOptions) {
-    this.max = options.max ?? TASK_BROWSERS_MAX;
+    this.max = options.max ?? taskBrowserLimit(thisComputerSize());
     this.idleMs = options.idleMs ?? TASK_BROWSER_IDLE_MS;
     this.timer = options.timer ?? defaultTimer;
     this.session = options.session ?? randomUUID();
@@ -270,6 +290,7 @@ export class TaskBrowsers {
       fact: (taskId) => this.fact(taskId),
       isHandled: (browser, handle) => this.isHandled(browser, handle),
       start: (taskId, url, opened, startOptions) => this.start(taskId, url, opened, startOptions),
+      engineRefusal: (taskId) => this.takeEngineRefusal(taskId),
       moveProfile: (taskId, browser, kept, url) => this.moveProfile(taskId, browser, kept, url),
       stop: (taskId, why, returned) => this.stop(taskId, why, returned),
       select: (taskId, browser, entry) => this.select(taskId, browser, entry),
@@ -279,6 +300,7 @@ export class TaskBrowsers {
       handBack: (taskId, browser, back) => this.control.handBack(taskId, browser, back),
       serial: (taskId, run) => this.queues.run(taskId, run),
       listed: (hostname) => listsPrivateSite(this.sites, hostname),
+      rules: () => this.rules(),
       readSites: (taskId) => this.readSites(taskId),
       steadily: (browser, run) => this.steady.run(browser, run),
       newBook: (taskId) => this.newBook(taskId),
@@ -331,6 +353,42 @@ export class TaskBrowsers {
     void this.keptGuard?.then((guard) => guard?.recheck?.());
   }
 
+  policyChanged(): void {
+    const disabled = this.disabled();
+    if (disabled) {
+      this.policyEpoch += 1;
+      this.waiting.clear();
+      this.options.starts?.stopAll();
+      const guard = this.keptGuard;
+      this.keptGuard = undefined;
+      void guard?.then((handle) => handle?.close());
+    }
+    for (const [taskId, browser] of [...this.browsers]) {
+      if (disabled) {
+        const site = siteOf(pageAddress(browser));
+        this.stop(taskId);
+        this.outages.forget(taskId);
+        if (!browser.captains && browser.control !== "crewmate") {
+          this.options.onReturned?.(taskId, {
+            site,
+            cancelled: { session: this.session, generation: browser.generation },
+            once: `${this.session}:${taskId}:${browser.generation}:disableBrowser`,
+          });
+        }
+      }
+      this.options.onChange?.(taskId);
+    }
+  }
+
+  private disabled(): boolean {
+    return this.options.disabled?.() === true;
+  }
+
+  private policyCancellation(): () => boolean {
+    const epoch = this.policyEpoch;
+    return () => this.disabled() || epoch !== this.policyEpoch;
+  }
+
   get openCount(): number {
     return this.browsers.size;
   }
@@ -341,6 +399,10 @@ export class TaskBrowsers {
 
   /** One task's browser as the captain reads it; absent while it never had one. */
   fact(taskId: string): TaskBrowserFact | undefined {
+    return this.disabled() ? undefined : this.lifecycleFact(taskId);
+  }
+
+  lifecycleFact(taskId: string): TaskBrowserFact | undefined {
     const browser = this.browsers.get(taskId);
     if (!browser) return this.endedOf(taskId);
     const url = addressOf(browser, browser.current);
@@ -396,15 +458,31 @@ export class TaskBrowsers {
           }
         : {}),
       ...this.blockOf(browser),
+      ...(this.rules().httpLocked ? { httpLocked: true as const } : {}),
       session: this.session,
       generation: browser.generation,
     };
   }
 
   /** The page's own address, when the browser refuses it, as the fact carries it. */
-  private blockOf(browser: Browser): { blocked?: TaskBrowserBlock } {
+  private blockOf(browser: Browser): { blocked?: TaskBrowserBlock; policyBlocked?: true } {
     const block = this.pageBlockOf(browser);
-    return block ? { blocked: block.kind } : {};
+    if (!block) return {};
+    return block.kind === "policy" ? { policyBlocked: true } : { blocked: block.kind };
+  }
+
+  /**
+   * The organization's rules for this computer's browsers, read as each
+   * asks (docs/task-browser.md, "An organization's rules"). A read that
+   * throws holds the strictest rules, since this cannot tell what the
+   * organization set: every page refused, downloads off, no Open over http.
+   */
+  private rules(): BrowserRules {
+    try {
+      return this.options.rules?.() ?? NO_BROWSER_RULES;
+    } catch {
+      return { blocked: ["*"], allowed: [], headers: [], downloadsOff: true, httpLocked: true };
+    }
   }
 
   /** Why the current page's own address is refused, so it shows the browser's refusal; nothing otherwise. */
@@ -414,6 +492,7 @@ export class TaskBrowsers {
       new Set([...browser.origins, ...browser.reached]),
       (host) => listsPrivateSite(this.sites, host),
       browser.insecure,
+      this.rules(),
     );
   }
 
@@ -518,7 +597,12 @@ export class TaskBrowsers {
    * task may use a kept sign-in, at the page the stopped one was on. Its crewmate is told once.
    */
   reopen(taskId: string): Promise<TaskBrowserCommandResult> {
-    return this.queues.run(taskId, () => this.reopenNow(taskId));
+    const cancelled = this.policyCancellation();
+    return this.queues.run(taskId, async () => {
+      if (cancelled()) return browserPolicyResult();
+      const result = await this.reopenNow(taskId, cancelled);
+      return cancelled() ? browserPolicyResult() : result;
+    });
   }
 
   /**
@@ -528,18 +612,25 @@ export class TaskBrowsers {
    */
   forTask(taskId: string): CrewmateBrowser {
     const commands = this.commands;
+    const policy = () => (this.disabled() ? browserPolicyRefusal() : undefined);
     return {
       navigate: async ({ start: asked, ...input }) => {
+        if (this.disabled()) return browserPolicyRefusal();
+        const cancelled = this.policyCancellation();
         const { starts, probe } = this.options;
         // A saved start runs before the queue: the captain's moves never wait behind a build.
         const before =
           asked && !this.control.held(taskId)
-            ? await startBeforeOpen({ taskId, url: input.url, asked, starts, probe })
+            ? await startBeforeOpen({ taskId, url: input.url, asked, starts, probe, cancelled })
             : undefined;
+        if (cancelled()) return browserPolicyRefusal();
         if (before && "refused" in before) return refused(before.refused);
         return this.queues
           .run(taskId, async () => {
-            const answer = this.control.held(taskId) ?? (await commands.navigate(taskId, input));
+            if (cancelled()) return browserPolicyRefusal();
+            const answer =
+              this.control.held(taskId) ?? (await commands.navigate(taskId, input, cancelled));
+            if (cancelled()) return browserPolicyRefusal();
             const open = this.browsers.has(taskId);
             return startAfterOpen(taskId, answer, before, open, this.options.starts);
           })
@@ -548,28 +639,32 @@ export class TaskBrowsers {
       inspect: (input) =>
         this.queues.run(
           taskId,
-          async () => this.control.held(taskId) ?? commands.inspect(taskId, input),
+          async () => policy() ?? this.control.held(taskId) ?? commands.inspect(taskId, input),
         ),
       act: (input) =>
         this.queues.run(
           taskId,
-          async () => this.control.held(taskId) ?? this.actions.act(taskId, input),
+          async () => policy() ?? this.control.held(taskId) ?? this.actions.act(taskId, input),
         ),
       capture: (input) =>
         this.queues.run(
           taskId,
-          async () => this.control.held(taskId) ?? commands.capture(taskId, input),
+          async () => policy() ?? this.control.held(taskId) ?? commands.capture(taskId, input),
         ),
       // A crewmate whose request still waits may withdraw it, keeping the browser, or stop it.
       close: (input) =>
         this.queues.run(
           taskId,
           async () =>
+            policy() ??
             this.control.held(taskId, { waiting: false }) ??
             (input?.withdraw ? this.control.withdraw(taskId) : commands.close(taskId, input?.page)),
         ),
       pages: () =>
-        this.queues.run(taskId, async () => this.control.held(taskId) ?? commands.pages(taskId)),
+        this.queues.run(
+          taskId,
+          async () => policy() ?? this.control.held(taskId) ?? commands.pages(taskId),
+        ),
     };
   }
 
@@ -578,7 +673,9 @@ export class TaskBrowsers {
     taskId: string,
     request: TaskBrowserRequest & { site: string },
   ): Promise<{ ok: true; handle: TaskBrowserHandle } | { ok: false; text: string }> {
-    return this.control.requestHelp(taskId, request);
+    return this.disabled()
+      ? Promise.resolve(browserPolicyResult())
+      : this.control.requestHelp(taskId, request);
   }
 
   /** The captain's Take control (`browserControl.ts`). */
@@ -597,7 +694,9 @@ export class TaskBrowsers {
 
   /** The captain's own input while holding the page (`captainInput.ts`). */
   captainInput(taskId: string, input: TaskBrowserInput): Promise<TaskBrowserInputResult> {
-    return this.captain.input(taskId, input);
+    return this.disabled()
+      ? Promise.resolve(browserPolicyResult())
+      : this.captain.input(taskId, input);
   }
 
   /**
@@ -656,11 +755,14 @@ export class TaskBrowsers {
     taskId: string,
     page: ProjectPage,
   ): Promise<{ ok: true; handle: TaskBrowserHandle } | { ok: false; text: string }> {
+    const cancelled = this.policyCancellation();
+    if (cancelled()) return browserPolicyResult();
     const open = this.browsers.get(taskId);
     if (open) {
       const taken = await this.takeControl(taskId);
+      if (cancelled()) return browserPolicyResult();
       if (!taken.ok) return taken;
-      return this.queues.run(taskId, () => this.loadPage(taskId, open, page));
+      return this.queues.run(taskId, () => this.loadPage(taskId, open, page, cancelled));
     }
     return this.queues.run(taskId, async () => {
       if (this.browsers.has(taskId)) {
@@ -669,25 +771,33 @@ export class TaskBrowsers {
       if (this.full()) {
         return {
           ok: false,
-          text: `${NUMBER_WORDS[this.max] ?? this.max} task browsers are already open on ${HERE.this}. Stop one, then press the button again.`,
+          text: m.cardBrowserFullPress({ count: this.max, number: browserCountWord(this.max) }),
         };
       }
-      const server = await this.serveFolder(page.folder);
+      const server = cancelled() ? undefined : await this.serveFolder(page.folder);
+      if (cancelled()) {
+        server?.close();
+        return browserPolicyResult();
+      }
       if (!server) return { ok: false, text: `${HERE.This} could not serve this project's files.` };
       const browser = await this.start(
         taskId,
         `${server.origin}/${page.path}`,
         `you opened ${page.path} from its project in its browser`,
-        { captains: true },
+        { captains: true, cancelled },
       );
       if (!browser) {
         server.close();
+        if (cancelled()) return browserPolicyResult();
+        const refused = this.takeEngineRefusal(taskId);
         return {
           ok: false,
-          text: `${HERE.This} could not open a browser for this task right now.`,
+          text: refused
+            ? captainEngineRefusal(refused)
+            : `${HERE.This} could not open a browser for this task right now.`,
         };
       }
-      return this.loadPage(taskId, browser, page, server);
+      return this.loadPage(taskId, browser, page, cancelled, server);
     });
   }
 
@@ -703,16 +813,26 @@ export class TaskBrowsers {
     taskId: string,
     browser: Browser,
     page: ProjectPage,
+    cancelled: () => boolean,
     given?: ProjectServer,
   ): Promise<{ ok: true; handle: TaskBrowserHandle } | { ok: false; text: string }> {
-    if (this.browsers.get(taskId) !== browser || browser.control !== "captain") {
+    const stopped = () => this.browsers.get(taskId) !== browser || browser.control !== "captain";
+    const stoppedResult = {
+      ok: false as const,
+      text: "This task's browser stopped before the page opened.",
+    };
+    if (cancelled() || stopped()) {
       given?.close();
-      return { ok: false, text: "This task's browser stopped before the page opened." };
+      return cancelled() ? browserPolicyResult() : stoppedResult;
     }
     let server = given;
     if (!server) {
       if (browser.server?.folder === page.folder) server = browser.server;
       else server = await this.serveFolder(page.folder);
+    }
+    if (cancelled() || stopped()) {
+      if (server !== browser.server) server?.close();
+      return cancelled() ? browserPolicyResult() : stoppedResult;
     }
     if (!server) return { ok: false, text: `${HERE.This} could not serve this project's files.` };
     if (browser.server !== server) {
@@ -724,6 +844,8 @@ export class TaskBrowsers {
     browser.firstUrl = url;
     const entry = browser.current;
     await loadOwn(entry, entry.page.load(url));
+    if (cancelled()) return browserPolicyResult();
+    if (stopped()) return stoppedResult;
     this.options.onChange?.(taskId);
     return { ok: true, handle: { session: this.session, generation: browser.generation } };
   }
@@ -792,7 +914,7 @@ export class TaskBrowsers {
 
   /** A turn of the task's crewmate began or ended: a build the host started lives through it. */
   turn(taskId: string, running: boolean): void {
-    this.options.starts?.turn(taskId, running, this.browsers.has(taskId));
+    if (!this.disabled()) this.options.starts?.turn(taskId, running, this.browsers.has(taskId));
   }
 
   /** Whether the task's crewmate waits for room under the limit, so its close must forget it. */
@@ -873,15 +995,21 @@ export class TaskBrowsers {
     taskId: string,
     url: string,
     opened: string,
-    options: { captains?: boolean; kept?: boolean } = {},
+    options: {
+      captains?: boolean;
+      kept?: boolean;
+      cancelled?: () => boolean;
+      stillOpening?: () => boolean;
+    } = {},
   ): Promise<Browser | undefined> {
     // The check and the claim run with no await between them, so two opens
     // racing for the last room under the limit never both take it.
-    if (this.full()) return undefined;
+    const cancelled = options.cancelled ?? this.policyCancellation();
+    if (cancelled() || this.full()) return undefined;
     this.starting += 1;
     const claim = { held: true };
     try {
-      return await this.startClaimed(taskId, url, opened, options, claim);
+      return await this.startClaimed(taskId, url, opened, options, claim, cancelled);
     } finally {
       // A start that failed gives its room back, so a crewmate refused while
       // it held the room is woken; it has no browser to name the wake by.
@@ -901,8 +1029,9 @@ export class TaskBrowsers {
     taskId: string,
     url: string,
     opened: string,
-    options: { captains?: boolean; kept?: boolean },
+    options: { captains?: boolean; kept?: boolean; stillOpening?: () => boolean },
     claim: { held: boolean },
+    cancelled: () => boolean,
   ): Promise<Browser | undefined> {
     const allowed = this.allowanceOf(taskId);
     // A page the captain's own click opens is his, signed in to nothing of the task's.
@@ -946,8 +1075,12 @@ export class TaskBrowsers {
     } catch {
       return undefined;
     }
-    const page = await this.openPageIn(taskId, browser, first, options.kept === true);
-    if (!page) {
+    const current = () => !cancelled() && options.stillOpening?.() !== false;
+    const page = current()
+      ? await this.openPageIn(taskId, browser, first, options.kept === true, cancelled)
+      : undefined;
+    if (!page || "refused" in page || !current()) {
+      if (page && !("refused" in page)) page.close();
       browser.guard.close();
       return undefined;
     }
@@ -1021,12 +1154,25 @@ export class TaskBrowsers {
     browser: Browser,
     entry: PageEntry,
     kept: boolean,
-  ): Promise<HostBrowserPage | undefined> {
+    cancelled = this.policyCancellation(),
+  ): Promise<HostBrowserPage | ReturnType<typeof browserPolicyRefusal> | undefined> {
+    if (cancelled()) return browserPolicyRefusal();
     const guard = kept ? await this.keptGuardFor() : browser.guard;
+    if (cancelled()) return browserPolicyRefusal();
     if (!guard) return undefined;
     const notices = browser.notices;
+    let closeUnsigned: (() => void) | undefined;
     try {
-      return await this.options.host.open({
+      // A refusal from an earlier open is no longer why this one failed.
+      this.engineRefusals.delete(taskId);
+      const installedOnly = await Promise.resolve(
+        this.options.installedOnly?.(taskId) ?? false,
+      ).catch(() => true);
+      // The installed browser's extension installer never answers the
+      // guard's sign-in, so the guard carries it unsigned until the browser
+      // opened, at most UNSIGNED_INSTALL_MS (docs/architecture.md §1).
+      closeUnsigned = installedOnly ? guard.admitUnsigned?.(UNSIGNED_INSTALL_MS) : undefined;
+      const page = await this.options.host.open({
         viewport: { ...browser.size },
         proxy: {
           host: guard.host,
@@ -1035,15 +1181,30 @@ export class TaskBrowsers {
           password: guard.password,
         },
         ...(kept ? { kept: true as const } : {}),
+        ...(installedOnly ? { installedOnly: true as const } : {}),
         allow: (request) => {
+          if (cancelled()) return false;
           const decision = decidePageRequest(
             request,
             browser.origins,
             browser.reached,
             (host) => listsPrivateSite(this.sites, host),
             browser.insecure,
+            this.rules(),
           );
+          // A top-level page is the audit stream's, but never one the captain holds.
+          const page = (outcome: "opened" | "refused", refusal?: string) => {
+            const audit = auditSender(this.options);
+            if (audit && request.topLevel && browser.control !== "captain")
+              audit(taskId, {
+                name: "browser.page",
+                url: request.url,
+                outcome,
+                ...(refusal ? { refusal } : {}),
+              });
+          };
           if (!decision.allowed) {
+            page("refused", decision.kind);
             if (browser.control !== "captain") notices.block(decision.host, decision.kind);
             else if (this.browsers.get(taskId) === browser && toldApp(browser, request.url)) {
               this.options.onChange?.(taskId);
@@ -1052,9 +1213,11 @@ export class TaskBrowsers {
           }
           // A page of the kept profile goes only to the sites its task may use there.
           if (kept && request.topLevel && !this.grants.keptMayOpen(taskId, browser, request.url)) {
+            page("refused", "kept-profile");
             return false;
           }
           if ("reach" in decision) browser.reached.add(decision.reach);
+          page("opened");
           return true;
         },
         // A site's every picture may fail its certificate: it is said once.
@@ -1062,18 +1225,52 @@ export class TaskBrowsers {
           const words = refusalWords(refusal);
           if (!notices.refusals.includes(words)) notices.keep("refusals", words);
         },
-        onDownload: (offer) =>
-          saveDownload(this.options.evidenceDir(taskId), offer, notices, {
+        headers: (url) => headersOf(this.rules(), url),
+        onDownload: (offer) => {
+          // The organization turned downloads off: nothing is saved, and the
+          // crewmate's next answer says why (docs/task-browser.md, "A download").
+          if (this.rules().downloadsOff) {
+            if (browser.control !== "captain") {
+              notices.keep("refusals", downloadsOffWords(offer));
+              // The organization's collector hears it start and end unsaved, as any download.
+              const audit = auditSender(this.options);
+              if (audit) auditDownload((body) => audit(taskId, body), offer, undefined);
+            }
+            return undefined;
+          }
+          const saved = saveDownload(this.options.evidenceDir(taskId), offer, notices, {
             saved: (line) => this.options.note?.(taskId, line),
             ended: () => {
               if (this.browsers.get(taskId) === browser) this.options.onChange?.(taskId);
             },
-          }),
+          });
+          // Who held the browser as it started decides: a download the
+          // captain started is never the audit stream's, even if it ends
+          // after the return.
+          const audit = auditSender(this.options);
+          return audit && browser.control !== "captain"
+            ? auditDownload((body) => audit(taskId, body), offer, saved)
+            : saved;
+        },
         ...this.events.pageEvents(taskId, browser, entry),
       });
-    } catch {
+      if (cancelled()) {
+        page.close();
+        return browserPolicyRefusal();
+      }
+      return page;
+    } catch (error) {
+      if (error instanceof HostEngineRefused) this.engineRefusals.set(taskId, error);
       return undefined;
+    } finally {
+      closeUnsigned?.();
     }
+  }
+
+  private takeEngineRefusal(taskId: string): HostEngineRefused | undefined {
+    const refused = this.engineRefusals.get(taskId);
+    this.engineRefusals.delete(taskId);
+    return refused;
   }
 
   /**
@@ -1092,7 +1289,7 @@ export class TaskBrowsers {
   ): Promise<HostLoadOutcome | undefined> {
     const entry = this.newEntry(taskId);
     const page = await this.openPageIn(taskId, browser, entry, kept);
-    if (!page) return undefined;
+    if (!page || "refused" in page) return undefined;
     if (this.browsers.get(taskId) !== browser) {
       page.close();
       return undefined;
@@ -1291,11 +1488,14 @@ export class TaskBrowsers {
     });
   }
 
-  private async reopenNow(taskId: string): Promise<TaskBrowserCommandResult> {
+  private async reopenNow(
+    taskId: string,
+    cancelled: () => boolean,
+  ): Promise<TaskBrowserCommandResult> {
     if (this.browsers.has(taskId)) return { ok: true };
     const ended = this.endedOf(taskId);
     if (!ended || ended.stopped === "task-closed") {
-      return { ok: false, text: "This task has no browser to open again." };
+      return reopenGone();
     }
     // A page from the project opens again from a fresh server for its folder.
     const served = this.endedServers.get(taskId);
@@ -1303,13 +1503,25 @@ export class TaskBrowsers {
       served && ended.url.startsWith(`${served.origin}/`)
         ? await this.serveFolder(served.folder)
         : undefined;
+    if (cancelled() || this.endedOf(taskId) !== ended) {
+      server?.close();
+      return cancelled() ? browserPolicyResult() : reopenGone();
+    }
     if (served && ended.url.startsWith(`${served.origin}/`) && !server) {
       return { ok: false, text: `${HERE.This} could not serve this project's files.` };
     }
     const address =
       served && server ? `${server.origin}${ended.url.slice(served.origin.length)}` : ended.url;
     await this.readSites(taskId);
-    const check = checkOpenable(address, (host) => listsPrivateSite(this.sites, host));
+    if (cancelled() || this.endedOf(taskId) !== ended) {
+      server?.close();
+      return cancelled() ? browserPolicyResult() : reopenGone();
+    }
+    const check = checkOpenable(
+      address,
+      (host) => listsPrivateSite(this.sites, host),
+      this.rules(),
+    );
     if (!check.ok) {
       server?.close();
       return { ok: false, text: check.reason };
@@ -1318,7 +1530,7 @@ export class TaskBrowsers {
       server?.close();
       return {
         ok: false,
-        text: `${NUMBER_WORDS[this.max] ?? this.max} task browsers are already open on ${HERE.this}. Stop one, then open this again.`,
+        text: m.cardBrowserFullOpen({ count: this.max, number: browserCountWord(this.max) }),
       };
     }
     const why = this.stopped.get(taskId);
@@ -1327,11 +1539,26 @@ export class TaskBrowsers {
       check.url.href,
       `you opened its browser again at ${check.url.origin}`,
       // A browser his own click started opens again as his.
-      { captains: Boolean(server && served?.captains) },
+      {
+        captains: Boolean(server && served?.captains),
+        cancelled,
+        stillOpening: () => this.endedOf(taskId) === ended,
+      },
     );
     if (!browser) {
       server?.close();
-      return { ok: false, text: `${HERE.This} could not open a browser for this task right now.` };
+      if (this.endedOf(taskId) !== ended) return reopenGone();
+      const refused = this.takeEngineRefusal(taskId);
+      return {
+        ok: false,
+        text: refused
+          ? captainEngineRefusal(refused)
+          : `${HERE.This} could not open a browser for this task right now.`,
+      };
+    }
+    if (cancelled() || this.browsers.get(taskId) !== browser) {
+      server?.close();
+      return cancelled() ? browserPolicyResult() : reopenGone();
     }
     this.stopped.delete(taskId);
     if (server) browser.server = server;

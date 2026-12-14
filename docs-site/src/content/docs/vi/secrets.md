@@ -3,7 +3,7 @@ source:
   start:
     "db66a3082a8aaf6b"
   "#where-your-secrets-live":
-    "5130f5fde9ccc432"
+    "16852abef944707e"
   "#keep-a-secret":
     "b7dcb4bb45ef7e5d"
   "#when-a-crewmate-needs-one-you-have-not-kept":
@@ -11,19 +11,21 @@ source:
   "#copy-a-value":
     "1cc54d3483dc7550"
   "#allow-a-use":
-    "b30feafe695be6d4"
+    "fa8a79cde4c8ae41"
+  "#when-several-runs-wait":
+    "9a2d13b3580ea915"
   "#saved-decisions":
     "764dcaf5f8b2a097"
   "#approve-from-your-phone":
-    "891d80216ffce79a"
+    "b52e6b6584befbef"
   "#move-secrets-from-another-tool":
-    "7b2810b82d0fe005"
+    "7d70b65ca7f3fe05"
   "#keys-for-your-integrations":
     "c72fde7454e5ffb9"
   "#use-history-and-backups":
-    "b44ee82ee559b556"
+    "027ef3c0cb929478"
   "#when-your-computer-cannot-confirm-you":
-    "74f5e2a158b80ce3"
+    "44b4eb3914c7fc03"
   "#when-secrets-cannot-open":
     "8afb7d7f8c1f1271"
   "#signed-in-sites":
@@ -56,6 +58,7 @@ Trên một máy tính điều khiển thuyền phó của bạn từ nơi khác
 Tại đó, bạn có thể thêm, thay thế và quên một bí mật, kết thúc quyền truy cập, xem hoặc hủy một yêu cầu đang chờ, và xuất hoặc xóa **Lịch sử dùng**.
 **Mở khóa hoặc kiểm tra lại**, **Sao lưu và khôi phục**, **Bắt đầu lại** và việc thiết lập các thiết bị duyệt chỉ có trên máy tính nơi thuyền phó của bạn đang ở.
 Nếu kho bí mật của thuyền phó là GNOME Keyring trên Linux, bạn cũng có thể mở khóa hoặc thiết lập nó từ đó ([Khi Bí mật không mở được](#when-secrets-cannot-open)).
+Khi máy tính đó không thể xác nhận đó là bạn, bạn thiết lập thiết bị duyệt từ một máy tính điều khiển nó ([Khi máy tính của bạn không thể xác nhận đó là bạn](#when-your-computer-cannot-confirm-you)).
 **Sao chép giá trị** cũng dùng được trong một cửa sổ Mac đã liên kết và đã thiết lập để duyệt, sau khi xác nhận bằng Touch ID của chính máy Mac đó.
 Một cửa sổ Mac hoặc PC Windows đã liên kết và đã được thiết lập để duyệt có thể gỡ bỏ một quyết định đã lưu hoặc dừng việc duyệt của một thiết bị bằng Touch ID, mật khẩu hoặc Windows Hello của máy tính đó.
 Những thay đổi về bí mật, quyền truy cập và lịch sử dùng từ một máy tính khác hiển thị trong **Hoạt động**, kèm tên máy tính đó.
@@ -121,25 +124,38 @@ Sau đó hãy chọn:
 - **Chỉ lần này** chỉ cấp bí mật cho lần chạy này.
 - **Cho phép trong tác vụ này** cấp bí mật cho lần chạy này, và cho phép cùng chương trình đó, chẳng hạn python3, dùng lại cùng bí mật cho tác vụ đó với bất kỳ đối số hay tập lệnh nào.
   Quyền này kéo dài cho đến khi tác vụ đóng, Infinitary khởi động lại, bạn thay thế bí mật, hoặc bạn nhấn **Kết thúc quyền truy cập** trên hàng của bí mật trong Cài đặt → Bí mật.
-  Lựa chọn này chỉ có trong cửa sổ của máy tính có thuyền phó của bạn, và không bao giờ có với một bí mật được đặt để hỏi mỗi lần.
+  Lựa chọn này chỉ có cho tác vụ của một thủy thủ, và không bao giờ có với một bí mật được đặt để hỏi mỗi lần.
+  Bạn cũng có thể chọn nó trên một điện thoại, máy Mac hoặc PC Windows duyệt việc dùng bí mật, để một loạt lần chạy của cùng một tập lệnh trong một tác vụ chỉ hỏi bạn một lần.
   Khi chương trình chạy trên một máy tính khác đang chạy công việc, quyền này chỉ áp dụng cho các lần chạy chương trình đó từ tác vụ đó trên máy tính đó, và dòng bên cạnh nút ghi tên máy tính.
 - **Luôn cho phép** cấp bí mật cho lần chạy này và lưu lại lần chạy chính xác này, cho mọi tác vụ: cùng chương trình, tệp, đối số và thư mục.
-  Một lần chạy bên trong bản sao làm việc của một tác vụ được lưu theo vị trí của nó trong dự án, nên một tác vụ khác của cùng dự án có thể chạy nó mà không cần thay đổi.
+  Một lần chạy bên trong bản sao làm việc của một tác vụ được lưu theo vị trí của nó trong dự án, nên một tác vụ khác của cùng dự án có thể chạy nó mà không cần thay đổi, trên máy tính này hoặc trên bất kỳ máy tính nào chạy công việc của bạn.
   Bất cứ điều gì khác đi sẽ hỏi lại.
 - **Để sau** từ chối, và lần chạy tiếp theo sẽ hỏi lại.
 
 Một dòng phía trên các nút cho biết mỗi nút có phạm vi đến đâu.
 
 Mỗi lần cho phép đều yêu cầu bạn xác nhận trước: trên Mac bằng Touch ID hoặc mật khẩu của bạn, trên Linux bằng mật khẩu của bạn, và trên Windows bằng Windows Hello hoặc mật khẩu Windows của bạn.
+Ở nơi đã thiết lập Windows Hello, Windows hỏi khuôn mặt, vân tay hoặc mã PIN của bạn thay cho mật khẩu.
 Thứ nhận được một bí mật có thể giữ lại nó.
 Việc cho phép không bao giờ duyệt một hành động riêng biệt, như triển khai hay gửi đi một thứ gì đó.
 Thủy thủ được báo khi chương trình của nó bắt đầu, để nó tiếp tục công việc, và được báo lần chạy có hoàn tất hay không, không bao giờ được biết chương trình đã in ra gì.
 Một yêu cầu chờ bạn chừng nào tác vụ của nó còn mở, nên bạn có thể trả lời sau nhiều giờ.
 Nếu trong lúc đó có bất cứ thứ gì nó sẽ dùng đã thay đổi, chẳng hạn chương trình hay bí mật, Infinitary không chạy gì cả và thủy thủ sẽ hỏi lại.
-Một thủy thủ hỏi lại cùng một bí mật sẽ cập nhật thẻ đang chờ thay vì thêm thẻ mới.
+Một thủy thủ hỏi lại cùng một chương trình với cùng các bí mật sẽ cập nhật lần chạy đang chờ của nó thay vì thêm lần chạy mới.
 Nếu Infinitary đóng trong khi một yêu cầu đang chờ hoặc chương trình của nó đang chạy, thủy thủ sẽ được báo kết quả khi Infinitary mở lại.
 
 Trong khi một yêu cầu đang chờ, Cài đặt → Bí mật hiển thị nó ở trên cùng, với **Xem yêu cầu** để mở thẻ của nó.
+
+### Khi nhiều lần chạy cùng chờ {#when-several-runs-wait}
+
+Khi các thủy thủ cùng lúc xin nhiều lần chạy, từ một tác vụ hay từ nhiều tác vụ, một thẻ duy nhất liệt kê mỗi lần chạy thành một hàng, kèm tác vụ đã xin.
+Mọi hàng đều được đánh dấu sẵn, và con số phía trên các nút cho biết bạn đang cho phép bao nhiêu lần chạy; bỏ dấu lần chạy bạn không muốn.
+Một lần xác nhận cho phép mọi lần chạy được đánh dấu, mỗi lần đúng như hàng của nó hiển thị, còn lần chạy bị bỏ dấu sẽ bị từ chối, và thủy thủ của nó được báo.
+**Cho phép trong từng tác vụ** và **Luôn cho phép** chỉ xuất hiện khi mọi lần chạy trên thẻ đều có thể nhận chúng, và mỗi lần chạy giữ quyền của riêng nó.
+Một lần chạy xin trong lúc thẻ đang hiện sẽ được thêm vào thẻ, và bấm vào thẻ như nó trước đó sẽ không làm gì cả, nên hãy đọc lại rồi chọn.
+Một yêu cầu Infinitary tự đưa ra cho chính nó, không phải cho một thủy thủ, vẫn có thẻ riêng.
+Một điện thoại, máy Mac hoặc PC Windows duyệt thay cho máy tính này cho phép mọi lần chạy được đánh dấu chỉ với một lần bấm và một lần xác nhận ở đó, chẳng hạn Face ID, Touch ID hoặc Windows Hello, cho lần này hoặc cho từng tác vụ.
+Thiết bị có Infinitary cũ hơn cho phép một lần chạy được đánh dấu mỗi lần bấm.
 
 ## Quyết định đã lưu {#saved-decisions}
 
@@ -158,9 +174,9 @@ Bạn có thể cho phép một lần dùng từ iPhone hoặc iPad khi bạn kh
 3. Chọn **So sánh mã**, và kiểm tra rằng mã trên thẻ ở máy tính của bạn khớp với mã trong Cài đặt của điện thoại.
 4. Chọn **Xác nhận và cho phép** trên máy tính của bạn, máy tính sẽ yêu cầu bạn xác nhận.
 
-Từ đó trở đi, thẻ của một yêu cầu trên điện thoại sẽ có **Chỉ lần này** và **Để sau**.
+Từ đó trở đi, thẻ của một yêu cầu trên điện thoại sẽ có **Chỉ lần này** và **Để sau**, và **Cho phép trong tác vụ này** khi thẻ có lựa chọn đó.
 Mỗi lần Cho phép đều yêu cầu Face ID, Touch ID hoặc mật mã của điện thoại.
-Quyết định luôn cho phép một lần chạy, hoặc cho phép nó trong một tác vụ, chỉ được đưa ra trên máy tính của bạn.
+Quyết định luôn cho phép một lần chạy, hoặc cho phép nó trong 10 phút, chỉ được đưa ra trên máy tính của bạn.
 Một máy Mac điều khiển thuyền phó của bạn từ nơi khác cũng có thể duyệt các lần dùng, được thiết lập theo cùng cách từ hàng của nó.
 Một PC Windows cũng vậy, với Windows Hello cho mỗi lần Cho phép.
 Nếu Windows Hello chưa được thiết lập trên PC đó, hàng của nó sẽ bảo bạn thiết lập ở đó trước; mật khẩu Windows của bạn không bao giờ duyệt thay cho nó.
@@ -186,6 +202,7 @@ Khi công cụ nằm trên một máy tính khác của bạn có chạy công v
 Thẻ vẫn xuất hiện trên máy tính nơi thuyền phó của bạn đang ở, với một dòng **Trên máy tính** nêu tên máy tính chạy lệnh.
 Khi bạn chọn **Đưa vào Bí mật**, máy tính đó chạy lệnh và chỉ gửi những bí mật bạn đã đánh dấu, một lần, qua kết nối giữa các máy tính của bạn.
 **Đọc tệp** gửi mọi giá trị trong tệp một lần, để thẻ có thể liệt kê tên của chúng, và Bí mật vẫn chỉ giữ những gì bạn đánh dấu.
+Khi lệnh đó cần một khóa mà Bí mật đang giữ, bạn xác nhận theo cùng cách đó, và Infinitary gửi khóa đến máy tính đó chỉ cho đúng một lần chạy ấy.
 
 ## Khóa cho các tích hợp của bạn {#keys-for-your-integrations}
 
@@ -201,6 +218,7 @@ Xem [Tích hợp](/vi/integrations/).
 ## Lịch sử dùng và bản sao lưu {#use-history-and-backups}
 
 **Lịch sử dùng** liệt kê từng lần dùng: những bí mật nào, lý do, chương trình, cách nó được cho phép và kết thúc ra sao, không bao giờ có giá trị.
+Những lần ứng dụng tự dùng một khóa hoặc lần đăng nhập bạn đã đưa cho nó, như **Tìm kiếm trên web** hay mô hình quyết định, hiện mười lần mới nhất từng lần một và đếm các lần cũ hơn trên một dòng mỗi ngày, kèm cách chúng kết thúc.
 Lịch sử được giữ cho đến khi bạn xóa, với **Xuất lịch sử** và **Xóa lịch sử**.
 
 **Sao lưu và khôi phục** có **Lưu bản sao lưu đã mã hóa**, lưu một bản sao đã mã hóa và một khóa khôi phục riêng.
@@ -212,11 +230,20 @@ Hãy giữ chúng tách biệt: bất kỳ ai có cả hai đều đọc đượ
 Một số máy tính không có cách nào xác nhận đó là bạn, chẳng hạn máy tính Linux chạy bản AppImage.
 Trên máy đó, Bí mật vẫn giữ các lần đăng nhập trong **Tích hợp**, nhưng không lần dùng mới nào của thủy thủ đoàn có thể được cho phép.
 Một thông báo ở đầu mục Bí mật cho biết điều này, và cách thay đổi, chẳng hạn cài gói .deb, .rpm hoặc gói Arch.
-**Thêm bí mật** và **Chuyển từ công cụ khác** bị tắt, cũng như **Duyệt việc dùng bí mật** trong Cài đặt → **Thiết bị**, **Gỡ bỏ** trong **Quyết định đã lưu** và **Dừng duyệt**.
+Trên máy tính Linux cài gói .deb, .rpm hoặc gói Arch mà không có màn hình nền trên chính màn hình của nó, hoặc bạn truy cập qua màn hình từ xa hay SSH, thông báo sẽ hướng dẫn thiết lập một thiết bị duyệt việc dùng bí mật thay vào đó, như mô tả bên dưới.
+**Thêm bí mật** và **Chuyển từ công cụ khác** bị tắt, cũng như **Duyệt việc dùng bí mật** trong Cài đặt → **Thiết bị** trên máy tính đó, **Gỡ bỏ** trong **Quyết định đã lưu** và **Dừng duyệt**.
 Một lần dùng bạn đã lưu bằng **Luôn cho phép** vẫn chạy.
-Nếu một điện thoại, máy Mac hoặc PC Windows đã duyệt việc dùng bí mật, mục này và từng lần dùng đang chờ đều nêu tên thiết bị đó: hãy cho phép từng lần dùng một lần từ đó, và **Thêm bí mật** cùng **Chuyển từ công cụ khác** vẫn bật.
+Nếu một điện thoại, máy Mac hoặc PC Windows đã duyệt việc dùng bí mật, mục này và từng lần dùng đang chờ đều nêu tên thiết bị đó: hãy cho phép từng lần dùng từ đó, một lần hoặc cho tác vụ của nó, và **Thêm bí mật** cùng **Chuyển từ công cụ khác** vẫn bật.
 Nếu một cửa sổ Mac hoặc PC Windows đã liên kết đã được thiết lập để duyệt, **Gỡ bỏ** và **Dừng duyệt** lại dùng được trong phần cài đặt **Bí mật** của thuyền phó.
 Sau khi trả lời câu hỏi ở đó, hãy mở **Bí mật** trên máy tính được nêu tên và xác nhận bằng Touch ID, mật khẩu hoặc Windows Hello của chính máy đó.
+
+Để thiết lập một thiết bị duyệt, hãy dùng một máy Mac, PC Windows hoặc máy tính Linux điều khiển thuyền phó của bạn:
+
+1. Trong Cài đặt → **Thiết bị** trên máy tính đó, bật **Duyệt việc dùng bí mật** trên hàng của điện thoại, máy Mac hoặc PC Windows sẽ duyệt.
+2. Khi thẻ xuất hiện, kiểm tra rằng mã trên thẻ khớp với mã mà thiết bị đó hiển thị.
+3. Chọn **Xác nhận và cho phép** trên thẻ ở máy tính bạn đang dùng, máy tính sẽ yêu cầu Touch ID, Windows Hello hoặc mật khẩu của chính nó.
+
+Sau đó **Hoạt động** ghi tên máy tính đã xác nhận.
 
 ## Khi Bí mật không thể mở {#when-secrets-cannot-open}
 

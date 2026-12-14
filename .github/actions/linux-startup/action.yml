@@ -36,21 +36,34 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        # The machine's own systemctl and every library it loads, from the
-        # same Ubuntu release as the image, go into a container with no
-        # network, so the fixture downloads no package: Ubuntu's archive
-        # refusing connections would fail it with no change to the code.
-        installed=$(mktemp -d)
-        trap 'rm -rf "$installed"' EXIT
-        chmod 0755 "$installed"
-        systemctl=$(command -v systemctl)
-        for file in "$systemctl" $(ldd "$systemctl" | awk '$2 == "=>" && $3 ~ /^\// { print $3 }'); do
-          place="$(readlink -f "$(dirname "$file")")/$(basename "$file")"
-          mkdir -p "$installed$(dirname "$place")"
-          cp -L "$file" "$installed$place"
+        # The container's files are this machine's own bash and systemctl
+        # and every library they and node load, imported as a local image
+        # and run with no network. The fixture fetches no image and no
+        # package, so Docker Hub or Ubuntu's archive refusing connections
+        # cannot fail it with no change to the code; --pull never makes a
+        # later edit naming an image this machine lacks fail every run.
+        root=$(mktemp -d)
+        image=infinitary-startup-fixture:local
+        trap 'rm -rf "$root"; docker image rm "$image" >/dev/null 2>&1 || true' EXIT
+        chmod 0755 "$root"
+        mkdir -p "$root/run" "$root/tmp"
+        chmod 1777 "$root/tmp"
+        # Ubuntu keeps /bin, /lib and /lib64 as links into /usr, and programs
+        # name their loader by such a path, so the container keeps the links.
+        for link in /bin /sbin /lib /lib32 /lib64 /libx32; do
+          if [ -L "$link" ]; then cp -P "$link" "$root$link"; fi
         done
-        docker run --rm --network none -v "$PWD:/work:ro" -v "$installed:/installed:ro" -v "$(dirname "$(command -v node)"):/node:ro" -w /work ubuntu:24.04 bash -euc '
-          cp -r --update=none /installed/. /
+        node=$(command -v node)
+        programs="$(command -v bash) $(command -v systemctl)"
+        for file in $programs $(for program in $programs "$node"; do
+          ldd "$program" | awk '$2 == "=>" && $3 ~ /^\// { print $3 } $1 ~ /^\// { print $1 }'
+        done | sort -u); do
+          place="$(readlink -f "$(dirname "$file")")/$(basename "$file")"
+          mkdir -p "$root$(dirname "$place")"
+          cp -L "$file" "$root$place"
+        done
+        tar -C "$root" --owner=0 --group=0 --numeric-owner -c . | docker import - "$image"
+        docker run --rm --pull never --network none -v "$PWD:/work:ro" -v "$(dirname "$node"):/node:ro" -w /work "$image" bash -euc '
           command -v systemctl
           systemctl --version
           /node/node scripts/check-linux-startup.ts unavailable

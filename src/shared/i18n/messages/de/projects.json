@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "Die App hat im Ordner dieses Projekts eine andere Adresse gefunden als die gespeicherte.",
+  "projectsAddressKept": "Bis du die Änderung übernimmst, behält das Projekt seine gespeicherte Adresse.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} Aufgabe in {project} wird jetzt lokal erledigt, ohne Pull Request.",
@@ -54,6 +56,21 @@
   },
   "projectsMoveTitleInto": "{repositories} in {project} verschieben?",
   "projectsMoveTitleOwn": "{repositories} in ein eigenes Projekt verschieben?",
+  "projectsPickerAll": "Alle Projekte",
+  "projectsPickerCancel": "Abbrechen",
+  "projectsPickerClear": "Leeren",
+  "projectsPickerCount": {
+    "plural": "count",
+    "one": "{count} von {total} ausgewählt",
+    "other": "{count} von {total} ausgewählt"
+  },
+  "projectsPickerList": "Projekte",
+  "projectsPickerNoMatch": "Kein Projekt passt",
+  "projectsPickerNone": "Mindestens ein Projekt auswählen",
+  "projectsPickerSave": "Speichern",
+  "projectsPickerSearch": "Nach Name oder Schlüssel suchen",
+  "projectsPickerSelectShown": "Alle angezeigten auswählen",
+  "projectsPickerSelected": "Ausgewählte Projekte",
   "projectsSetupBatchAdd": "Projekte hinzufügen",
   "projectsSetupBatchLead": "Dein erster Offizier möchte diese Projekte hinzufügen. Entferne das Häkchen bei allen, die du überspringen möchtest, oder öffne eine Zeile, um ihre Einstellungen zu ändern. Nichts ändert sich, bis du auf „Projekte hinzufügen“ klickst.",
   "projectsSetupBatchListLegend": "Hinzuzufügende Projekte",
@@ -75,6 +92,12 @@
   "projectsSetupWorkTitleClone": "{work} in einem Klon von {name}?",
   "projectsSetupWorkTitleFolder": "{work} in {name}?",
   "projectsSetupWorkTitleNew": "{work} in einem neuen Projekt?",
+  "projectsTagCount": {
+    "plural": "count",
+    "one": "{count} Projekt",
+    "other": "{count} Projekte"
+  },
+  "projectsTagTitle": "Nur in {projects} angezeigt",
   "projectsWorkingBranchMissing": "{branch} ist kein Branch dort, wo dieses Projekt liegt, daher kann die Arbeit nicht davon ausgehen.",
   "projectsWorkingBranchUpdate": "{name} muss aktualisiert werden, bevor neue Arbeit von {branch} starten kann."
 }

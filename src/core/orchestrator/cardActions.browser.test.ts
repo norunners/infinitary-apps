@@ -876,6 +876,21 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     );
   });
 
+  it("cancels a saved enterprise browser handoff even without the worker page fact", async () => {
+    const h = await crewmateWithBrowser();
+    await h.emitCard.run(REQUEST);
+    await h.endTurn();
+    const prompts = h.crewmate.promptCalls.length;
+    h.shown.fact = undefined;
+    h.supervisor.cardActions.cancelBrowserHandoffs(h.taskId);
+    h.supervisor.cardActions.cancelBrowserHandoffs(h.taskId);
+    await tick();
+    expect(h.cardStore.listOpen().some((card) => card.taskId === h.taskId)).toBe(false);
+    expect(h.crewmate.promptCalls.slice(prompts)).toEqual([
+      "The disableBrowser policy closed the task browser and cancelled its handoff. The captain did not act on its request.",
+    ]);
+  });
+
   it("leaves a request card naming an older browser when the captain returns a newer one", async () => {
     const h = await crewmateWithBrowser();
     await h.emitCard.run(REQUEST);

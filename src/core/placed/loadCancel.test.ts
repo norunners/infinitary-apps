@@ -289,3 +289,135 @@ describe("a run that ends while its cancel looks", () => {
     expect(f.signals).toEqual([]);
   });
 });
+
+// #1139: a run's group can be left holding only zombies, exited processes whose parent
+// outside the group never reaps them. Signal zero reads such a group as living (a Mac
+// answers EPERM, Linux success), a Mac refuses any other signal to it with EPERM, and no
+// signal ends it, so the cancel took a kill signal and then refused, keeping the run.
+// Rule: a cancel signals a run's group only while a process in it lives, and the run leaves
+// the line once none does, whether exited processes stay in the group or not.
+// The kernel stand-in answers signals as the reproduction recorded on a Mac and on Linux;
+// rows are recorded Mac ps metadata in that reproduction's shape: the wrapper 8290 leads
+// nothing, its program leads group 8291, and the keeper 8288 outside the group started the
+// group's other processes and never reaps them.
+describe("a group left holding only exited processes (#1139)", () => {
+  type Kernel = "mac" | "linux";
+  const rows = (text: string) => processesFromPs(text) ?? [];
+  const caller = rows(`  8290  8280  8280 0:00.02  2800 Sun Dec 13 11:28:26 2026 S
+  8288  8280  8280 0:00.01  4096 Sun Dec 13 11:28:25 2026 S`);
+  const leaders = {
+    absent: [],
+    living: rows("  8291  8290  8291 0:00.03 16064 Sun Dec 13 11:28:27 2026 S"),
+    exited: rows("  8291  8290  8291 0:00.00     0 Sun Dec 13 11:28:27 2026 Z"),
+  };
+  const living = rows(`  8294  8288  8291 0:00.03 16064 Sun Dec 13 11:28:27 2026 S
+  8295  8288  8291 0:00.01  7980 Sun Dec 13 11:28:28 2026 S`);
+  const exited = rows(`  8297  8288  8291 0:00.00     0 Sun Dec 13 11:28:28 2026 Z
+  8298  8288  8291 0:00.00     0 Sun Dec 13 11:28:29 2026 Z`);
+
+  function kernel(on: Kernel, start: ProcessReading[]) {
+    let table = start;
+    const signals: [number, Signal][] = [];
+    const inGroup = (group: number) => table.filter((row) => row.group === group);
+    const line = new LoadLine({
+      stateFile: join(scratchDir("load-cancel-zombies-"), "holds.json"),
+      now: () => 0,
+      wallClock: () => 0,
+      processes: async () => table,
+      groupExists: (group) => inGroup(group).length > 0,
+      stopGroup: (group, signal) => {
+        const members = inGroup(group);
+        if (!members.length) return;
+        if (on === "mac" && members.every((row) => row.exited))
+          throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+        signals.push([group, signal]);
+        // A signalled process dies; the wrapper reaps its program, the keeper reaps nothing.
+        table = table.flatMap((row) =>
+          row.group !== group || row.exited
+            ? [row]
+            : row.parent === 8288
+              ? [{ ...row, exited: true }]
+              : [],
+        );
+      },
+    });
+    lines.push(line);
+    return { line, signals, replace: (next: ProcessReading[]) => (table = next) };
+  }
+
+  async function cancelled(
+    on: Kernel,
+    leader: keyof typeof leaders,
+    [kept, zombies]: [number, number],
+  ) {
+    vi.useFakeTimers();
+    const f = kernel(on, [...caller, ...leaders.living]);
+    f.line.observe(reading, [...caller, ...leaders.living]);
+    const run = await f.line.forTask("A").claim({ pid: 8291, demand: small });
+    if (!run.id) throw new Error("the run holds a place");
+    // The table changes after the sampler's pass, as when the program ends between passes.
+    f.replace([
+      ...caller,
+      ...leaders[leader],
+      ...living.slice(0, kept),
+      ...exited.slice(0, zombies),
+    ]);
+    const answer = f.line.forTask("A").cancel(run.id);
+    const settled = answer.then(
+      (value) => value,
+      (error: Error) => error.message,
+    );
+    await vi.advanceTimersByTimeAsync(7_500);
+    return { run, answer: await settled, signals: f.signals, line: f.line };
+  }
+
+  const groups: [living: number, exited: number][] = [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [2, 0],
+    [1, 1],
+    [0, 2],
+  ];
+  it("signals a group only while a process in it lives, and the run leaves, on a Mac and on Linux", async () => {
+    let cases = 0;
+    for (const on of ["mac", "linux"] as const)
+      for (const leader of Object.keys(leaders) as (keyof typeof leaders)[])
+        for (const group of groups) {
+          const named = `${on}, ${leader} leader, ${group[0]} living and ${group[1]} exited`;
+          const lives = leader === "living" || group[0] > 0;
+          const { run, answer, signals, line } = await cancelled(on, leader, group);
+          expect(answer, named).toEqual({
+            id: run.id,
+            state: "running",
+            signal: lives ? "TERM" : "none",
+          });
+          expect(signals, named).toEqual(lives ? [[8291, "SIGTERM"]] : []);
+          expect(line.snapshot().runs, named).toEqual([]);
+          vi.useRealTimers();
+          cases++;
+        }
+    expect(cases).toBe(36);
+  });
+
+  it("still refuses a group a Mac will not signal while a process in it lives", async () => {
+    // Another user's living process in the group answers EPERM too; that one still runs.
+    const theirs = rows("  8299     1  8291 0:00.01  2048 Sun Dec 13 11:28:30 2026 S");
+    const line = new LoadLine({
+      stateFile: join(scratchDir("load-cancel-theirs-"), "holds.json"),
+      now: () => 0,
+      wallClock: () => 0,
+      processes: async () => [...caller, ...leaders.exited, ...exited, ...theirs],
+      groupExists: () => true,
+      stopGroup: () => {
+        throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+      },
+    });
+    lines.push(line);
+    line.observe(reading, [...caller, ...leaders.living]);
+    const mine = await line.forTask("A").claim({ pid: 8291, demand: small });
+    if (!mine.id) throw new Error("the run holds a place");
+    await expect(line.forTask("A").cancel(mine.id)).rejects.toThrow("kill EPERM");
+    expect(line.snapshot().runs.map((each) => each.id)).toEqual([mine.id]);
+  });
+});

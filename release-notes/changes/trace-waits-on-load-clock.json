@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trace-waits-on-load-clock",
+      "reason": "Test-only: the devices browser tests' setup waits in the command process count on its load clock instead of the wall clock, so another test's boot there no longer fails them."
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-strip-kept-runbooks",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Fewer pauses each minute while merge cards are open, if you have runbooks of your own",
+      "body": "Each minute, and each time a change's checks or records moved, the app drew the status line under every open merge card again, and for each section of each card it read every runbook you made or added from disk once more. With a few dozen merge cards open that held the app for about a twentieth of a second at a time. It now reads your runbooks once and again only after one of them changes.",
+      "noPicture": "The fix changes how long the merge cards' status lines take to draw, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

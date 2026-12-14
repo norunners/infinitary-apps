@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-past-card",
+      "reason": "On Android a closed card the computer opens again stands alone on Home, read-only, with its Past mark, how it ended and what its choice sent, as on the iPhone, and a message sent beside it names that card; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

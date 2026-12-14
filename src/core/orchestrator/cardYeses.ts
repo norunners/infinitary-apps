@@ -1,11 +1,17 @@
+import { GATE_CALL_MAX } from "@shared/actionGate";
+import { cardSizeRefusal } from "@shared/cardSize";
 import { requestWriteEffectOf } from "@shared/cards";
+import { servedNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { WriteAsk } from "@shared/writeAsk";
 import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
 import { clean, KnowledgeRefusal, MAX } from "../knowledge/access";
+import { stoppedCall } from "../policy/actionGateService";
 import { CardRefusedError, type DeclaredCardInput, type EmittedAction } from "../session/tools";
+import type { TaskEvent } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { escapeCardText } from "./cardText";
+import { allowsStrip, gateStrip } from "./requestStrips";
 
 /**
  * A crewmate card's yeses the host keeps: a marked yes (`allows`) and a
@@ -36,6 +42,68 @@ export function allowsRefusal(input: DeclaredCardInput): void {
     throw new Error(
       "Card refused: allows needs covers, saying what the captain's yes allows, as the card asks it.",
     );
+}
+
+/**
+ * The stopped call a card's `allows.gate` names (docs/action-gate.md, "The
+ * captain's yes"): the task's newest stop of that key the captain's yes can
+ * lift. A key the gate never stopped on the task is refused, so a yes
+ * covers only a call the card shows.
+ */
+export function allowedStop(
+  timeline: () => readonly Pick<TaskEvent, "data">[],
+  gate: string | undefined,
+): { tool: string; input: string } | undefined {
+  const key = gate?.trim();
+  if (!key) return undefined;
+  const call = stoppedCall(timeline(), key);
+  if (call === "too-long")
+    throw new Error(
+      `Card refused: allows.gate names ${key}, a stopped call whose input is longer than the ${servedNumber(GATE_CALL_MAX)} characters a card can show, so no card can show the captain the exact call their yes would run. Do the same work in shorter calls instead.`,
+    );
+  if (!call)
+    throw new Error(
+      `Card refused: allows.gate names ${key}, but the action gate has not stopped that call on this task in a way the captain's yes can lift. Name the key from a stopped call's words, after it was stopped again if it ran on an earlier yes; an administrator's refusal and a hard deny take no yes.`,
+    );
+  return call;
+}
+
+/**
+ * A consent card is refused when its body with the stopped call drawn whole
+ * would not open in the window, measured as every card is (`cardSizeRefusal`).
+ */
+export function gateCardRefusal(
+  input: Pick<DeclaredCardInput, "body" | "actions" | "allows">,
+  stopped: { tool: string; input: string } | undefined,
+): void {
+  if (!stopped || !input.allows) return;
+  const tooLarge = cardSizeRefusal(
+    `${input.body}${yesStrip(input.actions, input.allows, stopped)}`,
+    // i18n-exempt: a refusal served to the crewmate, never shown to a person
+    "The app draws the stopped call whole on the card: make the card's own words shorter, or do the same work in shorter calls.",
+  );
+  if (tooLarge) throw new Error(tooLarge);
+}
+
+/** Every refusal a card's `allows` meets, then the stopped call it lets run once, if it names one. */
+export function allowsStop(
+  input: DeclaredCardInput,
+  timeline: () => readonly Pick<TaskEvent, "data">[],
+): { tool: string; input: string } | undefined {
+  if (input.allows) allowsRefusal(input);
+  const stopped = allowedStop(timeline, input.allows?.gate);
+  gateCardRefusal(input, stopped);
+  return stopped;
+}
+
+/** What the captain's yes keeps: the exact stopped call it lets run once, or what it covers. */
+export function yesStrip(
+  actions: readonly { id: string; label?: string }[],
+  allows: { action: string; covers: string },
+  stopped: { tool: string; input: string } | undefined,
+): string {
+  const label = actions.find((action) => action.id === allows.action)?.label ?? allows.action;
+  return stopped ? gateStrip(label, stopped) : allowsStrip(label, allows.covers);
 }
 
 /** The host's standing yes's action id, which no declared action may take. */

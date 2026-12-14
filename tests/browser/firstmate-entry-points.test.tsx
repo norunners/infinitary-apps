@@ -54,7 +54,7 @@ test("Settings -> Projects button and command draft the kunchenguid/firstmate mi
   await userEvent.clear(messageBoxLocator());
   await userEvent.click(page.getByRole("button", { name: "Settings", exact: true }));
   bridge.push("inf:keyboard:command", { command: "commands.search" });
-  const search = page.getByRole("combobox", { name: "Search commands and cards" });
+  const search = page.getByRole("combobox", { name: m.shellCommandSearchLabel() });
   await expect.element(search).toBeVisible();
   await userEvent.fill(search, "kunchenguid/firstmate");
   const option = page.getByRole("option", { name: /Migrate a kunchenguid\/firstmate setup/ });

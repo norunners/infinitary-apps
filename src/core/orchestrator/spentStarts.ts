@@ -9,13 +9,19 @@ import { SLOTS, type Slot } from "@shared/modelSlots";
 import { catalogEntry } from "@shared/providers";
 import { formatResetText } from "@shared/quota";
 import type { WorkShape } from "@shared/routingPolicy";
+import {
+  SPENT_START_CARD_PREFIX,
+  SPENT_START_WAIT,
+  type SpentStartView,
+} from "@shared/spentStartAnswer";
 import type { PreparedRouteOptions, RouteResult, Router } from "../routing/router";
 import type { SpentAllowance } from "../routing/spentAllowance";
 import { LOCAL_MACHINE_ID } from "../session/session";
+import { closedIn } from "../tasks/taskCloses";
 import type { CrewCore } from "./crewCore";
 import type { WakeKeyedTask } from "./wakes";
 
-/** The host operation of the card's buttons: `<device>|<level>|<model>`, an empty model for Leave them. */
+/** The host operation of the card's buttons: `<device>|<level>|<model>`, an empty model for Wait. */
 export const SPENT_START_OP = "spent-start-answer";
 
 /** Where a start ran into a spent allowance, which level found nothing, and what was spent. */
@@ -156,8 +162,6 @@ export function decideHeld(
   return router.commit(taskId, usual);
 }
 
-const SPENT_START_CARD_PREFIX = "card-spent-start-";
-
 export function spentStartCardId(deviceId: string, bucket: Slot): string {
   return `${SPENT_START_CARD_PREFIX}${deviceId}-${bucket}`;
 }
@@ -186,7 +190,10 @@ type Group = {
   rooms: Map<string, Set<string>>;
   /** The captain's model for this group's work until the reset, by its Pi key; model selection reads it (`held`). */
   model?: string;
-  /** The captain chose Leave them: each later start is told on its own, naming that choice. */
+  /**
+   * The captain chose Wait: each later start is told on its own, naming
+   * that choice, and joins the tasks the reset wake lists.
+   */
   left?: true;
   /**
    * A stopped start whose failure discarded its record, such as a Review
@@ -194,6 +201,12 @@ type Group = {
    * start that work again.
    */
   unlisted?: true;
+  /**
+   * A note with no reset and no room whose one wake went: a later stop opens
+   * a group of its own and is told again, while this one stays to take the
+   * note down once its work starts or a reading shows the allowance back.
+   */
+  noted?: true;
   timer?: ReturnType<typeof setTimeout>;
   /** The first mate's one wake, sent once the starts that failed together have joined. */
   gather?: ReturnType<typeof setTimeout>;
@@ -222,8 +235,17 @@ export class SpentStarts {
   private readonly groups = new Map<string, Group>();
   /** Groups opened in this run, so two opened in the same millisecond keep apart. */
   private opened = 0;
+  /** Groups a reading is being weighed for (`allowanceRead`). */
+  private readonly weighing = new Set<Group>();
 
-  constructor(private readonly core: CrewCore) {}
+  constructor(private readonly core: CrewCore) {
+    // A listed task that closed or was dropped waits no more. The redraw
+    // writes a card, so it runs after the task change's notification.
+    core.options.tasks.onChange((change) => {
+      const closed = closedIn(change);
+      if (closed.length > 0) queueMicrotask(() => this.recheck(closed));
+    });
+  }
 
   /**
    * A start that failed. True when a spent allowance stopped it and this
@@ -239,7 +261,12 @@ export class SpentStarts {
       this.end(key, group);
       group = undefined;
     }
+    if (group?.noted) {
+      this.forget(key, group);
+      group = undefined;
+    }
     if (group?.left) {
+      if (!group.tasks.includes(taskId)) group.tasks.push(taskId);
       this.tellLeft(group, taskId);
       return true;
     }
@@ -264,7 +291,7 @@ export class SpentStarts {
         this.tell(fresh, false);
         // A note with no reset to wait for asks nothing more: the next stop starts a group of its own, and its wake.
         if (fresh.facts.spent.resetsAt === undefined && fresh.facts.spent.room.length === 0)
-          this.forget(key, fresh);
+          fresh.noted = true;
       }, GATHER_MS);
       fresh.gather.unref?.();
     }
@@ -272,15 +299,89 @@ export class SpentStarts {
     if (!group.tasks.includes(taskId)) group.tasks.push(taskId);
     group.rooms.set(taskId, new Set(facts.spent.withRoom));
     if (!this.core.options.tasks.get(taskId)) group.unlisted = true;
-    const card = spentStartCard(
-      group.facts,
-      this.titles(group),
-      this.core.now(),
-      group.unlisted === true,
-    );
-    // A card with no choice to make is a note, which sits below every decision.
-    this.core.cards.hostCards.raiseHostCard(card, { note: (card.actions ?? []).length === 0 });
+    this.raise(group);
     return true;
+  }
+
+  /**
+   * A listed task started, by any path: the start's success calls this
+   * (`CrewStarts.startTask`), as a close or drop does through the task
+   * change it writes.
+   */
+  started(taskId: string): void {
+    this.recheck([taskId]);
+  }
+
+  /**
+   * An allowance reading for a computer (docs/routing.md, "A start a spent
+   * allowance stops"): where a start at a group's level would now route on
+   * its usual ladder there, the allowance is back before its predicted
+   * reset, so the group ends as it does at the reset and the first mate
+   * hears which tasks still wait. A reading already being weighed for a
+   * group is not weighed again beside it.
+   */
+  async allowanceRead(deviceId: string): Promise<void> {
+    for (const [key, group] of [...this.groups]) {
+      if (group.facts.deviceId !== deviceId || this.weighing.has(group)) continue;
+      this.weighing.add(group);
+      try {
+        const probe = this.probe(group);
+        const back = await this.core.placement.routesOnLadder(deviceId, probe.shape, probe.taskId);
+        if (back && this.groups.get(key) === group && !this.core.disposed())
+          this.end(key, group, m.cardSpentStartBack(), true);
+      } catch (caught) {
+        console.warn("[crew] reading a spent allowance again failed:", caught);
+      } finally {
+        this.weighing.delete(group);
+      }
+    }
+  }
+
+  /**
+   * The spent-start cards that are up, for the first mate's answer from the
+   * captain's words (`answerFromWords`).
+   */
+  cardsUp(): SpentStartView[] {
+    return [...this.groups.values()].flatMap((group) => {
+      const { facts } = group;
+      if (!this.core.cards.get(spentStartCardId(facts.deviceId, facts.bucket))) return [];
+      return [
+        {
+          computer: facts.deviceId,
+          who: facts.who,
+          level: facts.bucket,
+          tasks: this.titles(group),
+          models: facts.spent.room.map(({ model, label }) => ({ model, label })),
+          ...(facts.spent.resetsAt !== undefined ? { resetsAt: facts.spent.resetsAt } : {}),
+        },
+      ];
+    });
+  }
+
+  /**
+   * The captain's answer in words, through the first mate (`app_change
+   * spent-start`): the card's own answer, a model with room there or
+   * `SPENT_START_WAIT`, then the card comes down as answered. Throws the
+   * refusal when no card is up there or the model has no room there.
+   */
+  answerFromWords(deviceId: string, bucket: Slot, choice: string): void {
+    const group = this.groups.get(`${deviceId}|${bucket}`);
+    const cardId = spentStartCardId(deviceId, bucket);
+    // i18n-exempt: a refusal served to the first mate's model
+    if (!group || !this.core.cards.get(cardId))
+      throw new Error(
+        `No spent-start card is up for ${levelName(bucket)} tasks on that computer; app_state spent-start lists the cards that are up.`,
+      );
+    const model = choice.trim();
+    if (model !== SPENT_START_WAIT && !group.facts.spent.withRoom.some((key) => key === model)) {
+      const room = group.facts.spent.room.map((offered) => offered.model).join(", ");
+      // i18n-exempt: a refusal served to the first mate's model
+      throw new Error(
+        `${model} has no room there. Choose one of ${room || "no model"}, or "${SPENT_START_WAIT}".`,
+      );
+    }
+    this.answer(deviceId, bucket, model === SPENT_START_WAIT ? "" : model);
+    this.core.cards.takeDown(cardId, m.cardSpentStartAnswered());
   }
 
   /**
@@ -300,8 +401,9 @@ export class SpentStarts {
       group.tasks = group.tasks.filter((taskId) => !fits(taskId));
       this.tellNotOn(group, model);
     } else group.left = true;
-    // With no reading of when it resets, the answer covers only the tasks the card listed.
-    if (group.facts.spent.resetsAt === undefined) this.forget(key, group);
+    // With no reading of when it resets, Run on covers only the tasks the
+    // card listed; Wait holds until a reading shows room (`allowanceRead`).
+    if (group.model && group.facts.spent.resetsAt === undefined) this.forget(key, group);
   }
 
   /**
@@ -354,15 +456,73 @@ export class SpentStarts {
     if (this.groups.get(key) === group) this.groups.delete(key);
   }
 
-  /** The allowance reset: the card goes, and tasks still waiting on an answer are told once. */
-  private end(key: string, group: Group): void {
+  /**
+   * The allowance reset, or a reading shows it back (`back`): the card goes,
+   * and the tasks still waiting are told once, after Wait too, whose words
+   * promised the first mate starts them then.
+   */
+  private end(key: string, group: Group, reason = m.cardSpentStartReset(), back = false): void {
     this.forget(key, group);
     this.core.cards.hostCards.withdrawHostCard(
       spentStartCardId(group.facts.deviceId, group.facts.bucket),
-      m.cardSpentStartReset(),
+      reason,
     );
     // After Run on, only the listed tasks the captain's model did not fit are still the group's.
-    if (!group.left) this.tell(group, true);
+    this.tell(group, true, back);
+  }
+
+  /**
+   * Groups listing any of these tasks, looked at again: the card lists only
+   * the tasks still waiting; once none waits and no unlisted press is held
+   * on it, it goes, and the group ends unless a Run on choice holds, so a
+   * card whose list emptied never stays up as the one for the next work.
+   */
+  private recheck(taskIds: readonly string[]): void {
+    if (this.core.disposed()) return;
+    for (const [key, group] of [...this.groups]) {
+      if (!group.tasks.some((taskId) => taskIds.includes(taskId))) continue;
+      const answered = group.model !== undefined || group.left === true;
+      // A press the card cannot list still waits on the captain's choice there.
+      if (this.waiting(group).length > 0 || (group.unlisted && !answered)) {
+        if (!answered) this.raise(group);
+        continue;
+      }
+      this.core.cards.hostCards.withdrawHostCard(
+        spentStartCardId(group.facts.deviceId, group.facts.bucket),
+        m.cardSpentStartStarted(),
+      );
+      if (group.model) {
+        if (group.gather) clearTimeout(group.gather);
+        group.gather = undefined;
+      } else this.forget(key, group);
+    }
+  }
+
+  /** The group's card as its tasks stand now. A card with no choice to make is a note, which sits below every decision. */
+  private raise(group: Group): void {
+    const card = spentStartCard(
+      group.facts,
+      this.titles(group),
+      this.core.now(),
+      group.unlisted === true,
+    );
+    this.core.cards.hostCards.raiseHostCard(card, { note: (card.actions ?? []).length === 0 });
+  }
+
+  /**
+   * The work a reading is weighed for: the first task still waiting, by its
+   * id and shape, so the check routes as its start would, its project's
+   * accounts included, else the bare level.
+   */
+  private probe(group: Group): { shape: WorkShape; taskId?: string } {
+    const first = this.waiting(group)[0];
+    const shape = first ? this.core.options.tasks.get(first.id)?.shape : undefined;
+    const { bucket } = group.facts;
+    const level: WorkShape =
+      bucket === "premium"
+        ? { kind: "implement", intelligence: bucket, premium_ask: true }
+        : { kind: "implement", intelligence: bucket };
+    return { shape: shape ?? level, ...(first ? { taskId: first.id } : {}) };
   }
 
   /** The group's tasks still open with nothing running. */
@@ -379,7 +539,7 @@ export class SpentStarts {
     return this.waiting(group).map((task) => `${task.key} ${task.title}`);
   }
 
-  private tell(group: Group, reset: boolean): void {
+  private tell(group: Group, reset: boolean, back = false): void {
     const tasks = this.waiting(group);
     const first = tasks[0];
     if (!first) return;
@@ -391,6 +551,8 @@ export class SpentStarts {
           at: group.at,
           tasks,
           ...(reset ? { reset: true as const } : {}),
+          ...(reset && back ? { back: true as const } : {}),
+          ...(reset && group.left ? { waited: true as const } : {}),
         },
         once: `spent-start:${facts.deviceId}:${facts.bucket}:${group.id}:${reset ? "reset" : "stopped"}`,
       },
@@ -400,9 +562,10 @@ export class SpentStarts {
   }
 
   /**
-   * A start stopped after the captain chose Leave them, told on its own as
-   * every failed start is, so none waits silently, and naming that choice so
-   * the first mate neither asks the captain again nor retries it.
+   * A start stopped after the captain chose Wait, told on its own as every
+   * failed start is, so none waits silently, and naming that choice so the
+   * first mate neither asks the captain again nor retries it before the
+   * reset wake, which lists it.
    */
   private tellLeft(group: Group, taskId: string): void {
     const record = this.core.options.tasks.get(taskId);
@@ -412,7 +575,7 @@ export class SpentStarts {
       {
         facts: {
           ...wakeFacts(facts),
-          // Each stop after Leave them is its own telling, so a repeat of the same task is told too.
+          // Each stop after Wait is its own telling, so a repeat of the same task is told too.
           at: this.core.now(),
           tasks: [{ id: record.id, key: record.key || record.id, title: record.title }],
           left: true,
@@ -488,8 +651,8 @@ export function spentStartCard(
   }));
   if (actions.length > 0)
     actions.push({
-      id: "leave",
-      label: m.cardSpentStartLeave(),
+      id: "wait",
+      label: m.cardSpentStartWait({ provider }),
       variant: "secondary",
       declines: true,
       effect: { kind: "host", op: SPENT_START_OP, arg: `${facts.deviceId}|${facts.bucket}|` },
@@ -533,6 +696,15 @@ export function spentStartCard(
             ? m.cardSpentStartNoRoom()
             : m.cardSpentStartNoRoomUnread(),
       )}</p>`,
+      ...(listed && actions.length > 0
+        ? [
+            `<p>${escapeHtml(
+              resets
+                ? m.cardSpentStartWaitLine({ provider, time: resets })
+                : m.cardSpentStartWaitUnread({ provider }),
+            )}</p>`,
+          ]
+        : []),
       ...(listed && unlisted && actions.length > 0 && resets
         ? [`<p>${escapeHtml(m.cardSpentStartAgain())}</p>`]
         : []),

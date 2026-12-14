@@ -1,5 +1,5 @@
 import { nowGroupOf } from "./nowPanel";
-import type { TaskBoard, TaskView } from "./tasks";
+import { closedPastWeek, type TaskBoard, type TaskView } from "./tasks";
 
 /**
  * The board without its closed rows (`inf:tasks:board` with `{ closed: false }`):
@@ -15,7 +15,7 @@ import type { TaskBoard, TaskView } from "./tasks";
  * read; and the parents of every
  * row it keeps, as the whole board does. Links keep both ends on it, and
  * the projects and their counts are the whole board's. The rows it leaves
- * out that Tasks lists under Done are named in `closedLeftOut.done` by project, so the
+ * out that Tasks lists under Done, closed within the week, are named in `closedLeftOut.done` by project, so the
  * Done group still says how many there are before a client reads them.
  */
 export function boardWithoutClosed(board: TaskBoard, cardTasks: ReadonlySet<string>): TaskBoard {
@@ -42,7 +42,10 @@ export function boardWithoutClosed(board: TaskBoard, cardTasks: ReadonlySet<stri
   }
   const done: Record<string, string[]> = {};
   for (const task of board.tasks) {
-    if (kept.has(task.id) || nowGroupOf(task) !== "landed") continue;
+    // Work closed before the week, such as the old parent of a part closed this
+    // week, lists in no Done group once the whole board is read (`closedPastWeek`).
+    if (kept.has(task.id) || nowGroupOf(task) !== "landed" || closedPastWeek(task, board.at))
+      continue;
     done[task.projectId] ??= [];
     done[task.projectId]?.push(task.id);
   }

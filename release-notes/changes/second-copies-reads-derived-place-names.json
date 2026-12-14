@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "second-copies-reads-derived-place-names",
+      "reason": "Repo rule: the second-copies check also counts later uses of a derived place flag, place names and Here and There twins against a baseline that only a rise fails, and relabels the ledger lines still marked for closed plan parts to the reasons they rest on. No app behavior changes."
+    }
+  ]
+}

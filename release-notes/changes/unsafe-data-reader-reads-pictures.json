@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "unsafe-data-reader-reads-pictures",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate that reads strangers' words sees the pictures in its project",
+      "body": "An unsafe data reader on a subscription other than Claude now gets a picture in its project, such as a PNG or JPEG screenshot, as the picture itself, the way other crewmates do. It used to get the file's raw bytes as text, so it could not tell what the picture showed.",
+      "noPicture": "No view of the app changes; what changes is that the reader's answer can describe the pictures it read.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

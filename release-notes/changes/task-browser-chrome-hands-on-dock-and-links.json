@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "task-browser-chrome-hands-on-dock-and-links",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "On a Mac, a task's browser in Chrome no longer takes your Dock clicks and links",
+      "body": "When a task's browser ran in your installed Google Chrome or Microsoft Edge and your own copy was not running, macOS sent it your clicks on the browser's Dock icon and the links you opened from other apps, so your own browser never opened. Now your own copy opens instead, with the link, and the task's window goes back to the Dock.",
+      "noPicture": "This changes which copy of the browser a Dock click or a link reaches, not any view of Infinitary.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

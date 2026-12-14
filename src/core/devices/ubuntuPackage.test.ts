@@ -23,6 +23,7 @@ import {
   STAGE_DEB_LINE,
   STAGE_READY_LINE,
   STAGE_RECEIVED_LINE,
+  UBUNTU_PROBE_LINES,
 } from "./ubuntuPackage";
 
 /** A real deb archive, with harmless data, for the installer boundary (INF-1571). */
@@ -466,4 +467,40 @@ describe("root's step that receives the package", () => {
       expect(said.includes(LINGER_OFF_LINE)).toBe(lingerSaid);
     },
   );
+});
+
+// #643: the look asks `sudo -n true` whether this account may install, and reads whether sudo
+// would let it once given its password. Each line is what that sudo said to an account over SSH
+// with no terminal on Ubuntu 26.04.1: sudo-rs refuses an account it lets run nothing before it
+// asks, while classic sudo asks every account first.
+describe("the look's reading of sudo", () => {
+  /** The look's sudo line where `sudo -n true` says `said` and fails. */
+  function lookWhereSudoSays(said: string): string | undefined {
+    const bin = scratchDir("infinitary-look-sudo-");
+    writeFileSync(join(bin, "sudo"), `#!/bin/sh\necho ${shellWord(said)} >&2\nexit 1\n`, {
+      mode: 0o755,
+    });
+    const ran = spawnSync("/bin/sh", ["-c", UBUNTU_PROBE_LINES.join("\n")], {
+      env: { ...hostEnv(), PATH: `${bin}:/usr/bin:/bin` },
+      encoding: "utf8",
+    });
+    expect(ran.status, ran.stderr).toBe(0);
+    return ran.stdout.split("\n").find((line) => line.startsWith("infinitary:sudo="));
+  }
+
+  it.each([
+    [
+      "sudo-rs 0.2.13 to an account in the sudo group",
+      "sudo: interactive authentication is required",
+      "infinitary:sudo=password",
+    ],
+    [
+      "sudo-rs 0.2.13 to an account outside sudoers",
+      "sudo: I'm sorry labnosudo. I'm afraid I can't do that",
+      "infinitary:sudo=no",
+    ],
+    ["sudo 1.9.17p2 to any account", "sudo: a password is required", "infinitary:sudo=password"],
+  ] as const)("reads what %s says", (_, said, line) => {
+    expect(lookWhereSudoSays(said)).toBe(line);
+  });
 });

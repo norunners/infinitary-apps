@@ -1,10 +1,14 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createSecureServer } from "node:https";
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type ConnectionGuardHandle, startConnectionGuard } from "@core/browser/connectionGuard";
+import { decidePageRequest, headersOf } from "@core/browser/destinations";
+import { TaskBrowsers } from "@core/browser/taskBrowsers";
 import {
   FORM_RESEND,
   type HostAskKind,
@@ -14,8 +18,17 @@ import {
   type HostDownloadOutcome,
   type HostPopup,
 } from "@core/host";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { createOrgTelemetry } from "@core/usageReport/createOrgTelemetry";
+import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { chromiumTempEnv } from "../../../../tests/helpers/browserChromiumTemp";
 import { customApiCaFixture } from "../../../../tests/helpers/customApiCaFixture";
+import {
+  closeCollectors,
+  collector,
+  managedSettings,
+  records,
+} from "../../../../tests/helpers/otlpCollector";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import {
   type ChromeEngine,
@@ -23,6 +36,7 @@ import {
   chromeMajor,
   createChromeEngine,
 } from "./chromeEngine";
+import type { InstalledBrowserPolicy } from "./chromePolicy";
 import { findChrome } from "./findChrome";
 
 /**
@@ -47,8 +61,8 @@ const chrome =
     ? undefined
     : findChrome(process.platform, process.env, homedir());
 const site = { server: undefined as Server | undefined, port: 0 };
-/** What the local site saw: each path it was asked for. */
-const seen: { path: string }[] = [];
+/** What the local site saw: each path it was asked for, and the headers it came with. */
+const seen: { path: string; headers?: IncomingMessage["headers"] }[] = [];
 /** Connections the guard made for a browser, each to a public address it checked. */
 const guarded: string[] = [];
 /** A name off this computer the guard resolves to a stand-in address, which it reaches on loopback. */
@@ -80,18 +94,30 @@ document.getElementById('facts').textContent = JSON.stringify({
   "/file": `<!doctype html><title>File</title><input type="file" id="f">`,
   "/opens": `<!doctype html><title>Opener</title><button id="open" onclick="window.open('/second')">Open</button><button id="other" onclick="window.open('/refused-window')">Other</button>`,
   "/second": `<!doctype html><title>Second</title><p>second page</p>`,
+  "/new-tab": `<!doctype html><title>New tab</title><a id="to" href="/sent">Sent</a><button onclick="document.getElementById('to').dispatchEvent(new MouseEvent('click', { metaKey: true, ctrlKey: true, bubbles: true, cancelable: true }))">New tab</button>`,
+  "/audit": `<!doctype html><title>Audit</title><iframe src="/second"></iframe>`,
+  "/audit-away": `<!doctype html><title>Away</title><script>location.href = "http://169.254.169.254/latest/"</script>`,
   "/opens-check": `<!doctype html><title>Shop</title><button onclick="window.open('/check', 'bank-check')">Pay</button>`,
   "/check": `<!doctype html><title>Check</title><button onclick="window.close()">Approve</button>`,
   "/download": `<!doctype html><title>Download</title><a id="get" href="/file.txt" download>Get</a>`,
   "/form": `<!doctype html><title>Form</title><form method="post" action="/sent"><button id="send">Send</button></form>`,
   "/form-popup": `<!doctype html><title>Form popup</title><form method="post" action="/sent" target="_blank"><input name="confirmation" value="draft"><button>Send</button></form>`,
   "/asks": `<!doctype html><title>Asks</title><button id="notify" onclick="Notification.requestPermission().then((a) => { document.getElementById('said').textContent = 'answer ' + a + ', now ' + Notification.permission })">Notify</button><p id="said"></p>`,
+  "/rules-frames": `<!doctype html><title>Rules</title><img src="/blocked/logo.png"><iframe src="/blocked/frame"></iframe>`,
   "/cookie": `<!doctype html><title>Cookie</title><script>document.cookie = "club=member; path=/"</script>`,
   "/stored": `<!doctype html><title>Stored</title><script>localStorage.setItem("session", "sam")</script>`,
   "/long": `<!doctype html><title>Long</title><style>body{margin:0} .band{height:1000px;border-bottom:4px solid #000}</style><div class="band" style="background:#e5484d">top</div>${Array.from({ length: 11 }, (_, at) => `<div class="band">band ${at}</div>`).join("")}<div role="button" aria-label="Green" style="width:300px;height:120px;background:#30a46c"></div>`,
   "/ticking": `<!doctype html><title>Ticking</title><p id="tick"></p><script>let n = 0; (function tick() { document.getElementById("tick").textContent = String(n++); requestAnimationFrame(tick); })();</script>`,
   "/show": `<!doctype html><title>Show</title><p id="v"></p><script>document.getElementById("v").textContent = "stored " + localStorage.getItem("session")</script>`,
 };
+
+/**
+ * A button that builds a file in the page and downloads it, as Google Cloud
+ * console does with a new service account key. An inline handler reads
+ * `URL` as `document.URL`, so it names `window.URL`.
+ */
+const builds = (label: string, name: string): string =>
+  `<button style="display:block;width:400px;height:100px" onclick="const a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob(['{&quot;type&quot;:&quot;service_account&quot;}'],{type:'application/json'}));a.download='${name}';a.click()">${label}</button>`;
 
 /**
  * An address only another app opens: Dictionary claims it on a Mac, so
@@ -125,9 +151,14 @@ ${PROBE}`,
 
 function serve(request: IncomingMessage, response: ServerResponse): void {
   const path = (request.url ?? "/").replace(/^https?:\/\/[^/]+/, "");
-  seen.push({ path });
+  seen.push({ path, headers: request.headers });
   if (path === "/app-redirect") {
     response.writeHead(302, { location: APP });
+    response.end();
+    return;
+  }
+  if (path === "/audit-hop") {
+    response.writeHead(302, { location: "/sent" });
     response.end();
     return;
   }
@@ -167,6 +198,10 @@ function serve(request: IncomingMessage, response: ServerResponse): void {
   const nested: Record<string, string> = {
     "/nest-top": `<!doctype html><title>Nest</title><iframe src="http://localhost:${site.port}/nest-middle"></iframe>`,
     "/nest-middle": `<!doctype html><title>Middle</title><iframe src="http://127.0.0.1:${site.port}/nest-inner"></iframe>`,
+    // The same three sites, each frame's button building a file of its own.
+    "/build-top": `<!doctype html><title>Keys</title><style>body{margin:0}iframe{border:0;width:400px;height:200px}</style><iframe src="http://localhost:${site.port}/build-middle"></iframe>`,
+    "/build-middle": `<!doctype html><title>Middle</title><style>body{margin:0}iframe{border:0;width:400px;height:100px}</style>${builds("Build middle", "middle.json")}<iframe src="http://127.0.0.1:${site.port}/build-inner"></iframe>`,
+    "/build-inner": `<!doctype html><title>Inner</title><style>body{margin:0}</style>${builds("Build inner", "inner.json")}`,
     "/nest-inner": `<!doctype html><title>Inner</title><script>
 fetch("http://127.0.0.1:${site.port}/refused-nested").catch(() => undefined);
 new Worker(URL.createObjectURL(new Blob(['fetch("http://127.0.0.1:${site.port}/refused-worker").catch(() => undefined)'], { type: "text/javascript" })));
@@ -244,15 +279,19 @@ function engine(
   dir = scratchDir("chrome-engine-"),
   kept?: { kept: true },
   claims?: (url: string) => boolean,
+  ownBrowser?: (url: string | undefined) => void,
 ): ChromeEngine {
   const made = createChromeEngine({
     ...kept,
     ...(claims ? { claims } : {}),
+    ...(ownBrowser ? { ownBrowser } : {}),
     executable: () => chrome,
     platform: process.platform,
     profileDir: join(dir, "profile"),
     downloadsDir: join(dir, "downloads"),
-    env: () => process.env,
+    // What Chrome leaves in its own temporary folder goes with the run's
+    // Chromium folder (tests/helpers/browserChromiumTemp.ts).
+    env: chromiumTempEnv,
     clipboard: NO_CLIPBOARD,
     log: () => undefined,
   });
@@ -690,6 +729,37 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     page.close();
   });
 
+  // INF-11627: a key Google Cloud console built in such a frame stayed in
+  // Chrome's temporary folder, told to no task, in the kept profile.
+  it.each([
+    ["an empty context", undefined],
+    ["the kept profile", { kept: true }],
+  ] as const)(
+    "saves a file a frame from another site builds, and one in a frame inside it, where the core says, in %s",
+    async (_where, kept) => {
+      const downloads = scratchDir("chrome-downloads-");
+      const dir = scratchDir("chrome-engine-");
+      const { open, recorded } = await opening({ downloads });
+      const page = await engine(dir, kept).open(open);
+      await page.load(`http://${PUBLIC_NAME}:${site.port}/build-top`);
+      await until(() => textOf(page, "Build inner"));
+      await press(page, "Build middle");
+      await until(() => recorded.downloads[0]);
+      await press(page, "Build inner");
+      await until(() => recorded.downloads[1]);
+      expect(recorded.downloads.map((outcome) => outcome.state)).toEqual([
+        "completed",
+        "completed",
+      ]);
+      for (const name of ["middle.json", "inner.json"]) {
+        expect(readFileSync(join(downloads, name), "utf8")).toBe('{"type":"service_account"}');
+      }
+      const left = readdirSync(join(dir, "downloads"), { recursive: true, withFileTypes: true });
+      expect(left.filter((entry) => entry.isFile()).map((entry) => entry.name)).toEqual([]);
+      page.close();
+    },
+  );
+
   it("never reloads the answer to a form that was sent", async () => {
     const { open } = await opening();
     const page = await engine().open(open);
@@ -748,6 +818,101 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     await two.load(local("/show"));
     expect(await until(() => textOf(two, "stored"))).toBe("stored null");
     two.close();
+  });
+});
+
+/**
+ * What macOS does to a running Chrome of the app's when the person's own
+ * is not running, as another start of the same Chrome on the same profile
+ * does on every computer: it hands the running one a link to open, or with
+ * none, a new window. The start exits once it has handed it on.
+ */
+async function startAgain(dir: string, url?: string): Promise<void> {
+  const again = spawn(
+    chrome ?? "",
+    [`--user-data-dir=${join(dir, "profile")}`, ...(url ? [url] : [])],
+    {
+      env: chromiumTempEnv(),
+      stdio: "ignore",
+    },
+  );
+  await new Promise<void>((resolve) => again.once("exit", () => resolve()));
+}
+
+// Outside request #1044: a task browser's Chrome took the person's Dock
+// clicks and links on a Mac, and the person's own Chrome never opened.
+describe.skipIf(!chrome)("the person's own browser, never a task browser's Chrome", () => {
+  it.each([
+    ["an empty context", undefined],
+    ["the kept profile", { kept: true }],
+  ] as const)(
+    "hands a link another app sent Chrome to the person's own browser, never a page of a task browser, in %s",
+    async (_where, kept) => {
+      secondPages.length = 0;
+      const handed: (string | undefined)[] = [];
+      const dir = scratchDir("chrome-engine-");
+      const { open, recorded } = await opening({ popups: true });
+      const running = engine(dir, kept, undefined, (url) => handed.push(url));
+      const page = await running.open(open);
+      await page.load(local("/"));
+      await startAgain(dir, local("/outside"));
+      await until(() => handed.length > 0 || undefined);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(handed).toEqual([local("/outside")]);
+      expect(recorded.popups).toEqual([]);
+      expect(secondPages).toEqual([]);
+      expect(running.pages().map((reading) => reading.url())).toEqual([local("/")]);
+      page.close();
+    },
+  );
+
+  it("opens the person's own browser for a Dock click on the kept profile's Chrome with no browser open", async () => {
+    const handed: (string | undefined)[] = [];
+    const dir = scratchDir("chrome-engine-");
+    const { open } = await opening();
+    const kept = engine(dir, { kept: true }, undefined, (url) => handed.push(url));
+    const page = await kept.open(open);
+    page.close();
+    await until(() => kept.pages().length === 0 || undefined);
+    await startAgain(dir);
+    await until(() => handed.length > 0 || undefined);
+    expect(handed).toEqual([undefined]);
+    await until(() => kept.pages().length === 0 || undefined);
+  });
+
+  it("puts a task window brought out of the Dock back, and opens the person's own browser instead", async () => {
+    const handed: (string | undefined)[] = [];
+    const { open } = await opening();
+    const running = engine(undefined, undefined, undefined, (url) => handed.push(url));
+    const page = await running.open(open);
+    await page.load(local("/"));
+    const reading = running.pages()[0];
+    await reading?.undock();
+    await until(() => handed.length > 0 || undefined);
+    expect(handed).toEqual([undefined]);
+    expect(await until(async () => (await reading?.shown()) === false || undefined)).toBe(true);
+    page.close();
+  });
+
+  it("opens a page's own second page and new tab as the browser's, handing the person's own browser nothing", async () => {
+    secondPages.length = 0;
+    const handed: (string | undefined)[] = [];
+    const { open, recorded } = await opening({ popups: true });
+    const page = await engine(undefined, undefined, undefined, (url) => handed.push(url)).open(
+      open,
+    );
+    await page.load(local("/opens"));
+    await press(page, "Open");
+    await until(() => secondPages[0]);
+    // A link a page opens in a new tab by a modifier key has no opener.
+    await page.load(local("/new-tab"));
+    await press(page, "New tab");
+    const tab = await until(() => secondPages[1]);
+    await until(() => tab.url().endsWith("/sent") || undefined);
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    expect(recorded.popups).toHaveLength(2);
+    expect(handed).toEqual([]);
+    page.close();
   });
 });
 
@@ -814,20 +979,23 @@ describe.skipIf(!chrome)(
       });
     }
 
-    it("goes to a blank page and back once until new input reaches the page, never in a loop", {
+    it("goes to a blank page and back once until new input reaches the page, never in a loop, and comes back taking input", {
       timeout: 30_000,
     }, async () => {
       const { open, recorded } = await opening();
       const page = await engine(undefined, undefined, (url) => url.startsWith("dict:")).open(open);
       await page.load(local("/app-frame"));
       await until(() => recorded.navigated.includes("about:blank") || undefined);
-      // Back on the page, its frame asks again, which Chrome refuses by itself.
+      // Back on the page, its frame asks again, which the return's policy refuses.
       await until(
         () => recorded.blocked.filter((url) => url.startsWith("dict:")).length >= 2 || undefined,
       );
+      // Chrome 159 shows a new question for that ask well within this wait,
+      // which a press after it would never pass (INF-11061).
       await new Promise((resolve) => setTimeout(resolve, 2_000));
       expect(recorded.navigated.filter((url) => url === "about:blank")).toHaveLength(1);
       expect(page.url()).toBe(local("/app-frame"));
+      expect(await probed(page)).toBe("presses 1");
       page.close();
     });
 
@@ -870,6 +1038,85 @@ describe.skipIf(!chrome)(
     });
   },
 );
+
+/**
+ * Intent: the approved plan's part "browser-native rules" and the captain's
+ * answer "pages-only" (docs/task-browser.md, "An organization's rules"): in
+ * Chrome, the organization's blocked path is refused as a page and as a
+ * frame while a picture from it loads, and its header reaches every request
+ * to the site it names, in a browser of its own and in the kept profile,
+ * with the site's cookies still sent. The core's real decision and headers
+ * (`decidePageRequest`, `headersOf`) answer the engine.
+ */
+describe.skipIf(!chrome)("the organization's rules in Chrome", () => {
+  const HEADER = "X-GoogApps-Allowed-Domains";
+  const ruled = async () => {
+    const { open, recorded } = await opening();
+    const origin = `http://127.0.0.1:${site.port}`;
+    const rules: BrowserRules = {
+      ...NO_BROWSER_RULES,
+      blocked: [`127.0.0.1:${site.port}/blocked`],
+      headers: [{ urls: [`127.0.0.1:${site.port}`], name: HEADER, value: "example.com" }],
+    };
+    const ruledOpen: HostBrowserOpen = {
+      ...open,
+      allow: (request) => {
+        const decision = decidePageRequest(
+          request,
+          new Set([origin]),
+          new Set(),
+          undefined,
+          undefined,
+          rules,
+        );
+        if (!decision.allowed) recorded.blocked.push(request.url);
+        return decision.allowed;
+      },
+      headers: (url) => headersOf(rules, url),
+    };
+    return { open: ruledOpen, recorded };
+  };
+  const asked = (path: string) => seen.filter((hit) => hit.path === path);
+
+  it("refuses a blocked path as a page and as a frame, and loads a picture from it", async () => {
+    const { open, recorded } = await ruled();
+    const page = await engine().open(open);
+    seen.length = 0;
+    expect(await page.load(local("/blocked/page"))).toEqual({
+      ok: false,
+      code: "ERR_BLOCKED_BY_CLIENT",
+    });
+    await page.load(local("/rules-frames"));
+    await until(() => recorded.blocked.includes(local("/blocked/frame")) || undefined);
+    await until(() => asked("/blocked/logo.png").length > 0 || undefined);
+    expect(asked("/blocked/page")).toEqual([]);
+    expect(asked("/blocked/frame")).toEqual([]);
+    page.close();
+  });
+
+  it.each([
+    ["a browser of its own", undefined],
+    ["the kept profile", { kept: true } as const],
+  ])(
+    "adds the header to the site's requests in %s, with its cookie, and to no other site",
+    async (_, kept) => {
+      const { open } = await ruled();
+      const page = await engine(undefined, kept).open(open);
+      await page.load(local("/cookie"));
+      seen.length = 0;
+      await page.load(local("/rules-frames"));
+      await until(() => asked("/blocked/logo.png").length > 0 || undefined);
+      const document = asked("/rules-frames")[0];
+      expect(document?.headers?.[HEADER.toLowerCase()]).toBe("example.com");
+      expect(document?.headers?.cookie).toContain("club=member");
+      expect(asked("/blocked/logo.png")[0]?.headers?.[HEADER.toLowerCase()]).toBe("example.com");
+      seen.length = 0;
+      await page.load(`http://localhost:${site.port}/second`);
+      expect(asked("/second")[0]?.headers?.[HEADER.toLowerCase()]).toBeUndefined();
+      page.close();
+    },
+  );
+});
 
 describe("a computer whose Chrome cannot open the browser", () => {
   it("says Chrome is not installed when the computer has none", async () => {
@@ -966,5 +1213,222 @@ fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
     });
     await expect(refusing.open(open)).rejects.toMatchObject({ reason: "would-not-start" });
     await until(() => existsSync(closed));
+  });
+});
+
+/**
+ * Under the managed key disableBuiltInBrowserEngine each browser is its own
+ * Chrome in a fresh profile on disk, removed when it closes, and the
+ * browser's own managed policy decides whether it may open at all
+ * (docs/task-browser.md, "Installed browser engines"; INF-10824's goal and
+ * the captain's profile-per-browser answer).
+ */
+describe.skipIf(!chrome)("one browser's own Chrome under the managed key", () => {
+  /** A fresh-profile engine as the host makes one, with a stand-in for the browser's own policy. */
+  function freshEngine(
+    policy: InstalledBrowserPolicy = { debugging: true, extensions: [] },
+    extensionsMs?: number,
+    executable: string | undefined = chrome,
+  ): { made: ChromeEngine; profileDir: string; downloadsDir: string; stopped: Promise<void> } {
+    const dir = scratchDir("chrome-fresh-");
+    const profileDir = join(dir, "profile");
+    let stop: () => void = () => undefined;
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
+    const made = createChromeEngine({
+      kept: true,
+      fresh: { stopped: () => stop() },
+      policy: async () => policy,
+      ...(extensionsMs === undefined ? {} : { extensionsMs }),
+      executable: () => executable,
+      platform: process.platform,
+      profileDir,
+      downloadsDir: join(dir, "downloads"),
+      env: () => process.env,
+      clipboard: NO_CLIPBOARD,
+      log: () => undefined,
+    });
+    engines.push(made);
+    return { made, profileDir, downloadsDir: join(dir, "downloads"), stopped };
+  }
+
+  it("opens in a fresh profile of its own and removes it once the browser closes", async () => {
+    const { open } = await opening();
+    const { made, profileDir, stopped } = freshEngine();
+    const page = await made.open({ ...open, installedOnly: true });
+    expect(page.engine?.kind).toBe("chrome");
+    await page.load(local("/"));
+    expect(await textOf(page, "Sign up")).toBeDefined();
+    expect(existsSync(join(profileDir, "Default"))).toBe(true);
+    page.close();
+    await stopped;
+    expect(existsSync(profileDir)).toBe(false);
+  });
+
+  // It shows the file arrives under the key, never which of Chrome's download
+  // paths carried it: the hosted DownloadRestrictions case proves that.
+  it("saves a download where the core says under the managed key", async () => {
+    const downloads = scratchDir("chrome-downloads-");
+    const { open, recorded } = await opening({ downloads });
+    const { made } = freshEngine();
+    const page = await made.open({ ...open, installedOnly: true });
+    await page.load(local("/download"));
+    await press(page, "Get", "link");
+    const outcome = await until(() => recorded.downloads[0]);
+    expect(outcome.state).toBe("completed");
+    expect(readFileSync(join(downloads, "receipt.txt"), "utf8")).toBe("a receipt");
+    page.close();
+  });
+
+  it("refuses before Chrome starts when the browser's own policy turns remote debugging off", async () => {
+    const { open } = await opening();
+    const { made, profileDir } = freshEngine({ debugging: false, extensions: [] });
+    await expect(made.open({ ...open, installedOnly: true })).rejects.toMatchObject({
+      reason: "debugging-off",
+    });
+    expect(existsSync(profileDir)).toBe(false);
+  });
+
+  it("refuses naming a force-installed extension that never starts, and removes the profile", async () => {
+    const missing = "abcdefghijklmnopabcdefghijklmnop";
+    const { open } = await opening();
+    const { made, profileDir, stopped } = freshEngine(
+      { debugging: true, extensions: [missing] },
+      1_000,
+    );
+    await expect(made.open({ ...open, installedOnly: true })).rejects.toMatchObject({
+      reason: "extension-missing",
+      extension: missing,
+    });
+    await stopped;
+    expect(existsSync(profileDir)).toBe(false);
+  });
+
+  // INF-10824's review, F4: a Chrome that fails at its start never reaches
+  // its stop, yet docs/task-browser.md says its folder goes once it exits.
+  it("removes the profile and tells its owner when Chrome ends at its start", async () => {
+    const dir = scratchDir("chrome-ends-at-start-");
+    const ends = join(dir, "ends-at-start");
+    writeFileSync(ends, "#!/bin/sh\nexit 3\n", { mode: 0o755 });
+    const { open } = await opening();
+    const { made, profileDir, downloadsDir, stopped } = freshEngine(undefined, undefined, ends);
+    await expect(made.open({ ...open, installedOnly: true })).rejects.toMatchObject({
+      reason: "would-not-start",
+    });
+    await stopped;
+    expect(existsSync(profileDir)).toBe(false);
+    expect(existsSync(downloadsDir)).toBe(false);
+  });
+
+  // INF-10824's review, F3: the kept profile's Chrome outlives a missed
+  // extension wait, so the next open waits again instead of refusing at once.
+  it("waits again in the kept profile once an extension that missed its wait installs", async () => {
+    const missing = "abcdefghijklmnopabcdefghijklmnop";
+    const dir = scratchDir("chrome-kept-wait-");
+    const profileDir = join(dir, "profile");
+    const made = createChromeEngine({
+      kept: true,
+      policy: async () => ({ debugging: true, extensions: [missing] }),
+      extensionsMs: 1_000,
+      executable: () => chrome,
+      platform: process.platform,
+      profileDir,
+      downloadsDir: join(dir, "downloads"),
+      env: () => process.env,
+      clipboard: NO_CLIPBOARD,
+      log: () => undefined,
+    });
+    engines.push(made);
+    const { open } = await opening();
+    await expect(made.open({ ...open, kept: true, installedOnly: true })).rejects.toMatchObject({
+      reason: "extension-missing",
+    });
+    // Where an installed extension with no target of its own is found.
+    mkdirSync(join(profileDir, "Default", "Extensions", missing), { recursive: true });
+    const page = await made.open({ ...open, kept: true, installedOnly: true });
+    expect(page.engine?.kind).toBe("chrome");
+    page.close();
+  });
+});
+
+// The audit stream (docs/audit-stream.md) through Chrome: the real task
+// browsers on this engine send each top-level page, a redirect's hop, a
+// page the browser refuses and a download with its file's hash to a real
+// organization sender and a local collector, and never a frame.
+describe.skipIf(!chrome)("the audit stream through Google Chrome", () => {
+  beforeEach(() => {
+    vi.stubEnv("HOME", scratchDir("chrome-audit-home-"));
+    vi.stubEnv("CLAUDE_CONFIG_DIR", "");
+  });
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await closeCollectors();
+  });
+
+  it("sends each page the crewmate's browser opens or is refused and each download, with its hash", async () => {
+    const org = await collector();
+    const { telemetry } = createOrgTelemetry({
+      dataDir: scratchDir("chrome-audit-data-"),
+      version: "0.8.17",
+      computer: "home",
+      lastRunEndedUnexpectedly: false,
+      policy: () => ({ sources: [], effective: {} }) as never,
+      roleOf: () => "crewmate",
+      workKindOf: () => null,
+      taskKeyOf: () => "ACME-12",
+      names: { name: "design-mac", account: "ada" },
+      managedSettings: managedSettings(org.url, { OTEL_LOG_TOOL_DETAILS: "1" }),
+      log: () => {},
+    });
+    await telemetry.start();
+    const evidence = scratchDir("chrome-audit-evidence-");
+    const chromeEngine = engine();
+    const browsers = new TaskBrowsers({
+      host: { open: (input) => chromeEngine.open(input) },
+      evidenceDir: () => evidence,
+      audit: (task, body) => telemetry.audit(task, body),
+    });
+    try {
+      const browser = browsers.forTask("t1");
+      await browser.navigate({ url: local("/audit") });
+      await browser.navigate({ url: local("/audit-hop") });
+      await browser.navigate({ url: local("/audit-away") });
+      await until(() => seen.some((request) => request.path === "/audit-away") || undefined);
+      await browser.navigate({ url: local("/file.txt") });
+      const file = join(evidence, "downloads", "receipt.txt");
+      await until(() => existsSync(file) || undefined);
+      const sha256 = createHash("sha256").update("a receipt").digest("hex");
+      const read = () =>
+        records(org.arrived).filter((r) => String(r.name).startsWith("infinitary.browser."));
+      await until(async () => {
+        await telemetry.flush();
+        return read().some((r) => r["file.hash.sha256"] === sha256) || undefined;
+      });
+      const pages = read()
+        .filter((r) => r.name === "infinitary.browser.page")
+        .map((r) => [r["url.full"], r["browser.outcome"]]);
+      expect(pages).toEqual([
+        [local("/audit"), "opened"],
+        [local("/audit-hop"), "opened"],
+        [local("/sent"), "opened"],
+        [local("/audit-away"), "opened"],
+        ["http://169.254.169.254/latest/", "refused"],
+        [local("/file.txt"), "opened"],
+      ]);
+      expect(
+        read()
+          .filter((r) => r.name === "infinitary.browser.download")
+          .map((r) => [r["download.phase"], r["file.name"], r["file.hash.sha256"]]),
+      ).toEqual([
+        ["start", "receipt.txt", undefined],
+        ["end", "receipt.txt", sha256],
+      ]);
+      expect(readFileSync(file, "utf8")).toBe("a receipt");
+    } finally {
+      browsers.closeAll();
+      telemetry.stop();
+      await telemetry.spool.running()?.catch(() => undefined);
+    }
   });
 });

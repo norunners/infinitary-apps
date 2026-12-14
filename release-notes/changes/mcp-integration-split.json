@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "mcp-integration-split",
+      "reason": "Internal: the MCP integration's action, event and answer builders move from one file into their own file; nothing a person sees changes."
+    }
+  ]
+}

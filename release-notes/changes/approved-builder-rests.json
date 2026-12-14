@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "approved-builder-rests",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "A crewmate stops while your approved change waits to merge",
+      "body": "Once you approve a change and it waits for its checks, a merge queue, a required review or the next batch, its crewmate now stops until it is needed. The task stays open with its branch, its saved conversation and your approval, and its timeline says the crewmate stopped. News that asks nothing of the crewmate, such as a finished job or a passed run, goes to the timeline instead of starting it. A failed check, a change sent back, or your words or your first mate's start it again where it left off.",
+      "noPicture": "No view changes: the task's timeline gains one line, and the crewmate stops taking turns while it rests.",
+      "noDocsSite": "No docs site page describes when a crewmate's conversation is open or ends while an approved change waits; the Projects page's merge words stay true.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

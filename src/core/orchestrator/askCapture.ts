@@ -107,6 +107,8 @@ export class AskCapture {
     named?: boolean;
     /** The other messages its `ask_id` named, when one answer answers several. */
     also?: readonly string[];
+    /** The action named neither a message nor a source: its source is the turn's to say. */
+    omitted?: boolean;
   }>();
 
   /**
@@ -173,6 +175,7 @@ export class AskCapture {
     origin?: TurnOrigin,
     named = false,
     also: readonly string[] = [],
+    omitted = false,
   ): T {
     return this.actionAsk.run(
       {
@@ -180,9 +183,29 @@ export class AskCapture {
         ...(origin ? { origin } : {}),
         ...(named ? { named } : {}),
         ...(also.length ? { also } : {}),
+        ...(omitted ? { omitted } : {}),
       },
       action,
     );
+  }
+
+  /**
+   * The source the running action named, for its authority
+   * (`./turnSources`): the messages it named with `ask_id`, the run, click
+   * or report it named with `origin`, or neither, when it left the source
+   * to the turn (`omitted`) or declared work that answers none of the
+   * captain's messages. Undefined outside every action's pin.
+   */
+  actionSource():
+    | { messages: readonly string[]; origin?: TurnOrigin; omitted: boolean }
+    | undefined {
+    const scope = this.actionAsk.getStore();
+    if (!scope) return undefined;
+    return {
+      messages: scope.named && scope.askId ? [scope.askId, ...(scope.also ?? [])] : [],
+      ...(scope.origin ? { origin: scope.origin } : {}),
+      omitted: scope.omitted === true,
+    };
   }
 
   /**

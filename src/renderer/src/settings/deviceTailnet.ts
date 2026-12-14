@@ -1,6 +1,6 @@
-import { type DeviceView, isPhone } from "@shared/devices";
+import { type DeviceSystem, type DeviceView, isPhone } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
-import type { DeviceTailscale, TailscaleStatus } from "@shared/tailscale";
+import type { DeviceTailscale, PhoneTailscale, TailscaleStatus } from "@shared/tailscale";
 
 /**
  * Where a device stands on Tailscale, for its connection line on the map and
@@ -12,7 +12,11 @@ import type { DeviceTailscale, TailscaleStatus } from "@shared/tailscale";
  * - `other`: built-in Tailscale runs on another tailnet, named in `tailnet`.
  * - `signing-in`: built-in Tailscale is on and waits for its sign-in.
  * - `off`: none of these.
- * - `unknown`: it cannot say, such as a phone or an older Infinitary; never a gap.
+ * - `unknown`: it cannot say, such as a phone or a computer on an older
+ *   Infinitary; never a gap.
+ *
+ * A phone (`phone-tailscale`) is `on` while Tailscale in its app runs, `app`
+ * while it holds a private-network address, and `off` otherwise.
  */
 export type Tailnet =
   | { state: "on" | "app" | "signing-in" | "off" | "unknown" }
@@ -53,8 +57,9 @@ export type Tailnets = {
  * Every device's place on Tailscale. The first mate's computer reads its own
  * built-in status and its private-network addresses; a computer reads what it
  * reported to the first mate's computer (`DeviceTailscaleHub`), except one on
- * the first mate's computer itself, which reads unknown; a phone reads
- * unknown until it reports its own. A device on its own built-in tailnet
+ * the first mate's computer itself, which reads unknown; a phone reads what
+ * it said itself (`phoneTailscale`), and unknown until it says it, as one on
+ * an older app never does. A device on its own built-in tailnet
  * counts as on only where that tailnet is the first mate's computer's, when
  * that computer's built-in Tailscale runs.
  */
@@ -68,13 +73,20 @@ export function readTailnets(
   return {
     home: tailnetOf(home, homePrivateNetwork),
     of: (device) => {
+      if (isPhone(device)) return phoneTailnet(device.phoneTailscale);
       // A device on the first mate's own computer reaches it over loopback, so no tailnet stands between them.
-      if (isPhone(device) || device.onThisMac) return { state: "unknown" };
+      if (device.onThisMac) return { state: "unknown" };
       const entry = devices?.[device.id];
       if (!entry || entry.needsUpdate) return { state: "unknown" };
       return tailnetOf(entry.status, entry.privateNetwork === true, homeTailnet);
     },
   };
+}
+
+function phoneTailnet(said: PhoneTailscale | undefined): Tailnet {
+  if (!said) return { state: "unknown" };
+  if (said.inApp) return { state: "on" };
+  return { state: said.privateNetwork ? "app" : "off" };
 }
 
 /**
@@ -113,6 +125,34 @@ export function tailnetStanding(
     text: device
       ? m.settingsDevicesTailscaleGap({ device, home })
       : m.settingsDevicesTailscaleGapHome({ home }),
+    warn: true,
+  };
+}
+
+/**
+ * What a phone's Tailscale row says (`phone-tailscale`): on in its app, on
+ * through the Tailscale app, or a gap naming who cannot reach the first mate's
+ * computer (`home`) and where on the phone to turn it on, since only the phone
+ * turns it on: Settings, Devices on the iPhone and Settings, Your computer on
+ * Android. Nothing while the phone has not said, as one on an older app.
+ */
+export function phoneTailnetWords(
+  tailnet: Tailnet,
+  home: string,
+  phone: string,
+  system?: DeviceSystem,
+): { lines: string[]; warn: boolean } | undefined {
+  if (tailnet.state === "on")
+    return { lines: [m.settingsDevicesTailscalePhoneInApp()], warn: false };
+  if (tailnet.state === "app") return { lines: [m.settingsDevicesTailscaleApp()], warn: false };
+  if (tailnet.state !== "off") return undefined;
+  return {
+    lines: [
+      m.settingsDevicesTailscaleGap({ device: phone, home }),
+      system === "android"
+        ? m.settingsDevicesTailscalePhoneTurnOnAndroid({ device: phone })
+        : m.settingsDevicesTailscalePhoneTurnOn({ device: phone }),
+    ],
     warn: true,
   };
 }

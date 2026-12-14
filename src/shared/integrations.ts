@@ -109,6 +109,11 @@ export const integrationActionViewSchema = z
      * the choice's label as the place worded it, and when it was sent.
      */
     placeKept: z.strictObject({ asker: z.string(), label: z.string(), at: z.number() }).optional(),
+    /**
+     * The administrator's `deniedMcpTools` denies the MCP tool it calls
+     * (docs/managed-policy.md): every call is refused. Absent otherwise.
+     */
+    blocked: z.literal(true).optional(),
   })
   .strict();
 export type IntegrationActionView = z.infer<typeof integrationActionViewSchema>;
@@ -342,6 +347,14 @@ export function googleMcpEnablePage(
  */
 export const GOOGLE_FOLLOW_UP_WAITS_MS = [5_000, 15_000, 30_000, 60_000, 120_000] as const;
 
+/**
+ * How long a sign-in waits for the person's browser to come back before it
+ * ends on its own. `integrationsSignInTimedOut` names the 15 minutes in
+ * every language, so the two change together; the phone stops waiting with
+ * it (docs/android.md, "Google in Settings").
+ */
+export const SIGN_IN_WAIT_MS = 15 * 60_000;
+
 /** A client file as the person drops or pastes it: Google's JSON is a few hundred bytes. */
 export const integrationClientFileSchema = z
   .string()
@@ -371,6 +384,18 @@ export const integrationViewSchema = z
      */
     runs: z.string().max(2048).optional(),
     runsRevision: z.string().length(64).optional(),
+    /**
+     * Where an MCP server's row runs, as a typed fact its line names without
+     * reading the command: a program starts on the first mate's computer, and
+     * a server at an address is reached at its host. Absent on every other
+     * kind, and from a home older than the `integration-runs-at` change.
+     */
+    runsAt: z
+      .discriminatedUnion("kind", [
+        z.strictObject({ kind: z.literal("program") }),
+        z.strictObject({ kind: z.literal("address"), host: z.string().min(1).max(255) }),
+      ])
+      .optional(),
     /** An MCP server lists every tool it has, so a row may carry many. */
     actions: z.array(integrationActionViewSchema),
     /** What it can tell a listening rule; absent where it tells of nothing. */
@@ -384,6 +409,20 @@ export const integrationViewSchema = z
      * its row (an MCP server that asked for a sign-in); absent otherwise.
      */
     signIn: z.literal(true).optional(),
+    /**
+     * Listed but never started, and why: `loopback-policy`, an MCP server on
+     * this computer at an address the administrator's `restrictLoopbackMcp`
+     * refuses (docs/managed-policy.md). Absent on a row that may start.
+     */
+    held: z.enum(["loopback-policy"]).optional(),
+    /**
+     * Listed but never started: an MCP server the administrator's
+     * `allowedMcpServers` does not allow, or Google while it allows none of
+     * the services its sign-in reaches (docs/managed-policy.md, "MCP
+     * servers"). Its own field, since `held` is a closed set an older view
+     * reads strictly; such a view shows the row by its health alone.
+     */
+    blocked: z.literal(true).optional(),
     /** The client it signs in as, for a kind that signs in as the person's own (Google). */
     client: integrationClientViewSchema.optional(),
     /**
@@ -658,8 +697,9 @@ export const INTEGRATIONS_MCP_WORDS = {
   namePlaceholder: "Example",
   runs: "Runs",
   runsPlaceholder: "npx -y @example/mcp-server, or https://example.com/mcp",
-  runsHint:
-    "A program and its arguments, started on this computer when someone uses it, or the server's https address.",
+  get runsHint() {
+    return m.integrationsMcpRunsHint();
+  },
   connect: "Connect",
   connecting: "Connecting…",
   cancel: "Cancel",

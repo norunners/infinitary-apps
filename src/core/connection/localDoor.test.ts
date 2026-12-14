@@ -248,3 +248,53 @@ describe("the local door", () => {
     await client.close();
   });
 });
+
+/**
+ * INF-10846's approved plan: only the person at this computer answers its
+ * yes. A program the crew started can reach the local door with its key, so
+ * the door reads who holds the other end before an answer or an end reaches
+ * the yes, and refuses the crew's and one it could not read. The reading of
+ * who asked is a stand-in; the door, its socket and its ports are real.
+ */
+describe("the local door's yes at this computer", () => {
+  async function withCaller(crew: string | undefined) {
+    const door = join(scratchDir("infinitary-local-door-"), "local-door");
+    const seen: { clientPort: number; serverPort: number }[] = [];
+    const at = await home({
+      localDoor: door,
+      crewAtDoor: async (ends) => {
+        seen.push(ends);
+        return crew;
+      },
+    });
+    await at.connection.settled();
+    const local = await connectClient(LOCAL_GRANT, { open: () => dialLocalDoor(door), as: "view" });
+    return { ...at, local, seen };
+  }
+
+  it("refuses an answer from a program the crew started, before it reaches the yes", async () => {
+    const at = await withCaller("A program Infinitary started asked.");
+    await expect(
+      at.local.invoke("inf:local-yes:answer", ["0b5d1c38-7a0e-4e8b-9f61-2a3c4d5e6f70", "allow"]),
+    ).rejects.toThrow("A program Infinitary started asked.");
+    await expect(at.local.invoke("inf:local-yes:end", [])).rejects.toThrow(
+      "A program Infinitary started asked.",
+    );
+    expect(at.asked.map((each) => each.channel)).not.toContain("inf:local-yes:answer");
+    expect(at.asked.map((each) => each.channel)).not.toContain("inf:local-yes:end");
+    expect(at.seen).toHaveLength(2);
+    // It read the socket's own two loopback ports, which name the program at the other end.
+    expect(at.seen[0]?.clientPort).toBeGreaterThan(0);
+    expect(at.seen[0]?.serverPort).toBeGreaterThan(0);
+  });
+
+  it("passes the person's own answer on, and reads nothing for a channel that is not theirs", async () => {
+    const at = await withCaller(undefined);
+    await at.local
+      .invoke("inf:local-yes:answer", ["0b5d1c38-7a0e-4e8b-9f61-2a3c4d5e6f70", "allow"])
+      .catch(() => undefined);
+    expect(at.asked.map((each) => each.channel)).toContain("inf:local-yes:answer");
+    await at.local.invoke("inf:local-yes:get", []).catch(() => undefined);
+    expect(at.seen).toHaveLength(1);
+  });
+});

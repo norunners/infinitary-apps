@@ -44,6 +44,12 @@ export function hostedPresentation(
   return "host" in destination;
 }
 
+export function localPresentation(
+  destination: PresentationDestination,
+): destination is LocalPresentationDestination {
+  return !hostedPresentation(destination) && destination.kind === "local";
+}
+
 export function presentationFormat(destination: HostedPresentationDestination): ChangeRequestKind {
   return destination.format ?? changeRequestHostAt(destination.host)?.kind ?? "github";
 }

@@ -4,18 +4,26 @@ import XCTest
 extension PhoneJourney {
     /// INF-2820 piece 2, the captain's approved plan: "the phone's Filter button and sheet, Tasks, the tag row,
     /// Activity, the crew's light, Panels and messages follow a project focus saved on the phone per computer."
+    /// INF-12223's phone piece, the captain's "when i use the project filter control at the top, only related panels would
+    /// show": a panel set to other projects leaves the Panels column under the focus, one on All projects stays, All
+    /// projects brings it back in its place with its fold, and a tab left with no panel gives way to Home.
     /// Data: three projects (tests/helpers/phoneProjectFilter.ts), each with its tasks, a tag and an Activity line, one
-    /// task in south-pier waiting on the captain, and the Panels fixture that reads the board.
+    /// task in south-pier waiting on the captain, the Panels fixture that reads the board on All projects, and a runbook's
+    /// reading panel set to show only in south-pier.
     /// Completion: a pick in the Filter sheet narrows Tasks, its tag row and Activity to north-pier and shows the focus
     /// row on every tab, counting the one task waiting elsewhere, whose pill opens the sheet again; the panel hears the
     /// project; a message sent then carries it; a relaunch keeps the focus; after the ×, a message carries none, and a
     /// relaunch keeps every project shown and the panel hears none; Shift-Command-P opens the sheet on the checked row
-    /// and the arrows and Return pick; Escape closes it; the row's × shows every project again.
+    /// and the arrows and Return pick; Escape closes it; the row's × shows every project again. Focused on north-pier,
+    /// the folded south-pier panel leaves Panels and the tally stays; the × brings it back folded, in its place; with
+    /// both panels set to south-pier, a pick of north-pier on Panels leaves the phone on Home.
     func testProjectFilter() async throws {
         try await launchJoined()
         let fixture = try await home("project-filter-fixture")
         // The Panels fixture reads the board, so it hears the focus (`view.focusedProjectId`).
         _ = try await home("panel-seed")
+        _ = try await home("panel-runbook-on")
+        _ = try await home("project-filter-panels-south")
         let projects = try XCTUnwrap(fixture["projects"] as? [[String: Any]])
         XCTAssertEqual(projects.count, 3, "\(fixture)")
         func field(_ index: Int, _ name: String) throws -> String { try XCTUnwrap(projects[index][name] as? String) }
@@ -40,6 +48,16 @@ extension PhoneJourney {
         let crewmate = app.buttons["crew-task-project-filter-spr-0"]
         XCTAssertTrue(crewmate.waitForPresence(timeout: 20), "South-pier's waiting crewmate shows on Home\n\(app.debugDescription)")
         picture("1-all-projects")
+
+        // At All projects both panels show; the south-pier panel is folded before the focus, to come back folded.
+        tab("Panels")
+        let tally = app.buttons["panel-header-phone-tally"], desk = app.buttons["panel-header-phone-desk-reading"]
+        XCTAssertTrue(tally.waitForPresence(timeout: 60), app.debugDescription)
+        XCTAssertTrue(desk.waitForPresence(timeout: 60), "At All projects the south-pier panel shows\n\(app.debugDescription)")
+        let deskFirst = desk.frame.minY < tally.frame.minY
+        tapOnPhone(desk)
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == 'folded'"), object: desk, timeout: 10), .completed, app.debugDescription)
+        tab("Home")
 
         // A pick applies at once and closes the sheet.
         tapOnPhone(filter)
@@ -68,6 +86,10 @@ extension PhoneJourney {
         tab("Panels")
         XCTAssertTrue(app.webViews.staticTexts["Focused on \(north)"].waitForPresence(timeout: 60),
                       "A panel that reads the board hears the phone's project\n\(app.debugDescription)")
+        // Taken before the checks, so a run without the rule keeps the picture of Panels it fails on.
+        picture("7-panels-focused")
+        XCTAssertTrue(tally.exists, "The panel on All projects stays")
+        XCTAssertFalse(desk.exists, "The panel set to south-pier leaves Panels under north-pier")
         // The pill opens Filter on the focused project's checked row.
         tapOnPhone(app.buttons["project-focus-pill"])
         XCTAssertTrue(row.waitForPresence(timeout: 10), "The pill opens Filter\n\(app.debugDescription)")
@@ -106,6 +128,12 @@ extension PhoneJourney {
         tapOnPhone(app.buttons["project-focus-clear"])
         XCTAssertTrue(app.otherElements["project-focus-row"].waitForAbsence(timeout: 10), app.debugDescription)
         XCTAssertEqual(filter.value as? String, "All projects")
+        // All projects brings the south-pier panel back in its place, still folded.
+        tab("Panels")
+        XCTAssertTrue(desk.waitForPresence(timeout: 20), "All projects brings the south-pier panel back\n\(app.debugDescription)")
+        XCTAssertEqual(desk.value as? String, "folded", "It comes back with its fold")
+        XCTAssertEqual(desk.frame.minY < tally.frame.minY, deskFirst, "It comes back in its place")
+        picture("8-panels-all-projects")
         tab("Tasks")
         XCTAssertTrue(app.buttons["task-project-filter-spr-0"].waitForPresence(timeout: 10), "All projects lists south-pier's task")
         // At All projects a message carries no project, and a relaunch keeps every project shown.
@@ -160,6 +188,19 @@ extension PhoneJourney {
         XCTAssertEqual(filter.value as? String, order[1], "The sheet opens on the checked row, \(order[0])")
         tapOnPhone(app.buttons["project-focus-clear"])
         XCTAssertTrue(app.otherElements["project-focus-row"].waitForAbsence(timeout: 10), app.debugDescription)
+
+        // With both panels set to south-pier, a pick of north-pier on Panels leaves the tab with none: it gives way to Home.
+        _ = try await home("project-filter-panels-all-south")
+        tab("Panels")
+        XCTAssertTrue(tally.waitForPresence(timeout: 20), app.debugDescription)
+        tapOnPhone(filter)
+        XCTAssertTrue(row.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(row)
+        XCTAssertTrue(app.buttons["tab-panels"].waitForAbsence(timeout: 20), "No panel shows in north-pier: the tab leaves\n\(app.debugDescription)")
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "selected == true"), object: app.buttons["tab-home"], timeout: 10), .completed,
+                       "The phone shows Home\n\(app.debugDescription)")
+        tapOnPhone(app.buttons["project-focus-clear"])
+        XCTAssertTrue(app.buttons["tab-panels"].waitForPresence(timeout: 20), "All projects brings the tab back\n\(app.debugDescription)")
     }
 
     /// The focus row under the bar names `name` and how many tasks wait on the captain in other projects.

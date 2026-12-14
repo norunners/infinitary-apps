@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-moves-computer-test-split",
+      "reason": "Internal: split the real-Git task move tests by owner without changing the app or its coverage."
+    }
+  ]
+}

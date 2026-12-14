@@ -444,7 +444,7 @@ test("an ask for a prototype is a plan whose card is a playable preview, and App
   const { page } = launched;
   await ask(page, SEQ_PROTOTYPE_ASK);
 
-  // The plan line the Firstmate was served sends the ask to one read-only
+  // The plan line of the sequences guide the Firstmate read sends the ask to one read-only
   // plan step, no parent, and reaches its crewmate word for word.
   const plan = await rowTitled(page, SEQ_PROTOTYPE.plan);
   const planDetail = detailOf(page, plan.id);

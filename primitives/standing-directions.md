@@ -5,7 +5,7 @@ Standing directions carry the captain's ongoing instructions, about how the firs
 ## Intended use
 
 Use a standing direction for an instruction the captain wants applied every time from now on, such as who merges, when work starts or which models a project uses.
-A direction is either global (the captain's scope, `captain`) or bound to one exact project identifier.
+A direction is for everywhere (`everywhere`, read by the first mate and every crewmate in every project), for the first mate only (the captain's scope, `captain`), or bound to one exact project identifier.
 **Knowledge replaces notes in every build, stable included (2026-10-12)**: `KnowledgeService` owns standing directions separately from personal facts, and every conversation holds the complete applicable directions, never an older-notes fallback (`../docs/knowledge.md`).
 Directions are instructions to weigh with the work, not data to search: they never appear in the factual graph or among factual search candidates.
 
@@ -36,14 +36,14 @@ Directions are instructions to weigh with the work, not data to search: they nev
 
 ## Operations and lifecycle
 
-- Add creates a direction with `text` and `scope`; revise replaces its wording by `d:` identifier; retire removes its active influence.
+- Add creates a direction with `text` and `scope`; revise replaces its wording by `d:` identifier, and with `scope` moves it there, keeping its identifier and history (widening to everywhere only with the captain's words cited); retire removes its active influence.
 - A new direction's identifier is short, `d-` and six characters, whether the first mate adds it or a correction's "keep for this project" offer does (`StandingDirections.newId`).
 - A revise, a retire and the `knowledge` tool's read name a direction by its whole identifier or by a start of it at least 8 characters long that only one direction the reader may see has (`StandingDirections.resolveId`, INF-9366): a start two share is refused naming both whole identifiers, and a miss says to read the directions first, never to add one again.
 - Every change is a new revision with the reason the first mate gave; the history stays readable, and retirement is not secure erasure.
 - A write naming an older revision than the current one is refused, so a stale edit never overwrites a newer one.
 - Delivery is whole, once per conversation and again on change (INF-1712 for the first mate, INF-2599 for a crewmate):
   - the first context of every first mate conversation carries all current directions, whatever the words searched and whether or not the turn is a background wake, and after any change the next context carries the whole set again;
-  - a crewmate's first turn in a conversation (fresh, resumed, or placed on another computer) carries the complete current directions of its own project, superseding earlier copies;
+  - a crewmate's first turn in a conversation (fresh, resumed, or placed on another computer) carries the complete current directions of its own project and every everywhere one, superseding earlier copies;
   - a later crewmate turn carries them again only when the set changed, the conversation folded its context, its session is a new conversation, the computer holding it reopened it, or the conversation never read the turn that carried them;
   - the conversation holds a set once its backend reports the input read (`request_started`, or an `input_read` of that exact input), so an unread copy goes again;
   - what a crewmate's conversation holds is kept in memory, so a restart of the app sends the set once more;
@@ -53,9 +53,11 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - The first mate reviews directions against facts arriving on its turns, including reports and updates.
   Evidence that a condition has ended or a built-in rule fully covers the direction prompts a retirement offer naming the direction and evidence, with Retire and Keep; apparent age alone is not evidence.
   An unresolved offer stays on its existing card, and a kept direction is not offered again without new evidence.
-- An unmet or unknown condition stays in the direction's text, not a task dispatched to wait for or check it.
+- An unmet or unknown condition stays in the direction's text, not a task dispatched to wait for or check it; a direction's typed `until`, below, is the one exception.
   The first mate reconsiders it when relevant facts arrive; unknown is not expired, and a fulfilled condition applies only to authorized work, never authorizes new work itself.
   The agent judges the condition; the host parses no natural-language trigger and adds no polling schedule.
+- A direction may name an open task whose finish retires it (`until`, docs/knowledge.md, "Kept until a task is done"), so it waits for whatever that task waits for: the host retires it when a change task's change ships (closed merged, landed or released, or a merge in it or its parts), or a task that ships nothing closes done after its own waits, such as a tag holding a build, and notes it on the task's timeline; it wakes the first mate once when the task closes any other way, leaving the direction standing (`DirectionsUntilTask`, `../src/core/orchestrator/directionsUntilTask.ts`).
+  The named task is a typed fact the host holds, never a condition parsed from the wording.
 - Retired directions have no active influence from the next turn on.
 - `StandingDirections.carry` carried the active notes-era preferences into Knowledge once, before any agent starts; no older-notes reader, writer or fallback remains.
 - `carryPanelInstructions` (`../src/core/personal/panelInstructions.ts`) carries the panel instructions an older build kept in the personal workspace's `.claude/skills/captain/SKILL.md` once at startup, before any agent runs: each listed line becomes one direction word for word, any other words one more, and the file leaves in one workspace commit.
@@ -72,8 +74,9 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - `record_knowledge` refuses a direction and points at `app_change`.
 - A crewmate never writes a direction; it reports the captain's words or choice with `needs_firstmate`.
 - Project scope is exact: project directions follow the project identifier, never a matching name, and a removed project's directions do not pass to a same-name replacement.
-- Global directions stay private to the first mate; a crewmate receives only its own project's directions.
-  The captain scope's name says so ("First mate only", `CAPTAIN_SCOPE_NAME`), wherever the window shows it in the window's language, and so does the first mate's `direction` line, so an instruction meant for crewmates goes in a project's scope (INF-1217).
+- First mate only directions stay private to the first mate; a crewmate receives its own project's directions and every everywhere one, a task with no project included.
+  The captain scope's name says so ("First mate only", `CAPTAIN_SCOPE_NAME`), wherever the window shows it in the window's language, and so does the first mate's `direction` line, so an instruction meant for crewmates goes in a project's scope or everywhere (INF-1217).
+  The everywhere scope is named "Everywhere" (`EVERYWHERE_SCOPE_NAME`) and reaches a project added after it was kept (#395).
 
 ## Compositions
 
@@ -82,9 +85,9 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - Reaches a task on another computer through its served turns ([`../docs/helper.md`](../docs/helper.md)), which carry the set as on this Mac once that computer reports its conversation's folds; nothing of the collection is kept there.
 - A [decision-questions.md](decision-questions.md) answer or a [cards-and-consent.md](cards-and-consent.md) choice may become a direction only when the first mate judges it an ongoing instruction and writes it.
 
-- A validation request can name a captain-origin project direction heard from the captain by its `d:` id for consent to the check's resources or to the exact independently cleared effect.
+- A validation request can name a captain-origin direction of the task's project or everywhere, heard from the captain, by its `d:` id for consent to the check's resources or to the exact independently cleared effect.
   The action gate only uses the wording current when the request was recorded; a revision or retirement ends its reach.
-- A task's override can cite a heard current project direction by its `d:` id to pass the task's soft holds; `CaptainOverrides` ends it on the change hook when that direction is revised or retired, and once at start for a change made while the app was closed (`../docs/delivery-rigor.md`, "The override").
+- A task's override can cite a heard current direction of the task's project or everywhere by its `d:` id to pass the task's soft holds; `CaptainOverrides` ends it on the change hook when that direction is revised or retired, and once at start for a change made while the app was closed (`../docs/delivery-rigor.md`, "The override").
 
 ## Failure and recovery
 
@@ -97,7 +100,7 @@ Directions are instructions to weigh with the work, not data to search: they nev
 ## Uses
 
 - The first mate's served context: the complete directions in `directions` in each conversation's first context and again after any change, including background wakes.
-- Crewmate turns: a crewmate working in a project receives that project's directions once per conversation and again after a change or a fold, including a task held on another computer.
+- Crewmate turns: a crewmate working in a project receives that project's and the everywhere directions once per conversation and again after a change or a fold, including a task held on another computer.
 - Task overrides: a direction-cited override passes the task's soft holds while its revision stands, and ends when it does not.
 - The Knowledge panel and the browser's Directions tab list active directions, captain instructions before advice, with project tags, and Ask about this drafts a question naming `d:<id>`.
 - A direction the captain chooses on a crewmate's card is saved by the first mate on that crewmate's report, without the captain typing it (`../tests/e2e/knowledge-directions.spec.ts`).
@@ -114,6 +117,7 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - [`../src/core/personal/panelInstructions.test.ts`](../src/core/personal/panelInstructions.test.ts): the panel instructions carry, its repeat and its unreadable-Knowledge case.
 - [`../tests/e2e/personalize.spec.ts`](../tests/e2e/personalize.spec.ts) ("a panel instruction is a standing direction for the personal workspace"): the captain's words become a direction listed in the Knowledge browser.
 - [`../tests/e2e/knowledge-directions.spec.ts`](../tests/e2e/knowledge-directions.spec.ts): directions stay distinct from personal facts, forty directions arrive on an unrelated ask, carry-over and restart, forget and purge without a notes fallback.
+- [`../src/core/orchestrator/directionsUntilTask.test.ts`](../src/core/orchestrator/directionsUntilTask.test.ts): a direction kept until a task is done is retired at a build's merge or a waiting task's done close with a timeline line, at the next start for a close while away, and stands with one wake to the first mate for every other close of every task kind; an unknown or closed task is refused.
 - [`../src/core/orchestrator/captainOverrides.direction.test.ts`](../src/core/orchestrator/captainOverrides.direction.test.ts): an override citing a heard direction, the ones refused, its end on a revision, a retirement and the next start, and which override stands.
 - [`../tests/e2e/knowledge-gate.spec.ts`](../tests/e2e/knowledge-gate.spec.ts): unreadable directions pause new work without replacing the collection.
 

@@ -1,13 +1,12 @@
 import type { AutomationList, AutomationRule } from "@shared/automation";
-import { changeRequestHostAt, isServerIntegration } from "@shared/forgeKinds";
-import { FORGE_CLI_WORDS, FORGE_SECTION_WORDS, type ForgesView } from "@shared/forges";
-import { formatDateTime, formatNumber } from "@shared/i18n/format";
+import { isServerIntegration } from "@shared/forgeKinds";
+import type { ForgesView } from "@shared/forges";
+import { formatDateTime, formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
   INBOX_WORDS,
   INTEGRATION_EFFECT_WORDS,
   INTEGRATION_KIND_NAMES,
-  INTEGRATION_NAME_MAX,
   INTEGRATION_NOTICES,
   INTEGRATION_SECRET_WORDS,
   INTEGRATIONS_BROWSER_SIGN_IN_WORDS,
@@ -24,15 +23,15 @@ import {
   type IntegrationsView,
   type IntegrationView,
   integrationRenameWords,
-  MCP_RUNS_MAX,
   MCP_SIGN_IN_PICKS,
   NOTICE_ACCEPTED,
 } from "@shared/integrations";
 import type { KeptOutsideData } from "@shared/savedOutsideData";
+import { SLACK_NAME } from "@shared/slack";
 import { type FormEvent, Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useCopyCode } from "../accounts/CopyCode";
 import { useShellStore } from "../app/store";
-import { Badge, Button, Input, RowMenu, StatusDot, type StatusDotTone, Switch } from "../design";
+import { Badge, Button, Input, Switch } from "../design";
 import { focusWithRing } from "../design/focus";
 import { useFirstMateName, useHereAs } from "../devices/useFirstMatePlace";
 import {
@@ -41,30 +40,24 @@ import {
   RETURN_PASTE_WORDS,
   type ViewMac,
 } from "../devices/viewWords";
-import { CommitIdentity } from "./CommitIdentity";
+import { integrationEventLabel } from "./automationParts";
+import { CommitsAs } from "./CommitsAs";
+import { ComputerGroup } from "./ComputerGroup";
+import { landOnForge } from "./forgeLanding";
+import { IntegrationRow, type IntegrationRowPlace } from "./IntegrationRow";
+import { splitIntegrations } from "./integrationSplit";
 import "./integrations.css";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
 import { DeviceForgeRows } from "./DeviceForgeRows";
-import {
-  ForgeSignInStep,
-  forgeRowView,
-  HostChip,
-  plusIcon,
-  useForgeHostSignIn,
-} from "./ForgeSection";
-import {
-  GoogleClientSetup,
-  type GoogleClientState,
-  googleClientState,
-  googleNextWords,
-  useGoogleReturnCheck,
-} from "./GoogleClientSetup";
+import { ForgeSignInStep, HostChip, plusIcon, useForgeHostSignIn } from "./ForgeSection";
+import { GoogleClientSetup, googleClientState, useGoogleReturnCheck } from "./GoogleClientSetup";
 import { ActionPlaceKept, ActionPlaces, TaskYeses } from "./IntegrationPlaces";
 import { ActionRule, AskerLine } from "./IntegrationRule";
 import { McpAddForm, type McpFormWait, McpSignInWait, takeMcpFormAttempt } from "./McpAddForm";
 import { McpCommandEditor } from "./McpCommandEditor";
 import { OutsideDataRow } from "./OutsideDataRow";
 import { PrivateSitesSection } from "./PrivateSitesSection";
+import { SlackSetup } from "./SlackSetup";
 import {
   LABEL_GAP,
   ROW_GAP,
@@ -131,11 +124,14 @@ export function IntegrationsTab() {
   const [starting, setStarting] = useState(false);
   const [adding, setAdding] = useState(false);
   const addChip = useRef<HTMLButtonElement>(null);
+  const slackChip = useRef<HTMLButtonElement>(null);
   /** What the MCP form opens with - a pick, or a card's server - and whether it connects at once. */
   const [mcpPreset, setMcpPreset] = useState<{ server: IntegrationMcpAdd; go: boolean } | null>(
     null,
   );
   const mcpForm = useRef(0);
+  /** Slack's setup takes the MCP form's place, with the name a card asked for (docs/integrations.md, "Slack"). */
+  const [slackSetup, setSlackSetup] = useState<{ name?: string } | null>(null);
   /**
    * Where an MCP server's sign-in waits for the browser: the form that
    * connected, by its key and the server's name, or the row signing in
@@ -159,8 +155,8 @@ export function IntegrationsTab() {
   const [kept, setKept] = useState<readonly KeptOutsideData[]>([]);
   // The rules on the inbox, so its box says whether one tells the first mate; null until read.
   const [inboxRules, setInboxRules] = useState<AutomationRule[] | null>(null);
-  // Whether another computer's own GitHub row draws in the box, so it is not called empty.
-  const [computerRows, setComputerRows] = useState(false);
+  const firstMateName = useFirstMateName();
+  const ids = useId();
   // Always allow here's places and open tasks' yeses, read again after every change of the
   // connections, since a rule change, Off or a replaced connection ends places.
   const [places, setPlaces] = useState<IntegrationPlacesView>(NO_PLACES);
@@ -360,8 +356,17 @@ export function IntegrationsTab() {
       void window.infinitary.integrations.cancelSignIn({ attempt }).then(setView, () => undefined);
     mcpForm.current++;
     setMcpPreset(preset);
+    setSlackSetup(null);
     setAdding(true);
   }, []);
+  // Slack's setup opens in the form's place, with the form's own wait.
+  const openSlackSetup = useCallback(
+    (asked: { name?: string }) => {
+      openMcpForm(null);
+      setSlackSetup(asked);
+    },
+    [openMcpForm],
+  );
   // A signed-out MCP server signs in again in the browser; its row waits meanwhile.
   const mcpSignInAgain = (id: string) => {
     setError(null);
@@ -395,6 +400,26 @@ export function IntegrationsTab() {
       ? mcpSignInWait
       : null;
 
+  const formSigningIn = (attempt: Omit<McpFormWait, "form"> | null) =>
+    setMcpWait((current) =>
+      attempt !== null
+        ? { form: mcpFormKey, ...attempt }
+        : typeof current === "object" && current?.form === mcpFormKey
+          ? null
+          : current,
+    );
+  const formAdded = (id: string) => {
+    // A replaced form's late addition leaves the form that replaced it open.
+    if (mcpForm.current !== mcpFormKey) return;
+    setAdding(false);
+    setEditing(null);
+    setOpen(id);
+  };
+  const formCancel = () => {
+    setAdding(false);
+    (slackSetup ? slackChip : addChip).current?.focus();
+  };
+
   // A card's MCP server (`settingsItem` "mcp?name=…&runs=…") opens the form
   // filled in; connecting stays the captain's press.
   const mcpArrival = useShellStore((s) =>
@@ -411,6 +436,18 @@ export function IntegrationsTab() {
       go: false,
     });
   }, [mcpArrival, loaded, openMcpForm]);
+  // A card's Slack (`settingsItem` "slack?name=…") opens Slack's setup; nothing starts before Connect.
+  const slackArrival = useShellStore((s) =>
+    s.settingsItem?.section === "integrations" && /^slack(\?|$)/.test(s.settingsItem.item)
+      ? s.settingsItem.item
+      : null,
+  );
+  useEffect(() => {
+    if (!slackArrival || !loaded) return;
+    useShellStore.getState().clearSettingsItem();
+    const name = new URLSearchParams(slackArrival.slice("slack".length)).get("name");
+    openSlackSetup(name ? { name } : {});
+  }, [slackArrival, loaded, openSlackSetup]);
 
   // A card's "Sign in to GitHub" lands here with the sign-in to start, so
   // the code is on screen when the tab opens; a card's Google sign-in opens
@@ -420,6 +457,7 @@ export function IntegrationsTab() {
     if (!loaded || (pending !== "github.com" && pending !== "google")) return;
     if (pending === INTEGRATIONS_SIGN_IN_HOST) {
       useShellStore.getState().clearPendingForgeSignIn();
+      landOnForge({ host: INTEGRATIONS_SIGN_IN_HOST });
       // A sign-in through GitHub CLI is signed in again in GitHub CLI; its row says so.
       const github = forges.signIns.find((row) => row.host === INTEGRATIONS_SIGN_IN_HOST);
       if (github?.way !== "cli") signIn();
@@ -529,8 +567,213 @@ export function IntegrationsTab() {
     />
   );
 
-  const inbox = view.integrations.find((integration) => integration.kind === "inbox");
-  const connected = view.integrations.filter((integration) => integration.kind !== "inbox");
+  const { codeHosts, connections: others, inbox } = splitIntegrations(view.integrations);
+  // The first mate's computer as its group and its rows name it: this computer here, its name on a computer that controls it.
+  const homeName = firstMateName ?? m.placeThisComputer();
+  const homeWhere = m.placeOn({ computer: homeName });
+  const hostNames = [...new Set(codeHosts.map((integration) => integration.name))];
+  const githubAddable = view.addable.find((entry) => entry.kind === "github");
+
+  const connectionBlock = (integration: IntegrationView, place: IntegrationRowPlace) => {
+    const client = integration.kind === "google" ? googleState : undefined;
+    const forge =
+      integration.host || integration.kind === "github"
+        ? forges.signIns.find((row) => row.host === (integration.host ?? INTEGRATIONS_SIGN_IN_HOST))
+        : undefined;
+    return (
+      <div key={integration.id} {...(forge ? { "data-forge-block": "" } : {})}>
+        <IntegrationRow
+          integration={integration}
+          place={place}
+          client={client}
+          onClient={
+            (client?.next === "open" || client?.next === "turn-on") && client.link
+              ? () => {
+                  googleReturn.pressed();
+                  void window.infinitary.app.openExternal(client.link ?? "");
+                }
+              : client?.next === "sign-in-again"
+                ? () => beginSignIn(integration.kind)
+                : openSetup
+          }
+          way={forge?.way}
+          clientChecking={client !== undefined && googleReturn.checking}
+          open={open === integration.id}
+          busy={
+            integration.kind === "github"
+              ? starting
+              : integration.kind === "mcp"
+                ? mcpWait === integration.id
+                : browser === integration.kind
+          }
+          onToggle={() => {
+            setEditing(null);
+            setOpen((current) => (current === integration.id ? null : integration.id));
+          }}
+          onEditCommand={
+            integration.runsRevision && integration.runs && editing?.id !== integration.id
+              ? (trigger) => {
+                  setEditing({ id: integration.id, trigger });
+                  setOpen(integration.id);
+                }
+              : undefined
+          }
+          onSignIn={
+            integration.kind === "github"
+              ? signIn
+              : integration.kind === "mcp"
+                ? () => mcpSignInAgain(integration.id)
+                : integration.host
+                  ? () => hostSignIn.connect(integration.host ?? "")
+                  : () => beginSignIn(integration.kind)
+          }
+          onCheck={() => change(() => window.infinitary.integrations.check(integration.id))}
+          onPause={(paused) => configure(integration.id, { paused })}
+          onRemove={() => change(() => window.infinitary.integrations.remove(integration.id))}
+        />
+        {(integration.held || integration.blocked) && (
+          <p className="fm-integrations-renamed" data-integration-held={integration.id}>
+            {!integration.blocked
+              ? m.integrationsMcpHeldDetail()
+              : integration.kind === "google"
+                ? m.integrationsGoogleBlockedDetail()
+                : m.integrationsMcpBlockedDetail()}
+          </p>
+        )}
+        {integration.renamed && (
+          <p className="fm-integrations-renamed" data-integration-renamed={integration.id}>
+            {integrationRenameWords(integration.renamed)}
+          </p>
+        )}
+        {client && (
+          <p className="fm-integrations-renamed" data-integration-client-detail={integration.id}>
+            {googleReturn.detail ?? client.detail}
+          </p>
+        )}
+        {integration.kind === "google" && (
+          <p
+            className="fm-integrations-renamed"
+            role="status"
+            aria-live="polite"
+            data-integration-client-cleared={integration.id}
+          >
+            {googleReturn.cleared}
+          </p>
+        )}
+        {open === integration.id &&
+          editing?.id === integration.id &&
+          integration.runsRevision &&
+          integration.runs && (
+            <McpCommandEditor
+              runs={integration.runs}
+              revision={integration.runsRevision}
+              onClose={() => {
+                setEditing(null);
+                focusWithRing(editing.trigger);
+              }}
+              onSave={async (runs, expected) => {
+                const next = await window.infinitary.integrations.configure(integration.id, {
+                  runs,
+                  expected,
+                });
+                if (!next.refreshPending) setView(next);
+                setError(next.refreshPending ? m.integrationsMcpEditRefreshPending() : null);
+              }}
+            />
+          )}
+        {open === integration.id && (
+          <IntegrationActions
+            integration={integration}
+            places={places}
+            onForget={(action, scope) => {
+              setError(null);
+              window.infinitary.integrations
+                .forgetPlace(integration.id, action, scope)
+                .then(setPlaces)
+                .catch((caught: unknown) =>
+                  setError(caught instanceof Error ? caught.message : String(caught)),
+                );
+            }}
+            onRule={(name, allowed) =>
+              change(() =>
+                window.infinitary.integrations.rule(
+                  integration.id,
+                  name,
+                  allowed,
+                  integration.runsRevision,
+                ),
+              )
+            }
+            onAction={(name, enabled) =>
+              configure(integration.id, { actions: { [name]: enabled } })
+            }
+          />
+        )}
+        {open === integration.id &&
+          integration.kind === "mcp" &&
+          integration.runs &&
+          editing?.id !== integration.id && (
+            // The whole command, which the row's line never draws: it can hold a key's name or a path.
+            <p className="fm-integrations-runs inf-mono" data-integration-runs={integration.id}>
+              {integration.runs}
+            </p>
+          )}
+        {open === integration.id && integration.secrets && (
+          <IntegrationKeys
+            integration={integration}
+            onSave={(slot, value) =>
+              change(() => window.infinitary.integrations.secret(integration.id, slot, value))
+            }
+          />
+        )}
+        {forge && <CommitsAs connection={forge} hostName={integration.name} where={homeWhere} />}
+        {integration.host && hostSignIn.asideFor(integration.host)}
+        {integration.kind === "github" && aside}
+        {integration.kind === "google" && setupAside}
+        {notice === integration.kind && noticeAside}
+        {browser === integration.kind && browserAside}
+        {mcpWait === integration.id && mcpSignInWait && (
+          <div className="fm-connect-aside fm-forges-aside">{mcpSignInWait}</div>
+        )}
+      </div>
+    );
+  };
+
+  const homeFoot = (githubAddable ||
+    hostSignIn.hasChips ||
+    hostSignIn.footOpen ||
+    (!github && aside)) && (
+    <>
+      {(githubAddable || hostSignIn.hasChips) && (
+        <div className="fm-connect-chips" data-connect-chips="foot">
+          {githubAddable && (
+            <span data-integration-add="github" style={{ display: "contents" }}>
+              <HostChip
+                host={{ host: INTEGRATIONS_SIGN_IN_HOST, name: githubAddable.name }}
+                busy={starting || forges.flow?.host === INTEGRATIONS_SIGN_IN_HOST}
+                onConnect={signIn}
+              />
+            </span>
+          )}
+          {hostSignIn.chips}
+        </div>
+      )}
+      {hostSignIn.foot}
+      {!github && aside}
+    </>
+  );
+
+  const connectionKinds = view.addable.filter(
+    (entry) =>
+      !isServerIntegration(entry.kind) && entry.kind !== "inbox" && entry.kind !== "github",
+  );
+  const mcpAddable = view.addable.some((entry) => entry.kind === "mcp");
+  const connectionsFootOpen =
+    connectionKinds.length > 0 ||
+    adding ||
+    (setup && !googleRow) ||
+    (notice !== null && !view.integrations.some((row) => row.kind === notice)) ||
+    (browser !== null && !view.integrations.some((row) => row.kind === browser));
 
   return (
     <section
@@ -546,175 +789,60 @@ export function IntegrationsTab() {
         </div>
       </div>
       <SettingError error={error} />
-      <div className="fm-forges-box" data-integrations-list="">
-        {loaded && connected.length === 0 && !computerRows && (
+      {/* Each computer's own sign-ins where projects live, the first mate's computer first (docs/forge.md, "A computer's own sign-in"). */}
+      <section
+        className="fm-forges-box"
+        data-integrations-list=""
+        data-forge-places=""
+        aria-labelledby={`${ids}-places`}
+      >
+        <div className="fm-private-sites-head">
+          <div id={`${ids}-places`} className="fm-integrations-inbox-title">
+            {m.settingsIntegrationsPlacesTitle()}
+          </div>
+          <p className="fm-integrations-door-lead">{m.settingsIntegrationsPlacesLead()}</p>
+        </div>
+        <ComputerGroup
+          id="home"
+          label={homeName}
+          line={
+            hostNames.length > 0
+              ? m.settingsIntegrationsHomeLine({
+                  count: hostNames.length,
+                  hosts: formatList(hostNames),
+                })
+              : m.settingsIntegrationsHomeLineNone()
+          }
+          foot={homeFoot}
+        >
+          {codeHosts.map((integration) =>
+            connectionBlock(integration, { codeHost: true, where: homeWhere }),
+          )}
+        </ComputerGroup>
+        <DeviceForgeRows />
+      </section>
+      <section
+        className="fm-forges-box"
+        data-integrations-connections=""
+        aria-labelledby={`${ids}-connections`}
+      >
+        <div className="fm-private-sites-head">
+          <div id={`${ids}-connections`} className="fm-integrations-inbox-title">
+            {m.settingsIntegrationsConnectionsTitle()}
+          </div>
+          <p className="fm-integrations-door-lead">{m.settingsIntegrationsConnectionsLead()}</p>
+        </div>
+        {loaded && codeHosts.length === 0 && others.length === 0 && (
           <div className="fm-forges-quiet" data-integrations-quiet="">
             {INTEGRATIONS_WORDS.quiet}
           </div>
         )}
-        {connected.map((integration) => {
-          const client = integration.kind === "google" ? googleState : undefined;
-          const forge =
-            integration.host || integration.kind === "github"
-              ? forges.signIns.find(
-                  (row) => row.host === (integration.host ?? INTEGRATIONS_SIGN_IN_HOST),
-                )
-              : undefined;
-          return (
-            <div key={integration.id}>
-              <IntegrationRow
-                integration={integration}
-                client={client}
-                onClient={
-                  (client?.next === "open" || client?.next === "turn-on") && client.link
-                    ? () => {
-                        googleReturn.pressed();
-                        void window.infinitary.app.openExternal(client.link ?? "");
-                      }
-                    : client?.next === "sign-in-again"
-                      ? () => beginSignIn(integration.kind)
-                      : openSetup
-                }
-                way={forge?.way}
-                clientChecking={client !== undefined && googleReturn.checking}
-                open={open === integration.id}
-                busy={
-                  integration.kind === "github"
-                    ? starting
-                    : integration.kind === "mcp"
-                      ? mcpWait === integration.id
-                      : browser === integration.kind
-                }
-                onToggle={() => {
-                  setEditing(null);
-                  setOpen((current) => (current === integration.id ? null : integration.id));
-                }}
-                onEditCommand={
-                  integration.runsRevision && integration.runs && editing?.id !== integration.id
-                    ? (trigger) => {
-                        setEditing({ id: integration.id, trigger });
-                        setOpen(integration.id);
-                      }
-                    : undefined
-                }
-                onSignIn={
-                  integration.kind === "github"
-                    ? signIn
-                    : integration.kind === "mcp"
-                      ? () => mcpSignInAgain(integration.id)
-                      : integration.host
-                        ? () => hostSignIn.connect(integration.host ?? "")
-                        : () => beginSignIn(integration.kind)
-                }
-                onCheck={() => change(() => window.infinitary.integrations.check(integration.id))}
-                onPause={(paused) => configure(integration.id, { paused })}
-                onRemove={() => change(() => window.infinitary.integrations.remove(integration.id))}
-              />
-              {forge && (
-                <CommitIdentity
-                  key={`${forge.host}:${forge.identityRevision}:${JSON.stringify(forge.commitIdentity)}`}
-                  connection={forge}
-                />
-              )}
-              {integration.renamed && (
-                <p className="fm-integrations-renamed" data-integration-renamed={integration.id}>
-                  {integrationRenameWords(integration.renamed)}
-                </p>
-              )}
-              {client && (
-                <p
-                  className="fm-integrations-renamed"
-                  data-integration-client-detail={integration.id}
-                >
-                  {googleReturn.detail ?? client.detail}
-                </p>
-              )}
-              {integration.kind === "google" && (
-                <p
-                  className="fm-integrations-renamed"
-                  role="status"
-                  aria-live="polite"
-                  data-integration-client-cleared={integration.id}
-                >
-                  {googleReturn.cleared}
-                </p>
-              )}
-              {open === integration.id &&
-                editing?.id === integration.id &&
-                integration.runsRevision &&
-                integration.runs && (
-                  <McpCommandEditor
-                    runs={integration.runs}
-                    revision={integration.runsRevision}
-                    onClose={() => {
-                      setEditing(null);
-                      focusWithRing(editing.trigger);
-                    }}
-                    onSave={async (runs, expected) => {
-                      const next = await window.infinitary.integrations.configure(integration.id, {
-                        runs,
-                        expected,
-                      });
-                      if (!next.refreshPending) setView(next);
-                      setError(next.refreshPending ? m.integrationsMcpEditRefreshPending() : null);
-                    }}
-                  />
-                )}
-              {open === integration.id && (
-                <IntegrationActions
-                  integration={integration}
-                  places={places}
-                  onForget={(action, scope) => {
-                    setError(null);
-                    window.infinitary.integrations
-                      .forgetPlace(integration.id, action, scope)
-                      .then(setPlaces)
-                      .catch((caught: unknown) =>
-                        setError(caught instanceof Error ? caught.message : String(caught)),
-                      );
-                  }}
-                  onRule={(name, allowed) =>
-                    change(() =>
-                      window.infinitary.integrations.rule(
-                        integration.id,
-                        name,
-                        allowed,
-                        integration.runsRevision,
-                      ),
-                    )
-                  }
-                  onAction={(name, enabled) =>
-                    configure(integration.id, { actions: { [name]: enabled } })
-                  }
-                />
-              )}
-              {open === integration.id && integration.secrets && (
-                <IntegrationKeys
-                  integration={integration}
-                  onSave={(slot, value) =>
-                    change(() => window.infinitary.integrations.secret(integration.id, slot, value))
-                  }
-                />
-              )}
-              {integration.host && hostSignIn.asideFor(integration.host)}
-              {integration.kind === "github" && aside}
-              {integration.kind === "google" && setupAside}
-              {notice === integration.kind && noticeAside}
-              {browser === integration.kind && browserAside}
-              {mcpWait === integration.id && mcpSignInWait && (
-                <div className="fm-connect-aside fm-forges-aside">{mcpSignInWait}</div>
-              )}
-            </div>
-          );
-        })}
-        {/* Each other computer's own GitHub, GitHub Enterprise and GitLab sign-ins, for its clones and pushes (docs/forge.md, "A computer's own sign-in"). */}
-        <DeviceForgeRows onAny={setComputerRows} />
-        {view.addable.length > 0 && (
+        {others.map((integration) => connectionBlock(integration, { where: homeWhere }))}
+        {connectionsFootOpen && (
           <div className="fm-forges-add">
-            <div className="fm-connect-chips" data-connect-chips="foot">
-              {view.addable
-                .filter((entry) => !isServerIntegration(entry.kind) && entry.kind !== "inbox")
-                .map((kind) => (
+            {connectionKinds.length > 0 && (
+              <div className="fm-connect-chips" data-connect-chips="connections">
+                {connectionKinds.map((kind) => (
                   <span
                     key={kind.kind}
                     data-integration-add={kind.kind}
@@ -726,18 +854,12 @@ export function IntegrationsTab() {
                         type="button"
                         className="fm-connect-chip"
                         aria-label={INTEGRATIONS_MCP_WORDS.title}
-                        aria-expanded={adding}
+                        aria-expanded={adding && slackSetup === null}
                         onClick={() => openMcpForm(null)}
                       >
                         {plusIcon}
                         <span>{INTEGRATIONS_MCP_WORDS.add}</span>
                       </button>
-                    ) : kind.kind === "github" ? (
-                      <HostChip
-                        host={{ host: INTEGRATIONS_SIGN_IN_HOST, name: kind.name }}
-                        busy={starting || forges.flow?.host === INTEGRATIONS_SIGN_IN_HOST}
-                        onConnect={signIn}
-                      />
                     ) : kind.kind === "google" && googleNeedsSetup ? (
                       <button
                         type="button"
@@ -759,62 +881,71 @@ export function IntegrationsTab() {
                     )}
                   </span>
                 ))}
-              {view.addable.some((entry) => entry.kind === "mcp") &&
-                MCP_SIGN_IN_PICKS.filter(
-                  (pick) =>
-                    !view.integrations.some((row) => row.kind === "mcp" && row.runs === pick.runs),
-                ).map((pick) => (
+                {mcpAddable &&
+                  MCP_SIGN_IN_PICKS.filter(
+                    (pick) =>
+                      !view.integrations.some(
+                        (row) => row.kind === "mcp" && row.runs === pick.runs,
+                      ),
+                  ).map((pick) => (
+                    <button
+                      key={pick.runs}
+                      type="button"
+                      className="fm-connect-chip"
+                      data-integration-mcp-pick={pick.name}
+                      aria-label={m.integrationsMcpAdd({ name: pick.name })}
+                      onClick={() => openMcpForm({ server: pick, go: true })}
+                    >
+                      {plusIcon}
+                      <span>{pick.name}</span>
+                    </button>
+                  ))}
+                {/* Slack signs in only with the team's own app; a second workspace adds another row. */}
+                {mcpAddable && (!isView(thisMac) || thisMac.mcpOwnApps === true) && (
                   <button
-                    key={pick.runs}
+                    ref={slackChip}
                     type="button"
                     className="fm-connect-chip"
-                    data-integration-mcp-pick={pick.name}
-                    aria-label={m.integrationsMcpAdd({ name: pick.name })}
-                    onClick={() => openMcpForm({ server: pick, go: true })}
+                    data-integration-slack=""
+                    aria-label={m.integrationsMcpAdd({ name: SLACK_NAME })}
+                    aria-expanded={adding && slackSetup !== null}
+                    onClick={() => openSlackSetup({})}
                   >
                     {plusIcon}
-                    <span>{pick.name}</span>
+                    <span>{SLACK_NAME}</span>
                   </button>
-                ))}
-              {hostSignIn.chips}
-            </div>
-            {adding && (
+                )}
+              </div>
+            )}
+            {adding && slackSetup && (
+              <SlackSetup
+                key={mcpForm.current}
+                name={slackSetup.name}
+                attempts={!isView(thisMac) || thisMac.signInAttempts === true}
+                waiting={formWait}
+                onSigningIn={formSigningIn}
+                onAdded={formAdded}
+                onCancel={formCancel}
+              />
+            )}
+            {adding && !slackSetup && (
               <McpAddForm
                 key={mcpForm.current}
                 preset={mcpPreset}
                 attempts={!isView(thisMac) || thisMac.signInAttempts === true}
                 ownApps={!isView(thisMac) || thisMac.mcpOwnApps === true}
                 waiting={formWait}
-                onSigningIn={(attempt) =>
-                  setMcpWait((current) =>
-                    attempt !== null
-                      ? { form: mcpFormKey, ...attempt }
-                      : typeof current === "object" && current?.form === mcpFormKey
-                        ? null
-                        : current,
-                  )
-                }
-                onAdded={(id) => {
-                  // A replaced form's late addition leaves the form that replaced it open.
-                  if (mcpForm.current !== mcpFormKey) return;
-                  setAdding(false);
-                  setEditing(null);
-                  setOpen(id);
-                }}
-                onCancel={() => {
-                  setAdding(false);
-                  addChip.current?.focus();
-                }}
+                onSigningIn={formSigningIn}
+                onAdded={formAdded}
+                onCancel={formCancel}
               />
             )}
-            {hostSignIn.foot}
-            {!github && aside}
-            {!view.integrations.some((row) => row.kind === "google") && setupAside}
+            {!googleRow && setupAside}
             {notice && !view.integrations.some((row) => row.kind === notice) && noticeAside}
             {browser && !view.integrations.some((row) => row.kind === browser) && browserAside}
           </div>
         )}
-      </div>
+      </section>
       <InboxSection
         inbox={inbox}
         rules={inboxRules}
@@ -980,270 +1111,6 @@ function ReturnPaste({ mac, id, name }: { mac: ViewMac; id: string; name: string
 }
 
 /**
- * "as octo · 2 actions", or what an MCP server runs: "npx -y @scope/notes ·
- * 3 actions"; a paused one says so first, and a sign-in through GitHub CLI
- * says so after who it is: "as octo · through GitHub CLI · 2 actions".
- */
-export function integrationRowSub(integration: IntegrationView, way?: "cli"): string {
-  const on = integration.actions.filter((action) => action.enabled).length;
-  const actions = m.settingsIntegrationsActionCount({ count: on });
-  const who = integration.account
-    ? m.settingsIntegrationsAs({ account: integration.account })
-    : null;
-  return [
-    integration.paused ? m.settingsIntegrationsPaused() : null,
-    // A server's row names its kind; a kind's public host listed among its servers (gitlab.com) needs none.
-    integration.host && !changeRequestHostAt(integration.host)?.publicHostIsServerRow
-      ? INTEGRATION_KIND_NAMES[integration.kind]
-      : null,
-    who,
-    way === "cli" ? FORGE_CLI_WORDS.through : null,
-    integration.runs,
-    actions,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-/** A row's dot and its words: a sign-in's for a kind that signs in, a connection's for an MCP server. */
-function integrationRowView(
-  integration: IntegrationView,
-  way?: "cli",
-): {
-  tone: StatusDotTone;
-  label: string;
-  reauth: boolean;
-  badge: string;
-  problem: string | null;
-} {
-  if (integration.kind !== "mcp") {
-    const row = forgeRowView({ name: integration.name, state: integration.health });
-    return {
-      ...row,
-      badge: m.settingsIntegrationsSignedIn(),
-      problem: row.reauth
-        ? way === "cli"
-          ? FORGE_CLI_WORDS.reauth
-          : FORGE_SECTION_WORDS.reauth
-        : null,
-    };
-  }
-  // A server whose sign-in ended signs in again from its row.
-  if (integration.signIn && integration.health === "needs_reauth") {
-    const signedOut = m.integrationsMcpNeedsSignIn();
-    return {
-      tone: "danger",
-      label: signedOut,
-      reauth: true,
-      badge: INTEGRATIONS_MCP_WORDS.connected,
-      problem: signedOut,
-    };
-  }
-  const problem = integration.health === "unavailable" ? m.settingsIntegrationsUnreachable() : null;
-  return {
-    tone:
-      integration.health === "ok" ? "ok" : integration.health === "unavailable" ? "danger" : "ring",
-    label: problem ?? INTEGRATIONS_MCP_WORDS.connected,
-    reauth: false,
-    badge: INTEGRATIONS_MCP_WORDS.connected,
-    problem,
-  };
-}
-
-function IntegrationRow({
-  integration,
-  client,
-  onClient,
-  clientChecking = false,
-  way,
-  open,
-  busy,
-  onToggle,
-  onSignIn,
-  onCheck,
-  onPause,
-  onRemove,
-  onEditCommand,
-}: {
-  integration: IntegrationView;
-  /** Google's client state, which outranks the row's health, and its one next step. */
-  client?: GoogleClientState | undefined;
-  onClient?: () => void;
-  /** The row's return check asks Google again after its Google Cloud step. */
-  clientChecking?: boolean;
-  /** The sign-in is GitHub CLI's: signed in again there, so the row offers Check now. */
-  way?: "cli" | undefined;
-  open: boolean;
-  busy: boolean;
-  onToggle: () => void;
-  onSignIn: () => void;
-  onCheck: () => void;
-  onPause: (paused: boolean) => void;
-  onRemove: () => void;
-  onEditCommand?: ((trigger: HTMLButtonElement) => void) | undefined;
-}) {
-  const row = integrationRowView(integration, way);
-  const menu = useRef<HTMLSpanElement>(null);
-  return (
-    <div
-      className="fm-forges-row"
-      data-integration-row={integration.id}
-      data-integration-state={integration.health}
-      // GitHub's row is the github.com sign-in's own row, marked as the forge rows are.
-      {...(integration.kind === "github" || integration.host
-        ? {
-            "data-forge-row": integration.host ?? INTEGRATIONS_SIGN_IN_HOST,
-            "data-forge-state": integration.health,
-          }
-        : {})}
-    >
-      <span className="fm-forges-dot">
-        <StatusDot
-          tone={
-            integration.paused ? "idle" : client && client.tone !== "quiet" ? client.tone : row.tone
-          }
-          label={
-            integration.paused
-              ? m.settingsIntegrationsPaused()
-              : client && client.tone !== "quiet"
-                ? client.words
-                : row.label
-          }
-          nativeTitle={
-            (!client || client.tone === "quiet") &&
-            row.label !== row.badge &&
-            !row.reauth &&
-            row.problem === null
-          }
-          focusable
-        />
-      </span>
-      <button
-        type="button"
-        className="fm-integrations-toggle"
-        data-integration-toggle={integration.id}
-        aria-expanded={open}
-        aria-label={
-          open
-            ? m.settingsIntegrationsRowExpanded({ name: integration.name })
-            : m.settingsIntegrationsRowCollapsed({ name: integration.name })
-        }
-        onClick={onToggle}
-      >
-        <span className="fm-forges-name">{integration.name}</span>
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          style={{ transform: open ? "rotate(180deg)" : "none" }}
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-      <span className="fm-forges-who">
-        {client ? (
-          <span className="fm-forges-state" data-tone={client.tone} data-integration-client="">
-            {client.words}
-          </span>
-        ) : row.problem ? (
-          <span className="fm-forges-state" data-tone="danger">
-            {row.problem}
-          </span>
-        ) : integration.paused ? (
-          <Badge tone="outline">{m.settingsIntegrationsPaused()}</Badge>
-        ) : (
-          <Badge tone="ok">{row.badge}</Badge>
-        )}
-        <span className="fm-forges-sub">{integrationRowSub(integration, way)}</span>
-      </span>
-      <span className="fm-forges-action">
-        {client && (
-          <Button
-            // A sign-in that left Drive out still works, so its step waits quietly.
-            variant={client.tone === "quiet" ? "secondary" : "primary"}
-            size="sm"
-            pending={busy || clientChecking}
-            pendingLabel={
-              clientChecking ? m.integrationsGoogleChecking() : m.settingsIntegrationsStarting()
-            }
-            data-integration-client-next={client.next}
-            onClick={onClient}
-          >
-            {googleNextWords(client.next)}
-          </Button>
-        )}
-        {!client && row.reauth && way === "cli" && (
-          <Button variant="primary" size="sm" onClick={onCheck}>
-            {m.settingsIntegrationsCheckNow()}
-          </Button>
-        )}
-        {!client && row.reauth && way !== "cli" && (
-          <Button
-            variant="primary"
-            size="sm"
-            pending={busy}
-            pendingLabel={m.settingsIntegrationsStarting()}
-            onClick={onSignIn}
-          >
-            {m.settingsIntegrationsSignInAgain()}
-          </Button>
-        )}
-      </span>
-      <span className="fm-forges-menu" ref={menu}>
-        <RowMenu
-          label={m.settingsIntegrationsActionsLabel({ name: integration.name })}
-          items={[
-            // Its on/off setting first, as a switch, then its action (design skill RowMenu, "Settings").
-            {
-              id: "pause",
-              label: m.settingsMenuPaused(),
-              checked: integration.paused === true,
-              detail: m.settingsIntegrationsPauseDetail(),
-              onSelect: () => onPause(!integration.paused),
-            },
-            { separator: true },
-            ...(integration.kind === "mcp" && integration.signIn
-              ? [{ id: "sign-in", label: m.settingsIntegrationsSignInAgain(), onSelect: onSignIn }]
-              : []),
-            { id: "check", label: m.settingsIntegrationsCheckNow(), onSelect: onCheck },
-            ...(onEditCommand
-              ? [
-                  {
-                    id: "edit-command",
-                    label: m.integrationsMcpEditCommand(),
-                    onSelect: () => {
-                      const trigger = menu.current?.querySelector<HTMLButtonElement>(
-                        'button[aria-haspopup="menu"]',
-                      );
-                      if (trigger) onEditCommand(trigger);
-                    },
-                  },
-                ]
-              : []),
-            { separator: true },
-            {
-              id: "remove",
-              label:
-                integration.kind === "mcp"
-                  ? INTEGRATIONS_MCP_WORDS.remove
-                  : m.settingsIntegrationsSignOutRemove(),
-              tone: "danger",
-              onSelect: onRemove,
-            },
-          ]}
-        />
-      </span>
-    </div>
-  );
-}
-
-/**
  * An open row's actions: what each does, its rule, and its switch; then
  * what it can tell - an MCP server's "A resource changed" - which a rule
  * in Automation listens to.
@@ -1273,7 +1140,17 @@ function IntegrationActions({
         {integration.actions.map((action) => (
           <Fragment key={action.name}>
             <li data-integration-action={action.name}>
-              <span className="fm-integrations-action-label">{action.label}</span>
+              <span className="fm-integrations-action-label">
+                {action.label}
+                {action.blocked && (
+                  <span
+                    className="fm-integrations-action-blocked"
+                    data-integration-action-blocked={action.name}
+                  >
+                    {m.integrationsMcpBlocked()}
+                  </span>
+                )}
+              </span>
               <Badge tone="outline">{INTEGRATION_EFFECT_WORDS[action.effect]}</Badge>
               <ActionRule action={action} asker={asker} onRule={onRule} />
               <Switch
@@ -1293,7 +1170,9 @@ function IntegrationActions({
         ))}
         {integration.events?.map((event) => (
           <li key={`event-${event.name}`} data-integration-event={event.name}>
-            <span className="fm-integrations-action-label">{event.label}</span>
+            <span className="fm-integrations-action-label">
+              {integrationEventLabel(integration, event)}
+            </span>
             <Badge tone="outline">{INTEGRATIONS_MCP_WORDS.events}</Badge>
             <span />
             <span />
@@ -1349,6 +1228,8 @@ function InboxSection({
     <div
       ref={box}
       className="fm-forges-box fm-integrations-inbox"
+      // Its place in the shared list (src/shared/settingsPlaces.ts), which a card lands on.
+      data-setting="inbox"
       data-inbox-section={on ? "on" : "off"}
     >
       <div className="fm-integrations-inbox-head">

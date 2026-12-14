@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "personal-hooks",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "Your own Claude Code hooks can stop crew actions on every model",
+      "body": "Settings, General has a Hooks row. Turn it on to see each hook from your Claude Code user settings and your projects' .claude settings, with its exact command and the files it runs, which you can read, and turn on the ones you want. Your crew then runs them before and after each action on Claude, Pi and Antigravity models alike: a hook can stop an action, hold it for your yes, or fail its result, and the crewmate reads its words. Nothing runs until you turn a hook on, and a hook that changes later keeps running as you approved it until you turn it on again.",
+      "picture": {
+        "dark": "personal-hooks-dark.webp",
+        "light": "personal-hooks-light.webp",
+        "alt": "Settings, General: the Hooks row turned on under Crew actions, saying hooks run on the computer that runs the crewmate, and listing a before-call hook from Claude Code user settings with its exact command, the file it runs with its fingerprint and a Read button, its 60 s time limit and its On state"
+      },
+      "docsSite": [
+        "settings"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

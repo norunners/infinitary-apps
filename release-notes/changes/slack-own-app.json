@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "slack-own-app",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Connect Slack through your team's own Slack app",
+      "body": "A Slack button in Settings → Integrations opens a short setup: Slack's page opens with an app already filled in for your workspace, you create it, paste its Client ID and Client Secret, and sign in. Your first mate and crew can then search, read and post in Slack as you, each action asking you first. A yes to post covers one conversation, so a message anywhere else still asks.",
+      "picture": {
+        "dark": "slack-own-app-dark.webp",
+        "light": "slack-own-app-light.webp",
+        "alt": "The Connect Slack through your team's own app setup in Settings → Integrations, with Open Slack's page, Client ID and Client Secret fields and a Connect button"
+      },
+      "docsSite": ["integrations"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

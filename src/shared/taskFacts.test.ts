@@ -161,6 +161,7 @@ describe("the shared task facts", () => {
       "reasoning",
       "change",
       "checks",
+      "priority",
       "review",
       "reason",
       "why",
@@ -200,6 +201,15 @@ describe("the shared task facts", () => {
         line: "Building from the plan in SCR-1",
         unrecorded: true,
         choice: null,
+        label: "Building from the plan in SCR-1.",
+        kind: { used: true, word: "Build", note: "From the plan in SCR-1" },
+        level: {
+          used: true,
+          asked: "medium",
+          served: "medium",
+          note: "This kind of work asks for Normal",
+        },
+        model: { note: null },
         comparison: null,
       },
       delivery: {
@@ -220,7 +230,17 @@ describe("the shared task facts", () => {
         review: null,
       },
       browser: null,
+      priority: null,
     });
+  });
+
+  // The captain's approved plan for showing priority: the crew summary names
+  // a priority other than normal as the record does.
+  it("names an urgent, high or low priority in the record's words, and none at normal", () => {
+    expect(taskFactsOf(detail({ priority: 0 }), names).priority).toBe("Urgent");
+    expect(taskFactsOf(detail({ priority: 1 }), names).priority).toBe("High");
+    expect(taskFactsOf(detail({ priority: 3 }), names).priority).toBe("Low");
+    expect(taskFactsOf(detail({ priority: 2 }), names).priority).toBeNull();
   });
 
   it("keeps the words of Now that name its pull request, so a surface that takes clicks links them", () => {
@@ -383,11 +403,23 @@ describe("the shared task facts", () => {
       ],
     };
     const why = taskFactsOf(detail({ modelChoice: choice }), names).why;
+    const choiceLine =
+      "Nano Banana Pro had more allowance to spare than mock-1, which had 10% or less left.";
+    // INF-11730, the captain's drawing A: kind, then difficulty, then the
+    // model, the sentences kept as the drawing's accessible name.
     expect(why).toEqual({
       line: "Building from the plan in SCR-1",
       unrecorded: false,
-      choice:
-        "Nano Banana Pro had more allowance to spare than mock-1, which had 10% or less left.",
+      choice: choiceLine,
+      label: `Building from the plan in SCR-1. ${choiceLine}`,
+      kind: { used: true, word: "Build", note: "From the plan in SCR-1" },
+      level: {
+        used: true,
+        asked: "medium",
+        served: "medium",
+        note: "This kind of work asks for Normal",
+      },
+      model: { note: "More allowance to spare than mock-1" },
       comparison: {
         floorPercent: 10,
         candidates: [
@@ -397,6 +429,8 @@ describe("the shared task facts", () => {
             band: "conserve",
             percentRemaining: 20,
             name: "Nano Banana Pro",
+            note: null,
+            dimmed: false,
           },
           {
             model: "fm-mock/mock-1",
@@ -404,8 +438,12 @@ describe("the shared task facts", () => {
             band: "near_floor",
             percentRemaining: 4,
             name: "mock-1",
+            note: null,
+            dimmed: false,
           },
         ],
+        dropped: [],
+        unplaced: null,
       },
     });
     const named = taskFactsOf(
@@ -419,6 +457,10 @@ describe("the shared task facts", () => {
       line: "You asked for this model",
       unrecorded: false,
       choice: null,
+      label: "You asked for this model.",
+      kind: { used: false },
+      level: { used: false },
+      model: { note: "You named this model" },
       comparison: null,
     });
   });
@@ -497,6 +539,69 @@ describe("the shared task facts", () => {
     expect(refused).toMatchObject({ dot: "warn", state: "cannot read all checks" });
     expect(refused?.words).toContain("GitHub refused the log read");
     expect(refused?.state).not.toContain("GitHub refused");
+  });
+
+  // INF-11418 fix 2: two approved changes read "1 running" for hours while
+  // only the app's own batch check (infinitary/queue) waited in line. The
+  // reading is a pushed branch's whose own checks passed, as theirs were.
+  it("says a change waiting for its batch waits, never that a check runs", () => {
+    const started = Date.parse("2026-12-09T22:41:00Z");
+    const facts = taskFactsOf(
+      detail({
+        delivery: {
+          mode: "queue-pr",
+          changeLabel: "inf/keep-the-batch-in-line",
+          ci: "pending",
+          ciAt: Date.parse("2026-12-10T02:00:00Z"),
+          ciStartedAt: started,
+          headSha: "b1c4e2a",
+          checks: {
+            headSha: "b1c4e2a",
+            absenceDeclared: false,
+            items: [
+              { name: "check", state: "success" },
+              { name: "affected-journeys", state: "success" },
+              { name: "infinitary/queue", state: "pending" },
+            ],
+          },
+        },
+      } as never),
+      names,
+    );
+    expect(facts.delivery?.checks).toMatchObject({
+      dot: "idle",
+      words: "waiting for its batch · 2 passed",
+      state: "waiting for its batch",
+      span: null,
+    });
+  });
+
+  it("still says a change's own check runs beside its batch wait", () => {
+    const facts = taskFactsOf(
+      detail({
+        delivery: {
+          mode: "queue-pr",
+          changeLabel: "inf/keep-the-batch-in-line",
+          ci: "pending",
+          headSha: "b1c4e2a",
+          checks: {
+            headSha: "b1c4e2a",
+            absenceDeclared: false,
+            items: [
+              { name: "check", state: "success" },
+              { name: "affected-journeys", state: "pending" },
+              { name: "infinitary/queue", state: "pending" },
+            ],
+          },
+        },
+      } as never),
+      names,
+    );
+    expect(facts.delivery?.checks).toMatchObject({
+      dot: "running",
+      words: "waiting for its batch · 1 passed · 1 running",
+      state: "running",
+    });
   });
 
   it("keeps a review's verdict beside the checks, and only it once the task has closed", () => {

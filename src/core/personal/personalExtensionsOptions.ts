@@ -1,5 +1,4 @@
 import type { SqlAnswer } from "@shared/personal/contracts";
-import type { NamingRule } from "@shared/runbooks";
 import type { SqlRequest } from "@shared/sql";
 import type { CoreEventSink } from "../events";
 import type { HostPanelCapture } from "../host";
@@ -20,8 +19,6 @@ export type PersonalTasksSource = {
 
 export type PersonalExtensionsOptions = {
   workspaceDir: string;
-  /** The active naming runbook's rule, which names every commit the host makes; absent or null, none is on. */
-  namingRule?: () => NamingRule | null;
   /** Where the app-owned workspace skills are copied from (Step 3). */
   skillsSourceDir?: string;
   cacheRoot: string;

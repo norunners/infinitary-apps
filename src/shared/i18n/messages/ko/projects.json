@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "이 프로젝트 폴더에서 저장된 주소와 다른 주소를 찾았어요.",
+  "projectsAddressKept": "변경을 적용하기 전까지 프로젝트는 저장된 주소를 그대로 유지해요.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "other": "{project}의 작업 {count}개는 이제 끌어오기 요청 없이 로컬에서 진행됩니다."
@@ -46,6 +48,20 @@
   },
   "projectsMoveTitleInto": "{repositories}을(를) {project}(으)로 옮길까요?",
   "projectsMoveTitleOwn": "{repositories}을(를) 별도 프로젝트로 옮길까요?",
+  "projectsPickerAll": "모든 프로젝트",
+  "projectsPickerCancel": "취소",
+  "projectsPickerClear": "지우기",
+  "projectsPickerCount": {
+    "plural": "count",
+    "other": "{total}개 중 {count}개 선택"
+  },
+  "projectsPickerList": "프로젝트",
+  "projectsPickerNoMatch": "일치하는 프로젝트가 없어요",
+  "projectsPickerNone": "프로젝트를 하나 이상 고르세요",
+  "projectsPickerSave": "저장",
+  "projectsPickerSearch": "이름이나 키로 검색",
+  "projectsPickerSelectShown": "보이는 항목 모두 선택",
+  "projectsPickerSelected": "선택한 프로젝트",
   "projectsSetupBatchAdd": "프로젝트 추가",
   "projectsSetupBatchLead": "일등항해사가 이 프로젝트들을 추가하자고 해요. 건너뛸 항목은 선택을 해제하거나, 행을 열어 설정을 바꿀 수 있어요. \"프로젝트 추가\"를 클릭하기 전에는 아무것도 바뀌지 않아요.",
   "projectsSetupBatchListLegend": "추가할 프로젝트",
@@ -66,6 +82,11 @@
   "projectsSetupWorkTitleClone": "{name} 복제본에서 {work} 작업을 시작할까요?",
   "projectsSetupWorkTitleFolder": "{name}에서 {work} 작업을 시작할까요?",
   "projectsSetupWorkTitleNew": "새 프로젝트에서 {work} 작업을 시작할까요?",
+  "projectsTagCount": {
+    "plural": "count",
+    "other": "프로젝트 {count}개"
+  },
+  "projectsTagTitle": "{projects}에서만 표시",
   "projectsWorkingBranchMissing": "{branch}은(는) 이 프로젝트가 있는 곳의 브랜치가 아니므로 거기서 작업을 시작할 수 없습니다.",
   "projectsWorkingBranchUpdate": "새 작업을 {branch}에서 시작하기 전에 {name}을(를) 업데이트해야 합니다."
 }

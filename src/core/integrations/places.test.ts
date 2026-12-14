@@ -301,6 +301,76 @@ describe("Always allow here (INF-7339 piece 2)", () => {
     });
   });
 
+  // INF-13018 Fix 3: a moved first mate's GitHub is signed out until the captain signs in
+  // there again, and the panel's Always allow must not ask once more when it is back.
+  it("stays while the connection is only signed out, and ends once it is removed", async () => {
+    const f = fixture();
+    const reason = "Read the readings.";
+    const later = () => f.write("task-2", "POST", "/repos/octo/meterlab/issues");
+    const read = () =>
+      f.service
+        .forTask("task-2")
+        .call("GitHub", "read", { path: "/repos/octo/meterlab/contents" }, undefined, reason);
+    await f.write("task-1", "PUT", "/repos/octo/meterlab/contents/a.csv");
+    await f.service.sendAsk("task-1", f.latest().id, "always");
+    await f.service.forTask("task-1").call("GitHub", "read", { path: "/x" }, undefined, reason);
+    await f.service.sendAsk("task-1", f.latest().id, "always");
+
+    f.signIns.delete("github.com");
+    expect(f.service.view().integrations).toEqual([]);
+    f.signIns.set("github.com", { state: "ok", login: "octo" });
+    expect((await later()).refused).toBeUndefined();
+    expect((await read()).refused).toBeUndefined();
+    expect(f.service.places().places).toHaveLength(1);
+
+    await f.service.remove("github");
+    f.signIns.set("github.com", { state: "ok", login: "octo" });
+    expect((await later()).refused).toBe("refused");
+    expect((await read()).refused).toBe("refused");
+  });
+
+  // INF-13018 Fix 3, as one rule over every order: a yes outlives signing out and back in as the
+  // same account, and ends for good once the connection is removed or answers for another account.
+  it("holds the rule for every sequence of up to three sign-outs, sign-ins and removals", async () => {
+    type Step = "out" | "same" | "other" | "remove";
+    const steps: Step[] = ["out", "same", "other", "remove"];
+    const sequences: Step[][] = [[]];
+    for (let length = 1; length <= 3; length++)
+      for (const prefix of sequences.filter((each) => each.length === length - 1))
+        for (const step of steps) sequences.push([...prefix, step]);
+    const reason = "Read the readings.";
+    for (const sequence of sequences) {
+      const f = fixture();
+      await f.write("task-1", "PUT", "/repos/octo/meterlab/contents/a.csv");
+      await f.service.sendAsk("task-1", f.latest().id, "always");
+      await f.service.forTask("task-1").call("GitHub", "read", { path: "/x" }, undefined, reason);
+      await f.service.sendAsk("task-1", f.latest().id, "always");
+      let holds = true;
+      for (const step of sequence) {
+        const signedIn = f.signIns.has("github.com");
+        if (step === "out") f.signIns.delete("github.com");
+        if (step === "same") f.signIns.set("github.com", { state: "ok", login: "octo" });
+        if (step === "other") {
+          f.signIns.set("github.com", { state: "ok", login: "another-login" });
+          holds = false;
+        }
+        // Settings removes only a connection it lists, which a signed-out GitHub is not.
+        if (step === "remove" && signedIn) {
+          await f.service.remove("github");
+          holds = false;
+        }
+        f.service.view();
+      }
+      f.signIns.set("github.com", { state: "ok", login: "octo" });
+      const place = await f.write("task-2", "POST", "/repos/octo/meterlab/issues");
+      const read = await f.service
+        .forTask("task-2")
+        .call("GitHub", "read", { path: "/repos/octo/meterlab/contents" }, undefined, reason);
+      const expected = holds ? undefined : "refused";
+      expect([place.refused, read.refused], sequence.join(" ")).toEqual([expected, expected]);
+    }
+  });
+
   it("lists each open task's Allow for this task by task", async () => {
     const f = fixture();
     await f.write("task-1", "DELETE", "/repos/octo/meterlab/contents/a.csv");

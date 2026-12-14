@@ -1,7 +1,12 @@
 import { copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { arrange, BRANCH, TASK } from "../../../tests/helpers/changePresentationsHarness";
+import {
+  arrange,
+  BRANCH,
+  squashToken,
+  TASK,
+} from "../../../tests/helpers/changePresentationsHarness";
 import { readPresentationRegion } from "../forge";
 import { stageChangePresentation } from "../pi/changePresentation";
 
@@ -44,6 +49,15 @@ describe("the words around a published story", () => {
       state: "confirmed",
       region,
     });
+    const reading = await squashToken(at, changed);
+    await at.publish(1, {
+      squash: {
+        reading,
+        subject: at.draft.title,
+        body: [...at.draft.whatChanged, footer].join("\n\n"),
+      },
+    });
+    expect(at.update).toHaveBeenCalledTimes(1);
     await expect(at.service.assertPublished(TASK, changed, at.forge)).resolves.toMatchObject({
       squashMessage: [...at.draft.whatChanged, footer].join("\n\n"),
     });

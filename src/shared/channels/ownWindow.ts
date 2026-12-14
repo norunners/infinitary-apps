@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { savedKeymapSchema } from "../keymap";
 import {
+  localYesAnswerSchema,
+  localYesAskSchema,
+  localYesStateSchema,
+  localYesWorkStateSchema,
+} from "../localYes";
+import {
   dockPresenceSchema,
   ownWindowAnswerSchema,
   ownWindowAskedSchema,
@@ -24,7 +30,7 @@ export const updateHoldSchema = z.strictObject({
   saved: z.boolean(),
   /** What the crew's work is doing around the update, as the update notice shows it. */
   work: updateWorkSchema.optional(),
-  /** The save passed its limit and let the update go (`UPDATE_SAVE_LIMIT_MS`), naming what still ran. */
+  /** Sent only by an older first mate (`updateLetGoSchema`), read as Update later. */
   letGo: updateLetGoSchema.optional(),
 });
 export type UpdateHold = z.infer<typeof updateHoldSchema>;
@@ -104,8 +110,8 @@ export const ownWindowChannels = {
    * and answers once it is saved or let go, `later` lets it go, `release`
    * carries the work on when nothing replaced the copy, and `replaced`
    * ends that first mate with its work still saved, for the new copy to
-   * resume. The hold ends when the window's connection drops. `save` with
-   * `now` is Update now, after a save let the update go: running work is cut.
+   * resume. The hold ends when the window's connection drops. `now`, sent
+   * only by an older window, saves as without it.
    */
   "inf:update:hold": {
     effect: "change",
@@ -114,9 +120,64 @@ export const ownWindowChannels = {
     request: z.tuple([updateHoldStepSchema, updateInstallOptionsSchema.optional()]),
     response: updateHoldSchema,
   },
+  /**
+   * The yes at this computer (docs/managed-policy.md, "A yes on this
+   * computer"): its asks and the yeses standing, which only the person at
+   * this computer answers in its window. A command never reaches them
+   * (`PERSON_HERE_CHANNELS`); a computer with no screen answers with
+   * `work allow`.
+   */
+  "inf:local-yes:get": {
+    effect: "read",
+    surface: "core",
+    reach: "home",
+    request: z.tuple([]),
+    response: localYesStateSchema,
+  },
+  "inf:local-yes:answer": {
+    effect: "change",
+    surface: "core",
+    reach: "home",
+    request: z.tuple([localYesAskSchema.shape.id, localYesAnswerSchema]),
+    response: localYesStateSchema,
+  },
+  /** Ends the yeses standing early: one device's by its name, or every one. */
+  "inf:local-yes:end": {
+    effect: "change",
+    surface: "core",
+    reach: "home",
+    request: z.tuple([localYesAskSchema.shape.device.optional()]),
+    response: localYesStateSchema,
+  },
+  /**
+   * The same, for the work this computer runs for another first mate: its
+   * window reads and answers that run's yes through the run's own door.
+   */
+  "inf:local-yes:work-get": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([]),
+    response: localYesWorkStateSchema,
+  },
+  "inf:local-yes:work-answer": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([localYesAskSchema.shape.id, localYesAnswerSchema]),
+    response: localYesWorkStateSchema,
+  },
+  "inf:local-yes:work-end": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([localYesAskSchema.shape.device.optional()]),
+    response: localYesWorkStateSchema,
+  },
 } as const satisfies Record<string, ChannelDeclaration>;
 
 export const ownWindowPushes = {
+  // The yes at this computer, whole, after every change; a view never shows another computer's.
+  "inf:local-yes": { payload: localYesStateSchema, surface: "core" },
+  // The yes of the work this computer runs, whole, after every change its window reads.
+  "inf:local-yes:work": { payload: localYesWorkStateSchema, surface: "host" },
   // One thing a first mate a command started asks of the window opened
   // beside it; the window answers with `inf:own-window:answer`.
   "inf:own-window:ask": { payload: ownWindowAskedSchema, surface: "core" },

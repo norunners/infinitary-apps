@@ -2,6 +2,7 @@ import { GITHUB_RELEASE_EVENTS } from "../../src/core/integrations/providers/git
 import { carefulAskRefusal } from "../../src/core/orchestrator/planPartsStrip.ts";
 import { Scheduler, type SchedulerEvents } from "../../src/core/orchestrator/scheduler.ts";
 import { withTaskEvents } from "../../src/core/orchestrator/taskEvents.ts";
+import { cardChoiceQuestions } from "../../src/core/pi/cardLint.ts";
 import { FIRSTMATE_RECIPIENT } from "../../src/core/storage/inboxStore.ts";
 import { eventStartWait } from "../../src/core/tasks/queueWait.ts";
 import type { PlanEvent, PlanPart } from "../../src/shared/planParts.ts";
@@ -274,21 +275,12 @@ export function scoreFiledChain(
   return failures;
 }
 
-/** The question names and their values a plan card's body asks, read from its inputs. */
+/**
+ * The question names and their values a plan card's body asks, read by the same parser the app
+ * reads a card's controls with, so a planner's quoting (double, single or none) never scores.
+ */
 export function cardQuestions(body: string): Map<string, Set<string>> {
-  const questions = new Map<string, Set<string>>();
-  for (const input of body.matchAll(/<(?:input|option)\b[^>]*>/g)) {
-    const name = /\bname="([^"]+)"/.exec(input[0])?.[1];
-    const value = /\bvalue="([^"]*)"/.exec(input[0])?.[1];
-    if (!name || value === undefined) continue;
-    questions.set(name, (questions.get(name) ?? new Set()).add(value));
-  }
-  for (const select of body.matchAll(/<select\b[^>]*\bname="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
-    const values = questions.get(select[1]!) ?? new Set<string>();
-    for (const option of select[2]!.matchAll(/<option\b[^>]*\bvalue="([^"]*)"/g)) values.add(option[1]!);
-    questions.set(select[1]!, values);
-  }
-  return questions;
+  return new Map(cardChoiceQuestions(body).map((question) => [question.name, new Set(question.values)]));
 }
 
 /** What every planner case checks: the plan card kept a chain whose each `when` names a question the card asks. */

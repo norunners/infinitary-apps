@@ -1,8 +1,10 @@
 import type { AccountView } from "@shared/accounts";
+import { CLAUDE_CLIENT_MISSING_TEXT, CLIENT_MISSING } from "@shared/claudeClient";
 import type { ComputerSignIns } from "@shared/signIns";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { computerSelectors } from "../../../tests/helpers/accountSelectors";
-import type { AccountDecisionInput } from "../storage/decisionStore";
+import { freshDatabase } from "../../../tests/helpers/database";
+import { type AccountDecisionInput, DecisionStore } from "../storage/decisionStore";
 import { AccountSelectors, SelectionMarks } from "./accountChoice";
 
 /**
@@ -77,14 +79,13 @@ function there(accounts: AccountView[], room: Record<string, number>): ComputerS
  */
 function selectorsFor(signIns: ComputerSignIns, projects: Record<string, string> = {}) {
   const projectOf = (taskId: string) => projects[taskId] ?? null;
-  const base = computerSelectors(() => signIns, { now: () => NOW, projectOf });
   const recorded: AccountDecisionInput[] = [];
   const decisions = {
     recordAccount: (input: AccountDecisionInput) => recorded.push(input),
     latestRouting: () => undefined,
   };
   const selectors = new AccountSelectors({
-    home: base.at(null),
+    home: () => null,
     said: () => signIns,
     projectOf,
     decisions,
@@ -167,7 +168,7 @@ describe("what a start on a computer records", () => {
         claude("low"),
         claude("off", { enabled: false }),
         claude("out", { needsReauth: true }),
-        claude("noclient", { detail: "Claude Code is not installed on this Mac." }),
+        claude("noclient", { detail: CLAUDE_CLIENT_MISSING_TEXT }),
       ],
       { room: 80, low: 10 },
     );
@@ -187,7 +188,8 @@ describe("what a start on a computer records", () => {
       ["low@mac-mini", "eligible"],
       ["off@mac-mini", "skipped: disabled"],
       ["out@mac-mini", "skipped: needs sign in"],
-      ["noclient@mac-mini", "skipped: withheld (Claude Code is not installed on this Mac.)"],
+      // The same typed reason the home's vault gives (`AccountVault.withheldReason`), on every computer.
+      ["noclient@mac-mini", `skipped: withheld (${CLIENT_MISSING})`],
     ]);
     expect(row?.reasons.some((reason) => reason.startsWith("picked room@example.com"))).toBe(true);
   });
@@ -212,5 +214,46 @@ describe("what a computer's sign-ins serve now", () => {
     expect(there.servingState()).toBe(cut);
     clock.now += 60_000;
     expect(there.servingState()).not.toBe(cut);
+  });
+});
+
+// INF-11370 (INF-11366's plan, part 1, gap 12): equal accounts take turns
+// by when the home last picked each, kept in the home's one record, so the
+// turns go on across a restart on a computer that runs work as on the home.
+describe("taking turns among equal accounts across a restart", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("picks the account picked longest ago after the home restarts, from its record", async () => {
+    vi.useFakeTimers();
+    const db = freshDatabase();
+    const ledger = new DecisionStore(db);
+    // Two accounts with no reading: neither ranks above the other.
+    const said = there([claude("first"), claude("second")], {});
+    const selectorsOver = () =>
+      new AccountSelectors({
+        home: () => null,
+        said: () => said,
+        projectOf: () => null,
+        decisions: ledger,
+        marks: new SelectionMarks(Date.now, (key) => ledger.lastAccountPick(key)),
+        now: Date.now,
+      });
+    const pick = async (selectors: AccountSelectors, at: number) => {
+      vi.setSystemTime(at);
+      const picked = await selectors.at(DEVICE).pickForSpawn("task", PROVIDER, { model: OPUS });
+      picked.record();
+      picked.selected();
+      return picked.accountId;
+    };
+
+    const before = selectorsOver();
+    const one = await pick(before, NOW);
+    const two = await pick(before, NOW + 60_000);
+    expect([one, two].sort()).toEqual(["first", "second"]);
+
+    // A new process: nothing in memory, only the record.
+    const after = selectorsOver();
+    expect(await pick(after, NOW + 120_000)).toBe(one);
+    db.close();
   });
 });

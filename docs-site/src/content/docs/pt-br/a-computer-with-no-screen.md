@@ -17,9 +17,9 @@ source:
   "#6-connect-a-subscription":
     "303332e2e33e7a8c"
   "#if-your-other-computer-already-has-a-first-mate":
-    "aea009c1af082418"
+    "41015fc5fef7876c"
   "#update-it":
-    "46c844f4a66cc1c1"
+    "be02f4a860e023fb"
   "#stop-it":
     "410b23e22dddaa67"
   "#when-something-goes-wrong":
@@ -150,7 +150,7 @@ Depois que uma assinatura responde em um computador, ele não mostra mais a prim
 Em vez disso, mantenha esse imediato e mude-o para o computador sem tela:
 
 1. Adicione o computador sem tela a ele, como em [Adicionar um computador](/pt-br/your-other-computers/#add-a-computer).
-2. No menu daquele computador, os três pontos na linha dele, escolha [Mudar seu imediato para cá](/pt-br/your-other-computers/#move-your-first-mate).
+2. Na linha daquele computador, ative [Executa seu imediato](/pt-br/your-other-computers/#move-your-first-mate).
 
 As tarefas, os cartões e a conversa dele vão junto.
 Você faz login de novo nas suas assinaturas lá, e os [Segredos](/pt-br/secrets/) ficam no computador que ele deixa.
@@ -159,6 +159,15 @@ Você faz login de novo nas suas assinaturas lá, e os [Segredos](/pt-br/secrets
 
 Instale o pacote novo do mesmo jeito que no passo 1.
 O Infinitary de lá percebe a nova versão, para e inicia de novo nela sozinho.
+
+Para atualizar um pacote do Ubuntu ou do Fedora a partir do seu outro computador sem senha, execute isto uma vez lá:
+
+```sh
+sudo /opt/infinitary/resources/updater/infinitary-allow-updates on
+```
+
+`infinitary help run` mostra a mesma linha.
+Depois, **Atualizar** para esse computador instala a nova versão sem pedir nada lá, e um computador que você adicionou se atualiza sozinho.
 
 ## Parar {#stop-it}
 

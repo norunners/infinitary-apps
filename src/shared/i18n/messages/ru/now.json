@@ -144,6 +144,7 @@
   "nowPanelCloseSearch": "Закрыть поиск",
   "nowPanelFilterLabel": "Фильтр задач",
   "nowPanelFilterPlaceholder": "номер или название",
+  "nowPanelGroupByPriority": "По приоритету",
   "nowPanelGroupByStatus": "По состоянию",
   "nowPanelGroupByTag": "По метке",
   "nowPanelGroupEarlier": "ранее",

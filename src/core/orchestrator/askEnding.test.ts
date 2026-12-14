@@ -388,7 +388,9 @@ describe("how a captain's message ends", () => {
     f.message("m3", "fix the meter", "meter");
     f.message("m4", "the meter is late again", "meter", "tool:steer_crewmate");
     f.message("m5", "check the meter on the phone too", "meter", "tool:steer_crewmate");
+    // One message's own lookup, or the read-ahead's lookup of every open one.
     const lookups = vi.spyOn(TaskEventStore.prototype, "askAttributions");
+    const ahead = vi.spyOn(TaskEventStore.prototype, "askAttributionsByAsk");
     try {
       const threads = f.ending.openThreads();
       const read = threads.map((thread) => ({
@@ -403,15 +405,12 @@ describe("how a captain's message ends", () => {
         { id: "m4", state: { kind: "working" }, own: ["meter"] },
         { id: "m5", state: { kind: "working" }, own: ["meter"] },
       ]);
-      expect(lookups.mock.calls.flatMap(([askIds]) => askIds).sort()).toEqual([
-        "m1",
-        "m2",
-        "m3",
-        "m4",
-        "m5",
-      ]);
+      expect(
+        [...lookups.mock.calls, ...ahead.mock.calls].flatMap(([askIds]) => askIds).sort(),
+      ).toEqual(["m1", "m2", "m3", "m4", "m5"]);
     } finally {
       lookups.mockRestore();
+      ahead.mockRestore();
     }
   });
 });

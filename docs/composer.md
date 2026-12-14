@@ -96,6 +96,8 @@ The Edit menu's Redo item reaches the page only when the platform has something 
 
 - The field is a `<textarea rows=1>` named `task-prompt`, labelled "Task prompt" (the role stays `textbox`; `tests/e2e/prompt.ts` finds it by name).
   A layout effect sets its height from `scrollHeight` less the field's vertical padding, one line at a time, up to 8 lines or the room left, then it scrolls.
+  After every edit the field makes itself (`asOwnEdit`: a new line, a rewritten paste, Ctrl+Y, a shell key's removal, undo and redo), it scrolls the caret's line into view on the next frame, after its height is set (`composerCaret.ts`).
+  Chromium scrolls a textarea to its caret after a typed key, but never after `execCommand` run by script, so without this Shift+Enter at the end of a draft past the cap left the new line below the field.
   The room left is what its host's frame (`frame`, `frameMaxHeight`) holds beyond its other rows and the field's own padding.
   It measures when the text, width, line cap, room or font changes, not on an unrelated render.
   An empty field is one line whatever its placeholder would wrap to.
@@ -151,7 +153,7 @@ A round is one thing the captain did and what came back: a message and the reply
   A line typed under the first mate's own card is also a message: its row keeps the reply line under it.
   On a card round the card's name is the round's button: it opens the conversation at that round like the rest of the row, takes the reply line's label on rest, and lights with its round, never on its own; in a message round that names a card the name is plain text.
   Putting a card aside, a card taken down, and a choice its author or its script made are not rounds, as in the conversation.
-  The strip reads the conversation's newest rounds (`inf:conversation:thread`, as many as it shows) again whenever a message, a reply, the cards, a card's thread or the project focus change, and shows that page's rounds, a message among them keeping the window's live reply line and take back, while a message sent since the read shows first at once (`stripRounds`, `src/shared/conversation.ts`).
+  The strip reads the conversation's newest rounds (`inf:conversation:thread`, as many as it shows) again whenever a message, a reply, the cards, a card's thread or the project focus change, and shows that page's rounds, a message among them keeping the window's live reply line and the Reverted mark from either source, while a message sent since the read shows first at once (`stripRounds`, `src/shared/conversation.ts`).
   Under a project focus the page holds only the rounds about that project and those about no project, so a message about another project leaves the strip at the next read (`docs/project-focus.md`, "The conversation").
   A home that cannot answer that read shows messages alone, as before.
 - **Working.**
@@ -180,6 +182,9 @@ A round is one thing the captain did and what came back: a message and the reply
   A failed or paused turn's line is `plainProblem`'s words for it, in `--danger`.
   A message the paused seat keeps says so at once: its receipt (`keptMessageWords`) is the reply line as well as a feed line.
   The core sends it as `firstmate_reply` before the busy signal falls, so the working words turn straight into it as it arrives, and an operational wake never sends one.
+  While the turn that read the newest message writes, its words so far stand in that place, in the reply's color with the mark still spinning, as they arrive (`firstmate_writing`, `FirstmateSessionEvents`): the words of the request running now, with emote marks removed and one still being written held back (`wordsSoFar`), whole each time.
+  It stays one reply, never a stream view: a new request of the same turn starts its words over, and the turn's line replaces them in place with no second rise.
+  They are live only (`isStreamedEvent`, `docs/connection.md`), so a window that opens mid-turn shows Working… until the next words, and a phone shows Working… until the line.
   When the closing words are the line and differ from it, the core keeps them as written beside it (`replyWords`, the reply's optional `words`), line breaks included, for the conversation.
 - **Taking back.**
   The newest message may be taken back for one minute after the core accepted it (INF-6763's plan; `TAKE_BACK_WINDOW_MS`, `docs/task-capture.md`, "Taking back a message").
@@ -220,6 +225,7 @@ A round is one thing the captain did and what came back: a message and the reply
   A message taken back draws Reverted before its struck bubble, as on the strip; a replacement draws an Edited mark under its bubble that unfolds the words it replaced (`takenBack` and `replaces` on a message round).
   Cards lists the cards waiting on the captain first, those put aside included and those still waiting on their author's first close-out left out, newest first, then the cards they answered, newest first, each once with what they last did and when.
   Under a project focus both views keep to it: Everything reads only the rounds about the focused project and those about no project, Waiting on you leaves out the cards the stack holds back, and All projects brings every round back (`docs/project-focus.md`, "The conversation").
+  Pressing a view's name brings the reader to where that view starts: Cards at its top, on the cards waiting on the captain, and Everything at its newest round, since both views share one scroller.
   A tile opens its card in front of the conversation by Depth (`ConversationEntry.opened`): a live card shows on the stack and a closed one as a past card; Esc, the past card's minus, the Conversation segment or the card leaving the stage by Hide or an answer brings the conversation back by Depth, in the view it showed, over the list as it stood when the tile was pressed.
   On a tile ↓ and ↑ go to the next or the previous tile, and Enter opens it.
   Coming back, the conversation shows the rounds already read at the place the captain left, until it closes or is opened afresh at a round from the strip or the command.
@@ -248,6 +254,7 @@ A round is one thing the captain did and what came back: a message and the reply
   The first four (`TURN_IMAGES_MAX`, the most one model request carries) ride with the words; a crewmate gets the rest as copies in its task's hand-over folder, named by path, and the first mate a line saying how many more came and that starting or steering a crewmate from the message gives it every picture (`docs/task-capture.md`, "Pictures stay with the task").
   The same budget holds for the main message, a card reply, a card choice's field, an overlay draft and a Crewmate tab line, in each one's schema and in the window; a marked picture counts against it once it is drawn, at the send.
   A picture that does not fit is refused out loud, naming 25 MB, and those already held stay.
+  A single picture over 5 MB, pasted, dropped or chosen, is refused with `picture-too-big`, which says it was not added and names 5 MB as each picture's limit; a text paste over 5 MB gets `file-too-big`, worded the same way.
   A view hands its home more than four only while the home's welcome lists `message-picture-sets` (`src/shared/contract-changes/message-picture-sets.md`), which the view's backend reads into `thisMac.pictureSets`; before that a view keeps the count of four and says so, and every send checks its whole set again against the home it reaches then, a marked picture's once it is drawn, keeping the draft when it does not fit.
   The iPhone and iPad app follows the same rule: its message box, a card's field and a task's steer box take pictures, picked or pasted, up to the budget from a home whose welcome lists the change, and four from any other (`PhonePictureBudget`; `docs/ios.md`, "Talk and tasks").
   A message whose pictures and files together run past one connection frame still goes behind one Send (`docs/connection.md`, "A request longer than a frame").
@@ -384,6 +391,18 @@ Development and e2e runs stand in for macOS's answer with `INFINITARY_MIC_ACCESS
   The caret lands after it through `focusCaret`, a caret position tied to one focus request (a card closing keeps the selection instead).
   A submit from the recording inserts the same way, then sends.
 - Typing still holds the listening state; Esc abandons a recording and never clears a draft.
+
+### Talking for a long time
+
+A recording has no practical length limit: it is read in pieces of at most two minutes while the microphone stays open (`RecordingPieces`, `src/renderer/src/voice/recordingPieces.ts`).
+From 100 seconds into a piece, the piece ends at the first pause of 150 ms, so a cut falls between words; a piece with no pause ends at two minutes.
+The PCM worker hands the piece over and keeps capturing (`cut`), and each piece's words go in at the caret as soon as they come back, in the order they were spoken, while listening goes on.
+So the wait after the stop is that of the last piece alone, and a submit from the recording sends every piece's words.
+Each piece is decoded in the language Whisper hears in its first 30 seconds, so a talk that changes language changes with it from the next piece.
+A piece that cannot be transcribed says so under the field, and listening goes on.
+A recording guard ends a recording left on by mistake after 20 minutes, about the main message's 20,000 characters at 150 words a minute: the last piece's words still land, and a line under the field says it stopped, with Close.
+In tap mode the next press of the key is the stop the person meant, so it opens nothing and drops nothing; a hold that runs into the guard ends at its release, and the press after either starts talking again.
+Abandoning a recording, or a newer one replacing it, drops its pieces still coming back.
 
 ### Where the words go
 

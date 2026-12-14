@@ -5,7 +5,7 @@ source:
   "#add-a-project":
     "090669ea089c0625"
   "#your-github-gitlab-or-bitbucket-sign-in":
-    "6c6452e7d2e1708f"
+    "aa29f8ec21026628"
   "#several-repositories-in-one-project":
     "32a59e372a5d527f"
   "#move-a-repository-to-another-project":
@@ -17,7 +17,7 @@ source:
   "#focus-on-one-project":
     "063e21dd28f4633a"
   "#how-changes-reach-your-project":
-    "1400a986f2161dcd"
+    "5d43118fa2735990"
   "#settings-from-a-projects-files":
     "0a8db2ad1713381e"
   "#the-accounts-a-project-uses":
@@ -92,7 +92,7 @@ Trên một dự án Bitbucket, thủy thủ đoàn của bạn cũng có thể 
 Nếu một lần đăng nhập ngừng hoạt động, một thẻ sẽ yêu cầu bạn đăng nhập lại.
 Công việc cần đến nó sẽ chờ cho đến khi bạn đăng nhập lại.
 
-Trong **Cài đặt → Tích hợp**, mở **Danh tính commit** trên một kết nối GitHub hoặc GitLab để đặt tên và email cho các commit mới của tác vụ.
+Trong **Cài đặt → Tích hợp**, nhấn **Đổi** ở **Commit với tên**, dưới một đăng nhập trong nhóm của một máy tính, để đặt tên và email cho các commit mới của tác vụ trên máy tính đó.
 Chọn **Dùng cài đặt của Git** để giữ mặc định.
 Việc này không thay đổi đăng nhập của bạn hay các commit trước đó.
 
@@ -213,6 +213,7 @@ Nếu các kiểm tra vẫn đang chạy, nút sẽ ghi **Gộp khi các kiểm 
 Trên một dự án dùng pull request theo lô, bảng **Lô** cho phép bạn tự điều khiển các lô của dự án, và thuyền phó của bạn cũng làm như vậy khi bạn yêu cầu.
 **Bắt đầu ngay** bắt đầu lô đang chờ trước khi hết thời gian chờ giữa các lô.
 **Tạm dừng** giữ lại các lô mới, kể cả khi đã quá thời gian chờ đó và sau khi khởi động lại, cho đến khi bạn nhấn **Tiếp tục**.
+Các nút này hoạt động như vậy trong cửa sổ Infinitary trên một máy tính khác đang điều khiển thuyền phó của bạn.
 **Dừng** đóng lô đang được kiểm tra sau khi hỏi bạn: các thay đổi của lô quay về đầu hàng, giữ nguyên sự chấp thuận, và chờ ở trạng thái tạm dừng cho đến khi bạn bắt đầu chúng.
 Các kiểm tra của lô còn đang chạy tại nơi lưu trữ dự án sẽ bị hủy, trừ trên Bitbucket Data Center, nơi các kiểm tra do một dịch vụ khác chạy.
 **Thử lại** xuất hiện đầu tiên trên một lô đang tạm giữ khi một cài đặt chặn việc gộp, không có tác vụ sửa chữa nào đang xử lý lô, hoặc không có gì đang đẩy lô tiến lên (tác vụ sửa chữa đã dừng, không có kiểm tra nào đang chạy và không có bản sửa nào đang đến); nút này kết hợp lại lô và chạy lại mọi kiểm tra từ đầu.
@@ -221,7 +222,12 @@ Một lô chờ các kiểm tra mà pull request của chính nó chạy, kể c
 Khi một lô chờ hai giờ mà không có kiểm tra nào bắt đầu, thuyền phó của bạn được báo một lần và đưa ra một lối ra, chẳng hạn tắt **Yêu cầu các kiểm tra pull request** cho một dự án mà pull request không chạy kiểm tra nào.
 Trong khi một tác vụ sửa chữa đang xử lý hoặc một bản sửa đang chờ bạn phê duyệt, bảng **Lô** chỉ hiển thị trạng thái (với **Xem bản sửa** hoặc **Mở thẻ** khi có một thẻ đang chờ bạn), và các thao tác can thiệp bằng tay vẫn nằm trong **Cài đặt → Dự án** dưới **Tự can thiệp**.
 Bảng cho biết điều đang diễn ra, như **đang sửa 14 phút** hoặc **đang chờ bạn 14 phút**, ai giữ bước tiếp theo và dòng báo cáo mới nhất của tác vụ sửa chữa, và chỉ hiện thanh kiểm tra trong khi các bước kiểm tra đang chạy.
+Dưới các thay đổi đang chờ, một dòng đếm bao nhiêu thay đổi khớp với lô tiếp theo, đang xây dựng lại, đang chờ sửa chữa, đang chờ một thay đổi khác mà nó được xây dựng trên đó (nêu theo mã của thay đổi đó) hoặc chưa kiểm tra, và nêu tên bản sửa của lô đang tạm giữ đang chờ ở đó, nên các con số cộng lại bằng số thay đổi đang chờ.
+Trong lúc các bước kiểm tra của một lô đang tạm giữ chạy lại với bản sửa của nó, dòng đó đếm các thay đổi đang chờ trên phiên bản của lượt chạy ấy, ghi **trên lượt chạy sớm**, và không yêu cầu thay đổi nào xây dựng lại cho đến khi lượt chạy đó trở thành phiên bản của lô; khi không có lượt chạy như vậy, dòng đó cho biết bao nhiêu thay đổi đang chờ lượt sửa chữa của lô.
 Thẻ chi tiết của bảng, mở từ nút trên đầu bảng hoặc từ hàng của một lô, mở ngay tại lô đó, liệt kê từng bước kiểm tra thất bại, bản sửa và các thay đổi trong lô, cùng cách từng thay đổi đang chờ vừa với lô tiếp theo, kể cả khi được kiểm tra với ảnh chụp của một lô đang tạm giữ mà không trộn công việc đang chờ vào phần sửa chữa của lô đó.
+
+Khi các kiểm tra của dự án bạn viết lại các tệp được sinh ra trên một lô (các tệp mà `.gitattributes` của dự án đánh dấu `linguist-generated`), một thay đổi chỉ xung đột với lô ở những tệp như vậy vẫn được đưa vào.
+Những tệp đó giữ bản của lô, lô viết lại chúng, và phần mô tả của pull request theo lô nêu tên chúng.
 
 **Hỏi trước khi gộp** quyết định ai gộp.
 Tùy chọn này bật với một dự án mới, nên công việc đã hoàn thành sẽ chờ lời của bạn.

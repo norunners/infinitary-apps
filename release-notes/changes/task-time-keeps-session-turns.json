@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "task-time-keeps-session-turns",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Reading a task's time no longer pauses the app once many tasks were open",
+      "body": "A task's Timeline counts its crewmate's turns from the conversations Infinitary keeps for it. Once you or your crew had looked at more than a handful of other tasks, reading that task again, closing it or a crewmate looking it up read every conversation file whole again, a short pause each time. Infinitary now remembers each conversation's turns and reads the file again only once it has changed.",
+      "noPicture": "This changes how long a task's time takes to read, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

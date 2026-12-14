@@ -35,6 +35,7 @@ import {
   type SavedKeymapRead,
 } from "@shared/keymap";
 import type { KeySystem } from "@shared/platform";
+import { isQuestionSendKey } from "@shared/questionSend";
 import type { BrowserWindow, Input, WebContents } from "electron";
 
 /** A key as Electron reports it before the page sees it. */
@@ -204,6 +205,37 @@ export function offerWindowKey(contents: WebContents, press: KeyPress, frame?: s
   offers.get(contents)?.(press, frame);
 }
 
+/**
+ * Each window's witnesses of a card question's send key, reached only through
+ * its trusted page (docs/keyboard.md, "Moving between a card's questions").
+ */
+const questionSends = new WeakMap<
+  WebContents,
+  (press: KeyPress, frame: string, asked: boolean) => boolean
+>();
+
+/**
+ * The most send keys a window keeps unoffered: a frame that never offers its
+ * key back, such as one a card replaced, leaves its witness behind.
+ */
+const SENDS_MAX = 8;
+
+/**
+ * Takes back the send key `frame`'s bridge offers, and answers whether it
+ * sends: only when the bridge `asked` for it, the key was the person's own
+ * native press in that frame, and that frame still holds the window's focus.
+ * Each press answers once, so a card's script can neither make the key nor
+ * spend one pressed earlier.
+ */
+export function sendQuestionKey(
+  contents: WebContents,
+  press: KeyPress,
+  frame: string,
+  asked: boolean,
+): boolean {
+  return questionSends.get(contents)?.(press, frame, asked) ?? false;
+}
+
 /** The name Electron's `sendInputEvent` gives each key a movement command presses. */
 const MOVE_KEY_CODES: Readonly<Record<MoveKey, string>> = {
   ArrowLeft: "Left",
@@ -348,6 +380,13 @@ export function followWindowCommands(
    * next key is often pressed before the last one's offer lands.
    */
   let witnessed: Witness[] = [];
+  /**
+   * The native send keys pressed in a card's or a panel's frame and not yet
+   * offered back, oldest first, kept apart from `witnessed` because the send
+   * key is witnessed whatever keys the map holds, and only its own offer
+   * takes one.
+   */
+  let sends: Witness[] = [];
   /** The witness of the last key pressed, a lone modifier aside; null when it had none. */
   let lastDown: Witness | null = null;
   /** Whether a key may finish a not-typing pair that this witnessed key would start. */
@@ -364,11 +403,13 @@ export function followWindowCommands(
   };
   const stop = () => {
     witnessed = [];
+    sends = [];
     recording = false;
     stopWaiting();
   };
   recorders.set(contents, (on) => {
     witnessed = [];
+    sends = [];
     stopWaiting();
     recording = on;
   });
@@ -386,6 +427,7 @@ export function followWindowCommands(
       return;
     }
     witnessed = witnessed.filter((seen) => seen.frame !== details.frame);
+    sends = sends.filter((seen) => seen.frame !== details.frame);
   });
   const take = (event: { preventDefault: () => void }) => {
     event.preventDefault();
@@ -497,6 +539,23 @@ export function followWindowCommands(
     resolve(offered, seen.press, true);
   });
 
+  questionSends.set(contents, (press, frame, asked) => {
+    // The bridge offers back every send key its frame heard, used or not, so
+    // no witness outlives its own press for a later offer to take.
+    const index = sends.findIndex(
+      (seen) =>
+        seen.frame?.isDestroyed() === false &&
+        seen.frame.name === frame &&
+        samePress(seen.press, press),
+    );
+    if (index < 0) return false;
+    const seen = sends[index];
+    // As for `witnessed`: the oldest match is this offer's press, and an
+    // older one will never be offered.
+    sends = sends.slice(index + 1);
+    return asked && !recording && contents.focusedFrame === seen?.frame;
+  });
+
   contents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") return;
     // A key the window pressed for a movement command is the page's alone.
@@ -521,6 +580,18 @@ export function followWindowCommands(
     witnessed = press.composing
       ? []
       : witnessed.filter((seen) => seen.frame === frame && seen.bindings === bindings);
+    if (press.composing) sends = [];
+    else if (!MODIFIER_KEYS.has(press.key)) sends = sends.filter((seen) => seen.frame === frame);
+    // A held key's repeats send nothing, and the window's own page has no question.
+    const send: Witness | null =
+      !press.composing &&
+      !press.repeat &&
+      frame &&
+      frame !== contents.mainFrame &&
+      isQuestionSendKey(press, desktop.system)
+        ? { press, bindings, frame }
+        : null;
+    if (send) sends = [...sends, send].slice(-SENDS_MAX);
     // The key pressed just before this one, if it reached this document and
     // is not yet offered back: a not-typing first key may still start a pair.
     const before = MODIFIER_KEYS.has(press.key) ? null : lastDown;
@@ -533,6 +604,7 @@ export function followWindowCommands(
     // A key the window takes reaches no document, which therefore never offers it.
     const forget = () => {
       witnessed = witnessed.filter((seen) => seen !== witness);
+      sends = sends.filter((seen) => seen !== send);
     };
     if (second(event, press)) {
       forget();

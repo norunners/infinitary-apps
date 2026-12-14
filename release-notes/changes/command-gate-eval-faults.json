@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "command-gate-eval-faults",
+      "reason": "Model evaluation harness work: stand-ins, fixtures and scorers that no longer decide a case on their own, provider-failure reruns within a run's ceilings, and the bridged commands' descriptions, which are served only while the off-by-default commands arm is on, now naming only the verbs a seat holds."
+    }
+  ]
+}

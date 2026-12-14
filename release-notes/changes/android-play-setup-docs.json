@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-play-setup-docs",
+      "reason": "Docs only: the Android page's one-time Google Play setup now names the service account's store presence permission and every Play App Signing certificate on the Firebase key's restriction; nothing in the app changes."
+    }
+  ]
+}

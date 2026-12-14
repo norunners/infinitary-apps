@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "left-computer-keeps-sign-ins",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "A computer your first mate moves away from keeps its sign-ins",
+      "body": "When your first mate moves to another computer, or another computer takes over, the computer it left keeps taking work with the subscriptions, GitHub and other sign-ins and signed-in sites your first mate had there, under the same accounts, instead of asking you to sign in to each again. A computer your first mate already moved away from gets its sign-ins back the same way once it updates.",
+      "noPicture": "The sign-ins move between folders on the computer the first mate left; no view changes, and the only difference you see is that it asks for no sign-in again.",
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

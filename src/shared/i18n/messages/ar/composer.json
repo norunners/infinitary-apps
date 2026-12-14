@@ -16,8 +16,10 @@
     "many": "{count} سطرًا",
     "other": "{count} سطر"
   },
+  "composerPictureTooBig": "هذه الصورة كبيرة جدًا، لذا لم تُضف. يمكن أن يصل حجم كل صورة إلى {max} ميغابايت.",
   "composerPicturesBudget": "تحمل الرسالة حتى {max} ميغابايت من الصور معًا.",
   "composerReplacesLast": "تحل محل آخر رسالة لك",
+  "composerTextTooBig": "هذا النص كبير جدًا، لذا لم يُضف. يمكن أن يصل حجم النص الملصق إلى {max} ميغابايت.",
   "composerTooLargeForHome": "هذه الرسالة أطول من أن تُرسل إلى الحاسوب الآخر دفعة واحدة. أرسل معها صورًا أقل أو ملفات أقصر، أو حدّث Infinitary هناك.",
   "composerTooLongShorten": "النص أطول من أن يُرسل. اختصره أولًا.",
   "composerWordsOnly": "يمكن إرسال الكلمات فقط حتى يتم تحديث Infinitary. أزل الصور والملفات لإرسال هذه الرسالة."

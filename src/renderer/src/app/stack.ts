@@ -77,10 +77,10 @@ export type CenterView = (typeof CENTER_VIEWS)[number];
  * it is a view of its own (`ConversationEntry`).
  */
 /**
- * The views of a task's record entry: Info, Cards, Files and Activity share
+ * The views of a task's record entry: Info, Timeline, Cards, Files and Activity share
  * its one frame (INF-2261; the Files tab, docs/task-card-tabs.md).
  */
-export type RecordView = "info" | "cards" | "files" | "activity";
+export type RecordView = "info" | "timeline" | "cards" | "files" | "activity";
 export type OpenRecord =
   | { taskId: string; from?: EntryFrom; view?: RecordView }
   | { pastCardId: string; from?: EntryFrom }
@@ -108,7 +108,7 @@ export type BrowserViewFrom = EntryFrom & { session: string; generation: number 
  */
 export type StackEntry = Card & {
   recordTaskId?: string;
-  /** Which of the record's views it shows: Info, Cards, Files or Activity (INF-2261); absent is Info. */
+  /** Which of the record's views it shows: Info, Timeline, Cards, Files or Activity (INF-2261); absent is Info. */
   recordView?: RecordView;
   pastCardId?: string;
   conversation?: ConversationEntry;
@@ -198,10 +198,22 @@ export function conversationStageEntry(entry: ConversationEntry): StackEntry {
 }
 
 /**
- * Whether the conversation is open without another entry in front of it.
+ * Whether the stage's views stand side by side now (docs/renderer.md,
+ * "Side-by-side views"): the stage then shows the stack in its own column,
+ * and the list and the conversation stand in theirs, never over it.
  */
-export function conversationShown(s: Partial<Pick<StackState, "conversation">>): boolean {
-  return s.conversation != null && s.conversation.opened === undefined;
+export const sideBySide = (s: Partial<Pick<StackState, "viewBand">>): boolean =>
+  (s.viewBand ?? 1) > 1;
+
+/**
+ * Whether the conversation is the view on the stage: open, no entry a tile
+ * opened stands in front of it, and the views do not stand side by side,
+ * where it has a column of its own.
+ */
+export function conversationShown(
+  s: Partial<Pick<StackState, "conversation" | "viewBand">>,
+): boolean {
+  return s.conversation != null && s.conversation.opened === undefined && !sideBySide(s);
 }
 
 /**
@@ -301,7 +313,7 @@ export function stackOf(
  */
 export function shownEntry(
   s: Pick<StackState, "cards" | "cardIndex" | "heldBackCardIds" | "records"> &
-    Partial<Pick<StackState, "conversation">>,
+    Partial<Pick<StackState, "conversation" | "viewBand">>,
 ): StackEntry | undefined {
   if (s.conversation && conversationShown(s)) return conversationStageEntry(s.conversation);
   return stackEntry(s);
@@ -321,7 +333,7 @@ export function stackEntry(
  */
 export function centerView(
   s: Pick<StackState, "cards" | "heldBackCardIds" | "records"> &
-    Partial<Pick<StackState, "conversation" | "cardView" | "listOpen">>,
+    Partial<Pick<StackState, "conversation" | "cardView" | "listOpen" | "viewBand">>,
 ): CenterView {
   if (conversationShown(s)) return "conversation";
   return listRests(s) && stackOf(s).length > 0 ? "list" : "stack";
@@ -482,6 +494,12 @@ export type StackState = {
    * window memory, never saved, so a restart opens none.
    */
   conversation?: ConversationEntry | null;
+  /**
+   * How many of the stage's views stand side by side as the window lays
+   * them out now (`ColumnBand`, `stage/viewColumns.ts`): 1 is one view.
+   * Window memory, written by the card layer from the stage's width.
+   */
+  viewBand?: 1 | 2 | 3;
 };
 
 /** The fewest entries the list draws: with one waiting, both views show that one, open. */
@@ -493,8 +511,10 @@ export const LIST_LEAST = 2;
  * shown, so lighting one marks nothing seen.
  */
 export const listRests = (
-  s: Pick<StackState, "cardView" | "listOpen"> & Partial<Pick<StackState, "conversation">>,
-): boolean => s.cardView === "list" && !(s.listOpen ?? false) && !conversationShown(s);
+  s: Pick<StackState, "cardView" | "listOpen"> &
+    Partial<Pick<StackState, "conversation" | "viewBand">>,
+): boolean =>
+  s.cardView === "list" && !(s.listOpen ?? false) && !conversationShown(s) && !sideBySide(s);
 
 /** First card, skipping held entries; only those left falls back to the first. */
 function firstCardIndex(shown: StackEntry[]): number {
@@ -763,12 +783,14 @@ export function reconcileStack(
     shown.length,
     returned ? (returned.listOpen ?? prev.listOpen ?? false) : undefined,
   );
-  const nextConversation = forwards ? null : (returned?.conversation ?? conversation);
+  // Side by side the conversation keeps its own column.
+  const nextConversation =
+    forwards && !sideBySide(prev) ? null : (returned?.conversation ?? conversation);
   // Neither a lit row of the resting list nor the stack's entry behind the
   // conversation is shown: it stays new (`listRests`).
   const resting =
-    listRests({ cardView: prev.cardView, listOpen }) ||
-    conversationShown({ conversation: nextConversation });
+    listRests({ cardView: prev.cardView, listOpen, viewBand: prev.viewBand }) ||
+    conversationShown({ conversation: nextConversation, viewBand: prev.viewBand });
   // A docked arrival is in view: news only once the owner says it was not seen.
   const unread = unseen.filter(
     (id) =>

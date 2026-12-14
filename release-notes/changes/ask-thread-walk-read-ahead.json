@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "ask-thread-walk-read-ahead",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Fewer pauses while your first mate keeps track of your messages",
+      "body": "The app reads which work belongs to each of your unanswered messages in a few larger reads instead of thousands of small ones. With many open messages and a long history, this check paused the window before each first mate turn, after each turn, when a task closed and when you clicked a card.",
+      "noPicture": "Nothing on screen changes: the app pauses less often.",
+      "noDocsSite": "The docs site describes what the first mate does with your messages, not how fast the app reads its record.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

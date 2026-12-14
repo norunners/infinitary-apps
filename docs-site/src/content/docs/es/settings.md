@@ -1,13 +1,13 @@
 ---
 source:
   start:
-    "7c080db9059e33bf"
+    "fbd0ab74252b686a"
   "#the-sections":
     "acc8f324980df860"
   "#general":
-    "dc60d6e31ea377f5"
+    "29a5c99d0d2bd918"
   "#appearance":
-    "ab2db7813aa64607"
+    "edcfa9907ae23156"
   "#fonts":
     "1aabbfb466bd221d"
   "#language":
@@ -26,8 +26,17 @@ Las flechas arriba y abajo se mueven entre ellas, y Escape o **Atrás** salen de
 
 También puedes pedirle a tu primer oficial que cambie una opción por ti, como «cambia al tema claro» o «activa la música ambiental».
 
-<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Configuración abierta en General: las secciones a la izquierda, de General a Devices con Observe debajo, y las filas Start at login, Show in dock, notificaciones, Dictation, Your panels, Keep a closed task's working files, Purge task data y Reset Infinitary." width="1100" height="764" />
-<img class="picture-light" src="/pictures/settings-light.webp" alt="Configuración abierta en General: las secciones a la izquierda, de General a Devices con Observe debajo, y las filas Start at login, Show in dock, notificaciones, Dictation, Your panels, Keep a closed task's working files, Purge task data y Reset Infinitary." width="1100" height="764" />
+Cuando una tarjeta te pide cambiar un ajuste, su botón dice dónde está ese ajuste, como **Configuración › Integraciones › Comando de Infinitary**, cuando lo señalas o llegas a él con Tab.
+Al pulsarlo se abre esa sección con el ajuste a la vista y su control listo, y cambiarlo sigue siendo tu decisión.
+
+Para encontrar un ajuste por sus palabras, escribe en **Buscar un ajuste**, arriba de la lista de secciones, o pulsa ⌘K (Ctrl+K en Linux y Windows) y escribe allí.
+Palabras como bandeja, tema o gasto encuentran el ajuste aunque su nombre no las tenga; elige uno con las flechas y pulsa Enter para abrirlo como lo hace el botón de una tarjeta.
+
+<img class="picture-dark" src="/pictures/command-search-settings-dark.webp" alt="La búsqueda de comandos tras escribir inbox: un grupo Ajustes muestra Comando de Infinitary, con su sección, Integraciones, en la línea de abajo. Encima aparece un comando de la ventana cuyas palabras incluyen inbox." width="600" height="300" />
+<img class="picture-light" src="/pictures/command-search-settings-light.webp" alt="La búsqueda de comandos tras escribir inbox: un grupo Ajustes muestra Comando de Infinitary, con su sección, Integraciones, en la línea de abajo. Encima aparece un comando de la ventana cuyas palabras incluyen inbox." width="600" height="300" />
+
+<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Configuración abierta en General: las secciones a la izquierda, de General a Devices con Observe debajo, y las filas Start at login, Show in dock, notificaciones, Dictation, Your panels, Keep a closed task's working files, Purge task data y Reset Infinitary. Sobre las secciones está el campo Buscar un ajuste, y bajo la fila de notificaciones está la fila de acciones del equipo." width="1280" height="866" />
+<img class="picture-light" src="/pictures/settings-light.webp" alt="Configuración abierta en General: las secciones a la izquierda, de General a Devices con Observe debajo, y las filas Start at login, Show in dock, notificaciones, Dictation, Your panels, Keep a closed task's working files, Purge task data y Reset Infinitary. Sobre las secciones está el campo Buscar un ajuste, y bajo la fila de notificaciones está la fila de acciones del equipo." width="1280" height="866" />
 
 ## Las secciones {#the-sections}
 
@@ -54,6 +63,14 @@ Consulta [Tus otras computadoras](/es/your-other-computers/).
 - **Abrir al iniciar sesión** abre Infinitary cuando inicias sesión en tu computadora.
 - **Mostrar en el Dock**, en una Mac, oculta el icono del Dock cuando está desactivado, mientras la ventana se queda.
 - **Avisarme cuando mi primer oficial me necesite** envía una notificación discreta para decisiones e informes mientras la ventana está en segundo plano.
+- **Hooks** ejecuta tus propios hooks de Claude Code antes y después de cada llamada de un tripulante, igual con modelos de Claude, Pi y Antigravity.
+  Al principio está desactivado; activado, muestra cada hook de tu configuración de usuario de Claude Code, de la configuración `.claude` de tus proyectos y los que agregas allí, con su comando exacto y los archivos que ejecuta.
+  Ninguno se ejecuta hasta que presionas su **Activar**, y un hook puede detener una llamada o dar su resultado por fallido.
+  Si el comando o los archivos de un hook cambian después, muestra **Cambiado**, y la versión que activaste se sigue ejecutando hasta que presionas **Volver a activar**.
+  Cada archivo que ejecuta un comando tiene un botón **Leer** que muestra su texto, y la fila indica que los hooks se ejecutan en la computadora que ejecuta al tripulante, en su copia de trabajo.
+  En una computadora que gestiona tu organización, sus hooks aparecen primero en **Establecidos por tu organización**, con dónde se estableció cada uno; se ejecutan antes que los tuyos en cualquier modelo, esté Hooks activado o no, y no puedes cambiarlos.
+  En un tripulante de Claude, un hook que también tienen los ajustes administrados de Claude Code queda en manos de Claude Code, que lo responde según sus propias reglas y lo ejecuta junto a los tuyos.
+  Si tu organización solo ejecuta sus propios hooks, Hooks muestra **Desactivado** con dónde se estableció, y los tuyos siguen desactivados.
 - **Dictado** te deja presionar o mantener una tecla para hablar en lugar de escribir, y lo convierte en palabras en tu computadora.
   Desactivado deja la tecla y el micrófono a otras apps.
   Consulta [El primer oficial](/es/the-first-mate/#talk-instead-of-typing).
@@ -79,6 +96,9 @@ Consulta [Tus otras computadoras](/es/your-other-computers/).
   Debajo, Infinitary dice si estás al día, con un botón como **Buscar actualizaciones**.
   Consulta [Actualizar y quitar Infinitary](/es/update-and-remove/).
 
+En una computadora que administra tu organización, General también muestra **Establecido por tu organización**: lo que su directiva desactiva y de dónde viene cada ajuste.
+Nada ahí se puede cambiar en la app; consulta [Administrar Infinitary en tu organización](/es/manage-in-your-organization/).
+
 En una computadora que controla a tu primer oficial desde otro lugar, General también enumera **Inicios de sesión en sitios web**: los sitios en los que iniciaste sesión en el [navegador de una tarea](/es/the-crews-browser/#signed-in-sites) ahí.
 En la computadora donde vive tu primer oficial, están en **Sitios con sesión iniciada**, en **Secretos**.
 
@@ -87,10 +107,11 @@ Con **Tus paneles** desactivado, la lista aparece debajo del interruptor en **Aj
 
 ## Apariencia {#appearance}
 
-- **Tamaño** agranda el texto y todo lo que lo rodea, al 100, 110, 125 o 150 %.
+- **Tamaño** agranda o reduce el texto y todo lo que lo rodea, al 80, 90, 100, 110, 125 o 150 %.
 - **Tamaño predeterminado de las tarjetas** elige cómo se abren las tarjetas: **Habitual**, **Ancha**, **Completa** o **Maximizada**.
   Aun así puedes cambiar el tamaño de cada tarjeta.
 - **Mantener las tarjetas maximizadas** mantiene maximizada cada tarjeta después de que maximizas una, hasta que restauras una.
+- **Mostrar las vistas lado a lado en ventanas anchas** está activado de forma predeterminada y muestra la lista de tarjetas, la tarjeta y la conversación como columnas en una ventana ancha.
 - **Nombres de los modelos de la tripulación** muestra los nombres de los modelos mientras tus tripulantes usan una sola órbita.
 - **Agrupar la animación de la tripulación por proyecto** junta a los tripulantes de cada proyecto en la animación de la tripulación, sea cual sea la computadora que los ejecuta.
   Viene desactivado y aparece mientras tengas dos proyectos o más.

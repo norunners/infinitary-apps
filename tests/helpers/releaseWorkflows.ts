@@ -220,10 +220,11 @@ export function recordedWorkflowCall(
 
 /** verify.yml's full Mac e2e command: half the job's cores on the project's own Macs, whose
  * runner slots share a processor, and every core but one on GitHub's (scripts/job-cores.ts); the
- * job's group of the desktop lane alone, two groups there and five on GitHub's, or the job's
- * group of the parallel lanes, six parallel groups beside the mac job on GitHub's
+ * job's group of the desktop lane alone, two groups there and nine on GitHub's, or the job's
+ * group of the parallel lanes, seven parallel groups beside the mac job on GitHub's
  * (scripts/journey-groups.ts, INF-2987). */
 export const VERIFY_E2E_RUN = [
+  "set -o pipefail",
   'cores="$(node scripts/job-cores.ts)"',
   "platform=mac",
   'workers="--workers=$(( cores > 1 ? cores / 2 : 1 ))"',
@@ -232,17 +233,17 @@ export const VERIFY_E2E_RUN = [
   '  workers="--workers=$(( cores > 1 ? cores - 1 : 1 ))"',
   "fi",
   'if [ "${LANE#desktop-}" != "$LANE" ]; then',
-  "  # desktop-6 exists only where the lane splits across GitHub's",
+  "  # desktop-10 exists only where the lane splits across GitHub's",
   "  # Macs: it is that split's last group, run on the project's Mac.",
   "  desktop=2",
-  '  if [ "$platform" = mac-hosted ] || [ "$LANE" = desktop-6 ]; then',
-  "    desktop=6",
+  '  if [ "$platform" = mac-hosted ] || [ "$LANE" = desktop-10 ]; then',
+  "    desktop=10",
   "    platform=mac-hosted",
   "  fi",
-  '  node scripts/journey-groups.ts --platform "$platform" --lane desktop --group "${LANE#desktop-}/$desktop" -- --no-deps --project=desktop "$workers" --pass-with-no-tests',
+  '  node scripts/journey-groups.ts --platform "$platform" --lane desktop --group "${LANE#desktop-}/$desktop" -- --no-deps --project=desktop "$workers" --pass-with-no-tests 2>&1 | tee "$RUNNER_TEMP/lane-tests.log"',
   "else",
   "  parallel=1",
-  '  [ "$LANE" = parallel ] || [ "$platform" = mac ] || parallel=6',
+  '  [ "$LANE" = parallel ] || [ "$platform" = mac ] || parallel=7',
   '  case "$LANE" in',
   "    parallel) index=1 ;;",
   '    parallel-*) index="${LANE#parallel-}" ;;',
@@ -257,7 +258,7 @@ export const VERIFY_E2E_RUN = [
   '    jobs="--jobs $(printf \'parallel,%.0s\' $(seq "$parallel"))mac"',
   "  fi",
   "  # shellcheck disable=SC2086 # one word per job name",
-  '  node scripts/journey-groups.ts --platform "$platform" --lane parallel --group "$group" $jobs -- --no-deps --project=styles --project=renderer --project=application "$workers" --pass-with-no-tests',
+  '  node scripts/journey-groups.ts --platform "$platform" --lane parallel --group "$group" $jobs -- --no-deps --project=styles --project=renderer --project=application "$workers" --pass-with-no-tests 2>&1 | tee "$RUNNER_TEMP/lane-tests.log"',
   "fi",
   "",
 ].join("\n");
@@ -319,9 +320,8 @@ export type CiJob = {
 export function ciJobs(
   eventName: string,
   sweep = eventName === "workflow_dispatch",
-  // What the paths step of a pull request or a pushed branch decided
-  // (scripts/pr-paths.ts); a request runs no paths step.
-  paths: { build: boolean; browser: boolean } = { build: true, browser: true },
+  // What the branch path checks selected; a plain request selects no build or browser paths.
+  paths: { build: boolean; browser: boolean; tailscale?: boolean } = { build: true, browser: true },
   // The batch version the base step of a pushed branch built on one names,
   // as a held batch's repair is; empty for every other branch.
   batch = "",
@@ -341,26 +341,29 @@ export function ciJobs(
     event: { pull_request: { head: { repo: { full_name: repository } } } },
   };
   const change = eventName !== "workflow_dispatch" || branchCheck;
-  const steps = change
-    ? batch
-      ? {
-          base: { outputs: { batch } },
+  const steps = {
+    "tailscale-paths": { outputs: { run: !batch && paths.tailscale ? "true" : "" } },
+    ...(change
+      ? batch
+        ? {
+            base: { outputs: { batch } },
+            paths: { outputs: {} },
+            "critical-path": { outcome: "skipped" },
+            "window-methods": { outcome: "skipped" },
+          }
+        : {
+            base: { outputs: {} },
+            paths: { outputs: { build: String(paths.build), browser: String(paths.browser) } },
+            "critical-path": { outcome: paths.build ? "success" : "skipped" },
+            "window-methods": { outcome: paths.build ? "success" : "skipped" },
+          }
+      : {
+          base: { outputs: {} },
           paths: { outputs: {} },
           "critical-path": { outcome: "skipped" },
           "window-methods": { outcome: "skipped" },
-        }
-      : {
-          base: { outputs: {} },
-          paths: { outputs: { build: String(paths.build), browser: String(paths.browser) } },
-          "critical-path": { outcome: paths.build ? "success" : "skipped" },
-          "window-methods": { outcome: paths.build ? "success" : "skipped" },
-        }
-    : {
-        base: { outputs: {} },
-        paths: { outputs: {} },
-        "critical-path": { outcome: "skipped" },
-        "window-methods": { outcome: "skipped" },
-      };
+        }),
+  };
   // A request asks for the sweep through ci.yml's `sweep` input; a push and
   // a pull request carry no inputs.
   const inputs = eventName === "workflow_dispatch" ? { sweep, branch_check: branchCheck } : {};
@@ -438,6 +441,13 @@ export function ciJobs(
   });
 }
 
+export function isCheckout(step: { uses?: string; run?: string }): boolean {
+  return (
+    Boolean(step.uses?.startsWith("actions/checkout@")) ||
+    /\bgit init (-q|--quiet) \.\n/.test(step.run ?? "")
+  );
+}
+
 /**
  * A job's steps when GitHub takes its token at every checkout: a checkout's
  * wait and its second try run only once it failed, so they are left out
@@ -445,11 +455,11 @@ export function ciJobs(
  * tests/workflow-hygiene.test.ts holds every checkout of main's check and a
  * release to them).
  */
-export function firstTry<S extends { id?: string; if?: string; uses?: string }>(steps: S[]): S[] {
+export function firstTry<S extends { id?: string; if?: string; uses?: string; run?: string }>(
+  steps: S[],
+): S[] {
   const checkouts = new Set(
-    steps.flatMap((step) =>
-      step.uses?.startsWith("actions/checkout@") && step.id ? [step.id] : [],
-    ),
+    steps.flatMap((step) => (step.id && isCheckout(step) ? [step.id] : [])),
   );
   return steps.filter((step) => {
     const after = /^\$\{\{ !cancelled\(\) && steps\.([\w-]+)\.outcome == 'failure' \}\}$/.exec(
@@ -660,6 +670,8 @@ export function journeysRun(
       PATH: `${bin}:${env.PATH}`,
       COMMAND_LOG: log,
       INFINITARY_E2E_TAG: "",
+      // The runner's own temporary folder, where the step keeps its log.
+      RUNNER_TEMP: dir,
       LANE: lane,
       PART: part,
       RUNNER_KIND: hosted ? "github-hosted" : "self-hosted",

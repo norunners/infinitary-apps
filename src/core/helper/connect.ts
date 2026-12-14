@@ -1,5 +1,6 @@
 import { lstatSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { REMOTE_ACCESS_DISABLED_REASON } from "@shared/managedPolicy";
 import {
   type ControllerSays,
   type ExpectedHome,
@@ -47,6 +48,7 @@ import { HomeRoute, ROUTE_LEASE_MS, socketPathFits } from "./route";
  */
 
 export type ConnectOptions = {
+  signal?: AbortSignal;
   dataDir: string;
   /** The home and computer the home's SSH connection expects this folder to run work for. */
   expected: ExpectedHome;
@@ -91,6 +93,8 @@ export async function connectFromHome(options: ConnectOptions): Promise<ConnectE
     say({ firstmate: "refused", reason: "superseded" });
     return "superseded";
   };
+  const signal = options.signal;
+  if (signal?.aborted) return refuse(REMOTE_ACCESS_DISABLED_REASON);
   const joined = new JoinedHome(options.dataDir, () => {}).read();
   if (!joined) return refuse("not-joined");
   const { grant } = joined;
@@ -98,10 +102,25 @@ export async function connectFromHome(options: ConnectOptions): Promise<ConnectE
     return refuse("other-home");
   if (grant.via !== "ssh") return refuse("not-ssh");
 
-  const lines = lineReader(options.input);
+  const lines = lineReader(options.input, signal);
   const route = new HomeRoute(options.dataDir, options.now);
   const generation = route.begin();
   let folder: string | null = null;
+  const abort = () => route.withdraw(generation);
+  signal?.addEventListener("abort", abort, { once: true });
+  const readAgent = async () => {
+    if (!options.agent || signal?.aborted) return "unknown" as const;
+    let stop = () => {};
+    const interrupted = new Promise<"unknown">((resolve) => {
+      stop = () => resolve("unknown");
+      signal?.addEventListener("abort", stop, { once: true });
+    });
+    try {
+      return await Promise.race([options.agent(), interrupted]);
+    } finally {
+      signal?.removeEventListener("abort", stop);
+    }
+  };
   try {
     folder = privateFolder(options.socketBase ?? "/tmp");
     const socket = join(folder, "s");
@@ -110,19 +129,24 @@ export async function connectFromHome(options: ConnectOptions): Promise<ConnectE
 
     // The forward first: nothing is checked or published before it is in place.
     const forwarded = await lines.next(options.forwardWaitMs ?? FORWARD_WAIT_MS);
+    if (signal?.aborted) return refuse(REMOTE_ACCESS_DISABLED_REASON);
     if (forwarded === "ended") return "ended";
     if (forwarded === "silent" || forwarded.firstmate !== "forwarded") return refuse("no-forward");
     try {
       await probeHome(grant, grant.homeKey, {
         target: { socket },
+        ...(signal ? { signal } : {}),
         timeoutMs: options.probeTimeoutMs ?? PROBE_TIMEOUT_MS,
       });
     } catch (error) {
+      if (signal?.aborted) return refuse(REMOTE_ACCESS_DISABLED_REASON);
       return refuse(error instanceof HomeKeyMismatchError ? "not-that-home" : "unreachable");
     }
+    if (signal?.aborted) return refuse(REMOTE_ACCESS_DISABLED_REASON);
     const entry = { socket, homeKey: grant.homeKey, deviceId: grant.deviceId };
     if (!route.publish(generation, entry)) return superseded();
-    let agent = (await options.agent?.()) ?? "unknown";
+    let agent = await readAgent();
+    if (signal?.aborted) return refuse(REMOTE_ACCESS_DISABLED_REASON);
     // Older homes must still accept the route; they may ignore the newer
     // capability report without losing the forward used by explicit work.
     say({
@@ -134,6 +158,7 @@ export async function connectFromHome(options: ConnectOptions): Promise<ConnectE
 
     for (;;) {
       const heard = await lines.next(options.silenceMs ?? ROUTE_LEASE_MS);
+      if (signal?.aborted) return refuse(REMOTE_ACCESS_DISABLED_REASON);
       if (heard === "ended" || heard === "silent") return heard;
       if (heard.firstmate !== "beat") continue;
       if (isProfileRetired(dirname(options.dataDir))) {
@@ -143,13 +168,15 @@ export async function connectFromHome(options: ConnectOptions): Promise<ConnectE
       if (!route.publish(generation, entry)) return superseded();
       // Asked again until it runs: a user who logs in there starts it.
       if (agent !== "running" && options.agent) {
-        const now = await options.agent();
+        const now = await readAgent();
+        if (signal?.aborted) return refuse(REMOTE_ACCESS_DISABLED_REASON);
         if (now !== agent) say({ firstmate: "agent", v: SSH_MESSAGE_VERSION, agent: now });
         agent = now;
       }
     }
   } finally {
     lines.close();
+    signal?.removeEventListener("abort", abort);
     route.withdraw(generation);
     // Its own folder, and nothing else: the socket a cancelled forward leaves.
     if (folder) rmSync(folder, { recursive: true, force: true });
@@ -177,7 +204,7 @@ function privateFolder(base: string): string {
  * `waitMs` with none, or `ended` once the input ends. A line that is too
  * long ends it; one that is not a message is skipped.
  */
-function lineReader(input: NodeJS.ReadableStream) {
+function lineReader(input: NodeJS.ReadableStream, signal?: AbortSignal) {
   const queue: HomeSays[] = [];
   let ended = false;
   let wake: (() => void) | null = null;
@@ -200,6 +227,7 @@ function lineReader(input: NodeJS.ReadableStream) {
   input.once("end", end);
   input.once("close", end);
   input.once("error", end);
+  signal?.addEventListener("abort", end, { once: true });
   return {
     next(waitMs: number): Promise<HomeSays | "ended" | "silent"> {
       return new Promise((resolve) => {
@@ -225,6 +253,10 @@ function lineReader(input: NodeJS.ReadableStream) {
     },
     close() {
       input.off("data", onData);
+      input.off("end", end);
+      input.off("close", end);
+      input.off("error", end);
+      signal?.removeEventListener("abort", end);
       wake = null;
     },
   };

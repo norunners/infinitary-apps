@@ -103,7 +103,7 @@ export type TypedFailure = {
   cutOff?: CutOff;
   access?: ClaudeAccessSource;
   refused?: { category?: string };
-  /** A Claude Code policy turned permission bypass off (docs/claude-client.md, "A policy that turns bypass off"). */
+  /** A Claude Code policy left the client in neither permission bypass nor auto mode (docs/claude-client.md, "A policy that turns bypass off"). */
   bypassWithheld?: true;
 };
 
@@ -423,15 +423,19 @@ export function modelRefusalWords(refused: { category?: string }): string {
 /**
  * The words a crewmate's failed turn counts toward its lane being stuck
  * (docs/inbox.md, "Stuck at its provider"), or none for a failure that keeps
- * the honest retry: a policy that turned permission bypass off, which
- * refuses every turn alike until someone changes it and so is stuck at once
+ * the honest retry: a policy that leaves the client in neither permission
+ * bypass nor auto mode, which stops every turn alike until someone changes
+ * it and so is stuck at once
  * (docs/claude-client.md, "A policy that turns bypass off"); a model's typed
  * refusal; or a request the provider refused, by its 4xx or its words that
  * the model is not available to the account.
  */
 export function turnRefusalWords(
   error: string,
-  typed: { refused?: { category?: string } | undefined; bypassWithheld?: true | undefined },
+  typed: {
+    refused?: { category?: string } | undefined;
+    bypassWithheld?: true | undefined;
+  },
 ): string | undefined {
   if (typed.bypassWithheld) return "permission_mode:bypass_withheld";
   if (typed.refused) return modelRefusalWords(typed.refused);

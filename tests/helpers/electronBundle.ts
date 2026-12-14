@@ -1,6 +1,6 @@
 import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, delimiter, join, resolve } from "node:path";
 import { build } from "vite";
 import { scratchDir } from "./scratchDirs";
 
@@ -45,9 +45,17 @@ export async function bundleForElectron(
       rollupOptions: { output: { format: "es", entryFileNames: name } },
     },
   });
+  // The bundle sits outside the repository, so a package it inlines that
+  // requires another at run time, as koffi requires its native
+  // `@koromix/koffi-<platform>` package, finds it only through pnpm's
+  // folder of every installed package. pnpm's own `vitest` shim sets this
+  // NODE_PATH; a Vitest started without the shim does not.
+  const nodePath = [join(root, "node_modules/.pnpm/node_modules"), process.env.NODE_PATH]
+    .filter(Boolean)
+    .join(delimiter);
   return (...args) =>
     spawnSync(electronBinary(), [join(outDir, name), ...args], {
       encoding: "utf8",
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_PATH: nodePath },
     });
 }

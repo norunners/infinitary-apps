@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "shown-card-new-mark-clears",
+      "kind": "fix",
+      "area": "cards",
+      "title": "The \"1 new\" mark on the card you are reading clears again",
+      "body": "After your computer woke from sleep, the card you were reading could stay marked \"1 new\" for good, with nothing to press. The window now reads the cards again when its link to the first mate comes back and resends a sighting the first mate did not take, so the mark clears on its own. When the card you are reading is the only new one, you can also press \"1 new\" to mark it as read.",
+      "picture": {
+        "dark": "shown-card-new-mark-clears-dark.webp",
+        "light": "shown-card-new-mark-clears-light.webp",
+        "alt": "A note card with \"1 new\" beside the pager, which a press now marks as read."
+      },
+      "noDocsSite": "No docs site page describes the pager's new mark; the fix makes it clear as it already should.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

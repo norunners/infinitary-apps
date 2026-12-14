@@ -46,25 +46,47 @@ export function withoutEmoteMarks(text: string): string {
 }
 
 /**
+ * Words still streaming in, as a person may read them so far: every whole
+ * mark taken out as `withoutEmoteMarks` does, and a mark still being
+ * written at the end held back, so no half-written mark is ever shown. A
+ * mark is still being written from its last opening with no closing after
+ * it, closing tag half-written included, or from a final `<` that could
+ * begin an opening.
+ */
+export function wordsSoFar(text: string): string {
+  const opened = text.lastIndexOf(EMOTE_MARK_OPEN);
+  if (opened >= 0 && !text.includes(EMOTE_MARK_CLOSE, opened))
+    return withoutEmoteMarks(text.slice(0, opened)).trim();
+  const last = text.lastIndexOf("<");
+  const cut = last >= 0 && EMOTE_MARK_OPEN.startsWith(text.slice(last)) ? last : text.length;
+  return withoutEmoteMarks(text.slice(0, cut)).trim();
+}
+
+/**
  * One model request's words as they stream in, and the marks in them
  * already played: each mark plays once, as soon as it is whole, and the
  * request's closing words play any the stream did not carry (a backend
  * that sends its words only at the end).
  */
 export class EmoteMarkReader {
-  private words = "";
+  private soFar = "";
   private played = 0;
+
+  /** The request's words so far, marks and all. */
+  get words(): string {
+    return this.soFar;
+  }
 
   /** A new model request: its words start empty. */
   restart(): void {
-    this.words = "";
+    this.soFar = "";
     this.played = 0;
   }
 
   /** Words streamed in; the emotes whose marks they completed. */
   streamed(delta: string): AgentEmote[] {
-    this.words += delta;
-    return this.unplayed(this.words);
+    this.soFar += delta;
+    return this.unplayed(this.soFar);
   }
 
   /** The request's whole words; the emotes they name that have not played. */

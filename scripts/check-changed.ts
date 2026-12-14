@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { matchesGlob, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { batchBase } from "./affected-phone.ts";
 import { checkCommands } from "./check.ts";
@@ -9,8 +9,10 @@ import {
   checkChangedLanes,
   checkChangedNeeds,
   HEAVY_RUN_NEEDS,
+  ownHoldPayload,
   passHold,
   takeHeavyRunPlace,
+  thisRun,
 } from "./heavy-run-place.ts";
 import { jobCores, jobMemory } from "./job-cores.ts";
 import { rebaseRecheck, recordProof, workingTree } from "./rebase-recheck.ts";
@@ -116,6 +118,30 @@ export function changedFiles(base = baseRef()): string[] {
   const tracked = git(["diff", "--name-only", "--diff-filter=ACMR", base]).split("\n");
   const untracked = git(["ls-files", "--others", "--exclude-standard"]).split("\n");
   return [...new Set([...tracked, ...untracked])].filter(Boolean);
+}
+
+/**
+ * The languages Biome formats and lints; any other file Biome skips, as
+ * `--files-ignore-unknown=true` says. Markdown is absent on purpose: Biome
+ * checks 0 of a changed `.md` though its `files.includes` lists `*.md`.
+ */
+const BIOME_EXTENSIONS = /\.(?:[cm]?[jt]sx?|jsonc?|css|html)$/;
+
+/**
+ * The changed files a full check's lint reads: those Biome checks (its
+ * `files.includes` globs, read from biome.json so they cannot drift, and a
+ * language it knows) and the renderer files the adherence lint reads. Only
+ * these size the place: a change of many docs, workflows or images lints a
+ * handful of files (INF-11058's review, fix 2). A `!` glob excludes, as in Biome.
+ */
+export function lintedFiles(files: readonly string[], includes: readonly string[]): string[] {
+  const allowed = includes.filter((glob) => !glob.startsWith("!"));
+  const excluded = includes.filter((glob) => glob.startsWith("!")).map((glob) => glob.slice(1));
+  const read = (file: string) =>
+    BIOME_EXTENSIONS.test(file) &&
+    allowed.some((glob) => matchesGlob(file, glob)) &&
+    !excluded.some((glob) => matchesGlob(file, glob) || matchesGlob(file, `${glob}/**`));
+  return files.filter((file) => read(file) || /^src\/renderer\/.*\.tsx?$/.test(file));
 }
 
 /**
@@ -240,13 +266,15 @@ export function recheckSteps(recheck: { moved: boolean; changed: readonly string
 const TYPECHECK: Step = { label: "typecheck", command: "node", args: ["scripts/typecheck.ts", "--pretty"] };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Its own hold's payload is this script started again, after these lines were already said.
+  const say = ownHoldPayload() ? () => {} : (line: string) => console.log(line);
   const { base, batch, unread } = changeBase();
   if (unread)
-    console.log(
+    say(
       `check:changed: could not list origin's batch and practice versions (${unread}), so only the batch branches this copy holds can move the base`,
     );
   if (batch)
-    console.log(
+    say(
       `check:changed: this branch is built on the batch or practice version ${batch.slice(0, 10)}, so every step measures from it, as the branch check does`,
     );
   const tree = workingTree();
@@ -259,11 +287,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const files = recheck.kind === "rebase" ? recheck.changed : all;
   const renderer = files.filter((file) => /^src\/renderer\/.*\.tsx?$/.test(file));
   const scripts = JSON.parse(readFileSync("package.json", "utf8")).scripts as Record<string, string>;
-  console.log(`check:changed: ${all.length} changed file(s)`);
-  if (recheck.kind === "full") console.log(`check:changed: full check, because ${recheck.reason}`);
+  say(`check:changed: ${all.length} changed file(s)`);
+  if (recheck.kind === "full") say(`check:changed: full check, because ${recheck.reason}`);
   else {
     const pass = `the pass at ${recheck.proof.slice(0, 10)}`;
-    console.log(
+    say(
       scope === "none"
         ? `check:changed: nothing changed since ${pass}, so that pass stands`
         : `check:changed: since ${pass} a rebase brought in only others' changes; ${
@@ -273,8 +301,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           }`,
     );
   }
-  const needs = checkChangedNeeds(scope, files.length);
-  const place = needs ? await takeHeavyRunPlace("check-changed", { needs }) : { close() {} };
+  const biomeIncludes = JSON.parse(readFileSync("biome.json", "utf8")).files.includes as string[];
+  const needs = checkChangedNeeds(scope, lintedFiles(files, biomeIncludes).length);
+  const place = needs ? await takeHeavyRunPlace("check-changed", { needs, rerun: thisRun() }) : { close() {} };
   try {
     if (scope !== "none") writeCompiledMessages();
     const steps: Step[] = [];

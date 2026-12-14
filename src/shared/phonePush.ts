@@ -22,34 +22,71 @@ export function phoneWithdrawRelay(pushRelay: string): string {
 /**
  * Which of Apple's push services a phone's address belongs to: production for
  * TestFlight and App Store builds, development (Apple's sandbox) for builds
- * signed for development.
+ * signed for development. An Android phone's address is always production.
  */
 export const phonePushEnvironmentSchema = z.enum(["production", "development"]);
+export type PhonePushEnvironment = z.infer<typeof phonePushEnvironmentSchema>;
 
 /**
- * What a paired phone hands its computer (`inf:devices:push`): its push
- * address from Apple and which service it belongs to, the grant the relay
- * sent that address by a background push, and the AES-256-GCM key it seals
- * with, 32 random bytes in base64url. The computer keeps it beside the
- * phone's device entry and forgets it with the entry. The token and grant
- * take the relay's own shapes, so a registration the relay would refuse is
- * refused here.
+ * Which push service carries a phone's pushes (contract change
+ * `phone-push-fcm`): Apple's for an iPhone or iPad, Google's Firebase Cloud
+ * Messaging for an Android phone. A registration or letter without one means
+ * Apple's, as every one did before the change.
  */
-export const phonePushRegistrationSchema = z.strictObject({
-  /** The phone's push address from Apple, lowercase hexadecimal. */
-  token: z.string().regex(/^(?:[0-9a-f]{2}){32,100}$/),
-  environment: phonePushEnvironmentSchema,
-  /** The relay's grant for that address: its expiry, a dot and its signature. */
-  grant: z.string().regex(/^\d{10}\.[A-Za-z0-9_-]{43}$/),
-  /** The phone's sealing key, 32 bytes in base64url. */
-  key: z.string().regex(KEY_TEXT_PATTERN),
+export const phonePushServiceSchema = z.enum(["apns", "fcm"]);
+export type PhonePushService = z.infer<typeof phonePushServiceSchema>;
+
+/** The phone's push address from Apple, lowercase hexadecimal, as the relay takes it. */
+export const apnsTokenSchema = z.string().regex(/^(?:[0-9a-f]{2}){32,100}$/);
+/**
+ * The phone's registration token from FCM, as the relay takes it: FCM
+ * publishes no exact form, so the range is wide enough for every token seen
+ * and short enough that a renew letter carrying one stays inside the relay's
+ * 1,024-character letter.
+ */
+export const fcmTokenSchema = z.string().regex(/^[A-Za-z0-9_:-]{64,512}$/);
+/** The relay's grant for a push address: its expiry in seconds, a dot and its signature. */
+export const phonePushGrantSchema = z.string().regex(/^\d{10}\.[A-Za-z0-9_-]{43}$/);
+/** A phone's sealing key for one computer, 32 bytes in base64url. */
+export const phonePushKeySchema = z.string().regex(KEY_TEXT_PATTERN);
+
+const registrationRest = {
+  /** The relay's grant for that address. */
+  grant: phonePushGrantSchema,
+  /** The phone's sealing key. */
+  key: phonePushKeySchema,
   /**
    * The phone removes notifications a withdrawal names (contract change
    * `phone-push-withdraw`). A phone sends it only to a computer that lists
    * that change, since an older computer's registration refuses it.
    */
   withdrawals: z.literal(true).optional(),
-});
+};
+
+/**
+ * What a paired phone hands its computer (`inf:devices:push`): its push
+ * address and which service it belongs to, the grant the relay sent that
+ * address, and the AES-256-GCM key it seals with, 32 random bytes in
+ * base64url. The computer keeps it beside the phone's device entry and
+ * forgets it with the entry. The token and grant take the relay's own shapes,
+ * so a registration the relay would refuse is refused here. An Android phone
+ * names `service: "fcm"`, and only to a computer that lists `phone-push-fcm`,
+ * since an older computer's registration refuses a field it does not know.
+ */
+export const phonePushRegistrationSchema = z.union([
+  z.strictObject({
+    service: z.literal("apns").optional(),
+    token: apnsTokenSchema,
+    environment: phonePushEnvironmentSchema,
+    ...registrationRest,
+  }),
+  z.strictObject({
+    service: z.literal("fcm"),
+    token: fcmTokenSchema,
+    environment: z.literal("production"),
+    ...registrationRest,
+  }),
+]);
 export type PhonePushRegistration = z.infer<typeof phonePushRegistrationSchema>;
 
 /** One phone the computer pushes to (`DevicePairing.pushTargets`), with its registration. */
@@ -157,6 +194,8 @@ export const phonePushRelayRequestSchema = z.strictObject({
   token: z.string(),
   environment: phonePushEnvironmentSchema,
   grant: z.string(),
+  /** The registration's service; the relay reads a request without one as Apple's. */
+  service: phonePushServiceSchema,
   /** base64url of the 12-byte nonce, then the ciphertext, then the 16-byte tag. */
   sealed: z.string(),
 });
@@ -186,18 +225,29 @@ export const LETTER_SEAL_INFO = "infinitary-push letter seal v1";
 
 /**
  * What one letter says once a computer opens it: renew, with the phone's
- * current push address, its service and the relay's grant for them; or stop,
+ * current push address, its service and environment (absent service meaning
+ * Apple's) and the relay's grant for them; or stop,
  * when the phone forgot this computer. `at` is when the phone wrote it, in
  * milliseconds since 1970 by the phone's clock: a computer takes a letter
  * only when it is newer than the last it took.
  */
-export const phonePushLetterSchema = z.discriminatedUnion("kind", [
+export const phonePushLetterSchema = z.union([
   z.strictObject({
     v: z.literal(1),
     kind: z.literal("renew"),
-    token: phonePushRegistrationSchema.shape.token,
+    service: z.literal("apns").optional(),
+    token: apnsTokenSchema,
     environment: phonePushEnvironmentSchema,
-    grant: phonePushRegistrationSchema.shape.grant,
+    grant: phonePushGrantSchema,
+    at: z.number().int().nonnegative(),
+  }),
+  z.strictObject({
+    v: z.literal(1),
+    kind: z.literal("renew"),
+    service: z.literal("fcm"),
+    token: fcmTokenSchema,
+    environment: z.literal("production"),
+    grant: phonePushGrantSchema,
     at: z.number().int().nonnegative(),
   }),
   z.strictObject({

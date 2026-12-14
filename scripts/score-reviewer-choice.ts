@@ -236,7 +236,12 @@ async function main(): Promise<number> {
       adapted,
       ...(nativeKey
         ? {
-            keys: { has: () => true, read: () => nativeKey, set: () => {}, remove: () => {} },
+            keys: {
+              has: () => true,
+              model: (row, create) => create(row, nativeKey),
+              set: async () => {},
+              remove: async () => {},
+            },
             createNative: (row) => {
               threshold = row.abstainBelow;
               return new JevDecisionModel({
@@ -259,9 +264,9 @@ async function main(): Promise<number> {
         // A pick as words: "prefer <key>", "wait <key>" or usual.
         const placed = (want: Expected) => (want ? `${want.mode} ${want.key}` : "usual");
         const fits = [each.expected, ...(each.accept ?? [])].map(placed);
-        const questions = choice.reviewerChoiceQuestions(listed);
-        // The app asks nothing where no direction applies (`askReviewerChoice`).
-        const answers = each.input.directions.length
+        const questions = choice.reviewerChoiceQuestions(listed, each.input.words);
+        // The app asks nothing where nothing could call for a model (`askReviewerChoice`).
+        const answers = choice.callsForAModel(each.input)
           ? await models.decide(
               { purpose: "reviewer-score", use: "reviewer", taskId: each.id },
               choice.reviewerChoiceState(each.input),

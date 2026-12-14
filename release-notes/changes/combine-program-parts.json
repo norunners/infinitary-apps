@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "combine-program-parts",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "A program can bring several parts' work together into one branch",
+      "body": "When a program splits work into parts that each change code, it can now add one more part that brings all of their work together. That part waits for each of the others to finish and send their work home, starts from the newest version of your project, adds each part's work as one change of its own, sorts out any clashes and makes sure the whole project still builds. A part that was dropped or left no work is named and left out. This works whether the crew runs on this computer or on your other computers.",
+      "noPicture": "No screen changes: the result is the branch the combining part builds and its report.",
+      "noDocsSite": "The docs site's one line on Programs says a crewmate's script files each part as a task of its own, which still holds; how parts combine is the crewmate's own guidance.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

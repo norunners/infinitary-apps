@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-tasks-activity-settings",
+      "reason": "Adds the Android app's Tasks, task record, Activity, project filter, message box with photos, Conversation sheet and Settings basics; no Android build is released to anyone until the Play release workflow lands, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

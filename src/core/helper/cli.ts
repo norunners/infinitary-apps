@@ -1,12 +1,18 @@
 import { writeFileSync } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import type { BuildIdentity } from "@shared/buildIdentity";
 import { runLabelOf } from "@shared/codeNames";
 import { settingFrom } from "@shared/envSettings";
+import { formatDateTime } from "@shared/i18n/format";
+import * as m from "@shared/i18n/messages.generated";
 import { PROTOCOL_VERSION } from "@shared/ipc";
+import { localYesAsksTo, UNKNOWN_VERSION } from "@shared/localYes";
+import { REMOTE_ACCESS_DISABLED_REASON } from "@shared/managedPolicy";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
+import { someRemoteAllowed } from "@shared/remoteAccess";
+import { remotePolicyLine } from "@shared/remoteAccessWords";
 import { type WorkOutcome, workOutcomeLine } from "@shared/remoteLogin";
 import {
   type ExpectedHome,
@@ -21,11 +27,18 @@ import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { ownComputerName } from "../devices/computerName";
 import { thisDeviceUser } from "../devices/deviceUser";
 import { homeFinder } from "../devices/findHome";
+import { JoinedHome } from "../devices/joinedHome";
 import { shellWord } from "../devices/shellWord";
 import type { HostCapabilities, HostChildSpawner, HostTaskBrowser } from "../host";
 import { hostPlatform } from "../platform";
+import { readLocalYes } from "../policy/localYes";
+import { askDoor } from "../policy/localYesDoor";
+import { createManagedPolicy, type ManagedPolicyOwner } from "../policy/managedPolicy";
+import { POLICY_ADDRESS_FOLDER, policyUserAgent } from "../policy/policyAddress";
 import type { StandbyLockHost } from "../standby/lock";
+import { readStandIns } from "../standIns";
 import { createClientTailscaleDialer, isTailscaleEnabledInDir } from "../tailscale/clientDialer";
+import { createOrgTelemetry } from "../usageReport/createOrgTelemetry";
 import { adoptBundledGit, type BundledGitApp } from "../workspace/bundledGit";
 import {
   agentProbe,
@@ -33,6 +46,7 @@ import {
   linuxReadiness,
   pauseInBackground,
   pauseNewerWork,
+  RUN_AGENT_ENV,
   readInstalled,
   resumeInBackground,
   type ServiceManager,
@@ -42,7 +56,14 @@ import {
 import { cleanUp } from "./cleanUp";
 import { connectFromHome } from "./connect";
 import { findTools } from "./found";
-import { removeFromHome, restartFromHome, restartInstalled, updateFromHome } from "./fromHome";
+import {
+  askUpdateFromHome,
+  removeFromHome,
+  restartFromHome,
+  restartInstalled,
+  updateFromHome,
+} from "./fromHome";
+import { linkWorkKinds, workKindsOf } from "./homePlace";
 import { fetchedLauncher, type HelperIO, joinHome } from "./join";
 import { moveWork } from "./moveWork";
 import type { HelperPlace } from "./place";
@@ -50,6 +71,7 @@ import { finishRemoval, helperStatus, startHelper, workLog } from "./run";
 import { startRunAgent } from "./runAgent";
 import { type Launcher, userUnitsDir } from "./serviceLifecycle";
 import { runsSourceBuild } from "./sourceBuild";
+import { markLegacyWorkTask } from "./windowsTask";
 import { helperWords } from "./words";
 
 /**
@@ -68,7 +90,9 @@ export type CliContext = Pick<
   HostCapabilities,
   "mediaProbe" | "typefaceProbe" | "resourceMemory" | "diskDiscovery" | "setAsideProcess"
 > &
-  Partial<Pick<HostCapabilities, "keychain">> & {
+  Partial<Pick<HostCapabilities, "keychain" | "processesGone">> & {
+    /** The desktop notification that asks for the yes at this computer (docs/managed-policy.md, "A yes on this computer"). */
+    notifications?: Pick<HostCapabilities["notifications"], "ask">;
     source?: import("../selfSource/resolve").SelfSourceReader;
     version: string;
     /** Which build it runs (`buildIdentityOf`), which its hello tells the home. */
@@ -122,7 +146,7 @@ export type CliContext = Pick<
     workingIn?: (dataDir: string) => void;
   };
 
-function terminalIO(context: CliContext): HelperIO {
+function terminalIO(context: CliContext, signal?: AbortSignal): HelperIO {
   const write = (lines: readonly string[]) => {
     for (const line of lines) context.stdout.write(`${line}\n`);
   };
@@ -132,6 +156,8 @@ function terminalIO(context: CliContext): HelperIO {
       new Promise((resolve) => {
         write(lines);
         const reader = createInterface({ input: context.stdin, output: context.stdout });
+        const stop = () => reader.close();
+        signal?.addEventListener("abort", stop, { once: true });
         // A terminal shows what was typed; piped in, the answer is shown
         // here, so a transcript reads the same either way.
         const echo = (answer: string) => {
@@ -145,10 +171,12 @@ function terminalIO(context: CliContext): HelperIO {
           resolve(answer);
         });
         reader.once("close", () => {
+          signal?.removeEventListener("abort", stop);
           if (answered) return;
           echo("");
           resolve("");
         });
+        if (signal?.aborted) stop();
       }),
   };
 }
@@ -183,7 +211,8 @@ function backgroundOf(
  * `--home <pin> --device <id>`, the home and computer the home expects this
  * folder to run work for (`expectedHomeSchema`), both public;
  * `--on-home-mac true|false`, whether this computer runs on the home's own
- * Mac, as the home's list found it; `--agreed`, the command for another
+ * Mac, as the home's list found it; `--ask <version>`, an update's question
+ * to the person here before the home installs that version; `--agreed`, the command for another
  * computer asked before it installed this program, or the home's captain
  * did before the home installed it over Remote Login; `--background <file>`,
  * where a joined command learns how its work runs in the background
@@ -191,6 +220,7 @@ function backgroundOf(
  */
 function readFlags(rest: readonly string[]): {
   fetched?: string;
+  ask?: string;
   background?: string;
   fromHome: boolean;
   agreed: boolean;
@@ -200,6 +230,7 @@ function readFlags(rest: readonly string[]): {
 } | null {
   const words: string[] = [];
   let fetched: string | undefined;
+  let ask: string | undefined;
   let background: string | undefined;
   let homeKey: string | undefined;
   let deviceId: string | undefined;
@@ -210,6 +241,7 @@ function readFlags(rest: readonly string[]): {
     const word = rest[index] as string;
     if (
       word === "--fetched" ||
+      word === "--ask" ||
       word === "--background" ||
       word === "--home" ||
       word === "--device"
@@ -217,6 +249,7 @@ function readFlags(rest: readonly string[]): {
       const value = rest[index + 1];
       if (!value) return null;
       if (word === "--fetched") fetched = value;
+      else if (word === "--ask") ask = value;
       else if (word === "--background") background = value;
       else if (word === "--home") homeKey = value;
       else deviceId = value;
@@ -237,6 +270,7 @@ function readFlags(rest: readonly string[]): {
   if (expected && !expected.success) return null;
   return {
     ...(fetched ? { fetched } : {}),
+    ...(ask ? { ask } : {}),
     ...(background ? { background } : {}),
     fromHome,
     agreed,
@@ -251,13 +285,18 @@ function readFlags(rest: readonly string[]): {
  * an argument: the link, and the private socket its SSH session forwards
  * here for this join (`sshJoinSchema`).
  */
-async function readJoin(stdin: NodeJS.ReadableStream): Promise<SshJoin | null> {
-  return readSshMessage(sshJoinSchema, await readLine(stdin));
+async function readJoin(
+  stdin: NodeJS.ReadableStream,
+  signal?: AbortSignal,
+): Promise<SshJoin | null> {
+  return readSshMessage(sshJoinSchema, await readLine(stdin, signal));
 }
 
-function readLine(stdin: NodeJS.ReadableStream): Promise<string> {
+function readLine(stdin: NodeJS.ReadableStream, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve) => {
     const reader = createInterface({ input: stdin });
+    const stop = () => reader.close();
+    signal?.addEventListener("abort", stop, { once: true });
     let answered = false;
     reader.once("line", (line) => {
       answered = true;
@@ -265,14 +304,18 @@ function readLine(stdin: NodeJS.ReadableStream): Promise<string> {
       resolve(line.trim());
     });
     reader.once("close", () => {
+      signal?.removeEventListener("abort", stop);
       if (!answered) resolve("");
     });
+    if (signal?.aborted) stop();
   });
 }
 
 /** The commands that open the work folder. */
 const FOLDER_COMMANDS: ReadonlySet<string> = new Set([
   "status",
+  "allow",
+  "end",
   "join",
   "update",
   "remove",
@@ -288,10 +331,93 @@ const RESTARTED_EXIT = 75;
 const SILENT: HelperIO = { say: () => {}, ask: async () => "" };
 
 export async function runCli(args: readonly string[], context: CliContext): Promise<number> {
+  const [command, ...rest] = args;
+  if (
+    command !== "run" &&
+    command !== "join" &&
+    !(
+      command &&
+      ["connect", "update", "restart", "remove"].includes(command) &&
+      rest.includes("--from-home")
+    )
+  )
+    return runCommand(args, context);
+  const owner = await createManagedPolicy({
+    env: context.env,
+    standIns: readStandIns(context.place.packaged, context.env),
+    address: {
+      folder: join(context.place.dataDir, POLICY_ADDRESS_FOLDER),
+      userAgent: policyUserAgent(context.version),
+      loadOnly: true,
+    },
+  });
+  const service = command === "run" ? readInstalled(context.place.dataDir).service : null;
+  const manager = context.serviceManager;
+  // Read at each look: a home move or a new join changes which kind this work is.
+  const workKinds = () =>
+    workKindsOf(new JoinedHome(context.place.dataDir, () => {}).read()?.grant);
+  try {
+    let installed = command === "run" && rest.length === 1 && rest[0] === "--background";
+    if (service && rest.length === 0) {
+      installed =
+        context.env[RUN_AGENT_ENV] === service.label ||
+        context.env.XPC_SERVICE_NAME === service.label;
+      if (!installed && manager && "systemctl" in manager && context.env.INVOCATION_ID) {
+        const pid = await manager.systemctl([
+          "--user",
+          "show",
+          "--property=MainPID",
+          "--value",
+          service.label,
+        ]);
+        installed = pid.ok && pid.output.trim() === String(process.pid);
+      }
+      if (
+        !installed &&
+        manager &&
+        "schtasks" in manager &&
+        !someRemoteAllowed(owner.current().effective, workKinds())
+      ) {
+        await markLegacyWorkTask(manager.schtasks, service);
+      }
+    }
+    if (!installed) return await runCommand(args, context, owner);
+    const stop = context.stopSignal().then(() => true);
+    const wrapped = { ...context, stopSignal: () => stop.then(() => {}) };
+    let code = 0;
+    for (;;) {
+      if (!someRemoteAllowed(owner.current().effective, workKinds())) {
+        let unwatch: (() => void) | undefined;
+        const lifted = new Promise<false>((resolve) => {
+          unwatch = owner.subscribe((policy) => {
+            if (someRemoteAllowed(policy.effective, workKinds())) resolve(false);
+          });
+        });
+        const stopped = await Promise.race([stop, lifted]);
+        unwatch?.();
+        if (stopped) return code;
+      }
+      const runPolicy = owner.remoteAccessSignal(workKinds());
+      code = await runCommand(["run"], wrapped, owner);
+      if (!runPolicy.aborted) return code;
+    }
+  } finally {
+    owner.stop();
+  }
+}
+
+async function runCommand(
+  args: readonly string[],
+  context: CliContext,
+  owner?: ManagedPolicyOwner,
+): Promise<number> {
   // Before any command looks for git or runs it: a clone, a crewmate's
   // shell, a removal's look at a working copy (docs/helper.md, "Running").
   if (context.appGit) adoptBundledGit(context.appGit, context.env);
-  const io = terminalIO(context);
+  const signal = owner?.remoteAccessSignal(
+    workKindsOf(new JoinedHome(context.place.dataDir, () => {}).read()?.grant),
+  );
+  const io = terminalIO(context, signal);
   const answerHome = (outcome: WorkOutcome): number => {
     context.stdout.write(`${workOutcomeLine(outcome)}\n`);
     return outcome.firstmate === "refused" ? 1 : 0;
@@ -307,6 +433,13 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
     io.say(helperWords.notJoined);
     return 1;
   }
+  const refused = () => {
+    if (rest.includes("--from-home"))
+      return answerHome({ firstmate: "refused", reason: REMOTE_ACCESS_DISABLED_REASON });
+    io.say([remotePolicyLine(owner?.current().effective ?? { disableRemoteAccess: true })]);
+    return 1;
+  };
+  if (signal?.aborted) return refused();
   switch (command) {
     case "--version":
     case "version":
@@ -314,8 +447,19 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
       return 0;
     case "status":
       if (rest.length > 0) break;
-      io.say(helperStatus(place.dataDir));
+      io.say([...helperStatus(place.dataDir), ...localYesStatus(place.dataDir)]);
       return 0;
+    // The person here answers the yes this computer's policy asks for
+    // (docs/managed-policy.md, "A yes on this computer"), through the
+    // running work's door, which refuses a program the crew started.
+    case "allow":
+    case "end": {
+      const update = command === "allow" && rest[0] === "--update";
+      const named = (update ? rest.slice(1) : rest).join(" ").trim();
+      const lines = await answerLocalYes(place.dataDir, command, named, update);
+      io.say(lines.words);
+      return lines.ok ? 0 : 1;
+    }
     case "join": {
       // `--fetched <app>`: a command on another Mac asked first, then got
       // this copy of Firstmate from the home (docs/helper.md, "Joining").
@@ -327,8 +471,13 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
       // Over SSH, an Ubuntu package joins from the program already installed,
       // with no fetched copy. A command still names one word, the link.
       if (fromHome ? flags.words.length !== 0 : flags.words.length !== 1) break;
-      const sent = fromHome ? await readJoin(context.stdin) : null;
+      const sent = fromHome ? await readJoin(context.stdin, signal) : null;
+      if (signal?.aborted) return refused();
       const text = fromHome ? (sent?.link ?? "") : (flags.words[0] ?? "");
+      // The link's own address says which kind this work would be, before any dial.
+      const linkKinds = linkWorkKinds(text);
+      if (owner && linkKinds && !someRemoteAllowed(owner.current().effective, linkKinds))
+        return refused();
       const user = userInfo();
       const uid = process.getuid?.() ?? user.uid;
       const background = backgroundOf(context, uid);
@@ -352,7 +501,10 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
         // The home's captain agreed to leave a home this user runs work for that does not answer.
         ...(sent?.leave ? { leave: true } : {}),
         // Over the home's SSH, every dial with the link goes through the socket it forwards here.
-        ...(sent?.socket ? { dial: { target: { socket: sent.socket } } } : {}),
+        dial: {
+          ...(sent?.socket ? { target: { socket: sent.socket } } : {}),
+          ...(signal ? { signal } : {}),
+        },
         found: findTools,
         ...(background
           ? {
@@ -373,6 +525,7 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
           : {}),
         cleanUp: () => cleanUp({ dataDir: place.dataDir, background }),
       });
+      if (signal?.aborted) return refused();
       if (fromHome)
         return answerHome(
           outcome.ok
@@ -415,10 +568,34 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
         ...(flags.onHomeMac === undefined ? {} : { onHomeMac: flags.onHomeMac }),
         background: backgroundOf(context, uid),
         backgroundEnv: context.backgroundEnv,
+        version: context.version,
+        ...(owner
+          ? { keepsStable: async () => owner.current().effective.updateChannel === "stable" }
+          : {}),
+        // The running work here asks its person, naming both versions; with none
+        // running, nothing here can ask them, and the update waits for a run.
+        ...(owner?.current().effective.requireLocalApproval === true
+          ? {
+              askYes: async () => {
+                const asked = await askDoor(place.dataDir, {
+                  verb: "update",
+                  to: flags.ask ?? context.version ?? UNKNOWN_VERSION,
+                });
+                if (!asked) return "no-run" as const;
+                if (!asked.ok) return "waiting" as const;
+                return asked.refusal?.state ?? ("allowed" as const);
+              },
+            }
+          : {}),
       };
+      if (command !== "update" && flags.ask !== undefined) break;
       if (command === "restart") {
         if (flags.fetched || flags.onHomeMac !== undefined) break;
         return answerHome(await restartFromHome(fromHomeContext));
+      }
+      if (command === "update" && flags.ask !== undefined) {
+        if (flags.fetched) break;
+        return answerHome(await askUpdateFromHome(fromHomeContext));
       }
       if (command === "update" && !flags.fetched)
         return answerHome(await restartInstalled(fromHomeContext, context.launcher));
@@ -440,6 +617,7 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
         expected: flags.expected,
         input: context.stdin,
         output: context.stdout,
+        ...(signal ? { signal } : {}),
         agent: (() => {
           const { service } = readInstalled(place.dataDir);
           const probe = background && service ? agentProbe(background, service) : null;
@@ -508,6 +686,8 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
       });
       if (finished === "busy") return 1;
       if (finished) return finished.unremoved ? 1 : 0;
+      // A local move or recovery may have completed under a different remote policy.
+      if (signal?.aborted) return refused();
       // A development run may stand in the publisher check a download here
       // runs, for a stand-in release a test serves; an installed app never does.
       const verifier = place.packaged ? undefined : settingFrom(context.env, "CODESIGN")?.trim();
@@ -526,12 +706,12 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
         computerName: () => hostname(),
         isEnabled: () => isTailscaleEnabledInDir(dirname(dataDir)),
         preferExistingProxy: true,
+        remoteAccessDisabled: () =>
+          owner !== undefined && !someRemoteAllowed(owner.current().effective, ["work-computers"]),
       });
-      // Start this computer's built-in Tailscale device at launch when enabled;
-      // single-owner locking yields automatically when the app window is open.
-      workTailscale.startIfEnabled();
       const { serviceManager } = context;
       const started = startHelper({
+        ...(owner && dataDir === place.dataDir ? { managedPolicy: owner } : {}),
         dataDir,
         say: io.say,
         packaged: place.packaged,
@@ -539,6 +719,9 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
         dialTailscale: workTailscale.dial,
         tailscale: workTailscale,
         appVersion: context.version,
+        ...(context.processesGone ? { processesGone: context.processesGone } : {}),
+        ...(context.notifications ? { notifications: context.notifications } : {}),
+        orgTelemetry: createOrgTelemetry,
         ...(context.build ? { build: context.build } : {}),
         ...(context.appDir && runsSourceBuild(dataDir, context.appDir, place.packaged)
           ? { sourceRun: context.appDir }
@@ -609,4 +792,76 @@ export async function runCli(args: readonly string[], context: CliContext): Prom
   }
   io.say(helperWords.usage);
   return 2;
+}
+
+/** The asks waiting here and the yeses standing, as `status` says them under what this user joined. */
+function localYesStatus(dataDir: string): string[] {
+  const state = readLocalYes(dataDir);
+  if (!state?.required) return [];
+  return [
+    ...state.asks.map((ask) => helperWords.localYesAsks(ask.device, localYesAsksTo(ask))),
+    // The file keeps a yes until the running work next writes it; one already run out stands no more.
+    ...state.yeses
+      .filter((yes) => yes.until > Date.now())
+      .map((yes) => helperWords.localYesStanding(yes.device, formatDateTime(yes.until))),
+  ];
+}
+
+/**
+ * `allow [name]` and `end [name]`: one device's asks or yes, by the name its
+ * ask says, or the only device asking, or every yes standing. An update asks
+ * every time, naming both versions, so a plain `allow` leaves it waiting and
+ * names it; `allow --update [name]` allows that one update.
+ */
+async function answerLocalYes(
+  dataDir: string,
+  command: "allow" | "end",
+  named: string,
+  update = false,
+): Promise<{ ok: boolean; words: readonly string[] }> {
+  const read = await askDoor(dataDir, { verb: "state" });
+  if (!read) return { ok: false, words: helperWords.localYesNoRun };
+  if (!read.ok) return { ok: false, words: [read.refused] };
+  if (command === "end") {
+    const ended = await askDoor(dataDir, { verb: "end", ...(named ? { device: named } : {}) });
+    if (!ended) return { ok: false, words: helperWords.localYesNoRun };
+    if (!ended.ok) return { ok: false, words: [ended.refused] };
+    return ended.answered > 0
+      ? { ok: true, words: [helperWords.localYesEnded(ended.answered)] }
+      : { ok: false, words: helperWords.localYesNoneStanding };
+  }
+  const asks = read.state.asks.filter((ask) => (ask.kind === "update") === update);
+  // The updates still waiting, each naming both versions, which a plain allow leaves for --update.
+  const updates = update
+    ? []
+    : read.state.asks
+        .filter((ask) => ask.kind === "update" && (!named || ask.device === named))
+        .map((ask) => helperWords.localYesAsks(ask.device, localYesAsksTo(ask)));
+  const devices = [...new Set(asks.map((ask) => ask.device))];
+  const device = named || (devices.length === 1 ? devices[0] : undefined);
+  if (devices.length === 0 || (named && !devices.includes(named)))
+    return {
+      ok: false,
+      words:
+        updates.length > 0
+          ? [...updates, helperWords.localYesUpdateHow]
+          : helperWords.localYesNothingAsks,
+    };
+  if (!device) return { ok: false, words: helperWords.localYesWhich(devices) };
+  // One ask by its id: a device's Allow by name would answer its update too.
+  const ask = asks.find((each) => each.device === device);
+  if (!ask) return { ok: false, words: helperWords.localYesNothingAsks };
+  const allowed = await askDoor(dataDir, { verb: "answer", ask: ask.id, answer: "allow" });
+  if (!allowed) return { ok: false, words: helperWords.localYesNoRun };
+  if (!allowed.ok) return { ok: false, words: [allowed.refused] };
+  if (allowed.answered === 0) return { ok: false, words: helperWords.localYesNothingAsks };
+  if (update && ask.versions)
+    return { ok: true, words: [helperWords.localYesUpdateAllowed(device, ask.versions)] };
+  return {
+    ok: true,
+    words: [
+      helperWords.localYesAllowed([device]),
+      ...(updates.length > 0 ? [...updates, helperWords.localYesUpdateHow] : []),
+    ],
+  };
 }

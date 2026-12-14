@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "one-publication-approval-per-branch",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "One yes publishes a carefully reviewed branch for its checks",
+      "body": "When a carefully reviewed change has to go where your project lives before its proof can run, you now approve that once for its branch. Each later version of the same branch goes up as soon as the reviewer clears its code, without another card. A different branch, project or audience still asks you first, and publishing never counts as proof or a merge.",
+      "noPicture": "This removes repeated approval cards for one branch; the card that still asks looks the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

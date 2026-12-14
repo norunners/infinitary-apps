@@ -31,3 +31,21 @@
 [data-card-list-rows] [role="option"]:hover [data-list-row-quick] {
   opacity: 1;
 }
+
+/*
+ * A row's priority slot takes room only while some row in the list holds a
+ * mark; the key column grows by the same room, so keys and titles line up.
+ */
+[data-card-list] [data-list-row-mark] {
+  display: inline-flex;
+  vertical-align: middle;
+  width: 0;
+}
+
+[data-card-list]:has([data-task-priority]) {
+  --card-list-mark: 16px;
+}
+
+[data-card-list]:has([data-task-priority]) [data-list-row-mark] {
+  width: 16px;
+}

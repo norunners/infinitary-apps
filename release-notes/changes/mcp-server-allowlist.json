@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "mcp-server-allowlist",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Your organization can allow only some MCP servers and block their tools",
+      "body": "An administrator's policy can now list the MCP servers that may run, by address or by command, and tools the crew may not call, in the same entry shapes as Claude Code's managed settings. It covers servers you add, Notion, Linear, Atlassian, Slack and Google. A server the policy does not allow cannot be added, and one added earlier, or Google with none of its services allowed, shows Blocked by your organization and keeps its keys. A blocked tool is marked under its server and refused. Settings, General names both under Set by your organization.",
+      "picture": {
+        "dark": "mcp-server-allowlist-dark.webp",
+        "light": "mcp-server-allowlist-light.webp",
+        "alt": "Settings, Integrations, with an MCP server marked Blocked by your organization and the reason under its row"
+      },
+      "docsSite": [
+        "integrations",
+        "manage-in-your-organization"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

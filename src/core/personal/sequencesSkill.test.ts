@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { runbookGuidesRead } from "../../../tests/helpers/firstmateGuides";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { Runbooks } from "../runbooks/runbooks";
 import { openInMemoryDatabase } from "../storage/db";
@@ -65,14 +66,13 @@ describe("Common workflows replaces the workspace's second guide", () => {
     );
   it("seeds the workspace once while serving guidance from the runbook, not a second skill", async () => {
     const dir = fresh();
-    const namingRule = () => books().naming();
-    await seedPersonalWorkspace({ dir, skillsSourceDir: process.cwd(), namingRule });
+    await seedPersonalWorkspace({ dir, skillsSourceDir: process.cwd() });
     expect(existsSync(join(dir, SEQUENCES_SKILL_RELATIVE_PATH))).toBe(false);
-    const served = books().firstmate().text;
+    const served = runbookGuidesRead(books());
     expect(served).toContain("one place the change touches, no rule, state transition");
     expect(served).toContain("shape.skipped_plan_because");
     expect(served).not.toContain("clear and small");
-    expect(await git(dir, ["log", "--format=%s"])).toBe("chore: seed the personal workspace");
+    expect(await git(dir, ["log", "--format=%s"])).toBe("seed the personal workspace");
     expect(await git(dir, ["status", "--porcelain"])).toBe("");
   });
   it("retires an earlier app-managed guide on refresh without overwriting the runbook or personal records", async () => {
@@ -100,7 +100,6 @@ describe("Common workflows replaces the workspace's second guide", () => {
     const result = await seedPersonalWorkspace({
       dir,
       skillsSourceDir: process.cwd(),
-      namingRule: () => books().naming(),
       log: (message) => logs.push(message),
     });
     expect(result.healed).toContain(join(".claude", "skills", "sequences"));
@@ -108,9 +107,7 @@ describe("Common workflows replaces the workspace's second guide", () => {
     expect(readFileSync(join(dir, "notes.md"), "utf8")).toBe("My project notes.\n");
     expect(books().firstmate()).toEqual(before);
     expect(logs).not.toEqual(expect.arrayContaining([expect.stringContaining("could not commit")]));
-    expect((await git(dir, ["log", "--format=%s"])).split("\n")[0]).toBe(
-      "chore: refresh managed files",
-    );
+    expect((await git(dir, ["log", "--format=%s"])).split("\n")[0]).toBe("refresh managed files");
     expect(await git(dir, ["status", "--porcelain"])).toBe("");
     await seedPersonalWorkspace({ dir, skillsSourceDir: process.cwd() });
     expect(existsSync(path)).toBe(false);

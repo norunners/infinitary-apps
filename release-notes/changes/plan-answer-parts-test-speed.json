@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "plan-answer-parts-test-speed",
+      "reason": "Test-only: the plan answer-kind check seeds its project rows instead of running git and gives each of its 42 cases its own test, so it no longer times out on loaded runners; no app behavior changes."
+    }
+  ]
+}

@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { type Route, stub } from "../../../../../tests/helpers/githubForgeStub";
-import { BUNDLED_NAMING } from "../../../../../tests/helpers/namingRunbook";
 import { checkSnapshotSummary } from "../../../../shared/checkSnapshot";
 import { BATCH_CHECK } from "../../forge";
 import { presentationCommitMessage } from "../../presentation";
@@ -877,13 +876,13 @@ describe("GitHubForge", () => {
         json: { status: "merged", details: { sha: PULL.head.sha } },
       }),
     });
-    const squashMessage = presentationCommitMessage(
-      {
-        whatChanged: ["Keep upload_receipts on restart."],
-        projectText: "BREAKING CHANGE: update the work computer.",
+    const squashMessage = presentationCommitMessage({
+      whatChanged: ["Keep upload_receipts on restart."],
+      squash: {
+        subject: "APP-42 Keep upload receipts",
+        body: "Keep upload_receipts on restart.\n\nBREAKING CHANGE: update the work computer.",
       },
-      BUNDLED_NAMING,
-    );
+    });
     const change = {
       number: PULL.number,
       url: PULL.html_url,
@@ -891,6 +890,7 @@ describe("GitHubForge", () => {
       headSha: PULL.head.sha,
       title: PULL.title,
       body: "<!-- infinitary-story:sample:start -->\n## What changed\nKeep upload\\_receipts on restart\\.\n### Risk\n| Dimension | Level | Why |",
+      squashSubject: "APP-42 Keep upload receipts",
       squashMessage,
     };
     await forge.putIn(change, change.headSha, "squash");
@@ -899,7 +899,7 @@ describe("GitHubForge", () => {
     for (const request of seen)
       expect(request.body).toMatchObject({
         commit_message: squashMessage,
-        commit_title: PULL.title,
+        commit_title: "APP-42 Keep upload receipts",
         sha: PULL.head.sha,
       });
   });
@@ -987,9 +987,7 @@ describe("GitHubForge", () => {
       body: "Why",
     };
     await forge.putIn(change, "feedbeef", "squash");
-    await expect(
-      forge.putIn({ ...change, title: "Plain change" }, "feedbeef", "squash"),
-    ).rejects.toThrow(/does not follow the naming runbook/);
+    await forge.putIn({ ...change, title: "Plain change" }, "feedbeef", "squash");
     await forge.close(change);
     expect(seen.map((request) => [request.method, request.url, request.body])).toEqual([
       [
@@ -999,6 +997,16 @@ describe("GitHubForge", () => {
           sha: "feedbeef",
           merge_method: "squash",
           commit_title: "fix: correct meter",
+          commit_message: "Why",
+        },
+      ],
+      [
+        "PUT",
+        "/repos/octo/meter/pulls/23/merge-async",
+        {
+          sha: "feedbeef",
+          merge_method: "squash",
+          commit_title: "Plain change",
           commit_message: "Why",
         },
       ],

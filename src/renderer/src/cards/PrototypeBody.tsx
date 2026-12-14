@@ -193,6 +193,14 @@ type BodyProps = {
    */
   form?: FrameMountSpec["form"];
   /**
+   * The send key pressed on one of the body's questions, as the person's own
+   * press (docs/keyboard.md, "Moving between a card's questions"); absent,
+   * the key sends nothing from this body.
+   */
+  onQuestionSend?: () => void;
+  /** Whether focus rests on one of the body's questions, for Chat's key hint. */
+  onAsking?: (asking: boolean) => void;
+  /**
    * Filled with the frame's fresh reading of its form, for the footer click
    * that sends it; undefined when the frame cannot give one.
    */
@@ -739,12 +747,22 @@ function cardFrameSpec(
         }
       : {}),
     ...(props.form ? { form: props.form } : {}),
+    ...(props.onQuestionSend
+      ? {
+          onQuestionSend: () => {
+            if (admitted()) props.onQuestionSend?.();
+          },
+        }
+      : {}),
+    ...(props.onAsking ? { onAsking: (asking) => props.onAsking?.(asking === true) } : {}),
     // The body's own Enter or Shift+Enter on a question moved its focus: the
     // card brings that question into view, or past the last one goes on
-    // to the card's buttons.
+    // to the card's buttons. The body's script can post the same message,
+    // so going on to the buttons, where the next Enter presses the default,
+    // counts only from a frame that holds focus.
     onQuestioned: (where) => {
       if (!admitted()) return;
-      if (landed(frameRef.current, where) === "end") props.onQuestionEnd?.();
+      if (landed(frameRef.current, where) === "end") fromCaptain(() => props.onQuestionEnd?.());
     },
     ...(props.links
       ? {

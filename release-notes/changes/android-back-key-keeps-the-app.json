@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-back-key-keeps-the-app",
+      "reason": "On Android 16 a press of the Back key or the navigation bar's Back button on a task's record closes the record when the key is let go and leaves the app open; before, a press held for a moment closed the record and also sent the app to the background, which failed the Activity journey at times. No Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

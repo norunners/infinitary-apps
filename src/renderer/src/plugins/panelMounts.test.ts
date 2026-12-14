@@ -7,7 +7,7 @@ import {
 } from "@shared/personal/mounts";
 import { DEFAULT_LAYOUT, type Layout } from "@shared/preferences";
 import { READ_NAMES } from "@shared/reads";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useShellStore } from "../app/store";
 import { panelBodies } from "../personal/panelBodies";
 import { PersonalPlugins } from "../personal/personalPlugins";
@@ -20,6 +20,18 @@ import { railFolds } from "./railFolds";
 import { railRefusals } from "./railRefusals";
 import { type RailRoomPanel, railRoom } from "./railRoom";
 import { railStore } from "./railStore";
+
+// The real focus's first subscriber opens the window's task board read,
+// which needs the preload's `window.infinitary`; a unit run has no window.
+// These tests give the focus to readPanelMounts directly, so its change
+// feed stands in as one that never moves.
+vi.mock("../app/projectFocus", async (original) => {
+  const real = await original<typeof import("../app/projectFocus")>();
+  return {
+    ...real,
+    projectFocus: { ...real.projectFocus, subscribe: () => () => {} },
+  };
+});
 
 /**
  * The window's answer about its panels (INF-607, docs/personal-panels.md
@@ -56,8 +68,17 @@ function view(overrides: Partial<PersonalExtensionView> & { id: string }): Perso
 
 const VERSION = "0123456789abcdef";
 
-function answer(host: PluginHost, snapshot: PersonalSnapshot, layout: Layout = DEFAULT_LAYOUT) {
+function answer(
+  host: PluginHost,
+  snapshot: PersonalSnapshot,
+  layout: Layout = DEFAULT_LAYOUT,
+  focus: { focus: string | null; projectNames: ReadonlyMap<string, string> } = {
+    focus: null,
+    projectNames: new Map(),
+  },
+) {
   return readPanelMounts({
+    ...focus,
     panels: host.sidePanels.list(),
     layout,
     views: snapshot.extensions,
@@ -274,6 +295,31 @@ describe("the window's answer about its panels", () => {
       rail: "left",
       why: "it shows once their third task has finished",
     });
+  });
+
+  // INF-12223: a panel set to other projects is off while the window's
+  // project focus is on one it leaves out, and the answer says why.
+  it("says a panel set to other projects is off under the project focus, naming the projects", () => {
+    const host = new PluginHost();
+    plugins = new PersonalPlugins(host, () => {});
+    const snapshot: PersonalSnapshot = { extensions: [view({ id: "site-traffic" })] };
+    plugins.apply(snapshot);
+    const layout = { ...DEFAULT_LAYOUT, panelProjects: { "site-traffic": ["proj-site"] } };
+    const projectNames = new Map([
+      ["proj-site", "website"],
+      ["proj-api", "acme-api"],
+    ]);
+    const off = of(
+      answer(host, snapshot, layout, { focus: "proj-api", projectNames }),
+      "site-traffic",
+    );
+    expect(off?.state).toBe("off");
+    expect(off?.why).toContain("focused on acme-api");
+    expect(off?.why).toContain("show only in website");
+    for (const focus of ["proj-site", null])
+      expect(
+        of(answer(host, snapshot, layout, { focus, projectNames }), "site-traffic")?.state,
+      ).not.toBe("off");
   });
 
   it("names the panels a short rail folded for room or gathered into More, as the rail measured them, apart from drawn ones", async () => {

@@ -65,6 +65,17 @@ describe("the split-homework evaluation's fixtures", { timeout: 15_000 }, () => 
     },
   );
 
+  // INF-11054 item 4: every seeded task's brief said read-only, so one-part's implement task was
+  // told to commit nothing while its turn asked for the change.
+  it("records the implement task's intent as a change and the research task's as read-only", async () => {
+    const constraints = (host: Host) =>
+      (host.tasks.get(host.ids.BUILD!)!.intent?.constraints ?? []).map((c) => c.kind);
+    await withHost(onePart, async (host) => expect(constraints(host)).toEqual([]));
+    await withHost(independentParts, async (host) =>
+      expect(constraints(host)).toEqual(["read-only"]),
+    );
+  });
+
   it("keeps a gathering program's script unrun, and scores it a pass", async () => {
     await withHost(independentParts, async (host) => {
       const calls = [await call(host, "start_program", GATHER)];

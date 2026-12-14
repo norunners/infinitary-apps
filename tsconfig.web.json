@@ -48,6 +48,8 @@
     "tests/fixtures/cardAnnotations.ts",
     "tests/fixtures/crewmateTabFiles.ts",
     "tests/fixtures/oversized-card/**/*.ts",
+    // The key table with lists that the Settings rows test draws.
+    "tests/fixtures/policyListRules.ts",
     "tests/fixtures/personal/**/*.ts",
     "tests/fixtures/personal/**/*.tsx",
     "tests/fixtures/phone-panels/**/*.ts",
@@ -64,6 +66,8 @@
     "tests/helpers/cardDraftStandIn.ts",
     "tests/helpers/loadClock.ts",
     "tests/helpers/architectureMap.ts",
+    // The seeded generator a panel's property test draws its cases from.
+    "tests/helpers/seededRandom.ts",
     // The window API and the shell's installed keys, which the browser layer
     // runs in its page as the preload and main run them.
     "src/preload/api.ts",

@@ -34,6 +34,7 @@ export async function batchCombineInput(
     ...(unmergedBase ? { unmergedBase } : {}),
     ...(mergedBase ? { mergedBase } : {}),
     held: heldVersions(record),
+    ...(record.regenerated !== undefined ? { regenerates: true } : {}),
     mergedWith: (taskId) =>
       record.receipts.find((entry) => entry.taskId === taskId)?.head ?? merged?.(taskId),
   };

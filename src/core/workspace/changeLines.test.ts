@@ -47,3 +47,42 @@ it("counts only the net edits above the batch version the offered change rebuilt
     deleted: 1,
   });
 });
+
+it("counts lines in files .gitattributes marks generated apart from the written ones (INF-10718 finding 5)", async () => {
+  const workspace = new WorkspaceService(appPathsFor(scratchDir("infinitary-change-lines-")));
+  const repo = await workspace.ensureDefaultRepo();
+  const commit = async (title: string) => {
+    await git(repo, ["add", "--all"]);
+    await git(repo, ["commit", "-m", title]);
+    return git(repo, ["rev-parse", "HEAD"]);
+  };
+  writeFileSync(join(repo, ".gitattributes"), "locales/*.strings linguist-generated\n");
+  writeFileSync(join(repo, "greeting.ts"), 'export const hello = "Hello";\n');
+  writeFileSync(join(repo, "old name.strings"), '"hello" = "Hello";\n"bye" = "Bye";\n');
+  await commit("feat(words): greet in English");
+  const base = await git(repo, ["rev-parse", "HEAD"]);
+
+  await git(repo, ["switch", "-c", "inf/greet-in-french"]);
+  writeFileSync(
+    join(repo, "greeting.ts"),
+    'export const hello = "Hello";\nexport const bonjour = "Bonjour";\n',
+  );
+  // The change itself marks the folder it regenerates.
+  writeFileSync(
+    join(repo, ".gitattributes"),
+    "locales/*.strings linguist-generated\nlocales/** linguist-generated\n",
+  );
+  const { mkdirSync, renameSync } = await import("node:fs");
+  mkdirSync(join(repo, "locales"));
+  writeFileSync(join(repo, "locales", "fr.strings"), '"hello" = "Bonjour";\n"bye" = "Salut";\n');
+  // A generated file moved under a name with a space keeps its own path.
+  renameSync(join(repo, "old name.strings"), join(repo, "locales", "en strings.strings"));
+  const offered = await commit("feat(words): greet in French");
+
+  expect(await workspace.changeLines(repo, offered)).toEqual({
+    base,
+    added: 2,
+    deleted: 0,
+    generated: { added: 2, deleted: 0 },
+  });
+});

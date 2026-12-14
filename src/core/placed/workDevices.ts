@@ -48,6 +48,7 @@ export type WorkDeviceLink = Pick<HomeConnection, "ask" | "onWorkDevice" | "onVi
       | "liveToView"
       | "framing"
       | "viewSupports"
+      | "phoneSupports"
     >
   >;
 
@@ -220,6 +221,10 @@ export class WorkDevices {
 
   viewSupports(device: string, change: string): boolean {
     return this.link?.viewSupports?.(device, change) ?? false;
+  }
+
+  phoneSupports(device: string, change: string): boolean {
+    return this.link?.phoneSupports?.(device, change) ?? false;
   }
 
   /** The Mac that controls this Firstmate is connected now: Firstmate is open on it. */

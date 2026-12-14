@@ -8,6 +8,8 @@ import {
   secretApprovalsSchema,
   secretDecisionInputSchema,
   secretDecisionSchema,
+  secretEnrollConfirmInputSchema,
+  secretEnrollConfirmSchema,
   secretEnrollInputSchema,
   secretEntryInputSchema,
   secretKeepInputSchema,
@@ -39,6 +41,20 @@ export const secretsChannels = {
     reach: "views",
     request: z.tuple([secretEnrollInputSchema]),
     response: secretApprovalsSchema,
+  },
+  /**
+   * Setting up an approving device confirmed on a computer that controls the
+   * first mate (docs/secrets.md, "Setting up from a computer that controls
+   * it"), only while the home cannot confirm the person: that computer's own
+   * program sends the card's one-time pass once its system confirmed the
+   * person, and the home answers only the window it raised the card for.
+   */
+  "inf:secrets:enroll-confirm": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([secretEnrollConfirmInputSchema]),
+    response: secretEnrollConfirmSchema,
   },
   "inf:secrets:decide": {
     effect: "change",

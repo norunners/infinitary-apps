@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "session-carried-to-work-computers",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Crewmates on your other computers carry on like those on this one",
+      "body": "A crewmate working on another of your computers now reads the note that its conversation was summarized before it goes on, sees its task, status, open cards and plan when it checks its task, and carries on after that computer quits or crashes in the middle of its own work. Before, it could go on without the note, see only the command's help, and stop with a model failure.",
+      "noPicture": "No screen changes: crewmates on another computer behave as they do on this one.",
+      "provenance": { "origin": "change" }
+    },
+    {
+      "id": "outside-readers-on-work-computers",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "A task that reads words strangers write can run on your other computers",
+      "body": "A task that reads a project's issues or pull requests now runs on the computer its project runs on, with the same limits it has here: it only reads its project's files, and every write waits for your click. A computer that has not updated yet leaves it on this one.",
+      "noPicture": "No screen changes: such a task now starts on the project's computer.",
+      "noDocsSite": "No docs site page says where a task that reads words strangers write runs, so none was wrong before this change.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

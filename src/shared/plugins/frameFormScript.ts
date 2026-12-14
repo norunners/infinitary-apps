@@ -561,10 +561,11 @@ ${FRAME_TAG_SCRIPT}
     var field = row && form.fields.get(row);
     if (field && !field.hidden) field.focus();
   }
-  // A locked card answers nothing more, but its demo still plays: its Play
-  // button is a viewer, not an answer.
+  // A locked card answers nothing more, but its demo still plays and its
+  // starters still start the captain's message: a Play button is a viewer
+  // and a starter sends nothing, so neither is an answer.
   function lockForm() {
-    document.querySelectorAll("input, select, textarea, button:not([data-inf-demo-play]), fieldset").forEach(function (control) {
+    document.querySelectorAll("input, select, textarea, button:not([data-inf-demo-play]):not([data-inf-draft]), fieldset").forEach(function (control) {
       if (!control.disabled) control.disabled = true;
     });
   }

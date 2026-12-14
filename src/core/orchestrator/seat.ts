@@ -317,11 +317,9 @@ export type SeatSessionInput = {
  * byte-stable Firstmate prompt with the captain's text served after it, at
  * the operational thinking level that each captain turn raises for that
  * turn only (WI-13). Its record is the binding backend's own: Pi's rolling
- * file under `firstmate/sessions`, the app's copy of the Claude client's
- * transcript under `firstmate/claude`, or the app's Pi-dialect record of an
- * Antigravity conversation, whose program keeps its own beside it under
- * `firstmate/antigravity` (the one reader tells them apart by a file's
- * first line, never its path). Its turns are steered, never
+ * file under `firstmate/sessions`, or the app's copy of the Claude client's
+ * transcript under `firstmate/claude` (the one reader tells them apart by a
+ * file's first line, never its path). Its turns are steered, never
  * queued, so it needs a backend that steers natively.
  */
 export function seatSessionSpec(input: SeatSessionInput): SessionSpec {

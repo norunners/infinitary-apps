@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "new-panel-projects",
+      "kind": "improvement",
+      "title": "A new panel you ask for about some projects shows only in them",
+      "body": "When you ask your first mate for a new panel about one of your projects, or several, it shows only while the project filter is on those projects or on All projects. The note about the new panel says so, and Projects on its row in Settings, Panels changes it.",
+      "area": "firstmate",
+      "noPicture": "Nothing new is drawn: the panel and its Projects setting look as they already do.",
+      "docsSite": [
+        "panels"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

@@ -158,8 +158,9 @@ public struct PhoneTaskList: Sendable {
         self.tag = tag
         func asideMatches(_ title: String) -> Bool { wordsMatch(title) && (tag == nil || tag == Self.noTag) }
         func matches(_ task: PhoneTask) -> Bool { inFocus(task) && wordsMatch(task.title, task.key) && Self.carries(task, tag) }
-        // INF-3127: a pinned task lists in Pinned at the top, whatever its state or age, in the order it was pinned,
-        // newest last. INF-3512: its parts, and theirs, move there with it, under it, by priority then age, each still
+        // INF-3127: a pinned task lists in Pinned at the top, whatever its state or age, by priority, then in the order
+        // it was pinned, newest last (INF-11097's question 2, the captain's "By priority, then the order you pinned
+        // them"). INF-3512: its parts, and theirs, move there with it, under it, by priority then age, each still
         // unpinned; only parts some group would list come along, and each task lists once (the Mac's `pinnedRowsOf`).
         // A finished part stays in Done unless pinned itself, and its own parts move up in its place.
         var pinned: [Row] = []
@@ -168,6 +169,8 @@ public struct PhoneTaskList: Sendable {
         var pins = tasks.indices.filter { tasks[$0].pinnedAt != nil }
         if !pins.isEmpty {
             pins.sort { a, b in
+                let (x, y) = (tasks[a].priority ?? 0, tasks[b].priority ?? 0)
+                if x != y { return x < y }
                 let (p, q) = (tasks[a].pinnedAt ?? 0, tasks[b].pinnedAt ?? 0)
                 return p != q ? p < q : a < b
             }
@@ -323,6 +326,37 @@ public struct PhoneTaskList: Sendable {
             reach: updating ? PhoneTaskRowWords.reachUpdating
                 : connecting ? PhoneTaskRowWords.reachConnecting
                 : task.place?.noNewWork == true ? PhoneTaskRowWords.reachNoNewWork : PhoneTaskRowWords.reachAway)
+    }
+
+    /// The level a task's priority mark draws (the Mac's `taskPriorityMarkOf`): urgent, high or low, on open and
+    /// active work only; normal (2), any other number and closed work draw nothing. A row from an older Mac without a
+    /// priority draws none.
+    public enum Priority: String, Sendable {
+        case urgent, high, low
+
+        /// Its word: the mark's spoken label and the record's Priority value.
+        public var word: String {
+            switch self {
+            case .urgent: PhoneMessages.`uiTaskPriorityUrgent`()
+            case .high: PhoneMessages.`uiTaskPriorityHigh`()
+            case .low: PhoneMessages.`uiTaskPriorityLow`()
+            }
+        }
+
+        /// The Mac's `taskPriorityLevel`: 0, 1 and 3 read urgent, high and low; 2 and any other number read none.
+        public init?(number: Double?) {
+            switch number {
+            case 0: self = .urgent
+            case 1: self = .high
+            case 3: self = .low
+            default: return nil
+            }
+        }
+    }
+
+    public static func priority(_ task: PhoneTask) -> Priority? {
+        guard task.status == "open" || task.status == "active" else { return nil }
+        return Priority(number: task.priority)
     }
 
     /// The one dim word a row may carry after its title (the Mac's `wordOf`).

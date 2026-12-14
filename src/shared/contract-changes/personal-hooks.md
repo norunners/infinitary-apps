@@ -1,0 +1,8 @@
+A home's personal set may carry the kept copies of the files the person's turned-on hooks name, under `.infinitary-hooks/<sha256>/<name>`, and the home sends that part only to a computer that lists this change.
+A crewmate's open spec and each `inf:session:prompt` may carry `hooks`: the person's turned-on hooks for that task as they stand now, each with its moment, matcher, time limit, command parts and the fingerprints of the copies it names (docs/hooks.md).
+Such a computer runs those hooks itself before and after each of the crewmate's calls, on every model, from the copies in the set it keeps, and a hook whose copy it does not keep stops the call.
+A call a hook stopped or held still asks the home's action gate (`action-gate.md`), with `action.hook` naming the hook and its answer, and the computer holds that stop whatever the home answers; an after-call hook that failed a result is sent as `answer: "fail-result"` for the record.
+The home sends no message to a computer without the change while the task has a hook turned on, so the task waits there until that computer updates, as for `crew-approval.md`.
+`inf:settings:hooks:get` reads Settings, General's Hooks list: whether Hooks is on, each hook found with what it runs and its state, and the hooks written in Settings.
+`inf:settings:hooks:file` reads a file a listed hook names, by the hook's id and the file's fingerprint, as its source holds it at that fingerprint or as its kept copy, or null.
+`inf:settings:hooks:change` turns Hooks on or off, turns one hook on at the fingerprint the person saw or off, or writes or removes a hook in Settings, and answers with the list as it stands; an older home has neither request, so a view built with the change shows no Hooks row against it.

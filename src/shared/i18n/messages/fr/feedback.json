@@ -5,5 +5,6 @@
   "feedbackStripHeading": "Votre clic publie ceci sur {place}, publiquement, une fois",
   "feedbackStripIdea": "Une nouvelle idée",
   "feedbackStripNoAccount": "Rien n’est envoyé avant votre clic. Il est publié sous votre compte GitHub.",
-  "feedbackSubmitButton": "Envoyer l’avis"
+  "feedbackSubmitButton": "Envoyer l’avis",
+  "feedbackTaskTitle": "Avis pour le créateur d’Infinitary"
 }

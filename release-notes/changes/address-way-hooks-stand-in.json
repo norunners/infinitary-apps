@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "address-way-hooks-stand-in",
+      "reason": "Test-only repair: the first mate's add-a-computer test answers the Hooks read the General settings now make, as a home with Hooks off, with no app behavior change."
+    }
+  ]
+}

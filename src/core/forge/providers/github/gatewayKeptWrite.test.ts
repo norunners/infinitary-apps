@@ -31,7 +31,7 @@ const REPLY = {
 
 /** The sentence every kept-write answer ends with, as the crewmate reads it. */
 const KEPT_WRITE_WAY =
-  "Soft hold kept-write: it passes when the captain clicks the button that sends it, or github_write names as its allowance a yes that still stands and covers it: a project direction heard from the captain by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override.";
+  "Soft hold kept-write: it passes when the captain clicks the button that sends it, or github_write names as its allowance a yes that still stands and covers it: a direction the task's crew is served, heard from the captain, by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override.";
 
 async function gateway() {
   const knowledge = new KnowledgeService({

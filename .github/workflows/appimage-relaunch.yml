@@ -1,0 +1,37 @@
+name: Manual request · AppImage update restart (Linux)
+
+# No pull request starts this. A task whose change edits the AppImage restart
+# requests it once at its final version (docs/testing.md, "What a task branch
+# requests"). It needs FUSE, which a container has none of, so it stays on
+# GitHub's hosted Ubuntu.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restart:
+    name: Manual request · AppImage update restart (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Install the mount tools
+        run: bash scripts/apt-install.sh squashfs-tools fuse3
+      - name: Start a replaced AppImage through the restart helper
+        run: bash scripts/check-appimage-relaunch.sh
+      - name: Keep the proof
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: appimage-restart-proof
+          path: appimage-restart-proof/
+          if-no-files-found: ignore

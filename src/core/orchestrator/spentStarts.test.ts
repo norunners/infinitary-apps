@@ -83,7 +83,7 @@ describe("a start a spent allowance stops", () => {
     expect(card()?.body).toContain("Port the settings screen");
     expect(card()?.actions?.map((action) => action.label)).toEqual([
       m.cardSpentStartRun({ model: "Claude Haiku 5.5" }),
-      m.cardSpentStartLeave(),
+      m.cardSpentStartWait({ provider: "Claude" }),
     ]);
     // Neither task is told one by one as a failed start.
     expect(ops.filter((line) => line.includes("tries it again"))).toEqual([]);
@@ -168,13 +168,13 @@ describe("a start a spent allowance stops", () => {
     expect(tasks.get(first.taskId)?.shape?.override_model_id).toBe(`${haiku.provider}/${haiku.id}`);
   });
 
-  // INF-9185 F4: told one by one, so none waits silently, naming the captain's Leave them.
-  it("tells later starts one by one after the captain chose to leave them, naming that choice", async () => {
+  // INF-9185 F4: told one by one, so none waits silently, naming the captain's Wait.
+  it("tells later starts one by one after the captain chose to wait, naming that choice", async () => {
     const { commission, supervisor, sessionSpecs, card, spentWakes } = world();
     const first = await commission("Rework the sync engine");
     await first.started;
     await tick();
-    supervisor.cardActions.act(CARD, "leave");
+    supervisor.cardActions.act(CARD, "wait");
     await tick();
     const later = await commission("Port the settings screen");
     await later.started;
@@ -183,7 +183,194 @@ describe("a start a spent allowance stops", () => {
     expect(card()).toBeUndefined();
     const told = spentWakes().filter((line) => line.includes('"Port the settings screen"'));
     expect(told).toHaveLength(1);
-    expect(told[0]).toContain("The captain chose Leave them on the app's card");
+    expect(told[0]).toContain("The captain chose Wait for Claude on the app's card");
+  });
+
+  // INF-10769, the captain's decline answer: "Wait for Claude: your first mate starts them at the reset".
+  it("says on the card that Wait keeps them stopped until the reset, then tells the first mate to start every task it held", async () => {
+    const { commission, supervisor, card, spentWakes, resetsAt } = world();
+    const first = await commission("Rework the sync engine");
+    await first.started;
+    await tick();
+    expect(card()?.body).toContain("then your first mate starts them.");
+    supervisor.cardActions.act(CARD, "wait");
+    await tick();
+    const later = await commission("Port the settings screen");
+    await later.started;
+    await tick();
+    await vi.advanceTimersByTimeAsync(resetsAt - Date.now());
+    await tick();
+    const reset = spentWakes().filter((line) => line.includes(" reset. "));
+    expect(reset).toHaveLength(1);
+    expect(reset[0]).toContain(
+      "The captain chose Wait for Claude on the app's card, so start each of them now",
+    );
+    expect(reset[0]).toContain('"Rework the sync engine"');
+    expect(reset[0]).toContain('"Port the settings screen"');
+  });
+
+  // INF-10769, every approach (1): the card retires once its listed work started by another path.
+  it("lists only the tasks still waiting once one starts elsewhere, and goes once all have started", async () => {
+    const { commission, supervisor, card, cardStore, tasks, reading, sessionSpecs } = world();
+    const first = await commission("Rework the sync engine");
+    const second = await commission("Port the settings screen");
+    await first.started;
+    await second.started;
+    await tick();
+    reading.opusLeft = 40;
+    await supervisor.starts.startQueuedNow(tasks.get(first.taskId)?.key ?? "");
+    await vi.waitFor(() => expect(sessionSpecs).toHaveLength(1));
+    await tick();
+    expect(card()?.body).not.toContain("Rework the sync engine");
+    expect(card()?.body).toContain("Port the settings screen");
+    await supervisor.starts.startQueuedNow(tasks.get(second.taskId)?.key ?? "");
+    await vi.waitFor(() => expect(sessionSpecs).toHaveLength(2));
+    await tick();
+    expect(card()).toBeUndefined();
+    expect(cardStore.resolutionOf(CARD)?.action).toBe(m.cardSpentStartStarted());
+  });
+
+  // INF-10769, every approach (1): a listed task dropped waits no more; an emptied list never becomes the next-work card.
+  it("goes once its only listed task is dropped, and a later stop asks afresh about that work", async () => {
+    const { commission, card, cardStore, tasks, spentWakes } = world();
+    const first = await commission("Rework the sync engine");
+    await first.started;
+    await tick();
+    tasks.close(first.taskId, { status: "dropped", reason: "cancelled", actor: "captain" });
+    await tick();
+    expect(card()).toBeUndefined();
+    expect(cardStore.resolutionOf(CARD)?.action).toBe(m.cardSpentStartStarted());
+    const later = await commission("Port the settings screen");
+    await later.started;
+    await tick();
+    expect(card()?.title).toBe(m.cardSpentStartTitle({ where: m.cardSpentStartHere() }));
+    expect(card()?.body).toContain("Port the settings screen");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(spentWakes().filter((line) => line.includes('"Port the settings screen"'))).toHaveLength(
+      1,
+    );
+  });
+
+  // INF-10769, every approach (2): a reading with room before the predicted reset ends the group as the reset does.
+  it("goes when a reading shows room again before the reset, and tells the first mate the tasks still waiting", async () => {
+    const { commission, supervisor, card, cardStore, reading, spentWakes } = world();
+    const first = await commission("Rework the sync engine");
+    await first.started;
+    await tick();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await supervisor.starts.spent.allowanceRead("local");
+    expect(card()).toBeDefined();
+    expect(spentWakes()).toHaveLength(1);
+    reading.opusLeft = 40;
+    await supervisor.starts.spent.allowanceRead("local");
+    await tick();
+    expect(card()).toBeUndefined();
+    expect(cardStore.resolutionOf(CARD)?.action).toBe(m.cardSpentStartBack());
+    expect(spentWakes()).toHaveLength(2);
+    expect(spentWakes()[1]).toContain("has room again before its reset");
+    expect(spentWakes()[1]).toContain('"Rework the sync engine"');
+  });
+
+  // INF-10774 review finding probe-without-task: a reading weighs the room the waiting task's own start would find.
+  it("goes when the room is on an account whose Use on names the waiting task's project", async () => {
+    const { commission, supervisor, card, cardStore, reading } = world();
+    // The Opus account serves only projects its Use on names, so a route with no task finds none.
+    reading.servesProject = (taskId, modelId) => modelId !== opus.id || taskId !== undefined;
+    const first = await commission("Rework the sync engine");
+    await first.started;
+    await tick();
+    expect(card()).toBeDefined();
+    reading.opusLeft = 40;
+    await supervisor.starts.spent.allowanceRead("local");
+    await tick();
+    expect(card()).toBeUndefined();
+    expect(cardStore.resolutionOf(CARD)?.action).toBe(m.cardSpentStartBack());
+  });
+
+  // INF-10774 review finding no-reset-wait-covers-later: with no reset reading, Wait also holds later stops until a reading shows room.
+  it("with no reading of the reset, holds later stops after Wait and tells the first mate to start them all once a reading shows room", async () => {
+    const { commission, supervisor, reading, spentWakes } = world();
+    reading.resetsAtMs = undefined;
+    const first = await commission("Rework the sync engine");
+    await first.started;
+    await tick();
+    supervisor.cardActions.act(CARD, "wait");
+    await tick();
+    const later = await commission("Port the settings screen");
+    await later.started;
+    await tick();
+    expect(
+      spentWakes().filter((line) =>
+        line.includes(
+          "The captain chose Wait for Claude on the app's card for the work it stops there",
+        ),
+      ),
+    ).toHaveLength(1);
+    reading.opusLeft = 40;
+    await supervisor.starts.spent.allowanceRead("local");
+    await tick();
+    const back = spentWakes().filter((line) => line.includes("has room again before its reset"));
+    expect(back).toHaveLength(1);
+    expect(back[0]).toContain(
+      "The captain chose Wait for Claude on the app's card, so start each of them now",
+    );
+    expect(back[0]).toContain('"Rework the sync engine"');
+    expect(back[0]).toContain('"Port the settings screen"');
+  });
+
+  // INF-10774 review finding stale-no-room-note: the note with no room and no reset goes once its work starts elsewhere too.
+  it("takes down a note with no room and no reading of the reset once its only listed task is dropped", async () => {
+    const { commission, card, cardStore, reading, spentWakes, tasks } = world();
+    reading.resetsAtMs = undefined;
+    reading.haikuLeft = 0;
+    const first = await commission("Rework the sync engine");
+    await first.started;
+    await tick();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(spentWakes()).toHaveLength(1);
+    expect(card()).toBeDefined();
+    tasks.close(first.taskId, { status: "dropped", reason: "cancelled", actor: "captain" });
+    await tick();
+    expect(card()).toBeUndefined();
+    expect(cardStore.resolutionOf(CARD)?.action).toBe(m.cardSpentStartStarted());
+  });
+
+  // INF-10769, the captain's approach answer: "your first mate can answer it from your words".
+  it("runs the card's own answer from the captain's words and takes the card down as answered", async () => {
+    const { commission, supervisor, card, cardStore, sessionSpecs } = world();
+    const first = await commission("Rework the sync engine");
+    await first.started;
+    await tick();
+    expect(supervisor.starts.spent.cardsUp()).toEqual([
+      expect.objectContaining({
+        computer: "local",
+        level: "high",
+        models: [{ model: `${haiku.provider}/${haiku.id}`, label: "Claude Haiku 5.5" }],
+      }),
+    ]);
+    expect(() =>
+      supervisor.starts.spent.answerFromWords("local", "high", `${opus.provider}/${opus.id}`),
+    ).toThrow(/has no room there/);
+    expect(() => supervisor.starts.spent.answerFromWords("local", "medium", "wait")).toThrow(
+      /No spent-start card is up/,
+    );
+    supervisor.starts.spent.answerFromWords("local", "high", `${haiku.provider}/${haiku.id}`);
+    await vi.waitFor(() => expect(sessionSpecs).toHaveLength(1));
+    expect(sessionSpecs[0]?.model).toEqual(haiku);
+    expect(card()).toBeUndefined();
+    expect(cardStore.resolutionOf(CARD)?.action).toBe(m.cardSpentStartAnswered());
+  });
+
+  // INF-10769: close_card keeps refusing the app's card, and its refusal names the way that answers it.
+  it("refuses the first mate's close of the card and names the answer from the captain's words", async () => {
+    const { commission, supervisor, card } = world();
+    const first = await commission("Rework the sync engine");
+    await first.started;
+    await tick();
+    expect(() => supervisor.cards.close(CARD, { kind: "firstmate" })).toThrow(
+      /app_change spent-start/,
+    );
+    expect(card()).toBeDefined();
   });
 
   // INF-9185 F1, the captain's pick c: a Review carefully press that finds no model asks on the card too.
@@ -372,7 +559,7 @@ describe("a start a spent allowance stops", () => {
     expect(card()?.body).toContain("Port the settings screen");
   });
 
-  // INF-9185 F2, the captain's pick b: with no reset time, the choice covers only the listed tasks.
+  // INF-9185 F2, the captain's pick b, as INF-10774's review answer keeps it for Run on (Wait reaches later stops until room returns): with no reset time, Run on covers only the listed tasks.
   it("with no reading of the reset, runs only the listed tasks on the captain's model and asks again for a later one", async () => {
     const { commission, supervisor, sessionSpecs, card, reading } = world();
     reading.resetsAtMs = undefined;
@@ -391,7 +578,7 @@ describe("a start a spent allowance stops", () => {
     expect(card()?.body).not.toContain("Rework the sync engine");
   });
 
-  // INF-9185 F2: a note with no room and no reset reading ends its wait, so a later stop is told too.
+  // INF-9185 F2: a note with no room and no reset reading asks nothing more once told, so a later stop is told too.
   it("with no room and no reading of the reset, tells the first mate again about a later stop", async () => {
     const { commission, card, reading, spentWakes } = world();
     reading.resetsAtMs = undefined;
@@ -559,7 +746,7 @@ describe("the spent-start card's models", () => {
     expect(card.actions?.map((action) => [action.label, action.default === true])).toEqual([
       [m.cardSpentStartRun({ model: "GPT-6.2 Astra" }), true],
       [m.cardSpentStartRun({ model: "GPT-6.2 Sol" }), false],
-      [m.cardSpentStartLeave(), false],
+      [m.cardSpentStartWait({ provider: "Claude" }), false],
     ]);
     expect(card.body).not.toContain("GPT-5.6");
   });

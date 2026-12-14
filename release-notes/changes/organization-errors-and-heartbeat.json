@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "organization-errors-and-heartbeat",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Your organization's Claude Code reporting now hears about errors, and nothing is lost while it is away",
+      "body": "When your organization's administrator sets up usage reporting in Claude Code's managed settings, Infinitary now also sends that place each failed step, each task that ends failed and each time part of the app stops unexpectedly, and a short note every few minutes that the app is running. If that place cannot be reached, Infinitary keeps what it would send for up to 7 days and sends it once it can, and Settings → Usage says so. Settings → General names where the reports go, and each of your other computers sends its own errors to the place its own settings name.",
+      "picture": {
+        "dark": "organization-errors-and-heartbeat-dark.webp",
+        "light": "organization-errors-and-heartbeat-light.webp",
+        "alt": "Settings, General, with the Set by your organization section naming the host that usage and error reports go to"
+      },
+      "docsSite": ["what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

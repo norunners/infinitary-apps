@@ -33,10 +33,23 @@ import { prepared } from "./statements";
  * How an ask reached its task. `tool:<name>` is the agent's own attribution
  * (the quality signal); `host:fallback` is the floor the host guarantees;
  * `host:carried` is the one-time step that kept a message's thread whole
- * when the app moved to one thread per message (INF-6115).
+ * when the app moved to one thread per message (INF-6115);
+ * `host:feedback` is a /feedback message the app started its feedback task
+ * for while the first mate could not answer (docs/feedback.md, "When the
+ * first mate cannot answer"), which the first mate was never served.
  * The share of fallbacks is the attribution-quality metric to watch.
  */
-export type AskAttachedVia = `tool:${string}` | "host:fallback" | "host:carried";
+export type AskAttachedVia =
+  | `tool:${string}`
+  | "host:fallback"
+  | "host:carried"
+  | typeof FEEDBACK_FROM_APP_VIA;
+
+/** How a /feedback message the app started its own task for attaches to it. */
+export const FEEDBACK_FROM_APP_VIA = "host:feedback";
+
+/** How many of the newest messages `latestForFirstmate` reads past the app's own. */
+export const FIRSTMATE_ASK_LOOKBACK = 20;
 
 export type AskTurnState = "open" | "closed" | "failed";
 
@@ -505,6 +518,20 @@ export class AskStore {
       .prepare("SELECT id FROM captain_asks ORDER BY at DESC, rowid DESC LIMIT 1")
       .get() as { id: string } | undefined;
     return row?.id;
+  }
+
+  /**
+   * The newest message the first mate was handed: every one but a /feedback
+   * the app answered itself, among the newest `FIRSTMATE_ASK_LOOKBACK`, so
+   * the read stays on the newest rows of the time index.
+   */
+  latestForFirstmate(): AskRecord | undefined {
+    const rows = this.db
+      // i18n-exempt: SQL
+      .prepare("SELECT * FROM captain_asks ORDER BY at DESC, rowid DESC LIMIT ?")
+      .all(FIRSTMATE_ASK_LOOKBACK) as Row[];
+    const row = rows.find((each) => each.attached_via !== FEEDBACK_FROM_APP_VIA);
+    return row ? fromRow(row) : undefined;
   }
 
   /** The two newest messages and their reply lines: the last turn above the input. */

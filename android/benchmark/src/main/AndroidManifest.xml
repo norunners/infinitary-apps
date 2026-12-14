@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The journeys send the test home's controls to its control address, plain HTTP on 127.0.0.1 through adb
+         reverse. Macrobenchmark's own configuration allows plain HTTP to localhost only, so this one replaces it
+         and keeps localhost. -->
+    <application android:networkSecurityConfig="@xml/test_home_network" tools:replace="android:networkSecurityConfig" />
+</manifest>

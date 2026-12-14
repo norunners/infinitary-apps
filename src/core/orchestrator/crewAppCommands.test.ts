@@ -14,21 +14,24 @@ import type { CrewmateSpec } from "./crewSession";
 //    spec it had and in tools words.
 // 2. An unsafe data reader, which has no shell, is never served commands.
 // 3. A computer that runs work is never asked for commands unless it lists the
-//    app-tool-commands contract change and keeps task browsers.
-// Bound: 3 runtimes x reader or not x 2 builds (alpha, release) x 4
-// environment settings x 6 places (this Mac with and without the shell's
-// grant, and a computer that runs work with each pair of listing and
-// browsers) = 288 cases.
+//    app-tool-commands contract change and supports task commands, whether or
+//    not it supports a task browser (INF-10427, policy-browser-off).
+// Bound: 3 runtimes x 2 reader states x 2 builds x 4 environment settings x
+// 10 places (2 local grant states and 8 combinations of the remote facts).
 
 const RUNTIMES: AppToolRuntime[] = ["claude", "pi", "antigravity"];
 const BUILDS = ["0.8.16-alpha.131", "0.8.16"];
 const SETTINGS: (string | undefined)[] = [undefined, "all", "pi", "claude,antigravity"];
-type Place = { local: boolean; grant: boolean; lists: boolean; browsers: boolean };
+type Place =
+  | { local: true; grant: boolean }
+  | { local: false; lists: boolean; commands: boolean; browsers: boolean };
 const PLACES: Place[] = [
-  { local: true, grant: true, lists: false, browsers: false },
-  { local: true, grant: false, lists: false, browsers: false },
+  { local: true, grant: true },
+  { local: true, grant: false },
   ...[true, false].flatMap((lists) =>
-    [true, false].map((browsers) => ({ local: false, grant: false, lists, browsers })),
+    [true, false].flatMap((commands) =>
+      [true, false].map((browsers) => ({ local: false as const, lists, commands, browsers })),
+    ),
   ),
 ];
 const CHANGE = contractChange("app-tool-commands");
@@ -38,13 +41,12 @@ function reachAt(place: Place, version: string, setting: string | undefined) {
   const env = setting === undefined ? {} : { INFINITARY_APP_TOOL_COMMANDS: setting };
   return {
     appToolCommands: (backend: string) => appToolCommandsOn(backend, { version, env }),
-    ...(place.grant
-      ? { taskCommands: { grant: () => undefined, grantAppTools: () => undefined } }
-      : {}),
+    ...(place.local && place.grant ? { taskCommands: { grantAppTools: () => undefined } } : {}),
     machines: {
-      keepsBrowsers: (id: string) => id === REMOTE && place.browsers,
+      keepsBrowsers: (id: string) => id === REMOTE && !place.local && place.browsers,
+      keepsTaskCommands: (id: string) => id === REMOTE && !place.local && place.commands,
       listsChange: (id: string, change: string) =>
-        id === REMOTE && change === CHANGE && place.lists,
+        id === REMOTE && change === CHANGE && !place.local && place.lists,
     },
   } as unknown as Parameters<typeof servesAppCommands>[0];
 }
@@ -66,7 +68,7 @@ it("serves commands only where every rule allows, across every bounded case", as
             const reach = reachAt(place, version, setting);
             const named = setting?.split(",") ?? [];
             const settingOn = named.includes("all") || named.includes(runtime);
-            const shellHolds = place.local ? place.grant : place.lists && place.browsers;
+            const shellHolds = place.local ? place.grant : place.lists && place.commands;
             const expected = settingOn && !fenced && shellHolds;
             const at = `${runtime} fenced=${fenced} ${version} ${setting} ${JSON.stringify(place)}`;
             expect(servesAppCommands(reach, runtime, crewmate), at).toBe(expected);
@@ -87,7 +89,6 @@ it("serves commands only where every rule allows, across every bounded case", as
             }
             if (setting === undefined) expect(expected, at).toBe(false);
             if (fenced) expect(expected, at).toBe(false);
-            if (!place.local && !(place.lists && place.browsers)) expect(expected, at).toBe(false);
           }
-  expect(cases).toBe(288);
+  expect(cases).toBe(480);
 });

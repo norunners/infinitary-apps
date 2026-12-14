@@ -1,18 +1,33 @@
 import type { CrewCounts, FmEvent } from "@shared/events";
 import type { WorkPosture } from "@shared/workPosture";
 import type { TaskRecord } from "../storage/taskRecords";
-import { type TaskProtocol, taskChangeTriggers } from "./taskProtocol";
+import { presentationForPass, type TaskProtocol, taskChangeTriggers } from "./taskProtocol";
 import type { TaskService } from "./taskService";
 
 /**
- * The presentation pass (INF-683, INF-1073): a task write, a crew change or
- * a host clock asks for it, and once the event loop has run the callbacks
- * it already holds, it reads each live row's posture and place once
- * (`TaskProtocol.refreshPresentation`), republishes the rows that moved,
- * and announces the crew counts from the same readings. Asks during one
- * turn of the event loop share a pass: writes that land in separate
- * callbacks of one turn, as the check watch's readings answered together
- * do, are read once, not once each.
+ * How long a presentation pass waits after the first ask before it runs, in
+ * milliseconds. Run at the end of the turn whose write asked for it, the
+ * pass's time added to that turn's own and pushed it over the stall line; a
+ * wait longer than nearly every turn that asks lets that turn, and the
+ * messages queued behind it, finish first. The wait runs from the first ask
+ * and does not restart at later ones, so a steady stream of asks still gets
+ * a pass this often. It delays only the crew counts, rows a write moved
+ * indirectly, and the live facts a card or load change moved: the written
+ * row's own posture goes out with its write, and a card's facts on its row
+ * with the board update that change sets off.
+ */
+export const PRESENTATION_WAIT_MS = 250;
+
+/**
+ * The presentation pass (INF-683, INF-1073): a task write, a crew change, a
+ * card or load change (`presentationForPass`) or a host clock asks for it,
+ * and `PRESENTATION_WAIT_MS` after the first ask, in an event-loop turn of
+ * its own, it reads each live row's posture and place once
+ * (`TaskProtocol.refreshPresentation`), republishes the rows whose board row
+ * or last change lacks what it read, and announces the crew counts from the
+ * same readings. Asks before it runs share it: writes that land in separate
+ * callbacks or turns, as the check watch's readings answered together do,
+ * are read once, not once each.
  *
  * The pass's own effects ask for nothing: its republish write changes no
  * posture (`TaskChange.republish`), and its own counts event is not a crew
@@ -22,7 +37,9 @@ import type { TaskService } from "./taskService";
  */
 export class WorkPresentation {
   private queued = false;
-  private scheduled = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** `settled` callers, answered after the pass the timer runs. */
+  private readonly waiting: (() => void)[] = [];
   private holds = 0;
   private disposed = false;
   private announced: FmEvent | undefined;
@@ -44,7 +61,8 @@ export class WorkPresentation {
     },
   ) {
     this.detach = options.tasks.onChange((change) => {
-      if (change.taskIds.length > 0 && !change.republish) {
+      // A card or load change's board update leaves the live rows to this pass.
+      if ((change.taskIds.length > 0 && !change.republish) || presentationForPass(change)) {
         this.noteTriggers(taskChangeTriggers(change));
         this.schedule();
       }
@@ -58,17 +76,18 @@ export class WorkPresentation {
     }
   }
 
-  /** Ask for a pass after the event loop's ready callbacks; asks before it runs share it. */
+  /** Ask for a pass; asks before it runs share it. */
   schedule(trigger?: string): void {
     if (this.disposed) return;
     if (trigger) this.noteTriggers([trigger]);
     this.queued = true;
-    if (this.scheduled || this.holds > 0) return;
-    this.scheduled = true;
-    // Not a microtask: Node drains microtasks after each I/O callback, so a
-    // pass there ran once per reading when several landed in one turn.
-    setImmediate(() => {
-      this.scheduled = false;
+    if (this.timer || this.holds > 0) return;
+    this.timer = setTimeout(() => this.due(), PRESENTATION_WAIT_MS);
+  }
+
+  private due(): void {
+    this.timer = undefined;
+    try {
       if (this.holds > 0 || this.disposed) return;
       this.queued = false;
       const runTriggers = [...this.triggers];
@@ -85,17 +104,17 @@ export class WorkPresentation {
       } finally {
         this.options.measured?.(performance.now() - started);
       }
-    });
+    } finally {
+      for (const answer of this.waiting.splice(0)) answer();
+    }
   }
 
   /**
-   * Resolves once no pass waits on the event loop, a pass that pass asked
-   * for included: for a test. A turn awaited here comes after the pass's
-   * own, since the event loop runs them in the order they were asked. A
-   * pass a hold keeps is not waiting yet; its release asks for it.
+   * Resolves once no pass waits to run, a pass that pass asked for included:
+   * for a test. A pass a hold keeps is not waiting yet; its release asks for it.
    */
   async settled(): Promise<void> {
-    while (this.scheduled) await new Promise((resolve) => setImmediate(resolve));
+    while (this.timer) await new Promise<void>((resolve) => this.waiting.push(resolve));
   }
 
   /** Share one presentation refresh across a housekeeping sweep's separate turns. */
@@ -129,6 +148,9 @@ export class WorkPresentation {
 
   dispose(): void {
     this.disposed = true;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    for (const answer of this.waiting.splice(0)) answer();
     this.detach();
   }
 

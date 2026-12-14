@@ -5,7 +5,7 @@ source:
   "#a-subscription-needs-you-to-sign-in-again":
     "f42f9260cfecf48f"
   "#your-plans-allowance-ran-out":
-    "a6055740cf71959b"
+    "80737f491e714212"
   "#your-first-mate-is-not-answering":
     "5387c94a2c8542df"
   "#a-crewmate-is-waiting":
@@ -56,7 +56,7 @@ Para seguir antes:
 - Presiona **Volver a consultar la asignación** si cambiaste algo del lado de tu proveedor.
 - Si la consulta no encuentra ningún cambio, la tarjeta también ofrece intentarlo de nuevo con tu proveedor, como **Try Claude again**: tus palabras se envían una vez y, si la asignación sigue agotada, el primer oficial se vuelve a pausar.
 - Presiona **Pasar a** otro proveedor, cuando la tarjeta ofrezca uno.
-- Pide a tu primer oficial que pase el trabajo a otro modelo.
+- Pide a tu primer oficial que pase el trabajo a otro modelo, o [cambia tú mismo el modelo de la tarea](/es/tasks-and-crewmates/#switch-a-tasks-model).
 
 Configuración → **Inteligencia** muestra cuánto queda de la asignación de cada plan, y cuándo se renueva.
 Para Claude y Codex, **Seguir con créditos** deja que una cuenta continúe con créditos configurados con tu proveedor.

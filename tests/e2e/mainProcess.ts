@@ -5,12 +5,13 @@ const COLLECTED = "Resulting promise was garbage collected";
 /**
  * Runs a read in the app's main process, again each time Playwright reports
  * "Resulting promise was garbage collected", until it is answered.
- * Playwright awaits main-process evaluations through V8's inspector, which
- * holds the awaited promise weakly, so a garbage collection while the main
- * process is busy (the launch's work, the model catalog rebuilding) can free
- * it before it settles. The read has run by then and its answer is lost, so
- * only a read that gives the same answer when run again belongs here - a
- * step with a side effect is split so each part is one.
+ * Playwright's patch keeps every main-process answer (docs/e2e-contracts.md,
+ * "A probe in the main process"), so the retry runs only on a Playwright copy
+ * the patch did not reach, where a garbage collection while the main process
+ * is busy (the launch's work, the model catalog rebuilding) frees the answer
+ * before Playwright reads it. The read has run by then, so only a read that
+ * gives the same answer when run again belongs here - a step with a side
+ * effect is split so each part is one.
  *
  * Every lost answer waits for a collection in the main process, so the reads
  * keep pace with its work and the first one after the work drains is
@@ -29,10 +30,12 @@ export async function readInMain<T>(read: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Returns once the main process has answered `rounds` evaluations in a row
- * without losing one to a long turn: its launch-time work (model catalog
- * rebuilds, first-run reconcile) has drained and a spec's first evaluation
- * is safe. A lost answer restarts the count.
+ * Returns once the main process has answered `rounds` evaluations in a row.
+ * Each answer comes only once the main-process turn running when its
+ * evaluation arrived has ended, so the turns already running when it starts,
+ * such as handling an input the spec just sent, have ended. On a Playwright
+ * copy without the patch that keeps every answer, a lost answer restarts the
+ * count.
  */
 export async function mainProcessSettled(app: ElectronApplication, rounds = 5): Promise<void> {
   let answered = 0;

@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "organization-hooks",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "An organization's hooks run before yours on every model",
+      "body": "An administrator can now set hooks in Infinitary's policy, in Claude Code's own hooks format. They run before your own hooks at every crew action on Claude, Pi and Antigravity models alike, whether or not your Hooks row is on, and the Hooks row lists them read-only with where each was set. On Claude, a hook that Claude Code's own managed settings also hold is left to Claude Code, which runs it once under its own rules, beside your hooks. A policy can also keep only the organization's hooks, which turns yours off.",
+      "picture": {
+        "dark": "organization-hooks-dark.webp",
+        "light": "organization-hooks-light.webp",
+        "alt": "Settings, General: the Hooks row listing a before-call and an after-call hook under Set by your organization, each with its command, time limit, Runs state and the policy file that set it"
+      },
+      "docsSite": [
+        "settings"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

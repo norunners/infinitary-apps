@@ -3,7 +3,7 @@ import { bandOf, SPEND_BANDS } from "@shared/quotaSignals";
 import type { ComputerSignIns } from "@shared/signIns";
 import { describe, expect, it } from "vitest";
 import { choiceOver, computerSelectors } from "../../../tests/helpers/accountSelectors";
-import { heldThere } from "../computers/accountChoice";
+import { heldBySignIn } from "../computers/accountChoice";
 import { effectiveFromProvider } from "../quota/catalog";
 import {
   actualComputerPool as actualPoolBy,
@@ -128,19 +128,34 @@ describe("computerPool", () => {
     expect(pool.accounts).toEqual(new Map([["openai-codex", "acct_codex"]]));
     expect(pool.available.every((model) => model.provider === "openai-codex")).toBe(true);
     // Something there still serves, so nothing waits for the cut-off one.
-    expect(heldThere(signIns, NOW)).toBeUndefined();
+    expect(heldBySignIn(signIns, NOW)).toBeUndefined();
   });
 
-  it("waits for the sign-in a cut-off alone keeps from serving, and a spent allowance only until its reset", () => {
+  it("waits for the sign-in a lost sign-in or a refusal alone keeps from serving, never for a spent allowance", () => {
     for (const cutOff of [
       { class: "signed_out" as const, since: NOW - 60_000 },
       { class: "refused" as const, since: NOW - 60_000 },
-      { class: "no_headroom" as const, since: NOW - 60_000, resetsAt: NOW + 3_600_000 },
     ]) {
       const signIns = said([account("acct_claude", "anthropic-claude", { cutOff })]);
       expect(computerPool("Mac mini", signIns, CATALOG, NOW).available, cutOff.class).toEqual([]);
-      expect(heldThere(signIns, NOW)?.id, cutOff.class).toBe("acct_claude");
+      expect(heldBySignIn(signIns, NOW)?.id, cutOff.class).toBe("acct_claude");
     }
+    // The Dec 8 session audit, finding 4: a spent allowance keeps the sign-in's models, each
+    // read as spent until the hold's reset, so a start there names the spent allowance rather
+    // than a missing sign-in. INF-11370 (INF-11366's plan, one wait-or-fail rule): it is no
+    // sign-in wait; the start routes and stops on INF-11308's run-out card instead.
+    const held = said([
+      account("acct_claude", "anthropic-claude", {
+        cutOff: { class: "no_headroom", since: NOW - 60_000, resetsAt: NOW + 3_600_000 },
+      }),
+    ]);
+    const heldPool = computerPool("Mac mini", held, CATALOG, NOW);
+    expect(heldPool.available).toEqual([
+      { provider: "anthropic-claude", id: "claude-opus-5-5" },
+      { provider: "anthropic-claude", id: "claude-sonnet-5-5" },
+    ]);
+    expect(heldPool.catalog.map((model) => model.effectivePercentRemaining)).toEqual([0, 0]);
+    expect(heldBySignIn(held, NOW)).toBeUndefined();
     // Past its reset a spent allowance stands no more: the sign-in serves again.
     const spent = said([
       account("acct_claude", "anthropic-claude", {
@@ -150,7 +165,7 @@ describe("computerPool", () => {
     expect(computerPool("Mac mini", spent, CATALOG, NOW).accounts.get("anthropic-claude")).toBe(
       "acct_claude",
     );
-    expect(heldThere(spent, NOW)).toBeUndefined();
+    expect(heldBySignIn(spent, NOW)).toBeUndefined();
     // A sign-in that would not serve anyway is no cut-off's to wait for.
     const off = said([
       account("acct_claude", "anthropic-claude", {
@@ -158,8 +173,8 @@ describe("computerPool", () => {
         cutOff: { class: "signed_out", since: NOW - 60_000 },
       }),
     ]);
-    expect(heldThere(off, NOW)).toBeUndefined();
-    expect(heldThere(null, NOW)).toBeUndefined();
+    expect(heldBySignIn(off, NOW)).toBeUndefined();
+    expect(heldBySignIn(null, NOW)).toBeUndefined();
   });
 
   it("names the pinned account there for its provider, else the first that serves", () => {

@@ -43,6 +43,8 @@ struct PhoneTaskListTests {
         let home: String?
         let mark: String
         let reason: String
+        /// The priority mark's level, absent where the row draws none.
+        let priority: String?
     }
     private struct Trailing: Decodable {
         let outOfReach: Bool; let connecting: Bool; let reach: String
@@ -84,6 +86,7 @@ struct PhoneTaskListTests {
                     let status = PhoneTaskFacts.status(row.task, now: reading.now)
                     #expect(status.mark == want.mark, "\(want.key): its mark")
                     #expect(status.reason == want.reason, "\(want.key): its reason")
+                    #expect(PhoneTaskList.priority(row.task)?.rawValue == want.priority, "\(want.key): its priority mark")
                 }
             }
         }

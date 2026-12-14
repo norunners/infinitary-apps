@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "ubuntu-worker-gets-no-appimage-it-cannot-start",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Ubuntu computers that run work no longer get an update they cannot start",
+      "body": "A computer running work from Infinitary's Ubuntu package on Ubuntu 24.04 or newer said it could keep its own copy of Infinitary, but that copy could not start there. Each update then failed after three minutes and was not tried again. It now says it cannot keep one, so Devices offers to update its package instead.",
+      "picture": {
+        "dark": "ubuntu-worker-gets-no-appimage-it-cannot-start-dark.webp",
+        "light": "ubuntu-worker-gets-no-appimage-it-cannot-start-light.webp",
+        "alt": "Settings, Devices: an Ubuntu computer that runs work from Infinitary's Ubuntu package and has an older version. Its version line says it runs the Ubuntu package and that Match asks for the password of its account there, then installs the new package over this connection."
+      },
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

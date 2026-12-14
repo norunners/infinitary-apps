@@ -93,6 +93,10 @@ on:
         description: Run each edited named journey once on the Mac too, every test, beside the rounds of its tests that need a Mac
         type: boolean
         default: false
+      change_base:
+        description: The commit the branch check's code checks measured the change from, which the chooser reads the change's list from; empty reads it from origin/main
+        type: string
+        default: ''
       browser_engine:
         type: string
         default: built-in
@@ -196,10 +200,78 @@ jobs:
       journeys: ${{ steps.covers.outputs.journeys }}
     steps:
       # Pick the named journeys without taking a Mac runner.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          path: Application Support/firstmate
-          fetch-depth: 0
+      - name: Check out the source with main, the batches and the comparison base
+        working-directory: ${{ runner.temp }}
+        env:
+          TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.sha }}
+          BASE_REF: ${{ inputs.change_base || 'origin/main' }}
+          CHECKOUT_PATH: Application Support/firstmate
+        run: &journey-checkout |
+          # A self-hosted runner or an earlier attempt may leave a checkout here.
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p -- "$CHECKOUT_PATH"
+          cd "$CHECKOUT_PATH"
+          shopt -s dotglob
+          rm -rf -- ./*
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          # Keep the token out of the checkout and mask its encoded form in job logs.
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          fetch() { git -c protocol.version=2 fetch --no-tags --no-recurse-submodules origin "$@"; }
+          # Reject refspec syntax in an input that names a single source version.
+          git check-ref-format --allow-onelevel "$SOURCE_REF" || exit 1
+          source_spec() {
+            if [[ "$SOURCE_REF" == refs/* || "$SOURCE_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then
+              printf '%s\n' "$SOURCE_REF"
+            else
+              # Git's short refspec can prefer a tag to a branch of the same name.
+              # The requested-version guard and actions/checkout prefer the branch.
+              local branch="refs/heads/$SOURCE_REF" found
+              found=$(git ls-remote --refs origin "$branch") || return
+              if awk -v ref="$branch" '$2 == ref { found=1 } END { exit !found }' <<< "$found"; then printf '%s\n' "$branch"; else printf 'refs/tags/%s\n' "$SOURCE_REF"; fi
+            fi
+          }
+          for try in 1 2 3; do
+            if source=$(source_spec) && fetch "$source:refs/infinitary/checkout" \
+              '+refs/heads/main:refs/remotes/origin/main' \
+              '+refs/heads/infinitary-batch/*:refs/remotes/origin/infinitary-batch/*' \
+              '+refs/tags/v*:refs/tags/v*'; then
+              break
+            fi
+            [ "$try" = 3 ] && exit 1
+            sleep $((try * 10))
+          done
+          # Leave an unreadable base for the caller's own refusal or fallback,
+          # as the phone request does. Usually the first fetch already holds it.
+          if [ -n "$BASE_REF" ] && ! git rev-parse --verify --quiet --end-of-options "$BASE_REF^{commit}" >/dev/null; then
+            case "$BASE_REF" in
+              refs/tags/*|refs/infinitary/practice/*)
+                if git check-ref-format "$BASE_REF"; then fetch "+$BASE_REF:$BASE_REF" || true; fi
+                ;;
+              *)
+                name=${BASE_REF#refs/heads/}
+                name=${name#origin/}
+                if [[ "$name" =~ ^[0-9a-fA-F]{40}$ ]] && [ "$name" = "$BASE_REF" ]; then
+                  fetch "$name" || true
+                elif git check-ref-format "refs/heads/$name"; then
+                  remote_ref="refs/remotes/origin/$name"
+                  git show-ref --verify --quiet "$remote_ref" || fetch "+refs/heads/$name:$remote_ref" || true
+                  if [ "$BASE_REF" = "$name" ] || [ "$BASE_REF" = "refs/heads/$name" ]; then
+                    # Some selectors use the supplied base directly, without an origin/ fallback.
+                    if git show-ref --verify --quiet "$remote_ref"; then
+                      git update-ref "refs/heads/$name" "$(git rev-parse "$remote_ref")"
+                    fi
+                  fi
+                fi
+                ;;
+            esac
+          fi
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          git checkout -q --force --detach refs/infinitary/checkout
+          git update-ref -d refs/infinitary/checkout
       - uses: ./Application Support/firstmate/.github/actions/pnpm
         with:
           working-directory: Application Support/firstmate
@@ -228,10 +300,10 @@ jobs:
       # lane's result as e2e-results-<lane>, and needs both; a run from
       # before it kept one e2e-results. INF-2987: since the mac job runs a
       # group of the parallel lanes too, a run keeps e2e-results-mac as well,
-      # and needs all three. On GitHub's Macs the parallel journeys are six
-      # groups, e2e-results-parallel-1 to -6, and the desktop journeys six,
-      # e2e-results-desktop-1 to -6; runs from before that kept five desktop
-      # groups or four parallel groups (INF-6330's plan).
+      # and needs all three. On GitHub's Macs the parallel journeys are seven
+      # groups, e2e-results-parallel-1 to -7, and the desktop journeys ten,
+      # e2e-results-desktop-1 to -10; runs from before that kept six of each,
+      # five desktop groups or four parallel groups (INF-6330's plan).
       # Run 45707263167: GitHub answered the plain list once with a server
       # error and an empty body, and the request ran no journey. github-script
       # asks again only when retries is set, waiting 1, 4 and 9 seconds after
@@ -243,7 +315,7 @@ jobs:
         with:
           retries: 3
           script: |
-            const TIMES = [['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-desktop-3', 'e2e-results-desktop-4', 'e2e-results-desktop-5', 'e2e-results-desktop-6', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-desktop-3', 'e2e-results-desktop-4', 'e2e-results-desktop-5', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop'], ['e2e-results']];
+            const TIMES = [['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-parallel-7', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-desktop-3', 'e2e-results-desktop-4', 'e2e-results-desktop-5', 'e2e-results-desktop-6', 'e2e-results-desktop-7', 'e2e-results-desktop-8', 'e2e-results-desktop-9', 'e2e-results-desktop-10', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-desktop-3', 'e2e-results-desktop-4', 'e2e-results-desktop-5', 'e2e-results-desktop-6', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-desktop-3', 'e2e-results-desktop-4', 'e2e-results-desktop-5', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-parallel-5', 'e2e-results-parallel-6', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel-1', 'e2e-results-parallel-2', 'e2e-results-parallel-3', 'e2e-results-parallel-4', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop-1', 'e2e-results-desktop-2', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop', 'e2e-results-mac'], ['e2e-results-parallel', 'e2e-results-desktop'], ['e2e-results']];
             const pages = github.paginate.iterator(github.rest.actions.listWorkflowRuns, {
               ...context.repo, workflow_id: 'verify.yml', exclude_pull_requests: true, per_page: 100
             });
@@ -421,16 +493,21 @@ jobs:
       # chooser lists, so mark-the-change-proved can post the branch check's
       # status "Journeys the change requests" success (scripts/journey-status.ts;
       # docs/testing.md, "What a task branch requests"). A request on a task
-      # branch only: main and a contributor's call mark nothing.
+      # branch only: main and a contributor's call mark nothing; the branch check's
+      # own call (ci.yml's `journeys` job) runs on the push event. That call
+      # passes the base its code checks read the list from, a batch's or
+      # practice version for a branch built on one; a request by hand reads the
+      # list from where the branch left main.
       - id: covers
         name: Read whether the request holds the change's journeys
-        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref != 'refs/heads/main'
         # A chooser that cannot read the list marks nothing, and the journeys still run.
         continue-on-error: true
-        run: node scripts/journey-status.ts covers --files "$NAMED" --platforms "$PLATFORMS"
+        run: node scripts/journey-status.ts covers --files "$NAMED" --platforms "$PLATFORMS" --base "$BASE"
         env:
           NAMED: ${{ inputs.files }}
           PLATFORMS: ${{ inputs.platforms || 'linux' }}
+          BASE: ${{ inputs.change_base || 'origin/main' }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: journey-placement
@@ -468,7 +545,7 @@ jobs:
     # GitHub's Mac, as the swept batch's Mac lanes, unless the part holds a
     # journey that runs too close to a fixed line there (PROJECT_MAC_JOURNEYS,
     # tests/e2e/lanes.ts): that part takes the journeys kind's queue, as the
-    # batch's sixth desktop group takes the project's Mac. A request's own
+    # batch's last desktop group takes the project's Mac. A request's own
     # mac_runner comes first (docs/testing.md, "Journeys on request").
     runs-on: ${{ inputs.hosted && 'macos-15' || inputs.mac_runner || needs.choose-journeys.outputs.project-mac == 'true' && (fromJSON(vars.MAC_QUEUES || '{}').journeys || vars.MAC_RUNNER) || 'macos-15' }}
     # Every crewmate works under "Application Support", and so does this job
@@ -487,10 +564,14 @@ jobs:
         uses: ./.github/actions/keep-mac-awake
       # The requested branch, with the history the comparison with its base
       # needs (scripts/journey-runs.ts --base).
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          path: Application Support/firstmate
-          fetch-depth: 0
+      - name: Check out the source with main, the batches and the comparison base
+        working-directory: ${{ runner.temp }}
+        env:
+          TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.sha }}
+          BASE_REF: ${{ inputs.base || 'origin/main' }}
+          CHECKOUT_PATH: Application Support/firstmate
+        run: *journey-checkout
       - uses: ./Application Support/firstmate/.github/actions/pnpm
         with:
           working-directory: Application Support/firstmate

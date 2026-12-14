@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-find-step-refind-held-clock",
+      "reason": "Internal: the browser test for Find in the card bringing a step's match into sight holds the window's timers while it holds the card page's answers, so a slow runner no longer lets the window stop waiting on the page before Find reads the card again; nothing in the app changes."
+    }
+  ]
+}

@@ -50,6 +50,12 @@ import { WorkspaceService } from "./workspaceService";
 vi.mock("../utilityQos", async (original) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(original),
 );
+
+// Integration budget (docs/test-cohorts.md, "Budgets"): real git, the slowest
+// test (a prepared task kept while choosing upstream from a detached checkout)
+// 2.402 s at its fastest of six Linux batch runs; five times rounds up to 15 s.
+vi.setConfig({ testTimeout: 15_000 });
+
 const databases: ReturnType<typeof openInMemoryDatabase>[] = [];
 afterEach(() => {
   for (const db of databases.splice(0)) db.close();

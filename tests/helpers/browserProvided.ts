@@ -1,10 +1,6 @@
-import type { Card } from "@shared/cards";
-import type { DeviceView } from "@shared/devices";
-import type { HomeUpdate } from "@shared/homeUpdate";
 import type { PushPayload } from "@shared/ipc";
 import type { SecretsView } from "@shared/secrets";
 import type { TaskBoard } from "@shared/tasks";
-import type { UpdateInstallOptions } from "@shared/update";
 import type { WriteAsk } from "@shared/writeAsk";
 
 /** A Secrets use card's inputs, as the core's card builder takes them. */
@@ -81,6 +77,33 @@ export type LoadReading = { grades: boolean; share: number };
 /** One reading of the first mate idle wait: the label it read last, and whether it resolved. */
 export type IdleReading = { read: string | null; resolved: boolean };
 
+/**
+ * One click on a site's copy button in `pageGuardCopies`: the command it
+ * runs (or a copy event its script dispatches), what it selects first, what
+ * the page's own copy handler does, and whether it removes what it selected
+ * once the command ran.
+ */
+export type GuardCopyCase = {
+  command: "copy" | "cut" | "script copy";
+  selection: "none" | "page" | "field" | "readonly" | "editable";
+  handler:
+    | "none"
+    | "own words"
+    | "own words cleared"
+    | "own words as an item"
+    | "nothing set"
+    | "own words not cancelled";
+  afterwards: "kept" | "removed";
+};
+
+/** What the page guard told the host on one click, and the words on Chromium's clipboard after it. */
+export type GuardCopyReading = { case: GuardCopyCase; told: string[]; after: string };
+
+/** A gesture of the mouse on words in a frame: clicks on their first letter, or a drag across them. */
+export type WordGesture =
+  | { selector: string; words: string; clicks: number }
+  | { selector: string; words: string; drag: true };
+
 declare module "vitest" {
   interface ProvidedContext {
     freshHome: FreshHomeAnswers;
@@ -104,47 +127,18 @@ declare module "vitest/browser" {
       overshootPx?: number,
     ): Promise<void>;
     clickWordsInFrame(title: string, selector: string, words: string): Promise<void>;
+    wordGesturesInFrame(title: string, gestures: WordGesture[]): Promise<void>;
+    clickInFrame(title: string, selector: string, at: { x: number; y: number }): Promise<void>;
     clearCookies(): Promise<void>;
     collectGarbage(): Promise<void>;
     seededHome(input?: unknown): Promise<FreshHomeAnswers>;
     layoutReadings(probes: LayoutProbe[]): Promise<LayoutReading[]>;
     firstmateIdleReadings(): Promise<IdleReading[]>;
+    pageGuardCopies(held: string, cases: GuardCopyCase[]): Promise<GuardCopyReading[]>;
     loadReading(): Promise<LoadReading>;
     holdCommandProcess(milliseconds: number): Promise<void>;
     holdBootLine(milliseconds: number): Promise<void>;
     readerApprovalCardBody(asks: WriteAsk[], joined: string[]): Promise<string>;
     secretUseCardBody(card: SecretUseCard, offers?: "once" | "none"): Promise<string>;
-    homeUpdateInstall(
-      options?: UpdateInstallOptions,
-    ): Promise<{ update: HomeUpdate; windowAsked: Record<string, unknown>[] }>;
-    letGoCardTrace(
-      op: "start",
-      kind: "release" | "source",
-    ): Promise<{ deviceId: string; card: Card }>;
-    letGoCardTrace(op: "act", ...args: unknown[]): Promise<unknown>;
-    letGoCardTrace(op: "devices"): Promise<DeviceView[]>;
-    letGoCardTrace(op: "update", ...args: unknown[]): Promise<unknown>;
-    letGoCardTrace(op: "observed"): Promise<{
-      saves: (boolean | null)[];
-      given: string | string[] | null;
-      behind: boolean;
-      cardUp: boolean;
-    }>;
-    letGoCardTrace(op: "end"): Promise<void>;
-    ubuntuNowTrace(op: "start"): Promise<{ deviceId: string; password: string }>;
-    ubuntuNowTrace(op: "devices"): Promise<DeviceView[]>;
-    ubuntuNowTrace(op: "update", ...args: unknown[]): Promise<unknown>;
-    ubuntuNowTrace(op: "limit" | "drop" | "release" | "end"): Promise<void>;
-    ubuntuNowTrace(op: "observed"): Promise<{
-      orders: number;
-      saveOrders: number;
-      installed: boolean;
-      app: string | null;
-      requests: number;
-      rows: string[];
-      outcome: string | null;
-      carriedOn: boolean;
-      holding: boolean;
-    }>;
   }
 }

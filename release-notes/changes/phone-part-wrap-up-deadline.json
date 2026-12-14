@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-part-wrap-up-deadline",
+      "reason": "Ends a phone check part's xcodebuild a minute after its selected tests ended instead of at the part's own deadline; only how the project's checks run changes."
+    }
+  ]
+}

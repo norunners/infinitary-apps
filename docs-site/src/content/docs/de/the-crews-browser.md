@@ -1,11 +1,11 @@
 ---
 source:
   start:
-    "0c94c7b0c508c877"
+    "97a4321c6dc93ec5"
   "#a-tasks-own-browser":
-    "a69dcb7242a9f48c"
+    "d4cc7135831250fe"
   "#how-it-finds-pages":
-    "addf997bdd0eca27"
+    "07592330cd06580f"
   "#watch-it-work":
     "5c437ad4a0b07294"
   "#take-control":
@@ -33,6 +33,10 @@ Er öffnet Websites und Seiten, die dein Projekt bereitstellt, liest sie, klickt
 Du kannst ihm bei der Arbeit zusehen, die Steuerung übernehmen, wenn eine Seite einen Menschen braucht, und sie wieder zurückgeben.
 Ein Kauf, eine Buchung oder alles andere, das dich bindet, bleibt immer deine Sache.
 
+Wenn Ihre Organisation Aufgabenbrowser auf dem Hauptcomputer oder auf dem Computer deaktiviert, auf dem die Aufgabe läuft, hat die Aufgabe keinen Browser-Tab. Ein geöffneter Aufgabenbrowser wird geschlossen. Links und Anmeldungen, die Sie öffnen, nutzen weiterhin Ihren Standardbrowser. Gespeicherte Website-Anmeldungen und private Websites können Sie weiterhin in den Einstellungen entfernen.
+
+Ist der Arbeitscomputer nicht verbunden, wenn der Heimcomputer die Aufgabenbrowser ausschaltet, gilt dort bis zur nächsten Verbindung die zuletzt empfangene Richtlinie.
+
 <img class="picture-dark" src="/pictures/browser-dark.webp" alt="Die Karte einer Aufgabe auf ihrem Tab „Browser“, während du die Steuerung hast: „Steuerung zurückgeben“ steht am Anfang der Adressleiste über einer ausgedachten Vereinsseite, die Zeile darunter sagt, dass das Crewmitglied die Seite nicht sieht. Daneben bittet die Entscheidungskarte des Crewmitglieds dich, dich auf der Seite des Vereins anzumelden." width="1272" height="636" />
 <img class="picture-light" src="/pictures/browser-light.webp" alt="Die Karte einer Aufgabe auf ihrem Tab „Browser“, während du die Steuerung hast: „Steuerung zurückgeben“ steht am Anfang der Adressleiste über einer ausgedachten Vereinsseite, die Zeile darunter sagt, dass das Crewmitglied die Seite nicht sieht. Daneben bittet die Entscheidungskarte des Crewmitglieds dich, dich auf der Seite des Vereins anzumelden." width="1272" height="636" />
 
@@ -41,6 +45,7 @@ Ein Kauf, eine Buchung oder alles andere, das dich bindet, bleibt immer deine Sa
 Der Browser läuft auf dem Computer, auf dem die Aufgabe läuft, und gehört genau zu dieser einen Aufgabe.
 Er startet leer und bei nichts angemeldet und ist von deinem eigenen Browser getrennt, sodass er nie die Anmeldungen, den Verlauf oder die gespeicherten Passwörter deines eigenen Browsers nutzt.
 Ist auf diesem Computer Google Chrome oder Microsoft Edge installiert, läuft der Browser der Aufgabe darin, auf dieselbe Weise getrennt; sonst nutzt er den von Infinitary.
+Auf einem Computer, den deine Organisation verwaltet, kann ihr Administrator Chrome oder Edge vorschreiben: Dann startet jeder Browser mit einem frischen Profil unter der Browserrichtlinie der Organisation, und ist keiner nutzbar, öffnet sich der Browser nicht, und das Crewmitglied und der Browser-Tab sagen, warum.
 Sein Fenster bleibt minimiert, und die Bilder, die das Crewmitglied von der Seite macht, holen es nie auf deinen Bildschirm.
 Es kann kurz erscheinen, wenn eine Website eine zweite Seite öffnet, und unter Linux auch, wenn der Browser startet.
 Nichts, was eine Seite verlangt, öffnet sich in deinem eigenen Browser oder in einer anderen App.
@@ -58,15 +63,17 @@ Eine Website, die einen Passkey verlangt, erfährt, dass es keinen gibt, und bie
 Braucht eine Seite eine Anmeldung, einen Code oder eine Zahlung, fragt das Crewmitglied dich ([weiter unten](#when-a-page-needs-you)).
 
 Der Browser stoppt, wenn das Crewmitglied ihn schließt, wenn du **Browser stoppen** drückst, wenn seine Aufgabe geschlossen wird, nach 30 Minuten ohne Nutzung, solange niemand zusieht, oder wenn Infinitary beendet wird.
-Ein Computer führt höchstens vier Aufgabenbrowser gleichzeitig aus.
+Jeder Computer führt so viele Aufgabenbrowser gleichzeitig aus, wie sein Arbeitsspeicher zulässt: einen pro 4 GB, höchstens einen pro Prozessor und nie mehr als 16.
+Ein Computer mit 16 GB führt vier aus, einer mit 8 GB zwei.
 
 ## Wie es Seiten findet {#how-it-finds-pages}
 
-Ein Crewmitglied mit Suchwerkzeug findet Seiten im Web damit, nicht mit seinem Browser, sodass seine Suchen nie ein Browserfenster öffnen und keine Prüfung einer Suchmaschine, ob ein Mensch da ist, es aufhält.
-Crewmitglieder auf Claude und Antigravity suchen mit ihrem eigenen Suchwerkzeug, Crewmitglieder auf Codex mit der eigenen Websuche von Codex, die auf denselben Codex-Plan zählt wie ihre Arbeit.
+Ein Crewmitglied findet Seiten im Web mit einem Suchwerkzeug, nicht mit seinem Browser, sodass seine Suchen nie ein Browserfenster öffnen und keine Prüfung einer Suchmaschine, ob ein Mensch da ist, es aufhält.
+Es sucht mit den Quellen, die du unter **Websuche** in Einstellungen → **Intelligenz** erlaubst: mit der Suche seines eigenen Tarifs, wenn diese Quelle erlaubt ist, sonst mit der ersten erlaubten Quelle der Liste ([Websuche](/de/subscriptions-and-quota/#web-search)).
+Crewmitglieder auf Antigravity suchen mit ihrem eigenen Suchwerkzeug.
 Sie öffnen den Browser nur, um eine Seite zu benutzen, etwa um sich anzumelden, zu klicken oder ein Formular auszufüllen.
-Andere Crewmitglieder haben noch kein Suchwerkzeug: Sie suchen weiter im Browser und versuchen eine andere Suchmaschine, wenn eine fragt, ob sie ein Mensch sind.
-Antwortet keine Suchmaschine, öffnen sie Adressen, die sie schon kennen, und sagen in ihrem Bericht, was sie nicht finden konnten.
+Ist jede Quelle ausgeschaltet, hat ein Crewmitglied kein Suchwerkzeug: Es sucht weiter im Browser und versucht eine andere Suchmaschine, wenn eine fragt, ob es ein Mensch ist.
+Antwortet keine Suchmaschine, öffnet es Adressen, die es schon kennt, und sagt in seinem Bericht, was es nicht finden konnte.
 Ein Crewmitglied liest eine gefundene Seite, wo es geht, ohne seinen Browser.
 Fragt eine Seite, die die Aufgabe braucht, ob es ein Mensch ist, fragt das Crewmitglied dich ([weiter unten](#when-a-page-needs-you)).
 

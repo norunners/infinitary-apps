@@ -5,10 +5,9 @@ import {
   fseventsdAutoOffResultSchema,
   fseventsdRestartResultSchema,
 } from "@shared/resources";
-import { askedFromAView, askingView } from "../askedFromAView";
-import { askedFromTheCommand } from "../askedFromTheCommand";
 import { FSEVENTSD_AUTO_RESTART } from "../connection/cardCompatibility";
 import { listsChange } from "../connection/contractChanges";
+import { askedInFrontOf } from "../devices/askedInFrontOf";
 import type { HomeDevices } from "../devices/homeDevices";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
 import type { StandIns } from "../standIns";
@@ -65,14 +64,13 @@ export function startHomeFseventsd({
   const withdraw = (id: string) =>
     supervisor.cards.hostCards.withdrawHostCard(id, "fseventsd-reading-ended");
   // An administrator prompt opens only where it was pressed (docs/fseventsd.md).
-  const inFrontOf = (computerId: string | null): boolean => {
-    if (askedFromTheCommand() || (computerId === null && reachesNoFseventsd(here))) return false;
-    const view = askingView();
-    const device = view ? homeDevices.pairing.list().find((entry) => entry.id === view) : undefined;
-    if (computerId === null)
-      return !askedFromAView() || (device?.system === "macos" && device.onThisMac === true);
-    return device?.system === "macos" && view === computerId;
-  };
+  const inFrontOf = (computerId: string | null): boolean =>
+    !(computerId === null && reachesNoFseventsd(here)) &&
+    askedInFrontOf(
+      computerId,
+      () => homeDevices.pairing.list(),
+      (device) => device.system === "macos",
+    );
   const fileEvents = new FseventsdCards({
     homeName,
     raise,

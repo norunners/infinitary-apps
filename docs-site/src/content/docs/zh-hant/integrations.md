@@ -1,17 +1,21 @@
 ---
 source:
   start:
-    "2a45f040d3491b41"
+    "81e781a2166fb061"
   "#where-integrations-live":
-    "9267803a718b9a80"
+    "d14ffdb898f6a1da"
   "#github-gitlab-github-enterprise-and-bitbucket":
-    "aaf85f26d19f3420"
+    "b04272ea2607adcb"
   "#google-gmail-calendar-drive-docs-and-sheets":
     "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
+  "#on-a-computer-your-organization-manages":
+    "ce24689b954296dc"
   "#a-server-that-asks-you-to-sign-in":
     "1a7eba7bde140bc3"
+  "#slack":
+    "ac4e0d07820e5b76"
   "#a-server-that-needs-an-app-of-your-own":
     "6c3a81ca5eb21447"
   "#what-each-action-may-do-without-asking-you":
@@ -19,7 +23,7 @@ source:
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
-    "58b5aace04982033"
+    "f9bc5aa28ccae671"
   "#the-infinitary-command":
     "00ddff5c32438108"
   "#private-sites":
@@ -34,16 +38,21 @@ description: 連結 GitHub、GitLab、Bitbucket、Google 和 MCP 伺服器，讓
 每一個都以你的身分登入。
 你的大副、船員、自動化和面板都用同樣的方式使用它，透過同一個登入、遵守同樣的規則。
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="設定的整合區：一個已連結的 Notes 伺服器，它的每個讀取動作和變更動作都設為「詢問你」，旁邊的開關是開啟的；下方是加入 GitHub、Google、MCP 伺服器、Notion、Linear、Bitbucket、GitLab 或 GitHub Enterprise 的按鈕，已關閉的 Infinitary 指令，以及空白的私人網站清單。" width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="設定的整合區：一個已連結的 Notes 伺服器，它的每個讀取動作和變更動作都設為「詢問你」，旁邊的開關是開啟的；下方是加入 GitHub、Google、MCP 伺服器、Notion、Linear、Bitbucket、GitLab 或 GitHub Enterprise 的按鈕，已關閉的 Infinitary 指令，以及空白的私人網站清單。" width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="設定的整合區：「專案所在處」裡有這台電腦的一組，包含一個 GitHub 登入、它的「提交身分」一列，以及加入 GitHub Enterprise、GitLab 或 Bitbucket 的按鈕；接著是另一台電腦的一組，帶有它自己的 GitHub 登入；然後是「連線」，其中有一個在這台電腦上執行的 Notes 伺服器，以及加入 Google、MCP 伺服器、Notion、Linear、Atlassian 或 Slack 的按鈕。" width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="設定的整合區：「專案所在處」裡有這台電腦的一組，包含一個 GitHub 登入、它的「提交身分」一列，以及加入 GitHub Enterprise、GitLab 或 Bitbucket 的按鈕；接著是另一台電腦的一組，帶有它自己的 GitHub 登入；然後是「連線」，其中有一個在這台電腦上執行的 Notes 伺服器，以及加入 Google、MCP 伺服器、Notion、Linear、Atlassian 或 Slack 的按鈕。" width="1100" height="665" />
 
 ## 整合在哪裡 {#where-integrations-live}
 
 開啟 **設定**，再選 **整合**。
 你也可以在指令搜尋中搜尋 **開啟整合**。
 
+這個分頁有兩個清單。
+**專案所在處** 為你的每台電腦各列一組，大副的電腦排在最前面。
+每一組會顯示那台電腦在 GitHub、GitLab、GitHub Enterprise 或 Bitbucket 的登入，並在每個登入下方顯示 **提交身分**：新任務提交在那裡使用的姓名和電子郵件。
+**連線** 包含你的大副和船員會使用的其他所有東西，來自每一台電腦。
+
 每一列是一個連線。
-列上會顯示連線的名稱、它以誰的身分登入或執行什麼，以及有幾個動作是開啟的。
+列上會顯示連線的名稱、它以誰的身分登入或在哪裡執行，以及有幾個動作是開啟的。
 打開一列，就能看到它的動作，以及它能通知你的自動化哪些事。
 
 每一列最後的選單有：
@@ -53,7 +62,7 @@ description: 連結 GitHub、GitLab、Bitbucket、Google 和 MCP 伺服器，讓
 - **編輯命令**，適用於本機 MCP 伺服器。
 - **登出並移除**，MCP 伺服器則是 **移除**。
 
-清單下方的按鈕可以連結新的東西，例如 **GitHub**、**Google** 或 **MCP 伺服器**。
+每一組下方和 **連線** 下方的按鈕可以連結新的東西，例如 **GitHub**、**Google** 或 **MCP 伺服器**。
 你也可以請大副幫你連結。
 登入一定要由你自己完成，所以大副會給你一張卡片，用來開啟這個分頁。
 
@@ -74,7 +83,7 @@ Infinitary 如何用它來複製專案、提出變更，請看 [專案](/zh-hant
 大副和船員在任務本身的工作之外，要在那裡查資料或採取行動時，用的就是這兩個動作。
 任務的分支、pull request、檢查和合併，則依照你專案的設定進行。
 
-如果有另一台電腦替你執行工作，它自己用來在那裡複製和推送的 GitHub 登入，也會在這裡有一列。
+如果有另一台電腦替你執行工作，它在這裡有自己的一組，裡面有它自己用來在那裡複製和推送的 GitHub 登入。
 請看 [你的其他電腦](/zh-hant/your-other-computers/)。
 
 登出 GitHub 後，在你重新登入之前，私人存放庫的複製和 pull request 都會停止。
@@ -188,6 +197,20 @@ Infinitary 會保留已儲存的金鑰、檢查新程式的動作，並在新程
 如果儲存中斷，Infinitary 只有在能驗證原始指令仍已儲存時，才會在重新啟動後還原先前的核准。
 如果您在舊版配對應用程式中檢視設定，請先更新該應用程式，再為本機 MCP 指令選擇**一律允許**。撤銷核准不需要更新。
 
+### 在你的組織管理的電腦上 {#on-a-computer-your-organization-manages}
+
+你的組織可以把這台電腦上的 MCP 伺服器限制為 `localhost` 或 `127.0.0.1`，並在位址中寫明 1024 到 65535 之間的連接埠，例如 `http://localhost:3000/mcp`。
+這時 **設定**、**一般** 會在 **由你的組織設定** 下列出 **這台電腦上的 MCP 伺服器**。
+這台電腦上的其他位址，例如 `http://[::1]:3000/mcp`、`http://127.0.0.2:3000/mcp` 或 `http://localhost/mcp`，會被拒絕，表單會說明原因。
+你之前用這類位址加入的伺服器會留在清單中並處於暫停狀態，直到你移除它或你的組織取消限制。
+同樣的限制也適用於這台電腦上的登入頁面。
+
+你的組織還可以只允許部分 MCP 伺服器，並封鎖它們的部分工具。
+這也適用於透過 MCP 伺服器連線的 Notion、Linear、Atlassian、Slack 和 Google。
+不被允許的伺服器無法加入，你之前加入的伺服器會顯示 **已被你的組織封鎖** 且不會啟動，它的金鑰和登入會保留，直到你移除它或你的組織允許它。
+被封鎖的工具仍列在其伺服器的動作中，標有 **已被你的組織封鎖**，船員無法呼叫它。
+這時 **設定**、**一般** 會在 **由你的組織設定** 下列出 **允許的 MCP 伺服器** 和 **已封鎖的 MCP 工具**。
+
 ### 要求你登入的伺服器 {#a-server-that-asks-you-to-sign-in}
 
 有些以位址連結的伺服器，要的是登入，不是金鑰。
@@ -204,6 +227,25 @@ Infinitary 會把這個登入保存在 [機密](/zh-hant/secrets/) 裡，並自�
 當服務結束這個登入時，那一列會顯示 **需要重新登入**，列上和它的選單裡都有 **重新登入**。
 重新登入後，每個動作的開關都會保留，每個動作也都會設回 **詢問你**。
 移除伺服器時，這個登入也會一併忘記，而且只要服務允許，也會在服務那一端結束它。
+
+#### Slack {#slack}
+
+**MCP 伺服器** 旁邊的 **Slack** 透過你的團隊在自己的工作區中建立的應用程式連線 Slack，因為 Slack 不讓 Infinitary 這樣的應用程式以其他方式接入。
+
+1. 按下 **Slack**，開啟 **透過團隊自己的應用程式連線 Slack**。
+2. 按下 **開啟 Slack 的頁面**，選擇你的工作區，然後按 **Create**。
+   Infinitary 會填好應用程式：它的名稱、它能做什麼，以及返回位址 `http://localhost:47613/callback`。
+3. 如果你的工作區要求管理員核准新應用程式，請等待核准。
+4. 在應用程式的 **Basic Information** 頁面，把它的 **Client ID** 和 **Client Secret** 複製到設定中。
+5. 按下 **連線**，在瀏覽器中登入 Slack，然後按 **Allow**。
+
+Infinitary 把 Client Secret 保存在[機密](/zh-hant/secrets/)中，你的大副和船員永遠看不到它。
+Slack 的操作在 Slack 中以你的身分進行。
+搜尋和讀取屬於讀取，傳送和排程傳送訊息以及分享檔案屬於傳送，其餘的，例如表情回應或畫布，屬於變更。
+對訊息或分享的檔案選擇 **在此任務中允許** 和 **在這裡一律允許** 只涵蓋一個對話，所以傳往其他對話仍會詢問你。
+當 Slack 要求 Infinitary 放慢速度時，該操作會按 Slack 說的時間等待，然後才再次執行。
+要連線第二個工作區，再按一次 **Slack**，並給它的那一列另取一個名稱。
+你的大副也可以在卡片上向你提供 Slack：卡片上的 **開啟整合** 會開啟這個設定，你按下 **連線** 之前什麼都不會開始。
 
 #### 需要你自己的 App 的伺服器 {#a-server-that-needs-an-app-of-your-own}
 
@@ -298,6 +340,11 @@ Infinitary 會把 App 的用戶端密碼保存在 [機密](/zh-hant/secrets/) �
 - Gmail：**收到郵件**。
 - 日曆：**日曆活動有變更**。
 - 有提供這項功能的 MCP 伺服器：**資源有變更**。
+- Slack：在你用連結指定的討論串中「**有人在討論串中回覆**」，在你用 ID 或連結指定的對話中「**有訊息發布到對話中**」，以及在任何地方或某個對話中「**有人提及你**」，傳給你的私訊也算作提及。
+
+Slack 自動化每兩分鐘查看一次討論串或對話，每五分鐘查看一次提及，你自己的訊息永遠不會觸發它，你的大副和船員發布的訊息也算你的訊息。
+對於討論串或對話，你還可以指定一個人，讓只有他的訊息才會觸發它。
+它只知道在哪裡、是誰、什麼時間和訊息連結，從不知道訊息內容；讀取訊息是單獨的一步，和其他操作一樣會先問你。
 
 Gmail 自動化會在郵件抵達後約六分鐘內得知哪個對話收到了新郵件，多個 Gmail 自動化共用 Google 的每日額度時會更晚；讀取郵件本身是單獨的一步，Google 可能會先就此詢問你。
 若只想接收部分郵件，可以給它 Gmail 自己格式的搜尋字詞，例如 `from:ada@example.com`：只有符合的新郵件才會觸發它，比對由 Google 完成，因此不會為了判斷而讀取你的郵件。

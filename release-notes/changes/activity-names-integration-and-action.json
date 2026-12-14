@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "activity-names-integration-and-action",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Activity names the integration and action you changed",
+      "body": "When you change how an integration's action asks you in Settings, its line in Activity now names the integration, the action and its new setting, such as Changed approval for Kitchen notes's list_notes to Always allowed. Before, it read Changed approval for undefined's undefined. Removing an integration and checking one now name it too, and turning one of a computer's switches says which switch. Changes to two different actions in quick succession each keep a line of their own.",
+      "picture": {
+        "dark": "activity-names-integration-and-action-dark.webp",
+        "light": "activity-names-integration-and-action-light.webp",
+        "alt": "Activity's line for an approval change reads Captain, Changed approval for Kitchen notes's list_notes to Always allowed"
+      },
+      "noDocsSite": "The docs site's pages do not quote these Activity lines; only their words change.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

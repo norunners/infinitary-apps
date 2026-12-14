@@ -1,6 +1,6 @@
 import { type DomNode, ELEMENT_TYPES, NON_COPY, textOf } from "@shared/cardHeadings";
 import { type CardPicture, type CardWidth, isPreviewBody, widerCardWidth } from "@shared/cards";
-import { hasHookClass } from "@shared/codeNames";
+import { hasHook, hasHookClass } from "@shared/codeNames";
 import { parseDocument } from "htmlparser2";
 
 /** Closed markup facts decide required room; short plain copy is the only narrow exception. */
@@ -138,6 +138,8 @@ function markupWidth(body: string): CardWidth {
         if (hasHookClass(node.attribs?.class, "pictures") && pictures.length >= 2) {
           width = widerCardWidth(width, "wide");
         }
+        // Old and new wording side by side need two columns of 20rem (the frame stylesheet's `[data-inf-wording]`).
+        if (hasHook(node.attribs, "wording")) width = widerCardWidth(width, "wide");
       }
       walk((node.children ?? []) as Node[]);
     }

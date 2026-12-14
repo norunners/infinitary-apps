@@ -12,7 +12,7 @@ import { chatFrame } from "../../../tests/helpers/customApiDialect";
  * Outside issue #352: a LiteLLM gateway in front of Claude returns Claude's
  * thinking as `reasoning_content` plus `thinking_blocks` with signatures, and
  * refuses a tool turn sent back without those blocks. Pi's Chat adapter, as
- * patched (patches/@earendil-works__pi-ai@1.8.0.patch), keeps the blocks and
+ * patched (patches/@earendil-works__pi-ai@1.10.0.patch), keeps the blocks and
  * sends them back unchanged, only to a server that sent them.
  *
  * The streamed shape is LiteLLM's own (litellm/llms/anthropic/chat/handler.py,

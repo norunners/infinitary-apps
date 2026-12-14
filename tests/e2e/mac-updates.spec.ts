@@ -273,9 +273,9 @@ test("an update saves running work first, and Update later installs nothing, by 
     await expect(panel.locator("[data-update-waiting]")).toHaveText(
       UPDATE_WORK_WORDS.waitingFor("Release notes"),
     );
-    // INF-7992's approved plan: the saving line says when the save's limit lets
-    // the update go, as a clock time in the computer's own region (docs/i18n.md,
-    // "Dates and times"), read from the deadline the status reports.
+    // The saving line says when the save's limit stops what still runs, as a
+    // clock time in the computer's own region (docs/i18n.md, "Dates and times"),
+    // read from the deadline the status reports.
     const deadline = await page.evaluate(async (attribute) => {
       const until = (await window.infinitary.update.status()).work?.until;
       if (until === undefined) return undefined;
@@ -329,66 +329,6 @@ test("an update saves running work first, and Update later installs nothing, by 
     await launched.close();
   }
 });
-
-// INF-7992's approved plan (bound 30 minutes, ending "let the update go"):
-// a save still waiting at its limit lets the update go, and Update now, by
-// Tab on the panel or by command search, installs that update with no wait.
-// Fixture: the real update controller, IPC and panel, with the crew's work
-// and native replacement stood in (tests/fixtures/mac-updates).
-// Completion: the stand-in's saves, what each was asked, and its installations.
-for (const route of ["panel", "search"] as const)
-  test(`an update its save let go installs with no wait on Update now, from the ${route}, by keys`, async () => {
-    const launched = await launchApp({ withMockProvider: true });
-    try {
-      const { page, app } = launched;
-      await resizeWindow(app, page, { width: 1280, height: 800 });
-      await arrangeMacUpdates(launched, "0.1.30", { stable: "0.1.31" });
-      await app.evaluate(() => {
-        globalThis.__macUpdateFixture.holdSave = true;
-        globalThis.__macUpdateFixture.waitingFor = ["Release notes"];
-      });
-      const panel = page.locator("[data-update-channel]");
-      const fixture = <K extends "downloads" | "nows" | "installations">(key: K) =>
-        app.evaluate((_, name) => globalThis.__macUpdateFixture[name], key);
-      await runFromSearch(app, page, "updates.show");
-      await pressKey(panel.getByRole("button", { name: UPDATE_WORDS.restart }), "Enter");
-      await expect.poll(() => fixture("downloads")).toBe(1);
-      await app.evaluate(() => globalThis.__macUpdateFixture.finish());
-      await expect(panel.locator("[data-update-waiting]")).toBeVisible();
-
-      // The save's limit passes: the update is let go, and nothing is installed.
-      await app.evaluate(() => globalThis.__macUpdateFixture.letGo());
-      const now = panel.getByRole("button", { name: m.updateNow() });
-      await expect(now).toBeVisible();
-      await expect(panel.locator("[data-update-line]")).toContainText(
-        m.updateLetGoLimit({ tasks: "Release notes", minutes: "30" }),
-      );
-      expect(await fixture("installations")).toBe(0);
-
-      if (route === "panel") {
-        // The let-go line names its release as a button, so Tab reaches the
-        // release, Check for updates, then Update now.
-        await focusOn(page.getByRole("button", { name: /Update available/ }));
-        for (const next of [
-          panel.locator("[data-update-release]"),
-          panel.getByRole("button", { name: UPDATE_WORDS.check }),
-          now,
-        ]) {
-          await page.keyboard.press("Tab");
-          await untilFocused(next);
-        }
-        await page.keyboard.press("Enter");
-      } else await runFromSearch(app, page, "updates.now");
-      // Update now downloads the release again, which the stand-in holds until it finishes;
-      // its save cut the work instead of waiting for it, and the update installed.
-      await expect.poll(() => fixture("downloads")).toBe(2);
-      await app.evaluate(() => globalThis.__macUpdateFixture.finish());
-      await expect.poll(() => fixture("installations")).toBe(1);
-      expect(await fixture("nows")).toEqual([undefined, true]);
-    } finally {
-      await launched.close();
-    }
-  });
 
 // Captain's revised INF-643: Homebrew remains supported and must never use native replacement.
 // The real controller/IPC/rendered notice choose from a cask-produced receipt; effects are stood in.

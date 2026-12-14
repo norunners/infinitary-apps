@@ -1086,6 +1086,16 @@ describe("a task that runs on a computer that runs work", () => {
     const brought = home.tasks.get("t-landing")?.shape?.home_copy;
     expect(brought?.sha).toBe(tip);
     expect(await read).toMatchObject({ head: tip, at: brought?.at, branch });
+
+    // Issue #755: a later transfer must not overwrite another branch now using the exact name.
+    await git(project.home, ["branch", "-D", branch]);
+    await git(project.home, ["branch", branch, project.main]);
+    writeFileSync(join(there, "footer.html"), "<footer>green</footer>\n");
+    await commit(there, "fix: update the footer");
+    await expect(home.placed.bringBranchHome("t-landing", true)).rejects.toThrow("is taken");
+    expect(await git(project.home, ["rev-parse", `refs/heads/${branch}`])).toBe(project.main);
+    expect(home.tasks.get("t-landing")?.shape?.home_copy).toEqual(brought);
+    expect(await home.placed.homeCopy("t-landing")).toBeUndefined();
   });
 
   it("removes the copy a task left on a computer out of reach once the task closes, its work saved here first", async () => {

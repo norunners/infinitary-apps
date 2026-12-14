@@ -25,7 +25,7 @@ export type PlanItemState = z.infer<typeof planItemStateSchema>;
 export const planItemSchema = z.strictObject({
   /** What the item is, in a few words. */
   label: z.string().min(1),
-  /** The word or two under its dot on the summary, cut there when it does not fit. */
+  /** The step's own name in a word or two, under its dot on the summary, cut there when it does not fit; the dot shows the state. */
   short: z.string().min(1),
   state: planItemStateSchema,
 });

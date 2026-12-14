@@ -124,7 +124,24 @@ export function fmEventsFromPiEvent(event: unknown, taskId: string, provider?: s
     }
     case "auto_retry_start": {
       const attempt = Number(typed.attempt);
+      // Pi numbers a run of retries from 1 and sends one auto_retry_end for
+      // the whole run, naming its last attempt. A later attempt starting is
+      // the earlier one's failure, so it ends that attempt's call here, or the
+      // call would stay open for the rest of the turn.
+      const earlier: FmEvent[] =
+        attempt > 1
+          ? [
+              {
+                type: "tool_end",
+                taskId,
+                callId: `${taskId}:retry:${attempt - 1}`,
+                toolName: RETRY_TOOL,
+                isError: true,
+              },
+            ]
+          : [];
       return [
+        ...earlier,
         { type: "tool_start", taskId, callId: `${taskId}:retry:${attempt}`, toolName: RETRY_TOOL },
       ];
     }
@@ -376,6 +393,17 @@ export type ObservedRequest = {
   lifetimeMs: number | "off" | undefined;
   /** Set on a call a summary made, as opposed to a turn or a cache warm. */
   summary?: true;
+  /**
+   * Set when Pi's output clamp sent it less output than it asked, for lack of
+   * room in the context window: a length stop on it is the context limit.
+   */
+  trimmed?: true;
+  /** The output allowance it asked for, before Pi's clamp. */
+  maxTokens?: number;
+  /** Set when it failed once the provider timeout it was sent with had passed. */
+  timedOut?: true;
+  /** Set when it failed as too large for the model's context window. */
+  overflowed?: true;
   /** When it ended (epoch ms), once it did. */
   endedAt?: number;
   /** Its final message, once it ended; what its provider reported is `reportedCountsOf` it. */

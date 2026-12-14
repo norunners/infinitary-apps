@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "windows-join-reads-key-over-network",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A Windows PC joins another computer by its address over a network",
+      "body": "Joining by its address from a Windows PC now reads the other computer's SSH key and asks you to confirm it. Before, across a real network the join waited about 15 seconds and then said something answered at that port but sent no SSH key.",
+      "noPicture": "No screen changes: the join shows its usual key line instead of the refusal.",
+      "noDocsSite": "The first launch and screenless computer pages already say a Windows PC joins by its address; this fix makes that hold across a network.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

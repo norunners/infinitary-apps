@@ -204,6 +204,7 @@ function StepBody({
         site={site}
         code={notice.userCode}
         {...(notice.url ? { url: notice.url } : {})}
+        {...(notice.openFailed ? { openFailed: true } : {})}
         {...(place ? { finishes: place.who } : {})}
         onCancel={onCancel}
         {...(enterprise ? { enterprise } : {})}
@@ -484,17 +485,21 @@ export type EnterpriseChoice = {
 };
 
 /**
- * A code step (INF-838): the code, Copy code, one button that copies the
- * code and opens the page it is entered on, Cancel, and a line that says
- * the app is waiting - or, on a computer that runs work, that it finishes
- * the sign-in itself. Copilot adds that GitHub asks to approve a Copilot
- * app, and a new account's row to use GitHub Enterprise instead.
+ * A code step (INF-838): the code, Copy code, the full address it is entered
+ * at with Copy address, one button that copies the code and opens that
+ * page, Cancel, and a line that says the app is waiting - or, on a computer
+ * that runs work, that it finishes the sign-in itself. A computer with no
+ * working browser opener (WSL with no Windows hand-off, #1354) shows the
+ * no-browser alert instead of nothing, and the address stays to copy.
+ * Copilot adds that GitHub asks to approve a Copilot app, and a new
+ * account's row to use GitHub Enterprise instead.
  */
 function CodeStep({
   providerId,
   site,
   code,
   url,
+  openFailed,
   finishes,
   onCancel,
   enterprise,
@@ -503,12 +508,15 @@ function CodeStep({
   site: string;
   code: string;
   url?: string;
+  /** The sign-in's own opener already failed to open `url`; a later open that works clears it. */
+  openFailed?: boolean;
   /** The computer that runs work that finishes the sign-in itself. */
   finishes?: string;
   onCancel: () => void;
   enterprise?: EnterpriseChoice;
 }) {
   const { state, copy, status } = useCopyCode(code, true);
+  const [openError, setOpenError] = useState(Boolean(openFailed));
   const [enterpriseOpen, setEnterpriseOpen] = useState(false);
   const fieldId = useId();
   const [host, setHost] = useState("");
@@ -569,7 +577,7 @@ function CodeStep({
   }
   return (
     <div className="fm-code-step" data-code-step={providerId}>
-      <div className="fm-code-step-line">
+      <div className="fm-code-step-line" data-code-step-line="">
         {m.accountsCodeStepEnter({ site: page })}
         <span className="fm-code-step-code" data-code-step-code="">
           {code}
@@ -577,6 +585,16 @@ function CodeStep({
         <CopyCodeButton state={state} onCopy={() => void copy()} />
         {status}
       </div>
+      {url && openError && (
+        <p role="alert" className="fm-code-step-error" data-sign-in-open-failed="">
+          {m.accountsConnectNoBrowser()}
+        </p>
+      )}
+      {url && (
+        <div className="fm-sign-in-url" data-sign-in-url="" style={{ marginTop: 0 }}>
+          {url}
+        </div>
+      )}
       <div className="fm-code-step-actions">
         {url && (
           <Button
@@ -585,12 +603,16 @@ function CodeStep({
             autoFocus
             onClick={() => {
               void copy();
-              void window.infinitary.app.openExternal(url).catch(() => {});
+              void window.infinitary.app.openExternal(url).then(
+                () => setOpenError(false),
+                () => setOpenError(true),
+              );
             }}
           >
             {m.accountsCodeStepCopyAndOpen({ site: page })}
           </Button>
         )}
+        {url && <CopyAddress url={url} />}
         <Button variant="ghost" size="sm" onClick={onCancel}>
           {m.accountsConnectCancel()}
         </Button>

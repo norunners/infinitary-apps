@@ -26,7 +26,9 @@ Each session's `turn_end` carries reported usage (`FmUsage`, `src/shared/events.
 A rolling Claude session can report each completed call before its enclosing turn ends; its final result carries only the unrecorded remainder.
 A completed Pi context-shortening call carries its reported usage on the progress tool's `tool_end`, not a conversational turn end.
 The session delivers one completion per call, including manual, threshold and overflow recovery; failed, aborted and unreported calls supply no usage.
-A Codex crewmate's `web_search` call carries its search session's summed usage on its `tool_end` (`src/core/pi/codexSearch.ts`), with no request kind and no measured counts; a failed search that reported nothing supplies none.
+A Codex crewmate on a computer whose app predates the Web search list still searches with its own `web_search`, whose call carries its search session's summed usage on its `tool_end` (`src/core/pi/codexSearch.ts`), with no request kind and no measured counts; a failed search that reported nothing supplies none.
+A routed `web_search` that ran on a Codex or Claude plan row books that search's usage itself, under the task that asked and the account and model it ran on (`WebSearchService`, `docs/web-search.md`); one that ran on a computer that runs work is booked at the home with `inf:work:web-search-usage`, on that computer's account.
+A `generate_image` picture books its picture session's usage itself, with the image tool's own tokens the Responses API reports apart (`tool_usage.image_gen`) added to its input and output and priced at `gpt-image-2`'s listed rates, or a Grok picture with the cost xAI reports for its request, under the task that asked and the account and model it ran on (`generateImage`, `docs/image-generation.md`); one made on a computer that runs work is booked at the home with `inf:work:image-usage`, on that computer's account.
 The first mate and crewmate owners record it under the serving task, account and requested model, including calls settling while a task closes.
 Usage subscribers refresh on these completions as well as ordinary replies.
 
@@ -154,7 +156,7 @@ Every other provider's work reaches the same collector, and a managed setup's, i
   When a collector of the person's setup keeps failing, its first and latest failure a minute or more apart with no batch taken between them (`REFUSAL_LASTS_MS`, past one batch's retries within the client's ten-second export limit), the line turns to a warning that the crew's usage is not reaching it and why: it could not be reached, the connection could not be made secure (an untrusted certificate, or a client certificate it turned away or missed), or it answered with a refusal.
   The receiver's forward and the usage report both feed that run (`recordCompanyAnswer`), so a collector that keeps refusing warns even while no Claude work runs.
   One failed batch followed by no more work stays quiet, and the next batch the collector takes brings the line back (`lastingRefusal`).
-  A managed collector's answers reach only Claude's client, so its line never warns.
+  A managed collector's answers to Claude's client never reach the app; its line warns instead when the app's own kept batches for it, the crew's usage and errors, keep failing for a minute with none taken between them, and says the app keeps them for up to seven days (`managed`; docs/usage-report.md, "Kept until the collector takes it").
   A reporting connection the person added in Settings → Intelligence gets a second line naming its host (`usage.reporting`'s `connection`; docs/usage-report.md, "The person's reporting connection"), which turns to a warning from its first send that does not get through, saying why (`connectionRefusal`).
 
 `claudeReporting.integration.test.ts` holds this on the client the product would run, boxed, with stand-in collectors over OTLP/HTTP JSON, protobuf and gRPC and a header command: the collector gets the client's own batches byte for byte, the token and cost counters among them, the person's resource attributes on logs and metrics, prompts only where the person's `OTEL_LOG_USER_PROMPTS` asks, and a managed setup leaves the collector empty.
@@ -179,6 +181,8 @@ The summary, the recent tasks, the cost per task and the Wrapped numbers run in 
 While the tab is open each re-runs after every model response and task change, and on a long record each one took 15 to 200 ms (INF-6716).
 The core folds the daily totals first, as their one writer, and then hands the read to the process, which cannot write.
 The process answers the summary's and Wrapped's models by their recorded ids, and the core names them as Settings does (`nameUsageSummary`, `nameUsageWrapped`).
+Settings → Intelligence's cost limit row counts its recent task families there too (`appCostLimitView`, `src/core/storage/homeUsage.ts`; "The cost limit"): the count reads every ledger record of the last 30 days, so on the main thread a long record held the window with each read (issue #1144).
+It reads the ledger itself, not the daily totals, since its 30 days are a rolling window rather than whole local days, so it needs no fold first; the core passes the limit and the window's first moment, and a read the process fails counts on the main thread, so a saved limit still answers with its count.
 A host with no record process runs these reads on the main thread.
 
 ## The summary
@@ -197,7 +201,7 @@ The summary reads the task contract and routing fields it needs for work kind wi
   A token category no record reported reads Not available, distinct from a reported zero.
   Coverage counts include explicit zeros and use all records as their denominator, independently of pricing.
   Older homes may omit `tokenReported`; clients disclose unavailable coverage rather than inferring it from the any-token `counted` flag.
-  An amount with nothing priced has a null estimate, which the tab shows as Not available.
+  An amount with nothing priced has a null estimate, which the tab shows as Not available; a model's row names the tokens it recorded beside it, so usage the app has is never shown as nothing.
   The total, the days and the models each add up to the same aggregate (`usageStore.test.ts`).
 - **Models.**
   One row per provider and recorded model, never the newest model of a task, named by the name Settings gives it (`modelNames`) and its provider's name, a connected custom API by its connection name.
@@ -349,7 +353,7 @@ A task, and everything under it, that passes its cost limit stops at a safe poin
 The limit is an amount in the same estimated dollars the ledger keeps, or no limit, and it is a ceiling, never a forecast.
 The first explicit answer wins, read live: the task itself, the nearest task above it, its project, then the app (`CostLimitStore.taskLimit` and `effectiveCostLimit`).
 A raised amount or No limit on a task covers its parts unless a part has its own answer.
-The app's own limit starts at $50, the captain's choice drawn from their own ledger, and lives in Settings → Intelligence (`CostLimitRow.tsx`), whose row also says how many of the task families that spent anything in the last 30 days would have asked under it.
+The app's own limit starts at $50, the captain's choice drawn from their own ledger, and lives in Settings → Intelligence (`CostLimitRow.tsx`), whose row also says how many of the task families that spent anything in the last 30 days would have asked under it (`CostLimitStore.recent`, counted in the record process: "Off the main thread").
 Settings → Projects adds Cost limit to the Tasks group of each repository's settings on its project's page: Follow app, Own amount or No limit, saved through `project-settings` as `costLimit` (`null`, `{ usd }`, or `{ none: true }`).
 The first mate changes the app's value through the asked `cost-limit` action and a project's value through the existing asked `project-settings` action, with the same authority and trail as the controls.
 Task Info shows Spend as "$12 of $50", or "$12 · No limit", in its compact fact strip.

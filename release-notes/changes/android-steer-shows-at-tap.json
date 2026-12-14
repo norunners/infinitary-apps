@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-steer-shows-at-tap",
+      "reason": "On Android a steer sent from the Crewmate tab shows at the end of the transcript marked Sending… at the tap, and the tab opens at its end and follows it while the reader is there, as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

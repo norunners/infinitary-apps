@@ -24,6 +24,7 @@ export const TRIGGERS = Object.freeze([
   "New issue",
   "New comment",
   "Daily",
+  "Weekly",
   "Branch push",
   "Main push",
   "Manual request",

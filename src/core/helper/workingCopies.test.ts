@@ -290,6 +290,36 @@ describe("the working copies a computer that runs work keeps", () => {
     await expect(copies.revision("t-lines", "f".repeat(40))).rejects.toThrow();
   });
 
+  // INF-11899's plan, part b: a reviewer on another computer that read an earlier head is
+  // handed the commits since it, read where the working copy lives.
+  it("answers the commits and paths since the version a reviewer last read, only when asked", async () => {
+    const { origin } = await project();
+    const { copies } = computer();
+    const { dir } = await copies.prepare("t-since", { origin });
+    writeFileSync(join(dir, "README.md"), "# website\nA footer for the website.\n");
+    const first = await commitAll(dir, "fix: describe the footer");
+    writeFileSync(join(dir, "README.md"), "# revised website\n");
+    const second = await commitAll(dir, "fix: revise the website");
+    const read = await copies.revision(
+      "t-since",
+      second,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      first,
+    );
+    expect(read.since).toEqual({
+      from: first,
+      ancestor: true,
+      commits: [{ sha: second, subject: "fix: revise the website" }],
+      commitCount: 1,
+      paths: ["README.md"],
+      pathCount: 1,
+    });
+    expect((await copies.revision("t-since", second)).since).toBeUndefined();
+  });
+
   // INF-4517 piece 3 and the independent review's finding on it: a part built on an earlier
   // part's approved version is read on the computer that runs it from that version, while its
   // head builds on it, and the answer names the version it read from.
@@ -428,6 +458,7 @@ describe("the working copies a computer that runs work keeps", () => {
       dirty: true,
       unlandedCommits: 1,
       origin,
+      folder: copies.dir("t-keep"),
       checkedOut: { branch: "fm/task-t-keep", head: tip, dirty: true },
     });
 
@@ -530,6 +561,7 @@ describe("the working copies a computer that runs work keeps", () => {
       dirty: false,
       unlandedCommits: 2,
       origin,
+      folder: copies.dir(task),
       checkedOut: { branch: null, head: checkedOut, dirty: false },
     });
 
@@ -654,6 +686,7 @@ describe("the working copies a computer that runs work keeps", () => {
       dirty: true,
       unlandedCommits: 0,
       origin,
+      folder: copies.dir(task),
       checkedOut: { branch: `fm/task-${task}`, head: main, dirty: true },
     });
     const { kept } = await copies.keep(task);
@@ -839,6 +872,7 @@ describe("the working copies a computer that runs work keeps", () => {
       dirty: true,
       unlandedCommits: 1,
       origin: null,
+      folder: copies.dir("t-meter"),
       checkedOut: { branch: "fm/task-t-meter", head, dirty: true },
     });
     const { kept } = await copies.keep("t-meter");

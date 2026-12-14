@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "reworded-rule-old-and-new",
+      "reason": "Repo rule: a change in this repository that rewords one of its rules shows the old and new wording side by side, marked by a script that reads git's word diff; nothing in the app changes."
+    }
+  ]
+}

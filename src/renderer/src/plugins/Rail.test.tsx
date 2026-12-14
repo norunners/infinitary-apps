@@ -1,10 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SidePanelContribution } from "./contributions";
 import { panelRail } from "./panelRail";
 import { createPanelSource } from "./panelSource";
 import { Rail } from "./Rail";
 import { railStore } from "./railStore";
+
+/** The window's held project focus, standing in where a test sets it; null is All projects. */
+const focus = vi.hoisted(() => ({ held: null as string | null }));
+vi.mock("../app/projectFocus", async (original) => ({
+  ...(await original<typeof import("../app/projectFocus")>()),
+  useHeldFocus: () => focus.held,
+}));
 
 /**
  * D5 rules 1 and 4 at the component level: an empty rail is an empty
@@ -39,6 +46,7 @@ function panel(
 }
 
 beforeEach(() => {
+  focus.held = null;
   railStore.reset();
   panelRail.forget("board");
 });
@@ -216,6 +224,25 @@ describe("Rail", () => {
     expect(draw()).not.toContain("<section hidden");
     panelRail.show("board", false, true);
     expect(draw()).toContain('<section hidden="" data-side-panel="board"');
+  });
+
+  // INF-12223: under the project filter, a panel set to other projects
+  // leaves its rail as one its own code takes off does, its page still running, and
+  // comes back in place at one of its projects or All projects.
+  it("keeps a panel set to other projects off its rail under the project filter, still mounted", () => {
+    railStore.hydrate({ ...railStore.layout(), panelProjects: { board: ["proj-site"] } });
+    const draw = () =>
+      renderToStaticMarkup(
+        <Rail side="left" panels={[panel("board", "three open")]} theme="dark" />,
+      );
+    focus.held = "proj-api";
+    expect(draw()).toContain('<section hidden="" data-side-panel="board"');
+    expect(draw()).toContain("data-side-panel-off-rail");
+    expect(draw()).toContain("three open");
+    for (const held of ["proj-site", null]) {
+      focus.held = held;
+      expect(draw()).not.toContain("<section hidden");
+    }
   });
 
   it("attributes a third party's panel and never the host's own", () => {

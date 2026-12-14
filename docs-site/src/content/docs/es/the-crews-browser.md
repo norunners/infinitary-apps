@@ -1,11 +1,11 @@
 ---
 source:
   start:
-    "0c94c7b0c508c877"
+    "97a4321c6dc93ec5"
   "#a-tasks-own-browser":
-    "a69dcb7242a9f48c"
+    "d4cc7135831250fe"
   "#how-it-finds-pages":
-    "addf997bdd0eca27"
+    "07592330cd06580f"
   "#watch-it-work":
     "5c437ad4a0b07294"
   "#take-control":
@@ -33,6 +33,10 @@ Abre sitios web y páginas que sirve tu proyecto, los lee, hace clic y escribe e
 Puedes mirarlo trabajar, tomar el control cuando una página necesita a una persona y devolvérselo.
 Una compra, una reserva o cualquier otra cosa que te comprometa siempre la haces tú.
 
+Si tu organización desactiva los navegadores de tareas en el equipo principal o en el que ejecuta la tarea, esta no tendrá pestaña de navegador. Si hay un navegador de tarea abierto, se cierra. Los enlaces y los inicios de sesión que abras siguen usando tu navegador predeterminado. En Ajustes aún puedes eliminar inicios de sesión en sitios web y sitios privados guardados.
+
+Si el ordenador de trabajo está desconectado cuando el ordenador de casa desactiva los navegadores de tareas, seguirá aplicando la última política recibida hasta que vuelva a conectarse.
+
 <img class="picture-dark" src="/pictures/browser-dark.webp" alt="La tarjeta de una tarea en su pestaña Navegador mientras tienes el control: Devolver el control está al inicio de la barra de direcciones sobre la página inventada de un club, la línea de abajo dice que el tripulante no puede ver la página, y la tarjeta de decisión del tripulante, al lado, te pide iniciar sesión en la página del club." width="1272" height="636" />
 <img class="picture-light" src="/pictures/browser-light.webp" alt="La tarjeta de una tarea en su pestaña Navegador mientras tienes el control: Devolver el control está al inicio de la barra de direcciones sobre la página inventada de un club, la línea de abajo dice que el tripulante no puede ver la página, y la tarjeta de decisión del tripulante, al lado, te pide iniciar sesión en la página del club." width="1272" height="636" />
 
@@ -41,6 +45,7 @@ Una compra, una reserva o cualquier otra cosa que te comprometa siempre la haces
 El navegador se ejecuta en la computadora donde se ejecuta la tarea, y pertenece solo a esa tarea.
 Empieza vacío y sin sesión iniciada en nada, separado de tu propio navegador, así que nunca usa los inicios de sesión, el historial ni las contraseñas guardadas de tu propio navegador.
 Cuando Google Chrome o Microsoft Edge está instalado en esa computadora, el navegador de la tarea se ejecuta en él, separado de la misma forma; si no, usa el de Infinitary.
+En una computadora que administra tu organización, su administrador puede exigir Chrome o Edge: entonces cada navegador empieza con un perfil nuevo bajo la política de navegador de la organización y, si ninguno se puede usar, el navegador no se abre, y el tripulante y la pestaña Navegador dicen por qué.
 Su ventana sigue minimizada, y las fotos que el tripulante toma de la página nunca la traen a tu pantalla.
 Puede aparecer un instante cuando un sitio abre una segunda página, y en Linux también cuando se abre el navegador.
 Nada de lo que pide una página se abre en tu propio navegador ni en otra app.
@@ -58,15 +63,17 @@ A un sitio que pide una llave de acceso se le dice que no hay ninguna, así que 
 Cuando una página necesita un inicio de sesión, un código o un pago, el tripulante te pregunta ([más abajo](#when-a-page-needs-you)).
 
 El navegador se detiene cuando el tripulante lo cierra, cuando presionas **Detener el navegador**, cuando se cierra su tarea, tras 30 minutos sin uso mientras nadie lo mira, o cuando se cierra Infinitary.
-Una computadora ejecuta como máximo cuatro navegadores de tareas a la vez.
+Cada computadora ejecuta a la vez tantos navegadores de tareas como permite su memoria: uno por cada 4 GB, como máximo uno por procesador y nunca más de 16.
+Una computadora de 16 GB ejecuta cuatro y una de 8 GB, dos.
 
 ## Cómo encuentra páginas {#how-it-finds-pages}
 
-Un tripulante con herramienta de búsqueda encuentra páginas en la web con ella, no con su navegador, así que sus búsquedas nunca abren una ventana del navegador y ninguna comprobación de un buscador para saber si es una persona lo detiene.
-Los tripulantes de Claude y Antigravity buscan con su propia herramienta de búsqueda, y los de Codex con la búsqueda web propia de Codex, que cuenta en el mismo plan de Codex que su trabajo.
+Un tripulante encuentra páginas en la web con una herramienta de búsqueda, no con su navegador, así que sus búsquedas nunca abren una ventana del navegador y ninguna comprobación de un buscador para saber si es una persona lo detiene.
+Busca con las fuentes que permites en **Búsqueda web** en Configuración → **Inteligencia**: con la búsqueda de su propio plan cuando esa fuente está permitida y, si no, con la primera fuente permitida de la lista ([Búsqueda web](/es/subscriptions-and-quota/#web-search)).
+Los tripulantes de Antigravity buscan con su propia herramienta de búsqueda.
 Abren el navegador solo para usar una página, por ejemplo para iniciar sesión, hacer clic o rellenar un formulario.
-Los demás tripulantes todavía no tienen herramienta de búsqueda: siguen buscando en el navegador, y prueban otro buscador cuando uno les pregunta si son una persona.
-Cuando ningún buscador responde, abren direcciones que ya conocen y dicen en su informe lo que no pudieron encontrar.
+Con todas las fuentes desactivadas, un tripulante no tiene herramienta de búsqueda: sigue buscando en el navegador, y prueba otro buscador cuando uno le pregunta si es una persona.
+Cuando ningún buscador responde, abre direcciones que ya conoce y dice en su informe lo que no pudo encontrar.
 Un tripulante lee una página que encontró sin su navegador cuando puede.
 Cuando una página que la tarea necesita pregunta si es una persona, el tripulante te pregunta a ti ([más abajo](#when-a-page-needs-you)).
 

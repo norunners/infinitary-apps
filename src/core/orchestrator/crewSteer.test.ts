@@ -1061,6 +1061,7 @@ describe("a crewmate's steer, as CrewSteer delivers it", () => {
       },
       inReach: () => true,
       takesIdleLetGo: () => false,
+      takesFirstSteer: () => false,
       copy: async () => {},
       interrupted: () => "",
       unheard: () => "",

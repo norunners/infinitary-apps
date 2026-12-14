@@ -245,6 +245,10 @@ test("each registered corner puts away without ending work; only Done receipts t
       },
       record: async () => {
         await showCard(page, "Launch decision");
+        // Paging to the card changed the stage, and the key takes a native
+        // press: aimed before the stage comes to rest, the press can miss the
+        // key on a hidden Mac window and no record opens (docs/e2e-contracts.md).
+        await stageAtRest(page);
         await shownEntry(page).locator("[data-task-key]").first().click();
         await recordAppeared();
         await pressKey(leave(), "Enter");

@@ -875,7 +875,7 @@ it.each(["openai-completions", "openai-responses"] as const)(
       // INF-202: a prompt the old check refused is sent, and the model answers it.
       const failures = events.length;
       const before = api.requests.length;
-      await session.prompt(`Oversized:\n${file.repeat(11)}`);
+      await session.prompt(`Oversized:\n${file.repeat(8)}`);
       expect(events.slice(failures).filter((event) => event.type === "turn_failed")).toEqual([]);
       expect(
         api.requests

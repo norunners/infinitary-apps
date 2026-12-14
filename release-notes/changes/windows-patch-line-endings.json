@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-patch-line-endings",
+      "reason": "Repository fix: a Windows checkout keeps the dependency patches' LF line endings, so the development install's patch step reads them as pnpm does; the shipped app does not change."
+    }
+  ]
+}

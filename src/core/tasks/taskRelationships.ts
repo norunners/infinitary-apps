@@ -158,3 +158,8 @@ export function referenceRefusal(
     return elsewhereWords(field, check.target, check.task, check.repositoryName);
   return undefined;
 }
+
+/** The refusal when one task names both where it branches from and what it combines. */
+export const MERGE_FROM_BESIDE_BRANCH_FROM =
+  // i18n-exempt: tool text served to the first mate, never shown to a person
+  "merge_from and branch_from both say where a task starts: a task that combines others starts at the branch work goes into, so give one.";

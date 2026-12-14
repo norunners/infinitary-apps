@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "The app found a different address in this project's folder than the one it saved.",
+  "projectsAddressKept": "Until you apply the change, the project keeps its saved address.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} task in {project} now builds locally, without a pull request.",
@@ -54,6 +56,21 @@
   },
   "projectsMoveTitleInto": "Move {repositories} into {project}?",
   "projectsMoveTitleOwn": "Move {repositories} into a project of its own?",
+  "projectsPickerAll": "All projects",
+  "projectsPickerCancel": "Cancel",
+  "projectsPickerClear": "Clear",
+  "projectsPickerCount": {
+    "plural": "count",
+    "one": "{count} of {total} selected",
+    "other": "{count} of {total} selected"
+  },
+  "projectsPickerList": "Projects",
+  "projectsPickerNoMatch": "No project matches",
+  "projectsPickerNone": "Choose at least one project",
+  "projectsPickerSave": "Save",
+  "projectsPickerSearch": "Search by name or key",
+  "projectsPickerSelectShown": "Select all shown",
+  "projectsPickerSelected": "Selected projects",
   "projectsSetupBatchAdd": "Add projects",
   "projectsSetupBatchLead": "Your first mate asks to add these projects. Untick any you want to skip, or open a row to change its settings. Nothing changes until you click Add projects.",
   "projectsSetupBatchListLegend": "Projects to add",
@@ -75,6 +92,12 @@
   "projectsSetupWorkTitleClone": "{work} in a clone of {name}?",
   "projectsSetupWorkTitleFolder": "{work} in {name}?",
   "projectsSetupWorkTitleNew": "{work} in a new project?",
+  "projectsTagCount": {
+    "plural": "count",
+    "one": "{count} project",
+    "other": "{count} projects"
+  },
+  "projectsTagTitle": "Shown only in {projects}",
   "projectsWorkingBranchMissing": "{branch} is not a branch where this project lives, so work cannot start from it.",
   "projectsWorkingBranchUpdate": "{name} must be updated before new work can start from {branch}."
 }

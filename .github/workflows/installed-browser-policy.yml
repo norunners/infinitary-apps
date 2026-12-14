@@ -1,0 +1,53 @@
+name: Installed browser policy
+
+# Google Chrome's own managed policy in the crew's browser under the policy
+# key disableBuiltInBrowserEngine (docs/task-browser.md, "Under the
+# organization's policy"): src/main/host/chrome/installedBrowserPolicy.integration.test.ts
+# writes a real policy file in /etc/opt/chrome/policies/managed as root and
+# drives the installed Chrome against it. That changes the computer for every
+# Chrome on it, so this runs only on GitHub's own throwaway Ubuntu, never on a
+# machine of the fleet, and only when asked for: a change to the Chrome
+# engine or its policy reader requests it on the change's version
+# (docs/testing.md, "The installed browser policy check on request").
+
+# It checks the branch it is started on, as android.yml's request does, so it
+# never checks out a version no branch of the project holds.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    name: Manual request · Installed browser policy (Linux, GitHub-hosted)
+    # Never LINUX_RUNNER: the test writes the computer's Chrome policy as root.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      - name: Install the virtual screen
+        timeout-minutes: 10
+        run: scripts/apt-install.sh xvfb
+      # Xvfb writes its display's number to -displayfd once it takes clients.
+      - name: Drive Chrome under its managed policy
+        env:
+          INFINITARY_INSTALLED_BROWSER_POLICY: "1"
+        run: |
+          Xvfb :99 -screen 0 1920x1200x24 -ac -displayfd 1 > "$RUNNER_TEMP/xvfb-display" &
+          export DISPLAY=:99
+          for _ in $(seq 1 20); do [ -s "$RUNNER_TEMP/xvfb-display" ] && break; sleep 0.5; done
+          google-chrome --version
+          pnpm exec vitest run src/main/host/chrome/installedBrowserPolicy.integration.test.ts

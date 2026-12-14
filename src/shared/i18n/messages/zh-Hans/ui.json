@@ -30,6 +30,7 @@
   "uiCardPutEveryCardAside": "把所有卡片放到一边",
   "uiCardPutEveryCardAsideRest": "把所有卡片放到一边 · 每张都在任务中等候，有变化时再回来",
   "uiCardRestore": "还原卡片",
+  "uiCardStackMarkShownRead": "将此卡片标为已读",
   "uiCardStackNew": {
     "plural": "count",
     "other": "{count} 张新卡片"
@@ -135,6 +136,7 @@
   "uiTaskFactsTask": "任务",
   "uiTaskPriorityHigh": "高",
   "uiTaskPriorityLow": "低",
+  "uiTaskPriorityNormal": "普通",
   "uiTaskPriorityUrgent": "紧急",
   "uiTaskResourceRun": "运行",
   "uiTaskResourceRunFree": {
@@ -143,6 +145,10 @@
   },
   "uiTaskResourceRunHigh": "高优先级",
   "uiTaskResourceRunLow": "低优先级",
+  "uiTaskResourceRunProgramEnded": {
+    "plural": "processes",
+    "other": "{computer} 上的命令已结束 · 剩余 {processes} 个进程"
+  },
   "uiTaskResourceRunUnavailable": "无法获取 {computer} 上的运行状态",
   "uiTaskResourceRunUrgent": "紧急",
   "uiTaskResourceRunWaited": {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { changePageUrl } from "@shared/forgeKinds";
 import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import {
@@ -9,7 +10,7 @@ import {
 } from "./api";
 import type { Forge, ForgeChange } from "./forge";
 import { ForgeError, ForgeWriteError } from "./forge";
-import { presentationRegionMarkers } from "./presentation";
+import { presentationLines, presentationRegionMarkers } from "./presentation";
 
 /**
  * Where each kind keeps a change's comments, and how one is rewritten.
@@ -121,7 +122,7 @@ export function forkStoryForge(
     return found;
   };
   const pull = async () => {
-    const read = await readPull(review.number);
+    const read = await readPull(review.number, { description: true });
     if (
       read.number !== review.number ||
       read.base !== review.base ||
@@ -149,6 +150,9 @@ export function forkStoryForge(
       headSha: read.headSha,
       title: read.title,
       body: comment?.body ?? "",
+      contributorDescriptionHash: createHash("sha256")
+        .update(presentationLines(read.description ?? ""))
+        .digest("hex"),
     };
   };
   const updateChangeBody = async (change: ForgeChange, body: string) => {

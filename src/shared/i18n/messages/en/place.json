@@ -6,6 +6,7 @@
   "placeOther": "The other computer",
   "placePremiumModelWait": "Waiting: {model}, the model named for this task, is now at Premium, and premium was not asked for. Existing work stays where it started.",
   "placeRunningAs": "Running as {user}",
+  "placeSignInWait": "Waiting for the {provider} sign-in on this computer, which no longer serves. It starts by itself once it serves again.",
   "placeSourceHomeWait": "Waiting for {task}'s work to come back from {computer}. It starts by itself once that work is saved.",
   "placeTaskWait": "\"{title}\": {wait}",
   "placeThisComputer": "this computer",

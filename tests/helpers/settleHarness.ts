@@ -88,6 +88,8 @@ export function settleWorld(
   options: {
     reviews?: boolean;
     removeQueuedApproval?: SettleServiceHost["removeQueuedApproval"];
+    /** The computer port's copies, as the app wires them (`homeCrew`); absent, the close reads `workspace`. */
+    copiesOf?: SettleServiceHost["copiesOf"];
   } = {},
 ): SettleWorld {
   const now = 1_000;
@@ -184,6 +186,7 @@ export function settleWorld(
     },
     endLiveTask: () => {},
     ...(options.removeQueuedApproval ? { removeQueuedApproval: options.removeQueuedApproval } : {}),
+    ...(options.copiesOf ? { copiesOf: options.copiesOf } : {}),
     mergePullRequest: (_taskId, guard, boundary) => {
       log.push(`merge: ${state()}`);
       return world.merge(guard, boundary);

@@ -179,6 +179,40 @@ describe("the first mate reads and changes cards through its tools", () => {
     expect(await said(openWork, { card: "card-nowhere" })).toBe("No card card-nowhere.");
   });
 
+  // INF-10798: open_work served a card the stack held back as plain "open",
+  // so the first mate pointed the captain to a card they could not see.
+  it("open_work names why the stack does not show a crewmate's card, on its index row and its read", async () => {
+    const { tools, tasks, supervisor } = await firstmateSeat();
+    seedTask(tasks, { id: "meter", title: "Fix the meter", status: "running" });
+    const key = tasks.get("meter")?.key || "meter";
+    const openWork = toolOf(tools, "open_work");
+    const id = supervisor.cards.emitCrewmateCard(
+      "meter",
+      {
+        title: "Which unit?",
+        body: "<p>Two units.</p>",
+        actions: [
+          { id: "kwh", label: "kWh", default: true },
+          { id: "wh", label: "Wh" },
+        ],
+      },
+      "m",
+    );
+    const held = `the crewmate on ${key} reports`;
+    const row = (await said(openWork, { index: true }))
+      .split("\n")
+      .find((line) => line.includes(id));
+    expect(JSON.parse(row ?? "{}").off_stack).toContain(held);
+    expect(JSON.parse(await said(openWork, { card: id }))).toMatchObject({
+      card_id: id,
+      state: "open",
+      off_stack: expect.stringContaining(held),
+    });
+
+    supervisor.cards.closeOut({ kind: "crewmate", taskId: "meter" }, "report");
+    expect(JSON.parse(await said(openWork, { card: id }))).not.toHaveProperty("off_stack");
+  });
+
   it("update_task corrects a required action's words on its card under the same id", async () => {
     const { tools, tasks, supervisor, cardStore } = await firstmateSeat();
     seedTask(tasks, { id: "retire-host", title: "Retire the job host", status: "completed" });

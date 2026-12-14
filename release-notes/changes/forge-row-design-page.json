@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "forge-row-design-page",
+      "reason": "Design skill page for the shared host sign-in forms now describes only the chips and the code, key and browser forms Settings draws, and points to the Integrations page for the rows, quiet line and intro; nothing in the app changes."
+    }
+  ]
+}

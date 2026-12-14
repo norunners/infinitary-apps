@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-activity-out-of-reach-test-steady",
+      "reason": "The Android test that checks Activity keeps its newest line whole once the computer is out of reach now decodes the stand-in computer's frames on the test's own main thread, so no frame is heard after the test moves the session's clock; tests only, nothing in the app changes."
+    }
+  ]
+}

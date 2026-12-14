@@ -1,6 +1,7 @@
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import { HERE } from "@shared/deviceNames";
-import { CLAUDE_PROVIDER_ID } from "@shared/providers";
+import * as m from "@shared/i18n/messages.generated";
+import { CLAUDE_PROVIDER_ID, keepsOneAccount } from "@shared/providers";
 import type { AccountLoginRequest, AccountRef } from "../accounts/accountBackend";
 
 /**
@@ -19,6 +20,24 @@ const MACHINE_LOGINS: Readonly<Record<string, { aSignIn: string }>> = {
 /** The one sign-in each machine-login provider may run at a time (`AccountVault`). */
 export class MachineLogins {
   private readonly running = new Set<string>();
+
+  /**
+   * Refuses connecting a second account to a provider this build keeps to
+   * one account on its program's own sign-in (`keepsOneAccount`): Antigravity
+   * while its multi-account path is off (docs/antigravity-client.md).
+   */
+  refuseSecond(providerId: string, connected: number): void {
+    if (keepsOneAccount(providerId) && connected > 0) {
+      throw new Error(m.accountsConnectAntigravityAgySignIn({ here: HERE.this }));
+    }
+  }
+
+  /** Refuses signing an account in with another of its provider's accounts where the provider keeps one. */
+  refuseAnother(providerId: string): void {
+    if (keepsOneAccount(providerId)) {
+      throw new Error(m.accountsConnectAntigravityAgySignIn({ here: HERE.this }));
+    }
+  }
 
   /**
    * Holds the provider's one sign-in, or refuses a second while it runs.

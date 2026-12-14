@@ -323,6 +323,166 @@
       <string>Новый пакет · %1$ld изменения</string>
     </dict>
   </dict>
+  <key>batchesPanelPracticeClashes</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld конфликтует</string>
+      <key>few</key>
+      <string>%1$ld конфликтуют</string>
+      <key>many</key>
+      <string>%1$ld конфликтуют</string>
+      <key>other</key>
+      <string>%1$ld конфликтуют</string>
+    </dict>
+  </dict>
+  <key>batchesPanelPracticeFits</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld подходит</string>
+      <key>few</key>
+      <string>%1$ld подходят</string>
+      <key>many</key>
+      <string>%1$ld подходят</string>
+      <key>other</key>
+      <string>%1$ld подходят</string>
+    </dict>
+  </dict>
+  <key>batchesPanelPracticeRebuilding</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld пересобирается</string>
+      <key>few</key>
+      <string>%1$ld пересобираются</string>
+      <key>many</key>
+      <string>%1$ld пересобираются</string>
+      <key>other</key>
+      <string>%1$ld пересобираются</string>
+    </dict>
+  </dict>
+  <key>batchesPanelPracticeUnchecked</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld ещё не проверено</string>
+      <key>few</key>
+      <string>%1$ld ещё не проверены</string>
+      <key>many</key>
+      <string>%1$ld ещё не проверены</string>
+      <key>other</key>
+      <string>%1$ld ещё не проверены</string>
+    </dict>
+  </dict>
+  <key>batchesPanelPracticeWaitingRepair</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld ждёт починки</string>
+      <key>few</key>
+      <string>%1$ld ждут починки</string>
+      <key>many</key>
+      <string>%1$ld ждут починки</string>
+      <key>other</key>
+      <string>%1$ld ждут починки</string>
+    </dict>
+  </dict>
+  <key>batchesPanelPracticeWaitsBatchCombine</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld ждёт повторной сборки #%2$@</string>
+      <key>few</key>
+      <string>%1$ld ждут повторной сборки #%2$@</string>
+      <key>many</key>
+      <string>%1$ld ждут повторной сборки #%2$@</string>
+      <key>other</key>
+      <string>%1$ld ждут повторной сборки #%2$@</string>
+    </dict>
+  </dict>
+  <key>batchesPanelPracticeWaitsBatchRepair</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld ждёт починки #%2$@</string>
+      <key>few</key>
+      <string>%1$ld ждут починки #%2$@</string>
+      <key>many</key>
+      <string>%1$ld ждут починки #%2$@</string>
+      <key>other</key>
+      <string>%1$ld ждут починки #%2$@</string>
+    </dict>
+  </dict>
+  <key>batchesPanelPracticeWaitsFor</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld ждёт %2$@</string>
+      <key>few</key>
+      <string>%1$ld ждут %2$@</string>
+      <key>many</key>
+      <string>%1$ld ждут %2$@</string>
+      <key>other</key>
+      <string>%1$ld ждут %2$@</string>
+    </dict>
+  </dict>
   <key>batchesPanelStopSays</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -501,6 +661,46 @@
       <string>Ещё %1$ld вызовов ждут</string>
       <key>other</key>
       <string>Ещё %1$ld вызова ждут</string>
+    </dict>
+  </dict>
+  <key>cardBrowserFullOpen</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%2$@ браузер задачи уже открыт на компьютере, где выполняется эта задача. Остановите его и снова откройте этот.</string>
+      <key>few</key>
+      <string>%2$@ браузера задач уже открыты на компьютере, где выполняется эта задача. Остановите один и снова откройте этот.</string>
+      <key>many</key>
+      <string>%2$@ браузеров задач уже открыто на компьютере, где выполняется эта задача. Остановите один и снова откройте этот.</string>
+      <key>other</key>
+      <string>%2$@ браузеров задач уже открыто на компьютере, где выполняется эта задача. Остановите один и снова откройте этот.</string>
+    </dict>
+  </dict>
+  <key>cardBrowserFullPress</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%2$@ браузер задачи уже открыт на компьютере, где выполняется эта задача. Остановите его и снова нажмите кнопку.</string>
+      <key>few</key>
+      <string>%2$@ браузера задач уже открыты на компьютере, где выполняется эта задача. Остановите один и снова нажмите кнопку.</string>
+      <key>many</key>
+      <string>%2$@ браузеров задач уже открыто на компьютере, где выполняется эта задача. Остановите один и снова нажмите кнопку.</string>
+      <key>other</key>
+      <string>%2$@ браузеров задач уже открыто на компьютере, где выполняется эта задача. Остановите один и снова нажмите кнопку.</string>
     </dict>
   </dict>
   <key>cardCarriedNotes</key>
@@ -923,6 +1123,26 @@
       <string>%1$ld части удалены</string>
     </dict>
   </dict>
+  <key>cardRevisionLineMoreSections</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>ещё %1$ld раздел</string>
+      <key>few</key>
+      <string>ещё %1$ld раздела</string>
+      <key>many</key>
+      <string>ещё %1$ld разделов</string>
+      <key>other</key>
+      <string>ещё %1$ld раздела</string>
+    </dict>
+  </dict>
   <key>cardRunFinished</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -1223,6 +1443,66 @@
       <string>Ещё %2$ld шага не начаты · ваш старпом продолжает работать на компьютере %1$@</string>
     </dict>
   </dict>
+  <key>devicesMoveStepAboutFiles</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>примерно %1$ld файл</string>
+      <key>few</key>
+      <string>примерно %1$ld файла</string>
+      <key>many</key>
+      <string>примерно %1$ld файлов</string>
+      <key>other</key>
+      <string>примерно %1$ld файла</string>
+    </dict>
+  </dict>
+  <key>devicesMoveStepFiles</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld файл</string>
+      <key>few</key>
+      <string>%1$ld файла</string>
+      <key>many</key>
+      <string>%1$ld файлов</string>
+      <key>other</key>
+      <string>%1$ld файла</string>
+    </dict>
+  </dict>
+  <key>devicesMoveStepProjectCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld проект</string>
+      <key>few</key>
+      <string>%1$ld проекта</string>
+      <key>many</key>
+      <string>%1$ld проектов</string>
+      <key>other</key>
+      <string>%1$ld проекта</string>
+    </dict>
+  </dict>
   <key>feedBatchFormedMany</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -1261,6 +1541,26 @@
       <string>%3$@: пакет %2$@ слит с %1$ld изменениями, по одному коммиту на каждое.</string>
       <key>other</key>
       <string>%3$@: пакет %2$@ слит с %1$ld изменениями, по одному коммиту на каждое.</string>
+    </dict>
+  </dict>
+  <key>feedComputerCopiesKept</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%2$@: %1$ld закрытая задача сохраняет рабочую копию, потому что её работу не удалось сначала сохранить: %3$@.</string>
+      <key>few</key>
+      <string>%2$@: %1$ld закрытые задачи сохраняют рабочие копии, потому что их работу не удалось сначала сохранить: %3$@.</string>
+      <key>many</key>
+      <string>%2$@: %1$ld закрытых задач сохраняют рабочие копии, потому что их работу не удалось сначала сохранить: %3$@.</string>
+      <key>other</key>
+      <string>%2$@: %1$ld закрытой задачи сохраняют рабочие копии, потому что их работу не удалось сначала сохранить: %3$@.</string>
     </dict>
   </dict>
   <key>feedRepairsCapped</key>
@@ -1741,6 +2041,46 @@
       <string>%1$ld источников</string>
       <key>other</key>
       <string>%1$ld источника</string>
+    </dict>
+  </dict>
+  <key>localYesCliEnded</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Отозвано %1$ld согласие.</string>
+      <key>few</key>
+      <string>Отозвано %1$ld согласия.</string>
+      <key>many</key>
+      <string>Отозвано %1$ld согласий.</string>
+      <key>other</key>
+      <string>Отозвано %1$ld согласия.</string>
+    </dict>
+  </dict>
+  <key>modelWhyUnplaced</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Ещё %1$ld предложенная модель без уровня</string>
+      <key>few</key>
+      <string>Ещё %1$ld предложенные модели без уровня</string>
+      <key>many</key>
+      <string>Ещё %1$ld предложенных моделей без уровня</string>
+      <key>other</key>
+      <string>Ещё %1$ld предложенные модели без уровня</string>
     </dict>
   </dict>
   <key>nowPanelBoardDroppedToggle</key>
@@ -2403,6 +2743,46 @@
       <string>Программа, %1$ld части в работе</string>
     </dict>
   </dict>
+  <key>phoneSecretsGiveRows</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Передать секреты %1$ld программе один раз</string>
+      <key>few</key>
+      <string>Передать секреты %1$ld программам один раз</string>
+      <key>many</key>
+      <string>Передать секреты %1$ld программам один раз</string>
+      <key>other</key>
+      <string>Передать секреты %1$ld программы один раз</string>
+    </dict>
+  </dict>
+  <key>phoneSecretsGiveTask</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Передать секреты %1$ld программе для её задачи</string>
+      <key>few</key>
+      <string>Передать секреты %1$ld программам для их задач</string>
+      <key>many</key>
+      <string>Передать секреты %1$ld программам для их задач</string>
+      <key>other</key>
+      <string>Передать секреты %1$ld программы для их задач</string>
+    </dict>
+  </dict>
   <key>phoneShortcutMoreCards</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2763,6 +3143,26 @@
       <string>%1$ld открытые задачи переходят в проект %2$@, номера сохраняются:</string>
     </dict>
   </dict>
+  <key>projectsPickerCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Выбран %1$ld из %2$@</string>
+      <key>few</key>
+      <string>Выбрано %1$ld из %2$@</string>
+      <key>many</key>
+      <string>Выбрано %1$ld из %2$@</string>
+      <key>other</key>
+      <string>Выбрано %1$ld из %2$@</string>
+    </dict>
+  </dict>
   <key>projectsSetupBatchTitle</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2781,6 +3181,26 @@
       <string>Добавить %1$ld проектов?</string>
       <key>other</key>
       <string>Добавить %1$ld проекта?</string>
+    </dict>
+  </dict>
+  <key>projectsTagCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld проект</string>
+      <key>few</key>
+      <string>%1$ld проекта</string>
+      <key>many</key>
+      <string>%1$ld проектов</string>
+      <key>other</key>
+      <string>%1$ld проекта</string>
     </dict>
   </dict>
   <key>recordAgeDays</key>
@@ -3263,6 +3683,126 @@
       <string>Добавить %1$ld секрета?</string>
     </dict>
   </dict>
+  <key>secretsMacConfirmRows</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>разрешить один раз %1$ld использование Секретов на компьютере %2$@</string>
+      <key>few</key>
+      <string>разрешить один раз %1$ld использования Секретов на компьютере %2$@</string>
+      <key>many</key>
+      <string>разрешить один раз %1$ld использований Секретов на компьютере %2$@</string>
+      <key>other</key>
+      <string>разрешить один раз %1$ld использования Секретов на компьютере %2$@</string>
+    </dict>
+  </dict>
+  <key>secretsMacConfirmTask</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>разрешить %1$ld использование Секретов для его задачи на компьютере %2$@</string>
+      <key>few</key>
+      <string>разрешить %1$ld использования Секретов для их задач на компьютере %2$@</string>
+      <key>many</key>
+      <string>разрешить %1$ld использований Секретов для их задач на компьютере %2$@</string>
+      <key>other</key>
+      <string>разрешить %1$ld использования Секретов для их задач на компьютере %2$@</string>
+    </dict>
+  </dict>
+  <key>secretsRowsConfirmAlways</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Разрешать %1$ld показанное в Infinitary использование Секретов сейчас и при каждом новом запросе.</string>
+      <key>few</key>
+      <string>Разрешать %1$ld показанных в Infinitary использования Секретов сейчас и при каждом новом запросе.</string>
+      <key>many</key>
+      <string>Разрешать %1$ld показанных в Infinitary использований Секретов сейчас и при каждом новом запросе.</string>
+      <key>other</key>
+      <string>Разрешать %1$ld показанного в Infinitary использования Секретов сейчас и при каждом новом запросе.</string>
+    </dict>
+  </dict>
+  <key>secretsRowsConfirmOnce</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Разрешить один раз %1$ld показанное в Infinitary использование Секретов.</string>
+      <key>few</key>
+      <string>Разрешить один раз %1$ld показанных в Infinitary использования Секретов.</string>
+      <key>many</key>
+      <string>Разрешить один раз %1$ld показанных в Infinitary использований Секретов.</string>
+      <key>other</key>
+      <string>Разрешить один раз %1$ld показанного в Infinitary использования Секретов.</string>
+    </dict>
+  </dict>
+  <key>secretsRowsConfirmTask</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Разрешить %1$ld показанной в Infinitary программе использовать свои секреты до конца её задачи.</string>
+      <key>few</key>
+      <string>Разрешить %1$ld показанным в Infinitary программам использовать свои секреты до конца их задач.</string>
+      <key>many</key>
+      <string>Разрешить %1$ld показанным в Infinitary программам использовать свои секреты до конца их задач.</string>
+      <key>other</key>
+      <string>Разрешить %1$ld показанной в Infinitary программы использовать свои секреты до конца их задач.</string>
+    </dict>
+  </dict>
+  <key>secretsRowsTitle</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Передать секреты %1$ld программе?</string>
+      <key>few</key>
+      <string>Передать секреты %1$ld программам?</string>
+      <key>many</key>
+      <string>Передать секреты %1$ld программам?</string>
+      <key>other</key>
+      <string>Передать секреты %1$ld программам?</string>
+    </dict>
+  </dict>
   <key>settingsAccountsCount</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -3361,6 +3901,26 @@
       <string>Каждый раз, когда приходят новые события. Infinitary проверяет их раз в %1$ld минут.</string>
       <key>other</key>
       <string>Каждый раз, когда приходят новые события. Infinitary проверяет их раз в %1$ld минуты.</string>
+    </dict>
+  </dict>
+  <key>settingsDecisionsAnswerTagsFit</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>подходит %1$ld метка</string>
+      <key>few</key>
+      <string>подходят %1$ld метки</string>
+      <key>many</key>
+      <string>подходят %1$ld меток</string>
+      <key>other</key>
+      <string>подходят %1$ld метки</string>
     </dict>
   </dict>
   <key>settingsDevicesCarryAsk</key>
@@ -3663,6 +4223,26 @@
       <string>%1$ld действия</string>
     </dict>
   </dict>
+  <key>settingsIntegrationsHomeLine</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Компьютер старпома. Старпом и экипаж на каждом компьютере попадают в %2$@ через этот вход.</string>
+      <key>few</key>
+      <string>Компьютер старпома. Старпом и экипаж на каждом компьютере попадают в %2$@ через эти входы.</string>
+      <key>many</key>
+      <string>Компьютер старпома. Старпом и экипаж на каждом компьютере попадают в %2$@ через эти входы.</string>
+      <key>other</key>
+      <string>Компьютер старпома. Старпом и экипаж на каждом компьютере попадают в %2$@ через эти входы.</string>
+    </dict>
+  </dict>
   <key>settingsPhonePauseAllAsk</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -3941,6 +4521,26 @@
       <string>%1$ld задач</string>
       <key>other</key>
       <string>%1$ld задачи</string>
+    </dict>
+  </dict>
+  <key>settingsSecretsCountedUses</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld использование за %2$@</string>
+      <key>few</key>
+      <string>%1$ld использования за %2$@</string>
+      <key>many</key>
+      <string>%1$ld использований за %2$@</string>
+      <key>other</key>
+      <string>%1$ld использования за %2$@</string>
     </dict>
   </dict>
   <key>settingsSpendModelsNoPrice</key>
@@ -4421,6 +5021,26 @@
       <string>первый в очереди · свободно: %2$ld процессоров и %1$@ ГБ</string>
       <key>other</key>
       <string>первый в очереди · свободно: %2$ld процессора и %1$@ ГБ</string>
+    </dict>
+  </dict>
+  <key>uiTaskResourceRunProgramEnded</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@processes@</string>
+    <key>processes</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Программа завершилась на компьютере %1$@ · остался %2$ld процесс</string>
+      <key>few</key>
+      <string>Программа завершилась на компьютере %1$@ · осталось %2$ld процесса</string>
+      <key>many</key>
+      <string>Программа завершилась на компьютере %1$@ · осталось %2$ld процессов</string>
+      <key>other</key>
+      <string>Программа завершилась на компьютере %1$@ · осталось %2$ld процесса</string>
     </dict>
   </dict>
   <key>uiTaskResourceRunWaited</key>

@@ -10,8 +10,10 @@ import {
   INTEGRATION_KIND_NAMES,
   type IntegrationClientView,
 } from "@shared/integrations";
+import { type McpPolicy, NO_MCP_POLICY, serverAllowed, toolDenied } from "@shared/mcpPolicy";
 import { httpSecretBroker } from "../../../secrets/httpBroker";
-import type { IntegrationAnswer, IntegrationBinding } from "../../binding";
+import type { IntegrationAnswer, IntegrationBinding, IntegrationCaller } from "../../binding";
+import { serverBlockedWords, toolDeniedWords } from "../../heldWords";
 import { type IntegrationKeys, REDACTED } from "../../secrets";
 import {
   CALENDAR_ACTIONS,
@@ -41,7 +43,9 @@ import { GoogleKeptCalls } from "./keptCalls";
 import {
   GoogleAsksToConfirm,
   type GoogleHeard,
+  type GoogleRun,
   type GoogleService,
+  type GoogleTool,
   GoogleToolRefused,
   googleMcp,
   googleRun,
@@ -150,6 +154,12 @@ export type GoogleIntegrationOptions = {
   version?: string;
   /** Runs `run` after `ms` and answers how to cancel it: the follow-up checks' and the sign-in's wait, which tests move. */
   schedule?: (run: () => void, ms: number) => () => void;
+  /**
+   * The administrator's MCP limits for this caller, the home's own when none
+   * (docs/managed-policy.md, "MCP servers"): each service is an MCP server
+   * matched by its address. Absent, nothing is limited.
+   */
+  mcpPolicy?: (caller?: IntegrationCaller) => McpPolicy;
 };
 
 /** How long a sign-in waits for its first check before it answers, so the row's first reading is the checked one. */
@@ -512,18 +522,51 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
   };
 
   const mcpOf = (service: GoogleService, url: string, label: string) =>
-    googleMcp({
-      service,
+    policed(
       url,
       label,
-      version: options.version ?? "0.0.0",
-      fetch: fetchImpl,
-      timeoutMs: GOOGLE_REQUEST_TIMEOUT_MS,
-      key: () => key(service, label),
-      renewed,
-      slowed: (header, body) => waits.slowed(service, label, header, body),
-      heard,
-    });
+      googleMcp({
+        service,
+        url,
+        label,
+        version: options.version ?? "0.0.0",
+        fetch: fetchImpl,
+        timeoutMs: GOOGLE_REQUEST_TIMEOUT_MS,
+        key: () => key(service, label),
+        renewed,
+        slowed: (header, body) => waits.slowed(service, label, header, body),
+        heard,
+      }),
+    );
+  /**
+   * A service held to the administrator's MCP limits: each request reads the
+   * policy as it is sent, so one an action makes after the policy changed
+   * follows the new one. A refused request never reaches Google, so the row's
+   * health says nothing about it.
+   */
+  const policed = (url: string, label: string, server: ReturnType<typeof googleMcp>) => ({
+    tools: (run?: GoogleRun, caller?: IntegrationCaller): GoogleTool => {
+      const inner = server.tools(run);
+      // Reading the tool list connects with the person's token too, so it is checked like a call.
+      const refuse = (name?: string) => {
+        const policy = options.mcpPolicy?.(caller) ?? NO_MCP_POLICY;
+        if (!serverAllowed(policy.allowedMcpServers, { url }))
+          throw new GoogleToolRefused(serverBlockedWords(label));
+        if (name !== undefined && toolDenied(policy.deniedMcpTools, { url }, name))
+          throw new GoogleToolRefused(toolDeniedWords(label, name));
+      };
+      const tool = (async (name, args, change) => {
+        refuse(name);
+        return inner(name, args, change);
+      }) as GoogleTool;
+      tool.lists = async (name) => {
+        refuse();
+        return inner.lists(name);
+      };
+      return tool;
+    },
+    close: server.close,
+  });
   // i18n-exempt: a product name
   const gmail = mcpOf("gmail", options.endpoints.gmailMcp, "Gmail");
   // i18n-exempt: a product name
@@ -537,6 +580,23 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
   /** Whether the sign-in granted Drive's permission (the captain's answer 2a on INF-6447). */
   const hasDrive = (record: { scopes: readonly string[] } | undefined) =>
     record?.scopes.includes(DRIVE_SCOPE) === true;
+  /**
+   * Whether the home's policy allows none of the services a sign-in reaches
+   * (all five before one is made, Gmail and Calendar for one without Drive):
+   * then Google is not signed in to and its row reads blocked, as an MCP
+   * server the policy leaves out does. A policy allowing some of them leaves
+   * the row as it is and refuses the rest at each request (`policed`).
+   */
+  const everyServiceBlocked = (record?: { scopes: readonly string[] }): boolean => {
+    const lists = options.mcpPolicy?.().allowedMcpServers ?? null;
+    if (lists === null) return false;
+    const { gmailMcp, calendarMcp, driveMcp, docsMcp, sheetsMcp } = options.endpoints;
+    const reached =
+      record && !hasDrive(record)
+        ? [gmailMcp, calendarMcp]
+        : [gmailMcp, calendarMcp, driveMcp, docsMcp, sheetsMcp];
+    return reached.every((url) => !serverAllowed(lists, { url }));
+  };
 
   /**
    * One attached file from Gmail's own API, the one place that hands its
@@ -876,6 +936,7 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
           account: record.account,
           // A sign-in made with Infinitary's retired client has nothing to renew it.
           health: !record.client && !runClient ? "needs_reauth" : record.health,
+          ...(everyServiceBlocked(record) ? { blocked: true as const } : {}),
           actions: [
             ...GMAIL_ACTIONS,
             ...CALENDAR_ACTIONS,
@@ -905,15 +966,18 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
       await keep({ id, secret: Buffer.from(secret, "utf8") });
     },
     keepClient: (client) => keep(client),
-    signIn: async (signal, settle) => {
+    signIn: async (signal, settle, over) => {
       const own = clients.read();
       const signAs = own ? { id: own.id } : options.client;
+      // Before the browser opens: a sign-in the policy would leave nothing to reach is not made.
+      if (everyServiceBlocked()) throw new Error(m.integrationsGoogleBlocked());
       if (!signAs) throw new Error(m.integrationsGoogleSetUpFirst());
       const issued = await signInOnLoopback({
         client: signAs,
         endpoints: options.endpoints,
         scopes: GOOGLE_SCOPES,
-        open: options.open,
+        // The loopback stops at Google's answer, before the sign-in below is kept.
+        open: (url, to) => options.open(url, { port: to.port, ended: over }),
         signal,
         now: options.now,
         ...(options.fetch ? { fetch: options.fetch } : {}),
@@ -1034,7 +1098,7 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
       else void forgotten;
     },
     redact: (text) => (access ? text.split(access.token).join(REDACTED) : text),
-    call: async (_id, action, input, _caller, confirmed) => {
+    call: async (_id, action, input, caller, confirmed) => {
       const record = store.read();
       if (!record) throw new Error(SIGN_IN_AGAIN);
       // A kept ask the captain clicks can outlive the sign-in it was asked under.
@@ -1045,14 +1109,19 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
         // question takes the answers of the calls that finished before it, wherever they went.
         const run = googleRun(kept, confirmed);
         if (DOCS_ACTIONS.some((spec) => spec.name === action))
-          return runDocsAction(drive.tools(run), docs.tools(run), action, input);
+          return runDocsAction(drive.tools(run, caller), docs.tools(run, caller), action, input);
         if (SHEETS_ACTIONS.some((spec) => spec.name === action))
-          return runSheetsAction(drive.tools(run), sheets.tools(run), action, input);
+          return runSheetsAction(
+            drive.tools(run, caller),
+            sheets.tools(run, caller),
+            action,
+            input,
+          );
         if (DRIVE_ACTIONS.some((spec) => spec.name === action))
-          return runDriveAction(drive.tools(run), action, input);
+          return runDriveAction(drive.tools(run, caller), action, input);
         return CALENDAR_ACTIONS.some((spec) => spec.name === action)
-          ? runCalendarAction(calendar.tools(run), record.account, action, input)
-          : runGmailAction(gmail.tools(run), action, input, gmailFiles);
+          ? runCalendarAction(calendar.tools(run, caller), record.account, action, input)
+          : runGmailAction(gmail.tools(run, caller), action, input, gmailFiles);
       });
     },
     look: async (_id, event, cursor, filter) => {

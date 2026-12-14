@@ -542,13 +542,18 @@ async function buildRecord() {
    * The asynchronous work a read set off, each part awaited by its own
    * promise, in the order one part sets off the next: the minute pass's
    * own work, a contact's roster read, the closed-task file passes a close
-   * starts, and the presentation refresh any of them asks for.
+   * starts, the presentation refresh any of them asks for, and the card
+   * stack's order and presentation checks a task write sets off. Those
+   * checks run once in the next event-loop turn and give no promise, so
+   * one turn here lets them run inside the read that set them off; the
+   * seeding's own then finish before the first count.
    */
   const settled = async () => {
     await Promise.all(passWork.splice(0));
     await placed.settled();
     for (const sweeps of fileSweeps) await sweeps.settled();
     await presentation.settled();
+    await new Promise((resolve) => setImmediate(resolve));
   };
   /**
    * A read whose task writes or minute pass ask for a presentation refresh:

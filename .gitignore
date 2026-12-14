@@ -9,6 +9,7 @@ release/
 .env.*
 /coverage/
 /test-results/
+/appimage-restart-proof/
 /artifacts/
 /playwright-report/
 .lavish/

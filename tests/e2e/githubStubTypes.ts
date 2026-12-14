@@ -20,6 +20,7 @@ export type StubPull = {
   title: string;
   body?: string;
   merged?: boolean;
+  mergedSha?: string;
   closed?: boolean;
   /** The check runs on this change's head, where they are not every head's (`setChecks`). */
   checks?: StubCheckRun[];

@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "task-timeline-phones",
+      "kind": "feature",
+      "title": "See where a task's time went on your phone",
+      "body": "A task's record on the iPhone, iPad and Android apps now has the same Timeline tab as the desktop, next to Info. Its lanes - Working, Checks, Review, Waiting on you, Waiting in line, Merging and Nothing recorded - share one clock, each with its total; tap a lane to list its stretches. A computer on an older version of the app shows no Timeline tab.",
+      "area": "devices",
+      "picture": {
+        "dark": "task-timeline-phones-dark.webp",
+        "light": "task-timeline-phones-light.webp",
+        "alt": "A working task's Timeline tab on an Android phone: 1h 30m from created to now, seven lanes on one clock from 4:30 PM to Now, each with its total, Working 40m and Waiting in line in two stretches"
+      },
+      "docsSite": [
+        "iphone-and-ipad"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "approved-change-repair-conversation",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "A fresh crewmate fixes your approved change while it waits to merge",
+      "body": "When your approved change needs a fix while it waits to merge, such as a conflict, a failed check or a newer base, a new crewmate conversation now makes the fix at the Normal level instead of waking the conversation that built it. A change sent back from its batch is fixed at the level its crewmate worked at. Your own words still go to the crewmate that built the change, which first hears what the fix did, and your first mate's words go to whichever conversation worked last. The task's timeline says when a fix starts and when the builder comes back.",
+      "noPicture": "No view changes: the task's timeline gains one line when a fix starts or the builder comes back.",
+      "noDocsSite": "No docs site page describes which crewmate conversation works on a task while an approved change waits; the Projects page's merge words stay true.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

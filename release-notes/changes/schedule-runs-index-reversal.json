@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "schedule-runs-index-reversal",
+      "reason": "Internal: the migration tests' undo of the automation run delivery columns drops the optional run indexes over those columns first, so the migration 49 and 50 reversal tests pass again; nothing in the app changes."
+    }
+  ]
+}

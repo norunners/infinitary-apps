@@ -2,15 +2,18 @@ import { existsSync, readFileSync } from "node:fs";
 import type { Socket } from "node:net";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import type { TailscaleStatus } from "@shared/tailscale";
+import { REMOTE_ACCESS_DISABLED } from "@shared/managedPolicy";
+import type { TailscaleCaller, TailscaleStatus } from "@shared/tailscale";
 import type { DialOptions } from "../devices/dial";
 import { resolveTailscaleBinary, type TailscaleBinaryLocation } from "./binary";
 import {
   dialTailscaleProxy,
+  listenTailscaleProxy,
   readLiveTailscaleOwner,
   readTailscaleEnabledFile,
   TAILSCALE_DIAL_PROXY_FILE,
   TAILSCALE_ENABLED_MARKER,
+  type TailscaleListen,
   type TailscaleOwnerRole,
   TailscaleService,
   writeTailscaleEnabledFile,
@@ -44,6 +47,7 @@ function readLiveDialProxy(dataDir: string): { addr: string; token: string } | n
 }
 
 export interface ClientTailscaleDialerOptions {
+  readonly remoteAccessDisabled?: () => boolean;
   /** Directory whose `tailscale/` subfolder holds this computer's tsnet state. */
   readonly userDataDir: string;
   /** Path to the `infinitary-tailscale` binary, or binary lookup location. */
@@ -69,24 +73,35 @@ export type ClientTailscaleDialer = {
   readonly subscribe: (listener: (status: TailscaleStatus) => void) => () => void;
   readonly startIfEnabled: () => Promise<void>;
   readonly dial: NonNullable<DialOptions["dialTailscale"]>;
-  readonly close: () => Promise<void>;
+  /**
+   * Listens on `port` of this computer's built-in Tailscale device until the
+   * answer's `close`, through whichever process owns the helper, as `dial`
+   * reaches it (`listenTailscaleProxy`).
+   */
+  readonly listen: (
+    port: number,
+    accept: (socket: Socket, caller: TailscaleCaller) => void,
+  ) => Promise<TailscaleListen>;
+  readonly close: (immediately?: boolean) => Promise<void>;
 };
 
 export function createViewTailscaleDialer(
   userDataDir: string,
   packaged: boolean,
   resourcesDir: string,
+  remoteAccessDisabled: () => boolean = () => false,
 ): ClientTailscaleDialer {
   return createClientTailscaleDialer({
     userDataDir,
     binaryLocation: { packaged, resourcesDir },
     computerName: () => hostname(),
+    remoteAccessDisabled,
   });
 }
 
 /**
- * Dial-only `TailscaleService` controller for a controlling computer or work
- * computer. Enforces one helper per `<userDataDir>/tailscale` state folder:
+ * `TailscaleService` controller that dials and listens for a controlling
+ * computer or work computer. Enforces one helper per `<userDataDir>/tailscale` state folder:
  * - A controlling window (`role: "window"`) owns the state folder while open,
  *   taking over from any background work-helper run via `owner.json`.
  * - A work helper (`preferExistingProxy: true`, `role: "work"`) dials through
@@ -119,6 +134,7 @@ export function createClientTailscaleDialer(
         role,
         computerName: options.computerName,
         readEnabled: checkEnabled,
+        remoteAccessDisabled: () => options.remoteAccessDisabled?.() === true,
         writeEnabled: (enabled) => writeTailscaleEnabledFile(options.userDataDir, enabled),
       });
       unsubService = service.subscribe((next) => {
@@ -126,6 +142,47 @@ export function createClientTailscaleDialer(
       });
     }
     return service;
+  };
+
+  /**
+   * One request to this computer's helper: through a live `dial-proxy.json`
+   * first when it may belong to another process, then through the helper
+   * this dialer owns, started on demand.
+   */
+  const throughHelper = async <T>(
+    viaProxy: (proxy: { addr: string; token: string }) => Promise<T>,
+    viaOwn: (ts: TailscaleService) => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T> => {
+    signal?.throwIfAborted();
+    if (options.remoteAccessDisabled?.()) throw new Error(REMOTE_ACCESS_DISABLED);
+    if (!checkEnabled()) {
+      throw new Error("Built-in Tailscale is not enabled on this computer.");
+    }
+    if (options.preferExistingProxy) {
+      const proxy = readLiveDialProxy(options.userDataDir);
+      if (proxy) {
+        try {
+          return await viaProxy(proxy);
+        } catch {
+          signal?.throwIfAborted();
+          // Proxy may be stale; check live owner before starting a helper.
+        }
+      }
+      const liveOwner = readLiveTailscaleOwner(options.userDataDir);
+      if (liveOwner && (liveOwner.role === "home" || liveOwner.role === "window")) {
+        throw new Error(
+          "Built-in Tailscale is managed by the open app window and is not ready yet.",
+        );
+      }
+    }
+    if (!binaryPath) {
+      throw new Error("Built-in Tailscale helper is not available on this computer.");
+    }
+    if (options.remoteAccessDisabled?.()) throw new Error(REMOTE_ACCESS_DISABLED);
+    const ts = ensureService();
+    await ts.ensureStarted();
+    return viaOwn(ts);
   };
 
   return {
@@ -139,44 +196,28 @@ export function createClientTailscaleDialer(
       };
     },
     startIfEnabled: async () => {
-      if (!binaryPath) return;
+      if (options.remoteAccessDisabled?.() || !binaryPath) return;
       if (!options.preferExistingProxy && !checkEnabled()) return;
       await ensureService().ensureStarted();
     },
-    dial: async (target: string, timeoutMs?: number): Promise<Socket> => {
-      if (!checkEnabled()) {
-        throw new Error("Built-in Tailscale is not enabled on this computer.");
-      }
-      if (options.preferExistingProxy) {
-        const proxy = readLiveDialProxy(options.userDataDir);
-        if (proxy) {
-          try {
-            return await dialTailscaleProxy(proxy.addr, proxy.token, target, timeoutMs);
-          } catch {
-            // Proxy may be stale; check live owner before starting a helper.
-          }
-        }
-        const liveOwner = readLiveTailscaleOwner(options.userDataDir);
-        if (liveOwner && (liveOwner.role === "home" || liveOwner.role === "window")) {
-          throw new Error(
-            "Built-in Tailscale is managed by the open app window and is not ready yet.",
-          );
-        }
-      }
-      if (!binaryPath) {
-        throw new Error("Built-in Tailscale helper is not available on this computer.");
-      }
-      const ts = ensureService();
-      await ts.ensureStarted();
-      return ts.dial(target, timeoutMs);
-    },
-    close: async (): Promise<void> => {
+    dial: (target: string, timeoutMs?: number, signal?: AbortSignal): Promise<Socket> =>
+      throughHelper(
+        (proxy) => dialTailscaleProxy(proxy.addr, proxy.token, target, timeoutMs, signal),
+        (ts) => ts.dial(target, timeoutMs, signal),
+        signal,
+      ),
+    listen: (port, accept) =>
+      throughHelper(
+        (proxy) => listenTailscaleProxy(proxy.addr, proxy.token, port, accept),
+        (ts) => ts.listen(port, accept),
+      ),
+    close: async (immediately = false): Promise<void> => {
       unsubService?.();
       unsubService = null;
       const current = service;
       service = null;
       if (current) {
-        await current.close();
+        await current.close(immediately);
       }
     },
   };

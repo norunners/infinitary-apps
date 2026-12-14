@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "long-checks-wake-batch-line",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The first mate no longer reads a change waiting for its batch as checks still running",
+      "body": "When an approved change's checks have all finished and it only waits for a batch to take it, the first mate now hears that it waits for a batch, rather than that its checks still run. It then looks for a batch that forms without the change, instead of waiting for checks that already finished.",
+      "noPicture": "Only what the first mate is told changes; nothing on screen looks different.",
+      "noDocsSite": "The docs site does not describe what the first mate hears while a change's checks run long.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

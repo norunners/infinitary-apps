@@ -184,9 +184,14 @@ export class CopySender {
   }
 }
 
-/** A database's changes cross as pages or whole, never as what it added, so it keeps no `known`. */
+/**
+ * A database's changes cross as pages or whole, never as what it added, so
+ * it keeps no `known`. A file that crossed as the home listed it keeps the
+ * home's own entry, so a record of millions of files holds one of each.
+ */
 function crossedAs(file: CopyFile, known: Known): void {
-  if (!file.database) file.known = known;
+  if (!file.database && (file.known?.size !== known.size || file.known.sha256 !== known.sha256))
+    file.known = known;
   file.size = known.size;
   file.sha256 = known.sha256;
 }

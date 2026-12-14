@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-answers-split",
+      "reason": "Internal: what a card's footer click carries - its answers, question definitions and press details - moves out of the long card module into its own file, with every shape and limit unchanged; nothing a person sees changes."
+    }
+  ]
+}

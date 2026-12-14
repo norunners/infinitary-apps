@@ -1,0 +1,3 @@
+A first mate's move says where each of its six steps stands on every `inf:home-move:progress` push, in the optional field `move`: each step's state, share of the move, how much of it is done, its counts, bytes and times, when the move began and when the first mate stopped, the record copy's recent rate, and whether the Secrets stay on this computer.
+`inf:home-move:now` answers the running move's last push, or null with no move running, so a window opened mid-move shows it at once.
+A window without the change reads the push's `stage` and `text` as before; a home without it sends no `move` and does not answer `inf:home-move:now`, and the window then waits for the next push.

@@ -102,6 +102,7 @@ async function home(
     quietRetryMs?: number;
     connectingMs?: number;
     retryMs?: readonly number[];
+    stillSavingMs?: number;
   } = {},
 ) {
   const port = await claimedPort();
@@ -168,6 +169,7 @@ async function home(
     connections: ssh2,
     controlBase,
     emit: (event) => lines.push(event.text),
+    ...(options.stillSavingMs ? { stillSavingMs: options.stillSavingMs } : {}),
   });
   return {
     pairing,
@@ -566,6 +568,57 @@ describe.runIf(SSH_SERVER_AVAILABLE)(
       expect(record.lastIndexOf("connect ended")).toBeGreaterThan(record.indexOf("forwarded "));
       await vi.waitFor(() => expect(at.forwards()).toBe(2), { timeout: 10_000 });
       expect(at.record().lastIndexOf("forwarded ")).toBeGreaterThan(update);
+    });
+
+    // The save, and each ask of it again while the copy moves, reaches the work
+    // computer over this connection, so it must still be up then
+    // (docs/devices.md, "Saving work before an update").
+    it("keeps the connection up while an update saves the crew's work there and its copy moves, and ends it before the update starts", async () => {
+      const sshd = await server();
+      const them = otherUser();
+      const at = await home(sshd.ssh({ remote: them.env }), { stillSavingMs: 1 });
+      at.start();
+      const device = await addChecked(at.remote, sshd.address);
+      await vi.waitFor(() => expect(at.up()).toBe(true), { timeout: 10_000 });
+
+      // A held connection reads no state at all.
+      let stateAtSave: DeviceSsh | undefined;
+      let recordAtSave = "";
+      const askedWhileUp: boolean[] = [];
+      await at.remote.update(device.id, {
+        pause: async () => {
+          stateAtSave = state(at.connections, device.id);
+          recordAtSave = at.record();
+        },
+        stillSaving: () => askedWhileUp.push(!at.record().includes("connect ended")),
+      });
+      expect(stateAtSave).toBeDefined();
+      expect(askedWhileUp).not.toEqual([]);
+      expect(askedWhileUp.every((up) => up)).toBe(true);
+      expect(recordAtSave).not.toContain("connect ended");
+      const record = at.record();
+      const ended = record.indexOf("connect ended");
+      expect(ended).toBeGreaterThanOrEqual(recordAtSave.length);
+      expect(ended).toBeLessThan(record.lastIndexOf("started: work update"));
+    });
+
+    // A connection kept up through an operation ends and starts again after it,
+    // so a computer that stopped answering meanwhile reads so until it answers.
+    it("ends and starts again a connection kept up for an operation that never cut it", async () => {
+      const sshd = await server();
+      const them = otherUser();
+      const at = await home(sshd.ssh({ remote: them.env }));
+      at.start();
+      const device = await addChecked(at.remote, sshd.address);
+      await vi.waitFor(() => expect(at.up()).toBe(true), { timeout: 10_000 });
+
+      await vi.waitFor(() => expect(at.forwards()).toBe(1), { timeout: 10_000 });
+      const before = at.record();
+      await at.connections.hold(device.id, async () => {}, { keepUp: true });
+      await vi.waitFor(() => expect(at.record().slice(before.length)).toContain("connect ended"), {
+        timeout: 10_000,
+      });
+      await vi.waitFor(() => expect(at.forwards()).toBe(2), { timeout: 10_000 });
     });
 
     it("after an operation, a computer that cannot be reached reads reconnecting, not connecting for good", async () => {

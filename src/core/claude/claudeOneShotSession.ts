@@ -3,11 +3,12 @@ import { type Query, query as sdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import type { FmUsage } from "@shared/events";
 import type { ModelSession, SessionEvent, SessionSpec } from "../session/session";
 import type { ClaudeAccessSettings } from "./claudeAccess";
-import { assertClaudeWorkSettings } from "./claudeAccess";
+import { readClaudeWorkSettings } from "./claudeAccess";
 import { resolveClaudeExecutable } from "./claudeCli";
 import { ClaudeClientExit } from "./claudeClientProcess";
 import type { ClaudeNormalizeResult, ClaudeTurnFailure } from "./claudeEvents";
 import { claudeModelName } from "./claudeModels";
+import { claudeRequestedMode } from "./claudePermissionMode";
 import {
   CLAUDE_CONTROL_PROFILE,
   CLAUDE_MODEL_PROVIDER,
@@ -98,17 +99,19 @@ export class ClaudeOneShotSession extends ClaudeQueryCore<SessionEvent> implemen
     const exit = new ClaudeClientExit();
     let query: Query;
     try {
-      await assertClaudeWorkSettings(this.deps.resolveWorkSettings);
+      const configDir = configDirFor(this.deps, this.accountId);
+      const policy = await readClaudeWorkSettings(this.deps.resolveWorkSettings, configDir);
       // Abort and dispose settle the turn and return the lease while settings are pending.
       if (!this.turn) return;
       const options = claudeSessionOptions({
         spec: this.spec,
         env: this.env,
-        configDir: configDirFor(this.deps, this.accountId),
+        configDir,
         executable: resolveClaudeExecutable(this.env),
         stderr: (data) => this.deps.log?.(data.trimEnd()),
         exit,
         ...(this.access ? { access: this.access } : {}),
+        mode: claudeRequestedMode(policy, "app-tools"),
       });
       query = (this.deps.query ?? sdkQuery)({ prompt: input, options });
     } catch (caught) {

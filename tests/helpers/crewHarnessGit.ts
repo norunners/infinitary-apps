@@ -8,7 +8,8 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { rmSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   type Forge,
   type ForgeChange,
@@ -22,6 +23,7 @@ import {
 import { type ChangeDelivery, createChangeDelivery } from "@core/orchestrator/changeDelivery";
 import { ChangePresentations } from "@core/orchestrator/changePresentations";
 import type { LineageFacts } from "@core/orchestrator/mergeAuthorization";
+import type { SessionSpec } from "@core/session/session";
 import { seedTask } from "@core/tasks/seedTask";
 import type { Card } from "@shared/cards";
 import type { CheckChangeInput } from "@shared/checkRepair";
@@ -29,6 +31,7 @@ import { expect, vi } from "vitest";
 import {
   bundledRunbooks,
   completionBody,
+  type FakeCrewmate,
   fakeCrewmate,
   intentOf,
   SETTLE_MERGE,
@@ -268,6 +271,8 @@ export async function approved(
     guidance?: boolean;
     /** Run the app's own check watch, so the shared tick reads the pull request as the app does. */
     checkWatch?: boolean;
+    /** The home's usage ledger on the harness's database, which the quiet look reads. */
+    usageLedger?: import("./crewHarness").SetupExtras["usageLedger"];
     /**
      * The task was filed, as a follow-up is, with a goal and no recorded
      * words of the captain's, then started (INF-4072 finding 1).
@@ -294,6 +299,15 @@ export async function approved(
       branch: string;
       forge: KeptForge;
     }) => number;
+    /** Whether a task's own background job still runs, as the job manager answers it. */
+    hasRunningJobs?: (taskId: string) => boolean;
+    /**
+     * Each conversation of the builder's task is its own stand-in, told
+     * apart by the conversation it resumes, and serves the model it was
+     * opened on (INF-10951 part 2: a repair conversation beside the
+     * builder's). Absent, every open of the builder's task is the builder.
+     */
+    conversations?: true;
   } = {},
 ) {
   const forge = new KeptForge(where.kind);
@@ -315,8 +329,52 @@ export async function approved(
           head: async () => forge.headSha,
         })
     : undefined;
+  // The builder's task is the first session's owner. Its conversation opened
+  // again - after it rested while its approval waits (INF-10951) - is the
+  // same builder, as a real resume is; every other task opens the reviewer.
+  let builder: string | undefined;
+  const opened: FakeCrewmate[] = [];
+  // Each conversation after the builder's has a saved file that exists, as a real one's does,
+  // so a wake that names its transcript (`CrewSessions.savedConversation`) finds it; the
+  // builder keeps the stand-in's own token.
+  const saved = where.conversations ? scratchDir("infinitary-crew-conversations-") : undefined;
+  const conversationFile = (n: number) =>
+    saved && n > 1 ? join(saved, `s${n}.jsonl`) : `/tmp/s${n}.jsonl`;
+  const conversationFor = (spec: SessionSpec): FakeCrewmate => {
+    const resume = spec.shape.turns === "rolling" ? spec.shape.record.resume : undefined;
+    const token = resume?.backend === "pi" ? resume.sessionFile : undefined;
+    // The task's first open is its builder's.
+    if (opened.length === 0) {
+      opened.push(crewmate);
+      return crewmate;
+    }
+    const at = token
+      ? opened.findIndex((each) => {
+          const its = each.resume();
+          return its?.backend === "pi" && its.sessionFile === token;
+        })
+      : -1;
+    const known = opened[at];
+    // A conversation reopened after it was let go is a new session on the same saved one.
+    if (known && !known.disposed) return known;
+    const n = known ? at + 1 : opened.length + 1;
+    const sessionFile = conversationFile(n);
+    if (n > 1) writeFileSync(sessionFile, "");
+    const session = fakeCrewmate({
+      sessionId: `s${n}`,
+      resume: { backend: "pi", sessionFile },
+      ...(spec.model ? { model: spec.model } : {}),
+    });
+    if (known) opened[at] = session;
+    else opened.push(session);
+    return session;
+  };
   const harness = setup(crewmate, {
-    crewmates: [reviewer],
+    open: async (spec) => {
+      builder ??= spec.owner;
+      if (spec.owner !== builder) return reviewer;
+      return where.conversations ? conversationFor(spec) : crewmate;
+    },
     ...(where.story
       ? {
           completionPresentation: (id: string, revision: number) =>
@@ -340,7 +398,9 @@ export async function approved(
     openChange: (id, input) => service().publication.open(id, input),
     checkChange: (id, input) => service().checkTool.checkForCrew(id, input),
     ...(where.checkWatch ? { readCheckWatch: (id) => service().checks.readWatched(id) } : {}),
+    ...(where.usageLedger ? { usageLedger: where.usageLedger } : {}),
     ...(where.guidance ? { runbooks: bundledRunbooks() } : {}),
+    ...(where.hasRunningJobs ? { hasRunningJobs: where.hasRunningJobs } : {}),
   });
   delivery = createChangeDelivery({
     tasks: harness.tasks,
@@ -410,6 +470,10 @@ export async function approved(
     ...harness,
     crewmate,
     reviewer,
+    /** With `conversations`, each conversation's newest session, in the order the conversations first opened, the builder's first. */
+    opened,
+    /** With `conversations`, the saved file of the nth conversation after the builder's (from 2). */
+    conversationFile,
     forge,
     taskId,
     card,

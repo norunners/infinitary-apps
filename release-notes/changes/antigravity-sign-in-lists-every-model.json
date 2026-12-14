@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-sign-in-lists-every-model",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Antigravity lists every model your plan offers as soon as you sign in",
+      "body": "Signing in to Antigravity from Settings no longer leaves only Gemini 4 Hydrogen in your model lists for up to ten minutes. Right after the sign-in, Infinitary asks Antigravity which Gemini models your plan offers, so they all appear at once, along with your plan's name on the account.",
+      "picture": {
+        "dark": "antigravity-sign-in-lists-every-model-dark.webp",
+        "light": "antigravity-sign-in-lists-every-model-light.webp",
+        "alt": "Settings, Intelligence, Models: right after an Antigravity sign-in, Gemini 4 Carbon sits under Hard and Gemini 4 Neon under Normal, each marked New, beside Gemini 4 Hydrogen under Simple, cropped at the Simple level"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "28abd3412a9a3a92"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,7 +17,7 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
   "#when-an-allowance-runs-out":
@@ -42,8 +42,12 @@ source:
     "4687a2d45ad0cb59"
   "#usage":
     "b5ee4ecde9b11381"
+  "#web-search":
+    "10c7499e6c2c21a0"
+  "#image-generation":
+    "c71828a1d99f3fb1"
   "#long-conversations":
-    "929a6d93f00adcc5"
+    "f756a03c1df3f4c5"
 title: Abos und Kontingent
 description: Wie du deine KI-Abos hinzufügst, das Kontingent deines Tarifs ablesen kannst und was deine Crew tut, wenn es aufgebraucht ist.
 ---
@@ -109,6 +113,11 @@ Die Bedingungen von Anthropic erlauben nicht, eine Anmeldung zu teilen, und sein
 
 ## Dein Google-AI-Tarif über Antigravity {#your-google-ai-plan-through-antigravity}
 
+Antigravity führt nur deine Crewmitglieder aus, nie deinen ersten Offizier.
+Infinitary führt Antigravity CLI so aus, wie Google es ausliefert, und gibt jedem Crewmitglied eine ganze Aufgabe – die Nutzung, die Googles Bedingungen und [Googles Antwort im Issue-Tracker von Antigravity CLI](https://github.com/google-antigravity/antigravity-cli/issues/2065) erlauben.
+Sein Chip steht bei den Abos mit **nur für die Crew**, und dein erster Offizier läuft auf einem anderen Abo.
+Lief dein erster Offizier auf einem Antigravity-Modell, verlegt Infinitary ihn beim nächsten Start auf die automatische Wahl unter deinen anderen Abos, und eine Karte nennt das neue Modell; ist kein anderes Abo verbunden, bittet dich der erste Bildschirm, eines zu verbinden.
+
 Wenn Googles Antigravity CLI (`agy`) auf deinem Computer installiert ist, bietet **Konto hinzufügen** auch **Antigravity** an, damit deine Crewmitglieder mit den Gemini-Modellen deines Google-AI-Tarifs arbeiten können.
 Infinitary führt Antigravity CLI aus, das Google getrennt von seiner Antigravity-App und -IDE installiert.
 Ohne es ist der Chip **Antigravity** ausgegraut mit **zuerst Antigravity CLI installieren**, und der Link **Antigravity CLI installieren** daneben öffnet [Googles Installationsseite](https://antigravity.google/docs/getting-started/?tab=cli).
@@ -116,21 +125,17 @@ Auf einem Mac mit der Antigravity-App oder -IDE, aber ohne Antigravity CLI, sagt
 
 Ein gekoppelter Arbeitscomputer kann auch seine eigene Antigravity-Installation und Google-Anmeldung verwenden.
 Aktualisiere beide Computer und wähle dann **Antigravity** unter den Optionen zum Hinzufügen eines Kontos für diesen Computer.
-Öffne den Google-Link auf dem Hauptcomputer und füge den Code in den Einstellungen ein, um dieses Konto in einem eigenen Ordner auf dem Arbeitscomputer anzumelden.
-Um das Google-Konto des Arbeitscomputers zu wechseln, wähle dort im Menü seines Kontos **Mit einem anderen Google-Konto anmelden**; das meldet sich im eigenen Ordner dieses Kontos an und lässt Antigravity im Terminal dieses Computers unverändert.
-Auch dein erster Offizier kann damit arbeiten: Wähle unter **Modell des ersten Offiziers** ein Gemini-Modell.
-Solange er über Antigravity läuft, liest dein erster Offizier Gmail, Kalender und andere Google-Inhalte nicht selbst, weil Antigravity eine eigene Kopie des Gesprächs behält, die **Google-Inhalte löschen** nicht erreicht; deine Crewmitglieder lesen sie weiterhin.
-Bevor du dich anmeldest, zeigt Infinitary, was Googles Bedingungen sagen: Sie erlauben einer anderen App, Antigravity unverändert auszuführen, und wenn Google entscheidet, dass eine Nutzung gegen die Bedingungen verstößt, kann es deinen Zugang zu Antigravity sperren, wogegen du Einspruch einlegen kannst.
-Antigravitys eigene Google-Anmeldung meldet jedes Konto in einem eigenen Ordner in Infinitary an, getrennt von der Antigravity-Anmeldung deines Terminals, sodass Infinitary dein Passwort oder deine Tokens nie sieht.
-Du kannst mehr als ein Antigravity-Konto verbinden — jedes muss dein eigener Google-AI-Tarif sein — und jede Zeile zeigt die Tarifstufe und den von dir gewählten Namen, niemals deine Google-Adresse.
-Auf jedem Computer ist immer nur ein Antigravity-Konto aktiv, und Infinitary wechselt niemals von selbst zwischen Konten.
-Sobald ein Computer zwei oder mehr hat, zeigt **Intelligenz** in den Einstellungen sie als eine Gruppe mit **jeweils eines**, mit einem leuchtenden Punkt neben dem Konto in Gebrauch und **nicht aktiv** bei den anderen.
-Zum Wechseln drücke den Punkt eines anderen Kontos oder wähle in seinem Menü **Als aktiv festlegen** und bestätige, oder klicke auf die Wechselkarte, wenn das aktive Konto aufgebraucht ist.
-Bestehende Antigravity-Konten nutzen weiter die Anmeldung deines Terminals, bis du dich auf der Karte von Infinitary einmal neu anmeldest.
-Infinitary fragt Antigravity beim Start, alle paar Stunden und wenn du in den Einstellungen **Intelligenz** öffnest, welche Gemini-Modelle dein aktiver Tarif anbietet, ohne eine Nachricht zu senden, sodass ein Modell, das Google deinem aktiven Tarif hinzufügt, von selbst erscheint; andere Antigravity-Zeilen prüfen erst, wenn du in ihrem Menü **Nach neuen Modellen suchen** wählst.
+Bevor du dich anmeldest, zeigt Infinitary, was Googles Bedingungen sagen: Sie erlauben einer anderen App, Antigravity unverändert auszuführen, nur deine Crewmitglieder laufen darauf, und wenn Google entscheidet, dass eine Nutzung gegen die Bedingungen verstößt, kann es deinen Zugang zu Antigravity sperren, wogegen du Einspruch einlegen kannst.
+Wenn die Arbeit eines Crewmitglieds mit der Ablehnung eines Anbieters zurückkommt, etwa dieser Sperre, verschiebt dein erster Offizier die Aufgabe zu einem anderen Anbieter und hält dieses Konto zurück, sodass dort keine neue Crew-Arbeit startet und Crew-Arbeit, die schon darauf läuft, wartet; eine Karte zitiert die Worte des Anbieters, und **Crew-Arbeit dort fortsetzen** darauf beendet das Zurückhalten. Das Konto, auf dem dein erster Offizier selbst läuft, wird so nie zurückgehalten.
+Infinitary nutzt auf jedem Computer das Google-Konto, mit dem Antigravity CLI angemeldet ist, und speichert keine eigene Anmeldung, sodass es dein Passwort oder deine Tokens nie sieht.
+Ist Antigravity CLI noch nicht angemeldet, startet **Mit Google anmelden** dessen eigene Anmeldung: Öffne den Google-Link und füge den Code in den Einstellungen ein, für einen Arbeitscomputer auf dem Hauptcomputer.
+Jeder Computer verbindet ein Antigravity-Konto, das dein eigener Google-AI-Tarif sein muss, und seine Zeile zeigt die Tarifstufe und den von dir gewählten Namen, niemals deine Google-Adresse.
+Um ein anderes Google-Konto zu nutzen, melde Antigravity CLI auf dem Computer mit diesem Konto an; Infinitary folgt ihm.
+Beende vorher alle Antigravity-Arbeit auf diesem Computer, denn ein laufendes Antigravity CLI kann das vorherige Konto zurückschreiben.
+Hattest du auf einem Computer mehr als ein Antigravity-Konto verbunden, behält Infinitary das aktive, entfernt die anderen, löscht die Antigravity-Anmeldungen, die es gespeichert hatte, und eine Karte sagt das.
+Infinitary fragt Antigravity direkt nach deiner Anmeldung, beim Start, alle paar Stunden und wenn du in den Einstellungen **Intelligenz** öffnest, welche Gemini-Modelle dein Tarif anbietet, ohne eine Nachricht zu senden, sodass ein Modell, das Google deinem Tarif hinzufügt, von selbst erscheint.
 Die Orchestrator-Modelle von Antigravity werden ausgelassen, weil sie nur in Antigravity funktionieren.
-Um in einer bestehenden Zeile ein anderes Google-Konto zu nutzen, wähle im Menü des Kontos **Mit einem anderen Google-Konto anmelden**; es meldet sich im eigenen Ordner dieser Zeile an und lässt dein Antigravity im Terminal unverändert.
-Das Kontingent des aktiven Kontos wird alle fünf Minuten gelesen, solange deine Crew oder dein erster Offizier damit arbeitet; andere Antigravity-Konten werden nur gelesen, wenn du **Intelligenz** öffnest oder auf **Aktualisieren** drückst, sowie einmal, wenn das aktive Konto aufgebraucht ist, damit die Wechselkarte ein Konto mit freiem Kontingent vorschlagen kann.
+Sein Kontingent wird alle fünf Minuten gelesen, solange deine Crew damit arbeitet, und wenn du **Intelligenz** öffnest oder auf **Aktualisieren** drückst.
 
 ## Das Kontingent deines Tarifs ablesen {#read-your-plans-allowance}
 
@@ -200,6 +205,7 @@ Seine Einstellungen stehen oben, jede mit einem Schalter, der zeigt, ob sie an i
 - **Pausiert** hält alle Arbeit auf diesem Konto an, solange sein Schalter an ist.
 - **Verwenden für** legt fest, welche Projekte dieses Konto nutzen dürfen: **Alle Projekte**, die Voreinstellung, oder **Ausgewählte Projekte**, die du in einer Liste unter der Zeile ankreuzt.
   Ein eingeschränktes Konto zeigt, wie viele es sind, etwa **2 Projekte**.
+  Suche nach dem Namen oder Schlüssel eines Projekts, oder nimm **Alle angezeigten auswählen**.
 - **Trennen** entfernt das Konto aus Infinitary.
 
 Die Arbeit eines Projekts nutzt nur Konten mit **Alle Projekte** oder solche, die das Projekt nennen, auf diesem Computer und auf deinen anderen Computern.
@@ -369,6 +375,47 @@ Es wird auf deinem Computer gezeichnet, und nichts wird hochgeladen.
 Unter **Intelligenz** legt **Fragen, bevor eine Aufgabe mehr ausgibt als** einen Betrag fest.
 Eine Aufgabe, die ihn überschreitet, hält an einem sicheren Punkt an und fragt dich auf einer Karte, bevor sie mehr ausgibt.
 
+## Websuche {#web-search}
+
+Unter **Intelligenz** listet **Websuche** nach **Modelle** auf, womit deine Crew im Web suchen darf, jeweils mit einem Schalter.
+
+- **Codex** sucht mit deinem Codex-Tarif und zählt auf dessen Kontingent; die Suchanfragen deiner Crew gehen an OpenAI. Es erscheint, solange ein Codex-Abo verbunden ist.
+- **Claude** sucht mit deinem Claude-Tarif und zählt auf dessen Kontingent; Suchanfragen gehen an Anthropic. Es erscheint, solange ein Claude-Abo verbunden ist.
+- **Brave Search** und **Exa** erscheinen, sobald du sie mit deinem eigenen API-Schlüssel hinzufügst, nach deinen Abos; ihre Suchanfragen gehen an diesen Dienst und werden über deinen Schlüssel abgerechnet.
+- **Exa Free** ist die kostenlose öffentliche Suche von Exa, ohne Konto; Exa kann die Suchanfragen speichern, die es erhält. Es ist immer da, als Letztes.
+
+Jede Quelle ist zu Beginn erlaubt.
+Ein Crewmitglied sucht mit der Suche seines eigenen Tarifs, wenn diese Quelle erlaubt ist, und sonst mit der ersten erlaubten Quelle der Liste.
+Ein Crewmitglied, das auf einem anderen deiner Computer arbeitet, sucht von diesem Computer aus, mit den dort verbundenen Abos, und überspringt einen Tarif, für den dieser Computer keines hat.
+Gesendet werden nur die Wörter, nach denen es sucht, nie dein Projekt.
+Ist Exa Free ausgelastet, erfährt das Crewmitglied, dass es vorerst begrenzt ist, und versucht es später noch einmal oder nutzt Adressen, die es kennt.
+Schalte jede Quelle aus, und deine Crew hat kein Suchwerkzeug.
+Mit Tab erreichst du jeden Schalter, und die Leertaste schaltet ihn ein oder aus.
+
+Unter der Liste bietet **Suchdienst hinzufügen** **Brave Search** und **Exa mit deinem Schlüssel** an, für einen Suchdienst, den du mit deinem eigenen API-Schlüssel bezahlst.
+Wähle einen, füge seinen API-Schlüssel ein und wähle **Hinzufügen**; das Feld zeigt den Schlüssel nie, und Escape bricht ab.
+Infinitary bewahrt den Schlüssel in [Geheimnisse](/de/secrets/) auf und sendet ihn nur an diesen Dienst, mit jeder Suche.
+Der Dienst erscheint dann in der Liste nach deinen Abos und vor Exa Free, mit einem eigenen Schalter.
+Lehnt der Dienst deinen Schlüssel ab, sagt seine Zeile das: Entferne den Dienst und füge ihn dann mit einem funktionierenden Schlüssel erneut hinzu.
+Um einen Dienst zu entfernen, wähle **Entfernen** in seiner Zeile und dann **Dienst entfernen**; Infinitary vergisst seinen Schlüssel.
+
+## Bilderzeugung {#image-generation}
+
+Unter **Intelligenz** listet **Bilderzeugung** nach **Websuche** auf, womit deine Crew Bilder erstellen darf, jeweils mit einem Schalter.
+
+- **Codex** erstellt Bilder mit dem Bildmodell von OpenAI über deinen Codex-Tarif und zählt auf dessen Kontingent; der Prompt des Crewmitglieds und die Bilder, die es nennt, gehen an OpenAI. Es erscheint, solange ein Codex-Abo mit bezahltem Tarif verbunden ist, auf diesem Computer oder auf einem, der deine Arbeit ausführt.
+- **Grok** erstellt Bilder mit Grok Imagine von xAI über dein Grok-Abo und zählt auf dessen Kontingent; der Prompt des Crewmitglieds und die Bilder, die es nennt, gehen an xAI. Es erscheint, solange ein Grok-Abo verbunden ist, auf diesem Computer oder auf einem, der deine Arbeit ausführt; ein Grok-API-Schlüssel erstellt nie Bilder.
+
+Jeder Eintrag ist anfangs an.
+Ein Crewmitglied erstellt ein Bild, wenn seine Arbeit eines braucht, etwa ein Symbol, ein Sprite oder eine Illustration, und speichert es als neue PNG- oder JPEG-Datei in seiner Arbeitskopie oder seinem Aufgabenordner, nie über eine vorhandene Datei.
+Es sieht sich jedes Bild an, bevor es dieses verwendet.
+Deine Crew versucht es zuerst mit Codex, dann mit Grok. Grok erstellt nur JPEG-Bilder ohne transparenten Hintergrund, daher kommt ein PNG oder ein transparentes Bild nur von Codex.
+Ein Crewmitglied auf einem deiner anderen Computer erstellt seine Bilder dort, mit den Abos, die auf diesem Computer verbunden sind.
+Codex-Free-Tarife erstellen keine Bilder, und ist das Kontingent eines Tarifs aufgebraucht, erstellt deine Crew darauf keine mehr, außer **Mit Guthaben weitermachen** ist für dieses Konto an.
+Deine Crew erstellt Grok-Bilder nur, solange die Grok-Anzeige noch geteiltes Guthaben zeigt.
+Schalte einen Schalter aus, und deine Crew erstellt damit keine Bilder.
+Tab erreicht jeden Schalter, und die Leertaste schaltet ihn ein oder aus.
+
 ## Lange Unterhaltungen {#long-conversations}
 
 Wenn eine Unterhaltung lang wird, fassen dein erster Offizier und deine Crew sie zusammen und machen mit der Zusammenfassung weiter, damit jede Nachricht weniger kostet und weiter in das Modell passt.
@@ -378,6 +425,7 @@ Unter **Intelligenz** legt **Lange Unterhaltungen zusammenfassen bei** fest, wan
 - **150.000 Tokens**, **200.000 Tokens**, **300.000 Tokens** oder **500.000 Tokens** fasst bei dieser Zahl zusammen, oder an der eigenen Grenze des Modells, wenn sie kleiner ist.
 - **Grenze des jeweiligen Modells** fasst erst nahe der eigenen Grenze jedes Modells zusammen, die bei einer Million Tokens liegen kann.
 
+Nahe der eigenen Grenze eines Modells fasst eine Unterhaltung etwas vor ihrem Punkt zusammen, solange die Zusammenfassung noch Platz hat, geschrieben zu werden.
 Eine niedrigere Zahl kostet weniger; eine höhere behält mehr von der Unterhaltung vollständig.
 Wenn die gewählte Zahl ein Modell über einen Punkt hinauslaufen lässt, ab dem seine Anfragen mehr kosten, nennt die Zeile dieses Modell und den Punkt.
 Eine schon offene Unterhaltung folgt einer Änderung bei ihrer nächsten Nachricht, auch auf deinen anderen Computern; eine Unterhaltung mit Claude folgt ihr, wenn sie das nächste Mal startet.

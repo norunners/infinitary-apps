@@ -1,6 +1,7 @@
 import { createDecipheriv, randomBytes } from "node:crypto";
 import type { Card } from "@shared/cards";
 import {
+  type PhonePushGlance,
   type PhonePushRegistration,
   phonePushCardSchema,
   phonePushRelayRequestSchema,
@@ -8,7 +9,14 @@ import {
 } from "@shared/phonePush";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NOTICE_BODY_LIMIT } from "./notifications";
-import { APPLE_PAYLOAD_LIMIT, cardNotifiers, PhonePushes, WITHDRAW_SPACING_MS } from "./phonePush";
+import { GLANCE_TITLE_CUT } from "./phoneGlance";
+import {
+  APPLE_PAYLOAD_LIMIT,
+  cardNotifiers,
+  FCM_WITHDRAW_SPACING_MS,
+  PhonePushes,
+  WITHDRAW_SPACING_MS,
+} from "./phonePush";
 import { SomeoneHere } from "./someoneHere";
 
 /**
@@ -26,6 +34,41 @@ function registration() {
     environment: "production" as const,
     grant: `1797811200.${randomBytes(32).toString("base64url")}`,
     key: randomBytes(32).toString("base64url"),
+  };
+}
+
+/**
+ * An Android phone's registration (contract change `phone-push-fcm`): an FCM
+ * registration token in the form FCM hands one, an instance id, a colon and
+ * the APA91 token, always production.
+ */
+function androidRegistration(): PhonePushRegistration {
+  return {
+    service: "fcm",
+    token: `dGhpc2lzYW5pZDpB:APA91b${randomBytes(105).toString("base64url")}`,
+    environment: "production",
+    grant: `1797811200.${randomBytes(32).toString("base64url")}`,
+    key: randomBytes(32).toString("base64url"),
+  };
+}
+
+/**
+ * The relay's two wrappings of one sealed text (docs/phone-push.md, "What the
+ * relay receives" and "An Android phone"), each of which FCM or Apple caps at
+ * 4,096 bytes: Apple's payload for a card push or a withdrawal, and FCM's data,
+ * counted as its JSON, which is more than FCM's own count of keys and values.
+ */
+function wrapped(kind: "push" | "withdraw", sealed: string) {
+  const apple =
+    kind === "push"
+      ? {
+          aps: { alert: { body: "A card is ready" }, sound: "default", "mutable-content": 1 },
+          sealed,
+        }
+      : { aps: { "content-available": 1 }, sealed };
+  return {
+    apple: Buffer.byteLength(JSON.stringify(apple)),
+    fcm: Buffer.byteLength(JSON.stringify({ sealed, v: "1" })),
   };
 }
 
@@ -101,10 +144,12 @@ describe("PhonePushes", () => {
     }));
     expect(toPhone?.url).toBe("https://relay.test/v1/push");
     expect(toPhone?.redirect).toBe("error");
+    // A registration that names no service is Apple's, as before Android phones.
     expect(toPhone?.request).toMatchObject({
       token: phone.token,
       environment: "production",
       grant: phone.grant,
+      service: "apns",
     });
     expect(toTablet?.request).toMatchObject({ grant: tablet.grant, token: tablet.token });
     // The relay reads none of the card's words, and no key.
@@ -166,6 +211,148 @@ describe("PhonePushes", () => {
       sealed: largest.sealed,
     });
     expect(Buffer.byteLength(apple)).toBeLessThanOrEqual(4096);
+  });
+
+  // The plan's builder's spec (contract change phone-push-fcm): an Android
+  // phone's registration names service fcm, and the computer names the
+  // service on every request, the relay reading none as Apple's.
+  it("posts an Android phone's card with service fcm beside an iPhone's apns, sealed under each one's key", async () => {
+    const android = androidRegistration();
+    const iphone = registration();
+    const relay = relayStandIn();
+    const pushes = new PhonePushes({
+      targets: () => [
+        { deviceId: "pixel", registration: android },
+        { deviceId: PHONE, registration: iphone },
+      ],
+      forget: () => {},
+      relay: "https://relay.test/v1/push",
+      fetch: relay.fetch,
+      onProblem: (text) => {
+        throw new Error(text);
+      },
+    });
+    pushes.send(NOTICE);
+    await pushes.settled();
+    const [toAndroid, toIphone] = relay.posts.map((post) =>
+      phonePushRelayRequestSchema.parse(JSON.parse(post.body)),
+    );
+    expect(toAndroid).toMatchObject({
+      service: "fcm",
+      token: android.token,
+      environment: "production",
+      grant: android.grant,
+    });
+    expect(toIphone).toMatchObject({ service: "apns", token: iphone.token });
+    expect(openAsThePhone(android.key, toAndroid?.sealed ?? "")).toEqual({
+      v: 1,
+      ...NOTICE,
+      push: expect.any(String),
+    });
+    for (const word of ["Plan", "launch", "Three dates", android.key])
+      expect(relay.posts[0]?.body).not.toContain(word);
+  });
+
+  // Formal verification, bounded check: every sealed card push and
+  // withdrawal, as the relay wraps it for Apple or in FCM's data, stays
+  // within 4,096 bytes (docs/phone-push.md, "What is sealed").
+  it("bounded check: every card push and withdrawal fits both Apple's payload and FCM's data", async () => {
+    // Characters of each UTF-8 width, four bytes taking two code units.
+    const widths = ["a", "é", "界", "😀"];
+    const relay = relayStandIn();
+    let glance: PhonePushGlance | undefined;
+    let targets = [{ deviceId: "pixel", registration: androidRegistration() }];
+    const pushes = new PhonePushes({
+      targets: () => targets,
+      forget: () => {},
+      relay: "https://relay.test/v1/push",
+      fetch: relay.fetch,
+      glance: () => glance,
+      onProblem: () => {},
+    });
+    const fullGlance = (char: string): PhonePushGlance => ({
+      at: 1_797_000_000_000,
+      waiting: 120,
+      working: 30,
+      open: 99,
+      cards: Array.from({ length: 4 }, (_, at) => ({
+        id: `card-${at}-${"b".repeat(40)}`,
+        task: `task-${at}-${"c".repeat(30)}`,
+        key: `PROJECT-${10_000 + at}`,
+        title: char.repeat(GLANCE_TITLE_CUT / char.length),
+        ask: "decision" as const,
+        project: char.repeat(60),
+      })),
+      tasks: Array.from({ length: 3 }, (_, at) => ({
+        id: `task-${at}-${"d".repeat(30)}`,
+        key: `PROJECT-${20_000 + at}`,
+        title: char.repeat(GLANCE_TITLE_CUT / char.length),
+      })),
+    });
+    let cases = 0;
+    for (const char of widths)
+      for (const glanced of [false, true])
+        for (const kind of ["card", "reply"] as const)
+          for (const idLength of [1, 64, 128]) {
+            glance = glanced ? fullGlance(char) : undefined;
+            relay.posts.length = 0;
+            pushes.send({
+              kind,
+              cardId: `card-${"a".repeat(idLength)}`,
+              title: char.repeat(400),
+              body: char.repeat(NOTICE_BODY_LIMIT / char.length),
+            });
+            await pushes.settled();
+            const { sealed } = phonePushRelayRequestSchema.parse(
+              JSON.parse(relay.posts[0]?.body ?? ""),
+            );
+            const sizes = wrapped("push", sealed);
+            expect(sizes.apple, `${char} ${kind} ${idLength} ${glanced}`).toBeLessThanOrEqual(4096);
+            expect(sizes.fcm, `${char} ${kind} ${idLength} ${glanced}`).toBeLessThanOrEqual(4096);
+            cases += 1;
+          }
+    expect(cases).toBe(48);
+    targets = [];
+    // Withdrawals: any number of cards from one to past what fits, each
+    // pushed up to three times, with and without a full glance.
+    for (const char of widths)
+      for (const count of [1, 2, 10, 60, 200])
+        for (const times of [1, 3]) {
+          const w = withdrawing(204, { android: true, glance: fullGlance(char) });
+          const ids = Array.from({ length: count }, (_, at) => `card-${at}-${"e".repeat(at % 40)}`);
+          for (let round = 0; round < times; round++) await w.push(...ids);
+          w.pushes.observe([]);
+          await w.pushes.settled();
+          // The cards that did not fit go in later withdrawals, each fitted too.
+          for (let round = 0; round < 30; round++) await w.pass(FCM_WITHDRAW_SPACING_MS);
+          for (const post of w.relay.posts.filter((entry) => entry.url.endsWith("/v1/withdraw"))) {
+            const { sealed } = phonePushRelayRequestSchema.parse(JSON.parse(post.body));
+            const sizes = wrapped("withdraw", sealed);
+            expect(sizes.apple).toBeLessThanOrEqual(4096);
+            expect(sizes.fcm).toBeLessThanOrEqual(4096);
+          }
+          cases += 1;
+        }
+    expect(cases).toBe(48 + 40);
+  });
+
+  it.each([
+    [410, "FCM no longer takes the registration token"],
+    [403, "the grant expired or does not name the token"],
+  ])("forgets an Android phone's registration the relay answers %i for (%s)", async (status) => {
+    const android = androidRegistration();
+    const relay = relayStandIn(status);
+    const forgotten: { deviceId: string; grant: string }[] = [];
+    const pushes = new PhonePushes({
+      targets: () => [{ deviceId: "pixel", registration: android }],
+      forget: (deviceId, grant) => forgotten.push({ deviceId, grant }),
+      relay: "https://relay.test/v1/push",
+      fetch: relay.fetch,
+      onProblem: () => {},
+    });
+    pushes.send(NOTICE);
+    await pushes.settled();
+    expect(forgotten).toEqual([{ deviceId: "pixel", grant: android.grant }]);
   });
 
   it.each([
@@ -283,7 +470,8 @@ describe("PhonePushes", () => {
 
   it("waits a minute after a 429 for that phone, and after a 503 for every phone", async () => {
     const phone = registration();
-    const tablet = registration();
+    // An Android phone's answers mean what an iPhone's do (contract change phone-push-fcm).
+    const tablet = androidRegistration();
     const relay = relayStandIn(429);
     let now = 1_000_000;
     const problems: string[] = [];
@@ -363,8 +551,14 @@ function stageCard(id: string, overrides: Partial<Card> = {}): Card {
  * `holdNextPush` keeps the relay's answer to the next card push until the
  * test releases it.
  */
-function withdrawing(status = 204, options: { tabletWithdraws?: boolean } = {}) {
-  let phone: PhonePushRegistration = { ...registration(), withdrawals: true as const };
+function withdrawing(
+  status = 204,
+  options: { tabletWithdraws?: boolean; android?: boolean; glance?: PhonePushGlance } = {},
+) {
+  let phone: PhonePushRegistration = {
+    ...(options.android ? androidRegistration() : registration()),
+    withdrawals: true as const,
+  };
   const tablet: PhonePushRegistration = {
     ...registration(),
     token: "a".repeat(64),
@@ -409,6 +603,7 @@ function withdrawing(status = 204, options: { tabletWithdraws?: boolean } = {}) 
     fetch: fetchAndTime,
     now: () => clock.now,
     later: (run, ms) => waits.push({ at: clock.now + ms, run }),
+    ...(options.glance ? { glance: () => options.glance } : {}),
     onProblem: (text) => problems.push(text),
   });
   /** Pushes each card to both phones. */
@@ -573,6 +768,53 @@ describe("PhonePushes withdrawals", () => {
     quiet.pushes.switched();
     await quiet.pushes.settled();
     expect(quiet.withdrawals()).toEqual([[FOOTER]]);
+  });
+
+  // The plan's builder's spec: FCM sets no hourly cap like Apple's background
+  // pushes, so an Android phone hears each withdrawal within a minute.
+  it("sends an Android phone each withdrawal within a minute with service fcm, while an iPhone's stay 20 minutes apart", async () => {
+    const w = withdrawing(204, { android: true, tabletWithdraws: true });
+    await w.push(FOOTER, LOGIN, VENUE);
+    w.pushes.observe([
+      stageCard(FOOTER, { currentUpdateSeen: true }),
+      stageCard(LOGIN),
+      stageCard(VENUE),
+    ]);
+    await w.pushes.settled();
+    w.pushes.observe([stageCard(LOGIN, { currentUpdateSeen: true }), stageCard(VENUE)]);
+    await w.pushes.settled();
+    await w.pass(30_000);
+    w.pushes.observe([stageCard(VENUE, { currentUpdateSeen: true })]);
+    await w.pushes.settled();
+    await w.pass(30_000);
+
+    const androidAt = w.sent.filter(
+      (entry) => entry.url.endsWith("/v1/withdraw") && entry.token === w.phone.token,
+    );
+    expect(w.withdrawals()).toEqual([[FOOTER], [LOGIN, FOOTER], [VENUE, LOGIN, FOOTER]]);
+    expect(androidAt).toHaveLength(3);
+    // Each card was seen at the start or 30 seconds in, and each withdrawal
+    // naming it first went within a minute of that.
+    const start = androidAt[0]?.at ?? 0;
+    const seenAt = [0, 0, 30_000];
+    for (const [at, entry] of androidAt.entries())
+      expect(entry.at - start - (seenAt[at] ?? 0)).toBeLessThanOrEqual(60_000);
+    for (const post of w.relay.posts.filter((entry) => entry.url.endsWith("/v1/withdraw"))) {
+      const request = phonePushRelayRequestSchema.parse(JSON.parse(post.body));
+      expect(request.service).toBe(request.token === w.phone.token ? "fcm" : "apns");
+    }
+    // The iPhone beside it heard its first withdrawal and waits out Apple's spacing.
+    const iphoneAt = () =>
+      w.sent.filter(
+        (entry) => entry.url.endsWith("/v1/withdraw") && entry.token === w.tablet.token,
+      );
+    expect(iphoneAt()).toHaveLength(1);
+    await w.pass(WITHDRAW_SPACING_MS);
+    expect(iphoneAt()).toHaveLength(2);
+    // The test's clock runs a due wait at the moment it moves to, here a minute past the spacing.
+    expect((iphoneAt()[1]?.at ?? 0) - (iphoneAt()[0]?.at ?? 0)).toBeGreaterThanOrEqual(
+      WITHDRAW_SPACING_MS,
+    );
   });
 
   it("withdraws a card seen before the relay took its push, only while the phone keeps that registration", async () => {

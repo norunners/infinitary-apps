@@ -1,3 +1,4 @@
+import { LEFT_OUT_WORDS } from "../../../src/core/batches/combine";
 import { DELIVERY_WORDS } from "../../../src/core/orchestrator/deliveryWakes";
 import { GUIDANCE_MARK_WORDS } from "../../../src/core/orchestrator/wakes";
 import type { ScriptedCall } from "../../helpers/scriptedCalls";
@@ -28,6 +29,12 @@ import { mergeShellCall, mergeShellTurn } from "./mergeShell";
  *   it declares that repair onto the newer version; without one (the third
  *   part) it first offers its merge card at the old version, which the host
  *   refuses, then shows a new story and merge card at the replayed version.
+ * - A part whose kept merge stopped because the batch left it out for not
+ *   building on that newer version (`LEFT_OUT_WORDS.behindBase`) makes no
+ *   move on those words and waits for the `base-moved` steer, which names
+ *   both versions its replay needs. The idle ladder sends that steer only
+ *   once the batch has checked whether it carries the part itself, so the
+ *   left-out words can come first and open the part's repair conversation.
  * - A part told that the part under it closed without merging (the
  *   `base-closed-unmerged` steer) reports to the first mate and builds
  *   nothing more.
@@ -95,6 +102,14 @@ export const CLOSED_UNDER = CLOSED_SAMPLE.slice(
   CLOSED_SAMPLE.indexOf(HEAD),
 );
 
+const BEHIND_SAMPLE = LEFT_OUT_WORDS.behindBase(HEAD);
+
+/** The batch's left-out words between the two mentions of the version the branch does not build on. */
+const BEHIND_BASE = BEHIND_SAMPLE.slice(
+  BEHIND_SAMPLE.indexOf(HEAD) + HEAD.length,
+  BEHIND_SAMPLE.lastIndexOf(HEAD),
+);
+
 export const followBase: Scenario =
   () =>
   ({ body, isFirstmate, wantsStream }) =>
@@ -126,7 +141,9 @@ function chainMove(body: string, firstmate: boolean): ScenarioAnswer | undefined
       ? followSteps(body, part, results, moved.to, moved.from)
       : user.includes(BRING_FIRST_UP_TO_DATE)
         ? upToDateSteps(body, user, results)
-        : buildSteps(body, part, results);
+        : user.includes(BEHIND_BASE)
+          ? []
+          : buildSteps(body, part, results);
   const next = steps[results.length];
   return next ? { calls: [next] } : { text: "Ready." };
 }

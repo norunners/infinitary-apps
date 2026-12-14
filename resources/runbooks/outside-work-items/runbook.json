@@ -3,6 +3,7 @@
   "name": "Outside work items",
   "description": "When work answers an issue, ticket or request kept outside the app, a task of its own tells that item how the work ended, after your click.",
   "firstmate": "guide.md",
+  "firstmateWhen": "words that name an issue, ticket or request kept outside the app, or ask for work on one, and a wake or task about one.",
   "crew": [
     {
       "file": "crew.md",

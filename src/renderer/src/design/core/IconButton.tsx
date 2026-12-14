@@ -79,7 +79,9 @@ export function IconButton({
       onPointerEnter,
       onPointerLeave,
       onFocus: (event) => {
-        setFocused(true);
+        // The keyboard's focus only: a press leaves its button focused, and a
+        // quiet one goes back to its quiet tone once the pointer leaves.
+        setFocused(event.currentTarget.matches(":focus-visible"));
         onFocus?.(event);
       },
       onBlur: (event) => {

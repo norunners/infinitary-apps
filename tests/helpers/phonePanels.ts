@@ -1,9 +1,18 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Core } from "@core/index";
+import { openDatabase } from "@core/storage/db";
+import { seedTask } from "@core/tasks/seedTask";
+import { seedProject } from "@core/workspace/seedProject";
+import { englishOf, said } from "@shared/i18n/said";
 import type { PersonalExtensionView, PersonalSnapshot } from "@shared/personal/manifest";
+import batchesManifest from "../../resources/runbooks/batches/panel/manifest.json" with {
+  type: "json",
+};
 import { budgetTimer } from "./budgets";
+import { seedDelivery } from "./taskDelivery";
 
 /**
  * Builds the panel library this checkout makes, as the app's build makes it. The test home runs inside a
@@ -26,6 +35,16 @@ export async function buildPanelLibrary(dir: string) {
 export const PHONE_PANEL_ID = "phone-tally";
 /** The fixture panel that decides for itself whether it shows (tests/fixtures/phone-panels/phone-shy). */
 export const PHONE_SHY_ID = "phone-shy";
+
+/**
+ * The desk fixture (tests/fixtures/phone-panels/phone-desk): a panel of the captain's own granted the computer's
+ * notifications setting and task moves, which tries a change as it opens and queues a task on a tap.
+ */
+export const PHONE_DESK_ID = "phone-desk";
+/** The task the desk queues: waiting for the captain's word. */
+export const PHONE_DESK_TASK = "phone-desk-task";
+/** The batched project whose waiting change the Batches panel shows on the phone. */
+export const PHONE_BATCHED_REPO = "repo-meterlab";
 
 /**
  * The panel-files fixture (tests/fixtures/panel-files/reports), whose server keeps a file for its page and its card to
@@ -156,6 +175,27 @@ export function phonePanelControls(
   };
   let automationRule: string | undefined;
   return {
+    /**
+     * The controls a route names (`POST panel-runbook-on`): a runbook of the captain's own shows its panel while it is
+     * on (docs/runbooks.md, "Panels"), the app's own Automation panel shows while a rule is saved, and the Batches
+     * panel's controls and a panel's granted change and moves on the phone (docs/ios.md, "Panels"); undefined for
+     * any other route.
+     */
+    async command(route: string): Promise<unknown> {
+      const controls: Record<string, () => Promise<unknown>> = {
+        "POST panel-runbook-on": () => this.runbookOn(),
+        "POST panel-runbook-off": () => this.runbookOff(),
+        "POST panel-automation-on": () => this.automationOn(),
+        "POST panel-automation-off": () => this.automationOff(),
+        "POST panel-desk-seed": () => this.deskSeed(),
+        "POST panel-desk-remove": () => this.deskRemove(),
+        "GET panel-desk-state": () => this.deskState(),
+        "POST panel-batches-seed": () => this.batchesSeed(),
+        "POST panel-batches-remove": () => this.batchesRemove(),
+        "GET panel-batches-state": () => this.batchesState(),
+      };
+      return controls[route]?.();
+    },
     async seed() {
       await library();
       cpSync(join(process.cwd(), "tests", "fixtures", "phone-panels", PHONE_PANEL_ID), folder, {
@@ -313,6 +353,165 @@ export function phonePanelControls(
       if (automationRule) await core.dispatch("inf:automation:delete", [automationRule]);
       automationRule = undefined;
       return { ok: true };
+    },
+    /**
+     * The desk fixture, notifications on, and one task waiting for the captain's word, so its page's unasked change and
+     * a tap's move each show on the computer.
+     */
+    async deskSeed() {
+      await library();
+      await core.dispatch("inf:settings:notifications:set", [true]);
+      seedTask(core.services.tasks, {
+        id: PHONE_DESK_TASK,
+        title: "Sort the harbour readings",
+        status: "queued",
+        startPolicy: "on-request",
+      });
+      cpSync(
+        join(process.cwd(), "tests", "fixtures", "phone-panels", PHONE_DESK_ID),
+        join(core.paths.personalWorkspaceDir, PHONE_DESK_ID),
+        { recursive: true },
+      );
+      await until((panel) => Boolean(panel?.frame), "The desk panel was not built", PHONE_DESK_ID);
+      return { ok: true };
+    },
+    /** Whether the computer's notifications are on, whether the desk's task waits or is queued, and the panel its newest move names. */
+    async deskState() {
+      const task = core.services.tasks.get(PHONE_DESK_TASK);
+      const moved = core.services.tasks
+        .timeline(PHONE_DESK_TASK)
+        .findLast((event) => typeof event.data?.panel === "string");
+      return {
+        notifications: await core.dispatch("inf:settings:notifications:get", []),
+        startPolicy: task?.startPolicy ?? null,
+        panel: moved?.data?.panel ?? null,
+      };
+    },
+    async deskRemove() {
+      rmSync(join(core.paths.personalWorkspaceDir, PHONE_DESK_ID), {
+        recursive: true,
+        force: true,
+      });
+      await until(
+        (panel) => panel === undefined,
+        "The desk panel was not forgotten",
+        PHONE_DESK_ID,
+      );
+      return { ok: true };
+    },
+    /**
+     * A batched project whose approved change waits in line for its next batch, a 3-hour gap after the last one keeping
+     * it there, with the Batches runbook on: the computer shows the app's own Batches panel, as a Mac window draws it
+     * (tests/e2e/paired-window-settings.spec.ts seeds the same record). The project's row is written as a project
+     * added before is, then the line through the registry's own writer, which the computer's reads hear.
+     */
+    async batchesSeed() {
+      await library();
+      const repoDir = join(dirname(core.paths.personalWorkspaceDir), "meterlab");
+      const git = (...args: string[]) =>
+        execFileSync("git", ["-C", repoDir, ...args], { stdio: "pipe" });
+      mkdirSync(repoDir, { recursive: true });
+      git("init", "--quiet", "--initial-branch=main");
+      git("config", "user.name", "Test");
+      git("config", "user.email", "test@localhost");
+      git("commit", "--quiet", "--allow-empty", "-m", "init");
+      const title = "fix(parser): read dates with a time zone";
+      git("checkout", "--quiet", "-b", "inf/parser");
+      writeFileSync(join(repoDir, "parser.txt"), `${title}\n`);
+      git("add", "parser.txt");
+      git("commit", "--quiet", "-m", title);
+      git("checkout", "--quiet", "main");
+      const head = git("rev-parse", "inf/parser").toString().trim();
+      const db = openDatabase(core.paths.userData);
+      try {
+        seedProject(db, {
+          id: PHONE_BATCHED_REPO,
+          path: repoDir,
+          name: "meterlab",
+          origin: "https://github.com/o/meterlab.git",
+          runsOn: null,
+          delivery: "queue-pr",
+          rigor: "quick",
+        });
+      } finally {
+        db.close();
+      }
+      core.services.repos.configure(PHONE_BATCHED_REPO, { batchGap: 180 });
+      const now = Date.now();
+      seedTask(core.services.tasks, {
+        id: "t-parser",
+        title,
+        repoId: PHONE_BATCHED_REPO,
+        repoDir,
+        branch: "inf/parser",
+        status: "idle",
+        startPolicy: "on-request",
+      });
+      seedDelivery(core.services.tasks, "t-parser", {
+        mergeAuthorization: {
+          version: 1,
+          id: "approval-parser",
+          generation: 1,
+          issuer: "captain",
+          at: now - 60 * 60_000,
+          card: { id: "card-parser", offerId: "offer-parser", actionId: "merge" },
+          target: {
+            repoId: PHONE_BATCHED_REPO,
+            host: "github.com",
+            owner: "o",
+            name: "meterlab",
+            branch: "inf/parser",
+            delivery: "direct-pr",
+            method: "squash",
+          },
+          approvedHead: head,
+          lineage: [],
+          proceedWithOpen: false,
+          status: "standing",
+        },
+      });
+      core.services.repos.recordBatch(PHONE_BATCHED_REPO, {
+        line: [
+          {
+            taskId: "t-parser",
+            branch: "inf/parser",
+            head,
+            title,
+            body: "",
+            at: now - 60 * 60_000,
+          },
+        ],
+        formed: now - 41 * 60_000,
+        receipts: [],
+        leftOut: [],
+      });
+      await core.dispatch("inf:settings:runbooks:set", ["batches", true]);
+      return { ok: true };
+    },
+    /** The batched project's changes going in one by one and the Batches runbook off, so its panel leaves. */
+    async batchesRemove() {
+      // The runbook stays on while a project still batches, so the project stops batching first.
+      core.services.repos.configure(PHONE_BATCHED_REPO, { delivery: "direct-pr" });
+      await core.dispatch("inf:settings:runbooks:set", ["batches", false]);
+      return { ok: true };
+    },
+    /** Since when the computer's own record says the batched project's new batches are paused, or null. */
+    async batchesState() {
+      const repos = (await core.dispatch("inf:repos:list", [])) as {
+        id: string;
+        batch?: { paused?: { at: number } };
+      }[];
+      const repo = repos.find((each) => each.id === PHONE_BATCHED_REPO);
+      // Activity's lines that name the Batches panel as where the captain set it, as a Mac window's press writes them.
+      const named = englishOf(
+        said("feedCaptainSetInPanel", { text: "", panel: batchesManifest.title }),
+      );
+      const lines = (await core.dispatch("inf:feed:recent", [])) as { text: string }[];
+      return {
+        listed: repo !== undefined,
+        paused: repo?.batch?.paused?.at ?? null,
+        namedPanel: lines.filter((line) => line.text.startsWith(named)).length,
+      };
     },
     async removeShy() {
       rmSync(join(core.paths.personalWorkspaceDir, PHONE_SHY_ID), { recursive: true, force: true });

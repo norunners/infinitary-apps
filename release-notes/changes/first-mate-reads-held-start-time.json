@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "first-mate-reads-held-start-time",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Your first mate knows when held work starts, and why",
+      "body": "When your first mate scheduled work for later or held a task until a set time, it could see only when the wait began, so it could not tell you when the work would start and could miss a start time set hours off. It now reads that time in your own time zone, with the reason it gave, and can give a reason when it schedules work for later.",
+      "noPicture": "No screen changed; what the first mate can read about a task's start time and tell you changed.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

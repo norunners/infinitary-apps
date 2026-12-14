@@ -1,5 +1,5 @@
 import { markNumbers, placeKey } from "@shared/cardNotes";
-import { anythingElseOf, type CardWidth, type PastCard } from "@shared/cards";
+import { anythingElseOf, type CardWidth, cardModelWords, type PastCard } from "@shared/cards";
 import { formatDateTime, formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { wordedCardText } from "@shared/i18n/said";
@@ -13,7 +13,9 @@ import { CardCorner } from "../design/cards/CardSize";
 import { ResponseCard } from "../design/cards/ResponseCard";
 import { RiskChart, riskBodyInset, riskChartBox } from "../design/cards/RiskChart";
 import { RISK_CHART_GAP } from "../design/cards/riskRadar";
+import { ModelChip } from "../design/core/ModelChip";
 import { useCutWords } from "../design/core/overflowTitle";
+import { TaskPriorityMark } from "../design/core/TaskPriorityMark";
 import { NoteAnchor } from "./AnnotationControls";
 import { afterMergeParts } from "./afterMergeStrip";
 import { CardFiles } from "./CardFiles";
@@ -94,6 +96,15 @@ function PastCardFiles({ past }: { past: PastCard }) {
 }
 
 /**
+ * The priority mark of the task a past card was about, before its key in the
+ * strip, while that task is still open or active.
+ */
+function PastCardPriority({ past }: { past: PastCard }) {
+  const task = useCardTask(past);
+  return task ? <TaskPriorityMark task={task} focusable /> : null;
+}
+
+/**
  * The card column of a past card (design skill, "Past card"): the PAST strip,
  * the title, the version the captain last saw with its submitted answers
  * filled in and every control disabled, its latest version's files for the
@@ -111,6 +122,7 @@ export function PastCardColumn({
   onDrawn,
   onInteraction,
   onPicture,
+  onDraft,
 }: {
   past: PastCard;
   theme: "dark" | "light";
@@ -122,6 +134,12 @@ export function PastCardColumn({
   onDrawn?: () => void;
   onInteraction?: () => void;
   onPicture?: React.ComponentProps<typeof HtmlCardBody>["onPicture"];
+  /**
+   * A starter in the body was pressed (`data-inf-draft`): its words start the
+   * captain's message, which reaches the first mate with this card as context
+   * (design skill, "Past card"). It writes nothing to the card.
+   */
+  onDraft?: (text: string) => void;
 }) {
   // Read once per entry: the form's draft is the saved answers, not the live store's.
   const form = useMemo(
@@ -155,6 +173,7 @@ export function PastCardColumn({
   const clearRefusedLink = () => setRefusedState(null);
   // A card the app wrote itself is titled in the window's language (docs/i18n.md).
   const shownTitle = wordedTitle(past.title, past.body);
+  const writer = past.author === "firstmate" ? cardModelWords(past) : undefined;
   return (
     <ResponseCard
       bodyRef={bodyRef}
@@ -185,6 +204,7 @@ export function PastCardColumn({
             >
               {m.cardPastMark()}
             </span>
+            {!findField && past.taskKey && <PastCardPriority past={past} />}
             {findField ?? (
               <span data-past-ending="" {...endingCut} style={{ ...microText, flex: 1 }}>
                 {strip}
@@ -192,6 +212,11 @@ export function PastCardColumn({
             )}
             <CardCorner style={{ marginInlineStart: "auto" }} />
           </div>
+          {writer && (
+            <div style={{ padding: "var(--space-2) var(--space-4) 0" }}>
+              <ModelChip label={writer} />
+            </div>
+          )}
           <div
             data-past-title=""
             style={{
@@ -355,6 +380,7 @@ export function PastCardColumn({
                 ) => void)
               | undefined
           }
+          {...(onDraft ? { onDraft } : {})}
           form={form}
           onDrawn={onDrawn}
           onInteraction={onInteraction}

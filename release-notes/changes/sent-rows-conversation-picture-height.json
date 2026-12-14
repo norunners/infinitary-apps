@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "sent-rows-conversation-picture-height",
+      "reason": "Opens the sent-rows journey's first test in a taller window so its whole-conversation picture still fits when the three sends cross a minute and add a time row; nothing a person sees changes."
+    }
+  ]
+}

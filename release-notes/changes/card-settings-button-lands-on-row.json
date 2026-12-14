@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "card-settings-button-lands-on-row",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "A card's Settings button opens the setting it means",
+      "body": "When a card asks you to change a setting, its button now names where it lives, such as Settings › Integrations › Infinitary command, when you rest on it or reach it with Tab. Pressing it opens that section with the setting in view, its control ready for your own press. A setting this computer does not have says so.",
+      "picture": {
+        "dark": "card-settings-button-lands-on-row-dark.webp",
+        "light": "card-settings-button-lands-on-row-light.webp",
+        "alt": "Settings open on Integrations with the Infinitary command box marked in the accent color, its switch still off"
+      },
+      "docsSite": ["settings"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

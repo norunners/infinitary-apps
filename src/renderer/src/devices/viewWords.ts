@@ -49,6 +49,21 @@ export function changesOff(thisMac: ThisMac | null): boolean {
 }
 
 /**
+ * Whether the window's link to the first mate came back between two
+ * readings of `thisMac`: a welcome after a drop on either kind of window
+ * (`linkBack` rose, however short the drop, so a view can stay in reach
+ * throughout), or a view's first mate coming back in reach. What the
+ * window asked only once is asked again on each (docs/view.md).
+ */
+export function linkCameBack(before: ThisMac | null, now: ThisMac | null): boolean {
+  if (!now) return false;
+  if (before?.role === now.role && (now.linkBack ?? 0) > (before.linkBack ?? 0)) return true;
+  return (
+    isView(now) && now.contact === "in-reach" && !(isView(before) && before.contact === "in-reach")
+  );
+}
+
+/**
  * Whether this Mac's plain-text messages still go to the first mate while
  * changes are off: in reach, too far apart, and the first mate there hears
  * them while reading only (`messagesWhileReading`, docs/view.md "Read only").
@@ -234,11 +249,12 @@ export function sinceWhen(at: number, now: number): string {
 }
 
 /**
- * The top line's parts: the dot, the words before the name, the name, what
- * follows it - "· live", "· catching up on what was missed", "· catching
- * up, reading everything again", "· read only" while the Firstmates are too
+ * The top line's parts: the dot, the name, what follows it while this
+ * window is not simply live - "· catching up" while missed changes arrive
+ * or it reads everything again, "· read only" while the Firstmates are too
  * far apart, or "is out of reach · since" - and the time, in mono, that
- * names the day when it was not today.
+ * names the day when it was not today. Live says nothing more than its `ok`
+ * dot, whose words say this window controls that computer.
  */
 export function topLine(
   mac: ViewMac,
@@ -246,7 +262,6 @@ export function topLine(
   now: number = Date.now(),
 ): {
   tone: "ok" | "warn" | "ring";
-  lead: string;
   name: string;
   tail: string | null;
   when: string | null;
@@ -256,7 +271,6 @@ export function topLine(
   if (freshness === "out-of-reach" && mac.controlOff)
     return {
       tone: "warn",
-      lead: "",
       name: mac.name,
       tail: m.viewLineControlOff(),
       when: null,
@@ -265,7 +279,6 @@ export function topLine(
   if (freshness === "out-of-reach")
     return {
       tone: "warn",
-      lead: "",
       name: mac.name,
       tail:
         mac.heardAt === null
@@ -276,17 +289,12 @@ export function topLine(
     };
   const tail =
     freshness === "catching-up"
-      ? catchUp === "reload"
-        ? m.devicesRemoteLineReadingAgain()
-        : m.devicesRemoteLineCatchingUp()
+      ? m.devicesRemoteLineCatchingUp()
       : mac.readOnly
         ? m.devicesRemoteLineReadOnly()
-        : freshness === "live"
-          ? m.devicesRemoteLineLive()
-          : null;
+        : null;
   return {
     tone: freshness === "live" ? (mac.readOnly ? "warn" : "ok") : "ring",
-    lead: m.devicesRemoteLineControlling(),
     name: mac.name,
     tail,
     when: null,
@@ -332,8 +340,8 @@ export const JOIN_CONFIRM_WORDS = {
   orPrivate: ", or on your private network",
 };
 
-/** The confirm question's line for a link that adds a Mac that also runs work. */
-export const JOIN_RUNS_WORK = "It can also run work you give it, with sign-ins of its own.";
+/** The confirm question's line for a link that adds a Mac that also takes work. */
+export const JOIN_RUNS_WORK = "It can also take work you give it, with sign-ins of its own.";
 
 export function joinRefusalWords(
   refused: Exclude<JoinOutcome, { ok: true }>["refused"],

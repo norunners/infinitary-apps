@@ -12,7 +12,9 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BATCH_GENERATOR_ARGUMENTS } from "../scripts/batch-regenerate";
 import {
+  androidValuesDir,
   CATALOG_DIR,
   COMPILED_PATH,
   catalogFile,
@@ -22,6 +24,7 @@ import {
   readCatalogs,
   TRANSLATIONS_DIR,
 } from "../scripts/generate-messages";
+import { ANDROID_APP_FIXTURES, ANDROID_KIT, ANDROID_KIT_RESOURCES } from "../scripts/phone-android";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // INF-4066's direction 1, which the captain started ("only start 1"): two
@@ -319,6 +322,77 @@ describe("two changes adding different messages", () => {
       expect(text).toContain("function settingsAppearanceTextSize()");
       expect(text).toContain("function settingsQueuePaused()");
     }
+  });
+});
+
+/** The compiler's run in a merge batch's own regeneration, by the arguments the batch gives it. */
+const BATCH_MESSAGES = [
+  "scripts/generate-messages.ts",
+  ...(BATCH_GENERATOR_ARGUMENTS["scripts/generate-messages.ts"] ?? []),
+];
+
+// A change built before the Android message generator edits the catalog and
+// carries only the iPhone's message files; a batch compiling only the
+// desktop's messages left the Android app's stale, and its code checks
+// failed on them.
+describe("a change built before the Android message generator", () => {
+  it("has its phone message files written again in the batch, which leaves its catalog and glossary as it wrote them", {
+    timeout: BUDGET_MS,
+  }, () => {
+    const root = project();
+    expect(node(root, "scripts/generate-messages.ts").stderr).toBe("");
+    git(root, "add", "-A");
+    git(root, "commit", "--quiet", "-m", "base");
+
+    // The change adds a message at the end of its area file in every language and a German term at the end of the
+    // glossary; its own generator laid them out and wrote the iPhone's files, but no Android file, and it then
+    // carried the catalog and glossary as it first wrote them.
+    git(root, "checkout", "--quiet", "-b", "older-generator", "main");
+    const id = "settingsQueuePaused";
+    const carried: Record<string, string> = {};
+    for (const [tag, text] of Object.entries(PAUSED)) {
+      const path = catalogFile(tag, id);
+      carried[path] =
+        `${JSON.stringify({ ...JSON.parse(read(root, path)), [id]: text }, null, 2)}\n`;
+    }
+    const glossary = `${GLOSSARY_DIR}/de.md`;
+    carried[glossary] = appendTerm(read(root, glossary), "| paused (the queue) | angehalten | |");
+    for (const [path, text] of Object.entries(carried)) write(root, path, text);
+    expect(node(root, "scripts/generate-messages.ts").stderr).toBe("");
+    for (const [path, text] of Object.entries(carried)) write(root, path, text);
+    git(root, "checkout", "--quiet", "main", "--", "android");
+    git(root, "add", "-A");
+    git(root, "commit", "--quiet", "-m", `feat: ${id}`);
+
+    git(root, "checkout", "--quiet", "main");
+    expect(merge(root, "older-generator").status).toBe(0);
+    const stale = [
+      `${androidValuesDir("en")}/strings.xml`,
+      `${androidValuesDir("de")}/strings.xml`,
+      `${ANDROID_KIT}/PhoneMessages.generated.kt`,
+      `${ANDROID_KIT_RESOURCES}/PhoneMessageFills.generated.tsv`,
+      `${ANDROID_APP_FIXTURES}/PhoneWords.generated.json`,
+    ];
+    const before = node(root, "scripts/generate-messages.ts", "--check");
+    expect(before.status).toBe(1);
+    for (const path of stale) expect(before.stderr).toContain(`${path} is out of step`);
+
+    const regenerated = node(root, ...BATCH_MESSAGES);
+    expect(regenerated.stderr).toBe("");
+    expect(regenerated.status).toBe(0);
+    const changed = git(root, "diff", "--name-only").split("\n").filter(Boolean);
+    expect(changed).toEqual(expect.arrayContaining(stale));
+    expect(changed.every((path) => path.startsWith("android/"))).toBe(true);
+    for (const [path, text] of Object.entries(carried)) expect(read(root, path)).toBe(text);
+    expect(read(root, `${androidValuesDir("de")}/strings.xml`)).toContain(
+      `<string name="${id}">Angehalten</string>`,
+    );
+
+    // What the batch's check names now is the layout the change carried, which is its own to fix.
+    const after = node(root, "scripts/generate-messages.ts", "--check");
+    expect(after.stderr).not.toContain("is out of step");
+    expect(after.stderr).toContain(`${catalogFile("en", id)}: keep its messages in name order`);
+    expect(after.stderr).toContain(`${glossary}: keep the Terms rows in name order`);
   });
 });
 

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "take-over-row-test-approver-stand-in",
+      "reason": "Test-only fixes where changes met in a merge batch: the Take over row test now stands in for the approver's Touch ID, after its Shell option for Take over's own confirmation was renamed to apply on Windows only, and the dependency-wait journey's stand-in model now quotes the steer's own line, since a task with no project now carries standing directions after it. Nothing a person sees changes."
+    }
+  ]
+}

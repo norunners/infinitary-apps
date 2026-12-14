@@ -7,7 +7,7 @@ source:
   "#turn-a-runbook-on-or-off":
     "4a743c64bda75e82"
   "#the-built-in-runbooks":
-    "3e6642ea58927cab"
+    "c2a98d4013104fb3"
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
@@ -66,7 +66,7 @@ Infinitary에는 기본 런북이 있고, 더 만들거나 추가할 수 있어�
 - **Rigor levels**: 각 수준이 변경에 요구하는 것이에요: **빠르게**, **기본**, **신중하게**.
   [주의 수준](/ko/tasks-and-crewmates/#rigor)을 보세요.
 - **Commit and PR naming**: 커밋, 끌어오기 요청, 작업 분기의 이름을 짓는 방식이에요.
-  이 런북을 끄고 이름을 정하는 내 런북도 없으면, Infinitary는 이름을 확인하지 않아요.
+  승무원은 프로젝트 지침과 해당하는 상시 지시를 먼저 따라요. 런북은 기본값을 제시하며, 이전 런북의 패턴 때문에 이름을 거부하지 않아요.
 - **Programs**: 스크립트로 나눌 수 있는 일이라면, 선원이 각 부분을 별도의 작업으로 등록하는 짧은 스크립트를 써요.
 - **Casual projects**: 일등항해사가 재미나 개인적인 용도의 작은 프로젝트를 설정하는 방식이에요.
   [요청할 수 있는 일](/ko/what-you-can-ask-for/#a-small-project-for-fun)을 보세요.

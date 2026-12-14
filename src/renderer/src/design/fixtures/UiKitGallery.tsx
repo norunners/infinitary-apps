@@ -25,7 +25,10 @@ import {
   Switch,
   TaskKey,
   TaskKeyWords,
+  TaskPriorityGlyph,
+  TaskPriorityMark,
   TaskStatusMark,
+  TextArea,
 } from "../index";
 
 /**
@@ -95,6 +98,10 @@ export const HELPER_EXPORTS: readonly string[] = [
   "workingRestOf",
   "workingCountsOf",
   "workingLightOf",
+  "taskPriorityLabelPart",
+  "TASK_PRIORITY_GROUPS",
+  "taskPriorityGroupOf",
+  "taskPriorityGroupWords",
   "taskStatusLabel",
   "taskStatusOf",
   "taskWaitSummary",
@@ -113,6 +120,7 @@ export const HELPER_EXPORTS: readonly string[] = [
   "UNPIN_LABEL",
   "pinActionLabel",
   "pinnedPastWeek",
+  "closedPastWeek",
   "stepMenuFocus",
   "usePopoverPresence",
 ];
@@ -158,6 +166,12 @@ export function UiKitGallery() {
       </Item>
       <Item name="TaskStatusMark">
         <TaskStatusMark reading={{ mark: "working", word: "working", reason: "" }} />
+      </Item>
+      <Item name="TaskPriorityMark">
+        <TaskPriorityMark task={{ priority: 0, status: "active" }} />
+      </Item>
+      <Item name="TaskPriorityGlyph">
+        <TaskPriorityGlyph level="high" />
       </Item>
       <Item name="Row">
         <Row title="Refactor the auth middleware" tone="warn" trailing="FM3K-9" />
@@ -244,6 +258,9 @@ export function UiKitGallery() {
       </Item>
       <Item name="Input">
         <Input placeholder="Filter" />
+      </Item>
+      <Item name="TextArea">
+        <TextArea placeholder="Notes" />
       </Item>
       <Item name="SecretField">
         <SecretField

@@ -8,9 +8,11 @@ import type { ComputerMoveView, TaskView } from "@shared/tasks";
 import { takesNoNewWorkWords } from "@shared/workComputer";
 import type { MoveRefusal } from "../placed/automaticPlacement";
 import type { TaskRecord } from "../storage/taskRecords";
+import { reviewOpen } from "../tasks/movingOffLine";
 import { TaskService } from "../tasks/taskService";
 import type { TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { readsBuilder } from "./reviewCopy";
 import { describeStatus } from "./settleService";
 
 /**
@@ -51,6 +53,8 @@ type EligibilityHost = {
   waitsOnAwaySource(record: TaskRecord): boolean;
   isCrossing(taskId: string): boolean;
   laneHeld(taskId: string): boolean;
+  /** A switch to another model runs for the task now (`TaskMoves.runMove`). */
+  switchingModel(taskId: string): boolean;
 };
 
 export class ComputerMoveEligibility {
@@ -227,6 +231,56 @@ export class ComputerMoveEligibility {
     return parsed.provider ? { provider: parsed.provider, id: parsed.id } : undefined;
   }
 
+  /**
+   * What a move of the task asked now would wait for beyond its turn and
+   * commands, which end once its waiting heavy runs leave the line (the
+   * line-wait offer, docs/heavy-runs.md, "A task that moves").
+   */
+  moveWouldWaitFor(taskId: string): string[] {
+    const record = this.options.tasks.get(taskId);
+    return record ? this.lastingBlockers(record) : [];
+  }
+
+  /** The safe pause's blockers that outlast the crewmate's turn: its merge, its page and its review. */
+  private lastingBlockers(record: TaskRecord): string[] {
+    const blockers: string[] = [];
+    if (record.pendingSettle) blockers.push(MERGE_SETTLES);
+    // A live page, or one in the captain's hands, never moves or closes under the captain.
+    if (
+      this.options.browsers?.fact(record.id)?.state === "open" ||
+      this.options.browsers?.withCaptain(record.id) === true
+    )
+      blockers.push("its browser is closed");
+    if (reviewOpen(this.options.tasks, record.id)) blockers.push(...this.reviewWaits(record.id));
+    return blockers;
+  }
+
+  /**
+   * What each open review of the task waits for before it closes (#1112):
+   * one still reading finishes; one whose last report asked the first mate
+   * waits for its answer; and a code pass kept for the proof read waits for
+   * the builder's live validation (docs/delivery-rigor.md, "A pass goes
+   * directly to the builder"), which the builder runs while its move waits.
+   */
+  private reviewWaits(taskId: string): string[] {
+    const waits = this.options.tasks.graph
+      .children(taskId)
+      .filter((child) => child.shape?.kind === "review" && !TaskService.isClosed(child))
+      .map((review) => {
+        if (!readsBuilder(review)) return REVIEW_FINISHES;
+        const runtime = this.host.runtime(review.id);
+        if (runtime && (runtime.turn.busy || runtime.session?.isStreaming() === true))
+          return REVIEW_FINISHES;
+        if (this.options.tasks.lastReportEntries(review.id).at(-1)?.declared.needsFirstmate)
+          return englishOf(said("crewmateMoveReviewAsksFirstmate"));
+        const assigned = review.delivery?.headSha;
+        if (assigned && review.delivery?.passedHead === assigned)
+          return englishOf(said("crewmateMoveReviewReadsValidation"));
+        return REVIEW_FINISHES;
+      });
+    return [...new Set(waits)];
+  }
+
   pauseBlockers(taskId: string): string[] {
     const record = this.options.tasks.get(taskId);
     if (!record) return [];
@@ -234,7 +288,7 @@ export class ComputerMoveEligibility {
     // Off a computer out of reach, nothing there can be waited for: its
     // turn, its commands, its page and its review stay behind with it.
     if (move?.away && this.isAway(move.from, taskId)) {
-      const blockers = record.pendingSettle ? ["its merge is settled"] : [];
+      const blockers = record.pendingSettle ? [MERGE_SETTLES] : [];
       if (
         move.to !== RUNS_ON_THIS_MAC &&
         (this.host.beingUpdated(move.to) || this.options.machines?.ready(move.to, taskId) !== true)
@@ -251,25 +305,17 @@ export class ComputerMoveEligibility {
       );
     if (runtime && (runtime.turn.busy || runtime.session?.isStreaming() === true))
       blockers.push("its crewmate's current turn ends");
+    // A switch to another model goes first at a turn's end, in place; the
+    // move to another computer waits for the pause after it.
+    if (record.shape?.model_switch || this.host.switchingModel(taskId))
+      blockers.push("its switch to another model ends");
     if (
       this.options.hasRunningJobs?.(taskId) === true ||
       this.host.clientJobStart(taskId) !== undefined ||
       this.host.clientTaskCount(taskId) > 0
     )
       blockers.push("the commands it started finish");
-    if (record.pendingSettle) blockers.push("its merge is settled");
-    // A live page, or one in the captain's hands, never moves or closes under the captain.
-    if (
-      this.options.browsers?.fact(taskId)?.state === "open" ||
-      this.options.browsers?.withCaptain(taskId) === true
-    )
-      blockers.push("its browser is closed");
-    if (
-      this.options.tasks.graph
-        .children(taskId)
-        .some((child) => child.shape?.kind === "review" && !TaskService.isClosed(child))
-    )
-      blockers.push("its independent review finishes");
+    blockers.push(...this.lastingBlockers(record));
     for (const id of move ? [move.from, move.to] : []) {
       if (id === RUNS_ON_THIS_MAC) continue;
       if (this.host.beingUpdated(id) || this.options.machines?.ready(id, taskId) !== true)
@@ -278,3 +324,9 @@ export class ComputerMoveEligibility {
     return blockers;
   }
 }
+
+/** The pause blocker a settling merge names, off a computer in reach or out of it. */
+const MERGE_SETTLES = "its merge is settled";
+
+/** The pause blocker an open review names while it still reads the change. */
+const REVIEW_FINISHES = "its independent review finishes";

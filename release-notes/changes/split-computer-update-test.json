@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-computer-update-test",
+      "reason": "Repo rule change: split src/core/devices/computerUpdate.test.ts along its owners into computerUpdateDownload.test.ts and computerUpdateTrial.test.ts to clear the 1,800-line size warning, with no behavior or test change."
+    }
+  ]
+}

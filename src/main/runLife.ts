@@ -9,6 +9,7 @@ import { configureSettingsPath } from "@core/hostEnv";
 import { ownWindowsBirth } from "@core/placed/windowsProcesses";
 import { restClock } from "@core/restClock";
 import { clearPrivateTemp, type DataFolderPrivacy } from "@core/storage/ownerOnly";
+import { computerTrustSettled } from "@core/trustedRoots";
 import { runLabelOf } from "@shared/codeNames";
 import { settingFrom } from "@shared/envSettings";
 import { app } from "electron";
@@ -46,7 +47,10 @@ let leaveRun: (end?: RunEnd) => void = () => {};
  */
 export function endRun(code: number, lines: readonly string[]): void {
   leaveRun({ reason: "start-failed", exitCode: code, lines: [...lines] });
-  process.stderr.write(`${lines.join("\n")}\n`, () => app.exit(code));
+  // An exit while the certificate list's reading thread starts crashes Electron on Linux.
+  process.stderr.write(`${lines.join("\n")}\n`, () => {
+    void computerTrustSettled().finally(() => app.exit(code));
+  });
 }
 
 /** What a run reads as it notes that it holds the folder (`RunLife.hold`), from `startApp`. */

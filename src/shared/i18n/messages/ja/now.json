@@ -129,6 +129,7 @@
   "nowPanelCloseSearch": "検索を閉じる",
   "nowPanelFilterLabel": "タスクを絞り込む",
   "nowPanelFilterPlaceholder": "キーまたはタイトル",
+  "nowPanelGroupByPriority": "優先度別",
   "nowPanelGroupByStatus": "状態別",
   "nowPanelGroupByTag": "タグ別",
   "nowPanelGroupEarlier": "以前",

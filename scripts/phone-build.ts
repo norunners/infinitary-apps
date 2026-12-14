@@ -16,6 +16,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ciModeRefusal } from "./checks-mode.ts";
+import { checkPhoneBundleLoads } from "./phone-bundle-loads.ts";
 import { phoneXcode } from "./phone-simulator.ts";
 
 /** The archive of the built products and the record of what they were built from, side by side in a shared folder. */
@@ -156,6 +157,7 @@ async function main() {
   const plans = readdirSync(products).filter((name) => name.endsWith(".xctestrun"));
   const [plan] = plans;
   if (!plan || plans.length !== 1) throw new Error(`The build made ${plans.length} test plans, not one`);
+  await checkPhoneBundleLoads(join(products, "Debug-iphonesimulator", "Infinitary.app"));
   const manifest = await keepPhoneBuild(products, plan, identity, resolve(values.out), run);
   console.log(`Kept the build of ${manifest.commit} (${manifest.xcode.replace(/\n/g, ", ")}, simulator SDK ${manifest.sdk}, ${manifest.arch}) `
     + `for this check's other jobs, archive SHA-256 ${manifest.sha256}`);

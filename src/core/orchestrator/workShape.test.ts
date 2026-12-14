@@ -126,7 +126,7 @@ describe("the deliverable axis (Task B)", () => {
       choice: { id: "noted", label: "Got it", effect: null },
       close: { status: "done", reason: "answered", actor: "captain" },
       read: { tool: "tasks", arguments: { key: tasks.get(taskId)?.key } },
-      next: `This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, closing offer and submitted answers before acting. Judge the choice by meaning, not its label: ${APPROVE_AND_BUILD}, ${START_THE_NEXT_STEP} and ${SAVE_AND_DEFER} are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, ${ABANDON}) need no read. Follow HANDOFF: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates.`,
+      next: `This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, closing offer and submitted answers before acting. Judge the choice by meaning, not its label: ${APPROVE_AND_BUILD}, ${START_THE_NEXT_STEP} and ${SAVE_AND_DEFER} are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, ${ABANDON}) need no read. Follow HANDOFF and the plans guide: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates.`,
     });
     expect(crewmate.steer).not.toHaveBeenCalled();
   });
@@ -376,7 +376,7 @@ describe("the deliverable axis (Task B)", () => {
     await tick();
     const key = tasks.get(taskId)?.key;
     expect(inbox.pending(FIRSTMATE_RECIPIENT).map(renderWake)).toEqual([
-      `[fm-op] {"version":1,"event":"answer_task_closed","task":{"id":"${taskId}","key":"${key}","title":"Why is the meter idle"},"card":{"id":"${card.id}","title":"The meter is idle"},"choice":{"id":"noted","label":"${label}","effect":null},"close":{"status":"done","reason":"answered","actor":"captain"},"read":{"tool":"tasks","arguments":{"key":"${key}"}},"next":"This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, closing offer and submitted answers before acting. Judge the choice by meaning, not its label: ${APPROVE_AND_BUILD}, ${START_THE_NEXT_STEP} and ${SAVE_AND_DEFER} are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, ${ABANDON}) need no read. Follow HANDOFF: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates."}`,
+      `[fm-op] {"version":1,"event":"answer_task_closed","task":{"id":"${taskId}","key":"${key}","title":"Why is the meter idle"},"card":{"id":"${card.id}","title":"The meter is idle"},"choice":{"id":"noted","label":"${label}","effect":null},"close":{"status":"done","reason":"answered","actor":"captain"},"read":{"tool":"tasks","arguments":{"key":"${key}"}},"next":"This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, closing offer and submitted answers before acting. Judge the choice by meaning, not its label: ${APPROVE_AND_BUILD}, ${START_THE_NEXT_STEP} and ${SAVE_AND_DEFER} are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, ${ABANDON}) need no read. Follow HANDOFF and the plans guide: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates."}`,
     ]);
   });
 
@@ -1147,28 +1147,36 @@ describe("branch_from a closed task whose work is still on another computer", ()
    * check over every source state the record can hold - status, working
    * copy, the computer holding it, a branch and a saved ref - on the real
    * record and the real start decision (`branchFromSource`) and its wait
-   * (`sourceComingHome`).
+   * (`sourceComingHome`). A source claimed for its start whose working copy
+   * is still being made is filed like one not started (INF-10629: a program
+   * that files its next part without awaiting the last was refused there);
+   * one running with no working copy at all, as a personal-workspace task
+   * or a reader does, stays refused.
    */
   it("starts only from work home: every combination of a source's state", () => {
-    const statuses = ["queued", "running", "done", "dropped"] as const;
+    const statuses = ["queued", "starting", "in-place", "running", "done", "dropped"] as const;
     let cases = 0;
     for (const status of statuses)
       for (const removed of [false, true])
         for (const elsewhere of [false, true])
           for (const hasBranch of [false, true])
             for (const saved of [false, true]) {
-              if (status === "queued" && (removed || saved)) continue;
+              const unstarted = status === "queued" || status === "starting";
+              const copyless = unstarted || status === "in-place";
+              if (copyless && (removed || saved)) continue;
               const { tasks } = setup(fakeCrewmate());
               const id = `src-${cases}`;
               seedTask(tasks, {
                 id,
                 title: "Source",
-                status: status === "queued" ? "queued" : "idle",
+                status: unstarted ? "queued" : status === "in-place" ? "running" : "idle",
                 repoId: "repo-1",
-                ...(status === "queued" ? {} : { worktreeDir: `/work/${id}` }),
+                ...(copyless ? {} : { worktreeDir: `/work/${id}` }),
                 ...(hasBranch ? { branch: `inf/source-${cases}` } : {}),
                 ...(elsewhere ? { deviceId: "mini-1" } : {}),
               });
+              // Claimed for its start, with its working copy still being made.
+              if (status === "starting") expect(tasks.starts.claimForDispatch(id)).toBe(true);
               const keptRef = `refs/infinitary/kept/${id}`;
               if (saved)
                 tasks.note(id, "working copy removed - work saved first", {
@@ -1182,7 +1190,7 @@ describe("branch_from a closed task whose work is still on another computer", ()
               if (removed) tasks.placement.markWorkspaceRemoved(id);
               cases++;
               const record = tasks.get(id) as TaskRecord;
-              const present = status !== "queued" && !removed;
+              const present = !copyless && !removed;
               const closed = status === "done" || status === "dropped";
               const start = branchFromSource(tasks, record.key, "repo-1", "next");
               const waits = sourceComingHome(tasks, record.key, "repo-1", "next");
@@ -1195,13 +1203,13 @@ describe("branch_from a closed task whose work is still on another computer", ()
               // Closed with its work only on another computer: it waits, never starts.
               const onItsWay = closed && present && elsewhere && !saved;
               expect(waits !== undefined, where).toBe(onItsWay);
-              // Filing takes what starts, what waits and work not started yet;
-              // open or running work there is refused, not waited for.
+              // Filing takes what starts, what waits and work with no working
+              // copy yet; open or running work there, and running work with no
+              // copy, is refused, not waited for.
               const filed = handOffShape(tasks, { branch_from: record.key }, "repo-1", "next");
-              const unstarted = status === "queued";
               expect("refused" in filed, where).toBe(!(home || saved || onItsWay || unstarted));
             }
-    // Unstarted work has no copy and no save: 4 of its 16 combinations exist.
-    expect(cases).toBe(4 + 3 * 16);
+    // Work with no working copy has no save: 4 of its 16 combinations exist, three times.
+    expect(cases).toBe(3 * 4 + 3 * 16);
   });
 });

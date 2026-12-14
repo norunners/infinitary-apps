@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-message-names-card-in-view",
+      "reason": "On Android a message sent from Home names the computer's card shown there as visibleCardId, as the iPhone's message does, so the first mate knows which card the person was reading; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

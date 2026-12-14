@@ -1,7 +1,6 @@
 import type { HomeUpdate } from "@shared/homeUpdate";
 import { formatList, formatNumber, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
 
 /**
  * What the first mate's computer's update row says on a Mac that controls it
@@ -33,8 +32,7 @@ export function homeUpdateLine(update: HomeUpdate, name: string): string {
   switch (update.step) {
     case "offered": {
       if (!update.offered) return current;
-      const offered = m.viewHomeUpdateOffered({ name, version: update.offered });
-      return update.letGo ? `${offered} ${homeUpdateLetGoLine(update.letGo.tasks)}` : offered;
+      return m.viewHomeUpdateOffered({ name, version: update.offered });
     }
     case "elsewhere":
       return update.problem ?? current;
@@ -74,19 +72,6 @@ export function homeUpdateLine(update: HomeUpdate, name: string): string {
   }
 }
 
-/** The save's limit let the last update go, naming the tasks still running then, beside Update now. */
-function homeUpdateLetGoLine(tasks: readonly string[]): string {
-  const minutes = String(UPDATE_SAVE_LIMIT_MS / 60_000);
-  return tasks.length > 0
-    ? m.devicesUpdateLetGoRow({ tasks: formatList(tasks), minutes })
-    : m.devicesUpdateLetGoRowUnnamed({ minutes });
-}
-
-/** Update now: the save's limit let the last update go, so this one stops the running work instead of waiting for it. */
-export function homeUpdateNow(update: HomeUpdate): boolean {
-  return update.step === "offered" && update.letGo !== undefined;
-}
-
 /** What Update confirms against: the work that finishes first, the jobs that stop, and that nothing undoes it from here. */
 export function homeUpdateConfirm(
   update: HomeUpdate,
@@ -94,9 +79,7 @@ export function homeUpdateConfirm(
 ): { title: string; lines: string[] } {
   const lines = [
     update.stops.tasks.length > 0
-      ? (homeUpdateNow(update) ? m.viewHomeUpdateConfirmTasksNow : m.viewHomeUpdateConfirmTasks)({
-          tasks: formatList(update.stops.tasks),
-        })
+      ? m.viewHomeUpdateConfirmTasks({ tasks: formatList(update.stops.tasks) })
       : m.viewHomeUpdateConfirmNoTasks(),
   ];
   if (update.stops.jobs > 0)

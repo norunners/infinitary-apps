@@ -24,7 +24,7 @@ export const ownWindowAskSchema = z.discriminatedUnion("kind", [
     kind: z.literal("update"),
     step: z.enum(["status", "install", "later"]),
     from: z.string().min(1).max(200).optional(),
-    /** Install with Update now, after a save let the update go (`update-save-limit.md`). */
+    /** Sent only by an older window, as its Update now; read as a plain install. */
     now: z.literal(true).optional(),
   }),
   /**

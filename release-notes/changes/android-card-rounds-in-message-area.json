@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-rounds-in-message-area",
+      "reason": "On Android the message area's last two rounds now come from the conversation, as on the iPhone, so a card the person answered shows as a round with the card's mark, title and Chose “…” beside the messages, and a phone on its side draws no rounds, as an iPhone on its side; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

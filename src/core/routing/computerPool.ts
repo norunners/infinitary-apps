@@ -1,11 +1,13 @@
-import type { AccountView } from "@shared/accounts";
+import { type AccountView, standingCutOff } from "@shared/accounts";
 import { OPENROUTER_PROVIDER_ID } from "@shared/budgetProviders";
 import { isCustomApiProvider } from "@shared/customApi";
 import type { ReasoningCapabilities } from "@shared/modelSlots";
-import { servedModelKey } from "@shared/quota";
+import { type QuotaProviderView, type QuotaWindowView, servedModelKey } from "@shared/quota";
 import { type ComputerSignIns, type DeviceSignIns, signInPlace } from "@shared/signIns";
+import { withheldModelsOf } from "../computers/accountChoice";
+import { readingNow } from "../computers/accountFacts";
 import type { QuotaCatalogModel } from "../quota/auth";
-import { buildModelsCatalog } from "../quota/catalog";
+import { allowanceRowProviderOf, buildModelsCatalog } from "../quota/catalog";
 import type { RoutingPool } from "./router";
 
 /**
@@ -57,6 +59,14 @@ export type ServedPool = ComputerPool & Required<Pick<ComputerPool, "passingOver
  */
 export type PoolChoice = {
   serves: (account: AccountView) => boolean;
+  /**
+   * Whether a standing spent allowance alone keeps the account from serving
+   * (`AccountSelector.heldOnlySpent`). Its provider's models stay in the
+   * pool with its reading laid at no room until the hold's reset
+   * (`heldReadings`), as this Mac lays a refusal over its own meter, so
+   * routing reads the spent allowance and a start it stops says so.
+   */
+  heldSpent?: (account: AccountView) => boolean;
   account: (provider: string, model?: string) => string | undefined;
 };
 
@@ -165,11 +175,17 @@ export function computerPool(
   choice: PoolChoice,
 ): ComputerPool {
   const accounts = new Map<string, string>();
-  const serving = signIns?.accounts.filter((account) => choice.serves(account)) ?? [];
+  const offering = (account: AccountView) =>
+    choice.serves(account) || choice.heldSpent?.(account) === true;
+  const serving = signIns?.accounts.filter(offering) ?? [];
   // A provider whose serving accounts a pick passes over (all spent, say)
   // still ranks by one of them, the pin first, so routing reads its spent
-  // allowance and holds the work rather than losing the provider.
-  const fallback = [...serving].sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  // allowance and holds the work rather than losing the provider. An
+  // account that serves comes before one a spent allowance holds.
+  const fallback = [...serving].sort(
+    (a, b) =>
+      Number(choice.serves(b)) - Number(choice.serves(a)) || Number(b.pinned) - Number(a.pinned),
+  );
   for (const account of fallback)
     if (!accounts.has(account.providerId))
       accounts.set(account.providerId, choice.account(account.providerId) ?? account.id);
@@ -191,7 +207,7 @@ export function computerPool(
   // Checked custom models are this computer's own. The home catalog lists none.
   for (const view of signIns?.custom ?? []) {
     const account = signIns?.accounts.find((row) => row.id === view.accountId);
-    if (!account || !choice.serves(account) || !view.enabled) continue;
+    if (!account || !offering(account) || !view.enabled) continue;
     if (!isCustomApiProvider(account.providerId)) continue;
     for (const model of view.models) if (model.checked) add(account.providerId, model.id);
   }
@@ -201,17 +217,22 @@ export function computerPool(
   // catalog's own models.
   for (const row of signIns?.served ?? []) {
     const account = signIns?.accounts.find((entry) => entry.id === row.accountId);
-    if (!account || !choice.serves(account)) continue;
+    if (!account || !offering(account)) continue;
     for (const model of row.models) {
       if (isCustomApiProvider(model.provider)) continue;
       add(model.provider, model.id, model.name ?? model.id);
     }
   }
   const offered = [...listed.filter((model) => accounts.has(model.provider)), ...extra];
-  const quota = signIns?.quota;
+  const quota = readingNow(signIns?.quota, nowMs);
+  const readings = heldReadings(
+    quota?.providers ?? [],
+    serving.filter((account) => !choice.serves(account)),
+    nowMs,
+  );
   const catalog = buildModelsCatalog(
     offered,
-    quota?.providers ?? [],
+    readings,
     quota?.generatedAt ?? new Date(nowMs).toISOString(),
     nowMs,
   ).models;
@@ -221,10 +242,13 @@ export function computerPool(
   return {
     available: offered.map((model) => ({ provider: model.provider, id: model.id })),
     catalog,
-    readings: quota?.providers,
+    ...(quota ? { readings } : {}),
     accounts,
     place: who,
     note: `${who}'s own sign-ins (${providers.length > 0 ? providers.join(", ") : "none"}): ${count}`,
+    withheld: withheldModelsOf(signIns, nowMs, (account) =>
+      listed.filter((model) => model.provider === account.providerId),
+    ),
     // Only a model the pool's catalog gives no row: Gemini 4 Neon added above
     // is ranked by this computer's Antigravity reading, OpenRouter's is not.
     unowned: extra
@@ -273,7 +297,9 @@ export function actualComputerPool(
   | null {
   if (!signIns?.served) return null;
   const serving = new Set(
-    signIns.accounts.filter((account) => choice.serves(account)).map((account) => account.id),
+    signIns.accounts
+      .filter((account) => choice.serves(account) || choice.heldSpent?.(account) === true)
+      .map((account) => account.id),
   );
   const actual = new Map(
     signIns.served
@@ -307,3 +333,62 @@ export function actualComputerPool(
     catalog: pool.catalog.filter((model) => actual.has(servedModelKey(model))),
   };
 }
+
+/**
+ * A computer's readings with each held account's laid at no room until its
+ * hold's reset: the computer carries a spent allowance on the account's row
+ * (`AccountView.cutOff`) while its own reading of that account can still show
+ * room, and this Mac lays the same refusal over its own meter (`noteCutOff`).
+ * An account with no reading of its own gets one, so its allowance reads
+ * spent, never unknown.
+ */
+export function heldReadings(
+  readings: readonly QuotaProviderView[],
+  held: readonly AccountView[],
+  nowMs: number,
+): QuotaProviderView[] {
+  const holds = new Map<string, number | undefined>();
+  for (const account of held) {
+    const cutOff = standingCutOff(account, nowMs);
+    if (cutOff?.class === "no_headroom") holds.set(account.id, cutOff.resetsAt);
+  }
+  if (holds.size === 0) return [...readings];
+  const window = (resetsAt: number | undefined): QuotaWindowView => ({
+    id: HELD_SPENT_WINDOW,
+    label: HELD_SPENT_WINDOW,
+    percentRemaining: 0,
+    ...(resetsAt !== undefined ? { resetsAtMs: resetsAt } : {}),
+  });
+  const laid = readings.map((row): QuotaProviderView => {
+    if (!row.accountId || !holds.has(row.accountId)) return row;
+    // A held account never serves, on credits or otherwise, until the hold
+    // ends, as it never did while it was left out of the pool; a reading
+    // that is stale or failed bounds nothing, so only the hold does.
+    const { keepGoingOnCredits: _credits, ...rest } = row;
+    const read = row.status === "ok" && !row.stale ? row.windows : [];
+    return {
+      ...rest,
+      status: "ok",
+      stale: false,
+      windows: [...read, window(holds.get(row.accountId))],
+    };
+  });
+  const read = new Set(readings.flatMap((row) => (row.accountId ? [row.accountId] : [])));
+  for (const account of held) {
+    const quotaId = allowanceRowProviderOf(account.providerId);
+    if (!holds.has(account.id) || read.has(account.id) || !quotaId) continue;
+    laid.push({
+      provider: quotaId,
+      label: account.label,
+      accountId: account.id,
+      accountLabel: account.label,
+      status: "ok",
+      stale: false,
+      windows: [window(holds.get(account.id))],
+    });
+  }
+  return laid;
+}
+
+/** The window a held account's laid reading adds; never shown, read only by routing. */
+const HELD_SPENT_WINDOW = "held-spent";

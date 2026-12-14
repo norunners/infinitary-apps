@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "self-placing-runs-hold-their-work",
+      "reason": "Internal: this repository's own checks and test runs do their work inside their load-line place, and pnpm test asks for that place before Vitest starts; nothing a person using the app sees changes."
+    }
+  ]
+}

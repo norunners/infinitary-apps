@@ -142,6 +142,11 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
     }
     public var author: String { value["author"].text! }
     public var meta: String? { value["meta"].text }
+    public var modelChip: String? {
+        guard let model = value["model"].text else { return nil }
+        guard let effort = value["modelEffort"].text, let level = PhoneTaskFacts.levelWords[effort] else { return model }
+        return PhoneMessages.cardModelAndEffort(level: level, model: model)
+    }
     /// INF-2714: the first mate's own answer, whose head says first mate and names no task, as the Mac's `firstmateOwnCard`.
     public var isFirstmateOwn: Bool { author == "firstmate" && meta == "firstmate" }
     public var reviewTaskId: String? { value["reviewTaskId"].text }

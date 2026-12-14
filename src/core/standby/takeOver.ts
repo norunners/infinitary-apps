@@ -95,6 +95,31 @@ export function writeTakeOverAsk(workDir: string, ask: TakeOverAsk): void {
 }
 
 /**
+ * Whether the first mate's computer answers this computer's work, as the
+ * work last saw it (docs/devices.md, "Taking over"): the window beside it
+ * reads it while that computer cut its window for Can control being off,
+ * since the window's own link then says nothing of whether the first mate's
+ * computer is in reach.
+ */
+export const HOME_REACH = "home-reach.json";
+const homeReachSchema = z.object({ version: z.literal(1), inReach: z.boolean() });
+
+export function writeHomeReach(workDir: string, inReach: boolean): void {
+  mkdirSync(workDir, { recursive: true, mode: 0o700 });
+  writePrivate(join(workDir, HOME_REACH), `${JSON.stringify({ version: 1, inReach })}\n`);
+}
+
+/** Null when the work never said, as one from before or one that never ran. */
+export function readHomeReach(workDir: string): boolean | null {
+  try {
+    return homeReachSchema.parse(JSON.parse(readFileSync(join(workDir, HOME_REACH), "utf8")))
+      .inReach;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * What a phone hears Take over is based on here (docs/devices.md, "Taking
  * over from a phone"), as this computer's own window shows it: its copy,
  * the home as this computer hears it, every other copy as the home last
@@ -167,6 +192,7 @@ export function askTakeOver(
 }
 
 export type TakeOverHereOptions = {
+  remoteAccessSignal?: () => AbortSignal;
   /** The work folder, which holds the copy and the window's ask. */
   workDir: string;
   /** This computer, as the home's list names it; null before it joined. */
@@ -175,11 +201,18 @@ export type TakeOverHereOptions = {
   homeNumber: () => number;
   /** Whether the home answers this computer now. */
   inReach: () => boolean;
+  /**
+   * Whether a first mate already answers on this computer
+   * (`IncomingHomeMove.firstMateRunning`): taking over there would start a
+   * second one, as a move there would (its `first-mate-there` gap).
+   */
+  firstMateHere: () => Promise<boolean>;
   /** The arrive of a laid-out takeover (`IncomingHomeMove.takeOver`), and where it lays its files. */
   arrive: (order: {
     move: string;
     homeNumber: number;
     manifestSha256: string;
+    signal?: AbortSignal;
   }) => Promise<{ addresses: string[] }>;
   filesOf: (move: string) => string;
   /**
@@ -187,7 +220,10 @@ export type TakeOverHereOptions = {
    * its addresses and home number when its first mate is in place here, or
    * null once it is undone.
    */
-  recover?: (move: string) => Promise<{ addresses: string[]; homeNumber: number } | null>;
+  recover?: (
+    move: string,
+    signal: AbortSignal,
+  ) => Promise<{ addresses: string[]; homeNumber: number } | null>;
   /**
    * The other copies reached over their links now (docs/devices.md,
    * "Copies that reach each other"), asked where each stands so a newer
@@ -221,6 +257,7 @@ export class TakeOverHere {
   private running: Promise<void> | null = null;
   private timer: NodeJS.Timeout | null = null;
   private disposed = false;
+  private readonly lifetime = new AbortController();
 
   constructor(private readonly options: TakeOverHereOptions) {}
 
@@ -241,6 +278,7 @@ export class TakeOverHere {
 
   dispose(): void {
     this.disposed = true;
+    this.lifetime.abort();
     this.watcher?.close();
     this.watcher = null;
     if (this.timer) clearInterval(this.timer);
@@ -253,12 +291,14 @@ export class TakeOverHere {
    * settled or undone, and answered.
    */
   look(): void {
-    if (this.running || this.disposed) return;
+    if (this.running || this.disposed || this.options.remoteAccessSignal?.().aborted) return;
     const ask = readTakeOverAsk(this.options.workDir);
     if (!ask) return;
     const answered = readTakeOverAnswer(this.options.workDir);
     if (answered?.id === ask.id && answered.state !== "running") return;
-    const run = answered?.id === ask.id ? this.recover(ask) : this.run(ask);
+    const policy = this.options.remoteAccessSignal?.();
+    const signal = AbortSignal.any([this.lifetime.signal, ...(policy ? [policy] : [])]);
+    const run = answered?.id === ask.id ? this.recover(ask, signal) : this.run(ask, signal);
     this.running = run.finally(() => {
       this.running = null;
       // Another ask written meanwhile.
@@ -273,7 +313,7 @@ export class TakeOverHere {
     );
   }
 
-  private async run(ask: TakeOverAsk): Promise<void> {
+  private async run(ask: TakeOverAsk, signal: AbortSignal): Promise<void> {
     const { workDir } = this.options;
     const words = TAKE_OVER_WORDS;
     const now = this.options.now ?? Date.now;
@@ -281,6 +321,7 @@ export class TakeOverHere {
     const home = readStandbyHome(workDir);
     const copy = readStandbyState(workDir);
     const own = await this.options.own();
+    if (signal.aborted) return;
     const refused = this.options.inReach()
       ? words.homeInReach(home?.name ?? null)
       : !copy.stream || copy.at === null || !existsSync(join(workDir, STANDBY_DIR, STANDBY_COPY))
@@ -289,7 +330,9 @@ export class TakeOverHere {
           ? words.homeNeverTold
           : !own
             ? words.notJoined
-            : null;
+            : (await this.options.firstMateHere())
+              ? words.firstMateHere
+              : null;
     if (refused || !home || !own || !copy.stream) {
       this.answer(ask.id, "refused", refused ?? words.noCopy);
       return;
@@ -303,8 +346,11 @@ export class TakeOverHere {
       // A newer copy on another computer in reach is brought in first; the
       // copy here stays as it is: its files are cloned where the disk can,
       // copied where not.
+      signal.throwIfAborted();
       const newer = await this.newest(copy as Where, homeNumber);
+      signal.throwIfAborted();
       const brought = newer ? await this.bringIn(newer, ownCopy, files) : null;
+      signal.throwIfAborted();
       const paths = brought ? brought.paths : lay(ownCopy, files);
       const at = (path: string) => join(files, ...path.split("/"));
       // The new home keeps no copy of itself, and names the old one's way back a copy to keep.
@@ -326,6 +372,7 @@ export class TakeOverHere {
       const listed: HomeMoveManifest["files"] = [];
       for (const path of paths) {
         if (!existsSync(at(path))) continue;
+        signal.throwIfAborted();
         listed.push({ path, size: statSync(at(path)).size, sha256: await hashFile(at(path)) });
       }
       const manifest: HomeMoveManifest = {
@@ -338,7 +385,8 @@ export class TakeOverHere {
       };
       writePrivate(join(files, HOME_MOVE_MANIFEST), `${JSON.stringify(manifest)}\n`);
       const manifestSha256 = await hashFile(join(files, HOME_MOVE_MANIFEST));
-      const arrived = await this.options.arrive({ move, homeNumber, manifestSha256 });
+      signal.throwIfAborted();
+      const arrived = await this.options.arrive({ move, homeNumber, manifestSha256, signal });
       this.options.started(arrived.addresses, homeNumber);
       this.options.log(`took over as the home from the copy, as home ${homeNumber}`);
       this.answer(
@@ -347,6 +395,7 @@ export class TakeOverHere {
         brought ? words.startedNewer(home.name, brought.name) : words.started(home.name),
       );
     } catch (error) {
+      if (signal.aborted) return;
       this.options.log(`could not take over: ${String(error)}`);
       rmSync(dirname(files), { recursive: true, force: true });
       this.answer(
@@ -360,12 +409,13 @@ export class TakeOverHere {
   }
 
   /** Settles or undoes a takeover a restart cut short, and answers it. */
-  private async recover(ask: TakeOverAsk): Promise<void> {
+  private async recover(ask: TakeOverAsk, signal: AbortSignal): Promise<void> {
     const words = TAKE_OVER_WORDS;
     try {
-      const recovered = this.options.recover ? await this.options.recover(ask.id) : null;
-      rmSync(dirname(this.options.filesOf(ask.id)), { recursive: true, force: true });
+      const recovered = this.options.recover ? await this.options.recover(ask.id, signal) : null;
       if (!recovered) {
+        if (signal.aborted) return;
+        rmSync(dirname(this.options.filesOf(ask.id)), { recursive: true, force: true });
         this.answer(ask.id, "refused", words.cutShort);
         return;
       }
@@ -373,7 +423,9 @@ export class TakeOverHere {
       this.options.started(recovered.addresses, homeNumber);
       this.options.log(`took over as the home after a restart, as home ${homeNumber}`);
       this.answer(ask.id, "started", words.restarted);
+      rmSync(dirname(this.options.filesOf(ask.id)), { recursive: true, force: true });
     } catch (error) {
+      if (signal.aborted) return;
       this.options.log(`could not settle a takeover cut short: ${String(error)}`);
       this.answer(
         ask.id,

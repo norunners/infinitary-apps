@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "top-line-concise",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A shorter top line that stays clear of All projects and lines up with a Mac's window buttons",
+      "body": "On a computer that controls your first mate from another, the top of the window now names that computer after its dot, instead of a sentence, and a work notice put away with Not now folds to No new work here, the state it leaves this computer in. Rest on the dot, or reach it with Tab, to read Controlling and the computer's name. The line stops short of the All projects button rather than running under it, and on a Mac the close, minimize and zoom buttons sit on the same line as the words beside them.",
+      "picture": {
+        "dark": "top-line-concise-dark.webp",
+        "light": "top-line-concise-light.webp",
+        "alt": "The window of a computer controlling a first mate on a Mac mini: the top line reads Mac mini and No new work here, well clear of the All projects button in the middle"
+      },
+      "docsSite": ["glossary", "your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

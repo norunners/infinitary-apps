@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-store-0-28-0-build-66-1",
+      "reason": "Updates the App Review listing record to an existing TestFlight build without changing app code or listing copy."
+    }
+  ]
+}

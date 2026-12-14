@@ -1,10 +1,12 @@
 import { chordLabel } from "@shared/keyboard";
 import { arrangePanels, RAIL_SLOTS, resetChangesLayout } from "@shared/panelArrangement";
+import { offForFocus } from "@shared/panelProjects";
 import type { RailSide, RailY } from "@shared/plugins/manifest";
 import { isPanelHidden } from "@shared/preferences";
 import { builtinSurface } from "@shared/surfaces";
 import type React from "react";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useProjectFocus } from "../app/projectFocus";
 import { Button, focusWithRing, KeyCap, MicroLabel, Switch } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import type { SidePanelContribution } from "../plugins/contributions";
@@ -27,16 +29,17 @@ import { RemoveQuestion } from "../plugins/RemoveQuestion";
 import { railFolds } from "../plugins/railFolds";
 import { railStore, useRailLayout } from "../plugins/railStore";
 import { RowKeptLine, RowRemoveButton } from "./PanelRowRemove";
+import { ProjectsPicker, ProjectsTag, usePickerProjects } from "./ProjectsPicker";
 import {
   GROUP_WORDS,
   groupLabel,
-  PANEL_STATE_WORDS,
   PANELS_WORDS,
   type PanelRowFacts,
   panelGroups,
   panelRowState,
   RAIL_WORDS,
   rowStep,
+  stateWords,
 } from "./panelsWords";
 import { ROW_GAP, SECTION_GAP, SectionLabel } from "./settingRows";
 
@@ -46,7 +49,8 @@ import { ROW_GAP, SECTION_GAP, SectionLabel } from "./settingRows";
  * list, each rail's top and bottom groups in order, every panel in them,
  * hidden ones included, and the app's own panels still waiting on their
  * gate. A row moves by dragging or with ⌥ and an arrow, Space shows or
- * hides it, Enter opens or collapses it; Reset to defaults puts every panel
+ * hides it, Enter opens or collapses it, P or a row's Projects button opens
+ * the projects picker under it (./ProjectsPicker.tsx); Reset to defaults puts every panel
  * back where it asks to be; ⌫ or a row's Remove button asks to remove one
  * of the captain's own or added panels in the row. Every change is the rails' own (`railStore`), so
  * the rails and this list never disagree.
@@ -153,6 +157,10 @@ export function PanelsTab() {
   // The row focus goes to once the question ends: its own, or after a removal the one in its place.
   const askedFrom = useRef<{ id: string; next: string[] } | null>(null);
   const [kept, setKept] = useState<{ id: string; kind: "app" | "runbook" } | null>(null);
+  // The row whose projects picker is open under it.
+  const [picking, setPicking] = useState<string | null>(null);
+  const pickerProjects = usePickerProjects();
+  const { focus, projectNames } = useProjectFocus();
 
   const byId = new Map(registered.map((panel) => [panel.id, panel]));
   const known = knownArrangedPanels(registered);
@@ -214,6 +222,7 @@ export function PanelsTab() {
     const said = panelRail.get(id);
     return panelRowState({
       hidden: isPanelHidden(layout, id),
+      offInFocus: offForFocus(layout, id, focus),
       present: waiting(id) ?? true,
       empty:
         panel !== undefined &&
@@ -253,6 +262,11 @@ export function PanelsTab() {
     if (event.key === "Enter") {
       event.preventDefault();
       railStore.toggleCollapsed(id);
+      return;
+    }
+    if (event.key.toLowerCase() === "p" && !event.shiftKey) {
+      event.preventDefault();
+      setPicking((open) => (open === id ? null : id));
       return;
     }
     const next = rowStep(event.key, order, id);
@@ -346,22 +360,24 @@ export function PanelsTab() {
                         {PANELS_WORDS.noPanels}
                       </li>
                     )}
-                    {ids.map((id) => {
+                    {ids.flatMap((id) => {
                       const state = stateOf(id);
+                      const words = stateWords(state, focus ? projectNames.get(focus) : undefined);
+                      const projects = railStore.projectsOf(id);
                       const hidden = state === "hidden";
                       const title = titleOf(id);
                       const attribution = byId.get(id)?.attribution ?? null;
                       const panel = byId.get(id);
                       const removable = panel ? removablePanel(panel) : null;
                       const keptLine = kept?.id === id ? kept.kind : null;
-                      return (
+                      const row = (
                         <li
                           key={id}
                           data-panels-row={id}
                           data-panels-state={state}
                           tabIndex={id === current ? 0 : -1}
-                          aria-label={`${title}, ${PANEL_STATE_WORDS[state]}`}
-                          aria-keyshortcuts={`${PANEL_MOVE_KEYS} Space Enter${removable ? ` ${PANEL_REMOVE_KEYS}` : ""}`}
+                          aria-label={`${title}, ${words}`}
+                          aria-keyshortcuts={`${PANEL_MOVE_KEYS} Space Enter P${removable ? ` ${PANEL_REMOVE_KEYS}` : ""}`}
                           data-panels-asking={asked === id ? "" : undefined}
                           onFocus={() => setFocused(id)}
                           onBlur={(event) => {
@@ -446,9 +462,22 @@ export function PanelsTab() {
                                     textAlign: "end",
                                   }}
                                 >
-                                  {PANEL_STATE_WORDS[state]}
+                                  {words}
                                 </span>
                               )}
+                              <ProjectsTag saved={projects} names={pickerProjects.names} />
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                tabIndex={-1}
+                                data-panels-projects={id}
+                                aria-expanded={picking === id}
+                                aria-label={PANELS_WORDS.projectsOf(title)}
+                                onPointerDown={(event) => event.stopPropagation()}
+                                onClick={() => setPicking((open) => (open === id ? null : id))}
+                              >
+                                {PANELS_WORDS.projects}
+                              </Button>
                               <Switch
                                 tabIndex={-1}
                                 checked={!hidden}
@@ -469,6 +498,37 @@ export function PanelsTab() {
                           )}
                         </li>
                       );
+                      if (picking !== id) return [row];
+                      return [
+                        row,
+                        <li
+                          key={`${id}:projects`}
+                          data-panels-picker={id}
+                          style={{
+                            paddingBlock: "var(--space-2) var(--space-3)",
+                            // The title's start: the row's padding, its grip and their gap.
+                            paddingInlineStart: "calc(var(--space-6) + var(--space-2))",
+                            paddingInlineEnd: "var(--space-3)",
+                            background: "var(--bg-2)",
+                            borderInlineStart: "2px solid var(--accent)",
+                          }}
+                        >
+                          <ProjectsPicker
+                            name={id}
+                            legend={PANELS_WORDS.projectsLegend(title)}
+                            projects={pickerProjects.offered}
+                            saved={projects}
+                            onSave={(next) => {
+                              railStore.setProjects(id, next);
+                              return undefined;
+                            }}
+                            onClose={() => {
+                              setPicking(null);
+                              focusRow(id);
+                            }}
+                          />
+                        </li>,
+                      ];
                     })}
                   </ul>
                 </div>
@@ -499,6 +559,8 @@ export function PanelsTab() {
         <span>{PANELS_WORDS.keys.showOrHide}</span>
         <KeyCap>{chordLabel({ key: "Enter" }, keys)}</KeyCap>
         <span>{PANELS_WORDS.keys.openOrCollapse}</span>
+        <KeyCap>{chordLabel({ key: "p" }, keys)}</KeyCap>
+        <span>{PANELS_WORDS.keys.projects}</span>
         <KeyCap>{chordLabel({ key: "Backspace" }, keys)}</KeyCap>
         <span>{PANELS_WORDS.keys.remove}</span>
       </p>

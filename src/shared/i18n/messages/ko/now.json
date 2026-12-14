@@ -129,6 +129,7 @@
   "nowPanelCloseSearch": "검색 닫기",
   "nowPanelFilterLabel": "작업 필터",
   "nowPanelFilterPlaceholder": "키 또는 제목",
+  "nowPanelGroupByPriority": "우선순위별",
   "nowPanelGroupByStatus": "상태별",
   "nowPanelGroupByTag": "태그별",
   "nowPanelGroupEarlier": "이전",

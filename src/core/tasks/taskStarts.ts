@@ -13,9 +13,11 @@ import {
 } from "@shared/recordDrop";
 import type { WorkShape } from "@shared/routingPolicy";
 import {
+  type BacklogStart,
   backlogActivity,
   CAPTAIN_STOP_ACTIVITY,
   captainStopRefusal,
+  crewStopActivity,
   leftBacklogActivity,
   QUEUE_POLICY,
   QUEUED_ACTIVITY,
@@ -24,9 +26,10 @@ import {
   queuePartsRefusal,
   queueStartedBacklogRefusal,
   queueStartedRefusal,
+  startedOnActivity,
   UNQUEUED_ACTIVITY,
 } from "@shared/taskQueue";
-import { isUnstartedWork } from "@shared/tasks";
+import { type CrewStop, crewStopSchema, isUnstartedWork } from "@shared/tasks";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
 import { START_AGAIN_KEY, TaskGraphRefusal } from "./taskGraph";
@@ -61,7 +64,9 @@ const UNFINISHED_START_RETURNED = "returned to the queue - the start did not fin
  * task open and never started, so its record offers Drop task:
  * - `retry`: the outcome is unknown, not a failure, and whatever started it
  *   tries again; its line reaches Activity only with `feed`, as one a quit
- *   cut short does.
+ *   cut short does. With `backlog`, nothing starts it again by itself: it
+ *   waits in the backlog for your Start, as after the person at the computer
+ *   it runs on said Not now (docs/managed-policy.md, "A yes on this computer").
  * - `held`: it waits behind a gate, such as a sign-in, that clears it.
  * - `failed`: Could not start, back in the backlog for your word. With
  *   `feed`, Activity says so with its reason: the queue's own start, which
@@ -72,10 +77,16 @@ const UNFINISHED_START_RETURNED = "returned to the queue - the start did not fin
  *   that computer is back (INF-5142 part 4), whoever asked for it. A working
  *   copy on the computer it runs on stays for that start (`keepWorkspace`);
  *   one here is given up, as a failed start gives it up.
+ * - `behind`: the computer it runs on refused the start until it is updated
+ *   (`ComputerBehindError`), and this Mac ended it with no crewmate turn
+ *   begun, so it goes back in line, as a lost start does, and starts by
+ *   itself once that computer lists what it lacked; the working copy there
+ *   stays.
  */
 export type StartReturn =
-  | { kind: "retry"; text: string; feed?: true; said?: Said }
+  | { kind: "retry"; text: string; feed?: true; said?: Said; backlog?: true }
   | { kind: "lost"; text: string; step: string; keepWorkspace: boolean }
+  | { kind: "behind"; text: string; said: Said }
   | { kind: "held"; gate: TaskGate }
   | { kind: "failed"; reason: string; feed?: true };
 
@@ -150,6 +161,7 @@ export class TaskStarts {
         id: input.id,
         kind: "work",
         title: old.title,
+        shortTitle: old.shortTitle,
         goal: old.goal,
         intent: old.intent,
         prompt: old.prompt,
@@ -247,6 +259,10 @@ export class TaskStarts {
       panel?: string;
       /** One sentence on why started work went back to the backlog. */
       reason?: string;
+      /** The crew's own stop on started work, which its line names (`crewStopOf`). */
+      stop?: CrewStop;
+      /** The host's own line when it moves started work, such as after Not now at its computer. */
+      line?: { text: string; said: Said };
     },
   ): { ok: true; changed: boolean } | { ok: false; text: string } {
     const run = this.writer.write(
@@ -265,18 +281,20 @@ export class TaskStarts {
             recoveryAt: null,
             updatedAt: at,
           });
+          const crewLine = input.stop ? crewStopActivity(input.stop) : input.line;
           this.writer.addEvent({
             taskId: id,
             at,
             actor: input.actor,
             kind: "note",
-            text: backlogActivity(
-              input.actor === "captain" ? "captain" : "firstmate",
-              input.reason,
-            ),
+            text:
+              crewLine?.text ??
+              backlogActivity(input.actor === "captain" ? "captain" : "firstmate", input.reason),
             data: {
               backlog: "entered",
               ...(input.reason ? { reason: input.reason } : {}),
+              ...(input.stop ? { crewStop: input.stop, said: crewLine?.said } : {}),
+              ...(input.line ? { said: input.line.said } : {}),
               ...(input.via ? { via: input.via } : {}),
               ...(input.panel ? { panel: input.panel } : {}),
               news: true,
@@ -333,6 +351,8 @@ export class TaskStarts {
       via?: typeof TASK_CARD_VIA;
       panel?: string;
       crashHeld?: boolean;
+      /** What the first mate's start rested on, which its line names. */
+      basis?: BacklogStart;
     },
   ): boolean {
     const run = this.writer.write((): boolean => {
@@ -341,26 +361,31 @@ export class TaskStarts {
       const at = this.writer.now();
       this.writer.patch(id, { backlogSince: null, idleSince: at, updatedAt: at });
       const actor = input.actor === "captain" ? "captain" : "firstmate";
-      // A crash-held turn stays held (docs/inbox.md), so its line says so.
-      const held = input.crashHeld
-        ? saidLine(
-            said(
-              actor === "captain"
-                ? "taskRecordLeftBacklogHeldYou"
-                : "taskRecordLeftBacklogHeldFirstmate",
-            ),
-          )
-        : undefined;
+      const basis = input.actor !== "captain" ? input.basis : undefined;
+      // A crash-held turn stays held (docs/inbox.md), so its line says so,
+      // beside the basis a first mate's start rested on.
+      const line = basis
+        ? startedOnActivity(basis, input.crashHeld)
+        : input.crashHeld
+          ? saidLine(
+              said(
+                actor === "captain"
+                  ? "taskRecordLeftBacklogHeldYou"
+                  : "taskRecordLeftBacklogHeldFirstmate",
+              ),
+            )
+          : undefined;
       this.writer.addEvent({
         taskId: id,
         at,
         actor: input.actor,
         kind: "note",
-        text: held?.text ?? leftBacklogActivity(actor),
+        text: line?.text ?? leftBacklogActivity(actor),
         data: {
-          ...(held ? { said: held.said } : {}),
+          ...(line ? { said: line.said } : {}),
           backlog: "left",
           waited: at - record.backlogSince,
+          ...(basis ? { basis } : {}),
           ...(input.via ? { via: input.via } : {}),
           ...(input.panel ? { panel: input.panel } : {}),
           news: true,
@@ -410,6 +435,22 @@ export class TaskStarts {
       },
     );
     return run();
+  }
+
+  /**
+   * The crew's stop holding this started task in the backlog (INF-10347's
+   * plan, part crew-stop): its current stay began with its crewmate's or its
+   * review's stop and no line has moved it since. Undefined for a task the
+   * captain or the first mate parked, and for one not in the backlog.
+   */
+  crewStopOf(record: TaskRecord): CrewStop | undefined {
+    if (record.kind !== "work" || record.status !== "active" || record.backlogSince == null)
+      return undefined;
+    const line = this.writer.events.latestStopLine(record.id);
+    if (!line || line.at < record.backlogSince || line.data?.backlog !== "entered")
+      return undefined;
+    const stop = crewStopSchema.safeParse(line.data?.crewStop);
+    return stop.success ? stop.data : undefined;
   }
 
   /** When the newest line that stopped or started this task was written, if any. */
@@ -625,18 +666,21 @@ export class TaskStarts {
       this.startAttempts.delete(id);
       if (!record || record.status === "done" || record.status === "dropped") return;
       if (outcome.kind === "retry" && !beganNothing(record)) return;
-      // Only a claimed start this Mac ended goes back in line as lost.
-      if (outcome.kind === "lost" && record.status !== "active") return;
+      // Only a claimed start this Mac ended goes back in line as lost or behind.
+      if ((outcome.kind === "lost" || outcome.kind === "behind") && record.status !== "active")
+        return;
       const unclaimed =
         outcome.kind === "failed"
           ? { gate: null, startNotice: JSON.stringify({ reason: outcome.reason }) }
           : outcome.kind === "held"
             ? { gate: outcome.gate }
-            : outcome.kind === "lost"
+            : outcome.kind === "lost" || outcome.kind === "behind"
               ? { gate: null, startNotice: null, startPolicy: "when-ready" as const }
               : {};
       const keepsWorkspace =
-        outcome.kind === "retry" || (outcome.kind === "lost" && outcome.keepWorkspace);
+        outcome.kind === "retry" ||
+        outcome.kind === "behind" ||
+        (outcome.kind === "lost" && outcome.keepWorkspace);
       this.writer.patch(id, {
         status: "open",
         activity: null,
@@ -647,7 +691,9 @@ export class TaskStarts {
           ? {}
           : { repoDir: "", worktreeDir: "", branch: "", workspaceState: "none" as const }),
         ...unclaimed,
-        ...(outcome.kind === "failed" ? { startPolicy: "on-request" as const } : {}),
+        ...(outcome.kind === "failed" || (outcome.kind === "retry" && outcome.backlog)
+          ? { startPolicy: "on-request" as const }
+          : {}),
         updatedAt: at,
       });
       this.writer.addEvent({
@@ -659,21 +705,31 @@ export class TaskStarts {
           ? {
               text: outcome.text,
               feed: outcome.feed ?? false,
-              ...(outcome.said ? { data: { said: outcome.said } } : {}),
+              ...(outcome.said || outcome.backlog
+                ? {
+                    data: {
+                      ...(outcome.said ? { said: outcome.said } : {}),
+                      // Back on request: the next-move check reads it as a new stay.
+                      ...(outcome.backlog ? { startPolicy: "on-request" } : {}),
+                    },
+                  }
+                : {}),
             }
           : outcome.kind === "lost"
             ? { text: outcome.text, data: { startLost: outcome.step }, feed: false }
-            : outcome.kind === "held"
-              ? {
-                  text: `returned to the queue${outcome.gate.reason ? ` - ${outcome.gate.reason}` : ""}`,
-                  data: { gate: outcome.gate },
-                }
-              : {
-                  text: `could not start - ${outcome.reason}`,
-                  // Back on request: the next-move check reads it as a new stay.
-                  data: { startNotice: { reason: outcome.reason }, startPolicy: "on-request" },
-                  feed: outcome.feed ?? false,
-                }),
+            : outcome.kind === "behind"
+              ? { text: outcome.text, data: { said: outcome.said }, feed: false }
+              : outcome.kind === "held"
+                ? {
+                    text: `returned to the queue${outcome.gate.reason ? ` - ${outcome.gate.reason}` : ""}`,
+                    data: { gate: outcome.gate },
+                  }
+                : {
+                    text: `could not start - ${outcome.reason}`,
+                    // Back on request: the next-move check reads it as a new stay.
+                    data: { startNotice: { reason: outcome.reason }, startPolicy: "on-request" },
+                    feed: outcome.feed ?? false,
+                  }),
       });
     });
     run();

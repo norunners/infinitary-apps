@@ -19,10 +19,11 @@
 #
 # UBUNTU_MIRRORS names Ubuntu mirrors, space-separated, which apt then tries
 # in that order before the image's own archive (scripts/check-linux-package.sh
-# says which and why). A package list that cannot be downloaded fails the
-# refresh, so an archive that does not answer is never read as a store this
-# system does not package. Every download goes through
-# scripts/apt-next-mirror.sh, which drops a mirror that answers slowly.
+# says which and why); an image on Ubuntu Ports keeps its own sources. A
+# package list that cannot be downloaded fails the refresh, so an archive that
+# does not answer is never read as a store this system does not package.
+# Every download goes through scripts/apt-next-mirror.sh, which drops a
+# mirror that answers slowly.
 #
 # UBUNTU_APT names a folder every case of one check shares, the check's own
 # container and each throwaway one: apt keeps its package lists and the
@@ -45,7 +46,9 @@ if command -v apt-get >/dev/null; then
   printf 'Dir::Cache::Archives "%s/archives/";\nDir::State::Lists "%s/lists/";\n' "$apt_folder" "$apt_folder" \
     > /etc/apt/apt.conf.d/90-infinitary-check
   sources=/etc/apt/sources.list.d/ubuntu.sources
-  if [[ -n "${UBUNTU_MIRRORS:-}" && -f "$sources" ]]; then
+  # The mirrors carry Ubuntu's main archive, not Ubuntu Ports, whose
+  # architectures an image naming it, such as arm64 before 26.04, needs.
+  if [[ -n "${UBUNTU_MIRRORS:-}" && -f "$sources" ]] && ! grep -q '^URIs:.*/ubuntu-ports' "$sources"; then
     if [[ ! -s "$apt_folder/mirrors.txt" ]]; then
       read -ra mirrors <<<"$UBUNTU_MIRRORS"
       read -ra own <<<"$(sed -n 's/^URIs: *//p' "$sources" | xargs)"
@@ -75,11 +78,16 @@ if command -v apt-get >/dev/null; then
     *) choices="" ;;
   esac
 else
-  dnf -q makecache >&2
-  packaged() { dnf -q repoquery --available "$1" 2>/dev/null | grep -q .; }
+  bounded_dnf() { "$(dirname "${BASH_SOURCE[0]}")/package-check-attempts.sh" 5m dnf "$@"; }
+  bounded_dnf -q makecache >&2
+  packaged() {
+    local packages
+    packages="$(bounded_dnf -q repoquery --available "$1")" || exit "$?"
+    [[ -n "$packages" ]]
+  }
   installed() { rpm -q "$1" >/dev/null 2>&1; }
-  put_there() { dnf install -y --setopt=install_weak_deps=False "$1"; }
-  install_package() { dnf install -y --setopt=install_weak_deps=True "$PACKAGE"; }
+  put_there() { bounded_dnf install -y --setopt=install_weak_deps=False "$1"; }
+  install_package() { bounded_dnf install -y --setopt=install_weak_deps=True "$PACKAGE"; }
   case "$HAVE" in
     kwallet) choices="kf6-kwallet" ;;
     keepassxc-full) choices="keepassxc" ;;

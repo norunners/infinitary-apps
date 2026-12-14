@@ -12,6 +12,7 @@ import { CARD_MAX_HEIGHT, cardFloor } from "../../design/cards/ResponseCard";
 import { useCardKind } from "../../plugins/host";
 import { ConversationCard } from "../ConversationCard";
 import { scrollShownCard } from "../cardStage";
+import { mainMessageRefusal } from "../composer";
 import type { StackEntry } from "../stack";
 import { useShellStore } from "../store";
 import { BrowserRequestColumn, BrowserRequestLine } from "./BrowserRequestColumn";
@@ -81,6 +82,15 @@ function CardSurface({
       {children}
     </div>
   );
+}
+
+/**
+ * A past card's starter puts its words at the head of the main message box,
+ * unsent, as a live card's does; a held box takes none.
+ */
+function draftFromPastCard(text: string): void {
+  const shell = useShellStore.getState();
+  if (mainMessageRefusal(shell) === null) shell.beginDraft(text);
 }
 
 /**
@@ -197,6 +207,7 @@ export function EntrySurface({
           onDrawn={drew}
           onInteraction={onInteraction}
           onPicture={onPicture}
+          onDraft={draftFromPastCard}
         />
         <PastThreadColumn past={past} width={view.thread} />
       </div>
@@ -210,6 +221,7 @@ export function EntrySurface({
         onDrawn={drew}
         onInteraction={onInteraction}
         onPicture={onPicture}
+        onDraft={draftFromPastCard}
       />
     );
   }

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "mcp-long-scope-keeps-other-sign-ins",
+      "kind": "fix",
+      "area": "settings",
+      "title": "One MCP server's long sign-in no longer signs the others out",
+      "body": "A server that grants an unusually long sign-in no longer makes every saved MCP sign-in unusable after a restart. The other servers stay signed in. Removing that server, or signing another one in, no longer drops the rest.",
+      "noPicture": "No screen changes: the other servers stay signed in after a restart, as they did when every sign-in was short.",
+      "noDocsSite": "The integrations page already says a sign-in is kept and renewed, and that removing a server forgets only that sign-in. This fix makes that hold when one server grants a very long sign-in.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

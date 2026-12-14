@@ -36,7 +36,7 @@ import {
   TABS,
   type Tab,
 } from "../place";
-import { askWords, directionsEverywhere } from "../words";
+import { askWords, directionsEverywhere, EVERYWHERE } from "../words";
 
 /**
  * The knowledge browser (docs/knowledge.md, "The browser"; the design
@@ -143,7 +143,9 @@ export default function KnowledgeBrowser({ card, reads, point, view }: PanelProp
   // Facts belong to one captain-owned graph; scope is only the Directions filter.
   const scope = "captain";
   const directionScope =
-    place.scope === "captain" || listed.some((item) => item.scope === place.scope)
+    place.scope === "captain" ||
+    place.scope === EVERYWHERE ||
+    listed.some((item) => item.scope === place.scope)
       ? (place.scope ?? "all")
       : "all";
   const tabs = TABS;
@@ -675,6 +677,7 @@ export default function KnowledgeBrowser({ card, reads, point, view }: PanelProp
               }}
             >
               <option value="all">{m.knowledgePanelAllProjects()}</option>
+              <option value={EVERYWHERE}>{m.knowledgePanelScopeEverywhere()}</option>
               {listed.map((option) => (
                 <option key={option.scope} value={option.scope}>
                   {option.private ? directionsEverywhere() : option.name}

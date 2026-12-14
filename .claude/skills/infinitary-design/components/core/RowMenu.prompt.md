@@ -28,6 +28,17 @@ Where its row opens the menu by a key of its own (a task board tile's Space), th
 Where a command opens the menu too (the task board's Move the selected task), the kebab passes that command's key as `keys`, which its label draws after the words as an icon button's does (`IconButton.prompt.md`), and names it in `aria-keyshortcuts`.
 It passes the command itself as `data-key-command` too, so a mouse click on the kebab shows the key reminder (`KeyReminder.prompt.md`).
 
+**A submenu.**
+Where a menu's items are groups each holding their own choices (the record's Model value: each Difficulty level holds Auto and the models placed there), an item opens a submenu instead of running: a caret at its end (Lucide `chevron-right` at 14px in `--fg-3`, turned with the text in a right-to-left language), after the check `chosen` draws while the submenu holds the current choice.
+It is a `menuitem` with `aria-haspopup="menu"` and `aria-expanded`, tinted `--bg-3` while its submenu is open.
+The submenu is the same `--bg-2` panel, beside its item toward the end of the line with its first item level with it, flipped to the other side where a narrow window has no room, and shifted up to stay inside the window.
+The pointer opens a submenu at once by resting on its item while none is open; while one is, the pointer must rest a quarter second on another item before the submenu switches or closes, so a diagonal move toward the open submenu never closes it.
+A pick in the submenu runs and closes both panels; a pick of the item already checked only closes them.
+The keyboard: the up and down arrows walk a panel, the arrow toward the end of the line (or `Enter` or `Space`) opens a submenu with focus on its first item, the other arrow closes it with focus back on its item, and `Esc` closes both panels with focus back on the trigger.
+A menu with submenus opens under a trigger of words (the Model value with a chevron), left-aligned with it, flipped above where it would run past the window's bottom edge; focus lands on the group holding the current choice.
+One level deep only: a submenu's items never open another.
+In the app this is `MenuCascade` (`src/renderer/src/design/core/MenuCascade.tsx`), sharing the panel and items with the kebab's (`MenuPanel.tsx`; an item's `submenu` and `expanded`).
+
 **A right-click opening.**
 Where a right-click on a thing means "what can I do with this" (the picture viewer's picture), the same panel opens at the pointer instead of under a kebab: its top left corner at the press, kept `8px` inside the window, flipped to the left of the press or above it where it would run past the right or bottom edge.
 It is the same `--bg-2` panel, items, separators, `detail` lines and dim items, growing from the press and fading out as it closes.

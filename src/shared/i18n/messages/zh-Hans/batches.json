@@ -17,8 +17,8 @@
   },
   "batchesPanelChecking": "检查中 {duration}",
   "batchesPanelCheckingFix": "正在带上修正 {key} 运行检查，尚未批准",
+  "batchesPanelCheckingFixFor": "检查修复中 {duration}",
   "batchesPanelChecksFull": "检查：{passed} 项已通过，{failed} 项未通过，{running} 项正在运行，读取于 {time}",
-  "batchesPanelChecksPassed": "{total} 项检查中已通过 {passed} 项",
   "batchesPanelChecksUnread": "尚未读取检查",
   "batchesPanelClosed": "已关闭",
   "batchesPanelClosedNumber": "#{number} 已关闭",
@@ -29,10 +29,16 @@
   "batchesPanelColumnHeld": "暂缓次数",
   "batchesPanelColumnTook": "用时",
   "batchesPanelCombining": "合成中",
+  "batchesPanelCountFailed": "失败 {count}",
+  "batchesPanelCountPassed": "通过 {count}",
+  "batchesPanelCountRunning": "运行中 {count}",
   "batchesPanelEmpty": "这个项目没有批量拉取请求",
   "batchesPanelEndedTook": "{time} · 用时 {took}",
   "batchesPanelFailedNames": "未通过的检查：{names}",
   "batchesPanelFix": "修复：{keys}",
+  "batchesPanelFixRunFailed": "批准前带着修复 {key} 的检查失败",
+  "batchesPanelFixRunPassed": "批准前带着修复 {key} 的检查已通过",
+  "batchesPanelFixRunRunningFailed": "批准前带着修复 {key} 检查中，部分已失败",
   "batchesPanelHeld": "已暂缓 {duration}",
   "batchesPanelHoldChecks": "自 {time} 起暂缓：检查未通过",
   "batchesPanelHoldMergeWay": "自 {time} 起暂缓：项目的合并设置不允许这种合并方式",
@@ -93,7 +99,42 @@
   "batchesPanelPausedFor": "已暂停 {duration}",
   "batchesPanelPausedHeading": "新的一批已暂停",
   "batchesPanelPausedLine": "你在 {time} 暂停了新的一批。",
+  "batchesPanelPracticeClashes": {
+    "plural": "count",
+    "other": "{count} 项冲突"
+  },
+  "batchesPanelPracticeFits": {
+    "plural": "count",
+    "other": "{count} 项可合入"
+  },
   "batchesPanelPracticeHeldNote": "已基于暂缓批次 #{number} 的快照预检。等待中的变更不会混入其修复。",
+  "batchesPanelPracticeOnHeld": "基于暂缓快照",
+  "batchesPanelPracticeOnTrial": "基于提前运行",
+  "batchesPanelPracticeRebuilding": {
+    "plural": "count",
+    "other": "{count} 项重建中"
+  },
+  "batchesPanelPracticeTrialNote": "已基于暂缓批次 #{number} 的提前运行预检。在那里冲突的变更，要等该运行成为批次的版本后才会被要求重建。",
+  "batchesPanelPracticeUnchecked": {
+    "plural": "count",
+    "other": "{count} 项尚未检查"
+  },
+  "batchesPanelPracticeWaitingRepair": {
+    "plural": "count",
+    "other": "{count} 项等待修复"
+  },
+  "batchesPanelPracticeWaitsBatchCombine": {
+    "plural": "count",
+    "other": "{count} 项等待 #{number} 重新合并"
+  },
+  "batchesPanelPracticeWaitsBatchRepair": {
+    "plural": "count",
+    "other": "{count} 项等待 #{number} 修复"
+  },
+  "batchesPanelPracticeWaitsFor": {
+    "plural": "count",
+    "other": "{count} 项等待 {key}"
+  },
   "batchesPanelRepairing": "修复中 {duration}",
   "batchesPanelRerunPassed": "重新运行已通过",
   "batchesPanelResume": "恢复",
@@ -103,6 +144,7 @@
   "batchesPanelStateCombining": "正在最新的主分支上重新合成这些改动",
   "batchesPanelStateOpening": "正在创建这批改动的拉取请求",
   "batchesPanelStateQueue": "检查已通过，正在项目的合并队列中等待",
+  "batchesPanelStateWaitsForWords": "检查已通过；自 {time} 起等待 {key} 的船员回答你的新话",
   "batchesPanelStop": "停止",
   "batchesPanelStopAsk": "停止第 #{number} 批？",
   "batchesPanelStopConfirm": "停止这批",
@@ -125,11 +167,16 @@
     "other": "{count} 个等待中"
   },
   "batchesPanelWaitingHeading": "等待中",
-  "batchesPanelWaitsAfter": "等 {key} 先合并",
+  "batchesPanelWaitsAfter": "紧跟在它所基于的 {key} 之后",
+  "batchesPanelWaitsBase": "等待 {key}，之后才会为下一批改动检查",
   "batchesPanelWaitsBatch": "加入 #{number} 之后的那一批",
+  "batchesPanelWaitsBatchCombine": "等待 #{number} 重新合并，之后才会为下一批改动检查",
+  "batchesPanelWaitsBatchRepair": "等待 #{number} 修复，之后才会为下一批改动检查",
+  "batchesPanelWaitsClashesTrial": "在 #{number} 的提前运行上冲突；该运行成为批次的版本后再重建",
   "batchesPanelWaitsFits": "可直接进入下一批次",
   "batchesPanelWaitsFitsAfter": "紧随 {key} 之后进入下一批次",
   "batchesPanelWaitsFix": "作为修复加入暂缓的这批改动",
+  "batchesPanelWaitsForWords": "等待 {key} {duration}",
   "batchesPanelWaitsGap": "{time} 加入下一批改动",
   "batchesPanelWaitsNow": "加入下一批改动",
   "batchesPanelWaitsPaused": "你开始或恢复新的一批后，加入下一批",
@@ -140,6 +187,10 @@
   "batchesPanelWaitsRepairAhead": "等待 {key} 修复完成后再重建",
   "batchesPanelWhoApprove": "{key} 做好了修正。批准即可合并这批改动。",
   "batchesPanelWhoCard": "{key} 需要你的回答才能继续。",
+  "batchesPanelWhoFixFailed": "带着 {key} 的修复运行的检查失败了。",
+  "batchesPanelWhoFixPassed": "带着 {key} 的修复运行的检查已通过。",
+  "batchesPanelWhoFixRunning": "检查正在带着 {key} 的修复重新运行。",
+  "batchesPanelWhoFixRunningFailed": "检查正在带着 {key} 的修复重新运行，部分已失败。",
   "batchesPanelWhoFixing": "{key} 做好了修正。它会加入这批改动，检查会重新运行。",
   "batchesPanelWhoNoWay": "项目的合并设置不允许这种合并方式。",
   "batchesPanelWhoNone": "目前没人在修这批改动。暂缓时已通知你的大副。",

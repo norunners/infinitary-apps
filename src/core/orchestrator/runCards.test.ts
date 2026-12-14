@@ -340,6 +340,25 @@ describe("a run's card answering the rows it drew", () => {
     expect(h.supervisor.cards.resolutionOf(waiting.cardId)).toBeUndefined();
   });
 
+  // INF-11095, the captain's ask: "within each card priority group we order by
+  // task priority (important first)"; a run card asks about its most urgent row.
+  it("ranks a run card by its most urgent row's task inside its card priority group", async () => {
+    const h = await crew(3);
+    const theirs = await h.ask(0, undefined);
+    const low = await h.ask(1, RUN);
+    const urgent = await h.ask(2, RUN);
+    h.tasks.updateFields(theirs.taskId, { priority: 1 }, "firstmate");
+    h.tasks.updateFields(low.taskId, { priority: 3 }, "firstmate");
+    h.tasks.updateFields(urgent.taskId, { priority: 0 }, "firstmate");
+    // The order check runs once the turn's task changes are in; then the stack goes out.
+    await new Promise((resolve) => setImmediate(resolve));
+    h.supervisor.cards.flushBroadcast();
+    const order = h.cards().filter((card) => card.id === RUN_CARD || card.id === theirs.cardId);
+    expect(order.map((card) => card.priority)).toEqual([30, 30]);
+    // The run card is newer than the P1 task's question, but its P0 row puts it first.
+    expect(order.map((card) => card.id)).toEqual([RUN_CARD, theirs.cardId]);
+  });
+
   it("reads which card shows a row without redrawing any", async () => {
     const h = await crew(1);
     const one = await h.ask(0, RUN);

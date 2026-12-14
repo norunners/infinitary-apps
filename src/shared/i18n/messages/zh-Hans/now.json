@@ -129,6 +129,7 @@
   "nowPanelCloseSearch": "关闭搜索",
   "nowPanelFilterLabel": "筛选任务",
   "nowPanelFilterPlaceholder": "编号或标题",
+  "nowPanelGroupByPriority": "按优先级",
   "nowPanelGroupByStatus": "按状态",
   "nowPanelGroupByTag": "按标签",
   "nowPanelGroupEarlier": "更早",

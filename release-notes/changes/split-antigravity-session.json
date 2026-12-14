@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-antigravity-session",
+      "reason": "The Antigravity session's words, instructions, folders and prompt helpers move to their own files without changing what the app does or shows."
+    }
+  ]
+}

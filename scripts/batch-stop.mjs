@@ -146,14 +146,21 @@ function confirmMatrixEnded(jobs) {
   return jobs.some((job) => job.steps?.some(({ name }) => name === step));
 }
 
+/** The Windows check's jobs after its build, one per journey (windows.yml's check), all of which a batch runs. */
+const WINDOWS_CHECKS = [
+  " · Install and run the Windows app (fresh Windows 11)",
+  " · Show the card overlay over a game (fresh Windows 11)",
+];
+
 function windowsEnded(jobs) {
-  // A successful build is not the end: its installer check may not be listed yet.
-  return jobs.some((job) => {
-    if (job.name.endsWith(" · Windows installer")) return skipped(job);
-    if (!completed(job) || !job.name.includes(" · Windows installer / ")) return false;
-    if (job.name.endsWith(" · Build the Windows installer")) return FAILED.includes(job.conclusion) || job.conclusion === "cancelled";
-    return job.name.endsWith(" · Install and run the Windows app (fresh Windows 11)");
-  });
+  if (jobs.some((job) => job.name.endsWith(" · Windows installer") && skipped(job))) return true;
+  const windows = jobs.filter((job) => job.name.includes(" · Windows installer / "));
+  const build = windows.find((job) => job.name.endsWith(" · Build the Windows installer"));
+  if (build && completed(build) && (FAILED.includes(build.conclusion) || build.conclusion === "cancelled")) return true;
+  // A successful build is not the end: its checks may not be listed yet, and
+  // GitHub may list part of a matrix first, so the batch's checks end only
+  // once each journey's job is listed and ended.
+  return WINDOWS_CHECKS.every((name) => windows.some((job) => job.name.endsWith(name) && completed(job)));
 }
 
 /** The later confirm waits for the sweep, but can still stop Windows. */

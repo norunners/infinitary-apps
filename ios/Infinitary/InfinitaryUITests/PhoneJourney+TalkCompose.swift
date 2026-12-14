@@ -371,7 +371,7 @@ extension PhoneJourney {
         try await verifyLongReplyReading()
         if UIDevice.current.userInterfaceIdiom == .pad { try await pencilSteadyThenOff() }
         try await verifyConversationCards()
-        try await verifyTakeBack()
+        try await verifyTakeBack(try XCTUnwrap(fixture["takeBackWords"] as? String))
     }
 
     /// INF-6763's plan, part 3, and the captain's words on it ("use a "revert" icon or something like that"): a long press
@@ -379,8 +379,8 @@ extension PhoneJourney {
     /// it back; the strip and the Conversation read both marks. The test home's real core takes each back.
     /// Data: this part's test home, a new message after the card rounds above and the notice the mock leaves it.
     /// Resources: this part's own simulator.
-    private func verifyTakeBack() async throws {
-        let words = "Chart the buoys by colour", added = ", then by depth"
+    private func verifyTakeBack(_ words: String) async throws {
+        let added = ", then by depth"
         let input = app.textFields["message-box"]
         focusForPhoneTyping(input, in: app); input.typeText(words)
         tapOnPhone(app.buttons["send-message"])

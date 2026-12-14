@@ -30,27 +30,32 @@ export function useCatchUp(mac: ViewMac | null): CatchUp | null {
   return mac ? catchUpOf(mac, rereadThrough) : null;
 }
 
-/** At the top bar's left: "Controlling your first mate on MacBook Pro · live", catching up, or that it is out of reach. */
+/**
+ * At the top bar's left: the other computer's name after its dot, with
+ * "· catching up", "· read only" or that it is out of reach while this
+ * window is not simply live. The dot's words - "Controlling MacBook Pro", or
+ * that it is out of reach - say what the short line leaves out, and the
+ * whole name when the line cuts it, on rest and focus (docs/keyboard.md,
+ * "Facts shown on rest"); inside the switcher, a control of its own, the dot
+ * is no stop.
+ */
 export function RemoteControlLineView({
   mac,
   catchUp = null,
+  inControl = false,
 }: {
   mac: ViewMac;
   catchUp?: CatchUp | null;
+  inControl?: boolean;
 }) {
   const line = topLine(mac, catchUp);
   const away = line.freshness === "out-of-reach";
-  const nameFit = useOverflowTitle(line.name);
-  const stateFit = useOverflowTitle(
-    [line.lead, line.name, line.tail, line.when].filter(Boolean).join(" "),
-  );
   return (
     <div
       className="fm-remote-line"
       data-remote-control={mac.contact}
       data-freshness={line.freshness}
       data-catch-up={catchUp ?? undefined}
-      ref={stateFit.ref}
     >
       <StatusDot
         tone={line.tone}
@@ -59,12 +64,9 @@ export function RemoteControlLineView({
             ? m.devicesRemoteOutOfReach({ name: mac.name })
             : m.devicesRemoteControlling({ name: mac.name })
         }
-        nativeTitle={nameFit.hidden || stateFit.hidden}
+        focusable={!inControl}
       />
-      {line.lead && <span className="fm-remote-lead">{line.lead}</span>}
-      <span className="fm-remote-name" ref={nameFit.ref}>
-        {line.name}
-      </span>
+      <span className="fm-remote-name">{line.name}</span>
       {line.tail && <span className="fm-remote-lead">{line.tail}</span>}
       {line.when && (
         <span className="fm-remote-time" data-since="">

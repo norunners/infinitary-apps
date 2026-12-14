@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-take-over-journey-settled-sheet",
+      "reason": "Test only: the Android take-over journey waits for the Your computer sheet to settle at the computer that took over and reads the sheet as closed from the workspace showing again, so a sheet row scrolled out of view no longer passes for a closed sheet. Nothing a person sees changes."
+    }
+  ]
+}

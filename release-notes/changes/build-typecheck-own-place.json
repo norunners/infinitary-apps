@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "build-typecheck-own-place",
+      "reason": "Internal: this repository's build and typecheck commands take their own place in the load line; nothing a person using the app sees changes."
+    }
+  ]
+}

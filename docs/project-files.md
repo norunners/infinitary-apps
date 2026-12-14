@@ -10,7 +10,7 @@ Everything the app grants stays in the app; a file can declare a rule but never 
 
 ```
 .infinitary/
-  settings.json         the repository's scope, rigor, requireChecks and workingBranch
+  settings.json         the repository's scope, rigor, requireChecks, workingBranch and ownPlaceCommands
   rules/
     outside-intake.json  the rule's name and when it runs
     outside-intake.md    its prompt, as the first mate gets it
@@ -46,7 +46,8 @@ Its JSON Schemas for editors are rendered from it into `docs-site/public/schemas
   "scope": "The harbour tide tables and their website.",
   "rigor": "reviewed",
   "requireChecks": true,
-  "workingBranch": "staging"
+  "workingBranch": "staging",
+  "ownPlaceCommands": ["pnpm check:changed", "pnpm test:repeats"]
 }
 ```
 
@@ -55,6 +56,10 @@ Its JSON Schemas for editors are rendered from it into `docs-site/public/schemas
 - `requireChecks`: Require pull request checks; `false` reads as the record that the repository runs none, so its changes merge without waiting for checks.
 - `workingBranch`: its Working branch, the branch new work starts from, is brought up to date with, and is offered onto (`docs/forge.md`, "The working branch"); a git branch name of at most 250 characters.
   The file itself is still read from the default branch, and the name is not checked against where the project lives until work starts from it, which a missing branch refuses.
+
+It may also list `ownPlaceCommands`: the commands that take their own place in a computer's load line, each the program and its leading arguments.
+The list is no setting the app lays over its own, so Settings shows nothing for it and no Apply waits on it: only `infinitary-load-axi run` reads it, from the working copy it runs in, and starts a listed command at once, with no hold (`docs/heavy-runs.md`, "A listed command").
+An app from before the list reads a file naming it as faulty and keeps the settings it last applied.
 
 The settings stay with their repository, as in the app: in a project of two repositories, one file sets only its own.
 A key the file names wins over the app's own saved value, which stays beneath it unchanged: removing the key returns the app's value.

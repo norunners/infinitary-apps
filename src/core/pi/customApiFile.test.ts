@@ -136,7 +136,6 @@ describe("a connection file in Pi's models.json format", () => {
             id: "own-address",
             baseUrl: "https://elsewhere.example.com/v1",
             headers: { "X-Model": "b" },
-            samplingParams: { temperature: 0.2 },
             promptCache: { short: 300 },
             cost: { input: 1, tiers: [] },
           },
@@ -154,7 +153,6 @@ describe("a connection file in Pi's models.json format", () => {
       { kind: "unused", key: "promptCache", model: "own-address" },
       { kind: "model-address", key: "baseUrl", model: "own-address" },
       { kind: "model-headers", key: "headers", model: "own-address" },
-      { kind: "sampling", key: "samplingParams", model: "own-address" },
       { kind: "unused", key: "cost.tiers", model: "own-address" },
     ]);
     // Neither a reference nor its name reaches a request.

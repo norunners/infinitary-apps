@@ -362,6 +362,60 @@ describe("a conversation held on a computer that runs work", () => {
     },
   );
 
+  // #401 and INF-10746: a plan part of an answer kind goes only to a home that files it as an
+  // answer; an older home's strict schema reads implement and plan alone.
+  it.each([
+    { homeChanges: ["plan-part-answer-kinds"], kind: "research", sent: true },
+    { homeChanges: [], kind: "plan", sent: true },
+    { homeChanges: [], kind: "research", sent: false },
+  ])(
+    "sends a plan part of a new kind only to a home that reads it ($kind, $homeChanges)",
+    async ({ homeChanges, kind, sent }) => {
+      const at = await placed({ homeChanges });
+      await at.open();
+      const parts = [
+        {
+          id: "check-api",
+          title: "Check API request validation",
+          goal: "Find where the API's request validation lets the reported input through.",
+          kind,
+          needs: [],
+        },
+      ];
+      model([
+        {
+          tools: [
+            {
+              name: "emit_card",
+              args: {
+                title: "Check the API first",
+                body: "<p>One read-only check of the API.</p>",
+                actions: [{ id: "build", label: "Approve and build", default: true }],
+                parts,
+              },
+            },
+          ],
+        },
+        { text: "Shown." },
+      ]);
+      await at.order("inf:session:prompt", [
+        { orderId: `rows:kind-${kind}-${homeChanges.length}`, task: TASK, text: "Show the plan." },
+      ]);
+      await at.ended(1);
+
+      if (!sent) {
+        expect(at.home.effects.map((effect) => effect.channel)).toEqual([]);
+        expect(JSON.stringify(api.requests.at(-1)?.body?.messages)).toContain(
+          "whose plan parts take only the kinds implement and plan, and part check-api is research",
+        );
+        return;
+      }
+      expect(at.home.effects.map((effect) => effect.channel)).toEqual(["inf:work:card"]);
+      const card = at.home.effects[0]?.request.card as { planParts?: { kind?: string }[] };
+      expect(card.planParts?.map((part) => part.kind)).toEqual([kind]);
+    },
+  );
+
   // The captain, on the map grown too large for a card: "the actual data
   // should live in a file, and the renderer loads from the file". A card's
   // data file goes home before the card, so the home holds it when the

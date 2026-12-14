@@ -746,6 +746,11 @@ test("words picked by keys in visual mode reach the crewmate as an exact range",
     expect(readings[0]).toContain(`${POINTED_AT}:`);
     expect(readings[0]).toContain(ANNOTATION_RANGE);
     expect(readings[0]).toContain(ANNOTATION_COMMENT);
+    // INF-11399's approved plan: the line also names the line holding the picked words, as the
+    // card the captain answered draws it, so a word the card repeats still names one place.
+    expect(readings[0]).toContain(
+      'body line 1, in "A change the queue sent back showed as a plain failed check."',
+    );
     const sent = readSavedData(
       a.userDataDir,
       (db) =>
@@ -758,6 +763,10 @@ test("words picked by keys in visual mode reach the crewmate as an exact range",
     const notes = JSON.parse(sent[0]?.notes_json ?? "[]") as CardNote[];
     expect(notes).toHaveLength(1);
     expect(notes[0]?.excerpt).toBe(ANNOTATION_RANGE);
+    expect(notes[0]?.where).toEqual({
+      found: true,
+      line: "A change the queue sent back showed as a plain failed check.",
+    });
     // An exact range of the picked words, not the whole part.
     const span = notes[0]?.span;
     expect(span && span.end - span.start).toBe(ANNOTATION_RANGE.length);

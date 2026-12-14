@@ -1,4 +1,5 @@
 import { WRITE_ANSWERED_LEAD } from "../../../src/core/orchestrator/deliveryWakes";
+import { FEEDBACK_TASK_GOAL } from "../../../src/core/orchestrator/feedbackFromApp";
 import { FEEDBACK_REQUEST_NOTE } from "../../../src/core/orchestrator/wakes";
 import { FEEDBACK_COMMAND, FEEDBACK_WORD } from "../../../src/shared/feedback";
 import type { ScriptedCall } from "../../helpers/scriptedCalls";
@@ -11,7 +12,9 @@ import { sinceLastUser } from "../providerRequest";
  * a live model follows the Feedback runbook: the stand-in first mate starts
  * a crewmate for the feedback request it was served, and the stand-in
  * crewmate drafts the report with the feedback command and puts the kept
- * write on its card beside its own Not now.
+ * write on its card beside its own Not now. The crewmate of the task the app
+ * starts itself while the first mate cannot answer (`FEEDBACK_TASK_GOAL`)
+ * drafts the same way.
  */
 export const FEEDBACK_PROBLEM = "the merge card kept showing checks that had already finished";
 export const FEEDBACK_TYPED = `${FEEDBACK_WORD} ${FEEDBACK_PROBLEM}`;
@@ -53,7 +56,7 @@ export const feedbackReport: Scenario =
         });
       return { text: "A crewmate is drafting the report for your review." };
     }
-    if (!body.includes(GOAL)) return undefined;
+    if (!body.includes(GOAL) && !body.includes(FEEDBACK_TASK_GOAL)) return undefined;
     if (latestUserTail.includes(WRITE_ANSWERED_LEAD)) {
       if (results.length === 0)
         return call({

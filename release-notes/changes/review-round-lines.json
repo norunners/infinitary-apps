@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "review-round-lines",
+      "kind": "improvement",
+      "title": "Each review round says how big the change is",
+      "body": "When an independent review sends findings back to a crewmate, the task's Activity now also says how many lines the change adds and removes at that version, such as The change at 7551832 counts +3,777 −58 lines, and +12,040 −9 in generated files. Files the project marks as generated are counted apart. The reviewer and the crewmate see the same count each round, so a change that keeps growing past its plan is easy to spot.",
+      "area": "tasks",
+      "picture": {
+        "dark": "review-round-lines-dark.webp",
+        "light": "review-round-lines-light.webp",
+        "alt": "A task's Activity tab where two review round lines each end with the change's size, the second naming +3,777 −58 lines and +12,040 −9 in generated files"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

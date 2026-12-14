@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "object-list-json-flag",
+      "reason": "Crewmates on task commands can give a list of objects with --<flag>-json, the form command help already names for every list; it changes how crewmates call the app's commands, with no result a person notices."
+    }
+  ]
+}

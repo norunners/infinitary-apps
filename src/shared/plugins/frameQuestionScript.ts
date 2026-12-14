@@ -103,6 +103,47 @@ export const FRAME_QUESTION_SCRIPT = `  // Moving between the body's questions (
     target.dispatchEvent(new KeyboardEvent("keydown", init));
     target.dispatchEvent(new KeyboardEvent("keyup", init));
   }
+  // The send key, ⌘Enter or Ctrl+Enter, sends the card's reply from a
+  // question (docs/keyboard.md, "Moving between a card's questions"). Heard
+  // at capture, before any script of the body's, and offered back after
+  // every handler, whether it asks to send or not: the main process takes
+  // each native press back once, so none waits for an offer the body makes
+  // up. It asks only from a named question still open to answers, and only
+  // for a key nothing in the body used, that no input method composed and
+  // that is not a held key's repeat. The window then sends only a press the
+  // main process saw in this frame while it held the window's focus.
+  // The event's readings, the timer and the post are the ones the bridge
+  // held from its start (\`host\`, as for "focused"), so a body's script
+  // cannot hold the offer back to spend the press later.
+  var later = setTimeout;
+  var sendReads = {};
+  [[Event.prototype, ["target", "defaultPrevented"]], [KeyboardEvent.prototype, ["key", "code", "metaKey", "ctrlKey", "altKey", "shiftKey", "isComposing", "keyCode", "repeat"]]].forEach(function (pair) {
+    pair[1].forEach(function (name) { sendReads[name] = Object.getOwnPropertyDescriptor(pair[0], name).get; });
+  });
+  window.addEventListener("keydown", function (event) {
+    function read(name) { return apply(sendReads[name], event, []); }
+    if (!event.isTrusted || read("key") !== "Enter" || !(read("metaKey") || read("ctrlKey")) || read("altKey") || read("shiftKey")) return;
+    var target = read("target");
+    var press = { key: "Enter", code: read("code"), meta: read("metaKey"), ctrl: read("ctrlKey"), alt: false, shift: false, composing: read("isComposing"), repeat: read("repeat") };
+    var held = press.composing || read("keyCode") === 229 || press.repeat;
+    apply(later, window, [function () {
+      var name = questionAt(target);
+      var asks = !read("defaultPrevented") && !held && !form.locked && document.hasFocus() &&
+        !!name && askable().some(function (group) { return group.name === name; });
+      host.postMessage({ fm: VERSION, type: "send", document: documentId, asks: asks, press: press }, "*");
+    }]);
+  }, true);
+  // Whether focus rests on a question, for Chat to name the send key there.
+  var asking = false;
+  function sayAsking() {
+    var now = document.hasFocus() && !!questionAt(document.activeElement);
+    if (now === asking) return;
+    asking = now;
+    post({ type: "asking", asking: now });
+  }
+  document.addEventListener("focusin", sayAsking, true);
+  document.addEventListener("focusout", function () { queueMicrotask(sayAsking); }, true);
+  window.addEventListener("blur", sayAsking, true);
   // The question last focused or touched is the one a step starts from.
   ["focusin", "change"].forEach(function (type) {
     document.addEventListener(type, function (event) {

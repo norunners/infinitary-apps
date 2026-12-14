@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "talk-drafts-photos-stale-read",
+      "reason": "Internal: the Android talk-drafts journey reads the photos button's state again when the button it found left the screen as the message box redrew after a home switch; nothing a person sees changes."
+    }
+  ]
+}

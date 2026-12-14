@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PLACED_COPY_CHUNK_BYTES, workRequests } from "@shared/work";
 import { describe, expect, it } from "vitest";
+import { storyFixture } from "../../../tests/helpers/savedStory";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { HANDOVER_OUT_DIR_NAME } from "../tasks/handoverFiles";
 import { PlacedTasks } from "./placedTasks";
@@ -101,6 +102,48 @@ describe("toolCallbacks", () => {
     });
     expect(await newer.onPrepareChange?.(story)).toBe("prepared");
     expect(asked.map((fields) => fields.input)).toEqual([story]);
+  });
+
+  // Issue #755: an older home must not silently publish a story or accept a reconciliation without its commit words.
+  it("forwards the author's squash text and reconciliation only to a home that can keep them", async () => {
+    const tasks = new PlacedTasks(scratchDir("infinitary-tool-callbacks-"));
+    const folders = tasks.ensure(TASK);
+    const sent: unknown[] = [];
+    const asks: TaskAsks = {
+      task: TASK,
+      call: async (channel, fields) => {
+        if (channel === "inf:work:prepare-change" || channel === "inf:work:open-change")
+          sent.push(workRequests[channel].request.parse([{ task: TASK, ...fields }])[0].input);
+        else throw new Error(`Unexpected request: ${channel}`);
+        return { text: "kept" };
+      },
+      withDeadline: (_channel, run, toolSignal) => run(toolSignal ?? new AbortController().signal),
+      log: () => {},
+    };
+    const { taskId: _task, revision, destination: _place, ...story } = storyFixture();
+    const squash = { subject: "APP-42 Keep the reviewed login fix", body: "Refs: APP-42" };
+    const staged = { ...story, squash };
+    const input = {
+      title: story.title,
+      presentation: revision,
+      recovery: {
+        squash: {
+          ...squash,
+          reading: createHash("sha256").update("The reviewed description").digest("hex"),
+        },
+      },
+    };
+    const older = toolCallbacks(asks, folders, { tasks, homeChanges: () => ["story-sections"] });
+    expect(await older.onPrepareChange?.(staged)).toContain("Nothing was sent");
+    expect(await older.onOpenChange?.(input)).toContain("Nothing was sent");
+    expect(sent).toEqual([]);
+    const current = toolCallbacks(asks, folders, {
+      tasks,
+      homeChanges: () => ["story-squash-text"],
+    });
+    await current.onPrepareChange?.(staged);
+    await current.onOpenChange?.(input);
+    expect(sent).toEqual([staged, input]);
   });
 
   // github-read-fields.md: an older home drops fields it does not know and

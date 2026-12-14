@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "plan-critique",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Critique a plan before you approve it",
+      "body": "A plan card that is ready to approve has a Critique button left of its main button, so ⌘2 presses it. An independent reviewer reads the plan as you see it, with your words and the planner's report, and the planner then revises the same card: it changes the plan where it agrees, asks you where only your choice settles it, and folds the findings into the card. Nothing is approved or closed, and a Critique line on the card says how it went.",
+      "picture": {
+        "dark": "plan-critique-dark.webp",
+        "light": "plan-critique-light.webp",
+        "alt": "A plan card with a Critique button beside its Build this plan button"
+      },
+      "docsSite": [
+        "cards-and-decisions"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

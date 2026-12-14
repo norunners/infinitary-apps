@@ -1,7 +1,7 @@
 import type { InvokeResponse } from "@shared/ipc";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { integrationRowSub } from "../../src/renderer/src/settings/IntegrationsTab";
+import { integrationRowSub } from "../../src/renderer/src/settings/IntegrationRow";
 import { inLanguage } from "../../src/shared/i18n/current";
 import * as m from "../../src/shared/i18n/messages.generated";
 import type { IntegrationView } from "../../src/shared/integrations";
@@ -62,7 +62,9 @@ const ENGLISH_LEFT: Record<Tab, readonly string[]> = {
   ],
   integrations: [
     "Integrations",
-    "What your first mate and your crew can reach",
+    "What your first mate and your crew reach outside your projects",
+    "Where your projects live",
+    "Connections",
     "Nothing connected yet.",
     "MCP server",
     "Infinitary command",
@@ -149,14 +151,47 @@ test("Settings' Intelligence, Runbooks, Integrations and Secrets pages speak Sim
   }
   expect(left).toEqual({});
 
-  const sub = integrationRowSub(GITHUB_THROUGH_CLI, "cli");
+  // GitHub signed in: the first mate's computer's group draws its row and its Commits as row.
+  bridge.answer("inf:integrations:list", {
+    ...(home["inf:integrations:list"] as InvokeResponse<"inf:integrations:list">),
+    integrations: [GITHUB_THROUGH_CLI],
+  });
+  bridge.answer("inf:forges:list", {
+    ...(home["inf:forges:list"] as InvokeResponse<"inf:forges:list">),
+    signIns: [
+      {
+        host: "github.com",
+        name: "GitHub",
+        login: "octo",
+        state: "ok",
+        // Git's own settings, as a sign-in with no name saved for its commits reads.
+        commitIdentity: null,
+        identityRevision: "0".repeat(64),
+        projects: 1,
+        since: 1,
+        way: "cli",
+      },
+    ],
+  });
+  await userEvent.click(page.getByRole("tab", { name: tabLabel("secrets"), exact: true }));
+  await userEvent.click(page.getByRole("tab", { name: tabLabel("integrations"), exact: true }));
+  const commitsAs = inLanguage("zh-Hans", () => m.settingsForgeCommitsAs());
+  await expect.element(page.getByRole("tabpanel")).toHaveTextContent(commitsAs);
+  const signedIn = (page.getByRole("tabpanel").element() as HTMLElement).innerText;
+  expect(signedIn).toContain(inLanguage("zh-Hans", () => m.settingsForgeDeviceRole()));
+  for (const english of ["Commits as", "clones and pushes"])
+    expect(signedIn).not.toContain(english);
+
+  const sub = integrationRowSub(GITHUB_THROUGH_CLI, "cli", { codeHost: true });
   expect(sub).not.toContain("through GitHub CLI");
+  expect(sub).not.toContain("clones and pushes");
   expect(sub).toContain(inLanguage("zh-Hans", () => m.settingsIntegrationsThroughCli()));
+  expect(sub).toContain(inLanguage("zh-Hans", () => m.settingsForgeDeviceRole()));
   expect([...new Set(bridge.unanswered)]).toEqual([]);
 });
 
 /** A GitHub sign-in kept through GitHub CLI, as Settings lists it. */
-const GITHUB_THROUGH_CLI = {
+const GITHUB_THROUGH_CLI: IntegrationView = {
   id: "github",
   kind: "github",
   name: "GitHub",
@@ -164,9 +199,9 @@ const GITHUB_THROUGH_CLI = {
   health: "ok",
   paused: false,
   actions: [
-    { name: "read", label: "Read from GitHub", effect: "read", enabled: true, rule: "allow" },
+    { name: "read", label: "Read from GitHub", effect: "reads", enabled: true, rule: "allow" },
   ],
-} as unknown as IntegrationView;
+};
 
 function tabLabel(tab: Tab): string {
   return inLanguage("zh-Hans", () =>

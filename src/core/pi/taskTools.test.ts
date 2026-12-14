@@ -121,6 +121,29 @@ describe("task tools", () => {
     },
   );
 
+  // #401 and INF-10746: a filed answer kind without read-only started as a change told to open a
+  // pull request, so the tool refuses the contradiction and files nothing.
+  it("refuses an answer kind without the read-only constraint, and files one that has it", async () => {
+    const { delegate, byName } = toolset();
+    const ask = {
+      title: "Check web session expiry",
+      goal: "Find why web sessions expire before their stated lifetime.",
+      user_words: "find out why sessions expire early",
+      kind: "research",
+    };
+    const refused = await byName.get("create_task")?.execute("answer1", ask);
+    expect(refused?.content[0]?.text).toContain(
+      "Nothing was filed. kind research is an answer, but no read-only constraint says so",
+    );
+    expect(delegate.plan).not.toHaveBeenCalled();
+    await byName
+      .get("create_task")
+      ?.execute("answer2", { ...ask, constraints: [{ kind: "read-only" }] });
+    expect(delegate.plan).toHaveBeenCalledWith(
+      expect.objectContaining({ shape: { kind: "research" } }),
+    );
+  });
+
   // Part 2 of the working-branch plan: a refused into files and changes nothing.
   it("files nothing and changes nothing when the host refuses into", async () => {
     const checkInto = vi.fn(async () => ({

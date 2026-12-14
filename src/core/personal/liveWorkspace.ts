@@ -2,11 +2,9 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { PERSONAL_ID_PATTERN } from "@shared/personal/manifest";
-import type { NamingRule } from "@shared/runbooks";
 import { cutText } from "@shared/textCut";
 import type { PanelSourceFile } from "../plugins/pluginLint";
 import { APP_GIT_IDENTITY, git } from "../workspace/git";
-import { namedSubject } from "../workspace/naming";
 import { PERSONAL_ENTRY_FILES } from "./compiler";
 
 /**
@@ -175,23 +173,33 @@ export async function stampOrigin(
 }
 
 /**
- * The live task a panel with uncommitted changes belongs to, from the task
- * its stamp names (`stamped`). The host cannot see who saved a file, so a
- * stamp holds the panel while the task it names has its turn `underway`
- * (its commit queued counts): no other live task's stamp or turn takes the
- * panel over then. A stamp left by a turn already committed holds nothing,
- * so a second task revising a panel an open task built takes it. A panel
- * nobody holds goes to the turn now ending (`ending`), else to the only live
- * task, else to the only one whose turn is underway, since a crewmate writes
- * during its own turn; with several underway it stays unclaimed (null) for
- * a turn's end to take.
+ * The live task a folder with uncommitted changes belongs to. First by who
+ * wrote it (`wrote`, oldest first): the tasks whose own write or edit tools
+ * wrote into it since a commit carried their writes. The turn now ending
+ * (`ending`) takes a folder it wrote, and a folder only other live tasks
+ * wrote is the newest such writer's, so no turn commit takes another live
+ * task's new panel or half-built folder. A folder no tool of a live task
+ * wrote - a shell command saved it, or the app restarted since - goes by the
+ * task its stamp names (`stamped`): a stamp holds the panel while the task
+ * it names has its turn `underway` (its commit queued counts), and no other
+ * live task's stamp or turn takes it over then. A stamp left by a turn
+ * already committed holds nothing, so a second task revising a panel an
+ * open task built takes it. A folder nobody holds goes to the turn now
+ * ending, else to the only live task, else to the only one whose turn is
+ * underway, since a crewmate writes during its own turn; with several
+ * underway it stays unclaimed (null) for a turn's end to take.
  */
 export function panelHolder(
   stamped: string | null,
   live: readonly string[],
   ending: string | null,
   underway: (taskId: string) => boolean,
+  wrote: readonly string[] = [],
 ): string | null {
+  const writers = wrote.filter((taskId) => live.includes(taskId));
+  if (ending && writers.includes(ending)) return ending;
+  const newest = writers.at(-1);
+  if (newest) return newest;
   if (stamped && live.includes(stamped) && underway(stamped)) return stamped;
   if (ending) return ending;
   const candidates = live.length === 1 ? live : live.filter(underway);
@@ -323,22 +331,25 @@ const SUBJECT_WIDTH = 72;
  * Stages everything (or `only` those paths) and commits it under the app's
  * identity when it differs from HEAD. Given `panels`, every other panel - in
  * the last commit or on disk when the commit runs - stays out, so an edit
- * landing after the caller read what changed stays out with it. The
- * report's first sentence is the subject, kept when the active naming
- * runbook accepts it and otherwise put in the runbook's form. The rest rides as the body, so the report stays whole in the history.
+ * landing after the caller read what changed stays out with it; each top
+ * level folder or file named in `leaveOut` stays out as well. The
+ * report's first sentence is the subject. The rest rides as the body, so the report stays whole in the history.
  */
 export async function commitWorkspace(
   workspaceDir: string,
   message: string,
-  options: { only?: string[]; panels?: string[]; namingRule?: NamingRule | null } = {},
+  options: {
+    only?: string[];
+    panels?: string[];
+    leaveOut?: string[];
+  } = {},
 ): Promise<WorkspaceCommit> {
   const only = options.only && options.only.length > 0 ? options.only : ["."];
   const kept = options.panels;
-  const except = kept
-    ? (await panelIds(workspaceDir))
-        .filter((id) => !kept.includes(id))
-        .map((id) => `:(exclude)${id}`)
-    : [];
+  const out = new Set(options.leaveOut ?? []);
+  if (kept) for (const id of await panelIds(workspaceDir)) if (!kept.includes(id)) out.add(id);
+  // Literal: a folder another task wrote may carry a name git would read as a pattern.
+  const except = [...out].sort().map((head) => `:(exclude,literal)${head}`);
   const paths =
     (options.only && options.only.length > 0) || except.length > 0
       ? [...only, ...except]
@@ -357,12 +368,11 @@ export async function commitWorkspace(
     .filter(Boolean);
   if (changed.length === 0) return { committed: false, paths: [] };
   const { subject, body } = splitMessage(message);
-  const named = namedSubject(subject, options.namingRule ?? null, SUBJECT_WIDTH);
   await git(workspaceDir, [
     ...APP_GIT_IDENTITY,
     "commit",
     "-m",
-    named,
+    subject,
     ...(body ? ["-m", body] : []),
     ...(paths ? ["--only", "--", ...paths] : []),
   ]);

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "main-process-kept-answers",
+      "reason": "Internal: the journeys' Playwright patch keeps each answer from Electron's main process until the inspector has read it, so a garbage collection there no longer fails a journey's read; nothing a person sees changes."
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { FirstMates, PRIMARY } from "@core/devices/firstMates";
 import { createKeyIdentity } from "@core/devices/identity";
 import { JoinedHome } from "@core/devices/joinedHome";
 import { lockFolder } from "@core/helper/lock";
+import { readTakeOverAsk, writeHomeReach } from "@core/standby/takeOver";
 import type { CardDraft } from "@shared/cardDrafts";
 import type { Card } from "@shared/cards";
 import { deviceGrantSchema } from "@shared/devices";
@@ -19,11 +20,14 @@ import {
 } from "@shared/preferences";
 import type { StandbyViews } from "@shared/standby";
 import { describe, expect, it, vi } from "vitest";
+import { disposableCustody } from "../../tests/helpers/disposableCustody";
 import { ownCards } from "../../tests/helpers/firstMatesOwnWords";
+import { keptCopy } from "../../tests/helpers/keptCopy";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { otherMac, shown, stopEachTest } from "../../tests/helpers/shellStandIns";
 import { viewShell as shell } from "../../tests/helpers/viewShell";
 import type { ShellOptions } from "./shell";
+import { VIEW_TAKE_OVER_WORDS } from "./view/viewTakeOver";
 
 /**
  * Several first mates kept on one computer (docs/view.md, "Several first
@@ -449,6 +453,115 @@ describe("several first mates on one computer", () => {
     // Studio stays shown, and MacBook Pro keeps this computer on its list.
     expect(air.shell.firstMatesView().shown).not.toBe(PRIMARY);
     expect(pro.pairing.list().map((device) => device.id)).toContain(held.deviceId);
+  });
+
+  // The captain's choice on INF-9963's review (F17): "Offer Take over on that row, without
+  // switching". The first mate this computer runs work for cut its control while another is
+  // shown; once its computer is out of reach, its row offers Take over, which goes through its
+  // own link with the window left on the other first mate.
+  it("offers Take over on the row of a first mate not shown that cut this computer's control", async () => {
+    const pro = await otherMac({}, { joinsFromAnotherMac: true });
+    const studio = await otherMac();
+    const held = await claimLink(await pro.link("mac"), {
+      kind: "mac",
+      name: "MacBook Air",
+      window: true,
+      user: { name: "sam", uid: 501 },
+    });
+    const joinedDir = join(scratchDir("infinitary-shell-"), "joined");
+    new JoinedHome(joinedDir).join(held, Date.now());
+    const workDir = keptCopy();
+    const air = shell(
+      joinedDir,
+      { dataDir: workDir },
+      {
+        // Off a Windows PC, Take over confirms with the approver's Touch ID or password, never
+        // this computer's own confirmation (docs/devices.md, "Taking over").
+        approver: () => ({
+          custody: disposableCustody(),
+          authentication: { available: async () => true, confirm: async () => true },
+        }),
+      },
+    );
+    await air.shell.start();
+    await air.until(() => air.view().contact === "in-reach");
+    await expect(air.shell.join(await studio.link("mac"))).resolves.toEqual({ ok: true });
+    await air.until(() => air.shell.firstMatesView().shown !== PRIMARY);
+    const studioId = air.shell.firstMatesView().shown;
+    const row = () => air.shell.firstMatesView().rows.find((each) => each.id === PRIMARY);
+    await air.until(() => row()?.reach === "answers");
+    expect(pro.pairing.setAbility(held.deviceId, "control", false)).toEqual({ ok: true });
+    await air.until(() => row()?.reach === "cannot-control");
+    // In reach as this computer's work says, the row offers nothing.
+    writeHomeReach(workDir, true);
+    expect(row()?.takeOver).toBeUndefined();
+
+    writeHomeReach(workDir, false);
+    await air.until(() => row()?.takeOver?.ready === true);
+    expect(row()?.takeOver?.copyAt).toBe(1_700_000_000_000);
+    // The push carries it, so the switcher and Settings show it without a read.
+    await air.until(
+      () =>
+        air.pushes
+          .filter(({ channel }) => channel === "inf:devices:first-mates")
+          .map(({ payload }) => (payload as FirstMatesView).rows.find((r) => r.id === PRIMARY))
+          .at(-1)?.takeOver?.ready === true,
+    );
+    // The shown first mate's row and any other refuse; the cut one's asks this computer's work.
+    expect(air.shell.firstMatesView().rows.find((each) => each.id === studioId)?.takeOver).toBe(
+      undefined,
+    );
+    await expect(air.shell.takeOver(studioId)).resolves.toMatchObject({ ok: false });
+    const click = air.shell.takeOver(PRIMARY);
+    await air.until(() => readTakeOverAsk(workDir) !== null);
+    expect(air.shell.firstMatesView().shown).toBe(studioId);
+    await air.shell.dispose();
+    await expect(click).resolves.toEqual({ ok: false, text: VIEW_TAKE_OVER_WORDS.stoppedWaiting });
+  });
+
+  // The review of INF-9962 (F16), from docs/devices.md, "Taking over": the row of the first mate
+  // this computer runs work for hides Switch once its work hears Can control is off, so it offers
+  // Take over while that computer is out of reach, though the window's own link lost it before
+  // it ever heard the refusal.
+  it("offers Take over on the row its work says it cannot control, whose link never heard the refusal", async () => {
+    const pro = await otherMac({}, { joinsFromAnotherMac: true });
+    const studio = await otherMac();
+    const held = await claimLink(await pro.link("mac"), {
+      kind: "mac",
+      name: "MacBook Air",
+      window: true,
+      user: { name: "sam", uid: 501 },
+    });
+    const joinedDir = join(scratchDir("infinitary-shell-"), "joined");
+    new JoinedHome(joinedDir).join(held, Date.now());
+    const workDir = keptCopy();
+    const work = new JoinedHome(workDir);
+    work.join(held, Date.now());
+    const air = shell(
+      joinedDir,
+      { dataDir: workDir },
+      {
+        approver: () => ({
+          custody: disposableCustody(),
+          authentication: { available: async () => true, confirm: async () => true },
+        }),
+      },
+    );
+    await air.shell.start();
+    await air.until(() => air.view().contact === "in-reach");
+    await expect(air.shell.join(await studio.link("mac"))).resolves.toEqual({ ok: true });
+    await air.until(() => air.shell.firstMatesView().shown !== PRIMARY);
+    const row = () => air.shell.firstMatesView().rows.find((each) => each.id === PRIMARY);
+    await pro.quit();
+    await air.until(() => row()?.reach === "not-answering");
+    expect(row()?.takeOver).toBeUndefined();
+
+    work.ownAbilities({ control: false, work: true });
+    expect(row()).toMatchObject({ reach: "cannot-control", takeOver: { ready: true } });
+    const click = air.shell.takeOver(PRIMARY);
+    await air.until(() => readTakeOverAsk(workDir) !== null);
+    await air.shell.dispose();
+    await expect(click).resolves.toEqual({ ok: false, text: VIEW_TAKE_OVER_WORDS.stoppedWaiting });
   });
 
   // The captain's choice on INF-9801's review (F10): Update app pressed on this computer's row

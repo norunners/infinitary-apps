@@ -763,63 +763,6 @@ describe("Google as an integration", () => {
     });
   });
 
-  it("reads no Google content for a first mate whose model keeps its own copy, called or by a rule, while a crewmate still reads it", async () => {
-    // The captain's pick on the review of the Antigravity first mate: "Block Google content
-    // on this seat until deletion works". Antigravity keeps the first mate's conversation in
-    // its own history, which Delete Google content cannot reach.
-    const { google, clock, integrations, reads, seat, firstmateAsks } = await signedIn();
-    const start = await integrations.look("google", "message_received", null);
-    const id = google.deliver(ARRIVING);
-    clock.now += 61_000;
-    seat.undeletable = true;
-    const asked = () => google.calls("gmail").length;
-    const before = asked();
-    const notedBefore = JSON.stringify(reads);
-    const firstmateRead = () =>
-      integrations.call({ kind: "firstmate" }, "Google", "read_message", { id }, CALL_REASON);
-
-    const refused = await firstmateRead();
-    expect(refused.refused).toBe("refused");
-    expect(refused.text).toContain("keeps its own copy of the conversation");
-    expect(refused.text).not.toContain(ARRIVING.subject);
-    await expect(integrations.look("google", "message_received", start.cursor)).rejects.toThrow(
-      "keeps its own copy of the conversation",
-    );
-    expect(asked()).toBe(before);
-    expect(JSON.stringify(reads)).toBe(notedBefore);
-
-    const crew = await integrations
-      .forTask("task-1")
-      .call("Google", "read_message", { id }, undefined, CALL_REASON);
-    expect(parsed(crew.text)).toMatchObject({ id, subject: ARRIVING.subject });
-    expect(asked()).toBeGreaterThan(before);
-
-    seat.undeletable = false;
-    const read = await firstmateRead();
-    expect(parsed(read.text)).toMatchObject({ id, subject: ARRIVING.subject });
-
-    // A read the first mate asked for before its seat moved runs nothing on the captain's
-    // click once the seat keeps its own copy.
-    integrations.setRule("google", "read_message", false);
-    const held = await integrations.call(
-      { kind: "firstmate" },
-      "Google",
-      "read_message",
-      { id },
-      "The captain asked what Lena wrote.",
-    );
-    expect(held.text).toContain("write-answered");
-    const [ask] = firstmateAsks;
-    if (!ask) throw new Error("the first mate's read was not held");
-    seat.undeletable = true;
-    const callsBefore = asked();
-    const sent = await integrations.sendTaken("host-row", { ask }, "once");
-    expect(sent).toMatchObject({ ok: false, outcome: { kind: "refused" } });
-    expect(JSON.stringify(sent)).toContain("keeps its own copy of the conversation");
-    expect(JSON.stringify(sent)).not.toContain(ARRIVING.subject);
-    expect(asked()).toBe(callsBefore);
-  });
-
   it("calls a send unknown when Gmail took it and then dropped the connection or failed, and never sends it again", async () => {
     // Review finding F2 on INF-784: told "sent nothing" after Gmail took it, a crewmate would send a second email.
     const { google, tasks, integrations } = await signedIn();
@@ -1211,7 +1154,12 @@ describe("Google's sign-in kept in Secrets", () => {
       now: () => Date.UTC(2026, 9, 22, 16),
       changed: () => {},
     });
-    await expect(binding.signIn?.(new AbortController().signal, () => true)).rejects.toThrow(
+    const signIn = binding.signIn?.(
+      new AbortController().signal,
+      () => true,
+      new AbortController().signal,
+    );
+    await expect(signIn).rejects.toThrow(
       "Google keeps its sign-in in Secrets, which this computer does not offer.",
     );
     expect(google.revoked).toHaveLength(1);

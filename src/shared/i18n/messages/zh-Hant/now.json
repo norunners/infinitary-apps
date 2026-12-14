@@ -129,6 +129,7 @@
   "nowPanelCloseSearch": "關閉搜尋",
   "nowPanelFilterLabel": "篩選任務",
   "nowPanelFilterPlaceholder": "編號或標題",
+  "nowPanelGroupByPriority": "依優先順序",
   "nowPanelGroupByStatus": "依狀態",
   "nowPanelGroupByTag": "依標籤",
   "nowPanelGroupEarlier": "較早",

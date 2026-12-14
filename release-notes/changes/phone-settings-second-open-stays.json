@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "phone-settings-second-open-stays",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Command-Comma on iPhone and iPad goes back to the Settings list from any page",
+      "body": "On your iPhone or iPad, pressing Command-Comma on a Settings page now takes you back to the Settings list, as it was meant to; before, it did nothing there. And when Settings is asked for again while it is still opening, the open sheet stays instead of sliding away and back, so a tap made just after opening it is no longer lost.",
+      "noPicture": "The Settings list and its pages look the same; only which one a key press reaches changes.",
+      "noDocsSite": "No docs site page describes how the phone's Settings sheet opens.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

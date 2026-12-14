@@ -101,6 +101,25 @@ describe("evidence-backed check declarations", () => {
     });
   });
 
+  // INF-12362: a repair recorded at the literal head "HEAD_PLACEHOLDER" could never be settled,
+  // and its open entry was taken for what held an approved change out of its batch.
+  it("refuses a repair whose head is not a full commit id, and records nothing", () => {
+    const tasks = fixture();
+    for (const notACommit of ["HEAD_PLACEHOLDER", "800210e", "HEAD", ` ${headSha}`]) {
+      const repair = {
+        id: "project-filter-notice",
+        sourceHead: "108b8111148",
+        headSha: notACommit,
+        check: "Android journeys (emulator; job 4/4)",
+        evidence,
+      };
+      const result = declareCheckAction(tasks, "checks", { repair }, 10);
+      expect(result.read).toBe(false);
+      expect(result.text).toContain(`"${notACommit}", is not a full commit id`);
+    }
+    expect(tasks.get("checks")?.delivery?.ciRepair).toBeUndefined();
+  });
+
   it("projects the latest diagnosis without losing the declaration history", () => {
     const tasks = fixture();
     seedTask(tasks, { id: "baseline-owner", title: "Fix the baseline failure", status: "running" });

@@ -6,6 +6,7 @@ import {
   type DeviceView,
   deviceLabel,
   deviceRunsWork,
+  wordedDeviceLabel,
 } from "@shared/devices";
 import {
   appUpdateCard,
@@ -139,14 +140,17 @@ export class DeviceUpdateNudge {
         !version?.app ||
         !follow ||
         !appBehind(device, version) ||
-        (follow.step !== "cannot" && follow.step !== "failed")
+        (follow.step !== "cannot" && follow.step !== "failed") ||
+        // It follows by itself once this computer takes its own update, which
+        // this computer's Version row already offers; its row says so.
+        (follow.step === "cannot" && follow.reason === "home-first")
       )
         continue;
       seen.add(device.id);
       const id = appUpdateCardId(device.id);
       const facts = {
         deviceId: device.id,
-        device: deviceLabel(device),
+        device: wordedDeviceLabel(device),
         app: version.app,
         home,
         follow,
@@ -222,7 +226,6 @@ export class DeviceUpdateNudge {
       packageLine: device.packageLine,
       packageLineUbuntu: device.packageLineUbuntu,
       refusal: this.refusals.get(deviceId),
-      letGo: device.updateLetGo?.tasks,
     };
     const gap = deviceUpdateGap(facts);
     // An update by itself under way: what it answers decides whether the card goes up.
@@ -248,7 +251,6 @@ export class DeviceUpdateNudge {
       facts.packageLine,
       facts.packageLineUbuntu,
       facts.refusal ?? [],
-      facts.letGo ?? null,
     ]);
     if (!forced && (this.raised.get(deviceId) === signature || this.remembered(id, gap, deviceId)))
       return;
@@ -291,11 +293,10 @@ export class DeviceUpdateNudge {
     const allowed = this.options.sourceAllowed?.(deviceId) === true;
     const facts = {
       deviceId,
-      device: deviceLabel(device),
+      device: wordedDeviceLabel(device),
       commit,
       refusal: this.refusals.get(deviceId)?.map((line) => line.text),
       allowed,
-      letGo: device.updateLetGo?.tasks,
     };
     const gap = sourceMatchGap(facts);
     const chosen = this.options.cards.chosenAction(id);
@@ -305,7 +306,7 @@ export class DeviceUpdateNudge {
       return;
     }
     // An allowed computer's card comes back only to offer a match that did not go through again.
-    const signature = JSON.stringify([gap, allowed, facts.refusal ?? [], facts.letGo ?? null]);
+    const signature = JSON.stringify([gap, allowed, facts.refusal ?? []]);
     if (!forced && (this.raised.get(deviceId) === signature || this.remembered(id, gap, deviceId)))
       return;
     const first = this.gaps.get(deviceId) !== gap;

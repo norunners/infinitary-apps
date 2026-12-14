@@ -1,13 +1,20 @@
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { deviceLabel, deviceRunsWork } from "@shared/devices";
+import { deviceLabel, deviceRunsWork, wordedDeviceLabel } from "@shared/devices";
 import {
+  HOME_DIAL_ORDER,
+  HOME_MOVE_ADDED_ADDRESS_CHANGE,
+  HOME_MOVE_ARRIVE_STEPS_CHANGE,
   HOME_MOVE_CHANGE,
   HOME_MOVE_PACKS_CHANGE,
+  HOME_MOVE_PROGRAMS_CHANGE,
   HOME_MOVE_REACH_CHANGE,
+  HOME_MOVE_REACH_DEVICES_CHANGE,
+  HOME_MOVE_REACH_PHONE_CHANGE,
   HOME_MOVE_RESUME_CHANGE,
   HOME_MOVE_SECRETS_CHANGE,
+  type HomeDialAsk,
 } from "@shared/homeMove";
 import { forgeSignInHost } from "@shared/integrations";
 import { catalogEntry } from "@shared/providers";
@@ -15,6 +22,7 @@ import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { CLEANUP_LOOK_OFFER } from "@shared/runbooks";
 import { STANDBY_SECRETS_HYBRID_CHANGE } from "@shared/standby";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
+import { DeviceOutOfReachError } from "../connection/connection";
 import type { CoreServices } from "../coreServices";
 import { ownComputerName } from "../devices/computerName";
 import { runDnsSd, SYSTEM_DNS_SD } from "../devices/dnsSd";
@@ -22,11 +30,15 @@ import { localNetworkRefused } from "../devices/nearby";
 import type { CoreEventSink } from "../events";
 import type { HostCapabilities } from "../host";
 import { hostEnv } from "../hostEnv";
+import { type McpRuns, parseRuns } from "../integrations/providers/mcp/runs";
 import { hostPlatform } from "../platform";
 import { sealedFor } from "../standby/sealedSecrets";
 import { readStandIns } from "../standIns";
+import type { ViewWindows } from "../viewWindows";
+import { DEVICE_REACH_WAIT_MS, type DevicesReachHost, devicesReach } from "./devicesReach";
+import { leaveBehind } from "./leaveBehind";
 import { type HomeHandOver, type LocalTask, OutgoingHomeMove } from "./outgoing";
-import { pinnedReach } from "./reach";
+import { pinnedReach, pinnedReachThrough } from "./reach";
 import { HOME_MOVING } from "./record";
 import { moveSecretsHost } from "./secrets";
 import { askSignInsAgain } from "./signInAgain";
@@ -48,7 +60,7 @@ async function quiesce(services: CoreServices, stopCopies: () => void): Promise<
   const firstmate = services.firstmate.dispose();
   const crew = services.supervisor.disposeAll();
   const placedCopies = services.placed.stopCopies();
-  services.browsers?.closeAll();
+  (services.browserData ?? services.browsers)?.closeAll();
   services.taskCommands?.close();
   void services.integrations.dispose();
   services.taskProtocol.dispose();
@@ -93,6 +105,49 @@ export function askSignInsAgainAt(
   });
 }
 
+/**
+ * Your other devices the move asks to check its new computer (`devicesReach`): computers that run work by
+ * `inf:home:dial`, and windows and phones by the home's own window ask, each listing its own change.
+ */
+export function devicesReachHost(
+  services: Pick<CoreServices, "computers" | "workDevices">,
+  viewWindows: Pick<ViewWindows, "ask"> | undefined,
+): DevicesReachHost {
+  const viewAsk =
+    (change: string) =>
+    async (deviceId: string, name: string, dialAsk: HomeDialAsk): Promise<unknown> =>
+      (
+        await viewWindows?.ask({ deviceId, name }, "inf:devices:reach", [dialAsk], undefined, {
+          change,
+          waitMs: DEVICE_REACH_WAIT_MS,
+        })
+      )?.result;
+  return {
+    devices: () => services.computers.list(),
+    work: {
+      speaks: (deviceId) =>
+        services.workDevices.inReach(deviceId) &&
+        (services.workDevices
+          .version(deviceId)
+          ?.changes?.includes(HOME_MOVE_REACH_DEVICES_CHANGE) ??
+          false),
+      ask: (deviceId, dialAsk) => services.workDevices.ask(deviceId, HOME_DIAL_ORDER, [dialAsk]),
+    },
+    window: {
+      speaks: (deviceId) =>
+        viewWindows !== undefined &&
+        services.workDevices.viewSupports(deviceId, HOME_MOVE_REACH_DEVICES_CHANGE),
+      ask: viewAsk(HOME_MOVE_REACH_DEVICES_CHANGE),
+    },
+    phone: {
+      speaks: (deviceId) =>
+        viewWindows !== undefined &&
+        services.workDevices.phoneSupports(deviceId, HOME_MOVE_REACH_PHONE_CHANGE),
+      ask: viewAsk(HOME_MOVE_REACH_PHONE_CHANGE),
+    },
+  };
+}
+
 /** Where the old home keeps a move's files and its mark, inside its data folder. */
 export function homeMoveStaging(userData: string): string {
   return join(userData, HOME_MOVING);
@@ -104,6 +159,8 @@ export function outgoingHomeMove(
   emit: CoreEventSink,
   onHomeMoved: (handOver: HomeHandOver | null) => void,
   stopCopies: () => void = () => {},
+  /** The windows this home asks, by the same asks the first mate's own go through. */
+  viewWindows?: Pick<ViewWindows, "ask">,
 ): OutgoingHomeMove {
   const userData = services.paths.userData;
   const ownName = () => ownComputerName({ packaged: host.app.packaged, env: process.env });
@@ -121,12 +178,32 @@ export function outgoingHomeMove(
     computer: (deviceId) => {
       const device = services.computers.list().find((each) => each.id === deviceId);
       // Named as its row in Settings, Devices names it.
-      return device
-        ? { name: deviceLabel(device), runsWork: deviceRunsWork(device.kind) }
+      return device && !device.homeWork
+        ? {
+            name: deviceLabel(device),
+            shown: wordedDeviceLabel(device),
+            runsWork: deviceRunsWork(device.kind),
+          }
         : undefined;
     },
-    ask: (deviceId, channel, args) => services.workDevices.ask(deviceId, channel, args),
-    inReach: (deviceId) => services.workDevices.inReach(deviceId),
+    ask: async (deviceId, channel, args) => {
+      const signal = services.policy.remoteAccessSignal(["work-computers"]);
+      const checkReach = () => {
+        if (signal.aborted) throw new DeviceOutOfReachError(undefined, { deviceId });
+      };
+      checkReach();
+      try {
+        const answer = await services.workDevices.ask(deviceId, channel, args);
+        checkReach();
+        return answer;
+      } catch (error) {
+        checkReach();
+        throw error;
+      }
+    },
+    inReach: (deviceId) =>
+      !services.policy.remoteAccessSignal(["work-computers"]).aborted &&
+      services.workDevices.inReach(deviceId),
     speaksMove: (deviceId) =>
       services.workDevices.inReach(deviceId) &&
       // The record crosses only in packs (`home-move-packs`), and only to a
@@ -134,17 +211,40 @@ export function outgoingHomeMove(
       [HOME_MOVE_CHANGE, HOME_MOVE_PACKS_CHANGE, HOME_MOVE_REACH_CHANGE].every(
         (change) => services.workDevices.version(deviceId)?.changes?.includes(change) ?? false,
       ),
+    speaksAddedAddress: (deviceId) =>
+      services.workDevices.version(deviceId)?.changes?.includes(HOME_MOVE_ADDED_ADDRESS_CHANGE) ??
+      false,
     speaksResume: (deviceId) =>
       services.workDevices.version(deviceId)?.changes?.includes(HOME_MOVE_RESUME_CHANGE) ?? false,
+    speaksPrograms: (deviceId) =>
+      services.workDevices.version(deviceId)?.changes?.includes(HOME_MOVE_PROGRAMS_CHANGE) ?? false,
+    speaksArriveSteps: (deviceId) =>
+      services.workDevices.version(deviceId)?.changes?.includes(HOME_MOVE_ARRIVE_STEPS_CHANGE) ??
+      false,
     pinOf: (deviceId) => services.devices.keyPinOf(deviceId),
     dial: pinnedReach,
-    ...(dnsSd ? { localNetworkRefused: () => localNetworkRefused(runDnsSd(dnsSd)) } : {}),
+    // A window here dials a Tailscale address through this built-in Tailscale after the move, so the check does too.
+    dialTailscale: () =>
+      services.tailscale.status().state === "running"
+        ? pinnedReachThrough((target, timeoutMs, signal) =>
+            services.tailscale.dial(target, timeoutMs, signal),
+          )
+        : null,
+    devicesReach: (to, ask) => devicesReach(devicesReachHost(services, viewWindows), to, ask),
+    remoteAccessSignal: () => services.policy.remoteAccessSignal(["work-computers"]),
+    ...(dnsSd
+      ? { localNetworkRefused: (signal) => localNetworkRefused(runDnsSd(dnsSd), signal) }
+      : {}),
     homeNumber: () => services.devices.homeNumber(),
     raiseHomeNumber: (homeNumber) => services.devices.raiseHomeNumber(homeNumber),
     homeKey: () => services.devices.identity().pin,
     addMovedHome: (name, destinationId) => services.devices.addMovedHome(name, destinationId),
     removeMovedHome: (deviceId) => services.devices.removeMovedHome(deviceId),
-    localTasks: async (to) => {
+    leaveBehind: (deviceId, leave) =>
+      leaveBehind(userData, services.devices, deviceId, leave, (line) =>
+        console.warn(`[home-move] ${line}`),
+      ),
+    localTasks: async (to, signal) => {
       const found: LocalTask[] = [];
       for (const record of services.tasks.listActive()) {
         if (services.supervisor.moves.computerOf(record) !== RUNS_ON_THIS_MAC) continue;
@@ -156,7 +256,8 @@ export function outgoingHomeMove(
               ...(move.problem ? { problem: `${handle} cannot move: ${move.problem}` } : {}),
             }
           : undefined;
-        const options = await services.supervisor.moves.readMoveOptions(record.id);
+        signal?.throwIfAborted();
+        const options = await services.supervisor.moves.readMoveOptions(record.id, new Set([to]));
         // Movable means movable to this computer: its own refusal shows before the click.
         const destination = options.ok
           ? options.destinations.find((each) => each.id === to)
@@ -204,6 +305,14 @@ export function outgoingHomeMove(
     },
     forges: () =>
       services.forges.view().signIns.map((signIn) => ({ host: signIn.host, name: signIn.name })),
+    signInsThere: async (deviceId) => {
+      const there = await services.deviceSignIns.signInsOf(deviceId);
+      if (!there) return null;
+      return {
+        providers: there.accounts.map((account) => account.providerId),
+        forges: (there.forges?.signIns ?? []).map((signIn) => signIn.host),
+      };
+    },
     sshComputers: () =>
       services.devices.sshConnections().map((each) => {
         const device = services.computers.list().find((one) => one.id === each.deviceId);
@@ -242,6 +351,25 @@ export function outgoingHomeMove(
             ...(inSecrets ? { inSecrets } : {}),
           };
         }),
+    localServers: () =>
+      services.integrations.view().integrations.flatMap((integration) => {
+        if (integration.kind !== "mcp" || integration.runs === undefined) return [];
+        let runs: McpRuns;
+        try {
+          runs = parseRuns(integration.runs);
+        } catch {
+          return [];
+        }
+        if (runs.kind !== "program") return [];
+        const path = runs.env.PATH;
+        return [
+          {
+            name: integration.name,
+            program: runs.command,
+            ...(path === undefined ? {} : { path }),
+          },
+        ];
+      }),
     dictationOn: () => services.settings.getDictation().enabled,
     quiesce: () => quiesce(services, stopCopies),
     hold: (why) => services.workDevices.hold(why),

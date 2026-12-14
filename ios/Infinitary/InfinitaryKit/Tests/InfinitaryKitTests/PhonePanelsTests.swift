@@ -31,6 +31,51 @@ struct PhonePanelsTests {
         }
     }
 
+    /// INF-12223's phone piece, the captain's "only related panels would show": the desktop's own reading of which panels
+    /// its rails keep under a project focus (`panelShowsIn` and `offForFocus`, src/shared/panelProjects.ts).
+    private struct ProjectsReading: Decodable {
+        struct Case: Decodable { let hidden: Bool; let projects: [String]?; let focus: String?; let shows: Bool }
+        struct Panel: Decodable { let id: String; let preferred: PhonePanel.Placement; let order: Int }
+        struct Column: Decodable { let focus: String?; let column: [String] }
+        let rule: [Case]
+        let layout: PhonePanelLayout
+        let panels: [Panel]
+        let columns: [Column]
+    }
+
+    private func projectsReading() throws -> ProjectsReading {
+        let url = try #require(Bundle.module.url(forResource: "PhonePanelProjects.generated", withExtension: "json", subdirectory: "Fixtures"))
+        return try JSONDecoder().decode(ProjectsReading.self, from: Data(contentsOf: url))
+    }
+
+    /// Every case of hidden, a panel's projects (none for All projects, one, two, or an archived project's) and the focus
+    /// (All projects or one of three projects) reads as the desktop's rule reads it.
+    @Test func aPanelShowsUnderAFocusAsOnTheComputer() throws {
+        let rule = try projectsReading().rule
+        #expect(rule.count == 40)
+        for reading in rule {
+            #expect(PhonePanelOrder.showsIn(hidden: reading.hidden, projects: reading.projects, focus: reading.focus) == reading.shows,
+                    "hidden \(reading.hidden), projects \(reading.projects ?? []), focus \(reading.focus ?? "All projects")")
+        }
+    }
+
+    /// One layout of the computer's, with its panels' projects, read as the column under each focus: a panel set to other
+    /// projects leaves, a panel on All projects stays, a hidden panel stays out, and the rest keep the rails' order.
+    @Test func theColumnUnderAFocusReadsAsTheComputersRails() throws {
+        let reading = try projectsReading()
+        #expect(reading.columns.count == 4)
+        let listed = PhoneJSON.object(["extensions": .array(try reading.panels.map { entry in
+            guard case .object(var fields) = try panel(entry.id, order: entry.order) else { throw PhonePanelFailure.unreadable }
+            fields["placement"] = .object(["x": .string(entry.preferred.x), "y": .string(entry.preferred.y)])
+            return .object(fields)
+        })])
+        let shown = PhonePanelOrder.shown(PhonePanelList.decode(listed), layout: reading.layout)
+        for column in reading.columns {
+            #expect(PhonePanelOrder.inFocus(shown, layout: reading.layout, focus: column.focus).map(\.id) == column.column,
+                    "focus \(column.focus ?? "All projects")")
+        }
+    }
+
     private func panel(_ id: String, present: Bool = true, built: Bool = true, by: String? = nil, order: Int = 100) throws -> PhoneJSON {
         try PhoneJSON.read([
             "id": id, "source": by == nil ? "personal" : "installed", "by": by ?? NSNull(), "title": id.capitalized,
@@ -117,12 +162,42 @@ struct PhonePanelsTests {
     }
 
     /// One entry of `inf:plugins:app-panels` as the computer answers it: no source, maker or presence of its own.
-    private func appPanel(_ id: String, title: String, order: Int) throws -> PhoneJSON {
-        try PhoneJSON.read([
+    private func appPanel(_ id: String, title: String, order: Int, actions: [String]? = nil) throws -> PhoneJSON {
+        var fields: [String: Any] = [
             "id": id, "title": title, "placement": ["x": "right", "y": "top"], "order": order, "size": "content",
             "ownPresence": id != "activity", "moves": false, "reads": ["tasks.board"], "sql": [], "cardViews": [],
             "cards": [:], "header": [], "frame": ["version": "89abcdef01234567"],
-        ] as [String: Any])
+        ]
+        if let actions { fields["actions"] = actions }
+        return try PhoneJSON.read(fields)
+    }
+
+    /// Intent: part 2 of the approved plan for the Batches panel's controls on the phone (the captain asked why the
+    /// Batches panel on their phone shows no Start or Pause buttons): the phone reads each panel's granted settings from
+    /// both lists, hands a page only those that live with the first mate, and none from a computer that does not take a
+    /// panel's change from a view, from one whose list names no grant, or while this phone may only read.
+    @Test func aPanelsPageIsHandedOnlyTheSharedSettingsItWasGranted() throws {
+        // The Batches panel's manifest grants these two; theme is a window's own and start-at-login the computer's own.
+        let granted = ["project-batch-control", "project-batch-answer", "theme", "start-at-login"]
+        let app = PhoneAppPanelList.decode(.object(["panels": .array([
+            try appPanel("batches-panel", title: "Batches", order: 50, actions: granted),
+        ])]))
+        let batches = try #require(app.first)
+        #expect(batches.actions == granted)
+        #expect(batches.grantedChanges(on: true) == ["project-batch-control", "project-batch-answer"])
+        #expect(batches.grantedChanges(on: false) == [])
+
+        var listed = try panel("look")
+        if case .object(var fields) = listed { fields["actions"] = .array(granted.map(PhoneJSON.string)); listed = .object(fields) }
+        let personal = try #require(PhonePanelList.decode(.object(["extensions": .array([listed])])).first)
+        #expect(personal.grantedChanges(on: true) == ["project-batch-control", "project-batch-answer"])
+
+        // An older computer lists no grant: its panels draw without a single setting to change.
+        let older = try #require(PhoneAppPanelList.decode(.object(["panels": .array([
+            try appPanel("batches-panel", title: "Batches", order: 50),
+        ])])).first)
+        #expect(older.actions == nil)
+        #expect(older.grantedChanges(on: true) == [])
     }
 
     /// The captain, on INF-6295: show the built-in panels on the Panels tab "unless there's a dedicated native tab for

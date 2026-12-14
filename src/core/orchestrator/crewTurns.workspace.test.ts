@@ -8,7 +8,7 @@
  * The workspace is a real git folder.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -25,7 +25,12 @@ import {
   syncCardId,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { type HomeCopiesWorkspace, homeCopies, recordedCopy } from "../computers/homeCopies";
 import { KnowledgeService } from "../knowledge/knowledgeService";
+import { sha256 } from "../knowledge/sources";
+import { KnowledgeStore } from "../storage/knowledgeStore";
+import type { TaskRecord } from "../storage/taskRecords";
+import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { BUILD_IN_PLACE_OPENING } from "./intentBrief";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -44,7 +49,10 @@ fakeCrewTimersEachTest();
  * other settle and every settle-effect card.
  */
 describe("CrewSupervisor personal workspace (Step 4)", () => {
-  function liveSetup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
+  function liveSetup(
+    crewmate: FakeCrewmate,
+    extras: SetupExtras & { copiesOf?: CrewSupervisorOptions["copiesOf"] } = {},
+  ) {
     const base = setup(crewmate, extras);
     const workspaceDir = join(base.paths.fleetDir, "personal");
     mkdirSync(workspaceDir, { recursive: true });
@@ -64,6 +72,7 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
       endLiveTask: (taskId: string) => {
         live.ended.push(taskId);
       },
+      wrote: () => {},
       commitTurn: vi.fn(async (taskId: string, message: string) => {
         commits.push({ taskId, message });
         return { committed: true, sha: "abcdef0123456789", touched: ["tokyo-clock"], findings: [] };
@@ -106,6 +115,7 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
       specs: base.specs,
       personal,
       ...(extras.knowledge ? { knowledge: extras.knowledge(base.repos) } : {}),
+      ...(extras.copiesOf ? { copiesOf: extras.copiesOf } : {}),
       recordSort: (input) => {
         base.sorts.push({ taskId: input.taskId, verdict: input.verdict, rule: input.rule });
         input.effect?.();
@@ -241,6 +251,61 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     expect(crewmate.promptCalls.at(-1)).toContain("and blue");
     expect(crewmate.promptCalls.at(-1)).toContain("Show times in Tokyo time.");
     expect(crewmate.promptCalls.at(-1)).not.toContain("Always use compact rows in my panels.");
+  });
+
+  // Review finding (INF-11366's plan, part copy-shape): a task that works in
+  // place on this computer records no working copy for the computer port to
+  // find, so a kept file it reads is checked in its own folder, as before.
+  it("checks a kept file source in the personal workspace's own folder, not through the computer port", async () => {
+    const crewmate = fakeCrewmate();
+    const kept = "export const zone = 'Asia/Tokyo';\n";
+    const store = KnowledgeStore.inMemory();
+    let tasks: { get: (taskId: string) => TaskRecord | undefined } | undefined;
+    const h = liveSetup(crewmate, {
+      knowledge: (registry) =>
+        new KnowledgeService({
+          store,
+          projects: { get: (id) => registry.get(id), list: () => registry.list() },
+        }),
+      // The home's own side as the app wires it (`homeCopiesOf`), over a
+      // computer where no task folder is in the working copies area.
+      copiesOf: () =>
+        homeCopies(
+          { listWorktreeDirs: () => [] } as unknown as HomeCopiesWorkspace,
+          recordedCopy({ get: (taskId) => tasks?.get(taskId) }, { workspaceAt: async () => null }),
+        ),
+    });
+    tasks = h.tasks;
+    const personal = h.repos.ensurePersonal(h.workspaceDir);
+    writeFileSync(join(h.workspaceDir, "zone.ts"), kept);
+    store.insertSource({
+      id: "s-zone01",
+      scope: "captain",
+      kind: "file",
+      origin: {
+        kind: "file",
+        project: personal.id,
+        path: "zone.ts",
+        startLine: 1,
+        endLine: 1,
+        commit: null,
+        dirty: true,
+        fileDigest: sha256(kept),
+      },
+      text: "export const zone = 'Asia/Tokyo';",
+      digest: sha256("export const zone = 'Asia/Tokyo';"),
+      actor: "task:earlier",
+      capturedAt: 1_700_000_000_000,
+    });
+    await h.supervisor.intake.commission({
+      title: "Tokyo clock",
+      intent: { goal: "g", userWords: "w", kind: "personal-ui" },
+    });
+    await tick();
+
+    const read = await h.specs[0]?.knowledge?.read({ action: "get", ids: ["s-zone01"] });
+
+    expect(read).toContain("zone.ts is unchanged since it was kept");
   });
 
   // INF-1677: a panel build ends with the default completion. The host saves

@@ -4,7 +4,6 @@ import {
   homeUpdateAboutToRestart,
   homeUpdateConfirm,
   homeUpdateLine,
-  homeUpdateNow,
   homeUpdateOffersUpdate,
   homeUpdateUnderWay,
 } from "./homeUpdateWords";
@@ -79,20 +78,16 @@ describe("the first mate's computer's update row", () => {
     expect([homeUpdateUnderWay(later), homeUpdateOffersUpdate(later)]).toEqual([false, false]);
   });
 
-  // INF-7992's picks: a 30-minute limit that lets the update go, then Update now.
-  it("names when the save's limit passes, and offers Update now once it let the update go", () => {
+  // INF-12196, the captain's pick: wait 2 minutes, then cut what still runs.
+  // A home from before sends `letGo` with an offer; it reads as that offer.
+  it("names when the save's limit stops what still runs, and reads an older home's let-go as its offer", () => {
     const until = new Date(2026, 11, 1, 15, 40).getTime();
     const saving: HomeUpdate = { ...OFFERED, step: "saving", waitingFor: [], until };
     expect(homeUpdateLine(saving, "Mac mini")).toBe(
-      "Saving work on Mac mini. If work still runs at 3:40 PM, the update is let go.",
+      "Saving work on Mac mini. If work still runs at 3:40 PM, it is stopped then and carries on after the update.",
     );
     const letGo: HomeUpdate = { ...OFFERED, letGo: { tasks: ["Fix the footer"] } };
-    expect(homeUpdateLine(letGo, "Mac mini")).toBe(
-      "Mac mini has 0.7.2-alpha.590 ready. The update was let go: Fix the footer still ran after 30 minutes. Update now stops that work and updates; it carries on after.",
-    );
-    expect([homeUpdateNow(letGo), homeUpdateNow(OFFERED)]).toEqual([true, false]);
-    expect(homeUpdateConfirm(letGo, "Mac mini").lines[0]).toBe(
-      "Running work stops now, then carries on after the restart: Fix the footer and Plan the release.",
-    );
+    expect(homeUpdateLine(letGo, "Mac mini")).toBe(homeUpdateLine(OFFERED, "Mac mini"));
+    expect(homeUpdateConfirm(letGo, "Mac mini")).toEqual(homeUpdateConfirm(OFFERED, "Mac mini"));
   });
 });

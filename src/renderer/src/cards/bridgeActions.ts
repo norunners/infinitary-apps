@@ -18,10 +18,14 @@ import type { CardAction } from "@shared/cards";
  * may still raise: the worst it can do is send its own emitter a message.
  * A put-off choice (`until`, INF-3846 piece 3) is withheld too: on its click
  * the host keeps the card off the stack, which only the captain may ask.
+ * So is Critique on a plan card: it starts a critique, which only the
+ * captain's own press may.
  */
 export function bridgeActionIds(actions: readonly CardAction[]): string[] {
   const effectIds = new Set(
-    actions.filter((action) => action.effect || action.until).map((action) => action.id),
+    actions
+      .filter((action) => action.effect || action.until || action.critique)
+      .map((action) => action.id),
   );
   const declared = new Set<string>();
   const ids: string[] = [];

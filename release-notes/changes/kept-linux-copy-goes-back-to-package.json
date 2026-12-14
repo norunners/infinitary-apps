@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "kept-linux-copy-goes-back-to-package",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A Linux computer whose own copy can no longer start goes back to its package",
+      "body": "A Linux computer with Infinitary's package that keeps its own copy of Infinitary now goes back to running its installed package when that copy can no longer start its sandbox, such as after Ubuntu's restriction on user namespaces is turned on again. It comes back in reach in Settings → Devices, and later updates reach it as a package. Before, its copy tried to start every 10 seconds and stayed out of reach until someone fixed it on that computer.",
+      "noPicture": "No screen changes: the computer comes back in reach in Settings → Devices as it did before it kept a copy.",
+      "noDocsSite": "No docs site page covers a Linux package computer keeping its own copy of Infinitary.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

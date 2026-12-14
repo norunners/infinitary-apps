@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "load-peak-cancel-test-race",
+      "reason": "Test-only: the cancelled-run peak test hands the load line a reading before it cancels, and a new test pins the line printed for a run cancelled before any reading; no app behavior changes."
+    }
+  ]
+}

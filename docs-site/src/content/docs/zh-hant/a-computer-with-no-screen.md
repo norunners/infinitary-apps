@@ -17,9 +17,9 @@ source:
   "#6-connect-a-subscription":
     "303332e2e33e7a8c"
   "#if-your-other-computer-already-has-a-first-mate":
-    "aea009c1af082418"
+    "41015fc5fef7876c"
   "#update-it":
-    "46c844f4a66cc1c1"
+    "be02f4a860e023fb"
   "#stop-it":
     "410b23e22dddaa67"
   "#when-something-goes-wrong":
@@ -150,7 +150,7 @@ infinitary link
 請改為保留那位大副，把它搬到沒有螢幕的電腦上：
 
 1. 依照[加入電腦](/zh-hant/your-other-computers/#add-a-computer)的方式，把沒有螢幕的電腦加入給它。
-2. 在那台電腦的選單裡（在它那一列的三個點裡），選擇[把你的大副搬到這裡](/zh-hant/your-other-computers/#move-your-first-mate)。
+2. 在那台電腦那一列，打開[執行你的大副](/zh-hant/your-other-computers/#move-your-first-mate)。
 
 它的任務、卡片和對話都會跟著過去。
 你要在那裡重新登入你的訂閱方案，而[機密](/zh-hant/secrets/)會留在它離開的那台電腦上。
@@ -159,6 +159,15 @@ infinitary link
 
 用和第 1 步相同的方式安裝新的套件。
 那裡的 Infinitary 會注意到新版本，自己停止，再用新版本重新啟動。
+
+要從你的另一台電腦免密碼更新 Ubuntu 或 Fedora 套件，請在那台電腦上執行一次以下指令：
+
+```sh
+sudo /opt/infinitary/resources/updater/infinitary-allow-updates on
+```
+
+`infinitary help run` 也會顯示同一行。
+之後，那台電腦的 **更新** 會安裝新版本，在那裡不會要求任何東西，你加入的電腦也會自動更新。
 
 ## 停止 {#stop-it}
 

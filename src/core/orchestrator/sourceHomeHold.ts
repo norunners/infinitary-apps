@@ -2,20 +2,29 @@ import { said } from "@shared/i18n/said";
 import { type PlacementWait, placementSourceHomeWait } from "@shared/placement";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { CrewCore } from "./crewCore";
-import { sourceComingHome } from "./workShape";
+import { mergeFromSources, sourceComingHome } from "./workShape";
 
 /**
  * The wait a task that branches from another takes when that source has
  * closed with its work still on the computer that ran it (`sourceComingHome`):
- * it names the source and that computer. A review's version or an approved
+ * it names the source and that computer. A part that combines others
+ * (`merge_from`) takes it for the first listed part in that state. A review's version or an approved
  * base wins over the source, as at the start, so those never wait for it.
  */
 export function sourceHomeWait(core: CrewCore, record: TaskRecord): PlacementWait | undefined {
   const ref = record.shape?.branch_from;
-  if (!ref) return undefined;
+  const merging = record.shape?.merge_from ?? [];
+  if (!ref && merging.length === 0) return undefined;
   if (core.reviewBuilderOf(record) && record.delivery?.headSha) return undefined;
   if (core.options.tasks.graph.approvedBase(record)) return undefined;
-  const home = sourceComingHome(core.options.tasks, ref, record.repoId, record.id);
+  const tasks = core.options.tasks;
+  let home: ReturnType<typeof sourceComingHome>;
+  if (ref) home = sourceComingHome(tasks, ref, record.repoId, record.id);
+  else {
+    // A part that combines others waits for the first listed part whose work is not home yet.
+    const read = mergeFromSources(tasks, merging, record.repoId, record.id);
+    home = "coming" in read ? read.coming : undefined;
+  }
   if (!home) return undefined;
   const computer = core.options.machines?.nameOf(home.deviceId) ?? home.deviceId;
   return placementSourceHomeWait(home.task.key || home.task.id, computer);

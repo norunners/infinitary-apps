@@ -1706,8 +1706,16 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
       expect(opened?.prompt).toContain(`/mini/${builderId}/evidence`);
       expect(opened?.prompt).toContain("src/meter.test.ts");
       // The approved version goes with the read; a computer that answers none read from the
-      // default branch, so the brief claims no narrower scope.
-      expect(revisionArgs).toContainEqual(["mini", builderId, undefined, APPROVED, [], true]);
+      // default branch, so the brief claims no narrower scope. A first read asks for no commits since an earlier one.
+      expect(revisionArgs).toContainEqual([
+        "mini",
+        builderId,
+        undefined,
+        APPROVED,
+        [],
+        true,
+        undefined,
+      ]);
       expect(opened?.prompt).toContain(`git diff <default>...${HEAD}`);
       expect(opened?.prompt).not.toContain(APPROVED);
       expect(opened?.prompt).toContain(`/mini/${builderId}/proof-${file}`);

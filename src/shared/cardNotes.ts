@@ -59,6 +59,29 @@ export type NotePage = z.infer<typeof notePageSchema>;
 export const PAGE_NOTE_KEY = "page";
 export const PAGE_NOTE_KIND = "page";
 
+/** One phrase of a note's place: `NOTE_WHERE_PHRASE_MAX` characters, kept under this bound when saved. */
+const wherePhrase = z.string().min(1).max(160);
+
+/**
+ * Where a note on a card's part sits, in words (docs/card-threads.md, "The author reads a Pointed
+ * at block"): the host reads it from the body the captain answered when the note is sent
+ * (`withNoteWhere`, `cardNoteWhere.ts`), and replaces any a view sent. `line` is the label or
+ * line holding the picked words, `question` the legend of the question around them, `heading` the
+ * heading above when no question holds them, and `row` the run card row they sit in (docs/automation.md,
+ * "A run's card"). Not found says the part is gone, or its characters no longer hold the excerpt.
+ */
+export const noteWhereSchema = z.discriminatedUnion("found", [
+  z.object({
+    found: z.literal(true),
+    line: wherePhrase.optional(),
+    question: wherePhrase.optional(),
+    heading: wherePhrase.optional(),
+    row: z.object({ task: wherePhrase, title: wherePhrase, card: wherePhrase }).optional(),
+  }),
+  z.object({ found: z.literal(false), why: z.enum(["gone", "moved"]) }),
+]);
+export type NoteWhere = z.infer<typeof noteWhereSchema>;
+
 /** A note uses the same part identity as revision navigation, never a selector. */
 export const cardNoteSchema = z.object({
   start: z.number().int().nonnegative(),
@@ -81,6 +104,8 @@ export const cardNoteSchema = z.object({
   place: notePlaceSchema.optional(),
   /** The running page the note marks, in place of a part of a card. */
   page: notePageSchema.optional(),
+  /** Where the note sits in words, stamped by the host when it is sent (`noteWhereSchema`). */
+  where: noteWhereSchema.optional(),
 });
 export const cardNotesSchema = z.array(cardNoteSchema);
 export type CardNote = z.infer<typeof cardNoteSchema>;
@@ -179,7 +204,10 @@ export function pointedAtLines(notes: readonly CardNote[]): string[] {
         ? ` (characters ${note.span.start}–${note.span.end}${note.span.endPart !== undefined ? `, ending in the part at body offset ${note.span.endPart}` : ""})`
         : "";
       const place = note.place ? `, ${placeWords(note.place, marks[index])}` : "";
-      const where = page ? page.under : `, body line ${note.line}`;
+      // i18n-exempt: served only to a model
+      const where = page
+        ? page.under
+        : `, body line ${note.line}${note.where ? whereWords(note.where) : ""}`;
       // i18n-exempt: served only to a model
       const comment = note.comment
         ? `, the captain wrote: ${JSON.stringify(note.comment)}`
@@ -188,6 +216,24 @@ export function pointedAtLines(notes: readonly CardNote[]): string[] {
     }),
     ...(marks.some((mark) => mark !== undefined) ? [MARKED_PICTURES_LINE] : []),
   ];
+}
+
+/** A note's place in words, after its body line: served to a model, so English. */
+function whereWords(where: NoteWhere): string {
+  if (!where.found)
+    // i18n-exempt: served to a model
+    return where.why === "gone"
+      ? ", place not found: its part is not in the card as the captain answered it"
+      : ", place not found: those characters no longer hold the quoted words in the card as the captain answered it";
+  // i18n-exempt: served to a model
+  return [
+    where.line ? `, in ${JSON.stringify(where.line)}` : "",
+    where.question ? `, under question ${JSON.stringify(where.question)}` : "",
+    where.heading ? `, under heading ${JSON.stringify(where.heading)}` : "",
+    where.row
+      ? `, in the row for ${where.row.task} ${JSON.stringify(where.row.title)} (card ${where.row.card})`
+      : "",
+  ].join("");
 }
 
 /**

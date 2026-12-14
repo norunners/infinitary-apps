@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "phone-panels-follow-filter",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Panels on your iPhone and iPad follow Filter",
+      "body": "When your iPhone or iPad is focused on a project, the Panels tab leaves out each panel you set to other projects in Settings, Panels, and keeps those set to All projects. Showing every project again brings each panel back in its place, folded as you left it. If no panel is left for that project, the phone shows Home.",
+      "noPicture": "The change takes panels off the Panels tab, so a picture would show only what is left, which looks as it did before.",
+      "docsSite": ["iphone-and-ipad"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

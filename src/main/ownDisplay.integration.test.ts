@@ -12,9 +12,26 @@ import {
 import { connect, createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { findOnPath } from "@core/userBin";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { type OwnDisplayStart, startOwnDisplay } from "./ownDisplay";
+
+// /tmp is sticky: only a file's owner may remove it there, and the system refuses everyone else
+// with EPERM. A test runs as one user, so these paths stand in for another user's files.
+const othersFiles = vi.hoisted(() => new Set<string>());
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  const rmSync = ((...args: Parameters<typeof fs.rmSync>) => {
+    const path = String(args[0]);
+    if (!othersFiles.has(path)) return fs.rmSync(...args);
+    throw Object.assign(new Error(`EPERM: operation not permitted, rm '${path}'`), {
+      code: "EPERM",
+      syscall: "rm",
+      path,
+    });
+  }) as typeof fs.rmSync;
+  return { ...fs, default: { ...fs, rmSync }, rmSync };
+});
 
 // Intent: INF-8182 - on WSL 2 with WSLg, Windows' default, /tmp/.X11-unix is WSLg's own read-only
 // mount, where Xvfb cannot make its socket file; the work mode's own display never started there,
@@ -24,6 +41,8 @@ import { type OwnDisplayStart, startOwnDisplay } from "./ownDisplay";
 // file, and the person's X programs could no longer open their own display.
 // Intent: INF-8200 - a work mode that ended without removing its lock, as one killed while it waits
 // for Xvfb does, left that display number skipped until a restart; a lock whose process still runs is held.
+// Intent: INF-12619 - where two users run work on one Linux computer, the lock one user's stopped work
+// left in /tmp is theirs alone to remove; the other user's work failed to take it over and never started.
 
 /** The key an X authority entry holds: its fourth length-prefixed field, after address, number and name. */
 function keyIn(file: string): Buffer {
@@ -179,6 +198,21 @@ describe.runIf(process.platform === "linux")("the work mode's own display on Lin
     const { display } = await start();
     expect(display).toBe(`:${number}`);
     expect(Number(readFileSync(lock, "utf8"))).toBe(process.pid);
+  });
+
+  it("skips a display whose lock names a process that has ended but is another user's to remove", async () => {
+    const number = await lowestFreeDisplay();
+    const lock = `/tmp/.X${number}-lock`;
+    const ended = spawnSync(process.execPath, ["-e", ""]).pid;
+    writeFileSync(lock, `${String(ended).padStart(10)}\n`, { flag: "wx" });
+    othersFiles.add(lock);
+    cleanups.push(() => {
+      othersFiles.delete(lock);
+      rmSync(lock, { force: true });
+    });
+    const { display } = await start();
+    expect(display).not.toBe(`:${number}`);
+    expect(Number(readFileSync(lock, "utf8"))).toBe(ended);
   });
 
   it("leaves a display whose lock names a process still running, with no socket file", async () => {

@@ -1,9 +1,10 @@
 import { lookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 import { Readable } from "node:stream";
 import { rootCertificates } from "node:tls";
+import * as m from "@shared/i18n/messages.generated";
 import {
   assertCustomApiAddresses,
   type CustomApiDestination,
@@ -38,10 +39,54 @@ const lookupAll: McpResolver = async (hostname) =>
 
 const normalRoots = [...rootCertificates];
 
+/**
+ * The ports an MCP address on this computer may name under the policy key
+ * `restrictLoopbackMcp` (docs/managed-policy.md): the ones below 1024 are
+ * kept for the system's own services.
+ */
+export const MCP_LOOPBACK_PORT_MIN = 1024;
+export const MCP_LOOPBACK_PORT_MAX = 65535;
+
+/**
+ * Every answer that reaches this computer: the loopback ranges with
+ * 0.0.0.0/8 and the unspecified ::, which a connection treats as this
+ * computer too. Node's list also matches each IPv4 range written inside
+ * IPv6 (::ffff:127.0.0.1).
+ */
+const thisComputer = new BlockList();
+thisComputer.addSubnet("127.0.0.0", 8, "ipv4");
+thisComputer.addSubnet("0.0.0.0", 8, "ipv4");
+thisComputer.addAddress("::1", "ipv6");
+thisComputer.addAddress("::", "ipv6");
+
+function reachesThisComputer(addresses: readonly string[]): boolean {
+  return addresses.some((address) => {
+    const family = isIP(address);
+    return family !== 0 && thisComputer.check(address, family === 6 ? "ipv6" : "ipv4");
+  });
+}
+
+/**
+ * Whether an address on this computer is written the one way the policy
+ * key allows: the name localhost or the address 127.0.0.1, with a port from
+ * 1024 to 65535. A URL drops a port its scheme already names (80, 443), so
+ * an empty port is either none written or one below 1024.
+ */
+export function followsLoopbackRule(url: URL): boolean {
+  const port = Number(url.port);
+  return (
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+    url.port !== "" &&
+    port >= MCP_LOOPBACK_PORT_MIN &&
+    port <= MCP_LOOPBACK_PORT_MAX
+  );
+}
+
 /** Read an address's network class now, from every DNS answer of its name. */
 export async function readMcpDestination(
   address: string,
   resolve: McpResolver = lookupAll,
+  restrictLoopback = false,
 ): Promise<CustomApiDestination> {
   let hostname: string;
   try {
@@ -57,17 +102,30 @@ export async function readMcpDestination(
   } catch {
     throw new McpAddressError(`${hostname} could not be found.`);
   }
+  // Before the class, so 0.0.0.0 and another name for this computer hear the rule.
+  if (restrictLoopback && reachesThisComputer(addresses) && !loopbackFollowed(address))
+    throw new McpAddressError(m.integrationsMcpLoopbackRule());
   let mode: CustomNetworkMode;
   try {
     mode = classifyCustomApiAddresses(addresses);
   } catch {
     throw new McpAddressError(`${hostname} points somewhere Infinitary does not connect to.`);
   }
-  return holdMcpDestination(address, mode);
+  return holdMcpDestination(address, mode, restrictLoopback);
 }
 
-/** An address with the network class it was added under. */
-export function holdMcpDestination(address: string, mode: CustomNetworkMode): CustomApiDestination {
+/**
+ * An address with the network class it was added under; one on this
+ * computer is held to the policy's rule each time it is reached, so a
+ * server saved before the rule turned on does not start.
+ */
+export function holdMcpDestination(
+  address: string,
+  mode: CustomNetworkMode,
+  restrictLoopback = false,
+): CustomApiDestination {
+  if (restrictLoopback && mode === "local" && !loopbackFollowed(address))
+    throw new McpAddressError(m.integrationsMcpLoopbackRule());
   let destination: CustomApiDestination;
   try {
     destination = normalizeCustomApiBase(address, mode);
@@ -81,6 +139,14 @@ export function holdMcpDestination(address: string, mode: CustomNetworkMode): Cu
       "Plain http is only for a server on this computer: use the server's https address.",
     );
   return destination;
+}
+
+function loopbackFollowed(address: string): boolean {
+  try {
+    return followsLoopbackRule(new URL(address.trim()));
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -135,10 +201,11 @@ export function guardedMcpFetch(
 export function guardedSignInFetch(
   server: CustomNetworkMode,
   resolve: McpResolver = lookupAll,
+  restrictLoopback = false,
 ): McpFetch {
   return async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.href);
-    const addresses = await checkSignInAddress(url, server, resolve);
+    const addresses = await checkSignInAddress(url, server, resolve, restrictLoopback);
     return sendPinned(
       url,
       init,
@@ -154,11 +221,14 @@ export function guardedSignInFetch(
 /**
  * Whether a sign-in address may be reached from a server added under
  * `server`'s network class: the checked addresses, or words saying why not.
+ * Under the policy's rule a sign-in on this computer is written as a server
+ * there is.
  */
 export async function checkSignInAddress(
   url: URL,
   server: CustomNetworkMode,
   resolve: McpResolver = lookupAll,
+  restrictLoopback = false,
 ): Promise<readonly string[]> {
   if (url.username || url.password)
     throw new McpAddressError("The server's sign-in names an address with a sign-in in it.");
@@ -173,6 +243,8 @@ export async function checkSignInAddress(
   } catch {
     throw new McpAddressError(`The server's sign-in at ${url.hostname} could not be found.`);
   }
+  if (restrictLoopback && reachesThisComputer(addresses) && !followsLoopbackRule(url))
+    throw new McpAddressError(m.integrationsMcpLoopbackSignIn({ host: url.host }));
   let mode: CustomNetworkMode;
   try {
     mode = classifyCustomApiAddresses(addresses);

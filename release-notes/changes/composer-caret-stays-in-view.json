@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "composer-caret-stays-in-view",
+      "kind": "fix",
+      "title": "A new line in a long message stays in view",
+      "body": "Once a message fills the message box and it starts to scroll, Shift+Enter and Option+Enter keep the new line and its caret in view, as do pasting text, undo, redo and Ctrl+Y. Before, the new line could sit below the box until you pressed an arrow key.",
+      "area": "message-box",
+      "noPicture": "Only where the box scrolls changes, and hero pictures hide the caret, so a still picture shows nothing but an empty last line.",
+      "noDocsSite": "No docs site page describes how the message box scrolls once it reaches its height.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

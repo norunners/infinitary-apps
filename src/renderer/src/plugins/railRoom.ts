@@ -15,6 +15,32 @@ export type RailRoomPanel = {
 /** The panels a rail folds to their headers, and the ones it hides into its More row. */
 export type RailRoom = { folded: ReadonlySet<string>; hidden: ReadonlySet<string> };
 
+/**
+ * The panels folded only for the input, by the lift or the header-only
+ * fallback: those of `now` that the ladder would draw
+ * in `unlifted`, the same rail's room down to the window's bottom.
+ */
+export function heldByLift(now: RailRoom, unlifted: RailRoom): ReadonlySet<string> {
+  return new Set([...now.folded].filter((id) => !unlifted.folded.has(id)));
+}
+
+/**
+ * A rail with no room for its headers above the input (app/promptFoot.ts),
+ * drawn in its whole room `height` with every panel folded to its header.
+ */
+export function headersOnlyRoom(
+  panels: readonly RailRoomPanel[],
+  height: number,
+  gap: number,
+  moreHeight: number,
+  picked?: string,
+): RailRoom {
+  const headers = panels.map((panel) => ({ ...panel, collapsed: true }));
+  const { hidden } = railRoom(headers, height, gap, moreHeight, picked);
+  const folded = new Set(panels.filter((panel) => !panel.collapsed).map((panel) => panel.id));
+  return { folded, hidden };
+}
+
 /** INF-609: fold the middle, then reserve one More header for those that cannot fit. */
 export function railRoom(
   panels: readonly RailRoomPanel[],

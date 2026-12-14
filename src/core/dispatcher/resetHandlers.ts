@@ -1,4 +1,4 @@
-import { deviceControls, isPhone } from "@shared/devices";
+import { isControllingComputer, isPhone } from "@shared/devices";
 import type { CoreInvokeChannel, InvokeRequest, InvokeResponse } from "@shared/ipc";
 import { askingView } from "../askedFromAView";
 import type { CoreServices } from "../coreServices";
@@ -52,7 +52,7 @@ function controllingComputer(services: CoreServices): string | undefined {
   const id = askingView();
   if (!id) return undefined;
   const device = services.devices.list().find((listed) => listed.id === id);
-  if (!device || isPhone(device) || !deviceControls(device.kind)) return undefined;
+  if (!device || !isControllingComputer(device)) return undefined;
   return device.id;
 }
 

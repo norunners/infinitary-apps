@@ -21,7 +21,7 @@ While that device runs an older Infinitary, the chip stays disabled with "update
 **The sign-in, in the aside** (captain's pick: in Settings, beside this computer's sign-ins).
 The flow runs on that device and is drawn here by the one sign-in step every computer's group uses (`SignInStep`), under the row that started it or under the foot for a new account, headed "Sign in to Codex on Mac mini" ("as Builder" for a user).
 A group is one component wherever its computer is (`AccountGroup`): the same row order (the providers' order, then age), the same menu, and a refused change's words under its row.
-- a code to read, for Grok and GitHub: the code step this computer uses, "Enter this code on github.com:", the code in a mono `--bg-3` chip with wide tracking, a primary "Copy code and open github.com", and the line "Open the link in your browser here and enter this code.
+- a code to read, for Grok and GitHub: the code step this computer uses, "Enter this code on github.com:", the code in a mono `--bg-3` chip with wide tracking, the full address it is entered at with "Copy address", a primary "Copy code and open github.com" (the no-browser alert above the address when it opens nothing), and the line "Open the link in your browser here and enter this code.
   Mac mini finishes the sign-in itself."; once the code runs out, "The code expired." with "Get a new code".
 - the address the browser ends on, for a browser sign-in whose link sends the browser back to the computer it opens on (Codex, OpenRouter): that page waits on Mac mini, not here, so it cannot be reached, and its address carries what the sign-in needs.
   "Open the link in your browser here and sign in.
@@ -76,13 +76,15 @@ A reply under a held task's card is kept, and its waiting line names where: "Sav
 Sign in from Settings, under Intelligence, and it goes to crewmate 3."
 
 **GitHub on another device.**
-Settings → Integrations lists a row per device that runs work under this computer's own connections, in the same list box and on the same row grid (`components/integrations/IntegrationRow.prompt.md`): "GitHub · <account>" with the mono line "Mac mini · clones and pushes its own work", and a `RowMenu` whose one item is "Sign out" (danger), which signs that device out.
-A device not signed in reads its name over "not signed in to GitHub", with a secondary "Sign in" whose code to read opens in the aside under it.
+Settings → Integrations' "Where your projects live" box draws each device that runs work as its own group after the first mate's computer's, headed by its name as a micro label and "Its own sign-ins.
+A task that runs on Mac mini uses only these."
+(`components/integrations/IntegrationRow.prompt.md`): a row per host on the same row grid, "GitHub · <account>" with the mono line "clones and pushes" and no actions, and a `RowMenu` whose one item is "Sign out" (danger), which signs that device out; its Commits as row sits under it, as under the first mate's computer's rows.
+A device not signed in reads "GitHub" over "not signed in to GitHub", with a secondary "Sign in" whose code to read opens in the aside under it; away, reconnecting and updating words follow on that line.
 Settings → Projects holds no sign-in, this computer's or a device's (the captain: it "should be only in integrations tab").
-Where that device has GitHub CLI installed, the aside closes as GitHub's own does on this computer (`components/integrations/IntegrationRow.prompt.md`): below a `--line-1` hairline, one `--text-sm --fg-3` line, "If your organization blocks apps like Infinitary, use the GitHub sign-in that GitHub CLI already holds on Mac mini.", and a small "Use GitHub CLI" that asks that device's own GitHub CLI; its row then reads "Mac mini · through GitHub CLI · clones and pushes its own work", and when that sign-in lapses the row says so with a "Check now" that asks Mac mini's GitHub CLI again, in place of "Sign in again".
-This computer's own GitHub connection above it is the one pull requests are still opened, checked and merged with.
-Under a device's rows, a `fm-forges-add` strip holds a `HostChip` per kind of server that device signs in to, "+ GitHub Enterprise on Mac mini" and "+ GitLab on Mac mini".
-A chip opens the same key form, or GitLab's browser setup, as this computer's own (`components/integrations/IntegrationRow.prompt.md`), its words naming that device ("It stays on Mac mini."); the signed-in host then joins the device's rows as "github.example.com · mona" over "Mac mini · clones and pushes its own work".
+Where that device has GitHub CLI installed, the aside closes as GitHub's own does on this computer (`components/integrations/IntegrationRow.prompt.md`): below a `--line-1` hairline, one `--text-sm --fg-3` line, "If your organization blocks apps like Infinitary, use the GitHub sign-in that GitHub CLI already holds on Mac mini.", and a small "Use GitHub CLI" that asks that device's own GitHub CLI; its row then reads "clones and pushes · through GitHub CLI", and when that sign-in lapses the row says so with a "Check now" that asks Mac mini's GitHub CLI again, in place of "Sign in again".
+The first mate's computer's own GitHub connection, in the group above, is the one pull requests are still opened, checked and merged with.
+The group's foot holds a `HostChip` per kind of server that device signs in to, "+ GitHub Enterprise" and "+ GitLab", whose spoken names add "on Mac mini".
+A chip opens the same key form, or GitLab's browser setup, as this computer's own (`components/integrations/IntegrationRow.prompt.md`), its words naming that device ("It stays on Mac mini."); the signed-in host then joins the device's rows as "github.example.com · mona" over "clones and pushes".
 When a project is set to run on a device with no GitHub sign-in, the app raises its own card (chip "Attention"), "Sign in to GitHub on Mac mini": "website runs on Mac mini now.
 Mac mini needs its own GitHub sign-in to clone it and push." and "Its next task waits for it.
 This computer's GitHub sign-in is not sent there.", with one primary "Sign in to GitHub on Mac mini" that opens Integrations with that sign-in started.

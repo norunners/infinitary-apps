@@ -45,7 +45,7 @@ Six start off until you turn them on: **Batched pull requests**, **Pull request 
 - **Rigor levels**: what each level asks of a change: **Quick**, **Default** and **Careful**.
   See [Rigor](/tasks-and-crewmates/#rigor).
 - **Commit and PR naming**: how commits, pull requests and work branches are named.
-  With it off, and no runbook of yours that names them, Infinitary checks no names.
+  Agents use the project’s instructions and applicable standing directions first. The guide supplies defaults; older runbook patterns do not reject names.
 - **Programs**: for work a script can split up, a crewmate writes a short script that files each part as a task of its own.
 - **Casual projects**: how your first mate sets up small projects for fun or personal use.
   See [What you can ask for](/what-you-can-ask-for/#a-small-project-for-fun).

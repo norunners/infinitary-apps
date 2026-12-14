@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batches-panel-waiting-counts",
+      "kind": "improvement",
+      "title": "The Batches panel counts how your waiting changes fit again",
+      "body": "Under the changes waiting, the Batches panel again shows one line such as 12 fit · 5 rebuilding · 3 not checked yet. Every waiting change is counted once, so the numbers add up to the changes waiting, and a change the app has not tried in the next batch yet reads not checked yet instead of being left out. The details card still says how each change fits.",
+      "area": "projects",
+      "picture": {
+        "dark": "batches-panel-waiting-counts-dark.webp",
+        "light": "batches-panel-waiting-counts-light.webp",
+        "alt": "The Batches panel with 3 changes waiting and paused, the pause sentence, a line reading 3 fit, and the Start now and Resume buttons."
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { ResourceObservation } from "@shared/resources";
@@ -10,7 +10,8 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { AxiChannel, type TaskShell } from "../axi/channel";
 import { hostEnv } from "../hostEnv";
 import { forkChildProcess } from "../sql/forkChildProcess";
-import { LoadLine } from "./loadLine";
+import { type LoadJournalEntry, LoadLine } from "./loadLine";
+import { readProcesses } from "./processResources";
 
 const exec = promisify(execFile);
 
@@ -227,5 +228,153 @@ describe("cancelling a task's own heavy run", () => {
       channel.close();
       await victim.ended;
     }
+  });
+});
+
+/**
+ * #1139: a run's group can be left holding only zombies, exited processes whose parent outside
+ * the group never collects them. Signal zero reads such a group as living (a Mac answers EPERM,
+ * Linux success) and no signal ends it, so the run kept its place until that parent ended, its
+ * wrapper's end line said its processes still ran, and a cancel took a kill signal and refused.
+ * A run leaves the line once its group holds exited processes alone, a run whose program ended
+ * while one it left still runs says so and how to stop it, and its cancel ends it.
+ * Fixture: real native wrappers, task channel, command processes and supervisor; this computer's
+ * real process table read every 250 milliseconds; a perl keeper outside the run's group, as the
+ * reproduction's was, that moves children into the group and never collects them; the recorded
+ * Mac reading with its processors busy.
+ * Failure: the run kept after its group holds only zombies, an end line saying processes still
+ * run, a listing without the program's end, or a cancel that refuses or takes a kill signal.
+ */
+describe("a group left holding only exited processes (#1139)", () => {
+  const stops: (() => unknown)[] = [];
+  afterEach(async () => {
+    for (const stop of stops.splice(0).reverse()) await stop();
+  });
+
+  async function setup() {
+    const dir = scratchDir("infinitary-load-zombies-");
+    const line = new LoadLine({
+      stateFile: join(dir, "load.json"),
+      now: stillClock,
+      wallClock: stillClock,
+    });
+    stops.push(() => line.dispose());
+    line.observe(busy, null);
+    let reading = true;
+    const loop = (async () => {
+      while (reading) {
+        const rows = await readProcesses();
+        if (reading) line.observe(busy, rows);
+        await new Promise((done) => setTimeout(done, 250));
+      }
+    })();
+    stops.push(() => {
+      reading = false;
+      return loop;
+    });
+    const channel = await AxiChannel.open({
+      spawner: forkChildProcess(entry),
+      binDir: bin,
+      version: "9.9.9-test",
+      keysDir: join(dir, "keys"),
+    });
+    stops.push(() => channel.close());
+    const shell = channel.grant("INF-1139", { load: line.forTask("INF-1139") });
+    const journal = (): LoadJournalEntry[] =>
+      readFileSync(join(dir, "journal.jsonl"), "utf8")
+        .trim()
+        .split("\n")
+        .map((text) => JSON.parse(text) as LoadJournalEntry);
+    return { dir, line, shell, journal };
+  }
+
+  /**
+   * A keeper outside the group that moves `living` sleeping and `exited` ending children into
+   * it and never collects them; resolves once the real table lists them all there. The line
+   * reads each table this wait reads, so one has measured the running group before its
+   * program ends, however slowly a loaded computer lists its processes.
+   */
+  async function keeper(line: LoadLine, group: number, living: number, exited: number) {
+    // A living child ends once the keeper does, so a check that fails before its cancel
+    // leaves nothing running.
+    const script = `$| = 1; my ($g, $l, $z) = @ARGV; my $k = $$;
+for my $i (1 .. $l + $z) {
+  my $pid = fork() // die "fork: $!";
+  if ($pid == 0) { setpgrp(0, $g) or die "setpgrp: $!"; if ($i <= $l) { sleep 1 while getppid() == $k } exit 0 }
+}
+print "moved\n"; sleep 600;`;
+    const kept = spawn("perl", ["-e", script, String(group), String(living), String(exited)], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    const ended = once(kept, "exit");
+    // Killing the keeper hands its zombies to the system, which collects them.
+    stops.push(() => {
+      if (kept.exitCode === null) kept.kill("SIGKILL");
+      return ended;
+    });
+    await expect
+      .poll(
+        async () => {
+          const rows = (await readProcesses()) ?? [];
+          if (rows.length) line.observe(busy, rows);
+          const members = rows.filter((row) => row.group === group && row.parent === kept.pid);
+          return [
+            members.filter((row) => !row.exited).length,
+            members.filter((row) => row.exited).length,
+          ];
+        },
+        { timeout: 10_000 },
+      )
+      .toEqual([living, exited]);
+  }
+
+  async function started(f: Awaited<ReturnType<typeof setup>>) {
+    const program = run(f.shell, f.dir, [process.execPath, "-e", LONG]);
+    stops.push(() => {
+      program.child.stdin.end();
+      return program.ended;
+    });
+    await expect.poll(program.output).toBe("ready\n");
+    const [held] = f.line.forTask("INF-1139").groups();
+    if (!held?.id) throw new Error("the run holds a place");
+    return { program, id: held.id, group: held.pid };
+  }
+
+  it("leaves the line when its program ends and only zombies are left in its group", async () => {
+    const f = await setup();
+    const { program, group } = await started(f);
+    await keeper(f.line, group, 0, 1);
+    program.child.stdin.end();
+    expect(await program.ended).toBe(0);
+    expect(program.errors()).toMatch(/peak memory \d+ MiB measured of 4096 MiB declared \(/);
+    expect(program.errors()).not.toContain("still run");
+    await expect.poll(() => f.line.snapshot().runs).toEqual([]);
+    expect(f.journal().filter((each) => each.event === "release")).toHaveLength(1);
+  });
+
+  it("names a program's end while a process it left runs, and its cancel ends the run", async () => {
+    const f = await setup();
+    const { program, id, group } = await started(f);
+    await keeper(f.line, group, 1, 1);
+    program.child.stdin.end();
+    expect(await program.ended).toBe(0);
+    expect(program.errors()).toContain(
+      `processes its program left still run in its group, so its peak may still rise and the run stays in this computer's line until they end; infinitary-load-axi cancel ${id} stops them`,
+    );
+    await expect
+      .poll(() => f.line.snapshot().runs.map((run) => [run.id, run.processesLeft]))
+      .toEqual([[id, 1]]);
+
+    const listed = await command(f.shell, f.dir, []);
+    expect(listed.code).toBe(0);
+    expect(listed.stdout).toContain("processesLeft");
+    expect(listed.stdout).toContain(
+      `Run ${id}'s program has ended; 1 process it left still runs in its group`,
+    );
+
+    const stopped = await command(f.shell, f.dir, ["cancel", id]);
+    expect(stopped.stdout).toContain(`cancelled: ${id}\nwas: running\nsignal: TERM`);
+    expect(stopped.code).toBe(0);
+    expect(f.line.snapshot().runs).toEqual([]);
   });
 });

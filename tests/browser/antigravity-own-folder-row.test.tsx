@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { fakeBridge } from "./bridge";
 import { shown } from "./devicesTab";
 import { freshHome } from "./freshHome";
+import { severalAntigravityAccounts } from "./severalAntigravity";
 import { APP_WINDOW, openWindow } from "./window";
 
 // Intent: INF-9071 part 2 (approved plan, first_account=own-folder) —
@@ -14,7 +15,7 @@ import { APP_WINDOW, openWindow } from "./window";
 
 test("Antigravity rows show own-folder vs terminal login and updated Sign in with another detail", async () => {
   await page.viewport(APP_WINDOW.width, APP_WINDOW.height);
-  const home = freshHome();
+  const home = severalAntigravityAccounts(freshHome());
   const ownFolderAccount = {
     id: "acct_agy_own",
     providerId: ANTIGRAVITY_PROVIDER_ID,

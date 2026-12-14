@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "chrome-app-frame-page-keeps-input",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A page with a frame that tries to open an app keeps working in Google Chrome and Microsoft Edge",
+      "body": "When a task's browser runs in Google Chrome or Microsoft Edge, the browser closes Chrome's question about a frame that tries to open an app on the computer by leaving the page and coming back. Newer versions of Chrome then asked again on the page it came back to, so the page took no clicks or typing until someone answered in Chrome's own window. The page now comes back without that frame asking again and keeps working.",
+      "noPicture": "The page in the task's browser looks the same before and after; what changes is that it still takes clicks and typing, which a still picture cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

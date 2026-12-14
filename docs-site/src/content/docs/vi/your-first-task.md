@@ -89,7 +89,7 @@ Nhấn vào đó, và Infinitary gộp ngay khi các kiểm tra đạt.
 Nếu các kiểm tra thất bại, nút ghi **Gộp sau khi sửa các sự cố**.
 Nhấn vào đó, và Infinitary gộp khi các sự cố đã được sửa và các kiểm tra đạt.
 
-Để yêu cầu một thay đổi thay vào đó, hãy gõ vào ô của thẻ, ô ghi “có gì muốn thêm không?”, rồi nhấn **Chat**.
+Để yêu cầu một thay đổi thay vào đó, hãy gõ vào ô của thẻ, ô ghi “có gì muốn thêm không?”, rồi nhấn **TrÃ² chuyá»n**.
 Thủy thủ trả lời trong một chuỗi trao đổi bên cạnh thẻ, và cập nhật thẻ khi đã xong.
 
 ## 6. Sau khi gộp {#6-after-the-merge}

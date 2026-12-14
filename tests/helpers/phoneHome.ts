@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
-import { appendFileSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { createConnection, createServer as createTCPServer, type Socket } from "node:net";
 import { join } from "node:path";
@@ -81,6 +81,7 @@ import type {
 } from "./phoneKeyboard";
 import { LAUNCH_HOME_NAME, phoneLaunchWorld, prepareLaunchHome } from "./phoneLaunchWorld";
 import { raiseMoveCard, showMoveCardPast } from "./phoneMoveCard";
+import { phoneMoveReachControls } from "./phoneMoveReach";
 import { phoneNewCards } from "./phoneNewCards";
 import { phonePanelControls } from "./phonePanels";
 import { projectFilterCommand } from "./phoneProjectFilter";
@@ -96,6 +97,7 @@ import { phoneSecondHome } from "./phoneSecondHome";
 import { secretAskShown } from "./phoneSecretAsk";
 import { phoneSecretBringCommand } from "./phoneSecretBrings";
 import { phoneSecretsElsewhere } from "./phoneSecretsElsewhere";
+import { phoneSecretUses } from "./phoneSecretUses";
 import { phoneSentRowControls } from "./phoneSentRows";
 import {
   PHONE_SETTINGS_SESSION_LATER,
@@ -105,6 +107,7 @@ import {
   seedPhoneAutomations,
   seedPhoneSettings,
 } from "./phoneSettings";
+import { phoneSshControls } from "./phoneSsh";
 import { phoneTakeOverControls } from "./phoneTakeOver";
 import { phoneTalkControls, TALK_WRITES } from "./phoneTalk";
 import { seedTaskList, updateTaskList } from "./phoneTaskFixtures";
@@ -112,7 +115,6 @@ import { tasksRestCommand } from "./phoneTasksRest";
 import { raiseConversationCard, seedReplyReading, THREAD_WORDS } from "./replyReading";
 import { startScriptedClient } from "./scriptedClient";
 import { bundleSqlProcess } from "./sqlProcessBundle";
-import { type SshServer, startSshServer } from "./sshServer";
 
 /** INF-3881: the map part as the Advanced architecture runbook ships it, which a card copies whole. */
 const MAP_PART = readFileSync(
@@ -168,7 +170,8 @@ export async function startPhoneHome(
   options: { settings?: boolean; name?: string; launch?: boolean } = {},
 ) {
   const homeName = options.name ?? (options.launch ? LAUNCH_HOME_NAME : "Test Mac mini");
-  const port = await claimedPort();
+  // The move-reach part opens the connection again at another port (`reach-another-start`).
+  let port = await claimedPort();
   process.env.INFINITARY_CONNECTION_LOOPBACK_PORT = String(port);
   process.env.INFINITARY_DNS_SD = standInDnsSd([]);
   const provider = await startMockProvider({ scenarios: [phoneRunCardCrew] });
@@ -209,7 +212,6 @@ export async function startPhoneHome(
   // The invented token the stand-in calendar receives; no request leaves this process.
   const SECRET_TOKEN = "ya29.invented-phone-calendar-token";
   const secretSends: string[] = [];
-  let secretRequests = 0;
   let secretsReady = false;
   // INF-3830 piece 2: the panel library this checkout builds, which the computer answers the phone as its own build's.
   // Only the panels part asks for it, so its controls build it there, before the computer first reads it.
@@ -671,6 +673,7 @@ export async function startPhoneHome(
             homeUpdate = { ...homeUpdate, step: "offered", waitingFor: [] };
           return homeUpdate as Awaited<ReturnType<typeof core.dispatch<typeof channel>>>;
         }
+        moveReach.heard(channel, args, actor);
         const result = await core.dispatch(channel, args, actor);
         const lost = channel === "inf:converse" ? loseNextReply : undefined;
         if (lost === "after" || typeof lost === "number") loseNextReply = undefined;
@@ -720,6 +723,16 @@ export async function startPhoneHome(
       await connection.settled();
     },
   });
+  const moveReach = phoneMoveReachControls({
+    services: core.services,
+    listenAt: async (at) => {
+      await connection.close();
+      port = at;
+      process.env.INFINITARY_CONNECTION_LOOPBACK_PORT = String(port);
+      connection = connect();
+      await connection.settled();
+    },
+  });
   const cardTitle = "Your phone is reading your Mac";
   const cardBody = "<p>This card belongs to the disposable test home.</p>";
   // The first mate's note that the phone reads this Mac, which `stream` revises and `stream-reset` brings back.
@@ -739,12 +752,13 @@ export async function startPhoneHome(
     startPolicy: "on-request",
   });
   const backgroundWaits = phoneBackgroundWaits(core);
+  const secretUses = phoneSecretUses(core, task.id, root, within);
   const token = randomBytes(24).toString("hex");
   let changed = 0;
   let boardTasks = 0;
   const awayCards: string[] = [];
   const catchUpBoard: string[] = [];
-  let ssh: SshServer | undefined;
+  const ssh = phoneSshControls(root, userData);
   const control = createServer(async (request, response) => {
     const [_, supplied, command] = (request.url ?? "").split("/");
     if (supplied !== token) {
@@ -962,36 +976,6 @@ export async function startPhoneHome(
           result = { link: multiple.toString(), at: `127.0.0.1:${port}` };
           break;
         }
-        // INF-1183: the home as a phone joins it by its address. The Mac's own sshd,
-        // run as this user, signs the phone in to a home folder of its own and
-        // hands every session this home's data folder, where its door is open.
-        // It offers a password and takes none, as it can check none.
-        case "POST ssh-start": {
-          const sshHome = join(root, "ssh-home");
-          mkdirSync(join(sshHome, ".ssh"), { recursive: true });
-          ssh ??= await startSshServer({
-            passwords: true,
-            home: sshHome,
-            env: { HOME: sshHome, INFINITARY_USER_DATA_DIR: userData },
-          });
-          result = { address: ssh.address, port: ssh.port };
-          break;
-        }
-        // The person adds the key the phone showed to their account there.
-        case "POST ssh-authorize": {
-          let line = "";
-          for await (const chunk of request) {
-            line += chunk.toString();
-            if (line.length > 1024) throw new Error("A key line is too large");
-          }
-          if (!/^ecdsa-sha2-nistp256 [A-Za-z0-9+/=]+ infinitary-phone$/.test(line.trim()))
-            throw new Error("The phone showed no key line");
-          appendFileSync(join(root, "ssh-home", ".ssh", "authorized_keys"), `${line.trim()}\n`, {
-            mode: 0o600,
-          });
-          result = { authorized: true };
-          break;
-        }
         case "GET routing-state":
           result = { pairCalls, devices: core.services.devices.list(), readings: { ...readings } };
           break;
@@ -1069,28 +1053,6 @@ export async function startPhoneHome(
             code: card.body.match(/\d{4} \d{4}/)?.[0] ?? null,
             devices: view.devices,
             confirmed: secretConfirms - before,
-          };
-          break;
-        }
-        case "POST secrets-request": {
-          secretRequests += 1;
-          const receipt = await core.services.secrets.broker(
-            {
-              id: `phone-read-${secretRequests}`,
-              reason: "Read my next planning meeting",
-              broker: "calendar",
-              input: { calendar: "primary" },
-            },
-            task.id,
-          );
-          result = {
-            request: receipt.request,
-            state: receipt.state,
-            // The approval card names the secret and the task that asked; read it from the card itself.
-            title:
-              (await core.dispatch("inf:cards:list", [])).find(
-                (card) => card.id === `card-secrets-use-${receipt.request}`,
-              )?.title ?? null,
           };
           break;
         }
@@ -1175,6 +1137,7 @@ export async function startPhoneHome(
               .map(({ id, title }) => ({ id, title })),
             // The stand-in calendar received the entry exactly when this is the bearer of the invented token.
             sent: secretSends.map((header) => header === `Bearer ${SECRET_TOKEN}`),
+            rows: secretUses.rows(),
             confirmed: secretConfirms,
           };
           observations.push({ check: "secrets", result });
@@ -1223,17 +1186,6 @@ export async function startPhoneHome(
           break;
         case "POST panel-shy-remove":
           result = await panels.removeShy();
-          break;
-        // docs/runbooks.md, "Panels": a runbook of the captain's own shows its panel while it is on.
-        case "POST panel-runbook-on":
-        case "POST panel-runbook-off":
-          result = await panels[command === "panel-runbook-on" ? "runbookOn" : "runbookOff"]();
-          break;
-        // The app's own Automation panel, which shows on the phone while a rule is saved.
-        case "POST panel-automation-on":
-        case "POST panel-automation-off":
-          result =
-            await panels[command === "panel-automation-on" ? "automationOn" : "automationOff"]();
           break;
         case "POST panel-write":
           result = await panels.write(41);
@@ -2121,19 +2073,19 @@ export async function startPhoneHome(
           result = { draft, changes: structuredClone(draftChanges) };
           break;
         }
-        // Waits until the card's draft holds these values for each named question, these words and notes with these
-        // comments, or is gone, on the computer's own events, then answers as draft-state does.
+        // Waits on the computer's own events until `card`'s draft, or the draft card's, holds these values or is gone.
         case "POST draft-wait": {
           let body = "";
           for await (const chunk of request) body += chunk.toString();
           const want = JSON.parse(body) as {
+            card?: keyof typeof cardIDs;
             answers?: Record<string, string[]>;
             words?: string;
             notes?: string[];
             gone?: boolean;
           };
-          const read = () =>
-            core.services.cardDrafts.read().find((one) => one.cardId === draftCardId);
+          const cardId = want.card === undefined ? draftCardId : cardIDs[want.card];
+          const read = () => core.services.cardDrafts.read().find((one) => one.cardId === cardId);
           const holds = () => {
             const draft = read();
             if (want.gone) return !draft;
@@ -2562,9 +2514,9 @@ export async function startPhoneHome(
           break;
         }
         case "POST shared-seen-mark": {
-          const card = core.services.supervisor.cards
-            .snapshot()
-            .find((card) => card.title === "Latency findings")!;
+          const { title = "Latency findings" } = JSON.parse((await controlBody(request)) || "{}");
+          const cards = core.services.supervisor.cards;
+          const card = cards.snapshot().find((card) => card.title === title)!;
           await core.dispatch("inf:cards:seen-update", [
             card.id,
             card.lifecycleId!,
@@ -3116,21 +3068,19 @@ export async function startPhoneHome(
           // The previous journey's crew note is obsolete for this fixture. Its author withdraws it:
           // reading this ordinary note would wake that crew and produce another Rivet count card.
           for (const card of await core.dispatch("inf:cards:list", [])) {
-            if (card.author === "firstmate")
+            const crew = card.author === "crewmate" ? card.taskId : undefined;
+            if (card.author === "firstmate" || crew)
               core.services.supervisor.closeCard(
                 card.id,
-                { kind: "firstmate" },
-                "Character fixture",
-              );
-            else if (card.author === "crewmate" && card.taskId)
-              core.services.supervisor.closeCard(
-                card.id,
-                { kind: "crewmate", taskId: card.taskId },
+                crew ? { kind: "crewmate", taskId: crew } : { kind: "firstmate" },
                 "Character fixture",
               );
           }
-          const remaining = await core.dispatch("inf:cards:list", []);
-          if (remaining.length) throw new Error("The character fixture did not empty the stage");
+          // A card the phone saw stays ended on the stage (INF-3071); closing it tells nobody.
+          for (const card of await core.dispatch("inf:cards:list", []))
+            if (card.ended) await core.dispatch("inf:cards:close", [card.id]);
+          const remaining = (await core.dispatch("inf:cards:list", [])).map((card) => card.author);
+          if (remaining.length) throw new Error(`The stage keeps cards by ${remaining.join(", ")}`);
           result = { text: FM_SEAT_HOLD_MARKER, cards: remaining.length, busy: firstmateBusy };
           observations.push({ check: "character-fixture", result });
           break;
@@ -3200,14 +3150,7 @@ export async function startPhoneHome(
           result = await core.dispatch("inf:cards:show-past", [cardIDs.context]);
           break;
         case "POST context-sent":
-          await until(() =>
-            core.services.tasks.capture
-              .listAsks()
-              .some(
-                (ask) => ask.text.startsWith("Keep this reference") && ask.turnState !== "open",
-              ),
-          );
-          result = { writes: structuredClone(writes) };
+          result = await talk.contextSent();
           observations.push({ check: "past-card-message-context", result });
           break;
         case "POST scene-fixture":
@@ -3244,7 +3187,7 @@ export async function startPhoneHome(
           result = { ok: true };
           break;
         case "POST reply-reading-fixture":
-          result = seedReplyReading(core.services.tasks);
+          result = seedReplyReading(core.services.tasks, core.services.broadcastEvent);
           break;
         case "POST talk-fixture":
           result = seedTalkFixture(core.services.tasks, heroId);
@@ -3357,14 +3300,17 @@ export async function startPhoneHome(
           result = { ok: true, before: { ...readings } };
           await removeEveryDevice(core, await controlBody(request));
           break;
-        // The stand-in Google (tests/helpers/phoneGoogle.ts) answers first; the appearance commands, the take-over, the brings, a computer that cannot confirm, the project filter, the tasks-rest part, the run card, the launch pictures and the new cards answer every other request.
+        // The stand-in Google (tests/helpers/phoneGoogle.ts) answers first; the appearance commands, the take-over, the brings, a computer that cannot confirm, the secret uses, the project filter, the tasks-rest part, the run card, the launch pictures, the panels' runbook, app panel and press controls and the new cards answer every other request.
         default:
           result = await phoneCrewCardCommand(core, `${request.method} ${command}`);
+          result ??= await moveReach.command(`${request.method} ${command}`);
+          result ??= await ssh.command(`${request.method} ${command}`, request);
           result ??=
             (await google.answer(`${request.method} ${command}`)) ??
             (await phoneAppearanceCommand(core, `${request.method} ${command}`, takeOver)) ??
             (await phoneSecretBringCommand(core, task.id, root, `${request.method} ${command}`)) ??
-            (await phoneSecretsElsewhere.command(core, `${request.method} ${command}`));
+            (await phoneSecretsElsewhere.command(core, `${request.method} ${command}`)) ??
+            (await secretUses.command(`${request.method} ${command}`));
           result ??= await projectFilterCommand(core, writes, until, command ?? "");
           result ??= await tasksRestCommand(core, command ?? "");
           result ??= await runCard.command(`${request.method} ${command}`);
@@ -3372,6 +3318,7 @@ export async function startPhoneHome(
             controlBody(request),
           );
           result ??= await sentRows.command(request, command, controlBody);
+          result ??= await panels.command(`${request.method} ${command}`);
           result ??= await newCards.command(
             `${request.method} ${command}`,
             await controlBody(request),
@@ -3457,8 +3404,9 @@ export async function startPhoneHome(
       cardHold = undefined;
       releaseBoardHold();
       await new Promise<void>((resolve) => control.close(() => resolve()));
-      await ssh?.stop();
+      await ssh.stop();
       await takeOver.stop();
+      moveReach.stop();
       await secondHome.stop();
       await launch.close();
       unreach();

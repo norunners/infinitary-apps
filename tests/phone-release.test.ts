@@ -813,7 +813,7 @@ describe("the TestFlight tag", () => {
     ]);
   });
 
-  it("passes when the tag already names the same commit, and fails naming both when it names another", async () => {
+  it("passes when the tag already names the same commit", async () => {
     const same = github([
       [422, {}],
       [200, { object: { type: "commit", sha: tagSource } }],
@@ -822,13 +822,67 @@ describe("the TestFlight tag", () => {
       `phone-v0.24.0 already names ${tagSource}.`,
     );
     expect(same.calls.map((call) => call.method)).toEqual(["POST", "GET"]);
-    const other = github([
+  });
+
+  // A version rebuilt from a later main, as 0.28.0's build 66.1 was after build 62.1,
+  // passes and leaves the tag at the first build's commit (docs/ios.md, "The phone's tag").
+  it("passes a rebuild from a later main and leaves the first build's tag where it is", async () => {
+    const rebuild = { ...tagEnv, PHONE_VERSION: "0.28.0", SOURCE_COMMIT: rebuildSource };
+    const later = github([
       [422, {}],
-      [200, { object: { type: "commit", sha: earlierSource } }],
+      [200, { object: { type: "commit", sha: firstBuildSource } }],
+      [200, { status: "ahead", ahead_by: 315, behind_by: 0 }],
     ]);
-    const refusal = tagRelease(tagEnv, other.request);
+    const passed = await tagRelease(rebuild, later.request);
+    expect(passed).toContain(`phone-v0.28.0 stays at ${firstBuildSource}`);
+    expect(passed).toContain(rebuildSource);
+    expect(later.calls.map(({ method, url }) => [method, url])).toEqual([
+      ["POST", "https://api.github.com/repos/infinitary-labs/infinitary-apps/git/refs"],
+      [
+        "GET",
+        "https://api.github.com/repos/infinitary-labs/infinitary-apps/git/ref/tags/phone-v0.28.0",
+      ],
+      [
+        "GET",
+        `https://api.github.com/repos/infinitary-labs/infinitary-apps/compare/${firstBuildSource}...${rebuildSource}?per_page=1`,
+      ],
+    ]);
+    // Two builds of one version whose tag jobs finish out of order: the later source holds the earlier.
+    const earlier = github([
+      [422, {}],
+      [200, { object: { type: "commit", sha: rebuildSource } }],
+      [200, { status: "behind", ahead_by: 0, behind_by: 315 }],
+    ]);
+    await expect(
+      tagRelease({ ...rebuild, SOURCE_COMMIT: firstBuildSource }, earlier.request),
+    ).resolves.toContain(`phone-v0.28.0 stays at ${rebuildSource}`);
+  });
+
+  it("fails naming both when the tag names a commit on another line of history, or no commit", async () => {
+    const offMain = { ...tagEnv, PHONE_VERSION: "0.28.0", SOURCE_COMMIT: earlierSource };
+    const diverged = github([
+      [422, {}],
+      [200, { object: { type: "commit", sha: firstBuildSource } }],
+      [200, { status: "diverged", ahead_by: 3, behind_by: 832 }],
+    ]);
+    const refusal = tagRelease(offMain, diverged.request);
+    await expect(refusal).rejects.toThrow(firstBuildSource);
     await expect(refusal).rejects.toThrow(earlierSource);
-    await expect(refusal).rejects.toThrow(tagSource);
+    await expect(refusal).rejects.toThrow("diverged");
+    const annotated = github([
+      [422, {}],
+      [200, { object: { type: "tag", sha: annotatedTag } }],
+    ]);
+    await expect(tagRelease(tagEnv, annotated.request)).rejects.toThrow(
+      `tag ${annotatedTag}, not a commit`,
+    );
+    expect(annotated.calls).toHaveLength(2);
+    const unread = github([
+      [422, {}],
+      [200, { object: { type: "commit", sha: firstBuildSource } }],
+      [404, {}],
+    ]);
+    await expect(tagRelease(offMain, unread.request)).rejects.toThrow("answered HTTP 404");
     // A refused name that left no tag is not taken for an existing one.
     const refused = github([
       [422, {}],
@@ -840,6 +894,73 @@ describe("the TestFlight tag", () => {
     const denied = github([[403, {}]]);
     await expect(tagRelease(tagEnv, denied.request)).rejects.toThrow("answered HTTP 403");
     expect(denied.calls).toHaveLength(1);
+  });
+
+  // Bounded check of the tag rule: whatever GitHub answers, the job's only write creates
+  // phone-v<version> at the build's source, so it never moves or deletes a tag, and it passes
+  // exactly when the tag is new, names the source, or names a commit on the source's line of history.
+  it("only ever creates the tag, and passes exactly when the tag is new or on the source's line", async () => {
+    const creates = ["created", "exists", "forbidden", "server error", "lost"] as const;
+    const reads = ["source", "first build", "annotated tag", "no sha", "missing", "lost"] as const;
+    const compares = [
+      "ahead",
+      "behind",
+      "identical",
+      "diverged",
+      "unnamed",
+      "missing",
+      "server error",
+      "lost",
+    ] as const;
+    const answer = {
+      created: [201, {}],
+      exists: [422, {}],
+      forbidden: [403, {}],
+      "server error": [500, {}],
+      lost: "lost",
+      source: [200, { object: { type: "commit", sha: rebuildSource } }],
+      "first build": [200, { object: { type: "commit", sha: firstBuildSource } }],
+      "annotated tag": [200, { object: { type: "tag", sha: annotatedTag } }],
+      "no sha": [200, { object: { type: "commit" } }],
+      missing: [404, {}],
+      ahead: [200, { status: "ahead", ahead_by: 315, behind_by: 0 }],
+      behind: [200, { status: "behind", ahead_by: 0, behind_by: 315 }],
+      identical: [200, { status: "identical", ahead_by: 0, behind_by: 0 }],
+      diverged: [200, { status: "diverged", ahead_by: 3, behind_by: 832 }],
+      unnamed: [200, {}],
+    } as const;
+    const env = { ...tagEnv, PHONE_VERSION: "0.28.0", SOURCE_COMMIT: rebuildSource };
+    let cases = 0;
+    for (const create of creates)
+      for (const read of reads)
+        for (const compare of compares) {
+          const { request, calls } = github([answer[create], answer[read], answer[compare]]);
+          const passed = await tagRelease(env, request).then(
+            () => true,
+            () => false,
+          );
+          const expected =
+            create === "created" ||
+            (create === "exists" && read === "source") ||
+            (create === "exists" &&
+              read === "first build" &&
+              (compare === "ahead" || compare === "behind" || compare === "identical"));
+          const scenario = `${create}, ${read}, ${compare}`;
+          expect(passed, scenario).toBe(expected);
+          expect(
+            calls.filter((call) => call.method !== "GET"),
+            scenario,
+          ).toEqual([
+            {
+              method: "POST",
+              url: "https://api.github.com/repos/infinitary-labs/infinitary-apps/git/refs",
+              body: { ref: "refs/tags/phone-v0.28.0", sha: rebuildSource },
+            },
+          ]);
+          expect(calls[0]?.method, scenario).toBe("POST");
+          cases++;
+        }
+    expect(cases).toBe(240);
   });
 
   it("writes nothing for a version or source it cannot name exactly", async () => {
@@ -856,14 +977,21 @@ describe("the TestFlight tag", () => {
 
 // Real commits of this project.
 const tagSource = "7054356e12548f935aa11b9c5a81e3c849c52559";
+// A change's own commit that main never took: GitHub compares it with firstBuildSource as diverged.
 const earlierSource = "d623a92ba591f19989b0364c2ebee17b6399d298";
+// phone-v0.28.0 names build 62.1's source; build 66.1 was made 315 commits later on main.
+const firstBuildSource = "53709a3c5319b32689d519a593836db5f8b6ba0b";
+const rebuildSource = "c24fdfca94444ce2b9bcff6aaa07f3d0a3bce419";
+// This project makes no annotated tags; GitHub reads git's own v2.47.0 as this tag object.
+const annotatedTag = "4ec4435df758668055cc904ef64c275bc8d1089b";
 const tagEnv = {
   PHONE_VERSION: "0.24.0",
   SOURCE_COMMIT: tagSource,
   GITHUB_REPOSITORY: "infinitary-labs/infinitary-apps",
   GITHUB_TOKEN: "test-token",
 };
-function github(answers: [number, unknown][]) {
+// Each answer is GitHub's status and body, or "lost" for a connection that drops, which fetch throws for.
+function github(answers: (readonly [number, unknown] | "lost")[]) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
   const request = (async (url: string, init: RequestInit) => {
     calls.push({
@@ -871,7 +999,9 @@ function github(answers: [number, unknown][]) {
       url,
       ...(init.body ? { body: JSON.parse(String(init.body)) } : {}),
     });
-    const [status, json] = answers.shift() ?? [500, {}];
+    const next = answers.shift() ?? [500, {}];
+    if (next === "lost") throw new TypeError("fetch failed");
+    const [status, json] = next;
     return new Response(JSON.stringify(json), { status });
   }) as unknown as typeof fetch;
   return { request, calls };

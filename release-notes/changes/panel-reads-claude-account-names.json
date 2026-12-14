@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "panel-reads-claude-account-names",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Panels and cards name Claude accounts without their email in activity and task details",
+      "body": "A panel or card your first mate builds that shows the app's activity, or the details of one task, now names a Claude account by its place in Settings, such as Account 2, where it used to show the email the account signs in with. Each line still says which account it means. The app's own Activity and a task's record still show the email.",
+      "picture": {
+        "dark": "panel-reads-claude-account-names-dark.webp",
+        "light": "panel-reads-claude-account-names-light.webp",
+        "alt": "A recent activity panel a first mate built, whose lines say the first mate answers again on Account 2 and that Claude · Account 1 is spending credits, with no Claude sign-in email"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

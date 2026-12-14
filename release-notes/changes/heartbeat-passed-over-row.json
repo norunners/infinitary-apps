@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heartbeat-passed-over-row",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The Heartbeat now names an approved change that batches keep leaving behind",
+      "body": "With the Heartbeat on, your first mate's look over waiting work now includes an approved change still waiting in line after a newer merge batch formed without it, and looks again each time another batch forms without it. Before, a change like that could wait for hours while the app read it as merely waiting its turn, and the Heartbeat never listed it.",
+      "noPicture": "The change adds work to what your first mate reads on each Heartbeat, not to any view.",
+      "noDocsSite": "The runbooks page already says the Heartbeat looks over work waiting with nothing to bring it up; this makes that hold for approved changes left in the batch line.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "local-merge-past-own-files",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Work you merge on this computer goes in past your own files in the project's folder",
+      "body": "On a project whose work merges into a branch on this computer, a merge no longer stops because the project's folder holds files the project does not keep, such as your own notes. It stops only when the merge would write over one of them, and names that file. When a merge Infinitary tried on its own stops, its merge card now comes back on your stack and its Merge button merges. A branch you already merged yourself now closes its task.",
+      "noPicture": "The merge card looks as it did before; what changed is that the merge goes in and the task closes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

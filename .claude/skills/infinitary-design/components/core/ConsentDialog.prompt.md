@@ -1,6 +1,6 @@
 The one dialog that asks the person to agree before something is shared with or charged by someone other than the models they already use.
 Besides the custom API connection's own dialog, it is the only modal Settings opens: every other form there stays inline (`AddProject.prompt.md`).
-Every consent takes this dialog, whatever asks for it: turning on a decision model that is reached with the person's own key (Jev, with its key field inside), picking a decision model from a provider such as OpenRouter or OpenCode Go, and turning on a use whose answering model was approved on an older screen (`docs/decision-models.md`, "The uses").
+Every consent takes this dialog, whatever asks for it: turning on a decision model that is reached with the person's own key (Jev or Gemini Decision 1, with its key field inside), picking a decision model from a provider such as OpenRouter or OpenCode Go, and turning on a use whose answering model was approved on an older screen (`docs/decision-models.md`, "The uses").
 
 **The surface.**
 The modal-level surface command search and the picture viewer use: `--bg-0` at 80% under `--blur-overlay`, over the whole window.
@@ -9,7 +9,7 @@ On it one panel, centred: `--bg-2`, a `--line-2` hairline, `--radius-l`, `--shad
 It grows in like a popover, from `--scale-pop` over `--dur-quick`; reduced motion makes it a cut.
 
 **The words.**
-The title at `--text-md`, weight 500, `--fg-1`, says the act in a few words: "Turn on Jev", "Turn on Jev 1.13 through OpenRouter", "Allow “Propose standing direction” with Jev".
+The title at `--text-md`, weight 500, `--fg-1`, says the act in a few words: "Turn on Jev", "Turn on Gemini Decision 1", "Turn on Jev 1.13 through OpenRouter", "Allow “Propose standing direction” with Jev".
 Under it the rows, a definition list: each label in a column of its own at `--text-sm`, weight 500, `--fg-2`, and its sentence at `--text-sm` / `--fg-2` beside it, wrapping under the label when the panel is narrow.
 A decision model's approval has three rows, in this order: Shared (what goes to whom), Your choice (what the person can turn off or remove later), Cost (who pays, and who answers when it cannot).
 The rows say what is sent and to whom in plain words, and promise nothing the code does not keep; they never speak for the vendor.

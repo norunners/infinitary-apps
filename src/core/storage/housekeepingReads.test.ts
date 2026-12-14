@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { addCardWriterColumns } from "./cardMigrations";
 import { CardStore } from "./cardStore";
 import { HOUSEKEEPING_INDEXES_MIGRATION_VERSION, openDatabase } from "./db";
 import { TaskEventStore } from "./taskEventStore";
@@ -30,6 +31,7 @@ it("upgrades existing saved data with card/feed seeks and keeps their results", 
   before.exec("ALTER TABLE cards ADD COLUMN after_merge_json TEXT");
   before.exec("ALTER TABLE cards ADD COLUMN files_json TEXT");
   before.exec("ALTER TABLE cards ADD COLUMN live_reads_json TEXT");
+  addCardWriterColumns(before);
   new CardStore(before).upsert({
     id: "review-card",
     taskId: task.id,

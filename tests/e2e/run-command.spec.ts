@@ -13,6 +13,7 @@ import {
 import {
   RUN_LAST_STOP,
   RUN_MARKER,
+  RUN_REFUSED_EXIT,
   RUN_SETTINGS_EXIT,
   RUN_UPDATED_EXIT,
   RUN_WORDS,
@@ -188,7 +189,8 @@ test("a run on saved data from a newer version ends with its refusal and recover
   for (const [file, asked] of stops) writeFileSync(file, asked);
   const manager = serviceManagerStandIn(scratchDir("infinitary-run-command-home-"));
   const ran = run(await runEnv(userDataDir, manager.env), ["--agent", runLabelOf("dev")]);
-  expect(await ran.exited, ran.error()).toBe(1);
+  // #775: with the code a starter that restarts failures can spare.
+  expect(await ran.exited, ran.error()).toBe(RUN_REFUSED_EXIT);
   expect(said(ran.error())).toEqual(
     RUN_WORDS.refusal({ title: SAVED_DATA_REFUSAL_TITLE, message: SAVED_DATA_REFUSAL_MESSAGE }),
   );

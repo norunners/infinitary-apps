@@ -85,7 +85,7 @@ export function PanelCardView({
               const s = useShellStore.getState();
               if (shownEntry(s)?.id !== id || !cardReadyForCommands(s, id)) return;
               if (!size?.maximized) onClose();
-              else if (!escapeToMaximizedCard()) size.toggle(true);
+              else if (!escapeToMaximizedCard()) size.toggle?.(true);
             }}
           />
         ) : null}

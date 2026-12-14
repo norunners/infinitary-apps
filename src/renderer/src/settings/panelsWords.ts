@@ -27,6 +27,14 @@ export const PANELS_WORDS = {
   },
   /** A row's Show switch, naming its panel. */
   show: (title: string) => m.settingsPanelsShow({ title }),
+  /** A row's button that opens its projects picker. */
+  get projects() {
+    return m.settingsPanelsProjects();
+  },
+  /** That button's name, naming its panel. */
+  projectsOf: (title: string) => m.settingsPanelsProjectsOf({ title }),
+  /** The picker's question, naming the panel. */
+  projectsLegend: (title: string) => m.settingsPanelsProjectsLegend({ title }),
   /** The key legend under the rails, one piece after each key pair. */
   keys: {
     get move() {
@@ -43,6 +51,9 @@ export const PANELS_WORDS = {
     },
     get remove() {
       return m.settingsPanelsKeysRemove();
+    },
+    get projects() {
+      return m.settingsPanelsKeysProjects();
     },
   },
 } as const;
@@ -73,12 +84,13 @@ export type PanelRowState =
   | "shown"
   | "collapsed"
   | "hidden"
+  | "off-in-focus"
   | "nothing"
   | "more"
   | "waits-for-rule"
   | "waits-for-knowledge";
 
-export const PANEL_STATE_WORDS: Record<PanelRowState, string> = {
+export const PANEL_STATE_WORDS: Record<Exclude<PanelRowState, "off-in-focus">, string> = {
   get shown() {
     return m.settingsPanelsShown();
   },
@@ -102,9 +114,22 @@ export const PANEL_STATE_WORDS: Record<PanelRowState, string> = {
   },
 };
 
+/**
+ * A row's state in words: "Off in {project}" names the focused project, or
+ * says the window's filter when its name is not read yet.
+ */
+export function stateWords(state: PanelRowState, focusName: string | undefined): string {
+  if (state !== "off-in-focus") return PANEL_STATE_WORDS[state];
+  return focusName === undefined
+    ? m.settingsPanelsOffInFilter()
+    : m.settingsPanelsOffIn({ project: focusName });
+}
+
 export type PanelRowFacts = {
   /** Kept off the rails by the captain's Hide. */
   hidden: boolean;
+  /** Off its rail because the window is focused on a project it is not set to. */
+  offInFocus?: boolean;
   /**
    * Registered here, or the gate an app panel waits on: Automation until a
    * rule is saved, Knowledge until there is some to show.
@@ -117,11 +142,16 @@ export type PanelRowFacts = {
   collapsed: boolean;
 };
 
-/** A row's state, the captain's Hide first, then why the rail does not show it, then its collapse. */
+/**
+ * A row's state, the captain's Hide first, then why the rail does not show
+ * it - a gate it waits on, the window's project focus, its own code, room -
+ * then its collapse.
+ */
 export function panelRowState(facts: PanelRowFacts): PanelRowState {
   if (facts.hidden) return "hidden";
   if (facts.present === "automation") return "waits-for-rule";
   if (facts.present === "knowledge") return "waits-for-knowledge";
+  if (facts.offInFocus) return "off-in-focus";
   if (facts.empty) return "nothing";
   if (facts.gathered) return "more";
   return facts.collapsed ? "collapsed" : "shown";

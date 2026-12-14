@@ -1,10 +1,48 @@
 import { type Card, isStoryNote } from "@shared/cards";
-import { mergingClose } from "../storage/changeProjection";
+import { currentCheckStatus } from "@shared/checkSnapshot";
+import { currentChange, mergingClose } from "../storage/changeProjection";
+import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
+import type { CardService } from "./cardService";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import type { HeldMergeFact } from "./heldMergeWake";
+import { candidateHead, standingAuthorization } from "./mergeAuthorization";
 import { storyNoteMergeReceipt } from "./settleCardFacts";
 import { contributionStatusLine, hasMergeLine, receiptMergedLine } from "./settleWords";
 import { taskContributesUpstream } from "./workShape";
+
+export function heldMergeFact(
+  record: TaskRecord | undefined,
+  cards: CardService,
+  policies: Pick<StoryNoteReadsHost, "taskAutonomy">,
+): HeldMergeFact | undefined {
+  if (!record) return undefined;
+  const approval = standingAuthorization(record.delivery);
+  if (approval?.issuer !== "autonomy" || !policies.taskAutonomy(record.id)) return undefined;
+  const card = cards.get(approval.card.id);
+  if (
+    !card ||
+    card.taskId !== record.id ||
+    !isStoryNote(card) ||
+    (approval.card.lifecycleId && approval.card.lifecycleId !== card.lifecycleId) ||
+    cards.threads.stackHold(card.id)?.why !== "merge"
+  )
+    return undefined;
+  const head = candidateHead(approval);
+  const current = currentChange(record.delivery, record.branch);
+  const red =
+    current.number === approval.target.prNumber &&
+    current.branch === approval.target.branch &&
+    (record.delivery?.checkTarget?.repoId ?? record.repoId) === approval.target.repoId &&
+    record.delivery?.headSha === head &&
+    currentCheckStatus(record.delivery) === "red";
+  return {
+    issuer: approval.issuer,
+    heldNote: card.id,
+    head,
+    ...(red ? { checks: "red" as const } : {}),
+  };
+}
 
 /** What the story note reads from the supervisor that builds it. */
 export interface StoryNoteReadsHost {

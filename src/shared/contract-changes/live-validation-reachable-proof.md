@@ -1,0 +1,3 @@
+`inf:work:report`'s validation in `declared.validation` takes three optional facts: a plan scenario's `observedBy`, the test, journey or manual step that observes it; a gap request's `planned`, a gap asked with the plan before any run; and a run observation written as `{ scenario, carriedFrom }`, which carries that scenario's observation and kept evidence from an earlier run.
+A kept run's observation answers an optional `carriedFrom`, the run whose evidence it reads.
+A home without the change drops `observedBy`, refuses a planned gap request until a run leaves its scenario untested, and refuses a carried observation, so the crewmate observes that scenario again in the run, as before.

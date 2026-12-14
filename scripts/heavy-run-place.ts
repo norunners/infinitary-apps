@@ -3,7 +3,8 @@ import { accessSync, constants } from "node:fs";
 import type { Socket } from "node:net";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
-import { LOAD_COMMAND } from "../src/shared/load.ts";
+import { fileURLToPath } from "node:url";
+import { LOAD_COMMAND } from "../src/shared/loadCommand.ts";
 import { PHONE_LANE_NEEDS } from "./phone-test-plan.ts";
 
 /** INF-1621 piece 3 (INF-1664): a local heavy run declares its needs in the
@@ -21,11 +22,21 @@ export type HeavyRunPlace = {
   needs?: HeavyRunNeeds;
 };
 
-export type HeavyRunKind = "phone" | "journeys" | "check-changed" | "unit-repeats" | "vitest";
+export type HeavyRunKind =
+  | "phone"
+  | "journeys"
+  | "check-changed"
+  | "unit-repeats"
+  | "vitest"
+  | "typecheck"
+  | "build";
 export type CheckChangedScope = "none" | "typecheck" | "full";
 
-/** INF-9271 captain choice (`run_size = up-to-four`): local repo checks and Vitest runs ask at most 4 processors. */
+/** INF-9271 captain choice (`run_size = up-to-four`): local repo checks ask at most 4 processors. */
 export const LOCAL_RUN_MAX_PROCESSORS = 4;
+
+/** INF-10863 captain choice (`vitest-two`): a busy shared load line starts 2-processor asks far sooner than 4. */
+export const VITEST_RUN_MAX_PROCESSORS = 2;
 
 /** Measured on the 14-core Mac mini: a 1-file Vitest run took 1.04 avg processors and 1.76 GiB RSS. */
 const VITEST_WORKER_MIB = 1024;
@@ -63,7 +74,7 @@ export function checkChangedLanes(needs: HeavyRunNeeds): number {
 
 /**
  * Worker count and load-line needs for a local Vitest or `unit-repeats --run` run,
- * bounded to the file count, any caller limit, and `LOCAL_RUN_MAX_PROCESSORS` (INF-9271 part 1).
+ * bounded to the file count, any caller limit, and `VITEST_RUN_MAX_PROCESSORS`.
  */
 export function vitestRunNeeds(
   files: number,
@@ -71,8 +82,8 @@ export function vitestRunNeeds(
 ): { workers: number; needs: HeavyRunNeeds } {
   const limit =
     maxWorkers !== undefined && maxWorkers > 0
-      ? Math.min(maxWorkers, LOCAL_RUN_MAX_PROCESSORS)
-      : LOCAL_RUN_MAX_PROCESSORS;
+      ? Math.min(maxWorkers, VITEST_RUN_MAX_PROCESSORS)
+      : VITEST_RUN_MAX_PROCESSORS;
   const workers = Math.max(1, Math.min(Math.max(1, files), limit));
   return {
     workers,
@@ -118,20 +129,37 @@ export function phoneRunNeeds(simulators: number) {
   return { processors: processors * simulators, memoryMib: memoryMib * simulators + 4096 };
 }
 
+/**
+ * `pnpm typecheck` (`scripts/typecheck.ts`): the same warm incremental `tsrs -b` that
+ * `check:changed` asks 2 processors and 2 GiB for (measured 1.38 avg processors on the Mac mini).
+ * A wrapper declaring 4 waited a median 7.7 minutes in the line for a run of 0.1 minutes.
+ */
+export const TYPECHECK_NEEDS: HeavyRunNeeds = { processors: 2, memoryMib: 2048 };
+
+/**
+ * `pnpm build` (`scripts/build.ts`): a warm build measured 1.41 avg processors (83 s of CPU in 59 s) and a
+ * peak of 5611 MiB summed over its processes on the Mac mini, under the 4 GiB heap bound each worker keeps.
+ */
+export const BUILD_NEEDS: HeavyRunNeeds = { processors: 2, memoryMib: 6144 };
+
 /** Default needs per kind; journeys, phone, check-changed, unit-repeats and vitest size to their actual scope/workers. */
 export const HEAVY_RUN_NEEDS: Record<HeavyRunKind, HeavyRunNeeds> = {
   phone: phoneRunNeeds(1),
   journeys: journeyRunNeeds(LOCAL_JOURNEY_WORKERS),
   "check-changed": { processors: LOCAL_RUN_MAX_PROCESSORS, memoryMib: 4096 },
-  "unit-repeats": vitestRunNeeds(LOCAL_RUN_MAX_PROCESSORS).needs,
-  vitest: vitestRunNeeds(LOCAL_RUN_MAX_PROCESSORS).needs,
+  "unit-repeats": vitestRunNeeds(VITEST_RUN_MAX_PROCESSORS).needs,
+  vitest: vitestRunNeeds(VITEST_RUN_MAX_PROCESSORS).needs,
+  typecheck: TYPECHECK_NEEDS,
+  build: BUILD_NEEDS,
 };
 
 /** How a person starts each run that takes its own place, for the line it prints when it finds itself wrapped. */
 const SELF_PLACING_COMMAND: Record<Exclude<HeavyRunKind, "phone" | "journeys">, string> = {
   "check-changed": "pnpm check:changed",
   "unit-repeats": "pnpm test:repeats",
-  vitest: "vitest run",
+  vitest: "pnpm test",
+  typecheck: "pnpm typecheck",
+  build: "pnpm build",
 };
 
 /**
@@ -140,6 +168,24 @@ const SELF_PLACING_COMMAND: Record<Exclude<HeavyRunKind, "phone" | "journeys">, 
  * the place and only an outside wrapper's hold draws the wrapped line.
  */
 export const PASSED_HOLD_ENV = "INFINITARY_HEAVY_RUN_PASSED_HOLD";
+
+/**
+ * Set on the program a self-placing run starts as its own hold's payload: the
+ * kind and the needs it asked, as `kind:processors:memoryMib`. The payload then
+ * knows the hold around it is its own and runs its work there, where the line
+ * measures it, instead of beside a hold that keeps only a place-keeping program.
+ */
+export const OWN_HOLD_ENV = "INFINITARY_HEAVY_RUN_OWN_HOLD";
+
+/** True in the program a self-placing run started as its own hold's payload, which already said what it found before it waited. */
+export function ownHoldPayload(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env[OWN_HOLD_ENV] && env.INFINITARY_LOAD_HOLD && env[PASSED_HOLD_ENV] !== env.INFINITARY_LOAD_HOLD);
+}
+
+/** This script started again with the same Node options and arguments: the payload of its own hold. */
+export function thisRun(): string[] {
+  return [process.execPath, ...process.execArgv, ...process.argv.slice(1)];
+}
 
 /** The environment a self-placing run gives its child commands to ride its hold. */
 export function passHold(hold: string): NodeJS.ProcessEnv {
@@ -159,15 +205,17 @@ export const heavyRunWords = {
 };
 
 /** Runs the load command and outlives the gate. However the gate ends, even
- * stopped with its whole process group, its end closes this input: a run still
- * waiting then leaves the line instead of holding its place until admitted.
+ * stopped with its whole process group, its end closes this input and hangs up
+ * the place's group: a run still waiting then leaves the line instead of
+ * holding its place until admitted, and an admitted hold ends without stopping
+ * the gate, which it does only for a cancel's TERM or INT.
  */
 // A POSIX shell may replace a background list's stdin with /dev/null before
 // applying its redirects. Keep the gate's pipe on fd 3 so dash can restore it.
 const SUPERVISE = `exec 3<&0
 "$@" <&3 3<&- &
 run=$!
-(cat; for group in $(pgrep -P "$run"); do kill -TERM "-$group"; done) <&3 3<&- >/dev/null 2>&1 &
+(cat; for group in $(pgrep -P "$run"); do kill -HUP "-$group"; done) <&3 3<&- >/dev/null 2>&1 &
 watch=$!
 exec 3<&-
 wait "$run"
@@ -175,8 +223,11 @@ status=$?
 kill "$watch" 2>/dev/null
 exit "$status"`;
 
-/** The admitted program: it names its hold, then lives until the gate's input closes. */
-const HOLD = `printf '%s\\n' "$INFINITARY_LOAD_HOLD"; exec cat >/dev/null`;
+/** The admitted program: it names its hold, then lives until the gate's input
+ * closes. Given the gate's process number, it stops the gate and the programs
+ * under it before a cancelled place goes, since none of them is in its group.
+ */
+const HOLD = fileURLToPath(new URL("./heavy-run-hold.sh", import.meta.url));
 
 function onPath(env: NodeJS.ProcessEnv): string | undefined {
   for (const dir of (env.PATH ?? "").split(delimiter)) {
@@ -218,16 +269,21 @@ function takeLine(
 ): Promise<HeavyRunPlace> {
   const { processors, memoryMib } = needs;
   log(heavyRunWords.asking(kind, needs));
+  // Inside a run the caller already declared, the hold stays in that run's
+  // group, where the app checks the outer declaration covers this one and a
+  // cancel of that run stops the whole group.
+  const detached = !env.INFINITARY_LOAD_HOLD;
   const child = spawn(
     "/bin/sh",
-    ["-c", SUPERVISE, "sh", command, "run", "--processors", `${processors}`, "--memory-mib", `${memoryMib}`, "--", "/bin/sh", "-c", HOLD],
-    // Inside a run the caller already declared, the hold stays in that run's
-    // group, where the app checks the outer declaration covers this one.
-    { env, stdio: ["pipe", "pipe", "pipe"], detached: !env.INFINITARY_LOAD_HOLD },
+    ["-c", SUPERVISE, "sh", command, "run", "--processors", `${processors}`, "--memory-mib", `${memoryMib}`, "--", "/bin/sh", HOLD, ...(detached ? [`${process.pid}`] : [])],
+    { env, stdio: ["pipe", "pipe", "pipe"], detached },
   );
   // The command prints where the run stands in line on its error output.
   let told = "";
   createInterface({ input: child.stderr }).on("line", (line) => {
+    // The held group runs only the place-keeping program, never the run's own
+    // work, so the peak its end line names is not this run's.
+    if (line.startsWith("peak memory ")) return;
     told += `${line}\n`;
     log(line);
   });
@@ -247,6 +303,60 @@ function takeLine(
   });
 }
 
+/**
+ * Asks the line with `payload` as the hold's own program, so the run's work is in
+ * the held process group: the line measures that work's memory and reserves only
+ * what its declaration holds beyond it, rather than the whole declaration beside
+ * work it already reads as used. A cancel stops that group, the work itself. The gate's
+ * end closes the supervisor's input as in `takeLine`, which hangs up the payload's group,
+ * waiting or running, and ends it. A signal to
+ * this process ends the payload that way too, so the payload's own last words
+ * and the wrapper's peak line still print before this process exits with its status.
+ */
+function runAsHold(
+  command: string,
+  kind: HeavyRunKind,
+  needs: HeavyRunNeeds,
+  payload: string[],
+  env: NodeJS.ProcessEnv,
+  log: (line: string) => void,
+): Promise<number> {
+  const { processors, memoryMib } = needs;
+  log(heavyRunWords.asking(kind, needs));
+  const child = spawn(
+    "/bin/sh",
+    ["-c", SUPERVISE, "sh", command, "run", "--processors", `${processors}`, "--memory-mib", `${memoryMib}`, "--", ...payload],
+    {
+      env: { ...env, [OWN_HOLD_ENV]: `${kind}:${processors}:${memoryMib}` },
+      stdio: ["pipe", "inherit", "inherit"],
+      detached: true,
+    },
+  );
+  const end = () => child.stdin.destroy();
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  for (const signal of signals) process.on(signal, end);
+  return new Promise((done, reject) => {
+    child.once("error", reject);
+    child.once("close", (code) => {
+      for (const signal of signals) process.off(signal, end);
+      done(code ?? 1);
+    });
+  });
+}
+
+/** The needs a payload's own hold was asked for, when `OWN_HOLD_ENV` names this kind. */
+function ownHoldNeeds(kind: HeavyRunKind, env: NodeJS.ProcessEnv): HeavyRunNeeds | undefined {
+  const [ownKind, processors, memoryMib] = (env[OWN_HOLD_ENV] ?? "").split(":");
+  if (ownKind !== kind || !ownHoldPayload(env)) return undefined;
+  return { processors: Number(processors), memoryMib: Number(memoryMib) };
+}
+
+/** Whether a run in this shell would ask the line for a place of its own: no borrowed place, CI, hold around
+ * it or own hold, and the load command on its path. The line may still not answer (`takeHeavyRunPlace`). */
+export function mayAskLine(env: NodeJS.ProcessEnv = process.env): boolean {
+  return !env.BORROWED_PLACE && !env.CI && !env.INFINITARY_LOAD_HOLD && !env[OWN_HOLD_ENV] && onPath(env) !== undefined;
+}
+
 /** Waits for a place for a local heavy run and holds it until close() or this
  * process ends. In CI the job already holds its runner's place and asks nothing;
  * a shell with no line asks nothing either and starts at once.
@@ -259,6 +369,12 @@ export async function takeHeavyRunPlace(
     workers?: number;
     simulators?: number;
     needs?: HeavyRunNeeds;
+    /**
+     * The program to start as this run's own hold's payload, usually `thisRun()`. Where this
+     * shell's line answers, the payload does the run's work inside the hold and this process
+     * exits with its status once it ends, never resolving; elsewhere the run goes on here.
+     */
+    rerun?: string[];
   } = {},
 ): Promise<HeavyRunPlace> {
   const env = options.env ?? process.env;
@@ -268,6 +384,14 @@ export async function takeHeavyRunPlace(
     return { close() {} };
   }
   if (env.CI) return { close() {} };
+  const own = ownHoldNeeds(kind, env);
+  if (own) {
+    // Read once: a later run this one starts, such as a test's script under another line,
+    // asks for its own place rather than take this hold for its own.
+    delete env[OWN_HOLD_ENV];
+    log(heavyRunWords.admitted(kind, own));
+    return { close() {}, hold: env.INFINITARY_LOAD_HOLD, needs: own };
+  }
   // Local repo check/test runs ride an already-held load place without asking again,
   // including child processes spawned under a sidecar hold from an outer repo script.
   // Phone and journey gates still verify against the line when nested.
@@ -280,19 +404,20 @@ export async function takeHeavyRunPlace(
     return { close() {}, hold: env.INFINITARY_LOAD_HOLD };
   }
   const command = onPath(env);
-  if (command && (await lineAnswers(command, env)))
-    return takeLine(
-      command,
-      kind,
+  if (command && (await lineAnswers(command, env))) {
+    const needs =
       options.needs ??
-        (kind === "journeys" && options.workers !== undefined
-          ? journeyRunNeeds(options.workers)
-          : kind === "phone" && options.simulators !== undefined
-            ? phoneRunNeeds(options.simulators)
-            : HEAVY_RUN_NEEDS[kind]),
-      env,
-      log,
-    );
+      (kind === "journeys" && options.workers !== undefined
+        ? journeyRunNeeds(options.workers)
+        : kind === "phone" && options.simulators !== undefined
+          ? phoneRunNeeds(options.simulators)
+          : HEAVY_RUN_NEEDS[kind]);
+    // A payload its line started with no hold, as a listed command, keeps a place beside
+    // itself rather than start itself again.
+    if (options.rerun && !env[OWN_HOLD_ENV])
+      process.exit(await runAsHold(command, kind, needs, options.rerun, env, log));
+    return takeLine(command, kind, needs, env, log);
+  }
   log(heavyRunWords.noLine);
   return { close() {} };
 }

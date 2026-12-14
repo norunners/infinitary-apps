@@ -28,6 +28,8 @@
   "settleFollowupDeferredSentence": "等待这次合并，然后等待你按下开始。它不会拖住这次合并。",
   "settleFollowupFilingVerdict": "大副的判断：{verdict}",
   "settleIntoBranch": "合入 {branch}",
+  "settleLinesGenerated": "生成文件 {lines}",
+  "settleLinesGeneratedRest": "生成文件中 {lines}",
   "settleMerging": "正在合并",
   "settleMergingAfterTurn": "等它的船员做完手头的事，就合并",
   "settleMergingChange": "正在合并 {change}",

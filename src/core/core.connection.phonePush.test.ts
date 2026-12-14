@@ -18,6 +18,7 @@ import {
   waitFor,
 } from "../../tests/helpers/bootedCore";
 import { connectClient } from "../../tests/helpers/connectionClient";
+import { startPhonePushRelay } from "../../tests/helpers/phonePushRelay";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import type { BrowserViewer } from "./browser/browserViews";
 import type { startConnection } from "./connection/connection";
@@ -790,4 +791,165 @@ describe("a phone's cards reach it sealed through the push relay", () => {
       await core.dispatch("inf:devices:remove", [grant.deviceId]);
     }
   }, 60_000);
+});
+
+// The plan's builder's spec for Android phones (contract change
+// phone-push-fcm): over the real core and connection, an Android phone asks
+// the stand-in relay for its grant through FCM, hands its registration with
+// service fcm, and each card and withdrawal reaches the relay naming that
+// service; the stand-in records the FCM message the relay would send, whose
+// data holds only the sealed text and a format number.
+describe("an Android phone's cards reach it sealed through the relay's FCM path", () => {
+  let userDataDir: string;
+  let core: Core;
+  let connection: ReturnType<typeof startConnection>;
+  let at: string;
+  let relay: Awaited<ReturnType<typeof startPhonePushRelay>>;
+
+  beforeAll(async () => {
+    relay = await startPhonePushRelay();
+    userDataDir = scratchDir("infinitary-core-phone-push-fcm-");
+    process.env.PI_OFFLINE = "1";
+    process.env.INFINITARY_PUSH_RELAY_URL = relay.url;
+    const shell = fakeHost(userDataDir).host;
+    try {
+      core = await startCore({
+        ...shell,
+        notifications: { ...shell.notifications, supported: () => false, focused: () => false },
+      });
+    } finally {
+      delete process.env.INFINITARY_PUSH_RELAY_URL;
+    }
+    ({ connection, at } = await serveConnection(core));
+  }, 60_000);
+
+  afterAll(async () => {
+    await connection?.close();
+    await core?.dispose();
+    await relay?.close();
+    rmSync(userDataDir, { recursive: true, force: true });
+  });
+
+  const openedWith = (key: string, sealed: string) => {
+    const bytes = Buffer.from(sealed, "base64url");
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      Buffer.from(key, "base64url"),
+      bytes.subarray(0, 12),
+    );
+    decipher.setAuthTag(bytes.subarray(bytes.length - 16));
+    return JSON.parse(
+      Buffer.concat([
+        decipher.update(bytes.subarray(12, bytes.length - 16)),
+        decipher.final(),
+      ]).toString("utf8"),
+    );
+  };
+
+  it("hands an fcm registration, and each card and withdrawal goes through FCM within a minute", async () => {
+    const { link } = await core.dispatch("inf:devices:invite", [{ kind: "mac", at }]);
+    await connection.settled();
+    const grant = await claimLink(link, { ...AT_FIRST_LAUNCH, name: "Pixel" });
+    const phone = await connectClient(grant, { system: { system: "android" } });
+    // The computer lists the change, so the phone may name its service.
+    expect(phone.welcome.changes).toContain("phone-push-fcm");
+
+    // The phone asks the relay for a grant for its FCM token, as the relay's register request takes it.
+    const token = `dGhpc2lzYW5pZDpB:APA91b${randomBytes(105).toString("base64url")}`;
+    const registered = await fetch(new URL("register", relay.url), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ service: "fcm", token, environment: "production" }),
+    });
+    expect(registered.status).toBe(202);
+    const { grant: relayGrant } = (await registered.json()) as { grant: string };
+    const pushes = {
+      service: "fcm" as const,
+      token,
+      environment: "production" as const,
+      grant: relayGrant,
+      key: randomBytes(32).toString("base64url"),
+      withdrawals: true as const,
+    };
+    // An Android phone's address is always production.
+    await expect(
+      phone.invoke("inf:devices:push", [{ ...pushes, environment: "development" } as never]),
+    ).rejects.toThrow();
+    expect(await phone.invoke("inf:devices:push", [pushes])).toEqual({ kept: true });
+    // pushes.json keeps the shape an older app reads, without this phone.
+    const devices = join(userDataDir, "devices");
+    expect(JSON.parse(readFileSync(join(devices, "pushes.json"), "utf8")).devices).toEqual({});
+    expect(
+      Object.keys(JSON.parse(readFileSync(join(devices, "push-fcm.json"), "utf8")).devices),
+    ).toEqual([grant.deviceId]);
+
+    const shown = new Map<string, Card>();
+    const detach = core.events.subscribe((channel, payload) => {
+      if (channel === "inf:cards")
+        for (const entry of payload as Card[]) shown.set(entry.id, entry);
+    });
+    const sent = (kind: "push" | "withdraw") =>
+      relay.fcm().filter((message) => message.kind === kind);
+    const see = async (id: string) => {
+      await waitFor(() => shown.get(id)?.currentUpdateId !== undefined, 10_000);
+      const card = shown.get(id);
+      if (!card?.lifecycleId || !card.currentUpdateId) throw new Error("the card has an update");
+      await phone.invoke("inf:cards:seen-update", [id, card.lifecycleId, card.currentUpdateId]);
+      return Date.now();
+    };
+    try {
+      core.services.supervisor.cards.hostCards.addSystemNoteCard(
+        "card-android-venue",
+        "Pick a venue",
+        "<p>Three dates fit; pick one.</p>",
+      );
+      core.services.supervisor.cards.hostCards.addSystemNoteCard(
+        "card-android-footer",
+        "Review the footer links",
+        "<p>Two links open the old docs.</p>",
+      );
+      await waitFor(() => sent("push").length === 2, 10_000);
+      for (const { posted } of sent("push")) {
+        // The computer names FCM, this phone's token and the grant the phone handed it.
+        expect(posted).toMatchObject({
+          service: "fcm",
+          token,
+          environment: "production",
+          grant: relayGrant,
+        });
+        // The relay sends FCM data of the sealed text and a format number, which fits FCM's 4,096 bytes.
+        const sealed = String(posted?.sealed);
+        expect(Buffer.byteLength(JSON.stringify({ sealed, v: "1" }))).toBeLessThanOrEqual(4096);
+        for (const word of ["venue", "footer", "Three dates", pushes.key])
+          expect(JSON.stringify(posted)).not.toContain(word);
+      }
+      const cards = sent("push").map(
+        ({ posted }) => openedWith(pushes.key, String(posted?.sealed)).cardId,
+      );
+      expect(cards.sort()).toEqual(["card-android-footer", "card-android-venue"]);
+
+      // The captain reads one card, then the other: each withdrawal goes within a minute, not 20 apart.
+      const firstSeen = await see("card-android-venue");
+      await waitFor(() => sent("withdraw").length === 1, 10_000);
+      const secondSeen = await see("card-android-footer");
+      await waitFor(() => sent("withdraw").length === 2, 60_000);
+      expect(Date.now() - secondSeen).toBeLessThanOrEqual(60_000);
+      expect(secondSeen - firstSeen).toBeLessThan(60_000);
+      const named = sent("withdraw").map(({ posted }) => {
+        expect(posted).toMatchObject({ service: "fcm", token, grant: relayGrant });
+        const sealed = String(posted?.sealed);
+        expect(Buffer.byteLength(JSON.stringify({ sealed, v: "1" }))).toBeLessThanOrEqual(4096);
+        return openedWith(pushes.key, sealed).cards.map((card: { cardId: string }) => card.cardId);
+      });
+      expect(named).toEqual([
+        ["card-android-venue"],
+        ["card-android-footer", "card-android-venue"],
+      ]);
+      expect(relay.state().problems).toEqual([]);
+    } finally {
+      detach();
+      await phone.close();
+      await core.dispatch("inf:devices:remove", [grant.deviceId]);
+    }
+  }, 90_000);
 });

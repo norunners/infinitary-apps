@@ -12,6 +12,7 @@ A card whose author ran on a model names it as the model chip (`ModelChip`, `../
 In a narrow card, where the kind chips leave too little room for the key and the whole chip, the meta line moves under the chips as one line that starts at their left edge, while close and the other corner buttons keep the top right, level with the chips.
 On that line of its own, a chip that still does not fit after the key and the place moves under them, so the chip never breaks its name letter by letter and nothing in the head is drawn over anything else.
 The model rides as its own field, never inside the meta text.
+On a first mate-authored card the chip adds that version's known reasoning level, and the short “first mate” author label keeps its width like a task key: the chip wraps rather than hiding who wrote the card.
 A crewmate's card from a task sorted as a quick answer wears the Quick answer mark, "Quick answer", right after the kind chip (INF-4344): `<Badge tone="outline">` in the UI face, a quiet outline chip that is never cut short, never a control and no Tab stop, so it says the card is a quick answer and Look deeper gives a fuller one.
 The app sets it from the task's recorded kind, never the author and never the card's words; the crewmate's own closing line, beginning "Quick answer.", says what it did not check and what Look deeper adds.
 On the phone the same words sit right after the kind label, in the model chip's outline capsule.
@@ -106,6 +107,7 @@ Two headings draw one plane: the first heading up and the second across, a 1.5px
 Three or more headings draw a small radar on each option: tiles at least 210 pixels wide that wrap to one column in a narrow card, three `--line-1` rings with spokes, the headings in 11-pixel `--font-mono` `--fg-3` capitals, and the option's shape in `--fg-1` over a 20% `--fg-3` fill, the outer ring being high.
 The recommended option's shape or mark takes the accent (`--accent` stroke, `--accent-dim` fill or border); the mark's words carry the same As built and Recommended or Default pills as its option, and an 11-pixel ring before them, `--line-2`, fills with `--accent` and the mark's border turns `--accent` while its option is picked.
 The table as written folds under the chart, The tradeoff as a table.
+A card asking to confirm new wording for something already in force carries a `<figure data-inf-wording>` with the wording in force in `<blockquote data-inf-before>` and the proposed wording in `<blockquote data-inf-after>`, plain text (`docs/card-authoring.md`, "Old and new wording"); the app labels each quote in the `.inf-quote-k` micro label, Current wording and Proposed wording, sets them side by side in columns of at least 20rem, stacked below that, and marks removed words as a `del` struck through on `--danger-dim` and added words as an `ins` on `--ok-dim`, both `--fg-1`.
 Every radio group, select and group of two or more checkboxes, a preview's included, ends with the author's own row worded "Something else" and marked `data-inf-write-in` - a select's last option - and never carries the Recommended tag (FI3-1002).
 Picking it opens a text field under it, focused: one line growing to three, `--text-sm`, indented to the row's words (full width under a select), placeholder "Say what you want instead", at most 500 characters.
 Picking another option hides the field and keeps its words, which are sent only with the row; an empty field is no answer, so a required question's default still waits and its click focuses the field.
@@ -201,6 +203,10 @@ Rows that were not saved still offer `Save`.
 On the phone each file is the same row with `Open` in place of `Save`, folding the same way with no `Save all`: while it reads, the line reads `1.2 MB of 3.4 MB` with a progress bar under the row and `Cancel` in place of `Open`, and a failure keeps the name and size and reads its words on a line under them in `--fg-1`; folded, a file still opening keeps its row; the file then shows in the system viewer, with Share.
 A past card draws the same rows from the card's latest version, on the desktop and the phone.
 
+**A refused press.**
+When the app refuses a button's press, its reason reads in `--danger` at `--text-sm` with `role="alert"` at the top of the strip of host chrome between the body and the action row (below), so it stays in view beside the buttons however far the body is scrolled.
+The card keeps its buttons; a card with no body (`bare`) reads it in place of the body.
+
 **A live attachment.**
 A card may carry one live thing the app owns and its author labels: a crewmate's door to its task's own browser (`TaskBrowser.prompt.md`, "From a card"), which may open a page from its task's project, such as a finished game's `Play`.
 It is a strip of host chrome between the body and the action row, on a decision and a note alike: a `--line-1` hairline above it, `--space-2` above and below, 16 px at its sides like the action row, `--text-xs`.
@@ -282,7 +288,8 @@ The prompt remains 560 px.
 The captain drags either edge, 480 to full, and the card grows from its centre by twice the pointer's travel; the drag holds while the card is up and through its revisions, and a double click returns the decided width.
 Each edge is a 12 px `role="separator"` strip ("Resize card", arrow keys move 16 px, Home and End to the ends, Enter returns the decided width) whose grip - a 4 x 32 `--accent` pill, `--radius-pill` - shows only while the edge is hovered, held or focused.
 A lone card stays centred on the window, reserving equal clearance on both sides from the larger expanded rail.
-Collapsed panel headers reserve no card width; one the input would stand on steps aside while a card is up (`../voice/VoiceInput.prompt.md`, "Short windows").
+Collapsed panel headers reserve no card width, except a panel folded only because its rail ends above the input, which reserves it as an expanded one does; one the input would stand on steps aside while a card is up (`../voice/VoiceInput.prompt.md`, "Short windows").
+A header-only rail's held panels reserve it the same way (`docs/renderer.md`, "The header-only fallback").
 When the docked stage cannot give a content-required or dragged card wider than regular 720 px (or what it asks, if less) and a dock is occupied, the docks fold as they do for a thread and unfold when the card leaves.
 A lone card offers the Show panels edge tabs only when returning the card to regular would unfold the docks; otherwise it keeps its width without offering a dead action.
 A tab click returns the lone card to regular.
@@ -319,16 +326,17 @@ One Escape, or Close, closes the field back into the magnifying glass, clears th
 **Maximize.**
 Every card on the stage - a decision, a note, an attention card, a task's record, a past card, a panel's card such as the task board, and a task's browser where the build offers it - carries one size control immediately before its minimize minus, after the magnifying glass where there is one: an `IconButton` with outward diagonal arrows (Lucide `maximize-2`), labelled `Maximize card`.
 While the card is maximized the same control reads `Restore card`, with inward arrows (Lucide `minimize-2`); the minus keeps its presentation-only meaning.
-Maximized, the card nearly fills the app's window: the window's width less 16 px at each side, with no width of its own and no drag, from 16 px under the top bar to 16 px above the window's bottom, less a 40 px lane for the pager when there is one.
+Maximized, the card takes the window's height and the room between the open side panels: the window's width less the docked panels' room and 16 px at each side, with no width of its own and no drag, from 16 px under the top bar to 16 px above the window's bottom, less a 40 px lane for the pager when there is one.
+The panels stay beside it while that room keeps a Full card's 1,040 px; under it they fold, as for a wide card on the stage, and the card takes the window's width less 16 px at each side, as it does with no panel open.
 Its surface fills that room however short its body; the window and its top bar do not change.
-The side panels and the main message step aside, hidden and out of the keyboard's reach, with their panels running and their words kept; the stack's peeks and the edge grips go too, and the pager stays in its lane.
+The main message steps aside, hidden and out of the keyboard's reach, with its words kept; the stack's peeks and the edge grips go too, the pager stays in its lane, and with no panel expanded the rails fold away with their collapsed headers.
 The head, title, body, attachment, facts strip, action row and reply keep their places, and the body scrolls inside as ever; nothing scales, and in a window wider than the card the body reads in a centered column of the 66-character measure, drawings in the reading flow centered at their own width and tables, code and pictures there centered up to 2,400 px, while each in a folded section, panel or other box keeps to that box; a preview stays at the Full card's 1,040 px, centered.
 A thread already open beside the card stays its right column at its own width and the card takes the rest (`CardThread.prompt.md`); maximizing opens no thread.
 It is the same card, never a copy: its page, answers, open details, script and reply stay as they were through any number of changes of size, and the reading place in its body holds.
-Restore, or an Escape nothing in the card used, gives it back its usual width, or the width the captain dragged, and the panels as they were; the card's own controls, the picture viewer and command search use their Escape first, and a record or a panel's card restores on Escape before a later Escape hides it.
+Restore, or an Escape nothing in the card used, gives it back its usual width, or the width the captain dragged, and any folded panels as they were; the card's own controls, the picture viewer and command search use their Escape first, and a record or a panel's card restores on Escape before a later Escape hides it.
 Under a key preset with plain keys, such as Vim, Escape on a maximized card goes to the card and stops there instead; Restore or Maximize or restore card's key gives the size back (`docs/keyboard.md`, "Cards and frames").
 A click outside the card does nothing.
-The keyboard's focus lands on the size control after each change; while maximized, Tab and ⇧Tab go round the card, its thread and its pager, and the window's parts are the card alone.
+The keyboard's focus lands on the size control after each change; while maximized, Tab and ⇧Tab go round the card, its thread and its pager, and the window's parts are the card and the side panels open beside it.
 Command search lists "Maximize or restore card", with no key of its own (`docs/keyboard.md`).
 With Keep cards maximized off, a manual maximize or restore belongs to the shown card alone and is never saved: a revision keeps it, a lone card's reply keeps it and opens its thread as usual, and an arrival waits on the pager as ever.
 Paging, closing, a withdrawal, a reply that sends the card back, another card brought forward, Settings and a restart end that override, and the next shown card follows Default card size, unless Keep cards maximized is on.
@@ -402,6 +410,7 @@ Hide only hides; the saved card, its thread and its record keep everything.
   The first row, `--text-xs` mono `--fg-3`, uppercase: a `PAST` mark in `--accent`, the task key where the card has a task, then how it ended and when: `You chose Approve and build`, `Closed without choosing`, `Withdrawn by its author`, `Taken down when the task ended`, `Taken down by the app`, `Closed as a duplicate`; the time reads absolute (`2 Oct, 18:14`).
   `You chose` is only the captain's own click on a footer button; a choice the body's own script made reads in its card author's name, `Your first mate chose Keep this chart` or `Its crewmate chose Keep this chart`.
   The strip carries no button but Hide.
+  A first mate card with a recorded writer shows its saved model chip below this strip, above its title; the strip itself does not change.
   Words: past card, never version, lifecycle or resolution.
 - **The body is the version the captain last saw**, in the normal card frame, with its figures and pictures.
   A newer saved revision the captain never saw is not shown.
@@ -410,6 +419,7 @@ Hide only hides; the saved card, its thread and its record keep everything.
   The footer shows the actions the card offered, in their place, all `disabled` and dimmed to `--fg-3`; the one the captain chose is marked `✓` with the `--accent` hairline and stays at full contrast.
   A card that ended without a choice marks none.
   No button on a past card runs an effect or resolves the card; its file rows still Save or Open from the kept copy, and acting on the card itself means talking to the first mate while it is shown.
+  So a draft starter in the body (`data-inf-draft`) still puts its words in the message box, unsent, as on a live card, while every other body button is disabled and dimmed to `--fg-3` with a `--line-1` border, as the footer's are.
 - **The thread is read-only beside the card** when it has messages (the same pair placement as a live thread) and has no reply row; a card with no thread draws no column.
   Closing the thread column is not offered.
 - **Keyboard.**

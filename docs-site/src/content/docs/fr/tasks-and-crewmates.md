@@ -5,23 +5,27 @@ source:
   "#where-a-task-stands":
     "efaed21c967abc09"
   "#the-mark-beside-each-task":
-    "031faab8fbe2762e"
+    "b439081ad954bb46"
   "#the-task-board":
-    "dcf26d19e2edd05a"
+    "3e251e34b174a872"
   "#a-tasks-card":
-    "997a51cc0eb237c2"
+    "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "426aecd18febc4fa"
+    "c785bee0ef72aedb"
   "#tags":
-    "98285e6f6a3a52b1"
+    "6bed00f97966b8f6"
   "#steering-a-crewmate":
     "1d3f51a22bed8474"
   "#rigor":
     "ef3bd6c097ab587b"
   "#when-a-new-review-runs":
-    "ec0584cf67df91ec"
+    "6a247cbcabfa7cff"
+  "#when-a-live-check-cannot-run":
+    "9eacaca65498afce"
   "#which-model-reviews":
     "aafa49e9940f1417"
+  "#switch-a-tasks-model":
+    "d0c2bc351801c401"
   "#asking-before-merging":
     "253f96cb080d6559"
   "#a-step-that-waits-on-work":
@@ -88,6 +92,12 @@ Une tâche découpée en parties liste ses parties en dessous.
 Dès que l’une de ses parties démarre, la tâche se range sous En cours, avec ses parties ouvertes en dessous.
 Une tâche en attente y garde la marque En attente, tandis qu’une tâche de la réserve dont les parties font le travail prend la marque de sa partie ouverte la plus urgente, comme En attente de vous pendant que la carte d’une partie attend.
 
+Tant qu'une tâche est ouverte ou en cours, une priorité urgente, haute ou basse ajoute une marque à côté de sa marque d'état : <svg class="task-mark task-mark-hot" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5 8 4.5 12 8.5 M4 12.5 8 8.5 12 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Urgente**, <svg class="task-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10 8 6 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Haute**, <svg class="task-mark task-mark-dim" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 8 10 12 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> **Basse**.
+Une tâche de priorité normale n'en montre aucune.
+Sa tuile sur le tableau et ses cartes montrent la même marque, sa fiche nomme sa priorité, et laisser le pointeur sur la marque montre son mot.
+Dans chaque groupe de Tâches, les tâches les plus urgentes apparaissent en tête.
+**Grouper les tâches**, dans l’en-tête de Tâches, peut aussi lister vos tâches **Par priorité** : un groupe par priorité, Urgente et Haute ouverts, Normale et Basse repliés jusqu’à ce que vous les ouvriez.
+
 Pour lire en toutes lettres l’état d’une tâche et sa raison, laissez le pointeur sur sa ligne, ou placez-vous sur la ligne avec le clavier.
 
 ## Le tableau des tâches {#the-task-board}
@@ -113,12 +123,18 @@ Pour déplacer une tâche, faites glisser sa vignette vers une autre colonne, ou
 Un déplacement qui lancerait le travail ou l’écarterait demande d’abord une fois.
 Le tableau ne fusionne jamais rien : une fusion n’a lieu que sur la carte de fusion de la tâche.
 
+Un équipier peut arrêter sa propre tâche quand les instructions du projet, une vérification ou vos mots disent de faire une pause avant que sa revue continue.
+La tâche retourne dans Réserve, et son statut indique qui l’a arrêtée et pourquoi.
+Rien ne retourne en revue tant que vous n’appuyez pas sur **Démarrer**, ou que votre second ne la démarre pas sur vos mots ou une fois réglé ce qu’elle attendait.
+Son **Activité** indique qui l’a redémarrée et sur quoi.
+
 ## La carte d’une tâche {#a-tasks-card}
 
 Ouvrez une tâche pour voir sa carte.
 Sous son titre se trouve une rangée d’onglets :
 
 - **Infos** : ce que vous avez demandé, où elle en est, ses étiquettes et comment elle est livrée.
+- **Chronologie** : où est passé le temps de la tâche, de sa création à sa clôture, ou jusqu’à maintenant. Chaque piste - Au travail, Vérifications, Revue, En attente de vous, En file d’attente, Fusion et Rien d’enregistré - montre ses périodes sur une même horloge et son total. Les pistes peuvent se chevaucher, donc leurs totaux peuvent dépasser l’ensemble. Passez d’une piste à l’autre avec les flèches haut et bas pour entendre le total de chacune et voir ses périodes. Quand une tâche se clôt, l’app garde son temps total et le total de chaque piste : vous pouvez demander au second où est passé le temps des tâches d’une semaine, ou le représenter dans un panneau à vous.
 - **Cartes** : les cartes que la tâche vous a montrées, avec leur nombre.
 - **Fichiers** : chaque fichier, image, enregistrement et extrait sonore des cartes de la tâche, chacun une seule fois, avec leur nombre. Enregistrez ou ouvrez les fichiers, enregistrez-les tous d’un coup, et ouvrez les images et les enregistrements dans la visionneuse d’images. Un fichier qui est un PDF, un enregistrement, une image ou un son a **Voir**, qui l’ouvre dans la visionneuse de l’app.
 - **Activité** : chaque ligne qu’a écrite la tâche, dans l’ordre.
@@ -138,6 +154,9 @@ Pour ouvrir la carte d’une partie, cliquez dessus, ou atteignez-la au clavier 
 Une tâche de votre réserve dont les parties font le travail ne vous demande jamais son propre **Démarrer**.
 Le haut de son onglet **Infos** dit plutôt ce qu’attendent ses parties, par exemple « Sa dernière partie attend que vous appuyiez sur Démarrer », et la tâche se ferme d’elle-même une fois ses parties closes.
 
+Quand vous approuvez un plan de deux parties ou plus qui ne se trouve sous aucune autre tâche, ses parties sont classées sous le plan lui-même.
+Le plan reste fermé comme répondu, et l’épingler garde ses parties ouvertes ensemble sous lui dans **Épinglées**.
+
 ## Étiquettes {#tags}
 
 Une tâche peut porter une ou plusieurs des étiquettes de son projet, comme bogue ou fonctionnalité.
@@ -154,7 +173,7 @@ Vous pouvez retrouver des tâches par étiquette à trois endroits :
   Appuyez sur une étiquette pour ne lister que les tâches qui la portent, sur **Sans étiquette** pour celles qui n’en portent aucune, ou sur **Toutes les étiquettes** pour revoir toutes les tâches.
 - **Grouper les tâches**, juste à côté, liste vos tâches **Par étiquette** au lieu de **Par état**.
   Chaque étiquette forme un groupe, replié jusqu’à ce que vous l’ouvriez.
-  Une tâche **En attente de vous** apparaît en tête du groupe de chacune de ses étiquettes, et reste visible même quand ce groupe est replié.
+  Dans chaque groupe, les tâches les plus urgentes apparaissent en tête ; une tâche **En attente de vous** reste visible même quand son groupe est replié.
 - Le tableau des tâches a sa propre rangée d’étiquettes, et sa vue **Par étiquette** compte les tâches de chaque étiquette selon leur état.
 
 Les étiquettes s’affichent pour un seul projet à la fois : le projet qui a le focus, ou votre seul projet à avoir des étiquettes.
@@ -192,10 +211,21 @@ Sur une carte de fusion, **Revoir minutieusement** fait passer cette tâche à M
 En Minutieux, la revue indépendante et la preuve couvrent la version qu'elles ont lue.
 Un envoi ultérieur garde les deux quand ses fichiers sont les mêmes, par exemple un envoi qui ne fait que reformuler, réordonner ou regrouper des commits.
 L'information **Revue** de la tâche indique alors « mêmes fichiers que cette version ».
+Les vérifications que ton projet exige avant un envoi, comme des tests relancés plusieurs fois, tournent à côté de la revue au lieu de la bloquer : le relecteur valide le code pendant qu'elles tournent, et la dernière revue avant l'envoi confirme qu'elles ont réussi sur cette version.
 Un envoi qui met la tâche à jour avec sa branche principale garde la revue du code quand le changement lui-même se lit de la même façon, et le relecteur juge si la preuve tient toujours.
 Un envoi qui reconstruit le changement sur d'autres changements approuvés fusionnés avec lui garde la revue du code de la même façon : seules comptent les lignes propres au changement, et les fichiers que le projet marque comme générés sont laissés de côté.
-Un envoi qui modifie des fichiers reçoit une revue de ce qui a changé, et le membre d'équipage relance les vérifications que ce changement touche.
+Avant que vous approuviez la fusion, un envoi qui modifie le travail peut demander une revue des différences et de nouvelles preuves pour les scénarios touchés.
+Après votre approbation de la fusion de ce changement, le membre d’équipage vérifie les rebasages et réparations suivants sans nouvelle revue systématique.
+Une réparation qui modifie le travail approuvé met fin à cette approbation ; les contrôles obligatoires, les revues demandées et les règles du projet restent applicables.
 Chaque étape entre la revue et l’équipier se lit dans l’**Activité** de la tâche en une ligne, comme « Le tour de revue 2 sur 7551832 a trouvé 8 points à corriger ; l’app les a envoyés à l’équipier. », et les mots envoyés à l’équipier restent dans son onglet **Équipier**.
+Une ligne issue d’un tour de revue dit aussi la taille de la modification à cette version, comme « La modification à 7551832 compte +4 621 −0 lignes. », les fichiers que le projet marque comme générés étant comptés à part, pour que vous voyiez une modification grandir d’un tour à l’autre.
+Quand une modification dépasse largement son plan approuvé au fil des tours de revue, le relecteur, ou l’équipier si aucune revue n’est ouverte, cesse d’ajouter à la même conception et vous pose la question sur une carte : une étape plus petite qui fonctionne déjà, une conception plus simple qui garde chaque garantie, ou continuer tel quel. Votre réponse vaut jusqu’à ce que la modification dépasse ce que vous avez accepté.
+
+### Quand une vérification en direct ne peut pas tourner {#when-a-live-check-cannot-run}
+
+Quand une vérification de la preuve ne peut pas tourner, par exemple une qui demande un second ordinateur, l’équipier vous demande sur une carte quelles vérifications peuvent avancer sans preuve en direct ; les autres restent en attente.
+Votre second peut poser la même question sur sa propre carte, et votre réponse y compte pour cette tâche.
+L’équipier peut continuer à corriger le travail pendant que la carte attend : votre réponse compte tant que les vérifications qu’elle nomme restent formulées de la même façon et que rien de plus récent ne les a lancées.
 
 ### Quel modèle fait la revue {#which-model-reviews}
 
@@ -212,6 +242,35 @@ Pour choisir vous-même le modèle, dites-le à votre second :
 
 - « Fais la revue de mes changements avec » et le nom du modèle : votre second le garde comme une consigne permanente pour les revues suivantes, utilisée tant que ce modèle peut prendre la revue.
 - « Déplace » la clé d’une revue « vers » un modèle : votre second déplace cette revue en cours.
+
+## Changer le modèle d’une tâche {#switch-a-tasks-model}
+
+Une tâche déjà lancée peut passer à un autre modèle et continuer là où elle en est.
+Elle garde sa clé, sa branche, sa copie de travail, son historique et sa pull request ; seul le modèle qui fait le travail change.
+
+Dans l’onglet **Infos** de la tâche, appuyez sur la valeur de **Modèle**, ou lancez **Changer le modèle de la tâche** depuis la recherche de commandes.
+Le menu liste les quatre niveaux de **Difficulté** : Premium, Difficile, Normale et Simple.
+Chaque niveau ouvre une liste à côté :
+
+- **Auto** nomme le modèle que l’app choisirait maintenant à ce niveau ; choisissez-le pour laisser l’app choisir.
+- Ensuite, chaque modèle que vous avez placé à ce niveau dans Réglages → **Intelligence**. Celui qui travaille en ce moment indique **En cours**.
+
+Un modèle qui ne peut pas prendre la tâche maintenant reste dans la liste, grisé, avec la raison : par exemple, l’allocation de son forfait est épuisée ou il ne peut pas lire les images de ce que vous avez demandé.
+Utilisez les flèches pour parcourir le menu, la flèche droite pour ouvrir un niveau, la flèche gauche pour revenir et Échap pour le fermer.
+
+Vous pouvez aussi le demander à votre second, par exemple « Passe WEB-12 sur » suivi du nom d’un modèle.
+
+Un équipier au milieu d’un tour le termine d’abord : le changement attend, et l’historique de la tâche indique « Passage à » le nouveau modèle « à la fin de ce tour », le modèle actuel continuant de travailler d’ici là.
+La valeur de **Modèle** montre le modèle actuel, une flèche et le nouveau, et **Difficulté** montre le nouveau niveau de la même façon quand il change.
+Pendant l’attente :
+
+- **Changer maintenant** arrête le tour et change tout de suite, et le nouveau modèle poursuit le travail.
+- **Garder**, suivi du nom du modèle actuel, reste sur le modèle actuel.
+
+Chaque étape reçoit une ligne dans l’**Activité** de la tâche.
+
+Changer n’est pas la même chose que demander un meilleur résultat.
+Une nouvelle tentative avec un modèle plus fort lance une nouvelle tâche qui poursuit le travail, avec sa propre clé ; un changement garde la même tâche.
 
 ## Demander avant de fusionner {#asking-before-merging}
 

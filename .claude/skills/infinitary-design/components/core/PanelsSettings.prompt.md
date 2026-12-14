@@ -11,16 +11,23 @@ A group with no panel shows "No panels" at `--text-sm` / `--fg-3` inside its box
 
 **A row.**
 Left to right: a 14 px grip (Lucide grip-vertical) at `--fg-3`; the panel's title at `--text-base` / `--fg-1` / 500, ellipsized, with an added panel's maker's name after it in dim mono as its header shows; then its state at `--text-sm` / `--fg-3`, right-aligned: "Shown", "Collapsed" or "Hidden".
-A panel that would not be on the rail for a reason outside the arrangement says that reason instead, in the same place: "Nothing to show right now", "In the More row", "Shows when a rule is saved", "Shows once there is knowledge".
+A panel that would not be on the rail for a reason outside the arrangement says that reason instead, in the same place: "Off in {project}" while the window's project focus is on a project it is not set to, "Nothing to show right now", "In the More row", "Shows when a rule is saved", "Shows once there is knowledge".
+A panel on Selected projects carries the projects picker's quiet tag after its state ("2 projects", naming them on rest; `ProjectsPicker.prompt.md`), and every row a ghost `sm` Button "Projects", named "Projects {title} shows in", before its switch; like the switch it takes the pointer and is no Tab stop of its own.
 Its trailing control is a `Switch` named for it ("Show Tasks"), off while it is hidden; it takes the pointer, and the row answers Space for it, so it is no Tab stop of its own.
 A hidden row's title drops to `--fg-3`, so the list reads as the rail does.
 The row's height is 40 px, `--space-2` by `--space-3` of padding.
 
 **Moving a row.**
 Rows drag by the whole row as the rail's headers do (`components/panel/Panel.prompt.md`, "Moving a panel"), between rows, to the end of a group, or into an empty group of either rail; the landing line is the same 2 px `--accent`.
-From the keyboard the rows are one roving Tab stop: ↑ and ↓ move focus between rows, crossing groups and rails in reading order, and Home and End go to the first and last; ⌥↑ and ⌥↓ move the focused panel one place, crossing between its rail's top and bottom; ⌥← and ⌥→ move it to the other rail's same group, at the end nearest the middle; Space shows or hides it, and Enter opens or collapses it.
+From the keyboard the rows are one roving Tab stop: ↑ and ↓ move focus between rows, crossing groups and rails in reading order, and Home and End go to the first and last; ⌥↑ and ⌥↓ move the focused panel one place, crossing between its rail's top and bottom; ⌥← and ⌥→ move it to the other rail's same group, at the end nearest the middle; Space shows or hides it, Enter opens or collapses it, and P opens or closes its projects picker.
 Focus follows the panel it moved.
-Under the rails, one line at `--text-xs` / `--fg-3` in `KeyCap`s: "⌥↑ ⌥↓ move · ⌥← ⌥→ other rail · Space show or hide · Enter open or collapse · ⌫ remove".
+Under the rails, one line at `--text-xs` / `--fg-3` in `KeyCap`s: "⌥↑ ⌥↓ move · ⌥← ⌥→ other rail · Space show or hide · Enter open or collapse · P projects · ⌫ remove".
+
+**A row's projects.**
+The Projects button or P opens the projects picker (`ProjectsPicker.prompt.md`) in a block right under the row, inside the same list box: `--bg-2`, a 2 px `--accent` edge on its inline start, and its content indented 40 px to line up with the title, its legend "Show {title} in".
+The Projects button says the picker is open (`aria-expanded`).
+Save writes the panel's projects and closes the block; Esc or Cancel closes it unsaved; either puts focus back on the row.
+Reset to defaults keeps every panel's projects.
 
 **Removing a row.**
 A row of a panel the captain's crew built, or one added from elsewhere, ends with a Remove button after its switch: a 24 px `IconButton`, a 14 px Lucide trash-2 at `--fg-3`, named "Remove {title}" and saying it on rest; like the switch it takes the pointer and is no Tab stop of its own.

@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "crew-refused-account-held",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Crew work moves off an account its provider refused, and stops starting there until you resume it",
+      "body": "When a crewmate's work comes back with only its provider's refusal, such as Antigravity saying it disabled the account, your first mate can now move the task to another provider and hold that account: no new crew work starts there, and crew work already on it waits. A card quotes the provider's words; Resume crew work there ends the hold. The account your first mate runs on is never held this way, and no sign-in is paused. Before, such a task could not be moved, and new crew work kept starting on the refused account.",
+      "picture": {
+        "dark": "crew-refused-account-held-dark.webp",
+        "light": "crew-refused-account-held-light.webp",
+        "alt": "A card titled Antigravity refused crew work on Work Google account, quoting the provider's disabled-account notice, with Resume crew work there and the default Keep it held"
+      },
+      "docsSite": [
+        "subscriptions-and-quota"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

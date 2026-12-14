@@ -17,9 +17,10 @@ import {
   ANSWER_MISSING_ENDED_OPENING,
   ANSWER_MISSING_OPENING,
 } from "../src/core/orchestrator/captainWakes";
-import { DELIVERY_COMPLETE } from "../src/core/orchestrator/contextDelivery";
+import { DELIVERY_CHANGES, DELIVERY_COMPLETE } from "../src/core/orchestrator/contextDelivery";
 import { BUILD_IN_PLACE_OPENING } from "../src/core/orchestrator/intentBrief";
 import { WELCOME_WAKE_WORDS } from "../src/core/orchestrator/noticeWakes";
+import { IN_TURN } from "../src/core/orchestrator/openWork";
 import { FINISHED_REPORT_WORDS } from "../src/core/orchestrator/reportWakes";
 import { renderWake } from "../src/core/orchestrator/wakes";
 import { EMIT_CARD_TOOL_NAME, SAVED_STORY_RULE } from "../src/core/pi/cardTool";
@@ -187,6 +188,8 @@ type Sent = {
   tools?: string[];
   stream?: boolean;
   zstd?: boolean;
+  /** The client's own name, as its User-Agent header carries it. */
+  userAgent?: string;
 };
 
 function bodyOf(dialect: Dialect, sent: Sent): string {
@@ -225,6 +228,7 @@ function post(dialect: Dialect, sent: Sent): Promise<Response> {
     headers: {
       "Content-Type": "application/json",
       ...(sent.zstd ? { "Content-Encoding": "zstd" } : {}),
+      ...(sent.userAgent ? { "User-Agent": sent.userAgent } : {}),
     },
     body: sent.zstd ? zstdCompressSync(Buffer.from(body)) : body,
   });
@@ -244,6 +248,17 @@ function user(dialect: Dialect, text: string) {
   if (dialect === "chat") return { role: "user", content: text };
   if (dialect === "responses") return { role: "user", content: [{ type: "input_text", text }] };
   return { role: "user", content: [{ type: "text", text }] };
+}
+
+/** The User-Agent the SDK's co-released Claude client sends with each request. */
+const CLAUDE_CLIENT_AGENT = "claude-cli/2.1.234 (external, sdk-ts)";
+
+/** The reply check the app asks about the captain's `words`, as its decision model sends it. */
+function check(dialect: Dialect, words: string): Sent {
+  return {
+    system: renderAdapterInstruction(CORRECTION_QUESTION),
+    messages: [user(dialect, renderAdapterState({ facts: { latest_captain_reply: words } }))],
+  };
 }
 
 /** A tool call as an earlier leg carries it on the wire: the served name and whatever arguments were sent. */
@@ -786,7 +801,7 @@ describe("the first mate's failures", () => {
     expect((await firstmate("hello")).text).toBe(MOCK_FM_CHAT_TEXT);
   });
 
-  it("cuts the first mate's Claude seat with each class's typed refusal, and only that seat", async () => {
+  it("cuts the first mate's Claude seat with each class's typed refusal, a lost sign-in on every request the Claude client signs, and nothing else", async () => {
     const provider = await start();
     const claudeTurn = () =>
       post("anthropic", {
@@ -797,6 +812,15 @@ describe("the first mate's failures", () => {
     const signedOut = await claudeTurn();
     expect(signedOut.status).toBe(401);
     expect((await signedOut.json()).error.type).toBe("authentication_error");
+    // INF-11953: the reply check the Claude client asks on the same login was
+    // served, and the app read it as the login accepted again: the seat's
+    // pause ended and paused once more. A lost sign-in refuses it too.
+    const checkOnLogin = await post("anthropic", {
+      ...check("anthropic", "count the fenders"),
+      userAgent: CLAUDE_CLIENT_AGENT,
+    });
+    expect(checkOnLogin.status).toBe(401);
+    expect((await checkOnLogin.json()).error.type).toBe("authentication_error");
     const resetsAt = Date.UTC(2026, 10, 5, 18, 0);
     provider.cutClaudeSeat({ class: "no_headroom", resetsAt });
     const limited = await claudeTurn();
@@ -825,7 +849,20 @@ describe("the first mate holding its turn open for a steer", () => {
     tools: [`${CLAUDE_SEAT_TOOL_PREFIX}crew_status`, `${CLAUDE_SEAT_TOOL_PREFIX}emit_card`],
     messages,
   });
-  const look = user("anthropic", turn(FM_SEAT_HOLD_MARKER));
+  /** The captain's words as the app serves them into the held turn, after their context. */
+  const served = (words: string, context: Record<string, unknown>) =>
+    user(
+      "anthropic",
+      frameServedInput([
+        { kind: "context", body: `[fm-op] context (not the user)\n${encode(context)}` },
+        { kind: "user", origin: "captain", body: `[user]\n${words}` },
+      ]).text,
+    );
+  // The two messages' rows as a seat journey served them: the look in its
+  // turn's whole context, the steer in a context of the one row it changed.
+  const lookRow = { ask_id: "da4ba1ad", sent: "2026-12-11T09:00:42.331Z", state: IN_TURN };
+  const steerRow = { ask_id: "f0e1612c", sent: "2026-12-11T09:00:42.394Z", state: IN_TURN };
+  const look = served(FM_SEAT_HOLD_MARKER, { delivery: DELIVERY_COMPLETE, open_asks: [lookRow] });
   const status: SentCall = { name: `${CLAUDE_SEAT_TOOL_PREFIX}crew_status`, args: {} };
 
   it("looks at the crew, holds the next leg open, and looks again once released", async () => {
@@ -843,14 +880,24 @@ describe("the first mate holding its turn open for a steer", () => {
     expect(provider.heldFirstmate()).toBe(0);
   });
 
-  it("answers the steer with its card, then closes the loop", async () => {
+  // The phone's rest part: a card naming only the steer left the look to the
+  // answer check's retry, whose missed-message notice took the crew's place on
+  // Home (testCharacterAndPastChoices).
+  it("answers the steer with its card naming both held messages, then closes the loop", async () => {
     await start();
-    const steer = user("anthropic", turn(FM_SEAT_STEER_WORD));
+    const steer = served(FM_SEAT_STEER_WORD, {
+      delivery: DELIVERY_CHANGES,
+      open_asks: { changed: [steerRow] },
+    });
     const card = await ask("anthropic", sent(look, ...loop("anthropic", [status]), steer));
     expect(card.calls).toEqual([
       {
         name: `${CLAUDE_SEAT_TOOL_PREFIX}emit_card`,
-        args: { title: FM_SEAT_STEERED_TITLE, body: expect.any(String) },
+        args: {
+          title: FM_SEAT_STEERED_TITLE,
+          body: expect.any(String),
+          ask_id: ["da4ba1ad", "f0e1612c"],
+        },
       },
     ]);
     const done = await ask(
@@ -858,6 +905,28 @@ describe("the first mate holding its turn open for a steer", () => {
       sent(look, steer, ...loop("anthropic", [{ name: "emit_card", args: {} }])),
     );
     expect(done).toMatchObject({ calls: [], text: "Done." });
+  });
+
+  // The phone's past-card message follows the held character turn in the same conversation.
+  it("emits the requested answer card after an earlier held turn", async () => {
+    await start();
+    const steer = served(FM_SEAT_STEER_WORD, { delivery: DELIVERY_COMPLETE });
+    const message = served(`Keep this reference and ${ANSWER_PROMPT_MARKER}`, {
+      delivery: DELIVERY_COMPLETE,
+    });
+    const answer = await ask(
+      "anthropic",
+      sent(
+        look,
+        ...loop("anthropic", [status]),
+        steer,
+        ...loop("anthropic", [{ name: "emit_card", args: {} }]),
+        message,
+      ),
+    );
+    expect(answer.calls).toMatchObject([
+      { name: `${CLAUDE_SEAT_TOOL_PREFIX}emit_card`, args: { title: MOCK_ANSWER_TITLE } },
+    ]);
   });
 });
 
@@ -883,10 +952,6 @@ describe("the reply check", () => {
   // captain message on the person's own model, reached the journeys' scripted
   // turns; they answered it with tools that session lacks, and it shifted the
   // requests they read by position. The stand-in answers it on its own.
-  const check = (dialect: Dialect, words: string): Sent => ({
-    system: renderAdapterInstruction(CORRECTION_QUESTION),
-    messages: [user(dialect, renderAdapterState({ facts: { latest_captain_reply: words } }))],
-  });
   const replyCheckAnswer = (text: string | undefined, asked: string[], name: string): Scenario =>
     Object.assign(
       () => () => {

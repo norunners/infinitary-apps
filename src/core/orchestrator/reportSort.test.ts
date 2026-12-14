@@ -590,6 +590,41 @@ describe("sortReport", () => {
     );
   });
 
+  // INF-11936: a Careful builder that committed early and reported "tests
+  // still running, check back in 20 minutes" woke the first mate to start
+  // the review of a version it was not done with.
+  it("Careful work with no review wakes for no check-back, nor closing text while a witness moves", () => {
+    const carefulUnreviewed = { head: "9c2e4b1a7d3f5e6c8b0a1d2e3f4a5b6c7d8e9f01" };
+    for (const moving of [
+      "jobsRunning",
+      "deliverable",
+      "pendingSettle",
+      "timedWait",
+      "checksWatched",
+      "mergeInLine",
+      "waitsOnUnderway",
+    ] as const) {
+      for (const quiet of [{ checkBack: true }, { closingText: true }]) {
+        expect(
+          sortReport(facts({ carefulUnreviewed, ...quiet, [moving]: true })),
+          moving,
+        ).toMatchObject({ rule: "still-moving", wake: false });
+      }
+      // INF-6937's report naming its version ready still wakes while a witness moves.
+      expect(sortReport(facts({ carefulUnreviewed, [moving]: true })).rule, moving).toBe(
+        "careful-unreviewed",
+      );
+    }
+    // Closing text with nothing moving is all the first mate will hear.
+    expect(sortReport(facts({ carefulUnreviewed, closingText: true })).rule).toBe(
+      "careful-unreviewed",
+    );
+    // A check-back that the captain's turn outranks waits there too.
+    expect(
+      sortReport(facts({ carefulUnreviewed, checkBack: true, decisionCardOpen: true })),
+    ).toMatchObject({ rule: "captain-card", wake: false });
+  });
+
   // INF-799 piece 2, the captain's Approve and build on "Plan task-graph
   // programs": each part's checked result resolves the script's await, so a
   // part answering its program is the program's to read, never a wake; it is

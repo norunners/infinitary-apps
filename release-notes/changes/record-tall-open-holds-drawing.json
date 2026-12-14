@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "record-tall-open-holds-drawing",
+      "reason": "Test repair: the tall record journey holds back its new body frame's drawing reports until each open is judged, since a newly mounted frame can draw before Chromium stops drawing it out of sight; no app behavior changes."
+    }
+  ]
+}

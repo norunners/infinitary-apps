@@ -526,7 +526,7 @@ describe("renderWake", () => {
     expect(report({ key: "FI3-9", verdict: "findings", head: "0123456789ab" })).toContain(
       `Its open review FI3-9 last returned findings at 0123456. ${REVIEW_NEW_HEAD_NEXT.none}`,
     );
-    for (const returned of ["returned", "due", "spent", "captain", "none"] as const)
+    for (const returned of ["returned", "due", "spent", "captain", "backlog", "none"] as const)
       expect(
         report({ key: "FI3-9", verdict: "findings", head: "0123456789ab", returned }),
       ).toContain(REVIEW_NEW_HEAD_NEXT[returned]);
@@ -535,6 +535,8 @@ describe("renderWake", () => {
     expect(REVIEW_NEW_HEAD_NEXT.none).toContain("steer the reviewer");
     // A report held for the captain's decision is not one to steer the reviewer with.
     expect(REVIEW_NEW_HEAD_NEXT.captain).toContain("Do not steer the reviewer");
+    // #357: a change waiting in the backlog returns nothing, and its stop is not the reviewer's to read.
+    expect(REVIEW_NEW_HEAD_NEXT.backlog).toContain("Do not steer the reviewer");
     // INF-9867, the captain's loop-bound choice: the card turn never settles
     // back to the builder a finding its same-version answer disputes.
     expect(

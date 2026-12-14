@@ -1,9 +1,10 @@
-/* The host sign-in rows and forms (design skill components/projects/ForgeRow),
-   drawn in Settings -> Integrations' connections box. One list box, a row per
-   signed-in host and per other computer's own sign-in on the Subscriptions
-   rows' rhythm, one quiet line when nothing is connected, and the chip foot
-   with its device-code aside. The layout rules inline styles cannot express
-   live here. */
+/* The host sign-in rows and forms drawn in Settings -> Integrations' boxes
+   (design skill components/integrations/IntegrationRow for the boxes, groups
+   and rows; components/projects/ForgeRow for the chips and sign-in forms): a
+   group per computer where projects live, a row per sign-in or connection on
+   the Subscriptions rows' rhythm, one quiet line when nothing is connected,
+   and the chip foot with its device-code aside. The layout rules inline
+   styles cannot express live here. */
 
 .fm-forges-box {
   background: var(--bg-1);
@@ -123,14 +124,96 @@
   border-top: 1px solid var(--line-1);
 }
 
-.fm-forges-identity-fields,
-.fm-forges-identity-fields label {
-  display: grid;
-  gap: var(--space-2);
+/* One group per computer in the box of where projects live: a hairline, the
+   computer's name as a micro label and one quiet line, then its rows and its
+   chip foot (ComputerGroup.tsx). */
+.fm-forges-group {
+  border-top: 1px solid var(--line-1);
+}
+
+.fm-forges-group-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 12px var(--space-4) 10px;
+}
+
+.fm-forges-group-label {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+
+.fm-forges-group-line {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+
+/* Commits as under a signed-in row: the row's grid with no dot and no
+   hairline, so it reads as part of the sign-in above it (CommitsAs.tsx). */
+.fm-forges-row.fm-forges-identity {
+  border-top: 0;
+  min-height: 0;
+  padding-top: 0;
+}
+
+.fm-forges-row.fm-forges-identity:hover {
+  background: none;
+}
+
+.fm-forges-identity-label {
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  white-space: nowrap;
 }
 
 .fm-forges-identity-fields {
+  display: grid;
   gap: var(--space-3);
+}
+
+.fm-forges-identity-fields label {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 420px;
+}
+
+/* The form lines up under Commits as' label: past the dot's 6px and the 14px gap. */
+.fm-forges-row + .fm-forges-aside.fm-forges-identity-fields {
+  padding-inline-start: calc(var(--space-4) + 20px);
+}
+
+.fm-forges-identity-hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+}
+
+.fm-forges-identity-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--danger);
+}
+
+/* A landed sign-in, its row with what draws under it or its group's foot,
+   marked as a landed Settings row is (settingsScreen.css). */
+[data-forge-block][data-setting-landed="on"],
+[data-forge-group-foot][data-setting-landed="on"] {
+  background: var(--accent-dim);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+[dir="rtl"] [data-forge-block][data-setting-landed="on"],
+[dir="rtl"] [data-forge-group-foot][data-setting-landed="on"] {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+[data-forge-block][data-setting-landed="leaving"],
+[data-forge-group-foot][data-setting-landed="leaving"] {
+  transition:
+    background-color var(--dur-quick) var(--ease-out),
+    box-shadow var(--dur-quick) var(--ease-out);
 }
 
 .fm-forges-aside-actions {

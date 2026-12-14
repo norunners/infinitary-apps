@@ -7,7 +7,7 @@ source:
   "#turn-a-runbook-on-or-off":
     "4a743c64bda75e82"
   "#the-built-in-runbooks":
-    "3e6642ea58927cab"
+    "c2a98d4013104fb3"
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
@@ -66,7 +66,7 @@ Infinitary 自带一些操作手册，你也可以制作或添加更多。
 - **把关级别**：每个级别对改动的要求：**快速**、**默认** 和 **谨慎**。
   请参阅[把关](/zh-hans/tasks-and-crewmates/#rigor)。
 - **提交与 PR 命名**：提交、拉取请求和工作分支如何命名。
-  关闭它，且没有你自己的操作手册为它们命名时，Infinitary 不检查任何名称。
+  成员优先遵循项目说明和适用的长期指示。操作手册提供默认规则；旧手册中的模式不会导致名称被拒绝。
 - **程序**：对于可以用脚本拆分的工作，船员会编写一个简短的脚本，把每个部分作为单独的任务放入。
 - **休闲项目**：大副如何搭建为了好玩或个人使用的小项目。
   请参阅[你可以提出哪些要求](/zh-hans/what-you-can-ask-for/#a-small-project-for-fun)。

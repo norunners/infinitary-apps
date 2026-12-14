@@ -1,7 +1,8 @@
 import type { Server as NetServer } from "node:net";
 import type { Spelling } from "@shared/codeNames";
 import type { ContractAccess } from "@shared/contractFeatures";
-import type { DeviceRole } from "@shared/devices";
+import type { DeviceRole, DeviceSystem } from "@shared/devices";
+import type { RemoteRoute } from "@shared/remoteAccess";
 import type { TaskBrowserFrame } from "@shared/taskBrowser";
 import type { WebSocket } from "ws";
 import type { BrowserViewer } from "../browser/browserViews";
@@ -21,6 +22,8 @@ export type Client = {
   welcomed: boolean;
   /** What this connection does, from its hello: null until it is welcomed. */
   role: DeviceRole | null;
+  /** The system its hello said, read only where no kept pairing record names one. */
+  helloSystem?: DeviceSystem | undefined;
   /** The contract version its hello spoke, and what the version rule lets it ask. */
   speaks: string;
   /** The spelling of channel names it is written in: its own, when its hello said it reads that one. */
@@ -67,6 +70,8 @@ export type Client = {
   phone: boolean;
   /** Where its socket came from, read only for the route its catch-up names (`routeOf`). */
   readonly remote: string | undefined;
+  /** How its socket reached this computer, for the organization's policy (`allowListAdmits`). */
+  readonly reached: RemoteRoute;
   /** A phone's catch-up while it goes (`CatchUpWatch`). */
   catchUp?: CatchUpWatch;
   /**

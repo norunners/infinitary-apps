@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-google-and-computer-update",
+      "reason": "Adds the iPhone's Google row under Settings, Integrations and the computer's own update from afar to the Android app, with Google's page in a Custom Tab and its return caught on the phone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

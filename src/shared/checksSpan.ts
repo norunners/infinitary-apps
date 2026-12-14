@@ -1,4 +1,9 @@
-import { checkSnapshotSummary, type ForgeCheckState, isRedCheckState } from "./checkSnapshot";
+import {
+  checkSnapshotSummary,
+  type ForgeCheckState,
+  isRedCheckState,
+  ownChecks,
+} from "./checkSnapshot";
 import { formatTime } from "./i18n/format.ts";
 import { feedRelativeAge } from "./relativeAge";
 import type { RunChecks, TaskDeliveryView } from "./tasks";
@@ -26,7 +31,11 @@ export function checksSpanOf(
   // INF-1555 F21: unreadable is not elapsed work, even with an older check's start.
   if (delivery.checks?.problem) return null;
   const { ciStartedAt: startedAt, ciFinishedAt: finishedAt } = delivery;
-  const ci = delivery.checks ? checkSnapshotSummary(delivery.checks).overall : delivery.ci;
+  // The span times the change's own checks: a change waiting for its batch
+  // keeps no running time for the batch check (INF-11418).
+  const ci = delivery.checks
+    ? checkSnapshotSummary(ownChecks(delivery.checks)).overall
+    : delivery.ci;
   if (startedAt === undefined) return null;
   if (ci === "pending") return { startedAt, finishedAt: null, joint: "for" };
   if (finishedAt === undefined) return null;

@@ -2,12 +2,11 @@ import { dirname, join } from "node:path";
 import { InMemoryCredentialStore, type ThinkingLevelMap } from "@earendil-works/pi-ai";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
-import { BEDROCK_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, PROVIDER_CATALOG } from "@shared/providers";
+import { BEDROCK_PROVIDER_ID, PROVIDER_CATALOG } from "@shared/providers";
 import type { BedrockClaudeSetup } from "../claude/claudeAccess";
 import { bedrockAccountProvider } from "./bedrock";
 import type { BedrockResolver } from "./bedrockConnection";
-import { googleAiPlanGuard } from "./googleAiPlanGuard";
-import { withOpenCodeGoDecisions } from "./openCodeGoDecisions";
+import { googleAiPlanGuards } from "./googleAiPlanGuard";
 import { storedKeyOnly } from "./storedKeyOnly";
 
 /**
@@ -176,11 +175,11 @@ export async function createModelRuntime(options: ModelRuntimeOptions): Promise<
   // whole when none did. Registering fires an unscoped refresh whose pass
   // applies that narrowing, and from then on Pi's rebuilds keep a provider
   // that narrows its own list to its last pass
-  // (patches/@earendil-works__pi-coding-agent@1.8.0.patch). So exactly the
+  // (patches/@earendil-works__pi-coding-agent@1.10.0.patch). So exactly the
   // refreshes the registrations fire are awaited and no other starts beside
   // them: a pass started later supersedes theirs and can land only after this
-  // returns. Every runtime kind registers the Google AI plan guard first; a
-  // Bedrock account's runtime serves no other provider, so beside the guard
+  // returns. Every runtime kind registers the Google AI plan guards first; a
+  // Bedrock account's runtime serves no other provider, so beside the guards
   // it registers only its own.
   const settleRegistrations = async (register: () => void) => {
     registering = [];
@@ -189,7 +188,9 @@ export async function createModelRuntime(options: ModelRuntimeOptions): Promise<
     registering = undefined;
     await Promise.all(fired);
   };
-  await settleRegistrations(() => runtime.registerNativeProvider(googleAiPlanGuard()));
+  await settleRegistrations(() => {
+    for (const guard of googleAiPlanGuards()) runtime.registerNativeProvider(guard);
+  });
   if (options.bedrockAccount) {
     const stock = runtime.getProvider(BEDROCK_PROVIDER_ID);
     if (!stock) throw new Error("Amazon Bedrock models could not be loaded.");
@@ -242,17 +243,14 @@ export async function createModelRuntime(options: ModelRuntimeOptions): Promise<
  * Every offered Pi provider signed in with a key takes it from the account's
  * own store alone (`storedKeyOnly`). Amazon Bedrock is left out: its account
  * runtime registers its own sign-in (`bedrock.ts`), and no other runtime
- * serves it. OpenCode Go also gets its decision models (`openCodeGoDecisions.ts`).
+ * serves it.
  */
 function keepKeysInTheStore(runtime: ModelRuntime): void {
   for (const entry of PROVIDER_CATALOG) {
     if (entry.backend !== "pi" || entry.id === BEDROCK_PROVIDER_ID) continue;
     const stock = runtime.getProvider(entry.id);
     if (!stock?.auth.apiKey) continue;
-    const kept = storedKeyOnly(stock);
-    runtime.registerNativeProvider(
-      entry.id === OPENCODE_GO_PROVIDER_ID ? withOpenCodeGoDecisions(kept) : kept,
-    );
+    runtime.registerNativeProvider(storedKeyOnly(stock));
   }
 }
 
@@ -296,7 +294,7 @@ export async function createCatalogRuntime(options: {
     fired.push(work);
     return work;
   };
-  runtime.registerNativeProvider(googleAiPlanGuard());
+  for (const guard of googleAiPlanGuards()) runtime.registerNativeProvider(guard);
   runtime.refresh = refresh;
   await Promise.all(fired);
   runtime.getModel = () => undefined;

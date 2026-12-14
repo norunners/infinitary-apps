@@ -26,8 +26,11 @@ import {
 import { trashParts } from "./taskLeftovers";
 import type { TaskService } from "./taskService";
 
-/** What a computer that runs work derives in a task's folder besides `NEVER_KEPT_PARTS`: its background jobs' rows. */
-const DERIVED_HERE: ReadonlySet<string> = new Set(["jobs.json"]);
+/**
+ * What a computer that runs work derives in a task's folder besides
+ * `NEVER_KEPT_PARTS`: its background jobs' rows and its Secrets receipts.
+ */
+const DERIVED_HERE: ReadonlySet<string> = new Set(["jobs.json", "secret-receipts.json"]);
 
 /** The kept-files order's request (`inf:computer:kept-files`). */
 export type KeptFilesRequest = { closedBy: number | null; keptBy?: number };

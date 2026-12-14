@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "update-now-kept-after-reconnect",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Update now stays on a computer whose update was let go after it reconnects",
+      "body": "When saving a computer's work before its update passes 30 minutes, Infinitary lets the update go and offers Update now on that computer's row in Devices and on its card. Before, if that computer's connection dropped and came back on the same older version, Update now was gone: the card offered Update it instead, which waited on the computer's work again. Update now is offered again once the computer reconnects, and still updates it with no wait.",
+      "noPicture": "The row and card look as they already did; the fix keeps Update now offered once the computer reconnects.",
+      "noDocsSite": "The update and remove page already describes Update now after a let-go update; this fix makes it last through a dropped connection.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

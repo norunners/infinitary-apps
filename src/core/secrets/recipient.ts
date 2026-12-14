@@ -9,6 +9,8 @@ import {
   extname,
   isAbsolute,
   join,
+  type PlatformPath,
+  posix,
   relative,
   resolve,
   sep,
@@ -460,17 +462,35 @@ export async function prepareRecipient(
 export function operationKeys(
   facts: RecipientFacts,
   place?: WorkingCopy & { named: string },
+  rules: Pick<PlatformPath, "isAbsolute" | "relative" | "sep"> = { isAbsolute, relative, sep },
 ): { operation: string; operations: string[] } {
   const bound = sha256(canonical(facts));
-  if (!place) return { operation: bound, operations: [bound] };
+  const placed = placedOperation(facts, place, rules);
+  return placed
+    ? { operation: placed, operations: [placed, bound] }
+    : { operation: bound, operations: [bound] };
+}
+
+/**
+ * The project key of a run whose facts name something inside `place`, by the
+ * path rules of the computer that bound them; none when nothing lies inside.
+ * The same key on every computer, so an identical placed run meets one
+ * decision wherever it runs (INF-10598's plan, part 2, the captain's answer).
+ */
+function placedOperation(
+  facts: RecipientFacts,
+  place: (WorkingCopy & { named: string }) | undefined,
+  rules: Pick<PlatformPath, "isAbsolute" | "relative" | "sep">,
+): string | undefined {
+  if (!place) return undefined;
   const roots = [...new Set([place.root, place.named])];
   let placed = false;
   const inside = (path: string): string | { inside: string } => {
     for (const root of roots) {
-      const rel = relative(root, path);
-      if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) continue;
+      const rel = rules.relative(root, path);
+      if (rel === ".." || rel.startsWith(`..${rules.sep}`) || rules.isAbsolute(rel)) continue;
       placed = true;
-      return { inside: rel === "" ? "." : rel.split(sep).join("/") };
+      return { inside: rel === "" ? "." : rel.split(rules.sep).join("/") };
     }
     return path;
   };
@@ -478,15 +498,13 @@ export function operationKeys(
   const placedFacts = {
     executable: file(facts.executable),
     ...(facts.interpreter ? { interpreter: file(facts.interpreter) } : {}),
-    argv: facts.argv.map((arg) => (isAbsolute(arg) ? inside(arg) : arg)),
+    argv: facts.argv.map((arg) => (rules.isAbsolute(arg) ? inside(arg) : arg)),
     inputs: facts.inputs.map(file),
     cwd: inside(facts.cwd),
     env: facts.env,
     delivery: facts.delivery,
   };
-  if (!placed) return { operation: bound, operations: [bound] };
-  const operation = sha256(canonical({ project: place.project, facts: placedFacts }));
-  return { operation, operations: [operation, bound] };
+  return placed ? sha256(canonical({ project: place.project, facts: placedFacts })) : undefined;
 }
 
 /**
@@ -612,11 +630,36 @@ export async function digestFile(path: string): Promise<string> {
   return hash.digest("hex");
 }
 
+/** A path a Windows computer bound or named: a drive letter then a separator, or a share's `\\server\`. */
+const WINDOWS_ROOT = /^(?:[A-Za-z]:[\\/]|\\\\)/;
+
 /**
- * The operation key a saved decision names for a run on a computer that runs
- * work: its bound facts and that computer, so a decision saved for a run
- * there never covers the same run here or on another computer.
+ * The keys a saved decision may name for a run on a computer that runs work
+ * (docs/secrets.md, "A decision that follows the project"). The computer key
+ * is its bound facts and that computer, so a decision saved with it never
+ * covers the same run here or on another computer. When the home names the
+ * task's working copy there (`place`, from its own record, never the
+ * request) and the run names something inside it, the run's own key is the
+ * project key `operationKeys` gives a run here, read with that computer's
+ * path rules: a Windows PC's, whose paths start with a drive letter or a
+ * share, ignore case and take either slash. The computer key stays second,
+ * so a decision saved before keeps matching, and a run whose real paths lie
+ * outside the folder the home named keeps only the computer key.
  */
-export function elsewhereOperation(computer: string, facts: RecipientFacts): string {
-  return sha256(canonical({ computer, facts }));
+export function elsewhereOperations(
+  computer: string,
+  facts: RecipientFacts,
+  place?: WorkingCopy,
+): { operation: string; operations: string[] } {
+  const there = sha256(canonical({ computer, facts }));
+  const placed = place
+    ? placedOperation(
+        facts,
+        { ...place, named: place.root },
+        WINDOWS_ROOT.test(place.root) ? win32 : posix,
+      )
+    : undefined;
+  return placed
+    ? { operation: placed, operations: [placed, there] }
+    : { operation: there, operations: [there] };
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-proof-stacked-base",
+      "reason": "The project's own branch check now reads a stacked branch's requested journeys from the same base for its hold and its proof, so a change built on another change's version turns green once its own journeys pass; only how the project checks its changes moves."
+    }
+  ]
+}

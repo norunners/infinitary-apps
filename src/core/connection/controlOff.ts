@@ -5,6 +5,7 @@ import {
   OWN_ABILITIES_LIVE,
   type OwnAbilities,
 } from "@shared/connection";
+import type { LocalYes } from "../policy/localYes";
 import type { Client } from "./connectionState";
 import type { PairedDevices } from "./connectionTypes";
 import { contractChange, listsChange } from "./contractChanges";
@@ -20,15 +21,35 @@ export const DEVICE_ABILITIES_CHANGE = contractChange(DEVICE_ABILITIES);
  * running its tasks.
  */
 export function mayNoLongerControl(
-  client: Pick<Client, "local" | "role" | "closing" | "device">,
+  client: Pick<Client, "local" | "role" | "closing" | "device" | "welcomed">,
   devices: Pick<PairedDevices, "controls">,
+  yes?: Pick<LocalYes, "holds">,
 ): boolean {
   return (
     !client.local &&
     !client.closing &&
     client.role === "view" &&
-    !devices.controls(client.device.id)
+    (!devices.controls(client.device.id) ||
+      // The yes is weighed at the hello itself (`waitsForLocalYes`), which
+      // says control-off in the words that window reads; after it, a yes that
+      // ended cuts the window.
+      (client.welcomed && yes !== undefined && !yes.holds(client.device.id)))
   );
+}
+
+/**
+ * Whether a window or phone connecting now must wait for the yes at this
+ * computer (docs/managed-policy.md, "A yes on this computer"): one whose
+ * device holds none raises the ask, and is refused as control-off until
+ * the person here allows it.
+ */
+export function waitsForLocalYes(
+  client: Pick<Client, "local" | "role" | "device">,
+  yes: Pick<LocalYes, "gate"> | undefined,
+  name: string,
+): boolean {
+  if (!yes || client.local || client.role !== "view") return false;
+  return !yes.gate({ deviceId: client.device.id, device: name, kind: "control" }).allowed;
 }
 
 /**
@@ -69,11 +90,12 @@ export function cutWhatTheListRefuses<C extends Client>(
   clients: Iterable<C>,
   devices: Pick<PairedDevices, "holds" | "controls">,
   cut: (client: C, code: number, reason: string) => void,
+  yes?: Pick<LocalYes, "holds">,
 ): void {
   for (const client of clients)
     if (!client.local && !devices.holds(client.device.id))
       cut(client, CONNECTION_CLOSE.unpaired, "unpaired");
-    else if (mayNoLongerControl(client, devices)) refuseControl(client, cut);
+    else if (mayNoLongerControl(client, devices, yes)) refuseControl(client, cut);
 }
 
 /** A computer's own switches, as its work hears them. */

@@ -142,3 +142,61 @@ export function proposedQuestions(body: string): Set<string> {
       .map(([name]) => name),
   );
 }
+
+/** The elements a question is made of; the copy around them is not. */
+const FORM_TAGS = new Set([
+  "button",
+  "datalist",
+  "fieldset",
+  "label",
+  "legend",
+  "input",
+  "optgroup",
+  "option",
+  "output",
+  "select",
+  "textarea",
+]);
+
+/** The elements a person answers in. */
+const FIELD_TAGS = new Set(["input", "select", "textarea"]);
+
+/** The form elements whose own words are part of what they ask. */
+const WORDED_TAGS = new Set(["button", "label", "legend", "option", "output", "textarea"]);
+
+/**
+ * What a body asks, as one string to compare two versions by (INF-11335):
+ * each form element in document order with its attributes and, for the ones
+ * that carry words, its words; and each script whole, since a script can draw
+ * controls of its own. The copy around the controls is not in it, so a
+ * revision of a card's report leaves it alone. A body with no field to answer
+ * - no input, select or text area - asks nothing of its own, and its key is
+ * empty.
+ */
+export function cardFormKey(body: string): string {
+  const document = parseDocument(body, { decodeEntities: true });
+  const parts: string[] = [];
+  let asks = false;
+  const walk = (nodes: DomNode[]): void => {
+    for (const node of nodes as ControlNode[]) {
+      if (!ELEMENT_TYPES.has(node.type)) continue;
+      const tag = node.name?.toLowerCase() ?? "";
+      if (tag === "script") {
+        parts.push(JSON.stringify([tag, (node.children ?? []).map((c) => c.data ?? "").join("")]));
+        continue;
+      }
+      if (NON_COPY.has(tag)) continue;
+      if (FIELD_TAGS.has(tag)) asks = true;
+      if (FORM_TAGS.has(tag)) {
+        const attrs = Object.entries(node.attribs ?? {}).sort(([a], [b]) =>
+          a < b ? -1 : a > b ? 1 : 0,
+        );
+        const words = WORDED_TAGS.has(tag) ? textOf(node).replace(/\s+/g, " ").trim() : "";
+        parts.push(JSON.stringify([tag, attrs, words]));
+      }
+      walk(node.children ?? []);
+    }
+  };
+  walk(document.children as unknown as DomNode[]);
+  return asks ? parts.join("\n") : "";
+}

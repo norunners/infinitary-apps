@@ -1,0 +1,202 @@
+/* The move panel under the destination's row (design skill
+   components/devices/DevicesTab, "Moving your first mate"): raised on --bg-2
+   so it never reads as one more line of the Ready list, one bar of six
+   segments whose widths are the steps' shares, and a row per step. */
+.fm-move-panel {
+  margin-top: 10px;
+  padding: 14px 16px 12px;
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+}
+
+.fm-move-panel[data-tone="warn"] {
+  border-color: var(--warn);
+}
+
+.fm-move-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fm-move-panel-title {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--fg-1);
+}
+
+.fm-move-panel[data-tone="warn"] .fm-move-panel-title {
+  color: var(--warn);
+}
+
+.fm-move-panel-pct {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  color: var(--fg-1);
+}
+
+.fm-move-panel-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-top: 10px;
+}
+
+.fm-move-panel-segment {
+  position: relative;
+  flex-basis: 0;
+  min-width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--bg-3);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+  overflow: hidden;
+}
+
+.fm-move-panel-segment > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+  transition: width var(--dur-slow) var(--ease-out);
+}
+
+.fm-move-panel[data-end="moved"] .fm-move-panel-segment > i {
+  background: var(--ok);
+}
+
+.fm-move-panel-segment[data-tone="warn"] > i {
+  background: var(--warn);
+}
+
+/* The start counts nothing yet: its segment moves to say it is alive, never how far. */
+.fm-move-panel-segment[data-busy] > i {
+  background: repeating-linear-gradient(-45deg, var(--accent-dim) 0 5px, transparent 5px 10px);
+  background-size: 28px 100%;
+  animation: fm-move-panel-busy calc(var(--dur-slow) * 2) linear infinite;
+}
+
+@keyframes fm-move-panel-busy {
+  to {
+    background-position: 28px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-move-panel-segment[data-busy] > i {
+    animation: none;
+  }
+}
+
+.fm-move-panel-sub {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+
+.fm-move-panel-sub [data-move-left] {
+  color: var(--fg-2);
+  text-align: end;
+}
+
+.fm-move-panel-sub [data-move-left][data-tone="warn"] {
+  color: var(--warn);
+}
+
+.fm-move-panel-steps {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 12px max-content minmax(0, 1fr) max-content;
+  column-gap: 10px;
+  row-gap: 7px;
+  align-items: center;
+  font-size: var(--text-sm);
+}
+
+.fm-move-panel-steps li {
+  display: contents;
+}
+
+.fm-move-panel-step-name {
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+
+.fm-move-panel-steps li[data-state="done"] .fm-move-panel-step-name {
+  color: var(--fg-2);
+}
+
+.fm-move-panel-steps
+  li:is([data-state="now"], [data-state="waiting"], [data-state="failed"])
+  .fm-move-panel-step-name {
+  color: var(--fg-1);
+  font-weight: 500;
+}
+
+.fm-move-panel-step-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+}
+
+.fm-move-panel-steps li[data-state="now"] .fm-move-panel-step-detail {
+  color: var(--fg-2);
+}
+
+.fm-move-panel-steps
+  li[data-tone="warn"]
+  :is(.fm-move-panel-step-name, .fm-move-panel-step-detail) {
+  color: var(--warn);
+}
+
+.fm-move-panel-step-time {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.fm-move-panel-say {
+  margin-top: 10px;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+
+.fm-move-panel-say[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.fm-move-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-1);
+}
+
+.fm-move-panel-foot p {
+  margin: 0;
+  flex: 1 1 260px;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+
+.fm-move-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

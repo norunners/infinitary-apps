@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "test-children-own-python",
+      "reason": "Test-only: the release workflow tests that give a child a scratch home folder now put the test process's own python3 first on that child's path, so they pass where python3 is a version manager's shim; nothing in the app changes."
+    }
+  ]
+}

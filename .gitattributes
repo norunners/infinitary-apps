@@ -6,6 +6,8 @@ ios/**/*.generated.* linguist-generated
 # catalogs, which stay hand-written and unmarked.
 ios/**/Localizable.strings linguist-generated
 ios/**/Localizable.stringsdict linguist-generated
+ios/**/InfoPlist.strings linguist-generated
+ios/**/AppShortcuts.strings linguist-generated
 ios/Infinitary/InfinitaryApp/CardAssets/** linguist-generated
 ios/Infinitary/InfinitaryApp/Assets.xcassets/LaunchBackground.colorset/Contents.json linguist-generated
 android/**/*.generated.* linguist-generated
@@ -13,6 +15,7 @@ android/app/src/main/res/values*/strings.xml linguist-generated
 android/app/src/main/res/values*/colors.xml linguist-generated
 android/app/src/main/res/xml/locales_config.xml linguist-generated
 android/app/src/main/assets/cards/** linguist-generated
+android/app/src/main/assets/licenses/tailscale-NOTICE.txt linguist-generated
 src/shared/appParts.generated.json linguist-generated
 docs/contract.json linguist-generated
 resources/runbooks/architecture/skills/advanced-architecture/parts/map.html linguist-generated
@@ -23,3 +26,9 @@ resources/runbooks/architecture/skills/advanced-architecture/parts/map-page.html
 scripts/wsl-computer.sh text eol=lf
 resources/axi-bin/infinitary-win-launch text eol=lf
 resources/axi-bin/*.cmd text eol=crlf
+
+# pnpm and the postinstall's scripts/apply-skipped-patches.ts read each
+# dependency patch as committed. A Windows checkout would write it with CRLF
+# line endings, and git apply then reads every line as differing from the LF
+# file pnpm installs.
+patches/*.patch -text

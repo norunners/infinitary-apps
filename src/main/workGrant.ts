@@ -85,12 +85,25 @@ export class WorkGrant {
   }
 
   /**
+   * Whether the kept entry `deviceId` is the very grant this computer's work
+   * keeps and its home last said it may not control it. Matched by device id,
+   * not home: another entry this window keeps for the same home is a
+   * separate device whose control that word says nothing of.
+   */
+  controlOffThere(deviceId: string): boolean {
+    const { workDir, joined } = this.options;
+    if (!workDir) return false;
+    const said = controlSaidThere(workDir, joined.leftDeviceId());
+    return said?.deviceId === deviceId && !said.control;
+  }
+
+  /**
    * What a window showing this computer's own first mate says of the one its
    * work runs for (docs/view.md, "A computer that cannot control"): that it
    * cannot control it, while its Can control is off there, and once it is
    * turned back on, that it may, until the window follows it (`open`).
    */
-  controlSaid(): { name: string; control: boolean } | null {
+  controlSaid(): { name: string; homeKey: string; control: boolean } | null {
     const { workDir, joined } = this.options;
     if (!workDir) return null;
     const said = controlSaidThere(workDir, joined.leftDeviceId());

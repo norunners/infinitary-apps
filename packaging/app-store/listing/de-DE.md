@@ -36,13 +36,15 @@ Noch kein Computer? Tippe auf Ein Beispiel ansehen, um die App mit erfundener Ar
 
 ## What's New
 
-- Öffne die Dateien, die dir ein Crewmitglied auf einer Karte gibt, auch auf Karten, die du schon beantwortet hast.
-- Schick eine ganze Reihe Fotos auf einmal, und gib einem Crewmitglied Fotos über den Tab „Crewmitglied“ einer Aufgabe.
-- Die Bilder, die du schickst, erscheinen klein unter deinen Worten. Tippe auf eines, um es größer zu sehen.
-- Zoome mit zwei Fingern, um mehr von deiner Crew zu sehen.
-- Eine Plankarte zeigt nach dem Text des Plans als Diagramm, wann jeder Teil startet.
-- „Filter“ und das Widget auf dem Home-Bildschirm zählen die Aufgaben, an denen deine Crew gerade arbeitet, getrennt von denen im Leerlauf.
-- Scrollen und Verschieben bleiben flüssig, während deine Crew arbeitet, und die Aufgabenliste behält ihre Zeilen, wenn sich Aufgaben ändern.
+- Schalte unter Einstellungen → Erscheinungsbild „Wischen zum Entscheiden“ ein, um Karten mit einem Wisch zu beantworten. Ein Lesezeichen nennt deine Wahl, bevor du loslässt, und mit „Rückgängig“ nimmst du einen Wisch 4 Sekunden lang zurück.
+- Schalte unter Einstellungen → Geräte „Tailscale in dieser App“ ein, um deinem Tailscale-Netzwerk ohne die Tailscale-App beizutreten, auch während ein anderes VPN aktiv ist.
+- Der neue Tab „Dateien“ einer Aufgabe sammelt jede Datei, jedes Bild, jede Aufnahme und jeden Tonclip ihrer Karten.
+- Ein Panel, das dir ein PDF oder ein Video zeigt, öffnet es jetzt auf deinem iPhone und iPad.
+- Füge ein kopiertes Bild in das Nachrichtenfeld, in die Antwort auf eine Karte oder in den Tab „Crewmitglied“ einer Aufgabe ein.
+- Wenn du dich auf ein Projekt konzentrierst, beschränkt sich jetzt auch deine Unterhaltung auf dieses Projekt.
+- Sind mehr als 48 Crewmitglieder gleichzeitig unterwegs, sammeln sie sich zu einer langsam drehenden Galaxie.
+- Die App spricht jetzt Russisch und Vietnamesisch und zeigt vietnamesische, polnische, tschechische und türkische Buchstaben in ihrer eigenen Schrift.
+- Lange Tabs „Crewmitglied“ öffnen sich sofort, und Aufgaben und Karten bleiben auch über eine langsame Verbindung schnell.
 
 Manches davon braucht die neueste Version von Infinitary auf deinem Computer.
 

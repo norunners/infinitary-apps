@@ -1,4 +1,10 @@
-import { formatDate, formatDateTime, formatList, formatTime } from "@shared/i18n/format";
+import {
+  formatDate,
+  formatDateTime,
+  formatList,
+  formatNumber,
+  formatTime,
+} from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { needsReference, secretName } from "@shared/secretNames";
 import {
@@ -14,6 +20,7 @@ import {
   SECRETS_RECOVERY_WORDS,
   SECRETS_WORDS,
   type SecretAction,
+  type SecretConsumer,
   type SecretEntryInput,
   type SecretsView,
   secretEntryInputSchema,
@@ -29,7 +36,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { openIntegrations, openUsageConnection } from "../app/shellCommands";
+import {
+  openDecisionModels,
+  openIntegrations,
+  openUsageConnection,
+  openWebSearchServices,
+} from "../app/shellCommands";
 import { useShellStore } from "../app/store";
 import { Badge, Button, Input, SecretField } from "../design";
 import { thisDesktop } from "../design/core/desktop";
@@ -489,7 +501,8 @@ function SecretsPage() {
               <div className="fm-secrets-crew-off">
                 <p className="fm-secrets-crew-off-title">{SECRETS_CREW_OFF_WORDS.title}</p>
                 <p>
-                  {SECRETS_CREW_OFF_WORDS.body} {SECRETS_CREW_OFF_WORDS.wayOut(view.install)}
+                  {SECRETS_CREW_OFF_WORDS.body}{" "}
+                  {SECRETS_CREW_OFF_WORDS.wayOut(view.install, view.desktop)}
                 </p>
               </div>
             </div>
@@ -770,7 +783,7 @@ function SecretRow({
           {entry.kept && entry.unnamed ? (
             <LeftOver entry={entry} asking={asking} canWrite={canWrite} />
           ) : entry.kept && entry.consumer ? (
-            <KeptForConnection />
+            <KeptForConnection consumer={entry.consumer} />
           ) : entry.kept ? (
             <Kept
               forProgram={entry.forProgram === true}
@@ -915,17 +928,26 @@ function Kept({ forProgram, copy }: { forProgram: boolean; copy: React.ReactNode
   );
 }
 
+/** What each app service's kept entry says, and where in Settings → Intelligence it is managed. */
+const KEPT_FOR: Record<SecretConsumer, { note: () => string; open: () => void }> = {
+  "usage-report": { note: m.settingsSecretsKeptUsageReport, open: openUsageConnection },
+  "web-search": { note: m.settingsSecretsKeptWebSearch, open: openWebSearchServices },
+  "decision-models": { note: m.settingsSecretsKeptDecisionModels, open: openDecisionModels },
+};
+
 /**
- * A reporting connection's header (docs/secrets.md, "App sign-ins"): saving
- * the connection in Settings → Intelligence was the consent, and it is
- * changed or removed there.
+ * A reporting connection's header, a search service's key or a decision
+ * model's key (docs/secrets.md, "App sign-ins"): saving the connection,
+ * adding the service or turning the model on with its key in Settings →
+ * Intelligence was the consent, and it is changed or removed there.
  */
-function KeptForConnection() {
+function KeptForConnection({ consumer }: { consumer: SecretConsumer }) {
+  const kept = KEPT_FOR[consumer];
   return (
-    <div className="fm-secrets-kept" data-secrets-kept="usage-report">
-      <p className="fm-secrets-kept-note">{m.settingsSecretsKeptUsageReport()}</p>
+    <div className="fm-secrets-kept" data-secrets-kept={consumer}>
+      <p className="fm-secrets-kept-note">{kept.note()}</p>
       <div className="fm-secrets-actions">
-        <Button variant="secondary" onClick={openUsageConnection}>
+        <Button variant="secondary" onClick={kept.open}>
           {m.settingsSecretsManageInIntelligence()}
         </Button>
       </div>
@@ -1383,14 +1405,28 @@ function History({ asking, refresh }: { asking: Asking; refresh: () => Promise<v
         <p>{m.settingsSecretsNoHistory()}</p>
       ) : (
         [...view.history].reverse().map((item) => (
-          <div className="fm-secrets-history" data-secret-history-item="" key={item.request}>
+          <div
+            className="fm-secrets-history"
+            data-secret-history-item=""
+            data-secret-history-counted={item.counted ? "" : undefined}
+            key={item.request}
+          >
             <div className="fm-secrets-actions">
               <strong>{item.secrets.map((ref) => secretName(view.entries, ref)).join(", ")}</strong>
               <span className="fm-secrets-muted">
-                {item.copied && item.computer && item.state === "completed"
-                  ? m.settingsSecretsCopyAuthorized()
-                  : SECRET_STATE_WORDS[item.state]}{" "}
-                · {dateOf(item.requestedAt)}
+                {item.counted ? (
+                  m.settingsSecretsCountedUses({
+                    count: item.counted.uses,
+                    day: formatDate(item.requestedAt, { dateStyle: "medium" }),
+                  })
+                ) : (
+                  <>
+                    {item.copied && item.computer && item.state === "completed"
+                      ? m.settingsSecretsCopyAuthorized()
+                      : SECRET_STATE_WORDS[item.state]}{" "}
+                    · {dateOf(item.requestedAt)}
+                  </>
+                )}
               </span>
             </div>
             {!item.copied && <p>{item.reason}</p>}
@@ -1433,6 +1469,7 @@ function History({ asking, refresh }: { asking: Asking; refresh: () => Promise<v
               {item.reconciled && !item.recoveredFrom
                 ? ` · ${SECRETS_RECOVERY_WORDS.reconciledAfterRestart}`
                 : ""}
+              {item.counted ? ` · ${countedEnds(item.counted.states)}` : ""}
             </p>
           </div>
         ))
@@ -1513,7 +1550,20 @@ function Recovery({ view, act, busy }: { view: SecretsView; act: Act; busy: bool
 function historySummary(history: SecretsView["history"]): string {
   if (history.length === 0) return SECRETS_WORDS.noHistory;
   const newest = Math.max(...history.map((item) => item.requestedAt));
-  return SECRETS_WORDS.historySummary(history.length, dayOf(newest));
+  const uses = history.reduce((sum, item) => sum + (item.counted?.uses ?? 1), 0);
+  return SECRETS_WORDS.historySummary(uses, dayOf(newest));
+}
+
+/** How a counted line's uses ended, in the order the core gives them. */
+function countedEnds(states: NonNullable<SecretsView["history"][number]["counted"]>["states"]) {
+  return formatList(
+    Object.entries(states).map(([state, uses]) =>
+      m.settingsSecretsCountedEnded({
+        state: SECRET_STATE_WORDS[state as keyof typeof SECRET_STATE_WORDS],
+        uses: formatNumber(uses ?? 0),
+      }),
+    ),
+  );
 }
 
 function dayOf(at: number): string {

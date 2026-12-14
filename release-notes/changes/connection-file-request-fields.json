@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "connection-file-request-fields",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "A connection file can name the output-limit field and per-level request fields",
+      "body": "A model in your connection file can now set Pi's compat.maxTokensField, samplingParams and samplingParamsByThinkingLevel. Gateways that refuse reasoning_effort, such as a LiteLLM proxy in front of Vertex AI Gemini, can take each level in their own field. The check and your requests send the same fields. Keys that would replace the conversation, the output limit or your cache choice are dropped and listed as not used. The check also accepts a tool call id that carries the gateway's signed thinking, and a turn may end with no words after its tool results.",
+      "noPicture": "The file's settings are read from a file; no view looks different.",
+      "noDocsSite": "The page covers choosing and approving a file, not which Pi keys it keeps; docs/custom-api.md lists them.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

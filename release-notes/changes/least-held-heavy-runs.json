@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "least-held-heavy-runs",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "One task's big checks no longer keep every other crewmate waiting",
+      "body": "When several crewmates wait for room on a computer to run a heavy check, the one whose task is using the least memory there now goes first, so a task already running many checks waits behind the others instead of filling the computer. A crewmate whose running check has used almost no processor for ten minutes while others wait now hears about it, so it can stop a check that is stuck. Nothing is stopped for it.",
+      "noPicture": "No screen changes: this changes which waiting check starts next and what a crewmate is told.",
+      "noDocsSite": "No docs site page covers how heavy checks wait for room on a computer.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

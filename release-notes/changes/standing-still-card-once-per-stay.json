@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "standing-still-card-once-per-stay",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Leave it keeps a standing-still card away on long tasks",
+      "body": "On a task with a long history, such as one whose background job kept reporting, the card asking whether to start work that went back to the backlog could come back about once a minute after you chose Leave it, and a task you moved to the backlog yourself could get that card at all. Leave it now keeps the card away until something about the task changes, and your own move to the backlog stays your stop however long the task's history grows.",
+      "noPicture": "The card looks the same; only how often it comes back changed.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

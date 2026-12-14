@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "own-place-commands-listed",
+      "reason": "Internal: this repository lists its own self-placing checks, tests and journeys so the load wrapper starts them with no hold; nothing a person using the app sees changes."
+    }
+  ]
+}

@@ -1,13 +1,43 @@
 import { type Card, isReadyDecision } from "./cards";
+import { currentLanguage } from "./i18n/current";
+import { wordSaid } from "./i18n/said";
 import { cardMerges, taskMovesOf } from "./taskMoves";
 import type { ProjectView, TaskBoard, TaskView } from "./tasks";
+
+// Frame transfers recognize unchanged rows by identity. Keep only the translation,
+// not the card-dependent projection, for the lifetime of its immutable source row.
+const wordedPlaces = new WeakMap<TaskView, { language: string; row: TaskView }>();
+
+/**
+ * Where a task runs in the language of whoever reads it (docs/i18n.md, "Saved
+ * facts"): its place's `name` and `where` worded from the facts the core sends
+ * beside their English, which stays for a fact this catalog cannot word. The
+ * facts go once worded, so a reader of the presented task reads only words,
+ * and presenting it again changes nothing.
+ */
+export function wordedTaskPlace<T extends TaskView>(task: T): T {
+  if (!task.place?.said) return task;
+  const language = currentLanguage();
+  const held = wordedPlaces.get(task);
+  if (held?.language === language) return held.row as T;
+  const { said, ...place } = task.place;
+  const name = typeof said.name === "string" ? said.name : wordSaid(said.name);
+  const row = {
+    ...task,
+    place: { ...place, name: name ?? place.name, where: wordSaid(said.where) ?? place.where },
+  };
+  wordedPlaces.set(task, { language, row });
+  return row;
+}
 
 /** Reconcile a wire waiting shortcut with the stack the shell can focus now.
  * Direct siblings use stage order; a gate-backed association uses the wire id.
  * The core admits the association first; locally only mask it or choose an
  * eligible sibling. Never invent waiting ahead of the board, or change holds.
+ * Its place is worded first (`wordedTaskPlace`).
  */
 export function presentTask<T extends TaskView>(task: T, cards: readonly Card[]): T {
+  task = wordedTaskPlace(task);
   const associated = (card: Card) => card.taskId === task.id || card.id === task.waitingCardId;
   // INF-1293: putting a card aside does not give the captain the turn while
   // its author works or owes a reply. This masks only the placement shortcut:

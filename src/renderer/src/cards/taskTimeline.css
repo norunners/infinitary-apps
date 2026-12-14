@@ -1,0 +1,117 @@
+/* A task record's Timeline tab (TaskTimelineView; the design skill's
+   TaskRecord, "The Timeline tab"): the whole, the clock's two ends, one row
+   per lane and the focused or hovered lane's stretches. */
+.fm-task-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-bottom: var(--space-2);
+}
+.fm-task-timeline p {
+  margin: 0;
+}
+.fm-task-timeline .whole {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+.fm-task-timeline .whole-length {
+  color: var(--fg-1);
+  font-family: var(--font-mono);
+}
+/* The clock's ends line up with the tracks: past the label column, before the totals. */
+.fm-task-timeline .clock {
+  display: flex;
+  justify-content: space-between;
+  margin-inline: 132px 72px;
+  padding-inline: var(--space-2);
+  color: var(--fg-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.fm-task-timeline .lanes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fm-task-timeline .lane {
+  display: grid;
+  grid-template-columns: 132px 1fr 72px;
+  align-items: center;
+  min-height: 28px;
+  border-radius: var(--radius-s);
+  outline: none;
+}
+.fm-task-timeline .lane:hover {
+  background: var(--bg-3);
+}
+.fm-task-timeline .lane:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.fm-task-timeline .label {
+  overflow: hidden;
+  padding-inline-start: var(--space-1);
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-task-timeline .track {
+  position: relative;
+  height: 10px;
+  margin-inline: var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--bg-1);
+  overflow: hidden;
+}
+.fm-task-timeline .bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  box-sizing: border-box;
+}
+.fm-task-timeline .bar[data-bar="working"] {
+  background: var(--accent);
+}
+.fm-task-timeline .bar[data-bar="checks"] {
+  background: var(--fg-2);
+}
+.fm-task-timeline .bar[data-bar="review"] {
+  background: var(--idle);
+}
+.fm-task-timeline .bar[data-bar="waiting-on-you"] {
+  background: var(--warn);
+}
+.fm-task-timeline .bar[data-bar="waiting-in-line"] {
+  background: var(--fg-3);
+}
+/* Outlined, so it stays apart from Working's solid accent in the same hue. */
+.fm-task-timeline .bar[data-bar="merging"] {
+  background: var(--accent-dim);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.fm-task-timeline .bar[data-bar="nothing-recorded"] {
+  border: 1px dashed var(--line-2);
+}
+.fm-task-timeline .total {
+  padding-inline-end: var(--space-1);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-align: end;
+}
+.fm-task-timeline .stretches {
+  min-height: 1.5em;
+  margin-inline-start: 132px;
+  padding-inline: var(--space-2);
+  color: var(--fg-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.fm-task-timeline .overlap {
+  color: var(--fg-3);
+  font-size: var(--text-xs);
+}

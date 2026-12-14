@@ -1,11 +1,11 @@
 ---
 source:
   start:
-    "0c94c7b0c508c877"
+    "97a4321c6dc93ec5"
   "#a-tasks-own-browser":
-    "a69dcb7242a9f48c"
+    "d4cc7135831250fe"
   "#how-it-finds-pages":
-    "addf997bdd0eca27"
+    "07592330cd06580f"
   "#watch-it-work":
     "5c437ad4a0b07294"
   "#take-control":
@@ -33,6 +33,10 @@ Thủy thủ mở các trang web và các trang mà dự án của bạn phục 
 Bạn có thể theo dõi thủy thủ làm việc, tiếp quản khi một trang cần một người, và trao lại.
 Một lần mua hàng, một lần đặt chỗ hay bất cứ điều gì khác ràng buộc bạn luôn là việc của bạn.
 
+Nếu tổ chức của bạn tắt trình duyệt tác vụ trên máy tính chính hoặc máy tính chạy tác vụ, tác vụ sẽ không có thẻ Trình duyệt. Trình duyệt tác vụ đang mở sẽ đóng lại. Các liên kết và trang đăng nhập do bạn mở vẫn dùng trình duyệt mặc định. Bạn vẫn có thể xóa thông tin đăng nhập trang web và các trang web riêng tư đã lưu trong Cài đặt.
+
+Nếu máy tính làm việc mất kết nối khi máy tính chính tắt trình duyệt tác vụ, máy làm việc tiếp tục áp dụng chính sách nhận được gần nhất cho đến khi kết nối lại.
+
 <img class="picture-dark" src="/pictures/browser-dark.webp" alt="Thẻ của một tác vụ ở thẻ mục Trình duyệt khi bạn đang điều khiển: Trả lại quyền điều khiển nằm ở đầu thanh địa chỉ phía trên một trang câu lạc bộ dựng sẵn, dòng bên dưới cho biết thủy thủ không nhìn thấy trang, và thẻ quyết định của thủy thủ bên cạnh đề nghị bạn đăng nhập vào trang câu lạc bộ." width="1272" height="636" />
 <img class="picture-light" src="/pictures/browser-light.webp" alt="Thẻ của một tác vụ ở thẻ mục Trình duyệt khi bạn đang điều khiển: Trả lại quyền điều khiển nằm ở đầu thanh địa chỉ phía trên một trang câu lạc bộ dựng sẵn, dòng bên dưới cho biết thủy thủ không nhìn thấy trang, và thẻ quyết định của thủy thủ bên cạnh đề nghị bạn đăng nhập vào trang câu lạc bộ." width="1272" height="636" />
 
@@ -41,6 +45,7 @@ Một lần mua hàng, một lần đặt chỗ hay bất cứ điều gì khác
 Trình duyệt chạy trên máy tính nơi tác vụ chạy, và thuộc về riêng tác vụ đó.
 Nó bắt đầu trống và chưa đăng nhập vào đâu cả, tách biệt với trình duyệt của bạn, nên không bao giờ dùng các đăng nhập, lịch sử hay mật khẩu đã lưu của trình duyệt của bạn.
 Khi Google Chrome hoặc Microsoft Edge được cài trên máy tính đó, trình duyệt của tác vụ chạy trong đó, cũng tách biệt như vậy; nếu không, nó dùng trình duyệt riêng của Infinitary.
+Trên máy tính do tổ chức của bạn quản lý, quản trị viên có thể yêu cầu dùng Chrome hoặc Edge: khi đó mỗi trình duyệt khởi động với một hồ sơ mới theo chính sách trình duyệt của tổ chức, và nếu không dùng được cái nào, trình duyệt không mở, đồng thời thủy thủ và thẻ Trình duyệt cho biết lý do.
 Cửa sổ của nó luôn được thu nhỏ, và việc thủy thủ chụp ảnh trang không bao giờ đưa nó lên màn hình của bạn.
 Nó có thể hiện ra trong chốc lát khi một trang web mở trang thứ hai, và trên Linux cũng vậy khi trình duyệt mở ra.
 Không có gì mà một trang yêu cầu được mở trong trình duyệt của bạn hay trong ứng dụng khác.
@@ -58,14 +63,16 @@ Một trang yêu cầu passkey sẽ được báo là không có, nên trang đ�
 Khi một trang cần đăng nhập, mã hoặc thanh toán, thủy thủ sẽ hỏi bạn ([bên dưới](#when-a-page-needs-you)).
 
 Trình duyệt dừng khi thủy thủ đóng nó, khi bạn nhấn **Dừng trình duyệt**, khi tác vụ của nó đóng, sau 30 phút không dùng trong lúc không ai theo dõi, hoặc khi Infinitary thoát.
-Một máy tính chạy tối đa bốn trình duyệt tác vụ cùng lúc.
+Mỗi máy tính chạy cùng lúc số trình duyệt tác vụ mà bộ nhớ của nó cho phép: một cho mỗi 4 GB, tối đa một cho mỗi bộ xử lý, và không bao giờ quá 16.
+Máy tính 16 GB chạy bốn, máy 8 GB chạy hai.
 
 ## Cách thủy thủ tìm trang {#how-it-finds-pages}
 
-Thủy thủ có công cụ tìm kiếm sẽ tìm trang trên web bằng công cụ đó, không bằng trình duyệt của mình, nên việc tìm kiếm của họ không bao giờ mở cửa sổ trình duyệt và không bị chặn lại bởi bước kiểm tra người thật của công cụ tìm kiếm.
-Thủy thủ trên Claude và Antigravity tìm kiếm bằng công cụ tìm kiếm của riêng mình, còn thủy thủ trên Codex tìm bằng tính năng tìm kiếm web của chính Codex, được tính vào cùng gói Codex với công việc của họ.
+Thủy thủ tìm trang trên web bằng một công cụ tìm kiếm, không bằng trình duyệt của mình, nên việc tìm kiếm của họ không bao giờ mở cửa sổ trình duyệt và không bị chặn lại bởi bước kiểm tra người thật của công cụ tìm kiếm.
+Thủy thủ tìm kiếm bằng các nguồn bạn cho phép dưới **Tìm kiếm trên web** trong Cài đặt → **Trí tuệ**: tìm kiếm của gói riêng khi nguồn đó được cho phép, nếu không thì nguồn được cho phép đầu tiên trong danh sách ([Tìm kiếm trên web](/vi/subscriptions-and-quota/#web-search)).
+Thủy thủ trên Antigravity tìm kiếm bằng công cụ tìm kiếm của riêng mình.
 Họ chỉ mở trình duyệt để dùng một trang, chẳng hạn để đăng nhập, nhấp hoặc điền biểu mẫu.
-Các thủy thủ khác chưa có công cụ tìm kiếm: họ vẫn tìm kiếm trong trình duyệt, và thử một công cụ tìm kiếm khác khi một công cụ hỏi họ có phải người thật không.
+Khi mọi nguồn đều tắt, thủy thủ không có công cụ tìm kiếm: họ vẫn tìm kiếm trong trình duyệt, và thử một công cụ tìm kiếm khác khi một công cụ hỏi họ có phải người thật không.
 Khi không công cụ tìm kiếm nào trả lời, họ mở những địa chỉ đã biết, và ghi trong báo cáo những gì họ không tìm được.
 Thủy thủ đọc trang đã tìm thấy mà không dùng trình duyệt khi có thể.
 Khi một trang mà tác vụ cần hỏi có phải người thật không, thủy thủ sẽ hỏi bạn ([bên dưới](#when-a-page-needs-you)).

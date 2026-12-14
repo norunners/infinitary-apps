@@ -247,6 +247,23 @@ export const knowledgeDirectionHeardSchema = z.strictObject({
 });
 export type KnowledgeDirectionHeard = z.infer<typeof knowledgeDirectionHeardSchema>;
 
+/**
+ * The task whose finish retires a direction (`DirectionsUntilTask`,
+ * src/core/orchestrator/directionsUntilTask.ts): its id, and the key the
+ * first mate and crew read.
+ */
+export const knowledgeDirectionUntilSchema = z.object({
+  taskId: z.string().min(1),
+  key: z.string().min(1),
+});
+export type KnowledgeDirectionUntil = z.infer<typeof knowledgeDirectionUntilSchema>;
+
+/** A direction's until as the first mate and crew read it, or nothing when it has none. */
+export function servedUntil(until: KnowledgeDirectionUntil | undefined): { until?: string } {
+  // i18n-exempt: served to the first mate and crew, never shown to a person
+  return until ? { until: `${until.key} is done` } : {};
+}
+
 /** Directions are instructions or advice, never ordinary findings or permissions. */
 export const knowledgeDirectionRowSchema = z.object({
   id: z.string(),
@@ -260,6 +277,8 @@ export const knowledgeDirectionRowSchema = z.object({
   updatedAt: z.number(),
   /** Where the captain's words for the current revision were heard; absent when they were not. */
   heard: knowledgeDirectionHeardSchema.optional(),
+  /** The task whose finish retires the direction; absent when nothing but a change retires it. */
+  until: knowledgeDirectionUntilSchema.optional(),
 });
 export type KnowledgeDirectionRow = z.infer<typeof knowledgeDirectionRowSchema>;
 
@@ -295,6 +314,7 @@ export const knowledgeDirectionSchema = knowledgeDirectionRowSchema.extend({
       evidence: z.string(),
       at: z.number(),
       heard: knowledgeDirectionHeardSchema.optional(),
+      until: knowledgeDirectionUntilSchema.optional(),
     }),
   ),
   page: z.number().int().nonnegative(),
@@ -321,14 +341,28 @@ const directionChangeIdSchema = z.string().regex(/^(d:)?[a-z0-9][a-z0-9-]{0,63}$
 const directionChangeTextSchema = z.string().min(1).max(4000);
 const directionChangeReasonSchema = z.string().min(1).max(400);
 const directionChangeRevisionSchema = z.number().int().positive().optional();
+/**
+ * The task whose finish retires the direction, by key or id: the dispatcher
+ * resolves it to an open task before the change runs, and refuses any
+ * other. A revise without it keeps the current one; null clears it.
+ */
+const directionChangeUntilSchema = z
+  .strictObject({ task: z.string().trim().min(1).max(64), key: z.string().min(1).optional() })
+  .nullable()
+  .optional();
 export const knowledgeDirectionChangeSchema = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("add"),
     /** A new id of the caller's choosing; the app makes one when it is absent. */
     id: directionChangeIdSchema.optional(),
     text: directionChangeTextSchema,
-    /** `captain` for everywhere, read by the first mate alone; or one project's id, read by its crewmates too. */
+    /**
+     * `captain` for First mate only, read by the first mate alone;
+     * `everywhere`, read by every crewmate in every project too; or one
+     * project's id, read by its crewmates too.
+     */
     scope: scopeSchema.optional(),
+    until: directionChangeUntilSchema,
     reason: directionChangeReasonSchema,
     heard: knowledgeDirectionHeardSchema.optional(),
   }),
@@ -336,6 +370,9 @@ export const knowledgeDirectionChangeSchema = z.discriminatedUnion("op", [
     op: z.literal("revise"),
     id: directionChangeIdSchema,
     text: directionChangeTextSchema,
+    /** A new scope, as add takes it; the id and history stay. Absent keeps the current one. */
+    scope: scopeSchema.optional(),
+    until: directionChangeUntilSchema,
     expectedRevision: directionChangeRevisionSchema,
     reason: directionChangeReasonSchema,
     heard: knowledgeDirectionHeardSchema.optional(),

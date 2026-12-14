@@ -10,9 +10,11 @@ import {
   LIVE_VALIDATION_WORDS,
   type LiveValidation,
   latestValidationRun,
+  plannedGapProblem,
   sameCheckReach,
   sameScenario,
   scenariosOfRun,
+  standingGap,
   unprovenRequired,
   type ValidationAllowance,
   type ValidationObservation,
@@ -55,8 +57,48 @@ function reviewVerdictProblem(
 }
 
 function missingAllowance(source: string): string {
-  return `${source === STANDING_WORDS_FROM ? "No standing override of the captain's stands on this task now." : `No current consent from ${source} stands on this task.`} Name a current project direction heard from the captain by its d: id, standing for the task override, or a kept yes's card from Already allowed whose words cover the request; a direction whose served heard is false is no yes. Otherwise ask through ${appTool("emit_card")}.validation_request.`;
+  return `${source === STANDING_WORDS_FROM ? "No standing override of the captain's stands on this task now." : `No current consent from ${source} stands on this task.`} Name a current direction you are served, heard from the captain, by its d: id, standing for the task override, or a kept yes's card from Already allowed whose words cover the request; a direction whose served heard is false is no yes. Otherwise ask through ${appTool("emit_card")}.validation_request.`;
 }
+
+/** The project and branch a task publishes its change on. */
+export type BranchPublication = { repoId: string; branch: string };
+
+function publishesBranch(
+  permission: ValidationPermission,
+  publication: BranchPublication,
+): permission is ValidationPermission & {
+  request: Extract<ValidationPermission["request"], { kind: "effect" }>;
+} {
+  return (
+    permission.request.kind === "effect" &&
+    permission.request.prerequisitePublication &&
+    permission.request.publication?.repoId === publication.repoId &&
+    permission.request.publication.branch === publication.branch
+  );
+}
+
+/**
+ * A prerequisite publication of this project's branch that started and has
+ * no known outcome. It holds every later publication of the branch until it
+ * is reconciled, since a repeat could send it twice.
+ */
+export function unresolvedPublication(
+  state: LiveValidation | undefined,
+  publication: BranchPublication,
+): ValidationPermission | undefined {
+  return state?.permissions.find(
+    (permission) =>
+      publishesBranch(permission, publication) &&
+      (permission.state === "started" || permission.state === "unknown"),
+  );
+}
+
+/** States in which the captain's yes to publishing a branch still stands for its later versions. */
+const BRANCH_APPROVAL_STATES: readonly ValidationPermission["state"][] = [
+  "approved",
+  "succeeded",
+  "failed",
+];
 
 function changedRequestFields(
   previousRequest: ValidationRequest,
@@ -121,6 +163,8 @@ export function recordValidation(
     decision?: { offer: string; lifecycle?: string };
     /** Current directions, standing override and kept yeses for this task. */
     allowances?: readonly (ValidationAllowance & Pick<CaptainAllowance, "words">)[];
+    /** The task's project and branch now, which a publication approval is tied to. */
+    publication?: BranchPublication;
   },
 ): LiveValidation {
   const state = structuredClone(previous ?? emptyValidation());
@@ -175,14 +219,21 @@ export function recordValidation(
         fail(
           `head is ${input.head}, and this task's branch head is ${context.head}. Run validation on ${context.head} and send head ${context.head}.`,
         );
-      const problem = checkValidationRun(state, input);
+      const run = {
+        ...input,
+        observations: input.observations.map(
+          (item): ValidationObservation =>
+            "result" in item ? item : carryObservation(state, item, fail),
+        ),
+      };
+      const problem = checkValidationRun(state, run);
       if (problem) fail(problem);
-      const existing = state.runs.find((run) => run.id === input.id);
+      const existing = state.runs.find((item) => item.id === run.id);
       if (existing) {
-        const content = (run: typeof input) =>
+        const content = (kept: typeof run) =>
           JSON.stringify({
-            ...run,
-            evidence: run.evidence.map(({ id, digest, description, posterDigest }) => ({
+            ...kept,
+            evidence: kept.evidence.map(({ id, digest, description, posterDigest }) => ({
               id,
               digest,
               description,
@@ -196,14 +247,20 @@ export function recordValidation(
           checkApprovals: _approvals,
           ...recorded
         } = existing;
-        if (content(recorded) !== content(input))
+        if (content(recorded) !== content(run))
           fail("A run identity cannot be reused for changed evidence or observations.");
         return state;
       }
       const checkApprovals: string[] = [];
       for (const scenario of state.scenarios) {
-        const observation = input.observations.find((item) => item.scenario === scenario.id);
-        if (!scenario.resources || observation?.result === "untested") continue;
+        const observation = run.observations.find((item) => item.scenario === scenario.id);
+        // A carried observation ran under the approval its own run recorded.
+        if (
+          !scenario.resources ||
+          observation?.result === "untested" ||
+          observation?.carriedFrom !== undefined
+        )
+          continue;
         const approval = checkApproval(state, scenario, context.allowances);
         if (!approval)
           fail(
@@ -214,13 +271,13 @@ export function recordValidation(
       // INF-1824: an accepted gap ends only when its check runs and fails.
       for (const permission of state.permissions) {
         if (permission.state !== "approved" || permission.request.kind !== "gap") continue;
-        const observation = input.observations.find(
+        const observation = run.observations.find(
           (item) => item.scenario === permission.scenario.id,
         );
         if (observation?.result === "fail") permission.state = "expired";
       }
       state.runs.push({
-        ...input,
+        ...run,
         ...(checkApprovals.length ? { checkApprovals } : {}),
         revision: validationRevision(state) + 1,
         deviceId: context.deviceId,
@@ -262,7 +319,16 @@ export function recordValidation(
       break;
     }
     case "request": {
-      const request = input.request;
+      // A prerequisite publication is tied to the branch its version is
+      // published from: a request that names none takes that branch, so its
+      // approval covers the branch's later versions instead of asking again.
+      const request =
+        input.request.kind === "effect" &&
+        input.request.prerequisitePublication &&
+        !input.request.publication &&
+        context.publication
+          ? { ...input.request, publication: context.publication }
+          : input.request;
       if (request.head !== context.head)
         fail(
           `request.head is ${request.head}, and this task's branch head is ${context.head}. Send request.head ${context.head}.`,
@@ -295,6 +361,32 @@ export function recordValidation(
         fail(
           `Prerequisite publication needs its own approval. Omit allowance and ask through ${appTool("emit_card")}.validation_request after exact review.`,
         );
+      if (request.kind === "effect" && request.prerequisitePublication && request.publication) {
+        const unresolved = unresolvedPublication(state, request.publication);
+        if (unresolved)
+          // i18n-exempt: served only to the crewmate as its report tool's refusal
+          fail(
+            `The publication ${unresolved.request.id} of ${request.publication.branch} has no known outcome. Read the host and record its outcome before another publication; never repeat it.`,
+          );
+        const current = context.publication;
+        const covering = state.permissions.findLast(
+          (other) =>
+            request.publication !== undefined &&
+            current?.repoId === request.publication.repoId &&
+            current.branch === request.publication.branch &&
+            publishesBranch(other, request.publication) &&
+            other.request.destination === request.destination &&
+            other.request.audience === request.audience &&
+            BRANCH_APPROVAL_STATES.includes(other.state),
+        );
+        // INF-11911: the captain's yes to publishing this branch covers its
+        // later versions, so asking again would only put up another card.
+        if (covering)
+          // i18n-exempt: served only to the crewmate as its report tool's refusal
+          fail(
+            `The captain's approval ${covering.request.id} already covers publishing ${request.publication.branch} to this destination and audience, at every later version, once the reviewer clears the code at that version. While nothing is open for the branch and that approval is unused or its publication failed, ${appTool("open_change")} consumes it at the cleared version. To push a branch that is already published, record effect-state started on ${covering.request.id} at the cleared version, push, then record its outcome. Ask with a new request only for another branch, project, destination or audience.`,
+          );
+      }
       if (request.kind === "effect" && request.diagnosticFor !== undefined) {
         if (request.prerequisitePublication)
           // i18n-exempt: served only to the crewmate as its report tool's refusal
@@ -351,6 +443,12 @@ export function recordValidation(
       if (request.kind === "gap") {
         if (acceptedGap(state, scenario.id))
           fail("You already accepted this check's gap, and it stays accepted; do not ask again.");
+        if (request.planned) {
+          const problem = plannedGapProblem(scenario);
+          if (problem) fail(problem);
+          state.permissions.push({ request, scenario, state: "requested", at: context.at });
+          break;
+        }
         const run = latestValidationRun(state);
         const observation = run?.observations.find((item) => item.scenario === request.scenario);
         if (
@@ -387,7 +485,7 @@ export function recordValidation(
       if (
         !permission ||
         permission.state !== "requested" ||
-        permission.request.head !== context.head ||
+        (permission.request.kind !== "gap" && permission.request.head !== context.head) ||
         !context.decision
       )
         fail("Bind an open decision to a current unanswered request.");
@@ -408,7 +506,7 @@ export function recordValidation(
           ))
       )
         fail("One decision approves only one validation request, or the gaps of one version.");
-      if (permission.request.kind === "gap" && !currentGap(state, permission, context.head))
+      if (permission.request.kind === "gap" && !standingGap(state, permission))
         fail("The required gap changed; report and ask about the current gap.");
       if (
         permission.request.kind === "effect" &&
@@ -433,7 +531,27 @@ export function recordValidation(
       const permission = state.permissions.find((item) => item.request.id === input.request);
       if (!permission || permission.request.kind !== "effect")
         fail("Name a recorded validation effect.");
-      if (input.state === "started") {
+      if (
+        input.state === "started" &&
+        permission.request.prerequisitePublication &&
+        permission.request.publication
+      ) {
+        const refusal = branchPublicationRefusal(
+          state,
+          permission,
+          context.head,
+          context.publication,
+        );
+        if (refusal) fail(refusal);
+        // The version the captain was asked about keeps its scenario; a later
+        // version rides the branch's approval whatever the plan now says.
+        if (permission.request.head === context.head && permission.state === "approved") {
+          const scenario = state.scenarios.find((item) => item.id === permission.request.scenario);
+          if (!scenario || !sameScenario(permission.scenario, scenario))
+            // i18n-exempt: served only to the crewmate as its report tool's refusal
+            fail("The scenario changed; ask again.");
+        }
+      } else if (input.state === "started") {
         const named =
           permission.state === "requested" && !permission.decision
             ? permission.request.allowance
@@ -472,8 +590,44 @@ export function recordValidation(
       break;
     }
   }
-  if (input.kind !== "review") state.stateRevision = validationStateRevision(state) + 1;
+  // An effect's lifecycle record (started, succeeded, failed, unknown)
+  // gives the reviewer nothing new to read: its request and the captain's
+  // answer already moved the state, so a report after it returns nothing.
+  if (input.kind !== "review" && input.kind !== "effect-state")
+    state.stateRevision = validationStateRevision(state) + 1;
   return state;
+}
+
+/**
+ * INF-11899 part F: an unchanged scenario's observation carried from an
+ * earlier run by its revision. The copy names the run its evidence is kept
+ * on, the original one when that run carried it too.
+ */
+function carryObservation(
+  state: LiveValidation,
+  carried: { scenario: string; carriedFrom: number },
+  fail: (reason: string) => never,
+): ValidationObservation {
+  const source = state.runs.find((item) => item.revision === carried.carriedFrom);
+  if (!source)
+    fail(
+      // i18n-exempt: served only to crewmates as a report tool refusal
+      `carriedFrom ${carried.carriedFrom} names no recorded run; the recorded runs are ${state.runs.map((item) => item.revision).join(", ") || "none"}. Carry from one of them, or observe ${carried.scenario} in this run.`,
+    );
+  const earlier = source.observations.find((item) => item.scenario === carried.scenario);
+  const then = scenariosOfRun(state, source).find((item) => item.id === carried.scenario);
+  const now = state.scenarios.find((item) => item.id === carried.scenario);
+  if (!earlier || !then || !now)
+    fail(
+      // i18n-exempt: served only to crewmates as a report tool refusal
+      `Run ${source.revision} holds no observation of ${carried.scenario}; observe it in this run.`,
+    );
+  if (!sameScenario(then, now))
+    fail(
+      // i18n-exempt: served only to crewmates as a report tool refusal
+      `Scenario ${carried.scenario} changed since run ${source.revision} observed it (scenario revision ${source.scenarioRevision}, now ${state.scenarioRevision}), so its observation cannot be carried; observe it in this run.`,
+    );
+  return { ...earlier, carriedFrom: earlier.carriedFrom ?? source.revision };
 }
 
 export class StaleValidationDecisionError extends Error {}
@@ -529,10 +683,12 @@ export function decideValidation(
     if (accepting) {
       // INF-6250 finding 2: a yes to a check covers its later runs and
       // versions, so the version it was asked at does not bind the click; a
-      // crewmate keeps working while the card waits. Effects and gaps stay
-      // bound to one exact version: an effect others can see is reviewed at
-      // it, and a gap is the current run's.
-      if (permission.request.kind !== "check" && permission.request.head !== input.head)
+      // crewmate keeps working while the card waits. A gap's click, planned
+      // or from a run, counts the same way while the gap it showed still
+      // stands (`standingGap`), since an accepted gap holds for every later
+      // version anyway (INF-11899 part G). An effect stays bound to one
+      // exact version: an effect others can see is reviewed at it.
+      if (permission.request.kind === "effect" && permission.request.head !== input.head)
         throw new StaleValidationDecisionError(
           "The validation request's version changed; ask again.",
         );
@@ -548,7 +704,7 @@ export function decideValidation(
           : !sameScenario(permission.scenario, scenario))
       )
         throw new StaleValidationDecisionError("The validation scenario changed; ask again.");
-      if (permission.request.kind === "gap" && !currentGap(next, permission, input.head))
+      if (permission.request.kind === "gap" && !standingGap(next, permission))
         throw new StaleValidationDecisionError("The required gap changed; ask again.");
       if (
         permission.request.kind === "effect" &&
@@ -699,24 +855,6 @@ function unresolvedWrite(
   });
 }
 
-function currentGap(
-  state: LiveValidation,
-  permission: ValidationPermission,
-  head: string,
-): boolean {
-  if (permission.request.kind !== "gap") return false;
-  const run = latestValidationRun(state);
-  const observation = run?.observations.find((item) => item.scenario === permission.scenario.id);
-  return (
-    run?.head === head &&
-    run.scenarioRevision === state.scenarioRevision &&
-    run.verdict === "inconclusive" &&
-    observation?.result === "untested" &&
-    observation.missingCapability === permission.request.missingCapability &&
-    observation.reason === permission.request.reason
-  );
-}
-
 /** The latest review of this version, its current evidence and its current scenarios. */
 function currentReview(
   state: LiveValidation | undefined,
@@ -766,12 +904,89 @@ export function validationEffectClearance(
     ? review
     : undefined;
 }
+/**
+ * INF-11911: why this prerequisite publication cannot start at `head`, or
+ * undefined when it can. The captain's approval is tied to the task's
+ * project and branch (docs/delivery-rigor.md): `current` is the branch the
+ * version is published from, the one the working copy has checked out or
+ * open_change names, never only the task record's. At the version the
+ * captain was asked about, an unused approval starts once the reviewer
+ * cleared this exact effect, and a failed one may be retried once the code
+ * there is cleared, since a new request for a covered branch is refused. At
+ * a later version, an approval already approved, published or failed starts
+ * once the reviewer clears the code there: the effect's destination and
+ * audience were cleared when the captain was asked, and only the code
+ * changed. A publication of the branch with no known outcome holds it.
+ */
+export function branchPublicationRefusal(
+  state: LiveValidation,
+  permission: ValidationPermission,
+  head: string,
+  current: BranchPublication | undefined,
+): string | undefined {
+  const { request } = permission;
+  if (request.kind !== "effect" || !request.prerequisitePublication || !request.publication)
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `${request.id} is not a prerequisite publication of a named branch.`;
+  const { publication } = request;
+  if (current?.repoId !== publication.repoId || current.branch !== publication.branch)
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `The approval ${request.id} publishes ${publication.branch} of its project, and this version is published from ${current?.branch ?? "no branch"}${current && current.repoId !== publication.repoId ? " of another project" : ""}. Another branch or project asks with a new request.`;
+  const unresolved = unresolvedPublication(state, publication);
+  if (unresolved)
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `The publication ${unresolved.request.id} of ${publication.branch} has no known outcome. Read the host and record its outcome before another publication; never repeat it.`;
+  const asked = request.head === head;
+  if (
+    asked
+      ? !["approved", "failed"].includes(permission.state)
+      : !BRANCH_APPROVAL_STATES.includes(permission.state)
+  )
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return permission.state === "succeeded"
+      ? `The approval ${request.id} already published ${publication.branch} at ${head}; publish again only at a later version.`
+      : `The approval ${request.id} is ${permission.state}, so it publishes nothing. Ask with a new request.`;
+  const cleared =
+    asked && permission.state === "approved"
+      ? validationEffectClearance(state, head, request)
+      : validationCodeClearance(state, head);
+  if (!cleared)
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `The reviewer must clear the code${asked && permission.state === "approved" ? ` and this exact action ${request.id}` : ""} at version ${head} before ${publication.branch} is published there under ${request.id}. Hand this version to review and start the publication once it is cleared.`;
+  return undefined;
+}
+
+/** The newest approval that lets this project's branch publish `head` now (`branchPublicationRefusal`). */
+export function branchPublication(
+  state: LiveValidation | undefined,
+  head: string,
+  publication: BranchPublication | undefined,
+): ValidationPermission | undefined {
+  if (!state || !publication) return undefined;
+  return state.permissions.findLast(
+    (permission) =>
+      publishesBranch(permission, publication) &&
+      branchPublicationRefusal(state, permission, head, publication) === undefined,
+  );
+}
+
+/**
+ * The approved prerequisite publication open_change consumes at this
+ * version: the one asked about at it and cleared there, or, on the same
+ * project and branch, one `branchPublication` lets publish it. With
+ * no change open yet, only an approval not yet used, or one whose
+ * publication failed, opens one: a new request for a covered branch is
+ * refused, so a failed opening has no other route to its draft. A change
+ * whose branch was already published, such as one that merges in a batch,
+ * keeps its own route.
+ */
 export function earlyPublication(
   state: LiveValidation | undefined,
   head: string,
   existing = false,
+  publication?: BranchPublication,
 ): ValidationPermission | undefined {
-  return state?.permissions.find(
+  const exact = state?.permissions.find(
     (permission) =>
       permission.request.kind === "effect" &&
       permission.request.prerequisitePublication &&
@@ -780,4 +995,9 @@ export function earlyPublication(
         (existing && ["started", "unknown", "succeeded"].includes(permission.state))) &&
       validationCodeClearance(state, head)?.effects.includes(permission.request.id),
   );
+  if (exact) return exact;
+  const later = branchPublication(state, head, publication);
+  return later && (existing || later.state === "approved" || later.state === "failed")
+    ? later
+    : undefined;
 }

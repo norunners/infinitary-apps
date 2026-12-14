@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "rail-test-comments-own-words",
+      "reason": "Internal: comments in the side panel layout tests now describe the rule each test guards; only test comments change and nothing a person sees changes."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-checks-confirm",
+      "reason": "Internal: an outside pull request's checks run a failed test file three more rounds on the same version in the job that failed, as the merge batch confirms its own; nothing in the app changes."
+    }
+  ]
+}

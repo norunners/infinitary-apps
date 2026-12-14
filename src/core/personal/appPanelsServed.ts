@@ -24,7 +24,8 @@ export function appPanelGates(from: GateSources): AppPanelGates {
   return {
     knowledge: from.knowledge?.held() ?? false,
     automation: from.scheduler.rules().length > 0 || from.keptJobs.list().length > 0,
-    ...runbookGatesOf(from.runbooks.list()),
+    // Read on every feed line and project event (`watchAppPanels`), so from the last walk.
+    ...runbookGatesOf(from.runbooks.list({ kept: true })),
   };
 }
 
@@ -33,7 +34,9 @@ type GateSources = {
   knowledge?: { held(): boolean };
   scheduler: { rules(): readonly unknown[] };
   keptJobs: { list(): readonly unknown[] };
-  runbooks: { list(): readonly Pick<RunbookView, "id" | "source" | "enabled">[] };
+  runbooks: {
+    list(options: { kept: true }): readonly Pick<RunbookView, "id" | "source" | "enabled">[];
+  };
 };
 
 /** The gates open now, read from the core's services. */
@@ -95,6 +98,7 @@ function viewOf(folder: AppPanelFolder, version: string): AppPanelView {
     moves: manifest.moves === true,
     reads: [...(manifest.reads ?? [])],
     sql: [...(manifest.sql ?? [])],
+    ...(manifest.actions?.length ? { actions: [...manifest.actions] } : {}),
     cardViews: [...views],
     cards: manifest.cards ?? {},
     header: manifest.header ?? [],

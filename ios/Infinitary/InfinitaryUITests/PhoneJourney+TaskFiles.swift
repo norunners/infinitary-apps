@@ -14,7 +14,8 @@ extension PhoneJourney {
     /// past card's with only the gauge note, since the letter is listed once by the newest card holding it; the viewer
     /// opens at the pressed picture and steps through the three distinct pictures in the list's order; the recording
     /// plays to its end; Listen plays the clip in a strip that goes when another tab shows; Open shows the letter in the
-    /// system viewer; the past card's link shows that card on Home.
+    /// system viewer; the past card's link shows that card on Home. The same record's Timeline tab (#457) sits after
+    /// Info and before Cards and draws the desktop's lanes, and a press on a lane lists its stretches.
     func testTaskFiles() async throws {
         // The check's simulators have no sound device, so a clip keeps its time on the app's stand-in clock.
         app.launchEnvironment["INFINITARY_TEST_SOUND_CLOCK"] = "1"
@@ -42,6 +43,26 @@ extension PhoneJourney {
         XCTAssertTrue(cardsTab.waitForPresence(timeout: 10), app.debugDescription)
         // The record's tabs as they stand, before any Files step: the change's Before and After of the tab strip.
         picture("task-record-tabs")
+
+        // #457's phone part: the Timeline tab sits after Info and before Cards and draws the desktop's lanes on one
+        // clock; a press on a lane picks it and lists its stretches.
+        let timelineTab = app.buttons["record-tab-timeline"]
+        XCTAssertTrue(timelineTab.waitForPresence(timeout: 10), "The record has no Timeline tab\n\(app.debugDescription)")
+        XCTAssertEqual(timelineTab.label, "Timeline")
+        let beside = ["info", "timeline", "cards"].map { app.buttons["record-tab-\($0)"] }
+        XCTAssertEqual(beside.map(\.frame.minX), beside.map(\.frame.minX).sorted(), "The tabs run Info, Timeline, Cards")
+        tapOnPhone(timelineTab)
+        let timeline = app.descendants(matching: .any).matching(identifier: "task-timeline").firstMatch
+        XCTAssertTrue(timeline.waitForPresence(timeout: 10), app.debugDescription)
+        let lanes = ["working", "checks", "review", "waiting-on-you", "waiting-in-line", "merging", "nothing-recorded"]
+            .map { app.buttons["task-time-lane-\($0)"] }.filter(\.exists)
+        XCTAssertFalse(lanes.isEmpty, app.debugDescription)
+        XCTAssertEqual(lanes.map(\.frame.minY), lanes.map(\.frame.minY).sorted(), "The lanes run in the Mac's order")
+        try await appearances("task-timeline", showing: timeline)
+        tapOnPhone(lanes[0])
+        XCTAssertTrue(app.descendants(matching: .any)["task-time-stretches"].waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(lanes[0].isSelected, app.debugDescription)
+        picture("task-timeline-picked")
 
         // The tab sits after Cards and before Activity, its count beside its name.
         let filesTab = app.buttons["record-tab-files"]

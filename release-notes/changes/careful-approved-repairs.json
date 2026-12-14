@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "careful-approved-repairs",
+      "kind": "improvement",
+      "title": "Careful review stops repeating after your approval",
+      "body": "After you approve a Careful change to merge, the crewmate checks and declares repairs to that same change without another routine review. If a repair changes the approved work, the old merge approval ends. An approval you gave before this update counts too when its review and proof covered the version you approved. Required checks and reviews still apply.",
+      "area": "tasks",
+      "docsSite": ["tasks-and-crewmates"],
+      "noPicture": "The visible change is a review that no longer starts; a repaired version's merge card keeps the existing Live validation table.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

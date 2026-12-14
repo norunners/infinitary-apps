@@ -1,6 +1,5 @@
 import { request as httpsRequest } from "node:https";
 import { join } from "node:path";
-import { connect } from "node:tls";
 import { PAIR_PATH } from "@shared/connection";
 import type { DeviceGrant, DeviceKind } from "@shared/devices";
 import { HOME_CAPABILITIES, PROTOCOL_VERSION } from "@shared/ipc";
@@ -43,16 +42,7 @@ export function standInCore() {
   return { dispatch, asked, events: new CoreEventBus() };
 }
 
-export function answersAt(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = connect({ port, host: "127.0.0.1", rejectUnauthorized: false });
-    socket.once("secureConnect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("error", () => resolve(false));
-  });
-}
+export { answersAt } from "./answersAt";
 
 /** Every connection a test opened, closed when it ends; a test that starts its own adds it here. */
 export const open: HomeConnection[] = [];

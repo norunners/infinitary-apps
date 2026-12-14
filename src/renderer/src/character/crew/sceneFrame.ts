@@ -2,11 +2,10 @@ import { CLUSTER_LAYOUT } from "./computers";
 import { DEFAULT_ORBIT, type OrbitFrame } from "./orbit";
 
 /**
- * Framing the crew scene to the room the open side panels leave
- * (docs/crew-orbits.md, "The room the panels leave"; INF-8767's approved
- * plan). The room is the window less each rail that holds an expanded
- * panel; a folded rail or a collapsed header gives 0. The caller gives the
- * fit to the window's height; the width comes from the room.
+ * Framing the crew scene to the room the rails' reservations leave
+ * (INF-8767's approved plan). docs/crew-orbits.md, "The room the panels leave", says
+ * what each rail reserves. The caller gives the fit to the window's height;
+ * the width comes from the room.
  */
 
 /** How far the scene reaches each side of the first mate's center, scene px, clear air included. */
@@ -22,7 +21,7 @@ export type FirstMatePlace = "slide" | "keep";
 export type SceneFrameInput = {
   /** The window's width, px. */
   width: number;
-  /** Px each rail holding an expanded panel takes from the window's side. */
+  /** Px each rail reserves from the window's side. */
   rails: { left: number; right: number };
   reach: SceneReach;
   /** The fit to the window's height, already at or over its floor where it has one. */

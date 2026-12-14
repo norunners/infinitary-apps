@@ -6,11 +6,15 @@ import { CardRefusedError } from "../session/tools";
 import type { CardResolution } from "../storage/cardStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import {
+  answerPartRefusal,
+  eventWaitRefusal,
   mergedNeedRefusal,
+  missingKindRefusal,
   planChainRefusal,
   type StartedPlan,
   splitPlanDeclaration,
   startPlan,
+  tagWaitRefusal,
 } from "../tasks/planChain";
 import { TaskGraphRefusal } from "../tasks/taskGraph";
 import type { SavedOrigin } from "../tasks/taskOrigin";
@@ -49,9 +53,43 @@ export type PlanStartHost = {
 export type PlanEventCheck = { eventRefusal?(event: PlanEvent): string | undefined };
 
 /**
+ * Refuses a step's `when` on a card whose steps start_plan never reads: a
+ * card on a task that is no answer, or any card of the first mate's, so no
+ * step is filed whatever the captain answered.
+ */
+export function refuseStepWhen(actions: readonly RequiredAction[] | undefined): void {
+  const conditional = actions?.find((step) => step.when);
+  if (conditional)
+    throw new CardRefusedError(
+      `Card refused: step ${conditional.id} carries when, which only a plan card's step takes, since only start_plan reads the captain's answers. Leave when out of a merge card's required actions.`,
+      "shape",
+      "a step's when on a task that is not an answer",
+    );
+  // Only start_plan watches a declared event; a merge card's step waits for its merge.
+  const waiting = actions?.find((step) => step.waits_for);
+  if (waiting)
+    throw new CardRefusedError(
+      `Card refused: step ${waiting.id} carries waits_for, which only a plan card's step takes, since only start_plan watches for it. Leave waits_for out here; once the step is filed, update_task hold with on_event holds its card.`,
+      "shape",
+      "a step's waits_for on a task that is not an answer",
+    );
+  // Only start_plan sets a declared tag wait; a merge card's step waits for its merge.
+  const tagged = actions?.find((step) => step.moment || step.moment_tag);
+  if (tagged)
+    throw new CardRefusedError(
+      `Card refused: step ${tagged.id} carries moment, which only a plan card's step takes, since only start_plan sets it. Leave moment and moment_tag out here; once the step is filed, update_task side_effect with moment tag holds its card for a tag.`,
+      "shape",
+      "a step's tag wait on a task that is not an answer",
+    );
+}
+
+/**
  * Refuses a plan card whose declaration start_plan could not file, before the
  * card goes up: parts on a task that is no answer, a chain with a cycle or
- * an unresolved reference, a merged need that does not say why
+ * an unresolved reference, a step's `when` on a card that is no plan's, a
+ * part that names no kind
+ * (`missingKindRefusal`), a review or a merged need on an answer part
+ * (`answerPartRefusal`), a merged need that does not say why
  * (`mergedNeedRefusal`), a part waiting for an outside event Automation
  * cannot watch, or careful review asked in the card's own words where the
  * app asks it on each part's row (`carefulAskRefusal`). A step's part
@@ -66,6 +104,25 @@ export function checkPlanDeclaration(
   input: { body?: string; planParts?: PlanPart[]; requiredActions?: RequiredAction[] },
   events?: PlanEventCheck,
 ): void {
+  if (!isAnswer) refuseStepWhen(input.requiredActions);
+  for (const step of input.requiredActions ?? []) {
+    const unwatched = eventWaitRefusal(
+      events?.eventRefusal ? { events: (event) => events.eventRefusal?.(event) } : {},
+      // i18n-exempt: served only to the model that declared the plan card
+      `step ${step.id}`,
+      step.waits_for,
+    );
+    if (unwatched) throw new CardRefusedError(`Card refused: ${unwatched}`, "shape", unwatched);
+    const untagged = tagWaitRefusal(
+      // i18n-exempt: served only to the model that declared the plan card
+      `step ${step.id}`,
+      step,
+      step.prerequisites,
+      input.planParts ?? [],
+      (input.requiredActions ?? []).map((one) => one.id),
+    );
+    if (untagged) throw new CardRefusedError(`Card refused: ${untagged}`, "shape", untagged);
+  }
   if (input.planParts === undefined) {
     if (input.requiredActions !== undefined)
       tasks.delivery.validateRequiredActions(taskId, input.requiredActions);
@@ -77,9 +134,12 @@ export function checkPlanDeclaration(
       "shape",
       "parts on a task that is not an answer",
     );
-  const careful = carefulAskRefusal(input.planParts, input.body ?? "");
+  const careful = carefulAskRefusal(input.planParts, input.body ?? "", input.requiredActions);
   if (careful) throw new CardRefusedError(`Card refused: ${careful}`, "shape", careful);
-  const unsaid = mergedNeedRefusal(input.planParts);
+  const unsaid =
+    missingKindRefusal(input.planParts) ??
+    answerPartRefusal(input.planParts, input.planParts) ??
+    mergedNeedRefusal(input.planParts);
   if (unsaid) throw new CardRefusedError(`Card refused: ${unsaid}`, "shape", unsaid);
   const steps = input.requiredActions ?? [];
   const split = splitPlanDeclaration(input.planParts, steps);
@@ -117,7 +177,7 @@ export function startApprovedPlan(
   | (StartedPlan & {
       replaced: TaskRecord[];
       standing: TaskRecord[];
-      /** Each part's event watch as made: ok, or why it waits only on its needs. */
+      /** Each part's or step's event watch as made: ok, or why it waits only on its other waits. */
       watched: { id: string; ok: boolean; text: string }[];
     })
   | { refused: string } {
@@ -153,9 +213,11 @@ export function startApprovedPlan(
   host.cards.holdStepsForTurn(
     started.filed.flatMap((entry) => (entry.kind === "step" ? [entry.task.id] : [])),
   );
-  // Each part's event rule follows the write, which a rule could not join; its gate held it meanwhile.
+  // Each part's or step's event rule follows the write, which a rule could not join. A part's
+  // gate held it meanwhile; a step's card waits for this turn's end (`holdStepsForTurn`) and
+  // its watch sets its event gate here (`HoldRules.watchPlanned`).
   const watched = started.filed.flatMap((entry) =>
-    entry.kind === "part" && entry.event
+    entry.event
       ? [
           {
             id: entry.id,

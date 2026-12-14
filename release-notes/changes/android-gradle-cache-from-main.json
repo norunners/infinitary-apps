@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-gradle-cache-from-main",
+      "reason": "A workflow on main now writes the Android check's Gradle cache and Robolectric's Android framework, which requests and merge batches read instead of downloading them again; CI only, nothing in the app changes."
+    }
+  ]
+}

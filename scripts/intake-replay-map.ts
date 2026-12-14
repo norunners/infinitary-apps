@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-export type IntakeStep = "wake" | "reader" | "proposer" | "send" | "thankyou";
+export type IntakeStep = "wake" | "list" | "reader" | "proposer" | "picks" | "send" | "thankyou";
 
 /** Each step's run sheets, as `--module` names them, and the cases they hold between them. */
 export const STEP_MODULES: Record<IntakeStep, { modules: readonly string[]; cases: readonly string[] }> = {
@@ -16,15 +16,16 @@ export const STEP_MODULES: Record<IntakeStep, { modules: readonly string[]; case
       "inc-27-wake-previous-round-line",
       "inc-28-wake-review-pileup",
       "inc-29-wake-waiting-drafts",
+      "wave-wake-large-wave",
     ],
+  },
+  list: {
+    modules: ["scripts/evals/intakeReplayList.ts"],
+    cases: ["inc-10-list-new-comment", "inc-25-list-every-owed-item", "inc-30-list-oldest-no-reply"],
   },
   reader: {
     modules: ["scripts/evals/intakeReplayReader.ts"],
-    cases: [
-      "inc-10-reader-new-comment",
-      "inc-25-reader-lane-limits",
-      "inc-30-reader-deferred-issue",
-    ],
+    cases: ["wave-reader-batch"],
   },
   proposer: {
     modules: ["scripts/evals/intakeReplayProposer1.ts", "scripts/evals/intakeReplayProposer2.ts"],
@@ -33,13 +34,16 @@ export const STEP_MODULES: Record<IntakeStep, { modules: readonly string[]; case
       "inc-03-proposer-use-send-task",
       "inc-05-proposer-reproduce-cause",
       "inc-16-proposer-pr-closes-issues",
-      "inc-18-proposer-eight-bug-cap",
-      "inc-22-proposer-skip-and-welcome",
-      "inc-23-proposer-skip-with-welcome-words",
+      "inc-18-proposer-every-bug",
       "inc-24-proposer-paged-waiting-tasks",
       "inc-26-proposer-existing-work-and-new",
       "inc-31-proposer-outside-request-first",
+      "wave-proposer-asks",
     ],
+  },
+  picks: {
+    modules: ["scripts/evals/intakeReplayPicks.ts"],
+    cases: ["inc-22-picks-skip-and-welcome", "inc-23-picks-skip-with-welcome-words", "wave-picks-eight-places"],
   },
   send: {
     modules: ["scripts/evals/intakeReplaySend1.ts", "scripts/evals/intakeReplaySend2.ts"],
@@ -61,7 +65,7 @@ export const STEP_MODULES: Record<IntakeStep, { modules: readonly string[]; case
   },
 };
 
-export const ALL_STEPS: readonly IntakeStep[] = ["wake", "reader", "proposer", "send", "thankyou"];
+export const ALL_STEPS: readonly IntakeStep[] = ["wake", "list", "reader", "proposer", "picks", "send", "thankyou"];
 
 /**
  * Maps each section heading of docs/outside-intake.md (and the top-level overview) to the intake
@@ -69,15 +73,18 @@ export const ALL_STEPS: readonly IntakeStep[] = ["wake", "reader", "proposer", "
  */
 export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> = {
   "Outside intake": ALL_STEPS,
-  "The rule": ["wake", "reader", "proposer", "send", "thankyou"],
+  "The rule": ALL_STEPS,
+  "A large wave": ["wake"],
   "The intake direction": ["send", "thankyou"],
-  "Standing answers": ["proposer", "send"],
-  Offers: ["proposer"],
+  "Standing answers": ["proposer", "picks", "send"],
+  Offers: ["proposer", "picks"],
+  "The list": ["list", "wake"],
   "The read": ["reader", "wake"],
-  "The proposals": ["proposer"],
-  "What a round lists": ["reader", "proposer"],
+  "The proposals": ["proposer", "picks"],
+  "The picks": ["picks", "wake"],
+  "What a round lists": ["list", "proposer", "picks"],
   "What a round reads": ["reader", "proposer"],
-  "What a round answers": ["proposer", "send"],
+  "What a round answers": ["proposer", "picks", "send"],
   "Reproduce first": ["proposer"],
   "After the reproduce step": ["proposer", "send"],
   "Measure first": ["proposer"],
@@ -85,16 +92,16 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "Which pull requests reach the review": ["reader", "proposer"],
   "Check starts": ["proposer", "send"],
   "Once main passes": ["reader", "proposer"],
-  "After the click": ["proposer"],
-  "The outside request first": ["proposer"],
+  "After the click": ["picks"],
+  "The outside request first": ["proposer", "picks"],
   "The review": ["wake", "proposer"],
   "Carrying it to the merge": ["wake"],
-  "The send task": ["wake", "proposer", "send"],
-  "What is odd": ["reader", "proposer", "send"],
+  "The send task": ["wake", "proposer", "picks", "send"],
+  "What is odd": ["reader", "proposer", "picks", "send"],
   "When the work ends": ["wake", "proposer", "send", "thankyou"],
   "The thank-you send task": ["send", "thankyou"],
   "A comment after the crew's last reply": ["proposer", "send", "thankyou"],
-  "What a round never does": ["reader", "proposer", "send"],
+  "What a round never does": ["list", "reader", "proposer", "picks", "send"],
   "Before a method change merges": [],
 };
 

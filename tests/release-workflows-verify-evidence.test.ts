@@ -34,7 +34,7 @@ vi.setConfig({ testTimeout: 10_000 });
 describe("local packaging identity (electron-builder.dev.yml)", () => {
   /** verify.yml's lanes: the Linux checks and, since INF-2779, three Mac jobs; on GitHub's
    * Macs the parallel journeys are four jobs, parallel-1 to parallel-4. */
-  type Lane = "linux-checks" | "mac" | (typeof JOURNEY_LANES)[number];
+  type Lane = "linux-checks" | "mac" | "mac-unit" | (typeof JOURNEY_LANES)[number];
   const JOURNEY_LANES = [
     "parallel",
     "parallel-1",
@@ -409,15 +409,16 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const steps = verify.jobs.lane.steps;
     const stage = (id: string) => steps.find((step) => step.id === id);
     const ids = steps.flatMap((step) => (step.id ? [step.id] : []));
-    const macLanes: Lane[] = ["mac", ...JOURNEY_LANES];
+    const macLanes: Lane[] = ["mac", "mac-unit", ...JOURNEY_LANES];
     const native: Lane[] = ["mac"];
     const needs: Record<string, { lanes: Lane[]; inputs: string[] }> = {
-      unit: { lanes: native, inputs: ["install"] },
-      // Every Mac job builds its own app: the build takes seconds (INF-724).
-      build: { lanes: macLanes, inputs: ["install"] },
+      // INF-10880: the Mac's unit files in a job of their own, from source.
+      unit: { lanes: ["mac-unit"], inputs: ["install"] },
+      // Every other Mac job builds its own app: the build takes seconds (INF-724).
+      build: { lanes: ["mac", ...JOURNEY_LANES], inputs: ["install"] },
       // INF-2987: the mac job runs a group of the parallel lanes' journeys too.
-      recorder: { lanes: macLanes, inputs: ["install"] },
-      e2e: { lanes: macLanes, inputs: ["build", "recorder"] },
+      recorder: { lanes: ["mac", ...JOURNEY_LANES], inputs: ["install"] },
+      e2e: { lanes: ["mac", ...JOURNEY_LANES], inputs: ["build", "recorder"] },
       "claude-client": { lanes: native, inputs: ["install"] },
       replay: { lanes: native, inputs: ["install"] },
       "dev-signing": { lanes: native, inputs: ["install"] },
@@ -461,7 +462,10 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const unitRed = Object.fromEntries(
       ids.map((id) => [id, id === "unit" ? "failure" : "success"]),
     );
-    const later = ids.slice(ids.indexOf("unit") + 1).filter((id) => id !== "perf");
+    // perf and an outside pull request's confirm-read run only for the call that asks for them.
+    const later = ids
+      .slice(ids.indexOf("unit") + 1)
+      .filter((id) => id !== "perf" && id !== "confirm-read");
     expect(
       later.filter(
         (id) => !(needs[id]?.lanes ?? native).every((lane) => stepRuns(stage(id), unitRed, lane)),
@@ -486,10 +490,15 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
 
     // A red stage still fails the job: only the summary, a report, may not,
     // beside a checkout, whose second try after the wait fails the job
-    // (tests/workflow-hygiene.test.ts).
+    // (tests/workflow-hygiene.test.ts). An outside pull request's call alone
+    // lets a red suite's confirm decide its job (tests/contributors-confirm.test.ts).
     expect(
       firstTry(steps)
-        .filter((step) => step["continue-on-error"] && !step.uses?.startsWith("actions/checkout@"))
+        .filter(
+          (step) =>
+            workflowString(String(step["continue-on-error"] ?? ""), { inputs: {} }) === "true" &&
+            !step.uses?.startsWith("actions/checkout@"),
+        )
         .map((step) => step.name ?? step.id),
     ).toEqual(["Summarize"]);
   });
@@ -520,7 +529,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     // group of journeys (INF-2987) ends before its signing stage starts.
     const stage = (id: string) => steps.find((step) => step.id === id);
     const green = Object.fromEntries(ids.map((id) => [id, "success"]));
-    const lanes: Lane[] = ["linux-checks", "mac", ...JOURNEY_LANES];
+    const lanes: Lane[] = ["linux-checks", "mac", "mac-unit", ...JOURNEY_LANES];
     const runsIn = (id: string) => lanes.filter((lane) => stepRuns(stage(id), green, lane));
     expect(runsIn("dev-signing")).toEqual(["mac"]);
     expect(runsIn("perf")).not.toContain("mac");

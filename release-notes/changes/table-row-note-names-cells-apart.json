@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "table-row-note-names-cells-apart",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A note on a table row names the row's cells apart",
+      "body": "When you point at a whole row of a table in a card, the note now names the row by its cells with a dot between them, such as “Browser tests · Linux · Failed”, in the note, in the card's thread and in what the first mate or crewmate reads. Before, the cells' words ran together, such as “Browser testsLinuxFailed”.",
+      "picture": {
+        "dark": "table-row-note-names-cells-apart-dark.webp",
+        "light": "table-row-note-names-cells-apart-light.webp",
+        "alt": "A decision card with a table whose Browser tests row has a note waiting, and the card's thread naming the note's row as Browser tests · Linux · Failed"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

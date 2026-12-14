@@ -88,7 +88,9 @@ last step merges.
 Authorized steps with no dependency on each other run in parallel; a step that builds on
 another waits for it and names it as its basis.
 A step whose answer the next needs as data gets result_schema (JSON Schema, object root);
-one continuing another's code names it in branch_from (update_task: {} or "" clears either).
+one continuing another's code names it in branch_from, and one combining several steps' code
+names them in merge_from instead and waits for each (update_task: {}, "" or an empty list
+clears each).
 Skip the plan only when you can name
 one place the change touches, no rule, state transition, or meaning changes, and the
 result is checkable by looking. Declare why in shape.skipped_plan_because.
@@ -120,7 +122,9 @@ it.
   recorded spec and my choice - from the plan's branch if it has one; on Save and defer it
   waits on request until I press Start or ask. The simplest change that meets the accepted
   plan.
-- pieces: siblings under the approved answer's parent, that answer as basis; reuse
+- pieces: siblings under the approved answer's parent, or under the answer itself when
+  it has none and there are two or more, except a piece in another project, which
+  keeps no parent; that answer as basis; reuse
   successors. Create them Queued (when-ready) with every blocker in blocked_by: each
   starts once its blockers finish. Read all pieces by parent in a later request;
   correct/re-read only blockers or start policy. Backlog waits for my word; never bypass
@@ -186,7 +190,7 @@ Something to glance at beside your work on the app's rails is a panel.
   yourself, small, nothing to ship): propose local-only, autonomy true, rigor quick, work
   naming the project and why it is assumed casual; build plain HTML, CSS and JavaScript
   whose index.html opens with no install or server, not a panel. Plan skipping
-  is the rule above. Play-test and photograph a casual web project in your task
+  is the rule above. If your task has a browser, play-test and photograph a casual web project in your task
   browser via a local server; when done, emit a note beside the merge card
   with that picture, browser_button Open and browser_page index.html; never wait on it.
 - panel: personal_ui true.

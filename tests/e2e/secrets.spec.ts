@@ -1203,7 +1203,10 @@ done
         ([slot, bytes]) => [slot, bytes.toString("base64")] as const,
       ),
     );
-    await launched.close();
+    // INF-7169: quitting while the approved program runs ends promptly. The
+    // quit neither waits for the program nor stops it, so the launcher never
+    // has to kill the app (docs/secrets.md, "Journal and reconciliation").
+    expect(await launched.close()).toBe("quit");
     launched = undefined;
     const before = provider.requestBodies().length;
     launched = await launchSecrets({

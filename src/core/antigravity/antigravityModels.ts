@@ -5,9 +5,9 @@ import { isOfferedAntigravityModel, type OfferedModel } from "./acpReading";
 
 /**
  * Infinitary's shipped Antigravity catalog (docs/model-lists.md): what an
- * Antigravity account serves until a session or the offer check has named
- * the models the program offers this sign-in, and again whenever that list
- * is not in hand. Gemini models only (INF-3776, kept by INF-7957): Google's
+ * Antigravity account serves until a session, the sign-in or the offer check
+ * has named the models the program offers this sign-in, and again whenever
+ * that list is not in hand. Gemini models only (INF-3776, kept by INF-7957): Google's
  * ACP page offers its other models only to the editors it lists. The program names a model by its family in its model
  * choice and sets the thinking level apart, so ids carry no level.
  *
@@ -43,9 +43,10 @@ export function antigravityReasoningCapabilities(): ReasoningCapabilities {
 
 /**
  * The models the program last offered each account, Gemini only. A session
- * hands them over when its conversation opens, as does the background offer
- * check, which opens a session with no prompt (`AntigravityHome.checkOffers`),
- * so the list is the program's own answer on that sign-in
+ * hands them over when its conversation opens, as do the sign-in and the
+ * background offer check, which open a session with no prompt
+ * (`AntigravityAuthBackend.login`, `AntigravityHome.checkOffers`), so the
+ * list is the program's own answer on that sign-in
  * (docs/antigravity-client.md, "The model list").
  */
 export class AntigravityOffers {

@@ -71,11 +71,13 @@ describe("the layout record", () => {
 });
 
 describe("whole-window sizes", () => {
-  it("accepts older records and only the four offered sizes", () => {
+  // #430 asked for 80% and 90% below 100%; the approved plan picked both.
+  it("accepts older records and only the six offered sizes, smallest first", () => {
+    expect(UI_SIZES).toEqual([80, 90, 100, 110, 125, 150]);
     expect(appearanceSchema.parse({ theme: "dark" })).toEqual({ theme: "dark" });
     for (const size of UI_SIZES)
       expect(appearanceSchema.parse({ theme: "light", size }).size).toBe(size);
-    for (const size of [0, 90, 120, 200, "125"])
+    for (const size of [0, 70, 75, 95, 120, 200, "125"])
       expect(appearanceSchema.safeParse({ theme: "dark", size }).success).toBe(false);
   });
 });

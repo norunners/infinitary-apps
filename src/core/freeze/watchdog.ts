@@ -71,7 +71,8 @@ export function isFreezeRecorderEnabled(build: {
  * complete with no call path when its ending heartbeat arrives. Completion
  * also adds the main thread's garbage
  * collections that heartbeat says ran since the one before, and the
- * process's page faults and resident memory across the stall. Each line notes the newest
+ * process's page faults, resident memory, file system reads and voluntary
+ * context switches across the stall. Each line notes the newest
  * time the computer slept, seen as its wall clock running on past the
  * monotonic one, which stops in sleep, and the newest reading of the whole
  * computer's memory pressure and swap, read here every few seconds and again
@@ -164,8 +165,9 @@ let tickWall = Date.now();
 // The newest time the computer slept: the wall clock ran on while the
 // monotonic one, which stops while the computer sleeps, did not.
 let lastSleep = null;
-// The process's page faults and resident memory at the last heartbeat, read
-// here, since both are the whole process's, to see memory paged back in.
+// The process's page faults, resident memory, file system reads and
+// voluntary context switches at the last heartbeat, read here, since all are
+// the whole process's, to see memory paged back in and the disk waited on.
 let beatMemory = null;
 let stall = null;
 let capturing = null;
@@ -230,7 +232,13 @@ function stepOf(mark) {
 
 function memoryNow() {
   const usage = process.resourceUsage();
-  return { major: usage.majorPageFault, minor: usage.minorPageFault, rss: process.memoryUsage.rss() };
+  return {
+    major: usage.majorPageFault,
+    minor: usage.minorPageFault,
+    rss: process.memoryUsage.rss(),
+    fsRead: usage.fsRead,
+    voluntary: usage.voluntaryContextSwitches,
+  };
 }
 
 const SIZE_UNIT = { K: 1024, M: 1024 * 1024, G: 1024 * 1024 * 1024 };
@@ -402,6 +410,10 @@ function noteContext(line, target) {
       minorFaults: Math.max(0, target.memoryAfter.minor - target.memoryBefore.minor),
       rssBeforeBytes: target.memoryBefore.rss,
       rssAfterBytes: target.memoryAfter.rss,
+    };
+    line.waits = {
+      fileReads: Math.max(0, target.memoryAfter.fsRead - target.memoryBefore.fsRead),
+      voluntarySwitches: Math.max(0, target.memoryAfter.voluntary - target.memoryBefore.voluntary),
     };
   }
   if (target.probeBefore !== undefined && fastestProbe !== null) {

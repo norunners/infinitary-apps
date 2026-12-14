@@ -13,8 +13,10 @@
     "many": "{count} linhas",
     "other": "{count} linhas"
   },
+  "composerPictureTooBig": "Essa imagem é grande demais, então não foi adicionada. Cada imagem pode ter até {max} MB.",
   "composerPicturesBudget": "Uma mensagem leva até {max} MB de imagens no total.",
   "composerReplacesLast": "Substitui sua última mensagem",
+  "composerTextTooBig": "Esse texto é grande demais, então não foi adicionado. Um texto colado pode ter até {max} MB.",
   "composerTooLargeForHome": "Esta mensagem é longa demais para ir de uma vez ao outro computador. Envie menos imagens ou arquivos mais curtos com ela, ou atualize o Infinitary lá.",
   "composerTooLongShorten": "Longo demais para enviar. Encurte primeiro.",
   "composerWordsOnly": "Só palavras podem ir até o Infinitary ser atualizado. Remova as imagens e os arquivos para enviar isto."

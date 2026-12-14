@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-coming-soon",
+      "kind": "removal",
+      "area": "subscriptions",
+      "title": "Antigravity is off for now, coming back soon",
+      "body": "Infinitary has turned Antigravity off for now. In Settings → Intelligence and on the first screen, its chip is greyed out and says coming soon, so nothing runs on your Google AI plan until it returns. If you connected Antigravity, a card asks you to connect another subscription, and your first mate and crew move to your other subscriptions. A task that was running on Antigravity cannot pick up where it left off, so the first mate starts a new crewmate for it. Your Antigravity sign-in stays saved for when it comes back.",
+      "picture": {
+        "dark": "antigravity-coming-soon-dark.webp",
+        "light": "antigravity-coming-soon-light.webp",
+        "alt": "The card saying Antigravity is off for now asks to connect another subscription, with Open settings"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

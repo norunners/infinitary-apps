@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-11-release-and-batch-queues",
+      "reason": "A publishing release's and a merge batch's fresh Windows 11 check jobs ask the project's Windows PC for labels of their own, so its runner service starts them ahead of requested Windows checks; how the project is checked, nothing in the app changes."
+    }
+  ]
+}

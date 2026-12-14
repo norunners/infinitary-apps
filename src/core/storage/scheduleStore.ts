@@ -7,6 +7,7 @@ import {
 } from "@shared/automation";
 import { HEARTBEAT_RULE_ID } from "@shared/heartbeat";
 import type { AppDatabase } from "./db";
+import { indexedBy } from "./indexReadiness";
 import { prepared } from "./statements";
 
 /**
@@ -588,14 +589,17 @@ export class ScheduleStore {
   }
 
   waiting(scheduleId?: string): RecordedRun[] {
+    const waiting = indexedBy(this.db, "schedule_runs_waiting");
     const rows = (
       scheduleId === undefined
         ? this.db
-            .prepare("SELECT * FROM schedule_runs WHERE delivery = 'waiting' ORDER BY id")
+            .prepare(
+              `SELECT * FROM schedule_runs ${waiting} WHERE delivery = 'waiting' ORDER BY id`,
+            )
             .all()
         : this.db
             .prepare(
-              "SELECT * FROM schedule_runs WHERE delivery = 'waiting' AND schedule_id = ? ORDER BY id",
+              `SELECT * FROM schedule_runs ${waiting} WHERE delivery = 'waiting' AND schedule_id = ? ORDER BY id`,
             )
             .all(scheduleId)
     ) as RunRow[];
@@ -603,9 +607,11 @@ export class ScheduleStore {
   }
 
   runByInbox(inboxId: number): RecordedRun | undefined {
-    const row = this.db.prepare("SELECT * FROM schedule_runs WHERE inbox_id = ?").get(inboxId) as
-      | RunRow
-      | undefined;
+    const row = this.db
+      .prepare(
+        `SELECT * FROM schedule_runs ${indexedBy(this.db, "schedule_runs_inbox")} WHERE inbox_id = ?`,
+      )
+      .get(inboxId) as RunRow | undefined;
     return row ? runOf(row) : undefined;
   }
 

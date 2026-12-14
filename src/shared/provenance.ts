@@ -161,6 +161,25 @@ export const REVIEW_HANDOFF_STAGES = [
   "decided",
 ] as const;
 
+const lineTotalsSchema = z.object({
+  added: z.number().int().nonnegative(),
+  deleted: z.number().int().nonnegative(),
+});
+
+/**
+ * The net text lines a change adds and deletes at a reviewed version, as the
+ * host read them (`WorkspaceService.changeLines`, the merge card's reading;
+ * docs/delivery-rigor.md, "A review handoff on the record"): `added` and
+ * `deleted` count the files the project does not mark generated, and
+ * `generated` the ones its `.gitattributes` marks `linguist-generated`,
+ * absent when none changed. For reading only: nothing holds, caps, wakes or
+ * routes by it, and an unread change has none, never a zero.
+ */
+export const roundLinesSchema = lineTotalsSchema.extend({
+  generated: lineTotalsSchema.optional(),
+});
+export type RoundLines = z.infer<typeof roundLinesSchema>;
+
 /**
  * A review handoff's typed facts on its steer (docs/delivery-rigor.md, "A
  * review handoff on the record"): the record reads one sentence from them,
@@ -177,6 +196,8 @@ export const reviewHandoffDataSchema = z.object({
   /** How many findings it carried. */
   findings: z.number().optional(),
   round: z.number().optional(),
+  /** The change's lines at `head`, when the host read them. */
+  lines: roundLinesSchema.optional(),
 });
 export type ReviewHandoffData = z.infer<typeof reviewHandoffDataSchema>;
 

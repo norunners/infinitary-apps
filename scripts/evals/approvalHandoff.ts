@@ -3,6 +3,7 @@ import type { FirstmateAgentOptions } from "../../src/core/orchestrator/firstmat
 import type { ActionName } from "../../src/shared/actions.ts";
 import type { AllowanceReaderOfferState } from "../../src/shared/allowanceReader.ts";
 import type { PlanPart } from "../../src/shared/planParts.ts";
+import type { RepoDelivery } from "../../src/shared/repos.ts";
 import type { RequiredAction } from "../../src/shared/requiredActions.ts";
 import type { WorkKind } from "../../src/shared/routingPolicy.ts";
 
@@ -29,6 +30,8 @@ export type EvalTask = {
   brief?: string;
   summary?: string;
   kind?: WorkKind;
+  /** The task's own delivery ask, as a person's words set it, over its project's. */
+  delivery?: RepoDelivery;
 
   /** Open a real inert owner session before evaluating Firstmate. */
   availableOwner?: boolean;
@@ -77,6 +80,8 @@ export type ApprovalCase = {
   tasks: Record<string, EvalTask>;
   /** Start with the compact index, requiring native task reads for the saved plan. */
   taskIndexOnly?: boolean;
+  /** Include the production paged message/card index in matched Heartbeat turns. */
+  openWork?: boolean;
   /** Register a disposable project its tasks belong to, as a person's plans do, without commits. */
   project?: boolean;
   /** The disposable project's name, when its served words name the project; "meter" when absent. */
@@ -95,6 +100,8 @@ export type ApprovalCase = {
   programs?: boolean;
   /** Serve file_followup to the builder, filing into the disposable task record as the app does. */
   followups?: boolean;
+  /** Serve the builder every tool the production crewmate preset binds, not only the handoff's. */
+  crewTools?: "all";
   /** The task record's clock, for a module that seeds history at earlier times. */
   taskClock?: () => number;
   /**
@@ -108,8 +115,8 @@ export type ApprovalCase = {
     "availableModels" | "quotaModels" | "slotsOf" | "listedModels" | "offeredModels" | "routingRung"
   >;
   /**
-   * Serve `app_state`, its reads answered by this stand-in for the core's requests; any other
-   * app effect stays disconnected.
+   * Answers the core requests `app_state`'s reads make, as this stand-in; any other app effect
+   * stays disconnected.
    */
   appReads?: (channel: string, args: unknown[]) => Promise<unknown>;
   /**

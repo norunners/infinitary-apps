@@ -13,7 +13,9 @@ import { openSize, openWindow } from "./window";
  * should remain normal, while inactive ones use gray" and "the show button
  * should say switch". The shown row keeps its bright name and the only
  * glowing dot; every other row is gray with a Switch button, and one that
- * does not answer from here keeps its warning dot.
+ * does not answer from here keeps its warning dot. Each other computer's
+ * row offers Leave beside it (outside report #886: a kept first mate's row
+ * offered no way out while another was shown).
  */
 
 const FIRST_MATES: FirstMatesView = {
@@ -102,11 +104,19 @@ test("the shown first mate keeps its look, and every other one is gray with Swit
       text: m.settingsFirstMatesSwitch(),
       name: m.settingsFirstMatesSwitchNamed({ name: "MacBook Pro" }),
     },
+    {
+      text: m.settingsControllingLeaveButton(),
+      name: m.settingsControllingLeaveNamed({ name: "MacBook Pro" }),
+    },
   ]);
   expect(buttons("studio")).toEqual([
     {
       text: m.settingsFirstMatesSwitch(),
       name: m.settingsFirstMatesSwitchNamed({ name: "Mac Studio" }),
+    },
+    {
+      text: m.settingsControllingLeaveButton(),
+      name: m.settingsControllingLeaveNamed({ name: "Mac Studio" }),
     },
   ]);
   expect(unansweredOf(bridge)).toEqual([]);

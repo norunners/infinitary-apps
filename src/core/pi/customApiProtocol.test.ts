@@ -1090,6 +1090,47 @@ it.each(["openai-completions", "openai-responses"] as const)(
   },
 );
 
+it.each(["openai-completions", "openai-responses"] as const)(
+  "keeps a %s turn that ends blank once its tool result is answered, and refuses a blank first reply",
+  async (protocol) => {
+    const base = await fixture((_req, res) =>
+      sendCustomStream(
+        res,
+        (protocol === "openai-completions" ? customChatText : customResponsesText)(" "),
+      ),
+    );
+    const report = { name: "report", description: "Synthetic", parameters: Type.Object({}) };
+    const answered: CustomGeneration = {
+      ...generation(protocol),
+      context: normalizeContext({
+        systemPrompt: "Synthetic instructions.",
+        tools: [report],
+        messages: [
+          { role: "user", content: "Report it.", timestamp: 0 },
+          assistant(protocol, [
+            { type: "toolCall", id: "report_1", name: "report", arguments: {} },
+          ]),
+          {
+            role: "toolResult",
+            toolCallId: "report_1",
+            toolName: "report",
+            content: [{ type: "text", text: "Reported." }],
+            timestamp: 0,
+            isError: false,
+          },
+        ],
+      }),
+    };
+    const ended = await generateCustomApi(client(base), answered);
+    expect(ended.stopReason).toBe("stop");
+    expect(textOf(ended).trim()).toBe("");
+    expect(callsOf(ended)).toEqual([]);
+    await expect(generateCustomApi(client(base), generation(protocol))).rejects.toMatchObject({
+      category: "incompatible",
+    });
+  },
+);
+
 it("does not expose a credential echoed as a discovered model ID", async () => {
   const key = "opaque-synthetic-list-key";
   const base = await fixture((_req, res) => {

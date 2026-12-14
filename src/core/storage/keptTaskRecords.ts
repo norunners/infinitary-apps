@@ -3,16 +3,23 @@ import { prepared } from "./statements";
 import type { TaskRecord } from "./taskRecordTypes";
 
 /**
- * How many closed tasks the kept copy holds beside the live ones, the most
- * recently read last: about the live set's size again on today's record, so
- * a closed blocker, basis or parent read every pass stays built (INF-8306).
+ * The floor of how many closed tasks the kept copy holds at most beside the
+ * live ones, the most recently read last: it holds at most the larger of
+ * this and the kept live count (`closedBound`), and fewer when fewer were
+ * read since the last drop. It grows with the live set because the idle
+ * pass reads each waiting task's closed blocker and that blocker's parts
+ * every minute, and a bound smaller than that walk evicts each record before
+ * the next pass reads it again, so every pass would rebuild them all from
+ * SQLite (INF-8306, INF-12444). The live
+ * count is the kept live records', which a drop of everything empties until
+ * the next live list reads them again.
  */
 export const KEPT_CLOSED = 256;
 
 /**
  * Each task record `TaskStore` built, kept between reads until a write names
  * its task (docs/task-record.md, "The kept copy"): every live task's, and the
- * most recently read closed ones up to `KEPT_CLOSED`.
+ * most recently read closed ones up to `closedBound`.
  *
  * The copy is only as current as the drops it hears, so there is one per
  * connection (`of`): every `TaskWriter` on it drops each task its committed
@@ -79,11 +86,17 @@ export class KeptTaskRecords {
       return kept;
     }
     this.closed.set(record.id, kept);
-    if (this.closed.size > KEPT_CLOSED) {
-      const oldest = this.closed.keys().next().value;
-      if (oldest !== undefined) this.closed.delete(oldest);
+    // A live task that closed since the last keep shrinks the bound, so more than one may go.
+    const bound = this.closedBound();
+    for (const oldest of this.closed.keys()) {
+      if (this.closed.size <= bound) break;
+      this.closed.delete(oldest);
     }
     return kept;
+  }
+
+  private closedBound(): number {
+    return Math.max(KEPT_CLOSED, this.live.size);
   }
 
   forget(ids: Iterable<string>): void {

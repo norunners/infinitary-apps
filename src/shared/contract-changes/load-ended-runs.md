@@ -1,0 +1,4 @@
+The `inf:computer:load` order's answer gains an optional `ended` list: each declared heavy run that left that computer's line and that the home has not kept yet, with its task, how it left (`released`, `cancelled`, `left`, `lapsed` or `refused`), its declared processors and memory, its measured peak, and how long ago it ended, how long it waited and how long it ran, each a length on that computer's own clock.
+The order gains an optional `endedKept` list naming the ended runs the home kept from earlier answers, which that computer then stops answering.
+A newer computer answers `ended` only to an order carrying `endedKept`, empty or not; an older home sends none, so it gets no `ended` list and the computer keeps at most its newest 1,000 ended runs for a home that will keep them.
+An older computer answers no `ended` list, so the home keeps nothing from it and its runs read Nothing recorded once they end.

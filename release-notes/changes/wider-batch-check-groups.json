@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "wider-batch-check-groups",
+      "reason": "CI only: the batch and alpha checks run in more groups on hosted runners so a passing run finishes sooner; nothing in the app changes."
+    }
+  ]
+}

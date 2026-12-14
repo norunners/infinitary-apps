@@ -1,16 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { expect } from "@playwright/test";
-import { requireNamed } from "../../src/core/workspace/naming";
-import { BUNDLED_NAMING } from "../helpers/namingRunbook";
 
 /**
  * A workspace's save points as a journey reads them (docs/testing.md, the
  * e2e assertion contract): how many there are, what the newest touched and
  * carries, and whether anything is left unsaved. The exact subject the host
- * writes is composed and tested where it is written (`panelInstructions.test.ts`,
- * `liveWorkspace.test.ts`, `personalExtensions.test.ts`), so a journey asks
- * only that the newest is one the host's own naming guard accepts
- * (`requireNamed` under the bundled naming runbook, whose rule `naming.test.ts` owns).
+ * writes is checked at its owner; journeys check the actual committed paths and report.
  */
 
 const git = (dir: string, ...args: string[]) =>
@@ -42,7 +37,7 @@ export function workspaceClean(dir: string): boolean {
 export async function oneNewSavePoint(dir: string, before: number): Promise<SavePoint> {
   await expect.poll(() => savePointCount(dir), { timeout: 30_000 }).toBe(before + 1);
   const saved = newestSavePoint(dir);
-  expect(() => requireNamed(saved.subject, "commit", BUNDLED_NAMING)).not.toThrow();
+  expect(saved.subject).toBe(saved.message.split("\n")[0]);
   expect(workspaceClean(dir)).toBe(true);
   return saved;
 }

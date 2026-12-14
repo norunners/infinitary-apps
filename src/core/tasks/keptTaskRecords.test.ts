@@ -8,6 +8,7 @@ import { openDatabase } from "../storage/db";
 import { KEPT_CLOSED, KeptTaskRecords } from "../storage/keptTaskRecords";
 import { type TaskRecord, type TaskStatus, TaskStore } from "../storage/taskRecords";
 import { seedProject } from "../workspace/seedProject";
+import { seedTask } from "./seedTask";
 import { TaskService } from "./taskService";
 import type { TaskWriter } from "./taskWriter";
 
@@ -373,5 +374,47 @@ describe("the kept task records", () => {
     expect(kept.get("closed-0")?.id).toBe("closed-0");
     expect(kept.get("closed-1")).toBeUndefined();
     expect(kept.get(`closed-${KEPT_CLOSED}`)?.id).toBe(`closed-${KEPT_CLOSED}`);
+  });
+
+  // INF-12444's approved plan, part kept-closed: the idle pass reads each
+  // open waiting task's merged blocker every minute, and with more of them
+  // than the closed bound each pass rebuilt every one from SQLite.
+  it(`keeps every merged blocker the idle pass reads, past ${KEPT_CLOSED} of them`, () => {
+    const { db, tasks } = record();
+    const waiters = KEPT_CLOSED + 44;
+    db.transaction(() => {
+      for (let n = 0; n < waiters; n += 1) {
+        seedTask(tasks, {
+          id: `fix-${n}`,
+          title: `Fix ${n}`,
+          status: "queued",
+          startPolicy: "on-request",
+        });
+        tasks.close(`fix-${n}`, { status: "done", reason: "merged", actor: "host" });
+        seedTask(tasks, {
+          id: `wait-${n}`,
+          title: `Wait on issue ${n}`,
+          status: "queued",
+          startPolicy: "on-request",
+          blockedBy: [`fix-${n}`],
+        });
+      }
+    })();
+    // As the idle pass reads: the open list, then each waiter's merged waits.
+    const pass = () => {
+      const merged = new Map<string, TaskRecord>();
+      for (const waiter of tasks.listOpen()) {
+        for (const blocker of tasks.graph.mergedWaits(waiter)) merged.set(blocker.id, blocker);
+      }
+      return merged;
+    };
+    const first = pass();
+    expect(first.size).toBe(waiters);
+    const second = pass();
+    // A blocker built again from its rows is a new object; a kept one is the same.
+    const rebuilt = [...second]
+      .filter(([id, blocker]) => first.get(id) !== blocker)
+      .map(([id]) => id);
+    expect(rebuilt).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import {
   PERSONAL_PLUGIN_PREFIX,
   type PanelIntegrationsRequest,
 } from "../../../src/shared/personal/manifest";
+import { BUILTIN_PLUGIN_ID } from "../../../src/shared/plugins/appPlugin";
 import type { MediatedFetchCall, MediatedFetchResult } from "../../../src/shared/plugins/fetch";
 import { FRAME_SANDBOX, panelFrameCsp } from "../../../src/shared/plugins/containment";
 import {
@@ -18,12 +19,9 @@ import {
 } from "../../../src/shared/plugins/frameDocument";
 import { FRAME_LIB_BOOT, frameLibUrl } from "../../../src/shared/plugins/frameLib";
 import {
-  PANEL_CARD_ACTIONS,
-  PANEL_CARD_VIEW_ACTIONS,
   PANEL_DRAFT_ACTION,
   PANEL_LINE_PEEK_ACTION,
   PANEL_OPEN_SETTINGS_ACTION,
-  PANEL_POINT_ACTIONS,
   panelDraftSchema,
 } from "../../../src/shared/plugins/panelActionIds";
 import { PANEL_DRAFT_MAX } from "../../../src/shared/personal/contracts";
@@ -33,6 +31,7 @@ import { panelCardEmitSchema, panelCardIdSchema, panelCardKeptSchema } from "../
 import { FrameController } from "../../../src/renderer/src/plugins/frames/frameController";
 import { panelStylesheet } from "../../../src/renderer/src/plugins/frames/frameStylesheet";
 import { FRAME_BRIDGE_VERSION } from "../../../src/shared/plugins/bridge";
+import { changesSettings, panelPageActions, type PhonePagePanel, phonePanelChanges } from "./panelActions";
 import { phonePanelStore, phoneReads } from "./phoneReads";
 import { phonePressRule } from "./pressRule";
 import { phoneTextRule, textScale } from "./textSize";
@@ -78,10 +77,7 @@ type Input = {
   theme: FrameTheme;
   /** The phone's color theme on that base (`phoneThemeRule`). */
   colorTheme?: PhoneColorTheme;
-  panel: {
-    id: string; source: "yours" | "installed" | "app"; title: string; size: "content" | "fill";
-    reads: string[]; sql: string[]; moves: boolean; server: boolean; decides: boolean;
-  };
+  panel: PhonePagePanel & { size: "content" | "fill"; sql: string[]; decides: boolean };
   /** The library's pins by path, each file checked against its pin by native code before it is served. */
   lib: Record<string, string>;
   /** The panel's own files by path, each pin the hash of the bytes native code holds and will serve. */
@@ -95,7 +91,24 @@ type Input = {
   cardViews: string[];
   /** Set when the page draws one of its cards on Home: the card, as `FramedCard` mounts it. */
   card?: { id: string; view: string; title: string; height: "content" | "fill"; data: unknown; kept: unknown; revision: number };
+  /**
+   * Set on Android (docs/android.md, "Panels"): the https site the page's hosts are served under, since a System WebView
+   * frame at a custom scheme runs no module script (a module needs CORS, which only http and https carry). Each
+   * `app-frame://<host>/` is then served at `https://<host>.<site>/`, and each library and panel file the panel's code
+   * imports by its `app-frame://` address is mapped there. Unset, the page uses the desktop's scheme as the iPhone serves it.
+   */
+  site?: string;
 };
+
+/** An `app-frame://<host>/` address where [site] serves it, or unchanged with no site. */
+function onSite(text: string, site: string | undefined): string {
+  return site ? text.replace(/app-frame:\/\/([a-z0-9-]+)\//g, (_match, host: string) => `https://${host}.${site}/`) : text;
+}
+
+/** A frame policy where [site] serves it: each host on the site, and the bare scheme as every host of the site. */
+function cspOnSite(csp: string, site: string | undefined): string {
+  return site ? onSite(csp, site).replace(/app-frame:(?=[\s;]|$)/g, `https://*.${site}`) : csp;
+}
 
 /**
  * The plugin id the frame controller passes on with a fetch: the captain's own panel's, an added plugin's, or, for one of
@@ -103,10 +116,9 @@ type Input = {
  * may take.
  */
 function pluginIdOf(panel: Input["panel"]): string {
-  if (panel.source === "app") return APP_PLUGIN_ID;
+  if (panel.source === "app") return BUILTIN_PLUGIN_ID;
   return `${panel.source === "installed" ? INSTALLED_PLUGIN_PREFIX : PERSONAL_PLUGIN_PREFIX}${panel.id}`;
 }
-const APP_PLUGIN_ID = "firstmate";
 
 /** The page's one way to native code; the card page declares its own handler on the same `window.webkit`. */
 const native = (message: unknown) =>
@@ -120,6 +132,8 @@ const reads = phoneReads(ask);
 let frame: HTMLIFrameElement | undefined;
 let controller: FrameController | undefined;
 let input: Input;
+/** The panel's task moves and setting changes, made at each mount from what it was granted. */
+let changes: ReturnType<typeof phonePanelChanges> | undefined;
 /** The factor the panel draws at now: the mount's, then each Text Size change since. */
 let scale = 1;
 /** Hands the frame the factor, which its own rule reads; one sent before its document loaded is sent again once it draws. */
@@ -155,29 +169,8 @@ function shownOf(value: unknown): boolean | undefined {
 
 /** The captain's own tap holds this page, read as the card host reads one: the page has focus and the browser's own activation. */
 const pressed = () => document.hasFocus() && navigator.userActivation.isActive;
-
-/**
- * What a page of the panel may ask on the phone, from what it was granted, as `framePanelActions` declares it: the card
- * actions every panel has (`card.keep` on a card's own page), the pointing a panel that reads the board gets, the draft
- * and the Settings opening every panel has, its rail's two actions on its own page, its background work, the files
- * that work kept on the captain's own panel, and its integrations.
- */
-function actionsOf(value: Input): string[] {
-  const { panel, card } = value;
-  return [
-    ...(card ? PANEL_CARD_VIEW_ACTIONS : PANEL_CARD_ACTIONS),
-    ...(panel.reads.includes("tasks.board") ? PANEL_POINT_ACTIONS : []),
-    ...(panel.reads.includes("feed.recent") ? [PANEL_LINE_PEEK_ACTION] : []),
-    PANEL_DRAFT_ACTION,
-    PANEL_OPEN_SETTINGS_ACTION,
-    ...(card ? [] : ["rail.summarize", "rail.show"]),
-    ...(panel.server ? [PANEL_SERVER_ACTION] : []),
-    // Only the captain's own panel keeps files, as on the desktop (`FramedPanelBody`).
-    ...(panel.server && panel.source === "yours" ? [PANEL_FILES_SHOW_ACTION] : []),
-    // The app's own panels call no integrations, as on the desktop (`FramedPanelBody`).
-    ...(panel.source === "app" ? [] : [PANEL_INTEGRATIONS_ACTION]),
-  ];
-}
+/** The same check as the gate a window's panel actions take (`panelSettings`, `panelTasks`). */
+const tapped = async () => pressed();
 
 /** Why `cards.emit` refused, in the words the desktop's host gives at the call (`emitPanelCard`). */
 function emitRefusal(error: { issues: { path: PropertyKey[]; message: string }[] }): Error {
@@ -258,6 +251,8 @@ async function onPointAction(id: string, value: unknown): Promise<unknown> {
 
 async function onAction(id: string, value: unknown): Promise<unknown> {
   const { panel } = input;
+  const changed = changes?.(id, value);
+  if (changed) return changed;
   if (id === PANEL_SERVER_ACTION && panel.server) {
     const call = value as { action?: unknown; input?: unknown } | null;
     if (typeof call?.action !== "string" || call.action.length === 0 || call.action.length > 64) throw new Error("server.invoke: an action name");
@@ -295,6 +290,7 @@ window.addEventListener("message", (event: MessageEvent) => {
 window.phonePanel = {
   async mount(value) {
     input = value;
+    changes = phonePanelChanges(value.panel, tapped, ask);
     focusedProjectId = value.focusedProjectId ?? null;
     scale = textScale(value.textScale);
     const { panel, mount, card } = value;
@@ -304,22 +300,36 @@ window.phonePanel = {
     const entry = card ? `cards/${card.view}.mjs` : "panel.mjs";
     if (!value.files[entry]) throw new Error(`This panel's code has no entry: ${entry}`);
     // The import map pins every module the frame may load, as the desktop's mount does (`FrameMountRegistry.mountPanel`).
+    const site = value.site;
+    const at = (url: string) => onSite(url, site);
     const integrity: Record<string, string> = {};
-    for (const [path, pin] of Object.entries(value.lib)) integrity[frameLibUrl(path)] = pin;
-    for (const [path, pin] of Object.entries(value.files)) integrity[`${panelMountUrl(mount)}${path}`] = pin;
-    const importMap = scriptSafeJson({ imports: {}, integrity });
+    for (const [path, pin] of Object.entries(value.lib)) integrity[at(frameLibUrl(path))] = pin;
+    for (const [path, pin] of Object.entries(value.files)) integrity[at(`${panelMountUrl(mount)}${path}`)] = pin;
+    // The panel's code names the library and its own files by the desktop's addresses; on a site each resolves there. An
+    // import map matches an address at a scheme other than http or https only whole, never by its prefix, so each file
+    // has its own entry.
+    const imports: Record<string, string> = {};
+    if (site) {
+      for (const path of Object.keys(value.lib)) imports[frameLibUrl(path)] = at(frameLibUrl(path));
+      for (const path of Object.keys(value.files)) imports[`${panelMountUrl(mount)}${path}`] = at(`${panelMountUrl(mount)}${path}`);
+    }
+    const importMap = scriptSafeJson({ imports, integrity });
     const [hash] = await native({ type: "hash", scripts: [importMap] }) as string[];
-    const csp = panelFrameCsp([hash!], panelMountHost(mount));
+    const csp = cspOnSite(panelFrameCsp([hash!], panelMountHost(mount)), site);
     const config: PanelFrameConfig = {
       id: panel.id, reads: panel.reads as PanelFrameConfig["reads"], sql: panel.sql as PanelFrameConfig["sql"],
       ...(card ? { card: { id: card.id } } : {}),
       ...(panel.moves ? { moves: true } : {}), ...(panel.server ? { server: true } : {}),
+      ...(changesSettings(panel) ? { settings: true } : {}),
     };
     const fill = card ? card.height === "fill" : panel.size === "fill";
-    const body = buildPanelDocument({
-      csp, theme: value.theme, title: card ? card.title : panel.title, style: `${panelStylesheet(!fill)}${phoneTextRule(scale)}${phonePressRule()}${phoneThemeRule(value.theme, value.colorTheme)}`, importMap,
-      config: { ...config, module: `${panelMountUrl(mount)}${entry}` }, bootIntegrity: boot,
+    const built = buildPanelDocument({
+      csp, theme: value.theme, title: card ? card.title : panel.title, style: `${onSite(panelStylesheet(!fill), site)}${phoneTextRule(scale)}${phonePressRule()}${phoneThemeRule(value.theme, value.colorTheme)}`, importMap,
+      config: { ...config, module: at(`${panelMountUrl(mount)}${entry}`) }, bootIntegrity: boot,
     });
+    // Only the boot script's own address moves: the import map keeps the desktop's addresses as its keys.
+    const boots = `src="${frameLibUrl(FRAME_LIB_BOOT)}"`;
+    const body = site ? built.replace(boots, `src="${at(frameLibUrl(FRAME_LIB_BOOT))}"`) : built;
     await native({ type: "document", body, csp });
     state = { collapsed: value.collapsed, shown: true, asks: {} };
     // INF-3830: WebKit gives a frame whose color-scheme differs from its page a black backing.
@@ -335,7 +345,7 @@ window.phonePanel = {
         pluginId: pluginIdOf(panel),
         reads: [...panel.reads, ...(panel.sql.length ? ["sql"] : [])],
         grant: { sql: panel.sql },
-        actions: actionsOf(value),
+        actions: panelPageActions(value),
         onAction: (id, actionValue) => onAction(id, actionValue),
         onResize: (height) => {
           if (fill || !frame) return;
@@ -361,7 +371,7 @@ window.phonePanel = {
     // The rule rides every later theme message too, as the computer's frames carry it.
     controller.setTheme(value.theme, phoneThemeRule(value.theme, value.colorTheme));
     controller.expectDocument();
-    frame.src = panelMountUrl(mount);
+    frame.src = at(panelMountUrl(mount));
     document.body.replaceChildren(frame);
   },
   theme(value, colorTheme) {

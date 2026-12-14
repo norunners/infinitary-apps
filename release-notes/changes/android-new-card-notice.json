@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-new-card-notice",
+      "reason": "On Android a card that arrives while Tasks or Activity is shown raises the iPhone's New card notice under the bar, whose tap opens the card on Home through the project filter until the focus changes, as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

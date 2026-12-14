@@ -2,12 +2,14 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { hostEnv } from "@core/hostEnv";
+import { readVmmemWslResident } from "@core/placed/windowsProcesses";
 import { hostPlatform } from "@core/platform";
 import { settingFrom } from "@shared/envSettings";
 import {
   type MacMemoryPressure,
   macMemoryPressureSchema,
   type ResourceMemory,
+  type ResourceMemoryGate,
   validResourceMemory,
 } from "@shared/resources";
 
@@ -80,6 +82,123 @@ export function linuxSwapFromMeminfo(text: string): number | undefined {
   if (!total || !free) return undefined;
   const used = (Number(total[1]) - Number(free[1])) * 1024;
   return Number.isSafeInteger(used) && used >= 0 ? used : undefined;
+}
+
+/**
+ * What one `wsl.exe` answer said. Without `WSL_UTF8` its own messages and lists
+ * come as UTF-16, whose ASCII letters each carry a zero byte; with it, UTF-8.
+ */
+export function wslText(stdout: Buffer): string {
+  const text = stdout.includes(0) ? stdout.toString("utf16le") : stdout.toString("utf8");
+  return text.replace(/^\uFEFF/, "").replace(/\0/g, "");
+}
+
+/**
+ * The first running distribution `wsl.exe --list --running --quiet` named.
+ * A name that starts with a dash, or holds a control character, is not passed
+ * on: it would be another flag, or not a distribution name.
+ */
+export function runningDistributionName(text: string): string | null {
+  const line = text
+    .split(/\r?\n/)
+    .map((row) => row.trim())
+    .find((row) => row.length > 0);
+  if (!line || line.startsWith("-") || line.length > 255) return null;
+  for (const char of line) {
+    const code = char.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f) return null;
+  }
+  return line;
+}
+
+/** Linux MemTotal and MemAvailable from one `/proc/meminfo`, in bytes, or nothing it does not say. */
+export function linuxFiguresFromMeminfo(
+  text: string,
+): { totalBytes: number; availableBytes: number } | null {
+  const total = /^MemTotal:\s+(\d+) kB$/m.exec(text);
+  const available = /^MemAvailable:\s+(\d+) kB$/m.exec(text);
+  if (!total?.[1] || !available?.[1]) return null;
+  const totalBytes = Number(total[1]) * 1024;
+  const availableBytes = Number(available[1]) * 1024;
+  if (!Number.isSafeInteger(totalBytes) || !Number.isSafeInteger(availableBytes)) return null;
+  if (totalBytes <= 0 || availableBytes > totalBytes) return null;
+  return { totalBytes, availableBytes };
+}
+
+export type WslExec = (args: readonly string[]) => Promise<string | null>;
+
+/**
+ * The one WSL 2 machine's figures. `exec` runs only while the line holds a run
+ * and the table listed one `vmmemWSL`: an idle machine is left to stop, and a
+ * stopped distribution is never started. The first listed running distribution
+ * is the one read. A failed read keeps the working set and leaves Linux's figures out.
+ */
+export async function wslMachineFrom(input: {
+  residentBytes: number | undefined;
+  lineHoldsRun: boolean;
+  exec: WslExec;
+}): Promise<{ residentBytes: number; totalBytes?: number; availableBytes?: number } | undefined> {
+  if (input.residentBytes === undefined) return undefined;
+  const residentBytes = input.residentBytes;
+  if (!input.lineHoldsRun) return { residentBytes };
+  const listed = await input.exec(["--list", "--running", "--quiet"]);
+  if (listed === null) return { residentBytes };
+  const name = runningDistributionName(listed);
+  if (!name) return { residentBytes };
+  const meminfo = await input.exec(["--distribution", name, "--exec", "cat", "/proc/meminfo"]);
+  const figures = meminfo === null ? null : linuxFiguresFromMeminfo(meminfo);
+  return figures ? { residentBytes, ...figures } : { residentBytes };
+}
+
+/** Drop Linux figures that are not a smaller machine than Windows, such as WSL 1 reading Windows' own memory. */
+export function wslMachineBelowInstalled(
+  machine: { residentBytes: number; totalBytes?: number; availableBytes?: number } | undefined,
+  installedBytes: number,
+): ResourceMemory["wslMachine"] {
+  if (!machine) return undefined;
+  if (
+    machine.totalBytes === undefined ||
+    machine.availableBytes === undefined ||
+    machine.totalBytes >= installedBytes
+  ) {
+    return { residentBytes: machine.residentBytes };
+  }
+  return machine;
+}
+
+async function wslExec(args: readonly string[]): Promise<string | null> {
+  try {
+    const { stdout } = await execFileAsync("wsl.exe", [...args], {
+      encoding: "buffer",
+      timeout: MAC_READ_MS,
+      maxBuffer: MAC_READ_BYTES,
+      env: { ...hostEnv(), WSL_UTF8: "1" },
+      windowsHide: true,
+    });
+    return wslText(stdout);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The one WSL 2 machine's working set, and Linux's figures from inside it while
+ * `gate` says the line holds a run. Never calls `wsl.exe` otherwise.
+ */
+export function readWslMachine(
+  gate?: ResourceMemoryGate,
+): Promise<{ residentBytes: number; totalBytes?: number; availableBytes?: number } | undefined> {
+  let residentBytes: number | undefined;
+  try {
+    residentBytes = readVmmemWslResident();
+  } catch {
+    residentBytes = undefined;
+  }
+  return wslMachineFrom({
+    residentBytes,
+    lineHoldsRun: gate?.lineHoldsRun() ?? false,
+    exec: wslExec,
+  });
 }
 
 async function readLinuxSwap(): Promise<number | undefined> {
@@ -183,23 +302,36 @@ export function electronMemoryReading(
 /**
  * This computer's memory facts in bytes (`electronMemoryReading`), with
  * Linux's swap and the Mac's own reads. A stood-in `pressure` replaces
- * macOS's level (`memoryPressureStandIn`).
+ * macOS's level (`memoryPressureStandIn`). On Windows, `gate` is this
+ * computer's heavy-run line: the inside read runs only while it holds a run.
  */
 export async function readResourceMemory(
   pressure?: MacMemoryPressure,
+  gate?: ResourceMemoryGate,
 ): Promise<ResourceMemory | null> {
   const platform = hostPlatform();
+  const wsl = platform === "win32" ? readWslMachine(gate) : undefined;
   try {
     const reading = electronMemoryReading(process.getSystemMemoryInfo(), platform);
-    if (!reading) return null;
+    if (!reading) {
+      void wsl?.catch(() => undefined);
+      return null;
+    }
     if (platform === "linux") {
       const swapUsedBytes = await readLinuxSwap();
       return { ...reading, ...(swapUsedBytes === undefined ? {} : { swapUsedBytes }) };
     }
     if (platform === "darwin")
       return withMacMemoryFacts(reading, await readMacMemoryFacts(pressure));
+    if (platform === "win32") {
+      const machine = wslMachineBelowInstalled(await wsl, reading.totalBytes);
+      if (!machine) return reading;
+      const withMachine: ResourceMemory = { ...reading, wslMachine: machine };
+      return validResourceMemory(withMachine) ? withMachine : reading;
+    }
     return reading;
   } catch {
+    void wsl?.catch(() => undefined);
     return null;
   }
 }

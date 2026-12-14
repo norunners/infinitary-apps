@@ -44,9 +44,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # kunchenguid/app-review-submit, with the optional variable handoff and no What's New written or checked on a first release,
-  # which App Store Connect refuses there.
-  APP_REVIEW_SUBMIT_COMMIT: 0444ea63b9f3918798e55ea8c548e885f0282ee4
+  # kunchenguid/app-review-submit, with the optional variable handoff, no What's New written or checked on a first release,
+  # which App Store Connect refuses there, and a rejected or withdrawn version that takes a new build under the same number.
+  APP_REVIEW_SUBMIT_COMMIT: 131cfcf9b5e6292bea9ff03f6eb4a69231997ca8
 
 jobs:
   prepare:

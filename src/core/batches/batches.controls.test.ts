@@ -43,7 +43,7 @@ const HOUR = 60 * 60 * 1000;
 
 /** A project with a 3-hour gap whose first batch, #31, formed and merged, and LEGEND in line behind it. */
 async function gapRunning() {
-  const home = setup(undefined, { moreBranchNames: ["infinitary-batch/c71d5e90"] });
+  const home = setup();
   home.repos.configure(REPO, { batchGap: 180 });
   home.approve(PARSER);
   await home.pass();

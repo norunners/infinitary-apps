@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "ready-list-another-address",
+      "kind": "fix",
+      "title": "Give your first mate’s new computer another address before moving",
+      "body": "If the Ready list cannot reach the new computer, choose Give another address and check the address your devices can use, such as a forwarded port. If the new computer answers there, your devices try that address first after the move.",
+      "area": "devices",
+      "picture": {
+        "dark": "ready-list-another-address-dark.webp",
+        "light": "ready-list-another-address-light.webp",
+        "alt": "The Ready list in Settings, Devices with Give another address open, showing the forwarded address and the Check button"
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -5,6 +5,7 @@ import { HERE } from "@shared/deviceNames";
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import { AUTOMATIC_WORD } from "@shared/placement";
+import { signInPlace } from "@shared/signIns";
 import { describe, expect, it, vi } from "vitest";
 import {
   crewCard,
@@ -347,11 +348,7 @@ describe("FirstmateAgent", () => {
     const machines = {
       computers: () => ["dev-mini"],
       nameOf: () => "Kun's Mac mini",
-      placeOf: () => ({
-        label: "Kun's Mac mini",
-        where: "on Kun's Mac mini",
-        who: "Kun's Mac mini",
-      }),
+      placeOf: () => signInPlace({ name: "Kun's Mac mini", onThisMac: false }),
       ready: () => true,
       accountOf: () => undefined,
       signInWait: () => undefined,
@@ -403,7 +400,7 @@ describe("FirstmateAgent", () => {
     const machines = {
       computers: () => ["studio"],
       nameOf: () => name,
-      placeOf: () => ({ label: name, where: `on ${name}`, who: name }),
+      placeOf: () => signInPlace({ name, onThisMac: false }),
       ready: () => true,
       accountOf: () => undefined,
       signInWait: () => undefined,
@@ -972,7 +969,7 @@ describe("FirstmateAgent", () => {
     const turn = session.prompts[0] as string;
     const asked = supervisor.cards.thread(card?.id ?? "").messages[0]?.id;
     expect(decodeContext(turn).about).toBe(
-      `about: card ${card?.id} (decision) "Pick one" - the captain replied in its thread as message ${asked}; answer it with an emit_card reply on this id naming answers_message ${asked}, since your closing words alone leave it open; when their words, however put, say they need nothing more from this card and ask, correct or approve nothing, pass signs_off true with that reply instead of close_card`,
+      `about: card ${card?.id} (decision) "Pick one" - the captain replied in its thread as message ${asked}; answer it with an emit_card reply on this id naming answers_message ${asked}, since your closing words alone leave it open; when their words, however put, say they need nothing more from this card and ask, correct or approve nothing, pass signs_off true with that reply instead of close_card; when their words decide what this decision asks, however put, pass settles with that reply, naming what they decided: its choices go and their message is its answer`,
     );
     expect(turn).not.toContain("maybe on screen");
     expect(turn).toContain("[user]\nthe second option is wrong");

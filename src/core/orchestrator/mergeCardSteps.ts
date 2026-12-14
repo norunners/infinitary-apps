@@ -2,6 +2,7 @@ import type { StagedChangePresentation } from "@shared/changePresentation";
 import { hasChangeRequests } from "@shared/forge";
 import { overridePasses, softHoldWords } from "@shared/holds";
 import { acceptedValidation } from "@shared/liveValidation";
+import { localPresentation } from "@shared/presentationDestination";
 import { deliveryForRecord } from "@shared/repos";
 import { appTool } from "../axi/appToolWords";
 import {
@@ -12,8 +13,9 @@ import {
   isSignInForgeFailure,
 } from "../forge";
 import { currentChange } from "../storage/changeProjection";
+import { carefulRepairValidation, routineRepairReviewDeferred } from "./carefulRepair";
 import { type ChangeContext, changeWords, crewSignInText, numberLabel } from "./changeContext";
-import type { ChangePublication } from "./changePublication";
+import { type ChangePublication, LOCAL_BRANCH_WORDS } from "./changePublication";
 import { type MergedStory, mergedAheadWords, mergedStory } from "./mergedStory";
 import { sameFilesOf } from "./reviewCarry";
 import { carryTakenOverReview } from "./takeoverCarry";
@@ -177,6 +179,18 @@ export class MergeCardSteps {
     let ownBranch: string | undefined;
     let selectedRequest: number | undefined;
     if (local) {
+      // The local merge lands only the task's own branch, so a story for
+      // another would never reach this card (#1119).
+      const elsewhere = await this.publication.localBranchElsewhere(taskId);
+      if (elsewhere) {
+        const given = takeStory();
+        if (given) await presentations.discardStaged(taskId, given);
+        return stop(
+          "commit",
+          LOCAL_BRANCH_WORDS.card(elsewhere.own, elsewhere.checkedOut, given !== undefined),
+          "crewmate",
+        );
+      }
       branch = await this.publication.presentationBranch(taskId).catch(() => undefined);
     } else {
       const own = this.context.locate(taskId, "open", "own");
@@ -287,11 +301,12 @@ export class MergeCardSteps {
       }
     }
 
-    // A branch renamed from the task's own would open a pull request that
-    // merges alone, outside its batch (INF-7081): it goes back under the
-    // task's branch name before any story is saved for it.
+    // Any branch but the task's own would open a pull request that merges
+    // alone, outside its batch: a renamed one goes back under the task's
+    // name (INF-7081), and a rebuilt one is declared first, before any
+    // story is saved for it.
     if (!local && branch && branch !== ownBranch) {
-      const renamed = await this.publication.renamedBranchRefusal(taskId, branch);
+      const renamed = await this.publication.batchBranchRefusal(taskId, branch);
       if (renamed) {
         const given = takeStory();
         if (given) await presentations.discardStaged(taskId, given);
@@ -323,6 +338,15 @@ export class MergeCardSteps {
         "crewmate",
       );
     }
+    // Kept for a local merge before the task's delivery moved where the
+    // project lives, the story is prepared there from its words (INF-12624).
+    if (!local && localPresentation(newest.destination))
+      return stop(
+        "story",
+        // i18n-exempt: a tool refusal served to the crewmate
+        `Story revision ${newest.revision} was prepared for a local merge, before this task's delivery moved where the project lives. Pass story again at this version, keeping its base and title.`,
+        "crewmate",
+      );
     // A published story follows a later push on its own (INF-2509); one
     // never published, or a local one, needs words at this version.
     const followsPush =
@@ -359,17 +383,30 @@ export class MergeCardSteps {
     // The captain's recorded override that passes the proof hold at this
     // version passes this step too (INF-3883): the first mate declared it on
     // their words, so the card no longer waits for proof they let go.
-    const delivery = options.tasks.get(taskId)?.delivery;
+    const currentRecord = options.tasks.get(taskId);
+    const delivery = currentRecord?.delivery;
     const validation = delivery?.liveValidation;
     let shown = newest.revision;
     if (validation) {
       const acceptance = acceptedValidation(validation, head, sameFilesOf(delivery));
-      if (!acceptance.ready && !overridePasses(delivery, "proof", head))
+      if (
+        !acceptance.ready &&
+        !overridePasses(delivery, "proof", head) &&
+        !carefulRepairValidation(currentRecord, head)
+      ) {
+        if (currentRecord && routineRepairReviewDeferred(currentRecord, head))
+          return stop(
+            "proof",
+            // i18n-exempt: a tool refusal shown only to the crewmate
+            "The repair needs a verified declaration and completed validation at this version. An unresolved impact assessment still holds.",
+            "crewmate",
+          );
         return stop(
           "proof",
           `${acceptance.missing ?? acceptance.reason} ${softHoldWords("proof", "crewmate")}`,
           acceptance.by ?? "crewmate",
         );
+      }
       // Proof accepted after the story, with the same scenarios: the same
       // words again, with the summary accepted now.
       try {
@@ -378,7 +415,10 @@ export class MergeCardSteps {
           shown = refreshed;
           const fallback = await presentations.recordFallbackWords(taskId, refreshed);
           did.push(
-            `Prepared story revision ${refreshed} with the same words and the live validation accepted since.`,
+            acceptance.ready
+              ? `Prepared story revision ${refreshed} with the same words and the live validation accepted since.`
+              : // i18n-exempt: tool progress served only to the crewmate
+                `Prepared story revision ${refreshed} with the same words and the repaired version’s validation record.`,
             ...(fallback ? [fallback] : []),
           );
         }
@@ -412,7 +452,9 @@ export class MergeCardSteps {
             repoId ? this.context.options.repos.get(repoId)?.workingBranch : undefined,
           )
         : null);
-    if (open === undefined) {
+    // Read again after the published story's pull request was found closed: a change that
+    // joins a batch then goes on as its pushed branch, which open_change confirms.
+    if (!open) {
       try {
         open = await changeFor();
       } catch (caught) {

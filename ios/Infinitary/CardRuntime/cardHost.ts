@@ -81,6 +81,14 @@ const native = (message: unknown) => window.webkit.messageHandlers.cardHost.post
 let frame: HTMLIFrameElement | undefined;
 let documentID: string | undefined;
 let input: Input;
+/**
+ * Where a part's cover left it (`expanded`), handed back before the body first drew. Android draws the card's body
+ * again after a turn or a theme change while the cover stays open, so Done can reach a body whose frame is not ready;
+ * the bridge finds the part, and the part listens for its place, only once the body is in, which its first drawing
+ * comes after.
+ */
+let handedBack: { index: number; state: string } | undefined;
+let bodyDrawn = false;
 let linked: string[] = [];
 /** The factor the body draws at now: the mount's, then each Text Size change since. */
 let scale = 1;
@@ -162,7 +170,12 @@ window.addEventListener("message", (event: MessageEvent) => {
       // the cover instead, so its drawn height only says it drew.
       if (input.expanded) { if (message.initialized) void native({ type: "drawn", height: message.height }).catch(() => {}); break; }
       frame.style.height = `${Math.max(48, Math.min(1_000_000, message.height))}px`;
-      if (message.initialized) void native({ type: "drawn", height: message.height }).catch(() => {});
+      if (message.initialized) {
+        void native({ type: "drawn", height: message.height }).catch(() => {});
+        bodyDrawn = true;
+        if (handedBack) send({ type: "expanded", document: documentID, ...handedBack });
+        handedBack = undefined;
+      }
       break;
     case "pong": void native({ type: "pong", seq: message.seq }).catch(() => {}); break;
     case "request": {
@@ -379,7 +392,9 @@ window.phoneCard = {
   push(channel, payload) { reads.push(channel, payload); },
   resync() { reads.resync(); },
   expanded(index, state) {
-    if (documentID && !input.expanded && typeof state === "string") send({ type: "expanded", document: documentID, index, state });
+    if (input.expanded || typeof state !== "string") return;
+    if (bodyDrawn) send({ type: "expanded", document: documentID, index, state });
+    else handedBack = { index, state };
   },
   reveal(value) {
     const note = cardNoteSchema.safeParse(value);

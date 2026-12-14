@@ -16,7 +16,7 @@ import {
   stopInBackground,
 } from "./background";
 import { HomeRoute, ROUTE_FILE } from "./route";
-import { cancelTrialForRemoval, trialPathOf } from "./updateTrial";
+import { cancelTrialForRemoval, packageRoutePath, trialPathOf } from "./updateTrial";
 import { WorkingCopies } from "./workingCopies";
 
 /**
@@ -215,6 +215,8 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
     for (const file of serviceFiles(installed.service)) remove(file);
   if (installed.app && finished()) {
     remove(installed.app);
+    // What a kept AppImage saved to go back to its package goes with it.
+    remove(packageRoutePath(dataDir));
     try {
       if (readdirSync(dirname(installed.app)).length === 0) remove(dirname(installed.app));
     } catch {

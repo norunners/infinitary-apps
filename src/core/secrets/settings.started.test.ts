@@ -160,14 +160,16 @@ describe("a waiting crewmate hears its secret run start", () => {
   it("tells each open task once how a run the app's close stopped ended, as Secrets opens again", async () => {
     const f = fixture();
     const { run, release } = await f.deploy();
-    const waiting = await run("deploy-waiting");
+    // The run is allowed on its own card before the others ask, since uses
+    // that wait together share one card that answers them all.
     const running = await run("deploy-running", "planning-task");
-    const closed = await run("deploy-closed", "closed-task");
     const allowed = f.click(SECRETS_WORDS.once, running.request);
     try {
       await vi.waitFor(() =>
         expect(f.told).toEqual([{ task: "planning-task", started: running.request }]),
       );
+      const waiting = await run("deploy-waiting");
+      const closed = await run("deploy-closed", "closed-task");
       // The computer stops here: what is on disk is what the next start finds.
       const crashed = scratchDir("secrets-started-crashed-");
       await cp(f.dir, crashed, { recursive: true });
@@ -178,12 +180,12 @@ describe("a waiting crewmate hears its secret run start", () => {
       f.make(crashed, ["closed-task"]).resumeUses();
       await vi.waitFor(() => expect(f.told).toHaveLength(2));
       expect(f.told).toEqual([
-        { task: TASK, ended: { request: waiting.request, state: "invalidated" }, restarted: true },
         {
           task: "planning-task",
           ended: { request: running.request, state: "unknown" },
           restarted: true,
         },
+        { task: TASK, ended: { request: waiting.request, state: "invalidated" }, restarted: true },
       ]);
       expect(closed.state).toBe("waiting");
 

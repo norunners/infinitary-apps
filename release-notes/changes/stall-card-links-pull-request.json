@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "stall-card-links-pull-request",
+      "kind": "fix",
+      "area": "cards",
+      "picture": {
+        "dark": "stall-card-links-pull-request-dark.webp",
+        "light": "stall-card-links-pull-request-light.webp",
+        "alt": "The card about a stuck task, with a new line under its opening reading Its pull request is PR #412, the number shown as a link"
+      },
+      "title": "The card about a stuck task links its pull request",
+      "body": "When a task has been stuck long enough for the app to put up its own card, and the task has a pull request, the card now says which one with a link to its page. Before, the card named the pull request only where it repeated the crew's words, as a number with no link.",
+      "noDocsSite": "The docs site does not describe the stuck task card's wording; this fix only adds a link to it.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

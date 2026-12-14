@@ -951,10 +951,12 @@ describe("a window opened beside a run", () => {
   // window the person uses comes forward, a minimized refusal restored, a closed last window on a
   // Mac opened again, and the refused launch ends once that window answered. A window that takes
   // the lock after the launch's own ask is asked itself and is the one that comes forward.
+  // Outside issue #1168: a window there but hidden comes forward shown, as the top bar's icon shows
+  // it, while a test run's window, kept hidden (e2e runs are windowless), stays hidden.
   it("hands a refused launch to the window that holds the lock, which comes forward and answers", async () => {
     const dataDir = scratchDir("infinitary-window-handoff-");
-    type Win = { minimized: boolean; restored: number; focused: number };
-    const windowProgram = (open: Win[], reopen: (() => void) | null) => {
+    type Win = { minimized: boolean; visible: boolean; restored: number; focused: number };
+    const windowProgram = (open: Win[], reopen: (() => void) | null, keptHidden = false) => {
       const asked = new Set<string>();
       const written = new Map<string, number | null>();
       const made: (() => void)[] = [];
@@ -972,11 +974,15 @@ describe("a window opened beside a run", () => {
                     win.minimized = false;
                     win.restored += 1;
                   },
+                  show: () => {
+                    win.visible = true;
+                  },
                   focus: () => {
                     win.focused += 1;
                   },
                 })),
                 reopen,
+                keptHidden,
               ),
             shown: () => open.length > 0,
             whenMade: (then) => void made.push(then),
@@ -1002,7 +1008,7 @@ describe("a window opened beside a run", () => {
     };
 
     // A refusal shown minimized in place of the main window: restored, focused, and it answers.
-    const refusal: Win = { minimized: true, restored: 0, focused: 0 };
+    const refusal: Win = { minimized: true, visible: true, restored: 0, focused: 0 };
     const refusing = windowProgram([refusal], null);
     const first = launch("0123456789abcdef", { current: () => refusing });
     expect(first.request()).toBe(false);
@@ -1018,8 +1024,36 @@ describe("a window opened beside a run", () => {
         everyMs: 20,
       }),
     ).toBe("window");
-    expect(refusal).toEqual({ minimized: false, restored: 1, focused: 1 });
+    expect(refusal).toEqual({ minimized: false, visible: true, restored: 1, focused: 1 });
     expect(first.asks()).toBe(1);
+
+    // A Linux window made while the app worked closed to the top bar's icon, never shown, as under
+    // Wayland where it never painted while hidden: the launch shows it, then focuses it.
+    const unseen: Win = { minimized: false, visible: false, restored: 0, focused: 0 };
+    const unseenProgram = windowProgram([unseen], () => {});
+    const shown = launch("3123456789abcdef", { current: () => unseenProgram });
+    expect(shown.request()).toBe(false);
+    expect(
+      await lockHolderKind({
+        running: () => false,
+        answered: () => existsSync(join(dataDir, windowAnswerFile("3123456789abcdef"))),
+        holder: () => 4545,
+        asked: 4545,
+        windowHolder: async () => null,
+        lockFree: shown.request,
+        readEveryMs: 100,
+        everyMs: 20,
+      }),
+    ).toBe("window");
+    expect(unseen).toEqual({ minimized: false, visible: true, restored: 0, focused: 1 });
+
+    // A test run's window, kept hidden, takes the focus and stays hidden.
+    const testRun: Win = { minimized: false, visible: false, restored: 0, focused: 0 };
+    windowProgram([testRun], null, true).secondInstance({
+      windowAnswers: "4123456789abcdef",
+      asker: process.pid,
+    });
+    expect(testRun).toEqual({ minimized: false, visible: false, restored: 0, focused: 1 });
 
     // A Mac app kept working with its last window closed: the ask opens one again, and the launch
     // ends only once that window is there and answered.
@@ -1028,7 +1062,7 @@ describe("a window opened beside a run", () => {
     const closed = windowProgram(opened, () => {
       reopened += 1;
       setTimeout(() => {
-        opened.push({ minimized: false, restored: 0, focused: 0 });
+        opened.push({ minimized: false, visible: true, restored: 0, focused: 0 });
         closed.made.shift()?.();
       }, 150);
     });
@@ -1055,7 +1089,7 @@ describe("a window opened beside a run", () => {
 
     // The launch's own ask reached a command, which ignores it; a window takes the lock from it
     // before the next look, is asked, and is the window that comes forward.
-    const taking: Win = { minimized: false, restored: 0, focused: 0 };
+    const taking: Win = { minimized: false, visible: true, restored: 0, focused: 0 };
     const takingProgram = windowProgram([taking], null);
     let holder = 5151;
     let program: ReturnType<typeof windowProgram> | null = null;
@@ -1077,7 +1111,7 @@ describe("a window opened beside a run", () => {
         everyMs: 20,
       }),
     ).toBe("window");
-    expect(taking).toEqual({ minimized: false, restored: 0, focused: 1 });
+    expect(taking).toEqual({ minimized: false, visible: true, restored: 0, focused: 1 });
     expect(third.asks()).toBe(2);
   });
 

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-panels",
+      "reason": "On Android the computer's panels show on a Panels tab as they do on the iPhone, each in its own sandboxed page, with their cards on Home and their kept files opening as a card's files do; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

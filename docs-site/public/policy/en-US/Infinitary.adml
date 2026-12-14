@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Infinitary</displayName>
+  <description>An administrator's policy for Infinitary.</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_INFINITARY">Infinitary, in a version that knows the setting. An earlier version lists it in Settings and applies nothing.</string>
+      <string id="Infinitary">Infinitary</string>
+      <string id="DisableBrowser">Turn off the crew's browser</string>
+      <string id="DisableBrowser_Explain">Enabled: Infinitary's crew opens no web page in a browser of its own on this computer, and a task has no Browser tab. A browser already open closes.
+
+Disabled or Not configured: this policy turns nothing off.
+
+Links and sign-ins a person opens keep opening in their default browser. A crew's shell can still run a command that opens the default browser, and Claude's own web fetch and web search tools keep working.</string>
+      <string id="DisableRemoteAccess">Turn off remote access</string>
+      <string id="DisableRemoteAccess_Explain">Enabled: nothing reaches Infinitary's first mate or crew on this computer from another device, and it reaches no other device. Phones, tablets and other computers can no longer pair or connect, built-in Tailscale, SSH setup, standby copies and phone notifications stop, and only this computer's own window and command line reach the first mate. Paired devices stay listed and connect again once the policy lifts.
+
+Disabled or Not configured: this policy turns nothing off.</string>
+      <string id="AllowRemoteAccess">Allow only some kinds of remote access</string>
+      <string id="AllowRemoteAccess_Explain">Enabled: only the kinds of remote connection you list reach Infinitary's first mate or crew on this computer, or are reached from it, and every other kind is closed. List each kind on a line of its own:
+
+phones: phones and tablets, their pairing, built-in Tailscale for a phone away from the computer, and phone notifications.
+computer-windows: another computer's window controlling this first mate, and this computer's window controlling another's.
+work-computers: other computers that run work, paired by a link, a command or their address, with finding computers nearby, built-in Tailscale, standby copies, taking over and moving the first mate.
+this-computer-users: another account on this computer running work, over this computer's own loopback, so it alone opens nothing to the network.
+
+When other places also set the list, only the kinds every one lists stay allowed, and Turn off remote access wins over any list. A connection of a kind that leaves the list closes at once.
+
+Disabled or Not configured: this policy limits nothing. To allow no kind of remote connection, enable Turn off remote access.</string>
+<string id="RequireLocalApproval">Ask for a yes on this computer before another device drives it</string>
+      <string id="RequireLocalApproval_Explain">Enabled: no other device drives Infinitary on this computer until the person at it says yes. That covers another computer's first mate opening a crew conversation here, giving one words, copying a file from here or updating Infinitary here, and another computer's window, a phone or a tablet controlling the first mate that lives here. The person answers in Infinitary's window, in a notification with Allow and Not now, or with "work allow" in a terminal; a program the crew started cannot answer. A yes names the device and lasts 8 hours unless the person ends it sooner; an update asks every time.
+
+Disabled or Not configured: other devices drive Infinitary here as remote access allows.</string>      <string id="DisableDiagnostics">Turn off Diagnostics</string>
+      <string id="DisableDiagnostics_Explain">Enabled: Infinitary keeps and sends no Diagnostics from this computer or from the phones paired with it, and drops its install ID and any events waiting to be sent. It applies on the computer that keeps the first mate.
+
+Disabled or Not configured: this policy turns nothing off, and each person chooses in Settings.</string>
+      <string id="DisableUsageConnection">Turn off a person's own usage reporting</string>
+      <string id="DisableUsageConnection_Explain">Enabled: no usage reporting connection can be added or edited in Infinitary's Settings, and a saved one sends nothing, while Remove is still offered. It applies on the computer that keeps the first mate. A company reporting setup in Claude Code's managed settings is not this connection and keeps reporting.
+
+Disabled or Not configured: this policy turns nothing off.</string>
+      <string id="AllowedApprovalModes">Limit the crew's approval modes</string>
+      <string id="AllowedApprovalModes_Explain">Enabled: a person may pick only the approval modes you list for their crew in Infinitary's Settings, General, Crew actions. List one mode a line:
+
+full: Full access. Every command, web request and edit runs.
+
+auto: Automatic review. A reviewer checks each command, web request and edit outside the working copy first, under the Automatic review rules policy.
+
+ask: Ask first. Each of those runs only after the person's yes.
+
+Only the modes every policy lists stay allowed. When none is left, or a policy cannot be read, only ask is allowed.
+
+Disabled or Not configured: every mode is allowed, and Full access is the default.</string>
+      <string id="AutoReview">Automatic review rules</string>
+      <string id="AutoReview_Explain">Enabled: under Automatic review, Infinitary's reviewer decides each crew action by these rules as well as its own, in the four lists of Claude Code's autoMode setting. Write one rule a line, in plain words.
+
+Environment: what the reviewer should know about your organization, such as the repositories, domains and services it trusts.
+
+Allow: actions the reviewer lets run.
+
+Soft deny: actions it stops unless an allow rule or the person's own words cover them. The person's yes can still let one run.
+
+Hard deny: actions it always stops. No yes lets one run.
+
+Each list holds at most 64 rules, and all of them together at most 16,000 characters. Past that, Automatic review is not allowed. The rules of every policy are joined.
+
+Disabled or Not configured: the reviewer uses only its own rules.</string>
+      <string id="Hooks">Run your organization's hooks</string>
+      <string id="Hooks_Explain">Enabled: Infinitary runs these hooks before each person's own hooks, at every crew action they cover, on every model, whether or not the person turned Hooks on. Write them as JSON text on one line, in the shape of Claude Code's hooks setting: each event holds groups, each with a matcher naming the actions it covers and its command hooks. For example, this runs a program you installed before every shell command:
+
+{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"\"C:\\Program Files\\ExampleOrg\\command-guard.exe\"","timeout":30}]}]}
+
+Infinitary runs command hooks at PreToolUse, before an action, and PostToolUse, after it. Each program or script a hook runs must be an absolute path, in a folder only administrators can write. A hook Infinitary cannot run as written stops every action it covers. On Claude, a hook that Claude Code's own managed settings also hold is left to Claude Code, which runs it by its own rules.
+
+The hooks of every policy are joined, each running once. Text that is not this shape makes the policy unreadable, and Infinitary then treats every setting as turned off.
+
+Disabled or Not configured: this policy sets no hook.</string>
+      <string id="AllowManagedHooksOnly">Run only your organization's hooks</string>
+      <string id="AllowManagedHooksOnly_Explain">Enabled: only the hooks your organization sets run. Each person's own hooks and their projects' hooks stop running, and Hooks in Infinitary's Settings reads Off and cannot be changed. The person's hooks run again once this policy lifts.
+
+Disabled or Not configured: each person's own hooks run as they turned them on, after your organization's.</string>
+      <string id="PolicyAddress">Read the policy from an address</string>
+      <string id="PolicyAddress_Explain">Enabled: Infinitary also reads a policy signed with your own key from an HTTPS address, at its start and again every refresh interval, and applies it beside these policies. The strictest value of every source wins.
+
+Address: the HTTPS address, with no user name or password.
+
+Signing keys: one to four Ed25519 public keys in base64, as openssl pkey -pubout -outform DER prints them. Only a policy one of them signs applies.
+
+Minutes between reads: from 15 to 1440.
+
+While the address has never answered with a good copy, or its copy has expired or is badly signed, Infinitary treats every setting as turned off.
+
+Disabled or Not configured: no address is read, and the other Infinitary policies still apply as set.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="AllowRemoteAccess">
+        <listBox refId="AllowRemoteAccess_Kinds">Kinds to allow</listBox>
+      </presentation>
+      <presentation id="AllowedApprovalModes">
+        <listBox refId="AllowedApprovalModes_Modes">Allowed modes</listBox>
+      </presentation>
+      <presentation id="AutoReview">
+        <multiTextBox refId="AutoReview_Environment">Environment</multiTextBox>
+        <multiTextBox refId="AutoReview_Allow">Allow</multiTextBox>
+        <multiTextBox refId="AutoReview_SoftDeny">Soft deny</multiTextBox>
+        <multiTextBox refId="AutoReview_HardDeny">Hard deny</multiTextBox>
+      </presentation>
+      <presentation id="Hooks">
+        <textBox refId="Hooks_Json">
+          <label>Hooks as JSON text</label>
+        </textBox>
+      </presentation>
+      <presentation id="PolicyAddress">
+        <textBox refId="PolicyAddress_Address">
+          <label>Address</label>
+        </textBox>
+        <listBox refId="PolicyAddress_Keys">Signing keys</listBox>
+        <decimalTextBox refId="PolicyAddress_Refresh" defaultValue="60">Minutes between reads</decimalTextBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

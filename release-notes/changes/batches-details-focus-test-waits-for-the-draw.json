@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batches-details-focus-test-waits-for-the-draw",
+      "reason": "The Batches details card's browser tests wait for the card to draw its batches before reading them, instead of reading after two frames; it changes only a test, so nothing a person sees changes."
+    }
+  ]
+}

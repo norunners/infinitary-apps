@@ -1,3 +1,4 @@
+import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
 import { listsPrivateSite } from "@shared/privateSites";
 import { describe, expect, it } from "vitest";
 import {
@@ -477,5 +478,116 @@ describe('Open over http (docs/task-browser.md, "Open over http")', () => {
             );
           }
     expect(cases).toBe(urls.length * pages.length * 2 * allowances.length);
+  });
+});
+
+/**
+ * Intent: the approved plan's part "browser-native rules" and the captain's
+ * answer "pages-only": the organization's lists refuse a crewmate's open, the
+ * captain's typed address and a page's or frame's own load, naming the
+ * organization; a picture or script a page loads from a blocked address
+ * still loads, as Chrome's own URLBlocklist leaves it; a site two header
+ * rules give different values is refused for every request; and with Open
+ * over http removed, the captain's http address for a public website is
+ * refused.
+ */
+describe("an organization's rules (docs/task-browser.md, \"An organization's rules\")", () => {
+  const rules = (over: Partial<BrowserRules>): BrowserRules => ({ ...NO_BROWSER_RULES, ...over });
+  const blocked = rules({ blocked: ["example.com/admin"] });
+
+  it("refuses a crewmate's open of a blocked address, naming the organization and the key", () => {
+    const refused = checkOpenable("https://example.com/admin/users", undefined, blocked);
+    expect(refused).toMatchObject({ ok: false, kind: "policy" });
+    expect(!refused.ok && refused.reason).toContain("Your organization blocks");
+    expect(!refused.ok && refused.reason).toContain("browserBlockedUrls");
+    expect(checkOpenable("https://example.com/docs", undefined, blocked)).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("refuses an address outside the allowed list, and a blocked one inside it", () => {
+    const both = rules({ allowed: ["example.com"], blocked: ["example.com/admin"] });
+    const outside = checkOpenable("https://other.test/", undefined, both);
+    expect(outside).toMatchObject({ ok: false, kind: "policy" });
+    expect(!outside.ok && outside.reason).toContain("browserAllowedUrls");
+    expect(checkOpenable("https://example.com/admin", undefined, both)).toMatchObject({
+      ok: false,
+      kind: "policy",
+    });
+    expect(checkOpenable("https://docs.example.com/", undefined, both)).toMatchObject({ ok: true });
+  });
+
+  it("refuses the captain's typed address by its host alone", () => {
+    expect(captainAddress("example.com/admin?code=secret", undefined, blocked)).toEqual({
+      ok: false,
+      kind: "policy",
+      host: "example.com",
+    });
+  });
+
+  it("judges a page's own load and a frame's, never a picture or script", () => {
+    const decide = (request: { url: string; topLevel: boolean; frame?: boolean }) =>
+      decidePageRequest(request, new Set(), new Set(), undefined, undefined, blocked);
+    const admin = "https://example.com/admin/logo.png";
+    expect(decide({ url: admin, topLevel: true })).toMatchObject({
+      allowed: false,
+      kind: "policy",
+    });
+    expect(decide({ url: admin, topLevel: false, frame: true })).toMatchObject({
+      allowed: false,
+      kind: "policy",
+    });
+    expect(decide({ url: admin, topLevel: false })).toEqual({ allowed: true });
+    expect(decide({ url: "https://example.com/docs", topLevel: true })).toEqual({ allowed: true });
+  });
+
+  it("refuses every request to a site two header rules give different values", () => {
+    const clash = rules({
+      headers: [
+        { urls: ["google.com"], name: "X-GoogApps-Allowed-Domains", value: "example.com" },
+        { urls: ["accounts.google.com"], name: "X-GoogApps-Allowed-Domains", value: "other.test" },
+      ],
+    });
+    const decide = (url: string) =>
+      decidePageRequest(
+        { url, topLevel: false },
+        new Set(),
+        new Set(),
+        undefined,
+        undefined,
+        clash,
+      );
+    expect(decide("https://accounts.google.com/picture.png")).toMatchObject({
+      allowed: false,
+      kind: "policy",
+    });
+    expect(decide("https://mail.google.com/")).toEqual({ allowed: true });
+    const opened = checkOpenable("https://accounts.google.com/", undefined, clash);
+    expect(!opened.ok && opened.reason).toContain("two values for the header");
+  });
+
+  it("marks a page that rests on a blocked address as the organization's", () => {
+    expect(
+      pageBlock("https://example.com/admin", new Set(), undefined, undefined, blocked),
+    ).toEqual({
+      kind: "policy",
+      host: "example.com",
+      origin: "https://example.com/",
+    });
+    expect(pageBlock("https://example.com/docs", new Set(), undefined, undefined, blocked)).toBe(
+      undefined,
+    );
+  });
+
+  it("with Open over http removed, refuses a public website over http and nothing else", () => {
+    const locked = rules({ httpLocked: true });
+    expect(captainHttp("neverssl.com", undefined, locked)).toEqual({
+      ok: false,
+      kind: "http-locked",
+      host: "neverssl.com",
+    });
+    expect(captainHttp("localhost:5173", undefined, locked)).toMatchObject({ ok: true });
+    const listed = (host: string): boolean => listsPrivateSite([".corp.example"], host);
+    expect(captainHttp("wiki.corp.example", listed, locked)).toMatchObject({ ok: true });
   });
 });

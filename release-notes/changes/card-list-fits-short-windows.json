@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "card-list-fits-short-windows",
+      "kind": "fix",
+      "area": "cards",
+      "title": "The list of waiting cards fits a laptop's window",
+      "body": "On a window as short as a laptop's, the list of cards waiting on you now ends above the List, Stack and Conversation switch and the card count under it, instead of running over them, and the cards you put aside scroll inside the list when you open them. Titles also sit closer to their task keys: the column for keys is only as wide as the keys the list shows.",
+      "picture": {
+        "dark": "card-list-fits-short-windows-dark.webp",
+        "light": "card-list-fits-short-windows-light.webp",
+        "alt": "The Waiting on you list with ten rows and 14 put aside folded at its foot, ending above the view switch, 17 cards and 16 new, with each title close to its task key"
+      },
+      "noDocsSite": "The cards page already says the list shows one row per card with cards put aside folded at its foot; this fix keeps the list within the window and names no new control.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "careful-review-starts-when-ready",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A careful change's review starts when its builder says it is ready",
+      "body": "When a careful change's builder says its work is still running, the first mate no longer starts its review on the version in between. The review starts once the builder says the change is ready, so it reads the finished version.",
+      "noPicture": "This changes when the first mate starts a review, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

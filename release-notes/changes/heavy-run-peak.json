@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heavy-run-peak",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "A crewmate's long run now says how much memory it used",
+      "body": "When a long build or check that a crewmate reserved room for ends, it now says the most memory it used beside what the crewmate reserved, so the crewmate can reserve closer to what the same work needs next time. Runs that reserved far more than they used kept other work waiting on a busy computer.",
+      "noPicture": "No screen changes: the new line appears in the crewmate's command output when a reserved run ends.",
+      "noDocsSite": "The docs site does not describe how crewmates reserve room for long builds and checks on a computer, so no page needs to change.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

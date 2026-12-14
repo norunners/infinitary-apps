@@ -160,6 +160,8 @@ export function AppearanceTab() {
   const setKeepCardsMaximized = useShellStore((s) => s.setKeepCardsMaximized);
   const washStrength = useShellStore((s) => s.washStrength);
   const setWashStrength = useShellStore((s) => s.setWashStrength);
+  const sideBySideViews = useShellStore((s) => s.sideBySideViews);
+  const setSideBySideViews = useShellStore((s) => s.setSideBySideViews);
   const showCrewModelNames = useShellStore((s) => s.showCrewModelNames);
   const setShowCrewModelNames = useShellStore((s) => s.setShowCrewModelNames);
   const crewGrouping = useShellStore((s) => s.crewGrouping);
@@ -237,6 +239,19 @@ export function AppearanceTab() {
               checked={keepCardsMaximized}
               aria-label={m.settingsAppearanceKeepMaximized()}
               onChange={setKeepCardsMaximized}
+            />
+          }
+        />
+        <SettingRow
+          id="side-by-side-views"
+          error={errorFor("sideBySideViews")}
+          title={m.settingsAppearanceSideBySide()}
+          description={m.settingsAppearanceSideBySideDescription()}
+          control={
+            <Switch
+              checked={sideBySideViews}
+              aria-label={m.settingsAppearanceSideBySide()}
+              onChange={setSideBySideViews}
             />
           }
         />

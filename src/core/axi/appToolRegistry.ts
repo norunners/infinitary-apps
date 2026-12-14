@@ -21,6 +21,8 @@ export const PANEL_AXI_COMMAND = "infinitary-panel-axi";
 export type AppToolVerbDef = {
   readonly verb: string;
   readonly tool: string;
+  /** What the verb does, as a clause of its command's description when a seat holds only some verbs. */
+  readonly does: string;
 };
 
 export type AppToolCommandDef = {
@@ -35,12 +37,13 @@ export const APP_TOOL_COMMANDS = [
     // i18n-exempt: served to the crew in English
     description:
       "Report finished work, note timeline progress, file follow-ups, start programs, and query the task record.",
+    // i18n-exempt: served to the crew in English
     verbs: [
-      { verb: "report", tool: "report" },
-      { verb: "progress", tool: "note_progress" },
-      { verb: "followup", tool: "file_followup" },
-      { verb: "program", tool: "start_program" },
-      { verb: "tasks", tool: "tasks" },
+      { verb: "report", tool: "report", does: "report finished work" },
+      { verb: "progress", tool: "note_progress", does: "note timeline progress" },
+      { verb: "followup", tool: "file_followup", does: "file follow-ups" },
+      { verb: "program", tool: "start_program", does: "start programs" },
+      { verb: "tasks", tool: "tasks", does: "query the task record" },
     ],
   },
   {
@@ -48,11 +51,12 @@ export const APP_TOOL_COMMANDS = [
     // i18n-exempt: served to the crew in English
     description:
       "Show cards to the captain, close your own cards, reply in card threads, and revise required actions.",
+    // i18n-exempt: served to the crew in English
     verbs: [
-      { verb: "emit", tool: "emit_card" },
-      { verb: "close", tool: "close_card" },
-      { verb: "reply", tool: "reply" },
-      { verb: "revise-action", tool: "revise_required_action" },
+      { verb: "emit", tool: "emit_card", does: "show cards to the captain" },
+      { verb: "close", tool: "close_card", does: "close your own cards" },
+      { verb: "reply", tool: "reply", does: "reply in card threads" },
+      { verb: "revise-action", tool: "revise_required_action", does: "revise required actions" },
     ],
   },
   {
@@ -60,11 +64,12 @@ export const APP_TOOL_COMMANDS = [
     // i18n-exempt: served to the crew in English
     description:
       "Prepare change stories, open pull or merge requests, check CI status, and show merge cards.",
+    // i18n-exempt: served to the crew in English
     verbs: [
-      { verb: "prepare", tool: "prepare_change" },
-      { verb: "open", tool: "open_change" },
-      { verb: "check", tool: "check_change" },
-      { verb: "merge-card", tool: "show_merge_card" },
+      { verb: "prepare", tool: "prepare_change", does: "prepare change stories" },
+      { verb: "open", tool: "open_change", does: "open pull or merge requests" },
+      { verb: "check", tool: "check_change", does: "check CI status" },
+      { verb: "merge-card", tool: "show_merge_card", does: "show merge cards" },
     ],
   },
   {
@@ -72,30 +77,53 @@ export const APP_TOOL_COMMANDS = [
     // i18n-exempt: served to the crew in English
     description:
       "Read and write where your project lives, inspect CI workflow runs and logs, and download CI artifacts.",
+    // i18n-exempt: served to the crew in English
     verbs: [
-      { verb: "read", tool: "github_read" },
-      { verb: "write", tool: "github_write" },
-      { verb: "workflow", tool: "read_workflow" },
-      { verb: "artifact", tool: "download_artifact" },
+      { verb: "read", tool: "github_read", does: "read where your project lives" },
+      { verb: "write", tool: "github_write", does: "write where your project lives" },
+      { verb: "workflow", tool: "read_workflow", does: "inspect CI workflow runs and logs" },
+      { verb: "artifact", tool: "download_artifact", does: "download CI artifacts" },
     ],
   },
   {
     command: KNOWLEDGE_AXI_COMMAND,
     // i18n-exempt: served to the crew in English
     description: "Search and record user-owned knowledge concepts, findings, and saved sources.",
+    // i18n-exempt: served to the crew in English
     verbs: [
-      { verb: "search", tool: "knowledge" },
-      { verb: "record", tool: "record_knowledge" },
+      {
+        verb: "search",
+        tool: "knowledge",
+        does: "search user-owned knowledge concepts, findings, and saved sources",
+      },
+      {
+        verb: "record",
+        tool: "record_knowledge",
+        does: "record user-owned knowledge concepts, findings, and saved sources",
+      },
     ],
   },
   {
     command: PANEL_AXI_COMMAND,
     // i18n-exempt: served to the crew in English
     description: "Lint, place, and capture live side panels in the personal workspace (home only).",
+    // i18n-exempt: served to the crew in English
     verbs: [
-      { verb: "lint", tool: "lint_panel" },
-      { verb: "place", tool: "place_panel" },
-      { verb: "capture", tool: "capture_panel" },
+      {
+        verb: "lint",
+        tool: "lint_panel",
+        does: "lint live side panels in the personal workspace (home only)",
+      },
+      {
+        verb: "place",
+        tool: "place_panel",
+        does: "place live side panels in the personal workspace (home only)",
+      },
+      {
+        verb: "capture",
+        tool: "capture_panel",
+        does: "capture live side panels in the personal workspace (home only)",
+      },
     ],
   },
 ] as const satisfies readonly AppToolCommandDef[];
@@ -114,6 +142,23 @@ for (const entry of APP_TOOL_COMMANDS) {
     BY_TOOL.set(tool, { command: entry.command, verb });
     BY_COMMAND_VERB.set(`${entry.command}:${verb}`, tool);
   }
+}
+
+/**
+ * The command's description for a seat that holds `verbs`: the whole description when it holds
+ * every verb, otherwise only what the held verbs do, so the line never offers a verb the seat's
+ * command refuses as unknown.
+ */
+export function appCommandDescription(def: AppToolCommandDef, verbs: readonly string[]): string {
+  const held = def.verbs.filter((entry) => verbs.includes(entry.verb));
+  if (held.length === def.verbs.length) return def.description;
+  const clauses = held.map((entry) => entry.does);
+  // i18n-exempt: served to the crew in English
+  const list =
+    clauses.length <= 2
+      ? clauses.join(" and ")
+      : `${clauses.slice(0, -1).join(", ")}, and ${clauses.at(-1)}`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)}.`;
 }
 
 export function isAppToolCommand(name: string): boolean {

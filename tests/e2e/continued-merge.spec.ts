@@ -2,11 +2,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { presentationCommitMessage } from "../../src/core/forge/presentation";
 import { openDatabase } from "../../src/core/storage/db";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import { MERGE_NOT_NOW_WORDS, MERGE_WORDS } from "../../src/shared/vocabulary";
-import { BUNDLED_NAMING } from "../helpers/namingRunbook";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedGitHubSignIn, startGitHubStub } from "./githubStub";
 import { launchApp } from "./launch";
@@ -305,10 +303,7 @@ test("each pull request keeps its own saved story, and a kept approval republish
           sha: repaired,
           method: "squash",
           title: STORIED_STORY_TITLE,
-          message: presentationCommitMessage(
-            { ...STORIED_STORY, projectText: `${above}\n\n${footer}` },
-            BUNDLED_NAMING,
-          ),
+          message: `${STORIED_STORY.whatChanged.join("\n\n")}\n\n${footer}`,
         },
       ]);
     expect(descriptionWrites(secondNumber)).toBe(1);

@@ -8,7 +8,7 @@ internal object PhoneCardWords {
     val replyHint: String
         get() = PhoneMessages.`cardReplyHint`()
     val chat: String
-        get() = "Chat"
+        get() = PhoneMessages.`cardChat`()
     const val anythingElse = "anything_else"
     val sentWithChoice: String
         get() = PhoneMessages.`cardPastSentLead`()

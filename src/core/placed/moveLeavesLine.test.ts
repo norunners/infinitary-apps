@@ -8,6 +8,7 @@ import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ComputerMoveEligibility } from "../orchestrator/computerMoveEligibility";
 import type { CrewSupervisorOptions } from "../orchestrator/crewSupervisorOptions";
+import { movingOffLine } from "../tasks/movingOffLine";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { ComputerLoads } from "./computerLoads";
@@ -90,7 +91,7 @@ async function world() {
       onWorkDevice: () => () => {},
     },
     overrides: () => [],
-    moving: (computer) => tasks.movingOffComputer(computer),
+    moving: (computer) => movingOffLine(tasks, computer),
   });
   cleanups.push(() => {
     loads.dispose();
@@ -116,6 +117,7 @@ async function world() {
       waitsOnAwaySource: () => false,
       isCrossing: () => false,
       laneHeld: () => false,
+      switchingModel: () => false,
     },
   );
   const ask = (taskId: string) =>
@@ -262,10 +264,33 @@ it("is read by a computer built before the moving list, which keeps its line as 
       onWorkDevice: () => () => {},
     },
     overrides: () => [],
-    moving: (computer) => w.tasks.movingOffComputer(computer),
+    moving: (computer) => movingOffLine(w.tasks, computer),
   });
   await loads.resend("air");
   expect(sent).toEqual([{ overrides: [] }]);
   expect(loads.read("air")).toMatchObject({ status: "fresh" });
   loads.dispose();
+});
+
+// INF-10198 finding 1: INF-10094's move waited on its review INF-10165 while its
+// computer's line refused the builder's runs as moving three times. A move that
+// waits for the task's own open review leaves its runs in the line until the
+// review closes; then the line refuses them as it does for any move.
+it("keeps a moving task's runs in the line while its own review is open", async () => {
+  const w = await world();
+  const review = seedTask(w.tasks, {
+    id: "review",
+    title: "Review the journey suite fix",
+    parentId: "leaving",
+    status: "running",
+    deviceId: "air",
+    shape: { kind: "review" },
+  });
+  w.ask("leaving");
+  await w.loads.resend("air");
+  expect(await w.line.forTask("leaving").claim(waiting)).toMatchObject({ state: "waiting" });
+  expect(w.eligibility.pauseBlockers("leaving")).toContain("its independent review finishes");
+  w.tasks.close(review.id, { status: "dropped", reason: "cancelled", actor: "host" });
+  await w.loads.resend("air");
+  await expect(w.line.forTask("leaving").claim(waiting)).rejects.toThrow("moving");
 });

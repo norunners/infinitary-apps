@@ -105,6 +105,7 @@ The first mate declares that judgment with `on_words: true`; an omitted declarat
 The exact-words judgment belongs to its tool guidance, not a host parser.
 Every other proposal, including an ordinary agent-card choice, reaches `ProjectChanges` (`src/core/workspace/projectChanges.ts`) and gets an app-written card showing the old and proposed values.
 Only that card's Apply change button applies the stored patch once; Not now declines the proposal without a change.
+When the app's own look finds the folder's saved `origin` address differs from the project's (`ProjectChanges.inspect`), the card says the app found it, never that the first mate asks; it reads the address as saved in the folder's git config, never as a `url.<base>.insteadOf` rule rewrites it.
 The minus keeps the proposal pending without applying or declining it.
 The host refuses a card if the saved project changed since the offer, and revalidates the folder, address and devices on applying.
 The first mate hears the outcome once through `project-change` and reads current values before starting work that needs it.
@@ -141,7 +142,7 @@ A task can override its repository with its own value, kept in `shape.policies.d
 It is not a merge policy: it moves no policy revision and applies to an answer task as well as work (`decisionCardsFor`).
 The task's record names the setting with its source when it is not Ask me (`TaskDetail.decisionCards`).
 
-When a crewmate's decision card first reaches the stage (`CardRelease`), `CardActions.chooseAutomatically` asks `automaticChoice` (`src/core/orchestrator/automaticChoice.ts`) whether the app answers it, and `recommendedPicks` whether it picks answers for the captain.
+When a crewmate's decision card first reaches the stage (`CardRelease`), `CardActions.chooseAutomatically` delegates to `CardDecisionActions`, which asks `automaticChoice` (`src/core/orchestrator/automaticChoice.ts`) whether the app answers it, and `recommendedPicks` whether it picks answers for the captain.
 It answers only from typed facts, never the card's words.
 All of these must hold:
 

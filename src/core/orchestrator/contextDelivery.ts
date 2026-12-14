@@ -39,10 +39,11 @@ type Offer = { complete: boolean; view: View; changes: Map<string, Change>; onRe
 /** The newest offers kept for a read witness; older inputs were never read. */
 const OFFERS_KEPT = 32;
 
+// A complete context says once how a later one reads, so the per-turn "changes" line stays a
+// word (INF-10098); every context after a fold or a restart is complete again.
 export const DELIVERY_COMPLETE =
-  "complete: every saved section as it stands now; a section not listed is empty. Later contexts carry only what changed.";
-export const DELIVERY_CHANGES =
-  "changes since the last context you read: a section or row not listed here is unchanged; changed rows replace the earlier row with the same id; removed names ids no longer current; removed_sections names sections now empty.";
+  "complete: every saved section as it stands now; a section not listed is empty. A later context with delivery changes carries only what changed since the last context you read: a section or row not listed there is unchanged; changed rows replace the earlier row with the same id; removed names ids no longer current; removed_sections names sections now empty.";
+export const DELIVERY_CHANGES = "changes";
 
 export class ContextDelivery {
   /** The model's view, undefined when the next input must be complete. */

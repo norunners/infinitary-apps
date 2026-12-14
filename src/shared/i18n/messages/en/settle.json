@@ -28,6 +28,8 @@
   "settleFollowupDeferredSentence": "It waits for this to merge, then for your Start. It does not hold this merge up.",
   "settleFollowupFilingVerdict": "Your first mate’s verdict: {verdict}",
   "settleIntoBranch": "into {branch}",
+  "settleLinesGenerated": "{lines} generated",
+  "settleLinesGeneratedRest": "{lines} in generated files",
   "settleMerging": "Merging",
   "settleMergingAfterTurn": "Merging once its crewmate finishes what it is doing",
   "settleMergingChange": "Merging {change}",

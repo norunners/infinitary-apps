@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "chrome-frame-downloads-saved",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Files a site builds inside an embedded frame save to the task's folder in Google Chrome and Microsoft Edge",
+      "body": "When a task's browser runs in Google Chrome or Microsoft Edge, a file built inside a frame from another site, such as a Google Cloud service account key, now saves in the task's evidence folder, and the crewmate's next browser answer names it. Before, it stayed in the browser's temporary folder and no task was told it existed.",
+      "noPicture": "No view changes: the file now arrives in the task's folder with the Activity line every download already gets.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

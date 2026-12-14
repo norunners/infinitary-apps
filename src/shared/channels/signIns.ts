@@ -48,9 +48,11 @@ import {
   integrationSignInConsentSchema,
   integrationsViewSchema,
 } from "../integrations";
+import { slotSchema } from "../modelSlots";
 import { providerViewSchema } from "../providers";
 import { savedResetResultSchema, useSavedResetOptionsSchema } from "../savedResets";
 import { signInIdSchema } from "../signIns";
+import { spentStartChoiceSchema, spentStartsViewSchema } from "../spentStartAnswer";
 import { type ChannelDeclaration, okSchema } from "./common";
 
 /** Sign-ins: subscriptions and their accounts, custom API connections, where projects live, and integrations. */
@@ -323,6 +325,23 @@ export const signInChannels = {
     surface: "core",
     reach: "home",
     request: z.tuple([z.string().min(1).max(256), allowanceReaderOfferStateSchema]),
+    response: okSchema,
+  },
+  // The app's spent-start cards that are up, and the first mate's answer on
+  // one from the captain's words (docs/routing.md, "A start a spent
+  // allowance stops"): kept in the home's memory until the reset.
+  "inf:spent-starts": {
+    effect: "read",
+    surface: "core",
+    reach: "home",
+    request: z.tuple([]),
+    response: spentStartsViewSchema,
+  },
+  "inf:spent-starts:answer": {
+    effect: "change",
+    surface: "core",
+    reach: "home",
+    request: z.tuple([z.string().min(1).max(64), slotSchema, spentStartChoiceSchema]),
     response: okSchema,
   },
   // Uses one of a Codex account's saved resets through the Codex CLI the

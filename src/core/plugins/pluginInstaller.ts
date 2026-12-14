@@ -352,7 +352,9 @@ export class PluginInstaller {
       await rm(dir, { recursive: true, force: true });
       await rename(fetched.dir, dir);
       this.options.records.stage(id, staged);
-      const replacement = books.builtins().find((book) => book.id === manifest.replaces)?.name;
+      const replacement = books.addingTurnsOff(id, manifest.replaces)
+        ? books.builtins().find((book) => book.id === manifest.replaces)?.name
+        : undefined;
       this.options.cards.raise({
         id: consentCardId(id),
         title: runbookConsentTitle(manifest.name),
@@ -433,11 +435,12 @@ export class PluginInstaller {
     if (staged.kind === "runbook") {
       // An update keeps the same folder, so the kept scan would serve the replaced files.
       this.options.runbooks?.reread();
-      this.options.runbooks?.set(id, true);
+      // A runbook the policy locks serves as locked, so its switch is left alone.
+      if (!this.options.runbooks?.locked(id)) this.options.runbooks?.set(id, true);
       const manifest = checkRunbookFiles(target);
-      const replacement = this.options.runbooks
-        ?.builtins()
-        .find((book) => book.id === manifest.replaces)?.name;
+      const replacement = this.options.runbooks?.addingTurnsOff(id, manifest.replaces)
+        ? this.options.runbooks.builtins().find((book) => book.id === manifest.replaces)?.name
+        : undefined;
       this.options.broadcast({
         type: "personalized",
         text: runbookAddedLine(staged.title, staged.name, replacement),

@@ -28,11 +28,14 @@ For example, guidance for the first mate and a skill available to every crewmate
   "author": "You",
   "version": "1.0.0",
   "firstmate": "guide.md",
+  "firstmateWhen": "before it drafts or reviews release notes.",
   "skills": "skills"
 }
 ```
 
 Write the lasting instruction in `guide.md` as Markdown.
+The first mate is served one line naming the guide and reads it whole when its moment comes, so `firstmateWhen` says that moment in a few words: the situation in which the guide applies, never what it says.
+Without it, the line shows the description instead.
 A crew instruction instead uses `"crew": { "file": "crew.md" }`.
 Both sections may exist; omit a section that has nothing to say.
 For a skill, create `skills/<skill-name>/SKILL.md` with Agent Skills frontmatter (`name` and `description`) and its instructions.
@@ -56,25 +59,12 @@ Each folder is a panel written as the `personal-panel` skill says, with a `manif
 While the runbook is on, its panels show on the rails as `<id>-<folder>`, or under the built-in's id for a copy that names `replaces`; turning it off takes them away.
 Keep panel folders apart from the guidance, skills and parts folders.
 
-## Name commits and pull requests
+## Name branches, commits and pull requests
 
-How commits and pull requests are named comes only from a runbook; the app holds no rule of its own.
-To change it, copy the built-in Commit and PR naming runbook and edit the copy's `naming` object and guidance together:
-
-```json
-"naming": {
-  "pattern": "^\\[[A-Z]+\\] \\S.+$",
-  "message": "Start with the area in capitals and brackets, such as \"[DOCS] Explain the export\".",
-  "compose": "[APP] {summary}",
-  "footer": "^Refs: [^\\r\\n]+"
-}
-```
-
-`pattern` is the regular expression every commit subject and pull request title must match, and `message` is what an author is told when one does not.
-`compose` names each commit the app writes itself, with `{summary}` standing for its plain summary; it must itself match `pattern`.
-`footer` is the regular expression for the lines of a pull request's own text that its squash commit message carries.
-`compose` and `footer` are optional: without them the app's commits carry their plain summary and no footer is carried.
-The first runbook that is on and declares `naming` decides; with none on, no name is checked.
+To change the naming defaults, copy the built-in Commit and PR naming runbook and edit the copy’s `guide.md`.
+Describe each convention in words. For example: “Start a commit subject with its issue key, use the same subject for the squash commit, and give the pull request a plain-language title.”
+Agents use the guide where the destination repository’s instructions and applicable standing directions leave room.
+Older manifests still load, but their `naming` fields (`pattern`, `message`, `compose` and `footer`) have no effect. Move any convention you want to keep into the guide.
 
 ## Check what reaches the crew
 
@@ -83,6 +73,6 @@ A new personal runbook is on when the app next reads it, because the captain ask
 Only when the captain wants it to start off, as an experiment to try later, add `"startsOff": true` to the manifest; it then stays off until they ask the first mate to turn it on.
 No install or extra activation is needed for a new personal folder, and its files are not replaced by app updates.
 An invalid folder shows its reason under Yours and supplies no guidance until repaired.
-The first mate receives guidance at its next idle boundary, and new crew conversations receive their selected guidance and skills.
+The first mate's guide line changes at its next idle boundary, and it reads the guide's current text whenever that moment comes; new crew conversations receive their selected guidance and skills.
 Existing crew conversations do not change mid-turn.
 Report what you created, its reach, and what you checked; the host commits workspace changes.

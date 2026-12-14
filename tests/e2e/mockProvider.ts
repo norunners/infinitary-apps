@@ -10,13 +10,16 @@ import type { ServedSegment } from "@shared/servedFrame";
 import { TASK_TITLE_MAX } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
 import { CORRECTION_QUESTION } from "../../src/core/decisions/correctionQuestion";
+import { ATTRIBUTING_TOOLS } from "../../src/core/orchestrator/askAttribution";
 import {
   ANSWER_MISSING_ENDED_OPENING,
   ANSWER_MISSING_OPENING,
 } from "../../src/core/orchestrator/captainWakes";
 import { emoteMark } from "../../src/core/orchestrator/emoteMarks";
 import { WELCOME_WAKE_WORDS } from "../../src/core/orchestrator/noticeWakes";
+import { IN_TURN } from "../../src/core/orchestrator/openWork";
 import { FINISHED_REPORT_WORDS } from "../../src/core/orchestrator/reportWakes";
+import { messageBesideSourcesRefusal } from "../../src/core/orchestrator/turnSources";
 import { FIRSTMATE_PERSONA, KIND_CLASSIFIER_OPENING } from "../../src/core/pi/piResources";
 import { CLAUDE_SEAT_TOOL_PREFIX } from "../../src/core/storage/sessionReader";
 import {
@@ -47,6 +50,7 @@ import {
   findCrewTaskId,
   holdsSegment,
   latestServedTurn,
+  providerMessages,
   type ServedTurn,
   scriptedResponseInput,
 } from "./providerRequest";
@@ -182,7 +186,8 @@ export const CLAUDE_CREWMATE_MARKER = "with a Claude crewmate";
  * the model still working - until the spec calls `releaseHeldFirstmate`,
  * which answers it with another look at the crew. A steer the captain sent
  * meanwhile rides into the running turn at that step; a request carrying
- * FM_SEAT_STEER_WORD answers with the FM_SEAT_STEERED_TITLE card.
+ * FM_SEAT_STEER_WORD answers with the FM_SEAT_STEERED_TITLE card, naming
+ * every captain message the turn holds.
  */
 export const FM_SEAT_HOLD_MARKER = "keep looking at the crew";
 export const FM_SEAT_STEER_WORD = "and check the anchor chain";
@@ -213,7 +218,8 @@ export function spentPlanRefusal(resetsAt: number) {
  * A Claude seat cut off (`cutClaudeSeat`): the typed refusal every
  * Firstmate request the Claude client makes meets, per class - the
  * vendor's 401, a 429 on a spent plan with its reset, or its 403
- * organisation refusal.
+ * organisation refusal. A lost sign-in's 401 also meets every other
+ * request the Claude client signs, the reply check included.
  */
 type ClaudeSeatCut =
   | { class: "signed_out" }
@@ -386,7 +392,8 @@ export const SEQ_REPRODUCE_GOAL =
  * input is served, `answered` once its calls went out, `closed` once their
  * results came back. `unmatched` is the bounded diagnostic - the other
  * inputs the Firstmate was served while it waited, newest last - and
- * `results` what came back for its calls.
+ * `results` what came back for its calls, one answer each in their order
+ * (`scriptedAnswers`).
  */
 type ScriptedTurnOutcome = {
   state: "armed" | "answered" | "closed";
@@ -638,6 +645,7 @@ export async function startMockProvider(
         // so the persona line identifies who is asking (the Firstmate or a
         // crewmate).
         const isFirstmate = rawBody.includes(FIRSTMATE_PERSONA);
+        const claudeClient = req.headers["user-agent"]?.startsWith("claude-cli/") === true;
         const scriptedInput = scriptedResponseInput(rawBody, !isFirstmate);
         const body = scriptedInput.body;
         const wantsStream = body.includes('"stream":true') || body.includes('"stream": true');
@@ -656,10 +664,22 @@ export async function startMockProvider(
           latestUserTail.includes('"tool_use_id"') ||
           latestUserTail.includes('"function_call_output"');
 
-        const streamToolCalls = (scripted: ScriptedCall[]) => {
+        // The captain's message on a turn that carries their typed words,
+        // the newest open_asks row in the in-turn state. A click is served
+        // under the same label, with its card's choice after the label, and
+        // names no message.
+        const captainAsk = typedCaptainTurn(latestUserTail) ? newestOpenAsk(body) : undefined;
+        const streamToolCalls = (scripted: ScriptedCall[], asWritten = false) => {
           // A crewmate's completion decision carries its risk, as the real
-          // tool asks; the Firstmate's cards carry none.
-          const calls = isFirstmate ? scripted : scripted.map(withDeclaredRisk);
+          // tool asks; the Firstmate's cards carry none. The mock first
+          // mate's own answers name the captain's message they answer, as
+          // the prompt asks beside any wake (INF-11307); a spec's scripted
+          // calls go as written.
+          const calls = isFirstmate
+            ? asWritten || !captainAsk
+              ? scripted
+              : scripted.map((call) => namingAsk(call, captainAsk))
+            : scripted.map(withDeclaredRisk);
           if (responsesDialect) {
             beginResponsesStream(res, requestNumber);
             calls.forEach((call, index) => {
@@ -932,6 +952,21 @@ export async function startMockProvider(
           port: (server.address() as AddressInfo).port,
         };
 
+        // A lost sign-in (`cutClaudeSeat`) refuses every request its login
+        // signs, the way the vendor answers a dead login. The boxed Claude
+        // client signs each request with the one dummy token, so the reply
+        // check the app asks on the seat's own account meets the 401 too:
+        // served after the seat's own 401, it reads as the provider accepting
+        // the login again and ends the pause (docs/quota.md, "Clearing, only
+        // when a fact changes").
+        if (seatCut?.class === "signed_out" && anthropicMessages && (isFirstmate || claudeClient)) {
+          writeAnthropicError(res, 401, {
+            type: "authentication_error",
+            message: "invalid x-api-key",
+          });
+          return;
+        }
+
         // The reply check: the app asks it about every captain message,
         // beside the conversation, and it quotes the captain's words. Only a
         // scenario that answers it is asked; otherwise the stand-in answers
@@ -988,15 +1023,13 @@ export async function startMockProvider(
           return;
         }
 
-        // The Firstmate's Claude seat cut off (`cutClaudeSeat`): the class's
-        // typed refusal, the way the vendor answers it.
+        // The Firstmate's Claude seat cut off by a spent plan or a refusal
+        // (`cutClaudeSeat`): the class's typed refusal, the way the vendor
+        // answers it. These stay the seat's alone, unlike a lost sign-in: a
+        // served turn ends neither, and a spent plan cut `once` is the seat's
+        // next request.
         if (isFirstmate && anthropicMessages && seatCut) {
-          if (seatCut.class === "signed_out") {
-            writeAnthropicError(res, 401, {
-              type: "authentication_error",
-              message: "invalid x-api-key",
-            });
-          } else if (seatCut.class === "no_headroom") {
+          if (seatCut.class === "no_headroom") {
             const { status, error, headers } = spentPlanRefusal(seatCut.resetsAt);
             if (seatCut.once) seatCut = null;
             writeAnthropicError(res, status, error, headers);
@@ -1009,15 +1042,28 @@ export async function startMockProvider(
           return;
         }
 
-        // The Firstmate holding its turn open for a steer (FM_SEAT_HOLD_MARKER).
-        if (isFirstmate && wantsStream && body.includes(FM_SEAT_HOLD_MARKER)) {
+        // Tool-result legs keep the last user input. An older held turn in the transcript must not take a new ask.
+        const heldInput =
+          isFirstmate && wantsStream && body.includes(FM_SEAT_HOLD_MARKER)
+            ? (latestServedTurn(body)
+                ?.segments.filter((part) => part.kind === "user")
+                .map((part) => part.body)
+                .join("\n") ??
+              providerMessages(body).findLast((part) => part.role === "user")?.text)
+            : undefined;
+        if (heldInput?.includes(FM_SEAT_HOLD_MARKER) || heldInput?.includes(FM_SEAT_STEER_WORD)) {
           if (latestUserTail.includes(FM_SEAT_STEER_WORD)) {
+            // The card answers both messages the turn holds, the look and the
+            // steer, so it names each: naming only the newest leaves the look
+            // to the answer check's retry and its missed-message notice.
+            const held = inTurnOpenAsks(body);
             streamToolCalls([
               {
                 name: "emit_card",
                 args: {
                   title: FM_SEAT_STEERED_TITLE,
                   body: "<p>The anchor chain is sound, and the crew is idle.</p>",
+                  ...(held.length > 0 ? { ask_id: held } : {}),
                 },
               },
             ]);
@@ -1080,6 +1126,14 @@ export async function startMockProvider(
         // land/discard/finish, one answer card on the answer marker, a
         // short close-out after tool results, plain chat text otherwise.
         if (isFirstmate && wantsStream) {
+          // A call the host refused for naming no source beside a wake goes
+          // again naming the captain's message the refusal lists, as a model
+          // reading the refusal does (INF-11307).
+          const named = hasToolResults ? refusedCallsNamed(body) : [];
+          if (named.length > 0) {
+            streamToolCalls(named, true);
+            return;
+          }
           // The answer-delivery retry (a captain message nothing took effect
           // after, such as plain chat the mock answers in closing words, or
           // one whose work ended with no card answering it, such as a
@@ -1147,12 +1201,14 @@ export async function startMockProvider(
             const script = turn && scripted.find((entry) => holdsSegment(turn, entry.input));
             if (script && fresh && script.outcome.state === "armed") {
               script.outcome.state = "answered";
-              streamToolCalls(script.calls);
+              streamToolCalls(script.calls, true);
               return;
             }
             if (script && !fresh && script.outcome.state === "answered") {
               script.outcome.state = "closed";
-              script.outcome.results = (turn?.toolResults ?? []).map(clipped);
+              script.outcome.results = scriptedAnswers(script.calls, turn?.toolResults ?? []).map(
+                clipped,
+              );
               streamText(MOCK_FM_DONE_TEXT);
               return;
             }
@@ -1493,4 +1549,174 @@ export async function startMockProvider(
         server.closeAllConnections();
       }),
   };
+}
+
+/**
+ * The captain's message the served turn carries: the newest of
+ * `inTurnOpenAsks`. None when no row is in turn.
+ */
+export function newestOpenAsk(served: string): string | undefined {
+  return inTurnOpenAsks(served).at(-1);
+}
+
+/**
+ * The captain's messages the served turn holds, oldest first: the open_asks
+ * rows in the in-turn state, after playing every served context in order. A
+ * complete context lists every open message; a context of changes lists
+ * only the rows that changed, replacing earlier rows by ask_id, and the ids
+ * it removed. Each row is a table line (`<ask_id>,"<sent>",<state>`) or,
+ * when a row carries a nested field such as `running`, a list item
+ * (`- ask_id: ...` then `sent:` and `state:`). The encoder quotes an id that
+ * reads as a number (all digits, or digits around one e), wherever it
+ * stands.
+ */
+export function inTurnOpenAsks(served: string): string[] {
+  const rows = new Map<string, { sent: string; inTurn: boolean }>();
+  for (const chunk of served.split("context (not the user)").slice(1)) {
+    const text = chunk.replaceAll("\\n", "\n").replaceAll('\\"', '"');
+    // A complete context lists every open message, or none by leaving the section out.
+    if (/^delivery: "?complete/m.test(text) || /^removed_sections.*\bopen_asks\b/m.test(text))
+      rows.clear();
+    const at = text.search(/^open_asks[[:]/m);
+    if (at < 0) continue;
+    const rest = text.slice(at).split("\n").slice(1);
+    let item: { sent: string; inTurn: boolean } | undefined;
+    for (const line of rest) {
+      if (!/^\s/.test(line)) break;
+      const removed = line.match(/^\s*removed\[\d+\]: (.*)$/);
+      if (removed)
+        for (const id of removed[1]?.split(",") ?? []) rows.delete(id.trim().replaceAll('"', ""));
+      const table = line.match(/^\s*"?([0-9a-f]{8})"?,"([^"]+)",(.*)$/);
+      if (table?.[1] && table[2])
+        rows.set(table[1], { sent: table[2], inTurn: table[3]?.includes(IN_TURN) ?? false });
+      const listed = line.match(/^\s*- ask_id: "?([0-9a-f]{8})"?$/);
+      if (listed?.[1]) {
+        item = { sent: "", inTurn: false };
+        rows.set(listed[1], item);
+      } else if (item) {
+        const sent = line.match(/^\s*sent: "([^"]+)"/)?.[1];
+        if (sent) item.sent = sent;
+        if (/^\s*state: /.test(line)) item.inTurn = line.includes(IN_TURN);
+      }
+    }
+  }
+  return [...rows]
+    .filter(([, row]) => row.inTurn)
+    .sort(([, a], [, b]) => (a.sent < b.sent ? -1 : a.sent > b.sent ? 1 : 0))
+    .map(([id]) => id);
+}
+
+/** Whether the newest captain segment served is words they typed, not a card's choice. */
+function typedCaptainTurn(served: string): boolean {
+  const at = served.lastIndexOf("[user]");
+  if (at < 0) return false;
+  // The label, the choice's label on one line, then "Choice on" (captainWakes.ts).
+  return !/^\[user\](?:\\n|\n)[^\n]*?(?:\\n|\n)Choice on /.test(served.slice(at, at + 2_000));
+}
+
+/** A first mate call naming the captain's message it answers, unless it names a source already. */
+function namingAsk(call: ScriptedCall, askId: string): ScriptedCall {
+  const args = call.args as Record<string, unknown>;
+  if (!ATTRIBUTING_TOOLS.has(call.name) || "ask_id" in args || "origin" in args) return call;
+  return { ...call, args: { ...args, ask_id: askId } } as ScriptedCall;
+}
+
+/**
+ * The words that tell a refusal for leaving an action's source to the turn
+ * (`messageBesideSourcesRefusal`): what follows the held sources, up to its
+ * first comma.
+ */
+const SOURCE_REFUSAL = messageBesideSourcesRefusal(["0"], []).split(": ")[1]?.split(",")[0] ?? "";
+
+/**
+ * The captain's message a call goes again naming (`refusedCallsNamed`): the
+ * newest its refusal for leaving its source to the turn lists. None for any
+ * other answer, or for a call that named a message already.
+ */
+function retryNaming(answer: string, args: Record<string, unknown>): string | undefined {
+  if (!answer.includes(SOURCE_REFUSAL) || "ask_id" in args) return undefined;
+  return [...answer.matchAll(/the captain's message (\w+) \(ask_id\)/g)].at(-1)?.[1];
+}
+
+/**
+ * What came back for a scripted turn's calls, one answer each in their
+ * order. A call the host refused for leaving its source to the turn, beside
+ * a report or notice the turn also holds, answers with its named retry's
+ * result: the retries go out together after the first answers, in the order
+ * of the refusals, so they come back after them in that order.
+ */
+function scriptedAnswers(calls: ScriptedCall[], results: string[]): string[] {
+  const retries = results.slice(calls.length);
+  const answers = results.slice(0, calls.length).map((answer, index) => {
+    const args = (calls[index]?.args ?? {}) as Record<string, unknown>;
+    return retryNaming(answer, args) ? (retries.shift() ?? answer) : answer;
+  });
+  return [...answers, ...retries];
+}
+
+/**
+ * The first mate's last calls again, each the host refused for leaving its
+ * source to the turn, naming the newest captain message its own refusal
+ * lists. A scripted turn makes several calls at once, and each refused one
+ * goes again, in order, as a model reading the refusals does.
+ */
+function refusedCallsNamed(body: string): ScriptedCall[] {
+  let request: unknown;
+  try {
+    request = JSON.parse(body);
+  } catch {
+    return [];
+  }
+  /** The model's answers in order, each the calls it made at once. */
+  const batches: { id: string; name: string; args: Record<string, unknown> }[][] = [];
+  const results = new Map<string, string>();
+  let resultSince = true;
+  const parsed = (text: unknown) => {
+    try {
+      return typeof text === "string" ? (JSON.parse(text) as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  };
+  const call = (id: unknown, name: string, args: Record<string, unknown>) => {
+    if (resultSince) batches.push([]);
+    resultSince = false;
+    batches.at(-1)?.push({ id: String(id ?? ""), name, args });
+  };
+  const result = (id: string, content: unknown) => {
+    resultSince = true;
+    results.set(id, typeof content === "string" ? content : JSON.stringify(content ?? ""));
+  };
+  const visit = (item: unknown) => {
+    if (!item || typeof item !== "object") return;
+    const entry = item as Record<string, unknown>;
+    // Chat completions, Anthropic messages and responses each say a call
+    // and its result their own way.
+    if (Array.isArray(entry.tool_calls))
+      for (const one of entry.tool_calls as {
+        id?: string;
+        function?: { name?: string; arguments?: string };
+      }[])
+        if (one.function?.name) call(one.id, one.function.name, parsed(one.function.arguments));
+    if (entry.role === "tool" && typeof entry.tool_call_id === "string")
+      result(entry.tool_call_id, entry.content);
+    if (entry.type === "tool_use" && typeof entry.name === "string")
+      call(entry.id, entry.name, (entry.input ?? {}) as Record<string, unknown>);
+    if (entry.type === "tool_result" && typeof entry.tool_use_id === "string")
+      result(entry.tool_use_id, entry.content);
+    if (entry.type === "function_call" && typeof entry.name === "string")
+      call(entry.call_id, entry.name, parsed(entry.arguments));
+    if (entry.type === "function_call_output" && typeof entry.call_id === "string")
+      result(entry.call_id, entry.output);
+    for (const value of Object.values(entry)) if (Array.isArray(value)) value.forEach(visit);
+  };
+  visit(request);
+  return (batches.at(-1) ?? []).flatMap((made) => {
+    const askId = retryNaming(results.get(made.id) ?? "", made.args);
+    if (!askId) return [];
+    const name = made.name.startsWith(CLAUDE_SEAT_TOOL_PREFIX)
+      ? made.name.slice(CLAUDE_SEAT_TOOL_PREFIX.length)
+      : made.name;
+    return [{ name, args: { ...made.args, ask_id: askId } } as ScriptedCall];
+  });
 }

@@ -25,8 +25,11 @@ const JOURNEY = "tests/e2e/meter-reading.spec.ts";
 
 type Posted = { sha: string; state: string; description: string; target_url?: string };
 
-/** A GitHub that holds one passing journeys.yml request at `proved`, whose status reads success. */
-function github(proved: string) {
+/**
+ * A GitHub that holds one passing journeys.yml request at `proved`, whose
+ * status reads success, or no request when there is no proved version.
+ */
+function github(proved?: string) {
   const posted: Posted[] = [];
   const server: Server = createServer((request, response) => {
     let body = "";
@@ -40,14 +43,16 @@ function github(proved: string) {
         posted.push({ sha: url.split("/").pop() ?? "", ...JSON.parse(body) });
       else if (url.includes("/actions/workflows/journeys.yml/runs"))
         answer = {
-          workflow_runs: [
-            {
-              id: 7,
-              head_sha: proved,
-              conclusion: "success",
-              html_url: "https://github.test/runs/7",
-            },
-          ],
+          workflow_runs: proved
+            ? [
+                {
+                  id: 7,
+                  head_sha: proved,
+                  conclusion: "success",
+                  html_url: "https://github.test/runs/7",
+                },
+              ]
+            : [],
         };
       else if (url.startsWith(`/repos/meter/app/commits/${proved}/status`))
         answer = {
@@ -114,43 +119,50 @@ function project() {
   return { dir, git, write, proved };
 }
 
-/** Rebase the branch onto main, then run the code checks' step on it as ci.yml does. */
-async function stepAfterRebase(at: ReturnType<typeof project>) {
-  at.git("update-ref", "refs/remotes/origin/main", "main");
-  at.git("checkout", "-q", "inf/meter");
-  at.git("rebase", "-q", "main");
-  const head = at.git("rev-parse", "HEAD");
-  const { server, posted } = github(at.proved);
+/**
+ * Run `scripts/journey-status.ts` with `args` at the project's checked-out
+ * version, as a workflow step does, against a GitHub that holds a passing
+ * request at `proved`, if any.
+ */
+async function step(at: ReturnType<typeof project>, args: string[], proved?: string) {
+  const { server, posted } = github(proved);
   open = server;
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const port = (server.address() as AddressInfo).port;
   const outputs = join(scratchDir("journey-status-outputs-"), "outputs");
   writeFileSync(outputs, "");
   const code = await new Promise<number | null>((done) => {
-    const child = spawn(
-      process.execPath,
-      [
-        "scripts/journey-status.ts",
-        "branch",
-        "--base",
-        at.git("merge-base", "origin/main", "HEAD"),
-      ],
-      {
-        cwd: at.dir,
-        stdio: "ignore",
-        env: {
-          ...process.env,
-          GITHUB_TOKEN: "token",
-          GITHUB_REPOSITORY: "meter/app",
-          GITHUB_API_URL: `http://127.0.0.1:${port}`,
-          GITHUB_REF_NAME: "inf/meter",
-          GITHUB_OUTPUT: outputs,
-        },
+    const child = spawn(process.execPath, ["scripts/journey-status.ts", ...args], {
+      cwd: at.dir,
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        GITHUB_TOKEN: "token",
+        GITHUB_REPOSITORY: "meter/app",
+        GITHUB_API_URL: `http://127.0.0.1:${port}`,
+        GITHUB_REF_NAME: at.git("rev-parse", "--abbrev-ref", "HEAD"),
+        GITHUB_OUTPUT: outputs,
       },
-    );
+    });
     child.on("exit", done);
   });
-  return { head, code, posted, outputs: readFileSync(outputs, "utf8") };
+  open.close();
+  open = undefined;
+  return { code, posted, outputs: readFileSync(outputs, "utf8") };
+}
+
+/** Rebase the branch onto main, then run the code checks' step on it as ci.yml does. */
+async function stepAfterRebase(at: ReturnType<typeof project>) {
+  at.git("update-ref", "refs/remotes/origin/main", "main");
+  at.git("checkout", "-q", "inf/meter");
+  at.git("rebase", "-q", "main");
+  const head = at.git("rev-parse", "HEAD");
+  const ran = await step(
+    at,
+    ["branch", "--base", at.git("merge-base", "origin/main", "HEAD")],
+    at.proved,
+  );
+  return { head, ...ran };
 }
 
 describe("an earlier journey proof across a rebase (scripts/journey-status.ts)", () => {
@@ -177,8 +189,63 @@ describe("an earlier journey proof across a rebase (scripts/journey-status.ts)",
     at.write({ "src/meter.ts": "export function reading(): number {\n  return 2;\n}\n" });
     const { head, code, posted, outputs } = await stepAfterRebase(at);
     expect(code).toBe(0);
-    // ci.yml's last job posts the failure from these, once the other jobs pass.
+    // ci.yml's last job posts the failure from the first two once the other jobs pass,
+    // and its `journeys` job requests the rest beside the branch check; the branch edits
+    // the journey, so the request adds the Mac's every-test round.
     expect(posted).toEqual([]);
-    expect(outputs).toBe(`hold=1\nhead=${head}\n`);
+    const base = at.git("merge-base", "main", head);
+    expect(outputs).toBe(
+      `hold=1\nhead=${head}\nfiles=${JOURNEY}\nplatforms=both\nmac-once=true\nbase=${base}\n`,
+    );
+  });
+});
+
+// INF-11579: a branch built on another change's approved version, a practice
+// or batch version its own check measures it from ("Checked on its own" in
+// docs/testing.md, "A pushed branch"), was held red after the journeys its
+// branch check requested passed, because journeys.yml's chooser read the list
+// from main, where the version's other changes reach more journeys.
+describe("a branch built on a practice version (scripts/journey-status.ts)", () => {
+  const DIAL = "tests/e2e/dial-reading.spec.ts";
+
+  it("proves the change by the journeys its branch check listed from that version", async () => {
+    const at = project();
+    at.write({
+      "src/dial.ts": "export function turn(): number {\n  return 1;\n}\n",
+      [DIAL]: 'import { turn } from "../../src/dial";\n\ntest("turns", () => turn());\n',
+    });
+    at.git("update-ref", "refs/remotes/origin/main", "main");
+    // Another change's approved version, carried by the practice version the
+    // branch is built on, reaches the dial journey.
+    at.git("checkout", "-q", "-b", "inf/dial");
+    const practice = at.write({
+      "src/dial.ts": "export function turn(): number {\n  return 2;\n}\n",
+    });
+    at.git("checkout", "-q", "-b", "inf/meter-on-dial");
+    at.write({ "src/meter.ts": "export function reading(): number {\n  return 3;\n}\n" });
+
+    // ci.yml's code checks, with the base its change-base step found.
+    const hold = await step(at, ["branch", "--base", practice]);
+    expect(hold.code).toBe(0);
+    const outputs = Object.fromEntries(
+      hold.outputs
+        .trim()
+        .split("\n")
+        .map((line) => line.split(/=(.*)/s).slice(0, 2)),
+    );
+    expect(outputs).toMatchObject({ hold: "1", files: JOURNEY, base: practice });
+
+    // journeys.yml's chooser in the request ci.yml's `journeys` job makes with those outputs.
+    const covers = await step(at, [
+      "covers",
+      "--files",
+      outputs.files ?? "",
+      "--platforms",
+      outputs.platforms ?? "",
+      "--base",
+      outputs.base ?? "",
+    ]);
+    expect(covers.code).toBe(0);
+    expect(covers.outputs).toBe("proves=true\njourneys=1\n");
   });
 });

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  An administrator's policy for Infinitary on Windows: https://docs.getinfinitary.com/manage-in-your-organization/
+  Copy this file to PolicyDefinitions and en-US\Infinitary.adml to PolicyDefinitions\en-US.
+  Every policy is under Administrative Templates, Infinitary, for the computer and for each account.
+-->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="infinitary" namespace="GetInfinitary.Policies.Infinitary" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_INFINITARY" displayName="$(string.SUPPORTED_INFINITARY)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="Infinitary" displayName="$(string.Infinitary)" />
+  </categories>
+  <policies>
+    <policy name="DisableBrowser" class="Both" displayName="$(string.DisableBrowser)" explainText="$(string.DisableBrowser_Explain)" key="Software\Policies\Infinitary" valueName="disableBrowser">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableRemoteAccess" class="Both" displayName="$(string.DisableRemoteAccess)" explainText="$(string.DisableRemoteAccess_Explain)" key="Software\Policies\Infinitary" valueName="disableRemoteAccess">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="AllowRemoteAccess" class="Both" displayName="$(string.AllowRemoteAccess)" explainText="$(string.AllowRemoteAccess_Explain)" presentation="$(presentation.AllowRemoteAccess)" key="Software\Policies\Infinitary">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <elements>
+        <list id="AllowRemoteAccess_Kinds" key="Software\Policies\Infinitary\allowRemoteAccess" valuePrefix="" />
+      </elements>
+    </policy>
+    <policy name="RequireLocalApproval" class="Both" displayName="$(string.RequireLocalApproval)" explainText="$(string.RequireLocalApproval_Explain)" key="Software\Policies\Infinitary" valueName="requireLocalApproval">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableDiagnostics" class="Both" displayName="$(string.DisableDiagnostics)" explainText="$(string.DisableDiagnostics_Explain)" key="Software\Policies\Infinitary" valueName="disableDiagnostics">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableUsageConnection" class="Both" displayName="$(string.DisableUsageConnection)" explainText="$(string.DisableUsageConnection_Explain)" key="Software\Policies\Infinitary" valueName="disableUsageConnection">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="AllowedApprovalModes" class="Both" displayName="$(string.AllowedApprovalModes)" explainText="$(string.AllowedApprovalModes_Explain)" presentation="$(presentation.AllowedApprovalModes)" key="Software\Policies\Infinitary">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <elements>
+        <list id="AllowedApprovalModes_Modes" key="Software\Policies\Infinitary\allowedApprovalModes" valuePrefix="" />
+      </elements>
+    </policy>
+    <policy name="AutoReview" class="Both" displayName="$(string.AutoReview)" explainText="$(string.AutoReview_Explain)" presentation="$(presentation.AutoReview)" key="Software\Policies\Infinitary">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <elements>
+        <multiText id="AutoReview_Environment" key="Software\Policies\Infinitary\autoReview" valueName="environment" maxLength="2048" maxStrings="64" />
+        <multiText id="AutoReview_Allow" key="Software\Policies\Infinitary\autoReview" valueName="allow" maxLength="2048" maxStrings="64" />
+        <multiText id="AutoReview_SoftDeny" key="Software\Policies\Infinitary\autoReview" valueName="soft_deny" maxLength="2048" maxStrings="64" />
+        <multiText id="AutoReview_HardDeny" key="Software\Policies\Infinitary\autoReview" valueName="hard_deny" maxLength="2048" maxStrings="64" />
+      </elements>
+    </policy>
+    <policy name="Hooks" class="Both" displayName="$(string.Hooks)" explainText="$(string.Hooks_Explain)" presentation="$(presentation.Hooks)" key="Software\Policies\Infinitary">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <elements>
+        <text id="Hooks_Json" valueName="hooks" required="true" maxLength="1000000" />
+      </elements>
+    </policy>
+    <policy name="AllowManagedHooksOnly" class="Both" displayName="$(string.AllowManagedHooksOnly)" explainText="$(string.AllowManagedHooksOnly_Explain)" key="Software\Policies\Infinitary" valueName="allowManagedHooksOnly">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="PolicyAddress" class="Both" displayName="$(string.PolicyAddress)" explainText="$(string.PolicyAddress_Explain)" presentation="$(presentation.PolicyAddress)" key="Software\Policies\Infinitary">
+      <parentCategory ref="Infinitary" />
+      <supportedOn ref="SUPPORTED_INFINITARY" />
+      <elements>
+        <text id="PolicyAddress_Address" valueName="policyAddress" required="true" maxLength="2048" />
+        <list id="PolicyAddress_Keys" key="Software\Policies\Infinitary\policyKeys" valuePrefix="" />
+        <decimal id="PolicyAddress_Refresh" valueName="policyRefreshMinutes" required="true" minValue="15" maxValue="1440" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

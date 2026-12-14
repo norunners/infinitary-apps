@@ -133,7 +133,7 @@ describe("an override naming the kept write", () => {
   // captain's click or a yes the write itself names, never an override.
   it("is refused whole, the refusal naming the hold's own way", () => {
     expect(overrideRefusal(["checks", "kept-write"])).toBe(
-      "Override refused: nothing was recorded. Soft hold kept-write: it passes when the captain clicks the button that sends it, or github_write names as its allowance a yes that still stands and covers it: a project direction heard from the captain by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override.",
+      "Override refused: nothing was recorded. Soft hold kept-write: it passes when the captain clicks the button that sends it, or github_write names as its allowance a yes that still stands and covers it: a direction the task's crew is served, heard from the captain, by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override.",
     );
   });
 });

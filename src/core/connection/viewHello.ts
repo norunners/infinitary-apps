@@ -18,12 +18,19 @@ import {
   DEVICE_SAVED_NAMES,
   FORGE_COMMIT_IDENTITY,
   HOME_ADDED_ADDRESSES,
+  HOME_MOVE_WORK,
+  INTEGRATION_RUNS_AT,
   MCP_COMMAND_EDIT,
   OWN_COLOR_THEMES,
   PACKAGE_INSTALL_ORDER,
   PACKAGE_KEPT_COPY,
+  PHONE_TAILSCALE,
+  REMOTE_ALLOW_LIST,
   SETTINGS_CURRENT,
+  SIDE_BY_SIDE_VIEWS,
   SIGN_IN_ATTEMPTS,
+  SIZES_BELOW_100,
+  SMALLER_SIZES,
   SYSTEM_PACKAGE_HELLO,
   UPDATE_LET_GO_CHANGE,
   USAGE_WRAPPED_CHOICES,
@@ -106,6 +113,8 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, AMBIENT_AWAY) ? [] : ["ambientPlaysWhenAway"]),
     ...(listsChange(hello.changes, CREW_GROUPING) ? [] : ["crewGrouping"]),
     ...(listsChange(hello.changes, CARD_VIEW) ? [] : ["cardView"]),
+    ...(listsChange(hello.changes, SIDE_BY_SIDE_VIEWS) ? [] : ["sideBySideViews"]),
+    ...(listsChange(hello.changes, SMALLER_SIZES) ? [] : [SIZES_BELOW_100]),
     ...(listsChange(hello.changes, COLOR_THEME) ? [] : ["colorTheme"]),
     ...(listsChange(hello.changes, OWN_COLOR_THEMES) ? [] : ["ownColorThemes"]),
     ...(listsChange(hello.changes, USAGE_WRAPPED_CHOICES) ? [] : ["usageWrapped"]),
@@ -127,9 +136,12 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, COMPUTER_UPDATING) ? [] : ["updating"]),
     // A device's restart, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, COMPUTER_RESTARTING) ? [] : ["restarting"]),
+    ...(listsChange(hello.changes, HOME_MOVE_WORK) ? [] : ["homeWork"]),
     // A device's own name under the one the person chose, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, DEVICE_SAVED_NAMES) ? [] : ["ownName"]),
     ...(listsChange(hello.changes, COMPUTER_TAILNET) ? [] : ["tailscaleCaller"]),
+    // A phone's own Tailscale, which an older view's strict device list cannot read.
+    ...(listsChange(hello.changes, PHONE_TAILSCALE) ? [] : ["phoneTailscale"]),
     ...(listsChange(hello.changes, PACKAGE_KEPT_COPY) ? [] : ["keepsOwnCopy"]),
     // A computer's switches, which an older view's strict device list cannot read; it reads the narrower kind instead.
     ...(listsChange(hello.changes, DEVICE_ABILITIES_CHANGE) ? [] : ["abilities"]),
@@ -138,9 +150,13 @@ export function unreadLook(hello: ViewHello): string[] {
     // A computer's package install order and its line, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, PACKAGE_INSTALL_ORDER) ? [] : ["packageOrder", "packageLine"]),
     ...(listsChange(hello.changes, MCP_COMMAND_EDIT) ? [] : ["runsRevision"]),
+    // Where an MCP server's row runs, which an older view's strict integrations view cannot read.
+    ...(listsChange(hello.changes, INTEGRATION_RUNS_AT) ? [] : ["runsAt"]),
     // A browser sign-in's attempt, which an older view's strict integrations view cannot read.
     ...(listsChange(hello.changes, SIGN_IN_ATTEMPTS) ? [] : ["signInAttempt"]),
     // An Android phone's system word, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, ANDROID_SYSTEM) ? [] : ["androidSystem"]),
+    // A switch's policy reason, which an older view's strict device list cannot read.
+    ...(listsChange(hello.changes, REMOTE_ALLOW_LIST) ? [] : ["abilityFixedPolicy"]),
   ];
 }

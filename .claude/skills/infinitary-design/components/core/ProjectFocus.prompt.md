@@ -1,5 +1,6 @@
 The top bar's project pill: one pill, centred in the bar, that focuses the window on one project and opens into a row of project pills centred on the bar (`docs/project-focus.md`).
 It shows only while there are two projects or more; Scratch and the app's own workspace count only while each has a task the Tasks panel lists.
+The bar's left group stops 12px short of the pill at rest, so its words never run under it: the line that names another computer gives up its room first, its name cut short.
 
 **The pill at rest.**
 A 26px pill with `--radius-pill`, a `--line-1` border and no fill; its name at `--text-sm` weight 500 in `--fg-2`, All projects or the focused project's name.

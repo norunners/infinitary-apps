@@ -4,7 +4,7 @@ import type { FeedLine } from "../../../src/shared/feed";
 import { wordedLine } from "../../../src/shared/i18n/said";
 import type { CorePushChannel } from "../../../src/shared/ipc";
 import { panelQuotaSnapshot, type QuotaSnapshotView } from "../../../src/shared/quota";
-import { type ReadName, readCatalog } from "../../../src/shared/reads";
+import { type ReadGrant, type ReadName, readCatalog } from "../../../src/shared/reads";
 import { type ComputerResourcesView, panelComputerResources } from "../../../src/shared/resources";
 import type { ProjectView, TaskBoard, TaskDetail } from "../../../src/shared/tasks";
 import { presentBoard, presentProjects, presentTask } from "../../../src/shared/taskWaiting";
@@ -70,8 +70,13 @@ export function phoneReads(ask: PhoneAsk): PhoneReads {
 
   const readApi: ReadApi = {
     read: async (name: ReadName, args, grant) => {
-      const entry = readCatalog[name] as unknown as { channel: string; toRequest: (args: unknown, grant: unknown) => unknown[] };
+      const entry = readCatalog[name] as unknown as { channel: string; toRequest: (args: unknown, grant: ReadGrant) => unknown[] };
       if (name === "tasks.board" || name === "tasks.detail") needCards();
+      if (grant.panel && (name === "feed.recent" || name === "tasks.detail")) {
+        // A home without `panel-read-names` refuses the argument, and answers the read without it as recorded.
+        const { panel: _named, ...recorded } = grant;
+        return ask(entry.channel, entry.toRequest(args, grant)).catch(() => ask(entry.channel, entry.toRequest(args, recorded)));
+      }
       if (name === "tasks.board" && (args as { closed?: false }).closed === false) {
         // An older home refuses the lesser read: the whole board answers it.
         return ask(entry.channel, entry.toRequest(args, grant)).catch(() => ask(entry.channel, entry.toRequest({}, grant)));

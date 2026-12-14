@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batches-details-focus-test-waits-for-focus",
+      "reason": "The Batches details card's open-batch browser test waits for focus to land on the first change instead of reading it once; it changes only a test, so nothing a person sees changes."
+    }
+  ]
+}

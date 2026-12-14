@@ -3,5 +3,6 @@
   "name": "Moving from kunchenguid/firstmate",
   "description": "How a person's projects, queued work and standing preferences move from a kunchenguid/firstmate folder into Infinitary, with that folder left as it was. Read only during a move.",
   "firstmate": "guide.md",
+  "firstmateWhen": "an ask to move over from kunchenguid/firstmate, and that move's reports and card.",
   "skills": "skills"
 }

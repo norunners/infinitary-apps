@@ -13,9 +13,9 @@ source:
   "#add-pictures-and-files":
     "db34374a8b8bda8c"
   "#talk-instead-of-typing":
-    "78d2c6a8f9f154f6"
+    "3adc744187b46873"
   "#answer-it-on-a-card":
-    "82d07dfd17f22414"
+    "677d2fa50dbf1d37"
   "#the-whole-conversation":
     "4b139bdd46dd4da0"
   "#choosing-its-model":
@@ -90,9 +90,12 @@ description: 你的大副是誰、會做什麼和不做什麼、怎麼跟它說�
 訊息框裡的提示會寫出是哪個鍵：「輸入文字，或按住右側 ⌥ 說話」。
 在 Linux 和 Windows 上，這個鍵是右側的 Ctrl。
 你說的話會在你的電腦上轉成文字，送出前你可以先編輯。
+你想說多久都可以：大約每兩分鐘，已說的話就會填入訊息，Infinitary 繼續聽。20 分鐘後它停止聆聽，保留你說的每句話，並在訊息框下方說明；你本想用來停止的那次按鍵不會開始新的錄音。
 要更換按鍵或關閉聽寫，請使用[設定 → 一般](/zh-hant/settings/#general)中的「**聽寫**」。
 
 ### 在卡片上回答 {#answer-it-on-a-card}
+
+大副所寫卡片的頂端會顯示撰寫該版本的模型名稱，以及已知的推理層級。
 
 大副或船員帶來卡片時，請直接在卡片上回答。
 你在卡片下方輸入的內容，會送給寫這張卡片的人。

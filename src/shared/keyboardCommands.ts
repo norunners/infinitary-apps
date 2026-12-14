@@ -54,7 +54,13 @@ export type CommandRisk = "view" | "edit" | "navigate" | "close";
 
 /** A Settings section a build may not offer, and whether this one does; one unread is not offered. */
 export type CommandSection = "devices" | "secrets";
-export type CommandSections = Partial<Record<CommandSection, boolean>>;
+export type CommandSections = Partial<Record<CommandSection, boolean>> & {
+  browserDisabled?: boolean;
+};
+
+export function isBrowserCommand(id: string): boolean {
+  return id === "cards.show-browser" || id.startsWith("browser.");
+}
 
 export type KeyboardCommand = {
   /** What the command does, in the words a person reads in a list of commands. */
@@ -883,6 +889,19 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandCardsShowInfoWords());
     },
   },
+  "cards.show-timeline": {
+    get label() {
+      return m.commandCardsShowTimeline();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "navigate",
+    keys: [],
+    get searchWords() {
+      return searchWords(m.commandCardsShowTimelineWords());
+    },
+  },
   "cards.show-cards": {
     get label() {
       return m.commandCardsShowCards();
@@ -1009,6 +1028,21 @@ export const KEYBOARD_COMMANDS = {
     keys: [],
     get searchWords() {
       return searchWords(m.commandTaskMoveComputerWords());
+    },
+  },
+  // The shown task record's model menu (docs/task-record.md, "The model
+  // menu"): opens it, which switches nothing until a pick.
+  "task.switch-model": {
+    get label() {
+      return m.commandTaskSwitchModel();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "navigate",
+    keys: [],
+    get searchWords() {
+      return searchWords(m.commandTaskSwitchModelWords());
     },
   },
   // The shown task record's Close as done (INF-3169's plan, piece 3): opens
@@ -1143,22 +1177,6 @@ export const KEYBOARD_COMMANDS = {
     keys: [],
     get searchWords() {
       return searchWords(m.commandUpdatesLaterWords());
-    },
-  },
-  // The update notice's Update now, chosen by name once an update's save
-  // passed its limit and let it go, and only then (docs/alpha.md,
-  // "Saving work before an update"); a person may give it a key.
-  "updates.now": {
-    get label() {
-      return m.commandUpdatesNow();
-    },
-    scope: "window",
-    runs: "shell",
-    repeat: false,
-    risk: "navigate",
-    keys: [],
-    get searchWords() {
-      return searchWords(m.commandUpdatesNowWords());
     },
   },
   // INF-2073: Settings → General's Check for updates, chosen by name; a person may give it a key.
@@ -1522,23 +1540,6 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandModelsCheckWords());
     },
   },
-  // Devices, with the first computer whose update's save passed its limit and
-  // let it go chosen and focus on its Update now (docs/devices.md, "Saving work before an
-  // update"); chosen by name, and only where Devices shows.
-  "devices.update-now": {
-    get label() {
-      return m.commandDevicesUpdateNow();
-    },
-    scope: "window",
-    runs: "shell",
-    repeat: false,
-    risk: "navigate",
-    keys: [],
-    get searchWords() {
-      return searchWords(m.commandDevicesUpdateNowWords());
-    },
-    section: "devices",
-  },
   // This Mac's own SSH connections to the Macs it added by their address,
   // each it stopped trying tried once more (docs/devices.md, "Through the
   // home's SSH"); chosen by name, and only where Devices shows.
@@ -1604,6 +1605,20 @@ export const KEYBOARD_COMMANDS = {
     },
     get searchWords() {
       return searchWords(m.commandCardsGoToWords());
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "navigate",
+    keys: [],
+  },
+  // Chosen by name, with no default key, as Go to a card is.
+  "settings.find": {
+    get label() {
+      return m.commandSettingsFind();
+    },
+    get searchWords() {
+      return searchWords(m.commandSettingsFindWords());
     },
     scope: "window",
     runs: "shell",

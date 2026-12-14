@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-foot-state-whole",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A merge card's checks state reads whole beside a long line count",
+      "body": "A merge card no longer cuts a state such as Checks passed to Checks pass... when the project name and line count beside it leave just enough room for the words. The state now reads whole on the same line.",
+      "picture": {
+        "dark": "merge-card-foot-state-whole-dark.webp",
+        "light": "merge-card-foot-state-whole-light.webp",
+        "alt": "The foot of a merge card reading Checks passed in full beside Default workspace and +1,530 −214 · +602,375 −2,906 generated, above the Merge button"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

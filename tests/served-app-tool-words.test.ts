@@ -401,6 +401,14 @@ async function collectCrewmateSurfaces(): Promise<Surface[]> {
     text: idleNoteNudgeText({ id: "note-1", title: "Note" }, false, true),
   });
   surfaces.push({
+    name: "idleNoteNudgeText(stop)",
+    text: idleNoteNudgeText({ id: "note-1", title: "Note" }, false, false, {
+      on: "checks",
+      head: "a".repeat(40),
+      red: ["build"],
+    }),
+  });
+  surfaces.push({
     name: "renderAnswerShapeSection(retrieval)",
     text: renderAnswerShapeSection(false, "retrieval"),
   });

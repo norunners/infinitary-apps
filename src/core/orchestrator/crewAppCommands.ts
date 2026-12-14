@@ -14,8 +14,8 @@ type Reach = Pick<CrewSupervisorOptions, "appToolCommands" | "taskCommands" | "m
 /**
  * Whether a crewmate is served its bridged app tools as task commands: its
  * runtime's switch is on and its shell is granted them, here by this Mac's
- * task channel or there by a computer that lists the change and keeps task
- * browsers, whose channel carries them. An unsafe data reader has no shell.
+ * task channel or there by a computer that lists the change and supports
+ * task commands independently of its browser. An unsafe data reader has no shell.
  */
 export function servesAppCommands(reach: Reach, backend: string, crewmate: CrewmateSpec): boolean {
   if (crewmate.fenced || reach.appToolCommands?.(backend) !== true) return false;
@@ -23,7 +23,7 @@ export function servesAppCommands(reach: Reach, backend: string, crewmate: Crewm
     return reach.taskCommands?.grantAppTools !== undefined;
   const machines = reach.machines;
   return (
-    machines?.keepsBrowsers?.(crewmate.machineId) === true &&
+    machines?.keepsTaskCommands?.(crewmate.machineId) === true &&
     machines.listsChange?.(crewmate.machineId, APP_TOOL_COMMANDS_OPEN) === true
   );
 }

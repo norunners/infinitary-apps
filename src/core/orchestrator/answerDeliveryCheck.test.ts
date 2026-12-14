@@ -309,12 +309,17 @@ describe("the answer-delivery check across a restart", () => {
     covered("m1", "panels");
     covered("m2", "panels");
     covered("m3", "meter");
+    // One message's own lookup, or the read-ahead's lookup of every open one.
     const lookups = vi.spyOn(TaskEventStore.prototype, "askAttributions");
+    const ahead = vi.spyOn(TaskEventStore.prototype, "askAttributionsByAsk");
     try {
       f.boot().sweep();
-      expect(lookups.mock.calls.flatMap(([askIds]) => askIds).sort()).toEqual(["m1", "m2", "m3"]);
+      expect(
+        [...lookups.mock.calls, ...ahead.mock.calls].flatMap(([askIds]) => askIds).sort(),
+      ).toEqual(["m1", "m2", "m3"]);
     } finally {
       lookups.mockRestore();
+      ahead.mockRestore();
     }
     // Their work still runs: nothing is retried or noticed.
     expect(f.retryRows()).toEqual([]);

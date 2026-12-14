@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkJourneys, chosenJourneys } from "../scripts/windows-journeys.ts";
+import { checkJobs, checkJourneys, chosenJourneys } from "../scripts/windows-journeys.ts";
 import { loadYamlFile, workflowValue } from "./helpers/releaseWorkflows";
 
 // The captain's pick on INF-7512's velocity review: "Let a Windows check
@@ -55,28 +55,35 @@ describe("the journeys a Windows check request names", () => {
 });
 
 describe("windows.yml's check job", () => {
-  const ran = (journeys: string, guard: string | undefined) =>
-    guard === undefined
-      ? true
-      : workflowValue(guard, { needs: { build: { outputs: { journeys } } } });
+  const known = checkJourneys();
+  // Each journey is a job of its own, so the PC's two Windows 11 places run
+  // them side by side; a step runs in the job whose matrix names its journey.
+  const ran = (journey: string, guard: string | undefined) =>
+    guard === undefined ? true : workflowValue(guard, { matrix: { journey, round: 1 } });
 
-  it.each(checkJourneys())("runs %s only when the request names it or names none", (journey) => {
+  it("runs a job for each journey the request names, or for every one when it names none", () => {
+    expect(checkJobs([], known)).toEqual(known);
+    expect(checkJobs(["card-overlay-windows"], known)).toEqual(["card-overlay-windows"]);
+    expect(checkJobs(["installed-windows", "card-overlay-windows"], known)).toEqual([
+      "installed-windows",
+      "card-overlay-windows",
+    ]);
+  });
+
+  it.each(known)("runs %s only in its own job", (journey) => {
     const runs = check.steps.filter((s) => s.run?.includes(`tests/windows/${journey}.spec.ts`));
     expect(runs).not.toHaveLength(0);
     for (const s of runs) {
-      expect(ran("", s.if)).toBe(true);
       expect(ran(journey, s.if)).toBe(true);
-      expect(ran(`some-other ${journey}`, s.if)).toBe(true);
-      expect(ran("some-other", s.if)).toBe(false);
+      for (const other of known.filter((each) => each !== journey))
+        expect(ran(other, s.if)).toBe(false);
       expect(ran(`${journey}-longer`, s.if)).toBe(false);
     }
   });
 
-  it("puts Git for Windows in place only for a card overlay check without the installer journey before it", () => {
+  it("puts Git for Windows in place in the card overlay's job, whose machine never ran the installer journey", () => {
     const step = check.steps.find((s) => s.name?.startsWith("Put Git for Windows in place"));
     expect(ran("card-overlay-windows", step?.if)).toBe(true);
-    expect(ran("installed-windows card-overlay-windows", step?.if)).toBe(false);
-    expect(ran("", step?.if)).toBe(false);
     expect(ran("installed-windows", step?.if)).toBe(false);
   });
 });

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-checks-no-xctest-recording",
+      "reason": "CI only: the phone checks run XCTest without its automatic screen recording and sample the simulator's host rendering services when a part stalls; nothing in the app changes."
+    }
+  ]
+}

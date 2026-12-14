@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "first-tag-reads-host",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The first mate tells you when merged work reaches a release",
+      "body": "When you ask the first mate to tell you once a change is in a release, it now checks the tags where your project lives, so it no longer misses a release your project folder has not caught up with. When it cannot reach where your project lives, it says so instead of saying the change has not shipped.",
+      "noPicture": "This changes what the first mate answers about shipped work, not any view or control.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

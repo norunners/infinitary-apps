@@ -50,30 +50,33 @@ window.requestAnimationFrame = (callback) =>
     if (drew.has("crew")) frames.crew += 1;
   });
 
-type Counted = { all: number; firstmate: number; crew: number };
-
-/** The animation frames the page runs over half a second, after a moment to settle, and those each figure drew in. */
-async function framesOverHalfASecond(): Promise<Counted> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  const from = { ...frames };
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  return {
-    all: frames.count - from.count,
-    firstmate: frames.firstmate - from.firstmate,
-    crew: frames.crew - from.crew,
-  };
+/** Resolves once the page has run `count` more animation frames, counted outside the figures' tally. */
+function pageFrames(count: number): Promise<void> {
+  return new Promise((resolve) => {
+    const next = (left: number) => (left === 0 ? resolve() : requestFrame(() => next(left - 1)));
+    next(count);
+  });
 }
 
-/** Both figures drew on most of the window's frames over half a second. */
+/**
+ * Both figures drew on most of the next 30 frames the window runs, half a
+ * second at 60 frames a second. The window is counted in frames, not time: a
+ * loaded machine runs fewer frames a second, and a figure that can be seen
+ * draws on each one it runs.
+ */
 async function bothDraw(when: string): Promise<void> {
-  const counted = await framesOverHalfASecond();
-  expect(counted.firstmate, `first mate's frames ${when}`).toBeGreaterThan(15);
-  expect(counted.crew, `crew's frames ${when}`).toBeGreaterThan(15);
+  const from = { ...frames };
+  await pageFrames(30);
+  expect(frames.firstmate - from.firstmate, `first mate's frames ${when}`).toBeGreaterThan(15);
+  expect(frames.crew - from.crew, `crew's frames ${when}`).toBeGreaterThan(15);
 }
 
-/** The page ran no animation frames at all over half a second. */
+/** The page ran no animation frames at all over half a second, after a moment for a frame already asked for to run. */
 async function noFrames(when: string): Promise<void> {
-  expect((await framesOverHalfASecond()).all, `frames ${when}`).toBe(0);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const from = frames.count;
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(frames.count - from, `frames ${when}`).toBe(0);
 }
 
 /** Chromium's report of a window nobody can see, as a minimized or covered window's page reads it. */

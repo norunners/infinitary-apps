@@ -71,7 +71,12 @@ public enum PhoneFormats {
     public static func since(_ date: Date, now: Date = Date(), locale: Locale = locale) -> String {
         Calendar.current.isDate(date, inSameDayAs: now)
             ? time(date, locale: locale)
-            : date.formatted(Date.FormatStyle(locale: locale).month(.abbreviated).day().hour().minute())
+            : monthDayTime(date, locale: locale)
+    }
+
+    /// The month, the day and the time of day: `Oct 5, 3:12 PM`.
+    public static func monthDayTime(_ date: Date, locale: Locale = locale) -> String {
+        date.formatted(Date.FormatStyle(locale: locale).month(.abbreviated).day().hour().minute())
     }
 
     public static func monthDay(_ date: Date, locale: Locale = locale) -> String {

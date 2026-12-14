@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "infinitary-android"
-include(":kit", ":app")
+include(":kit", ":app", ":benchmark")

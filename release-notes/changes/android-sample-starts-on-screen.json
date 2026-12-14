@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-sample-starts-on-screen",
+      "reason": "Fits the Android sample's start to the count of shown windows another change in the batch put in place of the flag it read, and lets the /feedback core test's spawned task finish starting before the test stops the core. The changes' own notes already describe what a person sees."
+    }
+  ]
+}

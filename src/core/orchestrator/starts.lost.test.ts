@@ -23,6 +23,7 @@ import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
 import type { AutomaticPlacement } from "../placed/automaticPlacement";
 import type { CrewMachines } from "../placed/crewMachines";
 import { PreparationUnknown } from "../placed/placedCopies";
+import { LocalYesRefusal } from "../policy/localYes";
 import type { TaskRecord } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { checkedOutRefFor } from "../workspace/workspaceService";
@@ -137,7 +138,8 @@ async function placedTask(
         routed: { choice: { provider: "fm-mock", id: "mock-1" }, bucket: "high", rule: "R8" },
       };
     },
-  } as unknown as Pick<AutomaticPlacement, "choose">;
+    refusedThere: vi.fn(),
+  } as unknown as Pick<AutomaticPlacement, "choose" | "refusedThere">;
   const h = setup(crew, {
     machines,
     ...(options.automatic ? { automatic } : {}),
@@ -205,7 +207,18 @@ async function placedTask(
     h.tasks.graph.link(live.id, task.id, "replaced-by", "firstmate");
   } else if (!options.automatic)
     h.tasks.updateFields(task.id, { runsOn: { ask: MACHINE, words: NAME } }, "firstmate");
-  return { ...h, crew, prepare, sourceRef, bringBranchHome, away, repo, source, taskId: task.id };
+  return {
+    ...h,
+    crew,
+    prepare,
+    sourceRef,
+    bringBranchHome,
+    away,
+    repo,
+    source,
+    automatic,
+    taskId: task.id,
+  };
 }
 
 const failedWakes = (ops: string[]) => ops.filter((op) => op.includes("could not start"));
@@ -515,4 +528,145 @@ describe("a start whose brief reads from another computer", () => {
     expect(h.bringBranchHome).toHaveBeenCalledTimes(1);
     expect(heardOf(h.ops, h.taskId)).toEqual([]);
   });
+});
+
+/**
+ * INF-10846's approved plan: a computer whose own policy asks for a yes
+ * refuses its home's orders until the person there answers. While it waits,
+ * the task goes back in line reading "Waiting for a yes on" that computer;
+ * after Not now, Automatic placement chooses another computer for it. A task
+ * named for that computer waits in the backlog after Not now until the
+ * captain starts it (the captain's choice on the review of INF-10846: "Hold
+ * that task after Not now until you start or move it").
+ */
+describe("a start on a computer that waits for its person's yes", () => {
+  const refusal = (state: "waiting" | "refused") =>
+    new LocalYesRefusal({ kind: "local-yes", state, computer: NAME });
+
+  it("goes back in line saying it waits for a yes there, and starts once the yes comes", async () => {
+    const h = await placedTask();
+    h.prepare.mockRejectedValueOnce(refusal("waiting"));
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    expect(h.tasks.get(h.taskId)).toMatchObject({ status: "open", startedAt: null });
+    const last = h.tasks.timeline(h.taskId).at(-1);
+    expect(last?.text).toBe(`Waiting for a yes on ${NAME}.`);
+    expect(last?.data).toEqual({ said: { m: "localYesWaitingOn", a: { computer: NAME } } });
+    expect(failedWakes(h.ops)).toEqual([]);
+
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    await tick();
+    expect(h.tasks.get(h.taskId)?.status).toBe("active");
+    expect(h.crew.promptCalls).toHaveLength(1);
+  });
+
+  it("after Not now, lets Automatic placement choose another computer", async () => {
+    const h = await placedTask({ automatic: true });
+    h.prepare.mockRejectedValueOnce(refusal("refused"));
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    expect(h.tasks.get(h.taskId)).toMatchObject({ status: "open", startedAt: null });
+    expect(h.tasks.timeline(h.taskId).at(-1)?.text).toBe(`Not now, said the person at ${NAME}.`);
+    expect(h.automatic.refusedThere).toHaveBeenCalledWith(h.taskId, MACHINE);
+    // The choice on that computer is let go, so the next pass chooses again.
+    expect(h.tasks.get(h.taskId)?.placement?.reservation).toBe("ended");
+  });
+
+  it("after Not now, holds a task named for that computer in the backlog until the captain starts it", async () => {
+    const h = await placedTask();
+    h.prepare.mockRejectedValueOnce(refusal("refused"));
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    expect(h.tasks.get(h.taskId)).toMatchObject({
+      status: "open",
+      startedAt: null,
+      startPolicy: "on-request",
+    });
+    const last = h.tasks.timeline(h.taskId).at(-1);
+    expect(last?.text).toBe(
+      `Not now, said the person at ${NAME}. This task waits in the backlog until you start it.`,
+    );
+    expect(last?.data).toMatchObject({ said: { m: "localYesHeldOn", a: { computer: NAME } } });
+    // Nothing starts it on its own, so the person there is not asked again.
+    expect(h.tasks.graph.listReady().map((row) => row.id)).not.toContain(h.taskId);
+    expect(failedWakes(h.ops)).toEqual([]);
+
+    // The captain's Start puts it back in line, and it starts.
+    expect(h.tasks.starts.setQueued(h.taskId, "queue-task", { actor: "captain" })).toMatchObject({
+      ok: true,
+      changed: true,
+    });
+    expect(h.tasks.graph.listReady().map((row) => row.id)).toContain(h.taskId);
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    await tick();
+    expect(h.tasks.get(h.taskId)?.status).toBe("active");
+  });
+
+  it("keeps a task started inside a standing Not now in line until its person is asked", async () => {
+    const h = await placedTask();
+    h.prepare.mockRejectedValueOnce(refusal("refused"));
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    expect(h.tasks.get(h.taskId)?.startPolicy).toBe("on-request");
+
+    // The captain starts it while that Not now still stands there, which refuses it unasked.
+    h.tasks.starts.setQueued(h.taskId, "queue-task", { actor: "captain" });
+    h.prepare.mockRejectedValueOnce(refusal("refused"));
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    expect(h.tasks.get(h.taskId)).toMatchObject({ status: "open", startPolicy: "when-ready" });
+    expect(h.tasks.timeline(h.taskId).at(-1)?.text).toBe(`Waiting for a yes on ${NAME}.`);
+    expect(h.tasks.graph.listReady().map((row) => row.id)).toContain(h.taskId);
+
+    // It ends and the person is asked; a Not now to that ask holds it in the backlog again.
+    h.prepare.mockRejectedValueOnce(refusal("waiting"));
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    h.prepare.mockRejectedValueOnce(refusal("refused"));
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    expect(h.tasks.get(h.taskId)).toMatchObject({ status: "open", startPolicy: "on-request" });
+    expect(h.tasks.timeline(h.taskId).at(-1)?.text).toBe(
+      `Not now, said the person at ${NAME}. This task waits in the backlog until you start it.`,
+    );
+  });
+
+  /**
+   * A bounded check of the same rule on the real host: every sequence of one
+   * or two of the events that start or wake a task - the gate sweep that
+   * starts ready tasks, an idle pass, the inbox sweep and the first mate's
+   * steer - after Not now asks that computer nothing, until the captain's
+   * Start puts it back in line and the gate sweep starts it.
+   */
+  const events: [string, (h: Awaited<ReturnType<typeof placedTask>>) => Promise<unknown>][] = [
+    ["gate sweep", (h) => h.supervisor.watch.sweepGates(Date.now())],
+    ["idle pass", async (h) => h.supervisor.watch.reconcileIdle(Date.now())],
+    ["inbox sweep", (h) => h.supervisor.watch.sweepInbox(Date.now())],
+    // An unstarted task takes no steer: the refusal says so, and nothing reaches the computer.
+    [
+      "first mate's steer",
+      (h) =>
+        expect(
+          h.supervisor.steer.steerCrewmate(h.taskId, "First mate: check the gauge."),
+        ).rejects.toThrow("no longer steerable"),
+    ],
+  ];
+  const cases = [
+    ...events.map((event) => [event]),
+    ...events.flatMap((first) => events.map((second) => [first, second])),
+  ];
+  it.each(cases.map((sequence) => [sequence.map(([name]) => name).join(", then "), sequence]))(
+    "after Not now, asks that computer nothing for a task named for it until the captain's Start: %s",
+    async (_name, sequence) => {
+      const h = await placedTask();
+      h.prepare.mockRejectedValueOnce(refusal("refused"));
+      await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+      const asked = h.prepare.mock.calls.length;
+      for (const [, run] of sequence) {
+        await run(h);
+        await tick();
+      }
+      expect(h.prepare.mock.calls).toHaveLength(asked);
+      expect(h.tasks.get(h.taskId)).toMatchObject({ status: "open", startPolicy: "on-request" });
+
+      h.tasks.starts.setQueued(h.taskId, "queue-task", { actor: "captain" });
+      await h.supervisor.watch.sweepGates(Date.now());
+      await tick();
+      expect(h.prepare.mock.calls.length).toBeGreaterThan(asked);
+      expect(h.tasks.get(h.taskId)?.status).toBe("active");
+    },
+  );
 });

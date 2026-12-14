@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "merged-task-session-failure",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task whose change merged no longer ends as failed when its crewmate cannot start",
+      "body": "When a task's change had already merged and its crewmate then could not start, such as after the app restarted, the task closed as failed and its notes went away. It now closes as merged, keeps its notes, and its activity still shows the problem.",
+      "noPicture": "No view changes: the task shows the merged status and line every merged task already shows.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

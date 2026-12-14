@@ -42,11 +42,15 @@ export const UNPUSHED_COMMITS_KEPT = UNPUSHED_LIMIT;
  * Undefined too while the task's checks follow another change it selected
  * (`checkTarget`): `headSha` is then that change's version, which the
  * task's own commits never push to, so a hold would never clear.
+ * A copy this computer has no folder or checkout for answers `unread`,
+ * undefined by default; a caller that must tell it from a copy with
+ * nothing ahead passes null.
  */
 export async function unpushedCommits(
   record: TaskRecord,
   pushed = record.delivery?.headSha,
   machines?: Pick<CrewMachines, "unpushed">,
+  unread: null | undefined = undefined,
 ): Promise<NonNullable<TaskRecord["delivery"]>["unpushed"] | null> {
   if (record.delivery?.checkTarget || !pushed) return undefined;
   if (record.deviceId) {
@@ -55,11 +59,11 @@ export async function unpushedCommits(
     return there === null ? null : there && { pushed, ...there };
   }
   const dir = record.worktreeDir;
-  if (!dir || !existsSync(dir)) return undefined;
+  if (!dir || !existsSync(dir)) return unread;
   const head = await git(dir, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).catch(
     () => "",
   );
-  if (!head) return undefined;
+  if (!head) return unread;
   const ahead = await unpushedPast(dir, pushed, head);
   return ahead ? { pushed, ...ahead } : undefined;
 }
@@ -80,6 +84,29 @@ export async function recordUnpushed(
   const unpushed = await unpushedCommits(record, undefined, machines);
   if (unpushed === null || (!unpushed && !record.delivery?.unpushed)) return;
   tasks.delivery.recordChangeEvidence(taskId, { unpushed });
+}
+
+/**
+ * Saves a local-only task's committed tip as the check watch reads it after
+ * each turn (`TaskDelivery.localTip`, #483), read where the working copy
+ * lives as a story reads it. Written only when the tip moved, so `at` is
+ * when the tip was first read at that commit. A working copy that cannot
+ * answer saves nothing, so the last reading stands.
+ */
+export async function recordLocalTip(
+  options: {
+    tasks: Pick<TaskService, "get" | "delivery">;
+    machines?: Pick<CrewMachines, "checkedOut">;
+    workspace: Pick<WorkspaceService, "branchHead">;
+  },
+  taskId: string,
+  now: number,
+): Promise<void> {
+  const record = options.tasks.get(taskId);
+  if (!record || TaskService.isClosed(record)) return;
+  const head = await checkedOutHead(options, record);
+  if (!head || record.delivery?.localTip?.head === head) return;
+  options.tasks.delivery.recordChangeEvidence(taskId, { localTip: { head, at: now } });
 }
 
 /**

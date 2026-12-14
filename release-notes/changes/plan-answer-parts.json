@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "plan-answer-parts",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Plan parts that only find an answer never open a pull request",
+      "body": "When you approve a plan whose parts only look into something, such as checking three projects for the cause of a failure, each part now starts as an answer that changes nothing, whatever the project's delivery. Their rows on the plan card say they find the answer and change nothing, and only parts that ship a change offer a careful review.",
+      "picture": {
+        "dark": "plan-answer-parts-dark.webp",
+        "light": "plan-answer-parts-light.webp",
+        "alt": "A plan card of three checks, each row saying it finds the answer and changes nothing, with no careful review tick"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

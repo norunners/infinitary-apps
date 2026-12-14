@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "activity-one-scroll-bar",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task's long Activity list has one scroll bar",
+      "body": "When a task's Activity list is longer than its card, the list now scrolls with the card's own scroll bar. Before, a second scroll bar sat beside the card's, inside the list itself.",
+      "picture": {
+        "dark": "activity-one-scroll-bar-dark.webp",
+        "light": "activity-one-scroll-bar-light.webp",
+        "alt": "A task's Activity tab with a long list of updates and one scroll bar at the card's right edge"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

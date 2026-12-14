@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "plan-tag-waits",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A plan can say which steps wait for a release",
+      "body": "When a plan has a step for you or a part that should come only once a release holds the work, such as telling a customer a fix shipped, the plan card now says so before you approve it. Approving the plan sets that wait, so the step's card or the part waits until one of your project's tags holds the work, instead of coming up as soon as the work merges.",
+      "picture": {
+        "dark": "plan-tag-waits-dark.webp",
+        "light": "plan-tag-waits-light.webp",
+        "alt": "A plan card's chart where part 2, Name the alpha in the changelog page, and the step Send the customer the setup guide each start after part 1 merges and a tag matching -alpha holds that work, shown as a diamond row"
+      },
+      "docsSite": [
+        "cards-and-decisions"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "update-pause-keeps-its-reason",
+      "kind": "fix",
+      "area": "updates",
+      "title": "A task paused for an update keeps saying so until it carries on",
+      "body": "While Infinitary is being updated on this computer or on another computer that runs work, a task the update paused now keeps saying it waits for that update, in its Activity and in what your first mate hears. Before, it could switch partway through to saying its computer was out of reach, or that its subscription was waiting for a sign-in.",
+      "noPicture": "No view changes: a wrong line no longer appears in a task's Activity while an update runs.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

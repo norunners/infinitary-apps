@@ -5,11 +5,13 @@ import { readStandbyHome, readStandbyState } from "@core/standby/keeper";
 import {
   type FolderWatch,
   folderWatch,
+  readHomeReach,
   readTakeOverAnswer,
   TAKE_OVER_LOOK_MS,
   writeTakeOverAsk,
 } from "@core/standby/takeOver";
 import type { TakeOverOffer, ViewContact } from "@shared/devices";
+import { offersTakeOver } from "@shared/firstMateRoles";
 
 export type TakeOverOutcome = { ok: boolean; text: string };
 
@@ -19,7 +21,7 @@ export const VIEW_TAKE_OVER_WORDS = {
     "This Mac cannot confirm it is you, with Touch ID or your password, so it cannot take over.",
   notConfirmed: "Nothing was taken over.",
   /** Follows macOS's own "Infinitary is trying to" in its dialog. */
-  reason: (name: string) => `take over as your first mate's computer from ${name}`,
+  reason: (name: string) => `run your first mate here instead of on ${name}`,
   stoppedWaiting:
     "This window stopped waiting before this Mac answered. Taking over may still go on, and its answer shows here.",
 };
@@ -34,7 +36,7 @@ export const VIEW_TAKE_OVER_WORDS_WINDOWS: typeof VIEW_TAKE_OVER_WORDS = {
   noConfirm:
     "This PC cannot confirm it is you, with Windows Hello or your Windows password, so it cannot take over.",
   notConfirmed: "Nothing was taken over.",
-  reason: (name: string) => `Take over as your first mate's computer from ${name}.`,
+  reason: (name: string) => `Run your first mate here instead of on ${name}.`,
   stoppedWaiting:
     "This window stopped waiting before this PC answered. Taking over may still go on, and its answer shows here.",
 };
@@ -56,6 +58,9 @@ export class ViewTakeOver {
   private timer: NodeJS.Timeout | null = null;
   /** Ends the wait for an answer still to come, with this outcome. */
   private waiting: ((answer: { state: "refused"; text: string }) => void) | null = null;
+  /** The work's word on the first mate's computer's reach, read again each look (`HOME_REACH`). */
+  private reach: boolean | null = null;
+  private reachTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly options: {
@@ -78,6 +83,23 @@ export class ViewTakeOver {
     },
   ) {}
 
+  /**
+   * Hears the work's word on the first mate's computer's reach change, which
+   * a window cut for Can control being off reads instead of its own link
+   * (`offer`): read again beside the work's own writes, as the ask's answer is.
+   */
+  watchReach(): void {
+    if (this.reachTimer) return;
+    this.reach = readHomeReach(this.options.workDir);
+    this.reachTimer = setInterval(() => {
+      const now = readHomeReach(this.options.workDir);
+      if (now === this.reach) return;
+      this.reach = now;
+      this.options.changed();
+    }, this.options.lookMs ?? TAKE_OVER_LOOK_MS);
+    this.reachTimer.unref?.();
+  }
+
   /** The first mate's computer said it is going to sleep (`inf:home:goodbye`). */
   heardGoodbye(): void {
     this.goodbye = "sleep";
@@ -91,15 +113,26 @@ export class ViewTakeOver {
     this.options.changed();
   }
 
-  offer(contact: ViewContact): TakeOverOffer | undefined {
-    if (contact !== "lost" && contact !== "closed") return undefined;
+  /**
+   * `controlOff`: the first mate's computer cut this window for Can control
+   * being off, so the window's own contact says nothing of its reach, and
+   * this computer's work, which still dials it, says instead: Take over is
+   * offered on a computer that can run the first mate whether or not it
+   * can control it.
+   */
+  offer(contact: ViewContact, controlOff = false): TakeOverOffer | undefined {
     const { workDir } = this.options;
+    if (controlOff) contact = readHomeReach(workDir) === false ? "lost" : "in-reach";
     const copy = readStandbyState(workDir);
-    if (!copy.stream || copy.at === null) return undefined;
+    const copyAt = copy.stream ? copy.at : null;
+    const inReach = contact !== "lost" && contact !== "closed";
+    // A window is never on the computer that runs the first mate.
+    if (!offersTakeOver({ run: copyAt !== null, runs: false }, inReach) || copyAt === null)
+      return undefined;
     const home = readStandbyHome(workDir);
     const answer = readTakeOverAnswer(workDir);
     return {
-      copyAt: copy.at,
+      copyAt,
       goodbye: contact === "closed" ? "quit" : this.goodbye,
       // Every other copy, as the first mate's computer last said it; one that held
       // more changes than this one may be newer.
@@ -117,9 +150,13 @@ export class ViewTakeOver {
   }
 
   /** The captain's click: confirmed here, then asked of this computer's work, which answers. */
-  async takeOver(contact: ViewContact, homeName: string): Promise<TakeOverOutcome> {
+  async takeOver(
+    contact: ViewContact,
+    homeName: string,
+    controlOff = false,
+  ): Promise<TakeOverOutcome> {
     const words = this.options.words ?? VIEW_TAKE_OVER_WORDS;
-    const offer = this.offer(contact);
+    const offer = this.offer(contact, controlOff);
     if (!offer?.ready || offer.asked?.state === "running")
       return { ok: false, text: offer?.asked?.text ?? words.noOffer };
     const authentication = this.options.authentication();
@@ -182,5 +219,7 @@ export class ViewTakeOver {
 
   dispose(): void {
     this.stopWaiting();
+    if (this.reachTimer) clearInterval(this.reachTimer);
+    this.reachTimer = null;
   }
 }

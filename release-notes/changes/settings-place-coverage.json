@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "settings-place-coverage",
+      "reason": "The build checks that Settings rows and their place declarations stay in sync, without changing how Settings looks or behaves."
+    }
+  ]
+}

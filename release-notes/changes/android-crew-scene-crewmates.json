@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-crew-scene-crewmates",
+      "reason": "On Android the crew scene says the first mate's state as the iPhone does, each crewmate opens its summary from a press, Ctrl+Shift+C browses the crew and Appearance turns the computer's Group crew animation by project; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

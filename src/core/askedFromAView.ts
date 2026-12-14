@@ -56,3 +56,20 @@ export function askingViewLists(change: ContractChangeName): boolean {
 export function askingView(): string | undefined {
   return asking.getStore()?.view;
 }
+
+/**
+ * The paired view whose request this work began with, in a captain actor's
+ * fields (`ActionActor`), or undefined for this computer's own window. A
+ * view whose device went unnamed still answers, with no `view`.
+ */
+export function askingViewActor():
+  | { view?: string; viewVersion?: string; viewChanges?: readonly string[] }
+  | undefined {
+  const from = asking.getStore();
+  if (!from) return undefined;
+  return {
+    ...(from.view ? { view: from.view } : {}),
+    ...(from.version !== undefined ? { viewVersion: from.version } : {}),
+    ...(from.changes !== undefined ? { viewChanges: from.changes } : {}),
+  };
+}

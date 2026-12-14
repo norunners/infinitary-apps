@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "refresh-and-account-sync-reads",
+      "reason": "Internal main-thread cost cut: the status refresh reads fewer inbox rows and card columns, and the Claude account sync reads each computer's sign-ins once; nothing a person sees changes, and its effect on stalls is not measured."
+    }
+  ]
+}

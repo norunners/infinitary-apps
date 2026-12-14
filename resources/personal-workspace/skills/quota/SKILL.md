@@ -69,8 +69,10 @@ own money.
 - **A read with no window renders what happened, verbatim.** If the source
   said why, show that sentence. Do not paraphrase it, shorten it, or replace
   it with "unavailable".
-- **Never render an internal account id.** The label the captain gave the
-  account and the provider's name are what a person recognises.
+- **Never render an internal account id.** The provider's name and
+  `accountLabel` are what a person recognises: the name the captain gave the
+  account, or for a Claude account its place among the Claude accounts
+  ("Account 2"). The app never hands a panel a sign-in email.
 - **"Ahead" is the warning.** Pace follows the app's vocabulary: `ahead` means
   burning faster than the reset clock (conserve); `behind` is calm. Do not
   invert it, and do not turn it into a percentage.
@@ -78,8 +80,9 @@ own money.
 ## Shape
 
 One line per window, grouped under a `MicroLabel` naming the provider and,
-when there is more than one account, the account's own label ("Claude ·
-Personal") - two rows both reading "Personal" tell the captain nothing.
+when there is more than one account, the account's own label ("Codex ·
+Personal", "Claude · Account 2") - two rows both reading "Codex" tell the
+captain nothing.
 
 A panel is not the Subscriptions tab: no plan details, no model lists, no
 actions. If the captain wants to act on quota, he says so and the first mate

@@ -27,8 +27,8 @@ export const CAPTURE_PANEL_TOOL_NAME = "capture_panel";
 /** What each answer asks is the personal-panel skill's "Before you report", which a panel task opens first. */
 export const LINT_PANEL_TOOL_DESCRIPTION = [
   "Check a personal panel's files against the design rules and the compiler; it rewrites nothing.",
-  "Pass id (the extension's directory name) to lint one; omit it to lint every extension you have changed this turn.",
-  'Run it before your report, and again after fixing; the personal-panel skill\'s "Before you report" says what each finding asks.',
+  "Pass id to lint one extension; omit it to lint every one you changed this turn.",
+  'Run it before your report and after fixing; the personal-panel skill\'s "Before you report" says what each finding asks.',
 ].join(" ");
 
 export function placePanelToolDescription(mode?: AppToolWordsMode): string {
@@ -43,7 +43,7 @@ export function capturePanelToolDescription(mode?: AppToolWordsMode): string {
   return [
     "Screenshot a personal panel at rail width, in the dark theme and the light theme; returns both images and their files.",
     `It photographs your version drawn out of sight until ${appTool("place_panel", mode)} puts it on the captain's rail, then the panel docked.`,
-    "The panel must be drawable: compiled, and its presence rule satisfied (a store-keyed presence needs data in that key first).",
+    "The panel must be drawable: compiled, and its presence rule satisfied.",
     "Pass id: the extension's directory name.",
   ].join(" ");
 }

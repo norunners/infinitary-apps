@@ -36,7 +36,11 @@ const piMocks = vi.hoisted(() => {
     },
     settingsManager: {
       applyOverrides: vi.fn((_settings: { compaction?: { reserveTokens?: number } }) => {}),
+      getCompactionKeepRecentTokens: () => 20_000,
     },
+    // What the seat's size check reads before each prompt (`fitsWindow`).
+    systemPrompt: "",
+    agent: { convertToLlm: async (messages: unknown[]) => messages, state: { tools: [] } },
     subscribe: vi.fn((_listener: (event: unknown) => void) => () => {}),
     prompt: vi.fn(async () => {}),
     steer: vi.fn(async () => {}),
@@ -443,7 +447,7 @@ describe("the seat's bounds", () => {
     const { session, ticks } = await openWatchedSeat(spec);
     const seen: unknown[] = [];
     session.subscribe((event) => seen.push(event));
-    void session.prompt("hello");
+    const sent = session.prompt("hello");
     ticks(5);
     expect(piMocks.agentSession.abort).toHaveBeenCalled();
     emit({ type: "turn_end", message: { stopReason: "aborted" } });
@@ -457,13 +461,15 @@ describe("the seat's bounds", () => {
       { type: "turn_closed" },
     ]);
     session.dispose();
+    // Disposed while the size check still measured it, before it reached Pi.
+    await expect(sent).rejects.toThrow("This conversation has ended.");
   });
 
   it("does not abort a multi-request turn whose each request stays under the bound", async () => {
     const { session, ticks } = await openWatchedSeat(spec);
     // Nineteen minutes of work, inside the 20-minute backstop, and no request
     // runs its five.
-    void session.prompt("hello");
+    const sent = session.prompt("hello");
     ticks(3);
     emit({ type: "tool_execution_start", toolCallId: "c1", toolName: "tasks" });
     ticks(5);
@@ -482,11 +488,13 @@ describe("the seat's bounds", () => {
     ticks(3);
     expect(piMocks.agentSession.abort).not.toHaveBeenCalled();
     session.dispose();
+    // Disposed while the size check still measured it, before it reached Pi.
+    await expect(sent).rejects.toThrow("This conversation has ended.");
   });
 
   it("aborts a later over-budget request after earlier short ones", async () => {
     const { session, ticks } = await openWatchedSeat(spec);
-    void session.prompt("hello");
+    const sent = session.prompt("hello");
     emit({ type: "tool_execution_start", toolCallId: "c1", toolName: "tasks" });
     ticks(10);
     expect(piMocks.agentSession.abort).not.toHaveBeenCalled();
@@ -501,13 +509,15 @@ describe("the seat's bounds", () => {
     ticks(1);
     expect(piMocks.agentSession.abort).toHaveBeenCalled();
     session.dispose();
+    // Disposed while the size check still measured it, before it reached Pi.
+    await expect(sent).rejects.toThrow("This conversation has ended.");
   });
 
   it("reports a cut that lands while a tool runs in the bound's words, not Pi's", async () => {
     const { session, ticks } = await openWatchedSeat(spec);
     const seen: unknown[] = [];
     session.subscribe((event) => seen.push(event));
-    void session.prompt("hello");
+    const sent = session.prompt("hello");
     emit({ type: "tool_execution_start", toolCallId: "c1", toolName: "tasks" });
     ticks(20);
     expect(piMocks.agentSession.abort).toHaveBeenCalledTimes(1);
@@ -536,6 +546,8 @@ describe("the seat's bounds", () => {
       { type: "turn_closed" },
     ]);
     session.dispose();
+    // Disposed while the size check still measured it, before it reached Pi.
+    await expect(sent).rejects.toThrow("This conversation has ended.");
   });
 
   function toolTurn(n: number): unknown {
@@ -550,7 +562,7 @@ describe("the seat's bounds", () => {
     const session = await openSeat(spec);
     const seen: unknown[] = [];
     session.subscribe((event) => seen.push(event));
-    void session.prompt("hello");
+    const sent = session.prompt("hello");
     for (let n = 1; n < FIRSTMATE_MAX_MODEL_TURNS; n += 1) emit(toolTurn(n));
     // A failed attempt Pi retries is not a turn that answered.
     emit({ type: "turn_end", message: { role: "assistant", stopReason: "error", content: [] } });
@@ -570,11 +582,13 @@ describe("the seat's bounds", () => {
       { type: "turn_closed" },
     ]);
     session.dispose();
+    // Disposed while the size check still measured it, before it reached Pi.
+    await expect(sent).rejects.toThrow("This conversation has ended.");
   });
 
   it("lets a prompt whose last turn answers at the cap finish", async () => {
     const session = await openSeat(spec);
-    void session.prompt("hello");
+    const sent = session.prompt("hello");
     for (let n = 1; n < FIRSTMATE_MAX_MODEL_TURNS; n += 1) emit(toolTurn(n));
     emit({
       type: "turn_end",
@@ -583,6 +597,8 @@ describe("the seat's bounds", () => {
     });
     expect(piMocks.agentSession.abort).not.toHaveBeenCalled();
     session.dispose();
+    // Disposed while the size check still measured it, before it reached Pi.
+    await expect(sent).rejects.toThrow("This conversation has ended.");
   });
 });
 

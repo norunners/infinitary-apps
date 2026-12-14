@@ -72,7 +72,7 @@ export const passedRun: Scenario = {
   },
 };
 export const FAILED_JOB =
-  "Merge batch · Desktop checks / Merge batch · Integration tests (Linux; group 2/2)";
+  "Merge batch · Desktop checks / Merge batch · Integration tests (Linux; group 2/3)";
 export const FAILED_FILE = "src/core/freeze/freezeRecorder.integration.test.ts";
 export const FAILED_LOG = `2026-11-07T19:12:44.0000000Z  FAIL  |integration| ${FAILED_FILE} > writes the record\n`;
 /**

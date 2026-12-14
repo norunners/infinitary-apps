@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-several-computers",
+      "reason": "Lets the Android app keep several joined computers and switch between them from Your computer, with Add another computer and each computer's reach mark; no Android build is released to anyone until the Play release workflow lands, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

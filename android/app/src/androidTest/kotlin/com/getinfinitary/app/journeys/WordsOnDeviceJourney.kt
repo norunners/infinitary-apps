@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.getinfinitary.app.ResourceWords
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneWords
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +27,10 @@ class WordsOnDeviceJourney {
         val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
         return app.createConfigurationContext(config).also { PhoneWords.source = ResourceWords(it.resources, it.packageName) }
     }
+
+    // The words are the process's own, and the journeys of one request share a process: a later journey reads the
+    // app's words as the app set them, never this journey's Arabic.
+    @After fun speakAsTheApp() { PhoneWords.source = ResourceWords(app.resources, app.packageName) }
 
     @Test
     fun wordsACountInLatinDigitsInEnglishAndArabic() {

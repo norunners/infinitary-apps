@@ -6,12 +6,14 @@ source:
     "34f3e368de2569f9"
   "#arrange-your-panels":
     "03bec221a1bf3117"
+  "#show-a-panel-only-in-some-projects":
+    "64037fac2732e70e"
   "#remove-a-panel":
     "2ff4bf3ec6a9225b"
   "#use-the-keyboard":
     "8f105bc859d03d84"
   "#panels-your-first-mate-builds-for-you":
-    "9364095e5ee5a5d7"
+    "ff78e25c6348225f"
   "#files-a-panel-shows":
     "6168c3b263e83377"
   "#turn-your-panels-off":
@@ -67,6 +69,24 @@ Khi một thanh bên hết chỗ, các bảng gần giữa thanh nhất sẽ đ�
 Nếu ngay cả phần đầu của chúng cũng không vừa, một hàng như **Thêm 2** liệt kê các bảng còn lại.
 Chọn một bảng ở đó để đưa nó trở lại thanh bên.
 
+## Chỉ hiện một bảng trong vài dự án {#show-a-panel-only-in-some-projects}
+
+Bộ lọc dự án ở đầu cửa sổ thu cửa sổ về một dự án.
+Bạn có thể chọn mỗi bảng thuộc những dự án nào, để bộ lọc dẹp các bảng khác đi.
+
+1. Mở **Cài đặt**, rồi **Bảng**.
+2. Bấm **Dự án** trên hàng của một bảng, hoặc nhấn P trên hàng đó.
+3. Chọn **Dự án đã chọn** rồi đánh dấu các dự án của bảng.
+   Tìm theo tên hoặc mã của dự án, hoặc dùng **Chọn tất cả đang hiện**.
+4. Bấm **Lưu**.
+
+Khi đó hàng cho biết bảng hiện trong bao nhiêu dự án; đặt con trỏ lên để xem là những dự án nào.
+Khi cửa sổ đang thu về một dự án khác, bảng rời thanh bên và hàng của nó ghi **Tắt trong** dự án đó.
+Chọn một dự án của bảng hoặc **Tất cả dự án** để đưa bảng về đúng chỗ cũ.
+Mỗi bảng bắt đầu ở **Tất cả dự án**, nên hiện với mọi bộ lọc.
+Bạn cũng có thể nhờ thuyền phó, chẳng hạn "chỉ hiện Tác vụ trong dự án trang web của tôi".
+Một bảng mới bạn nhờ làm cho vài dự án của mình sẽ bắt đầu chỉ ở các dự án đó, và ghi chú của nó nói cách đổi lại.
+
 ## Gỡ bỏ một bảng {#remove-a-panel}
 
 Bạn có thể gỡ bỏ một bảng mà bạn đã yêu cầu, hoặc một bảng bạn đã thêm.
@@ -106,6 +126,11 @@ Một bảng bạn đã yêu cầu sẽ được đặt ở đầu thanh bên tr
 Bạn di chuyển nó như mọi bảng khác.
 Để thay đổi nó, hãy nói với thuyền phó điều bạn muốn khác đi.
 Để lấy nó đi, hãy gỡ bỏ nó như [Gỡ bỏ một bảng](#remove-a-panel) hướng dẫn, hoặc nhờ thuyền phó.
+
+Một ô nhập trong bảng bạn yêu cầu gửi được từ bàn phím.
+Trong ô một dòng, hãy nhấn Enter.
+Trong ô nhiều dòng, Enter thêm một dòng, còn ⌘Enter (Ctrl+Enter trên Linux và Windows) sẽ gửi.
+Nếu một bảng làm từ trước chưa gửi được theo cách này, hãy nhờ thuyền phó cập nhật nó.
 
 ## Các tệp mà một bảng hiển thị {#files-a-panel-shows}
 

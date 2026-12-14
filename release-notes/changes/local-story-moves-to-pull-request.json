@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "local-story-moves-to-pull-request",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A task moved from a local merge to a pull request gets its merge card",
+      "body": "When a task that already showed a local merge card moves to delivery by pull request, its crewmate can now open the pull request with the change's story and show you a merge card for it. Before, the crewmate's story for the pull request was refused, so the pull request could only be merged outside the app.",
+      "noPicture": "The merge card looks as it always did; this fix lets the crewmate put it up for the pull request.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

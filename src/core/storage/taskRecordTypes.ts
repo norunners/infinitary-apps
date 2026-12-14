@@ -10,6 +10,7 @@ import type { LiveValidation } from "@shared/liveValidation";
 import type { MergeReview } from "@shared/mergeReview";
 import type { CommittedPlacement } from "@shared/placement";
 import type { ProjectFileChange, ProjectSettingChange } from "@shared/projectFiles";
+import type { RoundLines } from "@shared/provenance";
 import type { CaptainAction, RequiredActionOffer } from "@shared/requiredActions";
 import type { ReviewRisk, ReviewVerdict } from "@shared/rigor";
 import type { RiskAssessment } from "@shared/risk";
@@ -129,6 +130,23 @@ export type CompletionOffer = {
  * captain saw from it. Each click replaces it; it grants nothing by itself.
  */
 export type MergeClick = { cardId: string; offerId: string; at: number };
+
+/** Review history, not authority to merge or to attest another head. */
+export type CarefulApproval = {
+  offerId: string;
+  at: number;
+  target: NonNullable<CompletionOffer["destination"]> & { prNumber?: number; base?: string };
+  head: string;
+  reviewHead: string;
+  proofHead: string;
+  proofRevision: number;
+  scenarioRevision: number;
+  scope: "same-change" | "unchanged-work-only";
+  attestationHead?: string;
+  pendingAssessment?: MergeRepairStep;
+  repair?: Pick<MergeRepairStep, "fromHead" | "toHead" | "impact" | "validation" | "at">;
+  ended?: true;
+};
 
 /**
  * The captain's own click on a merge card of the task's own change
@@ -324,6 +342,15 @@ export type MergeAuthorization = {
   /** What the newest run stopped on while it stands. */
   waiting?: { on: MergeWait; head?: string; at: number };
   /**
+   * The newest send-back from the project's batch of a version this approval
+   * covers (`head`, at `at`; docs/forge.md, "A change sent back"). Its
+   * crewmate owes it a repair until a repair is accepted after it or,
+   * when the approval already covered a newer version than the one sent
+   * back, until it declares that newer version answers it (`answered`).
+   * While it is owed the kept merge does not rest (`keptMergeRests`).
+   */
+  sentBack?: { head: string; at: number; answered?: number };
+  /**
    * The version the host's own merge queue took under this approval: the
    * host merges or removes it, and no later run sends that version again
    * on its own, whatever it stopped on since. `removed` is when the app
@@ -366,11 +393,12 @@ export type MergeAuthorization = {
   retryAt?: number;
   retries?: number;
   /**
-   * Persisted right before the merge request is sent; its answer clears it.
+   * Persisted before dispatch so a missing answer can be read back after restart.
    * `task` is the host's own reference to a merge it took and has not
    * confirmed, which a later read asks how it ended.
+   * `unbound` keeps identity failures read-only even on a host naming a merge version.
    */
-  attempt?: { token: string; head: string; at: number; task?: string };
+  attempt?: { token: string; head: string; at: number; task?: string; unbound?: true };
   /**
    * Merges sent under earlier approvals of the task's other pull requests,
    * or of this one, whose outcome was never read back, kept by pull request
@@ -397,6 +425,37 @@ export type MergeAuthorization = {
 };
 
 export type QueueApprovalRemoval = Pick<MergeAuthorization, "target" | "review"> & { head: string };
+
+/**
+ * A plan card's critique (#426, docs/delivery-rigor.md "Critiquing a plan").
+ * `shown` is the plan card up now and its version, a digest of what the
+ * planner wrote on it; `run` is the newest critique and the version it read.
+ */
+export type PlanCritique = {
+  shown?: { cardId: string; version: string };
+  run?: PlanCritiqueRun;
+};
+
+export type PlanCritiqueRun = {
+  cardId: string;
+  version: string;
+  state: "running" | "done" | "not-run";
+  /** The critique task, a review child of the planner; absent when none started. */
+  reviewId?: string;
+  /** The model the critique runs on, by its label. */
+  model?: string;
+  /** Findings by seriousness, once its verdict is in. */
+  counts?: { serious: number; worthRaising: number };
+  /** Why it did not run: no model could take it, it stopped before reporting, the critic could not read the plan, or the start failed. */
+  notRun?: "no-model" | "stopped" | "blocked" | "failed";
+  /** The words for why it did not run: the critic's own when blocked, else the app's English for the record. */
+  why?: string;
+  /** The words the captain sent with the press. */
+  words?: string;
+  at: number;
+  /** When the findings went to the planner, so they go once. */
+  toldAt?: number;
+};
 
 /** Delivery facts, as they become known (check_pr_ci, land, merge-pr, review). */
 export type TaskDelivery = {
@@ -463,6 +522,7 @@ export type TaskDelivery = {
    */
   presentations?: import("@shared/changePresentation").ChangePresentationRecord[];
   liveValidation?: LiveValidation;
+  carefulApprovals?: CarefulApproval[];
   validationAssignment?: {
     head: string;
     revision: number;
@@ -480,6 +540,13 @@ export type TaskDelivery = {
   reviewRoundPairs?: string[];
   requiredActionOffer?: RequiredActionOffer;
   captainAction?: CaptainAction;
+  /**
+   * A plan card's critique (#426, docs/delivery-rigor.md "Critiquing a
+   * plan"): the version of the plan card shown now and the newest critique
+   * the captain's Critique press started. Saved with the change evidence, so
+   * no migration adds it.
+   */
+  planCritique?: PlanCritique;
   /** This row is a first-mate step a merge filed; saved with the change evidence, so no migration adds it. */
   firstmateStep?: import("@shared/afterMerge").FirstmateStepRow;
   /** Policies frozen with the closed outcome, never a routing/dispatch stamp. */
@@ -499,6 +566,19 @@ export type TaskDelivery = {
    * the number group and refreshed by each reading; the change record's base.
    */
   prBase?: string;
+  /**
+   * The task's earlier own branches, oldest first, each with the tip it was
+   * left at, when its builder declared the work rebuilt on another branch
+   * (`check_change` rebuild, docs/forge.md "A rebuild on a new branch").
+   * The move deletes neither branch; this names where the old work stays.
+   */
+  formerBranches?: {
+    branch: string;
+    head?: string;
+    at: number;
+    /** The last commit brought to this repository can differ from what was pushed. */
+    homeCopy?: { repoId: string | null; sha: string };
+  }[];
   /** The PR head the last CI read saw, or the assigned commit on an independent review task. */
   headSha?: string;
   /**
@@ -512,6 +592,16 @@ export type TaskDelivery = {
    */
   unpushed?: { pushed: string; head: string; commits: string[] };
   /**
+   * The commit a local-only task's working copy has checked out, read by
+   * the host after the crewmate's turn (#483): a local change has no
+   * version where the project lives, so this is the version a land would
+   * take. `at` is when it was read, so a reading taken before a merge card
+   * offered its version says nothing about that card. Absent until read,
+   * and on a change that goes where the project lives; a read the
+   * working copy cannot answer keeps the last reading.
+   */
+  localTip?: { head: string; at: number };
+  /**
    * The lines the whole offered change adds and deletes (INF-820), read by
    * the host from git at `head` against its starting commit `base`; the fact
    * strip shows them only while `head` is the offered version. Absent
@@ -520,8 +610,15 @@ export type TaskDelivery = {
   changeLines?: {
     base: string;
     head: string;
+    /** Lines in files the project does not mark generated. */
     added: number;
     deleted: number;
+    /**
+     * Lines in files its `.gitattributes` marks `linguist-generated`, counted
+     * apart and named beside the others; absent when none changed, or read
+     * by an older build, whose `added` and `deleted` hold every file.
+     */
+    generated?: { added: number; deleted: number };
     at: number;
     /** What the change does under `.infinitary/`, read with the lines (docs/project-files.md). */
     projectFiles?: ProjectFileChange[];
@@ -583,6 +680,15 @@ export type TaskDelivery = {
    * be read, including a computer on an older app.
    */
   reviewChange?: string;
+  /**
+   * The change's lines at the version a review read (#411's plan, part
+   * size-each-round): on a REVIEW task, read with its assignment at
+   * `headSha`; on the BUILDER, carried with the verdict at `reviewSha`.
+   * Absent when that version could not be read: an unread change shows no
+   * count, never a zero. Nothing holds, caps, wakes or routes by it. Not a
+   * published field.
+   */
+  reviewLines?: RoundLines;
   /**
    * On a REVIEW task: the version an earlier review of its builder passed,
    * when this review was commissioned for a later one (INF-401). Every
@@ -916,6 +1022,12 @@ export type TaskRecord = {
    * while it is not pinned, and on rows written before the column.
    */
   pinnedAt?: number | null;
+  /**
+   * The task's name in at most three words, as its title's author wrote it
+   * (`SHORT_TITLE_MAX`). Null when none was written, and on rows written
+   * before the column; a reader then uses `taskShortTitle`.
+   */
+  shortTitle?: string | null;
 };
 
 /**

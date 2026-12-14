@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "work-computer-update-keeps-turns",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Updating a computer you added by its address lets its crew finish what it is running",
+      "body": "When Infinitary updates a computer that runs work and was added by its address, on its own or when you update it from its row or card, it now saves that computer's crew work first: running commands finish, nothing new starts there however long the copy takes to arrive, then the update goes ahead. Before, every crewmate turn running there was cut at once. With Update now, each turn it stops there picks up again saying an update stopped it, so its crewmate checks what already happened before repeating a step.",
+      "noPicture": "No screen changes: the crew's turns on that computer carry on through its update.",
+      "noDocsSite": "The docs site already says an update saves the crew's work on every computer; this fix makes it hold for a computer added by its address.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

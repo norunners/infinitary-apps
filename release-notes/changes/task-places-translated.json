@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "task-places-translated",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Where a task runs reads in your language",
+      "body": "In a language other than English, the words that say where a task runs, such as on another computer or as another user on this one, now read in your language. That covers the Tasks list, the crew summary, a task's status when its computer is out of reach, connecting or catching up, and the phone's Tasks.",
+      "noPicture": "Every view keeps its layout and English stays word for word the same; only the words change in the other languages.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

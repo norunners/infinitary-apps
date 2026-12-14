@@ -5,11 +5,13 @@ import type { CutOff } from "@shared/authFailure";
 import type { CrewSpeed } from "@shared/crewSpeed";
 import type { ProviderView } from "@shared/providers";
 import type { QuotaSnapshotView } from "@shared/quota";
+import type { AntigravityMoved, LimitRefusal } from "@shared/signIns";
 import { createOwnAccounts } from "../accounts/ownAccounts";
 import { providerViewsOf } from "../accounts/providerViews";
 import type { AntigravityHome } from "../antigravity/antigravityHome";
 import { readClaudeBedrockSetup } from "../claude/claudeAccess";
 import { ClaudeAuthBackend } from "../claude/claudeAuth";
+import type { ClaudeRateLimit } from "../claude/claudeEvents";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { servedLists } from "../computers/signInsReport";
 import { absentKeychain, type HostKeychain } from "../host";
@@ -59,6 +61,8 @@ const MODEL_LISTS_EVERY_MS = 24 * 60 * 60 * 1000;
 export type ComputerAccounts = {
   vault: AccountVault;
   antigravitySessions?: ReturnType<AntigravityHome["sessions"]>;
+  /** What this start's move onto one Antigravity account did (`AntigravityHome.moved`). */
+  antigravityMoved?: () => AntigravityMoved | undefined;
   speedCapabilities?: (accountId: string, id: string) => readonly CrewSpeed[] | undefined;
   speedExpiresAt?: (accountId: string, id: string) => number | undefined;
   /** What this computer can sign in to, with why it cannot (Claude Code not installed). */
@@ -86,6 +90,8 @@ export type ComputerAccounts = {
    * (`OwnAllowance.noteCutOff`), against this computer's latest reading.
    */
   noteCutOff: (accountId: string, cutOff: CutOff) => void;
+  /** A Claude session's rate-limit event here (`OwnPushedWords.rateLimit`), read again when it moves a window. */
+  recordClaudeRateLimit: (accountId: string, reading: ClaudeRateLimit) => void;
   /**
    * A turn here on Claude Code access failed with a 429 and no typed
    * cut-off: the account's allowance reader here is asked at once
@@ -103,6 +109,14 @@ export type ComputerAccounts = {
    * account (`signInsReport`).
    */
   accountList?: (accountId: string) => readonly string[] | undefined;
+  /** Whether an account's list here is one a departure may read (`listRead`), said in its served row. */
+  listRead?: (accountId: string, providerId: string) => boolean;
+  /**
+   * Each account a turn here was refused for its limit on while this run
+   * lasts (`OwnAllowance.refusedForLimit`), said so the home's allowance line
+   * names it.
+   */
+  refusedForLimit?: () => readonly LimitRefusal[];
   /** Stops the clock that reads the allowance and renews what is expiring. */
   close: () => void;
 };
@@ -213,9 +227,16 @@ export async function startComputerAccounts(
   } = own;
   const providers = () => providerViewsOf(vault, base, [claude, kiro, antigravity.backend]);
   const pushed = new PushedQuotaStore();
+  // What sessions here said of each account's windows, laid over every
+  // reading here as the home lays its own (`OwnAllowance.pushedWords`), so
+  // the reading the home hears already holds a refusal, extra usage and
+  // the Keep going switch.
+  const words = sensor.pushedWords(pushed);
   const fetch = sensor.reading(
     sensor.sensor({
       http: options.http ?? createQuotaHttp(),
+      overlay: words.overlay,
+      refusalEnded: words.refusalEnded,
       pushed: (at) =>
         pushedProviderViews(
           vault.list(ANTIGRAVITY_PROVIDER_ID).flatMap((account) => {
@@ -287,7 +308,12 @@ export async function startComputerAccounts(
   });
 
   const noteCutOff: ComputerAccounts["noteCutOff"] = (id, cutOff) =>
-    sensor.noteCutOff(id, cutOff, stamped());
+    sensor.noteCutOff(
+      id,
+      cutOff,
+      stamped(),
+      words.refusal(() => void readAllowance("pushed")),
+    );
   antigravity.connect(
     vault,
     pushed,
@@ -298,6 +324,10 @@ export async function startComputerAccounts(
     noteCutOff,
     { served, accountsDir },
   );
+  // A move is news to the home, which raises its one card about it.
+  void antigravity.settled().then((settled) => {
+    if (settled) options.onModels?.();
+  });
   const readAntigravity = async (reason: string) => {
     if (reason !== "pushed") {
       void antigravity.checkOffers({ staleOnly: true });
@@ -320,15 +350,19 @@ export async function startComputerAccounts(
   return {
     vault,
     antigravitySessions: antigravity.sessions(options.clientVersion ?? "0.0.0", served),
+    antigravityMoved: () => antigravity.moved(),
     readModels: readAccount,
     setKeepGoingOnCredits: (accountId, on) =>
       sensor.setKeepGoingOnCredits(accountId, on, stamped()),
     noteCutOff,
+    recordClaudeRateLimit: (accountId, reading) =>
+      words.rateLimit(accountId, reading, () => void readAllowance("pushed")),
     limitRefused: async (accountId) => {
       await sensor.limitRefused(accountId, stamped);
       await readAllowance("pushed");
     },
     checkReader: (command) => sensor.checkReader(command),
+    refusedForLimit: () => sensor.refusedForLimit(),
     setAllowanceReader: (accountId, command) => {
       vault.setAllowanceReader(accountId, command);
       sensor.forget(accountId);

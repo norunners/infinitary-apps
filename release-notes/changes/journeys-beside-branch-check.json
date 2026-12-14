@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journeys-beside-branch-check",
+      "reason": "Repo rule: the branch check's own workflow now runs the journeys its chooser lists beside its other jobs instead of waiting for a request after they end; how this project is checked, no app behavior changes."
+    }
+  ]
+}

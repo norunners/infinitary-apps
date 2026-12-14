@@ -13,6 +13,7 @@ import {
   type ProjectInstructions,
   projectInstructions,
   projectSkillFolders,
+  type SkillPlace,
 } from "../session/projectResources";
 import type { SessionSpec } from "../session/session";
 import { stagePluginTrees } from "../session/stagedPlugins";
@@ -88,10 +89,10 @@ export function claudeProjectInstructionsText(instructions: ProjectInstructions)
  * working copy has now. Undefined when it has none.
  */
 export async function stageClaudeProjectSkills(
-  cwd: string,
+  place: SkillPlace,
   dir: string,
 ): Promise<string | undefined> {
-  return stageClaudeSkills(projectSkillFolders(cwd), dir, CLAUDE_PROJECT_PLUGIN);
+  return stageClaudeSkills(projectSkillFolders(place), dir, CLAUDE_PROJECT_PLUGIN);
 }
 
 /** Stage explicit skill folders only; never copy configuration or load hooks. */
@@ -190,7 +191,15 @@ export const CLAUDE_PROJECT_SKILLS_DIR = "project-skills";
  * costs those skills, never the attach.
  */
 export async function claudeProjectResources(
-  spec: Pick<SessionSpec, "cwd" | "personalResources" | "personalRoot" | "runbookSkills">,
+  spec: Pick<
+    SessionSpec,
+    | "cwd"
+    | "personalResources"
+    | "personalRoot"
+    | "runbookSkills"
+    | "noClaudePluginSkills"
+    | "noRepositorySkills"
+  >,
   home: string | undefined,
   staged: string,
   note: (line: string) => void,
@@ -199,7 +208,7 @@ export async function claudeProjectResources(
   try {
     const instructions = projectInstructions(spec.cwd);
     const skillsPlugin = await stageClaudeProjectSkills(
-      spec.cwd,
+      spec,
       join(staged, CLAUDE_PROJECT_SKILLS_DIR),
     );
     project = {
@@ -211,9 +220,9 @@ export async function claudeProjectResources(
     const instructions = projectInstructions(spec.cwd);
     project = instructions ? { instructions } : {};
   }
-  const names = new Set(projectSkillFolders(spec.cwd).map((skill) => skill.name));
+  const names = new Set(projectSkillFolders(spec).map((skill) => skill.name));
   const personal = spec.personalResources
-    ? personalResources(home, names, await personalPluginSource(spec.personalRoot))
+    ? personalResources(home, names, await personalPluginSource(spec))
     : undefined;
   if (personal) {
     project.personalInstructions = personal.instructions

@@ -47,8 +47,9 @@ export class MergeCardActions {
    * unless its click is kept to the pull request it showed (INF-2746).
    * Approval follows the code, never the story's words (INF-3623): a card
    * with a story is behind after another commit - the newest story's
-   * version, or the pull request's own newer one; a newer story at the
-   * version it showed only asks for a redraw.
+   * version, the pull request's own newer one, or a local-only change's
+   * newer committed tip (#483); a newer story at the version it showed
+   * only asks for a redraw.
    */
   mergeBehind(
     card: Card,
@@ -140,9 +141,24 @@ export class MergeCardActions {
           published: `${ledger?.published?.revision ?? "-"}:${ledger?.publication?.state ?? "-"}`,
         }
       : {};
+    // A local-only change is never pushed: its version is the working copy's
+    // committed tip, read after each crewmate turn (#483). A reading taken
+    // before the card offered its version says nothing about that card.
+    const local =
+      !elsewhere &&
+      current.number === undefined &&
+      this.core.facts.taskDelivery(associated.id) === "local-only";
+    const tip = local ? delivery?.localTip : undefined;
+    if (tip && tip.at >= offered.at && tip.head !== offered.headSha)
+      return { why: "committed", ...shown, current: tip.head, ...revision };
     if (story && (!offered?.presentationRevision || pushed || offered.headSha !== newest?.head)) {
       const now = pushed ? read : newest?.head;
-      return { why: "pushed", ...shown, ...(now ? { current: now } : {}), ...revision };
+      return {
+        why: local ? "committed" : "pushed",
+        ...shown,
+        ...(now ? { current: now } : {}),
+        ...revision,
+      };
     }
     if (newest && offered?.presentationRevision && newest.revision > offered.presentationRevision)
       return { why: "story", ...shown, current: newest.head, ...revision };

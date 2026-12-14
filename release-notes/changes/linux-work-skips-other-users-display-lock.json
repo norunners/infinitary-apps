@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "linux-work-skips-other-users-display-lock",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Work on Linux starts when another user's work stopped there",
+      "body": "On a Linux computer where two users each run work for your first mate, one user's work could stop the other's from starting. Once the first user's work stopped, the second user's work could end at every start with an error about a missing display, until the first user's work ran again or the computer restarted. The second user's work now draws on another display and starts as usual.",
+      "noPicture": "The change is in which display the work draws on in the background; no Infinitary window changes, and the work simply starts.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

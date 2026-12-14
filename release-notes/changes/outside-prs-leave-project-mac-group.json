@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-prs-leave-project-mac-group",
+      "reason": "An outside contributor's pull request no longer runs the five desktop journeys GitHub's Mac grades too close to their fixed lines; the batch its merge click puts it in runs them on the project's Mac. Only how the project checks outside changes moves."
+    }
+  ]
+}

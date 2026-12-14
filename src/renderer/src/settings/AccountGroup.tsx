@@ -301,6 +301,9 @@ export function AccountGroup({
     >
       {listed.map((account) => {
         const more = extras?.(account) ?? {};
+        const oneAccount = providers.some(
+          (provider) => provider.id === account.providerId && provider.oneAccount === true,
+        );
         const arrived = landing.at === account.id;
         const useOn = actions.offerUseOn(account);
         const question = place ? `${account.id}@${group}` : account.id;
@@ -333,7 +336,11 @@ export function AccountGroup({
                   : () => void edit(account, () => actions.pin(account))
               }
               {...(seats.get(account.id) ? { seat: seats.get(account.id) } : {})}
-              {...(seats.get(account.id) && account.enabled && !account.pinned && !off.settings
+              {...(seats.get(account.id) &&
+              account.enabled &&
+              !account.pinned &&
+              !off.settings &&
+              !oneAccount
                 ? { onArmSwitch: () => setSwitchTo(account.id) }
                 : {})}
               {...(offersKeepGoing(account)
@@ -350,9 +357,10 @@ export function AccountGroup({
               }
               onDisconnect={() => void edit(account, () => actions.remove(account))}
               onSignIn={() => signIn(account)}
-              {...(account.providerId === ANTIGRAVITY_PROVIDER_ID
+              {...(account.providerId === ANTIGRAVITY_PROVIDER_ID && !oneAccount
                 ? { onSignInAnother: () => signIn(account, { another: true }) }
                 : {})}
+              {...(oneAccount ? { oneAccount: true } : {})}
               {...(more.onRetry ? { onRetry: more.onRetry } : {})}
               onShowModels={more.onShowModels ?? (() => {})}
               onResetSlots={more.onResetSlots ?? (() => {})}

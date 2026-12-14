@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-place-test-answers-sighting",
+      "reason": "The browser test for a card's place in its head now answers the window's report that the card was seen, which the window sends whenever its page holds the focus; only a test changes, so nobody using Infinitary sees it."
+    }
+  ]
+}

@@ -82,17 +82,53 @@ export class TaskLinkStore {
     return result.changes === 1;
   }
 
-  /** Edges pointing at a task (its blockers, for type blocks). */
+  /**
+   * `listTo` of each of these tasks in one read, each list in the same
+   * order: ties on time keep the order the links were written in.
+   */
+  listToEach(toIds: readonly string[]): Map<string, TaskLink[]> {
+    const byTask = new Map<string, TaskLink[]>(toIds.map((id) => [id, []]));
+    if (toIds.length === 0) return byTask;
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      "SELECT * FROM task_links WHERE to_id IN (SELECT value FROM json_each(?)) ORDER BY created_at, type, rowid",
+    ).all(JSON.stringify(toIds)) as Row[];
+    for (const link of rows.map(fromRow)) byTask.get(link.toId)?.push(link);
+    return byTask;
+  }
+
+  /** `listFrom` of each of these tasks with one type, in one read, each list in the same order. */
+  listFromEach(fromIds: readonly string[], type: TaskLinkType): Map<string, TaskLink[]> {
+    const byTask = new Map<string, TaskLink[]>(fromIds.map((id) => [id, []]));
+    if (fromIds.length === 0) return byTask;
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      "SELECT * FROM task_links WHERE from_id IN (SELECT value FROM json_each(?)) AND type = ? ORDER BY created_at, to_id, type",
+    ).all(JSON.stringify(fromIds), type) as Row[];
+    for (const link of rows.map(fromRow)) byTask.get(link.fromId)?.push(link);
+    return byTask;
+  }
+
+  /**
+   * Edges pointing at a task (its blockers, for type blocks). Links made in
+   * the same millisecond keep the order the `task_links_to` index gave them
+   * (type, then rowid), as `listFrom`'s keep the primary key's (to_id, type):
+   * readers such as the report's waiting list show that order, and the
+   * batched reads above must give the same.
+   */
   listTo(toId: string, type?: TaskLinkType): TaskLink[] {
     const rows = (
       type
         ? prepared(
             this.db,
-            "SELECT * FROM task_links WHERE to_id = ? AND type = ? ORDER BY created_at",
+            "SELECT * FROM task_links WHERE to_id = ? AND type = ? ORDER BY created_at, type, rowid",
           ).all(toId, type)
-        : prepared(this.db, "SELECT * FROM task_links WHERE to_id = ? ORDER BY created_at").all(
-            toId,
-          )
+        : prepared(
+            this.db,
+            "SELECT * FROM task_links WHERE to_id = ? ORDER BY created_at, type, rowid",
+          ).all(toId)
     ) as Row[];
     return rows.map(fromRow);
   }
@@ -106,11 +142,12 @@ export class TaskLinkStore {
       type
         ? prepared(
             this.db,
-            "SELECT * FROM task_links WHERE from_id = ? AND type = ? ORDER BY created_at",
+            "SELECT * FROM task_links WHERE from_id = ? AND type = ? ORDER BY created_at, to_id, type",
           ).all(fromId, type)
-        : prepared(this.db, "SELECT * FROM task_links WHERE from_id = ? ORDER BY created_at").all(
-            fromId,
-          )
+        : prepared(
+            this.db,
+            "SELECT * FROM task_links WHERE from_id = ? ORDER BY created_at, to_id, type",
+          ).all(fromId)
     ) as Row[];
     return rows.map(fromRow);
   }

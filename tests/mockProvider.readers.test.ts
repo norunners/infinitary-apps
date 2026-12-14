@@ -10,7 +10,8 @@ import { frameServedInput } from "@shared/servedFrame";
 import { encode } from "@toon-format/toon";
 import { describe, expect, it } from "vitest";
 import { BROWSER_COMMAND } from "../src/core/browser/commandWords";
-import { DELIVERY_COMPLETE } from "../src/core/orchestrator/contextDelivery";
+import { DELIVERY_CHANGES, DELIVERY_COMPLETE } from "../src/core/orchestrator/contextDelivery";
+import { IN_TURN } from "../src/core/orchestrator/openWork";
 import { renderWake } from "../src/core/orchestrator/wakes";
 import { backgroundJobReceipt } from "../src/core/pi/bashWords";
 import { type CrewDelegate, createCrewTools } from "../src/core/pi/crewTools";
@@ -32,6 +33,7 @@ import {
   mockModelsJson,
   mockProviderOverrideModelsJson,
 } from "./e2e/mockModels";
+import { newestOpenAsk } from "./e2e/mockProvider";
 import {
   calledTool,
   indexTaskId,
@@ -495,5 +497,78 @@ describe("the models.json a journey points the app at the stand-in with", () => 
     expect(JSON.parse(mockProviderOverrideModelsJson(4321, "xai"))).toEqual({
       providers: { xai: { baseUrl: "http://127.0.0.1:4321/v1" } },
     });
+  });
+});
+
+// The stand-in first mate names the captain's message its turn carries on its
+// own calls, as the served ask_id sentence asks beside any wake (INF-11307). A
+// form it cannot read, or an earlier message it takes for the turn's, leaves
+// its calls unnamed or naming the wrong message.
+describe("newestOpenAsk names the message the served turn carries", () => {
+  // The rows and note as a first mate context served them on a journey run.
+  const inTurn = { ask_id: "5ca3c26b", sent: "2026-12-10T21:16:35.896Z", state: IN_TURN };
+  const earlier = { ask_id: "63871d90", sent: "2026-12-10T21:16:34.792Z", state: "working" };
+  const earlierRunning = { ...earlier, running: ["SCR-1: Read the gas meter"] };
+  const note =
+    "open_asks lists the captain's messages not yet answered on a card they accepted, one per row by ask_id, at most the newest 12, by when each was sent; their words are in your conversation. A row leaves when its message ends or newer ones push it past the listed few. Each ends on its own accepted answering card; two messages about one task can end on the same card. open_work reads every one, with its words.";
+  /** The contexts as the stand-in reads them: user turns inside a chat request's JSON body. */
+  const served = (...contexts: Record<string, unknown>[]) =>
+    JSON.stringify({
+      messages: contexts.map((fields) => ({
+        role: "user",
+        content: `[fm-op] context (not the user)\n${encode({ ...fields, as_of: "2026-12-10T21:16:36.499Z" })}`,
+      })),
+    });
+  const complete = (rows: unknown[]) => ({
+    delivery: DELIVERY_COMPLETE,
+    open_asks_note: note,
+    open_asks: rows,
+  });
+  const changes = (open_asks: Record<string, unknown>) => ({
+    delivery: DELIVERY_CHANGES,
+    open_asks,
+  });
+
+  it.each([
+    ["whole, as a table", complete([inTurn, earlier])],
+    ["whole, as a list", complete([inTurn, earlierRunning])],
+    ["changed rows, as a table", changes({ changed: [inTurn, earlier] })],
+    ["changed rows, as a list", changes({ changed: [inTurn, earlierRunning] })],
+  ])("%s", (_form, fields) => {
+    expect(newestOpenAsk(served(fields))).toBe("5ca3c26b");
+  });
+
+  it("keeps the in-turn message an earlier context listed when a later one changes only an earlier row", () => {
+    // The journey's conversation: the reader's start, answered and gone; the
+    // carry question and the meter message; then only the carry row changes.
+    const started = { ask_id: "aa009ef0", sent: "2026-12-10T21:16:30.112Z", state: IN_TURN };
+    const waiting = { ...earlier, state: "waiting on the captain: card card-fm-1-07831d" };
+    expect(
+      newestOpenAsk(
+        served(
+          complete([started]),
+          changes({ changed: [inTurn, earlier], removed: ["aa009ef0"] }),
+          changes({ changed: [waiting] }),
+        ),
+      ),
+    ).toBe("5ca3c26b");
+  });
+
+  // askCapture.ts cuts ids from a UUID's hex digits, so some read as a
+  // number (all digits, or digits around one e) and the encoder quotes them.
+  it.each(["12345678", "1234e567"])("reads an id the encoder quotes, %s", (ask_id) => {
+    const quoted = { ...inTurn, ask_id, sent: "2026-12-10T21:16:36.020Z" };
+    expect(newestOpenAsk(served(complete([quoted, earlier])))).toBe(ask_id);
+    expect(newestOpenAsk(served(complete([quoted, earlierRunning])))).toBe(ask_id);
+    expect(newestOpenAsk(served(complete([quoted, inTurn]), changes({ removed: [ask_id] })))).toBe(
+      "5ca3c26b",
+    );
+  });
+
+  it("names none when no message is in the turn, or the in-turn one was removed", () => {
+    expect(newestOpenAsk(served(complete([earlier])))).toBeUndefined();
+    expect(
+      newestOpenAsk(served(complete([inTurn, earlier]), changes({ removed: ["5ca3c26b"] }))),
+    ).toBeUndefined();
   });
 });

@@ -1,7 +1,10 @@
+import type { CrewApproval } from "@shared/approvalMode";
 import type { FmEvent } from "@shared/events";
 import { said } from "@shared/i18n/said";
 import { PLACEMENT_MODEL_WAIT, type PlacementWait, placementUseOnWait } from "@shared/placement";
+import { parseAccountKey } from "../placed/placedAccounts";
 import type { RouteResult } from "../routing/router";
+import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
@@ -72,7 +75,7 @@ export function heldForUseOn(
  * at its next turn and its next reopen, never only at its next start.
  */
 export function boundLeftOut(
-  core: Pick<CrewCore, "options" | "ladder">,
+  core: Pick<CrewCore, "options" | "ladder" | "facts">,
   taskId: string,
   accountId: string | undefined,
 ): boolean {
@@ -80,19 +83,57 @@ export function boundLeftOut(
 }
 
 /**
+ * Whether the crew's approval where the task runs no longer fits its open
+ * conversation (docs/managed-policy.md, "Approval modes"): a conversation
+ * started under another mode or other review rules keeps them in its
+ * instructions, and a Claude conversation in its client's mode too, until it
+ * opens again. The action gate reads the approval at each call
+ * (docs/action-gate.md), so the change takes hold at once there and in the
+ * instructions at the conversation's next turn: it is let go, and its reopen
+ * starts under the approval as it is now.
+ */
+export function approvalLeftOut(
+  core: Pick<CrewCore, "options" | "facts">,
+  task: Pick<TaskRuntime, "id" | "backend" | "openedApproval">,
+): boolean {
+  const approval = core.options.crewApproval;
+  if (!approval || !task.backend) return false;
+  const now = approval(core.facts.machineOf(task.id));
+  return task.openedApproval !== undefined && task.openedApproval !== JSON.stringify(now);
+}
+
+/**
+ * The crew's approval a conversation opens under, for its instructions and
+ * its client; it is recorded so a later change lets the conversation go
+ * (`approvalLeftOut`).
+ */
+export function openUnderApproval(
+  core: Pick<CrewCore, "options">,
+  task: Pick<TaskRuntime, "openedApproval">,
+  machineId: string,
+): CrewApproval | undefined {
+  const opened = core.options.crewApproval?.(machineId);
+  task.openedApproval = opened ? JSON.stringify(opened) : undefined;
+  return opened;
+}
+
+/**
  * Whether `accountId`, as `allowsTask` reads it - this Mac's by its id, a
- * computer's by its key - leaves the task's project out of its Use on. An
- * id a computer gave its own account names none of this Mac's, so it is
- * checked where that computer binds it (`bindHere`).
+ * computer's by its key - leaves the task's project out of its Use on. A
+ * plain id on a task a computer runs is one that computer gave its own
+ * account (an older computer names no key), which names none of this Mac's
+ * and would read as unlisted, so it is checked where that computer binds it
+ * (`bindHere`).
  */
 export function accountLeftOut(
-  core: Pick<CrewCore, "options">,
+  core: Pick<CrewCore, "options" | "facts">,
   taskId: string,
   accountId: string | undefined,
 ): boolean {
-  return (
-    accountId !== undefined && core.options.accounts?.allowsTask?.(accountId, taskId) === false
-  );
+  if (accountId === undefined) return false;
+  if (!parseAccountKey(accountId) && core.facts.machineOf(taskId) !== LOCAL_MACHINE_ID)
+    return false;
+  return core.options.accounts?.allowsTask?.(accountId, taskId) === false;
 }
 
 /** The wait a reopen says when `boundLeftOut`: the Use on wait naming its project, or the model wait. */

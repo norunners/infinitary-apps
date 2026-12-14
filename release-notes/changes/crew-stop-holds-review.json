@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "crew-stop-holds-review",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "A crewmate can stop a change until you start it again",
+      "body": "When a project's instructions, a check or your words say to pause before a review goes on, the crewmate or its reviewer now stops the change and moves it to the backlog. Its tile says who stopped it and why, and nothing goes back to review until you press Start, or your first mate starts it on your words or once what it waited for has cleared. Its Activity names who started it again and on what.",
+      "picture": {
+        "dark": "crew-stop-holds-review-dark.webp",
+        "light": "crew-stop-holds-review-light.webp",
+        "alt": "The task board's Backlog column with a tile reading Stopped by its crewmate, and the tile's summary giving the reason the project's instructions gave"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

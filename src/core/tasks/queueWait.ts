@@ -21,6 +21,30 @@ export function eventStartWait(record: Pick<TaskRecord, "status" | "gate">): str
     : undefined;
 }
 
+/** A step for the captain whose card still waits: shown, put off or waiting on work. */
+export function waitingStep(
+  record: Pick<TaskRecord, "status" | "kind" | "delivery"> | undefined,
+): boolean {
+  const state = record?.delivery?.captainAction?.state;
+  return (
+    record?.status === "open" &&
+    record.kind === "operation" &&
+    (state === "blocked" || state === "ready" || state === "deferred")
+  );
+}
+
+/**
+ * The gate an outside event's wait leaves behind once it lifts: a step for
+ * the captain goes back to waiting on its own card (docs/required-actions.md,
+ * "A step's waits"), and any other task to no gate.
+ */
+export function gateAfterEventWait(
+  record: Pick<TaskRecord, "kind" | "delivery"> | undefined,
+): TaskRecord["gate"] {
+  const action = record?.kind === "operation" ? record.delivery?.captainAction : undefined;
+  return action ? { kind: "captain", ref: action.cardId } : null;
+}
+
 /**
  * A crew filing's state: open, unstarted work on request that a crewmate
  * filed (`TaskService.crewFilingOrigin`), which the

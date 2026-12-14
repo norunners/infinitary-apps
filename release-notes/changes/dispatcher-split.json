@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "dispatcher-split",
+      "reason": "Internal: the core dispatcher's task browser, integrations and knowledge handlers move into files of their own, with every channel's behavior unchanged; nothing a person sees changes."
+    }
+  ]
+}

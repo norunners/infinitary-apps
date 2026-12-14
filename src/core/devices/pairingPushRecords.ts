@@ -2,11 +2,17 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import {
+  apnsTokenSchema,
+  fcmTokenSchema,
   type PhonePushAnswer,
+  type PhonePushEnvironment,
   type PhonePushLetter,
   type PhonePushRegistration,
+  type PhonePushService,
   type PhonePushTarget,
-  phonePushRegistrationSchema,
+  phonePushEnvironmentSchema,
+  phonePushGrantSchema,
+  phonePushKeySchema,
 } from "@shared/phonePush";
 import { z } from "zod";
 
@@ -21,10 +27,44 @@ const pushesFileSchema = z.strictObject({
   version: z.literal(1),
   devices: z.record(
     z.string(),
-    phonePushRegistrationSchema.extend({ at: z.number().int().nonnegative() }),
+    z.strictObject({
+      token: apnsTokenSchema,
+      environment: phonePushEnvironmentSchema,
+      grant: phonePushGrantSchema,
+      key: phonePushKeySchema,
+      withdrawals: z.literal(true).optional(),
+      at: z.number().int().nonnegative(),
+    }),
   ),
 });
-type PushRecord = z.infer<typeof pushesFileSchema>["devices"][string];
+/**
+ * Where each Android phone's cards are pushed through FCM (contract change
+ * `phone-push-fcm`), in a file of its own: an older app reads `pushes.json`
+ * strictly, and an FCM token there would make it read the whole file as one
+ * it cannot, pushing to no phone. Its environment is always production.
+ */
+const FCM_PUSHES_FILE = "push-fcm.json";
+const fcmPushesFileSchema = z.strictObject({
+  version: z.literal(1),
+  devices: z.record(
+    z.string(),
+    z.strictObject({
+      token: fcmTokenSchema,
+      grant: phonePushGrantSchema,
+      key: phonePushKeySchema,
+      at: z.number().int().nonnegative(),
+    }),
+  ),
+});
+/** One phone's kept registration, from either file, with the stamp it was handed at. */
+type PushRecord = {
+  service: PhonePushService;
+  token: string;
+  environment: PhonePushEnvironment;
+  grant: string;
+  key: string;
+  at: number;
+};
 const PUSHES_UNREADABLE = "Where each phone's cards are pushed cannot be read.";
 /**
  * Which phones remove the notifications a withdrawal names, each by when the
@@ -46,8 +86,8 @@ const withdrawalsFileSchema = z.strictObject({
  */
 const LETTERS_FILE = "push-letters.json";
 const letterStateSchema = z.object({
-  key: phonePushRegistrationSchema.shape.key.optional(),
-  grant: phonePushRegistrationSchema.shape.grant.optional(),
+  key: phonePushKeySchema.optional(),
+  grant: phonePushGrantSchema.optional(),
   withdrawals: z.literal(true).optional(),
   read: z.number().optional(),
   at: z.number().optional(),
@@ -159,11 +199,22 @@ export class PairingPushRecords {
 
   load(): void {
     try {
+      const pushes = new Map<string, PushRecord>();
       const path = join(this.dir, PUSHES_FILE);
-      if (existsSync(path))
-        this.pushes = new Map(
-          Object.entries(pushesFileSchema.parse(JSON.parse(readFileSync(path, "utf8"))).devices),
-        );
+      if (existsSync(path)) {
+        const { devices } = pushesFileSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+        for (const [id, { withdrawals: _withdrawals, ...kept }] of Object.entries(devices))
+          pushes.set(id, { service: "apns", ...kept });
+      }
+      const fcmPath = join(this.dir, FCM_PUSHES_FILE);
+      if (existsSync(fcmPath)) {
+        const { devices } = fcmPushesFileSchema.parse(JSON.parse(readFileSync(fcmPath, "utf8")));
+        // A phone in both files is kept by its newer registration.
+        for (const [id, kept] of Object.entries(devices))
+          if (kept.at > (pushes.get(id)?.at ?? -1))
+            pushes.set(id, { service: "fcm", environment: "production", ...kept });
+      }
+      this.pushes = pushes;
     } catch {
       this.pushesUnreadable = true;
       this.onProblem(`${PUSHES_UNREADABLE} No phone's cards are pushed until it is moved away.`);
@@ -239,14 +290,14 @@ export class PairingPushRecords {
       return { kept: false };
     }
     if (this.refusedGrants.get(deviceId) === registration.grant) return { kept: false };
-    const { withdrawals, ...where } = registration;
+    const { withdrawals, service, token, environment, grant, key } = registration;
     const at = Math.max(this.now(), this.lastStamp + 1);
     this.lastStamp = at;
-    this.pushes.set(deviceId, { ...where, at });
+    this.pushes.set(deviceId, { service: service ?? "apns", token, environment, grant, key, at });
     this.savePushes();
     this.setWithdrawals(deviceId, withdrawals === true ? at : undefined);
     this.setHome(deviceId, this.here());
-    this.dropKeptKey(deviceId, before, where.key);
+    this.dropKeptKey(deviceId, before, key);
     return { kept: true };
   }
 
@@ -262,13 +313,7 @@ export class PairingPushRecords {
         ? [
             {
               deviceId: entry.id,
-              registration: {
-                token: kept.token,
-                environment: kept.environment,
-                grant: kept.grant,
-                key: kept.key,
-                ...(withdrawals ? { withdrawals: true as const } : {}),
-              },
+              registration: registrationOf(kept, withdrawals),
             },
           ]
         : [];
@@ -386,7 +431,8 @@ export class PairingPushRecords {
     const at = Math.max(this.now(), this.lastStamp + 1);
     this.lastStamp = at;
     const { token, environment, grant } = letter;
-    this.pushes.set(deviceId, { token, environment, grant, key, at });
+    const service = letter.service ?? "apns";
+    this.pushes.set(deviceId, { service, token, environment, grant, key, at });
     this.savePushesOrSay();
     this.setWithdrawals(deviceId, withdrawals ? at : undefined);
     this.setLetters(deviceId, {
@@ -471,7 +517,29 @@ export class PairingPushRecords {
     }
   }
 
+  /**
+   * Writes both files: Apple's registrations in the shape an older app reads,
+   * FCM's beside them. The FCM file is written only once an Android phone
+   * registered, so a folder without one keeps the files it had.
+   */
   private savePushes(): void {
-    this.writeFile(PUSHES_FILE, { version: 1, devices: Object.fromEntries(this.pushes) });
+    const apns: Record<string, Omit<PushRecord, "service">> = {};
+    const fcm: Record<string, Omit<PushRecord, "service" | "environment">> = {};
+    for (const [id, { service, environment, ...kept }] of this.pushes) {
+      if (service === "fcm") fcm[id] = kept;
+      else apns[id] = { ...kept, environment };
+    }
+    this.writeFile(PUSHES_FILE, { version: 1, devices: apns });
+    if (Object.keys(fcm).length > 0 || existsSync(join(this.dir, FCM_PUSHES_FILE)))
+      this.writeFile(FCM_PUSHES_FILE, { version: 1, devices: fcm });
   }
+}
+
+/** The registration a kept record stands for, as the phone handed it: Apple's names no service. */
+function registrationOf(kept: PushRecord, withdrawals: boolean | undefined): PhonePushRegistration {
+  const { token, grant, key } = kept;
+  const also = withdrawals ? { withdrawals: true as const } : {};
+  return kept.service === "fcm"
+    ? { service: "fcm", token, environment: "production", grant, key, ...also }
+    : { token, environment: kept.environment, grant, key, ...also };
 }

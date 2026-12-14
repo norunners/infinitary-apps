@@ -18,3 +18,24 @@ export const workingCopyBaseSchema = z.object({
   previousHead: commitSchema.optional(),
 });
 export type WorkingCopyBase = z.infer<typeof workingCopyBaseSchema>;
+
+/**
+ * An order's id, taken from what the home saved before it asked: the inbox
+ * rows a prompt or steer delivers, the task event that asked to stop.
+ */
+export const workOrderIdSchema = z.string().min(1).max(4096);
+
+/**
+ * The most bytes one answer or order carries of a file that crosses in
+ * pieces: a conversation's record (`inf:session:copy`), a git bundle
+ * (`inf:working-copy:read`), a downloaded artifact (`inf:working-copy:artifact`).
+ */
+export const PLACED_COPY_CHUNK_BYTES = 4 * 1024 * 1024;
+
+/** One order's id and task, then its own fields: every order that acts carries both. */
+export function ordered<T extends z.ZodRawShape>(shape: T) {
+  return z.tuple([z.object({ orderId: workOrderIdSchema, task: placedTaskIdSchema, ...shape })]);
+}
+
+/** What an order that only does something answers. */
+export const doneSchema = z.object({ ok: z.literal(true) });

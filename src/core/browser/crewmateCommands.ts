@@ -3,6 +3,8 @@ import { HERE } from "@shared/deviceNames";
 import { FRESH_LOOK_WORDS } from "@shared/taskBrowser";
 import { FORM_RESEND, type HostLoadOutcome } from "../host";
 import { KEY_HIDDEN } from "../keyFormats";
+import { auditSender } from "./browserAudit";
+import { browserPolicyRefusal } from "./browserPolicy";
 import {
   addressOf,
   type Browser,
@@ -21,6 +23,7 @@ import { changesOf } from "./changes";
 import { browserCommand } from "./commandWords";
 import { checkOpenable } from "./destinations";
 import type { DiagnosticsList } from "./diagnostics";
+import { crewmateEngineRefusal } from "./engineRefusal";
 import { captureFileName, writePicture } from "./evidenceFiles";
 import {
   HIDDEN_VALUE_WORDS,
@@ -107,6 +110,13 @@ export type BrowserAnswer = {
   text: string;
   image?: { data: string; mimeType: "image/png" };
   refused?: "refused" | "invalid";
+  /**
+   * A refusal only because the captain holds the browser or was asked to
+   * (`BrowserControl.held`): the command did nothing, so a kept one is run
+   * again rather than served once control may have come back
+   * (docs/axi-commands.md, "A shell's limit").
+   */
+  held?: "waiting" | "captain";
   page?: BrowserPageFacts;
   body?: string;
   next?: string[];
@@ -121,6 +131,11 @@ export type BrowserAnswer = {
 /** A refusal: the words say why nothing was done, and what to do instead. */
 export function refused(text: string): BrowserAnswer {
   return { text, refused: "refused" };
+}
+
+/** A refusal because of who holds the browser, typed so nothing reads its words. */
+export function heldRefusal(text: string, held: "waiting" | "captain"): BrowserAnswer {
+  return { text, refused: "refused", held };
 }
 
 /** An ask that cannot be carried out as given: the words say how to ask. */
@@ -419,7 +434,11 @@ function loadLead(browser: Browser, outcome: HostLoadOutcome, done: string, href
 export class CrewmateCommands {
   constructor(private readonly core: BrowsersCore) {}
 
-  async navigate(taskId: string, input: BrowserNavigateInput): Promise<BrowserAnswer> {
+  async navigate(
+    taskId: string,
+    input: BrowserNavigateInput,
+    cancelled: () => boolean,
+  ): Promise<BrowserAnswer> {
     const given = [input.url, input.go, input.page].filter((value) => value !== undefined).length;
     if (given !== 1) {
       return invalid(
@@ -464,8 +483,21 @@ export class CrewmateCommands {
     }
     // The list as it stands now: one the captain just allowed opens at once.
     await this.core.readSites(taskId);
-    const check = checkOpenable(input.url as string, (host) => this.core.listed(host));
-    if (!check.ok) return refused(check.reason);
+    if (cancelled()) return browserPolicyRefusal();
+    const check = checkOpenable(
+      input.url as string,
+      (host) => this.core.listed(host),
+      this.core.rules(),
+    );
+    if (!check.ok) {
+      auditSender(this.core.options)?.(taskId, {
+        name: "browser.page",
+        url: String(input.url),
+        outcome: "refused",
+        refusal: check.kind,
+      });
+      return refused(check.reason);
+    }
     let browser = this.core.browsers.get(taskId);
     // The site the captain already reads, when this page is on another one.
     const site = browser ? siteOf(addressOf(browser, browser.current)) : undefined;
@@ -474,7 +506,10 @@ export class CrewmateCommands {
       if (this.core.full()) {
         this.core.waiting.add(taskId);
         return refused(
-          `${NUMBER_WORDS[this.core.max] ?? this.core.max} task browsers are already open on ${HERE.this}, the most it runs at once. This task's opens once one of them closes: try again later, or carry on without it.`,
+          // i18n-exempt: a command answer served to the crewmate, not shown to a person
+          this.core.max === 1
+            ? `One task browser is already open on ${HERE.this}, the most it runs at once. This task's opens once it closes: try again later, or carry on without it.`
+            : `${NUMBER_WORDS[this.core.max] ?? this.core.max} task browsers are already open on ${HERE.this}, the most it runs at once. This task's opens once one of them closes: try again later, or carry on without it.`,
         );
       }
       const why = this.core.stopped.get(taskId);
@@ -482,9 +517,16 @@ export class CrewmateCommands {
         taskId,
         check.url.href,
         `opened its browser at ${check.url.origin}`,
+        { cancelled },
       );
-      if (!browser)
-        return refused(`${HERE.This} could not open a browser for this task right now.`);
+      if (!browser) {
+        const engine = this.core.engineRefusal(taskId);
+        return refused(
+          engine
+            ? crewmateEngineRefusal(engine)
+            : `${HERE.This} could not open a browser for this task right now.`,
+        );
+      }
       this.core.stopped.delete(taskId);
       fresh = why
         ? browser.saved.size > 0
@@ -493,6 +535,7 @@ export class CrewmateCommands {
           : `Your earlier browser ${why}, so this is a fresh one with nothing signed in. `
         : "";
     }
+    if (cancelled()) return browserPolicyRefusal();
     browser.did = openedWords(check.url, site);
     // A page on this Mac is reachable once opened; a public website always is.
     if (check.origin) browser.origins.add(check.origin);
@@ -500,9 +543,9 @@ export class CrewmateCommands {
     const href = check.url.href;
     return this.guarded(taskId, opened, "load the page", async () => {
       // A site its task may use in the kept profile opens there; any other opens outside it.
-      const outcome =
-        (await this.core.grants.openIn(taskId, opened, href)) ??
-        (await loadOwn(opened.current, opened.current.page.load(href)));
+      const inProfile = await this.core.grants.openIn(taskId, opened, href);
+      if (cancelled()) return browserPolicyRefusal();
+      const outcome = inProfile ?? (await loadOwn(opened.current, opened.current.page.load(href)));
       return answer(opened, () => `${fresh}${loadLead(opened, outcome, `Opened ${href}.`, href)}`);
     });
   }

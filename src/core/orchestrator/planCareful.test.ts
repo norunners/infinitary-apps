@@ -17,12 +17,14 @@ fakeCrewTimersEachTest();
 const PRIVACY = {
   id: "privacy-page",
   title: "Publish the privacy page",
+  kind: "implement" as const,
   goal: "Publish the app's privacy page, which Google's verification request names.",
   needs: [],
 };
 const GUARD = {
   id: "guard",
   title: "Add the sign-in guard",
+  kind: "implement" as const,
   goal: "Never offer a sign-in Google has not verified.",
   needs: [],
 };
@@ -45,6 +47,7 @@ describe("careful review on a plan card's part rows", () => {
     const PHONE = {
       id: "phone",
       title: "Show the chain on the phone",
+      kind: "implement" as const,
       goal: "The phone draws the chain.",
       when: { question: "show-chain", values: ["draw"] },
       review: "It changes what every phone draws.",
@@ -122,6 +125,7 @@ describe("careful review on a plan card's part rows", () => {
     const DRAW = {
       id: "phone",
       title: "Show the chain on the phone",
+      kind: "implement" as const,
       goal: "The phone draws the chain.",
       when: { question: "show-chain", values: ["draw"] },
       needs: [{ on: "guard" }],
@@ -129,6 +133,7 @@ describe("careful review on a plan card's part rows", () => {
     const LIST = {
       id: "list",
       title: "List the chain on the phone",
+      kind: "implement" as const,
       goal: "The phone lists the chain.",
       when: { question: "show-chain", values: ["list"] },
       needs: [{ on: "guard" }],
@@ -178,6 +183,7 @@ describe("careful review on a plan card's part rows", () => {
     const PHONE = {
       id: "phone",
       title: "Show the chain on the phone",
+      kind: "implement" as const,
       goal: "The phone draws the chain.",
       when: {
         question: "build-phone",
@@ -243,6 +249,7 @@ describe("careful review on a plan card's part rows", () => {
           {
             id: "phone",
             title: "Show the chain on the phone",
+            kind: "implement" as const,
             goal: "The phone draws the chain.",
             when: {
               question: "build-phone",

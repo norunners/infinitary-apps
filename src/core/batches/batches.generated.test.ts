@@ -130,3 +130,49 @@ describe("a commit of generated files the project's checks pushed on the batch",
     expect(home.open().generated).toBeUndefined();
   });
 });
+
+// Intent: INF-10669's approved plan, from the captain's pick "a clash only in files a project
+// marks generated no longer leaves a change out": only a project whose batches took a generated
+// commit settles such a clash, so its batch record keeps when one last did, and from then on
+// every combine and every try of the line against the open batch settles it.
+describe("a project whose batch took a generated commit", () => {
+  const LEGEND: BatchChange = {
+    taskId: "t-legend",
+    branch: "fm/task-legend",
+    head: "c0ffee0123456789abcdef0123456789abcdef01",
+    title: "feat(chart): add a legend",
+    body: "- A chart shows its legend.",
+    at: 3_000,
+  };
+
+  it("keeps when on its record, and settles generated-only clashes in every later combine and line try", async () => {
+    const home = setup(undefined, { rebuilding: true });
+    home.approve(PARSER);
+    home.approve(EXPORT);
+    await home.pass();
+    expect(home.record().regenerated).toBeUndefined();
+    expect(home.heard.combinedRegenerates).toEqual([undefined]);
+
+    const combined = home.open().head;
+    home.host.branches.set("infinitary-batch/3fa9c1d2", `9e${combined.slice(2)}`);
+    home.host.generated.set(`9e${combined.slice(2)}`, {
+      parent: combined,
+      title: "chore(phone): regenerate the phone's generated files in the batch",
+    });
+    await home.pass();
+    expect(home.open().generated).toBe(home.open().head);
+    const regenerated = home.record().regenerated;
+    expect(regenerated).toEqual(expect.any(Number));
+
+    home.approve(LEGEND);
+    await home.pass();
+    expect(home.heard.tried.at(-1)).toEqual({ head: LEGEND.head, batch: home.open().head });
+    expect(home.heard.triedRegenerates.at(-1)).toBe(true);
+
+    // A push the record never kept is combined over: that combine settles them too.
+    home.host.branches.set("infinitary-batch/3fa9c1d2", "1d0e2f3a4b5c6d7e8f9012345678901234567890");
+    await home.pass();
+    expect(home.heard.combinedRegenerates.at(-1)).toBe(true);
+    expect(home.record().regenerated).toBe(regenerated);
+  });
+});

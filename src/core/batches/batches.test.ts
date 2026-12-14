@@ -166,7 +166,7 @@ describe("forming a batch", () => {
     expect([...home.host.pulls.keys()]).toEqual([31]);
     const pull = home.host.pulls.get(31) as StandInPull;
     expect(pull.branch).toBe("infinitary-batch/3fa9c1d2");
-    expect(pull.title).toBe("chore: merge 2 approved changes");
+    expect(pull.title).toBe("merge 2 approved changes");
     expect(home.host.carried.get(pull.head)?.map((commit) => commit.title)).toEqual([
       PARSER.title,
       EXPORT.title,
@@ -188,26 +188,18 @@ describe("forming a batch", () => {
     expect(home.heard.notes).toEqual([BATCH_WORDS.formed("meter", "#31", 2)]);
   });
 
-  // The plan's "A batch of several is titled in the app's words in the naming form", under
-  // the captain's ruling that no naming form lives in the app: the active runbook gives it.
-  it("titles a batch of several in the form the active naming runbook gives a name the app writes, and plainly with none on", async () => {
-    const team = setup();
-    team.nameBy({
-      pattern: "^\\[[A-Z][A-Z0-9-]*\\] \\S.+$",
-      message: 'Start with the area in capitals and brackets, such as "[DOCS] Explain the export".',
-      compose: "[APP] {summary}",
+  it("keeps the author's title for one member and uses plain bookkeeping words only for an aggregate", async () => {
+    const single = setup();
+    await single.approve({
+      ...PARSER,
+      title: "APP-42 Correct the parser",
+      squashSubject: "parser: offset fix",
     });
-    team.approve(PARSER);
-    team.approve(EXPORT);
-    await team.pass();
-    expect((team.host.pulls.get(31) as StandInPull).title).toBe("[APP] merge 2 approved changes");
-
-    const unnamed = setup();
-    unnamed.nameBy(null);
-    unnamed.approve(PARSER);
-    unnamed.approve(EXPORT);
-    await unnamed.pass();
-    expect((unnamed.host.pulls.get(31) as StandInPull).title).toBe("merge 2 approved changes");
+    await single.pass();
+    expect(single.host.pulls.get(31)?.title).toBe("APP-42 Correct the parser");
+    const several = await batchOfTwo();
+    expect(several.members()).toEqual([PARSER.taskId, EXPORT.taskId]);
+    expect(several.host.pulls.get(31)?.title).toBe("merge 2 approved changes");
   });
 
   it("starts as soon as one change is in line, and keeps one open batch: a later approval waits", async () => {
@@ -372,7 +364,7 @@ describe("a story that could not be added", () => {
     home.unwritable.clear();
     await home.pass();
     expect(pull.body).toContain("<!-- story of t-export -->");
-    expect(home.host.rewrites).toEqual([{ number: 31, title: "chore: merge 2 approved changes" }]);
+    expect(home.host.rewrites).toEqual([{ number: 31, title: "merge 2 approved changes" }]);
     await home.pass();
     expect(home.host.rewrites).toHaveLength(1);
     expect(home.heard.notes).toHaveLength(2);
@@ -419,7 +411,7 @@ describe("a story that could not be added", () => {
     });
     await home.pass();
     const pull = home.host.pulls.get(31) as StandInPull;
-    expect(pull.title).toBe("chore: merge 2 approved changes");
+    expect(pull.title).toBe("merge 2 approved changes");
     expect(pull.body).not.toContain("<!-- story of t-export -->");
     expect(home.heard.notes.filter((note) => note.m === "feedBatchNoStory")).toEqual(said);
   });
@@ -551,7 +543,7 @@ describe("merging a batch of several", () => {
         number: 31,
         head: home.heard.pushes[0]?.head,
         way: "rebase",
-        title: "chore: merge 2 approved changes",
+        title: "merge 2 approved changes",
         body: `- ${PARSER.title}\n- ${EXPORT.title}`,
       },
     ]);
@@ -1086,7 +1078,7 @@ describe("a story revised at the approved version", () => {
     await home.batches.revise(REPO, asItWas(EXPORT));
     await home.pass();
     expect(pull.body).toContain("A report could not leave the app.");
-    expect(home.host.rewrites).toEqual([{ number: 31, title: "chore: merge 2 approved changes" }]);
+    expect(home.host.rewrites).toEqual([{ number: 31, title: "merge 2 approved changes" }]);
     expect(pull.head).toBe(version);
     expect(home.heard.pushes).toHaveLength(1);
     expect(home.members()).toEqual(["t-parser", "t-export"]);
@@ -1210,9 +1202,9 @@ describe("after a restart", () => {
 
     // A rewrite that never reached the host before the app closed is sent after it opens again.
     const pull = home.host.pulls.get(31) as StandInPull;
-    pull.title = "chore: merge 3 approved changes";
+    pull.title = "merge 3 approved changes";
     await home.restart();
-    expect(home.host.rewrites).toEqual([{ number: 31, title: "chore: merge 2 approved changes" }]);
+    expect(home.host.rewrites).toEqual([{ number: 31, title: "merge 2 approved changes" }]);
   });
 
   it("reads a batch that merged while the app was closed: receipts, the branch dropped, the tasks settled", async () => {
@@ -1242,6 +1234,23 @@ describe("after a restart", () => {
     expect(home.host.branches.has("infinitary-batch/3fa9c1d2")).toBe(false);
     expect(home.open()).toMatchObject({ number: 32, branch: "infinitary-batch/8be04a67" });
     expect(home.members()).toEqual(["t-parser", "t-export", "t-legend"]);
+  });
+
+  // Intent: INF-7742's goal: after a restart that finds the open batch's pull request closed
+  // unmerged, the app opens exactly one new batch pull request.
+  it("opens one pull request for the next batch when the start, the tick and an approval ask at once over a closed one", async () => {
+    const home = await batchOfTwo();
+    (home.host.pulls.get(31) as StandInPull).state = "closed";
+    await Promise.all([home.restart(), home.batches.sweep(), home.approve(LEGEND)]);
+    // An approval starts its pass without waiting for it; one more pass ends after that one.
+    await home.pass();
+    expect(
+      [...home.host.pulls.values()].map((pull) => ({ number: pull.number, state: pull.state })),
+    ).toEqual([
+      { number: 31, state: "closed" },
+      { number: 32, state: "open" },
+    ]);
+    expect(home.open()).toMatchObject({ number: 32, branch: "infinitary-batch/8be04a67" });
   });
 
   it("keeps a held batch held without telling the first mate again", async () => {

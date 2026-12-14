@@ -5,7 +5,7 @@ source:
   "#a-subscription-needs-you-to-sign-in-again":
     "f42f9260cfecf48f"
   "#your-plans-allowance-ran-out":
-    "a6055740cf71959b"
+    "80737f491e714212"
   "#your-first-mate-is-not-answering":
     "5387c94a2c8542df"
   "#a-crewmate-is-waiting":
@@ -56,7 +56,7 @@ Para continuar antes:
 - Pressione **Verificar a franquia de novo** se você mudou algo do lado do seu provedor.
 - Se a verificação não encontrar mudança, o cartão também oferece tentar seu provedor de novo, como **Try Claude again**: suas palavras vão uma vez e, se a franquia ainda estiver esgotada, o imediato pausa de novo.
 - Pressione **Mudar para** outro provedor, quando o cartão oferecer um.
-- Peça ao seu imediato para passar o trabalho para outro modelo.
+- Peça ao seu imediato para passar o trabalho para outro modelo, ou [troque você mesmo o modelo da tarefa](/pt-br/tasks-and-crewmates/#switch-a-tasks-model).
 
 Ajustes → **Inteligência** mostra quanto resta da franquia de cada plano, e quando ela renova.
 Para o Claude e o Codex, **Continuar com créditos** deixa uma conta seguir usando créditos configurados com seu provedor.

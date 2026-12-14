@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "record-model-menu",
+      "kind": "feature",
+      "area": "tasks",
+      "title": "Switch a started task's model from its record",
+      "body": "Press the Model value on a task's Info tab, or run Switch the task's model from command search, to pick another model for work already under way. The menu lists the four Difficulty levels; each opens Auto, which names the model the app would pick there now, and every model you placed at that level, with the one running now marked. A model that cannot take the task stays listed, dimmed, with why. The task keeps its key, branch and pull request, and a crewmate mid-turn switches once its turn ends.",
+      "picture": {
+        "dark": "record-model-menu-dark.webp",
+        "light": "record-model-menu-light.webp",
+        "alt": "A working task's record with its model menu open: the four Difficulty levels, and beside Hard, Auto naming the app's pick and the models placed there, the running one marked Running"
+      },
+      "docsSite": ["tasks-and-crewmates", "troubleshooting"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "diagram-words-select",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Double-clicking words in a card's diagram selects them",
+      "body": "A double- or triple-click on words in a card's diagram now selects them for copying, and the larger view stays shut. A single click on the words opens the larger view after half a second, and a click on the rest of the diagram opens it at once. Dragging across a label and letting go just past its last letter now keeps exactly the words you dragged across.",
+      "noPicture": "The larger view opens in the window's own chrome, outside the card, and words selected in a card look as they always did, so a still of the card looks the same with or without the fix.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

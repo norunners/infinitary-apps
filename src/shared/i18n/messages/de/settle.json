@@ -28,6 +28,8 @@
   "settleFollowupDeferredSentence": "Sie wartet, bis dies zusammengeführt ist, danach auf dein Starten. Sie hält dieses Zusammenführen nicht auf.",
   "settleFollowupFilingVerdict": "Urteil deines ersten Offiziers: {verdict}",
   "settleIntoBranch": "in {branch}",
+  "settleLinesGenerated": "{lines} generiert",
+  "settleLinesGeneratedRest": "{lines} in generierten Dateien",
   "settleMerging": "Wird zusammengeführt",
   "settleMergingAfterTurn": "Wird zusammengeführt, sobald sein Crewmitglied mit seiner aktuellen Arbeit fertig ist",
   "settleMergingChange": "{change} wird zusammengeführt",

@@ -139,6 +139,7 @@
   "nowPanelCloseSearch": "Cerrar búsqueda",
   "nowPanelFilterLabel": "Filtrar tareas",
   "nowPanelFilterPlaceholder": "clave o título",
+  "nowPanelGroupByPriority": "Por prioridad",
   "nowPanelGroupByStatus": "Por estado",
   "nowPanelGroupByTag": "Por etiqueta",
   "nowPanelGroupEarlier": "anteriores",

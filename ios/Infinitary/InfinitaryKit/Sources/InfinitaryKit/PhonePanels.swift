@@ -63,6 +63,9 @@ public struct PhonePanel: Decodable, Sendable, Equatable, Identifiable {
     public let cardViews: [String]?
     public let cards: [String: PhonePanelCardDeclaration]?
     public let header: [PhonePanelHeaderButton]?
+    /// The settings its grant names (`actions` in manifest.json; for one from elsewhere, the captain agreed when they
+    /// added it), from the captain's panel list and the app panel list alike. A computer that lists none leaves it empty.
+    public let actions: [String]?
 
     /// One of the app's own panels, whose files come from `inf:plugins:app-panel-files`.
     public var isApp: Bool { source == PhoneAppPanelList.source }
@@ -83,6 +86,13 @@ public struct PhonePanel: Decodable, Sendable, Equatable, Identifiable {
         let declined = asks.filter { $0.state == "declined" }
         if !declined.isEmpty { sections.append(.declined(declined)) }
         return sections
+    }
+    /// The granted settings its page is handed (docs/ios.md, "Panels"): those that live with the first mate
+    /// (`PhonePanelRequest.sharedChanges`), and none unless `on`, the computer takes a panel's change from a view and
+    /// this phone may change (`ReadOnlySession.panelChangesOn`). A window's own look and the first mate's computer's
+    /// own settings never reach a phone's page; the computer reads the grant again on every change.
+    public func grantedChanges(on: Bool) -> [String] {
+        on ? (actions ?? []).filter(PhonePanelRequest.sharedChanges.contains) : []
     }
     /// The header's buttons as the desktop's `PanelHeaderButtons` draws them: one that puts up a card in both header
     /// states, one that asks the panel only while it shows its body.
@@ -145,7 +155,8 @@ public struct PhonePanelHeaderButton: Decodable, Sendable, Equatable, Identifiab
     public var symbol: String { Self.symbols[icon] ?? "circle" }
 }
 
-/// The part of the computer's layout the phone reads: which panels its rails hide and where each one sits.
+/// The part of the computer's layout the phone reads: which panels its rails hide, where each one sits and the projects
+/// each one shows in.
 public struct PhonePanelLayout: Decodable, Sendable, Equatable {
     public struct Arrangement: Decodable, Sendable, Equatable {
         public struct Side: Decodable, Sendable, Equatable { public let top: [String]; public let bottom: [String] }
@@ -157,10 +168,14 @@ public struct PhonePanelLayout: Decodable, Sendable, Equatable {
     public let placements: [String: PhonePanel.Placement]
     public let panelOrder: [String]?
     public let arrangement: Arrangement?
+    /// Each panel's projects by panel id (`Layout.panelProjects`, docs/project-focus.md, "Panels and the focus"); a panel
+    /// with no entry is on All projects, and so is every panel of a computer that sends none.
+    public let panelProjects: [String: [String]]
 
     public init(hiddenPanels: [String: Bool] = [:], placements: [String: PhonePanel.Placement] = [:],
-                panelOrder: [String]? = nil, arrangement: Arrangement? = nil) {
+                panelOrder: [String]? = nil, arrangement: Arrangement? = nil, panelProjects: [String: [String]] = [:]) {
         self.hiddenPanels = hiddenPanels; self.placements = placements; self.panelOrder = panelOrder; self.arrangement = arrangement
+        self.panelProjects = panelProjects
     }
 
     public init(from decoder: Decoder) throws {
@@ -169,9 +184,10 @@ public struct PhonePanelLayout: Decodable, Sendable, Equatable {
         placements = try container.decodeIfPresent([String: PhonePanel.Placement].self, forKey: .placements) ?? [:]
         panelOrder = try container.decodeIfPresent([String].self, forKey: .panelOrder)
         arrangement = try container.decodeIfPresent(Arrangement.self, forKey: .arrangement)
+        panelProjects = try container.decodeIfPresent([String: [String]].self, forKey: .panelProjects) ?? [:]
     }
 
-    private enum CodingKeys: String, CodingKey { case hiddenPanels, placements, panelOrder, arrangement }
+    private enum CodingKeys: String, CodingKey { case hiddenPanels, placements, panelOrder, arrangement, panelProjects }
 
     public static func of(preferences: PhoneJSON) -> PhonePanelLayout {
         guard case .object(let fields) = preferences, let layout = fields["layout"],
@@ -183,7 +199,7 @@ public struct PhonePanelLayout: Decodable, Sendable, Equatable {
 
 /// The rails' order as one column: the desktop's `arrangePanels` (src/shared/panelArrangement.ts), read left top,
 /// left bottom, right top, right bottom. The phone holds no rails of its own, so it reads the order the computer's
-/// rails draw; PhonePanelOrderTests replays the desktop's own reading of the same layouts.
+/// rails draw; PhonePanelsTests replays the desktop's own reading of the same layouts.
 public enum PhonePanelOrder {
     public struct Panel: Sendable { public let id: String; public let preferred: PhonePanel.Placement; public let order: Int
         public init(id: String, preferred: PhonePanel.Placement, order: Int) { self.id = id; self.preferred = preferred; self.order = order }
@@ -228,6 +244,28 @@ public enum PhonePanelOrder {
         let byID = Dictionary(drawable.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let order = column(layout, panels.map { Panel(id: $0.id, preferred: $0.placement, order: $0.order) })
         return order.compactMap { byID[$0] }
+    }
+
+    /// The desktop's `panelShowsIn` (src/shared/panelProjects.ts): a panel not hidden shows with no focus, on All projects
+    /// (no list), or when its list holds the focus. The focus is the held one (`PhoneProjectFocus.held`), so an archived or
+    /// removed project's id in a list matches nothing.
+    public static func showsIn(hidden: Bool, projects: [String]?, focus: String?) -> Bool {
+        if hidden { return false }
+        guard let focus, let projects else { return true }
+        return projects.contains(focus)
+    }
+
+    /// The panels of `shown` the focus leaves in the column, in its order, as the computer's rails draw them under the
+    /// same focus.
+    public static func inFocus(_ shown: [PhonePanel], layout: PhonePanelLayout, focus: String?) -> [PhonePanel] {
+        shown.filter { !offForFocus($0.id, layout: layout, focus: focus) }
+    }
+
+    /// The desktop's `offForFocus`: the focus alone keeps the panel out of the column. One the computer hides is hidden,
+    /// not off for the focus.
+    public static func offForFocus(_ id: String, layout: PhonePanelLayout, focus: String?) -> Bool {
+        let hidden = layout.hiddenPanels[id] == true
+        return !hidden && !showsIn(hidden: hidden, projects: layout.panelProjects[id], focus: focus)
     }
 }
 

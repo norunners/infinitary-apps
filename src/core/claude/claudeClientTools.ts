@@ -303,3 +303,42 @@ export function claudeSkillHooksGate(plugins: readonly string[]): HookCallback {
       : {};
   };
 }
+
+/** The client's own web search tool. */
+// i18n-exempt: the client's own tool name
+export const CLAUDE_WEB_SEARCH_TOOL = "WebSearch";
+
+/** What a WebSearch call refused by `claudeWebSearchGate` answers; the activity line reads it as nothing searched. */
+// i18n-exempt: served to the crewmate's model as a refused call
+export const WEB_SEARCH_OFF_REFUSAL =
+  "Refused: Claude is switched off for web search in Settings, so nothing was searched. Use web_search if you have it, or addresses you know.";
+
+/**
+ * The gate the client asks before each WebSearch call of a session opened
+ * while Claude's row of the Web search list was on (docs/web-search.md): it
+ * refuses the call once the row is off, so a switch turned off reaches a
+ * session already open.
+ */
+export function claudeWebSearchGate(allowed: () => boolean | Promise<boolean>): HookCallback {
+  return async (input) => {
+    if (input.hook_event_name !== "PreToolUse" || input.tool_name !== CLAUDE_WEB_SEARCH_TOOL)
+      return {};
+    if (await allowed()) return {};
+    return {
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason: WEB_SEARCH_OFF_REFUSAL,
+      },
+    };
+  };
+}
+
+/** Hands each WebSearch call's output to `onResult`, as the client returns it. */
+export function claudeWebSearchResults(onResult: (output: unknown) => void): HookCallback {
+  return async (input) => {
+    if (input.hook_event_name === "PostToolUse" && input.tool_name === CLAUDE_WEB_SEARCH_TOOL)
+      onResult(input.tool_response);
+    return {};
+  };
+}

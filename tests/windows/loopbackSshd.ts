@@ -22,14 +22,21 @@ import { scratchDir } from "../helpers/scratchDirs";
  * The person's own key is `%USERPROFILE%\.ssh\id_ed25519`, made with
  * Windows' own ssh-keygen when the PC has none, and taken away again by
  * `close` when this made it.
+ *
+ * A loopback connect is done before a client first looks at it, which no
+ * network gives: Windows' own ssh-keyscan.exe then waited out its whole
+ * timeout (outside issue #735). With `handshakeDelayMs` the address is a
+ * door in front of the server whose TCP handshake completes only after that
+ * delay (`slowDoor.cs`), as across a network.
  */
 export type LoopbackSshd = {
   /** What a person types to reach it: their account at this PC's loopback, at its port. */
   readonly address: string;
+  /** The port the address names: the door's, when the handshake is delayed. */
   readonly port: number;
   /** Its host key's SHA256 fingerprint, as Windows' ssh-keygen prints it: the check line's own. */
   readonly fingerprint: string;
-  /** What the server said, for the evidence. */
+  /** What the server and its door said, for the evidence. */
   log(): string;
   close(): Promise<void>;
 };
@@ -42,6 +49,8 @@ export async function startLoopbackSshd(options: {
   /** The data folder the join's command looks in first (`INFINITARY_USER_DATA_DIR`). */
   dataDir: string;
   user: string;
+  /** How long each TCP handshake takes to complete, as across a network. */
+  handshakeDelayMs?: number;
 }): Promise<LoopbackSshd> {
   const sshd = join(options.serverDir, "sshd.exe");
   if (!existsSync(sshd)) throw new Error(`no sshd.exe in ${options.serverDir}`);
@@ -107,10 +116,14 @@ export async function startLoopbackSshd(options: {
     exited = true;
   });
 
+  let door: ChildProcess | undefined;
+  const doorLog = join(folder, "door.log");
+  const readDoorLog = () => (existsSync(doorLog) ? readFileSync(doorLog, "utf8") : "");
   const close = async () => {
-    if (!exited) {
+    for (const child of [server, door]) {
+      if (!child || child.exitCode !== null || child.signalCode !== null) continue;
       try {
-        execFileSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { stdio: "ignore" });
+        execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
       } catch {}
     }
     if (madeKey) {
@@ -126,11 +139,47 @@ export async function startLoopbackSshd(options: {
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
+  let reached = port;
+  if (options.handshakeDelayMs !== undefined) {
+    reached = await claimedPort();
+    const ready = join(folder, "door.ready");
+    writeFileSync(doorLog, "");
+    door = spawn(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        join(import.meta.dirname, "slowDoor.ps1"),
+        "-Listen",
+        String(reached),
+        "-Target",
+        String(port),
+        "-Delay",
+        String(options.handshakeDelayMs),
+        "-Ready",
+        ready,
+        "-Log",
+        doorLog,
+      ],
+      { stdio: "ignore", windowsHide: true },
+    );
+    // PowerShell compiles the door first, which takes a fresh PC several seconds.
+    const doorDeadline = Date.now() + 90_000;
+    while (!existsSync(ready)) {
+      if (door.exitCode !== null || Date.now() > doorDeadline) {
+        await close();
+        throw new Error(`the door did not open on 127.0.0.1:${reached}:\n${readDoorLog()}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
   return {
-    address: `ssh://${options.user}@127.0.0.1:${port}`,
-    port,
+    address: `ssh://${options.user}@127.0.0.1:${reached}`,
+    port: reached,
     fingerprint,
-    log: () => said,
+    log: () => (door ? `${said}\n--- door ---\n${readDoorLog()}` : said),
     close,
   };
 }

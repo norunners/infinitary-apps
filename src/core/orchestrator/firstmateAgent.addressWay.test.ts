@@ -1,4 +1,5 @@
 import { deviceInviteLine } from "@shared/deviceInvite";
+import { UNMANAGED } from "@shared/managedPolicy";
 import { describe, expect, it, vi } from "vitest";
 import { fakeClockEachTest, setup, tick } from "../../../tests/helpers/firstmateHarness";
 
@@ -35,6 +36,10 @@ describe("FirstmateAgent: the way to add a computer", () => {
         // General's lines include ending a secret read and stopping a copy, which list theirs.
         "inf:secrets:view": { reads: [] },
         "inf:standby:list": { standbys: [] },
+        // Offering to add a computer first reads whether an organization turned off remote access.
+        "inf:policy:get": UNMANAGED,
+        // A home with Hooks off, as at first (docs/hooks.md).
+        "inf:settings:hooks:get": { enabled: false, rows: [], written: [] },
       };
       agent.bindAppDispatch(async (channel) => (nothingYet[channel] ?? {}) as never);
       await agent.converse("add my mini");

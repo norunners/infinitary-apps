@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-test-isolated-worker",
+      "reason": "Internal: the window-list unit test runs in the isolated unit project, so its Electron stand-in reaches the module it tests whatever another file loaded first; nothing a person sees changes."
+    }
+  ]
+}

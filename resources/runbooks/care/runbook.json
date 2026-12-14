@@ -3,6 +3,7 @@
   "name": "Rigor levels",
   "description": "What each rigor level asks of a change: Quick, Default and Careful.",
   "firstmate": "guide.md",
+  "firstmateWhen": "before you start, review or steer work by its rigor (Quick, Default or Careful), and on a Careful builder's or reviewer's report or handoff.",
   "crew": [
     {
       "file": "quick.json",

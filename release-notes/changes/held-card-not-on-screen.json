@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "held-card-not-on-screen",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A hidden merge note no longer blocks a question for you",
+      "body": "When a merge waits on failed checks, the first mate can ask you what to do even while the merge note is hidden.",
+      "noPicture": "The fix changes when the first mate can ask, not how the question or the merge note looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

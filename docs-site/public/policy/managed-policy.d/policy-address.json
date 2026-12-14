@@ -1,0 +1,5 @@
+{
+  "policyAddress": "https://policy.example.com/infinitary/policy.json",
+  "policyKeys": ["MCowBQYDK2VwAyEA+vpUobFW79V6TujW69DAlIu1UCCpmFq+V35Huy9OOGA="],
+  "policyRefreshMinutes": 60
+}

@@ -73,6 +73,8 @@ export class ProjectChanges {
     action: ActionName,
     raw: unknown,
     actor: ActionActor,
+    /** The app's own look found the folder's address differs; nobody asked. */
+    found?: "folder-address",
   ): Promise<{ text: string; cardId?: string }> {
     if (!isProjectChange(action)) throw new Error("Not a project change.");
     const line = ACTIONS[action];
@@ -141,7 +143,10 @@ export class ProjectChanges {
       id: cardId,
       title,
       meta: FIRSTMATE_CARD_META,
-      body: `<p>Your first mate asks for this project change. Nothing changes until you click Apply change.</p>${changeRows(offer, this.options.devices())}<p>Your project keeps its history and key.</p>`,
+      body:
+        found === "folder-address"
+          ? `${saidMark(said("projectsAddressDiffers"), "p")}${changeRows(offer, this.options.devices())}${saidMark(said("projectsAddressKept"), "p")}`
+          : `<p>Your first mate asks for this project change. Nothing changes until you click Apply change.</p>${changeRows(offer, this.options.devices())}<p>Your project keeps its history and key.</p>`,
       actions: [
         {
           id: `apply-${offer.token}`,
@@ -219,6 +224,7 @@ export class ProjectChanges {
         "project-settings",
         { repoId, changes: { origin, ...(!origin ? { delivery: "local-only" } : {}) } },
         { kind: "firstmate", wake: "other" },
+        "folder-address",
       );
   }
   async inspectAll(): Promise<void> {

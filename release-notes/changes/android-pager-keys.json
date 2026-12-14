@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-pager-keys",
+      "reason": "On Android a hardware keyboard's Ctrl+Shift+] and Ctrl+Shift+[ show the next and previous card on Home, going round past either end, as the desktop's card arrows do, and the talk-drafts emulator journey that checks them joins the Android check; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

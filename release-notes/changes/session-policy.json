@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "session-policy",
+      "kind": "fix",
+      "area": "settings",
+      "title": "A managed computer that runs work holds its crew to its own policy",
+      "body": "When an administrator's policy on a computer that runs work limits the crew's approval modes or turns runbooks off, crewmates working there now follow it even before your main computer has read that policy. A crewmate there never runs with Full access the policy does not allow, and never gets a runbook the policy keeps off. Runbooks that computer's policy keeps on or off now apply to the work it runs, as they do on your main computer.",
+      "noPicture": "This changes what a crewmate on another computer may do and which runbooks it gets, not any view or control.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

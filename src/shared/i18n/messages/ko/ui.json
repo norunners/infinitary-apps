@@ -30,6 +30,7 @@
   "uiCardPutEveryCardAside": "모든 카드 치워 두기",
   "uiCardPutEveryCardAsideRest": "모든 카드 치워 두기 · 각 카드는 작업에서 기다리다가 바뀌면 다시 나와요",
   "uiCardRestore": "카드 복원",
+  "uiCardStackMarkShownRead": "이 카드를 읽음으로 표시",
   "uiCardStackNew": {
     "plural": "count",
     "other": "새 카드 {count}개"
@@ -135,6 +136,7 @@
   "uiTaskFactsTask": "작업",
   "uiTaskPriorityHigh": "높음",
   "uiTaskPriorityLow": "낮음",
+  "uiTaskPriorityNormal": "보통",
   "uiTaskPriorityUrgent": "긴급",
   "uiTaskResourceRun": "실행",
   "uiTaskResourceRunFree": {
@@ -143,6 +145,10 @@
   },
   "uiTaskResourceRunHigh": "우선순위 높음",
   "uiTaskResourceRunLow": "우선순위 낮음",
+  "uiTaskResourceRunProgramEnded": {
+    "plural": "processes",
+    "other": "{computer}에서 프로그램 종료 · 남은 프로세스 {processes}개"
+  },
   "uiTaskResourceRunUnavailable": "{computer}에서 실행 상태를 알 수 없음",
   "uiTaskResourceRunUrgent": "긴급",
   "uiTaskResourceRunWaited": {

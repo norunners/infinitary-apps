@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-page-one-input-mode",
+      "reason": "Internal: two changes that met in one batch each declared the card page's keyboard input mode, so the Android app stopped building; it is now declared once. The origin read's unit test now finds its index by the read's own filter, since the compaction index also names an origin note. Nothing a person sees changes."
+    }
+  ]
+}

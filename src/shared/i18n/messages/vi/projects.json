@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "Ứng dụng tìm thấy trong thư mục của dự án này một địa chỉ khác với địa chỉ đã lưu.",
+  "projectsAddressKept": "Cho đến khi bạn áp dụng thay đổi, dự án vẫn giữ địa chỉ đã lưu.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "other": "{count} tác vụ trong {project} hiện xây dựng cục bộ, không tạo pull request."
@@ -46,6 +48,20 @@
   },
   "projectsMoveTitleInto": "Chuyển {repositories} vào {project}?",
   "projectsMoveTitleOwn": "Chuyển {repositories} thành dự án riêng?",
+  "projectsPickerAll": "Tất cả dự án",
+  "projectsPickerCancel": "Hủy",
+  "projectsPickerClear": "Xóa chọn",
+  "projectsPickerCount": {
+    "plural": "count",
+    "other": "Đã chọn {count}/{total}"
+  },
+  "projectsPickerList": "Dự án",
+  "projectsPickerNoMatch": "Không có dự án nào khớp",
+  "projectsPickerNone": "Chọn ít nhất một dự án",
+  "projectsPickerSave": "Lưu",
+  "projectsPickerSearch": "Tìm theo tên hoặc mã",
+  "projectsPickerSelectShown": "Chọn tất cả đang hiện",
+  "projectsPickerSelected": "Dự án đã chọn",
   "projectsSetupBatchAdd": "Thêm dự án",
   "projectsSetupBatchLead": "Thuyền phó của bạn đề nghị thêm các dự án này. Bỏ chọn mục bạn muốn bỏ qua, hoặc mở một dòng để đổi cài đặt. Chưa có gì thay đổi cho đến khi bạn nhấp Thêm dự án.",
   "projectsSetupBatchListLegend": "Các dự án cần thêm",
@@ -66,6 +82,11 @@
   "projectsSetupWorkTitleClone": "{work} trong một bản clone của {name}?",
   "projectsSetupWorkTitleFolder": "{work} trong {name}?",
   "projectsSetupWorkTitleNew": "{work} trong một dự án mới?",
+  "projectsTagCount": {
+    "plural": "count",
+    "other": "{count} dự án"
+  },
+  "projectsTagTitle": "Chỉ hiện trong {projects}",
   "projectsWorkingBranchMissing": "{branch} không phải là một nhánh tại nơi lưu trữ dự án này, nên không thể bắt đầu công việc từ nhánh đó.",
   "projectsWorkingBranchUpdate": "Cần cập nhật {name} trước khi công việc mới có thể bắt đầu từ {branch}."
 }

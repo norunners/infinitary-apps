@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { type DeviceChip, type DeviceView, deviceLabel } from "@shared/devices";
+import {
+  type DeviceChip,
+  type DeviceView,
+  deviceLabel,
+  deviceLabelSaid,
+  wordedDeviceLabel,
+} from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { type Said, said } from "@shared/i18n/said";
 import {
@@ -59,14 +65,9 @@ export type PackageRouteHost = {
   view: () => DeviceView;
   /** Marks it updating, or rejects when it already is. */
   begin: () => void;
-  /** Its crew's work saved first; anything but saved once Update later or its limit let it go. */
+  /** Its crew's work saved first; `later` once Update later let it go. */
   saveWork: (lost: () => never) => Promise<WorkSave>;
-  sayLetGo: (why: Exclude<WorkSave, "saved">) => void;
-  /**
-   * The password is asked again past the save: its answer sends back what
-   * this names, and takes Update now's cut, if that save cut, and nothing else (`ComputerWorkSaves.askAgain`).
-   */
-  askAgain: () => string;
+  sayLetGo: () => void;
   /** Ends what `begin` started, and carries its crew on once it was paused. */
   end: (paused: boolean) => void;
   /** Its return on this Mac's version, or false once it came back unchanged or the wait ran out. */
@@ -105,14 +106,13 @@ export async function installPackageOverConnection(
       tone,
       ...extra,
     });
-  const question = (wrong = false, continues?: string): RemoteLoginPasswordQuestion => ({
+  const question = (wrong = false): RemoteLoginPasswordQuestion => ({
     asks: "password",
     address: label,
     for: "update",
     deviceId: device.id,
     connection: true,
     ...(wrong ? { wrong: true } : {}),
-    ...(continues ? { continues } : {}),
   });
   const refuse = (refusal: RemoteLoginRefusal, uncertain = false): never =>
     host.refused(
@@ -134,7 +134,7 @@ export async function installPackageOverConnection(
     paused = true;
     const saved = await host.saveWork(() => refuse("out-of-reach"));
     if (saved !== "saved") {
-      host.sayLetGo(saved);
+      host.sayLetGo();
       return host.view();
     }
     if (host.current()) return host.ranThisVersion();
@@ -182,9 +182,7 @@ export async function installPackageOverConnection(
       // The order is never sent again with this password: back on its old
       // version, the password is asked again; never back, it may have installed.
       if (await back.came()) return host.ranThisVersion();
-      if (work.version(device.id)) {
-        return question(false, host.askAgain());
-      }
+      if (work.version(device.id)) return question();
       return host.refused("failed", remoteLoginWords.uncertain(label), undefined, true);
     }
     stopCounting();
@@ -197,20 +195,20 @@ export async function installPackageOverConnection(
         doing: "update",
       }))
         say("refused", line, "warn");
-      return question(true, host.askAgain());
+      return question(true);
     }
     if ("refused" in answer) {
       const line = device.chip
         ? (host.lines.for(device, undefined) ?? (await host.lines.ask(device.chip)))
         : null;
       const facts: [Said, Said] = [
-        said("devicesPackageCannotInstall", { device: label }),
+        said("devicesPackageCannotInstall", { device: deviceLabelSaid(device) }),
         line ? said("devicesPackageAdminLine", { line }) : said("devicesPackageAdminUpdate"),
       ];
       return host.refused(
         "cannot-install",
         [
-          m.devicesPackageCannotInstall({ device: label }),
+          m.devicesPackageCannotInstall({ device: wordedDeviceLabel(device) }),
           line ? m.devicesPackageAdminLine({ line }) : m.devicesPackageAdminUpdate(),
         ],
         facts,

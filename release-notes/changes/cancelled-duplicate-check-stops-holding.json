@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "cancelled-duplicate-check-stops-holding",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A cancelled duplicate check no longer keeps an approved change out of its merge",
+      "body": "On GitHub, when a workflow cancels one of several identical runs of a change before its jobs start, and a later run of the same workflow then passes at the same version, the change's checks now read passed and its approved merge goes ahead. Before, the cancelled check could keep the change, and every change built on it, waiting for hours with nothing acting on it. A check that failed, or a job that started and was then stopped, such as one that ran past its time limit, still holds the change until a later check of the same name passes.",
+      "noPicture": "No screen changes: the checks on a change's card read passed where they read failed before.",
+      "noDocsSite": "The docs site does not describe how a change's checks are read across repeated workflow runs; Projects already says a change merges once its checks pass.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

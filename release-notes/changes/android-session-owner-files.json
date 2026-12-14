@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-session-owner-files",
+      "reason": "The Android phone session's computer-update and message-round code moved into two files of its own, with no change in what the app does."
+    }
+  ]
+}

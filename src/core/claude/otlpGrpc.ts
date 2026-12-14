@@ -1,13 +1,14 @@
 import { createRequire } from "node:module";
+import { isIP } from "node:net";
 import type { SecureContext } from "node:tls";
 import type * as GrpcJs from "@grpc/grpc-js";
 import type { UsageReportingRefusalReason } from "@shared/usage";
 
 /**
  * OTLP over gRPC to one collector address, for Claude's forward and the
- * usage report alike (docs/usage-report.md, "Sending"): one unary Export call
- * per batch, carrying protobuf bytes someone else wrote, on a channel kept
- * between batches.
+ * usage report alike (docs/usage-report.md, "Sending"): unary Export calls
+ * carrying protobuf bytes someone else wrote, on a channel the caller keeps
+ * between batches or makes for one send.
  */
 
 export type GrpcSignal = "logs" | "metrics" | "traces";
@@ -22,7 +23,8 @@ let grpcJs: typeof GrpcJs | undefined;
 
 /**
  * grpc-js loads at the first gRPC channel, never at start: only a company
- * setup over gRPC uses it (docs/architecture.md, "Loading the main code").
+ * setup or a reporting connection over gRPC uses it (docs/architecture.md,
+ * "Loading the main code").
  */
 function loadGrpcJs(): typeof GrpcJs {
   grpcJs ??= createRequire(import.meta.url)("@grpc/grpc-js") as typeof GrpcJs;
@@ -87,6 +89,8 @@ export type GrpcCollector = {
     headers: Record<string, string>,
     timeoutMs: number,
   ): Promise<GrpcAnswer>;
+  /** Closes the channel; a call in flight finishes. */
+  close(): void;
 };
 
 /**
@@ -94,21 +98,28 @@ export type GrpcCollector = {
  * is reached with `secureContext`, the setup's certificate files or else the
  * computer's trusted list. Nothing is retried, so a batch is never delivered
  * twice. `note` hears each header left out, by name, once per channel;
- * header values never reach it.
+ * header values never reach it. `pinned` names the only addresses the
+ * channel connects to, already checked, for an address whose network class
+ * is held on every send (the person's reporting connection): grpc-js then
+ * resolves no name of its own and follows no proxy, while the certificate is
+ * still checked against the origin's name and `:authority` still names it.
  */
 export function grpcCollector(
   origin: string,
   secureContext: SecureContext | undefined,
   note: (line: string) => void,
+  pinned?: readonly string[],
 ): GrpcCollector {
   const url = new URL(origin);
   const secure = url.protocol === "https:";
+  const port = url.port || (secure ? "443" : "80");
+  const hostname = url.hostname.replace(/^\[|\]$/g, "");
   let client: GrpcJs.Client | undefined;
   const channel = (): GrpcJs.Client => {
     if (client) return client;
     const { Client, credentials } = loadGrpcJs();
     client = new Client(
-      `${url.hostname}:${url.port || (secure ? "443" : "80")}`,
+      pinned ? pinnedTarget(pinned, port) : `${url.hostname}:${port}`,
       secure && secureContext
         ? credentials.createFromSecureContext(secureContext)
         : secure
@@ -122,6 +133,13 @@ export function grpcCollector(
         // unless channelz is off; a replaced channel is never closed, and
         // the app reads no channelz.
         "grpc.enable_channelz": 0,
+        ...(pinned
+          ? {
+              "grpc.default_authority": url.host,
+              "grpc.enable_http_proxy": 0,
+              ...(isIP(hostname) ? {} : { "grpc.ssl_target_name_override": hostname }),
+            }
+          : {}),
       },
     );
     return client;
@@ -182,5 +200,21 @@ export function grpcCollector(
           headersCame = true;
         });
       }),
+    close: () => {
+      client?.close();
+      client = undefined;
+    },
   };
+}
+
+/**
+ * grpc-js's target for fixed addresses: its `ipv4:` and `ipv6:` schemes take
+ * a list of one family, so the first address's family is kept.
+ */
+function pinnedTarget(addresses: readonly string[], port: string): string {
+  const family = isIP(addresses[0] ?? "");
+  const kept = addresses.filter((address) => isIP(address) === family);
+  return family === 6
+    ? `ipv6:${kept.map((address) => `[${address}]:${port}`).join(",")}`
+    : `ipv4:${kept.map((address) => `${address}:${port}`).join(",")}`;
 }

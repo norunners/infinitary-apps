@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "review-handoff-changes-only",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Careful reviews use less of your subscriptions on long changes",
+      "body": "A crewmate reviewing a change now reads the whole review once, then only what changed since it last looked: the new commits, the updated checks and the builder's newest report. Before, every round re-read everything, including every report the builder had sent, so long reviews ran out of room and started over more often.",
+      "noPicture": "This changes what a reviewing crewmate reads, not how any view looks.",
+      "noDocsSite": "The docs site says what Review carefully does, not what the reviewing crewmate reads each round, so no page changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1496,3 +1496,64 @@ describe("UsageStore, what each request was", () => {
     );
   });
 });
+
+// Intent: the approved plan for a waiting crewmate's cache records, per
+// request, the cache write lifetime, when the home heard the request begin
+// and the quiet look that made it, and the look reads them newest first.
+describe("UsageStore.cacheReadings", () => {
+  it("gives back each request's lifetime, start and look, newest first, and nulls for an older row", () => {
+    const store = new UsageStore(openInMemoryDatabase());
+    const model = { provider: "anthropic-claude", id: "claude-opus-5-5" };
+    const at = Date.UTC(2026, 11, 9, 18, 0);
+    store.record({ taskId: "waiting", model, at, usage: { input: 6, output: 40 } });
+    store.record({
+      taskId: "waiting",
+      model,
+      at: at + 20_000,
+      requestStartedAt: at + 1_000,
+      usage: { input: 6, cacheRead: 0, cacheWrite: 41_200, output: 312, cacheLifetime: "1h" },
+    });
+    store.record({
+      taskId: "waiting",
+      model,
+      at: at + 54 * 60_000 + 9_000,
+      requestStartedAt: at + 54 * 60_000,
+      quietLook: 812,
+      usage: { input: 6, cacheRead: 41_200, cacheWrite: 30, output: 4, cacheLifetime: "5m" },
+    });
+    store.record({
+      taskId: "other",
+      model,
+      at: at + 30_000,
+      usage: { input: 1, cacheLifetime: "1h" },
+    });
+
+    expect(store.cacheReadings("waiting", 2)).toEqual([
+      {
+        provider: "anthropic-claude",
+        input: 6,
+        cacheRead: 41_200,
+        cacheWrite: 30,
+        cacheLifetime: "5m",
+        requestStartedAt: at + 54 * 60_000,
+        quietLook: 812,
+        at: at + 54 * 60_000 + 9_000,
+      },
+      {
+        provider: "anthropic-claude",
+        input: 6,
+        cacheRead: 0,
+        cacheWrite: 41_200,
+        cacheLifetime: "1h",
+        requestStartedAt: at + 1_000,
+        quietLook: null,
+        at: at + 20_000,
+      },
+    ]);
+    expect(store.cacheReadings("waiting", 5)[2]).toMatchObject({
+      cacheLifetime: null,
+      requestStartedAt: null,
+      quietLook: null,
+    });
+  });
+});

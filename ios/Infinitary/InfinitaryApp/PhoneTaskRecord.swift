@@ -1,11 +1,10 @@
 import InfinitaryKit
-import PhotosUI
 import SwiftUI
 
 /// INF-2935 (INF-2928 piece 2, the captain's direction A): the task record as the Mac's record card draws it
 /// (src/renderer/src/cards/RecordCard.tsx, RecordPaneChrome.tsx, RecordHead.tsx and CrewmateView.tsx). The status pill,
-/// its reason and the key share the top row over the title; the tabs follow the Mac's (Info, Cards and Files with their
-/// counts, Activity, Crewmate), and a task with only Info has none. Info, Cards and Activity end with the Mac's record bar; the
+/// its reason and the key share the top row over the title; the tabs follow the Mac's (Info, Timeline, Cards and Files
+/// with their counts, Activity, Crewmate), and a task with only Info has none. Info, Cards and Activity end with the Mac's record bar; the
 /// Crewmate tab ends with its status line and Stop, then the message box, which a closed task does not have.
 /// What the record says and offers is `PhoneRecord`'s, replayed against the Mac's own readings.
 struct PhoneTaskRecord: View {
@@ -27,7 +26,8 @@ struct PhoneTaskRecord: View {
     @State private var draft = ""
     /// The photos waiting in the steer box, sent with its line to a home that takes a Crewmate tab line's pictures.
     @State private var steerPhotos: [PhonePhoto] = []
-    @State private var steerSelection: [PhotosPickerItem] = []
+    @State private var steerSelection: [NSItemProvider] = []
+    @State private var steerLibraryOpen = false
     @State private var steerLoading = false
     @FocusState private var steerFocused: Bool
     @Environment(\.phoneRecordInPlace) private var inPlace
@@ -67,6 +67,7 @@ struct PhoneTaskRecord: View {
                     if let words = session.changesOffLine { Text(words).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary) }
                     if let readProblem { Text(readProblem).foregroundStyle(PhoneTheme.warning) }
                     switch shown {
+                    case "timeline": if let time = task.timeRead { PhoneTaskTimelineView(time: time) }
                     case "cards": cardsContent
                     case "files": PhoneTaskFilesView(task: task, session: session, thumbnails: $fileThumbnails) { id in
                         if let card = task.cards?.first(where: { $0.id == id }) { show(card) }
@@ -125,6 +126,7 @@ struct PhoneTaskRecord: View {
                         .foregroundStyle(PhoneRecord.reasonTone(status.reason) == "plain" ? PhoneTheme.secondary : PhoneTheme.muted)
                         .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("task-record-reason")
                 }
+                if let priority = PhoneTaskList.priority(task) { PhoneTaskPriorityMark(level: priority) }
                 Text(task.key).font(PhoneFont.mono).foregroundStyle(PhoneTheme.muted).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("task-record-key")
             }
@@ -133,7 +135,7 @@ struct PhoneTaskRecord: View {
         }
     }
 
-    // Up to five tabs with their counts outgrow a phone's width: the strip scrolls sideways and keeps the shown
+    // Up to six tabs with their counts outgrow a phone's width: the strip scrolls sideways and keeps the shown
     // tab in view, so no label breaks inside a word.
     private func tabStrip(_ tabs: [PhoneRecord.Tab], shown: String) -> some View {
         ScrollViewReader { strip in
@@ -707,9 +709,7 @@ struct PhoneTaskRecord: View {
             if photosOffered && !steerPhotos.isEmpty { PhonePhotoChips(photos: $steerPhotos, identifier: "steer-photo-chip") }
             HStack(alignment: .center, spacing: PhoneTheme.space2) {
                 if photosOffered {
-                    PhotosPicker(selection: $steerSelection,
-                                 maxSelectionCount: PhonePictureBudget.selectionLimit(held: sizes, sets: session.homeTakesPictureSets),
-                                 matching: .images) {
+                    Button { steerLibraryOpen = true } label: {
                         Label(PhoneMessages.phoneComposerPhotos(), systemImage: "photo").labelStyle(.iconOnly)
                             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }.disabled(steerLoading || busy || !session.canChange
@@ -738,7 +738,11 @@ struct PhoneTaskRecord: View {
                 .padding(.leading, photosOffered ? 5 : PhoneTheme.space4).padding(.trailing, PhoneTheme.space2)
                 .background(PhoneTheme.surface, in: Capsule())
                 .overlay { Capsule().strokeBorder(PhoneTheme.line) }
-        }.task(id: steerSelection) { await loadSteerPhotos() }
+        }.photoLibrary(isPresented: $steerLibraryOpen,
+                       maxSelectionCount: PhonePictureBudget.selectionLimit(held: sizes, sets: session.homeTakesPictureSets)) {
+            steerSelection = $0
+        }
+        .task(id: steerSelection) { await loadSteerPhotos() }
     }
 
     /// The line goes with the box's photos beside its words, as the Mac's box sends them (`inf:task:steer`'s third value).

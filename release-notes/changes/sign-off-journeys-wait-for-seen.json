@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "sign-off-journeys-wait-for-seen",
+      "reason": "The first mate's sign-off journey and the agent's-reach journey wait until the card is recorded as seen before the step that has its author end it, as the ended-card rule needs, so they hold on a slower Mac; nothing a person using the app sees changes."
+    }
+  ]
+}

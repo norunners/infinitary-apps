@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "kept-merge-after-branch-rules",
+      "kind": "fix",
+      "area": "projects",
+      "title": "An approved merge goes in soon after GitHub's branch rules allow it",
+      "body": "When you approve a merge and GitHub's branch rules still hold the pull request after its checks pass, Infinitary now merges it within about five minutes of GitHub allowing it, and sooner when GitHub lets it go soon after the checks pass. Before, it could wait several minutes longer, until its next scheduled try.",
+      "noPicture": "No screen changes: an approved merge that GitHub's branch rules held goes in sooner.",
+      "noDocsSite": "The docs site does not describe how often a held merge is tried again; Projects already says Infinitary merges once the checks pass.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

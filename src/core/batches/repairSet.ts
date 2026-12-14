@@ -307,6 +307,7 @@ export function trialStands(record: BatchRecord): boolean {
         now?.taskId === member.taskId &&
         now.head === member.head &&
         now.title === member.title &&
+        now.squashSubject === member.squashSubject &&
         now.body === member.body
       );
     })

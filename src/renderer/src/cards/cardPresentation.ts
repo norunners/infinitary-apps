@@ -293,6 +293,22 @@ export function useCardPresentation(
     window.addEventListener("blur", release);
   }, [cancelGeometry, ref]);
 
+  // The hold starts in the window's capture phase, ahead of every document
+  // listener and React's own: a document listener's state change (the key
+  // reminder's hide) makes React commit what it had pending, and the shell
+  // watchers then reconcile in a microtask before the next listener runs. A
+  // pending late body growth jumped the card there, after the press had hit
+  // its choice, and the release and click landed beside it (INF-9786).
+  // Registered once, so later window listeners that set state run after it.
+  useLayoutEffect(() => {
+    const press = (event: PointerEvent) => {
+      const shell = ref.current;
+      if (shell && event.target instanceof Node && shell.contains(event.target)) pressGeometry();
+    };
+    window.addEventListener("pointerdown", press, true);
+    return () => window.removeEventListener("pointerdown", press, true);
+  }, [pressGeometry, ref]);
+
   scheduleRef.current = () => {
     if (queued.current) return;
     queued.current = true;
@@ -361,5 +377,5 @@ export function useCardPresentation(
       window.removeEventListener("blur", blur);
     };
   }, [present, cancelGeometry, ref]);
-  return { cancelGeometry, pressGeometry };
+  return { cancelGeometry };
 }

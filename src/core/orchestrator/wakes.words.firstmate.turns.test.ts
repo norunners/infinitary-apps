@@ -129,12 +129,26 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
   ],
   "task-failed": [
     {
-      name: "its one wording",
+      name: "a task that failed",
       wake: {
         facts: { kind: "task-failed", task: TASK, error: "the working copy could not be made" },
       },
       words:
         '[fm-op] task 479823ee "Restructure the wakes file" failed: the working copy could not be made',
+    },
+    {
+      // #574: a client that cannot launch on the turn that hears the merge.
+      name: "a task whose change had merged",
+      wake: {
+        facts: {
+          kind: "task-failed",
+          task: TASK,
+          error: "Claude Code native binary at /opt/claude exists but failed to launch.",
+          merged: true,
+        },
+      },
+      words:
+        '[fm-op] the session of task 479823ee "Restructure the wakes file" failed after its change merged, so the task closed as merged, not failed. Whatever it still had to do after the merge is not done; you can spawn a follow-up for it. The failure: Claude Code native binary at /opt/claude exists but failed to launch.',
     },
   ],
   "guidance-set-aside": [

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "tasks-by-priority",
+      "kind": "feature",
+      "area": "tasks",
+      "title": "Group Tasks by priority",
+      "body": "Group tasks in the Tasks header now offers By priority: your unfinished tasks list under urgent, high, normal and low, with urgent and high open and normal and low folded until you open them. A folded group still lists the tasks waiting on you, and each fold is kept. Priority also ranks tasks inside every group: a tag group lists its most urgent tasks first, and Pinned lists by priority, then in the order you pinned them, on the iPhone and iPad too.",
+      "picture": {
+        "dark": "tasks-by-priority-dark.webp",
+        "light": "tasks-by-priority-light.webp",
+        "alt": "Tasks grouped by priority: the folded Normal and Low groups, Low with its mark, each under a bar and still listing its task waiting on you"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

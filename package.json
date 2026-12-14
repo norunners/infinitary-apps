@@ -13,11 +13,11 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "node scripts/dev.ts",
-    "build": "node --max-old-space-size=4096 node_modules/electron-vite/bin/electron-vite.js build",
+    "build": "node scripts/build.ts",
     "build:tailscale": "node scripts/build-tailscale.ts",
     "start": "electron-vite preview",
     "typecheck": "node scripts/checks-mode.ts typecheck && node scripts/typecheck.ts --pretty",
-    "test": "vitest run",
+    "test": "node scripts/vitest-run.ts",
     "test:e2e": "pnpm build && playwright test",
     "test:phone": "node scripts/checks-mode.ts phone && node scripts/test-phone.ts",
     "test:probes": "node scripts/affected-probes.ts --run",
@@ -45,6 +45,7 @@
     "eval:approval": "node scripts/evals/approval-handoff.ts",
     "check:account-models": "node scripts/check-account-models.ts",
     "measure:sessions": "node scripts/measure-session-footprint.ts",
+    "score:action-review": "node scripts/score-action-review.ts",
     "score:computers": "node scripts/score-computer-choice.ts",
     "score:inside-job": "node scripts/score-inside-job.ts",
     "score:kinds": "node scripts/score-kind-classifier.ts",
@@ -59,14 +60,14 @@
     "generate:personal-env": "node scripts/generate-personal-env.ts",
     "generate:messages": "node scripts/generate-messages.ts",
     "generate:contract": "node scripts/generate-contract.ts && node scripts/generate-phone-contract.ts",
-    "postinstall": "node scripts/check-installed-packages.ts && node scripts/generate-messages.ts --compiled && node scripts/copy-ort-assets.mjs && node scripts/ensure-electron-installed.mjs && node scripts/ensure-bundled-git.ts && node scripts/prepare-local-codesign.mjs"
+    "postinstall": "node scripts/check-installed-packages.ts && node scripts/apply-skipped-patches.ts && node scripts/generate-messages.ts --compiled && node scripts/copy-ort-assets.mjs && node scripts/ensure-electron-installed.mjs && node scripts/ensure-bundled-git.ts && node scripts/prepare-local-codesign.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.234",
     "@anthropic-ai/sdk": "0.117.1",
     "@aws-sdk/credential-provider-ini": "3.973.17",
-    "@earendil-works/pi-ai": "1.8.0",
-    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
     "@grpc/grpc-js": "1.14.7",
     "@modelcontextprotocol/client": "2.3.1",
     "@modelcontextprotocol/sdk": "1.32.0",
@@ -114,7 +115,7 @@
     "eslint-plugin-import": "2.32.0",
     "eslint-plugin-react": "7.37.5",
     "pdfjs-dist": "4.10.38",
-    "protobufjs": "7.6.5",
+    "protobufjs": "7.6.6",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "vite": "7.3.7",
     "vitest": "4.1.12"

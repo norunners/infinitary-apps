@@ -88,12 +88,6 @@ export type ListenedEvent = {
   once?: true;
   /** The person paused the integration: it answers no look, and its rules wait without looking. */
   paused?: boolean;
-  /**
-   * The first mate's model cannot read this integration: each look a rule
-   * makes for the first mate is refused, the same way, until the captain
-   * picks another model (docs/automation.md, "When every look fails").
-   */
-  withheldFromFirstmate?: true;
   /** Why a filter's value could never match, refused when the rule is saved; undefined when it can. */
   checkFilter?: (filter: Record<string, string> | undefined) => string | undefined;
 };
@@ -252,11 +246,6 @@ type FailedLooks = {
   looks: number;
   /** What the newest failed look answered, cut short. */
   reason: string;
-  /**
-   * The newest look was refused because the first mate's model cannot read
-   * the integration, which no wait mends, so the row fails at once.
-   */
-  lasting: boolean;
   /** The first mate was told of this row. */
   told: boolean;
 };
@@ -293,11 +282,6 @@ function looksAt(
 }
 
 /** One event across every rule listening to it, whatever each one filters. */
-/** A rule whose looks reach the first mate, on an integration its model cannot read. */
-function withheldFromFirstmate(record: ScheduleRecord, found: ListenedEvent): boolean {
-  return found.withheldFromFirstmate === true && !record.task;
-}
-
 function listenerKey(spec: { integration: string; event: string }): string {
   return `${spec.integration}\u0000${spec.event}`;
 }
@@ -691,13 +675,11 @@ export class Scheduler {
             every: found.every,
             looks: 0,
             reason: "",
-            lasting: false,
             told: false,
           };
     row.looks += 1;
     row.lastTick = this.ticks;
     row.reason = cutText(error instanceof Error ? error.message : String(error), FAILURE_EXCERPT);
-    row.lasting = withheldFromFirstmate(record, found);
     this.failedLooks.set(record.id, row);
     if (row.told || !this.failingByLooks(row)) return;
     row.told = true;
@@ -711,7 +693,6 @@ export class Scheduler {
           since: new Date(row.since).toISOString(),
           looks: row.looks,
           reason: row.reason,
-          ...(row.lasting ? { lasting: true as const } : {}),
         },
         once: `automation-looks-failing:${record.id}:${record.revision}:${record.cursor ?? ""}`,
       },
@@ -722,11 +703,9 @@ export class Scheduler {
   /**
    * Each failed look stands for its whole cadence, so thirty looks two ticks
    * apart are the hour; read at the newest failed look, so the rule turns
-   * failing only when a look fails, the moment the first mate is told. A
-   * look the first mate's model is refused fails at once: no wait mends it.
+   * failing only when a look fails, the moment the first mate is told.
    */
   private failingByLooks(row: FailedLooks): boolean {
-    if (row.lasting) return true;
     return (
       row.looks >= LOOKS_FAILING_LOOKS &&
       row.lastTick - row.sinceTick + row.every >= LOOKS_FAILING_TICKS
@@ -744,24 +723,6 @@ export class Scheduler {
     const row = this.failedLooks.get(record.id);
     if (record.state !== "enabled" || !row || row.revision !== record.revision) return undefined;
     return this.failingByLooks(row) ? { since: row.since, reason: row.reason } : undefined;
-  }
-
-  /**
-   * The turned-on event rules whose looks reach the first mate on an
-   * integration its model cannot read now, which the first mate hears of in
-   * the first message after a move (docs/automation.md, "When every look
-   * fails").
-   */
-  unservedByFirstmate(): { id: string; name: string; integration: string; event: string }[] {
-    const reading = this.reading();
-    if (!reading) return [];
-    return this.options.store.list().flatMap((record) => {
-      if (record.state !== "enabled" || record.spec.kind !== "event") return [];
-      const found = reading.find(record.spec.integration, record.spec.event);
-      return found && withheldFromFirstmate(record, found)
-        ? [{ id: record.id, name: label(record), integration: found.name, event: found.label }]
-        : [];
-    });
   }
 
   listeners(integration: string): number {

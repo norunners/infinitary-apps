@@ -3,6 +3,7 @@ import {
   CORE_INVOKE_CHANNELS,
   type CoreInvokeChannel,
   invokeContract,
+  PERSON_HERE_CHANNELS,
   PROGRAM_ONLY_CHANNELS,
 } from "@shared/ipc";
 import { cutText } from "@shared/textCut";
@@ -69,7 +70,9 @@ export function commandReaches(channel: CoreInvokeChannel): boolean {
     // Only a window asks these: a task browser's pictures, and this computer's own window.
     !VIEWER_CHANNELS.has(channel) &&
     // Only the window's own program asks these, such as a link it holds.
-    !PROGRAM_ONLY_CHANNELS.has(channel)
+    !PROGRAM_ONLY_CHANNELS.has(channel) &&
+    // Only the person at this computer answers its yes, never a program.
+    !PERSON_HERE_CHANNELS.has(channel)
   );
 }
 

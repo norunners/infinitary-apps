@@ -36,6 +36,7 @@ import type { SomeoneHere } from "./someoneHere";
  */
 
 export type PhonePushesOptions = {
+  remoteAccessSignal?: () => AbortSignal;
   /** Each paired phone that asked for pushes, with where (`DevicePairing.pushTargets`). */
   targets: () => PhonePushTarget[];
   /**
@@ -95,9 +96,18 @@ const RELAY_WAIT_MS = 60_000;
 export const WITHDRAW_SPACING_MS = 20 * 60_000;
 
 /**
+ * How long after one withdrawal to an Android phone the next may go. FCM sets
+ * no hourly cap on data messages, so a withdrawal goes within a minute; the
+ * cards seen within this spacing of the last withdrawal go together in the
+ * next, so a phone hears one at most every 10 seconds, well inside the
+ * relay's 30 requests a minute for one push address.
+ */
+export const FCM_WITHDRAW_SPACING_MS = 10_000;
+
+/**
  * The most bytes Apple takes in one push's payload, which the relay also
- * refuses past (its `APPLE_PAYLOAD_LIMIT`): a withdrawal names as many
- * cards as fit.
+ * refuses past (its `APPLE_PAYLOAD_LIMIT`), and FCM in one message's data:
+ * a withdrawal names as many cards as fit.
  */
 export const APPLE_PAYLOAD_LIMIT = 4096;
 
@@ -118,16 +128,27 @@ const CARD_PAYLOAD_BYTES = Buffer.byteLength(
   }),
 );
 
+/**
+ * What the relay puts around the sealed text in an FCM message's data, card
+ * push or withdrawal alike, less the text itself: the sealed text and a
+ * format number. FCM's 4,096-byte data limit counts its keys and values,
+ * which the JSON counted here exceeds, so a push that fits here fits FCM.
+ */
+const FCM_DATA_BYTES = Buffer.byteLength(JSON.stringify({ sealed: "", v: "1" }));
+
 /** The 16-byte tag AES-GCM adds. */
 const TAG_BYTES = 16;
 
 /**
  * The most plain bytes a push can seal and still fit `APPLE_PAYLOAD_LIMIT`
- * once the relay wraps its base64url in `wrap` bytes: base64url writes 4
- * characters for each 3 bytes of the nonce, the plain text and the tag.
+ * once the relay wraps its base64url in `wrap` bytes for Apple, or in FCM's
+ * data for an Android phone, whichever is larger: one fitted notice goes to
+ * every phone, each sealed under its own key. base64url writes 4 characters
+ * for each 3 bytes of the nonce, the plain text and the tag.
  */
 function plainRoom(wrap: number): number {
-  return Math.floor(((APPLE_PAYLOAD_LIMIT - wrap) * 3) / 4) - NONCE_BYTES - TAG_BYTES;
+  const largest = Math.max(wrap, FCM_DATA_BYTES);
+  return Math.floor(((APPLE_PAYLOAD_LIMIT - largest) * 3) / 4) - NONCE_BYTES - TAG_BYTES;
 }
 
 /** A withdrawn card and the pushes of it withdrawn (`PhonePushCard.push`). */
@@ -267,7 +288,8 @@ export class PhonePushes {
    * takes them is withdrawn once its newest version was seen, or once it
    * left the stage (gone, ended, or waiting on its author's answer). The
    * first withdrawal to a phone goes at once, a later one
-   * `WITHDRAW_SPACING_MS` after the one before.
+   * `WITHDRAW_SPACING_MS` after the one before, or `FCM_WITHDRAW_SPACING_MS`
+   * to an Android phone.
    */
   observe(cards: Card[]): void {
     const byId = new Map(cards.map((card) => [card.id, card]));
@@ -393,8 +415,13 @@ export class PhonePushes {
     if (!phone?.fresh.size || phone.waitingToSend) return;
     if (!(this.options.switchedOn?.() ?? true)) return;
     const now = this.now();
+    const spacing =
+      this.options.targets().find((entry) => entry.deviceId === deviceId)?.registration.service ===
+      "fcm"
+        ? FCM_WITHDRAW_SPACING_MS
+        : WITHDRAW_SPACING_MS;
     const at = Math.max(
-      phone.lastAt === undefined ? now : phone.lastAt + WITHDRAW_SPACING_MS,
+      phone.lastAt === undefined ? now : phone.lastAt + spacing,
       this.waiting.get(deviceId) ?? 0,
       this.relayWaitsUntil,
     );
@@ -467,15 +494,22 @@ export class PhonePushes {
       environment: registration.environment,
       grant: registration.grant,
       sealed,
+      service: registration.service ?? "apns",
     };
     try {
+      const policySignal = this.options.remoteAccessSignal?.();
+      if (policySignal?.aborted) return false;
       const response = await this.fetchImpl(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(request),
         redirect: "error",
-        signal: AbortSignal.timeout(POST_TIMEOUT_MS),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(POST_TIMEOUT_MS),
+          ...(policySignal ? [policySignal] : []),
+        ]),
       });
+      if (policySignal?.aborted) return false;
       if (response.ok) return true;
       // 410: Apple no longer takes this address. 403: the grant expired or
       // does not name it. Either way the phone registers again and hands a
@@ -513,6 +547,7 @@ export class PhonePushes {
  * first mate and sends it once nobody is (`PhoneHold`).
  */
 export function cardNotifiers(options: {
+  remoteAccessSignal?: () => AbortSignal;
   notifications: HostNotifications;
   /** Whether someone is at a computer that shows this first mate, and when the last word of it ends. */
   someoneHere: Pick<SomeoneHere, "any" | "readsOwn" | "onLeft">;
@@ -549,7 +584,9 @@ export function cardNotifiers(options: {
   const onProblem = (line: string) => console.warn(`[phone-push] ${line}`);
   // Each phone's box of letters is read once a day, checked each hour so a
   // computer that restarts often still reads it, and right after a refusal.
-  const letters = new PhoneLetters({ phones, relay: options.relay, onProblem });
+  const { remoteAccessSignal } = options;
+  const relayAccess = remoteAccessSignal ? { remoteAccessSignal } : {};
+  const letters = new PhoneLetters({ phones, relay: options.relay, onProblem, ...relayAccess });
   const every =
     options.every ??
     ((run, ms) => {
@@ -575,6 +612,7 @@ export function cardNotifiers(options: {
       }
     : undefined;
   const pushes = new PhonePushes({
+    ...relayAccess,
     targets: () => phones.pushTargets(),
     forget: (deviceId, grant) => phones.forgetPush(deviceId, grant),
     refused: (deviceId) => letters.readNow(deviceId),

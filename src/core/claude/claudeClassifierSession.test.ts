@@ -282,7 +282,8 @@ describe("the Claude classifier session", () => {
     }).open(spec);
     checkingLaunch = true;
     const asked = session.prompt("Which way?");
-    expect(launchReadStarted).toBe(true);
+    // The account's server-managed copy is read first, so the settings read starts a file read later.
+    await expect.poll(() => launchReadStarted).toBe(true);
     await session.abort();
     await asked;
     expect(hasActiveSession(CONFIG_DIR)).toBe(false);

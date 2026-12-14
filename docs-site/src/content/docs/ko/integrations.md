@@ -1,17 +1,21 @@
 ---
 source:
   start:
-    "2a45f040d3491b41"
+    "81e781a2166fb061"
   "#where-integrations-live":
-    "9267803a718b9a80"
+    "d14ffdb898f6a1da"
   "#github-gitlab-github-enterprise-and-bitbucket":
-    "aaf85f26d19f3420"
+    "b04272ea2607adcb"
   "#google-gmail-calendar-drive-docs-and-sheets":
     "c18e5e1e9d926033"
   "#mcp-servers":
     "c0484ebbf4f55513"
+  "#on-a-computer-your-organization-manages":
+    "ce24689b954296dc"
   "#a-server-that-asks-you-to-sign-in":
     "1a7eba7bde140bc3"
+  "#slack":
+    "ac4e0d07820e5b76"
   "#a-server-that-needs-an-app-of-your-own":
     "6c3a81ca5eb21447"
   "#what-each-action-may-do-without-asking-you":
@@ -19,7 +23,7 @@ source:
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
-    "58b5aace04982033"
+    "f9bc5aa28ccae671"
   "#the-infinitary-command":
     "00ddff5c32438108"
   "#private-sites":
@@ -34,16 +38,21 @@ description: GitHub, GitLab, Bitbucket, Google, MCP 서버를 연결해 일등�
 각 연동은 선장님으로 로그인돼 있어요.
 일등항해사, 선원들, 자동화, 패널은 모두 같은 로그인과 같은 규칙으로 같은 방식으로 연동에 닿아요.
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="설정의 연동 항목: 연결된 Notes 서버의 읽기와 변경이 모두 켜진 스위치 옆에서 묻기로 설정돼 있어요. 그 아래에 GitHub, Google, MCP 서버, Notion, Linear, Bitbucket, GitLab, GitHub Enterprise를 추가하는 버튼, 꺼진 Infinitary 명령, 빈 비공개 사이트 목록이 있어요." width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="설정의 연동 항목: 연결된 Notes 서버의 읽기와 변경이 모두 켜진 스위치 옆에서 묻기로 설정돼 있어요. 그 아래에 GitHub, Google, MCP 서버, Notion, Linear, Bitbucket, GitLab, GitHub Enterprise를 추가하는 버튼, 꺼진 Infinitary 명령, 빈 비공개 사이트 목록이 있어요." width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="설정의 연동 항목: 프로젝트가 있는 곳에 이 컴퓨터의 그룹이 있고, 그 안에 GitHub 로그인, 그 로그인의 커밋 작성자 줄, GitHub Enterprise, GitLab, Bitbucket을 추가하는 버튼이 있어요. 이어서 자체 GitHub 로그인이 있는 다른 컴퓨터의 그룹이 있어요. 그 아래 연결에는 이 컴퓨터에서 실행되는 Notes 서버와 Google, MCP 서버, Notion, Linear, Atlassian, Slack을 추가하는 버튼이 있어요." width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="설정의 연동 항목: 프로젝트가 있는 곳에 이 컴퓨터의 그룹이 있고, 그 안에 GitHub 로그인, 그 로그인의 커밋 작성자 줄, GitHub Enterprise, GitLab, Bitbucket을 추가하는 버튼이 있어요. 이어서 자체 GitHub 로그인이 있는 다른 컴퓨터의 그룹이 있어요. 그 아래 연결에는 이 컴퓨터에서 실행되는 Notes 서버와 Google, MCP 서버, Notion, Linear, Atlassian, Slack을 추가하는 버튼이 있어요." width="1100" height="665" />
 
 ## 연동이 있는 곳 {#where-integrations-live}
 
 **설정**을 열고 **연동**으로 가세요.
 명령 검색에서 **연동 열기**를 찾을 수도 있어요.
 
+이 탭에는 목록이 두 개 있어요.
+**프로젝트가 있는 곳**에는 선장님의 컴퓨터마다 그룹이 하나씩 있고, 일등항해사의 컴퓨터가 맨 먼저 나와요.
+각 그룹은 그 컴퓨터의 GitHub, GitLab, GitHub Enterprise, Bitbucket 로그인을 보여 주고, 각 로그인 아래에 **커밋 작성자**, 즉 그곳에서 새 작업 커밋에 담기는 이름과 이메일을 보여 줘요.
+**연결**에는 일등항해사와 선원들이 모든 컴퓨터에서 닿는 나머지 전부가 있어요.
+
 줄마다 연결이 하나예요.
-줄은 연결의 이름, 누구로 로그인했는지 또는 무엇을 실행하는지, 동작 중 몇 개가 켜져 있는지 보여 줘요.
+줄은 연결의 이름, 누구로 로그인했는지 또는 어디에서 실행되는지, 동작 중 몇 개가 켜져 있는지 보여 줘요.
 줄을 열면 그 동작들과, 자동화에 알려 줄 수 있는 것을 볼 수 있어요.
 
 줄 끝의 메뉴에는 다음이 있어요:
@@ -53,7 +62,7 @@ description: GitHub, GitLab, Bitbucket, Google, MCP 서버를 연결해 일등�
 - **명령 편집**: 로컬 MCP 서버에서 사용할 수 있어요.
 - **로그아웃하고 제거**, MCP 서버는 **제거**예요.
 
-목록 아래의 버튼은 **GitHub**, **Google**, **MCP 서버**처럼 새로운 것을 연결해요.
+각 그룹 아래와 **연결** 아래의 버튼은 **GitHub**, **Google**, **MCP 서버**처럼 새로운 것을 연결해요.
 일등항해사에게 연결해 달라고 요청할 수도 있어요.
 로그인은 언제나 선장님이 직접 하므로, 일등항해사는 이 탭을 여는 카드를 가져와요.
 
@@ -74,7 +83,7 @@ Infinitary가 이 로그인으로 프로젝트를 복제하고 변경을 제안�
 일등항해사와 선원들은 작업 자체의 일을 넘어 그곳에서 무언가를 찾아보거나 행동할 때 이 동작들을 써요.
 작업의 분기, 끌어오기 요청, 검사, 병합은 대신 프로젝트의 설정을 따라요.
 
-다른 컴퓨터가 선장님 대신 일을 실행한다면, 그곳에서 복제하고 푸시하는 그 컴퓨터 자체의 GitHub 로그인도 여기에 줄로 보여요.
+다른 컴퓨터가 선장님 대신 일을 실행한다면, 그 컴퓨터는 여기에 자기 그룹이 있고, 그곳에서 복제하고 푸시하는 그 컴퓨터 자체의 GitHub 로그인도 그 안에 있어요.
 [다른 컴퓨터](/ko/your-other-computers/)를 보세요.
 
 GitHub에서 로그아웃하면 다시 로그인할 때까지 비공개 복제와 끌어오기 요청이 멈춰요.
@@ -188,6 +197,20 @@ Infinitary는 저장된 키를 유지하고 새 프로그램의 작업을 확인
 저장이 중단되면 Infinitary는 원래 명령이 계속 저장되어 있음을 확인할 수 있을 때만 다시 시작하면서 이전 승인을 복원합니다.
 이전 버전의 페어링된 앱에서 설정을 보고 있다면 로컬 MCP 명령에 **항상 허용**을 설정하기 전에 그 앱을 업데이트하세요. 승인은 업데이트하지 않고도 취소할 수 있습니다.
 
+### 조직이 관리하는 컴퓨터에서 {#on-a-computer-your-organization-manages}
+
+조직은 이 컴퓨터의 MCP 서버를 주소에 1024에서 65535 사이의 포트를 적은 `localhost` 또는 `127.0.0.1`(예: `http://localhost:3000/mcp`)로 제한할 수 있습니다.
+그러면 **설정**, **일반**의 **조직에서 설정함** 아래에 **이 컴퓨터의 MCP 서버**가 표시됩니다.
+이 컴퓨터의 다른 주소(예: `http://[::1]:3000/mcp`, `http://127.0.0.2:3000/mcp`, `http://localhost/mcp`)는 거부되며, 양식에 이유가 표시됩니다.
+이전에 그런 주소로 추가한 서버는 직접 제거하거나 조직이 제한을 해제할 때까지 보류된 채 목록에 남습니다.
+같은 제한이 이 컴퓨터의 로그인 페이지에도 적용됩니다.
+
+조직은 일부 MCP 서버만 허용하고 그 도구 중 일부를 차단할 수도 있습니다.
+이는 MCP 서버로 연결하는 Notion, Linear, Atlassian, Slack, Google에도 적용됩니다.
+허용되지 않은 서버는 추가할 수 없고, 이전에 추가한 서버는 **조직이 차단함**으로 표시되며 시작되지 않습니다. 키와 로그인은 직접 제거하거나 조직이 허용할 때까지 유지됩니다.
+차단된 도구는 서버의 작업 목록에 **조직이 차단함** 표시와 함께 남고, 선원들은 호출할 수 없습니다.
+그러면 **설정**, **일반**의 **조직에서 설정함** 아래에 **허용된 MCP 서버**와 **차단된 MCP 도구**가 표시됩니다.
+
 ### 로그인을 요청하는 서버 {#a-server-that-asks-you-to-sign-in}
 
 주소로 연결하는 서버 가운데에는 키가 아니라 로그인을 요청하는 서버도 있어요.
@@ -204,6 +227,25 @@ Infinitary는 이 로그인을 [비밀 정보](/ko/secrets/)에 보관하고 스
 서비스가 로그인을 끝내면 줄에 **다시 로그인해야 함**이라고 표시되고, 줄과 그 메뉴에 **다시 로그인**이 있어요.
 다시 로그인해도 각 동작의 스위치는 그대로이고, 모든 동작은 **묻기**로 돌아가요.
 서버를 제거하면 그 로그인을 잊고, 서비스가 허용하는 경우에는 서비스 쪽에서도 로그인을 끝내요.
+
+#### Slack {#slack}
+
+**MCP 서버** 옆의 **Slack**은 팀이 자체 워크스페이스에서 만드는 앱을 통해 Slack을 연결합니다. Slack은 다른 방법으로는 Infinitary 같은 앱을 받아들이지 않기 때문입니다.
+
+1. **Slack**을 누르면 **팀의 자체 앱으로 Slack 연결**이 열립니다.
+2. **Slack 페이지 열기**를 누르고 워크스페이스를 고른 뒤 **Create**를 누릅니다.
+   Infinitary가 앱의 이름, 할 수 있는 일, 돌아올 주소 `http://localhost:47613/callback`을 채웁니다.
+3. 워크스페이스에서 새 앱에 관리자 승인이 필요하면 승인을 기다립니다.
+4. 앱의 **Basic Information** 페이지에서 **Client ID**와 **Client Secret**을 설정에 복사합니다.
+5. **연결**을 누르고 브라우저에서 Slack에 로그인한 뒤 **Allow**를 누릅니다.
+
+Infinitary는 Client Secret을 [비밀 정보](/ko/secrets/)에 보관하며, 일등항해사와 선원들은 그것을 볼 수 없습니다.
+Slack 작업은 Slack에서 사용자 본인으로 실행됩니다.
+검색과 읽기는 읽기, 메시지 보내기와 예약, 파일 공유는 보내기, 반응이나 캔버스 같은 나머지는 변경입니다.
+메시지나 공유 파일에 대한 **이 작업에 허용**과 **여기서 항상 허용**은 대화 하나에만 적용되므로, 다른 대화로 보내면 다시 물어봅니다.
+Slack이 Infinitary에 속도를 늦추라고 하면, 그 작업은 Slack이 말한 만큼 기다린 뒤 다시 실행됩니다.
+두 번째 워크스페이스를 연결하려면 **Slack**을 다시 누르고 그 행에 다른 이름을 붙입니다.
+일등항해사도 카드로 Slack을 제안할 수 있습니다. 카드의 **연동 열기**가 이 설정을 열며, **연결**을 누를 때까지 아무것도 시작되지 않습니다.
 
 #### 직접 만든 앱이 필요한 서버 {#a-server-that-needs-an-app-of-your-own}
 
@@ -298,6 +340,11 @@ Infinitary는 변경이 도착했는지 알 수 없으면 절대 다시 보내�
 - Gmail: **메시지가 도착함**.
 - Calendar: **캘린더 일정이 바뀜**.
 - 이를 제공하는 MCP 서버: **리소스가 바뀜**.
+- Slack: 링크로 지정한 스레드의 **누군가 스레드에 답글을 남김**, ID나 링크로 지정한 대화의 **대화에 메시지가 게시됨**, 어디서든 또는 한 대화에서의 **누군가 나를 멘션함**. 나에게 온 다이렉트 메시지도 멘션으로 셉니다.
+
+Slack 자동화는 스레드나 대화는 2분마다, 멘션은 5분마다 확인하며, 내 메시지로는 절대 시작되지 않습니다. 일등항해사와 선원들의 게시물도 내 메시지입니다.
+스레드나 대화에서는 한 사람을 지정해 그 사람의 메시지로만 시작되게 할 수도 있습니다.
+전달되는 것은 위치, 보낸 사람, 시간, 메시지 링크뿐이고 내용은 전달되지 않습니다. 메시지를 읽는 것은 별도 단계이며 다른 작업처럼 먼저 묻습니다.
 
 Gmail 자동화는 새 메일이 온 대화가 어느 것인지 메일이 도착하고 6분쯤 안에 알게 되고, 여러 Gmail 자동화가 Google의 하루 한도를 나눠 쓰면 더 늦게 알게 돼요. 메일 자체를 읽는 것은 별도의 단계이고, Google이 먼저 물어볼 수 있어요.
 일부 메일만 받으려면 `from:ada@example.com`처럼 Gmail 형식의 검색어를 지정하세요. 일치하는 새 메일만 자동화를 실행하고, 일치 여부는 Google이 확인하므로 판단하려고 메일을 읽지 않아요.

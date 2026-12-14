@@ -114,4 +114,26 @@ describe("the board without its closed rows (INF-3750, option B)", () => {
     expect(ids).not.toContain("done-scratch");
     expect(Object.values(board.closedLeftOut?.done ?? {}).flat()).toEqual(["done-scratch"]);
   });
+
+  // The captain's answer on INF-11309's review: "Take closed plans out of
+  // Done after seven days unless pinned"; the count of left-out Done rows
+  // matches the Done group the whole board lists.
+  it("counts no task closed before the week among the Done rows it left out", () => {
+    const f = taskProtocolFixture();
+    const DAY = 24 * 60 * 60 * 1000;
+    f.tasks.create({ id: "old-plan", title: "old-plan", prompt: "p", repoId: "r1" });
+    f.tick();
+    f.tasks.create({ id: "part", title: "part", prompt: "p", repoId: "r1", parentId: "old-plan" });
+    f.tick();
+    f.tasks.close("old-plan", { status: "done", reason: "answered", actor: "captain" });
+    f.tick(8 * DAY);
+    f.tasks.close("part", { status: "done", reason: "landed", actor: "captain" });
+    f.tick();
+    const whole = f.protocol.board();
+    expect(whole.tasks.map((task) => task.id).sort()).toEqual(["old-plan", "part"]);
+    const project = whole.tasks.find((task) => task.id === "part")?.projectId ?? "";
+    expect(f.protocol.board({ closed: false }).closedLeftOut).toEqual({
+      done: { [project]: ["part"] },
+    });
+  });
 });

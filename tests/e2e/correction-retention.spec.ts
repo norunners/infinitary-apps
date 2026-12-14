@@ -21,6 +21,8 @@ import { readKnowledgeData } from "./savedData";
 import {
   CORRECTION_CAPTION,
   CORRECTION_EXPLICIT,
+  CORRECTION_KEEP_EVERYWHERE,
+  CORRECTION_KEEP_HARBOR,
   CORRECTION_PROJECT,
   CORRECTION_REVISED,
   CORRECTION_REWORD,
@@ -31,7 +33,7 @@ import {
 import { cardReply, putAwayAndRestore, showCard, shownEntry } from "./stack";
 import { pressKey } from "./windowKeys";
 
-/** Intent: the accepted separate, project-only retention offer uses ordinary
+/** Intent: the accepted separate retention offer, naming its project and everywhere, uses ordinary
  * keyboard/card behavior, exact saved data and restart recovery. The named
  * stand-in proves plumbing, never recognition or real model obedience. */
 function seed(replyChecks: boolean): string {
@@ -100,7 +102,7 @@ test("a wording reply and restart keep one exact project direction through the k
     expect(restored).toBe(original);
     await pressKey(
       shownEntry(running.page).getByRole("button", {
-        name: CORRECTION_OFFER_WORDS.keep,
+        name: CORRECTION_KEEP_HARBOR,
         exact: true,
       }),
       "Enter",
@@ -113,6 +115,66 @@ test("a wording reply and restart keep one exact project direction through the k
     await running.close();
     running = await open(dir, readings);
     expect(directions(dir)).toEqual(stored);
+  } finally {
+    await running.close();
+  }
+});
+
+// INF-11646's plan, part keep-reach: the second Keep saves the rule everywhere.
+test("Keep everywhere saves the offered rule for every project, heard from that click", async () => {
+  const dir = seed(true);
+  const readings = seen();
+  const running = await open(dir, readings);
+  try {
+    await askFirstmate(running.page, CORRECTION_CAPTION);
+    await showCard(running.page, CORRECTION_OFFER_WORDS.title);
+    await expect(
+      cardBody(running.page, CORRECTION_OFFER_WORDS.title).getByText(
+        CORRECTION_OFFER_WORDS.question({ kind: "project", name: CORRECTION_PROJECT.name }),
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      shownEntry(running.page).getByRole("button", { name: CORRECTION_KEEP_HARBOR, exact: true }),
+    ).toBeVisible();
+    await pressKey(
+      shownEntry(running.page).getByRole("button", {
+        name: CORRECTION_KEEP_EVERYWHERE,
+        exact: true,
+      }),
+      "Enter",
+    );
+    await expect
+      .poll(() => directions(dir).map(({ scope, text }) => ({ scope, text })))
+      .toEqual([{ scope: "everywhere", text: CORRECTION_RULE }]);
+    await expect.poll(() => readings.saved.length).toBeGreaterThan(0);
+    expect(JSON.parse(readings.saved[0] ?? "{}")).toMatchObject({
+      scope: "everywhere",
+      heard: { from: "card" },
+    });
+  } finally {
+    await running.close();
+  }
+});
+
+// INF-11646's plan, part keep-reach: the Keep pressed is the only reach a save citing it is heard at.
+test("Keep for Harbor refuses a save everywhere citing it, and saves the rule for Harbor", async () => {
+  const dir = seed(true);
+  const readings: CorrectionRetentionSeen = { ...seen(), widenFirst: true };
+  const running = await open(dir, readings);
+  try {
+    await askFirstmate(running.page, CORRECTION_CAPTION);
+    await showCard(running.page, CORRECTION_OFFER_WORDS.title);
+    await pressKey(
+      shownEntry(running.page).getByRole("button", { name: CORRECTION_KEEP_HARBOR, exact: true }),
+      "Enter",
+    );
+    await expect
+      .poll(() => directions(dir).map(({ scope, text }) => ({ scope, text })))
+      .toEqual([{ scope: CORRECTION_PROJECT.id, text: CORRECTION_RULE }]);
+    expect(readings.widened).toContain(
+      `kept the instruction at scope ${CORRECTION_PROJECT.id}, not everywhere`,
+    );
   } finally {
     await running.close();
   }

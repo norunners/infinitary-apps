@@ -119,7 +119,12 @@ test("a task held on another's finding carries on when that task reports it with
         { timeout: 30_000 },
       )
       .toBe(true);
-    expect(tasks.graph.blockers(held)).toEqual([]);
+    // The wake's words pass the finding on before the wait is removed, and the rerun's
+    // crewmate answers that steer in a turn of its own while the first mate's turn goes on
+    // to remove the wait: its report can land first, so the wait's end is awaited.
+    await expect
+      .poll(() => tasks.graph.blockers(held).map((task) => task.key), { timeout: 30_000 })
+      .toEqual([]);
     expect(tasks.get(reader)?.status).toBe("active");
     await expect
       .poll(async () =>

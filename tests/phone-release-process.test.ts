@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { hostEnv } from "../src/core/hostEnv";
+import { pathWithOwnPython } from "./helpers/ownPython";
 import { phoneCertificateFixture } from "./helpers/phoneCertificateFixture";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -35,6 +36,7 @@ async function runRelease(failure = "", overrides: Partial<Record<string, string
     "phone-release.ts",
     "phone-release-archive.ts",
     "phone-certificates.ts",
+    "phone-bundle-loads.ts",
   ])
     copyFileSync(resolve("scripts", file), join(root, "scripts", file));
   // Stand-in libtailscale builder so the release command exercises its real link flags without Go or network.
@@ -79,6 +81,12 @@ const get = name => args[args.indexOf(name) + 1];
 // A setting the command passes, or else the app target's own: its configurations come first in the project.
 const setting = name => args.find(arg => arg.startsWith(name + '='))?.slice(name.length + 1) ??
   fs.readFileSync('ios/project.pbxproj', 'utf8').match(new RegExp(name + ' = ([^;]+);'))?.[1];
+// Outside issue #1308: the archive's load commands are the Release iPhone build's own, read with otool -l.
+if (tool === 'otool') {
+  const part = {Infinitary: 'app', InfinitaryWidget: 'widget', InfinitaryNotifications: 'notifications'}[path.basename(args.at(-1))];
+  process.stdout.write(fs.readFileSync(path.join(${JSON.stringify(resolve("tests/fixtures/phone-bundle-loads"))}, 'fixed-' + part + '.txt'), 'utf8'));
+  process.exit(0);
+}
 const entry = {tool, args};
 const key = get('-authenticationKeyPath');
 if (args.includes('-authenticationKeyPath')) {
@@ -114,8 +122,11 @@ if (args[0] === 'archive') {
   const compiled = '<key>DTPlatformName</key><string>iphoneos</string><key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconName</key><string>AppIcon</string></dict></dict>';
   info = info.replace('</dict></plist>', compiled + '</dict></plist>');
   const folder = path.join(get('-archivePath'), 'Products/Applications/Infinitary.app');
-  fs.mkdirSync(folder, {recursive: true});
+  fs.mkdirSync(path.join(folder, 'Frameworks'), {recursive: true});
   fs.writeFileSync(path.join(folder, 'Info.plist'), info);
+  fs.writeFileSync(path.join(folder, 'Infinitary'), 'stand-in executable');
+  // The Swift library copy Xcode puts in the bundle, which the app and its widget require through their runpaths.
+  if (fail !== 'unbundled-library') fs.writeFileSync(path.join(folder, 'Frameworks/libswiftCompatibilitySpan.dylib'), 'stand-in library');
   // Each embedded part, from its own metadata and its target's own identifier in the project.
   const project = fs.readFileSync('ios/project.pbxproj', 'utf8');
   for (const [plist, appex, failure] of [['NotificationsInfo.plist', 'InfinitaryNotifications', 'part-version'], ['WidgetInfo.plist', 'InfinitaryWidget', 'widget-version']]) {
@@ -126,6 +137,7 @@ if (args[0] === 'archive') {
     if (fail === failure) part = part.replace(setting('CURRENT_PROJECT_VERSION'), '1');
     fs.mkdirSync(path.join(folder, 'PlugIns/' + appex + '.appex'), {recursive: true});
     fs.writeFileSync(path.join(folder, 'PlugIns/' + appex + '.appex/Info.plist'), part);
+    fs.writeFileSync(path.join(folder, 'PlugIns/' + appex + '.appex/' + appex), 'stand-in executable');
   }
 } else if (args[0] === '-exportArchive') {
   if (fail === 'export') process.exit(8);
@@ -138,7 +150,7 @@ if (args[0] === 'archive') {
   console.log('Upload accepted by stand-in Apple boundary');
 } else process.exit(96);
 `;
-  for (const name of ["xcodebuild", "xcrun", "security", "codesign"])
+  for (const name of ["xcodebuild", "xcrun", "security", "codesign", "otool"])
     writeFileSync(join(bin, name), mock, { mode: 0o755 });
   const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const privatePem = privateKey.export({ format: "pem", type: "pkcs8" }).toString();
@@ -147,7 +159,7 @@ if (args[0] === 'archive') {
     HOME: home,
     CFFIXED_USER_HOME: home,
     INFINITARY_LOCAL_CODESIGN_DIR: join(home, "unused"),
-    PATH: `${bin}:${dirname(process.execPath)}:${hostEnv().PATH}`,
+    PATH: pathWithOwnPython(`${bin}:${dirname(process.execPath)}:${hostEnv().PATH}`),
     RUNNER_TEMP: temp,
     GITHUB_ENV: join(root, "github-env"),
     GITHUB_OUTPUT: join(root, "github-output"),
@@ -374,6 +386,21 @@ describe("the TestFlight release command", () => {
     expect(result.trace.some((entry) => entry.tool === "xcrun")).toBe(false);
     expect(result.receipt).toBeUndefined();
     expect(result.output).not.toContain("Certificate cleanup:");
+  });
+  // Outside issue #1308: an archive whose app requires a library no runpath of its own reaches in the bundle closes at
+  // launch on an iOS that lacks it, so the release stops before exporting it.
+  it("exports and uploads nothing when the app requires a library its runpaths reach nowhere in the archive", async () => {
+    const result = await runRelease("unbundled-library");
+    expect(result.code).not.toBe(0);
+    expect(result.trace.map((entry) => [entry.tool, entry.args[0]])).toEqual([
+      ["xcodebuild", "-version"],
+      ["xcodebuild", "archive"],
+    ]);
+    expect(result.receipt).toBeUndefined();
+    expect(result.output).toContain(
+      "PlugIns/InfinitaryWidget.appex/InfinitaryWidget requires @rpath/libswiftCompatibilitySpan.dylib, but its runpaths " +
+        "(/usr/lib/swift, @executable_path/Frameworks, @executable_path/../../Frameworks) reach no file in the bundle",
+    );
   });
   it("does not retry an unclear upload and retains an attempted, not accepted, receipt", async () => {
     const result = await runRelease("upload");

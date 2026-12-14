@@ -169,9 +169,9 @@ export function moveSecretsHost(
     seal: async (move, self) => {
       const owner = await secrets.moveOwner();
       if (!owner) return false;
-      const key = approver ? await ownApproverKey(approver) : undefined;
+      const key = approver && self ? await ownApproverKey(approver) : undefined;
       return sealSecretsForMove(userData, owner, move, Date.now(), {
-        ...(key ? { self: { device: key.device, publicKey: key.publicKey, ...self } } : {}),
+        ...(key && self ? { self: { device: key.device, publicKey: key.publicKey, ...self } } : {}),
       });
     },
     drop: (move, deviceId) => {

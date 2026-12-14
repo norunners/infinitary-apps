@@ -53,4 +53,5 @@ export const evaluation = {
   builderCalls: 16,
   runCalls: 40,
   runInputTokens: 12_000_000,
+  wholeAllowances: true,
 };

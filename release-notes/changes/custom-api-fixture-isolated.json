@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "custom-api-fixture-isolated",
+      "reason": "The custom connection test fixture's files run in isolated workers and its cleanup removes every account it made, so a late catalog refresh no longer leaves a temp folder behind. App behavior is unchanged."
+    }
+  ]
+}

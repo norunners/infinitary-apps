@@ -50,6 +50,24 @@ When a rail runs out of room, the panels nearest its middle fold first.
 If even their headers do not fit, a row such as **2 more** lists the rest.
 Pick one there to bring it back to the rail.
 
+## Show a panel only in some projects
+
+The project filter at the top of the window focuses it on one project.
+You can choose the projects each panel belongs to, so the filter keeps the other panels out of the way.
+
+1. Open **Settings**, then **Panels**.
+2. Click **Projects** on a panel's row, or press P on the row.
+3. Choose **Selected projects** and tick the panel's projects.
+   Search by a project's name or key, or use **Select all shown**.
+4. Click **Save**.
+
+The row then says how many projects the panel shows in; rest on it to see which.
+While the window is focused on another project, the panel leaves its rail and its row reads **Off in** that project.
+Pick one of its projects or **All projects** to bring the panel back to the same place.
+Every panel starts on **All projects**, which shows it under every filter.
+You can also ask your first mate, such as "show Tasks only in my website project".
+A new panel you ask for about some of your projects starts in just those, and its note says how to change that.
+
 ## Remove a panel
 
 You can remove a panel you asked for, or one you added.
@@ -89,6 +107,11 @@ A panel you asked for lands at the top of the left rail unless you say where.
 You move it like any other panel.
 To change it, tell your first mate what you want different.
 To take it away, remove it as [Remove a panel](#remove-a-panel) says, or ask your first mate.
+
+A field in a panel you asked for sends from the keyboard.
+In a one-line field, press Enter.
+In a box of several lines, Enter adds a line, and ⌘Enter (Ctrl+Enter on Linux and Windows) sends.
+If a panel built earlier does not send this way, ask your first mate to update it.
 
 ## Files a panel shows
 

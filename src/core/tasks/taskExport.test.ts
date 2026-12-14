@@ -93,6 +93,9 @@ function populated() {
   // A pin rides the task's line (INF-3127).
   tasks.setPinned("b", true, { actor: "captain" });
   tick();
+  // A short title rides the task's line (docs/task-record.md, "A task's short title").
+  tasks.updateFields("b", { shortTitle: "Gauge fix" }, "firstmate");
+  tick();
   seedDelivery(
     tasks,
     "a",
@@ -182,6 +185,8 @@ describe("the task export (task-system P5)", () => {
     expect(target.byKey("NIA-1")?.id).toBe("a");
     expect(target.get("b")?.pinnedAt).toBe(source.tasks.get("b")?.pinnedAt);
     expect(target.get("b")?.pinnedAt).not.toBeNull();
+    expect(target.get("b")?.shortTitle).toBe("Gauge fix");
+    expect(target.get("a")?.shortTitle).toBeNull();
     expect(target.graph.blockers("b").map((task) => task.id)).toEqual(["a"]);
     expect(target.graph.children("b").map((task) => task.id)).toEqual(["c"]);
     expect(target.capture.asksFor("a")).toHaveLength(1);

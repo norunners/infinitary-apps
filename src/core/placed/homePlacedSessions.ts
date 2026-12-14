@@ -1,7 +1,7 @@
 import { deviceRunsWork } from "@shared/devices";
 import { runsForAnotherFirstmate } from "@shared/sshConnection";
 import { branchWorkGoesInto } from "@shared/workingBranch";
-import { ANTIGRAVITY_CREW_PROFILE } from "../antigravity/antigravitySession";
+import { ANTIGRAVITY_CONTROL_PROFILE } from "../antigravity/antigravitySession";
 import type { HomeDevices } from "../devices/homeDevices";
 import { reachedByCaptainKey } from "../orchestrator/computerFacts";
 import type { HomePersonalSet } from "../session/homePersonalSet";
@@ -31,7 +31,11 @@ export function startHomePlacedSessions({
   now,
   homePersonalSet,
   selectors,
-}: Pick<PlacedSessionsOptions, "tasks" | "paths" | "browsers" | "now" | "selectors"> & {
+  policyOf,
+}: Pick<
+  PlacedSessionsOptions,
+  "tasks" | "paths" | "browsers" | "now" | "selectors" | "policyOf"
+> & {
   beforeAct: NonNullable<PlacedSessionsOptions["beforeKept"]>;
   homeDevices: PlacementDevices;
   sessionFactories: SessionFactories;
@@ -64,7 +68,7 @@ export function startHomePlacedSessions({
     browsers,
     profiles: {
       pi: sessionFactories.pi.controlProfile,
-      ...(sessionFactories.antigravity ? { antigravity: ANTIGRAVITY_CREW_PROFILE } : {}),
+      ...(sessionFactories.antigravity ? { antigravity: ANTIGRAVITY_CONTROL_PROFILE } : {}),
       ...(sessionFactories.claude ? { claude: sessionFactories.claude.controlProfile } : {}),
     },
     deviceName: (deviceId) => deviceById(deviceId)?.name,
@@ -102,5 +106,6 @@ export function startHomePlacedSessions({
     broadcastEvent: (event) => broadcastEvent(event),
     now,
     personal: homePersonalSet,
+    ...(policyOf ? { policyOf } : {}),
   });
 }

@@ -23,9 +23,15 @@ export type PathReading = Omit<VolumeSpace, "location"> | null | undefined;
  * `DISCOVERY_TIME_LIMIT_MS`; a path left out of the answer went unanswered. `undefined` means
  * no probe ran, so no path was tried.
  */
-export type DiskDiscovery = (
+export type DiskDiscovery = ((
   paths: readonly string[],
-) => Promise<ReadonlyMap<string, PathReading> | undefined>;
+) => Promise<ReadonlyMap<string, PathReading> | undefined>) & {
+  /**
+   * How folders that each answered before are read again every `DISK_RECHECK_MS`; without it the
+   * discovery itself reads them, so a discovery that never reads the disk keeps rechecks off it too.
+   */
+  readonly recheck?: DiskDiscovery;
+};
 
 /** The discovery process's last message, after every path it could answer. */
 export const DISCOVERY_DONE = "done";
@@ -114,8 +120,11 @@ export class DiscoveryProbes {
   };
 }
 
-/** Without Electron, a worker reads the list; one blocked in a read cannot be stopped. */
-function workerProbes(): DiskDiscovery {
+/**
+ * The thread seam: a worker reads the list, and one blocked in a read cannot be stopped. It is the
+ * default discovery without Electron, and the app's process discovery rechecks with it.
+ */
+export function threadDiscovery(): DiskDiscovery {
   return new DiscoveryProbes((paths, message, exited) => {
     const worker = new Worker(READ_VOLUME, { eval: true, workerData: paths, env: hostEnv() });
     worker.unref();
@@ -205,7 +214,10 @@ type Placed = { device: bigint; mountIdentity: string };
  * that volume's reading; only one folder per volume, its first in the listed order, is read on a
  * thread each round. A folder not yet placed goes through the discovery seam, which the app gives
  * a killable process, in one batch at a time. A missing folder is remembered as missing; it and
- * every folder that is not read itself go through discovery again every `DISK_RECHECK_MS`.
+ * every folder that is not read itself are read again every `DISK_RECHECK_MS`: by the discovery's
+ * own `recheck` when each already answered, which the app's process discovery gives a thread,
+ * since a recheck every 30 seconds would otherwise start a process at rest; a folder that never
+ * answered, or blocked discovery, goes to discovery.
  */
 export class DiskVolumeReader {
   /** Each listed folder's volume, as its own last reading gave it. */
@@ -230,7 +242,11 @@ export class DiskVolumeReader {
   private checkedAt = Number.NEGATIVE_INFINITY;
   private round?: { key: string; promise: Promise<VolumeRead> };
 
-  constructor(private readonly discover: DiskDiscovery = workerProbes()) {}
+  private readonly recheck: DiskDiscovery;
+
+  constructor(private readonly discover: DiskDiscovery = threadDiscovery()) {
+    this.recheck = discover.recheck ?? discover;
+  }
 
   /** One folder read now on a thread of its own, unanswered past the round budget. */
   async readFresh(entry: DiskPath): Promise<VolumeSpace | undefined> {
@@ -294,10 +310,13 @@ export class DiskVolumeReader {
       });
   }
 
-  private runDiscovery(paths: readonly string[]): Promise<void> {
+  private runDiscovery(
+    paths: readonly string[],
+    discover: DiskDiscovery = this.discover,
+  ): Promise<void> {
     this.discovering = true;
     for (const path of paths) this.tried.add(path);
-    return this.discover(paths)
+    return discover(paths)
       .catch(() => undefined)
       .then((answers) => {
         if (!answers) {
@@ -357,7 +376,13 @@ export class DiskVolumeReader {
             : !this.placed.has(path) && !this.missing.has(path) && !this.tried.has(path),
         );
       lookup.sort((a, b) => Number(this.blocked.has(a)) - Number(this.blocked.has(b)));
-      if (lookup.length) started.push(this.runDiscovery(lookup));
+      // A folder that answered before is on a volume that answered, so a thread may read it
+      // again; one that never answered, or blocked, still needs a process the watch can end.
+      const answered = (path: string) =>
+        (this.placed.has(path) || this.missing.has(path)) && !this.blocked.has(path);
+      if (lookup.length && lookup.every(answered))
+        started.push(this.runDiscovery(lookup, this.recheck));
+      else if (lookup.length) started.push(this.runDiscovery(lookup));
     }
     if (started.length) {
       let timer: ReturnType<typeof setTimeout> | undefined;

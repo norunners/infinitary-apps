@@ -32,7 +32,7 @@ export type ReviewerChoiceModel = {
   miss?: string;
 };
 
-export type ReviewStart = "first-mate" | "click" | "repair";
+export type ReviewStart = "first-mate" | "click" | "repair" | "critique";
 
 export type ReviewerChoiceInput = {
   builder: {
@@ -46,6 +46,8 @@ export type ReviewerChoiceInput = {
     rigor?: string;
   };
   started: ReviewStart;
+  /** The words the person sent with the Critique press, when any. */
+  words?: string;
   /** The usual pick by name, or null when routing found none. */
   usual: string | null;
   /** The standing directions that apply to the builder's project, each whole. */
@@ -62,7 +64,7 @@ export type ReviewerPick =
   | { mode: "prefer"; key: string; why?: string; source?: string }
   | { mode: "wait"; key: string; why: string; source?: string };
 
-export const REVIEWER_QUESTION_VERSION = "rv4";
+export const REVIEWER_QUESTION_VERSION = "rv5";
 
 const UNSURE = "unsure";
 
@@ -74,6 +76,9 @@ const STARTED: Record<ReviewStart, string> = {
   click: "the person pressed the Review carefully button on the task's merge card",
   repair:
     "the app started it on its own, to check that bringing an approved change up to date kept it; nobody pressed the Review carefully button",
+  critique:
+    // i18n-exempt: served to the model that answers the reviewer question
+    "the person pressed the Critique button on the plan card, asking for an independent critique of the plan before approving it; a critique of a plan is a review of a plan, so a direction about which model reviews plans or answers applies to it; nobody pressed the Review carefully button",
 };
 
 const DELIVERS: Record<Deliverable, string> = {
@@ -137,6 +142,12 @@ export function reviewerChoiceOptions(
 
 const WHICH =
   "A direction calls for a model when it says which model reviews, or independently reviews, work like this, by its name, a shortened name or its provider and line (for example GPT-6.2 Sol, Sol, Opus 5.5 or Claude Opus). Check each condition it sets against the facts: the project against project, plans, answers or code changes against task_delivers, how carefully it ships (Quick, Default or Careful) against care, a press of the Review carefully button against review_started only, never against care, which model or provider built it against built_on_model, and how the review started against review_started. When every condition holds, the direction calls for its model even though the usual pick is another, and even when it says other reviews use the usual model. A direction that keeps a review off the model or provider that built the work never calls for that model.";
+// i18n-exempt: served to the model that answers the reviewer question
+const PRESS_WORDS =
+  "4. The person pressed Critique with words (words_sent_with_press). When those words name a listed model, by its name, a shortened name or its provider and line, as the one to critique, review or look at the plan, they call for that model as a direction does, and the answer names it even with no standing direction. Words that only say what to look at, or ask for care or thoroughness, name no model.";
+// i18n-exempt: served to the model that answers the reviewer question
+const PRESS_WORDS_OPTION =
+  "Words sent with the Critique press that name it count as such a direction.";
 const NOT_THIS =
   "Directions about which model builds work, which computer runs it, how work merges or anything other than which model reviews do not decide this.";
 
@@ -146,7 +157,10 @@ const NOT_THIS =
  */
 export function reviewerChoiceQuestions(
   models: readonly ReviewerChoiceModel[],
+  /** The words sent with a Critique press, which may name a model as a direction does. */
+  pressWords?: string,
 ): Record<string, DecisionQuestion> {
+  const withWords = Boolean(pressWords?.trim());
   const which: DecisionQuestion = {
     type: "choice",
     version: REVIEWER_QUESTION_VERSION,
@@ -155,13 +169,19 @@ export function reviewerChoiceQuestions(
       `1. ${WHICH}`,
       "2. Name that model when it is one of the listed models, whether or not it can review now; another question handles a model that cannot.",
       `3. Answer usual when no direction says which model reviews this change, or the direction's conditions do not hold for it. ${NOT_THIS}`,
+      ...(withWords ? [PRESS_WORDS] : []),
     ].join("\n"),
     criteria: {
       ...Object.fromEntries(
-        reviewerChoiceOptions(models).map((option) => [option.id, option.meaning]),
+        reviewerChoiceOptions(models).map((option) => [
+          option.id,
+          withWords ? `${option.meaning} ${PRESS_WORDS_OPTION}` : option.meaning,
+        ]),
       ),
-      [NO_DIRECTION]:
-        "No standing direction says which model reviews this change, so the app's usual pick reviews it.",
+      [NO_DIRECTION]: withWords
+        ? // i18n-exempt: served to the model that answers the reviewer question
+          "Neither a standing direction nor the words sent with the press says which model reviews this change, so the app's usual pick reviews it."
+        : "No standing direction says which model reviews this change, so the app's usual pick reviews it.",
       [UNSURE]: "The facts given do not make the answer clear.",
     },
     abstain: UNSURE,
@@ -213,6 +233,7 @@ export function reviewerChoiceState(input: ReviewerChoiceInput): DecisionState {
       ...(input.builder.model ? { built_on_model: input.builder.model } : {}),
       ...(input.builder.rigor ? { care: input.builder.rigor } : {}),
       review_started: STARTED[input.started],
+      ...(input.words?.trim() ? { words_sent_with_press: input.words.trim() } : {}),
       usual_pick: input.usual ?? "none: no model can review now by the usual rules",
       standing_directions: kept.length ? kept.map((text) => `- ${text}`).join("\n") : "None.",
       ...(leftOut ? { directions_left_out: leftOut } : {}),
@@ -247,6 +268,11 @@ export function readReviewerPick(
   return { mode: "prefer", key: model.key, why: model.miss, ...source };
 }
 
+/** Whether anything given could call for a model: a direction that applies, or words sent with a Critique press. */
+export function callsForAModel(input: Pick<ReviewerChoiceInput, "directions" | "words">): boolean {
+  return input.directions.length > 0 || Boolean(input.words?.trim());
+}
+
 /** The decision service as the reviewer question reaches it. */
 export type ReviewerChoiceModels = {
   decide(
@@ -260,7 +286,8 @@ export type ReviewerChoiceModels = {
 
 /**
  * Asks the question once. Nothing is asked while the use is off, no model
- * is listed or no direction applies, since none can then call for a model.
+ * is listed, or neither a direction applies nor words came with a Critique
+ * press, since nothing can then call for a model.
  * The service bounds the call and never throws, so a failure is no pick.
  */
 export async function askReviewerChoice(
@@ -269,12 +296,12 @@ export async function askReviewerChoice(
   input: ReviewerChoiceInput,
   signal: AbortSignal,
 ): Promise<ReviewerPick | undefined> {
-  if (input.models.length === 0 || input.directions.length === 0) return undefined;
+  if (input.models.length === 0 || !callsForAModel(input)) return undefined;
   if (!models.allowsUse("reviewer")) return undefined;
   const answers = await models.decide(
     { purpose: "reviewer", use: "reviewer", taskId },
     reviewerChoiceState(input),
-    reviewerChoiceQuestions(input.models),
+    reviewerChoiceQuestions(input.models, input.words),
     signal,
   );
   return readReviewerPick(input.models, answers);
@@ -321,6 +348,7 @@ export async function chooseReviewModel(args: {
   repoId: string | null | undefined;
   builder: ReviewerChoiceInput["builder"];
   started: ReviewStart;
+  words?: string;
   models: () => Promise<ReviewerModelsReading | undefined>;
   name: (ref: { provider: string; id: string }) => string;
 }): Promise<(ReviewerPick & { name: string; usual: string | null }) | undefined> {
@@ -338,6 +366,7 @@ export async function chooseReviewModel(args: {
   const pick = await args.chooser.pick(args.reviewId, args.repoId, {
     builder: args.builder,
     started: args.started,
+    ...(args.words?.trim() ? { words: args.words.trim() } : {}),
     usual: choice ? `${usual} (${choice.provider}/${choice.id})` : null,
     models: listed,
   });

@@ -16,6 +16,7 @@ import { app } from "electron";
 import { hostPlatform } from "../core/platform";
 import { readSelfSourceAsync, readSelfSourceIdentity } from "../core/selfSource/resolve";
 import { registerFrameScheme } from "./frames/frameScheme";
+import { askNotification } from "./host/askNotification";
 import { createAxiProcessSpawner } from "./host/axiProcess";
 import { diskDiscovery } from "./host/diskDiscovery";
 import { hostProbes } from "./host/hostProbes";
@@ -23,6 +24,7 @@ import { nativeStandbyLock } from "./host/nativeSecrets";
 import { createSetAsideProcessSpawner } from "./host/setAsideProcess";
 import { createTaskBrowserHost } from "./host/taskBrowser";
 import { startOwnDisplay, xvfbFailedWords } from "./ownDisplay";
+import { followProcessesGone } from "./processesGone";
 import { openWindowOnReopen } from "./runReopen";
 import { onStopSignals } from "./stopSignals";
 import { windowsStdin } from "./windowsStdin";
@@ -224,8 +226,14 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
         flavor: place.flavor,
       });
 
+  // The yes at this computer asks its person with a notification while the work runs here.
+  const ask = askNotification({ isolated, packaged: app.isPackaged });
   void runCli(args, {
     version: app.getVersion(),
+    ...(ask ? { notifications: { ask } } : {}),
+    processesGone: (hear) => {
+      followProcessesGone(app, hear);
+    },
     // Which build this is, which its hello tells its home (docs/devices.md, "Matching the home's build").
     build: buildIdentityOf({
       packaged: app.isPackaged,

@@ -164,6 +164,7 @@ describe("the Pi coding session's production contract", () => {
     ];
     const runtime = {
       getModels: () => catalogue,
+      getModel: () => undefined,
       streamSimple: () => {
         const stream = createAssistantMessageEventStream();
         const reply = replies.shift();

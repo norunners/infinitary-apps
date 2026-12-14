@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "settings-landing-missing-line-wait",
+      "reason": "The Settings landing browser test now waits for the missing-setting line past its one-second settle plus a second to draw, instead of a one-second window that raced the line's own timer on Linux. No shipped behavior changed."
+    }
+  ]
+}

@@ -73,6 +73,29 @@ var PhoneSettingsWords = (function(exports) {
       return 0;
     return ratio - roundedRatio;
   }
+  const EVALUATING = /* @__PURE__ */ Symbol("evaluating");
+  function defineLazy(object2, key, getter) {
+    let value = void 0;
+    Object.defineProperty(object2, key, {
+      get() {
+        if (value === EVALUATING) {
+          return void 0;
+        }
+        if (value === void 0) {
+          value = EVALUATING;
+          value = getter();
+        }
+        return value;
+      },
+      set(v) {
+        Object.defineProperty(object2, key, {
+          value: v
+          // configurable: true,
+        });
+      },
+      configurable: true
+    });
+  }
   function assignProp(target, prop, value) {
     Object.defineProperty(target, prop, {
       value,
@@ -3158,6 +3181,23 @@ ${content.join("\n")}
       payload.value = Object.freeze(payload.value);
     return payload;
   }
+  const $ZodLazy = /* @__PURE__ */ $constructor("$ZodLazy", (inst, def) => {
+    $ZodType.init(inst, def);
+    defineLazy(inst._zod, "innerType", () => {
+      const d = def;
+      if (!d._cachedInner)
+        d._cachedInner = def.getter();
+      return d._cachedInner;
+    });
+    defineLazyInternal(inst, "pattern", (zod) => zod.innerType?._zod?.pattern);
+    defineLazyInternal(inst, "propValues", (zod) => zod.innerType?._zod?.propValues);
+    defineLazyInternal(inst, "optin", (zod) => zod.innerType?._zod?.optin ?? void 0);
+    defineLazyInternal(inst, "optout", (zod) => zod.innerType?._zod?.optout ?? void 0);
+    inst._zod.parse = (payload, ctx) => {
+      const inner = inst._zod.innerType;
+      return inner._zod.run(payload, ctx);
+    };
+  });
   const $ZodCustom = /* @__PURE__ */ $constructor("$ZodCustom", (inst, def) => {
     $ZodCheck.init(inst, def);
     $ZodType.init(inst, def);
@@ -4187,13 +4227,13 @@ ${content.join("\n")}
       external: params?.external ?? void 0
     };
   }
-  function handleUnrepresentable(schema, ctx, json, params, message) {
+  function handleUnrepresentable(schema, ctx, json2, params, message) {
     const result = typeof ctx.unrepresentable === "function" ? ctx.unrepresentable({ zodSchema: schema, path: params.path, message }) : ctx.unrepresentable;
     if (result === "any")
       return false;
     if (result === void 0 || result === "throw")
       throw new Error(message);
-    Object.assign(json, result);
+    Object.assign(json2, result);
     return true;
   }
   function processSchema(schema, ctx, _params = { path: [], schemaPath: [] }) {
@@ -4429,12 +4469,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return folded;
   }
-  function foldIntersection(json) {
-    const allOf = json.allOf;
+  function foldIntersection(json2) {
+    const allOf = json2.allOf;
     if (!Array.isArray(allOf) || allOf.length < 2)
       return;
     for (const key of FOLDABLE_KEYS)
-      if (key in json)
+      if (key in json2)
         return;
     const unions = allOf.filter((m) => UNION_KEYS.some((k) => Array.isArray(m[k])));
     let folded = null;
@@ -4453,8 +4493,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     if (!folded)
       return;
-    delete json.allOf;
-    assignProps(json, folded);
+    delete json2.allOf;
+    assignProps(json2, folded);
   }
   function finalize(ctx, schema) {
     const root2 = ctx.seen.get(schema);
@@ -4536,20 +4576,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       if (ctx.intersections.length) {
         const carriers = /* @__PURE__ */ new Map();
         for (const seen of ctx.seen.values()) {
-          for (const json of [seen.schema, seen.def]) {
-            const allOf = json?.allOf;
+          for (const json2 of [seen.schema, seen.def]) {
+            const allOf = json2?.allOf;
             if (!Array.isArray(allOf))
               continue;
             const existing = carriers.get(allOf);
             if (existing)
-              existing.push(json);
+              existing.push(json2);
             else
-              carriers.set(allOf, [json]);
+              carriers.set(allOf, [json2]);
           }
         }
         for (const allOf of ctx.intersections) {
-          for (const json of carriers.get(allOf) ?? [])
-            foldIntersection(json);
+          for (const json2 of carriers.get(allOf) ?? [])
+            foldIntersection(json2);
         }
       }
     }
@@ -4781,29 +4821,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   ]);
   const exactPattern = (p) => exactPatterns.get(p) ?? p;
   const stringProcessor = (schema, ctx, _json, _params) => {
-    const json = _json;
-    json.type = "string";
+    const json2 = _json;
+    json2.type = "string";
     const { minimum, maximum, format, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
     if (typeof minimum === "number")
-      json.minLength = minimum;
+      json2.minLength = minimum;
     if (typeof maximum === "number")
-      json.maxLength = maximum;
+      json2.maxLength = maximum;
     if (format) {
-      json.format = formatMap[format] ?? format;
-      if (json.format === "")
-        delete json.format;
+      json2.format = formatMap[format] ?? format;
+      if (json2.format === "")
+        delete json2.format;
       if (format === "time" || laxFormat) {
-        delete json.format;
+        delete json2.format;
       }
     }
     if (contentEncoding)
-      json.contentEncoding = contentEncoding;
+      json2.contentEncoding = contentEncoding;
     if (patterns && patterns.size > 0) {
       const patternList = [...patterns].map(exactPattern);
       if (patternList.length === 1)
-        json.pattern = patternList[0].source;
+        json2.pattern = patternList[0].source;
       else if (patternList.length > 1) {
-        json.allOf = [
+        json2.allOf = [
           ...patternList.map((regex) => ({
             ...ctx.target === "draft-07" || ctx.target === "draft-04" || ctx.target === "openapi-3.0" ? { type: "string" } : {},
             pattern: regex.source
@@ -4813,31 +4853,31 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
   };
   const numberProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const { minimum, maximum, multipleOf, exclusiveMaximum, exclusiveMinimum, isInt } = aggregateChecks(schema);
-    json.type = isInt ? "integer" : "number";
+    json2.type = isInt ? "integer" : "number";
     const exMin = typeof exclusiveMinimum === "number" && exclusiveMinimum >= (minimum ?? Number.NEGATIVE_INFINITY);
     const exMax = typeof exclusiveMaximum === "number" && exclusiveMaximum <= (maximum ?? Number.POSITIVE_INFINITY);
     const legacy = ctx.target === "draft-04" || ctx.target === "openapi-3.0";
     if (exMin) {
       if (legacy) {
-        json.minimum = exclusiveMinimum;
-        json.exclusiveMinimum = true;
+        json2.minimum = exclusiveMinimum;
+        json2.exclusiveMinimum = true;
       } else {
-        json.exclusiveMinimum = exclusiveMinimum;
+        json2.exclusiveMinimum = exclusiveMinimum;
       }
     } else if (typeof minimum === "number") {
-      json.minimum = minimum;
+      json2.minimum = minimum;
     }
     if (exMax) {
       if (legacy) {
-        json.maximum = exclusiveMaximum;
-        json.exclusiveMaximum = true;
+        json2.maximum = exclusiveMaximum;
+        json2.exclusiveMaximum = true;
       } else {
-        json.exclusiveMaximum = exclusiveMaximum;
+        json2.exclusiveMaximum = exclusiveMaximum;
       }
     } else if (typeof maximum === "number") {
-      json.maximum = maximum;
+      json2.maximum = maximum;
     }
     if (multipleOf) {
       const divisors = /* @__PURE__ */ new Set();
@@ -4845,58 +4885,58 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         if (Number.isFinite(divisor) && divisor !== 0)
           divisors.add(Math.abs(divisor));
         else
-          handleUnrepresentable(schema, ctx, json, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
+          handleUnrepresentable(schema, ctx, json2, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
       }
       const [first, ...rest] = divisors;
       if (first !== void 0)
-        json.multipleOf = first;
+        json2.multipleOf = first;
       if (rest.length)
-        json.allOf = [...json.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
+        json2.allOf = [...json2.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
     }
   };
-  const booleanProcessor = (_schema, _ctx, json, _params) => {
-    json.type = "boolean";
+  const booleanProcessor = (_schema, _ctx, json2, _params) => {
+    json2.type = "boolean";
   };
-  const nullProcessor = (_schema, ctx, json, _params) => {
+  const nullProcessor = (_schema, ctx, json2, _params) => {
     if (ctx.target === "openapi-3.0") {
-      json.type = "string";
-      json.nullable = true;
-      json.enum = [null];
+      json2.type = "string";
+      json2.nullable = true;
+      json2.enum = [null];
     } else {
-      json.type = "null";
+      json2.type = "null";
     }
   };
-  const neverProcessor = (_schema, _ctx, json, _params) => {
-    json.not = {};
+  const neverProcessor = (_schema, _ctx, json2, _params) => {
+    json2.not = {};
   };
   const unknownProcessor = (_schema, _ctx, _json, _params) => {
   };
-  const enumProcessor = (schema, _ctx, json, _params) => {
+  const enumProcessor = (schema, _ctx, json2, _params) => {
     const def = schema._zod.def;
     const values = getEnumValues(def.entries);
     if (values.length === 0) {
-      json.not = {};
+      json2.not = {};
       return;
     }
     if (values.every((v) => typeof v === "number"))
-      json.type = "number";
+      json2.type = "number";
     if (values.every((v) => typeof v === "string"))
-      json.type = "string";
-    json.enum = values;
+      json2.type = "string";
+    json2.enum = values;
   };
-  const literalProcessor = (schema, ctx, json, params) => {
+  const literalProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     if (def.values.length === 0) {
-      json.not = {};
+      json2.not = {};
       return;
     }
     const vals = [];
     for (const val of def.values) {
       if (val === void 0) {
-        if (handleUnrepresentable(schema, ctx, json, params, "Literal `undefined` cannot be represented in JSON Schema"))
+        if (handleUnrepresentable(schema, ctx, json2, params, "Literal `undefined` cannot be represented in JSON Schema"))
           return;
       } else if (typeof val === "bigint") {
-        if (handleUnrepresentable(schema, ctx, json, params, "BigInt literals cannot be represented in JSON Schema"))
+        if (handleUnrepresentable(schema, ctx, json2, params, "BigInt literals cannot be represented in JSON Schema"))
           return;
         vals.push(Number(val));
       } else {
@@ -4906,40 +4946,40 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (vals.length === 0) ;
     else if (vals.length === 1) {
       const val = vals[0];
-      json.type = val === null ? "null" : typeof val;
+      json2.type = val === null ? "null" : typeof val;
       if (ctx.target === "draft-04" || ctx.target === "openapi-3.0") {
-        json.enum = [val];
+        json2.enum = [val];
       } else {
-        json.const = val;
+        json2.const = val;
       }
     } else {
       if (vals.every((v) => typeof v === "number"))
-        json.type = "number";
+        json2.type = "number";
       if (vals.every((v) => typeof v === "string"))
-        json.type = "string";
+        json2.type = "string";
       if (vals.every((v) => typeof v === "boolean"))
-        json.type = "boolean";
+        json2.type = "boolean";
       if (vals.every((v) => v === null))
-        json.type = "null";
-      json.enum = vals;
+        json2.type = "null";
+      json2.enum = vals;
     }
   };
-  const customProcessor = (schema, ctx, json, params) => {
-    handleUnrepresentable(schema, ctx, json, params, "Custom types cannot be represented in JSON Schema");
+  const customProcessor = (schema, ctx, json2, params) => {
+    handleUnrepresentable(schema, ctx, json2, params, "Custom types cannot be represented in JSON Schema");
   };
-  const transformProcessor = (schema, ctx, json, params) => {
-    handleUnrepresentable(schema, ctx, json, params, "Transforms cannot be represented in JSON Schema");
+  const transformProcessor = (schema, ctx, json2, params) => {
+    handleUnrepresentable(schema, ctx, json2, params, "Transforms cannot be represented in JSON Schema");
   };
   const arrayProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const def = schema._zod.def;
     const { minimum, maximum } = aggregateChecks(schema);
     if (typeof minimum === "number")
-      json.minItems = minimum;
+      json2.minItems = minimum;
     if (typeof maximum === "number")
-      json.maxItems = maximum;
-    json.type = "array";
-    json.items = processSchema(def.element, ctx, {
+      json2.maxItems = maximum;
+    json2.type = "array";
+    json2.items = processSchema(def.element, ctx, {
       ...params,
       path: [...params.path, "items"]
     });
@@ -4955,17 +4995,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return schema._zod.optin;
   }
   const objectProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const def = schema._zod.def;
     const shape = def.shape;
     const symbolKeys = Object.getOwnPropertySymbols(shape);
-    if (symbolKeys.length && handleUnrepresentable(schema, ctx, json, params, "Symbol keys cannot be represented in JSON Schema")) {
+    if (symbolKeys.length && handleUnrepresentable(schema, ctx, json2, params, "Symbol keys cannot be represented in JSON Schema")) {
       return;
     }
-    json.type = "object";
-    json.properties = {};
+    json2.type = "object";
+    json2.properties = {};
     for (const key in shape) {
-      assignProp(json.properties, key, processSchema(shape[key], ctx, {
+      assignProp(json2.properties, key, processSchema(shape[key], ctx, {
         ...params,
         path: [...params.path, "properties", key]
       }));
@@ -4978,21 +5018,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }
     }
     if (requiredKeys.length > 0) {
-      json.required = requiredKeys;
+      json2.required = requiredKeys;
     }
     if (def.catchall?._zod.def.type === "never") {
-      json.additionalProperties = false;
+      json2.additionalProperties = false;
     } else if (!def.catchall) {
       if (ctx.io === "output")
-        json.additionalProperties = false;
+        json2.additionalProperties = false;
     } else if (def.catchall) {
-      json.additionalProperties = processSchema(def.catchall, ctx, {
+      json2.additionalProperties = processSchema(def.catchall, ctx, {
         ...params,
         path: [...params.path, "additionalProperties"]
       });
     }
   };
-  const unionProcessor = (schema, ctx, json, params) => {
+  const unionProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     const isExclusive = def.inclusive === false;
     const options = def.options.map((x, i) => processSchema(x, ctx, {
@@ -5000,12 +5040,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
     }));
     if (isExclusive) {
-      json.oneOf = options;
+      json2.oneOf = options;
     } else {
-      json.anyOf = options;
+      json2.anyOf = options;
     }
   };
-  const intersectionProcessor = (schema, ctx, json, params) => {
+  const intersectionProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     const a = processSchema(def.left, ctx, {
       ...params,
@@ -5020,13 +5060,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       ...isSimpleIntersection(a) ? a.allOf : [a],
       ...isSimpleIntersection(b) ? b.allOf : [b]
     ];
-    json.allOf = allOf;
+    json2.allOf = allOf;
     ctx.intersections.push(allOf);
   };
   const tupleProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const def = schema._zod.def;
-    json.type = "array";
+    json2.type = "array";
     const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
     const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
     const prefixItems = def.items.map((x, i) => processSchema(x, ctx, {
@@ -5048,70 +5088,70 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const maxItems = def.items.length;
     const isClosed = !def.rest;
     if (ctx.target === "draft-2020-12") {
-      json.prefixItems = prefixItems;
+      json2.prefixItems = prefixItems;
       if (isClosed) {
-        json.items = false;
+        json2.items = false;
       } else if (rest) {
-        json.items = rest;
+        json2.items = rest;
       }
       if (minItems > 0)
-        json.minItems = minItems;
+        json2.minItems = minItems;
       if (isClosed)
-        json.maxItems = maxItems;
+        json2.maxItems = maxItems;
     } else if (ctx.target === "openapi-3.0") {
-      json.items = {
+      json2.items = {
         anyOf: prefixItems
       };
       if (rest) {
-        json.items.anyOf.push(rest);
+        json2.items.anyOf.push(rest);
       }
       if (minItems > 0)
-        json.minItems = minItems;
+        json2.minItems = minItems;
       if (isClosed)
-        json.maxItems = maxItems;
+        json2.maxItems = maxItems;
     } else {
-      json.items = prefixItems;
+      json2.items = prefixItems;
       if (isClosed) {
-        json.additionalItems = false;
+        json2.additionalItems = false;
       } else if (rest) {
-        json.additionalItems = rest;
+        json2.additionalItems = rest;
       }
       if (minItems > 0)
-        json.minItems = minItems;
+        json2.minItems = minItems;
       if (isClosed)
-        json.maxItems = maxItems;
+        json2.maxItems = maxItems;
     }
     const { minimum, maximum } = aggregateChecks(schema);
     if (typeof minimum === "number")
-      json.minItems = minimum;
+      json2.minItems = minimum;
     if (typeof maximum === "number")
-      json.maxItems = maximum;
+      json2.maxItems = maximum;
   };
-  function stringifyKeyNames(bySchema, json, visited) {
-    if (json.$ref) {
-      if (visited.has(json))
-        return json;
-      visited.add(json);
-      const def = bySchema.get(json)?.def;
+  function stringifyKeyNames(bySchema, json2, visited) {
+    if (json2.$ref) {
+      if (visited.has(json2))
+        return json2;
+      visited.add(json2);
+      const def = bySchema.get(json2)?.def;
       if (!def)
-        return json;
+        return json2;
       const inlined = stringifyKeyNames(bySchema, def, visited);
-      return inlined === def ? json : inlined;
+      return inlined === def ? json2 : inlined;
     }
     for (const keyword of ["anyOf", "oneOf"]) {
-      const branches = json[keyword];
+      const branches = json2[keyword];
       if (!Array.isArray(branches))
         continue;
       const mapped = branches.map((branch) => stringifyKeyNames(bySchema, branch, visited));
       if (mapped.some((branch, i) => branch !== branches[i]))
-        json = { ...json, [keyword]: mapped };
+        json2 = { ...json2, [keyword]: mapped };
     }
-    const types = Array.isArray(json.type) ? json.type : [json.type];
+    const types = Array.isArray(json2.type) ? json2.type : [json2.type];
     const numericType = !types.includes("string") && types.some((t) => t === "number" || t === "integer");
-    const values = json.enum ?? (json.const !== void 0 ? [json.const] : void 0);
+    const values = json2.enum ?? (json2.const !== void 0 ? [json2.const] : void 0);
     if (!numericType && !values?.some((v) => typeof v === "number"))
-      return json;
-    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json;
+      return json2;
+    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json2;
     if (rest.enum)
       rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
     else if (typeof rest.const === "number")
@@ -5151,9 +5191,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
   }
   const recordProcessor = (schema, ctx, _json, params) => {
-    const json = _json;
+    const json2 = _json;
     const def = schema._zod.def;
-    json.type = "object";
+    json2.type = "object";
     const keyType = def.keyType;
     const patterns = aggregateChecks(keyType).patterns;
     if (def.mode === "loose" && patterns && patterns.size > 0) {
@@ -5161,13 +5201,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         ...params,
         path: [...params.path, "patternProperties", "*"]
       });
-      json.patternProperties = {};
+      json2.patternProperties = {};
       for (const pattern of patterns) {
-        assignProp(json.patternProperties, exactPattern(pattern).source, valueSchema);
+        assignProp(json2.patternProperties, exactPattern(pattern).source, valueSchema);
       }
     } else {
       if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
-        json.propertyNames = processSchema(def.keyType, ctx, {
+        json2.propertyNames = processSchema(def.keyType, ctx, {
           ...params,
           path: [...params.path, "propertyNames"]
         });
@@ -5179,7 +5219,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         }
         pending.push(schema);
       }
-      json.additionalProperties = processSchema(def.valueType, ctx, {
+      json2.additionalProperties = processSchema(def.valueType, ctx, {
         ...params,
         path: [...params.path, "additionalProperties"]
       });
@@ -5189,19 +5229,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (keyValues && !def.partial && !omittableOnInput) {
       const validKeyValues = [...keyValues].filter((v) => typeof v === "string" || typeof v === "number");
       if (validKeyValues.length > 0) {
-        json.required = validKeyValues.map(String);
+        json2.required = validKeyValues.map(String);
       }
     }
   };
-  const nullableProcessor = (schema, ctx, json, params) => {
+  const nullableProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     const inner = processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     if (ctx.target === "openapi-3.0") {
       seen.ref = def.innerType;
-      json.nullable = true;
+      json2.nullable = true;
     } else {
-      json.anyOf = [inner, { type: "null" }];
+      json2.anyOf = [inner, { type: "null" }];
     }
   };
   const nonoptionalProcessor = (schema, ctx, _json, params) => {
@@ -5211,7 +5251,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     seen.ref = def.innerType;
   };
   const UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
-  function serializeDefaultValue(value, schema, ctx, json, params) {
+  function serializeDefaultValue(value, schema, ctx, json2, params) {
     let unrepresentable = false;
     const serialized = JSON.stringify(value, (_, val) => {
       if (typeof val !== "bigint")
@@ -5221,30 +5261,30 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     });
     if (!unrepresentable)
       return JSON.parse(serialized);
-    handleUnrepresentable(schema, ctx, json, params, "BigInt defaults cannot be represented in JSON Schema");
+    handleUnrepresentable(schema, ctx, json2, params, "BigInt defaults cannot be represented in JSON Schema");
     return UNREPRESENTABLE_DEFAULT;
   }
-  const defaultProcessor = (schema, ctx, json, params) => {
+  const defaultProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     seen.ref = def.innerType;
-    const value = serializeDefaultValue(def.defaultValue, schema, ctx, json, params);
+    const value = serializeDefaultValue(def.defaultValue, schema, ctx, json2, params);
     if (value !== UNREPRESENTABLE_DEFAULT)
-      json.default = value;
+      json2.default = value;
   };
-  const prefaultProcessor = (schema, ctx, json, params) => {
+  const prefaultProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     seen.ref = def.innerType;
     if (ctx.io !== "input")
       return;
-    const value = serializeDefaultValue(def.defaultValue, schema, ctx, json, params);
+    const value = serializeDefaultValue(def.defaultValue, schema, ctx, json2, params);
     if (value !== UNREPRESENTABLE_DEFAULT)
-      json._prefault = value;
+      json2._prefault = value;
   };
-  const catchProcessor = (schema, ctx, json, params) => {
+  const catchProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
@@ -5253,10 +5293,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     try {
       catchValue = def.catchValue(void 0);
     } catch {
-      handleUnrepresentable(schema, ctx, json, params, "Dynamic catch values are not supported in JSON Schema");
+      handleUnrepresentable(schema, ctx, json2, params, "Dynamic catch values are not supported in JSON Schema");
       return;
     }
-    json.default = catchValue;
+    json2.default = catchValue;
   };
   const pipeProcessor = (schema, ctx, _json, params) => {
     const def = schema._zod.def;
@@ -5266,18 +5306,24 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const seen = ctx.seen.get(schema);
     seen.ref = innerType;
   };
-  const readonlyProcessor = (schema, ctx, json, params) => {
+  const readonlyProcessor = (schema, ctx, json2, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     seen.ref = def.innerType;
-    json.readOnly = true;
+    json2.readOnly = true;
   };
   const optionalProcessor = (schema, ctx, _json, params) => {
     const def = schema._zod.def;
     processSchema(def.innerType, ctx, params);
     const seen = ctx.seen.get(schema);
     seen.ref = def.innerType;
+  };
+  const lazyProcessor = (schema, ctx, _json, params) => {
+    const innerType = schema._zod.innerType;
+    processSchema(innerType, ctx, params);
+    const seen = ctx.seen.get(schema);
+    seen.ref = innerType;
   };
   const _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
   function _lazyMethod(proto, key, make) {
@@ -5522,7 +5568,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     (inst, def) => {
       $ZodString.init(inst, def);
       ZodType.init(inst, def);
-      inst._zod.processJSONSchema = (ctx, json, params) => stringProcessor(inst, ctx, json);
+      inst._zod.processJSONSchema = (ctx, json2, params) => stringProcessor(inst, ctx, json2);
     },
     /* @__PURE__ */ derived({
       format: (inst) => aggregateChecks(inst).format ?? null,
@@ -5766,7 +5812,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     (inst, def) => {
       $ZodNumber.init(inst, def);
       ZodType.init(inst, def);
-      inst._zod.processJSONSchema = (ctx, json, params) => numberProcessor(inst, ctx, json, params);
+      inst._zod.processJSONSchema = (ctx, json2, params) => numberProcessor(inst, ctx, json2, params);
       inst.isFinite = true;
     },
     /* @__PURE__ */ derived({
@@ -5844,7 +5890,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodBoolean = /* @__PURE__ */ $constructor("ZodBoolean", (inst, def) => {
     $ZodBoolean.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => booleanProcessor(inst, ctx, json);
+    inst._zod.processJSONSchema = (ctx, json2, params) => booleanProcessor(inst, ctx, json2);
   });
   function boolean(params) {
     return /* @__PURE__ */ _boolean(ZodBoolean, params);
@@ -5852,7 +5898,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodNull = /* @__PURE__ */ $constructor("ZodNull", (inst, def) => {
     $ZodNull.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => nullProcessor(inst, ctx, json);
+    inst._zod.processJSONSchema = (ctx, json2, params) => nullProcessor(inst, ctx, json2);
   });
   function _null(params) {
     return /* @__PURE__ */ _null$1(ZodNull, params);
@@ -5860,7 +5906,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodUnknown = /* @__PURE__ */ $constructor("ZodUnknown", (inst, def) => {
     $ZodUnknown.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => unknownProcessor();
+    inst._zod.processJSONSchema = (ctx, json2, params) => unknownProcessor();
   });
   function unknown() {
     return /* @__PURE__ */ _unknown(ZodUnknown);
@@ -5868,7 +5914,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodNever = /* @__PURE__ */ $constructor("ZodNever", (inst, def) => {
     $ZodNever.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => neverProcessor(inst, ctx, json);
+    inst._zod.processJSONSchema = (ctx, json2, params) => neverProcessor(inst, ctx, json2);
   });
   function never(params) {
     return /* @__PURE__ */ _never(ZodNever, params);
@@ -5877,7 +5923,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodArray.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => arrayProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => arrayProcessor(inst, ctx, json2, params);
     inst.element = def.element;
   }, {
     min(n, params) {
@@ -5903,7 +5949,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodObjectJIT.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => objectProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => objectProcessor(inst, ctx, json2, params);
     installLazyProp(inst, "shape", (self) => self._zod.def.shape, false);
   }, {
     keyof() {
@@ -5968,7 +6014,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodUnion = /* @__PURE__ */ $constructor("ZodUnion", (inst, def) => {
     $ZodUnion.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => unionProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => unionProcessor(inst, ctx, json2, params);
     inst.options = def.options;
   });
   function union(options, params) {
@@ -5993,7 +6039,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodIntersection = /* @__PURE__ */ $constructor("ZodIntersection", (inst, def) => {
     $ZodIntersection.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => intersectionProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => intersectionProcessor(inst, ctx, json2, params);
   });
   function intersection(left, right) {
     return new ZodIntersection({
@@ -6006,7 +6052,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodTuple.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => tupleProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => tupleProcessor(inst, ctx, json2, params);
   }, {
     rest(rest) {
       return this.clone({
@@ -6039,7 +6085,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodRecord.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => recordProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => recordProcessor(inst, ctx, json2, params);
     inst.keyType = def.keyType;
     inst.valueType = def.valueType;
   });
@@ -6071,7 +6117,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
     $ZodEnum.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => enumProcessor(inst, ctx, json);
+    inst._zod.processJSONSchema = (ctx, json2, params) => enumProcessor(inst, ctx, json2);
     inst.enum = def.entries;
     inst.options = [...inst._zod.values];
     const keys = new Set(Object.keys(def.entries));
@@ -6117,7 +6163,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodLiteral = /* @__PURE__ */ $constructor("ZodLiteral", (inst, def) => {
     $ZodLiteral.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => literalProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => literalProcessor(inst, ctx, json2, params);
     inst.values = new Set(def.values);
     Object.defineProperty(inst, "value", {
       get() {
@@ -6139,7 +6185,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     _ensureDefaultMemoizer();
     $ZodTransform.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => transformProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => transformProcessor(inst, ctx, json2, params);
     inst._zod.parse = (payload, _ctx) => {
       if (_ctx.direction === "backward") {
         throw new $ZodEncodeError(inst.constructor.name);
@@ -6178,7 +6224,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodOptional = /* @__PURE__ */ $constructor("ZodOptional", (inst, def) => {
     $ZodOptional.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => optionalProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => optionalProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function optional(innerType) {
@@ -6190,7 +6236,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodExactOptional = /* @__PURE__ */ $constructor("ZodExactOptional", (inst, def) => {
     $ZodExactOptional.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => optionalProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => optionalProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function exactOptional(innerType) {
@@ -6202,7 +6248,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodNullable = /* @__PURE__ */ $constructor("ZodNullable", (inst, def) => {
     $ZodNullable.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => nullableProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => nullableProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function nullable(innerType) {
@@ -6214,7 +6260,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodDefault = /* @__PURE__ */ $constructor("ZodDefault", (inst, def) => {
     $ZodDefault.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => defaultProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => defaultProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
     inst.removeDefault = inst.unwrap;
   });
@@ -6230,7 +6276,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodPrefault = /* @__PURE__ */ $constructor("ZodPrefault", (inst, def) => {
     $ZodPrefault.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => prefaultProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => prefaultProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function prefault(innerType, defaultValue) {
@@ -6245,7 +6291,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodNonOptional = /* @__PURE__ */ $constructor("ZodNonOptional", (inst, def) => {
     $ZodNonOptional.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => nonoptionalProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => nonoptionalProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function nonoptional(innerType, params) {
@@ -6258,7 +6304,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodCatch = /* @__PURE__ */ $constructor("ZodCatch", (inst, def) => {
     $ZodCatch.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => catchProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => catchProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
     inst.removeCatch = inst.unwrap;
   });
@@ -6272,7 +6318,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodPipe = /* @__PURE__ */ $constructor("ZodPipe", (inst, def) => {
     $ZodPipe.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => pipeProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => pipeProcessor(inst, ctx, json2, params);
     inst.in = def.in;
     inst.out = def.out;
   });
@@ -6287,7 +6333,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const ZodReadonly = /* @__PURE__ */ $constructor("ZodReadonly", (inst, def) => {
     $ZodReadonly.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => readonlyProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => readonlyProcessor(inst, ctx, json2, params);
     inst.unwrap = () => inst._zod.def.innerType;
   });
   function readonly(innerType) {
@@ -6296,10 +6342,22 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       innerType
     });
   }
+  const ZodLazy = /* @__PURE__ */ $constructor("ZodLazy", (inst, def) => {
+    $ZodLazy.init(inst, def);
+    ZodType.init(inst, def);
+    inst._zod.processJSONSchema = (ctx, json2, params) => lazyProcessor(inst, ctx, json2, params);
+    inst.unwrap = () => inst._zod.def.getter();
+  });
+  function lazy(getter) {
+    return new ZodLazy({
+      type: "lazy",
+      getter
+    });
+  }
   const ZodCustom = /* @__PURE__ */ $constructor("ZodCustom", (inst, def) => {
     $ZodCustom.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json, params) => customProcessor(inst, ctx, json, params);
+    inst._zod.processJSONSchema = (ctx, json2, params) => customProcessor(inst, ctx, json2, params);
   });
   function refine(fn, _params = {}) {
     return /* @__PURE__ */ _refine(ZodCustom, fn, _params);
@@ -6335,6 +6393,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }
     };
     return inst;
+  }
+  function json(params) {
+    const jsonSchema = lazy(() => {
+      return union([string(params), number(), boolean(), _null(), array(jsonSchema), record(string(), jsonSchema)]);
+    });
+    return jsonSchema;
   }
   function datetime(params) {
     return /* @__PURE__ */ _isoDateTime(ZodISODateTime, params);
@@ -6411,6 +6475,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Google's FAQ‬`;
     }
     return `Google's FAQ`;
+  }
+  function accountsAntigravityLinkReply() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ردّ Google على المشكلة 2065`;
+      case "de":
+        return `Googles Antwort auf Issue 2065`;
+      case "es":
+        return `La respuesta de Google en la incidencia 2065`;
+      case "fr":
+        return `La réponse de Google au ticket 2065`;
+      case "ja":
+        return `課題 2065 への Google の返答`;
+      case "ko":
+        return `이슈 2065에 대한 Google의 답변`;
+      case "pt-BR":
+        return `A resposta do Google no problema 2065`;
+      case "ru":
+        return `Ответ Google в задаче 2065`;
+      case "vi":
+        return `Câu trả lời của Google ở vấn đề 2065`;
+      case "zh-Hans":
+        return `Google 对问题 2065 的回复`;
+      case "zh-Hant":
+        return `Google 對問題 2065 的回覆`;
+      case "en-XA":
+        return `[Ĝööĝļé'š ŕéþļý öñ îššûé 2065 ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Google's reply on issue 2065‬`;
+    }
+    return `Google's reply on issue 2065`;
   }
   function accountsAntigravityLinkTerms() {
     switch (currentLanguage()) {
@@ -6536,6 +6631,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Google's terms allow other apps to run Antigravity unchanged, for example as a subagent, which is how Infinitary uses it.`;
   }
+  function accountsAntigravityWarningCrewOnly() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يعمل على Antigravity أفراد الطاقم فقط، ويُسلَّم كل منهم مهمة كاملة، كما يسمح ردّ Google على متتبّع المشكلات الخاص به. يعمل نائب القبطان على اشتراك آخر.`;
+      case "de":
+        return `Auf Antigravity laufen nur Crewmitglieder, jedes mit einer ganzen Aufgabe, wie es Googles Antwort in seinem Issue-Tracker erlaubt. Dein erster Offizier läuft auf einem anderen Abo.`;
+      case "es":
+        return `En Antigravity solo trabajan los tripulantes, cada uno con una tarea completa, como permite la respuesta de Google en su gestor de incidencias. Tu primer oficial trabaja en otra suscripción.`;
+      case "fr":
+        return `Seuls les équipiers tournent sur Antigravity, chacun avec une tâche entière, comme le permet la réponse de Google dans son suivi des tickets. Votre second tourne sur un autre abonnement.`;
+      case "ja":
+        return `Antigravity で動くのは乗組員だけで、それぞれにタスク全体を渡します。これは Google が課題トラッカーでの返答で認めている使い方です。一等航海士は別のサブスクリプションで動きます。`;
+      case "ko":
+        return `Antigravity에서는 선원만 실행되고, 각 선원에게 작업 전체를 맡겨요. Google이 이슈 트래커 답변에서 허용한 방식이에요. 일등항해사는 다른 구독에서 실행돼요.`;
+      case "pt-BR":
+        return `Só os tripulantes rodam no Antigravity, cada um com uma tarefa inteira, como a resposta do Google no rastreador de problemas dele permite. Seu imediato roda em outra assinatura.`;
+      case "ru":
+        return `На Antigravity работают только члены экипажа, каждый получает задачу целиком, как разрешает ответ Google в его трекере задач. Старпом работает на другой подписке.`;
+      case "vi":
+        return `Chỉ các thủy thủ chạy trên Antigravity, mỗi người nhận trọn một nhiệm vụ, đúng như câu trả lời của Google trên trình theo dõi vấn đề của họ cho phép. Thuyền phó của bạn chạy trên một gói đăng ký khác.`;
+      case "zh-Hans":
+        return `Antigravity 上只运行船员，每位船员接手一整项任务，这是 Google 在其问题跟踪器中的回复所允许的。你的大副在另一个订阅上运行。`;
+      case "zh-Hant":
+        return `Antigravity 上只執行船員，每位船員接手一整項任務，這是 Google 在其問題追蹤器中的回覆所允許的。你的大副在另一個訂閱方案上執行。`;
+      case "en-XA":
+        return `[Öñļý çŕéŵɱáţéš ŕûñ öñ Åñţîĝŕáṽîţý, éáçĥ ĥáñðéð á ŵĥöļé ţášķ, áš Ĝööĝļé'š ŕéþļý öñ îţš îššûé ţŕáçķéŕ áļļöŵš. Ýöûŕ ƒîŕšţ ɱáţé ŕûñš öñ áñöţĥéŕ šûƀšçŕîþţîöñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Only crewmates run on Antigravity, each handed a whole task, as Google's reply on its issue tracker allows. Your first mate runs on another subscription.‬`;
+    }
+    return `Only crewmates run on Antigravity, each handed a whole task, as Google's reply on its issue tracker allows. Your first mate runs on another subscription.`;
+  }
   function accountsAntigravityWarningFaq() {
     switch (currentLanguage()) {
       case "ar":
@@ -6602,33 +6728,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function accountsAntigravityWarningSignIn() {
     switch (currentLanguage()) {
       case "ar":
-        return `يسجّل برنامج Google نفسه دخولك، ولا يرى Infinitary كلمة مرورك أو رموزك أبدًا.`;
+        return `يستخدم Infinitary حساب Google المسجَّل دخوله في Antigravity CLI ولا يحفظ أي تسجيل دخول خاص به، لذا لا يرى كلمة مرورك أو رموزك أبدًا.`;
       case "de":
-        return `Googles eigenes Programm meldet dich an, und Infinitary sieht nie dein Passwort oder deine Tokens.`;
+        return `Infinitary nutzt das Google-Konto, mit dem Antigravity CLI angemeldet ist, und speichert keine eigene Anmeldung, sieht also nie dein Passwort oder deine Tokens.`;
       case "es":
-        return `El propio programa de Google inicia tu sesión, e Infinitary nunca ve tu contraseña ni tus tokens.`;
+        return `Infinitary usa la cuenta de Google con la que Antigravity CLI ha iniciado sesión y no guarda ningún inicio de sesión propio, así que nunca ve tu contraseña ni tus tokens.`;
       case "fr":
-        return `C’est le programme de Google qui vous connecte, et Infinitary ne voit jamais votre mot de passe ni vos jetons.`;
+        return `Infinitary utilise le compte Google auquel Antigravity CLI est connecté et n’enregistre aucune connexion à lui, il ne voit donc jamais votre mot de passe ni vos jetons.`;
       case "ja":
-        return `サインインは Google 自身のプログラムが行い、Infinitary がパスワードやトークンを見ることはありません。`;
+        return `Infinitary は Antigravity CLI がサインインしている Google アカウントを使い、独自のサインインは保存しないため、パスワードやトークンを見ることはありません。`;
       case "ko":
-        return `로그인은 Google의 프로그램이 직접 처리하고, Infinitary는 비밀번호나 토큰을 절대 보지 않아요.`;
+        return `Infinitary는 Antigravity CLI가 로그인한 Google 계정을 사용하고 자체 로그인을 저장하지 않으므로, 비밀번호나 토큰을 절대 보지 않아요.`;
       case "pt-BR":
-        return `O próprio programa do Google faz o seu login, e o Infinitary nunca vê sua senha nem seus tokens.`;
+        return `O Infinitary usa a conta do Google em que o Antigravity CLI fez login e não salva nenhum login próprio, então nunca vê sua senha nem seus tokens.`;
       case "ru":
-        return `Вход выполняет собственная программа Google, и Infinitary никогда не видит ваш пароль или токены.`;
+        return `Infinitary использует аккаунт Google, в который выполнен вход в Antigravity CLI, и не сохраняет собственного входа, поэтому никогда не видит ваш пароль или токены.`;
       case "vi":
-        return `Chương trình của chính Google thực hiện việc đăng nhập, và Infinitary không bao giờ thấy mật khẩu hay mã thông báo của bạn.`;
+        return `Infinitary dùng tài khoản Google mà Antigravity CLI đang đăng nhập và không lưu đăng nhập riêng nào, nên không bao giờ thấy mật khẩu hay mã thông báo của bạn.`;
       case "zh-Hans":
-        return `由 Google 自己的程序为你登录，Infinitary 永远看不到你的密码或令牌。`;
+        return `Infinitary 使用 Antigravity CLI 已登录的 Google 账户，不保存自己的登录，因此永远看不到你的密码或令牌。`;
       case "zh-Hant":
-        return `由 Google 自己的程式為你登入，Infinitary 永遠看不到你的密碼或權杖。`;
+        return `Infinitary 使用 Antigravity CLI 已登入的 Google 帳號，不儲存自己的登入，因此永遠看不到你的密碼或權杖。`;
       case "en-XA":
-        return `[Ĝööĝļé'š öŵñ þŕöĝŕáɱ šîĝñš ýöû îñ, áñð Îñƒîñîţáŕý ñéṽéŕ šééš ýöûŕ þáššŵöŕð öŕ ţöķéñš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Îñƒîñîţáŕý ûšéš ţĥé Ĝööĝļé áççöûñţ Åñţîĝŕáṽîţý ÇĻÎ îš šîĝñéð îñ ţö áñð šáṽéš ñö šîĝñ-îñ öƒ îţš öŵñ, šö îţ ñéṽéŕ šééš ýöûŕ þáššŵöŕð öŕ ţöķéñš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Google's own program signs you in, and Infinitary never sees your password or tokens.‬`;
+        return `‮Infinitary uses the Google account Antigravity CLI is signed in to and saves no sign-in of its own, so it never sees your password or tokens.‬`;
     }
-    return `Google's own program signs you in, and Infinitary never sees your password or tokens.`;
+    return `Infinitary uses the Google account Antigravity CLI is signed in to and saves no sign-in of its own, so it never sees your password or tokens.`;
   }
   function accountsAntigravityWarningSuspend() {
     switch (currentLanguage()) {
@@ -7558,37 +7684,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return `From ${path} at ${commit}. Change that file on the default branch to change this.`;
   }
   function projectFilesSetup(input) {
-    const json = input.json;
+    const json2 = input.json;
     const md = input.md;
     switch (currentLanguage()) {
       case "ar":
-        return `تأتي هذه الأتمتة من ملفات المستودع. لتغيير اسمها أو أوقاتها أو موجّهها، غيّر ${json} و${md} في الفرع الافتراضي.`;
+        return `تأتي هذه الأتمتة من ملفات المستودع. لتغيير اسمها أو أوقاتها أو موجّهها، غيّر ${json2} و${md} في الفرع الافتراضي.`;
       case "de":
-        return `Diese Automatisierung stammt aus den Dateien des Repositorys. Um Namen, Zeiten oder Prompt zu ändern, ändere ${json} und ${md} auf dem Standardbranch.`;
+        return `Diese Automatisierung stammt aus den Dateien des Repositorys. Um Namen, Zeiten oder Prompt zu ändern, ändere ${json2} und ${md} auf dem Standardbranch.`;
       case "es":
-        return `Esta automatización viene de los archivos del repositorio. Para cambiar su nombre, horarios o instrucción, cambia ${json} y ${md} en la rama predeterminada.`;
+        return `Esta automatización viene de los archivos del repositorio. Para cambiar su nombre, horarios o instrucción, cambia ${json2} y ${md} en la rama predeterminada.`;
       case "fr":
-        return `Cette automatisation vient des fichiers du dépôt. Pour modifier son nom, ses horaires ou sa consigne, modifiez ${json} et ${md} sur la branche par défaut.`;
+        return `Cette automatisation vient des fichiers du dépôt. Pour modifier son nom, ses horaires ou sa consigne, modifiez ${json2} et ${md} sur la branche par défaut.`;
       case "ja":
-        return `この自動化はリポジトリのファイルから来ています。名前、時刻、プロンプトを変更するには、デフォルトブランチの ${json} と ${md} を変更してください。`;
+        return `この自動化はリポジトリのファイルから来ています。名前、時刻、プロンプトを変更するには、デフォルトブランチの ${json2} と ${md} を変更してください。`;
       case "ko":
-        return `이 자동화는 저장소의 파일에서 와요. 이름, 시간, 프롬프트를 바꾸려면 기본 브랜치에서 ${json} 및 ${md}을(를) 바꾸세요.`;
+        return `이 자동화는 저장소의 파일에서 와요. 이름, 시간, 프롬프트를 바꾸려면 기본 브랜치에서 ${json2} 및 ${md}을(를) 바꾸세요.`;
       case "pt-BR":
-        return `Esta automação vem dos arquivos do repositório. Para alterar o nome, os horários ou o prompt, altere ${json} e ${md} no branch padrão.`;
+        return `Esta automação vem dos arquivos do repositório. Para alterar o nome, os horários ou o prompt, altere ${json2} e ${md} no branch padrão.`;
       case "ru":
-        return `Эта автоматизация взята из файлов репозитория. Чтобы изменить её название, время запуска или сообщение, измените ${json} и ${md} в основной ветке.`;
+        return `Эта автоматизация взята из файлов репозитория. Чтобы изменить её название, время запуска или сообщение, измените ${json2} и ${md} в основной ветке.`;
       case "vi":
-        return `Tự động hóa này đến từ các tệp của kho lưu trữ. Để đổi tên, thời gian hoặc yêu cầu, hãy sửa ${json} và ${md} trên nhánh mặc định.`;
+        return `Tự động hóa này đến từ các tệp của kho lưu trữ. Để đổi tên, thời gian hoặc yêu cầu, hãy sửa ${json2} và ${md} trên nhánh mặc định.`;
       case "zh-Hans":
-        return `此自动化来自仓库的文件。要更改其名称、时间或提示词，请在默认分支上修改 ${json} 和 ${md}。`;
+        return `此自动化来自仓库的文件。要更改其名称、时间或提示词，请在默认分支上修改 ${json2} 和 ${md}。`;
       case "zh-Hant":
-        return `此自動化來自儲存庫的檔案。若要變更它的名稱、時間或提示詞，請在預設分支上修改 ${json} 和 ${md}。`;
+        return `此自動化來自儲存庫的檔案。若要變更它的名稱、時間或提示詞，請在預設分支上修改 ${json2} 和 ${md}。`;
       case "en-XA":
-        return `[Ţĥîš áûţöɱáţîöñ çöɱéš ƒŕöɱ ţĥé ŕéþöšîţöŕý'š ƒîļéš. Ţö çĥáñĝé îţš ñáɱé, ţîɱéš öŕ þŕöɱþţ, çĥáñĝé ${json} áñð ${md} öñ ţĥé ðéƒáûļţ ƀŕáñçĥ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥîš áûţöɱáţîöñ çöɱéš ƒŕöɱ ţĥé ŕéþöšîţöŕý'š ƒîļéš. Ţö çĥáñĝé îţš ñáɱé, ţîɱéš öŕ þŕöɱþţ, çĥáñĝé ${json2} áñð ${md} öñ ţĥé ðéƒáûļţ ƀŕáñçĥ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮This automation comes from the repository's files. To change its name, times or prompt, change ‬${json}‮ and ‬${md}‮ on the default branch.‬`;
+        return `‮This automation comes from the repository's files. To change its name, times or prompt, change ‬${json2}‮ and ‬${md}‮ on the default branch.‬`;
     }
-    return `This automation comes from the repository's files. To change its name, times or prompt, change ${json} and ${md} on the default branch.`;
+    return `This automation comes from the repository's files. To change its name, times or prompt, change ${json2} and ${md} on the default branch.`;
   }
   function projectFilesSource(input) {
     const commit = input.commit;
@@ -10858,6 +10984,70 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Recent tasks and each model's detail are in Settings → Usage on ${home}.`;
   }
+  function settingsPolicyRefused(input) {
+    const setting = input.setting;
+    switch (currentLanguage()) {
+      case "ar":
+        return `مضبوط من مؤسستك على هذا الحاسوب: ${setting}. لا يمكن تغييره هنا.`;
+      case "de":
+        return `Von deiner Organisation auf diesem Computer festgelegt: ${setting}. Das lässt sich hier nicht ändern.`;
+      case "es":
+        return `Establecido por tu organización en esta computadora: ${setting}. No se puede cambiar aquí.`;
+      case "fr":
+        return `Défini par votre organisation sur cet ordinateur : ${setting}. Ce réglage ne peut pas être modifié ici.`;
+      case "ja":
+        return `このコンピューターで組織が設定しています：${setting}。ここでは変更できません。`;
+      case "ko":
+        return `이 컴퓨터에서 조직이 설정함: ${setting}. 여기서는 바꿀 수 없어요.`;
+      case "pt-BR":
+        return `Definido pela sua organização neste computador: ${setting}. Não pode ser alterado aqui.`;
+      case "ru":
+        return `Задано вашей организацией на этом компьютере: ${setting}. Здесь это изменить нельзя.`;
+      case "vi":
+        return `Do tổ chức của bạn đặt trên máy tính này: ${setting}. Không thể thay đổi ở đây.`;
+      case "zh-Hans":
+        return `由你的组织在这台电脑上设置：${setting}。无法在这里更改。`;
+      case "zh-Hant":
+        return `由你的組織在這台電腦上設定：${setting}。無法在這裡更改。`;
+      case "en-XA":
+        return `[Šéţ ƀý ýöûŕ öŕĝáñîžáţîöñ öñ ţĥîš çöɱþûţéŕ: ${setting}. Îţ çáññöţ ƀé çĥáñĝéð ĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Set by your organization on this computer: ‬${setting}‮. It cannot be changed here.‬`;
+    }
+    return `Set by your organization on this computer: ${setting}. It cannot be changed here.`;
+  }
+  function settingsPolicyRunbook(input) {
+    const name = input.name;
+    switch (currentLanguage()) {
+      case "ar":
+        return `دليل التشغيل ${name}`;
+      case "de":
+        return `der Leitfaden ${name}`;
+      case "es":
+        return `el manual ${name}`;
+      case "fr":
+        return `la procédure ${name}`;
+      case "ja":
+        return `ランブック「${name}」`;
+      case "ko":
+        return `${name} 런북`;
+      case "pt-BR":
+        return `o manual ${name}`;
+      case "ru":
+        return `руководство «${name}»`;
+      case "vi":
+        return `quy trình ${name}`;
+      case "zh-Hans":
+        return `操作手册“${name}”`;
+      case "zh-Hant":
+        return `作業手冊「${name}」`;
+      case "en-XA":
+        return `[ţĥé ${name} ŕûñƀööķ ~~~~]`;
+      case "ar-XB":
+        return `‮the ‬${name}‮ runbook‬`;
+    }
+    return `the ${name} runbook`;
+  }
   function settingsProjectsAccountsLine(input) {
     const accounts = input.accounts;
     switch (currentLanguage()) {
@@ -12734,6 +12924,1122 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Builds in place: no working copy and no pull request.`;
   }
+  function settingsRunbookArchitectureDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ارسم خريطة لأجزاء المشروع وروابطه وآلات حالاته، وانظر ما يحرّكه التغيير على تلك الخريطة. تجريبي.`;
+      case "de":
+        return `Bilde Teile, Verbindungen und Zustandsautomaten eines Projekts als Karte ab und sieh, was eine Änderung auf dieser Karte bewegt. Experimentell.`;
+      case "es":
+        return `Traza un mapa de las partes, los vínculos y las máquinas de estados de un proyecto, y ve qué mueve un cambio en ese mapa. Experimental.`;
+      case "fr":
+        return `Cartographiez les parties, les liens et les machines à états d’un projet, et voyez ce qu’un changement déplace sur cette carte. Expérimental.`;
+      case "ja":
+        return `プロジェクトの部品、つながり、状態機械を図にし、変更がその図の上で何を動かすかを見ます。試験的な機能です。`;
+      case "ko":
+        return `프로젝트의 부품, 연결, 상태 기계를 지도로 그리고, 변경이 그 지도에서 무엇을 움직이는지 봐요. 실험적 기능이에요.`;
+      case "pt-BR":
+        return `Mapeie as partes, os vínculos e as máquinas de estado de um projeto, e veja o que uma mudança move nesse mapa. Experimental.`;
+      case "ru":
+        return `Составьте карту частей, связей и конечных автоматов проекта и посмотрите, что изменение сдвигает на этой карте. Экспериментальное.`;
+      case "vi":
+        return `Lập bản đồ các thành phần, liên kết và máy trạng thái của dự án, rồi xem một thay đổi tác động tới đâu trên bản đồ đó. Thử nghiệm.`;
+      case "zh-Hans":
+        return `绘制项目的部件、连接和状态机，并查看一次改动在这张图上移动了什么。实验性。`;
+      case "zh-Hant":
+        return `繪製專案的元件、連結和狀態機，並查看一次變更在這張圖上移動了什麼。實驗性。`;
+      case "en-XA":
+        return `[Ṁáþ á þŕöĵéçţ'š þáŕţš, ļîñķš áñð šţáţé ɱáçĥîñéš, áñð šéé ŵĥáţ á çĥáñĝé ɱöṽéš öñ ţĥáţ ɱáþ. Éẋþéŕîɱéñţáļ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Map a project's parts, links and state machines, and see what a change moves on that map. Experimental.‬`;
+    }
+    return `Map a project's parts, links and state machines, and see what a change moves on that map. Experimental.`;
+  }
+  function settingsRunbookArchitectureName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `البنية المتقدمة`;
+      case "de":
+        return `Erweiterte Architektur`;
+      case "es":
+        return `Arquitectura avanzada`;
+      case "fr":
+        return `Architecture avancée`;
+      case "ja":
+        return `高度なアーキテクチャ`;
+      case "ko":
+        return `고급 아키텍처`;
+      case "pt-BR":
+        return `Arquitetura avançada`;
+      case "ru":
+        return `Расширенная архитектура`;
+      case "vi":
+        return `Kiến trúc nâng cao`;
+      case "zh-Hans":
+        return `高级架构`;
+      case "zh-Hant":
+        return `進階架構`;
+      case "en-XA":
+        return `[Åðṽáñçéð áŕçĥîţéçţûŕé ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Advanced architecture‬`;
+    }
+    return `Advanced architecture`;
+  }
+  function settingsRunbookBatchesDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ادمج تغييراتك الموافق عليها معًا في طلب سحب مجمّع واحد، فتعمل فحوصها مرة واحدة. فعّله لتختاره لمشروع.`;
+      case "de":
+        return `Merge deine freigegebenen Änderungen zusammen als einen gebündelten Pull Request, damit ihre Prüfungen einmal laufen. Schalte es ein, um es für ein Projekt zu wählen.`;
+      case "es":
+        return `Fusiona tus cambios aprobados juntos en una sola solicitud de incorporación de cambios por lotes, para que sus comprobaciones se ejecuten una vez. Actívalo para elegirlo en un proyecto.`;
+      case "fr":
+        return `Fusionnez vos changements approuvés ensemble dans une seule demande de tirage groupée, pour que leurs vérifications ne s’exécutent qu’une fois. Activez-le pour le choisir pour un projet.`;
+      case "ja":
+        return `承認した変更を1つの一括プルリクエストにまとめてマージし、チェックを1回で済ませます。オンにすると、プロジェクトでこれを選べます。`;
+      case "ko":
+        return `승인한 변경을 하나의 일괄 끌어오기 요청으로 함께 병합해서 검사를 한 번만 실행해요. 켜면 프로젝트에서 이 방식을 고를 수 있어요.`;
+      case "pt-BR":
+        return `Faça o merge das suas mudanças aprovadas juntas em uma única solicitação de pull em lote, para que as verificações rodem uma vez. Ative para escolher isso em um projeto.`;
+      case "ru":
+        return `Сливайте одобренные изменения вместе одним пакетным пул-реквестом, чтобы их проверки выполнялись один раз. Включите руководство, чтобы выбрать это для проекта.`;
+      case "vi":
+        return `Gộp chung các thay đổi đã duyệt của bạn thành một pull request theo lô để các kiểm tra chỉ chạy một lần. Bật mục này để chọn dùng cho một dự án.`;
+      case "zh-Hans":
+        return `把你批准的改动合在一个批量拉取请求里一起合并，这样它们的检查只运行一次。开启后可以为项目选择它。`;
+      case "zh-Hant":
+        return `把你核准的變更合在一個批次 pull request 裡一起合併，這樣它們的檢查只執行一次。開啟後可以為專案選擇它。`;
+      case "en-XA":
+        return `[Ṁéŕĝé ýöûŕ áþþŕöṽéð çĥáñĝéš ţöĝéţĥéŕ áš öñé ƀáţçĥ þûļļ ŕéǫûéšţ, šö ţĥéîŕ çĥéçķš ŕûñ öñçé. Ţûŕñ îţ öñ ţö çĥööšé îţ ƒöŕ á þŕöĵéçţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merge your approved changes together as one batch pull request, so their checks run once. Turn it on to choose it for a project.‬`;
+    }
+    return `Merge your approved changes together as one batch pull request, so their checks run once. Turn it on to choose it for a project.`;
+  }
+  function settingsRunbookBatchesName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `طلبات السحب المجمّعة`;
+      case "de":
+        return `Gebündelte Pull Requests`;
+      case "es":
+        return `Solicitudes de incorporación de cambios por lotes`;
+      case "fr":
+        return `Demandes de tirage groupées`;
+      case "ja":
+        return `一括プルリクエスト`;
+      case "ko":
+        return `일괄 끌어오기 요청`;
+      case "pt-BR":
+        return `Solicitações de pull em lote`;
+      case "ru":
+        return `Пакетные пул-реквесты`;
+      case "vi":
+        return `Pull request theo lô`;
+      case "zh-Hans":
+        return `批量拉取请求`;
+      case "zh-Hant":
+        return `批次 pull request`;
+      case "en-XA":
+        return `[Ɓáţçĥéð þûļļ ŕéǫûéšţš ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Batched pull requests‬`;
+    }
+    return `Batched pull requests`;
+  }
+  function settingsRunbookBringSecretsDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كيف ينقل فرد من الطاقم الأسرار من أداة أخرى، مثل Automic Vault أو ملف .env أو سلسلة مفاتيح macOS، إلى الأسرار دون أن يرى أي وكيل قيمة. يُقرأ أثناء النقل فقط.`;
+      case "de":
+        return `Wie ein Crewmitglied Geheimnisse aus einem anderen Werkzeug, etwa Automic Vault, einer .env-Datei oder dem macOS-Schlüsselbund, in Geheimnisse übernimmt, ohne dass ein Agent einen Wert sieht. Wird nur während einer Übernahme gelesen.`;
+      case "es":
+        return `Cómo un tripulante trae secretos de otra herramienta, como Automic Vault, un archivo .env o el Llavero de macOS, a Secretos sin que ningún agente vea un valor. Solo se lee durante un traslado.`;
+      case "fr":
+        return `Comment un équipier importe des secrets d’un autre outil, comme Automic Vault, un fichier .env ou le trousseau macOS, dans Secrets sans qu’aucun agent voie une valeur. Lu seulement pendant une importation.`;
+      case "ja":
+        return `乗組員が、どのエージェントにも値を見せずに、別のツール（Automic Vault、.env ファイル、macOS のキーチェーンなど）からシークレットへ移す方法。移行中だけ読まれます。`;
+      case "ko":
+        return `선원이 어떤 에이전트에게도 값을 보이지 않고 다른 도구(Automic Vault, .env 파일, macOS 키체인 등)에서 비밀 정보로 옮기는 방법. 옮기는 동안에만 읽어요.`;
+      case "pt-BR":
+        return `Como um tripulante traz segredos de outra ferramenta, como Automic Vault, um arquivo .env ou as Chaves do macOS, para Segredos sem que nenhum agente veja um valor. Só é lido durante uma transferência.`;
+      case "ru":
+        return `Как член экипажа переносит секреты из другого инструмента, например Automic Vault, файла .env или связки ключей macOS, в Секреты так, что ни один агент не видит их значений. Читается только во время переноса.`;
+      case "vi":
+        return `Cách một thủy thủ chuyển bí mật từ công cụ khác, chẳng hạn Automic Vault, tệp .env hoặc macOS Keychain, vào mục Bí mật mà không tác nhân nào nhìn thấy giá trị. Chỉ đọc trong lúc chuyển.`;
+      case "zh-Hans":
+        return `船员如何把机密从其他工具（例如 Automic Vault、.env 文件或 macOS 钥匙串）迁入机密，而不让任何智能体看到值。只在迁移期间读取。`;
+      case "zh-Hant":
+        return `船員如何把機密從其他工具（例如 Automic Vault、.env 檔案或 macOS 鑰匙圈）移入機密，而不讓任何代理程式看到值。只在移入期間讀取。`;
+      case "en-XA":
+        return `[Ĥöŵ á çŕéŵɱáţé ɱöṽéš šéçŕéţš ƒŕöɱ áñöţĥéŕ ţööļ, šûçĥ áš Åûţöɱîç Ṽáûļţ, á .éñṽ ƒîļé öŕ ţĥé ɱáçÖŠ Ķéýçĥáîñ, îñţö Šéçŕéţš ŵîţĥöûţ áñý áĝéñţ šééîñĝ á ṽáļûé. Ŕéáð öñļý ðûŕîñĝ á ɱöṽé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮How a crewmate moves secrets from another tool, such as Automic Vault, a .env file or the macOS Keychain, into Secrets without any agent seeing a value. Read only during a move.‬`;
+    }
+    return `How a crewmate moves secrets from another tool, such as Automic Vault, a .env file or the macOS Keychain, into Secrets without any agent seeing a value. Read only during a move.`;
+  }
+  function settingsRunbookBringSecretsName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `نقل الأسرار`;
+      case "de":
+        return `Geheimnisse übernehmen`;
+      case "es":
+        return `Traer secretos`;
+      case "fr":
+        return `Importer des secrets`;
+      case "ja":
+        return `シークレットの移行`;
+      case "ko":
+        return `비밀 정보 옮겨 오기`;
+      case "pt-BR":
+        return `Trazer segredos`;
+      case "ru":
+        return `Перенос секретов`;
+      case "vi":
+        return `Chuyển bí mật vào`;
+      case "zh-Hans":
+        return `迁入机密`;
+      case "zh-Hant":
+        return `移入機密`;
+      case "en-XA":
+        return `[Ṁöṽîñĝ šéçŕéţš îñ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Moving secrets in‬`;
+    }
+    return `Moving secrets in`;
+  }
+  function settingsRunbookCareDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ما يطلبه كل مستوى عناية من التغيير: سريع وافتراضي ومتأنٍّ.`;
+      case "de":
+        return `Was jede Sorgfaltsstufe von einer Änderung verlangt: Schnell, Standard und Sorgfältig.`;
+      case "es":
+        return `Lo que cada nivel de cuidado pide a un cambio: Rápido, Predeterminado y Cuidadoso.`;
+      case "fr":
+        return `Ce que chaque niveau de soin demande à un changement : Rapide, Par défaut et Minutieux.`;
+      case "ja":
+        return `慎重さのレベルごとに変更に求めること：クイック、標準、慎重。`;
+      case "ko":
+        return `주의 수준마다 변경에 요구하는 것: 빠르게, 기본, 신중하게.`;
+      case "pt-BR":
+        return `O que cada nível de cuidado pede de uma mudança: Rápido, Padrão e Cuidadoso.`;
+      case "ru":
+        return `Чего каждый уровень тщательности требует от изменения: Быстро, Стандартно и Тщательно.`;
+      case "vi":
+        return `Yêu cầu của từng mức độ kỹ lưỡng đối với một thay đổi: Nhanh, Mặc định và Cẩn thận.`;
+      case "zh-Hans":
+        return `每个把关级别对改动的要求：快速、默认和谨慎。`;
+      case "zh-Hant":
+        return `每個謹慎度等級對變更的要求：快速、預設和謹慎。`;
+      case "en-XA":
+        return `[Ŵĥáţ éáçĥ ŕîĝöŕ ļéṽéļ ášķš öƒ á çĥáñĝé: Ǫûîçķ, Ðéƒáûļţ áñð Çáŕéƒûļ. ~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮What each rigor level asks of a change: Quick, Default and Careful.‬`;
+    }
+    return `What each rigor level asks of a change: Quick, Default and Careful.`;
+  }
+  function settingsRunbookCareName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مستويات العناية`;
+      case "de":
+        return `Sorgfaltsstufen`;
+      case "es":
+        return `Niveles de cuidado`;
+      case "fr":
+        return `Niveaux de soin`;
+      case "ja":
+        return `慎重さのレベル`;
+      case "ko":
+        return `주의 수준`;
+      case "pt-BR":
+        return `Níveis de cuidado`;
+      case "ru":
+        return `Уровни тщательности`;
+      case "vi":
+        return `Các mức độ kỹ lưỡng`;
+      case "zh-Hans":
+        return `把关级别`;
+      case "zh-Hant":
+        return `謹慎度等級`;
+      case "en-XA":
+        return `[Ŕîĝöŕ ļéṽéļš ~~~~]`;
+      case "ar-XB":
+        return `‮Rigor levels‬`;
+    }
+    return `Rigor levels`;
+  }
+  function settingsRunbookCasualProjectsDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كيف يجهّز نائب القبطان مشاريع صغيرة للمتعة أو للاستخدام الشخصي.`;
+      case "de":
+        return `Wie der erste Offizier kleine Projekte zum Spaß oder für den eigenen Gebrauch anlegt.`;
+      case "es":
+        return `Cómo prepara el primer oficial proyectos pequeños por diversión o para uso personal.`;
+      case "fr":
+        return `Comment le second met en place de petits projets pour le plaisir ou un usage personnel.`;
+      case "ja":
+        return `一等航海士が趣味や個人用の小さなプロジェクトをどう用意するか。`;
+      case "ko":
+        return `일등항해사가 재미나 개인 용도의 작은 프로젝트를 어떻게 준비하는지.`;
+      case "pt-BR":
+        return `Como o imediato monta projetos pequenos por diversão ou para uso pessoal.`;
+      case "ru":
+        return `Как старпом настраивает небольшие проекты для развлечения или личного использования.`;
+      case "vi":
+        return `Cách thuyền phó thiết lập các dự án nhỏ để giải trí hoặc dùng cá nhân.`;
+      case "zh-Hans":
+        return `大副如何搭建用于娱乐或个人用途的小项目。`;
+      case "zh-Hant":
+        return `大副如何建立用於娛樂或個人用途的小專案。`;
+      case "en-XA":
+        return `[Ĥöŵ ţĥé ƒîŕšţ ɱáţé šéţš ûþ šɱáļļ þŕöĵéçţš ƒöŕ ƒûñ öŕ þéŕšöñáļ ûšé. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮How the first mate sets up small projects for fun or personal use.‬`;
+    }
+    return `How the first mate sets up small projects for fun or personal use.`;
+  }
+  function settingsRunbookCasualProjectsName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `المشاريع الخفيفة`;
+      case "de":
+        return `Kleine Projekte`;
+      case "es":
+        return `Proyectos informales`;
+      case "fr":
+        return `Projets de loisir`;
+      case "ja":
+        return `気軽なプロジェクト`;
+      case "ko":
+        return `가벼운 프로젝트`;
+      case "pt-BR":
+        return `Projetos casuais`;
+      case "ru":
+        return `Проекты для себя`;
+      case "vi":
+        return `Dự án cá nhân nhỏ`;
+      case "zh-Hans":
+        return `休闲项目`;
+      case "zh-Hant":
+        return `休閒專案`;
+      case "en-XA":
+        return `[Çášûáļ þŕöĵéçţš ~~~~~]`;
+      case "ar-XB":
+        return `‮Casual projects‬`;
+    }
+    return `Casual projects`;
+  }
+  function settingsRunbookComputerCleanupDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `نظرة للقراءة فقط بعد الإذن، وبطاقة لاختيار ما يُوقف أو يُحذف من البقايا، ومراقبة خدمة تغييرات الملفات على كل Mac.`;
+      case "de":
+        return `Ein reiner Lese-Blick nach deiner Erlaubnis, eine Karte, um zu wählen, welche Reste gestoppt oder gelöscht werden, und die Beobachtung des Dateiänderungsdienstes auf jedem Mac.`;
+      case "es":
+        return `Una revisión de solo lectura tras tu permiso, una tarjeta para elegir qué restos detener o eliminar, y la vigilancia del servicio de cambios de archivos en cada Mac.`;
+      case "fr":
+        return `Un examen en lecture seule après autorisation, une carte pour choisir les restes à arrêter ou supprimer, et la surveillance du service de suivi des fichiers sur chaque Mac.`;
+      case "ja":
+        return `許可を得てから読み取りだけで確認し、止めるか削除する残りものをカードで選び、各 Mac のファイル変更サービスを見守ります。`;
+      case "ko":
+        return `허락을 받은 뒤 읽기만 하며 살펴보고, 멈추거나 삭제할 남은 것들을 카드로 고르고, 각 Mac의 파일 변경 서비스를 지켜봐요.`;
+      case "pt-BR":
+        return `Uma olhada somente leitura depois da permissão, um cartão para escolher quais sobras parar ou excluir, e a vigilância do serviço de alterações de arquivos em cada Mac.`;
+      case "ru":
+        return `После вашего разрешения — осмотр, который только читает данные, карточка, где вы выбираете, какие остатки остановить или удалить, и наблюдение за службой изменений файлов на каждом Mac.`;
+      case "vi":
+        return `Kiểm tra chỉ đọc sau khi được phép, một thẻ để chọn phần dư thừa cần dừng hoặc xóa, và theo dõi dịch vụ thay đổi tệp trên từng máy Mac.`;
+      case "zh-Hans":
+        return `获得许可后进行只读查看，用一张卡片选择要停止或删除哪些残留，并留意每台 Mac 的文件变更服务。`;
+      case "zh-Hant":
+        return `獲得許可後進行唯讀查看，用一張卡片選擇要停止或刪除哪些殘留，並留意每台 Mac 的檔案變更服務。`;
+      case "en-XA":
+        return `[Å ŕéáð-öñļý ļööķ áƒţéŕ þéŕɱîššîöñ, á çáŕð ţö çĥööšé ŵĥîçĥ ļéƒţöṽéŕš ţö šţöþ öŕ ðéļéţé, áñð ţĥé ŵáţçĥ öñ éáçĥ Ṁáç'š ƒîļé çĥáñĝé šéŕṽîçé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮A read-only look after permission, a card to choose which leftovers to stop or delete, and the watch on each Mac's file change service.‬`;
+    }
+    return `A read-only look after permission, a card to choose which leftovers to stop or delete, and the watch on each Mac's file change service.`;
+  }
+  function settingsRunbookComputerCleanupName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تنظيف الحاسوب`;
+      case "de":
+        return `Computer aufräumen`;
+      case "es":
+        return `Limpieza de la computadora`;
+      case "fr":
+        return `Nettoyage de l’ordinateur`;
+      case "ja":
+        return `コンピューターの片付け`;
+      case "ko":
+        return `컴퓨터 정리`;
+      case "pt-BR":
+        return `Limpeza do computador`;
+      case "ru":
+        return `Очистка компьютера`;
+      case "vi":
+        return `Dọn dẹp máy tính`;
+      case "zh-Hans":
+        return `电脑清理`;
+      case "zh-Hant":
+        return `電腦清理`;
+      case "en-XA":
+        return `[Çöɱþûţéŕ çļéáñûþ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Computer cleanup‬`;
+    }
+    return `Computer cleanup`;
+  }
+  function settingsRunbookDeliveryDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كيف يحكم أفراد الطاقم على الفحوص والإصلاحات والجاهزية للدمج.`;
+      case "de":
+        return `Wie Crewmitglieder Prüfungen, Reparaturen und die Bereitschaft zum Mergen beurteilen.`;
+      case "es":
+        return `Cómo juzgan los tripulantes las comprobaciones, las reparaciones y si algo está listo para fusionarse.`;
+      case "fr":
+        return `Comment les équipiers jugent les vérifications, les réparations et si un changement est prêt à fusionner.`;
+      case "ja":
+        return `乗組員がチェック、修復、マージの準備ができたかをどう判断するか。`;
+      case "ko":
+        return `선원이 검사, 수리, 병합 준비 여부를 어떻게 판단하는지.`;
+      case "pt-BR":
+        return `Como os tripulantes julgam verificações, reparos e se algo está pronto para o merge.`;
+      case "ru":
+        return `Как члены экипажа оценивают проверки, исправления и готовность к слиянию.`;
+      case "vi":
+        return `Cách thủy thủ đoàn đánh giá các kiểm tra, việc sửa chữa và mức độ sẵn sàng để gộp.`;
+      case "zh-Hans":
+        return `船员如何判断检查、修复以及是否可以合并。`;
+      case "zh-Hant":
+        return `船員如何判斷檢查、修正以及是否可以合併。`;
+      case "en-XA":
+        return `[Ĥöŵ çŕéŵɱáţéš ĵûðĝé çĥéçķš, ŕéþáîŕš áñð ŕéáðîñéšš ţö ɱéŕĝé. ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮How crewmates judge checks, repairs and readiness to merge.‬`;
+    }
+    return `How crewmates judge checks, repairs and readiness to merge.`;
+  }
+  function settingsRunbookDeliveryName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تقدير التسليم`;
+      case "de":
+        return `Lieferurteil`;
+      case "es":
+        return `Criterio de entrega`;
+      case "fr":
+        return `Jugement de livraison`;
+      case "ja":
+        return `届け方の判断`;
+      case "ko":
+        return `전달 판단`;
+      case "pt-BR":
+        return `Critério de entrega`;
+      case "ru":
+        return `Оценка доставки`;
+      case "vi":
+        return `Đánh giá bàn giao`;
+      case "zh-Hans":
+        return `交付判断`;
+      case "zh-Hant":
+        return `交付判斷`;
+      case "en-XA":
+        return `[Ðéļîṽéŕý ĵûðĝɱéñţ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Delivery judgment‬`;
+    }
+    return `Delivery judgment`;
+  }
+  function settingsRunbookFeedbackDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحوّل /feedback إلى بلاغ لصانع Infinitary تراجعه قبل نشره.`;
+      case "de":
+        return `Macht aus /feedback ein Issue für den Hersteller von Infinitary, das du prüfst, bevor es veröffentlicht wird.`;
+      case "es":
+        return `Convierte /feedback en una incidencia para quien hace Infinitary, que revisas antes de que se publique.`;
+      case "fr":
+        return `Transforme /feedback en un ticket pour l’auteur d’Infinitary, que vous relisez avant sa publication.`;
+      case "ja":
+        return `/feedback を Infinitary の作り手への Issue にし、公開前にあなたが確認します。`;
+      case "ko":
+        return `/feedback를 Infinitary 제작자에게 보내는 이슈로 만들고, 게시하기 전에 직접 검토해요.`;
+      case "pt-BR":
+        return `Transforma /feedback em uma issue para quem faz o Infinitary, que você revisa antes de ser publicada.`;
+      case "ru":
+        return `Превращает /feedback в issue для создателя Infinitary, которое вы просматриваете перед публикацией.`;
+      case "vi":
+        return `Chuyển /feedback thành một issue gửi tới người tạo ra Infinitary để bạn rà soát trước khi đăng.`;
+      case "zh-Hans":
+        return `把 /feedback 变成发给 Infinitary 制作者的议题，发布前由你审阅。`;
+      case "zh-Hant":
+        return `把 /feedback 變成發給 Infinitary 製作者的議題，發布前由你審閱。`;
+      case "en-XA":
+        return `[Ţûŕñš /ƒééðƀáçķ îñţö áñ îššûé ƒöŕ Îñƒîñîţáŕý'š ɱáķéŕ ţĥáţ ýöû ŕéṽîéŵ ƀéƒöŕé îţ îš þûƀļîšĥéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Turns /feedback into an issue for Infinitary's maker that you review before it is published.‬`;
+    }
+    return `Turns /feedback into an issue for Infinitary's maker that you review before it is published.`;
+  }
+  function settingsRunbookFeedbackName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الملاحظات`;
+      case "de":
+        return `Feedback`;
+      case "es":
+        return `Comentarios`;
+      case "fr":
+        return `Avis`;
+      case "ja":
+        return `フィードバック`;
+      case "ko":
+        return `피드백`;
+      case "pt-BR":
+        return `Feedback`;
+      case "ru":
+        return `Отзывы`;
+      case "vi":
+        return `Phản hồi`;
+      case "zh-Hans":
+        return `反馈`;
+      case "zh-Hant":
+        return `意見回饋`;
+      case "en-XA":
+        return `[Ƒééðƀáçķ ~~~]`;
+      case "ar-XB":
+        return `‮Feedback‬`;
+    }
+    return `Feedback`;
+  }
+  function settingsRunbookFormalVerificationDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `افحص آليًا، عبر حالات كثيرة، كل قاعدة يضعها التغيير ويجب أن تصح في كل حالة. تجريبي.`;
+      case "de":
+        return `Prüfe maschinell über viele Fälle jede Regel, die eine Änderung aufstellt und die in jedem Fall gelten muss. Experimentell.`;
+      case "es":
+        return `Comprueba a máquina, en muchos casos, cada regla que crea un cambio y que debe cumplirse en todos los casos. Experimental.`;
+      case "fr":
+        return `Vérifiez par machine, sur de nombreux cas, chaque règle qu’un changement établit et qui doit tenir dans tous les cas. Expérimental.`;
+      case "ja":
+        return `変更が定める、どの場合にも成り立つべき規則を、機械で多くの場合にわたって確かめます。試験的な機能です。`;
+      case "ko":
+        return `변경이 만드는, 모든 경우에 성립해야 하는 규칙을 기계로 여러 경우에 걸쳐 확인해요. 실험적 기능이에요.`;
+      case "pt-BR":
+        return `Verifique por máquina, em muitos casos, cada regra que uma mudança cria e que precisa valer em todos os casos. Experimental.`;
+      case "ru":
+        return `Машинно проверяйте на множестве случаев каждое правило изменения, которое должно выполняться всегда. Экспериментальное.`;
+      case "vi":
+        return `Kiểm tra tự động bằng máy, qua nhiều trường hợp, từng quy tắc mà một thay đổi đặt ra và phải đúng trong mọi tình huống. Thử nghiệm.`;
+      case "zh-Hans":
+        return `用机器在大量情形中检查一次改动定下的、必须在每种情形下都成立的每条规则。实验性。`;
+      case "zh-Hant":
+        return `用機器在大量情形中檢查一次變更定下的、必須在每種情形下都成立的每條規則。實驗性。`;
+      case "en-XA":
+        return `[Çĥéçķ ƀý ɱáçĥîñé, áçŕöšš ɱáñý çášéš, éáçĥ ŕûļé á çĥáñĝé ɱáķéš ţĥáţ ɱûšţ ĥöļð îñ éṽéŕý çášé. Éẋþéŕîɱéñţáļ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Check by machine, across many cases, each rule a change makes that must hold in every case. Experimental.‬`;
+    }
+    return `Check by machine, across many cases, each rule a change makes that must hold in every case. Experimental.`;
+  }
+  function settingsRunbookFormalVerificationName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `التحقق الرسمي`;
+      case "de":
+        return `Formale Verifikation`;
+      case "es":
+        return `Verificación formal`;
+      case "fr":
+        return `Vérification formelle`;
+      case "ja":
+        return `形式検証`;
+      case "ko":
+        return `형식 검증`;
+      case "pt-BR":
+        return `Verificação formal`;
+      case "ru":
+        return `Формальная верификация`;
+      case "vi":
+        return `Kiểm chứng hình thức`;
+      case "zh-Hans":
+        return `形式化验证`;
+      case "zh-Hant":
+        return `形式化驗證`;
+      case "en-XA":
+        return `[Ƒöŕɱáļ ṽéŕîƒîçáţîöñ ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Formal verification‬`;
+    }
+    return `Formal verification`;
+  }
+  function settingsRunbookFromFirstmateDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كيف تنتقل مشاريع الشخص والأعمال المنتظرة والتفضيلات الدائمة من مجلد kunchenguid/firstmate إلى Infinitary، مع بقاء ذلك المجلد كما كان. يُقرأ أثناء الانتقال فقط.`;
+      case "de":
+        return `Wie Projekte, geplante Aufgaben und feste Vorgaben einer Person aus einem kunchenguid/firstmate-Ordner in Infinitary übernommen werden, während der Ordner unverändert bleibt. Wird nur während eines Umzugs gelesen.`;
+      case "es":
+        return `Cómo pasan a Infinitary los proyectos, el trabajo en cola y las preferencias fijas desde una carpeta de kunchenguid/firstmate, dejando esa carpeta tal como estaba. Solo se lee durante una migración.`;
+      case "fr":
+        return `Comment les projets, le travail en attente et les préférences permanentes d’une personne passent d’un dossier kunchenguid/firstmate à Infinitary, sans modifier ce dossier. Lu seulement pendant une migration.`;
+      case "ja":
+        return `kunchenguid/firstmate のフォルダーからプロジェクト、待機中の作業、常時の設定を Infinitary へ移し、元のフォルダーをそのまま残す方法。移行中だけ読まれます。`;
+      case "ko":
+        return `kunchenguid/firstmate 폴더의 프로젝트, 대기 중인 작업, 상시 지침을 원래 폴더는 그대로 둔 채 Infinitary로 옮기는 방법. 옮기는 동안에만 읽어요.`;
+      case "pt-BR":
+        return `Como os projetos, o trabalho na fila e as preferências permanentes de uma pessoa passam de uma pasta do kunchenguid/firstmate para o Infinitary, deixando essa pasta como estava. Só é lido durante uma migração.`;
+      case "ru":
+        return `Как проекты человека, работа в очереди и постоянные предпочтения переносятся из папки kunchenguid/firstmate в Infinitary, а сама папка остаётся как была. Читается только во время переноса.`;
+      case "vi":
+        return `Cách các dự án, công việc đang xếp hàng và tùy chọn cố định được chuyển từ thư mục kunchenguid/firstmate sang Infinitary, đồng thời giữ nguyên thư mục đó. Chỉ đọc trong lúc chuyển.`;
+      case "zh-Hans":
+        return `如何把 kunchenguid/firstmate 文件夹中的项目、排队中的工作和长期偏好迁入 Infinitary，同时保持原文件夹不变。只在迁移期间读取。`;
+      case "zh-Hant":
+        return `如何將 kunchenguid/firstmate 資料夾中的專案、排隊中的工作與長期偏好移入 Infinitary，同時保持原資料夾不變。只在移轉期間讀取。`;
+      case "en-XA":
+        return `[Ĥöŵ á þéŕšöñ'š þŕöĵéçţš, ǫûéûéð ŵöŕķ áñð šţáñðîñĝ þŕéƒéŕéñçéš ɱöṽé ƒŕöɱ á ķûñçĥéñĝûîð/ƒîŕšţɱáţé ƒöļðéŕ îñţö Îñƒîñîţáŕý, ŵîţĥ ţĥáţ ƒöļðéŕ ļéƒţ áš îţ ŵáš. Ŕéáð öñļý ðûŕîñĝ á ɱöṽé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮How a person's projects, queued work and standing preferences move from a kunchenguid/firstmate folder into Infinitary, with that folder left as it was. Read only during a move.‬`;
+    }
+    return `How a person's projects, queued work and standing preferences move from a kunchenguid/firstmate folder into Infinitary, with that folder left as it was. Read only during a move.`;
+  }
+  function settingsRunbookFromFirstmateName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الانتقال من kunchenguid/firstmate`;
+      case "de":
+        return `Von kunchenguid/firstmate umziehen`;
+      case "es":
+        return `Migrar desde kunchenguid/firstmate`;
+      case "fr":
+        return `Migrer depuis kunchenguid/firstmate`;
+      case "ja":
+        return `kunchenguid/firstmate からの移行`;
+      case "ko":
+        return `kunchenguid/firstmate에서 옮겨 오기`;
+      case "pt-BR":
+        return `Migrar do kunchenguid/firstmate`;
+      case "ru":
+        return `Переход с kunchenguid/firstmate`;
+      case "vi":
+        return `Chuyển từ kunchenguid/firstmate`;
+      case "zh-Hans":
+        return `从 kunchenguid/firstmate 迁移`;
+      case "zh-Hant":
+        return `從 kunchenguid/firstmate 移轉`;
+      case "en-XA":
+        return `[Ṁöṽîñĝ ƒŕöɱ ķûñçĥéñĝûîð/ƒîŕšţɱáţé ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Moving from kunchenguid/firstmate‬`;
+    }
+    return `Moving from kunchenguid/firstmate`;
+  }
+  function settingsRunbookHeartbeatDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حين يبدأ العمل بالانتظار دون ما يعيده إلى الواجهة، أو بعد 55 دقيقة هادئة، يراجعه نائب القبطان، أو يدفعه إلى الأمام، أو يسألك مرة واحدة.`;
+      case "de":
+        return `Wenn Arbeit zu warten beginnt und nichts sie wieder aufbringt, oder nach 55 ruhigen Minuten, sieht dein erster Offizier sie durch, bringt sie voran oder fragt dich einmal.`;
+      case "es":
+        return `Cuando un trabajo empieza a esperar sin nada que lo retome, o tras 55 minutos sin actividad, tu primer oficial lo revisa, lo hace avanzar o te pregunta una vez.`;
+      case "fr":
+        return `Quand un travail se met à attendre sans rien pour le relancer, ou après 55 minutes calmes, votre second le passe en revue, le fait avancer ou vous pose la question une fois.`;
+      case "ja":
+        return `作業が待ち状態になり、それを再び取り上げるものがないとき、または静かな状態が55分続いたとき、一等航海士が様子を見て、先に進めるか、あなたに一度尋ねます。`;
+      case "ko":
+        return `작업이 기다리기 시작했는데 다시 꺼낼 계기가 없거나 55분 동안 조용하면, 일등항해사가 살펴보고 진행시키거나 한 번 물어봐요.`;
+      case "pt-BR":
+        return `Quando um trabalho começa a esperar sem nada que o retome, ou depois de 55 minutos sem atividade, seu imediato dá uma olhada, faz ele andar ou pergunta a você uma vez.`;
+      case "ru":
+        return `Когда работа начинает ждать и ничто о ней не напомнит или после 55 минут затишья, ваш старпом просматривает её, продвигает дальше или один раз спрашивает вас.`;
+      case "vi":
+        return `Khi công việc bắt đầu chờ mà không có gì thúc đẩy, hoặc sau 55 phút yên ắng, thuyền phó sẽ xem lại, thúc đẩy tiếp hoặc hỏi bạn một lần.`;
+      case "zh-Hans":
+        return `当工作开始等待却没有东西让它重新被注意到，或者安静了 55 分钟后，你的大副会查看一遍，推进它，或者问你一次。`;
+      case "zh-Hant":
+        return `當工作開始等待卻沒有東西讓它重新被注意到，或者安靜了 55 分鐘後，你的大副會查看一遍，推進它，或者問你一次。`;
+      case "en-XA":
+        return `[Ŵĥéñ ŵöŕķ šţáŕţš ŵáîţîñĝ ŵîţĥ ñöţĥîñĝ ţö ƀŕîñĝ îţ ûþ, öŕ áƒţéŕ 55 ǫûîéţ ɱîñûţéš, ýöûŕ ƒîŕšţ ɱáţé ļööķš îţ öṽéŕ, ɱöṽéš îţ öñ öŕ ášķš ýöû öñçé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮When work starts waiting with nothing to bring it up, or after 55 quiet minutes, your first mate looks it over, moves it on or asks you once.‬`;
+    }
+    return `When work starts waiting with nothing to bring it up, or after 55 quiet minutes, your first mate looks it over, moves it on or asks you once.`;
+  }
+  function settingsRunbookHeartbeatName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `نبض القلب`;
+      case "de":
+        return `Herzschlag`;
+      case "es":
+        return `Latido`;
+      case "fr":
+        return `Battement de cœur`;
+      case "ja":
+        return `ハートビート`;
+      case "ko":
+        return `하트비트`;
+      case "pt-BR":
+        return `Pulsação`;
+      case "ru":
+        return `Пульс`;
+      case "vi":
+        return `Nhịp kiểm tra`;
+      case "zh-Hans":
+        return `心跳`;
+      case "zh-Hant":
+        return `心跳`;
+      case "en-XA":
+        return `[Ĥéáŕţƀéáţ ~~~]`;
+      case "ar-XB":
+        return `‮Heartbeat‬`;
+    }
+    return `Heartbeat`;
+  }
+  function settingsRunbookLessonsDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إرشادات وأجزاء بطاقات للتعلم والتمرين.`;
+      case "de":
+        return `Anleitung und Kartenteile zum Lernen und Üben.`;
+      case "es":
+        return `Guía y piezas de tarjeta para aprender y practicar.`;
+      case "fr":
+        return `Des conseils et des éléments de carte pour apprendre et s’exercer.`;
+      case "ja":
+        return `学習と練習のための指針とカードの部品。`;
+      case "ko":
+        return `배우고 연습하기 위한 지침과 카드 부품.`;
+      case "pt-BR":
+        return `Orientações e partes de cartão para aprender e praticar.`;
+      case "ru":
+        return `Рекомендации и части карточек для учёбы и практики.`;
+      case "vi":
+        return `Hướng dẫn và các phần thẻ dành cho việc học và thực hành.`;
+      case "zh-Hans":
+        return `用于学习和练习的指南与卡片部件。`;
+      case "zh-Hant":
+        return `用於學習和練習的指南與卡片元件。`;
+      case "en-XA":
+        return `[Ĝûîðáñçé áñð çáŕð þáŕţš ƒöŕ ļéáŕñîñĝ áñð þŕáçţîšîñĝ. ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Guidance and card parts for learning and practising.‬`;
+    }
+    return `Guidance and card parts for learning and practising.`;
+  }
+  function settingsRunbookLessonsName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدروس`;
+      case "de":
+        return `Lektionen`;
+      case "es":
+        return `Lecciones`;
+      case "fr":
+        return `Leçons`;
+      case "ja":
+        return `レッスン`;
+      case "ko":
+        return `수업`;
+      case "pt-BR":
+        return `Lições`;
+      case "ru":
+        return `Уроки`;
+      case "vi":
+        return `Bài học`;
+      case "zh-Hans":
+        return `课程`;
+      case "zh-Hant":
+        return `課程`;
+      case "en-XA":
+        return `[Ļéššöñš ~~~]`;
+      case "ar-XB":
+        return `‮Lessons‬`;
+    }
+    return `Lessons`;
+  }
+  function settingsRunbookNamingDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أسماء متعارف عليها للإيداعات وطلبات السحب وفروع العمل.`;
+      case "de":
+        return `Konventionelle Namen für Commits, Pull Requests und Arbeitszweige.`;
+      case "es":
+        return `Nombres convencionales para commits, solicitudes de incorporación de cambios y ramas de trabajo.`;
+      case "fr":
+        return `Des noms conventionnels pour les commits, les demandes de tirage et les branches de travail.`;
+      case "ja":
+        return `コミット、プルリクエスト、作業ブランチの慣例的な名前。`;
+      case "ko":
+        return `커밋, 끌어오기 요청, 작업 브랜치의 관례적인 이름.`;
+      case "pt-BR":
+        return `Nomes convencionais para commits, solicitações de pull e branches de trabalho.`;
+      case "ru":
+        return `Общепринятые названия для коммитов, пул-реквестов и рабочих веток.`;
+      case "vi":
+        return `Quy ước đặt tên cho commit, pull request và nhánh làm việc.`;
+      case "zh-Hans":
+        return `提交、拉取请求和工作分支的约定式命名。`;
+      case "zh-Hant":
+        return `提交、pull request 和工作分支的慣例命名。`;
+      case "en-XA":
+        return `[Çöñṽéñţîöñáļ ñáɱéš ƒöŕ çöɱɱîţš, þûļļ ŕéǫûéšţš áñð ŵöŕķ ƀŕáñçĥéš. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Conventional names for commits, pull requests and work branches.‬`;
+    }
+    return `Conventional names for commits, pull requests and work branches.`;
+  }
+  function settingsRunbookNamingName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تسمية الإيداعات وطلبات السحب`;
+      case "de":
+        return `Commit- und PR-Namen`;
+      case "es":
+        return `Nombres de commits y PR`;
+      case "fr":
+        return `Nommage des commits et des demandes de tirage`;
+      case "ja":
+        return `コミットと PR の命名`;
+      case "ko":
+        return `커밋과 PR 이름 짓기`;
+      case "pt-BR":
+        return `Nomes de commits e PRs`;
+      case "ru":
+        return `Названия коммитов и PR`;
+      case "vi":
+        return `Đặt tên commit và PR`;
+      case "zh-Hans":
+        return `提交与 PR 命名`;
+      case "zh-Hant":
+        return `提交與 PR 命名`;
+      case "en-XA":
+        return `[Çöɱɱîţ áñð ÞŔ ñáɱîñĝ ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Commit and PR naming‬`;
+    }
+    return `Commit and PR naming`;
+  }
+  function settingsRunbookOutsideWorkItemsDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حين يجيب العمل عن بلاغ أو تذكرة أو طلب محفوظ خارج التطبيق، تخبر مهمة خاصة به ذلك العنصر كيف انتهى العمل، بعد نقرتك.`;
+      case "de":
+        return `Wenn Arbeit ein Issue, Ticket oder Anliegen außerhalb der App beantwortet, teilt eine eigene Aufgabe diesem Element nach deinem Klick mit, wie die Arbeit ausging.`;
+      case "es":
+        return `Cuando un trabajo responde a una incidencia, un ticket o una petición que está fuera de la app, una tarea propia le cuenta a ese elemento cómo terminó el trabajo, después de tu clic.`;
+      case "fr":
+        return `Quand un travail répond à un ticket ou une demande gardés hors de l’app, une tâche dédiée indique à cet élément comment le travail s’est terminé, après votre clic.`;
+      case "ja":
+        return `作業がアプリの外にある Issue、チケット、依頼に応えるとき、専用のタスクがあなたのクリック後に、その項目へ作業の結果を伝えます。`;
+      case "ko":
+        return `작업이 앱 밖의 이슈, 티켓, 요청에 답할 때, 별도의 작업이 내가 누른 뒤에 그 항목에 작업이 어떻게 끝났는지 알려요.`;
+      case "pt-BR":
+        return `Quando um trabalho responde a uma issue, um ticket ou um pedido mantido fora do app, uma tarefa própria conta a esse item como o trabalho terminou, depois do seu clique.`;
+      case "ru":
+        return `Когда работа отвечает на issue, тикет или запрос, которые хранятся вне приложения, отдельная задача после вашего нажатия сообщает им, чем закончилась работа.`;
+      case "vi":
+        return `Khi công việc trả lời cho một vấn đề, phiếu yêu cầu hoặc đề nghị lưu bên ngoài ứng dụng, một tác vụ riêng sẽ báo lại kết quả cho mục đó sau khi bạn nhấp xác nhận.`;
+      case "zh-Hans":
+        return `当工作回应应用之外的议题、工单或请求时，会有一个单独的任务在你点击后告诉那一项工作是如何结束的。`;
+      case "zh-Hant":
+        return `當工作回應應用程式之外的議題、工單或請求時，會有一個單獨的任務在你點擊後告訴那一項工作是如何結束的。`;
+      case "en-XA":
+        return `[Ŵĥéñ ŵöŕķ áñšŵéŕš áñ îššûé, ţîçķéţ öŕ ŕéǫûéšţ ķéþţ öûţšîðé ţĥé áþþ, á ţášķ öƒ îţš öŵñ ţéļļš ţĥáţ îţéɱ ĥöŵ ţĥé ŵöŕķ éñðéð, áƒţéŕ ýöûŕ çļîçķ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮When work answers an issue, ticket or request kept outside the app, a task of its own tells that item how the work ended, after your click.‬`;
+    }
+    return `When work answers an issue, ticket or request kept outside the app, a task of its own tells that item how the work ended, after your click.`;
+  }
+  function settingsRunbookOutsideWorkItemsName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عناصر العمل الخارجية`;
+      case "de":
+        return `Externe Arbeitselemente`;
+      case "es":
+        return `Elementos de trabajo externos`;
+      case "fr":
+        return `Éléments de travail externes`;
+      case "ja":
+        return `外部の作業項目`;
+      case "ko":
+        return `외부 작업 항목`;
+      case "pt-BR":
+        return `Itens de trabalho externos`;
+      case "ru":
+        return `Внешние запросы`;
+      case "vi":
+        return `Mục công việc bên ngoài`;
+      case "zh-Hans":
+        return `外部工作项`;
+      case "zh-Hant":
+        return `外部工作項目`;
+      case "en-XA":
+        return `[Öûţšîðé ŵöŕķ îţéɱš ~~~~~~]`;
+      case "ar-XB":
+        return `‮Outside work items‬`;
+    }
+    return `Outside work items`;
+  }
+  function settingsRunbookProgramsDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كيف يصبح العمل الذي يستطيع نص برمجي أن يقرره برنامجًا: يسلّمه نائب القبطان إلى فرد من الطاقم، فيكتبه ويبدأه.`;
+      case "de":
+        return `Wie Arbeit, die ein Skript entscheiden kann, zu einem Programm wird: Der erste Offizier gibt sie einem Crewmitglied, das es schreibt und startet.`;
+      case "es":
+        return `Cómo el trabajo que un script puede decidir se convierte en un programa: el primer oficial lo pasa a un tripulante, que lo escribe y lo inicia.`;
+      case "fr":
+        return `Comment un travail qu’un script peut décider devient un programme : le second le confie à un équipier, qui l’écrit et le lance.`;
+      case "ja":
+        return `スクリプトで決められる作業がプログラムになる仕組み：一等航海士が乗組員に渡し、乗組員がそれを書いて開始します。`;
+      case "ko":
+        return `스크립트로 정할 수 있는 작업이 프로그램이 되는 방식: 일등항해사가 선원에게 맡기면 선원이 작성하고 시작해요.`;
+      case "pt-BR":
+        return `Como um trabalho que um script pode decidir vira um programa: o imediato o passa a um tripulante, que o escreve e o inicia.`;
+      case "ru":
+        return `Как работа, которую можно решить скриптом, становится программой: старпом поручает её члену экипажа, а тот пишет скрипт и запускает его.`;
+      case "vi":
+        return `Cách công việc mà kịch bản có thể tự quyết định trở thành một chương trình: thuyền phó giao cho một thủy thủ viết và khởi chạy nó.`;
+      case "zh-Hans":
+        return `脚本能决定的工作如何变成程序：大副把它交给一位船员，由船员编写并启动。`;
+      case "zh-Hant":
+        return `腳本能決定的工作如何變成程序：大副把它交給一位船員，由船員撰寫並啟動。`;
+      case "en-XA":
+        return `[Ĥöŵ ŵöŕķ á šçŕîþţ çáñ ðéçîðé ƀéçöɱéš á þŕöĝŕáɱ: ţĥé ƒîŕšţ ɱáţé ĥáñðš îţ ţö á çŕéŵɱáţé, ŵĥîçĥ ŵŕîţéš áñð šţáŕţš îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮How work a script can decide becomes a program: the first mate hands it to a crewmate, which writes and starts it.‬`;
+    }
+    return `How work a script can decide becomes a program: the first mate hands it to a crewmate, which writes and starts it.`;
+  }
+  function settingsRunbookProgramsName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `البرامج`;
+      case "de":
+        return `Programme`;
+      case "es":
+        return `Programas`;
+      case "fr":
+        return `Programmes`;
+      case "ja":
+        return `プログラム`;
+      case "ko":
+        return `프로그램`;
+      case "pt-BR":
+        return `Programas`;
+      case "ru":
+        return `Программы`;
+      case "vi":
+        return `Chương trình`;
+      case "zh-Hans":
+        return `程序`;
+      case "zh-Hant":
+        return `程序`;
+      case "en-XA":
+        return `[Þŕöĝŕáɱš ~~~]`;
+      case "ar-XB":
+        return `‮Programs‬`;
+    }
+    return `Programs`;
+  }
+  function settingsRunbookPullCommentsDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يجيب فرد الطاقم عن التعليقات على طلب السحب الخاص به حتى يُدمج: الإصلاحات الواضحة بنفسه، وغير الواضحة خيارًا لك.`;
+      case "de":
+        return `Ein Crewmitglied beantwortet Kommentare zu seinem Pull Request, bis er gemergt ist: klare Korrekturen selbst, unklare als Wahl für dich.`;
+      case "es":
+        return `Un tripulante responde a los comentarios de su solicitud de incorporación de cambios hasta que se fusiona: las correcciones claras por su cuenta, las dudosas como una elección para ti.`;
+      case "fr":
+        return `Un équipier répond aux commentaires de sa demande de tirage jusqu’à la fusion : les correctifs clairs par lui-même, les autres sous forme de choix pour vous.`;
+      case "ja":
+        return `乗組員はマージされるまで自分のプルリクエストのコメントに答えます。明確な修正は自分で行い、不明確なものはあなたの選択に回します。`;
+      case "ko":
+        return `선원이 병합될 때까지 자기 끌어오기 요청의 댓글에 답해요. 분명한 수정은 직접 하고, 분명하지 않은 건 선택지로 보여 드려요.`;
+      case "pt-BR":
+        return `Um tripulante responde aos comentários da sua solicitação de pull até o merge: correções claras por conta própria, as incertas como uma escolha para você.`;
+      case "ru":
+        return `Член экипажа отвечает на комментарии к своему пул-реквесту, пока тот не будет слит: очевидные исправления вносит сам, а неочевидные приносит вам на выбор.`;
+      case "vi":
+        return `Một thủy thủ trả lời các bình luận trên pull request của mình cho đến khi gộp: tự sửa các điểm rõ ràng, đưa các điểm chưa rõ thành lựa chọn cho bạn.`;
+      case "zh-Hans":
+        return `船员会回复自己拉取请求上的评论，直到合并：明确的修复自己完成，不明确的交给你选择。`;
+      case "zh-Hant":
+        return `船員會回覆自己 pull request 上的留言，直到合併：明確的修正自己完成，不明確的交給你選擇。`;
+      case "en-XA":
+        return `[Å çŕéŵɱáţé áñšŵéŕš çöɱɱéñţš öñ îţš þûļļ ŕéǫûéšţ ûñţîļ îţ ɱéŕĝéš: çļéáŕ ƒîẋéš ƀý îţšéļƒ, ûñçļéáŕ öñéš áš á çĥöîçé ƒöŕ ýöû. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮A crewmate answers comments on its pull request until it merges: clear fixes by itself, unclear ones as a choice for you.‬`;
+    }
+    return `A crewmate answers comments on its pull request until it merges: clear fixes by itself, unclear ones as a choice for you.`;
+  }
+  function settingsRunbookPullCommentsName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعليقات طلبات السحب`;
+      case "de":
+        return `Pull-Request-Kommentare`;
+      case "es":
+        return `Comentarios de solicitudes de incorporación de cambios`;
+      case "fr":
+        return `Commentaires de demande de tirage`;
+      case "ja":
+        return `プルリクエストのコメント`;
+      case "ko":
+        return `끌어오기 요청 댓글`;
+      case "pt-BR":
+        return `Comentários de solicitações de pull`;
+      case "ru":
+        return `Комментарии к пул-реквестам`;
+      case "vi":
+        return `Bình luận pull request`;
+      case "zh-Hans":
+        return `拉取请求评论`;
+      case "zh-Hant":
+        return `pull request 留言`;
+      case "en-XA":
+        return `[Þûļļ ŕéǫûéšţ çöɱɱéñţš ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Pull request comments‬`;
+    }
+    return `Pull request comments`;
+  }
+  function settingsRunbookSequencesDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كيف يتناول نائب القبطان التخطيط والبناء والإصلاح والبحث.`;
+      case "de":
+        return `Wie der erste Offizier Planung, Umsetzung, Fehlerbehebung und Recherche angeht.`;
+      case "es":
+        return `Cómo aborda el primer oficial la planificación, la construcción, las correcciones y la investigación.`;
+      case "fr":
+        return `Comment le second aborde la planification, la construction, les correctifs et la recherche.`;
+      case "ja":
+        return `一等航海士が計画、構築、修正、調査にどう取り組むか。`;
+      case "ko":
+        return `일등항해사가 계획, 구현, 수정, 조사를 어떻게 진행하는지.`;
+      case "pt-BR":
+        return `Como o imediato aborda planejamento, construção, correções e pesquisa.`;
+      case "ru":
+        return `Как старпом подходит к планированию, разработке, исправлению ошибок и исследованиям.`;
+      case "vi":
+        return `Cách thuyền phó tiếp cận việc lập kế hoạch, xây dựng, sửa chữa và nghiên cứu.`;
+      case "zh-Hans":
+        return `大副如何着手规划、构建、修复和调研。`;
+      case "zh-Hant":
+        return `大副如何著手規劃、建置、修正和研究。`;
+      case "en-XA":
+        return `[Ĥöŵ ţĥé ƒîŕšţ ɱáţé áþþŕöáçĥéš þļáññîñĝ, ƀûîļðîñĝ, ƒîẋîñĝ áñð ŕéšéáŕçĥ. ~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮How the first mate approaches planning, building, fixing and research.‬`;
+    }
+    return `How the first mate approaches planning, building, fixing and research.`;
+  }
+  function settingsRunbookSequencesName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `سير العمل الشائع`;
+      case "de":
+        return `Gängige Abläufe`;
+      case "es":
+        return `Flujos de trabajo habituales`;
+      case "fr":
+        return `Flux de travail courants`;
+      case "ja":
+        return `一般的なワークフロー`;
+      case "ko":
+        return `일반 작업 흐름`;
+      case "pt-BR":
+        return `Fluxos de trabalho comuns`;
+      case "ru":
+        return `Общие рабочие процессы`;
+      case "vi":
+        return `Quy trình làm việc thường gặp`;
+      case "zh-Hans":
+        return `常用工作流程`;
+      case "zh-Hant":
+        return `常用工作流程`;
+      case "en-XA":
+        return `[Çöɱɱöñ ŵöŕķƒļöŵš ~~~~~~]`;
+      case "ar-XB":
+        return `‮Common workflows‬`;
+    }
+    return `Common workflows`;
+  }
+  function settingsRunbookTestingDescription() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إرشادات الاختبار لتخطيط تغييرات الشيفرة في المشروع.`;
+      case "de":
+        return `Testanleitung für Planung und Codeänderungen in einem Projekt.`;
+      case "es":
+        return `Guía de pruebas para planificar y cambiar el código de un proyecto.`;
+      case "fr":
+        return `Conseils de test pour planifier et modifier le code d’un projet.`;
+      case "ja":
+        return `プロジェクトの計画とコード変更のためのテストの指針。`;
+      case "ko":
+        return `프로젝트의 계획과 코드 변경을 위한 테스트 지침.`;
+      case "pt-BR":
+        return `Orientações de teste para planejar e mudar o código de um projeto.`;
+      case "ru":
+        return `Рекомендации по тестированию, когда в проекте планируют или меняют код.`;
+      case "vi":
+        return `Hướng dẫn kiểm thử khi lập kế hoạch và thay đổi mã trên dự án.`;
+      case "zh-Hans":
+        return `规划和修改项目代码时的测试指南。`;
+      case "zh-Hant":
+        return `規劃和修改專案程式碼時的測試指南。`;
+      case "en-XA":
+        return `[Ţéšţîñĝ ĝûîðáñçé ƒöŕ þļáññîñĝ áñð çöðé çĥáñĝéš öñ á þŕöĵéçţ. ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Testing guidance for planning and code changes on a project.‬`;
+    }
+    return `Testing guidance for planning and code changes on a project.`;
+  }
+  function settingsRunbookTestingName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `قواعد الاختبار`;
+      case "de":
+        return `Testregeln`;
+      case "es":
+        return `Reglas de pruebas`;
+      case "fr":
+        return `Règles de test`;
+      case "ja":
+        return `テストのルール`;
+      case "ko":
+        return `테스트 규칙`;
+      case "pt-BR":
+        return `Regras de teste`;
+      case "ru":
+        return `Правила тестирования`;
+      case "vi":
+        return `Quy tắc kiểm thử`;
+      case "zh-Hans":
+        return `测试规则`;
+      case "zh-Hant":
+        return `測試規則`;
+      case "en-XA":
+        return `[Ţéšţîñĝ ŕûļéš ~~~~~]`;
+      case "ar-XB":
+        return `‮Testing rules‬`;
+    }
+    return `Testing rules`;
+  }
   function settingsRunbooksBuiltIn() {
     switch (currentLanguage()) {
       case "ar":
@@ -12796,6 +14102,69 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Your runbooks folder is on ‬${computer}‮. Open and view runbooks there.‬`;
     }
     return `Your runbooks folder is on ${computer}. Open and view runbooks there.`;
+  }
+  function settingsRunbooksPersonalPolicy() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `غير مستخدم: أوقفت مؤسستك أدلة التشغيل الخاصة بك، بما فيها نسخك من أدلة التشغيل المضمّنة. يُستخدم دليل التشغيل المضمّن الذي استبدلته نسختك مكانها.`;
+      case "de":
+        return `Nicht verwendet: Deine Organisation hat deine eigenen Leitfäden ausgeschaltet, auch deine Kopien mitgelieferter Leitfäden. Ein mitgelieferter Leitfaden, den deine Kopie ersetzt hat, wird stattdessen verwendet.`;
+      case "es":
+        return `Sin usar: tu organización desactivó tus propios manuales, incluidas tus copias de manuales incluidos. Se usa en su lugar el manual incluido que tu copia reemplazó.`;
+      case "fr":
+        return `Non utilisée : votre organisation a désactivé vos propres procédures, y compris vos copies de procédures intégrées. La procédure intégrée que votre copie remplaçait est utilisée à sa place.`;
+      case "ja":
+        return `使用されません。組織があなた自身のランブックをオフにしています。組み込みランブックのコピーも含みます。コピーが置き換えていた組み込みランブックが代わりに使われます。`;
+      case "ko":
+        return `사용 안 함: 조직이 내 런북을 껐어요. 기본 제공 런북의 사본도 포함돼요. 사본이 대신하던 기본 제공 런북이 대신 사용돼요.`;
+      case "pt-BR":
+        return `Não usado: sua organização desativou seus próprios manuais, incluindo suas cópias de manuais incluídos. O manual incluído que sua cópia substituía é usado no lugar dela.`;
+      case "ru":
+        return `Не используется: ваша организация отключила ваши собственные руководства, включая копии встроенных руководств. Вместо копии используется встроенное руководство, которое она заменяла.`;
+      case "vi":
+        return `Không dùng: tổ chức của bạn đã tắt các quy trình của riêng bạn, kể cả bản sao quy trình có sẵn. Quy trình có sẵn mà bản sao đã thay thế sẽ được dùng thay vào đó.`;
+      case "zh-Hans":
+        return `未使用：你的组织关闭了你自己的操作手册，包括你复制的内置操作手册。被你的副本替换的内置操作手册会代替它使用。`;
+      case "zh-Hant":
+        return `未使用：你的組織關閉了你自己的作業手冊，包括你複製的內建作業手冊。被你的副本取代的內建作業手冊會代替它使用。`;
+      case "en-XA":
+        return `[Ñöţ ûšéð: ýöûŕ öŕĝáñîžáţîöñ ţûŕñéð öƒƒ ýöûŕ öŵñ ŕûñƀööķš, ýöûŕ çöþîéš öƒ ƀûîļţ-îñ ŕûñƀööķš îñçļûðéð. Å ƀûîļţ-îñ ŕûñƀööķ ýöûŕ çöþý ŕéþļáçéð îš ûšéð îñ îţš þļáçé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Not used: your organization turned off your own runbooks, your copies of built-in runbooks included. A built-in runbook your copy replaced is used in its place.‬`;
+    }
+    return `Not used: your organization turned off your own runbooks, your copies of built-in runbooks included. A built-in runbook your copy replaced is used in its place.`;
+  }
+  function settingsRunbooksReplacedByPolicy(input) {
+    const name = input.name;
+    switch (currentLanguage()) {
+      case "ar":
+        return `متوقف: تُبقي مؤسستك دليل التشغيل ${name} قيد التشغيل مكانه. لا يمكن تغيير ذلك هنا.`;
+      case "de":
+        return `Aus: Deine Organisation hält stattdessen den Leitfaden ${name} eingeschaltet. Das lässt sich hier nicht ändern.`;
+      case "es":
+        return `Desactivado: tu organización mantiene activado el manual ${name} en su lugar. No se puede cambiar aquí.`;
+      case "fr":
+        return `Désactivée : votre organisation garde la procédure ${name} activée à sa place. Cela ne peut pas être modifié ici.`;
+      case "ja":
+        return `オフ: 組織が代わりにランブック「${name}」をオンにしています。ここでは変更できません。`;
+      case "ko":
+        return `꺼짐: 조직이 대신 ${name} 런북을 켜 두었어요. 여기서는 바꿀 수 없어요.`;
+      case "pt-BR":
+        return `Desativado: sua organização mantém o manual ${name} ativado no lugar dele. Não é possível alterar isso aqui.`;
+      case "ru":
+        return `Выключено: ваша организация держит включённым руководство «${name}» вместо него. Здесь это изменить нельзя.`;
+      case "vi":
+        return `Tắt: tổ chức của bạn giữ quy trình ${name} bật thay cho nó. Không thể thay đổi ở đây.`;
+      case "zh-Hans":
+        return `已关闭：你的组织保持“${name}”操作手册开启以代替它。无法在此更改。`;
+      case "zh-Hant":
+        return `已關閉：你的組織保持「${name}」作業手冊開啟以取代它。無法在此變更。`;
+      case "en-XA":
+        return `[Öƒƒ: ýöûŕ öŕĝáñîžáţîöñ ķééþš ţĥé ${name} ŕûñƀööķ öñ îñ îţš þļáçé. Îţ çáññöţ ƀé çĥáñĝéð ĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Off: your organization keeps the ‬${name}‮ runbook on in its place. It cannot be changed here.‬`;
+    }
+    return `Off: your organization keeps the ${name} runbook on in its place. It cannot be changed here.`;
   }
   function settingsRunbooksYours() {
     switch (currentLanguage()) {
@@ -17071,6 +18440,38 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `${tokens} tokens · ${period}`;
   }
+  function settingsUsageTokensRecorded(input) {
+    const tokens = input.tokens;
+    switch (currentLanguage()) {
+      case "ar":
+        return `سُجّل ${tokens} من الرموز، بلا سعر`;
+      case "de":
+        return `${tokens} Tokens erfasst, kein Preis`;
+      case "es":
+        return `${tokens} tokens registrados, sin precio`;
+      case "fr":
+        return `${tokens} jetons enregistrés, sans prix`;
+      case "ja":
+        return `${tokens}トークンを記録、価格なし`;
+      case "ko":
+        return `${tokens} 토큰 기록, 가격 없음`;
+      case "pt-BR":
+        return `${tokens} tokens registrados, sem preço`;
+      case "ru":
+        return `Записано токенов: ${tokens}, цены нет`;
+      case "vi":
+        return `Đã ghi ${tokens} token, không có giá`;
+      case "zh-Hans":
+        return `已记录 ${tokens} 个 token，无价格`;
+      case "zh-Hant":
+        return `已記錄 ${tokens} 個 token，無價格`;
+      case "en-XA":
+        return `[${tokens} ţöķéñš ŕéçöŕðéð, ñö þŕîçé ~~~~~~~~~]`;
+      case "ar-XB":
+        return `${tokens}‮ tokens recorded, no price‬`;
+    }
+    return `${tokens} tokens recorded, no price`;
+  }
   function settingsUsageUnitTokens() {
     switch (currentLanguage()) {
       case "ar":
@@ -17205,10 +18606,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     m: string(),
     a: record(string(), union([leafFillSchema, saidPartSchema])).optional()
   });
-  function saidPart(m, ...args) {
-    const [a] = args;
-    return a && Object.keys(a).length ? { m, a } : { m };
-  }
   array(strictObject({ text: string(), said: saidSchema }));
   const rigorSchema = _enum(["quick", "standard", "reviewed"]);
   _enum(["pass", "findings", "blocked"]);
@@ -17275,7 +18672,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     scope: string().trim().min(1).max(4e3).optional(),
     rigor: rigorSchema.optional(),
     requireChecks: boolean().optional(),
-    workingBranch: workingBranchSchema.optional()
+    workingBranch: workingBranchSchema.optional(),
+    ownPlaceCommands: array(string().trim().min(1)).optional()
   });
   const PROJECT_FILE_SETTING_KEYS = [
     "scope",
@@ -17754,6 +19152,11 @@ ${events}` : prompt;
     spent: number().nonnegative(),
     partial: boolean()
   });
+  const panelSignInNameSchema = object({
+    signIn: string().min(1),
+    name: string().min(1)
+  });
+  object({ panel: literal(true) });
   const crewSpeedSchema = _enum(["standard", "fast", "ultrafast"]);
   object({
     requested: crewSpeedSchema,
@@ -17769,16 +19172,13 @@ ${events}` : prompt;
   function hereAs(text, name) {
     return name === null ? text : text.replaceAll(HERE.This, name).replaceAll(HERE.this, name);
   }
-  ({
-    this: saidPart("placeThisComputer"),
-    here: saidPart("placeHere")
-  });
   const COMPUTER = {
     one: "computer"
   };
   const ANTIGRAVITY_PROVIDER_ID = "google-antigravity";
   const ANTIGRAVITY_TERMS_URL = "https://antigravity.google/terms";
   const ANTIGRAVITY_FAQ_URL = "https://antigravity.google/docs/faq";
+  const ANTIGRAVITY_TERMS_REPLY_URL = "https://github.com/google-antigravity/antigravity-cli/issues/2065";
   const ANTIGRAVITY_SIGN_IN_WORDS = {
     get title() {
       return accountsAntigravityWarningTitle();
@@ -17788,6 +19188,7 @@ ${events}` : prompt;
         accountsAntigravityWarningRuns({ here }),
         accountsAntigravityWarningSignIn(),
         accountsAntigravityWarningAllowed(),
+        accountsAntigravityWarningCrewOnly(),
         accountsAntigravityWarningSuspend(),
         accountsAntigravityWarningFaq()
       ];
@@ -17800,6 +19201,9 @@ ${events}` : prompt;
     },
     get faq() {
       return accountsAntigravityLinkFaq();
+    },
+    get reply() {
+      return accountsAntigravityLinkReply();
     },
     get go() {
       return accountsAntigravitySignInGo();
@@ -17818,7 +19222,8 @@ ${events}` : prompt;
     get links() {
       return [
         { label: ANTIGRAVITY_SIGN_IN_WORDS.terms, url: ANTIGRAVITY_TERMS_URL },
-        { label: ANTIGRAVITY_SIGN_IN_WORDS.faq, url: ANTIGRAVITY_FAQ_URL }
+        { label: ANTIGRAVITY_SIGN_IN_WORDS.faq, url: ANTIGRAVITY_FAQ_URL },
+        { label: ANTIGRAVITY_SIGN_IN_WORDS.reply, url: ANTIGRAVITY_TERMS_REPLY_URL }
       ];
     },
     get go() {
@@ -17832,7 +19237,14 @@ ${events}` : prompt;
     note: string(),
     detail: string(),
     link: object({ label: string(), url: string() }).optional(),
-    appFound: boolean().optional()
+    appFound: boolean().optional(),
+    /**
+     * The provider is off for now (`isComingSoonProvider`), not missing a
+     * program: the window says the computer's own words, never an install
+     * sentence of its own. A computer built before it
+     * (`unavailable-coming-soon.md`) sends none.
+     */
+    comingSoon: literal(true).optional()
   });
   const providerViewSchema = object({
     id: string(),
@@ -17859,7 +19271,15 @@ ${events}` : prompt;
     unavailable: unavailableSchema.optional(),
     connected: boolean(),
     activeAuthType: _enum(["oauth", "api_key"]).optional(),
-    billedPerToken: boolean()
+    billedPerToken: boolean(),
+    /**
+     * The provider keeps one account on this computer, on the sign-in its own
+     * program keeps (Antigravity while `antigravityMultiAccount` is off): once
+     * a row is there the chip adds no other, and rows offer no Make active and
+     * no sign-in with another account. A computer built before it
+     * (`provider-one-account.md`) sends none.
+     */
+    oneAccount: literal(true).optional()
   });
   const authPromptSchema = object({
     promptId: string(),
@@ -17985,15 +19405,17 @@ ${events}` : prompt;
     },
     {
       // Google's own installed Antigravity program, in its mode for other
-      // apps, on the person's own sign-in (INF-3776, INF-7957): crewmates and
-      // the first mate's seat, and the sign-in says what Google's terms and
-      // FAQ say before it starts.
+      // apps, on the person's own sign-in (INF-3776): crewmates only, each
+      // handed a whole task on the program as Google ships it, the use Google's
+      // terms and its reply on agy issue #2065 allow. The first mate never
+      // runs on it: as the orchestrator it would be the external agent loop
+      // the terms forbid (docs/antigravity-client.md, "Google's terms").
       id: ANTIGRAVITY_PROVIDER_ID,
       name: "Antigravity",
       // i18n-exempt: a product's own name
       tier: "subscription",
       backend: "antigravity",
-      roles: ["firstmate", "crewmate"],
+      roles: ["crewmate"],
       accountMode: "one_active",
       signInWarning: ANTIGRAVITY_SIGN_IN_WARNING,
       // The program's own search tool (INF-10079).
@@ -18162,8 +19584,19 @@ ${events}` : prompt;
      * in legacy fixtures/snapshots, which render as a single unnamed account.
      */
     accountId: string().optional(),
-    /** The account's user label ("Personal", "Work #2"). */
+    /**
+     * The account's label as Settings shows it: the name the person gave it
+     * ("Personal", "Work #2"), or for a Claude account the email its client
+     * reports, which the vault renames it to on every read.
+     */
     accountLabel: string().optional(),
+    /**
+     * What a panel, a card and the published views call the account, laid on
+     * by the home (`stampPanelAccountLabels`): `accountLabel`, or for a Claude
+     * account its place among the Claude accounts ("Account 2"), never its
+     * sign-in email. Absent on a reading an older home took.
+     */
+    panelAccountLabel: string().optional(),
     plan: string().optional(),
     /** Provider-reported identity (an email or org), when the fetch knows it. */
     account: string().optional(),
@@ -18261,7 +19694,15 @@ ${events}` : prompt;
      * turn's usage, a computer's placed turns included; a computer's own
      * snapshot leaves it out. Absent from an older home.
      */
-    spend: array(accountSpendSchema).optional()
+    spend: array(accountSpendSchema).optional(),
+    /**
+     * The name each Claude sign-in email the home knows goes by in the
+     * published views' lines, laid on by the home with `panelAccountLabel`
+     * (`panelSignInNames`, src/core/quota/panelAccountLabels.ts). It holds
+     * those emails, so it never reaches a panel. Absent from an older home and
+     * from a computer's own snapshot.
+     */
+    panelSignInNames: array(panelSignInNameSchema).optional()
   });
   const catalogModelViewSchema = object({
     /** Quota provider id. */
@@ -18441,6 +19882,38 @@ ${events}` : prompt;
      */
     unseen: literal(true).optional()
   });
+  const CUSTOM_RESERVED_REQUEST_KEYS = [
+    "model",
+    "stream",
+    "stream_options",
+    "messages",
+    "input",
+    "instructions",
+    "prompt",
+    "tools",
+    "tool_choice",
+    "max_tokens",
+    "max_completion_tokens",
+    "max_output_tokens",
+    "store",
+    "previous_response_id",
+    "conversation",
+    "background",
+    "service_tier",
+    "metadata",
+    "prompt_cache_key",
+    "prompt_cache_retention"
+  ];
+  const customRequestParamsSchema = record(string().min(1).max(64), json()).refine(
+    (params) => !Object.keys(params).some(
+      (key) => CUSTOM_RESERVED_REQUEST_KEYS.includes(key)
+    )
+  );
+  const customRequestFieldsSchema = object({
+    maxTokensField: _enum(["max_tokens", "max_completion_tokens"]).optional(),
+    samplingParams: customRequestParamsSchema.optional(),
+    samplingParamsByThinkingLevel: partialRecord(_enum(CUSTOM_THINKING_LEVELS), customRequestParamsSchema).optional()
+  });
   const customModelInputSchema = object({
     id: string().min(1).max(256),
     context: number().int().nonnegative(),
@@ -18463,6 +19936,8 @@ ${events}` : prompt;
     input: array(_enum(["text", "image"])).max(2).optional(),
     /** A connection file's own reasoning for a model with no profile. */
     statedReasoning: customStatedReasoningSchema.optional(),
+    /** A connection file's `compat.maxTokensField` and sampling parameters, as Pi sends them. */
+    requestFields: customRequestFieldsSchema.optional(),
     /** Wins over the connection's, one value at a time. */
     compaction: customCompactionSchema.optional()
   });
@@ -18720,9 +20195,11 @@ ${events}` : prompt;
     head: string(),
     /** The kept approval that put this version in line, not a later approval at the same head. */
     approval: string().optional(),
-    /** The change's checked title: its commit's subject in a batch. */
+    /** The change's presentation title. */
     title: string(),
-    /** The commit's body: the story's What changed and any breaking footer. */
+    /** Absent for a change whose commit carries its presentation title. */
+    squashSubject: string().optional(),
+    /** The commit body, distinct from the pull request description. */
     body: string(),
     /** When it was approved (epoch ms): the line's order. */
     at: number(),
@@ -18794,7 +20271,13 @@ ${events}` : prompt;
     /** Current approved parent whose verified replay let this member keep its earlier boundary. */
     appliedParent: string().optional(),
     commit: string(),
-    credit: batchCreditSchema.optional()
+    credit: batchCreditSchema.optional(),
+    /**
+     * The files its merge with the batch clashed in, all marked generated on both sides, that
+     * kept the batch's copy for the batch's generated commit to write again (docs/forge.md, "A
+     * clash only in generated files"). Absent when there were none.
+     */
+    generatedKept: array(string()).optional()
   });
   const batchHoldSchema = object({
     at: number(),
@@ -18903,15 +20386,29 @@ ${events}` : prompt;
      */
     queued: string().optional(),
     /**
-     * The version a merge was sent at whose outcome the host did not confirm,
-     * on a host whose merge names no version (docs/forge.md, "Batches of your
-     * own"): later passes read how it ended and never send it again.
+     * A sent merge awaiting its outcome, delivered-source verification or receipt
+     * preparation (docs/forge.md, "Batches of your own"): failed reads keep its
+     * delivery facts available without another send.
      * `mergeTask` is the host's own reference to that merge, when it gave one.
      * `pending` is when a pass first read the host's merge as still running:
      * from then Settings → Projects shows the wait with Try again, and the
      * Activity feed said so once. No time decides that the merge ended.
      */
-    unconfirmed: object({ head: string(), mergeTask: string().optional(), pending: number().optional() }).optional(),
+    unconfirmed: object({
+      head: string(),
+      mergeTask: string().optional(),
+      pending: number().optional(),
+      /** Sent facts survive confirmation and receipt-read failures without a second request. */
+      result: object({
+        sha: string().optional(),
+        head: string().optional(),
+        squash: literal(true).optional(),
+        /** The sent order and words remain evidence even after approvals change. */
+        members: array(batchMemberSchema).optional(),
+        /** Raw endpoint/source pairs never inherit a source from another reading. */
+        reports: array(object({ sha: string(), head: string() })).optional()
+      }).optional()
+    }).optional(),
     /** Its members, or the words of one, changed since it was pushed: the next pass combines it again. */
     stale: literal(true).optional(),
     /** Legacy read-only field mapped into `BatchRecord.repairSet.awaits` on load. */
@@ -18936,7 +20433,14 @@ ${events}` : prompt;
      */
     generated: string().optional(),
     /** Legacy read-only field mapped into `BatchRecord.repairSet.fixes[].trial` on read. */
-    trial: batchTrialSchema.optional()
+    trial: batchTrialSchema.optional(),
+    /**
+     * Its members whose crewmates had not yet answered the captain's newer words when the batch
+     * was ready to merge at this version, each since the first pass that found it so (docs/forge.md,
+     * "Words to a change's crewmate"): nothing is sent while one stands, and one still standing
+     * `WORDS_WAIT_MS` later leaves the batch. A combine starts without it.
+     */
+    waits: array(object({ taskId: string(), since: number() })).optional()
   });
   const batchReceiptSchema = object({
     taskId: string(),
@@ -19069,7 +20573,7 @@ ${events}` : prompt;
      */
     merged: literal(true).optional()
   });
-  const batchRecordSchema = object({
+  const batchRecordShape = object({
     line: array(batchChangeSchema),
     open: openBatchSchema.optional(),
     receipts: array(batchReceiptSchema),
@@ -19116,12 +20620,26 @@ ${events}` : prompt;
      */
     rebuilds: array(batchRebuildSchema).optional(),
     /**
+     * When a batch of this project last took a generated commit (epoch ms; docs/forge.md, "A
+     * generated commit"): from then on its batches settle a clash only in files both sides mark
+     * generated ("A clash only in generated files"). An older app ignores it.
+     */
+    regenerated: number().optional(),
+    /**
+     * The workflows the project's last finished batch reading ran, each by the host's id for
+     * it and the event that started it (docs/forge.md, "A batch's own workflows"): a later
+     * batch version stays pending until each has a run there, or `BATCH_WORKFLOWS_WAIT_MS`
+     * after its push. An older app ignores it.
+     */
+    workflows: array(object({ workflow: number(), event: string(), name: string() })).optional(),
+    /**
      * The refs, outside the project's branches, where the app published a
      * practice version for a crewmate to rebuild on, until it deletes each
      * once no told rebuild names it.
      */
     practiced: array(string()).optional()
   });
+  const batchRecordSchema = batchRecordShape;
   discriminatedUnion("action", [
     object({ action: literal("try-again"), head: string().min(1) }),
     object({
@@ -19189,6 +20707,11 @@ ${events}` : prompt;
         paused: number().nullable().optional(),
         /** Waiting-line practice ran against a verified snapshot of the currently held batch. */
         practiceOnHeld: boolean().optional(),
+        /**
+         * Waiting-line practice ran against the early run's commit of the stale held batch ahead,
+         * which tells no rebuild until that commit is the batch's version.
+         */
+        practiceOnTrial: boolean().optional(),
         line: array(
           batchTaskSchema.extend({
             at: number(),
@@ -19199,7 +20722,19 @@ ${events}` : prompt;
             /** Latest waiting-line practice result for this version, when known. */
             practice: _enum(["fits", "rebuilding", "waiting-repair"]).optional(),
             /** Key of the change ahead it clashed with or waits on in practice, when known. */
-            practiceAheadKey: string().nullable().optional()
+            practiceAheadKey: string().nullable().optional(),
+            /**
+             * Key of the unmerged change it is built on, or that its rebuilt version carries, that
+             * practice skipped it for, with no `practice` result of its own.
+             */
+            practiceWaitsKey: string().optional(),
+            /** It clashes on the early run's commit (`practiceOnTrial`), with no `practice` result of its own. */
+            practiceClashes: boolean().optional(),
+            /**
+             * Practice has no reading for it because the open batch ahead is stale with no early run
+             * to count on: it waits for that batch's repair, or for it to combine again.
+             */
+            practiceWaitsBatch: boolean().optional()
           })
         ),
         open: object({
@@ -19221,6 +20756,11 @@ ${events}` : prompt;
           stale: boolean(),
           /** The declared fixes for its hold, by key. */
           fixKeys: array(string()),
+          /**
+           * The members it waits for, ready to merge, whose crewmates have not yet answered the
+           * captain's newer words (`OpenBatch.waits`); absent with none, and from an older home.
+           */
+          waits: array(batchTaskSchema.extend({ since: number() })).optional(),
           /** Its checks as last read at its version; null before the first reading. */
           checks: batchChecksReadingSchema.nullable(),
           /**
@@ -19250,7 +20790,17 @@ ${events}` : prompt;
           /** A declared fix joins it at the next pass (`awaitedJoins`); absent from an older home. */
           fixJoins: boolean().optional(),
           /** The declared fix its checks run with before approval (`OpenBatch.trial`), until they fail. */
-          checkingFix: batchTaskSchema.nullable()
+          checkingFix: batchTaskSchema.nullable(),
+          /**
+           * The early run with a declared fix (`repairSet.fixes[].trial`) while it stands, failed
+           * or passed included: the fix's task, when the run's commit was pushed (epoch ms) and
+           * how its checks last read. `failed` while a failed check stands, even with others
+           * still running; absent from an older home, which says only `checkingFix`.
+           */
+          fixRun: batchTaskSchema.extend({
+            since: number(),
+            outcome: _enum(["running", "failed", "passed"])
+          }).nullable().optional()
         }).nullable(),
         leftOut: array(
           batchTaskSchema.extend({
@@ -19420,7 +20970,9 @@ ${events}` : prompt;
     "package-manager",
     "own-window",
     "installation",
-    "unpublished"
+    "unpublished",
+    "policy",
+    "home-first"
   ]);
   const appFollowReportSchema = strictObject({
     version: string().min(1).max(64),
@@ -19445,47 +20997,13 @@ ${events}` : prompt;
   function shortCommit(commit) {
     return commit.slice(0, 7);
   }
-  const commandEndingSchema = _enum([
-    "quit",
-    "signal",
-    "updated",
-    "restart",
-    "start-failed",
-    "crashed",
-    "not-answering"
-  ]);
-  const commandNoticeSchema = strictObject({
-    /**
-     * `waiting` while its start entry is expected to start it again, or, on
-     * `not-answering`, while Start it here waits for that run to stop;
-     * `stopped` once Start it here is offered.
-     */
-    state: _enum(["waiting", "stopped"]),
-    ending: commandEndingSchema,
-    /**
-     * Set when this window started the program itself (docs/run.md, "The
-     * window starts it"): the person never ran a command, so the line speaks
-     * of their first mate, and Start it here starts that program again.
-     */
-    byWindow: literal(true).optional(),
-    /**
-     * Set on `not-answering` when the notice names no run that does not
-     * answer: its door named none, or another run holds the folder now.
-     * Start it here then stops nothing, and the app starting again connects
-     * to whichever run is there; the line says so.
-     */
-    retries: literal(true).optional(),
-    /**
-     * Why a start this window asked of macOS ran nothing: launchd's own reason from its log, a log
-     * this account cannot read, or `never-ran`, where launchd took the job, was asked to start it
-     * directly too and never ran it, which writes no reason (`kickRunAgent`).
-     */
-    macStartDiagnostic: discriminatedUnion("kind", [
-      strictObject({ kind: literal("reason"), text: string() }),
-      strictObject({ kind: literal("unreadable") }),
-      strictObject({ kind: literal("never-ran") })
-    ]).optional()
-  });
+  const REMOTE_KINDS = [
+    "phones",
+    "computer-windows",
+    "work-computers",
+    "this-computer-users"
+  ];
+  _enum(REMOTE_KINDS);
   const deviceAbilitySchema = _enum(["control", "work"]);
   const abilityFixedSchema = _enum([
     "phone",
@@ -19494,7 +21012,8 @@ ${events}` : prompt;
     "same-computer",
     "joined-before",
     "runs-first-mate",
-    "runner-work"
+    "runner-work",
+    "policy"
   ]);
   const abilitySwitchSchema = strictObject({
     on: boolean(),
@@ -19504,6 +21023,7 @@ ${events}` : prompt;
     control: abilitySwitchSchema,
     work: abilitySwitchSchema
   });
+  const abilityGrantSchema = strictObject({ control: boolean(), work: boolean() }).refine((grant) => grant.control || grant.work);
   const abilityRefusalSchema = _enum(["last", "fixed", "unknown", "unreadable"]);
   union([
     strictObject({ ok: literal(true) }),
@@ -19525,6 +21045,55 @@ ${events}` : prompt;
     if (v6 !== void 0) return IPV6.test(v6) && v6.includes(":") ? { host: v6, port } : null;
     return name !== void 0 && HOST_NAME.test(name) ? { host: name, port } : null;
   }
+  const tailscaleStateSchema = _enum(["off", "starting", "needs-login", "running", "error"]);
+  strictObject({
+    nodeName: string().max(255).optional(),
+    dnsName: string().max(255).optional(),
+    loginName: string().max(255).optional(),
+    displayName: string().max(255).optional(),
+    tailscaleIP: string().max(64).optional()
+  });
+  const tailscaleStatusSchema = strictObject({
+    enabled: boolean(),
+    state: tailscaleStateSchema,
+    available: boolean(),
+    authUrl: string().max(2048).optional(),
+    account: string().max(255).optional(),
+    tailnet: string().max(255).optional(),
+    deviceName: string().max(255).optional(),
+    dnsName: string().max(255).optional(),
+    ips: array(string().max(64)).max(8),
+    keyExpiry: string().max(64).optional(),
+    magicDnsEnabled: boolean().optional(),
+    httpsEnabled: boolean().optional(),
+    certDomains: array(string().max(255)).max(8).optional(),
+    error: string().max(500).optional()
+  });
+  strictObject({
+    privateNetwork: boolean()
+  });
+  const phoneTailscaleSchema = strictObject({
+    inApp: boolean(),
+    privateNetwork: boolean()
+  });
+  strictObject({
+    deviceId: string().min(1).max(64),
+    status: tailscaleStatusSchema,
+    needsUpdate: literal(true).optional(),
+    /** It holds a private-network address of its own (`computer-private-network`). */
+    privateNetwork: literal(true).optional()
+  });
+  ({
+    "inf:tailscale:status": {
+      request: tuple([])
+    },
+    "inf:tailscale:set": {
+      request: tuple([strictObject({ enabled: boolean() })])
+    },
+    "inf:tailscale:logout": {
+      request: tuple([])
+    }
+  });
   const updateChannelSchema = _enum(["stable", "alpha"]);
   const updateWorkSchema = object({
     state: _enum(["saving", "resuming"]),
@@ -19541,7 +21110,17 @@ ${events}` : prompt;
     until: number().optional()
   });
   const updateLetGoSchema = object({ tasks: array(string()) });
-  strictObject({ now: literal(true).optional() });
+  strictObject({
+    now: literal(true).optional(),
+    /**
+     * The person ticked "From now on, install updates with no password" beside
+     * Install on this computer's own Version row (`linux-password-free-updates.md`):
+     * the system asks the password once to allow Infinitary's own updater,
+     * then this install and every later one runs it with none. Only this
+     * computer's own window sends it; a view's install never does.
+     */
+    allowPasswordFree: literal(true).optional()
+  });
   object({
     currentVersion: string(),
     /** The subscription the status was read for. */
@@ -19566,6 +21145,14 @@ ${events}` : prompt;
       /** A Mac update downloads, verifies and restarts only after consent. */
       restarts: boolean().optional()
     }).optional(),
+    /**
+     * A deb or rpm whose package ships Infinitary's own updater
+     * (docs/linux-packages.md, "Updates with no password";
+     * `linux-password-free-updates.md`): `on` when this account may run it
+     * with no password now, and `line`, the one command that allows it at
+     * the computer, with no screen too. Absent for every other copy.
+     */
+    passwordFree: object({ on: boolean(), line: string() }).optional(),
     /** The local app owns a persistent choice, independently of the installed version. */
     channelChoice: boolean().optional(),
     phase: _enum(["idle", "checking", "downloading", "installing", "ready", "error"]).optional(),
@@ -19580,7 +21167,7 @@ ${events}` : prompt;
     checkedAt: number().optional(),
     /** The crew's work around this update, while there is any to save or resume. */
     work: updateWorkSchema.optional(),
-    /** The last update's save passed its limit and let it go, until the next install. */
+    /** Sent only by an older core (`updateLetGoSchema`). */
     letGo: updateLetGoSchema.optional(),
     /**
      * A copy run from source by `pnpm dev`'s starter (docs/alpha.md, "Updates
@@ -19598,7 +21185,20 @@ ${events}` : prompt;
      * The paired phone or Mac, by its name, that started the update under way
      * (`home-update.md`): the notice says so, beside Update later.
      */
-    askedFrom: string().optional()
+    askedFrom: string().optional(),
+    /**
+     * The channel is set by this computer's administrator policy
+     * (`updateChannel`, docs/managed-policy.md; `policy-locked-values.md`):
+     * `channel` is the policy's, no choice changes it, and `sources` are the
+     * policy's sources that set it, each by its kind and where it lives, its
+     * policy addresses among them.
+     * `cask` is the Homebrew cask a Homebrew copy follows. Absent with no
+     * such policy, and from an older core.
+     */
+    channelLock: object({
+      sources: array(object({ kind: string().max(64), location: string().max(4096) })).max(144),
+      cask: string().max(256).optional()
+    }).optional()
   });
   union([
     object({ ok: literal(true) }),
@@ -19638,361 +21238,7 @@ ${events}` : prompt;
     reason: workSetupReasonSchema.optional()
   });
   strictObject({ deviceId: string().min(1).max(64) });
-  const deviceKindSchema = _enum(["mac", "work", "view"]);
-  _enum(["view", "work"]);
-  const deviceSystemSchema = _enum(["macos", "linux", "windows", "ios", "android"]);
-  const deviceChipSchema = _enum(["arm64", "x64"]);
-  const PAIRING_LINK_PREFIX = "infinitary://join?";
-  const KEY_TEXT_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-  const keyTextSchema = string().regex(KEY_TEXT_PATTERN);
-  const deviceNameSchema = string().trim().min(1).max(64).regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u);
-  const homeViaSchema = literal("ssh");
-  const PAIRING_LINK_ALSO_MAX = 8;
   const ADDED_ADDRESSES_MAX = 2;
-  strictObject({
-    /** The kind the home made the link for. */
-    kind: deviceKindSchema,
-    /** Where to dial, unless `via` says the device reaches the home another way. */
-    at: dialAddressSchema,
-    /** The home's pin: SHA-256 of its public key, base64url. */
-    key: keyTextSchema,
-    /** The one-use code. */
-    code: keyTextSchema,
-    /** How the device reaches the home; absent, at `at`. */
-    via: homeViaSchema.optional(),
-    /**
-     * The other addresses to try, after `at`, when the first does not answer.
-     * One optional part, so a link without it reads as before.
-     */
-    also: array(dialAddressSchema).max(PAIRING_LINK_ALSO_MAX).optional()
-  });
-  const deviceUserNameSchema = string().min(1).max(64).regex(/^[A-Za-z0-9_](?:[A-Za-z0-9_.@ -]*[A-Za-z0-9_.@-])?$/);
-  const deviceRemovalStageSchema = _enum(["when-back", "bringing-work", "cleaning-up"]);
-  strictObject({
-    into: string().min(1).max(64),
-    cert: string().min(1).max(8192),
-    signature: string().regex(/^[A-Za-z0-9_-]+$/).max(512)
-  });
-  _enum(["when-back", "now"]);
-  const foundToolsSchema = strictObject({
-    git: boolean(),
-    claudeCode: boolean()
-  });
-  const deviceUpdateBySchema = _enum(["remote-login", "connection", "command"]);
-  const deviceOtherVersionSchema = strictObject({
-    app: string().min(1).max(64).optional(),
-    than: _enum(["older", "newer"]).optional(),
-    takesWork: boolean(),
-    updateBy: deviceUpdateBySchema,
-    downloads: literal(true).optional(),
-    /**
-     * This computer runs source at a commit, and Match builds that commit there
-     * (docs/devices.md, "Matching the home's build"); absent when Match brings
-     * it to this computer's installed version.
-     */
-    source: strictObject({ commit: string().regex(/^[a-f0-9]{40,64}$/) }).optional()
-  });
-  const deviceAppVersionSchema = strictObject({
-    app: string().min(1).max(64).optional(),
-    than: _enum(["older", "newer"]).optional(),
-    same: literal(true).optional(),
-    /**
-     * Where that app stands in catching up with this computer's version, as
-     * it last told it (docs/view.md, "Following the home's version";
-     * `app-follows-home`): absent while it said nothing for this version.
-     */
-    follow: appFollowReportSchema.optional()
-  });
-  const sshStopReasonSchema = _enum([
-    "host-unknown",
-    "host-changed",
-    "key-refused",
-    "key-locked",
-    "agent-declined",
-    "agent-not-running",
-    "forwarding-refused",
-    "not-set-up",
-    "other-home"
-  ]);
-  const automaticStartupSchema = _enum([
-    "available",
-    "at-login",
-    "failed",
-    "unavailable",
-    "unknown"
-  ]);
-  const deviceSshSchema = strictObject({
-    state: _enum(["connected", "connecting", "reconnecting", "at-login", "not-started", "stopped"]),
-    reason: sshStopReasonSchema.optional(),
-    automaticStartup: automaticStartupSchema.optional()
-  });
-  const computerReachSchema = _enum([
-    "in-reach",
-    "connecting",
-    "reconnecting",
-    "out-of-reach"
-  ]);
-  function awayWord(connecting, updating, restarting) {
-    if (updating && restarting) return devicesAwayRestarting();
-    if (updating) return devicesAwayUpdating();
-    return connecting ? "connecting" : "out of reach";
-  }
-  const deviceViewSchema = strictObject({
-    id: string().min(1).max(64),
-    kind: deviceKindSchema,
-    /**
-     * The name every place shows: the one the person chose for it
-     * (docs/devices.md, "A name the person chooses"), or its own.
-     */
-    name: deviceNameSchema,
-    /**
-     * The device's own name, only while the person chose another (`name`):
-     * either word still selects it (`deviceNamed`). A view that does not list
-     * `device-saved-names` is sent the list without it.
-     */
-    ownName: deviceNameSchema.optional(),
-    /** When it joined, in milliseconds since the epoch. */
-    pairedAt: number().int().nonnegative(),
-    /**
-     * What the captain allows it (docs/devices.md, "What a computer can do"):
-     * Can control your first mate and Can take work. A view that does not
-     * list `device-abilities` is sent the row without it, with the narrower
-     * kind the saved list keeps.
-     */
-    abilities: deviceAbilitiesSchema.optional(),
-    /**
-     * The macOS user a computer that runs work runs as, as it said when it
-     * joined; absent for a view.
-     */
-    user: deviceUserNameSchema.optional(),
-    automaticStartup: automaticStartupSchema.optional(),
-    /**
-     * Whether it joined from this Mac itself - another macOS user here, or a
-     * second app on this Mac - as the home saw where it dialed from. Absent on
-     * a device that joined before the home recorded it.
-     */
-    onThisMac: boolean().optional(),
-    /**
-     * The address its person added it at over Remote Login, such as
-     * `sam@mini.local` (docs/devices.md, "Adding a computer by its address"): the
-     * home updates Firstmate there, and removes what it set up there, the same
-     * way. Absent on a device added by a link or a command.
-     */
-    remoteLogin: string().min(1).max(255).optional(),
-    /** A verified address used only for an Ubuntu package update, not for pairing. */
-    packageUpdateAt: string().min(1).max(255).optional(),
-    /**
-     * The system it runs and its chip, as its last hello said them
-     * (docs/devices.md, "What a device is"); absent on a device that has not
-     * said them since the home began keeping them.
-     */
-    system: deviceSystemSchema.optional(),
-    chip: deviceChipSchema.optional(),
-    // What the home reads of each device right now, for Settings -> Devices
-    // (docs/devices.md, "Your devices"); never saved in the list.
-    /** It is in reach: a computer that runs work takes work, a Mac that controls this Firstmate is connected. */
-    inReach: boolean().optional(),
-    /**
-     * Connected now on another version of Firstmate than this Mac's, whether
-     * or not it takes work; absent while it runs this Mac's version, and while
-     * it is out of reach, when the home cannot tell.
-     */
-    otherVersion: deviceOtherVersionSchema.optional(),
-    /**
-     * The version of Infinitary its work runs, while connected on this
-     * computer's version; one on another version says it in `otherVersion`.
-     */
-    workVersion: string().min(1).max(64).optional(),
-    /**
-     * The Infinitary app open on it now, while it controls this computer:
-     * its version, and how it compares with this computer's. Absent while no
-     * app is open there, when this computer cannot tell.
-     */
-    appVersion: deviceAppVersionSchema.optional(),
-    /** When it was last in reach, in milliseconds since the epoch. */
-    seenAt: number().int().nonnegative().optional(),
-    /**
-     * When the connection the row calls connected began, in milliseconds
-     * since the epoch. Absent while it is not connected. A "could not reach"
-     * line goes when this is newer than the line (protocol 8.17).
-     */
-    connectedAt: number().int().nonnegative().optional(),
-    /** Firstmate is open on it, controlling this Firstmate now. */
-    controlling: boolean().optional(),
-    /** Another user on this Mac, out of reach since this Mac restarted: nobody has logged in as it since. */
-    restartedSince: boolean().optional(),
-    /**
-     * What its crew's work is doing around its update (docs/devices.md,
-     * "Saving work before an update"): `saving` before anything there stops,
-     * naming the tasks it waits for, while Update later can let the update
-     * go; `resuming` after it, until each turn it stopped has started again.
-     */
-    updateWork: updateWorkSchema.optional(),
-    /**
-     * Its last update's save passed its limit and the update was let go
-     * (docs/devices.md, "Saving work before an update"), naming the tasks still
-     * running there then: its row offers Update now, until it is updated again.
-     */
-    updateLetGo: updateLetGoSchema.optional(),
-    /**
-     * The home follows its update now (docs/devices.md, "Updating"): from its
-     * crew's pause until the update ends, while it was heard from in the last
-     * `UPDATE_RETURN_MS`. Every place that names it says updating rather than
-     * out of reach. A view that does not list `computer-updating` is sent the
-     * list without it.
-     */
-    updating: literal(true).optional(),
-    /**
-     * The update the home follows (`updating`) is a restart (docs/devices.md,
-     * "Restarting"): every place that names it says restarting, except the
-     * center crew animation, which says updating. A view that does not list
-     * `computer-restarting` is sent the list without it, and reads this
-     * computer updating.
-     */
-    restarting: literal(true).optional(),
-    /**
-     * The update order over its connection may meet a Linux system package
-     * with no copy of its own to replace (docs/devices.md, "Updating";
-     * `system-package-hello`). `true`: its work said so, so only the package
-     * route over Remote Login updates it, on Ubuntu, with the password of its
-     * account there. `"maybe"`: its Linux work is older than that hello and
-     * could run either, so nothing updates it before a click. Said while its
-     * work is connected over a joined connection. A view that does not list
-     * `system-package-hello` is sent the list without it.
-     */
-    systemPackage: union([literal(true), literal("maybe")]).optional(),
-    /** The joined Linux worker runs the AppImage kept for its home. */
-    keepsOwnCopy: literal(true).optional(),
-    /**
-     * Its system package takes the package install order over its connection
-     * (`package-install-order`; docs/devices.md, "Updating a package over the
-     * connection"): Update asks its account's password in its row and installs
-     * this Mac's version there, with no Remote Login. Said beside
-     * `systemPackage: true`. A view that does not list the change is sent the
-     * list without it.
-     */
-    packageOrder: literal(true).optional(),
-    /**
-     * The one line that updates its package by hand there, for this Mac's
-     * version and its package kind, beside `systemPackage` where it does not
-     * take the package install order and this Mac knows its published
-     * package. A view that does not list `package-install-order` is sent the
-     * list without it.
-     */
-    packageLine: string().min(1).max(2048).optional(),
-    /**
-     * `packageLine` is a guess: its hello is older than the package kind's
-     * and names none, so the line updates Infinitary's Ubuntu package, which
-     * it may not run. Sent beside `packageLine` alone.
-     */
-    packageLineUbuntu: literal(true).optional(),
-    /**
-     * Out of reach, and this Mac's address changed since it was last in
-     * reach: it still looks for this Mac where it found it then, until it
-     * hears where this Mac is now (docs/devices.md, "Finding the home again").
-     */
-    addressChanged: boolean().optional(),
-    /**
-     * Out of reach, never in reach since it joined from another Mac, and it
-     * dials this Mac itself on the local network, where macOS there holds its
-     * work's dial until someone at that Mac allows it; adding it by its
-     * address reaches it over this Mac's own SSH instead (docs/devices.md,
-     * "Held on the local network").
-     */
-    heldOnLocalNetwork: boolean().optional(),
-    /**
-     * Where it last reached this computer, from what pairing keeps: on this
-     * network, or on the private network. Absent when it has not, or it
-     * reached this computer itself.
-     */
-    reachedOn: _enum(["local", "private"]).optional(),
-    /**
-     * Caller Tailscale device name when this device reached the home over the
-     * computer's built-in Tailscale device. Display-only; never decides admission.
-     */
-    tailscaleCaller: string().min(1).max(255).optional(),
-    /** How many tasks run there now. */
-    tasks: number().int().nonnegative().optional(),
-    /** The projects whose Runs on names it. */
-    runs: array(string()).optional(),
-    /**
-     * Where this Mac's own SSH connection to it stands, for a computer added
-     * by its address (docs/devices.md, "Through the home's SSH"); absent for
-     * every other device, and while this Mac keeps no such connection.
-     */
-    ssh: deviceSshSchema.optional(),
-    /**
-     * Where its removal stands: waiting until it is back, bringing its
-     * unmerged work here, then taking it off the list so it removes what
-     * Firstmate set up there.
-     */
-    removal: deviceRemovalStageSchema.optional(),
-    /**
-     * A computer that runs work, joined again under a new key (docs/devices.md,
-     * "Joined again"): the ids of earlier entries that run work, are out of
-     * reach, have its name and user, joined before it, and still hold tasks
-     * or projects. A fact the home states; only the captain's click acts on it.
-     */
-    earlier: array(string().min(1).max(64)).max(16).optional(),
-    /**
-     * Out of reach with started tasks that can move: how many the home can
-     * carry on to another computer (`inf:devices:carry-on`). An independent
-     * review follows its builder, so it is not counted; Remove now stops it.
-     * Absent from a home without that change.
-     */
-    carriesOn: number().int().positive().optional(),
-    /**
-     * Its tasks are being carried on to this computer, by id
-     * (`RUNS_ON_THIS_MAC` for the home), until it is removed.
-     */
-    carrying: string().min(1).max(64).optional(),
-    /**
-     * A Mac whose window is connected while its work is not in reach: whether
-     * its work is being set up, or why it is not running or has not reached
-     * this computer (`work-setup`, docs/devices.md, "A Mac that has not
-     * finished setting up"). Absent otherwise, and for a Mac whose window has
-     * not said.
-     */
-    workSetup: deviceWorkSetupSchema.optional()
-  });
-  strictObject({
-    moving: number().int().nonnegative(),
-    stayed: array(string().min(1).max(2e3)).max(500)
-  });
-  deviceViewSchema.pick({
-    id: true,
-    name: true,
-    inReach: true
-  });
-  const deviceCommandForSchema = _enum(["another-mac", "another-user"]);
-  strictObject({
-    kind: deviceKindSchema,
-    /** A phone link prefers detected private-network addresses, retaining local fallbacks. */
-    phone: literal(true).optional(),
-    /**
-     * Where the link tells the device to dial; when absent, the private
-     * address in use, or loopback for another user on this Mac or a Mac with none.
-     */
-    at: dialAddressSchema.optional(),
-    /**
-     * Wrap the link in the command for one: `another-mac` for kind `mac`,
-     * `another-user` for kind `work`, which only a command adds.
-     */
-    command: deviceCommandForSchema.optional()
-  });
-  strictObject({
-    /** The link's own handle, which Stop it names; not a secret, and not the link. */
-    id: string().min(1).max(64),
-    link: string().startsWith(PAIRING_LINK_PREFIX),
-    kind: deviceKindSchema,
-    expiresAt: number().int().nonnegative(),
-    /**
-     * The command that carries the link, when one was asked for: as secret as
-     * the link. Its length is bounded by the longest word Linux lets a program
-     * take (MAX_ARG_STRLEN, 128 KiB), so each word of a command within it can run.
-     */
-    command: strictObject({ for: deviceCommandForSchema, text: string().min(1).max(131072) }).optional()
-  });
   const deviceAddressNetworkSchema = _enum(["local", "private"]);
   const deviceFirewallSchema = strictObject({
     name: _enum(["ufw", "firewalld", "nixos"]),
@@ -20043,34 +21289,46 @@ ${events}` : prompt;
     outcome: _enum(["reached", "other-key", "no-answer", "not-an-address", "no-route"]),
     at: dialAddressSchema.optional()
   });
-  strictObject({
-    /** The address that answered last, dialed first. */
-    at: dialAddressSchema,
+  const commandEndingSchema = _enum([
+    "quit",
+    "signal",
+    "updated",
+    "restart",
+    "start-failed",
+    "crashed",
+    "not-answering"
+  ]);
+  const commandNoticeSchema = strictObject({
     /**
-     * The home's other addresses, tried after `at` (docs/devices.md, "Finding
-     * the home again"): the link's other addresses, then each welcome's list,
-     * as many as a link carries. Absent on one that reaches its home only
-     * through the home's SSH. Never saved in the grant's own file, which an
-     * older version must still read: `JoinedHome` keeps them beside it.
+     * `waiting` while its start entry is expected to start it again, or, on
+     * `not-answering`, while Start it here waits for that run to stop;
+     * `stopped` once Start it here is offered.
      */
-    also: array(dialAddressSchema).max(PAIRING_LINK_ALSO_MAX).optional(),
-    /** The home's pin. */
-    homeKey: keyTextSchema,
-    deviceId: string().min(1).max(64),
-    kind: deviceKindSchema,
-    /** The device's own private key, PKCS#8 PEM. */
-    key: string().min(1).max(8192),
-    /** The device's own self-signed certificate, PEM. */
-    cert: string().min(1).max(8192),
-    /** How it reaches its home; absent, at `at`. */
-    via: homeViaSchema.optional(),
+    state: _enum(["waiting", "stopped"]),
+    ending: commandEndingSchema,
     /**
-     * For a computer that runs work: whether it runs on its home's own Mac, as
-     * the home found where it joined from (`onThisMac` on the home's list) and
-     * says in each welcome (docs/helper.md, "In the background"). Absent until
-     * the home has said it.
+     * Set when this window started the program itself (docs/run.md, "The
+     * window starts it"): the person never ran a command, so the line speaks
+     * of their first mate, and Start it here starts that program again.
      */
-    onHomeMac: boolean().optional()
+    byWindow: literal(true).optional(),
+    /**
+     * Set on `not-answering` when the notice names no run that does not
+     * answer: its door named none, or another run holds the folder now.
+     * Start it here then stops nothing, and the app starting again connects
+     * to whichever run is there; the line says so.
+     */
+    retries: literal(true).optional(),
+    /**
+     * Why a start this window asked of macOS ran nothing: launchd's own reason from its log, a log
+     * this account cannot read, or `never-ran`, where launchd took the job, was asked to start it
+     * directly too and never ran it, which writes no reason (`kickRunAgent`).
+     */
+    macStartDiagnostic: discriminatedUnion("kind", [
+      strictObject({ kind: literal("reason"), text: string() }),
+      strictObject({ kind: literal("unreadable") }),
+      strictObject({ kind: literal("never-ran") })
+    ]).optional()
   });
   const leftReasonSchema = _enum(["left", "removed"]);
   const viewContactSchema = _enum(["reaching", "in-reach", "lost", "closed"]);
@@ -20189,6 +21447,13 @@ ${events}` : prompt;
        * (docs/composer.md, "Files").
        */
       anyFiles: literal(true).optional(),
+      /**
+       * The first mate's computer takes a panel's setting change from this
+       * window (the `panel-settings-from-a-view` contract change), so its
+       * panels get the settings they were granted (docs/ui-plugins.md,
+       * "Changing settings").
+       */
+      panelSettings: literal(true).optional(),
       /**
        * The first mate takes >25 MB file references in one message (the
        * `message-file-references` contract change), so a computer that runs work
@@ -20335,12 +21600,418 @@ ${events}` : prompt;
       ])
     })
   ]);
+  const deviceKindSchema = _enum(["mac", "work", "view"]);
+  _enum(["view", "work"]);
+  const deviceSystemSchema = _enum(["macos", "linux", "windows", "ios", "android"]);
+  const deviceChipSchema = _enum(["arm64", "x64"]);
+  const PAIRING_LINK_PREFIX = "infinitary://join?";
+  const KEY_TEXT_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+  const keyTextSchema = string().regex(KEY_TEXT_PATTERN);
+  const deviceNameSchema = string().trim().min(1).max(64).regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u);
+  const homeViaSchema = literal("ssh");
+  const PAIRING_LINK_ALSO_MAX = 8;
+  strictObject({
+    /** The kind the home made the link for. */
+    kind: deviceKindSchema,
+    /** Where to dial, unless `via` says the device reaches the home another way. */
+    at: dialAddressSchema,
+    /** The home's pin: SHA-256 of its public key, base64url. */
+    key: keyTextSchema,
+    /** The one-use code. */
+    code: keyTextSchema,
+    /** How the device reaches the home; absent, at `at`. */
+    via: homeViaSchema.optional(),
+    /**
+     * The other addresses to try, after `at`, when the first does not answer.
+     * One optional part, so a link without it reads as before.
+     */
+    also: array(dialAddressSchema).max(PAIRING_LINK_ALSO_MAX).optional(),
+    /**
+     * The one switch the link grants alone, when its add form turned the
+     * other off (docs/devices.md, "Choosing what it can do"); absent, both.
+     * Only words read it: the home keeps what the form allowed with the link
+     * and grants no more, whatever a device says.
+     */
+    can: deviceAbilitySchema.optional()
+  });
+  const deviceUserNameSchema = string().min(1).max(64).regex(/^[A-Za-z0-9_](?:[A-Za-z0-9_.@ -]*[A-Za-z0-9_.@-])?$/);
+  const deviceRemovalStageSchema = _enum(["when-back", "bringing-work", "cleaning-up"]);
+  strictObject({
+    into: string().min(1).max(64),
+    cert: string().min(1).max(8192),
+    signature: string().regex(/^[A-Za-z0-9_-]+$/).max(512)
+  });
+  _enum(["when-back", "now"]);
+  const foundToolsSchema = strictObject({
+    git: boolean(),
+    claudeCode: boolean()
+  });
+  const deviceUpdateBySchema = _enum(["remote-login", "connection", "command"]);
+  const deviceOtherVersionSchema = strictObject({
+    app: string().min(1).max(64).optional(),
+    than: _enum(["older", "newer"]).optional(),
+    takesWork: boolean(),
+    updateBy: deviceUpdateBySchema,
+    downloads: literal(true).optional(),
+    /**
+     * This computer runs source at a commit, and Match builds that commit there
+     * (docs/devices.md, "Matching the home's build"); absent when Match brings
+     * it to this computer's installed version.
+     */
+    source: strictObject({ commit: string().regex(/^[a-f0-9]{40,64}$/) }).optional()
+  });
+  const deviceAppVersionSchema = strictObject({
+    app: string().min(1).max(64).optional(),
+    than: _enum(["older", "newer"]).optional(),
+    same: literal(true).optional(),
+    /**
+     * Where that app stands in catching up with this computer's version, as
+     * it last told it (docs/view.md, "Following the home's version";
+     * `app-follows-home`): absent while it said nothing for this version.
+     */
+    follow: appFollowReportSchema.optional()
+  });
+  const sshStopReasonSchema = _enum([
+    "host-unknown",
+    "host-changed",
+    "key-refused",
+    "key-locked",
+    "agent-declined",
+    "agent-not-running",
+    "forwarding-refused",
+    "not-set-up",
+    "other-home"
+  ]);
+  const automaticStartupSchema = _enum([
+    "available",
+    "at-login",
+    "failed",
+    "unavailable",
+    "unknown"
+  ]);
+  const deviceSshSchema = strictObject({
+    state: _enum(["connected", "connecting", "reconnecting", "at-login", "not-started", "stopped"]),
+    reason: sshStopReasonSchema.optional(),
+    automaticStartup: automaticStartupSchema.optional()
+  });
+  const computerReachSchema = _enum([
+    "in-reach",
+    "connecting",
+    "reconnecting",
+    "out-of-reach"
+  ]);
+  function awayWord(connecting, updating, restarting) {
+    if (updating && restarting) return devicesAwayRestarting();
+    if (updating) return devicesAwayUpdating();
+    return connecting ? "connecting" : "out of reach";
+  }
+  const deviceViewSchema = strictObject({
+    id: string().min(1).max(64),
+    kind: deviceKindSchema,
+    /**
+     * The name every place shows: the one the person chose for it
+     * (docs/devices.md, "A name the person chooses"), or its own.
+     */
+    name: deviceNameSchema,
+    /**
+     * The device's own name, only while the person chose another (`name`):
+     * either word still selects it (`deviceNamed`). A view that does not list
+     * `device-saved-names` is sent the list without it.
+     */
+    ownName: deviceNameSchema.optional(),
+    /** When it joined, in milliseconds since the epoch. */
+    pairedAt: number().int().nonnegative(),
+    /**
+     * What the captain allows it (docs/devices.md, "What a computer can do"):
+     * Can control your first mate and Can take work. A view that does not
+     * list `device-abilities` is sent the row without it, with the narrower
+     * kind the saved list keeps.
+     */
+    abilities: deviceAbilitiesSchema.optional(),
+    /**
+     * The macOS user a computer that runs work runs as, as it said when it
+     * joined; absent for a view.
+     */
+    user: deviceUserNameSchema.optional(),
+    automaticStartup: automaticStartupSchema.optional(),
+    /**
+     * Whether it joined from this Mac itself - another macOS user here, or a
+     * second app on this Mac - as the home saw where it dialed from. Absent on
+     * a device that joined before the home recorded it.
+     */
+    onThisMac: boolean().optional(),
+    /** This paired work service runs beside its own home, which represents it in the map. */
+    homeWork: literal(true).optional(),
+    /**
+     * The address its person added it at over Remote Login, such as
+     * `sam@mini.local` (docs/devices.md, "Adding a computer by its address"): the
+     * home updates Firstmate there, and removes what it set up there, the same
+     * way. Absent on a device added by a link or a command.
+     */
+    remoteLogin: string().min(1).max(255).optional(),
+    /** A verified address used only for an Ubuntu package update, not for pairing. */
+    packageUpdateAt: string().min(1).max(255).optional(),
+    /**
+     * The system it runs and its chip, as its last hello said them
+     * (docs/devices.md, "What a device is"); absent on a device that has not
+     * said them since the home began keeping them.
+     */
+    system: deviceSystemSchema.optional(),
+    chip: deviceChipSchema.optional(),
+    // What the home reads of each device right now, for Settings -> Devices
+    // (docs/devices.md, "Your devices"); never saved in the list.
+    /** It is in reach: a computer that runs work takes work, a Mac that controls this Firstmate is connected. */
+    inReach: boolean().optional(),
+    /**
+     * Connected now on another version of Firstmate than this Mac's, whether
+     * or not it takes work; absent while it runs this Mac's version, and while
+     * it is out of reach, when the home cannot tell.
+     */
+    otherVersion: deviceOtherVersionSchema.optional(),
+    /**
+     * The version of Infinitary its work runs, while connected on this
+     * computer's version; one on another version says it in `otherVersion`.
+     */
+    workVersion: string().min(1).max(64).optional(),
+    /**
+     * The Infinitary app open on it now, while it controls this computer:
+     * its version, and how it compares with this computer's. Absent while no
+     * app is open there, when this computer cannot tell.
+     */
+    appVersion: deviceAppVersionSchema.optional(),
+    /** When it was last in reach, in milliseconds since the epoch. */
+    seenAt: number().int().nonnegative().optional(),
+    /**
+     * When the connection the row calls connected began, in milliseconds
+     * since the epoch. Absent while it is not connected. A "could not reach"
+     * line goes when this is newer than the line (protocol 8.17).
+     */
+    connectedAt: number().int().nonnegative().optional(),
+    /** Firstmate is open on it, controlling this Firstmate now. */
+    controlling: boolean().optional(),
+    /** Another user on this Mac, out of reach since this Mac restarted: nobody has logged in as it since. */
+    restartedSince: boolean().optional(),
+    /**
+     * What its crew's work is doing around its update (docs/devices.md,
+     * "Saving work before an update"): `saving` before anything there stops,
+     * naming the tasks it waits for, while Update later can let the update
+     * go; `resuming` after it, until each turn it stopped has started again.
+     */
+    updateWork: updateWorkSchema.optional(),
+    /** Sent only by an older home (`updateLetGoSchema`); nothing reads it. */
+    updateLetGo: updateLetGoSchema.optional(),
+    /**
+     * The home follows its update now (docs/devices.md, "Updating"): from its
+     * crew's pause until the update ends, while it was heard from in the last
+     * `UPDATE_RETURN_MS`. Every place that names it says updating rather than
+     * out of reach. A view that does not list `computer-updating` is sent the
+     * list without it.
+     */
+    updating: literal(true).optional(),
+    /**
+     * The update the home follows (`updating`) is a restart (docs/devices.md,
+     * "Restarting"): every place that names it says restarting, except the
+     * center crew animation, which says updating. A view that does not list
+     * `computer-restarting` is sent the list without it, and reads this
+     * computer updating.
+     */
+    restarting: literal(true).optional(),
+    /**
+     * The update order over its connection may meet a Linux system package
+     * with no copy of its own to replace (docs/devices.md, "Updating";
+     * `system-package-hello`). `true`: its work said so, so only the package
+     * route over Remote Login updates it, on Ubuntu, with the password of its
+     * account there. `"maybe"`: its Linux work is older than that hello and
+     * could run either, so nothing updates it before a click. Said while its
+     * work is connected over a joined connection. A view that does not list
+     * `system-package-hello` is sent the list without it.
+     */
+    systemPackage: union([literal(true), literal("maybe")]).optional(),
+    /** The joined Linux worker runs the AppImage kept for its home. */
+    keepsOwnCopy: literal(true).optional(),
+    /**
+     * Its system package takes the package install order over its connection
+     * (`package-install-order`; docs/devices.md, "Updating a package over the
+     * connection"): Update asks its account's password in its row and installs
+     * this Mac's version there, with no Remote Login. Said beside
+     * `systemPackage: true`. A view that does not list the change is sent the
+     * list without it.
+     */
+    packageOrder: literal(true).optional(),
+    /**
+     * The one line that updates its package by hand there, for this Mac's
+     * version and its package kind, beside `systemPackage` where it does not
+     * take the package install order and this Mac knows its published
+     * package. A view that does not list `package-install-order` is sent the
+     * list without it.
+     */
+    packageLine: string().min(1).max(2048).optional(),
+    /**
+     * `packageLine` is a guess: its hello is older than the package kind's
+     * and names none, so the line updates Infinitary's Ubuntu package, which
+     * it may not run. Sent beside `packageLine` alone.
+     */
+    packageLineUbuntu: literal(true).optional(),
+    /**
+     * Out of reach, and this Mac's address changed since it was last in
+     * reach: it still looks for this Mac where it found it then, until it
+     * hears where this Mac is now (docs/devices.md, "Finding the home again").
+     */
+    addressChanged: boolean().optional(),
+    /**
+     * Out of reach, never in reach since it joined from another Mac, and it
+     * dials this Mac itself on the local network, where macOS there holds its
+     * work's dial until someone at that Mac allows it; adding it by its
+     * address reaches it over this Mac's own SSH instead (docs/devices.md,
+     * "Held on the local network").
+     */
+    heldOnLocalNetwork: boolean().optional(),
+    /**
+     * Where it last reached this computer, from what pairing keeps: on this
+     * network, or on the private network. Absent when it has not, or it
+     * reached this computer itself.
+     */
+    reachedOn: _enum(["local", "private"]).optional(),
+    /**
+     * Caller Tailscale device name when this device reached the home over the
+     * computer's built-in Tailscale device. Display-only; never decides admission.
+     */
+    tailscaleCaller: string().min(1).max(255).optional(),
+    /**
+     * A phone's own Tailscale, as it last said it while connected since this
+     * computer started (`phone-tailscale`; docs/devices.md, "Who is on
+     * Tailscale"); absent from a phone that has not said it, such as one on an
+     * older app, and from every other device. A view that does not list
+     * `phone-tailscale` is sent the list without it.
+     */
+    phoneTailscale: phoneTailscaleSchema.optional(),
+    /** How many tasks run there now. */
+    tasks: number().int().nonnegative().optional(),
+    /** The projects whose Runs on names it. */
+    runs: array(string()).optional(),
+    /**
+     * Where this Mac's own SSH connection to it stands, for a computer added
+     * by its address (docs/devices.md, "Through the home's SSH"); absent for
+     * every other device, and while this Mac keeps no such connection.
+     */
+    ssh: deviceSshSchema.optional(),
+    /**
+     * Where its removal stands: waiting until it is back, bringing its
+     * unmerged work here, then taking it off the list so it removes what
+     * Firstmate set up there.
+     */
+    removal: deviceRemovalStageSchema.optional(),
+    /**
+     * A computer that runs work, joined again under a new key (docs/devices.md,
+     * "Joined again"): the ids of earlier entries that run work, are out of
+     * reach, have its name and user, joined before it, and still hold tasks
+     * or projects. A fact the home states; only the captain's click acts on it.
+     */
+    earlier: array(string().min(1).max(64)).max(16).optional(),
+    /**
+     * Out of reach with started tasks that can move: how many the home can
+     * carry on to another computer (`inf:devices:carry-on`). An independent
+     * review follows its builder, so it is not counted; Remove now stops it.
+     * Absent from a home without that change.
+     */
+    carriesOn: number().int().positive().optional(),
+    /**
+     * Its tasks are being carried on to this computer, by id
+     * (`RUNS_ON_THIS_MAC` for the home), until it is removed.
+     */
+    carrying: string().min(1).max(64).optional(),
+    /**
+     * A Mac whose window is connected while its work is not in reach: whether
+     * its work is being set up, or why it is not running or has not reached
+     * this computer (`work-setup`, docs/devices.md, "A Mac that has not
+     * finished setting up"). Absent otherwise, and for a Mac whose window has
+     * not said.
+     */
+    workSetup: deviceWorkSetupSchema.optional()
+  });
+  strictObject({
+    moving: number().int().nonnegative(),
+    stayed: array(string().min(1).max(2e3)).max(500)
+  });
+  deviceViewSchema.pick({
+    id: true,
+    name: true,
+    inReach: true
+  });
+  const deviceCommandForSchema = _enum(["another-mac", "another-user"]);
+  strictObject({
+    kind: deviceKindSchema,
+    /** A phone link prefers detected private-network addresses, retaining local fallbacks. */
+    phone: literal(true).optional(),
+    /**
+     * Where the link tells the device to dial; when absent, the private
+     * address in use, or loopback for another user on this Mac or a Mac with none.
+     */
+    at: dialAddressSchema.optional(),
+    /**
+     * Wrap the link in the command for one: `another-mac` for kind `mac`,
+     * `another-user` for kind `work`, which only a command adds.
+     */
+    command: deviceCommandForSchema.optional(),
+    /**
+     * What the add form allowed the computer this link adds, only for kind
+     * `mac` and never for a phone (docs/devices.md, "Choosing what it can
+     * do"); absent, both. The home keeps it with the link.
+     */
+    abilities: abilityGrantSchema.optional()
+  });
+  strictObject({
+    /** The link's own handle, which Stop it names; not a secret, and not the link. */
+    id: string().min(1).max(64),
+    link: string().startsWith(PAIRING_LINK_PREFIX),
+    kind: deviceKindSchema,
+    expiresAt: number().int().nonnegative(),
+    /**
+     * The command that carries the link, when one was asked for: as secret as
+     * the link. Its length is bounded by the longest word Linux lets a program
+     * take (MAX_ARG_STRLEN, 128 KiB), so each word of a command within it can run.
+     */
+    command: strictObject({ for: deviceCommandForSchema, text: string().min(1).max(131072) }).optional()
+  });
+  strictObject({
+    /** The address that answered last, dialed first. */
+    at: dialAddressSchema,
+    /**
+     * The home's other addresses, tried after `at` (docs/devices.md, "Finding
+     * the home again"): the link's other addresses, then each welcome's list,
+     * as many as a link carries. Absent on one that reaches its home only
+     * through the home's SSH. Never saved in the grant's own file, which an
+     * older version must still read: `JoinedHome` keeps them beside it.
+     */
+    also: array(dialAddressSchema).max(PAIRING_LINK_ALSO_MAX).optional(),
+    /** The home's pin. */
+    homeKey: keyTextSchema,
+    deviceId: string().min(1).max(64),
+    kind: deviceKindSchema,
+    /** The device's own private key, PKCS#8 PEM. */
+    key: string().min(1).max(8192),
+    /** The device's own self-signed certificate, PEM. */
+    cert: string().min(1).max(8192),
+    /** How it reaches its home; absent, at `at`. */
+    via: homeViaSchema.optional(),
+    /**
+     * For a computer that runs work: whether it runs on its home's own Mac, as
+     * the home found where it joined from (`onThisMac` on the home's list) and
+     * says in each welcome (docs/helper.md, "In the background"). Absent until
+     * the home has said it.
+     */
+    onHomeMac: boolean().optional()
+  });
   function userDisplayName(user) {
     return `${user.charAt(0).toUpperCase()}${user.slice(1)}`;
   }
   function deviceLabel(device) {
     if (device.ownName !== void 0) return device.name;
     return device.onThisMac && device.user ? `Running as ${userDisplayName(device.user)}` : device.name;
+  }
+  function deviceLabelSaid(device) {
+    if (device.ownName !== void 0 || !device.onThisMac || !device.user) return device.name;
+    return { m: "placeRunningAs", a: { user: userDisplayName(device.user) } };
   }
   strictObject({
     name: string().min(1).max(256),
@@ -20488,11 +22159,43 @@ ${events}` : prompt;
      */
     ageMs: number().int().nonnegative().optional(),
     /** Time since admission, absent when a running hold has no recorded admission time. */
-    runningMs: number().int().nonnegative().optional()
+    runningMs: number().int().nonnegative().optional(),
+    /**
+     * A running run's quiet stretch: milliseconds over which its processes used
+     * almost no processor (`QUIET_CPU`), read on the computer that owns the line;
+     * absent until its processes have been seen working, when their processor time
+     * could not be read, and from an older computer.
+     */
+    quietMs: number().int().nonnegative().optional(),
+    /**
+     * A running run whose program has ended while processes it left live on in its
+     * group, keeping it in the line: how many the newest process table listed. Its
+     * reservation is then only what they use, and its task's cancel stops them.
+     * Absent while its program runs, and from an older computer (`load-processes-left.md`).
+     */
+    processesLeft: number().int().positive().optional()
   });
   const loadSnapshotSchema = object({ runs: array(loadRunSchema) });
   const computerLoadReadingSchema = loadSnapshotSchema.extend({
     status: _enum(["fresh", "unknown"])
+  });
+  const LOAD_ENDINGS = ["released", "cancelled", "left", "lapsed", "refused"];
+  const wholeSchema = number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+  const loadEndedRunSchema = object({
+    id: string().uuid(),
+    taskId: string().min(1),
+    how: _enum(LOAD_ENDINGS),
+    demand: loadDemandSchema,
+    /** The highest summed resident memory its readings measured while it ran; absent when none did. */
+    peakBytes: wholeSchema.optional(),
+    /** How many readings measured it running; 0 when none did. */
+    readings: number().int().nonnegative(),
+    /** Milliseconds since it left the line. */
+    endedAgoMs: wholeSchema,
+    /** From joining the line to its admission or, when its wrapper was never told to start it, to its end; absent when its join time was never saved. */
+    waitedMs: wholeSchema.optional(),
+    /** From its admission to its end; absent when its wrapper was never told to start it or its admission time was never saved. */
+    ranMs: wholeSchema.optional()
   });
   const LOAD_ORDER = "inf:computer:load";
   ({
@@ -20501,9 +22204,21 @@ ${events}` : prompt;
         object({
           overrides: array(string().min(1)),
           moving: array(string().min(1)).optional(),
-          priorities: record(string().min(1), loadPrioritySchema).optional()
+          priorities: record(string().min(1), loadPrioritySchema).optional(),
+          /**
+           * The ended runs the home kept from that computer's earlier answers
+           * (`load-ended-runs.md`), which it then stops answering.
+           */
+          endedKept: array(string().uuid()).optional()
         })
-      ])
+      ]),
+      response: loadSnapshotSchema.extend({
+        /**
+         * Runs that left this computer's line and that no order has named kept
+         * yet; an older home reads past them, and an older computer sends none.
+         */
+        ended: array(loadEndedRunSchema).optional()
+      })
     }
   });
   const stopLabelSchema = string().trim().min(1).max(120);
@@ -20712,7 +22427,20 @@ ${events}` : prompt;
     inactiveBytes: bytes.optional(),
     speculativeBytes: bytes.optional(),
     /** Absent when macOS did not report a pressure level with this sample. */
-    memoryPressure: macMemoryPressureSchema.optional()
+    memoryPressure: macMemoryPressureSchema.optional(),
+    /**
+     * The one WSL 2 machine on a Windows reading. Absent when the table lists
+     * none or more than one, and its Linux figures are absent until this sample
+     * read them. An older home drops the field.
+     */
+    wslMachine: object({
+      /** Working set of the one `vmmemWSL` program, read in this sample. */
+      residentBytes: bytes,
+      /** Linux MemTotal. Present only together with `availableBytes`, and only from this sample. */
+      totalBytes: bytes.positive().optional(),
+      /** Linux MemAvailable. Present only together with `totalBytes`, and only from this sample. */
+      availableBytes: bytes.optional()
+    }).optional()
   });
   const pidSchema = number().int().min(2).max(2 ** 31 - 1);
   const fseventsdAutomaticSchema = object({
@@ -21302,7 +23030,25 @@ ${events}` : prompt;
      * models the captain kept (`narrowServedThere`). Absent before a read,
      * after a failed one, and from a computer older than protocol 8.7.
      */
-    accountList: array(string().min(1).max(ACCOUNT_LIST_ID_MAX)).max(SERVED_MODELS_MAX).optional()
+    accountList: array(string().min(1).max(ACCOUNT_LIST_ID_MAX)).max(SERVED_MODELS_MAX).optional(),
+    /**
+     * Whether `models` is the account's own list from a successful read there,
+     * or the list of a provider whose accounts have no list of their own to
+     * read (`listRead`): only such a list says a model left (docs/model-lists.md).
+     * Absent from a computer older than `reported-list-reads`, whose lists
+     * never say a model left.
+     */
+    read: boolean().optional()
+  });
+  const LIMIT_REFUSALS_MAX = 64;
+  const limitRefusalSchema = object({
+    accountId: string().min(1).max(256),
+    at: number().int().nonnegative()
+  });
+  const antigravityMovedSchema = object({
+    label: string().min(1).max(256),
+    removed: array(string().min(1).max(256)).max(64),
+    at: number().int().nonnegative()
   });
   const computerSignInsSchema = object({
     /** Every provider it offers, with why one cannot sign in there (Claude Code not installed). */
@@ -21325,7 +23071,21 @@ ${events}` : prompt;
      * from this list. Absent from a computer older
      * than `CUSTOM_API_SIGN_INS_SINCE`.
      */
-    served: array(computerServedAccountSchema).max(64).optional()
+    served: array(computerServedAccountSchema).max(64).optional(),
+    /**
+     * Each of its accounts a turn there was refused for its limit on while
+     * that computer's run lasts, with when (`OwnAllowance.refusedForLimit`),
+     * for the first mate's allowance line. Absent from a computer older than
+     * `reported-limit-refusals`, and when none was refused.
+     */
+    limitRefused: array(limitRefusalSchema).max(LIMIT_REFUSALS_MAX).optional(),
+    /**
+     * That this run's start moved the computer's saved Antigravity setup onto
+     * one account on agy's own sign-in, for the home's one card about it.
+     * Absent when nothing moved, and from a computer or to a home older than
+     * `antigravity-moved-on-sign-ins`.
+     */
+    antigravityMoved: antigravityMovedSchema.optional()
   });
   const signInStepSchema = discriminatedUnion("kind", [
     /** It waits for the captain: a choice, a code to paste back, or a key. */
@@ -21527,6 +23287,20 @@ ${events}` : prompt;
       request: tuple([
         object({ accountId: string().min(1).max(256), projects: useOnSchema.nullable() })
       ])
+    },
+    /**
+     * Records that the provider refused one of that computer's own accounts
+     * (`AccountVault.noteCutOff` with `refused`), saved only there, from the
+     * contract change `computer-account-refusal`: the first mate read a
+     * crewmate's report as its provider's refusal. Its rows reach the home as
+     * that computer's sign-ins, whole, so the home routes no crew work there.
+     */
+    "inf:sign-ins:hold-refused": {
+      request: tuple([object({ accountId: string().min(1).max(256) })])
+    },
+    /** Ends a refusal on one of that computer's own accounts on the captain's word (`AccountVault.tryAgain`). */
+    "inf:sign-ins:try-again": {
+      request: tuple([object({ accountId: string().min(1).max(256) })])
     },
     /**
      * Check now in the allowance reader's sheet for one of that computer's
@@ -21731,7 +23505,7 @@ ${events}` : prompt;
       where: user ? `as ${user}` : `on ${device.name}`,
       who: user ?? device.name,
       said: {
-        label: user && !renamed ? { m: "placeRunningAs", a: { user } } : device.name,
+        label: deviceLabelSaid(device),
         where: user ? { m: "placeAs", a: { user } } : { m: "placeOn", a: { computer: device.name } },
         who: user ?? device.name
       }
@@ -21835,7 +23609,13 @@ ${events}` : prompt;
      * git's typed refusal (`forgeAuthRequired`), with `projectAccess`
      * unavailable. A home that predates it drops it and reads unavailable alone.
      */
-    projectSignIn: string().min(1).max(255).optional()
+    projectSignIn: string().min(1).max(255).optional(),
+    /**
+     * The read ended before the project's host answered, with `projectAccess`
+     * unknown for want of time alone, never for a failure of its own. A home
+     * that predates it drops it and reads unknown alone.
+     */
+    projectUnanswered: literal(true).optional()
   });
   placementFactsSchema.extend({
     /** Actual identities served by this computer's own accounts, never the home's catalog. */
@@ -21933,7 +23713,9 @@ ${events}` : prompt;
     away: object({ head: string().min(1), at: number().optional() }).optional(),
     problem: string().optional(),
     unconfirmed: literal(true).optional(),
-    listed: literal(true).optional()
+    listed: literal(true).optional(),
+    card: string().min(1).optional(),
+    joined: literal(true).optional()
   });
   object({
     from: string().min(1),
@@ -22212,6 +23994,80 @@ ${events}` : prompt;
     path: string(),
     custom: boolean()
   });
+  const BUILTIN_RUNBOOK_WORDS = {
+    architecture: {
+      name: settingsRunbookArchitectureName,
+      description: settingsRunbookArchitectureDescription
+    },
+    batches: {
+      name: settingsRunbookBatchesName,
+      description: settingsRunbookBatchesDescription
+    },
+    "bring-secrets": {
+      name: settingsRunbookBringSecretsName,
+      description: settingsRunbookBringSecretsDescription
+    },
+    care: { name: settingsRunbookCareName, description: settingsRunbookCareDescription },
+    "casual-projects": {
+      name: settingsRunbookCasualProjectsName,
+      description: settingsRunbookCasualProjectsDescription
+    },
+    "computer-cleanup": {
+      name: settingsRunbookComputerCleanupName,
+      description: settingsRunbookComputerCleanupDescription
+    },
+    delivery: {
+      name: settingsRunbookDeliveryName,
+      description: settingsRunbookDeliveryDescription
+    },
+    feedback: {
+      name: settingsRunbookFeedbackName,
+      description: settingsRunbookFeedbackDescription
+    },
+    "formal-verification": {
+      name: settingsRunbookFormalVerificationName,
+      description: settingsRunbookFormalVerificationDescription
+    },
+    "from-firstmate": {
+      name: settingsRunbookFromFirstmateName,
+      description: settingsRunbookFromFirstmateDescription
+    },
+    heartbeat: {
+      name: settingsRunbookHeartbeatName,
+      description: settingsRunbookHeartbeatDescription
+    },
+    lessons: {
+      name: settingsRunbookLessonsName,
+      description: settingsRunbookLessonsDescription
+    },
+    naming: { name: settingsRunbookNamingName, description: settingsRunbookNamingDescription },
+    "outside-work-items": {
+      name: settingsRunbookOutsideWorkItemsName,
+      description: settingsRunbookOutsideWorkItemsDescription
+    },
+    programs: {
+      name: settingsRunbookProgramsName,
+      description: settingsRunbookProgramsDescription
+    },
+    "pull-comments": {
+      name: settingsRunbookPullCommentsName,
+      description: settingsRunbookPullCommentsDescription
+    },
+    sequences: {
+      name: settingsRunbookSequencesName,
+      description: settingsRunbookSequencesDescription
+    },
+    testing: {
+      name: settingsRunbookTestingName,
+      description: settingsRunbookTestingDescription
+    }
+  };
+  function builtinWords(book) {
+    return book.source === "builtin" && Object.hasOwn(BUILTIN_RUNBOOK_WORDS, book.id) ? BUILTIN_RUNBOOK_WORDS[book.id] : void 0;
+  }
+  function runbookName(book) {
+    return builtinWords(book)?.name() ?? book.name;
+  }
   function runbooksSummary(books) {
     const usable = books.filter((book) => !book.error);
     const on = usable.filter((book) => book.enabled).length;
@@ -22493,6 +24349,11 @@ ${events}` : prompt;
       }).optional()
     }),
     strictObject({ firstmate: literal("updated"), background: backgroundStateSchema }),
+    /**
+     * The person here allows the update the home asked about before it installs
+     * anything (`work update --from-home --ask`); nothing changed yet.
+     */
+    strictObject({ firstmate: literal("allowed") }),
     /** Its background's run stopped and started again, with nothing changed (`work restart`). */
     strictObject({ firstmate: literal("restarted") }),
     strictObject({
@@ -22519,7 +24380,12 @@ ${events}` : prompt;
      * Firstmate types it only to let its own key in, after the check line, and
      * keeps none of it.
      */
-    password: string().min(1).max(1024).optional()
+    password: string().min(1).max(1024).optional(),
+    /**
+     * What the add form allowed the computer (docs/devices.md, "Choosing what
+     * it can do"); absent, both. The home keeps it with the link it makes there.
+     */
+    abilities: abilityGrantSchema.optional()
   });
   const remoteLoginPasswordQuestionSchema = strictObject({
     asks: literal("password"),
@@ -22535,9 +24401,8 @@ ${events}` : prompt;
      */
     connection: literal(true).optional(),
     /**
-     * A password asked again past the update's save: its answer sends this
-     * back (`continues`), and cuts again with no wait only past a save Update
-     * now cut, never for an Update now the row offers since.
+     * Sent only by an older home, asking a password again past an update's
+     * save; this view's answer leaves it out.
      */
     continues: string().min(1).max(64).optional()
   });
@@ -22593,12 +24458,10 @@ ${events}` : prompt;
      */
     connection: literal(true).optional(),
     /**
-     * Update now (docs/devices.md, "Saving work before an update"): its crew's
-     * running turns are cut from here, as for a computer that does not save its
-     * own work, instead of waiting for them.
+     * Sent only by an older view, as its Update now; read as a plain update.
      */
     now: literal(true).optional(),
-    /** The answer to the password question asked again that named it (`continues` on that question). */
+    /** Sent only by an older view, answering an older home's `continues`; read as a plain answer. */
     continues: string().min(1).max(64).optional()
   });
   const remoteLoginDoingSchema = _enum(["add", "update", "remove", "address"]);
@@ -22718,9 +24581,16 @@ ${events}` : prompt;
     }),
     object({ kind: _enum(["summary", "warm"]), measured: usageMeasuredSchema })
   ]);
+  const CACHE_LIFETIMES = ["1h", "5m"];
   const usageSchema = usageCountsSchema.extend({
     /** Set by the Pi session for each of its requests; Claude's usage leaves it out. */
     request: usageRequestSchema.optional(),
+    /**
+     * The lifetime of the conversation's newest cache write as of this
+     * reading's newest main request (`CACHE_LIFETIMES`), where the session
+     * read the split; absent when nothing said it. Claude's usage sets it.
+     */
+    cacheLifetime: _enum(CACHE_LIFETIMES).optional(),
     /**
      * Each model that served the turn, with its own share, when the session
      * names them (Claude does: a turn can call several). The counts above are
@@ -22768,9 +24638,9 @@ ${events}` : prompt;
      */
     refused: object({ category: string().optional() }).optional(),
     /**
-     * A Claude Code policy turned the client's permission bypass off, so a
-     * crewmate's commands and edits would each wait for a yes nobody can
-     * give: the turn stopped before its work (docs/claude-client.md, "A
+     * A Claude Code policy left the client in neither permission bypass nor
+     * auto mode, so a crewmate's commands and edits would each wait for a yes
+     * nobody can give: the turn stopped before its work (docs/claude-client.md, "A
      * policy that turns bypass off"). Absent on an older side.
      */
     bypassWithheld: literal(true).optional(),
@@ -22961,7 +24831,13 @@ ${events}` : prompt;
       found: foundToolsSchema.optional(),
       again: boolean().optional(),
       /** Where it reached this computer, when the socket says. */
-      reachedOn: _enum(["local", "private"]).optional()
+      reachedOn: _enum(["local", "private"]).optional(),
+      /**
+       * The one switch a computer with both parts joined with alone, when its
+       * link's add form turned the other off (docs/devices.md, "Choosing what
+       * it can do").
+       */
+      can: deviceAbilitySchema.optional()
     }),
     /**
      * A step of adding a Mac by its address, updating Firstmate there, or
@@ -23235,6 +25111,19 @@ ${events}` : prompt;
       askId: string().optional()
     }),
     /**
+     * The Firstmate's words so far in the running model request of the turn
+     * that read the captain's newest message, emote marks taken out, each
+     * time more arrive (docs/composer.md "The last turn"). `text` is the
+     * whole of them, so a view that missed one draws the next whole. The
+     * reply line (`firstmate_reply`) replaces them when the turn ends; a view
+     * draws them only beside the message `askId` names, and never keeps them.
+     */
+    object({
+      type: literal("firstmate_writing"),
+      askId: string(),
+      text: string()
+    }),
+    /**
      * A task record changed (task-system P3): per-task invalidation for
      * `tasks.detail`. `seq` is the board sequence the change committed
      * under, the same one the next board push carries (`inf:tasks` first and
@@ -23441,6 +25330,7 @@ ${events}` : prompt;
   object({
     host: string().nullable(),
     claudeOnly: literal(true).optional(),
+    managed: literal(true).optional(),
     refusal: object({ host: string(), reason: usageReportingRefusalReasonSchema }).optional(),
     /** The host of the reporting connection the person added, which gets every model's work. */
     connection: string().optional(),
@@ -24561,6 +26451,10 @@ ${events}` : prompt;
   function formatAmount(amount, unit) {
     return formatUsage(usageValue(amount, unit), unit);
   }
+  function tokensRecorded(amount) {
+    if (amount.priced > 0 || amount.counted === 0) return void 0;
+    return settingsUsageTokensRecorded({ tokens: compactTokens(usageTokens(amount)) });
+  }
   function formatRecorded(amount, unit) {
     return amount.records === 0 ? settingsUsageNoActivity() : formatAmount(amount, unit);
   }
@@ -24624,9 +26518,11 @@ ${events}` : prompt;
   function modelName(model) {
     return model.name ?? settingsUsageModelNotRecorded();
   }
-  function modelLine(model) {
+  function modelLine(model, unit) {
     const provider = model.providerName ?? settingsUsageProviderNotRecorded();
-    return model.attribution === "recorded" ? settingsUsageModelLineRecorded({ provider }) : provider;
+    const line = model.attribution === "recorded" ? settingsUsageModelLineRecorded({ provider }) : provider;
+    const recorded = unit === "usd" ? tokensRecorded(model.amount) : void 0;
+    return recorded ? `${line} · ${recorded}` : line;
   }
   const KIND_WORDS = {
     get plan() {
@@ -25093,7 +26989,7 @@ ${events}` : prompt;
         rows: sortedModels(summary.models, unit).map((model) => ({
           id: model.id,
           name: modelName(model),
-          line: modelLine(model),
+          line: modelLine(model, unit),
           value: formatAmount(model.amount, unit)
         }))
       },
@@ -25251,7 +27147,15 @@ ${events}` : prompt;
       name: book.name,
       description: book.description,
       enabled: book.enabled,
-      ...book.error ? { error: book.error } : {}
+      ...book.error ? { error: book.error } : {},
+      // The phone's row has one line beside a runbook it cannot switch: the policy's words ride it.
+      ...book.policyOff && !book.error ? { error: settingsRunbooksPersonalPolicy() } : {},
+      ...book.policyLocked && !book.error ? {
+        error: settingsPolicyRefused({
+          setting: settingsPolicyRunbook({ name: runbookName(book) })
+        })
+      } : {},
+      ...book.policyReplacedBy && !book.error ? { error: settingsRunbooksReplacedByPolicy({ name: book.policyReplacedBy }) } : {}
     });
     const builtin = books.filter((book) => book.source === "builtin");
     const yours = books.filter((book) => book.source !== "builtin");

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "model-wait-words-said-type",
+      "reason": "Names a saved model-wait fact by its declared type so the typecheck no longer expands every catalog message there; the compiled app is unchanged."
+    }
+  ]
+}

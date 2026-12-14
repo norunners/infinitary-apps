@@ -42,7 +42,9 @@ name: Batch checks
 # Before any of that, its first job regenerates the phone's generated files,
 # the app parts list and the published contract on the batch's version; when they changed, it pushes them as one commit,
 # every check here skips, and the app's push of that commit starts this
-# check again on it (scripts/batch-regenerate.ts).
+# check again on it (scripts/batch-regenerate.ts). The same job then runs the
+# language checks (scripts/languages-check.sh), and when they fail every
+# other job skips, so the batch ends failed before any lane starts.
 #
 # Its jobs lead with the trigger its caller names, Merge batch
 # (scripts/ci-job-names.mjs).
@@ -104,6 +106,14 @@ jobs:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - id: regenerate
         run: node scripts/batch-regenerate.ts --out "$RUNNER_TEMP/regenerated"
+      # The catalog, Keyboard page and docs site language checks, on the
+      # regenerated files, so a batch whose changes together leave a word,
+      # a page or a phone message file out of step in a language fails here
+      # within minutes and no lane starts; in the code checks alone such a
+      # failure came a few minutes in while every lane ran on until the stop.
+      # `pnpm check` runs them again in the code checks.
+      - name: Check languages and messages
+        run: bash scripts/languages-check.sh
       - if: ${{ steps.regenerate.outputs.changed == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -194,7 +204,7 @@ jobs:
 
   # The alpha's full check on the batch's version, without the phone check:
   # hosted Linux, and the Mac lanes on GitHub's Macs, split into enough
-  # groups to end near the Linux lanes, but for the sixth desktop group, the
+  # groups to end near the Linux lanes, but for the last desktop group, the
   # journeys GitHub's Mac runs too close to a fixed line, on the project's Mac (docs/testing.md, "The swept batch").
   sweep:
     needs: batch
@@ -234,13 +244,21 @@ jobs:
             scripts/batch-mac-retry.mjs
             scripts/batch-pull.mjs
             scripts/batch-stop.mjs
+            scripts/check-lanes.mjs
+            scripts/github-patience.mjs
             scripts/unplaced-jobs.mjs
           sparse-checkout-cone-mode: false
+      # Each read waits out a server error or a lost connection, as the
+      # failures job's do: this job's own failed check holds the batch, and a
+      # 502 on the run's jobs once held one with no Mac lane left unplaced
+      # (batch run 48409139967).
       - id: read
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
           script: |
             const {pathToFileURL} = require('node:url');
+            const {waitOutGitHub} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/github-patience.mjs`).href);
+            waitOutGitHub(github, {log: core.info});
             const {planMacRetry} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/batch-mac-retry.mjs`).href);
             await planMacRetry({github, context, core, attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});
 
@@ -353,6 +371,9 @@ jobs:
     with:
       trigger: ${{ inputs.trigger }}
       ref: ${{ inputs.head }}
+      # Its fresh Windows 11 jobs start after a release's and before every
+      # request's.
+      queue: batch
 
   # Whether the batch changes the Android app, a phone generator or the Android
   # check itself, since the main version it left (scripts/affected-android.ts):
@@ -443,8 +464,8 @@ jobs:
       matrix:
         job: >-
           ${{ fromJSON(format('[{0}{1}]',
-            '"verify-lane-mac","verify-lane-parallel-1","verify-lane-parallel-2","verify-lane-parallel-3","verify-lane-parallel-4","verify-lane-parallel-5","verify-lane-parallel-6","verify-lane-desktop-1","verify-lane-desktop-2","verify-lane-desktop-3","verify-lane-desktop-4","verify-lane-desktop-5","verify-lane-desktop-6","windows-build","windows-check"',
-            needs.watch.outputs.stop != 'confirm' && ',"verify-tests-Unit tests-1","verify-tests-Unit tests-2","verify-tests-Unit tests-3","verify-tests-Integration tests-1","verify-tests-Integration tests-2","verify-tests-Environment checks-1","verify-tests-Environment checks-2","verify-tests-Browser tests-1","verify-confirm-0","verify-confirm-1","verify-confirm-2","verify-confirm-3","verify-confirm-4","verify-confirm-5","verify-confirm-6","verify-confirm-7","journeys-full-source-parallel-1","journeys-full-source-parallel-2","journeys-full-source-parallel-3","journeys-full-source-parallel-4","journeys-full-source-parallel-5","journeys-full-source-parallel-6","journeys-full-source-desktop-1","journeys-full-source-desktop-2","journeys-full-source-desktop-3","journeys-full-source-desktop-4","journeys-full-source-desktop-5","journeys-full-source-desktop-6"' || ''
+            '"verify-lane-mac","verify-lane-mac-unit","verify-lane-parallel-1","verify-lane-parallel-2","verify-lane-parallel-3","verify-lane-parallel-4","verify-lane-parallel-5","verify-lane-parallel-6","verify-lane-parallel-7","verify-lane-desktop-1","verify-lane-desktop-2","verify-lane-desktop-3","verify-lane-desktop-4","verify-lane-desktop-5","verify-lane-desktop-6","verify-lane-desktop-7","verify-lane-desktop-8","verify-lane-desktop-9","verify-lane-desktop-10","windows-build","windows-check","windows-check-card-overlay-windows"',
+            needs.watch.outputs.stop != 'confirm' && ',"verify-tests-Unit tests-1","verify-tests-Unit tests-2","verify-tests-Unit tests-3","verify-tests-Integration tests-1","verify-tests-Integration tests-2","verify-tests-Integration tests-3","verify-tests-Environment checks-1","verify-tests-Environment checks-2","verify-tests-Browser tests-1","verify-confirm-0","verify-confirm-1","verify-confirm-2","verify-confirm-3","verify-confirm-4","verify-confirm-5","verify-confirm-6","verify-confirm-7","verify-confirm-8","journeys-full-source-parallel-1","journeys-full-source-parallel-2","journeys-full-source-parallel-3","journeys-full-source-parallel-4","journeys-full-source-parallel-5","journeys-full-source-parallel-6","journeys-full-source-desktop-1","journeys-full-source-desktop-2","journeys-full-source-desktop-3","journeys-full-source-desktop-4","journeys-full-source-desktop-5","journeys-full-source-desktop-6","journeys-full-source-desktop-7","journeys-full-source-desktop-8","journeys-full-source-desktop-9","journeys-full-source-desktop-10"' || ''
           )) }}
     concurrency:
       group: ${{ format('batch-stop-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.job) }}
@@ -533,7 +554,7 @@ jobs:
   # The later confirm: each failed test file three rounds on the batch's
   # version, for the failed jobs no test group's confirm took, on Linux when
   # a Linux job failed and on the Mac when a Mac job did, the same machines
-  # the sweep took: the project's Mac when the desktop journeys' sixth group,
+  # the sweep took: the project's Mac when the desktop journeys' last group,
   # which runs there, failed, and GitHub's otherwise
   # (.github/actions/batch-confirm, scripts/batch-confirm.ts).
   confirm-later:
@@ -544,7 +565,7 @@ jobs:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON((contains(needs.failures.outputs.jobs, '(Mac)') || contains(needs.failures.outputs.jobs, '(Mac; group ')) && (contains(needs.failures.outputs.jobs, '(Linux') && '["linux","mac"]' || '["mac"]') || '["linux"]') }}
-    runs-on: ${{ matrix.platform == 'mac' && (contains(needs.failures.outputs.jobs, 'Desktop journeys (Mac; group 6/6)') && (fromJSON(vars.MAC_QUEUES || '{}').release_split || fromJSON(vars.MAC_QUEUES || '{}').split || vars.MAC_RUNNER || 'macos-15') || 'macos-15') || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.platform == 'mac' && (contains(needs.failures.outputs.jobs, 'Desktop journeys (Mac; group 10/10)') && (fromJSON(vars.MAC_QUEUES || '{}').release_split || fromJSON(vars.MAC_QUEUES || '{}').split || vars.MAC_RUNNER || 'macos-15') || 'macos-15') || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - name: Checkout the keep-awake action
@@ -604,14 +625,20 @@ jobs:
             scripts/batch-mac-retry.mjs
             scripts/batch-pull.mjs
             scripts/batch-stop.mjs
+            scripts/check-lanes.mjs
+            scripts/github-patience.mjs
             scripts/unplaced-jobs.mjs
           sparse-checkout-cone-mode: false
+      # Its reads wait out GitHub not answering too: a failed proof holds a
+      # batch whose retry and verdict passed.
       - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         env:
           REPLACED: ${{ needs.read-mac-retry.outputs.replaced }}
         with:
           script: |
             const {pathToFileURL} = require('node:url');
+            const {waitOutGitHub} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/github-patience.mjs`).href);
+            waitOutGitHub(github, {log: core.info});
             const {recordMacRecovery} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/batch-mac-retry.mjs`).href);
             await recordMacRecovery({
               github,

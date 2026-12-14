@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "seat-sign-out-stand-in-reply-check",
+      "reason": "Internal: the journey stand-in's lost Claude sign-in now refuses the reply check on the same login too, so the lost sign-in journey no longer sometimes pauses twice; nothing in the app changes."
+    }
+  ]
+}

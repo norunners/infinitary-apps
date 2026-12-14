@@ -50,6 +50,8 @@ const callLineSchema = z.object({
     .optional(),
 });
 
+export type BrowserRevocation = { device: string; token: string; pageUnknown?: true };
+
 export class PlacedLedger {
   /** `calls.jsonl` by call id, read once at first use. */
   private calls: Map<string, CallLine> | undefined;
@@ -104,6 +106,48 @@ export class PlacedLedger {
   /** Whether the conversation held there was refused words here (`keepRefused`). */
   refused(): boolean {
     return existsSync(join(this.dir, "refused"));
+  }
+
+  /** A confirmed fresh shell sent without a browser; invalidated before dispatch can replace its grant. */
+  keepBrowserlessGrant(device: string | undefined): void {
+    const file = join(this.dir, "browserless-grant");
+    if (device === undefined) {
+      rmSync(file, { force: true });
+      return;
+    }
+    mkdirSync(this.dir, { recursive: true });
+    writeFileSync(`${file}.next`, device);
+    renameSync(`${file}.next`, file);
+  }
+
+  browserlessGrant(): string | undefined {
+    const file = join(this.dir, "browserless-grant");
+    return existsSync(file) ? readFileSync(file, "utf8") : undefined;
+  }
+
+  /** Kept before asking for a legacy close: a lost reply does not tell whether it revoked the key. */
+  keepBrowserRevocation(revocation: BrowserRevocation | undefined): void {
+    const file = join(this.dir, "browser-revocation");
+    if (revocation === undefined) {
+      rmSync(file, { force: true });
+      return;
+    }
+    mkdirSync(this.dir, { recursive: true });
+    writeFileSync(`${file}.next`, JSON.stringify(revocation));
+    renameSync(`${file}.next`, file);
+  }
+
+  browserRevocation(): BrowserRevocation | undefined {
+    const file = join(this.dir, "browser-revocation");
+    return existsSync(file)
+      ? z
+          .object({
+            device: z.string(),
+            token: z.string(),
+            pageUnknown: z.literal(true).optional(),
+          })
+          .parse(JSON.parse(readFileSync(file, "utf8")))
+      : undefined;
   }
 
   answered(callId: string): CallLine | undefined {

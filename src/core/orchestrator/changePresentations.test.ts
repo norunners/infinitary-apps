@@ -23,6 +23,7 @@ import {
   arrange,
   BRANCH,
   HEAD,
+  reconcileDescription,
   risk,
   TASK,
 } from "../../../tests/helpers/changePresentationsHarness";
@@ -367,51 +368,6 @@ describe("saved change publication", () => {
     expect(change.body).toContain("GitLab follows separately");
     expect(card.body).toContain("GitLab follows separately");
     expect(at.upload).toHaveBeenCalledTimes(2);
-  });
-
-  it("checks complete receipts, retained evidence and audience again before completion, past human edits", async () => {
-    const at = await arrange();
-    await at.prepare();
-    const change = await at.publish();
-    await expect(at.service.assertPublished(TASK, change, at.forge)).resolves.toEqual({
-      ...change,
-      squashMessage: at.draft.whatChanged.join("\n\n"),
-    });
-    // INF-228 F2: a person's footer outside our region that the naming runbook names reaches the squash too.
-    const footer =
-      "BREAKING CHANGE: update the work computer.\nOlder computers cannot prepare this story.";
-    await expect(
-      at.service.assertPublished(
-        TASK,
-        { ...change, body: `${change.body}\n\n${footer}` },
-        at.forge,
-      ),
-    ).resolves.toMatchObject({
-      squashMessage: `${at.draft.whatChanged.join("\n\n")}\n\n${footer}`,
-    });
-    // INF-3623 (captain: "all non-code changes to the PR should keep my approval"): a
-    // person's edit inside the story no longer holds the merge; the squash is the saved story's.
-    await expect(
-      at.service.assertPublished(
-        TASK,
-        { ...change, body: `${editInside(change.body ?? "")}\n\n${footer}` },
-        at.forge,
-      ),
-    ).resolves.toMatchObject({
-      squashMessage: `${at.draft.whatChanged.join("\n\n")}\n\n${footer}`,
-    });
-    at.setVisibility("private");
-    await expect(at.service.assertPublished(TASK, change, at.forge)).rejects.toThrow(
-      /audience changed/,
-    );
-    at.setVisibility("public");
-    at.tasks.delivery.updateChangePresentation(TASK, (record) => {
-      if (!record) throw new Error("Missing ledger");
-      return { ...record, receipts: [] };
-    });
-    await expect(at.service.assertPublished(TASK, change, at.forge)).rejects.toThrow(
-      /missing a confirmed attachment/,
-    );
   });
 
   it("keeps successful receipts through a real database reopen after partial failure", async () => {
@@ -941,6 +897,7 @@ describe("deliberate publication recovery", () => {
       "\r\n",
     );
     at.change = { ...published, body };
+    await reconcileDescription(at, at.change);
     await expect(at.service.assertPublished(TASK, at.change, at.forge)).resolves.toEqual({
       ...at.change,
       squashMessage: at.draft.whatChanged.join("\n\n"),
@@ -957,6 +914,7 @@ describe("deliberate publication recovery", () => {
     const revised = await at.publish(1, { replaceRegion: current });
     expect(revised.body).toMatch(/^Human introduction\n/);
     expect(revised.body).toMatch(/Human closing words$/);
+    // Restoring the exact reconciled public text (apart from CRLF) restores its reading.
     await expect(at.service.assertPublished(TASK, revised, at.forge)).resolves.toEqual({
       ...revised,
       squashMessage: at.draft.whatChanged.join("\n\n"),
@@ -1399,6 +1357,7 @@ describe("edited story boundaries", () => {
     );
     // The person's words stay where they were, and the story replaces their edited copy.
     expect(replaced.body).toBe(presentationLines(edited).replace(shown, story));
+    await reconcileDescription(at, replaced);
     await expect(at.service.assertPublished(TASK, replaced, at.forge)).resolves.toEqual({
       ...replaced,
       squashMessage: at.draft.whatChanged.join("\n\n"),
@@ -1438,6 +1397,7 @@ describe("edited story boundaries", () => {
     expect(replaced.body?.endsWith(story)).toBe(true);
     // A story copied twice and appended again appears three times: no copy is told apart as the app's.
     expect(readPresentationRegion(replaced.body ?? "", TASK, written(at)) === story).toBe(found);
+    await reconcileDescription(at, replaced);
     await expect(at.service.assertPublished(TASK, replaced, at.forge)).resolves.toEqual({
       ...replaced,
       squashMessage: at.draft.whatChanged.join("\n\n"),
@@ -1502,6 +1462,7 @@ it("recovers an uncertain replacement with an edited story through the same deli
   expect(next.body).toContain("A person's introduction");
   expect(next.body).toContain("A person's conclusion");
   expect(at.tasks.delivery.changePresentation(TASK)?.published?.revision).toBe(2);
+  await reconcileDescription(at, next, 2);
   await expect(at.service.assertPublished(TASK, next, at.forge)).resolves.toEqual({
     ...next,
     squashMessage: at.draft.whatChanged.join("\n\n"),

@@ -5,6 +5,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import * as m from "@shared/i18n/messages.generated";
 import { withPreset } from "../../src/shared/keymap";
 import { PRESET_LABELS, type PresetId } from "../../src/shared/keyPresets";
 import { cardArrived, cardsArrived } from "./cardArrival";
@@ -141,7 +142,7 @@ export function commandSearch(page: Page): {
   row: (command: string) => Locator;
   rows: Locator;
 } {
-  const dialog = page.getByRole("dialog", { name: "Search commands and cards", exact: true });
+  const dialog = page.getByRole("dialog", { name: m.shellCommandSearchLabel(), exact: true });
   return {
     dialog,
     field: dialog.getByRole("combobox"),

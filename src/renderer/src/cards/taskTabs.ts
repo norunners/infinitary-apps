@@ -14,7 +14,9 @@ export { ACTIVITY_TAB_LABEL, CARDS_TAB_LABEL };
 
 /**
  * The tabs of a task's card (docs/task-card-tabs.md; INF-2261, the
- * captain's tab order, with Files after Cards on INF-9315): Info first, then
+ * captain's tab order, with Files after Cards on INF-9315 and Timeline next
+ * to Info on the plan for outside request #457): Info first, Timeline once
+ * the record has a line, then
  * Cards with how many once the task showed one, Files with how many once a
  * card held a file, picture, recording or sound clip, Activity once it has a
  * line, Crewmate once a crewmate has run it, then one Browser tab per page
@@ -23,6 +25,7 @@ export { ACTIVITY_TAB_LABEL, CARDS_TAB_LABEL };
  */
 export type TaskTab =
   | { kind: "info"; label: string }
+  | { kind: "timeline"; label: string }
   | { kind: "cards"; label: string; count: number }
   | { kind: "files"; label: string; count: number }
   | { kind: "activity"; label: string }
@@ -35,13 +38,23 @@ export type { RecordView };
 
 /** Whether a tab is one of the record's own views, drawn by the record entry. */
 export const isRecordView = (kind: ShownTab): kind is RecordView =>
-  kind === "info" || kind === "cards" || kind === "files" || kind === "activity";
+  kind === "info" ||
+  kind === "timeline" ||
+  kind === "cards" ||
+  kind === "files" ||
+  kind === "activity";
 
 /** Each tab's label is worded when it is read, so it follows the window's language. */
 export const INFO_TAB: TaskTab = {
   kind: "info",
   get label() {
     return m.taskTabInfo();
+  },
+};
+export const TIMELINE_TAB: TaskTab = {
+  kind: "timeline",
+  get label() {
+    return m.taskTabTimeline();
   },
 };
 export const ACTIVITY_TAB: TaskTab = {
@@ -71,6 +84,8 @@ export type TaskTabFacts = {
   files: number;
   /** The task's record holds an Activity line. */
   activity: boolean;
+  /** The task's read carries where its time went (`TaskDetail.time`). */
+  timeline: boolean;
 };
 
 export const NO_TAB_FACTS: TaskTabFacts = {
@@ -78,16 +93,20 @@ export const NO_TAB_FACTS: TaskTabFacts = {
   cards: 0,
   files: 0,
   activity: false,
+  timeline: false,
 };
 
 export function taskTabFactsOf(
-  detail: Pick<TaskDetail, "startedAt" | "cards" | "activityLog" | "timeline">,
+  detail: Pick<TaskDetail, "startedAt" | "cards" | "activityLog" | "timeline" | "time">,
 ): TaskTabFacts {
+  const activity = detail.activityLog.length > 0 || (detail.timeline?.length ?? 0) > 0;
   return {
     crewmate: hasCrewmateTab(detail),
     cards: detail.cards.length,
     files: taskFilesOf(detail.cards).count,
-    activity: detail.activityLog.length > 0 || (detail.timeline?.length ?? 0) > 0,
+    activity,
+    // Its time is read from the same records Activity reads, so it shows beside them.
+    timeline: activity && detail.time !== undefined,
   };
 }
 
@@ -97,6 +116,7 @@ export function taskTabsOf(
   facts: TaskTabFacts = NO_TAB_FACTS,
 ): TaskTab[] {
   const head: TaskTab[] = [INFO_TAB];
+  if (facts.timeline) head.push(TIMELINE_TAB);
   if (facts.cards > 0) head.push({ kind: "cards", label: m.taskTabCards(), count: facts.cards });
   if (facts.files > 0) head.push({ kind: "files", label: m.taskTabFiles(), count: facts.files });
   if (facts.activity) head.push(ACTIVITY_TAB);
@@ -262,6 +282,7 @@ export function tabFocusDone(): void {
 /** The tab commands, which act on the shown task card's strip. */
 export type TabCommand =
   | "cards.show-info"
+  | "cards.show-timeline"
   | "cards.show-cards"
   | "cards.show-files"
   | "cards.show-activity"
@@ -272,6 +293,7 @@ export type TabCommand =
 
 export function tabKindOf(command: TabCommand): ShownTab | null {
   if (command === "cards.show-info") return "info";
+  if (command === "cards.show-timeline") return "timeline";
   if (command === "cards.show-cards") return "cards";
   if (command === "cards.show-files") return "files";
   if (command === "cards.show-activity") return "activity";

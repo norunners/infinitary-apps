@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "device-sign-ins-lost-open-record",
+      "reason": "The device sign-ins journey asks the app again when a busy main process loses the answer to its link recorder to a garbage collection, as the other journey helpers do; only the tests change."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "window-shared-card-probe-turn",
+      "reason": "Test-only: the window shared-card Secrets journey reaches the core on an event-loop turn of its own, so its probes never run inside an active SQLite query; no app behavior changes."
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import { liveValidationSummarySchema } from "./liveValidationSummary";
 import { modelChoiceSchema } from "./modelChoice";
 import { modelReasonSchema } from "./modelReason";
 import { slotSchema } from "./modelSlots";
+import { modelSwitchViewSchema } from "./modelSwitch";
 import { personalReadSchema } from "./personalSet";
 import { placementSnapshotSchema } from "./placement";
 import { reasoningSchema } from "./reasoning";
@@ -23,6 +24,7 @@ import { taskBrowserFactSchema } from "./taskBrowser";
 import { taskCardHoldsShape } from "./taskFiles";
 import { taskPlanSchema } from "./taskPlan";
 import { effectiveTaskPoliciesSchema, taskRunsOnSchema } from "./taskPolicies";
+import { taskTimeSchema } from "./taskTime";
 import { taskWaitSchema } from "./taskWaits";
 import { timelineReadingSchema } from "./timeline";
 import { workPostureSchema } from "./workPosture";
@@ -307,11 +309,21 @@ const taskMoveAllowanceSchema = z.discriminatedUnion("ok", [
  * (docs/helper.md, "Runs on"): where it started, or where it would start
  * now. `name` is that computer as the feed names it ("Mac mini", "Running
  * as Builder"), `where` as the Tasks row reads it after the project ("on
- * Mac mini", "as Builder"). `reach` names whether open or underway work's computer is ready, connecting, or out of reach.
+ * Mac mini", "as Builder"), both in English. `said` carries the same two as
+ * facts (docs/i18n.md, "Saved facts"), which the window and the phone word in
+ * the reader's language; an older home sends none. `reach` names whether open
+ * or underway work's computer is ready, connecting, or out of reach.
  */
 export const taskPlaceSchema = z.object({
   name: z.string(),
   where: z.string(),
+  said: z
+    .object({
+      /** A computer's own name stays as it is; another user of this one is a message. */
+      name: z.union([z.string(), saidPartSchema]),
+      where: saidPartSchema,
+    })
+    .optional(),
   /** The core's one reach reading; absent on a historical task place. */
   reach: computerReachSchema.optional(),
   /** Connected on an older app, so it takes no new work until updated. */
@@ -396,7 +408,23 @@ export const moveOptionsSchema = z.discriminatedUnion("ok", [
 ]);
 export type MoveOptions = z.infer<typeof moveOptionsSchema>;
 
-export const taskViewSchema = z.object({
+/**
+ * A stop the crew declared (INF-10347's plan, part crew-stop): the task's
+ * own crewmate, or the review of its change (by that review's key), moved
+ * it to the backlog with why it stopped and what it waits until. The host
+ * keeps the words as written and acts on neither: only a recorded start
+ * ends the stop.
+ */
+export const crewStopSchema = z.strictObject({
+  by: z.enum(["crewmate", "review"]),
+  /** The review's key, when the review stopped the change it reads. */
+  review: z.string().optional(),
+  why: z.string(),
+  until: z.string(),
+});
+export type CrewStop = z.infer<typeof crewStopSchema>;
+
+const taskViewShape = {
   id: z.string(),
   /** `<PROJECT_KEY>-<seq>`, the conversational handle (D6). */
   key: z.string(),
@@ -427,8 +455,25 @@ export const taskViewSchema = z.object({
    */
   movable: z.literal(true).optional(),
   computerMove: computerMoveViewSchema.optional(),
+  /**
+   * A switch of started work to another model that waits for its
+   * crewmate's turn to end or runs now (docs/task-record.md, "Switching a
+   * started task to another model"). Absent otherwise, and on an older home.
+   */
+  modelSwitch: modelSwitchViewSchema.optional(),
+  /**
+   * Started work the record's model menu may switch (docs/task-record.md,
+   * "The model menu"): it runs on a model, and where it runs is in reach.
+   */
+  modelSwitchable: z.literal(true).optional(),
   kind: taskKindSchema,
   title: z.string(),
+  /**
+   * Its name in at most three words, as its title's author wrote it
+   * (docs/task-record.md, "A task's short title"). Absent when none was
+   * written, and on an older home: a reader uses `taskShortTitle`.
+   */
+  shortTitle: z.string().optional(),
   goal: z.string().nullable(),
   /** 0 urgent .. 3 low. */
   priority: z.number(),
@@ -580,6 +625,13 @@ export const taskViewSchema = z.object({
    */
   backlogSince: z.number().optional(),
   /**
+   * Who stopped it, when the crew did (INF-10347's plan, part crew-stop):
+   * its crewmate, or the review of its change, with why and what it waits
+   * until, as they wrote them. Absent when the captain or the first mate
+   * moved it, and on an older home.
+   */
+  backlogStop: crewStopSchema.optional(),
+  /**
    * When the captain pinned it to the top of Tasks (INF-3127): it lists in
    * Pinned whatever its state. Absent while it is not pinned, and on an older home.
    */
@@ -593,7 +645,13 @@ export const taskViewSchema = z.object({
   updatedAt: z.number(),
   startedAt: z.number().nullable(),
   closedAt: z.number().nullable(),
-});
+};
+// An interface, unlike a type alias, makes the IPC contracts' inferred types
+// print this shape by name; inlined, they pass the compiler's serialization
+// limit (TS7056).
+type TaskViewFields = typeof taskViewShape;
+export interface TaskViewShape extends TaskViewFields {}
+export const taskViewSchema: z.ZodObject<TaskViewShape> = z.object(taskViewShape);
 export type TaskView = z.infer<typeof taskViewSchema>;
 
 /**
@@ -716,6 +774,24 @@ export type TaskBoardRead = z.infer<typeof taskBoardReadSchema>;
 
 /** Closed rows stay on the board this long after closing. */
 export const BOARD_RECENT_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a closed task closed before the board's seven days, `at` being
+ * when the board was read. The board still holds such a task as the parent
+ * of open or recently closed work, for a put-aside card, or as a pin; it lists
+ * in no Done or Dropped lane and no "done · 7d" group or count (the captain's
+ * answer on INF-11309's review: "Take closed plans out of Done after seven
+ * days unless pinned"), while a put-aside card keeps it in Waiting on you.
+ */
+export function closedPastWeek(
+  task: { status: string; closedAt: number | null },
+  at: number,
+): boolean {
+  return (
+    (task.status === "done" || task.status === "dropped") &&
+    (task.closedAt ?? 0) < at - BOARD_RECENT_MS
+  );
+}
 
 export const taskEventViewSchema = z.object({
   id: z.number(),
@@ -855,7 +931,7 @@ export const taskCardRowSchema = z.strictObject({
 export type TaskCardRow = z.infer<typeof taskCardRowSchema>;
 
 /** One record in full: the view plus what the board leaves out. */
-export const taskDetailSchema = taskViewSchema.extend({
+const taskDetailObject = taskViewSchema.extend({
   cost: taskCostViewSchema.optional(),
   /**
    * Its parts, each as its Tasks row reads it, in the order they were filed
@@ -936,6 +1012,12 @@ export const taskDetailSchema = taskViewSchema.extend({
   /** Every retained source, including evidence, opened read-only from its exact reference. */
   timeline: z.array(timelineReadingSchema).optional(),
   /**
+   * Where the task's time went, worked out at this read from the records the
+   * app keeps (the Timeline tab, docs/task-record.md "Where a task's time
+   * went"). Absent from an older home.
+   */
+  time: taskTimeSchema.optional(),
+  /**
    * The last sentence the crewmate wrote in its session, with its time
    * (`CrewActions.said`): its Now line between its notes (INF-557). Absent
    * or null when it wrote none, or nothing reads its sessions.
@@ -996,8 +1078,15 @@ export const taskDetailSchema = taskViewSchema.extend({
    * on another computer.
    */
   browser: taskBrowserFactSchema.optional(),
+  browserDisabled: z.literal(true).optional(),
 });
-export type TaskDetail = z.infer<typeof taskDetailSchema>;
+/**
+ * An interface, so declarations name it instead of writing out the record:
+ * the IPC contract's inferred type would otherwise pass the length
+ * TypeScript will serialize (TS7056).
+ */
+export interface TaskDetail extends z.infer<typeof taskDetailObject> {}
+export const taskDetailSchema: z.ZodType<TaskDetail> = taskDetailObject;
 
 /**
  * What changed between two boards: every board push after the first, at any

@@ -27,6 +27,7 @@ import { framePanelActions } from "../plugins/panelActions";
 import { onPanelAsk, onPanelFocus } from "../plugins/panelCards";
 import { usePanelView } from "../plugins/panelPoint";
 import { panelRail } from "../plugins/panelRail";
+import { viewPanelChanges } from "../plugins/panelSettings";
 import { FRAME_PANEL_MAX_AUTO_HEIGHT } from "../plugins/Rail";
 import { usePanelCollapsed } from "../plugins/railStore";
 import { showPanelFile } from "./PanelFileViewer";
@@ -247,13 +248,16 @@ function usePage(
 }
 
 /**
- * The settings a page may change: its grant, only in the window of the
- * computer holding the first mate, since the change reaches no other
- * (docs/ui-plugins.md, "Changing settings"); a view of another one gets none.
+ * The settings a page may change (docs/ui-plugins.md, "Changing settings"):
+ * its whole grant in the window of the first mate's computer; in a window of
+ * another computer, the granted settings that live with the first mate and
+ * the window's own look, layout and update, which change there, once the
+ * first mate's computer takes the change from a view and this one may do
+ * more than read, kept through a contact drop (`viewPanelChanges`).
  */
 function useChanges(content: FramedPanelContent): readonly string[] {
-  const view = useShellStore((s) => s.thisMac?.role === "view");
-  return view ? [] : (content.actions ?? []);
+  const thisMac = useShellStore((s) => s.thisMac);
+  return viewPanelChanges(thisMac, content.actions ?? []);
 }
 
 /** The frame config's reads and views, and the controller's, from a content's lists. */

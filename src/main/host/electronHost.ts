@@ -1,13 +1,17 @@
 import { packageLauncher } from "@core/helper/launcher";
 import type { HostCapabilities } from "@core/host";
+import { hostEnv } from "@core/hostEnv";
 import type { SecretClipboard } from "@core/secrets/clipboard";
 import * as m from "@shared/i18n/messages.generated";
 import { type BuildFlavor, userDataFolderFor } from "@shared/userDataFolders";
 import { app, clipboard, dialog, Notification, shell } from "electron";
 import { hostDesktop, hostPlatform, hostPlatformProfile } from "../../core/platform";
+import { relaunchInstalledCopy } from "../appImageRestart";
 import { noteNoticedCard, noteNotifiedCard } from "../notifiedCard";
+import { followProcessesGone } from "../processesGone";
 import { packagedFlavor, readPackageJsonAt } from "../userDataDir";
 import { appWindows, frontWindows } from "../windows";
+import { askNotification } from "./askNotification";
 import { type AutostartEntry, readAutostart, writeAutostart } from "./autostartEntry";
 import { createAxiProcessSpawner } from "./axiProcess";
 import { createDarwinSecretClipboard } from "./darwinSecretClipboard";
@@ -237,6 +241,9 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
         ? openExternalOnLinux(url)
         : shell.openExternal(url),
     temporaryDir: () => app.getPath("temp"),
+    processesGone: (hear) => {
+      followProcessesGone(app, hear);
+    },
     ...(hostPlatform() === "darwin" &&
     app.isPackaged &&
     !isolatedUserDataDir &&
@@ -257,7 +264,20 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
     relaunch:
       options.relaunch ??
       ((execPath) => {
-        if (!isolatedUserDataDir) app.relaunch(execPath ? { execPath, args: [] } : undefined);
+        // An AppImage path starts from this process. Electron's relaunch
+        // helper would start it with no_new_privs, and the new file could
+        // not mount (#697).
+        relaunchInstalledCopy({
+          platform: hostPlatform(),
+          isolated: Boolean(isolatedUserDataDir),
+          execPath,
+          args: [],
+          env: hostEnv(),
+          pid: process.pid,
+          electronRelaunch: (next, args) => {
+            app.relaunch(next ? { execPath: next, args: [...args] } : undefined);
+          },
+        });
         app.quit();
       }),
     // A Windows installer's hand-over opens the new copy: a window only quits,
@@ -306,6 +326,22 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
         });
         notification.show();
       },
+      // The yes at this computer asks with Allow and Not now (docs/managed-policy.md, "A yes on this computer").
+      ...(() => {
+        const ask = askNotification({
+          isolated: Boolean(isolatedUserDataDir),
+          packaged: app.isPackaged,
+          openWindow: () => {
+            const win = frontWindows()[0];
+            if (win) {
+              if (win.isMinimized()) win.restore();
+              win.show();
+              win.focus();
+            } else openWindow?.();
+          },
+        });
+        return ask ? { ask } : {};
+      })(),
     },
     presence: {
       // A native login item where Electron has one; the desktop's autostart

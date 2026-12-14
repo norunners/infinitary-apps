@@ -74,7 +74,7 @@ describe("ordinary merge clicks are not general consent (INF-3284)", () => {
     const result = await h.supervisor.settling.settle.settleTaskDetailed(h.taskId, "merge-pr");
     expect(result.refusal).toMatchObject({ refused: "autonomy-off", ways: [] });
     expect(result.text).toContain("is not yours to do: autonomy is off for this task");
-    expect(result.text).toContain(KEPT_APPROVAL_WORDS);
+    expect(result.text).toContain(KEPT_APPROVAL_WORDS.captain);
     expect(result.text).toContain(`waits on checks at ${h.authorization()?.waiting?.head}`);
     expect(result.text).not.toContain(softHoldWords("asks-first", "firstmate"));
     expect(h.authorization()).toMatchObject({ status: "standing", issuer: "captain" });

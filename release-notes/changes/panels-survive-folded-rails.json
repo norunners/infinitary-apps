@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "panels-survive-folded-rails",
+      "kind": "fix",
+      "area": "other",
+      "title": "Docked panels resume after the rails fold away",
+      "body": "Panels docked beside the board no longer say they stopped responding after the rails were folded away under a wide card or the expanded message box while your computer was busy. They pick up where they left off when the rails come back.",
+      "noPicture": "This stops an error line from appearing; no view looks different.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

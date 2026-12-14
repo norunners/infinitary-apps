@@ -5,6 +5,7 @@ The `personal-resources` action also lets the first mate change it when asked, t
 The home persists it under `personal-resources` in SettingsStore and applies it when the supervisor opens a new crewmate session, including a reopened task.
 A running session keeps the choice it opened with; turning the switch off takes effect on the next session.
 The first mate and one-shot model calls do not read personal resources.
+An administrator's `disablePersonalResources` key turns the switch off and read-only, and `disableClaudePluginSkills` leaves plugin skills out (`docs/managed-policy.md`, "The skill and personal-resource keys").
 
 ## The home's files
 
@@ -14,7 +15,7 @@ The first readable instruction file wins: `~/AGENTS.md`, `~/.claude/CLAUDE.md`, 
 An absent, unreadable, non-file or oversized candidate falls through to the next.
 The maximum is 128 KiB per instruction file or SKILL.md.
 The reader lists at most 256 skills directly beneath `~/.agents/skills`, then `~/.claude/skills`; the first folder holding a name wins.
-Project skill names take precedence over personal names, including in the personal workspace.
+Project skill names take precedence over personal names, including in the personal workspace; under an administrator's `disableRepositorySkills` no project skill is listed, so none takes a name.
 The `infinitary-axi` skill, which `infinitary-axi setup` writes for the person's own agents, is never listed: that command reads Infinitary as the person, never as the crew (`docs/axi-commands.md`).
 Links are supported, so a user's files managed elsewhere remain usable.
 The reader never writes to the home files or reads settings, MCP configuration, hooks, other agent folders or automatic notes, except which Claude Code plugins are on (below).
@@ -45,19 +46,20 @@ The home reads its own files as one set (`src/core/session/personalSet.ts`): the
 Each turned-on plugin's files that travel follow, under `.claude/plugins/<plugin id>/` laid out as inside the plugin, whatever version the home has, so an update is a new version of the set under the same paths and nothing is linked by hand.
 Its version is a fingerprint, the SHA-256 of each file's path, contents hash and executable bit in path order, so the same files give the same version on any computer.
 A set travels whole in one order, so it is held to half a connection frame; a skill or plugin that would take it past that stays out whole and is named in the home's log once each time that changes.
+The kept copies of the person's turned-on hooks travel in the same set under `.infinitary-hooks/<sha256>/<name>` while Hooks is on, whether or not this switch is ([hooks](hooks.md), "On another computer"); they go first and count against the same budget, and a copy that would take the set past it stays out, so the computer stops the calls its hook covers.
 Plugins are listed after every skill folder, so a large plugin never crowds out the person's own skills.
 The budget is counted from each file's size as it is listed, so a skill too large to send (one holding its own packages, say) is never read.
 `HomePersonalSet` lists the set again whenever it is asked and keeps the newest version, with since when the home has had it, in SettingsStore under `personal-version`.
 It reads a file again only when its listing changed (its size, times, mode or inode), keeping each file's hash otherwise, and reads the whole set only when it sends one.
 
-`PersonalSync` (`src/core/placed/personalSync.ts`) keeps each computer that runs work on the home's version, while the switch is on, through the `inf:session:personal` order.
+`PersonalSync` (`src/core/placed/personalSync.ts`) keeps each computer that runs work on the home's version, while the switch or Hooks is on, through the `inf:session:personal` order.
 Each computer's roster says which version it keeps; the home sends its set only when that is not the version it has now, one send at a time per computer.
 It sends at each contact, before a placed open that reads personal resources, when the switch turns on, and when a read of the set finds a new version.
 Both sides speak the `personal-sync` contract change (`src/shared/contract-changes/personal-sync.md`): a home sends only to a computer that lists it, and a computer reads the kept set only for a home that lists it, reading its own home folder for an older home as before.
 Plugin files go only to a computer that lists the `personal-plugins` change (`src/shared/contract-changes/personal-plugins.md`); a computer without it is sent the set without them, under that set's own version, and is sent nothing more while neither changes.
 
 On the computer, `PersonalCopy` (`src/core/helper/personalCopy.ts`) is the one writer over `personal/` in its work folder (`docs/helper.md`).
-It accepts only the three instruction files, files inside a skill folder and files inside a plugin's folder under `.claude/plugins/<plugin id>/`, writes the set into a fresh folder, keeps it only when what it wrote has the fingerprint the home named, then points `current` at it with one rename and removes every other version that no open conversation reads.
+It accepts only the three instruction files, files inside a skill folder, files inside a plugin's folder under `.claude/plugins/<plugin id>/` and a hook's kept copy under `.infinitary-hooks/<sha256>/<name>`, writes the set into a fresh folder, keeps it only when what it wrote has the fingerprint the home named, then points `current` at it with one rename and removes every other version that no open conversation reads.
 A conversation opened with the switch on reads the folder of the version kept as it opened, never `current`, and that folder stays until the conversation ends, so a skill script running from it keeps its files; the version's folder goes once its last conversation ends and a newer one is kept.
 The reader reads that folder in place of the home folder, its plugins from the set's plugin folder alone and never that computer's own Claude settings, so a computer out of reach keeps the version it last received, and one that has received none serves no personal file or skills.
 A conversation already open keeps what it opened with; the next one reads the newest kept version.

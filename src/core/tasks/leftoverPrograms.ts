@@ -24,6 +24,7 @@ import { type KeptJobs, keptJobsAt } from "./keptJobs";
 import { keepLeftovers, LeftBehindHere, type LeftBehindOptions } from "./leftBehind";
 import { handOverStops, takeKeeps, takeStops } from "./taskStops";
 import { TEMP_DIR_NAME } from "./taskTemp";
+import { endWindowsTree } from "./windowsTree";
 
 /**
  * A closed task's leftovers (docs/leftover-programs.md): what its crewmate started
@@ -56,17 +57,6 @@ export type LeftoverSweep = {
   graceMs?: number;
   endDiskPauses?: () => Promise<ProgramOutcome[]>;
 };
-
-/** Ends a program and every program under it on Windows, by force; `fallback` where taskkill cannot start. */
-function endWindowsTree(pid: number, fallback: () => void): void {
-  const root = process.env.SystemRoot ?? "C:\\Windows";
-  const kill = spawn(join(root, "System32", "taskkill.exe"), ["/F", "/T", "/PID", String(pid)], {
-    env: hostEnv(),
-    stdio: "ignore",
-    windowsHide: true,
-  });
-  kill.once("error", fallback);
-}
 
 /**
  * Runs one stop in its own process group, in the folder it was registered in

@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { JobManager } from "../../src/core/jobs/jobManager";
 import { FIRSTMATE_CONTRACT_ENTRY } from "../../src/core/pi/session";
 import { createPiSessionFactory } from "../../src/core/pi/sessionFactory";
 import type { ModelRuntime } from "../../src/core/pi/types";
@@ -73,9 +74,14 @@ export async function piContractWorld(api: StubApi, runtime: ModelRuntime): Prom
   const sessionsDir = join(root, "sessions");
   const first = api.requests.length;
   const clock = manualClock();
+  const jobs = new JobManager({ onExit: () => {}, belowUi: false });
   return {
     factory: new BoundsWatcher(clock).factory(
-      createPiSessionFactory({ agentDir: join(root, "pi-agent") }),
+      // The shell production gives a crewmate: Pi's own bash, as a custom tool.
+      createPiSessionFactory({
+        agentDir: join(root, "pi-agent"),
+        runBash: (input) => jobs.run(input),
+      }),
     ),
     advance: clock.advance,
     binding: { backend: "pi", runtime },

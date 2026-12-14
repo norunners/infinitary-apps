@@ -1235,7 +1235,7 @@ describe("complete journey selection", () => {
       ["src/core/orchestrator/crewSteer.ts", ["claude-account-switch.spec.ts"]],
       // INF-8911's Pi upgrade renamed this patch, batch #348.
       [
-        "patches/@earendil-works__pi-ai@1.8.0.patch",
+        "patches/@earendil-works__pi-ai@1.10.0.patch",
         ["decision-models.spec.ts", "bedrock-provider.spec.ts"],
       ],
     ];

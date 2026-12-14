@@ -490,7 +490,7 @@ describe("the failure reader's steps when GitHub does not answer", () => {
 // release notes check pass on their own, which no confirm of test files
 // stands in for (INF-4243's pick).
 describe("the failures job beside the Windows installer check", () => {
-  const mac = `${BATCH_PULL_CHECKS}Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 1/6)`;
+  const mac = `${BATCH_PULL_CHECKS}Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 1/10)`;
   const installed = `${BATCH_PULL_CHECKS}Merge batch · Windows installer / Merge batch · Install and run the Windows app (fresh Windows 11)`;
   const notes = `${BATCH_PULL_CHECKS}Merge batch · Release notes and phone contract flag`;
   // Each failed job's closing lines in batch #135's run.
@@ -515,7 +515,14 @@ describe("the failures job beside the Windows installer check", () => {
       "windows-paths": { result: "success", outputs: { windows: "true" } },
       windows: { result: "failure" },
       // windows.yml's build: one round of the installer check, as the batch asks.
-      build: { result: "success", outputs: { rounds: "[1]" } },
+      build: {
+        result: "success",
+        outputs: {
+          rounds: "[1]",
+          round_count: "1",
+          checks: '["card-overlay-windows","installed-windows"]',
+        },
+      },
     },
   };
 
@@ -533,7 +540,7 @@ describe("the failures job beside the Windows installer check", () => {
       ),
     ).toEqual({
       left: "confirm",
-      jobs: "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 1/6)",
+      jobs: "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 1/10)",
       files: "tests/e2e/one-computer-one-row.spec.ts",
       grouped: "passed",
     });

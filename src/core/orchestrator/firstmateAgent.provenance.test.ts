@@ -72,7 +72,9 @@ describe("FirstmateAgent provenance (R2)", () => {
       callId: "call-1",
       toolName: "interrupt_crewmate",
     });
-    await interrupt?.execute("call-1", { task_id: "t2", mode: "interrupt" });
+    // The wake shares the turn, so the action names the message it answers (INF-11307).
+    const asked = tasks.capture.listAsks()[0]?.id;
+    await interrupt?.execute("call-1", { task_id: "t2", mode: "interrupt", ask_id: asked });
     session.emit({
       type: "tool_end",
       taskId: "firstmate",

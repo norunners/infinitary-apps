@@ -54,7 +54,7 @@ export function startFirstLaunch(options: {
   paths: AppPaths;
   standIns: Pick<StandIns, "releaseNotesDir">;
   settings: SettingsStore;
-  routing: Pick<HomeRouting, "routableModels" | "availableModels">;
+  routing: Pick<HomeRouting, "firstmateRoutableModels" | "availableModels">;
   flagship: Pick<Flagship, "servesFirstmate" | "standsOnCutOff" | "resolveAccountId" | "pause">;
   localOrchestrator: Pick<LocalOrchestratorService, "seat">;
   vault: Pick<
@@ -87,7 +87,8 @@ export function startFirstLaunch(options: {
     options;
   const { now } = options;
   // The first launch (docs/first-launch.md): the gate is the Firstmate's
-  // own pre-flight - no model that can answer it: its provider's role and
+  // own pre-flight - no model that can answer it, on the routing ladder over
+  // the providers that serve it (`ModelSlots.firstmateRoutable`): its provider's role and
   // an account the seat can stand on (`Flagship.servesFirstmate`), exactly
   // what `resolveModel` (firstmateModelPick.ts) derives from - unless an account the
   // seat could stand on is only paused by a typed cut-off, when the pause
@@ -96,7 +97,7 @@ export function startFirstLaunch(options: {
   // records the stage greeting before publishing a normal ready state.
   const firstmateServedModels = () =>
     [
-      ...routing.routableModels(),
+      ...routing.firstmateRoutableModels(),
       ...routing
         .availableModels()
         .filter(

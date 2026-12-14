@@ -4,22 +4,30 @@ source:
     "9562339faafa13f8"
   "#your-work-goes-to-the-provider-you-chose":
     "d55dc74bf411fb34"
+  "#web-searches-your-crew-makes":
+    "656d04118487165f"
+  "#pictures-your-crew-makes":
+    "1927d8d00f5b0645"
   "#your-projects-go-where-they-live":
     "47d8b40919f72ac5"
   "#your-other-computers-and-your-phone":
     "e58b76ef31690fec"
   "#integrations-you-connect":
     "dd7b886dec3befd4"
+  "#decision-models-you-turn-on":
+    "5207ca13856898d0"
   "#your-companys-usage-reporting":
-    "66757e1c14178b2d"
+    "d7ded540f0390558"
   "#your-own-usage-reporting":
-    "713d7c8295a794cf"
+    "d2c1673e20be1e05"
+  "#your-organizations-policy-address":
+    "6feac234b8e86d24"
   "#update-checks":
     "dc02838934dd39d1"
   "#dictation":
     "50cb335e9e7c664b"
   "#diagnostics-the-one-switch-that-sends-to-us":
-    "c520daaae0b35be9"
+    "725af5d6bf7195e8"
   "#feedback-you-send":
     "76ea584a5bb6d80a"
   "#secrets":
@@ -41,6 +49,22 @@ Infinitary 在你的电脑上运行，使用的是你已有的订阅。
 通过你所在组织的地址使用 Amazon Bedrock 时，内容会发送到那个地址，而不是 AWS。
 
 你的登录信息会留在你的电脑上。
+
+## 你的船员们发出的网页搜索 {#web-searches-your-crew-makes}
+
+船员搜索网页时，它搜索的词会离开，发送到你在“设置”→**智能**的**网页搜索**中允许的来源；如果该来源是你添加的服务，你的 API 密钥也会一起发送。
+用 Codex 或 Claude 搜索时，会通过你的套餐发送给 OpenAI 或 Anthropic。
+用 **Exa Free** 搜索时会发送给 Exa，不需要账户，除了这些词不带任何你的东西；Exa 可能保留它们。
+用你添加的服务（**Brave Search** 或 **Exa**）搜索时，会连同你给它的 API 密钥一起发送给该服务，并按该密钥计费。
+关闭一个来源，就不会有搜索发送给它。
+请参阅[网页搜索](/zh-hans/subscriptions-and-quota/#web-search)。
+
+## 你的船员生成的图片 {#pictures-your-crew-makes}
+
+船员生成图片时，其提示词和它指定的参考图片会通过你的 Codex 套餐发送给 OpenAI，或通过你的 Grok 订阅发送给 xAI，图片随后返回。
+你的项目中没有其他内容随之发送。
+在设置 → **智能** 中关闭 **图像生成**，就不会发送任何内容。
+请参阅[图像生成](/zh-hans/subscriptions-and-quota/#image-generation)。
 
 ## 你的项目留在它们所在的地方 {#your-projects-go-where-they-live}
 
@@ -66,6 +90,19 @@ Infinitary 在你的电脑上运行，使用的是你已有的订阅。
 只有在你连接之后，你的大副和船员们才会读取它。
 请参阅[集成](/zh-hans/integrations/)。
 
+## 你自己开启的决定模型 {#decision-models-you-turn-on}
+
+在设置 → **智能** → **模型** → **决定**中，你可以让自己开启的模型来回答 Infinitary 的决定问题，例如 TypeSafe 的 Jev 或 Google 的 Gemini Decision 1。
+每一个在你粘贴自己的密钥并接受它的批准界面之前都是关闭的。
+问题可能包含任务详情、你的回复、附近的对话和代码。
+问题会带着你的密钥，从你的电脑发送到制造商的服务：Jev 发送到 TypeSafe，Gemini Decision 1 发送到 `generativelanguage.googleapis.com` 上的 Google Gemini API。
+密钥留在你电脑上的[机密](/zh-hans/secrets/)中，你的大副和船员们都拿不到它。
+Infinitary 每次提问时只把它发送到该模型的服务，不会询问你：你用自己的密钥开启这个模型，就已经是同意。
+使用 Google AI Studio 免费层级的密钥时，Google 可能会用所发送的内容改进其产品，也可能有人阅读。
+付费密钥适用的 Google 条款则不同。
+如果该模型无法回答，就由你自己的模型代为回答。
+要关闭或移除它，也在同一个地方。
+
 ## 你公司的用量报告 {#your-companys-usage-reporting}
 
 如果你的 Claude Code 设置文件或 shell 按照 Claude Code 指南为你的公司设置了用量报告，Infinitary 会把在这里完成的所有工作的用量发送到同一个地方。
@@ -75,6 +112,14 @@ Claude 的工作以 Claude Code 自己会发送到那里的记录发送。
 如果那个地方一直拒收船员的用量，或无法访问，这一行会改为说明这一点。
 由你公司的管理员为整台电脑管理的设置，会像以前一样直接作用于 Claude Code，Infinitary 也会以同样的方式把其他模型的工作发送到那里。
 无论设置以哪种方式发送用量都是如此：通过 HTTP（JSON 或 protobuf），或通过 gRPC。
+Infinitary 还会把大副和船员工作中每个失败的步骤、每个以失败结束的任务，以及应用某个部分每次意外停止，连同任务、模型、失败类型以及计算机的名称和账户一起发送给该设置。
+错误本身的文字只有在该设置发送工具详情时才会发送，并隐藏其中的密钥。
+它还会把船员的浏览器打开或被拒绝的每个页面、它下载的每个文件及其大小和 SHA-256 哈希，以及每次集成调用和允许它的依据发送给该设置；你自己接管浏览器期间则不发送任何内容。
+页面的完整地址、所下载文件的名称和调用的详情只有在该设置发送工具详情时才会发送，并隐藏其中的密钥；否则只发送网站和名称。
+它还会发送大副或船员请求的每条 shell 命令及其结束方式，形式与 Claude Code 发送自己的命令相同；完整命令和运行所在的文件夹只有在该设置发送工具详情时才会发送，并隐藏其中的密钥，否则只发送程序的名称。
+每隔几分钟，它还会发送应用正在运行的消息，附上计算机的名称和账户、版本以及你的组织的策略关闭了哪些功能。
+如果无法访问那个地方，Infinitary 会把要发送的内容在电脑上保留最多 7 天，设置 → “**用量**”也会这样说明。
+设置 → “**通用**”会在“**由你的组织设置**”下列出那个地方，你的其他每台电脑都会把自己的错误发送给那台电脑上管理的设置。
 
 ## 你自己的用量报告 {#your-own-usage-reporting}
 
@@ -84,8 +129,19 @@ Claude 的工作以 Claude Code 自己会发送到那里的记录发送。
 只有打开“**同时发送提示和回复**”后，你的话语才会一并发送：船员收到的提示、它的回复以及交给工具的内容，Infinitary 识别出的密钥和密码会先被隐去。
 公司的报告设置永远不会收到你的话语。
 它每十分钟发送一次，退出时再发送一次。
+它通过 OTLP/HTTP 发送；在 **协议** 中选择 OTLP/gRPC 时则通过 OTLP/gRPC 发送。
 工具要求的请求头（例如令牌）保存在“密钥”中，只发送到该地址。
 设置 → “**用量**”会说明它发往何处，移除即可停止。
+在你的组织管理的电脑上，其管理员可以关闭这项功能：这时这一行显示**关闭**和策略的来源，已保存的连接不再发送任何内容，只剩**移除**可用。
+
+## 你的组织的策略地址 {#your-organizations-policy-address}
+
+在你的组织管理的电脑上，管理员可以从自己的地址提供策略。
+Infinitary 会在启动时向这个地址请求策略，之后按管理员设定的频率再次请求，未设定时每小时一次。
+请求只带有应用的版本，不含关于你、这台电脑或你的工作的任何信息。
+Infinitary 只应用由管理员在这台电脑上设定的密钥签名的策略，并保留最近一次应用的策略，在地址无法访问时继续生效。
+设置 → **通用** 在 **由你的组织设置** 下列出这个地址，以及它最近一次回应的时间。
+管理员按[在你的组织中管理 Infinitary](/zh-hans/manage-in-your-organization/#serve-the-policy-from-your-own-address)中的说明进行设置。
 
 ## 检查更新 {#update-checks}
 
@@ -118,6 +174,7 @@ Infinitary 每隔几个小时会从发布版本的地方检查是否有新版本
 - 首次设置进行到了哪一步，
 - 以及，来自你添加的 iPhone、iPad 或 Android 手机：应用打开、完成设置、发送了一条消息，以及回答了一张卡片。
 
+Android 手机还会发送船员场景稳定下来的画质级别：完整、轻量或精简。
 每个事件都带有应用版本和一个随机的安装 ID。
 这个 ID 与你或你的电脑的任何信息都无关，并且每次关闭再重新打开“诊断”时都会换成新的。
 不会发送你写的任何文字、任何名称或任何路径：绝不会发送对话、代码或卡片。
@@ -126,6 +183,7 @@ Infinitary 每隔几个小时会从发布版本的地方检查是否有新版本
 要确切看到会发送什么，请打开“**共享**”下的“**会离开这台电脑的内容**”。
 它会显示安装 ID、等待发送的内容、已发送的内容，以及“诊断”可能发送的每一种事件。
 关闭“**诊断**”后，就不会再记录或发送任何内容。
+在你的组织管理的电脑上，其管理员可以关闭**诊断**：这时这一行在开关的位置显示**关闭**和策略的来源，不会记录或发送任何内容。
 
 ## 你发送的反馈 {#feedback-you-send}
 

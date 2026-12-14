@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "image-generation",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "Your crew makes pictures with your Codex plan",
+      "body": "When a Codex subscription on a paid plan is connected, crewmates can make the pictures their work needs, such as an icon, a sprite or an illustration, with OpenAI's image model, counted on the plan's allowance. Each picture is saved as a new PNG in the crewmate's working copy or task folder, never over a file, and the crewmate looks at it before using it. Only the prompt and the reference pictures it names go to OpenAI. Settings → Intelligence has a new Image generation list after Web search, whose Codex switch starts on.",
+      "picture": {
+        "dark": "image-generation-dark.webp",
+        "light": "image-generation-light.webp",
+        "alt": "Settings, Intelligence: the Image generation list after Web search, with its Codex row, what it uses, where prompts and pictures go, and a switch that is on."
+      },
+      "docsSite": ["subscriptions-and-quota", "what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

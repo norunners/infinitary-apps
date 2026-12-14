@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "custom-api-prompt-cache-options",
+      "reason": "Unreleased fix: a connection file's sampling fields, added since the last release, can no longer set prompt_cache_options; the file check lists it as not used, and that release's own note covers sampling fields."
+    }
+  ]
+}

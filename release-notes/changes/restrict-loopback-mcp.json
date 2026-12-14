@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "restrict-loopback-mcp",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Your organization can limit MCP servers on this computer to localhost",
+      "body": "An administrator's policy can now limit an MCP server on this computer, and its sign-in page, to localhost or 127.0.0.1 with a port from 1024 to 65535 written in the address. Another address on this computer is refused as you add it, and a server added earlier at one stays listed, held with the reason, until you remove it or the limit is lifted. Settings, General names the limit under Set by your organization.",
+      "picture": {
+        "dark": "restrict-loopback-mcp-dark.webp",
+        "light": "restrict-loopback-mcp-light.webp",
+        "alt": "Settings, Integrations, with an MCP server on ::1 marked Held by your organization and the reason under its row"
+      },
+      "docsSite": ["integrations"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

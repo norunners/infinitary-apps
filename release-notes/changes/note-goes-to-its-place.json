@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "note-goes-to-its-place",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Your first mate passes a note only to the task you wrote it for",
+      "body": "When you send a choice with a note, your first mate now passes the note only to the task or item where you wrote it. When the note's place could mean several of them, it asks you in the card's thread which one you meant instead of copying the note into every task. And when you say a note reached the wrong task, it checks where you wrote it, then finds every task holding the note and takes it out of each one you did not write it for.",
+      "noPicture": "No screen changes: what your first mate does with your note changes.",
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

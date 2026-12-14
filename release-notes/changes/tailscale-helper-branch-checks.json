@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "tailscale-helper-branch-checks",
+      "reason": "Run the Go Tailscale helper checks only on relevant branch changes; every batch still runs them. This changes repository checks, not the app."
+    }
+  ]
+}

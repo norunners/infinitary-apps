@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "crew-counts-wiring-test-boot-settle",
+      "reason": "The booted-core crew counts test waits for the boot's own crewmate start to end before it reads the counts, so that start no longer lands inside the status refresh's quarter-second wait; nothing in the app changes."
+    }
+  ]
+}

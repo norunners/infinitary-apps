@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "browser-policy-rules",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Organizations can limit the sites the crew's browser opens",
+      "body": "An administrator's policy can now block addresses or allow only some, add the headers sign-in services read to keep people on the organization's own accounts, turn off downloads, and remove Open over http. The crew's browser holds these rules on every engine, each refusal naming your organization, and Settings → General lists each rule and names any header two places set differently.",
+      "picture": {
+        "dark": "browser-policy-rules-dark.webp",
+        "light": "browser-policy-rules-light.webp",
+        "alt": "Settings → General's Set by your organization rows for the crew's browser: blocked and allowed addresses, and the sign-in header with a clash named"
+      },
+      "docsSite": [
+        "manage-in-your-organization"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,19 +1,9 @@
-import { statSync } from "node:fs";
-import type { Agent } from "node:http";
-import { resolve as resolvePath } from "node:path";
 import type { FmEvent } from "@shared/events";
 import { isProgressTool } from "@shared/events";
 import type { UsageReportingRefusalReason, UsageWorkKind } from "@shared/usage";
-import {
-  type CertificateFiles,
-  collectorAgent,
-  collectorChannel,
-  postOtlpHttp,
-  type ReportingProtocol,
-} from "../claude/claudeReporting";
-import type { GrpcCollector } from "../claude/otlpGrpc";
+import type { CertificateFiles, ReportingProtocol } from "../claude/claudeReporting";
 import type { UsageRow } from "../storage/usageStore";
-import { otlpProtobuf } from "./otlpProtobuf";
+import { CollectorConnections, hostOf } from "./collectorConnections";
 import type { TurnWords } from "./sessionWords";
 import {
   callSpan,
@@ -83,6 +73,13 @@ export type UsageReportDestination = {
    */
   words?: true;
   /**
+   * The administrator's managed setup (docs/usage-report.md, "Kept until
+   * the collector takes it"): each batch goes to the reporter's `keep`,
+   * which keeps it on disk until the collector accepts it, rather than
+   * being sent once and dropped when it does not get through.
+   */
+  kept?: true;
+  /**
    * Sends one signal's body in place of a plain post with `headers`, for a
    * destination whose headers stay in Secrets; answers the HTTP status.
    */
@@ -105,6 +102,8 @@ export type UsageReporterOptions = {
    * `until`, read only for a destination whose switch is on.
    */
   words?(taskId: string, since: number, until: number): TurnWords | null;
+  /** Takes a kept destination's batch (`OrgTelemetry.keep`); without it, a kept one is sent as any other. */
+  keep?(signal: OtlpSignal, body: unknown): void;
 };
 
 /** A batch goes this long after its first row or span, as Claude's client batches its own reports. */
@@ -112,8 +111,6 @@ const BATCH_MS = 5_000;
 
 /** A turn heard but never ended, such as a session that crashed, is forgotten after this long. */
 const TURN_FORGET_MS = 6 * 60 * 60 * 1000;
-
-const POST_TIMEOUT_MS = 10_000;
 
 /**
  * A turn's words are read this long after it ended: a session writes its
@@ -160,16 +157,9 @@ export class UsageReporter {
   private batchSince: number;
   private readonly turns = new Map<string, Turn>();
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /**
-   * Each destination signal's kept connections, made again when its address,
-   * a certificate file's path or that file's last change moves, so a
-   * certificate renewed in place is sent from the next batch, while a file
-   * is read, and a file that cannot be read is logged, once per change
-   * rather than per batch.
-   */
-  private readonly agents = new Map<string, { made: string; kept: Agent }>();
-  /** Each gRPC signal's kept channel, made again on the same changes. */
-  private readonly channels = new Map<string, { made: string; kept: GrpcCollector }>();
+  private readonly connections = new CollectorConnections((line) =>
+    console.warn(`[usage report] ${line}`),
+  );
   /**
    * Since when a destination has had prompts and replies on, unbroken:
    * nothing written before it is ever read for words.
@@ -449,49 +439,35 @@ export class UsageReporter {
   ): Promise<void> {
     const url = destination.endpoints[signal];
     if (!url) return;
-    const protocol = destination.protocols?.[signal] ?? "http/json";
-    const timeoutMs = destination.timeoutsMs?.[signal] ?? POST_TIMEOUT_MS;
+    if (destination.kept && this.options.keep) {
+      this.options.keep(signal, body);
+      return;
+    }
     let failure: UsageReportingRefusalReason | undefined;
     try {
-      if (!destination.post && protocol === "grpc") {
-        const answer = await this.connection(
-          this.channels,
-          destination,
-          signal,
-          url,
-          collectorChannel,
-        ).send(signal, otlpProtobuf(signal, body), await destination.headers(signal), timeoutMs);
-        failure = answer.failure;
-        if (answer.failure === "refused")
-          console.warn(
-            `[usage report] ${hostOf(url)} refused a ${signal} batch (gRPC ${answer.code}); dropped`,
-          );
-        else if (answer.failure)
-          console.warn(
-            `[usage report] ${hostOf(url)} unreachable for a ${signal} batch (${answer.failure}, gRPC ${answer.code}); dropped`,
-          );
-      } else {
-        const protobuf = !destination.post && protocol === "http/protobuf";
-        const answer = destination.post
-          ? refusalOf(await destination.post(signal, body))
-          : await postOtlpHttp(
+      const answer = destination.post
+        ? refusalOf(await destination.post(signal, body))
+        : await this.connections.send(
+            `${destination.id} ${signal}`,
+            {
               url,
-              this.connection(this.agents, destination, signal, url, collectorAgent),
-              protobuf ? otlpProtobuf(signal, body) : Buffer.from(JSON.stringify(body)),
-              protobuf ? "application/x-protobuf" : "application/json",
-              await destination.headers(signal),
-              timeoutMs,
-            );
-        failure = answer.failure;
-        if (answer.failure === "refused")
-          console.warn(
-            `[usage report] ${hostOf(url)} refused a ${signal} batch (HTTP ${answer.status}); dropped`,
+              protocol: destination.protocols?.[signal],
+              timeoutMs: destination.timeoutsMs?.[signal],
+              certificates: destination.certificates?.[signal],
+              headers: await destination.headers(signal),
+            },
+            signal,
+            body,
           );
-        else if (answer.failure)
-          console.warn(
-            `[usage report] ${hostOf(url)} unreachable for a ${signal} batch (${answer.failure}); dropped`,
-          );
-      }
+      failure = answer.failure;
+      if (answer.failure === "refused")
+        console.warn(
+          `[usage report] ${hostOf(url)} refused a ${signal} batch (${answer.status}); dropped`,
+        );
+      else if (answer.failure)
+        console.warn(
+          `[usage report] ${hostOf(url)} unreachable for a ${signal} batch (${answer.failure}${answer.protocol === "grpc" ? `, ${answer.status}` : ""}); dropped`,
+        );
     } catch (caught) {
       failure = "unreachable";
       const reason = caught instanceof Error ? caught.name : "error";
@@ -501,57 +477,11 @@ export class UsageReporter {
     }
     destination.answered?.(signal, failure);
   }
-
-  private connection<T>(
-    connections: Map<string, { made: string; kept: T }>,
-    destination: UsageReportDestination,
-    signal: OtlpSignal,
-    url: string,
-    make: (
-      url: string,
-      files: CertificateFiles | undefined,
-      cwd: string,
-      note: (line: string) => void,
-    ) => T,
-  ): T {
-    const files = destination.certificates?.[signal];
-    // A relative certificate path resolves against the folder the app runs in.
-    const cwd = process.cwd();
-    const made = JSON.stringify([url, files ?? null, changedAt(files, cwd)]);
-    const id = `${destination.id} ${signal}`;
-    const held = connections.get(id);
-    if (held?.made === made) return held.kept;
-    // The replaced connections are left to close once idle, not destroyed:
-    // a batch still in flight on one finishes.
-    const kept = make(url, files, cwd, (line) =>
-      console.warn(`[usage report] ${hostOf(url)}: ${line}`),
-    );
-    connections.set(id, { made, kept });
-    return kept;
-  }
 }
 
-/** When each named certificate file last changed, or null for one that is not named or cannot be read. */
-function changedAt(files: CertificateFiles | undefined, cwd: string): (number | null)[] {
-  return [files?.ca, files?.cert, files?.key].map((path) => {
-    if (!path) return null;
-    try {
-      return statSync(resolvePath(cwd, path)).mtimeMs;
-    } catch {
-      return null;
-    }
-  });
-}
-
-/** A destination's own post's answer, read as `postOtlpHttp` answers one. */
-function refusalOf(status: number): { status: number; failure?: "refused" } {
-  return status >= 200 && status < 300 ? { status } : { status, failure: "refused" };
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return "unreadable";
-  }
+/** A destination's own post's answer, read as a collector's answer to a plain post. */
+function refusalOf(status: number): { status: string; protocol: "http/json"; failure?: "refused" } {
+  return status >= 200 && status < 300
+    ? { status: `HTTP ${status}`, protocol: "http/json" }
+    : { status: `HTTP ${status}`, protocol: "http/json", failure: "refused" };
 }

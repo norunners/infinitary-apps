@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "personal-extensions-reload-test-waits-for-watch",
+      "reason": "Test-only fix: the personal extensions reload test waits until the workspace's folder watch is listening before its save, so a save made before the watch starts no longer fails the test. No app behavior changes."
+    }
+  ]
+}

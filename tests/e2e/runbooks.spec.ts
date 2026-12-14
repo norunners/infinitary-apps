@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { runbookIndexEntry } from "../../src/core/runbooks/runbooks";
 import { openDatabase } from "../../src/core/storage/db";
 import { SettingsStore } from "../../src/core/storage/settingsStore";
 import { ACTIONS } from "../../src/shared/actions";
@@ -29,12 +30,13 @@ if (!workflows) throw new Error("The built-in workflows runbook is missing.");
 const programs = books.find((book) => book.id === "programs");
 if (!programs) throw new Error("The built-in programs runbook is missing.");
 
-/** The heading a runbook's first mate guide opens with, as the bundle serves it. */
-function guideHeading(book: (typeof books)[number]): string {
+/**
+ * The line the first mate's instructions name an on runbook's guide by, which it reads whole
+ * when that guide's moment comes (INF-10098).
+ */
+function guideLine(book: (typeof books)[number]): string {
   if (!book.firstmate) throw new Error(`The ${book.id} runbook has no first mate guide.`);
-  const [heading] = readFileSync(join(root, book.id, book.firstmate), "utf8").split("\n", 1);
-  if (!heading) throw new Error(`The ${book.id} runbook's first mate guide is empty.`);
-  return heading;
+  return runbookIndexEntry(book);
 }
 
 test("runbook switches persist and the first mate uses the same named switch", async () => {
@@ -95,13 +97,13 @@ test("runbook switches persist and the first mate uses the same named switch", a
     ).toBeVisible();
     const offPrompt = (at.mockProvider?.requestBodies() ?? [])
       .map(servedInstructions)
-      .find((text) => text.includes(guideHeading(programs)));
+      .find((text) => text.includes(guideLine(programs)));
     expect(offPrompt).toBeDefined();
-    expect(offPrompt).not.toContain(guideHeading(workflows));
+    expect(offPrompt).not.toContain(guideLine(workflows));
     await ask();
     expect(
       (at.mockProvider?.requestBodies() ?? []).some((body) =>
-        servedInstructions(body).includes(guideHeading(workflows)),
+        servedInstructions(body).includes(guideLine(workflows)),
       ),
     ).toBe(true);
 

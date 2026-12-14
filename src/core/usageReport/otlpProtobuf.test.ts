@@ -1,6 +1,7 @@
 import { USAGE_WORK_KINDS, type UsageWorkKind } from "@shared/usage";
 import { describe, expect, it } from "vitest";
 import { decodeOtlp } from "../../../tests/helpers/otlpProto";
+import { type OrgComputer, orgErrorBodies, orgHeartbeatBodies } from "./orgTelemetryFormats";
 import { otlpProtobuf } from "./otlpProtobuf";
 import type { WordsMessage } from "./sessionWords";
 import {
@@ -178,5 +179,58 @@ describe("the report's bodies as OTLP protobuf", () => {
         resourceLogs: [{ resource: { attributes: [], droppedAttributesCount: 0 } }],
       }),
     ).toThrow("Resource.droppedAttributesCount is not in the OTLP table");
+  });
+
+  /**
+   * INF-10426's plan, part org-telemetry: a managed collector set to OTLP/gRPC
+   * or OTLP/HTTP with protobuf gets the app's errors and heartbeat too, so
+   * their bodies, the heartbeat's gauges among them, must encode.
+   */
+  it("encodes the errors and the heartbeat a managed collector gets, gauges included", () => {
+    const computer: OrgComputer = { kind: "work", name: "build-mac-2", account: "ci" };
+    const resource = { department: "platform", "service.name": "infinitary" };
+    const person = { "user.email": "dev@example.com" };
+    const bodies = [
+      orgErrorBodies(
+        [
+          {
+            source: "turn",
+            kind: "signed_out",
+            at: Date.parse("2026-12-07T18:04:05Z"),
+            role: "crewmate",
+            workKind: "implement",
+            task: { id: "63de1122", key: "INF-10841" },
+            harness: "claude",
+            provider: "anthropic-claude",
+            model: "claude-opus-5-5",
+            message: "OAuth token has expired",
+          },
+          {
+            source: "process",
+            kind: "process_gone",
+            at: Date.parse("2026-12-07T18:05:00Z"),
+            process: { type: "GPU", reason: "crashed", exitCode: 139 },
+          },
+          { source: "report", kind: "report_dropped", droppedCount: 42 },
+        ],
+        { resource, person, computer, withMessage: true, message: (text) => text },
+      ),
+      orgHeartbeatBodies({
+        at: Date.parse("2026-12-07T18:10:00Z"),
+        resource,
+        person,
+        computer,
+        version: "0.8.17",
+        policyDigest: "sha256:4f1c",
+        switchesOn: ["telemetry"],
+        waiting: 3,
+      }),
+    ];
+    const signals = bodies.flatMap((built) => Object.entries(built) as [OtlpSignal, unknown][]);
+    expect(signals.map(([signal]) => signal)).toEqual(["logs", "metrics"]);
+    for (const [signal, body] of signals)
+      expect(decodeOtlp(signal, otlpProtobuf(signal, body)), signal).toEqual(
+        JSON.parse(JSON.stringify(body)),
+      );
   });
 });

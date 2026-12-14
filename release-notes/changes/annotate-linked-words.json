@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "annotate-linked-words",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Annotate a task key or link you selected on a card",
+      "body": "Selecting words on a card that sit in a link, such as a task key like INF-123, now offers Annotate, and Enter opens the note on them, as it does for the rest of the card. Before, nothing happened. A click on the link still opens it.",
+      "picture": {
+        "dark": "annotate-linked-words-dark.webp",
+        "light": "annotate-linked-words-light.webp",
+        "alt": "A note card listing two tasks by key, with the second key's note open under it, ready for a comment"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

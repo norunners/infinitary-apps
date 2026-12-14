@@ -315,3 +315,76 @@ describe("approved Claude local-cost reports and independent turn-end fallback",
     expect(resumed.calls.settle(ending(next))).toEqual([{ type: "turn_end", taskId: "task" }]);
   });
 });
+
+// Intent: the approved plan for a waiting crewmate's cache keeps each
+// request's cache write lifetime from the provider's own `cache_creation`
+// split, so a quiet look never follows a five-minute write. The usage blocks
+// are a real Claude crewmate request's, the second as the client writes it
+// with five-minute caching forced.
+const HOUR_WRITE = {
+  input_tokens: 2,
+  cache_creation_input_tokens: 1882,
+  cache_read_input_tokens: 31_431,
+  output_tokens: 265,
+  cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 1882 },
+};
+const SHORT_WRITE = {
+  ...HOUR_WRITE,
+  cache_creation: { ephemeral_5m_input_tokens: 1882, ephemeral_1h_input_tokens: 0 },
+};
+const NO_WRITE = {
+  ...HOUR_WRITE,
+  cache_creation_input_tokens: 0,
+  cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 },
+};
+
+function started(calls: ClaudeCallUsage, id: string, usage: object, parent?: string) {
+  calls.observe(
+    {
+      type: "stream_event",
+      ...(parent ? { parent_tool_use_id: parent } : {}),
+      event: { type: "message_start", message: { id, model: CALL.model, usage } },
+    },
+    CALL.model,
+  );
+}
+
+describe("the cache write lifetime a turn's usage names", () => {
+  it("names the hour, then five minutes once a request wrote five minutes", () => {
+    const { calls } = setup();
+    started(calls, "msg_1", HOUR_WRITE);
+    expect(calls.settle(ending(CALL))[0]).toMatchObject({ usage: { cacheLifetime: "1h" } });
+    started(calls, "msg_2", SHORT_WRITE);
+    expect(calls.settle(ending(CALL))[0]).toMatchObject({ usage: { cacheLifetime: "5m" } });
+  });
+
+  it("names five minutes for a request that wrote both lifetimes, whose tail ends first", () => {
+    const { calls } = setup();
+    started(calls, "msg_1", {
+      ...HOUR_WRITE,
+      cache_creation: { ephemeral_5m_input_tokens: 312, ephemeral_1h_input_tokens: 1570 },
+    });
+    expect(calls.settle(ending(CALL))[0]).toMatchObject({ usage: { cacheLifetime: "5m" } });
+  });
+
+  it("keeps the newest write's lifetime through a request that wrote nothing", () => {
+    const { calls } = setup();
+    started(calls, "msg_1", HOUR_WRITE);
+    calls.settle(ending(CALL));
+    started(calls, "msg_2", NO_WRITE);
+    expect(calls.settle(ending(CALL))[0]).toMatchObject({ usage: { cacheLifetime: "1h" } });
+  });
+
+  it("leaves a subagent's own five-minute write out of the conversation's lifetime", () => {
+    const { calls } = setup();
+    started(calls, "msg_1", HOUR_WRITE);
+    started(calls, "msg_sub", SHORT_WRITE, "toolu_agent");
+    expect(calls.settle(ending(CALL))[0]).toMatchObject({ usage: { cacheLifetime: "1h" } });
+  });
+
+  it("names no lifetime before any request said one", () => {
+    const { calls } = setup();
+    const [end] = calls.settle(ending(CALL));
+    expect(end?.type === "turn_end" ? end.usage?.cacheLifetime : "none").toBeUndefined();
+  });
+});

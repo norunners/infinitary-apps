@@ -11,8 +11,10 @@
     "plural": "count",
     "other": "{count}줄"
   },
+  "composerPictureTooBig": "이 사진은 너무 커서 추가하지 않았어요. 사진은 한 장에 {max}MB까지 넣을 수 있어요.",
   "composerPicturesBudget": "메시지 하나에는 사진을 합쳐서 {max}MB까지 담을 수 있어요.",
   "composerReplacesLast": "마지막 메시지를 대신해요",
+  "composerTextTooBig": "이 텍스트는 너무 커서 추가하지 않았어요. 붙여 넣는 텍스트는 {max}MB까지 넣을 수 있어요.",
   "composerTooLargeForHome": "이 메시지는 너무 길어서 다른 컴퓨터에 한 번에 보낼 수 없어요. 함께 보내는 사진을 줄이거나 파일을 짧게 하거나, 그쪽의 Infinitary를 업데이트해 주세요.",
   "composerTooLongShorten": "너무 길어서 보낼 수 없어요. 먼저 줄여 주세요.",
   "composerWordsOnly": "Infinitary가 업데이트될 때까지는 글만 보낼 수 있어요. 보내려면 사진과 파일을 빼 주세요."

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-cover-place-waits-for-redrawn-body",
+      "reason": "On Android, Done on a card part's full-screen cover pressed right after a turn or a change to dark now still takes the card's map where the cover left it, instead of losing the place to the card body drawn again under the cover. The iPhone behaves as before, and no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

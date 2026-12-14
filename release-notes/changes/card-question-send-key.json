@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "card-question-send-key",
+      "kind": "feature",
+      "area": "cards",
+      "title": "⌘Enter in a card's question sends your answers as a reply",
+      "body": "In a question on a card, press ⌘Enter, or Ctrl+Enter on Linux and Windows, to send what Chat sends: the words in the card's reply field with your answers. With the reply field empty it sends your answers alone once you picked one, and with nothing picked it puts the cursor in the reply field. The card stays up, ⌘1 to ⌘4 still choose, and Enter in a box of several lines still adds a line. While you are in a question, Chat shows the key.",
+      "picture": {
+        "dark": "card-question-send-key-dark.webp",
+        "light": "card-question-send-key-light.webp",
+        "alt": "A decision card with South Basin picked, its thread showing the reply just sent with its settings, and Chat showing ⌘⏎ while a question field has focus"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

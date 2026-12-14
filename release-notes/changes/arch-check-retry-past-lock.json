@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "arch-check-retry-past-lock",
+      "reason": "The Arch package checks' retry after a pacman call runs past its time limit now removes the database lock the ended call left and reads first from the fastest listed mirror; this changes only how the project checks its Linux packages, and the packages and the app are unchanged."
+    }
+  ]
+}

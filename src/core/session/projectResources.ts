@@ -10,7 +10,9 @@ import { join } from "node:path";
  * prompt it appends and a local plugin, Antigravity in the instructions at
  * the head of its conversation (docs/architecture.md section 5,
  * docs/claude-client.md, docs/antigravity-client.md) - but each reads them
- * here, from the working copy's root alone. Opted-in personal resources are read separately by
+ * here, from the working copy's root alone. An administrator's
+ * `disableRepositorySkills` leaves the skills out and the instruction file
+ * in. Opted-in personal resources are read separately by
  * `personalResources.ts`; configuration and the app's agentDir stay out.
  */
 
@@ -35,9 +37,18 @@ export function projectInstructions(cwd: string): ProjectInstructions | undefine
   return undefined;
 }
 
-/** The working copy's skill folders, in the order a name is decided. */
-export function projectSkillRoots(cwd: string): string[] {
-  return PROJECT_SKILL_DIRS.map((dir) => join(cwd, dir));
+/**
+ * Where a session finds the working copy's skills: its folder, and whether
+ * an administrator's policy turned them off (`disableRepositorySkills`,
+ * docs/managed-policy.md). Every reader asks through this shape, so none
+ * can list a working copy's skills without being told of the policy.
+ */
+export type SkillPlace = { cwd: string; noRepositorySkills?: true };
+
+/** The working copy's skill folders, in the order a name is decided; none under the policy. */
+export function projectSkillRoots(place: SkillPlace): string[] {
+  if (place.noRepositorySkills) return [];
+  return PROJECT_SKILL_DIRS.map((dir) => join(place.cwd, dir));
 }
 
 /**
@@ -45,8 +56,8 @@ export function projectSkillRoots(cwd: string): string[] {
  * its skill folders that holds a SKILL.md - by its folder name, the first
  * skill folder holding a name winning.
  */
-export function projectSkillFolders(cwd: string): { name: string; dir: string }[] {
-  return skillFolders(projectSkillRoots(cwd));
+export function projectSkillFolders(place: SkillPlace): { name: string; dir: string }[] {
+  return skillFolders(projectSkillRoots(place));
 }
 
 /** Skills directly beneath explicit roots, the first folder holding a name winning. */

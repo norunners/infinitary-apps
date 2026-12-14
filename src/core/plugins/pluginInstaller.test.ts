@@ -18,6 +18,7 @@ import type { FmEvent } from "@shared/events";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { englishOf, said, wordSaidMarks } from "@shared/i18n/said";
+import type { PolicyLocks } from "@shared/managedPolicy";
 import { PANEL_CHANGE_NAMES } from "@shared/panelChanges";
 import { retiredGrantWords } from "@shared/plugins/manifest";
 import { runbookPanelSlice } from "@shared/runbooks";
@@ -26,6 +27,7 @@ import { READ_WORDS, viewWords } from "@shared/vocabulary";
 import { describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { fakeBinding, fakeSessionFactory } from "../../../tests/helpers/fakeSession";
+import { runbookGuidesRead } from "../../../tests/helpers/firstmateGuides";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CrewSupervisor } from "../orchestrator/crewSupervisor";
 import { appPathsFor } from "../paths";
@@ -60,7 +62,7 @@ vi.mock("../utilityQos", async (importOriginal) =>
  * clicked through `inf:cards:act`, while the shared minus uses the real
  * aside path without granting or declining. Wired as services.ts wires them.
  */
-async function harness() {
+async function harness(options: { locks?: () => PolicyLocks } = {}) {
   const root = realpathSync(scratchDir("infinitary-plugin-install-"));
   const paths = appPathsFor(join(root, "user-data"));
   const db = freshDatabase();
@@ -75,6 +77,9 @@ async function harness() {
         .filter((record) => record.kind === "runbook")
         .map((record) => join(paths.pluginsDir, record.id)),
     join(paths.personalWorkspaceDir, "runbooks"),
+    () => [],
+    () => true,
+    options.locks,
   );
   const tasks = new TaskService({ db, strict: true });
   const events: FmEvent[] = [];
@@ -1189,6 +1194,83 @@ describe("adding runbooks through the panel installer's consent", () => {
       h.personal.dispose();
     }
   });
+  // The runbooks key (docs/managed-policy.md, "The runbooks key"): a runbook
+  // the home's policy locks serves as locked, so adding it leaves its switch
+  // as the policy sets it rather than turning it on.
+  it("adds a runbook the policy locks off without turning it on", async () => {
+    const id = "studio-workflows";
+    const h = await harness({ locks: () => ({ [id]: false }) });
+    try {
+      const dir = h.plugin(id, {
+        "runbook.json": JSON.stringify({
+          id,
+          name: "Studio workflows",
+          description: "Plan and build with the studio's guidance.",
+          author: "Studio",
+          version: "1.0.0",
+          firstmate: "firstmate.json",
+          replaces: "sequences",
+        }),
+        "firstmate.json": JSON.stringify(
+          readFileSync(
+            join(process.cwd(), "resources/runbooks/sequences/guide.md"),
+            "utf8",
+          ).replace("# Common workflows", "# Studio workflows"),
+        ),
+      });
+      await h.installer.install({ source: "path", spec: dir });
+      h.supervisor.cardActions.act(consentCardId(id), "add");
+      await h.settled();
+      expect(h.records.get(id)).toMatchObject({ kind: "runbook", pending: null });
+      expect(h.books.list().find((book) => book.id === id)).toMatchObject({
+        enabled: false,
+        policyLocked: true,
+      });
+      expect(h.books.list().find((book) => book.id === "sequences")?.enabled).toBe(true);
+      expect(runbookGuidesRead(h.books)).not.toContain("# Studio workflows");
+      // The added line names no built-in turned off, since none was.
+      expect(h.feed()).toEqual([runbookAddedLine("Studio workflows", "Studio")]);
+    } finally {
+      h.personal.dispose();
+    }
+  });
+  // A built-in the policy keeps on stays on when a
+  // runbook that replaces it is added, so neither the card nor the added
+  // line may say it turns off.
+  it("names no built-in turned off when the policy keeps that built-in on", async () => {
+    const id = "studio-workflows";
+    const h = await harness({ locks: () => ({ sequences: true }) });
+    try {
+      const dir = h.plugin(id, {
+        "runbook.json": JSON.stringify({
+          id,
+          name: "Studio workflows",
+          description: "Plan and build with the studio's guidance.",
+          author: "Studio",
+          version: "1.0.0",
+          firstmate: "firstmate.json",
+          replaces: "sequences",
+        }),
+        "firstmate.json": JSON.stringify(
+          readFileSync(
+            join(process.cwd(), "resources/runbooks/sequences/guide.md"),
+            "utf8",
+          ).replace("# Common workflows", "# Studio workflows"),
+        ),
+      });
+      await h.installer.install({ source: "path", spec: dir });
+      const card = h.cards().find((card) => card.id === consentCardId(id));
+      expect(card?.body).toContain("Plan and build with the studio's guidance.");
+      expect(card?.body).not.toContain(m.cardConsentTurnsOff());
+      h.supervisor.cardActions.act(consentCardId(id), "add");
+      await h.settled();
+      expect(h.books.list().find((book) => book.id === id)?.enabled).toBe(true);
+      expect(h.books.list().find((book) => book.id === "sequences")?.enabled).toBe(true);
+      expect(h.feed()).toEqual([runbookAddedLine("Studio workflows", "Studio")]);
+    } finally {
+      h.personal.dispose();
+    }
+  });
   for (const source of ["path", "git", "npm"] as const) {
     it(`pins a ${source} runbook, serves nothing before consent, and shows its agreed panel only while on, and keeps a separate panel door`, async () => {
       const h = await harness();
@@ -1277,7 +1359,7 @@ describe("adding runbooks through the panel installer's consent", () => {
         h.supervisor.cardActions.act(consentCardId(id), "decline");
         await h.settled();
         expect(h.records.pending()).toEqual([]);
-        expect(h.books.firstmate().text).not.toContain("# Studio workflows");
+        expect(runbookGuidesRead(h.books)).not.toContain("# Studio workflows");
         await h.installer.install({ source, spec: dir });
         const pin = h.records.get(id)?.pending?.pinned;
         if (source === "path") expect(pin).toMatch(/^sha256:[0-9a-f]{64}$/);
@@ -1287,7 +1369,7 @@ describe("adding runbooks through the panel installer's consent", () => {
         await h.settled();
         expect(h.records.get(id)).toMatchObject({ kind: "runbook", pending: null, pinned: pin });
         expect(h.books.list().find((book) => book.id === "sequences")?.enabled).toBe(false);
-        expect(h.books.firstmate().text).toContain("# Studio workflows");
+        expect(runbookGuidesRead(h.books)).toContain("# Studio workflows");
         expect(h.feed()).toEqual([runbookAddedLine(title, "Studio", "Common workflows")]);
         // The click that adds the runbook agrees to its panel: the record keeps
         // the grant, and the panel shows under the name of the runbook it replaces.
@@ -1379,7 +1461,7 @@ describe("adding runbooks through the panel installer's consent", () => {
         expect(h.store.get("token-watch", "seen")).toBe(2);
         expect(h.store.get("sequences-token-watch", "seen")).toBe(3);
         expect(h.books.list().some((book) => book.id === id)).toBe(false);
-        expect(h.books.firstmate().text).not.toContain("# Studio workflows");
+        expect(runbookGuidesRead(h.books)).not.toContain("# Studio workflows");
         expect(h.feed().at(-1)).toBe(runbookRemovedLine(title, "Studio"));
         expect(h.installed().map((panel) => panel.id)).toEqual(["token-watch"]);
       } finally {

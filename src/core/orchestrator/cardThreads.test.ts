@@ -114,11 +114,12 @@ describe("CardService", () => {
       { id: first, title: "The chip colors distinguish prefixes" },
     ]);
 
-    // A new card without the reply goes up; an answer under it says the
-    // first card still waits, and closing it leaves that card named.
+    // A new card without the reply is taken, held off the stack until t1's
+    // close-out; an answer under it says the first card still waits and that
+    // the captain cannot see the line yet, and closing it leaves that card named.
     const second = cards.emitCrewmateCard("t1", { ...answer, reply: undefined }, "m");
     expect(cards.replyFromCrewmate("t1", { cardId: second, text: "Muted means a prefix." })).toBe(
-      `Replied in the thread on "The chip uses separate colors" (${second}). The captain's reply under card "The chip colors distinguish prefixes" (${first}) still waits on your answer: answer it there with reply, or in that card's emit_card revision, naming their message in answers_message.`,
+      `Replied in the thread on "The chip uses separate colors" (${second}). The captain's reply under card "The chip colors distinguish prefixes" (${first}) still waits on your answer: answer it there with reply, or in that card's emit_card revision, naming their message in answers_message. The captain cannot see your line until the card shows on their stack.`,
     );
     cards.close(second, { kind: "crewmate", taskId: "t1" }, "relayed");
     expect(cards.threadsAwaitingAuthor("t1").map((card) => card.id)).toEqual([first]);
@@ -207,8 +208,9 @@ describe("CardService", () => {
     const id = cards.emitCrewmateCard("t1", decision, "m");
     const other = tasks.get("t2")?.key;
 
+    // t1 has not closed out, so its card is still off the captain's stack.
     expect(cards.replyFromCrewmate("t2", { cardId: id, text: "Right is cheaper." })).toBe(
-      `Wrote on the thread of card "${decision.title}" (${id}) as the crewmate on ${other}. Your line is message 1, a comment; it ends no question. The card itself is unchanged (title, body, choices).`,
+      `Wrote on the thread of card "${decision.title}" (${id}) as the crewmate on ${other}. Your line is message 1, a comment; it ends no question. The captain cannot see your line until the card shows on their stack. The card itself is unchanged (title, body, choices).`,
     );
     expect(cards.replyFromCrewmate("t1", { cardId: id, text: "Left is safer." })).toMatch(
       /^Replied in the thread/,

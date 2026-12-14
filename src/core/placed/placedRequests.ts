@@ -1,5 +1,6 @@
 import { HERE } from "@shared/deviceNames";
 import type { InvokeRequest, InvokeResponse, WorkInvokeChannel } from "@shared/ipc";
+import { browserRuleValues, NO_POLICY } from "@shared/managedPolicy";
 import type { PlacedEventRecord } from "@shared/work";
 import { errorText } from "../personal/errorText";
 import type { SecretUsesElsewhere } from "../session/tools";
@@ -87,6 +88,18 @@ export class PlacedRequests {
       this.options.browsers?.()?.heardFrame(asked.task, frame);
       return { ok: true } as InvokeResponse<C>;
     }
+    // An audit event is never kept in the call ledger: each one would cost
+    // two synced appends and a lasting line. A repeat reaches the collector
+    // again under the same `infinitary.audit.id`, by which a collector can
+    // drop it (docs/audit-stream.md).
+    if (channel === "inf:work:browser-event") {
+      const { event } = request as InvokeRequest<"inf:work:browser-event">[0];
+      const browsers = this.options.browsers?.();
+      if (event.kind === "audit" && browsers) {
+        browsers.heardEvent(deviceId, asked.task, event);
+        return { ok: true } as InvokeResponse<C>;
+      }
+    }
     if (channel === "inf:work:browser-sign-in") {
       const { site } = request as InvokeRequest<"inf:work:browser-sign-in">[0];
       return {
@@ -131,11 +144,19 @@ export class PlacedRequests {
       return (await uses.bring(
         { id: deviceId, label: this.reach.nameOf(deviceId) },
         input,
+        asked.callId ?? "",
       )) as InvokeResponse<C>;
+    }
+    if (channel === "inf:work:browser-policy") {
+      const browsers = this.options.browsers?.();
+      return {
+        installedOnly: browsers?.installedOnly?.() === true,
+        rules: browsers?.browserRules?.() ?? browserRuleValues(NO_POLICY),
+      } as InvokeResponse<C>;
     }
     if (channel === "inf:work:private-sites") {
       return {
-        sites: this.options.browsers?.()?.privateSiteList?.() ?? [],
+        sites: this.options.browsers?.()?.privateSiteList?.(asked.task) ?? [],
       } as InvokeResponse<C>;
     }
     const placed = this.reach.load(asked.task, deviceId);

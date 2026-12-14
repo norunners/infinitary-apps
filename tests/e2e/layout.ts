@@ -253,9 +253,21 @@ export async function resizeWindow(
   const zoom = await readInMain(() =>
     appWindow.evaluate((shown) => shown.webContents.getZoomFactor()),
   );
+  // Chromium may round a page size that falls between two pixels either way
+  // (860px at 90% is 955.6 page pixels, which it lays out as 955), so the
+  // wait takes either neighbour of the exact size.
+  const near = (shown: number, content: number) => Math.abs(shown - content / zoom) < 1;
   await expect
-    .poll(() => page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })))
-    .toEqual({ width: Math.round(size.width / zoom), height: Math.round(size.height / zoom) });
+    .poll(async () => {
+      const shown = await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }));
+      return near(shown.width, size.width) && near(shown.height, size.height)
+        ? "laid out"
+        : `${shown.width} × ${shown.height}`;
+    })
+    .toBe("laid out");
   return before;
 }
 

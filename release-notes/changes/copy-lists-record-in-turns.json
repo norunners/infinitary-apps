@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "copy-lists-record-in-turns",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Keeping a copy on another computer no longer freezes Infinitary on a large record",
+      "body": "When you turn on Can run your first mate for a computer, and each time Infinitary starts while a computer keeps a copy, Infinitary no longer stops responding while it reads your first mate's record. Before, a large record could hold it for tens of seconds, long enough for your other computers to lose their connection to it.",
+      "noPicture": "No screen changes: the app keeps answering while the record is read.",
+      "noDocsSite": "The docs site says a computer can keep a live copy of your first mate; it says nothing about how long reading the record takes, which this fix changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

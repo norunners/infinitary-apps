@@ -5,6 +5,7 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { carefulFromAnswers } from "../tasks/planChain";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { addCardWriterColumns } from "./cardMigrations";
 import { CardStore } from "./cardStore";
 import { openDatabase, PLAN_CHAIN_TICKS_VERSION } from "./db";
 
@@ -43,6 +44,7 @@ const PHONE_QUESTION =
 function savedProfile() {
   const dir = tmpUserData();
   const older = openDatabase(dir, PLAN_CHAIN_TICKS_VERSION - 1);
+  addCardWriterColumns(older);
   const tasks = new TaskService({ db: older, now: () => 1_000 });
   const cards = new CardStore(older);
   const plan = (id: string, chain: PlanChain, body: string) => {

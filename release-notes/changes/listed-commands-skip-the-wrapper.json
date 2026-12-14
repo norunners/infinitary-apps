@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "listed-commands-skip-the-wrapper",
+      "reason": "A crewmate's load wrapper now starts at once a command its project's settings file lists as taking its own place in the computer's line, and the crewmate is no longer told to run such commands bare; it changes only how long a crewmate's own checks wait, with no result a person sees."
+    }
+  ]
+}

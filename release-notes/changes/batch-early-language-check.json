@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-early-language-check",
+      "reason": "The merge batch's first job runs the language checks, so a batch missing a word or page fails before its lanes start; how the project is checked, with no app change."
+    }
+  ]
+}

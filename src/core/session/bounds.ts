@@ -33,7 +33,10 @@ import type {
  *
  * Both are checked on the ticker, so a bound fires at the first tick after
  * it is due (a 300-second bound between 300 and 360 seconds in). Once a
- * bound has cut a turn, nothing more is checked until that turn closes; a
+ * bound has cut a turn, nothing more is checked until that turn closes,
+ * unless the request bound ended only a summary written before the prompt
+ * was sent (`cutSummary`): the reply then runs under a fresh request clock
+ * and the same whole-turn backstop; a
  * prompt that goes on after it (a steer the backend still held, answered in
  * a turn of its own) starts both clocks again. What happens to a backend
  * that does not answer the cut is the backend's own hygiene.
@@ -142,7 +145,11 @@ class Watch {
       this.toolsInFlight === 0 &&
       now - this.requestStartedAt >= requestTimeoutMs
     ) {
-      this.cutWith(requestTimeoutErrorMessage(requestTimeoutMs));
+      const failure = requestTimeoutErrorMessage(requestTimeoutMs);
+      // Only a summary before the prompt was cut and the turn goes on: its reply runs under a
+      // fresh request clock, and the whole-turn backstop keeps counting from the prompt's start.
+      if (this.session.cutSummary?.(failure)) this.requestStartedAt = now;
+      else this.cutWith(failure);
     }
   }
 
@@ -213,6 +220,10 @@ class WatchedSession implements ModelSession {
     return this.inner.modelRef();
   }
 
+  writingModel() {
+    return this.inner.writingModel?.();
+  }
+
   modelLabel(): string | undefined {
     return this.inner.modelLabel();
   }
@@ -265,6 +276,11 @@ class WatchedSession implements ModelSession {
 
   abort(failure?: string): Promise<void> {
     return this.inner.abort(failure);
+  }
+
+  get cutSummary(): ((failure: string) => boolean) | undefined {
+    const inner = this.inner;
+    return inner.cutSummary ? (failure) => inner.cutSummary?.(failure) ?? false : undefined;
   }
 
   detach(): Promise<void> {

@@ -46,7 +46,7 @@ const CASES: WordsCases<CrewmateForgeWakeKind> = {
         },
       },
       words:
-        'INF-5187 "Bitbucket 1: the forge" is now approved to merge at 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a, a newer version than 4be7c1d90a2f4be7c1d90a2f4be7c1d90a2f4be7, the one your branch builds on. Bring your branch onto 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a with only your own commits (git fetch origin inf/bitbucket-forge-5187, then git rebase --onto 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a 4be7c1d90a2f4be7c1d90a2f4be7c1d90a2f4be7), check your change again and push. If the captain\'s merge approval of your change stands, declare that push with check_change conflictRepair, giving 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a as newBase; otherwise show your merge card again at the new version. A merge card at a version that does not hold 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a is refused, and the batch would leave such a version out.',
+        'INF-5187 "Bitbucket 1: the forge" is now approved to merge at 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a, a newer version than 4be7c1d90a2f4be7c1d90a2f4be7c1d90a2f4be7, the one your branch builds on. Bring your branch onto 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a with only your own commits (git fetch origin inf/bitbucket-forge-5187, then git rebase --onto 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a 4be7c1d90a2f4be7c1d90a2f4be7c1d90a2f4be7), check your change again and push. If a merge approval of your change stands, declare that push with check_change conflictRepair, giving 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a as newBase; otherwise show your merge card again at the new version. A merge card at a version that does not hold 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a is refused, and the batch would leave such a version out.',
     },
   ],
   "base-closed-unmerged": [
@@ -356,6 +356,22 @@ const CASES: WordsCases<CrewmateForgeWakeKind> = {
         "Your merge card card-0a1b2c3d-merge-trim-first-mate-prompt-3 shows 87218b0, and another pull request became the task's current change. The app took its Merge button off until the card shows the current version. Call show_merge_card when this version is ready: it revises this card, whatever id you give it.",
     },
     {
+      name: "a local-only change's card after a newer commit in its working copy (#483)",
+      wake: {
+        facts: {
+          kind: "merge-card-behind",
+          lane: "crewmate",
+          card: "card-0a1b2c3d-merge-trim-first-mate-prompt-3",
+          task: { id: "0a1b2c3d", title: "Trim the first mate's text" },
+          why: "committed",
+          shown: "87218b0c4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b",
+          current: "732a709d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b",
+        },
+      },
+      words:
+        "Your merge card card-0a1b2c3d-merge-trim-first-mate-prompt-3 shows 87218b0, and the task's branch is at a newer commit, 732a709, in its working copy now. The app took its Merge button off until the card shows the current version. Call show_merge_card when this version is ready: it revises this card, whatever id you give it.",
+    },
+    {
       name: "the first mate's own card after a push",
       wake: {
         facts: {
@@ -400,6 +416,7 @@ const CASES: WordsCases<CrewmateForgeWakeKind> = {
           change: "PR #1061",
           head: "4be7c1d90a2f",
           closes: "approval",
+          issuer: "captain",
         },
       },
       words:

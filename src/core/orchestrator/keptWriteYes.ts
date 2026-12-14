@@ -37,7 +37,7 @@ export function standingYes(
 /** The answer to an allowance that names no yes standing on the task: nothing kept or sent. */
 export function notStandingWords(allowance: string): string {
   // i18n-exempt: served to the crewmate as a tool answer
-  return `Refused: nothing was kept or sent. ${allowance} is no yes that still stands on this task: a project direction counts only while its served heard is not false, a card only while it is on your Already allowed list, and standing only while the captain's standing override stands. Name one whose words cover this write, or leave allowance out and the write is kept for the captain's click. ${softHoldWords("kept-write", "crewmate")}`;
+  return `Refused: nothing was kept or sent. ${allowance} is no yes that still stands on this task: a direction you are served counts only while its served heard is not false, a card only while it is on your Already allowed list, and standing only while the captain's standing override stands. Name one whose words cover this write, or leave allowance out and the write is kept for the captain's click. ${softHoldWords("kept-write", "crewmate")}`;
 }
 
 /** The line a kept write's answer ends with when the allowance it named could not pass it. */

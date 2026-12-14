@@ -16,6 +16,7 @@ import { TaskService } from "../tasks/taskService";
 import type { AskEnding, AskState, AskThread } from "./askEnding";
 import type { ThreadOwed } from "./cardThreads";
 import { answersWithAuthorWordsMarked } from "./readerData";
+import { type StackHold, stackHoldWords } from "./stackHold";
 
 /**
  * The first mate's read of what is still open (INF-1712): every message of
@@ -35,6 +36,8 @@ export type OpenWorkHost = {
   /** A closed card as the captain last saw it. */
   pastCard: (cardId: string) => PastCard | undefined;
   owed: (cardId: string) => ThreadOwed;
+  /** Why the captain's stack does not show an open card (`CardService.stackHold`). */
+  stackHold: (cardId: string) => StackHold | undefined;
   thread: (cardId: string) => CardThread;
   /** A card's words as an agent reads them, an unsafe data reader's marked (`CardThreads`). */
   served: {
@@ -218,6 +221,7 @@ function index(host: OpenWorkHost): string {
       kind: cardPresentation(card),
       ...(card.taskId ? { task: task?.key || card.taskId } : {}),
       title: host.served.servedCardWords(card, card.title),
+      ...offStack(host, card),
       waits_on: OWED[host.owed(card.id)],
     };
   });
@@ -274,6 +278,7 @@ function cardSummary(host: OpenWorkHost, card: Card) {
     from: card.author,
     ...(card.taskId ? { task: task?.key || card.taskId, task_id: card.taskId } : {}),
     title: host.served.servedCardWords(card, card.title),
+    ...offStack(host, card),
     ...(card.offerId ? { revision: card.offerId } : {}),
     ...(card.answering ? { answering: true } : {}),
     actions: card.actions.map((action) => ({
@@ -297,6 +302,18 @@ function cardSummary(host: OpenWorkHost, card: Card) {
         }
       : {}),
   };
+}
+
+/**
+ * Why the stack does not show an open card, beside its open state (INF-10798):
+ * without it the first mate pointed the captain to a story note held for its
+ * merge that the stack did not show.
+ */
+function offStack(host: OpenWorkHost, card: Card) {
+  const held = host.stackHold(card.id);
+  return held
+    ? { off_stack: stackHoldWords(held, (taskId) => host.tasks.get(taskId)?.key || taskId) }
+    : {};
 }
 
 function readAsk(host: OpenWorkHost, askId: string): Read {

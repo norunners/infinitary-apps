@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fileSizeWords } from "./attachments";
+import { abilityGrantSchema } from "./deviceAbilities";
 import { COMPUTER, HERE } from "./deviceNames";
 import { type DeviceView, deviceLabel, deviceViewSchema, userDisplayName } from "./devices";
 import * as m from "./i18n/messages.generated.ts";
@@ -269,6 +270,11 @@ export const workOutcomeSchema = z.discriminatedUnion("firstmate", [
       .optional(),
   }),
   z.strictObject({ firstmate: z.literal("updated"), background: backgroundStateSchema }),
+  /**
+   * The person here allows the update the home asked about before it installs
+   * anything (`work update --from-home --ask`); nothing changed yet.
+   */
+  z.strictObject({ firstmate: z.literal("allowed") }),
   /** Its background's run stopped and started again, with nothing changed (`work restart`). */
   z.strictObject({ firstmate: z.literal("restarted") }),
   z.strictObject({
@@ -282,6 +288,35 @@ export const workOutcomeSchema = z.discriminatedUnion("firstmate", [
   z.strictObject({ firstmate: z.literal("refused"), reason: z.string().min(1).max(64) }),
 ]);
 export type WorkOutcome = z.infer<typeof workOutcomeSchema>;
+
+/**
+ * An update's refusal on a computer whose administrator policy keeps it on
+ * stable releases, sent an alpha (docs/managed-policy.md, "The update
+ * channel"). A home from before reads it as any other failed update.
+ */
+export const POLICY_STABLE = "policy-stable";
+
+/**
+ * An update's refusal on a computer whose own policy asks its person for a
+ * yes before another device drives it (docs/managed-policy.md, "A yes on this
+ * computer"): `waiting` while that person has not answered, `refused` after
+ * their Not now, and `no-run` while no Infinitary runs there to ask them. A
+ * home from before reads each as any other failed update.
+ */
+export const LOCAL_YES_WAITING = "local-yes-waiting";
+export const LOCAL_YES_REFUSED = "local-yes-refused";
+export const LOCAL_YES_NO_RUN = "local-yes-no-run";
+
+export type LocalYesUpdateState = "waiting" | "refused" | "no-run";
+
+/** Which wait for the person there an update's outcome names; null for any other outcome. */
+export function localYesUpdateState(outcome: WorkOutcome | null): LocalYesUpdateState | null {
+  if (outcome?.firstmate !== "refused") return null;
+  if (outcome.reason === LOCAL_YES_WAITING) return "waiting";
+  if (outcome.reason === LOCAL_YES_REFUSED) return "refused";
+  if (outcome.reason === LOCAL_YES_NO_RUN) return "no-run";
+  return null;
+}
 
 /** The work mode's outcome line, as it prints it. */
 export function workOutcomeLine(outcome: WorkOutcome): string {
@@ -324,6 +359,11 @@ export const remoteLoginAddOptionsSchema = z.strictObject({
    * keeps none of it.
    */
   password: z.string().min(1).max(1024).optional(),
+  /**
+   * What the add form allowed the computer (docs/devices.md, "Choosing what
+   * it can do"); absent, both. The home keeps it with the link it makes there.
+   */
+  abilities: abilityGrantSchema.optional(),
 });
 export type RemoteLoginAddOptions = z.infer<typeof remoteLoginAddOptionsSchema>;
 
@@ -347,9 +387,8 @@ export const remoteLoginPasswordQuestionSchema = z.strictObject({
    */
   connection: z.literal(true).optional(),
   /**
-   * A password asked again past the update's save: its answer sends this
-   * back (`continues`), and cuts again with no wait only past a save Update
-   * now cut, never for an Update now the row offers since.
+   * Sent only by an older home, asking a password again past an update's
+   * save; this view's answer leaves it out.
    */
   continues: z.string().min(1).max(64).optional(),
 });
@@ -428,12 +467,10 @@ export const remoteLoginUpdateOptionsSchema = z.strictObject({
    */
   connection: z.literal(true).optional(),
   /**
-   * Update now (docs/devices.md, "Saving work before an update"): its crew's
-   * running turns are cut from here, as for a computer that does not save its
-   * own work, instead of waiting for them.
+   * Sent only by an older view, as its Update now; read as a plain update.
    */
   now: z.literal(true).optional(),
-  /** The answer to the password question asked again that named it (`continues` on that question). */
+  /** Sent only by an older view, answering an older home's `continues`; read as a plain answer. */
   continues: z.string().min(1).max(64).optional(),
 });
 export type RemoteLoginUpdateOptions = z.infer<typeof remoteLoginUpdateOptionsSchema>;
@@ -761,6 +798,25 @@ export const remoteLoginWords = {
     "It can be updated once a newer version is here.",
   ],
 
+  /** An update to an alpha, refused where the organization keeps a computer on stable releases. */
+  policyStable: (name: string, version: string): [string, string] => [
+    m.devicesPolicyStable({ device: name, version }),
+    m.devicesPolicyStableNext(),
+  ],
+  /** A join whose AppImage FUSE would not mount, as it holds as many mounts as it allows (#775). */
+  mountLimit: (name: string): [string, string] => [
+    m.devicesMountLimit({ device: name }),
+    m.devicesMountLimitNext({ device: name }),
+  ],
+  /** An update the person at that computer has not allowed (`localYesUpdateState`). */
+  localYes: (name: string, state: LocalYesUpdateState): [string, string] => [
+    state === "waiting"
+      ? m.localYesWaitingOn({ computer: name })
+      : state === "refused"
+        ? m.localYesRefusedOn({ computer: name })
+        : m.localYesNoRunOn({ computer: name }),
+    m.localYesUpdateThere(),
+  ],
   packageAddressRefused: (name: string): [string, string] => [
     `That address does not reach the Ubuntu package for ${name}.`,
     "Check the address and account, or update Infinitary on that computer.",

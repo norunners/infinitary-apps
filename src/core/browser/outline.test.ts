@@ -263,7 +263,7 @@ describe("frames", () => {
       'frame "Secure card payment" from js.pay.example',
       '  textbox "Card number" [g1:e1]: "4111 1111 1111 1111"',
       '  textbox "Name on card" [g1:e2]: "Sam Rivera"',
-      `frame "Widget containing a Cloudflare security challenge" from challenges.cloudflare.com: a human check, which only the captain answers; on a search engine\'s page, search another way instead`,
+      `frame "Widget containing a Cloudflare security challenge" from challenges.cloudflare.com: a human check, which only the captain answers; on a search engine's page, search another way instead`,
       '  checkbox "Verify you are human" [g1:e3] (not checked)',
       "frame from ads.example (its content could not be read)",
       'button "Place order" [g1:e4]',

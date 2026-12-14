@@ -31,7 +31,7 @@ import type { TaskSessionObservationRecord } from "../storage/taskSessionStore";
 import type { SavedSpecification } from "../storage/taskSpecificationStore";
 import type { SourcedAction } from "./crewActions";
 import {
-  ACTIVITY_PLACES,
+  activityPlaceOf,
   type ConcernedEventView,
   condenseActivity,
   reportHeadline,
@@ -621,7 +621,7 @@ function eventEntry(taskId: string, event: TaskEvent, words?: string): Placed {
         version: 1,
         ref: { source: "task-event", taskId: event.taskId, eventId: event.id },
       },
-      quiet: ACTIVITY_PLACES[event.kind] !== "row",
+      quiet: activityPlaceOf(event) !== "row",
     }),
     key: { dated: true, at: event.at, rank: SOURCE_RANK["task-event"], order: [event.id] },
   };

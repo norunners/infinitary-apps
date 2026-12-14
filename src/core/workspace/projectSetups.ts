@@ -806,10 +806,10 @@ function leading(words: string): string {
 
 /**
  * One setting as a row, the way its row in Settings -> Projects reads: the
- * question on the left, its control on the right, a hairline above.
+ * question at the start of the line, its control at the end, a hairline above.
  */
 function row(legend: string, control: string, optionsOnly = true): string {
-  return `<fieldset${optionsOnly ? " data-inf-options-only" : ""} style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin: 0; padding: var(--space-2) 0; border: none; border-top: 1px solid var(--line-1); border-radius: 0"><legend style="float: left; padding: 0">${escapeCardText(legend)}</legend>${control}</fieldset>`;
+  return `<fieldset${optionsOnly ? " data-inf-options-only" : ""} style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin: 0; padding: var(--space-2) 0; border: none; border-top: 1px solid var(--line-1); border-radius: 0"><legend style="float: inline-start; padding: 0">${escapeCardText(legend)}</legend>${control}</fieldset>`;
 }
 
 function radios(

@@ -84,12 +84,15 @@ export type ReadInvalidation<A> = {
 
 /**
  * What the HOST adds to a read on a plugin's behalf, from the plugin's
- * manifest - never from the subscriber, whose args are strict. Today one
- * grant: the views a plugin may query (`capabilities.sql`, or a personal
- * manifest's `sql`). A read that takes no grant ignores it.
+ * manifest - never from the subscriber, whose args are strict: the views a
+ * plugin may query (`capabilities.sql`, or a personal manifest's `sql`), and
+ * `panel`, which every frame but the app's own carries (`FrameSubscriptions`),
+ * so its feed and task record name each Claude account without its sign-in
+ * email (`panelReadSchema`). A read that takes no grant ignores it.
  */
 export type ReadGrant = {
   sql?: readonly string[];
+  panel?: true;
 };
 
 /**
@@ -429,7 +432,7 @@ export const readCatalog = {
   "feed.recent": entry({
     channel: "inf:feed:recent",
     args: noArgs,
-    toRequest: () => [],
+    toRequest: (_args, grant) => (grant.panel ? [{ panel: true }] : []),
     invalidate: { events: changesFeed },
     description: "The persisted activity feed, oldest first.",
   }),
@@ -504,7 +507,7 @@ export const readCatalog = {
   "tasks.detail": entry({
     channel: "inf:tasks:detail",
     args: taskArgs,
-    toRequest: (args) => [args.id],
+    toRequest: (args, grant) => (grant.panel ? [args.id, { panel: true }] : [args.id]),
     invalidate: {
       presentation: true,
       // A card closing or leaving changes the record's Cards row too.

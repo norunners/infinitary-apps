@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "undeclared-choice-read-clock",
+      "reason": "Test-only: the undeclared-choice journey compares two reads of an open task's detail without the read's own clock, since task detail's time field ends at each read; no app behavior changes."
+    }
+  ]
+}

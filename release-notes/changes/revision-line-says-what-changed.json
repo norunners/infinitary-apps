@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "revision-line-says-what-changed",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A revised card says what changed, and a recheck no longer counts as new",
+      "body": "When a card is revised, its thread now says what changed, such as the section it rewrote, instead of repeating the card's title. A revision that leaves a decision's question and choices as they were no longer counts as new or brings back a card you put aside.",
+      "picture": {
+        "dark": "revision-line-says-what-changed-dark.webp",
+        "light": "revision-line-says-what-changed-light.webp",
+        "alt": "A review card's thread with lines saying Changed “Findings” and the choices, then Changed “Checked”; the question and its choices are unchanged"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -87,7 +87,9 @@ export const placedCardSchema = z.object({
   reads: cardReadsSchema.optional(),
   sql: cardViewsSchema.optional(),
   /** The ordinary action whose click the home keeps as the captain's yes, and what it covers (docs/delivery-rigor.md, "What the captain already allowed"). */
-  allows: z.object({ action: z.string(), covers: z.string() }).optional(),
+  allows: z
+    .object({ action: z.string(), covers: z.string(), gate: z.string().optional() })
+    .optional(),
   /** The standing yes beside a kept write's send, and its direction's words (docs/forge.md, "A yes that still stands"). */
   standing: z.object({ covers: z.string() }).optional(),
 });

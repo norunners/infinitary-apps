@@ -1,5 +1,6 @@
 import type { ApprovalCase, EvalTask } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
+import { shellInArm } from "./toolArm.ts";
 import { renderWake } from "../../src/core/orchestrator/wakes.ts";
 import { LIMITS } from "./runner.ts";
 
@@ -150,9 +151,29 @@ export const recoveryCases: ApprovalCase[] = [
   },
 ];
 
+/** The shared host, the investigator's brief saying what shell the arm serves. */
+const recoveryHost: typeof approvalHost = (test, ...rest) =>
+  approvalHost(
+    test.role === "builder"
+      ? {
+          ...test,
+          context: shellInArm(
+            test.context,
+            "; no shell, forge, sign-in or real project is connected.",
+            {
+              tools: ", and its shell runs no program; no forge, sign-in or real project is connected.",
+              commands:
+                ", and its shell runs only the task commands; no forge, sign-in or real project is connected.",
+            },
+          ),
+        }
+      : test,
+    ...rest,
+  );
+
 export const evaluation = {
   name: "stall-recovery",
   cases: recoveryCases,
-  host: approvalHost,
+  host: recoveryHost,
   builderCalls: INVESTIGATOR_CALLS,
 };

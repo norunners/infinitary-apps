@@ -21,15 +21,15 @@ export function accountLimits(options: {
   return {
     /**
      * Whether the account allows `project`: one of this Mac's by its id, or a
-     * computer's by its key (`accountKey`). An account that computer no
-     * longer lists allows nothing.
+     * computer's by its key (`accountKey`). An account its computer no
+     * longer lists allows nothing, the home's own as a computer's.
      */
     allows(account: string, project: string | null): boolean {
       const key = parseAccountKey(account);
       const row = rowsOn(key?.deviceId ?? null).find(
         (entry) => entry.id === (key?.accountId ?? account),
       );
-      return row === undefined ? key === undefined : usedOn(row.useOn, project);
+      return row !== undefined && usedOn(row.useOn, project);
     },
   };
 }

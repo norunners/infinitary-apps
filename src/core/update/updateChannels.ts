@@ -88,6 +88,21 @@ export function upgradeCommandFor(channel: UpdateChannel, tap: TapNames = TAP): 
   return `brew update && brew upgrade --cask ${tap.tap}/${tap.caskTokens[channel]}`;
 }
 
+/**
+ * The command that moves a Homebrew copy from one channel's cask to
+ * another's, when an administrator's policy locks the channel its cask
+ * does not follow: Homebrew installs each channel's cask apart, and the
+ * saved data stays where it is.
+ */
+export function caskSwitchCommand(
+  from: UpdateChannel,
+  to: UpdateChannel,
+  tap: TapNames = TAP,
+): string {
+  // i18n-exempt: a shell command, typed as Homebrew reads it
+  return `brew update && brew uninstall --cask ${tap.tap}/${tap.caskTokens[from]} && brew install --cask ${tap.tap}/${tap.caskTokens[to]}`;
+}
+
 export function releasePageOf(tag: string, tap: TapNames): string {
   return tap.releasePage ?? `https://github.com/${tap.repo}/releases/tag/${tag}`;
 }

@@ -28,6 +28,8 @@
   "settleFollowupDeferredSentence": "이 병합을 기다린 뒤 시작을 누르기를 기다려요. 이 병합을 막지 않아요.",
   "settleFollowupFilingVerdict": "일등항해사의 판단: {verdict}",
   "settleIntoBranch": "{branch}(으)로",
+  "settleLinesGenerated": "생성된 파일 {lines}",
+  "settleLinesGeneratedRest": "생성된 파일에서 {lines}",
   "settleMerging": "병합 중",
   "settleMergingAfterTurn": "선원이 하던 일을 마치면 병합해요",
   "settleMergingChange": "{change} 병합 중",

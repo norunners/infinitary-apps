@@ -5,7 +5,7 @@ source:
   "#a-subscription-needs-you-to-sign-in-again":
     "f42f9260cfecf48f"
   "#your-plans-allowance-ran-out":
-    "a6055740cf71959b"
+    "80737f491e714212"
   "#your-first-mate-is-not-answering":
     "5387c94a2c8542df"
   "#a-crewmate-is-waiting":
@@ -56,7 +56,7 @@ description: Infinitary 中的常见问题、应用针对每个问题显示的�
 - 如果你在服务商那边更改了设置，请点击“**重新检查额度**”。
 - 如果重新检查没有发现变化，卡片还会提供再试一次服务商的选项，例如 **Try Claude again**：你的话会发送一次，如果额度仍然用完，大副会再次暂停。
 - 如果卡片提供了另一个服务商，请点击“**转到**”该服务商。
-- 请你的大副把工作转到另一个模型。
+- 请你的大副把工作转到另一个模型，或自己[切换任务的模型](/zh-hans/tasks-and-crewmates/#switch-a-tasks-model)。
 
 设置 → “**智能**”会显示每个套餐的额度还剩多少，以及何时重置。
 对于 Claude 和 Codex，“**用点数继续**”可以让账户用你在服务商那里设置的点数继续工作。

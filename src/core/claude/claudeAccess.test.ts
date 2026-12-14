@@ -9,6 +9,7 @@ import {
   type ResolveClaudeSettings,
   readClaudeAccess,
   readClaudeBedrockSetup,
+  readClaudeWorkSettings,
 } from "./claudeAccess";
 
 /**
@@ -161,6 +162,25 @@ it("blocks managed Bedrock and unreadable policy at the shared Claude work bound
     }),
   ).rejects.toThrow("could not confirm");
   await expect(assertClaudeWorkSettings(planted())).resolves.toBeUndefined();
+});
+
+// INF-12340's reproduction of #877: the client applies its organization's server-managed
+// policy from its own copy in the account's folder, which the library's reader leaves
+// unread, so the policy read before each start hands that copy over.
+it("reads the organization's policy from the account's own copy, and a copy the client cannot read as none", async () => {
+  const copy = (text?: string) => {
+    const dir = scratchDir("infinitary-claude-remote-copy-");
+    if (text !== undefined) writeFileSync(join(dir, "remote-settings.json"), text);
+    return dir;
+  };
+  const read = (dir: string) => readClaudeWorkSettings(resolveSettings, dir);
+  await expect(
+    read(copy(JSON.stringify({ permissions: { disableBypassPermissionsMode: "disable" } }))),
+  ).resolves.toMatchObject({ bypassOff: true, autoOff: false });
+  // What this computer's own policy tier says, whatever it holds.
+  const none = await read(copy());
+  for (const unreadable of ["{ not json", "[]", "null"])
+    await expect(read(copy(unreadable)), unreadable).resolves.toEqual(none);
 });
 
 /**

@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "Kết quả đã gửi tới thẻ của bước. Nhấn Return để đóng cửa sổ này.",
+  "terminalStepCommand": "Lệnh, đúng như sẽ chạy:",
+  "terminalStepExited": "Xong. Mã trạng thái thoát:",
+  "terminalStepFolder": "Thư mục: {folder}",
+  "terminalStepFolderEdits": "Thư mục đó có thay đổi chưa commit, nên không có gì chạy.",
+  "terminalStepFolderMissing": "Thư mục đó không có ở đây, nên không có gì chạy.",
+  "terminalStepFolderVersion": "Thư mục đó ở phiên bản khác, nên không có gì chạy. Phiên bản hiện tại:",
+  "terminalStepFrom": "Từ bước của bạn: {title}",
+  "terminalStepNotRun": "Bạn đã gõ gì đó trước khi nhấn Return, nên không có gì chạy.",
+  "terminalStepPress": "Nhấn Return để chạy, hoặc đóng cửa sổ này để hủy.",
+  "terminalStepVersion": "Ở phiên bản {version}, không có thay đổi chưa commit."
+}

@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "应用在此项目的文件夹中发现了与已保存地址不同的地址。",
+  "projectsAddressKept": "在你应用此更改之前，项目保留已保存的地址。",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "other": "{project} 中的 {count} 个任务现在改为在本地构建，不创建拉取请求。"
@@ -46,6 +48,20 @@
   },
   "projectsMoveTitleInto": "把 {repositories} 移入 {project}？",
   "projectsMoveTitleOwn": "把 {repositories} 移入一个单独的项目？",
+  "projectsPickerAll": "所有项目",
+  "projectsPickerCancel": "取消",
+  "projectsPickerClear": "清除",
+  "projectsPickerCount": {
+    "plural": "count",
+    "other": "已选 {count}/{total}"
+  },
+  "projectsPickerList": "项目",
+  "projectsPickerNoMatch": "没有匹配的项目",
+  "projectsPickerNone": "至少选择一个项目",
+  "projectsPickerSave": "保存",
+  "projectsPickerSearch": "按名称或键搜索",
+  "projectsPickerSelectShown": "全选显示的项目",
+  "projectsPickerSelected": "选定的项目",
   "projectsSetupBatchAdd": "添加项目",
   "projectsSetupBatchLead": "你的大副请求添加以下项目。取消勾选想跳过的项目，或展开某一行修改其设置。点击“添加项目”之前，不会更改任何内容。",
   "projectsSetupBatchListLegend": "要添加的项目",
@@ -66,6 +82,11 @@
   "projectsSetupWorkTitleClone": "在 {name} 的克隆中{work}？",
   "projectsSetupWorkTitleFolder": "在 {name} 中{work}？",
   "projectsSetupWorkTitleNew": "在新项目中{work}？",
+  "projectsTagCount": {
+    "plural": "count",
+    "other": "{count} 个项目"
+  },
+  "projectsTagTitle": "仅在 {projects} 中显示",
   "projectsWorkingBranchMissing": "{branch} 不是该项目所在位置的分支，因此无法从它开始工作。",
   "projectsWorkingBranchUpdate": "必须先更新 {name}，新工作才能从 {branch} 开始。"
 }

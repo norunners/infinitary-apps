@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "move-panel",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Moving your first mate shows its progress in a panel with one bar",
+      "body": "Once your first mate starts moving to another computer, Settings → Devices shows a panel with one progress bar for the whole move, split into its six steps: started tasks, projects, listing the record, copying it, the last copy and the start there. Each step has its own row with its count and time, a finished step never shows as the current one, and the bar never goes back. Under the bar the panel says when the move started and about how long until your first mate pauses for the last copy. A Devices tab opened during the move shows where it stands at once.",
+      "picture": {
+        "dark": "move-panel-dark.webp",
+        "light": "move-panel-light.webp",
+        "alt": "Mac mini's row in Settings, Devices, with the move panel under it at 44%: one bar of six steps, three steps done, the record's copy running at 61.2 GB of 154.6 GB, about 1 h 25 min until the pause, and Cancel the move"
+      },
+      "noDocsSite": "The docs site's section on moving your first mate says how a move starts and what it checks, but not how a running move shows its progress.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

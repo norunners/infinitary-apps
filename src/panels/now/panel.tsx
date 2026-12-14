@@ -6,6 +6,7 @@ import {
   listEdges,
   MenuPanel,
   stepMenuFocus,
+  taskPriorityGroupWords,
   usePopoverPresence,
 } from "@infinitary/ui";
 import {
@@ -25,17 +26,21 @@ import { barWords } from "./partsBar";
 import { reconcileBoard, reconcileRows } from "./reconcile";
 import { painted } from "./row";
 import {
-  byTagGroupsOf,
   COLLAPSED_KEY,
   collapsedIdsOf,
   earlierRowsOf,
   foldedRowsOf,
   foldRows,
+  type GatheredGroupKey,
   GROUPING_KEY,
   type Grouping,
+  gatheredGroupBarOf,
+  gatheredNavGroupsOf,
   groupingOf,
   hasSingleRegisteredRepoProject,
+  isGatheredGroup,
   isPinned,
+  isPriorityGroup,
   isTagGroup,
   type ListGroup,
   leftOutDone,
@@ -45,18 +50,22 @@ import {
   newFilingCount,
   noTagsWhy,
   OPEN_BY_DEFAULT,
+  OPEN_PRIORITY_GROUPS_KEY,
   OPEN_TAG_GROUPS_KEY,
   onRail,
+  openPriorityGroupsOf,
   openTagGroupsOf,
   PANEL_GROUPS,
   type PanelGroup,
+  PRIORITY_GROUPS_OPEN_FIRST,
+  type PriorityGroupKey,
+  priorityGroupsOf,
   projectChipsOf,
   rowsOf,
   summaryOf,
   type TagFilter,
   type TagGroupKey,
   tagChipsOf,
-  tagGroupBarOf,
   tagGroupKey,
   tagGroupsOf,
   tagProjectOf,
@@ -164,10 +173,14 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   // The pressed tag (design skill NowPanel, "Tags"): the search's own, as
   // its words are, so closing the search lets go of it.
   const [tag, setTag] = useState<TagFilter>(null);
-  // How Tasks groups its tasks (Group tasks) and the tag groups a press
-  // opened, kept in the panel's own store slice; tag groups start folded.
+  // How Tasks groups its tasks (Group tasks), the tag groups a press opened
+  // and the priority groups open now, kept in the panel's own store slice;
+  // tag groups start folded, and urgent and high start open (`openPriorityGroupsOf`).
   const [grouping, setGrouping] = useState<Grouping>("status");
   const [openTagGroups, setOpenTagGroups] = useState<ReadonlySet<TagGroupKey>>(() => new Set());
+  const [openPriorityGroups, setOpenPriorityGroups] = useState<ReadonlySet<PriorityGroupKey>>(
+    () => new Set(PRIORITY_GROUPS_OPEN_FIRST),
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const groupsRef = useRef<HTMLDivElement>(null);
   const queryRef = useRef<HTMLInputElement>(null);
@@ -296,6 +309,8 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
       [COLLAPSED_KEY]: (value) => setCollapsed(new Set(collapsedIdsOf(value))),
       [GROUPING_KEY]: (value) => setGrouping(groupingOf(value)),
       [OPEN_TAG_GROUPS_KEY]: (value) => setOpenTagGroups(new Set(openTagGroupsOf(value))),
+      [OPEN_PRIORITY_GROUPS_KEY]: (value) =>
+        setOpenPriorityGroups(new Set(openPriorityGroupsOf(value))),
     };
     const load = (key: string) =>
       void store
@@ -356,6 +371,19 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
     },
     [store],
   );
+  const openPriorityGroupsNow = useRef(openPriorityGroups);
+  openPriorityGroupsNow.current = openPriorityGroups;
+  const togglePriorityGroup = useCallback(
+    (group: PriorityGroupKey) => {
+      const next = new Set(openPriorityGroupsNow.current);
+      if (next.has(group)) next.delete(group);
+      else next.add(group);
+      openPriorityGroupsNow.current = next;
+      setOpenPriorityGroups(next);
+      void store.set(OPEN_PRIORITY_GROUPS_KEY, [...next]).catch(() => {});
+    },
+    [store],
+  );
 
   // On its rail once the board holds an ask's record or a row it lists,
   // saying why not to a command that would open it; collapsed, it says how
@@ -413,14 +441,16 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   }, [board, query, project, pressedTag, found, typed]);
   // Grouped by tag while tags apply; the choice stays as picked while they do not.
   const byTag = grouping === "tag" && tagProject !== null;
-  const tagGroups = useMemo(() => {
+  const byPriority = grouping === "priority";
+  const gathered = useMemo(() => {
+    if (byPriority) return priorityGroupsOf(rows, taskPriorityGroupWords);
     if (!byTag || !tagProject) return [];
     const groups = tagGroupsOf(rows, tagProject);
     // A pressed tag shows its own group alone.
     return pressedTag === null
       ? groups
       : groups.filter(({ group }) => group === tagGroupKey(pressedTag));
-  }, [byTag, tagProject, rows, pressedTag]);
+  }, [byPriority, byTag, tagProject, rows, pressedTag]);
   // Each group's rows with the collapsed tasks' parts left out. Typed words
   // show every match, even a part under a collapsed task, and leave what is
   // collapsed as it was.
@@ -659,6 +689,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
 
   const toggle = (group: ListGroup) => {
     if (isTagGroup(group)) toggleTagGroup(group);
+    else if (isPriorityGroup(group)) togglePriorityGroup(group);
     else toggleGroup(group);
   };
   const toggleGroup = (group: PanelGroup) =>
@@ -689,14 +720,30 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
       foldedTaskIds: foldedRowsOf(group, rows.get(group) ?? []).map((row) => row.task.id),
       byTag: false,
     }));
-    if (!byTag) return byStatus;
-    return byTagGroupsOf(byStatus, tagGroups, (group) => narrowed || openTagGroups.has(group));
-  }, [rows, folded, narrowed, expanded, doneLeftOut, byTag, tagGroups, openTagGroups]);
+    if (!byTag && !byPriority) return byStatus;
+    const isOpen = (group: GatheredGroupKey) =>
+      narrowed || (isTagGroup(group) ? openTagGroups.has(group) : openPriorityGroups.has(group));
+    return gatheredNavGroupsOf(byStatus, gathered, isOpen);
+  }, [
+    rows,
+    folded,
+    narrowed,
+    expanded,
+    doneLeftOut,
+    byTag,
+    byPriority,
+    gathered,
+    openTagGroups,
+    openPriorityGroups,
+  ]);
   const navItems = useMemo(() => nowNavItems(shownGroups), [shownGroups]);
-  // A row a collapse hid hands its stop to the collapsed task it is under.
-  const hiddenStop = lastStop?.startsWith("row:")
-    ? fold.hiddenUnder.get(lastStop.slice("row:".length))
-    : undefined;
+  // A row a collapse hid hands its stop to the collapsed task it is under; a
+  // row still listed keeps it, as a part does in a gathered group, which
+  // lists it flat whatever its parent's fold.
+  const hiddenStop =
+    lastStop?.startsWith("row:") && !navItems.some((item) => item.key === lastStop)
+      ? fold.hiddenUnder.get(lastStop.slice("row:".length))
+      : undefined;
   const stop = rovingKey(navItems, hiddenStop ? rowNavKey(hiddenStop) : lastStop);
   const stopNow = useRef(stop);
   stopNow.current = stop;
@@ -757,8 +804,10 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target as HTMLElement;
     // On a task with parts listed under it, ← collapses it and → expands it; from a part, ← goes
-    // to the row it is listed under. A tag group's rows are flat: ← goes to its header.
-    const flat = target.dataset.nowNav?.includes("@") === true;
+    // to the row it is listed under. A gathered group's rows (by tag or by priority) are
+    // flat: ← goes to its header. Its group says so, not its key: a priority row's key is plain.
+    const navItem = navItems.find((item) => item.key === target.dataset.nowNav);
+    const flat = navItem !== undefined && isGatheredGroup(navItem.group);
     const rowId = target.matches("[data-now-row]") && !flat ? target.dataset.nowRow : undefined;
     if (rowId && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
       const shut = !typed && collapsed.has(rowId);
@@ -898,6 +947,12 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
       ...(groupingWhy !== undefined ? { detail: groupingWhy } : {}),
       onSelect: () => chooseGrouping("tag"),
     },
+    {
+      id: "priority",
+      label: m.nowPanelGroupByPriority(),
+      chosen: grouping === "priority",
+      onSelect: () => chooseGrouping("priority"),
+    },
   ];
 
   // Esc in the search, in its order: the summary lets go first (its own
@@ -919,7 +974,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
       <div
         data-now=""
         data-single-project={singleProject ? "true" : "false"}
-        data-now-grouping={byTag ? "tag" : "status"}
+        data-now-grouping={byTag ? "tag" : byPriority ? "priority" : "status"}
         ref={rootRef}
         style={menuRoom > 0 ? { minHeight: menuRoom } : undefined}
       >
@@ -1067,20 +1122,26 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
           )}
           {board &&
             shownGroups.map(({ group, open: isOpen }) => {
-              const byTagGroup = isTagGroup(group)
-                ? tagGroups.find((candidate) => candidate.group === group)
+              const gatheredGroup = isGatheredGroup(group)
+                ? gathered.find((candidate) => candidate.group === group)
                 : undefined;
-              const statusGroup = isTagGroup(group) ? null : group;
+              const statusGroup = isGatheredGroup(group) ? null : group;
               return (
                 <Group
                   key={group}
                   group={group}
-                  label={byTagGroup?.name}
-                  rows={byTagGroup ? byTagGroup.rows : (rows.get(statusGroup as PanelGroup) ?? [])}
+                  label={gatheredGroup?.name}
+                  rows={
+                    gatheredGroup ? gatheredGroup.rows : (rows.get(statusGroup as PanelGroup) ?? [])
+                  }
                   fold={statusGroup ? folded.get(statusGroup) : undefined}
-                  collapsed={typed || byTagGroup ? NONE : collapsed}
-                  onFold={byTagGroup ? undefined : setFolded}
-                  bar={byTagGroup && !isOpen ? barWords(tagGroupBarOf(byTagGroup)) : undefined}
+                  collapsed={typed || gatheredGroup ? NONE : collapsed}
+                  onFold={gatheredGroup ? undefined : setFolded}
+                  bar={
+                    gatheredGroup && !isOpen
+                      ? barWords(gatheredGroupBarOf(gatheredGroup))
+                      : undefined
+                  }
                   board={board}
                   leftOut={group === "landed" ? doneLeftOut : 0}
                   newCount={

@@ -1,4 +1,10 @@
-import { type FirstMateRow, type FirstMatesView, switches } from "@shared/firstMates";
+import type { TakeOverOffer } from "@shared/devices";
+import {
+  type FirstMateRow,
+  type FirstMatesView,
+  type ShowFirstMateRefusal,
+  switches,
+} from "@shared/firstMates";
 import * as m from "@shared/i18n/messages.generated";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -50,32 +56,99 @@ export function reachTone(row: FirstMateRow): StatusDotTone {
   return "ok";
 }
 
-/** The menu's items: each first mate with its reach, the shown one checked, then the two ways on. */
+/** Why the window did not switch to a first mate. */
+export function refusedWords(refused: ShowFirstMateRefusal): string {
+  if (refused === "remote-access-disabled") return m.settingsPolicyRemoteOff();
+  return refused === "busy"
+    ? m.devicesFirstMatesRefusedBusy()
+    : m.devicesFirstMatesRefusedNotKept();
+}
+
+/**
+ * Switches the window to a kept first mate, from the switcher, Settings ->
+ * Devices or command search. A refusal is kept for that first mate's item
+ * and row to say; `menu` opens the switcher's menu to say it where the pick
+ * left nothing on screen.
+ */
+export async function showFirstMate(id: string, { menu }: { menu: boolean }): Promise<void> {
+  useShellStore.setState({ firstMateRefused: null });
+  const answer = await window.infinitary.devices
+    .showFirstMate(id)
+    .catch(() => ({ shown: false, refused: "busy" as const }));
+  if (answer.shown) return;
+  useShellStore.setState({
+    firstMateRefused: { id, refused: answer.refused ?? "busy" },
+    ...(menu ? { firstMatesOpen: true } : {}),
+  });
+}
+
+/** Why a row offers Take over: its computer slept, quit or is out of reach. */
+export function takeOverWhy(name: string, offer: TakeOverOffer): string {
+  if (offer.goodbye === "sleep") return m.settingsTakeOverSlept({ name });
+  if (offer.goodbye === "quit") return m.settingsTakeOverQuit({ name });
+  return m.settingsTakeOverLost({ name });
+}
+
+/**
+ * The menu's items: each first mate with its reach, the shown one checked,
+ * then the two ways on. A first mate that cannot be switched to but offers
+ * Take over has a Take over item under it, which opens its row's question
+ * in Settings -> Devices without switching (docs/view.md, "A computer that
+ * cannot control").
+ */
 export function switcherItems(
   view: FirstMatesView,
-  actions: { show: (id: string) => void; add: () => void; manage: () => void },
+  refused: { id: string; refused: ShowFirstMateRefusal } | null,
+  actions: {
+    show: (id: string) => void;
+    takeOver: (id: string) => void;
+    add: () => void;
+    manage: () => void;
+  },
 ): RowMenuItem[] {
   return [
-    ...view.rows.map(
-      (row): RowMenuItem => ({
+    ...view.rows.flatMap((row): RowMenuItem[] => [
+      {
         id: `first-mate-${row.id}`,
         label: row.name,
-        detail: reachWords(row),
+        detail: refused?.id === row.id ? refusedWords(refused.refused) : reachWords(row),
         leading: <StatusDot tone={reachTone(row)} label={reachWords(row)} nativeTitle={false} />,
         chosen: row.id === view.shown,
         disabled: row.reach === "cannot-control",
         onSelect: () => actions.show(row.id),
-      }),
-    ),
+      },
+      ...(row.takeOver
+        ? [
+            {
+              id: `first-mate-take-over-${row.id}`,
+              label: m.settingsFirstMatesTakeOverNamed({ name: row.name }),
+              // It cannot take over until that computer said what taking over needs.
+              detail: row.takeOver.ready
+                ? takeOverWhy(row.name, row.takeOver)
+                : m.settingsTakeOverNeverTold({ name: row.name }),
+              disabled: !row.takeOver.ready,
+              onSelect: () => actions.takeOver(row.id),
+            },
+          ]
+        : []),
+    ]),
     { separator: true },
     { id: "first-mate-add", label: m.devicesFirstMatesAdd(), onSelect: actions.add },
     { id: "first-mate-manage", label: m.devicesFirstMatesManage(), onSelect: actions.manage },
   ];
 }
 
-/** Settings -> Devices, at its first mates, or at Add another first mate's ways. */
-export function openFirstMatesSettings(at: "list" | "add"): void {
-  useShellStore.setState({ view: "settings", settingsSection: "devices", firstMatesOpen: false });
+/**
+ * Settings -> Devices, at its first mates, or at Add another first mate's
+ * ways; `takeOver` opens that first mate's row with its Take over question asked.
+ */
+export function openFirstMatesSettings(at: "list" | "add", takeOver?: string): void {
+  useShellStore.setState({
+    view: "settings",
+    settingsSection: "devices",
+    firstMatesOpen: false,
+    firstMateTakeOver: takeOver ?? null,
+  });
   const place = at === "add" ? "[data-first-mates-add] button" : "[data-first-mates]";
   // Drawn a frame or two after the section opens.
   let tries = 0;
@@ -104,7 +177,7 @@ export function FirstMateLine() {
   return (
     <FirstMateSwitcher view={view}>
       {isView(thisMac) && !shown?.own ? (
-        <RemoteControlLineView mac={thisMac} catchUp={catchUp} />
+        <RemoteControlLineView mac={thisMac} catchUp={catchUp} inControl />
       ) : (
         <OwnLine name={shown?.name ?? ""} />
       )}
@@ -112,12 +185,11 @@ export function FirstMateLine() {
   );
 }
 
-/** This computer's own first mate, shown: "Your first mate on Mac mini". */
+/** This computer's own first mate, shown: its name, its dot saying "Your first mate on Mac mini". */
 function OwnLine({ name }: { name: string }) {
   return (
     <div className="fm-remote-line" data-first-mate-own="">
       <StatusDot tone="ok" label={m.devicesFirstMatesLineOwnNamed({ name })} />
-      <span className="fm-remote-lead">{m.devicesFirstMatesLineOwn()}</span>
       <span className="fm-remote-name">{name}</span>
     </div>
   );
@@ -131,8 +203,12 @@ function FirstMateSwitcher({
   children: React.ReactNode;
 }) {
   const open = useShellStore((s) => s.firstMatesOpen);
+  const refused = useShellStore((s) => s.firstMateRefused);
   const setOpen = useCallback(
-    (value: boolean) => useShellStore.setState({ firstMatesOpen: value }),
+    (value: boolean) =>
+      useShellStore.setState(
+        value ? { firstMatesOpen: true } : { firstMatesOpen: false, firstMateRefused: null },
+      ),
     [],
   );
   const keys = useCommandKeys("first-mates.open");
@@ -196,15 +272,16 @@ function FirstMateSwitcher({
       window.removeEventListener("resize", place);
     };
   }, [open, place, setOpen]);
-  const items = switcherItems(view, {
+  const items = switcherItems(view, refused, {
     show: (id) => {
       setOpen(false);
       if (id === view.shown) {
         trigger.current?.focus();
         return;
       }
-      void window.infinitary.devices.showFirstMate(id).catch(() => undefined);
+      void showFirstMate(id, { menu: true });
     },
+    takeOver: (id) => openFirstMatesSettings("list", id),
     add: () => openFirstMatesSettings("add"),
     manage: () => openFirstMatesSettings("list"),
   });

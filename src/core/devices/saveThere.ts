@@ -1,6 +1,6 @@
 import { workOrders } from "@shared/work";
 import { UPDATE_RETURN_MS, WORK_RELEASE_ORDER, WORK_SAVE_ORDER } from "@shared/workUpdate";
-import { WORK_UPDATE_SAVING } from "../connection/cardCompatibility";
+import { WORK_UPDATE_SAVE_PAST_LET_GO, WORK_UPDATE_SAVING } from "../connection/cardCompatibility";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { listsChange } from "../connection/contractChanges";
 import type { CrewUpdates, SaveThere } from "../orchestrator/crewUpdates";
@@ -19,15 +19,14 @@ const ASK_AGAIN_MS = 100;
 /**
  * A computer's crew pauses for its update and carries on after (docs/helper.md,
  * "Updated by its home"); one that saves its own work stops each turn there
- * where nothing is lost ("Saving its work before an update"). Update now
- * (`now`) cuts its turns from here, as for one that does not save its own work.
+ * where nothing is lost ("Saving its work before an update").
  */
 export function pauseTasksFor(
   work: SaveLink,
   updates: Pick<CrewUpdates, "pauseForUpdate">,
 ): NonNullable<ComputersOptions["pauseTasks"]> {
-  return (deviceId, { caughtUp, now, ...pause }) => {
-    const there = now ? undefined : saveThereFor(work, deviceId, undefined, caughtUp);
+  return (deviceId, { caughtUp, ...pause }) => {
+    const there = saveThereFor(work, deviceId, undefined, caughtUp);
     return updates.pauseForUpdate(deviceId, {
       ...pause,
       ...(there ? { there } : {}),
@@ -53,6 +52,10 @@ export function saveThereFor(
     return undefined;
   const answer = (raw: unknown) => workOrders[WORK_SAVE_ORDER].response.parse(raw);
   return {
+    // An older computer's save may wait on events it let go of (INF-11578).
+    ...(listsChange(work.version(deviceId)?.changes, WORK_UPDATE_SAVE_PAST_LET_GO)
+      ? {}
+      : { mayWaitPastTurns: true }),
     // A drop while it saves is waited out for as long as an update has to
     // come back, and the same save asked again there: it joins the first,
     // which went on there meanwhile.
@@ -79,6 +82,18 @@ export function saveThereFor(
       }
     },
   };
+}
+
+/**
+ * Asks a computer's save there again while its update's copy moves, so its
+ * wait for the update starts over (`WORK_SAVE_ORDER`: a second ask joins the
+ * first). Nothing is asked of one that does not save its own work, and an
+ * ask that fails leaves it to let the save go by itself.
+ */
+export function askSaveAgain(work: SaveLink, deviceId: string): void {
+  if (!work.inReach(deviceId) || !listsChange(work.version(deviceId)?.changes, WORK_UPDATE_SAVING))
+    return;
+  void work.ask(deviceId, WORK_SAVE_ORDER, []).catch(() => undefined);
 }
 
 /**

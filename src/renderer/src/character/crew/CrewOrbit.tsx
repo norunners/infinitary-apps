@@ -1684,7 +1684,7 @@ export function CrewOrbit({
           >
             {byProject ? m.crewPreviousProjects() : m.crewPreviousComputers()}
           </ComputerPageButton>
-          <span>
+          <span dir="ltr">
             {computers.page + 1} / {computers.pages}
           </span>
           <ComputerPageButton

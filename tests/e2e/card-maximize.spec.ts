@@ -1,4 +1,4 @@
-import { expect, type FrameLocator, type Page, test } from "@playwright/test";
+import { expect, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
@@ -30,14 +30,21 @@ import {
   stageAtRest,
 } from "./stack";
 import { boardCard, boardEntry, boardFocusOn, boardsOnStage, hideBoard } from "./taskBoard";
-import { focusOn, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
+import {
+  focusedRegion,
+  focusOn,
+  pressKey,
+  pressWindowKey,
+  regionAfter,
+  runFromSearch,
+} from "./windowKeys";
 
 /**
  * A card made almost full screen and given back (design skill ResponseCard,
  * "Maximize"; FI3-1133's approved plan, extent A): the size control beside
  * Close, or Maximize or restore card in command search, gives the shown card
- * the window below its top bar, with the side panels and the main message
- * aside; Restore, or an Escape nothing in the card used, gives it back the
+ * the window below its top bar, with the main message aside and the open
+ * side panels beside it while it keeps a Full card's width (#362); Restore, or an Escape nothing in the card used, gives it back the
  * same card - its page, its answer, its reply and its reading place intact.
  */
 
@@ -77,6 +84,18 @@ const sizeControl = (page: Page, label: string) =>
 
 const box = (page: Page, selector: string): Promise<Rect> =>
   page.locator(selector).evaluate((element) => element.getBoundingClientRect().toJSON());
+
+/**
+ * Whether a side panel is drawn once its rail has finished moving: a rail
+ * folding away turns hidden only at the end of its slide (design/styles.css),
+ * so a reading during the slide still finds it drawn.
+ */
+const drawn = (panel: Locator) =>
+  panel.evaluate(async (element) => {
+    const rail = element.closest("[data-rail]");
+    await Promise.all((rail?.getAnimations() ?? []).map((motion) => motion.finished));
+    return element.checkVisibility({ visibilityProperty: true });
+  });
 
 const windowBox = (page: Page): Promise<Rect> =>
   page.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }));
@@ -167,6 +186,7 @@ test("a card maximizes into the window and comes back with its page, answers, re
       expect(within(big, await windowBox(page))).toEqual([]);
       const bar = await box(page, "[data-topbar]");
       expect(big.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+      // The pager keeps its own lane under the card.
       expect(within(await box(page, "[data-card-pager]"), await windowBox(page))).toEqual([]);
       expect((await box(page, "[data-card-pager]")).y).toBeGreaterThanOrEqual(big.y + big.height);
       await expect.poll(() => partInView(page, frame, reading)).toBe(true);
@@ -246,6 +266,125 @@ test("a card maximizes into the window and comes back with its page, answers, re
       await sizeControl(page, RESTORE_LABEL).click();
       await expect(promptInput(page)).toBeVisible();
       await expect(pair).toBeVisible();
+    });
+  } finally {
+    await launched.close();
+  }
+});
+
+/**
+ * #362's approved plan ("Keep them beside every maximized view while the
+ * card has room"; question 2, "Full card width, 1,040 px; panels stay from
+ * 1,787 px windows"): Maximize keeps the open side panels while the room
+ * between them holds a Full card, and folds them in a narrower window.
+ */
+test("a maximized card stands between the open side panels in a wide window, and folds them in a narrower one", async () => {
+  test.setTimeout(150_000);
+  const userDataDir = scratchDir("infinitary-card-maximize-panels-");
+  const db = openDatabase(userDataDir);
+  try {
+    seedTask(new TaskService({ db, strict: true }), {
+      id: "maximize-panels",
+      title: "Prepare the launch checklist",
+      status: "queued",
+      startPolicy: "on-request",
+    });
+    new CardStore(db).upsert(card("card-read", READ, 30));
+  } finally {
+    db.close();
+  }
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { app, page } = launched;
+    await resizeWindow(app, page, { width: 1920, height: 1040 });
+    await expandDock(page, "now");
+    await expandDock(page, "activity");
+    await showCard(page, READ);
+    const surface = cardSurface(page);
+    const tasks = page.locator('[data-side-panel="now"]');
+    const activity = page.locator('[data-side-panel="activity"]');
+    const usual = await settled(page, () =>
+      surface.evaluate((e) => e.getBoundingClientRect().toJSON()),
+    );
+
+    await test.step("at 1,920 px the card takes the room between both panels and the window's height", async () => {
+      await sizeControl(page, MAXIMIZE_LABEL).click();
+      await expect(promptInput(page)).toBeHidden();
+      await expect.poll(() => drawn(tasks)).toBe(true);
+      await expect.poll(() => drawn(activity)).toBe(true);
+      const big = await settled(page, () =>
+        surface.evaluate((e) => e.getBoundingClientRect().toJSON()),
+      );
+      // The room's exact width is cardGeometry's unit tests' to state.
+      expect(big.width).toBeGreaterThan(usual.width);
+      expect(big.height).toBeGreaterThan(usual.height);
+      const left = await box(page, '[data-side-panel="activity"]');
+      const right = await box(page, '[data-side-panel="now"]');
+      expect(big.x).toBeGreaterThanOrEqual(left.x + left.width);
+      expect(big.x + big.width).toBeLessThanOrEqual(right.x);
+      const bar = await box(page, "[data-topbar]");
+      expect(big.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+      expect(within(big, await windowBox(page))).toEqual([]);
+    });
+
+    await test.step("F6 reaches the open panels from the maximized card", async () => {
+      await focusOn(sizeControl(page, RESTORE_LABEL));
+      const seen: (string | null)[] = [];
+      let at = await focusedRegion(page);
+      for (let step = 0; step < 6 && !seen.includes("card"); step++) {
+        at = await regionAfter(app, page, at, "F6");
+        seen.push(at);
+      }
+      expect(seen.filter((region) => region?.startsWith("panel"))).not.toEqual([]);
+    });
+
+    await test.step("Tab from a panel beside the card enters it at its first control, and Shift+Tab at its last", async () => {
+      const intoCard = async (start: Locator, key: "Tab" | "Shift+Tab") => {
+        await focusOn(start);
+        for (let step = 0; step < 40; step++) {
+          await page.keyboard.press(key);
+          const at = await page.evaluate(() => {
+            const active = document.activeElement;
+            if (!active?.closest("[data-card-layer]")) return null;
+            return active.getAttribute("aria-label") ?? active.textContent ?? "";
+          });
+          if (at !== null) return at;
+        }
+        return null;
+      };
+      expect(await intoCard(activity.getByRole("button").first(), "Tab")).toBe(POINT_AT);
+      const last = await intoCard(tasks.getByRole("button").last(), "Shift+Tab");
+      expect(last).not.toBeNull();
+      expect(last).not.toBe(POINT_AT);
+      await page.keyboard.press("Tab");
+      await expect(sizeControl(page, POINT_AT)).toBeFocused();
+    });
+
+    await test.step("Escape restores it beside the panels and brings the main message back", async () => {
+      await focusOn(sizeControl(page, RESTORE_LABEL));
+      await page.keyboard.press("Escape");
+      await expect(sizeControl(page, MAXIMIZE_LABEL)).toBeFocused();
+      await expect(promptInput(page)).toBeVisible();
+      await expect(tasks).toBeVisible();
+      const back = await settled(page, () =>
+        surface.evaluate((e) => e.getBoundingClientRect().toJSON()),
+      );
+      expect(back.width).toBe(usual.width);
+    });
+
+    await test.step("at 1,440 px, under a Full card's room between them, the panels fold and the card takes the window", async () => {
+      await resizeWindow(app, page, { width: 1440, height: 875 });
+      await sizeControl(page, MAXIMIZE_LABEL).click();
+      await expect(promptInput(page)).toBeHidden();
+      await expect.poll(() => drawn(tasks)).toBe(false);
+      await expect.poll(() => drawn(activity)).toBe(false);
+      const big = await settled(page, () =>
+        surface.evaluate((e) => e.getBoundingClientRect().toJSON()),
+      );
+      expect(within(big, await windowBox(page))).toEqual([]);
+      expect(big.width).toBeGreaterThan(usual.width);
+      await sizeControl(page, RESTORE_LABEL).click();
+      await expect(tasks).toBeVisible();
     });
   } finally {
     await launched.close();

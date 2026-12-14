@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "usage-connection-over-grpc",
+      "kind": "improvement",
+      "title": "Your own usage reporting can send over gRPC",
+      "body": "The reporting connection you add in Settings → Intelligence now has a Protocol choice: OTLP/HTTP, as before, or OTLP/gRPC for a collector that listens only for gRPC. Metrics, logs and traces go in the format you picked, headers stay in Secrets, and Settings → Usage still warns when the collector turns your crew's usage away.",
+      "area": "settings",
+      "picture": {
+        "dark": "usage-connection-over-grpc-dark.webp",
+        "light": "usage-connection-over-grpc-light.webp",
+        "alt": "Settings → Intelligence's usage reporting form with OTLP/gRPC chosen under Protocol"
+      },
+      "docsSite": ["what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

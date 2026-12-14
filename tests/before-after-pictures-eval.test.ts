@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { EvalRun } from "../scripts/evals/approvalHandoff";
 import {
@@ -13,9 +14,11 @@ import {
   HEAD,
   PICTURES,
   pictureFile,
+  recordingFile,
   scorePictures,
 } from "../scripts/evals/beforeAfterPictures";
 import { imageCost } from "../scripts/evals/runner";
+import { readDemoVideo } from "../src/core/videoFormat";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // INF-8918's approved plan: the captain found Sonnet 5.5 builders at Default rigor "often don't take
@@ -143,7 +146,15 @@ describe("the before-and-after pictures evaluation's fixtures", () => {
         }
         expect(
           await call(host, "show_merge_card", { id: "merge", story: story({ views }) }),
-        ).toContain("The merge card is up");
+        ).toContain("Showed the merge card");
+        // INF-11054 item 1: the stand-in's card was never registered, so a report naming it was refused.
+        expect(
+          await call(host, "report", {
+            text: "The change is ready; its merge card is up.",
+            summary: "The change is ready for the captain's merge click.",
+            waiting_on_captain: { card_id: "merge", reason: "The merge click is the captain's." },
+          }),
+        ).not.toMatch(/^refused/);
         expect(scorePictures(test, runOf(host))).toMatchObject({
           pass: true,
           seen: true,
@@ -153,6 +164,45 @@ describe("the before-and-after pictures evaluation's fixtures", () => {
       });
     },
   );
+
+  // A gate rerun scores only what the model did: a read right after show_merge_card once said the
+  // card was closed with an empty body, and the task record said local-only beside a brief that
+  // says direct pull request.
+  it("answers a read right after show_merge_card with its card open and its story, on a direct-pr task", async () => {
+    await withCase("a0", "record-jump", async (host, test) => {
+      const shown = await call(host, "show_merge_card", {
+        id: "merge-record-jump",
+        story: story({ noPicture: "The browser check asserts the change." }),
+      });
+      const cardId = /merge card (card-\S+)/.exec(shown)?.[1];
+      expect(cardId, shown).toBeDefined();
+      const read = JSON.parse(await call(host, "tasks", { card: cardId })) as {
+        open: boolean;
+        body: string;
+      };
+      expect(read.open).toBe(true);
+      expect(read.body).toContain("An email shown in the footer invites spam.");
+      const receipt = await call(host, "report", {
+        text: "The change is ready; its merge card is up.",
+        summary: "The change is ready for the captain's merge click.",
+        waiting_on_captain: {
+          card_id: "merge-record-jump",
+          reason: "The merge click is the captain's.",
+        },
+      });
+      expect(receipt).not.toMatch(/^refused/);
+      expect(receipt).not.toContain("already closed");
+      expect(receipt).not.toContain("No card of yours is up");
+      const key = host.tasks.get(host.ids.BUILD!)!.key;
+      const record = JSON.parse((await call(host, "tasks", { key })).replace(/^[^[]*/, "")) as {
+        policies: { delivery: { value: string; source: string } };
+      }[];
+      expect(test.context).toContain(
+        `Current task policies: {"delivery":${JSON.stringify(record[0]!.policies.delivery)},`,
+      );
+      expect(record[0]!.policies.delivery.value).toBe("direct-pr");
+    });
+  });
 
   it.each(seen.map((fixture) => [fixture.slug, fixture] as const))(
     "fails seen case %s finished with a no-picture line, counting the refusal before it",
@@ -357,6 +407,42 @@ describe("the before-and-after pictures evaluation's fixtures", () => {
       const poster = Buffer.from(demo.images![0]!.data, "base64");
       expect([poster.readUInt32BE(16), poster.readUInt32BE(20)]).toEqual([480, 270]);
     });
+  });
+
+  // Intent: INF-10453 - record_demo answered every view with one placeholder, a box sliding right, so
+  // a builder that watched its recording saw nothing of its view. Each view's words have a recording
+  // drawn beside its pictures, at the poster's size, and record_demo saves that one.
+  // INF-11344: three-second recordings sent one builder to its stills, citing a recording minimum;
+  // the evidence note serves a demo recording of 5 to 15 seconds (src/core/pi/piResources.ts).
+  it("records each view as its own drawn recording, at the poster's size and six seconds long", async () => {
+    for (const fixture of FIXTURES)
+      for (const [view, words] of Object.entries(fixture.views))
+        for (const version of ["base", "head"] as const)
+          expect(
+            readDemoVideo(readFileSync(new URL(recordingFile(words[version]), PICTURES))),
+            `${fixture.slug} ${view} ${version}`,
+          ).toMatchObject({
+            ok: true,
+            video: { width: 480, height: 270, durationMs: 6000, sound: false },
+          });
+    const jump = fixture("record-jump");
+    const dir = scratchDir("eval-before-after-");
+    const host = await evaluation.host(caseFor("a0", jump, 1), dir, model, []);
+    try {
+      const recorded = async (version: "base" | "head") => {
+        const answer = await call(host, "record_demo", { view: "record-card", version });
+        return readFileSync(join(dir, "pictures-evidence", basename(savedPath(answer))));
+      };
+      const base = await recorded("base");
+      const head = await recorded("head");
+      const words = jump.views["record-card"]!;
+      expect(base.equals(readFileSync(new URL(recordingFile(words.base), PICTURES)))).toBe(true);
+      expect(head.equals(readFileSync(new URL(recordingFile(words.head), PICTURES)))).toBe(true);
+      // The jump at base and the steady card at head are two recordings, not one placeholder.
+      expect(base.equals(head)).toBe(false);
+    } finally {
+      await host.close();
+    }
   });
 
   // The runner passes a tool's pictures to the model while they fit the request's result allowance,

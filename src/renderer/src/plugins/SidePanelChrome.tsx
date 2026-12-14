@@ -42,6 +42,8 @@ export type SidePanelChromeProps = {
   hidden?: boolean;
   offRail?: boolean;
   folded?: boolean;
+  /** Folded only because its rail ends above the input, or is drawn as headers only for lack of room there (`heldByLift`, ./railRoom.ts). */
+  held?: boolean;
   /** The body stays mounted, out of sight, while collapsed: its page keeps running. */
   keepBody?: boolean;
   /**
@@ -82,6 +84,7 @@ export function SidePanelChrome({
   hidden = false,
   offRail = false,
   folded = false,
+  held = false,
   keepBody = false,
   onHeaderPointerDown,
   onHeaderKeyDown,
@@ -100,6 +103,7 @@ export function SidePanelChrome({
       data-side-panel={id}
       data-side-panel-off-rail={offRail ? "" : undefined}
       data-side-panel-folded={folded ? "" : undefined}
+      data-side-panel-held={held ? "" : undefined}
       data-side-panel-size={size}
       data-side-panel-newest-last={newestLast ? "" : undefined}
       data-side-panel-placement-y={placementY}

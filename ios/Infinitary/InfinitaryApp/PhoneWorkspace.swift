@@ -61,6 +61,10 @@ extension EnvironmentValues {
     /// Home shows a card, the computer's or a panel's own, which a maximized card needs; with none the split shows.
     var cardShown = false
     var cardWidth: String?
+    /// INF-10660: a held Swipe to decide throw's reason, which the top bar shows in the tab strip's place.
+    var swipeReason: PhoneSwipeReasonShown?
+    /// How far that reason's pill has faded in; only the pill and the tab strip's fade read it.
+    var swipeReasonOpacity: Double = 0
     var cardFirst = false
     var replyTucked = false
     /// INF-1524: a card's draft button, or a panel's `point.draft`, for the message box to take its words, unsent.
@@ -321,7 +325,15 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             if !wideBar {
                 ToolbarItem(placement: .principal) {
                     PhoneTabStrip(tabs: tabs, selection: $selection)
+                        .modifier(PhoneSwipeReasonFades(context: messageContext))
+                        .overlay {
+                            if let reason = messageContext.swipeReason {
+                                PhoneCardSwipeReasonPill(reason: reason, context: messageContext)
+                            }
+                        }
                 }
+            } else if let reason = messageContext.swipeReason {
+                ToolbarItem(placement: .principal) { PhoneCardSwipeReasonPill(reason: reason, context: messageContext) }
             }
         }
         // The panel toggle runs when a card replaces the crew scene, and on Home with no card the Tailscale offer's
@@ -404,12 +416,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         .onChange(of: session.projectFocus, initial: true) { _, focus in messageContext.projectFocus = focus; panels.focus = focus }
         // The message box is Home's alone, so a keyboard typing into it closes with the tab it leaves.
         .onChange(of: shown) { _, tab in if tab != .home { dismissPhoneKeyboard() } }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
-            if phoneKeyboardArrives(note) { messageContext.keyboardUp = true }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            messageContext.keyboardUp = false
-        }
+        .onPhoneKeyboard { up in messageContext.keyboardUp = up }
         .onChange(of: messageContext.restoring) { _, id in if id != nil { selection = .home } }
         .onChange(of: messageContext.showOnHome) { _, id in if id != nil { selection = .home } }
         // A panel's draft starts the message on Home, whose message box takes the words once it shows.

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-store-review-tool-rejected-version",
+      "reason": "Moves the App Store release workflows to a review tool version that can resubmit a withdrawn version with a new build; release work with no change in the app."
+    }
+  ]
+}

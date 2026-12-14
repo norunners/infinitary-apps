@@ -20,6 +20,7 @@ import type { FmEvent } from "@shared/events";
 import { forgeSignInCardId } from "@shared/forges";
 import { AUTOMATIC_COMPUTER, AUTOMATIC_WORD, UNCOMPARED_WAIT } from "@shared/placement";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
+import { signInPlace } from "@shared/signIns";
 import { RUNS_ON_SOURCE_WORDS } from "@shared/taskPolicies";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -35,6 +36,7 @@ import type { CrewMachines } from "../placed/crewMachines";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { seedTask } from "../tasks/seedTask";
 import { UNCONFIRMED_START_RETURNED } from "../tasks/taskStarts";
+import { seedProject } from "../workspace/seedProject";
 import { QUIT_SETTLE_MS } from "./crewRuntime";
 import { PLACED_WAIT_DAY_MS } from "./taskPlacement";
 
@@ -50,7 +52,7 @@ function oneComputer(options: { takesRepoless?: boolean } = {}) {
     computers: () => [MINI],
     ready: () => reach.now,
     nameOf: () => MINI_NAME,
-    placeOf: () => ({ label: MINI_NAME, where: `on ${MINI_NAME}`, who: MINI_NAME }),
+    placeOf: () => signInPlace({ name: MINI_NAME, onThisMac: false }),
     signInWait: () => undefined,
     signInsOf: async () => undefined,
     takesRepoless: () => options.takesRepoless ?? true,
@@ -93,6 +95,7 @@ describe("where a task runs", () => {
     expect(record && supervisor.placement.taskPlace(record)).toEqual({
       name: MINI_NAME,
       where: `on ${MINI_NAME}`,
+      said: { name: MINI_NAME, where: { m: "placeOn", a: { computer: MINI_NAME } } },
       reach: "out-of-reach",
       noNewWork: true,
     });
@@ -141,6 +144,36 @@ describe("where a task runs", () => {
     expect(recallUpdateCard.mock.calls).toEqual([[MINI]]);
     const record = tasks.get("t-behind");
     expect(record && supervisor.placement.taskPlace(record)).toMatchObject({ noNewWork: true });
+  });
+
+  // Intent: INF-6917's goal - where a task runs reads in the reader's language
+  // on the Tasks row, the Now panel, the crew summary and the phone's Tasks.
+  // The core sends the place's facts beside its English, so each reader words
+  // another user of this Mac, not only a computer's own name.
+  it("sends where a task runs as facts beside its English, for another user of this Mac as for another computer", () => {
+    const machines = {
+      ...oneComputer().machines,
+      placeOf: () => signInPlace({ name: "Mac Studio", user: "builder", onThisMac: true }),
+    } as unknown as CrewMachines;
+    const { supervisor, tasks } = setup(fakeCrewmate(), { machines });
+    seedTask(tasks, {
+      id: "t-there",
+      title: "Footer",
+      status: "queued",
+      repoId: null,
+      deviceId: MINI,
+      shape: { kind: "unclear", runs_on_ask: MINI },
+    });
+
+    const record = tasks.get("t-there");
+    expect(record && supervisor.placement.taskPlace(record)).toMatchObject({
+      name: "Running as Builder",
+      where: "as Builder",
+      said: {
+        name: { m: "placeRunningAs", a: { user: "Builder" } },
+        where: { m: "placeAs", a: { user: "Builder" } },
+      },
+    });
   });
 
   // The captain's Start of a backlog task held there is a wait, never a failed start.
@@ -463,6 +496,41 @@ describe("where a task runs", () => {
       label: HERE.This,
       source: "task",
     });
+  });
+
+  // INF-11366's approved plan, part 3: an unsafe data reader runs, with the
+  // same fence, on a computer that lists `fenced-reader`, and stays on this
+  // Mac for any other, on Automatic, or with no project, whose empty
+  // folder only this Mac gives it (docs/agents-reach.md).
+  it("places an unsafe data reader only on a computer that builds its fence, never by Automatic or without a project", () => {
+    const placeOf = (lists: boolean, runsOn: string, project = true) => {
+      const machines = {
+        ...oneComputer().machines,
+        listsChange: (device: string, change: string) =>
+          lists && device === MINI && change === "fenced-reader",
+      } as unknown as CrewMachines;
+      const { supervisor, tasks, db } = setup(fakeCrewmate(), { machines });
+      seedProject(db, {
+        id: "meter",
+        name: "meter",
+        path: "/code/meter",
+        origin: "https://github.com/acme/meter.git",
+        delivery: "queue-pr",
+      });
+      seedTask(tasks, {
+        id: "t-reader",
+        title: "Read the reported issue",
+        status: "queued",
+        repoId: project ? "meter" : null,
+        shape: { kind: "research", unsafe_data_reader: true, runs_on_ask: runsOn },
+      });
+      const record = tasks.get("t-reader");
+      return record && supervisor.placement.placementOf(record);
+    };
+    expect(placeOf(true, MINI)).toBe(MINI);
+    expect(placeOf(false, MINI)).toBeNull();
+    expect(placeOf(true, AUTOMATIC_COMPUTER)).toBeNull();
+    expect(placeOf(true, MINI, false)).toBeNull();
   });
 
   // Intent: INF-4461, main's failing check - docs/helper.md, "A quit lifts no

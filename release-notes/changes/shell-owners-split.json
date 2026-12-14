@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "shell-owners-split",
+      "reason": "Internal: joining another first mate, this computer's own first mate's start, stop and move, and the shell's options move out of the shell into files of their own, bodies unchanged; nothing a person sees changes."
+    }
+  ]
+}

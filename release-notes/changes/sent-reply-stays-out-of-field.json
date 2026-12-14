@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "sent-reply-stays-out-of-field",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A reply sent just before Infinitary quits stays out of the card's field",
+      "body": "When Infinitary quit or restarted right after you sent a reply under a card, the reply's words could come back in that card's field, and the card's next choice sent them again. Sending a reply now clears the field's saved words at once, from a window on any of your computers or from the phone.",
+      "noPicture": "After the fix the card shows an empty reply field, as any card does; the fault was words already sent showing there again after a quick restart.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

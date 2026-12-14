@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "crewmate-stops-own-job",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "A crewmate can stop one of its own background jobs",
+      "body": "When a crewmate's earlier command still runs in the background and is no longer needed, such as a test run on code it has since changed, the crewmate can now stop that one job itself, along with the heavy work it started. Before, it could only wait for the job to end, which could hold up a task for an hour. A crewmate can stop only its own task's jobs.",
+      "noPicture": "No screen changes: the task moves on sooner instead of waiting for an old job.",
+      "noDocsSite": "The docs site does not describe a crewmate's background commands; what a person sees of a task is unchanged.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

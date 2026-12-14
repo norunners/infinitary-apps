@@ -161,22 +161,29 @@ describe("the first mate's computer's update, as a paired view sees it", () => {
     await home.later();
     expect(mac.later).toHaveBeenCalledTimes(1);
   });
+});
 
-  // The update save limit (docs/view.md, "Updating the first mate's computer"): once that
-  // computer's save let its update go, a view's Update now installs with no wait for the work.
-  it("runs Update now from a view as the computer's own install with no wait, and a plain Update as before", async () => {
-    const mac = updater(macStatus({ letGo: { tasks: ["Fix the flaky test"] } }));
-    const home = createHomeUpdates({ updates: mac.updates, stops });
+// INF-12012 (INF-12006's approved allowed-once route, part C): a Linux package
+// whose update asks for a password names the one line that ends that, and
+// once it stands its Update works from any app open elsewhere.
+describe("a Linux package's update, from a paired view", () => {
+  const LINE = "sudo /opt/infinitary/resources/updater/infinitary-allow-updates on";
+
+  it("names the one line while it asks for a password, then offers Update from here", async () => {
+    const deb = updater(
+      macStatus({ install: { asksPassword: true }, passwordFree: { on: false, line: LINE } }),
+    );
+    const home = createHomeUpdates({ updates: deb.updates, stops });
     expect(await home.status()).toMatchObject({
-      step: "offered",
-      letGo: { tasks: ["Fix the flaky test"] },
+      step: "elsewhere",
+      offered: null,
+      problem: m.viewHomeUpdateAsksPassword(),
+      passwordLine: LINE,
     });
-    await home.install("the phone", { now: true });
-    expect(mac.install.mock.calls).toEqual([[{ now: true }]]);
-    mac.end({ ok: false, problem: "The download could not be verified." });
-    await vi.waitFor(async () => expect((await home.own()).askedFrom).toBeUndefined());
-    await home.install("the phone");
-    expect(mac.install.mock.calls).toEqual([[{ now: true }], [undefined]]);
+    deb.move({ install: { asksPassword: false }, passwordFree: { on: true, line: LINE } });
+    const allowed = await home.status();
+    expect(allowed).toMatchObject({ step: "offered", offered: "0.7.2-alpha.590" });
+    expect(allowed.passwordLine).toBeUndefined();
   });
 });
 
@@ -208,19 +215,6 @@ describe("a Mac whose first mate a command started", () => {
     expect(window.start).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(ask).toHaveBeenCalledWith("install", "the phone"));
     // The first mate never installs the copy itself: only the window does.
-    expect(mac.install).not.toHaveBeenCalled();
-  });
-
-  it("asks the window for Update now with no wait, naming the view", async () => {
-    const mac = updater(macStatus({ letGo: { tasks: ["Fix the flaky test"] } }));
-    const { window, ask } = besideWindow(true);
-    const home = createHomeUpdates({ updates: mac.updates, window, stops, windowEveryMs: 1 });
-    await home.install("the phone", { now: true });
-    await vi.waitFor(() =>
-      expect(ask.mock.calls.filter(([step]) => step === "install")).toEqual([
-        ["install", "the phone", { now: true }],
-      ]),
-    );
     expect(mac.install).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,8 @@
 import type { MachineLoginOutcome } from "@shared/accounts";
+import type { DeviceAbility } from "@shared/deviceAbilities";
 import { anotherUserHere, COMPUTER, HERE } from "@shared/deviceNames";
 import { type LeftReason, PAIRING_LINK_TTL_MS, userDisplayName } from "@shared/devices";
+import * as m from "@shared/i18n/messages.generated";
 
 /**
  * What a person reads in Terminal when this Mac, or another user on it,
@@ -42,6 +44,8 @@ const NOTHING_CHANGED_HERE = "Nothing changed.";
 /** A Mac that runs its home's work may also control it, from Firstmate opened there. */
 const OPEN_HERE = `Open Infinitary here any time to control it from ${HERE.this}, with no new link.`;
 
+const RUNS_GIVEN = "It runs only the projects you give it, with sign-ins of its own.";
+
 /**
  * Whether the work runs in the background now that it joined
  * (`./background.ts`): `running` now, `at-login` from the user's next login,
@@ -55,9 +59,48 @@ export const helperWords = {
     "",
     "  join <link>   join with the link in a command from Infinitary (asks you first)",
     "  run           stay in reach of Infinitary and take its work",
-    "  status        say what this user has joined",
+    "  status        say what this user has joined, and any device that asks for a yes here",
+    "  allow [name]  let the device that asks, or the one so named, drive this computer",
+    "  allow --update [name]  let the update it asks for run here, once",
+    "  end [name]    end the yes given to the device so named, or every yes",
     "  version       say the version of Infinitary here",
   ],
+
+  /** A device waits for a yes here (docs/managed-policy.md, "A yes on this computer"). */
+  localYesAsks: (device: string, asksTo: string) => m.localYesCliAsks({ device, asksTo }),
+
+  /** A yes given here, and until when. */
+  localYesStanding: (device: string, until: string) => m.localYesCliStanding({ device, until }),
+
+  get localYesNoRun() {
+    return [m.localYesCliNoRun(), NOTHING_CHANGED];
+  },
+
+  get localYesNothingAsks() {
+    return [m.localYesCliNothingAsks(), NOTHING_CHANGED];
+  },
+
+  get localYesNoneStanding() {
+    return [m.localYesCliNoneStanding(), NOTHING_CHANGED];
+  },
+
+  localYesWhich: (devices: readonly string[]) => [
+    m.localYesCliWhich({ devices: devices.join(", ") }),
+    m.localYesCliNameOne(),
+  ],
+
+  localYesAllowed: (devices: readonly string[]) =>
+    m.localYesCliAllowed({ devices: devices.join(", ") }),
+
+  localYesEnded: (count: number) => m.localYesCliEnded({ count }),
+
+  /** An update asks every time: a plain `allow` leaves it waiting and says how to allow it. */
+  get localYesUpdateHow() {
+    return m.localYesCliUpdateHow();
+  },
+
+  localYesUpdateAllowed: (device: string, versions: { from: string; to: string }) =>
+    m.localYesCliUpdateAllowed({ device, from: versions.from, to: versions.to }),
 
   notALink: ["This is not a link to join Infinitary.", NOTHING_CHANGED],
 
@@ -98,14 +141,14 @@ export const helperWords = {
    * this computer's system, which says what another user here may read; a
    * Mac's unless the composer names another.
    */
-  ask: (place: HomePlace, user: string, platform = "darwin") =>
+  ask: (place: HomePlace, user: string, platform = "darwin", can?: DeviceAbility) =>
     place.thisMac
       ? [
           `Infinitary on ${HERE.this} asks the user ${user} to run its work.`,
           `${userDisplayName(user)} only runs work and cannot control your first mate.`,
           anotherUserHere(platform).reads,
         ]
-      : macAsk(there(place), user),
+      : macAsk(there(place), user, can),
 
   prompt: "Type yes to agree: ",
 
@@ -132,7 +175,8 @@ export const helperWords = {
   /**
    * Joined. A Mac that may also control its home (a grant of kind `mac`)
    * says it can, from Firstmate opened there (docs/view.md, "A Mac that
-   * runs work").
+   * runs work"), unless its link's add form allowed one switch alone
+   * (`only`, docs/devices.md, "Choosing what it can do").
    */
   joined: (
     place: HomePlace,
@@ -140,6 +184,7 @@ export const helperWords = {
     user: string,
     background: InBackground,
     controls = false,
+    only?: DeviceAbility,
   ) => {
     if (background === "unavailable" || background === "unknown")
       return ["Joined.", ...startupGuidance(background)];
@@ -149,7 +194,9 @@ export const helperWords = {
         ...userInBackground(user, background),
       ];
     const named = home ?? there(place);
-    const open = controls ? [OPEN_HERE] : [];
+    if (only === "control")
+      return [m.devicesTerminalJoinedControlOnly({ here: HERE.This, home: named }), OPEN_HERE];
+    const open = only === "work" ? [m.devicesTerminalWorkOnly()] : controls ? [OPEN_HERE] : [];
     switch (background) {
       case "running":
         return [
@@ -271,6 +318,12 @@ export const helperWords = {
     restarts ? "It starts again now." : "Start it again to run its work.",
   ],
 
+  /** The first mate arrived here and took this computer's work over (docs/devices.md, "The work already there"). */
+  handedOver: [
+    // i18n-exempt: said in Terminal, in English as the rest of this run's words
+    "Your first mate runs on this computer now and took its work over, so this work run ends here.",
+  ],
+
   removed: (place: HomePlace, name: string | null) =>
     place.thisMac
       ? [`Infinitary on ${HERE.this} removed this user.`, "A new command from it joins it again."]
@@ -318,7 +371,8 @@ export const helperWords = {
   ],
 
   /** The copy of the first mate's record kept here, and when it is from (docs/devices.md, "Keeping a copy on another computer"). */
-  standby: (from: string) => `It keeps a copy of the first mate's record, as of ${from}.`,
+  standby: (from: string) =>
+    `It can run the first mate: it keeps a copy of its record, as of ${from}.`,
 
   /** Whether it reaches another computer's copy (docs/devices.md, "Copies that reach each other"). */
   copyPeer: (name: string, state: "in-reach" | "out-of-reach" | "no-address") =>
@@ -383,11 +437,12 @@ function notFinished(paths: readonly string[]): string[] {
 }
 
 /** The question a command asks before it gets Firstmate onto another Mac, or joins with it. */
-export function macAsk(home: string, user: string): string[] {
-  return [
-    `Infinitary on ${home} asks to add ${HERE.this}, as the user ${user}.`,
-    "It runs only the projects you give it, with sign-ins of its own.",
-  ];
+export function macAsk(home: string, user: string, can?: DeviceAbility): string[] {
+  const asks = `Infinitary on ${home} asks to add ${HERE.this}, as the user ${user}.`;
+  // What the link's add form allowed (docs/devices.md, "Choosing what it can do").
+  if (can === "control") return [asks, m.devicesTerminalControlOnly({ here: HERE.this })];
+  if (can === "work") return [asks, m.devicesTerminalWorkOnly(), RUNS_GIVEN];
+  return [asks, RUNS_GIVEN];
 }
 
 /**

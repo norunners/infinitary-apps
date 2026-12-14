@@ -124,6 +124,7 @@
   "InfinitaryUITests/PhoneJourney/testLayoutFollowsTheFold",
   "InfinitaryUITests/PhoneJourney/testMenuPickSurvivesAWorkspaceRedraw",
   "InfinitaryUITests/PhoneJourney/testMergeCard",
+  "InfinitaryUITests/PhoneJourney/testMoveReachFromThePhone",
   "InfinitaryUITests/PhoneJourney/testNewCardsWalk",
   "InfinitaryUITests/PhoneJourney/testPanelFiles",
   "InfinitaryUITests/PhoneJourney/testPanelsTab",

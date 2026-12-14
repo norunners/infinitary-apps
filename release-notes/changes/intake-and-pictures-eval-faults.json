@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-and-pictures-eval-faults",
+      "reason": "Model evaluation harness work: the intake stand-in refuses a write body that is not JSON as the app does, pictures recordings run six seconds, proposer seats read their working copy's files, the round brief serves its new-comment section, and the reproduced-bug case asks for the version, not the cause. Nothing a person using the app sees changes."
+    }
+  ]
+}

@@ -107,4 +107,38 @@ describe("askReviewerChoice", () => {
       expect(decide).not.toHaveBeenCalled();
     }
   });
+
+  // #426's plan, part critique-button: the reviewer question reads the words
+  // sent with a Critique press, so words naming a model are asked about even
+  // where no standing direction applies.
+  it("asks with no standing directions when a Critique press sent words, and puts them in its facts", async () => {
+    const { reader, decide } = decider(true);
+    const pressed: ReviewerChoiceInput = {
+      ...input,
+      builder: { ...input.builder, delivers: "answer" },
+      started: "critique",
+      directions: [],
+      words: "Have Sol critique this one.",
+    };
+    expect(
+      await askReviewerChoice(reader, "t1", pressed, new AbortController().signal),
+    ).toMatchObject({ mode: "prefer", key: sol.key });
+    expect(decide).toHaveBeenCalledOnce();
+    const [, state, questions] = decide.mock.calls[0] as unknown as [
+      unknown,
+      { facts: Record<string, string> },
+      Record<string, { instructions: string }>,
+    ];
+    expect(state.facts.words_sent_with_press).toBe("Have Sol critique this one.");
+    expect(questions.reviewer?.instructions).toContain("words_sent_with_press");
+  });
+
+  it("asks nothing for a Critique press with no words and no standing directions", async () => {
+    const { reader, decide } = decider(true);
+    const pressed = { ...input, started: "critique" as const, directions: [], words: "  " };
+    expect(
+      await askReviewerChoice(reader, "t1", pressed, new AbortController().signal),
+    ).toBeUndefined();
+    expect(decide).not.toHaveBeenCalled();
+  });
 });

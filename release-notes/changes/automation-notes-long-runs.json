@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "automation-notes-long-runs",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "An automation's long runs keep its notes",
+      "body": "A task an automation started could lose track of that automation once its history grew long, such as after copying a few hundred files. Its rewritten notes were then refused as if no automation had started it, and the next run started from the older notes. Such a task now stays tied to its automation however long its history grows, so the notes it writes are saved.",
+      "noPicture": "This changes which automation a long task's report saves notes to, not how any view looks.",
+      "noDocsSite": "The Automation page already says a crewmate on a task an automation leads to edits its notes; this fix makes that hold for long tasks too.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "review-when-ready",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A careful change's reviewer reads it when its builder says it is ready",
+      "body": "While a careful change's builder says its work is still running, its reviewer no longer reads each version in between, nor reads the same version twice. The reviewer now reads the newest version once the builder says it is ready, so careful changes spend less time and allowance on review.",
+      "noPicture": "This changes when the reviewer reads a change, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

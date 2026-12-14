@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-picture-only-strip-line",
+      "reason": "On Android a message that sent only pictures reads \"A picture\" in Home's last two rounds, and one that sent only files names its first file, as on the iPhone and the Mac, so it matches its bubble in the Conversation instead of showing an empty bubble; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

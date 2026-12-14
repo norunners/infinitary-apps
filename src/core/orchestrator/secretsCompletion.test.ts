@@ -39,7 +39,53 @@ describe("Secrets request completion", () => {
     );
     expect(decide).not.toHaveBeenCalled();
     h.supervisor.cardActions.act(cardId, "allow");
-    expect(decide).toHaveBeenCalledExactlyOnceWith(offer);
+    expect(decide).toHaveBeenCalledExactlyOnceWith(offer, undefined);
+  });
+
+  // INF-10968's plan, part 1: a card listing several uses answers the rows
+  // its click read; an older offer and a click allowing no row run nothing.
+  it("hands a shared Secrets card's row answers to its decision and refuses an answer it cannot read", async () => {
+    const h = setup(fakeCrewmate());
+    const decide = vi.fn(async () => {});
+    h.supervisor.hostOps.setSecretsDecision(decide);
+    const cardId = "card-secrets-use-shared";
+    const [a, b] = [randomUUID(), randomUUID()];
+    const draw = (allow: string) =>
+      h.supervisor.cards.hostCards.raiseHostCard({
+        id: cardId,
+        title: "Give secrets to 2 programs?",
+        body: "<p>Two crew runs wait for the staging key.</p>",
+        meta: FIRSTMATE_CARD_META,
+        actions: [
+          {
+            id: "allow",
+            label: "Only this time",
+            effect: { kind: "host", op: "secrets-decision", arg: allow },
+          },
+        ],
+      });
+    draw("allow-once:first");
+    const answers = [
+      { name: `inf-secret-allow-${a}`, values: ["allow"], changed: false },
+      { name: `inf-secret-allow-${b}`, values: [], changed: true },
+    ];
+    h.supervisor.cardActions.act(cardId, "allow", "chrome", { answers });
+    expect(decide).toHaveBeenCalledExactlyOnceWith("allow-once:first", answers);
+    draw("allow-once:second");
+    expect(() =>
+      h.supervisor.cardActions.act(cardId, "allow", "chrome", {
+        answers: answers.map((one) => ({ ...one, values: [], changed: true })),
+      }),
+    ).toThrow("Tick at least one check");
+    expect(() =>
+      h.supervisor.cardActions.act(cardId, "allow", "chrome", {
+        answers: [{ name: `inf-secret-allow-${a}`, values: ["always"], changed: true }],
+      }),
+    ).toThrow("Nothing ran");
+    expect(() => h.supervisor.cardActions.act(cardId, "allow-older", "chrome")).toThrow(
+      "This action changed",
+    );
+    expect(decide).toHaveBeenCalledTimes(1);
   });
 
   it.each(["completed", "unknown"] as const)(

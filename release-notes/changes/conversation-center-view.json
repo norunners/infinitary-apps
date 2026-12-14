@@ -9,7 +9,7 @@
       "picture": {
         "dark": "conversation-center-view-dark.webp",
         "light": "conversation-center-view-light.webp",
-        "alt": "The conversation on the stage, with the switch left of the card count showing List, Stack and Conversation, Conversation lit"
+        "alt": "The conversation on the stage, with the view switch left of the card count showing the Conversation icon, the view you are on"
       },
       "docsSite": [
         "cards-and-decisions",

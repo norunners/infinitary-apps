@@ -4,6 +4,8 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { DEFAULT_COST_LIMIT } from "@shared/costLimit";
 import type { FmEvent } from "@shared/events";
+import * as m from "@shared/i18n/messages.generated";
+import { PolicyLocked } from "@shared/managedPolicy";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { integrationKeys } from "../../../tests/helpers/integrationKeys";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -68,7 +70,7 @@ const TOKEN = "glc_invented-grafana-cloud-token";
 
 function setup(
   resolve?: (hostname: string) => Promise<string[]>,
-  options: { email?: string; company?: CompanyHosts } = {},
+  options: { email?: string; company?: CompanyHosts; locked?: () => boolean } = {},
 ) {
   const secrets = integrationKeys();
   const file = join(scratchDir("usage-connection-"), USAGE_CONNECTION_FILE);
@@ -77,6 +79,7 @@ function setup(
     keys: secrets.keys,
     ...(resolve ? { resolve } : {}),
     ...(options.email ? { email: () => options.email } : {}),
+    ...(options.locked ? { locked: options.locked } : {}),
   });
   const db = openInMemoryDatabase();
   const tasks = new TaskService({ db });
@@ -596,6 +599,70 @@ describe("usageConnection", () => {
       headers: [{ name: "Authorization" }],
     });
     expect(connection.refusal()).toBeUndefined();
+  });
+
+  // The approved policy-locked-switches plan (docs/usage-report.md, "Under an
+  // administrator's policy"): `disableUsageConnection` stops a saved connection
+  // sending and drops what waits, refuses a save naming the organization, and
+  // keeps the connection saved so Remove still forgets it.
+  it("under the policy sends nothing, drops what waits, refuses a save and still removes", async () => {
+    const { url, received } = await collector();
+    let lock = false;
+    const { secrets, file, connection, usage } = setup(undefined, { locked: () => lock });
+    await save(connection, url);
+    usage.recordUsage(CODEX_CALL);
+    await usage.usageReporter.flush();
+
+    lock = true;
+    connection.policyChanged();
+    await connection.stop();
+    usage.recordUsage(CODEX_CALL);
+    await usage.usageReporter.flush();
+    await connection.stop();
+    expect(received).toEqual([]);
+    expect(connection.destinations()).toEqual([]);
+    expect(connection.host()).toBeNull();
+    expect(connection.view()).toEqual({
+      endpoint: url,
+      format: "standard",
+      headers: [{ name: "Authorization" }],
+    });
+
+    const refused = await save(connection, url).catch((caught: unknown) => caught);
+    expect(refused).toBeInstanceOf(PolicyLocked);
+    expect((refused as PolicyLocked).key).toBe("disableUsageConnection");
+    expect((refused as Error).message).toBe(
+      m.settingsPolicyRefused({ setting: m.settingsPolicyUsageConnection() }),
+    );
+    expect(await secrets.entries()).toHaveLength(1);
+
+    expect(await connection.remove()).toBeNull();
+    expect(await secrets.entries()).toEqual([]);
+    expect(() => readFileSync(file)).toThrow();
+  });
+
+  it("reports again once the policy lets go, never what gathered while it held", async () => {
+    const { url, received } = await collector();
+    let lock = false;
+    const { connection, usage } = setup(undefined, { locked: () => lock });
+    await save(connection, url);
+    usage.recordUsage(CODEX_CALL);
+    await usage.usageReporter.flush();
+    lock = true;
+    connection.policyChanged();
+    usage.recordUsage({ ...CODEX_CALL, model: { provider: "openai-codex", id: "gpt-5.5-held" } });
+    await usage.usageReporter.flush();
+
+    lock = false;
+    connection.policyChanged();
+    expect(connection.host()).toBe(new URL(url).host);
+    usage.recordUsage({ ...CODEX_CALL, model: { provider: "openai-codex", id: "gpt-5.5-mini" } });
+    await usage.usageReporter.flush();
+    await connection.stop();
+    const costs = metricsAt(received, "/v1/metrics").filter(
+      (metric: any) => metric.name === "infinitary.cost.usage",
+    );
+    expect(costs.flatMap(modelsOf)).toEqual(["gpt-5.5-mini"]);
   });
 
   it("lets quit go once the deadline passes while a send never answers", async () => {

@@ -1,3 +1,25 @@
 {
-  "words": 44
+  "words": 44,
+  "task-updates-bottom": 227414,
+  "task-updates-middle": 191971,
+  "task-updates-finish": 52107,
+  "task-updates-start": 82298,
+  "task-updates-finish-middle": 47688,
+  "task-updates-open-done": 109349,
+  "task-updates-short": 31058,
+  "task-updates-finish-short": 52546,
+  "pick": 41081,
+  "cards-form": 200714,
+  "cards-revised-scroll": 276760,
+  "cards-reader": 34041,
+  "cards-edges": 39310,
+  "cards-diagram": 267606,
+  "cards-run": 113439,
+  "cards-media": 197317,
+  "project-filter": 200739,
+  "tasks-rest": 29222,
+  "keyboard-pinned": 196827,
+  "body-field": 114977,
+  "card-questions": 323314,
+  "scene-drift": 59802
 }

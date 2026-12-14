@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "every-copy-follows-first-mate",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "AppImages and Homebrew copies update to your first mate's version by themselves",
+      "body": "The app open on another computer now follows your first mate's version when it is an AppImage, which replaces its file, or a copy from Homebrew, which runs its Homebrew upgrade once Homebrew offers exactly that version. Before, its row in Settings → Devices and a card asked you to update it there yourself. A Homebrew copy never goes past your first mate's version: when Homebrew already offers a newer one, its row says to update your first mate's computer first, and it then follows by itself.",
+      "noPicture": "The updates need no click; the only new words on screen are a Homebrew copy's row in Settings → Devices saying to update your first mate's computer first.",
+      "docsSite": [
+        "update-and-remove"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

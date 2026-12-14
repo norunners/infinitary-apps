@@ -1,7 +1,8 @@
 import { type Card, compareStack, onStage, withoutMergeClosesLine } from "@shared/cards";
-import { ENDED_CLOSE, ENDED_CORNER, endedLineWords } from "@shared/endedCard";
+import { ENDED_CLOSE, ENDED_CORNER, endedLineWords, settledLineWords } from "@shared/endedCard";
 import { withoutPlanStepsPanel } from "@shared/planStepsInBody";
 import type { CardStore } from "../storage/cardStore";
+import type { StackOrder } from "./stackRanks";
 
 /**
  * What `close_card` adds when the captain had seen the card (INF-3071): it
@@ -30,6 +31,8 @@ export class EndedCards {
       /** The open cards a run card lists in their place (`RunCards`). */
       runCardRows?(): ReadonlySet<string>;
     },
+    /** The stack's order; by card priority and age alone when absent (`compareStack`). */
+    private readonly order?: Pick<StackOrder, "sort">,
   ) {}
 
   /** The ended cards a restart finds: only resolved rows, so none is back on the stack. */
@@ -54,20 +57,20 @@ export class EndedCards {
    * The card as its author ends it: kept, ended, when the stage shows it and
    * the captain has seen it in this lifecycle; undefined for one they never
    * saw or put aside, which leaves as before. Saved in the caller's write.
+   * A card the captain's reply settled (`settled`, #454) says so in its line.
    */
   end(
     shown: Card | undefined,
     by: "crewmate" | "firstmate",
     reason: string | undefined,
     at: number,
+    settled = false,
   ): Card | undefined {
     const why = reason?.trim();
+    const line = settled && why ? settledLineWords(why) : endedLineWords(by, why);
     const kept =
       shown?.seen && onStage(shown) && !shown.minimized
-        ? {
-            ...shown,
-            ended: { by, ...(why ? { reason: why } : {}), at, line: endedLineWords(by, why) },
-          }
+        ? { ...shown, ended: { by, ...(why ? { reason: why } : {}), at, line } }
         : undefined;
     if (shown) this.store.markEnded(shown.id, kept?.ended);
     return kept;
@@ -88,7 +91,13 @@ export class EndedCards {
     const snapshot = this.open.snapshot();
     const open = rows?.size ? snapshot.filter((card) => !rows.has(card.id)) : snapshot;
     if (this.cards.size === 0) return open;
-    return [...open, ...[...this.cards.values()].map(endedView)].sort(compareStack);
+    const all = [...open, ...[...this.cards.values()].map(endedView)];
+    return this.order ? this.order.sort(all) : all.sort(compareStack);
+  }
+
+  /** The ended cards as their authors ended them, for the order the stack draws them in. */
+  values(): IterableIterator<Card> {
+    return this.cards.values();
   }
 
   /**

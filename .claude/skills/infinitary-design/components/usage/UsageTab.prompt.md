@@ -53,7 +53,7 @@ A `details` "Values" holds each local day's window as a table: Local date, Media
 **Tokens per model and Where it went.**
 Two columns, the models wider; in a narrow window they stack.
 Each is an `h3` with the unit on the right ("Tokens per model", or "Estimated dollars per model") and rows apart by space, never by rules (FI3-993: "too many lines"): a name in `--fg-1`, a `--fg-3` line under it, the mono value at the right, and for a model a 3 px `--fg-3` bar on a `--bg-3` track across the whole row, scaled to the largest.
-A model's name is a button that turns `--accent` on hover and while its details are open; its line is the provider, with "· Recorded model" for older records.
+A model's name is a button that turns `--accent` on hover and while its details are open; its line is the provider, with "· Recorded model" for older records, and in Estimated $ a model with recorded tokens but nothing priced adds " · 428.20M tokens recorded, no price" after the provider.
 Models sort by the unit shown, a model with no value in it last.
 Where it went lists the first mate ("Your conversation") first whenever the work includes it, reading "No activity" when it has no record.
 Then each project: its name as an `h4` in `--text-sm --fg-1` with the mono subtotal at the right over a `--text-xs --fg-3` "Subtotal", and beneath it, indented by `--space-3`, a `--fg-2` row for each kind of work - Plans, Research, Issue reproduction, Implementation, Fixes, Maintenance, Reviews, Other task work - never repeating the project's name.

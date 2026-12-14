@@ -34,6 +34,6 @@ Only opt in where an asynchronous wait actually exists, not on local toggles or 
 
 Pending acknowledges the request, never its success.
 Card work that continues after dismissal must report its result or refusal through the persistent activity feed.
-An unaccepted request leaves its card available with a concise inline error (`--danger`, `--text-sm`, `role="alert"`).
+An unaccepted request leaves its card available with a concise inline error (`--danger`, `--text-sm`, `role="alert"`) right above its action row (`ResponseCard.prompt.md`, "A refused press").
 Settings requests keep failures beside the control in the existing error/description area.
 Never drop rejected promises.

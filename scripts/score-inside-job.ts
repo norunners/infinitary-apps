@@ -308,7 +308,12 @@ async function main(): Promise<number> {
       adapted,
       ...(nativeKey
         ? {
-            keys: { has: () => true, read: () => nativeKey, set: () => {}, remove: () => {} },
+            keys: {
+              has: () => true,
+              model: (row, create) => create(row, nativeKey),
+              set: async () => {},
+              remove: async () => {},
+            },
             // The app's own row and threshold, so a row's outcome is the app's.
             createNative: (row) =>
               new JevDecisionModel({

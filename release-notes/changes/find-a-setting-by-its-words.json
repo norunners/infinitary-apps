@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "find-a-setting-by-its-words",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Find a setting by its words",
+      "body": "Type a setting's name or a word for it, such as inbox, theme or spending, in command search or in the new Find a setting field at the top of Settings. Matching settings are listed with their section, and Enter opens Settings at the one you choose, its control ready for your own press. The Find a setting command lists settings alone.",
+      "picture": {
+        "dark": "find-a-setting-by-its-words-dark.webp",
+        "light": "find-a-setting-by-its-words-light.webp",
+        "alt": "Search settings after typing inbox, listing Infinitary command with Integrations, its section, below it"
+      },
+      "docsSite": ["settings"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

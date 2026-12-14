@@ -24,6 +24,8 @@ export const STAGE_MISSES = [
   "held-view",
   /** The window was hidden, so nothing was prepared. */
   "window-hidden",
+  /** The window had gone untouched long enough that its prepared card was let go. */
+  "at-rest",
   /** The prepared card's thread history had not arrived, so its width was unknown. */
   "thread-pending",
   /** The narrow layout that shows the thread in place of the body. */
@@ -52,7 +54,13 @@ export type StageMilestone = (typeof STAGE_MILESTONES)[number];
 /** Why the successor the stage would prepare is not prepared, when it is not. */
 export type Unprepared = Extract<
   StageMiss,
-  "held-view" | "window-hidden" | "thread-pending" | "in-place" | "slot-busy" | "settling"
+  | "held-view"
+  | "window-hidden"
+  | "at-rest"
+  | "thread-pending"
+  | "in-place"
+  | "slot-busy"
+  | "settling"
 >;
 
 /** How far the prepared page got with the selected card's current document. */

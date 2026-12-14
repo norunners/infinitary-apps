@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's two hexagons and centre in one colour: Android draws an alert's small icon from its shape alone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:pathData="M512,130 L842.8,321 L842.8,703 L512,894 L181.2,703 L181.2,321 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="90"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M716,512 L614,688.7 L410,688.7 L308,512 L410,335.3 L614,335.3 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="70"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M512,452 a60,60 0 1,0 0.1,0 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

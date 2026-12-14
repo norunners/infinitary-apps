@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "linux-launch-shows-the-window",
+      "kind": "fix",
+      "area": "other",
+      "title": "Opening Infinitary again on Linux shows its window",
+      "body": "On Linux, opening Infinitary from the app launcher while it is already running now shows its window, as clicking its icon in the desktop's top bar does. On Wayland desktops where the window could stay hidden as Infinitary started, it now appears without opening it from that icon.",
+      "noPicture": "The window looks as it always does once it appears; the fault was that it did not appear.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -323,6 +323,14 @@ test("with 60 in the backlog and 300 done this week, the board pages every lane 
       expect(await laneKeys(page, "backlog")).toEqual([await keyOf(page, "web-1"), last]);
       await expect(boardPager(page, "backlog").next).toHaveCount(0);
       await clickInBody(boardEntry(page).locator('[data-board-chip="all"]'));
+      // All projects brings back the cards WEB held back, and the stage
+      // prepares the next of them in a new process behind the board. Born
+      // after focus last moved from one page to another, that page hands the
+      // window's focus to the window's own page at a later Playwright key,
+      // and one of Find's fills below can land there and be lost, leaving
+      // Find on the words before it. Focus comes into the board from the
+      // window's own page once the stage is prepared, which tells every page.
+      await focusFrameAfterStage(page, boardFrameElement(page));
       const find = boardEntry(page).locator("[data-board-find]");
       await find.fill("older search");
       // The search answers its 50 newest: partial results, never a total.

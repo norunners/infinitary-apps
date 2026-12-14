@@ -12,7 +12,6 @@ import {
 import { BATCH_BRANCH_PREFIX, mergeWait } from "../../src/shared/batches";
 import { changeNumberLabel } from "../../src/shared/forge";
 import { saidLine } from "../../src/shared/i18n/said";
-import { BUNDLED_NAMING } from "../helpers/namingRunbook";
 import { scratchDir } from "../helpers/scratchDirs";
 import {
   BITBUCKET_STUB_PROJECT,
@@ -215,10 +214,7 @@ test("approved changes of a Bitbucket project merge in batches of the captain's 
 
     await expect.poll(() => bitbucket.pullRequests().length, { timeout: 30_000 }).toBe(2);
     const second = bitbucket.pullRequests()[1];
-    const title = batchTitle(
-      pair.map((each) => ({ title: each })),
-      BUNDLED_NAMING,
-    );
+    const title = batchTitle(pair.map((each) => ({ title: each })));
     expect(second).toMatchObject({ id: 2, title, state: "OPEN" });
     for (const each of pair) expect(second?.description).toContain(each);
 

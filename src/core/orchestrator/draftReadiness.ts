@@ -1,4 +1,4 @@
-import { acceptedValidation } from "@shared/liveValidation";
+import { acceptedValidation, runWithCarried } from "@shared/liveValidation";
 import { type Forge, type ForgeChange, ForgeError } from "../forge";
 import type { ChangeContext, ChangeDeliveryOptions } from "./changeContext";
 import { reviewCoversHead, sameFilesOf } from "./reviewCarry";
@@ -85,9 +85,10 @@ export class DraftReadiness {
       if (!allowed()) return change;
       if (!forge.markReady)
         throw new ForgeError("unsupported", "This host cannot mark the prerequisite draft ready.");
+      const state = this.options.tasks.get(taskId)?.delivery?.liveValidation;
       if (
         !this.options.verifyValidationEvidence &&
-        this.options.tasks.get(taskId)?.delivery?.liveValidation?.runs.at(-1)?.evidence.length
+        runWithCarried(state, state?.runs.at(-1)).some((run) => run.evidence.length)
       )
         throw new ForgeError("refused", "Kept proof cannot be verified here.");
       const ready = await forge.markReady(change, () => {

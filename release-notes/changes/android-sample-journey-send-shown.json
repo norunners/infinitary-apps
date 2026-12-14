@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-sample-journey-send-shown",
+      "reason": "Test only: the Android sample journey now waits until the soft keyboard is up and the photo card holds still, then scrolls the card's Send button into view and waits for it to hold still before pressing it. Before, a press could land while Send sat below the card's visible strip and send nothing. Nothing a person sees changes."
+    }
+  ]
+}

@@ -1,4 +1,8 @@
-import type { QuotaCreditsView, QuotaProviderView } from "@shared/quota";
+import {
+  type QuotaCreditsView,
+  type QuotaProviderView,
+  READING_STALE_AFTER_MS,
+} from "@shared/quota";
 import type { AppDatabase } from "../storage/db";
 import { buildWindow } from "./pace";
 
@@ -15,7 +19,7 @@ import { buildWindow } from "./pace";
  */
 
 /** A reading older than this is last-known rather than current. */
-export const PUSHED_STALE_AFTER_MS = 30 * 60 * 1000;
+export const PUSHED_STALE_AFTER_MS = READING_STALE_AFTER_MS;
 
 /** Whether the window still allows work, as the session reported it. */
 export type PushedWindowStatus = "allowed" | "allowed_warning" | "rejected";

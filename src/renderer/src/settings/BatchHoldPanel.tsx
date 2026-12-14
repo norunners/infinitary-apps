@@ -19,7 +19,7 @@ import { useBoardRows } from "../character/crew/useCrewBoard";
 import { Button, Input } from "../design";
 import { openTask } from "../plugins/point/openTask";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
-import { BATCH_HOLD_WORDS, BATCH_WAIT_WORDS } from "./projectsWords";
+import { BATCH_HOLD_WORDS, BATCH_WAIT_WORDS, type BatchFixRunPhase } from "./projectsWords";
 import { SettingError } from "./settingRows";
 
 /**
@@ -76,12 +76,23 @@ export function BatchHoldPanel({
     ),
   );
   const key = row?.key ?? null;
-  const activeTrial = repairSet?.fixes.find((fix) => fix.trial)?.trial;
-  const trial = activeTrial && !activeTrial.failed ? activeTrial : undefined;
-  const fixRow = trial ? board?.find((task) => task.id === trial.task) : undefined;
-  const checkingFix = trial
-    ? BATCH_HOLD_WORDS.checkingFix(fixRow?.key ?? trial.members.at(-1)?.title ?? "")
+  const trial = repairSet?.fixes.find((fix) => fix.trial)?.trial;
+  // A reading not at the held version is the early run's, at its own commit (`Batches.checksReading`).
+  const runChecks = listed?.checks && listed.checks.head !== batch.head ? listed.checks : null;
+  const trialPhase: BatchFixRunPhase | null = trial
+    ? trial.failed
+      ? runChecks && runChecks.running > 0
+        ? "running-failed"
+        : "failed"
+      : trial.passed
+        ? "passed"
+        : "running"
     : null;
+  const fixRow = trial ? board?.find((task) => task.id === trial.task) : undefined;
+  const checkingFix =
+    trial && trialPhase
+      ? BATCH_HOLD_WORDS.checkingFix(fixRow?.key ?? trial.members.at(-1)?.title ?? "", trialPhase)
+      : null;
   const refusals = repairRefusalsOf(repairSet).map((entry) => {
     const taskRow = board?.find((task) => task.id === entry.taskId);
     const member = batch.members.find((item) => item.taskId === entry.taskId);
@@ -94,7 +105,7 @@ export function BatchHoldPanel({
           : BATCH_HOLD_WORDS.memberRefused(name, entry.reason),
     };
   });
-  const who = BATCH_HOLD_WORDS.who(state, key);
+  const who = BATCH_HOLD_WORDS.who(state, key, trialPhase);
   const report =
     row?.outcomeSummary && crewHolds(state) && state !== "passed" ? row.outcomeSummary : null;
   const since = formatTime(hold.at, { hour: "numeric", minute: "2-digit" });
@@ -242,7 +253,7 @@ export function BatchHoldPanel({
             {who}
           </span>
         )}
-        {checkingFix && <span data-batch-hold-trial>{checkingFix}</span>}
+        {checkingFix && <span data-batch-hold-trial={trialPhase}>{checkingFix}</span>}
         {refusals.map((refusal) => (
           <span
             key={refusal.taskId}

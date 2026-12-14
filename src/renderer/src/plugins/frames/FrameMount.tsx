@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { themeFrameStyle, useThemeColorsDrawn } from "../../app/colorTheme";
 import { offerNotTypingKey } from "../../app/focusLanding";
 import { fontFrameStyle, useFontsDrawn } from "../../app/fonts";
+import { railsFolded } from "../../app/shellLayout";
 import { useShellStore } from "../../app/store";
 import { reportFrameTyping } from "../../app/typingMarkState";
 import { Button } from "../../design";
@@ -61,8 +62,11 @@ export const PANEL_UNRESPONSIVE_LINE = "This panel stopped responding."; // i18n
 
 /**
  * A hidden page may not answer a ping. The watchdog does not count that as
- * a wedge: the window is hidden (the screen is off), or this frame sits in
- * a panel that is collapsed or off its rail. A showing card is watched.
+ * a wedge: the window is hidden (the screen is off), this frame sits in a
+ * panel that is collapsed or off its rail, or its rail is folded away under a
+ * wide card or the expanded message box. Windows runs a hidden frame's
+ * renderer at idle priority, so a busy computer gives it no time to answer
+ * (#475). A showing card is watched.
  */
 export function frameWatchPaused(frame: HTMLIFrameElement | null): boolean {
   if (document.hidden) return true;
@@ -70,6 +74,7 @@ export function frameWatchPaused(frame: HTMLIFrameElement | null): boolean {
   if (frame?.closest("[data-panel-draft]")) return true;
   // A populated task tab is retained but cannot draw while parked.
   if (frame?.closest('[data-stage-entry="parked"]')) return true;
+  if (railsFolded() && frame?.closest("[data-rail]")) return true;
   const panel = frame?.closest("[data-side-panel]");
   if (!panel) return false;
   return panel.hasAttribute("hidden") || panel.hasAttribute("data-side-panel-collapsed");
@@ -179,6 +184,25 @@ export function useFrameController(
           if (document.activeElement === frameRef.current)
             offerNotTypingKey(press, frameRef.current?.name);
         },
+        // Wired for every frame, since the controller outlives the spec it
+        // started with: a card the stage prepared has no Chat until it is
+        // shown in place. A frame with no send of its own still offers the
+        // key back, asking nothing, so the main process lets its witness go.
+        onSend: (press, asks) => {
+          const frame = frameRef.current;
+          if (!frame?.name) return;
+          const asked =
+            asks &&
+            document.activeElement === frame &&
+            specRef.current.onQuestionSend !== undefined;
+          void window.infinitary.keyboard
+            .send(press, frame.name, asked)
+            .then(({ sent }) => {
+              if (sent && frameRef.current === frame) specRef.current.onQuestionSend?.();
+            })
+            .catch(() => {});
+        },
+        onAsking: (asking) => specRef.current.onAsking?.(asking),
         onTyping: (typing) => {
           if (typing === undefined) forgetTyping();
           else {

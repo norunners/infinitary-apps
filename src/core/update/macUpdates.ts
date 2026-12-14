@@ -1,15 +1,12 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AppFollowResult } from "@shared/appFollow";
+import { PolicyLocked } from "@shared/managedPolicy";
 import { isAlphaVersion, isNewerVersion, isStableVersion } from "@shared/semver";
-import type {
-  UpdateChannel,
-  UpdateInstallOptions,
-  UpdateInstallResult,
-  UpdateStatus,
-} from "@shared/update";
+import type { UpdateChannel, UpdateInstallResult, UpdateStatus } from "@shared/update";
 import { UPDATE_LATER, UPDATE_NOTICES, UPDATE_PROBLEMS } from "@shared/updateWords";
 import type { ActiveMark, ActiveMarks } from "./activeMark";
+import { type ChannelPolicy, lockedChannel } from "./channelLock";
 import type { MacInstallation } from "./macInstallation";
 import { readUpdateMarker, resolveUpdateChannel, UPDATE_CHANNEL_MARKER } from "./updateChannels";
 import type { UpdateChecker } from "./updateChecker";
@@ -86,6 +83,12 @@ export function createMacUpdateChecker(options: {
   saving?: UpdateSaving;
   /** The daily and monthly mark an installed copy's feed read carries; absent, none. */
   activeMarks?: ActiveMarks;
+  /**
+   * This computer's administrator policy: a channel it locks is the one
+   * read, over the saved choice, which stays saved for when no policy
+   * locks it (docs/managed-policy.md, "The update channel").
+   */
+  policy?: ChannelPolicy;
 }): UpdateChecker {
   const now = options.now ?? Date.now;
   const saving = options.saving ?? createUpdateSaving(undefined);
@@ -121,10 +124,15 @@ export function createMacUpdateChecker(options: {
   /** The followed version downloaded and checked, ready to install with no download. */
   let downloaded: string | undefined;
 
+  const locked = () => lockedChannel(options.policy?.current() ?? null);
+  /** The channel read: the policy's when it locks one, else the saved choice. */
+  const reads = (): UpdateChannel => locked()?.channel ?? channel;
+
   function status(): UpdateStatus {
     const available = offer !== null && isNewerVersion(offer.version, options.currentVersion);
+    const lock = locked();
+    const channel = reads();
     const work = saving.status();
-    const letGo = saving.letGo(available ? (offer?.version ?? null) : null);
     return {
       currentVersion: options.currentVersion,
       channel,
@@ -148,7 +156,7 @@ export function createMacUpdateChecker(options: {
           }
         : {}),
       ...(work ? { work } : {}),
-      ...(letGo ? { letGo } : {}),
+      ...(lock ? { channelLock: lock.lock } : {}),
     };
   }
 
@@ -179,11 +187,12 @@ export function createMacUpdateChecker(options: {
     if (!force && checkedAt !== undefined && now() - checkedAt < 4 * 60 * 60 * 1000)
       return Promise.resolve(status());
     const reading = generation;
-    const wanted = channel;
     loud = pressed;
     checking = Promise.resolve().then(async () => {
       phase = "checking";
       try {
+        await options.policy?.ready;
+        const wanted = reads();
         persist();
         const mark = options.activeMarks?.next() ?? undefined;
         const next = await options.driver.check(wanted, mark);
@@ -223,10 +232,21 @@ export function createMacUpdateChecker(options: {
   async function setChannel(next: UpdateChannel): Promise<UpdateStatus> {
     if (phase === "installing" || phase === "ready")
       throw new Error("The update is installing. Change channels after Infinitary restarts.");
+    await options.policy?.ready;
+    if (locked()) throw new PolicyLocked("updateChannel");
     // Save first: a failed write leaves the old subscription and download untouched.
     saveMacUpdateChannel(options.dataRoot, next);
     saved = true;
     channel = next;
+    forget();
+    return getStatus();
+  }
+
+  /**
+   * The channel read changed: every check, offer and download of the one
+   * before is let go, so nothing it found is offered or installed.
+   */
+  function forget(): void {
     generation++;
     download?.abort();
     download = undefined;
@@ -238,8 +258,26 @@ export function createMacUpdateChecker(options: {
     percent = undefined;
     problem = undefined;
     phase = "idle";
-    return getStatus();
   }
+
+  // A policy that locks another channel, or no longer locks one, is a
+  // channel change the person did not make: what the last channel found
+  // goes, as when they change it, unless an update is already staged.
+  let readBefore: UpdateChannel | null = null;
+  options.policy?.subscribe(() => {
+    const reading = reads();
+    if (
+      readBefore !== null &&
+      reading !== readBefore &&
+      phase !== "installing" &&
+      phase !== "ready"
+    )
+      forget();
+    readBefore = reading;
+  });
+  void options.policy?.ready.then(() => {
+    readBefore = reads();
+  });
 
   function isInstalling(): boolean {
     return download !== undefined || phase === "installing";
@@ -248,12 +286,9 @@ export function createMacUpdateChecker(options: {
   /** The install under way, which Update later waits on to answer where it rests. */
   let inFlight: Promise<UpdateInstallResult> | undefined;
 
-  function install(
-    stillWanted?: () => boolean,
-    installOptions?: UpdateInstallOptions,
-  ): Promise<UpdateInstallResult> {
-    if (inFlight) return installOnce(stillWanted, installOptions);
-    const run = installOnce(stillWanted, installOptions);
+  function install(stillWanted?: () => boolean): Promise<UpdateInstallResult> {
+    if (inFlight) return installOnce(stillWanted);
+    const run = installOnce(stillWanted);
     inFlight = run;
     void run.finally(() => {
       if (inFlight === run) inFlight = undefined;
@@ -261,10 +296,7 @@ export function createMacUpdateChecker(options: {
     return run;
   }
 
-  async function installOnce(
-    stillWanted?: () => boolean,
-    installOptions?: UpdateInstallOptions,
-  ): Promise<UpdateInstallResult> {
+  async function installOnce(stillWanted?: () => boolean): Promise<UpdateInstallResult> {
     if (blocked) return { ok: false, problem: blocked };
     if (isInstalling()) return { ok: false, problem: ALREADY_INSTALLING };
     const consent = generation;
@@ -298,7 +330,7 @@ export function createMacUpdateChecker(options: {
       phase = "installing";
       // The crew's work stops where nothing is lost before the copy is
       // replaced; Update later lets the update go first.
-      if (!(await saving.save({ ...installOptions, target: wanted.version }))) {
+      if (!(await saving.save())) {
         if (consent === generation) phase = alreadyStaged ? "ready" : "idle";
         return { ok: false, later: true, problem: UPDATE_LATER };
       }
@@ -452,7 +484,7 @@ export function createMacUpdateChecker(options: {
     getStatus,
     checkNow,
     setChannel,
-    install: (installOptions) => install(undefined, installOptions),
+    install: () => install(),
     follow,
     installFollowed,
     unfollow,

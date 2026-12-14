@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "project-naming-instructions",
+      "kind": "fix",
+      "title": "Work branches, commits and pull requests follow your project’s naming rules",
+      "body": "A branch can keep an exact ticket name, and a squash commit can have a different subject from its pull request. Describe any naming rules in your runbook’s guide; patterns in older runbooks no longer reject names.",
+      "area": "crewmates",
+      "noPicture": "The change appears in Git history and pull requests rather than in an app view.",
+      "docsSite": [
+        "runbooks"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

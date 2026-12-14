@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "managed-browser-engine",
+      "kind": "feature",
+      "area": "settings",
+      "title": "An organization can keep the crew's browser in its own managed Chrome or Edge",
+      "body": "A new administrator policy, disableBuiltInBrowserEngine, keeps the crew's browser out of Infinitary's own engine. On a computer that sets it, each task browser opens in the installed Google Chrome or Microsoft Edge with a fresh profile under the organization's own browser policy, forced extensions included, and its downloads go through that browser. When neither can open, nothing opens, and the crewmate and the Browser tab say why. Settings, General names the setting under Set by your organization.",
+      "picture": {
+        "dark": "managed-browser-engine-dark.webp",
+        "light": "managed-browser-engine-light.webp",
+        "alt": "Settings, General, Set by your organization: Built-in browser engine reads Off, saying the crew's browser opens only in an installed Chrome or Edge, from the policy file"
+      },
+      "docsSite": ["the-crews-browser"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

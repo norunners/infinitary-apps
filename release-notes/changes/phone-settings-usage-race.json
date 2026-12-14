@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-settings-usage-race",
+      "reason": "Test-only: the phone Settings pages test's computer now waits for the first mate's turn on its scheduled reminder to end before the phone reads it, so the Usage page's model count no longer depends on which finishes first; nothing changes in the app."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "move-keeps-saved-address",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Moving your first mate keeps each project's saved address",
+      "body": "When your first mate moves to another computer, each project now keeps the address it was saved with, even when your Git settings rewrite addresses, such as SSH addresses to HTTPS. Before, the new computer could ask to change a project's address after the move as if your first mate wanted it. When the app does find a different address in a project's folder, its card now says so.",
+      "picture": {
+        "dark": "move-keeps-saved-address-dark.webp",
+        "light": "move-keeps-saved-address-light.webp",
+        "alt": "The card asking to change a project's address, saying the app found a different address in the project's folder."
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -26,13 +26,15 @@ struct PhoneTaskFactsTests {
         let now: Now?; let plan: PhoneTask.Plan?
         let model: String?; let tier: String?; let reasoningWords: String?; let reason: String?
         let delivery: Delivery?
+        /// The record's Priority word, null at normal (INF-10593); the summary draws it in its second row.
+        let priority: String?
         let nowAge: String?; let planAge: String?; let checksWords: String?; let checksAgo: String?
         /// INF-2528, the captain's direction B: the summary's footer says the checks as one state with its time.
         let checksStateWords: String?
         let planWords: PlanWords?; let planDots: [PlanDot]?
 
         enum CodingKeys: String, CodingKey {
-            case key, title, label, status, now, plan, model, tier, reasoningWords, reason, delivery, nowAge, planAge,
+            case key, title, label, status, now, plan, model, tier, reasoningWords, reason, delivery, priority, nowAge, planAge,
                  checksWords, checksAgo, checksStateWords, planWords, planDots
         }
         init(from decoder: Decoder) throws {
@@ -49,6 +51,7 @@ struct PhoneTaskFactsTests {
             reasoningWords = try c.decodeIfPresent(String.self, forKey: .reasoningWords)
             reason = try c.decodeIfPresent(String.self, forKey: .reason)
             delivery = try c.decodeIfPresent(Delivery.self, forKey: .delivery)
+            priority = try c.decodeIfPresent(String.self, forKey: .priority)
             nowAge = try c.decodeIfPresent(String.self, forKey: .nowAge)
             planAge = try c.decodeIfPresent(String.self, forKey: .planAge)
             checksWords = try c.decodeIfPresent(String.self, forKey: .checksWords)
@@ -108,6 +111,7 @@ struct PhoneTaskFactsTests {
             #expect(facts.tier == want.tier, named)
             #expect(facts.reasoning == want.reasoningWords, named)
             #expect(facts.reason == want.reason, named)
+            #expect(facts.priority == want.priority, named)
             #expect((facts.delivery == nil) == (want.delivery == nil), named)
             #expect(facts.delivery?.change?.noun == want.delivery?.change?.noun, named)
             #expect(facts.delivery?.change?.label == want.delivery?.change?.label, named)

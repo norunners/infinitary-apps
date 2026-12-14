@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "linux-startup-fixture-no-image-pull",
+      "reason": "The Linux automatic startup check now makes its plain container's image from the hosted machine's own files instead of pulling ubuntu:24.04 from Docker Hub, so Docker Hub timing out no longer fails a batch or main check; the app and what a person sees are unchanged."
+    }
+  ]
+}

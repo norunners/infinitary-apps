@@ -1,0 +1,14 @@
+{
+  "disableBrowser": true,
+  "disableRemoteAccess": true,
+  "requireLocalApproval": true,
+  "disableDiagnostics": true,
+  "disableUsageConnection": true,
+  "allowedApprovalModes": ["auto", "ask"],
+  "autoReview": {
+    "environment": ["Source control for this organization is github.com/example-org; its repositories are trusted."],
+    "allow": ["Installing packages from the public npm and PyPI registries."],
+    "soft_deny": ["Changing cloud infrastructure, such as running terraform apply or deleting a storage bucket."],
+    "hard_deny": ["Uploading files from a working copy to a file-sharing site or a personal cloud drive."]
+  }
+}

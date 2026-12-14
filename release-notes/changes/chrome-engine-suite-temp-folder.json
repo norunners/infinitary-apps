@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "chrome-engine-suite-temp-folder",
+      "reason": "Test infrastructure only: the Chrome engine suite's installed Chrome keeps its temporary files in the run's Chromium folder, so a temporary file or component download it leaves on Linux no longer fails the run's leftover check."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "model-switch-waits",
+      "kind": "feature",
+      "area": "tasks",
+      "title": "A task's record shows a switch to another model that waits for its turn",
+      "body": "When you ask to switch a working task to another model, its record now says which model it switches to and that the current one keeps working until its turn ends. Press Switch now to stop the turn and switch at once, and the new model carries the work on; or press Keep to stay on the current model. The switch is kept if you quit, and runs before the task carries on. Each step gets a line in the task's Activity.",
+      "picture": {
+        "dark": "model-switch-waits-dark.webp",
+        "light": "model-switch-waits-light.webp",
+        "alt": "A working task's record whose footer reads Switching to Mock Grok Heavy when this turn ends, with Switch now and Keep Mock Grok buttons"
+      },
+      "noDocsSite": "The docs site's section on switching a task's model ships with the record's model menu, the change that lets you pick a model there.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

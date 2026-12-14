@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "run-switches",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Move your first mate and keep a copy with switches on each computer",
+      "body": "Each computer's row in Settings → Devices now has two more switches: Can run your first mate keeps a live copy there, so it can take over, and Runs your first mate shows the one computer your first mate runs on. Turn on Runs for another computer to move your first mate there. On the computer that runs it, turning off Runs, Can run or Can control asks which computer your first mate moves to. The computer it leaves keeps a copy and keeps taking work. A computer that cannot control your first mate can take over, from its window or that first mate's row, while the one running it is out of reach.",
+      "picture": {
+        "dark": "run-switches-dark.webp",
+        "light": "run-switches-light.webp",
+        "alt": "This computer's row in Settings, Devices, with What it can do over four switches: Can control your first mate, Can take work, Can run your first mate and Runs your first mate, all on"
+      },
+      "docsSite": ["your-other-computers", "a-computer-with-no-screen", "glossary"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

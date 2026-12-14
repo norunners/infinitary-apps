@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { plainProblem } from "@shared/plainProblem";
 import { isFolderRepair } from "@shared/routingPolicy";
+import { signInPlace } from "@shared/signIns";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -819,7 +820,7 @@ describe("work the first mate declares in a project's folder (INF-567, real git)
       computers: () => [MINI],
       ready: () => false,
       nameOf: () => "Kun's Mac mini",
-      placeOf: () => ({ label: "Kun's Mac mini", where: "on Kun's Mac mini" }),
+      placeOf: () => signInPlace({ name: "Kun's Mac mini", onThisMac: false }),
       signInWait: () => undefined,
     } as unknown as CrewMachines;
     const harness = setup(crewmate, { realWorkspace: true, machines });

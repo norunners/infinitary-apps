@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "organization-audit-shell-commands",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Your organization's Claude Code reporting now hears each shell command your crew runs",
+      "body": "When your organization's managed Claude Code settings send logs, Infinitary now also sends that collector each shell command your first mate or crew asks for on Pi or Antigravity, shaped as Claude Code sends its own, with whether it succeeded and how long it took; on Pi also its exit code, and a background job's exit when it ends. The whole command and its folder go only where those settings send tool details, with keys hidden; otherwise only the program's name. Claude's own client already sends its commands. The log holds the commands asked for, not every process they start.",
+      "noPicture": "Nothing in the app looks different: the commands go to the organization's collector, outside the app.",
+      "docsSite": [
+        "what-leaves-your-computer"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

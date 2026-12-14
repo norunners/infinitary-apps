@@ -1,0 +1,19 @@
+# A Careful builder's report whose work still runs starts no review
+
+INF-11936, a follow-up the review of INF-11907 filed: the report sort's row 0e woke the first mate to start a Careful review whenever the builder's committed version had no review open and no pass covering it, with no exception for a check-back, unlike row 0c above it. A builder that committed early and reported "tests still running, check back in 20 minutes" had its in-progress version reviewed. INF-11907 stops such a report from handing a version to an open reviewer; this is the same rule for starting the first review.
+
+What the host now does (`sortReport` row 0e, `workStillRuns`, `ReportSorting.reportWake`):
+
+- A Careful builder's report that names a check-back, or a turn's closing words while a row 3 witness moves, no longer wakes the first mate under row 0e. The builder's next report without either wakes it for the newest committed version, as before.
+- The open review's return (`ReportSorting.answers`) and row 0e now read the same predicate, `workStillRuns`, so a report that returns nothing to a reviewer also starts no review.
+
+The Firstmate's prompt and tools are unchanged. Its `report` wake gains one line, served only when another row still wakes on such a report, such as `needs_firstmate` beside a check-back, at the turn's end or in a mid-turn relay: "It is Careful work committed at <sha>, and no passed review covers that version and no review of the task is open, but this report names a check-back or closes a turn while the builder's work still runs, so the builder is not done with that version. Start no review now: the builder's next report without a check-back wakes you to start it." When a review's start was refused, it names that review to start then instead of filing another. Before, such a wake asked the first mate to start the review with `review_of` at that version. A wake that also carries unread proof (row 0d, which has no check-back exception) keeps the plain words, so it never asks for the review that reads the proof and to start no review at once.
+
+Home: the new line is the report wake's only (`carefulUnreviewedText`). The care guide's sentence keeps its one home and gains one clause, so a held wake and the guide never disagree:
+
+- Before: "When a Careful builder reports its work committed and asks for its review, or its report wake says its Careful work is committed with no review open, spawn_crewmate with review_of naming that task and the user's words; the host briefs the reviewer on the builder's branch."
+- After: "When a Careful builder reports its work committed and asks for its review, or its report wake says its Careful work is committed with no review open, spawn_crewmate with review_of naming that task and the user's words, unless that wake says to start no review now; the host briefs the reviewer on the builder's branch."
+
+The builder's side moves with it: the careful-change skill's two sentences that have a Careful builder ask for its review with `needs_firstmate` now say to ask in a report naming no check-back ("that report, naming no check-back, asks the first mate with needs_firstmate to start the review of your committed version, naming it" and "ask the first mate with needs_firstmate, in a report naming no check-back, to start the review of your committed version"), so a builder no longer asks for a review in the same report that says its work still runs.
+
+The plain row 0e words, the crew status line and the delivery guide's sentence that a review is commissioned when a builder's report or the captain asks for one are unchanged: that sentence speaks for every care, and only Careful work gets the held line. The care guide and the skill are pages read when needed, outside the prompt-budget readings, so `node scripts/served-sentences.ts` lists no fixed-context sentence removed or altered, and the fixed context does not grow.

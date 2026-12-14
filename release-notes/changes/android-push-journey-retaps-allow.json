@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-push-journey-retaps-allow",
+      "reason": "The Android check's card alerts journey taps Allow on Android's notification question again when the system drops the first tap, so the journey no longer fails on that race; tests only, nothing in the app changes."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "outgrown-plan-ask",
+      "kind": "improvement",
+      "title": "A change that outgrows its plan stops and asks you",
+      "body": "When a change grows well past its approved plan across review rounds, the reviewer, or the crewmate when no review is open, stops adding to the same design and asks you on one card: take a smaller step that still works, keep every guarantee with a simpler design, or go on as built. Your answer stands until the change outgrows what you accepted.",
+      "area": "tasks",
+      "noPicture": "The question arrives on the review or decision card a crewmate already shows; only what the crew is told changed.",
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

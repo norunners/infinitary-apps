@@ -5,5 +5,6 @@
   "feedbackStripHeading": "По вашему нажатию это будет опубликовано на {place} — публично и один раз",
   "feedbackStripIdea": "Новая идея",
   "feedbackStripNoAccount": "До вашего нажатия ничего не отправляется. Публикация пойдёт от вашего аккаунта GitHub.",
-  "feedbackSubmitButton": "Отправить отзыв"
+  "feedbackSubmitButton": "Отправить отзыв",
+  "feedbackTaskTitle": "Отзыв для создателя Infinitary"
 }

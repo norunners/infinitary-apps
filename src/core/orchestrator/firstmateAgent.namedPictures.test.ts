@@ -207,6 +207,8 @@ describe("work that names several messages carries all their pictures", () => {
       id: "flicker-gone",
       title: "The dialog no longer flickers",
       body: "<p>It no longer flickers on a second monitor.</p>",
+      // The answer's wake shares the turn, so the card names both (INF-11307).
+      ask_id: asks.map((ask) => ask.id),
     });
     await finish(f);
     // Both messages record that card as the action that answered them.

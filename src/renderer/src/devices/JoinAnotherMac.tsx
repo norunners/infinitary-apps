@@ -33,6 +33,7 @@ import { JOIN_CONFIRM_WORDS, JOIN_RUNS_WORK, joinRefusalWords } from "./viewWord
 import "./joinAnotherMac.css";
 import "../accounts/connectChips.css";
 import "../settings/devices.css";
+import type { DeviceAbility } from "@shared/deviceAbilities";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 
@@ -66,6 +67,12 @@ type Step =
       step: "confirm";
       address: string;
       runsWork: boolean;
+      /**
+       * The link's add form turned Can control off (docs/devices.md,
+       * "Choosing what it can do"): it takes work only, and asks no Control
+       * it from here.
+       */
+      workOnly?: boolean;
       alsoPrivate?: boolean;
       byAddress?: boolean;
       /**
@@ -80,6 +87,8 @@ type Step =
       refused: Exclude<JoinOutcome, { ok: true }>["refused"];
       address: string | null;
       byAddress?: boolean;
+      /** A link that grants work alone, refused as `kind` by a computer that only controls. */
+      workOnly?: true;
     };
 
 /** What the window may ask the shell for Join by its address; the app's own by default. */
@@ -104,13 +113,16 @@ const plusIcon = (
 );
 
 /** The address a link names, as it names it: what the confirm question shows. */
-function linkAddress(text: string): { address: string; kind: string; alsoPrivate: boolean } | null {
+function linkAddress(
+  text: string,
+): { address: string; kind: string; alsoPrivate: boolean; can?: DeviceAbility } | null {
   try {
     const link = parsePairingLink(text);
     return {
       address: splitDialAddress(link.at)?.host ?? link.at,
       kind: link.kind,
       alsoPrivate: linkNamesPrivateToo(link),
+      ...(link.can ? { can: link.can } : {}),
     };
   } catch {
     return null;
@@ -350,12 +362,18 @@ export function JoinAnotherMac({
     // A link for another user on that Mac is not for Firstmate here.
     if (read.kind === "work") return setStep({ step: "refused", refused: "kind", address: null });
     const keeps = await keepsNow();
+    // A computer whose system runs no work only controls, and so does one that keeps its own
+    // first mate or others, so its question says nothing of work.
+    const takesWork = read.kind === "mac" && thisDesktop().runsWork && !keeps;
+    // A link that grants work alone is not for a computer that joins to control only:
+    // its first mate's computer would refuse it.
+    if (read.can === "work" && !takesWork)
+      return setStep({ step: "refused", refused: "kind", address: null, workOnly: true });
     setStep({
       step: "confirm",
       address: read.address,
-      // A computer whose system runs no work only controls, and so does one that keeps its own
-      // first mate or others, so its question says nothing of work.
-      runsWork: read.kind === "mac" && thisDesktop().runsWork && !keeps,
+      runsWork: takesWork && read.can !== "control",
+      ...(read.can === "work" ? { workOnly: true } : {}),
       alsoPrivate: read.alsoPrivate,
       keeps,
     });
@@ -370,8 +388,14 @@ export function JoinAnotherMac({
     }
     // Joined: the window starts over as the other Mac's, and this one goes.
     if (outcome.ok) return;
+    const workOnly = outcome.refused === "kind" && linkAddress(value)?.can === "work";
     setValue("");
-    setStep({ step: "refused", refused: outcome.refused, address });
+    setStep({
+      step: "refused",
+      refused: outcome.refused,
+      address,
+      ...(workOnly ? { workOnly: true as const } : {}),
+    });
   };
   return (
     <JoinAnotherMacView
@@ -616,7 +640,35 @@ export function JoinAnotherMacView(props: JoinAnotherMacViewProps) {
           <p className="fm-join-sub">{m.devicesJoinMoment()}</p>
         </div>
       )}
-      {step.step === "confirm" && (
+      {step.step === "confirm" && step.workOnly && (
+        <div data-join-work-only="">
+          <p className="fm-join-head">
+            {withAddress(
+              m.devicesJoinWorkOnly({
+                here: HERE.this,
+                computer: COMPUTER.one,
+                address: step.address,
+              }),
+              step.address,
+            )}
+          </p>
+          <p className="fm-join-sub">{m.devicesJoinWorkOnlySay()}</p>
+          <div className="fm-join-buttons">
+            <Button
+              variant="primary"
+              size="sm"
+              autoFocus
+              onClick={() => props.onConfirm(step.address)}
+            >
+              {m.devicesJoinTakeWork()}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={props.onCancel}>
+              {m.devicesJoinCancel()}
+            </Button>
+          </div>
+        </div>
+      )}
+      {step.step === "confirm" && !step.workOnly && (
         <div>
           <p className="fm-join-head">
             {JOIN_CONFIRM_WORDS.before} <code>{step.address}</code>
@@ -663,7 +715,11 @@ export function JoinAnotherMacView(props: JoinAnotherMacViewProps) {
           <p className="fm-join-head">{m.devicesJoinDidNotJoin({ here: HERE.This })}</p>
           <p className="fm-join-warn" role="alert" data-join-warn="">
             <StatusDot tone="warn" label={m.devicesJoinNotJoined()} nativeTitle={false} />
-            <span>{withAddress(joinRefusalWords(step.refused, step.address), step.address)}</span>
+            <span>
+              {step.workOnly
+                ? m.devicesJoinRefusedWorkOnly({ here: HERE.this })
+                : withAddress(joinRefusalWords(step.refused, step.address), step.address)}
+            </span>
           </p>
           <div className="fm-join-buttons">
             <Button

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   createLinuxFreshAuthentication,
+  linuxDesktop,
   POLKIT_ACTION,
   type PolkitPrograms,
   trustedProgram,
@@ -231,5 +232,87 @@ describe.skipIf(process.platform !== "linux")("Linux fresh authentication", () =
     expect(await system?.available()).toBe(false);
     expect(existsSync(`${programs.pkcheck}.args`)).toBe(false);
     expect(existsSync(`${programs.pkaction}.args`)).toBe(false);
+  });
+});
+
+// Intent: #479, after INF-11736's reproduction - on a computer whose own desktop
+// polkit cannot reach, Settings -> Secrets' notice names setting up an
+// approving device instead of a desktop session there that cannot be had
+// (docs/secrets.md, "On a computer that cannot confirm you").
+describe("why this computer's own desktop is out of polkit's reach", () => {
+  type Answer = { code: number; stdout?: string; stderr?: string };
+  /** busctl, answering each call by the method or property it reads, as `answers` recorded it. */
+  function busctl(answers: Record<"ListSeats" | "CanGraphical" | "Remote", Answer>): string {
+    const path = join(scratchDir("secrets-logind-"), "busctl");
+    for (const [name, answer] of Object.entries(answers)) {
+      writeFileSync(`${path}.${name}.out`, answer.stdout ?? "");
+      writeFileSync(`${path}.${name}.err`, answer.stderr ?? "");
+      writeFileSync(`${path}.${name}.code`, String(answer.code));
+    }
+    writeFileSync(
+      path,
+      `#!/bin/sh\nprintf '%s\\n' "$*" >> "${path}.args"\n` +
+        `cat "${path}.$6.out"; cat "${path}.$6.err" >&2; exit "$(cat "${path}.$6.code")"\n`,
+    );
+    chmodSync(path, 0o755);
+    return path;
+  }
+
+  // busctl's own answers on Ubuntu 24.04 (systemd 255), read from a process in
+  // the user's service manager, where the app's main process runs: a seat
+  // without its display drivers, a console login on tty1, an SSH login, and
+  // nobody logged in (logind then has no `auto` session).
+  const SEAT0 = { code: 0, stdout: 'a(so) 1 "seat0" "/org/freedesktop/login1/seat/seat0"\n' };
+  const GRAPHICAL = { code: 0, stdout: "b true\n" };
+  const TEXT_ONLY = { code: 0, stdout: "b false\n" };
+  const REMOTE = { code: 0, stdout: "b true\n" };
+  const LOCAL = { code: 0, stdout: "b false\n" };
+  const NOBODY = {
+    code: 1,
+    stderr:
+      "Failed to get property Remote on interface org.freedesktop.login1.Session: Unknown object '/org/freedesktop/login1/session/auto'.\n",
+  };
+
+  it.each([
+    {
+      computer: "a seat with no display, logged in at its console",
+      answers: { ListSeats: SEAT0, CanGraphical: TEXT_ONLY, Remote: LOCAL },
+      desktop: "none",
+    },
+    {
+      computer: "a seat with no display, reached over SSH",
+      answers: { ListSeats: SEAT0, CanGraphical: TEXT_ONLY, Remote: REMOTE },
+      desktop: "none",
+    },
+    {
+      computer: "a seat that can show a desktop, reached over SSH",
+      answers: { ListSeats: SEAT0, CanGraphical: GRAPHICAL, Remote: REMOTE },
+      desktop: "remote",
+    },
+    {
+      computer: "a seat that can show a desktop, logged in at it",
+      answers: { ListSeats: SEAT0, CanGraphical: GRAPHICAL, Remote: LOCAL },
+      desktop: undefined,
+    },
+    {
+      computer: "a seat that can show a desktop, with nobody logged in",
+      answers: { ListSeats: SEAT0, CanGraphical: GRAPHICAL, Remote: NOBODY },
+      desktop: undefined,
+    },
+  ])("$computer reads $desktop", async ({ answers, desktop }) => {
+    expect(await linuxDesktop(busctl(answers))()).toBe(desktop);
+  });
+
+  it("reads nothing when logind does not answer", async () => {
+    const program = busctl({
+      // busctl's answer on the same system with no system bus to reach.
+      ListSeats: { code: 1, stderr: "Failed to connect to bus: No such file or directory\n" },
+      CanGraphical: TEXT_ONLY,
+      Remote: REMOTE,
+    });
+    expect(await linuxDesktop(program)()).toBeUndefined();
+    expect(readFileSync(`${program}.args`, "utf8").trim().split("\n")).toEqual([
+      "--system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager ListSeats",
+    ]);
   });
 });

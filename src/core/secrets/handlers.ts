@@ -24,6 +24,7 @@ export function secretsHandlers(
     "inf:secrets:history": async () => (await services.secrets.exportHistory()) ?? null,
     "inf:secrets:approvals": ({ device }) => services.secrets.approvals(device),
     "inf:secrets:enroll": (input) => services.secrets.enroll(input),
+    "inf:secrets:enroll-confirm": (input) => services.secrets.confirmEnrollment(input),
     "inf:secrets:decide": (input) => services.secrets.decideRemotely(input),
     "inf:secrets:keep": (input) => services.secrets.keep(input),
     "inf:secrets:bring": (input) => services.secretBrings.bringInto(input),

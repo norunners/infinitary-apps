@@ -1,10 +1,17 @@
 import { currentCheckState, currentCheckSummary } from "./checkSnapshot";
 import { type ChecksSpan, checksSpanOf, runChecksSpanOf } from "./checksSpan";
 import type { FactDotState } from "./factDot";
-import * as m from "./i18n/messages.generated.ts";
 import { type ModelChoice, type ModelChoiceCandidate, modelChoiceLine } from "./modelChoice";
 import { type ModelReason, modelReasonLine } from "./modelReason";
 import type { Slot } from "./modelSlots";
+import {
+  couldNotTake,
+  kindWords,
+  levelNote,
+  modelNote,
+  otherModelNote,
+  resetWhen,
+} from "./modelWhy";
 import { type Reasoning, reasoningNote } from "./reasoning";
 import {
   browserDriverOf,
@@ -15,6 +22,7 @@ import {
 } from "./taskBrowser";
 import type { TaskPlan } from "./taskPlan";
 import { type TaskStatusInput, type TaskStatusReading, taskStatusOf } from "./taskPresentation";
+import { taskPriorityLevel, taskPriorityLevelWords } from "./taskPriority";
 import type {
   RunChecks,
   TaskActionLine,
@@ -57,6 +65,7 @@ export const TASK_FACTS = [
   "reasoning",
   "change",
   "checks",
+  "priority",
   "review",
   "reason",
   "why",
@@ -114,18 +123,46 @@ export type TaskDelivery = {
   review: TaskReview | null;
 };
 
-/** The record's Why this model: the captain's words for what decided, and the comparison. */
+/** A model the Why this model drawing names, with why it did or did not take the work. */
+export type TaskWhyModel = ModelChoiceCandidate & {
+  name: string;
+  /** Why it did not take the work, or what else the decision weighed for it. */
+  note: string | null;
+  /** It could not take the work, so the drawing dims it. */
+  dimmed: boolean;
+};
+
+/**
+ * The record's Why this model (INF-1714), drawn as kind, then difficulty,
+ * then model (INF-11730, the captain's drawing A): each step from the
+ * decision's saved facts, and the sentence it replaces as its label.
+ */
 export type TaskModelWhy = {
   /** What chose the model or its level (`modelReasonLine`). */
   line: string | null;
   /** How the allowance decided between models (`modelChoiceLine`). */
   choice: string | null;
+  /** The sentence the drawing replaced, its accessible name (the captain's "drop it"). */
+  label: string | null;
   /** No comparison was saved and the captain's own choice did not decide (before INF-1714). */
   unrecorded: boolean;
+  /**
+   * The kind of work in words: null when the record cannot say, `used`
+   * false when a named model skipped it.
+   */
+  kind: { used: true; word: string; note: string | null } | { used: false } | null;
+  /** The level asked for and the level served, and why; `used` false as for the kind. */
+  level: { used: true; asked: Slot; served: Slot; note: string } | { used: false } | null;
+  /** Why the chosen model. */
+  model: { note: string | null };
   /** The compared models, named, ranked as decided; null when none was saved. */
   comparison: {
     floorPercent: number;
-    candidates: (ModelChoiceCandidate & { name: string })[];
+    candidates: TaskWhyModel[];
+    /** The models at a tried level that could not take the work; empty when none was saved as such. */
+    dropped: TaskWhyModel[];
+    /** How many offered models sat at no level; null when the decision did not save it. */
+    unplaced: number | null;
   } | null;
 };
 
@@ -170,6 +207,8 @@ export type TaskFacts = {
   pullRequests?: TaskPullRequestLine[];
   /** Only the record's read carries it: null while the task has no browser here. */
   browser: TaskBrowserLine | null;
+  /** Its priority in words (`taskPriorityWords`), null at normal. */
+  priority: string | null;
 };
 
 /** One line of the record's Pull requests row: its name, its page, its state and whether merging it closes the task. */
@@ -183,7 +222,7 @@ export type TaskPullRequestLine = {
 /** The board row, plus what only the record read carries (absent until it answers). */
 export type TaskFactsInput = TaskStatusInput & { waits?: readonly TaskWait[] } & Pick<
     TaskView,
-    "key" | "title" | "model" | "tier" | "delivery"
+    "key" | "title" | "model" | "tier" | "delivery" | "priority"
   > & {
     activityLog?: readonly TaskActivityRow[];
     said?: TaskActionLine | null;
@@ -198,23 +237,43 @@ function modelWhyOf(
   task: Pick<TaskFactsInput, "modelReason" | "modelChoice">,
   modelName: (model: string) => string,
 ): TaskModelWhy | null {
-  const line = task.modelReason ? modelReasonLine(task.modelReason) : null;
+  const reason = task.modelReason;
+  const line = reason ? modelReasonLine(reason) : null;
   const choice = task.modelChoice;
   // A model the captain named or pinned is said by the line alone.
   const compared = choice && choice.decidedBy !== "named" && choice.decidedBy !== "pinned";
   if (!line && !compared) return null;
-  const own = task.modelReason?.named || task.modelReason?.pinned;
+  const own = reason?.named || reason?.pinned;
+  // A named model skips the kind and the level; a pin outranks them, so
+  // both still say what the work asked for.
+  const named = reason?.rule === "R0" && reason.named === true;
+  const kind = reason ? kindWords(reason) : null;
+  const choiceLine = compared ? modelChoiceLine(choice, modelName) : null;
+  const label = [line ? `${line}.` : null, choiceLine].filter(Boolean).join(" ");
+  const weighed = (candidate: ModelChoiceCandidate): TaskWhyModel => ({
+    ...candidate,
+    name: modelName(candidate.model),
+    note: compared ? otherModelNote(candidate, choice, resetWhen) : null,
+    dimmed: couldNotTake(candidate),
+  });
   return {
     line,
     unrecorded: !choice && !own,
-    choice: compared ? modelChoiceLine(choice, modelName) : null,
+    choice: choiceLine,
+    label: label || null,
+    kind: named ? { used: false } : kind ? { used: true, ...kind } : null,
+    level: named
+      ? { used: false }
+      : reason
+        ? { used: true, asked: reason.asked, served: reason.served, note: levelNote(reason) }
+        : null,
+    model: { note: modelNote(reason, choice, modelName) },
     comparison: compared
       ? {
           floorPercent: choice.floorPercent,
-          candidates: choice.candidates.map((candidate) => ({
-            ...candidate,
-            name: modelName(candidate.model),
-          })),
+          candidates: choice.candidates.map(weighed),
+          dropped: (choice.dropped ?? []).map(weighed),
+          unplaced: choice.unplaced ?? null,
         }
       : null,
   };
@@ -239,6 +298,7 @@ export function taskFactsOf(task: TaskFactsInput, modelName: (model: string) => 
     delivery: deliveryOf(task),
     ...pullRequestLinesOf(task.delivery),
     browser: task.browser ? browserLineOf(task.browser, task) : null,
+    priority: taskPriorityWords(task.priority) ?? null,
   };
 }
 
@@ -410,11 +470,6 @@ function deliveryOf(task: Pick<TaskView, "status" | "delivery">): TaskDelivery |
  * the default most tasks keep. Nothing in the window sets it (INF-10591).
  */
 export function taskPriorityWords(priority: number): string | undefined {
-  return priority === 0
-    ? m.uiTaskPriorityUrgent()
-    : priority === 1
-      ? m.uiTaskPriorityHigh()
-      : priority === 3
-        ? m.uiTaskPriorityLow()
-        : undefined;
+  const level = taskPriorityLevel(priority);
+  return level ? taskPriorityLevelWords(level) : undefined;
 }

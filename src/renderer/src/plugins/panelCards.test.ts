@@ -22,6 +22,23 @@ import { panelRail } from "./panelRail";
 import { createPanelSource } from "./panelSource";
 import { railStore } from "./railStore";
 
+/** The window's held project focus, standing in where a test sets it; null is All projects. */
+const focus = vi.hoisted(() => ({ held: null as string | null }));
+vi.mock("../app/projectFocus", async (original) => {
+  const real = await original<typeof import("../app/projectFocus")>();
+  return {
+    ...real,
+    heldProjectFocus: () => focus.held,
+    projectFocus: {
+      ...real.projectFocus,
+      state: () => ({
+        ...real.projectFocus.state(),
+        projectNames: new Map([["proj-api", "acme-api"]]),
+      }),
+    },
+  };
+});
+
 /**
  * A panel's cards, the host's side (docs/ui-plugins.md, "A panel's cards"):
  * `cards.emit` checked like any input from a panel, the captain's own click
@@ -256,6 +273,30 @@ describe("a panel's commands", () => {
     expect(panelCommandRefusal(pluginHost, open, false)).toBeNull();
     content.set("reading");
     expect(panelCommandRefusal(pluginHost, find, false)).toBeNull();
+  });
+
+  // INF-12223: a panel set to other projects is off its rail under the
+  // project filter, and its commands that press into it say so.
+  it("say a panel is off for the project filter, naming the focused project, and run at All projects", () => {
+    const find = panelCommandId("reading", "find");
+    const open = panelCommandId("reading", "open");
+    railStore.hydrate({ ...railStore.layout(), panelProjects: { reading: ["proj-site"] } });
+    try {
+      focus.held = "proj-api";
+      expect(panelCommandRefusal(pluginHost, find, false)).toBe("Reading list is off in acme-api");
+      expect(panelCommandRefusal(pluginHost, open, false)).toBeNull();
+      focus.held = "proj-gone";
+      expect(panelCommandRefusal(pluginHost, find, false)).toBe(
+        "Reading list is off for the project filter",
+      );
+      focus.held = "proj-site";
+      expect(panelCommandRefusal(pluginHost, find, false)).toBeNull();
+      focus.held = null;
+      expect(panelCommandRefusal(pluginHost, find, false)).toBeNull();
+    } finally {
+      focus.held = null;
+      railStore.reset();
+    }
   });
 
   // The Tasks panel's Filter tasks by tag and Show tasks by tag say why they

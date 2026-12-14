@@ -65,7 +65,21 @@ export function sealApprovers(
   const digest = createHash("sha256").update(files.archive).digest();
   const key = keyFor(files, digest);
   const body = Buffer.from(
-    canonical(carriedSchema.parse({ format: 1, lock, devices: structuredClone(devices) })),
+    canonical(
+      carriedSchema.parse({
+        format: 1,
+        lock,
+        // Only the fields this format carries, so a destination of any version opens it:
+        // which computer confirmed a device's setup (`confirmedOn`) stays with the old home.
+        devices: devices.map(({ device, label, generation, publicKey, paired }) => ({
+          device,
+          label,
+          generation,
+          publicKey,
+          ...(paired ? { paired } : {}),
+        })),
+      }),
+    ),
   );
   try {
     const nonce = randomBytes(NONCE_BYTES);

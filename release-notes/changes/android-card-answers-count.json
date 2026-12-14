@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-answers-count",
+      "reason": "On Android a card whose body asks questions counts its answers beside its choices and steps through its questions from the count, its arrows, Ctrl+J and Ctrl+Shift+J, as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

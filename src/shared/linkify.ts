@@ -8,9 +8,23 @@
  * into the bridge's text and generated into the phone's contract; each keeps
  * its own twins of the trimming and opener logic (the bridge's `addressIn`,
  * `unmatched` and `opens`; the phone's `PhoneLinkedWords`), which a change to
- * `trimTrailingUrlPunctuation` or `isSafeCardHref` must mirror. The phone's
+ * `trimTrailingUrlPunctuation`, `isSafeCardHref` or these caps must mirror. The phone's
  * kit tests read this file's own split of the same replies.
  */
+
+/**
+ * The longest address a card frame's `link` message can carry
+ * (`frameMessageSchema`). A card body links an address only within this:
+ * a longer one stays words, because the window drops the message before it
+ * can open the address or show the refusal notice.
+ */
+export const FRAME_LINK_HREF_MAX = 2_048;
+
+/**
+ * The longest address `inf:app:open-external` accepts. A thread links an
+ * address only within this, so a press never meets a request the channel rejects.
+ */
+export const OPEN_EXTERNAL_HREF_MAX = 4_096;
 
 export type CardBodyPart = { type: "text"; value: string } | { type: "url"; value: string };
 
@@ -79,17 +93,18 @@ export function isSafeCardHref(value: string): boolean {
 
 /**
  * A card's words split at the addresses they write: only an address the safe
- * opener takes is a part of its own, so a link never stands where a press
- * would open nothing. A plain-text body and a thread message use it, and the
- * phone's kit tests replay its split.
+ * opener takes, and that the path can carry, is a part of its own, so a link
+ * never stands where a press would open nothing. `max` is the path's cap:
+ * a thread uses `OPEN_EXTERNAL_HREF_MAX`, a card body `FRAME_LINK_HREF_MAX`.
+ * The phone's kit tests replay the thread split.
  */
-export function splitCardBodyUrls(body: string): CardBodyPart[] {
+export function splitCardBodyUrls(body: string, max = OPEN_EXTERNAL_HREF_MAX): CardBodyPart[] {
   const parts: CardBodyPart[] = [];
   let cursor = 0;
   for (const match of body.matchAll(URL_RE)) {
     const start = match.index ?? 0;
     const { url } = trimTrailingUrlPunctuation(match[0]);
-    if (!url || !isSafeCardHref(url)) continue;
+    if (!url || url.length > max || !isSafeCardHref(url)) continue;
     if (start > cursor) {
       parts.push({ type: "text", value: body.slice(cursor, start) });
     }

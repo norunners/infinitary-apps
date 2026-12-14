@@ -1,6 +1,10 @@
 import { COMPLETION_CARD_HEADINGS } from "@shared/cardHeadings";
 import { describe, expect, it } from "vitest";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { withAppToolWords } from "../axi/appToolWords";
+import { type CrewmateSpec, crewmateSessionSpec } from "../orchestrator/crewSession";
 import { renderAnswerShapeSection } from "../orchestrator/intentBrief";
+import { appPathsFor } from "../paths";
 import {
   CLAUDE_TOOL_DESCRIPTION_CAP,
   CREWMATE_EMIT_CARD_DESCRIPTION,
@@ -16,6 +20,7 @@ import {
   CAPTAIN_PLACE_RULE,
   CREWMATE_TEST_DEFAULT,
   type CrewmateProcedureFacts,
+  crewApprovalNote,
   crewmateBackendNote,
   RIGOR_SAFETY,
 } from "./piResources";
@@ -689,10 +694,19 @@ describe("buildCrewmateSystemPrompt (contract v2.0: policy only, one note per ba
   it("carries no backend's mechanics in the core; each placement appends its own note", () => {
     const core = buildCrewmateSystemPrompt();
     expect(core).not.toContain("3 seconds");
-    for (const backend of ["pi", "claude", "antigravity"] as const) {
+    for (const backend of ["pi", "claude"] as const) {
       const note = crewmateBackendNote(backend);
       expect(buildCrewmateSystemPrompt(backend)).toBe(`${core}\n\n${note}`);
     }
+    // Antigravity differs only in its opening line, which hands over a task
+    // instead of naming an identity (its own test below owns that line).
+    const agy = buildCrewmateSystemPrompt("antigravity");
+    const coreOpening = core.split("\n", 1)[0] ?? "";
+    const agyOpening = agy.split("\n", 1)[0] ?? "";
+    expect(agyOpening).not.toBe(coreOpening);
+    expect(agy).toBe(
+      `${agyOpening}${core.slice(coreOpening.length)}\n\n${crewmateBackendNote("antigravity")}`,
+    );
     // Pi: event-driven bash. Claude: the preset's "output to the user" does not
     // apply, and its bash blocks.
     expect(crewmateBackendNote("pi")).toContain(
@@ -703,6 +717,18 @@ describe("buildCrewmateSystemPrompt (contract v2.0: policy only, one note per ba
     // The host watches running checks and wakes the crewmate: no sleep-and-poll.
     expect(crewmateBackendNote("claude")).toContain("never sleep waiting on pull request checks");
     expect(crewmateBackendNote("claude")).not.toContain("after a pause");
+  });
+
+  // INF-11200: two Claude crewmate copies of one `until ! pgrep -f` loop kept
+  // matching each other while the background build they waited on had already
+  // ended; 142 such loops ran in 78 tasks over 14 days. Pi's note already says
+  // a background job's result arrives as the next message.
+  it("tells a Claude crewmate, in either tool form, that its background command wakes it", () => {
+    const wakeRule =
+      "A command you started in the background wakes you when it ends, so keep working or end your turn; never wait on it with sleep, pgrep or an until-loop, in your bash or a Monitor.";
+    for (const mode of ["tools", "commands"] as const) {
+      expect(withAppToolWords(mode, () => crewmateBackendNote("claude"))).toContain(wakeRule);
+    }
   });
 
   // INF-3060: ten Claude crewmates in a day called report, emit_card,
@@ -755,6 +781,60 @@ describe("validation resource consent on every tier", () => {
           expect(prompt).toContain("report needs_firstmate asking the first mate to coordinate");
         }
       }
+    }
+  });
+});
+
+// The approval-modes-policy part of the approved enterprise controls plan
+// (docs/managed-policy.md, "Approval modes"): a crewmate's instructions name
+// the crew's approval mode outside Full access, so a reviewer's block or an
+// Ask first stop reads as the setting's answer, not a fault.
+describe("the crew's approval mode in a crewmate's instructions", () => {
+  const paths = appPathsFor(scratchDir("approval-instructions-"));
+  const binding = { backend: "claude" as const, accountId: "test-account" };
+  const served = (input: Partial<CrewmateSpec>) =>
+    crewmateSessionSpec(
+      paths,
+      { taskId: "approval-task", machineId: "local", cwd: paths.userData, ...input },
+      binding,
+    ).instructions.base;
+
+  it.each(["auto", "ask"] as const)("names %s", (mode) => {
+    const instructions = served({ approvalMode: mode });
+    expect(instructions).toContain(crewApprovalNote(mode));
+    const other = mode === "auto" ? "ask" : "auto";
+    expect(instructions).not.toContain(crewApprovalNote(other));
+  });
+
+  it("adds nothing at Full access, nor to an unsafe data reader, which only reads", () => {
+    const plain = served({});
+    expect(served({ approvalMode: "full" })).toBe(plain);
+    for (const mode of ["auto", "ask"] as const) {
+      expect(plain).not.toContain(crewApprovalNote(mode));
+      expect(served({ approvalMode: mode, fenced: true })).not.toContain(crewApprovalNote(mode));
+    }
+  });
+});
+
+// The ask: Antigravity crewmates run on the program as Google ships it, the
+// app's words arriving as the first user message beside its own system
+// prompt, reading as a delegated task and no longer opening by naming a new
+// identity.
+describe("an Antigravity crewmate's opening", () => {
+  it("reads as a task handed over by the first mate, naming no identity", () => {
+    const prompt = buildCrewmateSystemPrompt("antigravity");
+    const opening = prompt.slice(0, prompt.indexOf("\n"));
+    expect(opening).toBe(
+      "Here is a task to carry out in the background for the first mate, the calm desktop first officer of Infinitary's captain, the person you work for. You report to the first mate through the app's tools.",
+    );
+    expect(prompt).not.toMatch(/\bYou are\b/);
+  });
+
+  it("keeps the identity line on the backends whose system prompt is the app's", () => {
+    for (const backend of [undefined, "pi", "claude"] as const) {
+      expect(buildCrewmateSystemPrompt(backend)).toMatch(
+        /^You are a crewmate: a background worker aboard Infinitary/,
+      );
     }
   });
 });

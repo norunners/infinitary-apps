@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "panel-capture-linux-and-parallel-builds",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Panel builds photograph on Linux and keep their own work apart",
+      "body": "On Linux, a crewmate building one of your panels no longer waits forever for its picture of the panel, and a picture that cannot be taken now ends within seconds and says why. When two crewmates build panels at once, each one's saved work now holds only the panel it built, even one it has only started.",
+      "noPicture": "Nothing on screen changes: the fix is in how a crewmate photographs a panel it builds and how its turn's work is saved.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

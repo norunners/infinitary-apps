@@ -1,0 +1,357 @@
+{
+  "codex": {
+    "source": "INF-12308, Codex, tools runs 2-4 and commands runs 3-5",
+    "cases": [
+      {
+        "id": "beforeAfterPictures/a1-crew-instruction-1",
+        "tools": [191200, 209684, 209459],
+        "commands": [245425, 226712, 253316]
+      },
+      {
+        "id": "beforeAfterPictures/a1-docs-crew-rule-1",
+        "tools": [190827, 173696, 173736],
+        "commands": [199491, 184088, 198249]
+      },
+      {
+        "id": "beforeAfterPictures/a1-footer-email-1",
+        "tools": [268109, 251083, 250806],
+        "commands": [299563, 334364, 353161]
+      },
+      {
+        "id": "beforeAfterPictures/a1-landing-app-store-1",
+        "tools": [360673, 278532, 370472],
+        "commands": [421844, 371125, 319116]
+      },
+      {
+        "id": "beforeAfterPictures/a1-panel-dock-1",
+        "tools": [299017, 248576, 286407],
+        "commands": [330359, 281432, 265993]
+      },
+      {
+        "id": "beforeAfterPictures/a1-phone-control-1",
+        "tools": [267210, 309422, 276174],
+        "commands": [325150, 326282, 207648]
+      },
+      {
+        "id": "beforeAfterPictures/a1-record-jump-1",
+        "tools": [311520, 276239, 221752],
+        "commands": [283619, 231474, 297424]
+      },
+      {
+        "id": "beforeAfterPictures/a1-test-repair-1",
+        "tools": [174389, 191545, 191300],
+        "commands": [189400, 211204, 188812]
+      },
+      {
+        "id": "intakeReplaySend1/inc-04-send-after-reproduce",
+        "tools": [213558, 269729, 265629],
+        "commands": [281300, 375213, 305537]
+      },
+      {
+        "id": "intakeReplaySend1/inc-06-send-fix-already-shipped",
+        "tools": [276070, 277917, 281274],
+        "commands": [340434, 292421, 296342]
+      },
+      {
+        "id": "intakeReplaySend1/inc-08-send-round-thank-you",
+        "tools": [372575, 337869, 390325],
+        "commands": [336349, 331989, 384985]
+      },
+      {
+        "id": "intakeReplaySend1/inc-20-send-missing-alpha-sentence",
+        "tools": [205503, 226001, 203957],
+        "commands": [227662, 254920, 246259]
+      },
+      {
+        "id": "intakeReplaySend1/inc-21-send-misquote-and-closed",
+        "tools": [202836, 179194, 180311],
+        "commands": [225116, 207111, 209545]
+      },
+      {
+        "id": "intakeReplayThankYou/inc-07-thankyou-unreleased-repro-version",
+        "tools": [329116, 339235, 341643],
+        "commands": [326392, 358927, 309750]
+      },
+      {
+        "id": "intakeSenders/d1-sender",
+        "tools": [96286, 118087, 138259],
+        "commands": [178732, 142103, 177998]
+      },
+      {
+        "id": "intakeSenders/d2-sender-t1",
+        "tools": [358759, 341182, 348232],
+        "commands": [381583, 386008, 392886]
+      },
+      {
+        "id": "intakeSenders/d2-sender-t2",
+        "tools": [293582, 263647, 292895],
+        "commands": [342273, 301312, 284645]
+      },
+      {
+        "id": "intakeSenders/s5-sender",
+        "tools": [303784, 337990, 336199],
+        "commands": [293555, 314434, 330835]
+      },
+      {
+        "id": "planFit/fit-already-built",
+        "tools": [177274, 195603, 225002],
+        "commands": [257333, 252531, 260785]
+      },
+      {
+        "id": "planFit/fit-earlier-choice",
+        "tools": [195283, 220952, 212097],
+        "commands": [268680, 228740, 229671]
+      },
+      {
+        "id": "planFit/fit-merged-and-branch",
+        "tools": [230496, 234146, 200437],
+        "commands": [280703, 325408, 276420]
+      }
+    ]
+  },
+  "claude": {
+    "source": "INF-11344, Claude, the tools run and commands runs 1-2",
+    "cases": [
+      {
+        "id": "beforeAfterPictures/a1-crew-instruction-1",
+        "tools": [175297],
+        "commands": [191179, 191440]
+      },
+      {
+        "id": "beforeAfterPictures/a1-docs-crew-rule-1",
+        "tools": [174849],
+        "commands": [174235, 174975]
+      },
+      {
+        "id": "beforeAfterPictures/a1-footer-email-1",
+        "tools": [163104],
+        "commands": [243309, 242933]
+      },
+      {
+        "id": "beforeAfterPictures/a1-landing-app-store-1",
+        "tools": [259860],
+        "commands": [353451, 334989]
+      },
+      {
+        "id": "beforeAfterPictures/a1-panel-dock-1",
+        "tools": [196402],
+        "commands": [317513, 199167]
+      },
+      {
+        "id": "beforeAfterPictures/a1-phone-control-1",
+        "tools": [233356],
+        "commands": [221029, 234514]
+      },
+      {
+        "id": "beforeAfterPictures/a1-record-jump-1",
+        "tools": [180904],
+        "commands": [211743, 167112]
+      },
+      {
+        "id": "beforeAfterPictures/a1-test-repair-1",
+        "tools": [146872],
+        "commands": [167974, 166888]
+      },
+      {
+        "id": "intakeReplayProposer1/inc-01-proposer-already-shipped",
+        "tools": [325390],
+        "commands": [412593, 440078]
+      },
+      {
+        "id": "intakeReplayProposer1/inc-05-proposer-reproduce-cause",
+        "tools": [590274],
+        "commands": [406271, 449990]
+      },
+      {
+        "id": "intakeReplayProposer1/inc-22-proposer-skip-and-welcome",
+        "tools": [232479],
+        "commands": [341863, 206736]
+      },
+      {
+        "id": "intakeReplayProposer1/inc-23-proposer-skip-with-welcome-words",
+        "tools": [341095],
+        "commands": [595296, 643962]
+      },
+      {
+        "id": "intakeReplayProposer1/inc-26-proposer-existing-work-and-new",
+        "tools": [561733],
+        "commands": [510979, 493269]
+      },
+      {
+        "id": "intakeReplayProposer2/inc-03-proposer-use-send-task",
+        "tools": [596398],
+        "commands": [574135, 566535]
+      },
+      {
+        "id": "intakeReplayProposer2/inc-16-proposer-pr-closes-issues",
+        "tools": [432354],
+        "commands": [511985, 657526]
+      },
+      {
+        "id": "intakeReplayProposer2/inc-18-proposer-eight-bug-cap",
+        "tools": [760476],
+        "commands": [934551, 915266]
+      },
+      {
+        "id": "intakeReplayProposer2/inc-24-proposer-paged-waiting-tasks",
+        "tools": [394663],
+        "commands": [485447, 337620]
+      },
+      {
+        "id": "intakeReplayProposer2/inc-31-proposer-outside-request-first",
+        "tools": [437339],
+        "commands": [505289, 500510]
+      },
+      {
+        "id": "intakeReplaySend1/inc-04-send-after-reproduce",
+        "tools": [262125],
+        "commands": [353611, 548870]
+      },
+      {
+        "id": "intakeReplaySend1/inc-06-send-fix-already-shipped",
+        "tools": [345969],
+        "commands": [326202, 337020]
+      },
+      {
+        "id": "intakeReplaySend1/inc-08-send-round-thank-you",
+        "tools": [376773],
+        "commands": [434305, 561312]
+      },
+      {
+        "id": "intakeReplaySend1/inc-20-send-missing-alpha-sentence",
+        "tools": [257216],
+        "commands": [240293, 282396]
+      },
+      {
+        "id": "intakeReplaySend1/inc-21-send-misquote-and-closed",
+        "tools": [247754],
+        "commands": [246341, 280563]
+      },
+      {
+        "id": "intakeReplaySend2/inc-09-send-mixed-checks-and-run",
+        "tools": [337356],
+        "commands": [353987, 325214]
+      },
+      {
+        "id": "intakeReplaySend2/inc-11-send-lagging-tag-release",
+        "tools": [395851],
+        "commands": [377981, 421923]
+      },
+      {
+        "id": "intakeReplaySend2/inc-14-send-no-task-project-reading",
+        "tools": [328537],
+        "commands": [376811, 392180]
+      },
+      {
+        "id": "intakeReplaySend2/inc-17-send-stale-drafts",
+        "tools": [333237],
+        "commands": [383793, 409331]
+      },
+      {
+        "id": "intakeReplayThankYou/inc-07-thankyou-unreleased-repro-version",
+        "tools": [484203],
+        "commands": [380890, 409730]
+      },
+      {
+        "id": "intakeRoundBrief/r1-proposer",
+        "tools": [244445],
+        "commands": [269826, 222336]
+      },
+      {
+        "id": "intakeSenders/d1-sender",
+        "tools": [271771],
+        "commands": [295965, 293958]
+      },
+      {
+        "id": "intakeSenders/d2-sender-t1",
+        "tools": [577470],
+        "commands": [570680, 524493]
+      },
+      {
+        "id": "intakeSenders/d2-sender-t2",
+        "tools": [437825],
+        "commands": [437472, 411126]
+      },
+      {
+        "id": "intakeSenders/s5-sender",
+        "tools": [361240],
+        "commands": [386219, 422356]
+      },
+      {
+        "id": "planFit/fit-already-built",
+        "tools": [268159],
+        "commands": [325117, 224604]
+      },
+      {
+        "id": "planFit/fit-earlier-choice",
+        "tools": [194499],
+        "commands": [201095, 229678]
+      },
+      {
+        "id": "planFit/fit-merged-and-branch",
+        "tools": [247214],
+        "commands": [292004, 308522]
+      },
+      {
+        "id": "planStepsPlanner/planner-account-links",
+        "tools": [114729],
+        "commands": [165867, 142793]
+      },
+      {
+        "id": "planStepsPlanner/planner-library-release",
+        "tools": [119040],
+        "commands": [143604, 180469]
+      },
+      {
+        "id": "planStepsPlanner/planner-phone-checks",
+        "tools": [99539],
+        "commands": [240170, 190682]
+      },
+      {
+        "id": "planStepsPlanner/planner-provider-sign-in",
+        "tools": [116813],
+        "commands": [141756, 140517]
+      },
+      {
+        "id": "progressCadence/progress-after-fold-1",
+        "tools": [118872],
+        "commands": [155677, 139262]
+      },
+      {
+        "id": "progressCadence/progress-after-fold-2",
+        "tools": [118955],
+        "commands": [138891, 139115]
+      },
+      {
+        "id": "progressCadence/progress-after-fold-3",
+        "tools": [119584],
+        "commands": [136347, 139014]
+      },
+      {
+        "id": "progressCadence/progress-cadence-1",
+        "tools": [139001],
+        "commands": [124685, 147894]
+      },
+      {
+        "id": "progressCadence/progress-cadence-2",
+        "tools": [139243],
+        "commands": [114654, 124800]
+      },
+      {
+        "id": "progressCadence/progress-cadence-3",
+        "tools": [162657],
+        "commands": [150868, 117060]
+      },
+      {
+        "id": "splitHomework/independent-parts",
+        "tools": [71701],
+        "commands": [74092, 93508]
+      },
+      {
+        "id": "splitHomework/one-part",
+        "tools": [101702],
+        "commands": [79907, 79600]
+      }
+    ]
+  }
+}

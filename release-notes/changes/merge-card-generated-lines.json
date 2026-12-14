@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-generated-lines",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A merge card counts generated files apart from written lines",
+      "body": "The lines a merge card shows for a change now leave out files the project marks as generated in its .gitattributes, such as translation tables or compiled bundles, and name those lines separately after the count: +1,530 −214 · +602,375 −2,906 generated. Before, a change that regenerated large files could read as hundreds of thousands of lines.",
+      "picture": {
+        "dark": "merge-card-generated-lines-dark.webp",
+        "light": "merge-card-generated-lines-light.webp",
+        "alt": "A merge card whose foot reads +1,530 −214 · +602,375 −2,906 generated beside the project name, above the Merge button"
+      },
+      "noDocsSite": "The docs site does not describe a merge card's line count, so no page needs to change.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

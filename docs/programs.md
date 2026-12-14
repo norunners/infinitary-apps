@@ -40,7 +40,9 @@ The script's host functions use Infinitary's own names; a Claude workflow script
 
 - `task(prompt, {label, schema, from, after, intelligence, model})` files one part and resolves to its answer: its checked result when `schema` declared a result shape, its report text when not, or `null` when the part was dropped.
   `label` names the part (default `part N`) and supplies its task title, which ends on its last whole word that fits a task title's 64 characters (`docs/task-record.md`, "A task's title"); the full label still names the part, and the full prompt stays its goal.
-  `from` names an earlier part whose last commit its working copy starts at, and `null` or no `from` starts at the default branch, so a chain's first call may pass its empty `previous`; `after` names earlier parts whose results it builds on, each a `blocks` link.
+  `from` names an earlier part whose last commit its working copy starts at, and `null`, no `from` or an empty list starts at the default branch, so a chain's first call may pass its empty `previous`; a list of two or more labels makes a part that combines their work ("Parts that combine" below), and a list of one is that label; `after` names earlier parts whose results it builds on.
+  Every part `from` names is waited on as `after`'s are, each a `blocks` link, unless it was already dropped when the call was filed: it holds nothing to wait for.
+  A `from` label listed twice, or one that is not a non-empty string, refuses the call before anything is filed; a `from` written as a string keeps the digest it had, so older journals replay.
   A part `from` an earlier part that closed on a computer that runs work is filed even before that part's work is saved home there, and its start waits for that work instead of failing (`docs/task-record.md`, "A typed result and where a working copy starts"), so a Workflow, Loop or Migrate chain does not fail in that gap.
   `from` and `after` may name a call that is still waiting for a free slot or the bound; the link is made when that call's part is filed, and a call naming one that was refused is refused too.
   `intelligence` optionally requests `low`, `medium`, `high` or `premium` for this part (INF-974); an invalid value refuses the call before filing anything.
@@ -72,7 +74,7 @@ The crewmate adapts a shape to the ask; the host learns no shape's name and read
 - Audit: high finders in parallel, one per area or angle, to discover subtle defects, then a medium verifier per finding to check one located claim, with one high recheck when that verifier cannot settle it; it is named apart from the crew's own adversarial review of a change.
 - Deep research: medium researchers per question in parallel gather and cite sources for one narrow question, then one high writer `after` them all reconciles conflicting evidence.
 - Migrate: a medium part per item applies an established recipe, each `from` the previous item's label, returning the last as its `branch`.
-- Gather: one part for each question, option, area or item in parallel, each with its own goal and result shape; the program returns their results and the crewmate that started it carries on with them in its own task, returning a `branch` only when one part's code is what ships.
+- Gather: one part for each question, option, area or item in parallel, each with its own goal and result shape; the program returns their results and the crewmate that started it carries on with them in its own task, returning a `branch` only when one part's code is what ships, or, when several parts' code ships together, ending with one high part `from` all their labels that combines them, returned as the `branch` ("Parts that combine").
 
 These levels are recommendations the crewmate adapts and writes into each `task()` call, never rules the host applies by playbook name.
 
@@ -93,7 +95,7 @@ It stays running until its end is recorded, so a part's close during that end ne
 ## Parts
 
 A part is a child task of the program, filed when-ready as an internal step that delivers its branch and its result: `delivery_ask` local-only, never a pull request or a merge card.
-It carries the constraints the program was filed with, the script's prompt as its goal, `schema` as its result shape and `from` as its `branch_from`, and its brief says how a part ships (`renderProgramPartSection`, `src/core/orchestrator/intentBrief.ts`).
+It carries the constraints the program was filed with, the script's prompt as its goal, `schema` as its result shape and one `from` label as its `branch_from`, or two or more as its `merge_from`, and its brief says how a part ships (`renderProgramPartSection`, `src/core/orchestrator/intentBrief.ts`).
 It carries none of the captain's words: its own goal is its ask, and its brief opens by saying so (INF-1939 friction 5).
 Its record names the call that filed it (`shape.program_part`: the call's number, digest, label and optional intelligence or model).
 `tierFor` reads the selected level before kind-based rules, but after a captain-named model, premium ask or escalation.
@@ -106,6 +108,20 @@ A part's report that carries the answer its program waits for sorts as row 2b, `
 A part that hands its turn to the captain or to the first mate sorts as any other report.
 A part's report that names a `check_back` is progress, not its answer, even beside a result: it names the part's own next look at work not done yet, whether a job of its own runs or only time must pass, so the program reads nothing and the part stays open (INF-2037); a part with a result shape may send it without a result.
 A part dropped by anyone answers `null`.
+
+## Parts that combine
+
+A `task()` call whose `from` lists two or more labels files a part that brings those parts' work together, for a Gather whose parts each changed code that ships as one branch.
+Its shape names them in `merge_from`, their keys in the order listed, and no `branch_from` (`WorkShape.merge_from`, `src/shared/routingPolicy.ts`): the program runner writes it, and the first mate names the same list on a task of its own (`docs/task-record.md`, "A typed result and where a working copy starts"); it is saved in the shape with no migration of its own, the tasks key read shows it, and a repository move keeps a task that combines others beside each task it combines, whatever parent either has (`refuseRepositoryMove`, `RepositoryMoves`).
+It is filed when each label names a part of the same repository, and refused in words otherwise (`mergeFromShape`, `src/core/orchestrator/workShape.ts`).
+
+It starts at the branch work goes into, as it stands at the start, on this Mac or on a computer that runs work, Mac, Linux or Windows alike.
+Its `blocks` links hold the start until every listed part has closed, and the start then reads each listed part in order (`mergeFromSources`): one closed done with saved work is brought in, one dropped or closed with nothing saved is left out and named so, and one closed on a computer that runs work whose work is not home yet makes the start wait for it with the same saved wait a `branch_from` source takes (`sourceHomeWait`).
+A listed part still open, which only a removed link allows, refuses the start in words.
+A listed part already dropped when the combining part is filed gets no `blocks` link, since it holds nothing to wait for; one dropped after it was filed keeps its link, and a dropped close never clears a `blocks` link (`docs/task-graph.md`), so it holds the combining part until the first mate removes that wait with `link_tasks`, and the start then leaves it out.
+On this Mac its brief names each part's saved commit; on a computer that runs work the home carries each part's commit there once per part, each into its own `refs/infinitary/sources/<task>-<source>` ref through the existing source-ref order (`PlacedCopies.sourceRef`), so no new order or contract change is needed.
+The brief line (`renderMergeFromLine`) names each part's key, title and commit in order, and asks the crewmate to bring each in as one commit of its own, for example with `git merge --squash`, to skip one already in, to resolve every clash and to make the whole project build and pass.
+Bringing each part in as one squashed commit keeps only that part's change in it, whichever default-branch version the part began at, so the shipping step's rebase replays clean commits; and skipping one already in keeps the line safe to read again after a restart.
 
 ## Activity and the task board
 
@@ -130,9 +146,9 @@ Parts open at once follow this Mac's processors (`PROGRAM_PARTS_CAP`, a physical
 The total is the captain's consent: before the program starts, the crewmate proposes `bound`, its upper bound on the script's `task()` calls, and when that number is large it asks the captain on its own card first - how large is the crewmate's judgment, never the host's.
 A call past the bound is held and nothing is filed: the `program-bound` soft hold (`src/shared/holds.ts`, `docs/delivery-rigor.md` "The holds").
 The program's timeline says it is held, and the crewmate that started it hears it once per bound value (the `program-bound` wake, `to: "crewmate"`), to ask the captain on a card, while its task is active and out of the backlog; otherwise, or for one filed before this rule, the first mate hears it instead.
-The crewmate raises the bound with `start_program` `program` and a larger `bound`, and the held call is filed, only in a turn that holds the captain's words: a steer of the captain's, or the first mate's on the captain's turn (`CrewSteer.carriesCaptainWords`); otherwise the raise is refused in words, as `update_task program_bound` is off a captain turn.
+The crewmate raises the bound with `start_program` `program` and a larger `bound`, and the held call is filed, only in a turn that holds the captain's words: a steer of the captain's, or the first mate's that names a message of theirs its turn holds (`CrewSteer.carriesCaptainWords`); otherwise the raise is refused in words, as `update_task program_bound` is on an action that names none.
 It may stop a program it started with `stop`, and the record names the crewmate as the one who dropped it.
-The first mate keeps `update_task program_bound`, taken only on a turn that carries the captain's words, and `update_task drop`.
+The first mate keeps `update_task program_bound`, taken only on an action that names a source carrying the captain's authority, and `update_task drop`.
 
 ## The end
 
@@ -148,6 +164,6 @@ Dropping a program with `update_task drop` stops its process, drops its started 
 
 ## Tests
 
-`src/core/program/programScript.test.ts` (what is refused, the digest, and a seeded property test of the premium check on a part's named model), `programRunner.test.ts` (through the forked process: answers, the realm's missing clock, replay after a quit, the bound and its raise, `from: null`, a level or model in the digest and its refusals), `programAsk.test.ts` (parse and the retry), `src/core/orchestrator/reportSort.test.ts` (row 2b), `crewPrograms.test.ts` (a program files its parts, reads their results, finishes and wakes the first mate; the bound wake; a part on a named model routed by R0, refused at premium without the ask, waiting when its model moved to premium before its start or while its session was set up, with Automatic never asked and a reservation it made, or one left from before a quit, ended; a running part's restart, resume and a computer's reopen opening nothing new at premium, recorded as named on the account-less runtime only when the session opened on that model, and waiting when nothing serves it), and `crewmatePrograms.test.ts` (a crewmate starts one: the links, the steer at its end, the bound, raise and stop, the refusals, the runbook switch).
+`src/core/program/programScript.test.ts` (what is refused, the digest, and a seeded property test of the premium check on a part's named model), `programRunner.test.ts` (through the forked process: answers, the realm's missing clock, replay after a quit, the bound and its raise, `from: null`, `from` as a list and its refusals, a level or model in the digest and its refusals), `programAsk.test.ts` (parse and the retry), `src/core/orchestrator/reportSort.test.ts` (row 2b), `crewPrograms.test.ts` (a program files its parts, reads their results, finishes and wakes the first mate; the bound wake; a part on a named model routed by R0, refused at premium without the ask, waiting when its model moved to premium before its start or while its session was set up, with Automatic never asked and a reservation it made, or one left from before a quit, ended; a running part's restart, resume and a computer's reopen opening nothing new at premium, recorded as named on the account-less runtime only when the session opened on that model, and waiting when nothing serves it), and `crewmatePrograms.test.ts` (a crewmate starts one: the links, the steer at its end, the bound, raise and stop, the refusals, the runbook switch).
 `tests/e2e/program-run.spec.ts` runs a program in the launched app: the first mate spawns a crewmate nudged to use `start_program`, the crewmate starts the program, its three parts run as child tasks, it closes done with the script's result, and the crewmate reports once its end steers it.
 The replay fixture `oct22-program` (`tests/fixtures/replay/README.md`) holds the first mate answering a loop ask by spawning one crewmate with that nudge, and `tests/replay-captain-session.test.ts` replays it as one crewmate task and no program of the first mate's (`docs/replay-harness.md`).

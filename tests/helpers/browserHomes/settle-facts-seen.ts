@@ -16,7 +16,11 @@ const TASK_ID = "settle-facts-seen";
 /** The card's thread, which the window reads when the card shows. */
 export const asked: HomeRead[] = [["inf:cards:thread", [CARD_ID]]];
 
-type Input = { title: string; merge: string; lines?: { added: number; deleted: number } };
+type Input = {
+  title: string;
+  merge: string;
+  lines?: { added: number; deleted: number; generated?: { added: number; deleted: number } };
+};
 
 /**
  * A crewmate's completion decision on its idle task, whose checks passed,

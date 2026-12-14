@@ -1,7 +1,11 @@
 import { writeFile } from "node:fs/promises";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { Scheduler } from "../../src/core/orchestrator/scheduler";
 import { ActivityStore } from "../../src/core/storage/activityStore";
 import { openDatabase } from "../../src/core/storage/db";
+import { ScheduleStore } from "../../src/core/storage/scheduleStore";
+import { seedTask } from "../../src/core/tasks/seedTask";
+import { TaskService } from "../../src/core/tasks/taskService";
 import { ACTIONS } from "../../src/shared/actions";
 import { TURN_IMAGE_MAX_BYTES } from "../../src/shared/cards";
 import { FILE_WORDS } from "../../src/shared/composer";
@@ -9,11 +13,12 @@ import { UI_SIZES, type UiSize } from "../../src/shared/preferences";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
 import { HAS_APP_MENU } from "./desktop";
-import { cardBody, cardBodyElement } from "./frames";
+import { cardBody, cardBodyElement, panelBody } from "./frames";
 import { type LaunchedApp, launchApp } from "./launch";
 import { intersects, minimumWindowSize, type Rect, resizeWindow, settled, within } from "./layout";
 import { readInMain } from "./mainProcess";
 import { APP_CATALOG_PROMPT_MARKER, SPAWN_PROMPT_MARKER } from "./mockProvider";
+import { seedHeaderStack, seedPlanUsagePanel, seedRightRailPanels } from "./personalFixtures";
 import { pastePictures, promptInput } from "./prompt";
 import { feedLineOf, newestFeedLine } from "./rails";
 import {
@@ -29,7 +34,15 @@ import {
   MOCK_CHOICE_DEFAULT_LABEL,
   MOCK_LONG_ACTION_LABEL,
 } from "./scenarios/everyCardKind";
-import { cardLeave, cardReply, cardSurface, pager, showCard, shownEntry } from "./stack";
+import {
+  cardLeave,
+  cardReply,
+  cardSurface,
+  clickInBody,
+  pager,
+  showCard,
+  shownEntry,
+} from "./stack";
 import { MAC_ONLY_TAG } from "./tags";
 import { pressWindowKey } from "./windowKeys";
 
@@ -46,6 +59,13 @@ async function capture(launched: LaunchedApp, name: string) {
   });
   await writeFile(test.info().outputPath(name), Buffer.from(png, "base64"));
 }
+
+/**
+ * The sizes whose page can be too small for the main message beside the
+ * side panels: a size below 100 only makes the page wider and taller than at
+ * 100, so it gives the message more room than 100 already proves.
+ */
+const ROOM_SIZES = UI_SIZES.filter((size) => size >= 100);
 
 // It only reads, so `readInMain` may ask again when a busy main process loses
 // its answer to a garbage collection.
@@ -479,7 +499,7 @@ async function expectHeadersClearOfInput(page: Page, { cardUp }: { cardUp: boole
   }
 }
 
-for (const size of UI_SIZES) {
+for (const size of ROOM_SIZES) {
   test(`Size ${size}% keeps the collapsed panel headers clear of the main message`, async () => {
     const launched = await launchApp({
       scenarios: [everyCardKind, cardWidths],
@@ -579,7 +599,7 @@ async function expectMainMessageUsable(page: Page) {
   }
 }
 
-for (const size of UI_SIZES) {
+for (const size of ROOM_SIZES) {
   test(`Size ${size}% keeps the main message usable between two expanded side panels`, async () => {
     const launched = await launchApp({
       scenarios: [everyCardKind, cardWidths],
@@ -666,7 +686,7 @@ async function expectLonePanelClear(page: Page, dock: Dock) {
     .toEqual([]);
 }
 
-for (const size of UI_SIZES) {
+for (const size of ROOM_SIZES) {
   test(`Size ${size}% keeps a lone expanded side panel clear of the main message`, async () => {
     // A feed long enough to fill Activity's list, as a used app's is, so a
     // panel that gets shorter has lines to lose.
@@ -726,3 +746,562 @@ for (const size of UI_SIZES) {
     }
   });
 }
+
+/**
+ * A Tasks board with a backlog, and a right rail as full as the one that
+ * started fighting itself: a person's own clock panel above the Tasks panel,
+ * and Automation and two more collapsed panels at the rail's foot.
+ */
+function seedFullRightRail(userDataDir: string): void {
+  seedRightRailPanels(userDataDir);
+  const db = openDatabase(userDataDir);
+  const tasks = new TaskService({ db, strict: true });
+  for (let i = 1; i <= 12; i += 1) {
+    seedTask(tasks, {
+      id: `t${i}`,
+      title: `Backlog item number ${i}`,
+      status: "queued",
+      startPolicy: "on-request",
+    });
+  }
+  // A scheduled prompt docks Automation.
+  new Scheduler({
+    store: new ScheduleStore(db),
+    notify: () => null,
+    broadcastEvent: () => {},
+  }).create(
+    { kind: "once", at: Date.now() + 28 * 24 * 60 * 60_000 },
+    "Audit the dependencies.",
+    true,
+    "Weekly audit",
+  );
+  db.close();
+}
+
+/**
+ * How often, over a second of frames, the right rail's lift or a panel's
+ * fold changed or the main message's box moved. Two layout rules undoing
+ * each other do so every one to three frames, so any change in a window
+ * left alone is that loop.
+ */
+function layoutChanges(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const dock = document.querySelector("[data-prompt-dock]");
+    if (!dock) throw new Error("no main message");
+    const box = () => {
+      const { x, y, width, height } = dock.getBoundingClientRect();
+      return [x, y, width, height].map(Math.round).join();
+    };
+    let changes = 0;
+    const observer = new MutationObserver((records) => {
+      changes += records.length;
+    });
+    observer.observe(document.documentElement, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: [
+        "data-rail-lifted",
+        "data-rail-headers-only",
+        "data-side-panel-folded",
+        "data-side-panel-collapsed",
+      ],
+    });
+    let last = box();
+    for (let frame = 0; frame < 60; frame += 1) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const next = box();
+      if (next !== last) changes += 1;
+      last = next;
+    }
+    observer.disconnect();
+    return changes;
+  });
+}
+
+/** The right rail's drawn headers that share area with the main message. */
+function headersUnderInput(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const input = document.querySelector("[data-prompt-dock]")?.getBoundingClientRect();
+    if (!input) throw new Error("no main message");
+    return [...document.querySelectorAll('[data-rail="right"] > [data-side-panel] > header')]
+      .filter((header) => {
+        const box = header.getBoundingClientRect();
+        return (
+          box.height > 0 &&
+          box.left < input.right &&
+          box.right > input.left &&
+          box.top < input.bottom &&
+          box.bottom > input.top
+        );
+      })
+      .map((header) => header.textContent ?? "");
+  });
+}
+
+test("a short window's full right rail settles with Tasks folded beside the main message", async () => {
+  // The report: "There is some screen size where layout reflow is fighting".
+  const userDataDir = scratchDir("infinitary-full-rail-");
+  seedFullRightRail(userDataDir);
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    for (const id of ["now", "clock", "automation", "notes", "links"]) {
+      await expect(page.locator(`[data-side-panel="${id}"]`)).toBeAttached({ timeout: 30_000 });
+    }
+    const setTasksCollapsed = (now: boolean) =>
+      page.evaluate(
+        (now) =>
+          window.infinitary.settings.setLayout({
+            collapsedPanels: {
+              activity: true,
+              now,
+              automation: true,
+              clock: true,
+              notes: true,
+              links: true,
+            },
+            hiddenPanels: {},
+            placements: {},
+          }),
+        now,
+      );
+    await chooseSize(page, 125);
+    await resizeWindow(app, page, { width: 1200, height: 1000 });
+    await setTasksCollapsed(false);
+    await clickInBody(panelBody(page, "now").getByText("Backlog", { exact: false }).first());
+    await expect(panelBody(page, "now").getByText("Backlog item number 12")).toBeVisible();
+    const rail = page.locator('[data-rail="right"]');
+    const tasks = page.locator('[data-side-panel="now"]');
+    const input = promptInput(page);
+    // Polled: a resize may fold and lift once on its way, a loop never stops.
+    const expectStill = () => expect.poll(() => layoutChanges(page)).toBe(0);
+    const expectFoldedAndStill = async () => {
+      await expectStill();
+      await expect(tasks).toHaveAttribute("data-side-panel-folded", "");
+      await expect(rail).toHaveAttribute("data-rail-lifted", "");
+      expect(await headersUnderInput(page)).toEqual([]);
+    };
+
+    // The lift takes the room Tasks needs.
+    await resizeWindow(app, page, { width: 1200, height: 790 });
+    await expectFoldedAndStill();
+    await capture(launched, "full-rail-recording-size.png");
+
+    // The input's width, and so its lines, follow what the rails ask for.
+    await resizeWindow(app, page, { width: 1000, height: 980 });
+    await input.fill(
+      "A longer message for the first mate that wraps onto a second line and then a third line, as a person types a fuller request into the message box.",
+    );
+    await expectFoldedAndStill();
+    await capture(launched, "full-rail-long-message.png");
+    await input.fill("");
+
+    // Given the room, Tasks is drawn again.
+    await resizeWindow(app, page, { width: 1200, height: 1000 });
+    await expect(tasks).not.toHaveAttribute("data-side-panel-folded", "");
+    await expect(panelBody(page, "now").getByText("Backlog item number 1").first()).toBeVisible();
+    await expectStill();
+
+    // Collapsed by the person, nothing on the rail asks to end above the input.
+    await resizeWindow(app, page, { width: 1200, height: 790 });
+    await expect(tasks).toHaveAttribute("data-side-panel-folded", "");
+    await setTasksCollapsed(true);
+    await expect(tasks).not.toHaveAttribute("data-side-panel-folded", "");
+    await expect(rail).not.toHaveAttribute("data-rail-lifted", "");
+    await expectStill();
+
+    // Too short for Tasks even down to the window's bottom: it asks for
+    // neither the lift nor the card's clearance, so its rail keeps its room.
+    await setTasksCollapsed(false);
+    await chooseSize(page, 150);
+    // The ladder reads a panel's height while it draws it, so Tasks draws whole first.
+    await resizeWindow(app, page, { width: 1200, height: 1050 });
+    // A new Size draws the panels afresh, with the Backlog group closed.
+    await clickInBody(panelBody(page, "now").getByText("Backlog", { exact: false }).first());
+    await expect(panelBody(page, "now").getByText("Backlog item number 12")).toBeVisible();
+    await expectStill();
+    await resizeWindow(app, page, { width: 1200, height: 660 });
+    await expectStill();
+    await expect(tasks).toHaveAttribute("data-side-panel-folded", "");
+    await expect(rail).not.toHaveAttribute("data-rail-lifted", "");
+    const clearanceAsked = () =>
+      page.evaluate(() =>
+        Number.parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue("--rail-docked-right"),
+        ),
+      );
+    await expect.poll(clearanceAsked).toBe(0);
+  } finally {
+    await launched.close();
+  }
+});
+
+test("the Activity panel stays still while the main message grows in a 1200 × 800 window", async () => {
+  // Issue #420: "the main window flashes as soon as the message box on the
+  // home view grows taller. The Activity list flashes on and off".
+  const userDataDir = scratchDir("infinitary-growing-message-");
+  seedPlanUsagePanel(userDataDir);
+  const db = openDatabase(userDataDir);
+  const feed = new ActivityStore(db);
+  for (let line = 1; line <= 20; line += 1) feed.record({ kind: "info", text: `Earlier ${line}` });
+  db.close();
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await expect(page.locator('[data-side-panel="usage"]')).toBeAttached({ timeout: 30_000 });
+    await chooseSize(page, 150);
+    // 801 pt, not 800: a whole number of CSS px at this Size.
+    await resizeWindow(app, page, { width: 1200, height: 801 });
+    await page.evaluate(() =>
+      window.infinitary.settings.setLayout({
+        collapsedPanels: { activity: false, usage: true },
+        hiddenPanels: {},
+        placements: {},
+      }),
+    );
+    const activity = page.locator('[data-side-panel="activity"]');
+    await expect(activity).not.toHaveAttribute("data-side-panel-collapsed", "");
+    const body = activity.locator("[data-side-panel-body]");
+    await expect(body).toBeVisible();
+    const dockHeight = async () =>
+      (await page.locator("[data-prompt-dock]").boundingBox())?.height ?? 0;
+    const empty = await dockHeight();
+    // A slash command's hint, then a message past one line.
+    for (const [name, words] of [
+      ["slash", "/feedback "],
+      ["two-lines", "A longer message for the first mate that wraps onto a second line."],
+    ] as const) {
+      await promptInput(page).fill(words);
+      if (name === "slash")
+        await expect(page.locator('[data-voice-input-hint="command"]')).toBeVisible();
+      await expect.poll(dockHeight).toBeGreaterThan(empty);
+      await expect.poll(() => layoutChanges(page)).toBe(0);
+      await expect(page.locator("[data-prompt-dock]")).toHaveCount(1);
+      await capture(launched, `growing-message-${name}.png`);
+      await promptInput(page).fill("");
+      await expect(body).toBeVisible();
+      await expect.poll(() => layoutChanges(page)).toBe(0);
+    }
+  } finally {
+    await launched.close();
+  }
+});
+
+test("two tall header stacks leave the right rail's headers on the rail", async () => {
+  // Stopping the side panels' fold-and-reopen loop must not send away headers
+  // that fit a rail reaching the window's bottom.
+  const userDataDir = scratchDir("infinitary-header-stacks-");
+  seedHeaderStack(userDataDir, "left", 8);
+  seedHeaderStack(userDataDir, "right", 7);
+  const db = openDatabase(userDataDir);
+  const tasks = new TaskService({ db, strict: true });
+  // A board long enough that Tasks asks for its full folded-ladder body.
+  for (let i = 1; i <= 12; i += 1) {
+    seedTask(tasks, {
+      id: `t${i}`,
+      title: `Backlog item number ${i}`,
+      status: "queued",
+      startPolicy: "on-request",
+    });
+  }
+  db.close();
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await expect(page.locator('[data-side-panel="right7"]')).toBeAttached({ timeout: 30_000 });
+    await chooseSize(page, 150);
+    await resizeWindow(app, page, { width: 1350, height: 750 });
+    await page.evaluate(() => {
+      const collapsed: Record<string, boolean> = { now: false, left8: true };
+      for (let i = 1; i <= 7; i += 1) {
+        collapsed[`left${i}`] = true;
+        collapsed[`right${i}`] = true;
+      }
+      return window.infinitary.settings.setLayout({
+        collapsedPanels: collapsed,
+        hiddenPanels: {},
+        placements: {},
+      });
+    });
+    const rail = page.locator('[data-rail="right"]');
+    await expect(page.locator('[data-side-panel="now"]')).toHaveAttribute(
+      "data-side-panel-folded",
+      "",
+    );
+    await expect.poll(() => layoutChanges(page)).toBe(0);
+    await expect(rail).not.toHaveAttribute("data-rail-lifted", "");
+    await expect(rail.locator("[data-rail-more]")).toHaveCount(0);
+    for (const id of ["now", "right1", "right7"])
+      await expect(page.locator(`[data-side-panel="${id}"]`)).toBeVisible();
+    await capture(launched, "header-stacks.png");
+  } finally {
+    await launched.close();
+  }
+});
+
+test("a rail with no room for headers above the main message keeps them, without a loop", async () => {
+  // The header-only fallback (docs/renderer.md): a rail with no room above the
+  // message keeps its full height, shows every panel's header and settles there.
+  const userDataDir = scratchDir("infinitary-headers-only-");
+  seedHeaderStack(userDataDir, "left", 8);
+  seedHeaderStack(userDataDir, "right", 4);
+  const db = openDatabase(userDataDir);
+  const tasks = new TaskService({ db, strict: true });
+  for (let i = 1; i <= 12; i += 1) {
+    seedTask(tasks, {
+      id: `t${i}`,
+      title: `Backlog item number ${i}`,
+      status: "queued",
+      startPolicy: "on-request",
+    });
+  }
+  db.close();
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await expect(page.locator('[data-side-panel="right4"]')).toBeAttached({ timeout: 30_000 });
+    await chooseSize(page, 150);
+    await resizeWindow(app, page, { width: 1350, height: 750 });
+    await page.evaluate(() => {
+      const collapsed: Record<string, boolean> = { now: false, activity: true };
+      for (let i = 1; i <= 8; i += 1) collapsed[`left${i}`] = true;
+      for (let i = 1; i <= 4; i += 1) collapsed[`right${i}`] = true;
+      return window.infinitary.settings.setLayout({
+        collapsedPanels: collapsed,
+        hiddenPanels: {},
+        placements: {},
+      });
+    });
+    const rail = page.locator('[data-rail="right"]');
+    const ids = ["now", "right1", "right2", "right3", "right4"];
+    const expectEveryHeader = async () => {
+      await expect.poll(() => layoutChanges(page)).toBe(0);
+      await expect(rail.locator("[data-rail-more]")).toHaveCount(0);
+      const dock = await page.locator("[data-prompt-dock]").boundingBox();
+      if (!dock) throw new Error("no main message");
+      for (const id of ids) {
+        const header = page.locator(`[data-side-panel="${id}"] > header`);
+        await expect(header).toBeVisible();
+        const box = await header.boundingBox();
+        expect(box && !intersects(box, dock), `${id}'s header clear of the message`).toBe(true);
+      }
+    };
+    await expect(rail).toHaveAttribute("data-rail-headers-only", "");
+    await expect(rail).not.toHaveAttribute("data-rail-lifted", "");
+    await expectEveryHeader();
+    await capture(launched, "headers-only.png");
+
+    // A longer message, then the heights either side of the one where the
+    // room above it first holds all five headers, and back.
+    await promptInput(page).fill("line\n".repeat(6));
+    await expectEveryHeader();
+    await promptInput(page).fill("");
+    for (const height of [1380, 1440, 1380, 750]) {
+      await resizeWindow(app, page, { width: 1350, height });
+      if (height === 1440) await expect(rail).toHaveAttribute("data-rail-lifted", "");
+      else await expect(rail).toHaveAttribute("data-rail-headers-only", "");
+      await expectEveryHeader();
+    }
+  } finally {
+    await launched.close();
+  }
+});
+
+test("a header-only rail stacks its top headers clear of the main message", async () => {
+  // The header-only fallback (docs/renderer.md) stacks a rail's top group at
+  // its foot with the rest, so no header sits under the main message.
+  const userDataDir = scratchDir("infinitary-mixed-placements-");
+  seedHeaderStack(userDataDir, "left", 5, "top");
+  seedHeaderStack(userDataDir, "right", 7);
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await expect(page.locator('[data-side-panel="right7"]')).toBeAttached({ timeout: 30_000 });
+    await chooseSize(page, 150);
+    await resizeWindow(app, page, { width: 1350, height: 750 });
+    await page.evaluate(() => {
+      const collapsed: Record<string, boolean> = { activity: true, lefttop1: false };
+      for (let i = 2; i <= 5; i += 1) collapsed[`lefttop${i}`] = true;
+      for (let i = 1; i <= 7; i += 1) collapsed[`right${i}`] = true;
+      return window.infinitary.settings.setLayout({
+        collapsedPanels: collapsed,
+        hiddenPanels: { activity: true },
+        placements: {},
+      });
+    });
+    const rail = page.locator('[data-rail="left"]');
+    await expect(rail).toHaveAttribute("data-rail-headers-only", "");
+    await expect.poll(() => layoutChanges(page)).toBe(0);
+    const dock = await page.locator("[data-prompt-dock]").boundingBox();
+    if (!dock) throw new Error("no main message");
+    for (let i = 1; i <= 5; i += 1) {
+      const header = page.locator(`[data-side-panel="lefttop${i}"] > header`);
+      const box = await header.boundingBox();
+      expect(box && !intersects(box, dock), `lefttop${i}'s header clear of the message`).toBe(true);
+    }
+    await capture(launched, "headers-only-top.png");
+  } finally {
+    await launched.close();
+  }
+});
+
+test("a rail keeps its body open when the other rail's headers partly gather into More", async () => {
+  // Stopping the side panels' fold-and-reopen loop must not take away a body
+  // that still fits above the main message.
+  const userDataDir = scratchDir("infinitary-gathered-foot-");
+  // The app holds at most 16 panel frames, and a panel reopening over that
+  // cap shows its refusal instead of its body.
+  seedHeaderStack(userDataDir, "left", 5, "top");
+  seedHeaderStack(userDataDir, "left", 7);
+  seedHeaderStack(userDataDir, "right", 1);
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await expect(page.locator('[data-side-panel="right1"]')).toBeAttached({ timeout: 30_000 });
+    await chooseSize(page, 150);
+    await resizeWindow(app, page, { width: 1350, height: 1035 });
+    await page.evaluate(() => {
+      const collapsed: Record<string, boolean> = { activity: true, right1: false };
+      for (let i = 1; i <= 7; i += 1) collapsed[`left${i}`] = true;
+      for (let i = 1; i <= 5; i += 1) collapsed[`lefttop${i}`] = true;
+      return window.infinitary.settings.setLayout({
+        collapsedPanels: collapsed,
+        hiddenPanels: {},
+        placements: {},
+      });
+    });
+    await expect(page.locator('[data-rail="left"] [data-rail-more]')).toBeVisible();
+    await expect(page.locator('[data-rail="right"]')).toHaveAttribute("data-rail-lifted", "");
+    await expect.poll(() => layoutChanges(page)).toBe(0);
+    // The panel's own words, in its frame: the body also holds a frame's refusal.
+    const frame = panelBody(page, "right1");
+    await expect(frame.getByText("right1")).toBeVisible();
+    await capture(launched, "gathered-foot.png");
+  } finally {
+    await launched.close();
+  }
+});
+
+test("a rail counts the other rail's lone More row under the main message", async () => {
+  // The header-only fallback (docs/renderer.md) judges its room against what
+  // the other rail leaves under the main message, a lone More row included.
+  const userDataDir = scratchDir("infinitary-lone-more-");
+  seedHeaderStack(userDataDir, "left", 12, "top");
+  seedHeaderStack(userDataDir, "right", 5);
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await expect(page.locator('[data-side-panel="right5"]')).toBeAttached({ timeout: 30_000 });
+    await chooseSize(page, 150);
+    await resizeWindow(app, page, { width: 1350, height: 795 });
+    await page.evaluate(() => {
+      const collapsed: Record<string, boolean> = { right1: false };
+      for (let i = 1; i <= 12; i += 1) collapsed[`lefttop${i}`] = true;
+      for (let i = 2; i <= 5; i += 1) collapsed[`right${i}`] = true;
+      return window.infinitary.settings.setLayout({
+        collapsedPanels: collapsed,
+        hiddenPanels: { activity: true },
+        placements: {},
+      });
+    });
+    const rail = page.locator('[data-rail="right"]');
+    await expect(page.locator('[data-rail="left"] [data-rail-more]')).toBeVisible();
+    await expect(rail).toHaveAttribute("data-rail-headers-only", "");
+    await expect(rail.locator("[data-rail-more]")).toHaveCount(0);
+    await expect.poll(() => layoutChanges(page)).toBe(0);
+    for (let i = 1; i <= 5; i += 1) {
+      await expect(page.locator(`[data-side-panel="right${i}"] > header`)).toBeVisible();
+    }
+    await expect.poll(() => headersUnderInput(page)).toEqual([]);
+    await capture(launched, "lone-more.png");
+  } finally {
+    await launched.close();
+  }
+});
+
+test("headers only beside the main message leave the other rail's body open", async () => {
+  // Stopping the side panels' fold-and-reopen loop must not take away a body
+  // that still fits above the main message.
+  const userDataDir = scratchDir("infinitary-side-margin-");
+  seedHeaderStack(userDataDir, "left", 8);
+  seedHeaderStack(userDataDir, "right", 1);
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await expect(page.locator('[data-side-panel="right1"]')).toBeAttached({ timeout: 30_000 });
+    // The 560 px message starts 5 px past the left rail: in its air, not on it.
+    await resizeWindow(app, page, { width: 1170, height: 650 });
+    await page.evaluate(() => {
+      const collapsed: Record<string, boolean> = { activity: true, right1: false };
+      for (let i = 1; i <= 8; i += 1) collapsed[`left${i}`] = true;
+      return window.infinitary.settings.setLayout({
+        collapsedPanels: collapsed,
+        hiddenPanels: {},
+        placements: {},
+      });
+    });
+    await expect(page.locator('[data-rail="right"]')).toHaveAttribute("data-rail-lifted", "");
+    await expect.poll(() => layoutChanges(page)).toBe(0);
+    // The panel's own words, in its frame: the body also holds a frame's refusal.
+    const frame = panelBody(page, "right1");
+    await expect(frame.getByText("right1")).toBeVisible();
+    await capture(launched, "side-margin.png");
+  } finally {
+    await launched.close();
+  }
+});
+
+test("a header-only rail keeps the create-panel invitation at its top, in reach", async () => {
+  // The header-only fallback (docs/renderer.md) keeps the create-panel
+  // invitation above the rail's headers, clear of the main message.
+  const userDataDir = scratchDir("infinitary-invitation-");
+  const db = openDatabase(userDataDir);
+  const tasks = new TaskService({ db, strict: true });
+  // Three finished tasks bring the slot (docs/first-launch.md); the backlog
+  // item and the scheduled prompt dock Tasks and Automation on the right.
+  for (let n = 1; n <= 3; n += 1) {
+    seedTask(tasks, { id: `done${n}`, title: `Finished work ${n}`, status: "completed" });
+    tasks.close(`done${n}`, { status: "done", reason: "merged", actor: "captain" });
+  }
+  seedTask(tasks, { id: "t1", title: "Backlog item", status: "queued", startPolicy: "on-request" });
+  new Scheduler({
+    store: new ScheduleStore(db),
+    notify: () => null,
+    broadcastEvent: () => {},
+  }).create(
+    { kind: "once", at: Date.now() + 28 * 24 * 60 * 60_000 },
+    "Audit the dependencies.",
+    true,
+    "Weekly audit",
+  );
+  db.close();
+  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await expect(page.locator("[data-create-panel-slot]")).toBeVisible({ timeout: 30_000 });
+    await chooseSize(page, 150);
+    await resizeWindow(app, page, { width: 1350, height: 660 });
+    await page.evaluate(() =>
+      window.infinitary.settings.setLayout({
+        collapsedPanels: { activity: false, now: true, automation: true },
+        hiddenPanels: {},
+        placements: {},
+      }),
+    );
+    const rail = page.locator('[data-rail="left"]');
+    await expect(rail).toHaveAttribute("data-rail-headers-only", "");
+    await expect.poll(() => layoutChanges(page)).toBe(0);
+    await capture(launched, "invitation.png");
+    // A trial click fails on a control drawn under the message.
+    await page.locator("[data-create-panel-slot-ask]").click({ trial: true });
+    await page.locator("[data-create-panel-slot-hide]").click({ trial: true });
+    const slot = await page.locator("[data-create-panel-slot]").boundingBox();
+    const header = await page.locator('[data-side-panel="activity"] > header').boundingBox();
+    const dock = await page.locator("[data-prompt-dock]").boundingBox();
+    if (!slot || !header || !dock) throw new Error("not drawn");
+    expect(intersects(slot, dock), "invitation clear of the message").toBe(false);
+    expect(slot.y + slot.height, "invitation above the headers").toBeLessThan(header.y);
+  } finally {
+    await launched.close();
+  }
+});

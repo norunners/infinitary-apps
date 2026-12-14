@@ -129,6 +129,7 @@
   "nowPanelCloseSearch": "Đóng tìm kiếm",
   "nowPanelFilterLabel": "Lọc tác vụ",
   "nowPanelFilterPlaceholder": "mã hoặc tiêu đề",
+  "nowPanelGroupByPriority": "Theo mức ưu tiên",
   "nowPanelGroupByStatus": "Theo trạng thái",
   "nowPanelGroupByTag": "Theo nhãn",
   "nowPanelGroupEarlier": "cũ hơn",

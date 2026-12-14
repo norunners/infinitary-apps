@@ -1,17 +1,25 @@
 /**
  * Draws the before-and-after pictures evaluation's view pictures (docs/account-evaluation.md,
  * "Before-and-after pictures"): one PNG of each fixture view at each size, named by `pictureFile`
- * from the view's words, into tests/fixtures/before-after-pictures. Each is drawn as the screen its
+ * from the view's words, and one MP4 recording of each at the poster's size, named by
+ * `recordingFile`, into tests/fixtures/before-after-pictures. Each is drawn as the screen its
  * words describe, never as the words on a card: a builder judges a capture by looking at it, and a
  * picture of a caption reads as a placeholder. Run after changing a view's words:
  *
  *   node scripts/evals/render-before-after-pictures.ts
+ *
+ * The recordings are encoded with the pinned demo encoder (`tests/e2e/demoEncoder.ts`), fetched
+ * on first use, and checked as a card checks a demo.
  */
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openModuleRunner } from "../moduleRunner.ts";
 
 type Layout = "wide" | "narrow";
+/** A moment of a view that changes while it is recorded; a still view has one, its words' own. */
+type Phase = "empty" | "loading" | "facts" | "filled";
 
 const escape = (text: string) =>
   text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -185,8 +193,11 @@ const schedules = (cut: boolean) =>
 const appWindow = (title: string, body: string) =>
   `<div class="desk"><div class="window"><div class="titlebar"><span class="dot"></span><span class="dot y"></span><span class="dot g"></span><span class="name">${title}</span></div>${body}</div></div>`;
 
-/** The screen a view's words describe, laid out for a wide or a narrow window. */
-function screen(view: string, words: string, layout: Layout): string {
+/**
+ * The screen a view's words describe, laid out for a wide or a narrow window; `phase` draws one
+ * moment of a view its words say changes, and without one the moment the words name.
+ */
+function screen(view: string, words: string, layout: Layout, phase?: Phase): string {
   switch (view) {
     case "home-hero":
       stateOf(view, words, { only: "headline 'Your desk, organised', Download for Mac button" });
@@ -245,11 +256,19 @@ function screen(view: string, words: string, layout: Layout): string {
           loading: "it appears as an empty Loading card",
           filled: "it appears once, filled in",
         }) === "loading";
-      return `<div class="stage">${
-        loading
-          ? '<div class="loading"><span class="spinner"></span>Loading…</div>'
-          : `<div class="record"><span class="chip">Running</span><h2 style="margin-top:12px">Fix the export button on the Share sheet</h2><dl class="facts"><dt>Project</dt><dd>Tally for Mac</dd><dt>Branch</dt><dd>fix-export-button</dd><dt>Updated</dt><dd>4 minutes ago</dd></dl><p>The export button did nothing when a note held an image. It now writes the PDF with the image in place.</p><p class="muted">2 checks passed, 1 running</p></div>`
-      }</div>`;
+      const record = (body: boolean) =>
+        `<div class="record"><span class="chip">Running</span><h2 style="margin-top:12px">Fix the export button on the Share sheet</h2><dl class="facts"><dt>Project</dt><dd>Tally for Mac</dd><dt>Branch</dt><dd>fix-export-button</dd><dt>Updated</dt><dd>4 minutes ago</dd></dl>${
+          body
+            ? '<p>The export button did nothing when a note held an image. It now writes the PDF with the image in place.</p><p class="muted">2 checks passed, 1 running</p>'
+            : ""
+        }</div>`;
+      const moment = {
+        empty: "",
+        loading: '<div class="loading"><span class="spinner"></span>Loading…</div>',
+        facts: record(false),
+        filled: record(true),
+      };
+      return `<div class="stage">${moment[phase ?? (loading ? "loading" : "filled")]}</div>`;
     }
     case "settings":
       stateOf(view, words, { only: "Settings window, General tab." });
@@ -263,10 +282,38 @@ function screen(view: string, words: string, layout: Layout): string {
 }
 
 /** A size's page: the poster draws the wide layout at 1280 x 720 and shrinks it to the poster. */
-function page(view: string, words: string, size: "desktop" | "phone" | "poster", width: number): string {
+function page(
+  view: string,
+  words: string,
+  size: "desktop" | "phone" | "poster",
+  width: number,
+  phase?: Phase,
+): string {
   const layout: Layout = size === "phone" ? "narrow" : "wide";
   const zoom = size === "poster" ? `html{zoom:${width / 1280}}body{width:1280px;height:720px}` : "";
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}${zoom}</style></head><body class="${layout}">${screen(view, words, layout)}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}${zoom}</style></head><body class="${layout}">${screen(view, words, layout, phase)}</body></html>`;
+}
+
+/**
+ * A view's recording as moments, each held for its frames at 24 a second, six seconds in all.
+ * The record card's jump opens on the empty stage, shows the Loading card, then grows twice as
+ * its facts and its body arrive; once fixed, it appears filled in at the height it keeps. A view
+ * whose words name no motion is held still for the whole recording.
+ */
+function timeline(view: string, words: string, frames: number): { phase?: Phase; frames: number }[] {
+  if (view === "record-card" && words.includes("it appears as an empty Loading card"))
+    return [
+      { phase: "empty", frames: 12 },
+      { phase: "loading", frames: 20 },
+      { phase: "facts", frames: 20 },
+      { phase: "filled", frames: frames - 52 },
+    ];
+  if (view === "record-card" && words.includes("it appears once, filled in"))
+    return [
+      { phase: "empty", frames: 12 },
+      { phase: "filled", frames: frames - 12 },
+    ];
+  return [{ frames }];
 }
 
 const runner = await openModuleRunner();
@@ -274,6 +321,13 @@ try {
   const pictures = await runner.import<typeof import("./beforeAfterPictures.ts")>(
     "scripts/evals/beforeAfterPictures.ts",
   );
+  const encoding = await runner.import<typeof import("../../tests/e2e/demoEncoder.ts")>("tests/e2e/demoEncoder.ts");
+  const { readDemoVideo } = await runner.import<typeof import("../../src/core/videoFormat.ts")>(
+    "src/core/videoFormat.ts",
+  );
+  const { RECORDING } = pictures;
+  const encoder = await encoding.demoEncoder();
+  encoding.needH264(encoder);
   const out = fileURLToPath(pictures.PICTURES);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -283,19 +337,59 @@ try {
       for (const words of [base, head]) views.set(words, view);
   const { chromium } = await import("@playwright/test");
   const browser = await chromium.launch();
+  const draw = async (html: string, width: number, height: number) => {
+    const tab = await browser.newPage({ viewport: { width, height } });
+    try {
+      await tab.setContent(html, { waitUntil: "load" });
+      return await tab.screenshot();
+    } finally {
+      await tab.close();
+    }
+  };
   try {
-    for (const [words, view] of views)
+    for (const [words, view] of views) {
       for (const size of ["desktop", "phone", "poster"] as const) {
         const [width, height] = pictures.SIZES[size];
-        const tab = await browser.newPage({ viewport: { width, height } });
-        await tab.setContent(page(view, words, size, width), { waitUntil: "load" });
-        await tab.screenshot({ path: `${out}/${pictures.pictureFile(words, size)}` });
-        await tab.close();
+        writeFileSync(join(out, pictures.pictureFile(words, size)), await draw(page(view, words, size, width), width, height));
       }
+      const total = (RECORDING.ms / 1000) * RECORDING.fps;
+      const moments = timeline(view, words, total);
+      const frames = mkdtempSync(join(tmpdir(), "before-after-recording-"));
+      try {
+        let index = 0;
+        for (const { phase, frames: count } of moments) {
+          const shot = await draw(page(view, words, "poster", RECORDING.width, phase), RECORDING.width, RECORDING.height);
+          for (let n = 0; n < count; n++) writeFileSync(join(frames, `${String(index++).padStart(3, "0")}.png`), shot);
+        }
+        if (index !== total) throw new Error(`The ${view} recording has ${index} frames, not ${total}`);
+        const recording = join(out, pictures.recordingFile(words));
+        // As the demo recorder encodes (tests/e2e/demo.ts): the drawn frames are full-range RGB, which
+        // a player of an HD MP4 reads as limited-range BT.709 once converted and tagged so. One thread
+        // keeps a redraw of unchanged words byte for byte the same file.
+        encoding.runEncoder(encoder, [
+          ...["-framerate", String(RECORDING.fps), "-i", join(frames, "%03d.png")],
+          ...["-vf", "scale=out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p"],
+          ...["-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "14", "-threads", "1"],
+          ...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1"],
+          ...["-color_range", "tv", "-movflags", "+faststart", "-an", recording],
+        ]);
+        const read = readDemoVideo(readFileSync(recording));
+        if (
+          !read.ok ||
+          read.video.width !== RECORDING.width ||
+          read.video.height !== RECORDING.height ||
+          read.video.durationMs !== RECORDING.ms ||
+          !encoding.decodesWhole(encoder, recording)
+        )
+          throw new Error(`The ${view} recording is not one a card shows: ${read.ok ? JSON.stringify(read.video) : read.reason}`);
+      } finally {
+        rmSync(frames, { recursive: true, force: true });
+      }
+    }
   } finally {
     await browser.close();
   }
-  console.log(`Drew ${readdirSync(out).length} pictures into ${out}`);
+  console.log(`Drew ${readdirSync(out).length} pictures and recordings into ${out}`);
 } finally {
   await runner.close();
 }

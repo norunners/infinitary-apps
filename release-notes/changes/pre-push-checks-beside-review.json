@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "pre-push-checks-beside-review",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Careful reviews no longer wait on long test runs",
+      "body": "When a careful change needs checks before it is pushed, such as running its edited tests several times, those checks now run beside the independent review instead of holding it. The reviewer clears the code while they run and names what is still owed, and the last reading before the push confirms they passed at that exact version, sending the change back when they did not.",
+      "noPicture": "This changes what the reviewer is told and when the review clears; no screen changes.",
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

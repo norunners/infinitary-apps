@@ -126,8 +126,10 @@ export type MergeBehind = {
    * card is shown again, though the change itself did not move.
    * `unpushed`: the task's working copy holds commits newer than the card's
    * version that were never pushed (INF-7438), so a merge would leave them out.
+   * `committed`: a local-only change's working copy is at a newer commit
+   * than the card's version (#483), which no push ever names.
    */
-  why: "pushed" | "other" | "earlier" | "unpushed" | "story";
+  why: "pushed" | "other" | "earlier" | "unpushed" | "committed" | "story";
   /** The version the card showed. */
   shown?: string;
   /** The change's version now, when the record names one. */
@@ -145,7 +147,7 @@ export function holdsMerge(behind: MergeBehind | null | undefined): behind is Me
 
 /** The held line itself, keeping the merges it took off. */
 export function heldLine(
-  why: "pushed" | "other" | "earlier" | "unpushed",
+  why: "pushed" | "other" | "earlier" | "unpushed" | "committed",
   merges: Card["actions"],
 ): string {
   const kept = escapeCardText(JSON.stringify(merges));
@@ -156,7 +158,9 @@ export function heldLine(
         ? "mergeHeldEarlier"
         : why === "unpushed"
           ? "mergeHeldUnpushed"
-          : "mergeHeldOther",
+          : why === "committed"
+            ? "mergeHeldCommitted"
+            : "mergeHeldOther",
   );
   return `<p class="inf-panel" ${MERGE_HELD_MARK}="${kept}">${saidMark(words, "strong")}</p>`;
 }
@@ -751,12 +755,20 @@ export class SettleFacts {
     // git by the host, beside the change it measures: the signed counts in
     // the open, the words on rest. Shown only while it was read at the
     // version on offer; an unread change shows nothing, never a zero.
+    // Files the project marks generated are counted apart and named after
+    // the written lines, so a regenerated table neither swells the count nor
+    // hides.
     const lines = factsDelivery?.changeLines;
     if (lines && (offered === undefined || lines.head === offered)) {
+      const made = lines.generated;
       ref(
         "lines",
-        changeLinesShortWords(lines.added, lines.deleted),
-        changeLinesWords(lines.added, lines.deleted),
+        made
+          ? `${changeLinesShortWords(lines.added, lines.deleted)} · ${saidMark(said("settleLinesGenerated", { lines: changeLinesShortWords(made.added, made.deleted) }))}`
+          : changeLinesShortWords(lines.added, lines.deleted),
+        made
+          ? `${changeLinesWords(lines.added, lines.deleted)} · ${englishOf(said("settleLinesGeneratedRest", { lines: changeLinesWords(made.added, made.deleted) }))}`
+          : changeLinesWords(lines.added, lines.deleted),
       );
     }
     // What merging changes in the repository's own rules (docs/project-files.md,
@@ -940,6 +952,8 @@ export class SettleFacts {
         kept.base === reading.base &&
         kept.added === reading.added &&
         kept.deleted === reading.deleted &&
+        kept.generated?.added === reading.generated?.added &&
+        kept.generated?.deleted === reading.generated?.deleted &&
         JSON.stringify(kept.projectFiles ?? []) === JSON.stringify(reading.projectFiles ?? []) &&
         JSON.stringify(kept.projectSettings ?? []) === JSON.stringify(reading.projectSettings ?? [])
       )

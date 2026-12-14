@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-settings-privacy-policy",
+      "reason": "The Android app's Settings, General ends with a Privacy policy link that opens the published policy, as the iPhone's does and as Google Play asks of an app before its review; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

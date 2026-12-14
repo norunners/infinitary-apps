@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-cache-fill-survives-429",
+      "reason": "The workflow on main that fills the Android check's caches now gives a download Maven Central refused with 429 Too Many Requests about five minutes to recover, and tries a fill that still failed once more on a new machine, so the caches catch up with a dependency change instead of staying stale until the next one; CI only, nothing in the app changes."
+    }
+  ]
+}

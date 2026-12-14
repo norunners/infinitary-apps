@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findChrome, findInstalledBrowser } from "./findChrome";
+import { findChrome, findInstalledBrowser, ownBrowserArguments } from "./findChrome";
 
 // Each place is where Google's own installer puts Chrome on that kind of computer.
 describe("finding Google Chrome", () => {
@@ -52,5 +52,26 @@ describe("finding Microsoft Edge", () => {
       executable,
     );
     expect(findInstalledBrowser("edge", platform, env, home, () => false)).toBeUndefined();
+  });
+});
+
+// Outside request #1044: on a Mac the person's own Chrome opens the link
+// that reached the app's Chrome, as a new instance of the app macOS would
+// otherwise hand it to the app's running copy.
+describe("starting the person's own browser on a Mac", () => {
+  it("opens a new instance of the browser's own app with the link, or with none for a Dock click", () => {
+    const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+    expect(ownBrowserArguments(chrome, "https://example.com/a?b=c")).toEqual([
+      "-n",
+      "-a",
+      "/Applications/Google Chrome.app",
+      "--args",
+      "https://example.com/a?b=c",
+    ]);
+    expect(ownBrowserArguments(chrome, undefined)).toEqual([
+      "-n",
+      "-a",
+      "/Applications/Google Chrome.app",
+    ]);
   });
 });

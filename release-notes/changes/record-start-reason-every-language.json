@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "record-start-reason-every-language",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task that is still starting says so in the same color in every language",
+      "body": "On your computer, a task's record now shows Still starting and Checking whether it started beside its status in the same color whatever language you chose. Before, every language but English showed them in a fainter gray, the color of an ordinary status note.",
+      "picture": {
+        "dark": "record-start-reason-every-language-dark.webp",
+        "light": "record-start-reason-every-language-light.webp",
+        "alt": "A German task record whose status row says Startet noch. Du kannst weiterarbeiten. in the same color as the English one"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

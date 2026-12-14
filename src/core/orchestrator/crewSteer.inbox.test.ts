@@ -236,6 +236,41 @@ describe("the durable inbox (design A)", () => {
     await supervisor.disposeAll();
   });
 
+  // continuation-cut.md: a continuation a computer that runs work carried
+  // on, cut there by its stop or crash, gives the messages it was serving
+  // their attempt back as a cut turn does, and they go again saying so.
+  it("gives a continuation's messages their attempt back when the computer carrying it on stopped", async () => {
+    const crewmate = fakeCrewmate();
+    const { supervisor, db } = clockedSetup(crewmate);
+    const { taskId } = await supervisor.intake.commission({
+      title: "Suite",
+      intent: intentOf("Start"),
+    });
+    await settle();
+    crewmate.finishPrompt();
+    await settle();
+    crewmate.emit({ type: "continuation_started" });
+    await settle();
+    await supervisor.steer.steerCrewmate(taskId, "use the other library");
+    await settle();
+    const prompts = crewmate.promptCalls.length;
+
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.emit({ type: "continuation_ended", cut: true, unexpected: true });
+    await settle();
+
+    expect(new InboxStore(db).allFor(taskId)).toMatchObject([
+      { text: "use the other library", cuts: 1, failures: 0, deliveredAt: null },
+    ]);
+    passGrace();
+    await supervisor.watch.sweepInbox(clock.now);
+    await settle();
+    expect(crewmate.promptCalls.slice(prompts)).toEqual([
+      `${RESTART_REPLAY_NOTE}\n\nuse the other library`,
+    ]);
+    await supervisor.disposeAll();
+  });
+
   // INF-721 friction 9: an update of this Mac quits it under a Claude
   // client's own continuation, which no lane row carried, and the next
   // launch carries the crewmate on with no message from the captain.

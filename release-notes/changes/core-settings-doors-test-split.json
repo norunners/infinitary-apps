@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "core-settings-doors-test-split",
+      "reason": "Internal: the two tests of the doors that bring a closed card or a release note forward moved whole into their own file with the same test names; nothing a person sees changes."
+    }
+  ]
+}

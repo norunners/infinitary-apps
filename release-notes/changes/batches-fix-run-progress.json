@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batches-fix-run-progress",
+      "kind": "fix",
+      "area": "projects",
+      "title": "The Batches panel says when a held batch's checks are running with its fix",
+      "body": "When a held batch's checks run again with a declared fix, the Batches panel now says they are running with that fix now, and its header reads checking fix with the time since that run started, instead of saying the fix will join and counting from the hold. The checks bar counts passed, failed and running checks apart, such as 72 passed · 2 failed · 9 running, with failed checks in red. Once that run fails or passes, the panel, its details card and the held batch in Settings → Projects say so instead of dropping it.",
+      "picture": {
+        "dark": "batches-fix-run-progress-dark.webp",
+        "light": "batches-fix-run-progress-light.webp",
+        "alt": "A held batch in the Batches panel reading checking fix 31m, a sentence that its checks are running again with the fix and some already failed, and a bar captioned 72 passed, 2 failed in red, 9 running"
+      },
+      "noDocsSite": "The projects page already says the panel shows who has the next step and its checks bar only while checks run; this fix makes those words say which run they count.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

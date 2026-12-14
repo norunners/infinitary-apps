@@ -62,6 +62,32 @@ describe("action permissions and channel parity", () => {
     expect(invite.lineOn?.("win32")).not.toContain("recommending the address");
   });
 
+  // INF-9920's spec, part 2: the first mate's add-a-computer card for a computer that only takes
+  // work, or only controls, opens + A computer with only that switch on, whichever way was asked.
+  it("offers + A computer with one switch on for a computer that only takes work or only controls", () => {
+    const invite = ACTIONS["device-invite"];
+    for (const how of ["link", "command", "address"] as const) {
+      expect(
+        invite.offer?.({ how, name: "Mac mini", can: "work" }, [], { platform: "darwin" }),
+      ).toMatchObject({
+        title: "Add your Mac mini to only take work",
+        paragraphs: [
+          "Your first mate stays on this computer. That computer runs only the projects you give it and cannot control your first mate.",
+          "Open the form here with only that switch on, then add it by its address, a link or a command.",
+        ],
+        label: "Open the form",
+        arrival: { addFormCan: "work" },
+      });
+    }
+    expect(invite.offer?.({ can: "control" }, [], { platform: "win32" })).toMatchObject({
+      title: "Add a computer that only controls your first mate",
+      arrival: { addFormCan: "control" },
+    });
+    for (const how of ["phone", "another-user"] as const)
+      expect(() => invite.offer?.({ how, can: "work" }, [], { platform: "darwin" })).toThrow();
+    expect(invite.line).toContain('pass can "work" or "control"');
+  });
+
   // INF-3116, answer A: the first mate only offers the app's Allow card for
   // a private site; the captain's click on it adds the checked name.
   it("offers a private site on the app's Allow card, checked, and never one already listed", () => {
@@ -185,6 +211,31 @@ describe("action permissions and channel parity", () => {
       ),
     ).toThrow("already added");
   });
+  // INF-8274's part 1: the first mate's integration-add of Slack opens Slack's setup on a card and never starts a sign-in.
+  it("integration-add for Slack's address opens Slack's setup by the name asked, never the MCP form or a sign-in", () => {
+    const add = ACTIONS["integration-add"];
+    const view = { integrations: [], addable: [{ kind: "mcp", name: "MCP server" }] };
+    const offer = add.offer?.(
+      { kind: "mcp", name: "Slack Acme", runs: "https://mcp.slack.com/mcp/" },
+      view,
+      { platform: "darwin" },
+    );
+    expect(offer).toMatchObject({
+      title: "Add Slack Acme",
+      arrival: { section: "integrations", item: "slack?name=Slack+Acme" },
+    });
+    expect(offer?.arrival).not.toHaveProperty("signIn");
+    expect(
+      add.offer?.(
+        { kind: "mcp", name: "Not Slack", runs: "https://mcp.slack.com.example/mcp" },
+        view,
+        { platform: "darwin" },
+      )?.arrival,
+    ).toEqual({
+      section: "integrations",
+      item: "mcp?name=Not+Slack&runs=https%3A%2F%2Fmcp.slack.com.example%2Fmcp",
+    });
+  });
   it("changes an OpenRouter decision pick without creating outbound consent", () => {
     const answerer = { kind: "openrouter" as const, model: "jaredpalmer/kev-4b" };
     const current = {
@@ -230,6 +281,13 @@ describe("action permissions and channel parity", () => {
     ]);
     expect(ACTIONS["window-size"].done({ size: 125 })).toBe("window size 125%");
     expect(ACTIONS["window-size"].value.safeParse({ size: 120 }).success).toBe(false);
+  });
+  // #430's approved plan: the first mate reaches the sizes below 100 the keys reach.
+  it("lets the first mate choose 80% and 90%, and names them in its line", () => {
+    for (const size of [80, 90])
+      expect(ACTIONS["window-size"].value.safeParse({ size }).success, `${size}`).toBe(true);
+    expect(ACTIONS["window-size"].value.safeParse({ size: 70 }).success).toBe(false);
+    expect(ACTIONS["window-size"].line).toContain("80, 90, 100, 110, 125 or 150 percent");
   });
   it("changes personal resources only when asked, and maps the saved switch both ways", () => {
     const action = ACTIONS["personal-resources"];

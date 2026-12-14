@@ -14,7 +14,7 @@ import type { StartEntry } from "../../src/main/besideRun";
 import type { PresenceWatch } from "../../src/main/presenceWatch";
 import type { OwnedRun } from "../../src/main/runCommand";
 import type { RunStatus } from "../../src/main/runStatus";
-import { Shell } from "../../src/main/shell";
+import { Shell, type ShellOptions } from "../../src/main/shell";
 import { scratchDir } from "./scratchDirs";
 import { type otherMac, ownCore, ownUpdates, stops } from "./shellStandIns";
 
@@ -183,6 +183,9 @@ export function besideShell(
     presence?: PresenceWatch;
     /** A Mac starter's direct start of an ended run (`kickRunAgent`); none by default. */
     kick?: () => Promise<KickOutcome>;
+    /** How the window's links to other kept first mates are made; real links by default. */
+    view?: ShellOptions["view"];
+    policy?: ShellOptions["policy"];
   } = {},
 ) {
   const startCore: Mock<() => Promise<Core>> = vi.fn(async () => ownCore().core);
@@ -289,6 +292,8 @@ export function besideShell(
         }
       : {}),
     ...(options.workDir ? { work: { dataDir: options.workDir } } : {}),
+    ...(options.view ? { view: options.view } : {}),
+    ...(options.policy ? { policy: options.policy } : {}),
     ...(options.presence ? { presence: () => options.presence as PresenceWatch } : {}),
     broadcast: (channel, payload) => pushes.push({ channel, payload }),
     notifications: {

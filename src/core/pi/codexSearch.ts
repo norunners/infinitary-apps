@@ -1,11 +1,19 @@
-import { parse } from "node:path";
 import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
 import { defineTool, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { CODEX_PROVIDER_ID } from "@shared/providers";
 import { Type } from "typebox";
 import { readerDataAnswer } from "../orchestrator/readerData";
-import type { ModelSession, SessionFactory, SessionSpec } from "../session/session";
-import type { ModelRuntime } from "./types";
+import type { SessionSpec } from "../session/session";
+import {
+  type HostedCapture,
+  type HostedRunEnd,
+  type HostedToolSession,
+  hostedToolRuntime,
+  hostedToolSpec,
+  record,
+  runHostedTool,
+  summedUsage,
+} from "./hostedToolSession";
 
 /**
  * A Codex crewmate's web search (INF-10079's approved plan, part 2, after the
@@ -46,16 +54,15 @@ export type WebSearchOutcome = {
 };
 
 /** Whether this session's model gets the Codex search tool. */
-export function servesCodexSearch(spec: Pick<SessionSpec, "builtins" | "fenced" | "model">) {
-  return spec.builtins === "coding" && !spec.fenced && spec.model?.provider === CODEX_PROVIDER_ID;
-}
-
-type JsonRecord = Record<string, unknown>;
-
-function record(value: unknown): JsonRecord | undefined {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as JsonRecord)
-    : undefined;
+export function servesCodexSearch(
+  spec: Pick<SessionSpec, "builtins" | "fenced" | "model" | "providerSearch">,
+) {
+  return (
+    spec.builtins === "coding" &&
+    !spec.fenced &&
+    spec.providerSearch !== false &&
+    spec.model?.provider === CODEX_PROVIDER_ID
+  );
 }
 
 /**
@@ -136,7 +143,7 @@ function excerptAround(text: string, start: unknown, end: unknown): string {
  * answer cited, with its title and the words citing it, then each other
  * page the search call listed, by address alone. One page is kept once.
  */
-export class SearchCapture {
+export class SearchCapture implements HostedCapture {
   searched = false;
   private readonly cited: WebSource[] = [];
   private readonly listed: WebSource[] = [];
@@ -200,103 +207,7 @@ export class SearchCapture {
   }
 }
 
-/**
- * A runtime whose Codex requests are the search session's: each request
- * body is `searchPayload`'s, each stream event the provider sent is read
- * by `capture`, and each finished reply is kept for its usage.
- */
-export function codexSearchRuntime(runtime: ModelRuntime, capture: SearchCapture): ModelRuntime {
-  const stream: ModelRuntime["streamSimple"] = (model, context, options) => {
-    const source = runtime.streamSimple(model, context, {
-      ...options,
-      onPayload: async (payload, served) => {
-        const changed = await options?.onPayload?.(payload, served);
-        return searchPayload(changed ?? payload);
-      },
-      onProviderStreamEvent: async (data, served) => {
-        await options?.onProviderStreamEvent?.(data, served);
-        capture.read(data);
-      },
-    });
-    capture.replies.push(
-      source.result().then(
-        (message) => capture.messages.push(message),
-        () => {},
-      ),
-    );
-    return source;
-  };
-  return new Proxy(runtime, {
-    get(target, property) {
-      if (property === "streamSimple") return stream;
-      if (property === "completeSimple")
-        return (...args: Parameters<typeof stream>) => stream(...args).result();
-      const value = Reflect.get(target, property, target);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-}
-
-/** Every reply's usage added up, or undefined when none carried any. */
-function summedUsage(messages: readonly AssistantMessage[]): Usage | undefined {
-  const usages = messages.map((message) => message.usage).filter(Boolean);
-  if (usages.length === 0) return undefined;
-  const sum = (pick: (usage: Usage) => number | undefined) =>
-    usages.reduce((total, usage) => total + (pick(usage) ?? 0), 0);
-  const optionalSum = (key: "cacheWrite1h" | "reasoning" | "imageOutput") =>
-    usages.some((usage) => usage[key] !== undefined) ? { [key]: sum((usage) => usage[key]) } : {};
-  return {
-    input: sum((usage) => usage.input),
-    output: sum((usage) => usage.output),
-    cacheRead: sum((usage) => usage.cacheRead),
-    cacheWrite: sum((usage) => usage.cacheWrite),
-    // Pi's optional breakdowns stay absent unless a reply reports them, as its own combineUsage keeps them.
-    ...optionalSum("cacheWrite1h"),
-    ...optionalSum("reasoning"),
-    ...optionalSum("imageOutput"),
-    totalTokens: sum((usage) => usage.totalTokens),
-    cost: {
-      input: sum((usage) => usage.cost?.input),
-      output: sum((usage) => usage.cost?.output),
-      cacheRead: sum((usage) => usage.cost?.cacheRead),
-      cacheWrite: sum((usage) => usage.cost?.cacheWrite),
-      total: sum((usage) => usage.cost?.total),
-    },
-  };
-}
-
-export type CodexSearchSession = {
-  open: SessionFactory["open"];
-  /** The crewmate's own account's runtime, before any per-session policy wraps it. */
-  runtime: ModelRuntime;
-  accountId?: string;
-  machine: string;
-  owner: string;
-  model: { provider: string; id: string };
-  /** The crewmate's working copy: the search session runs from its drive's root folder, so no path of it goes with the query. */
-  cwd: string;
-};
-
-/** The search session: one turn, no tools of its own, the query its only input. */
-export function codexSearchSpec(input: CodexSearchSession, capture: SearchCapture): SessionSpec {
-  return {
-    machine: input.machine,
-    owner: input.owner,
-    cwd: parse(input.cwd).root || "/",
-    binding: {
-      backend: "pi",
-      ...(input.accountId ? { accountId: input.accountId } : {}),
-      runtime: codexSearchRuntime(input.runtime, capture),
-    },
-    model: input.model,
-    thinking: { level: "low" },
-    instructions: { base: WEB_SEARCH_INSTRUCTION },
-    builtins: "none",
-    tools: [],
-    shape: { turns: "one" },
-    bounds: { request: { maxModelTurns: 1, retries: 1 } },
-  };
-}
+export type CodexSearchSession = HostedToolSession;
 
 /** One search: never throws; a failure says why. */
 export async function runCodexSearch(
@@ -305,53 +216,51 @@ export async function runCodexSearch(
   signal?: AbortSignal,
 ): Promise<WebSearchOutcome> {
   const capture = new SearchCapture();
-  const outcome = (failure?: string): WebSearchOutcome => {
-    const usage = summedUsage(capture.messages);
-    return {
-      searched: capture.searched,
-      sources: capture.sources(),
-      ...(failure ? { failure } : {}),
-      ...(usage ? { usage } : {}),
-    };
-  };
-  // i18n-exempt: served to a crewmate model
-  if (signal?.aborted) return outcome("the search was stopped before it began");
-  let session: ModelSession | undefined;
-  let failure: string | undefined;
-  let ended: string | undefined;
-  const stop = (reason: string) => {
-    ended ??= reason;
-    void session?.abort().catch(() => {});
-  };
-  // i18n-exempt: served to a crewmate model
-  const onAbort = () => stop("the search was stopped");
-  signal?.addEventListener("abort", onAbort, { once: true });
-  const timer = setTimeout(
-    // i18n-exempt: served to a crewmate model
-    () => stop(`the search took longer than ${WEB_SEARCH_TIMEOUT_MS / 1000} seconds`),
-    WEB_SEARCH_TIMEOUT_MS,
+  const spec = hostedToolSpec(
+    input,
+    hostedToolRuntime(input.runtime, capture, searchPayload),
+    WEB_SEARCH_INSTRUCTION,
   );
-  try {
-    session = await input.open(codexSearchSpec(input, capture));
-    if (ended) return outcome(ended);
-    session.subscribe((event) => {
-      if (event.type === "turn_failed") failure ??= event.error;
-    });
-    await session.prompt(query);
-    await Promise.all(capture.replies);
-    return outcome(ended ?? failure);
-  } catch (caught) {
-    return outcome(ended ?? (caught instanceof Error ? caught.message : String(caught)));
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener("abort", onAbort);
-    session?.dispose();
-  }
+  const end = await runHostedTool(
+    spec,
+    input.open,
+    capture,
+    { text: query },
+    WEB_SEARCH_TIMEOUT_MS,
+    signal,
+  );
+  const failure = searchFailure(end);
+  const usage = summedUsage(capture.messages);
+  return {
+    searched: capture.searched,
+    sources: capture.sources(),
+    ...(failure ? { failure } : {}),
+    ...(usage ? { usage } : {}),
+  };
+}
+
+/** Why a search ended without its answer, in the crewmate's words, or nothing when it did not. */
+function searchFailure(end: HostedRunEnd): string | undefined {
+  if ("error" in end) return end.error;
+  if (!("stopped" in end)) return undefined;
+  // i18n-exempt: served to a crewmate model
+  if (end.stopped === "before") return "the search was stopped before it began";
+  // i18n-exempt: served to a crewmate model
+  if (end.stopped === "during") return "the search was stopped";
+  // i18n-exempt: served to a crewmate model
+  return `the search took longer than ${WEB_SEARCH_TIMEOUT_MS / 1000} seconds`;
 }
 
 /** The tool's answer to the crewmate: the pages between reader-data marks, or why there are none. */
-export function webSearchAnswer(query: string, outcome: WebSearchOutcome, at = Date.now()) {
-  const asked = JSON.stringify(oneLine(query));
+export function webSearchAnswer(
+  query: string,
+  outcome: WebSearchOutcome,
+  at = Date.now(),
+  /** The Web search list's row that answered, named in the answer (docs/web-search.md). */
+  source?: string,
+) {
+  // i18n-exempt: served to a crewmate model
+  const asked = `${JSON.stringify(oneLine(query))}${source ? ` with ${source}` : ""}`;
   if (outcome.sources.length > 0) {
     const list = outcome.sources
       .map((source, index) =>

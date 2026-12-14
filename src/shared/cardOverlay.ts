@@ -179,6 +179,7 @@ export function isCardOverlayArgv(argv: readonly string[]): boolean {
  */
 export function overlayRunsCommand(id: CommandId): boolean {
   if (id === "focus.main-message") return true;
-  if (id.startsWith("cards.show-")) return false;
+  // The overlay always shows the stack: no key turns it to the list.
+  if (id === "cards.view" || id.startsWith("cards.show-")) return false;
   return id.startsWith("cards.") || id.startsWith("focus.card-");
 }

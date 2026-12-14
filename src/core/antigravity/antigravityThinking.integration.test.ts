@@ -1,14 +1,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AgyScenario } from "../../../tests/helpers/agyStandIn";
 import { codingSpec } from "../../../tests/helpers/codingSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { seatSessionSpec } from "../orchestrator/seat";
-import { appPathsFor } from "../paths";
-import type { ModelSession, SessionSpec, ThinkingLevel } from "../session/session";
-import { boundTool } from "../session/tools";
+import type { ModelSession, ThinkingLevel } from "../session/session";
 import { createAntigravitySessionFactory } from "./session";
 
 /**
@@ -108,37 +104,5 @@ describe("an Antigravity conversation switched off the program's model", () => {
     const { session, settings } = await openCoding(onNeon(), FLASH.id, "xhigh");
     expect(session.modelRef()).toEqual({ provider: "google-antigravity", id: FLASH.id });
     expect(settings()).toEqual(["model=gemini-3-flash"]);
-  });
-
-  it("clips each later turn's level to the chosen model's levels", async () => {
-    const agy = program({ ...onNeon(), askTools: true, commands: ["plan", "grill-me", "learn"] });
-    const paths = appPathsFor(agy.home);
-    mkdirSync(paths.firstmateHomeDir, { recursive: true });
-    const factory = createAntigravitySessionFactory({
-      clientVersion: "9.9.9-test",
-      cancelGraceMs: 2_000,
-      seatHome: paths.firstmateAntigravityDir,
-      launch: agy.launch,
-    });
-    const note = boundTool({
-      name: "note_progress",
-      label: "Note progress",
-      description: "Put one line on the task's timeline.",
-      parameters: Type.Object({ text: Type.String() }),
-      run: ({ text }: { text: string }) => ({ text: `Noted: ${text}` }),
-    });
-    const spec: SessionSpec = seatSessionSpec({
-      paths,
-      binding: { backend: "antigravity", accountId: "antigravity" },
-      model: { provider: "google-antigravity", id: CARBON.id },
-      tools: [note],
-      instructions: { text: "Served.", sha: "served-1" },
-    });
-    const seat = await factory.open(spec);
-    open.push(seat);
-    await seat.prompt("Operate.");
-    seat.setThinkingLevel("xhigh");
-    await seat.prompt("The captain asks.");
-    expect(agy.settings()).toEqual(["model=gemini-4-carbon", "thinking=low", "thinking=high"]);
   });
 });

@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "appimage-update-starts-again",
+      "kind": "fix",
+      "title": "An AppImage update starts again",
+      "body": "Installing an update of the Linux AppImage replaces the file and opens the new version. It no longer closes and leaves nothing running.",
+      "area": "updates",
+      "noPicture": "The window after a successful update looks like any start. The fault was the app not being there at all.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

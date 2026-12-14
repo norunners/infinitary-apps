@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "Приложение нашло в папке этого проекта адрес, отличный от сохранённого.",
+  "projectsAddressKept": "Пока вы не примените изменение, у проекта остаётся сохранённый адрес.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} задача в проекте {project} теперь собирается локально, без пул-реквеста.",
@@ -70,6 +72,23 @@
   },
   "projectsMoveTitleInto": "Перенести {repositories} в проект {project}?",
   "projectsMoveTitleOwn": "Перенести {repositories} в отдельный проект?",
+  "projectsPickerAll": "Все проекты",
+  "projectsPickerCancel": "Отменить",
+  "projectsPickerClear": "Очистить",
+  "projectsPickerCount": {
+    "plural": "count",
+    "one": "Выбран {count} из {total}",
+    "few": "Выбрано {count} из {total}",
+    "many": "Выбрано {count} из {total}",
+    "other": "Выбрано {count} из {total}"
+  },
+  "projectsPickerList": "Проекты",
+  "projectsPickerNoMatch": "Нет подходящих проектов",
+  "projectsPickerNone": "Выберите хотя бы один проект",
+  "projectsPickerSave": "Сохранить",
+  "projectsPickerSearch": "Искать по названию или ключу",
+  "projectsPickerSelectShown": "Выбрать все показанные",
+  "projectsPickerSelected": "Выбранные проекты",
   "projectsSetupBatchAdd": "Добавить проекты",
   "projectsSetupBatchLead": "Ваш старпом предлагает добавить эти проекты. Снимите отметку с тех, что хотите пропустить, или откройте строку, чтобы изменить её настройки. Ничего не изменится, пока вы не нажмёте «Добавить проекты».",
   "projectsSetupBatchListLegend": "Проекты для добавления",
@@ -93,6 +112,14 @@
   "projectsSetupWorkTitleClone": "{work} в клоне репозитория {name}?",
   "projectsSetupWorkTitleFolder": "{work} в папке {name}?",
   "projectsSetupWorkTitleNew": "{work} в новом проекте?",
+  "projectsTagCount": {
+    "plural": "count",
+    "one": "{count} проект",
+    "few": "{count} проекта",
+    "many": "{count} проектов",
+    "other": "{count} проекта"
+  },
+  "projectsTagTitle": "Показывается только в проектах: {projects}",
   "projectsWorkingBranchMissing": "Ветки {branch} нет там, где размещён этот проект, поэтому работа не может начаться с неё.",
   "projectsWorkingBranchUpdate": "Компьютер {name} нужно обновить, прежде чем новая работа сможет начинаться с ветки {branch}."
 }

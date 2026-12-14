@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "keep-rebuild-until-it-returns",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "An approved change that is being rebuilt is no longer told to start over when the batch ahead merges",
+      "body": "When an approved change clashes with the changes ahead of it in your batches, its crewmate is told once to rebuild it. That request now stays in place until the rebuilt version comes back, even if the batch ahead merges meanwhile, so the crewmate no longer restarts its checks halfway. The rebuilt version joins the next batch as its own change, and its crewmate is asked again only if it still clashes.",
+      "noPicture": "The Batches panel and cards look the same; only how often a waiting change is asked to rebuild changes.",
+      "noDocsSite": "The Projects page describes batched pull requests, the Batches panel and how each waiting change fits the next batch; it does not say when a rebuild request is repeated, so nothing on it becomes untrue.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

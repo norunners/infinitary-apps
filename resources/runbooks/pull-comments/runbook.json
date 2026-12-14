@@ -3,6 +3,7 @@
   "name": "Pull request comments",
   "description": "A crewmate answers comments on its pull request until it merges: clear fixes by itself, unclear ones as a choice for you.",
   "firstmate": "guide.md",
+  "firstmateWhen": "an ask to watch, or stop answering, comments on a pull request.",
   "crew": {
     "file": "crew.md",
     "when": {

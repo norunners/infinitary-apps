@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "card-tags-reach-screen-readers",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A screen reader on Android reads a card option's tag every time",
+      "body": "On an Android phone, a screen reader now reads a card option's Default, Recommended or As built tag with the option each time the card opens. Before, a card opened again, such as after you left it and came back, could have the option read without its tag.",
+      "noPicture": "Nothing on screen changes: the tags look as before, and only what a screen reader reads changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

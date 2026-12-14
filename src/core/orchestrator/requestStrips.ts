@@ -40,6 +40,29 @@ export function allowsStrip(label: string, covers: string): string {
   ].join("");
 }
 
+/**
+ * A yes that lets one call the action gate stopped run once
+ * (docs/action-gate.md, "The captain's yes"): the tool and its input exactly
+ * as the gate stopped it, from the task's own record, never the crewmate's
+ * words for it.
+ */
+export function gateStrip(label: string, call: { tool: string; input: string }): string {
+  let input = call.input;
+  try {
+    input = JSON.stringify(JSON.parse(input), null, 2);
+  } catch {
+    // An input that is not JSON, kept as its runtime's own text, is shown as it was kept.
+  }
+  return [
+    '<section class="inf-call" data-inf-call="gate">',
+    `<div class="inf-call-k">${escapeCardText(m.cardGateStripHeading({ label }))}</div>`,
+    `<div class="inf-call-line" data-inf-call-line>${escapeCardText(call.tool)}</div>`,
+    `<pre data-inf-call-body>${escapeCardText(input)}</pre>`,
+    `<p class="inf-muted">${escapeCardText(m.cardGateStripNote())}</p>`,
+    "</section>",
+  ].join("");
+}
+
 /** A merge past the branch rules: the version, the method, every rule it may skip and every failed check. */
 export function skipRulesStrip(review: MergeReview, place: string): string {
   const skips = review.skips ?? { rules: [], failedChecks: [] };

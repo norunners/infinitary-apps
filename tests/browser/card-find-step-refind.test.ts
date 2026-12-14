@@ -20,7 +20,11 @@ import { openWindow } from "./window";
  * card, its question in the thread, and the first mate's answer arriving
  * while the step is on its way. Completion: the folded words' box inside the
  * card body's scrolled sight. The order is held, not raced: the page's
- * answers to marks wait until Find starts its read again.
+ * answers to marks wait until Find starts its read again, and the window's
+ * timers wait with them. The window hears a page's answer for
+ * FRAME_COLLECT_TIMEOUT_MS only: on the real clock, a runner slower than
+ * that between the steps and the read again made the page a silent one, not
+ * a late one, and the window gave the step up before the read.
  */
 
 const TITLE = "Add a keyboard command to the catalog";
@@ -71,7 +75,9 @@ test("a step's match reaches sight when Find reads the card again before its pag
   await expect.element(page.getByRole("region", { name: TITLE, exact: true })).toBeVisible();
   await bodyDrawn(TITLE);
   await stageAtRest();
-  const { FrameController } = await import("../../src/renderer/src/plugins/frames/frameController");
+  const { FRAME_COLLECT_TIMEOUT_MS, FrameController } = await import(
+    "../../src/renderer/src/plugins/frames/frameController"
+  );
 
   expect(await inCardBody(TITLE, () => document.querySelector("details")?.open)).toBe(false);
   expect((await inWindow("summary")).top).toBeGreaterThan(bodySight().bottom);
@@ -112,6 +118,8 @@ test("a step's match reaches sight when Find reads the card again before its pag
     return answer;
   });
   try {
+    // From the steps until that read, the window's timers run only when the test moves them.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     // Enter steps to the body's match, and again at once to the folded one.
     await userEvent.keyboard("{Enter}{Enter}");
     await expect.poll(count).toBe(m.uiCardFindCount({ current: "3", total: "4" }));
@@ -131,11 +139,18 @@ test("a step's match reaches sight when Find reads the card again before its pag
     const thread: CardThread = { ...seeded, messages: [...seeded.messages, answer] };
     changed = true;
     bridge.push("inf:cards:thread", thread);
+    await expect.poll(() => inShown("[data-thread-messages]").textContent).toContain(ANSWER);
+    // Every timer due before the window would stop hearing the page runs,
+    // Find's read again among them: the read starts while both steps are
+    // still on their way.
+    vi.advanceTimersByTime(FRAME_COLLECT_TIMEOUT_MS - 1);
     await expect.poll(() => holding).toBe(false);
+    vi.useRealTimers();
 
     await expect.poll(count).toBe(m.uiCardFindCount({ current: "3", total: "4" }));
     await expect.poll(foldedWordsInSight).toBe(true);
   } finally {
+    vi.useRealTimers();
     holding = false;
     heard.mockRestore();
     reads.mockRestore();

@@ -13,13 +13,14 @@ function list(items: readonly string[]): string {
  */
 export const STANDBY_WORDS = {
   notWork: (name: string) =>
-    `${name} does not run work for your first mate, so it cannot keep a copy. Add it as a computer that runs work first.`,
+    `${name} does not run work for your first mate, so it cannot run it or keep a copy. Add it as a computer that runs work first.`,
   keeping: (name: string) =>
-    `${name} keeps a copy of your first mate's record from now on. It takes one full copy, then each change.`,
+    `${name} can run your first mate from now on: it keeps a live copy of its record, one full copy first, then each change.`,
   keepingSignIns: (signIns: readonly string[]) =>
     `It has no sign-in of its own for ${list(signIns)} yet: sign in there from its Ready to take over list.`,
   stopped: (name: string) =>
-    `${name} keeps no copy from now on. Its copy is deleted there once it is in reach.`,
+    `${name} can no longer run your first mate. Its copy is deleted there once it is in reach.`,
+  lastSwitch: (name: string) => m.settingsDevicesCopyLastSwitch({ device: name }),
   notKept: (name: string) => `${name} keeps no copy of your first mate's record.`,
   copying: (name: string) => `${name} is still taking its full copy of your first mate's record.`,
   catchingUp: (name: string, behind: number) =>
@@ -79,9 +80,9 @@ export const STANDBY_WORDS = {
   // Two homes with one number (docs/devices.md, "Two homes with one number").
   noTwoHomes: "No other first mate answers with this one's number now.",
   keptHere: (other: string) =>
-    `Your first mate stays here. The one on ${other} steps down and keeps a copy once it hears this one.`,
+    `Your first mate keeps running here. ${other} stops running it and keeps a copy once it hears this one.`,
   keptOther: (other: string) =>
-    `Your first mate continues on ${other}. This computer steps down and keeps a copy of it.`,
+    `Your first mate keeps running on ${other}. This computer stops running it and keeps a copy.`,
 };
 
 /**
@@ -96,6 +97,9 @@ export const TAKE_OVER_WORDS = {
   homeNeverTold:
     "Your first mate's computer never told this one what taking over needs. Update Infinitary there first.",
   notJoined: "This computer does not run work for your first mate, so it cannot take over.",
+  get firstMateHere() {
+    return m.settingsTakeOverFirstMateHere();
+  },
   started: (name: string) => `Your first mate runs here now, from the copy of ${name}'s record.`,
   startedNewer: (name: string, other: string) =>
     `Your first mate runs here now, from the copy of ${name}'s record, brought up to date from ${other}'s newer copy first.`,

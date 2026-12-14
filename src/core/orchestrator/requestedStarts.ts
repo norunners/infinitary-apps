@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import { assignedToFirstmate } from "@shared/routingPolicy";
+import type { BacklogStart } from "@shared/taskQueue";
 import type { TaskRecord } from "../storage/taskRecords";
 import { isBuildRowShape } from "./buildRows";
 import type { CrewCore } from "./crewCore";
@@ -52,6 +53,8 @@ export class RequestedStarts {
       direct?: boolean;
       /** The first mate starts it because a message of the captain's asked. */
       captainAsked?: boolean;
+      /** What the first mate's start from a crew stop rested on (`HostOps.startFromBacklog`). */
+      basis?: BacklogStart;
     } = {},
   ): Promise<string> {
     const audience = options.audience ?? "tool";
@@ -70,12 +73,8 @@ export class RequestedStarts {
   private async startQueued(
     record: TaskRecord,
     handle: string,
-    options: {
+    options: Omit<NonNullable<Parameters<RequestedStarts["startQueuedNow"]>[1]>, "audience"> & {
       audience: "tool" | "captain";
-      from?: typeof TASK_CARD_VIA;
-      panel?: string;
-      direct?: boolean;
-      captainAsked?: boolean;
     },
   ): Promise<string> {
     const audience = options.audience;
@@ -87,6 +86,7 @@ export class RequestedStarts {
         from,
         panel,
         handle,
+        audience === "captain" ? undefined : options.basis,
       );
     const refused = this.core.hostOps.startRefusal(record, audience, handle);
     if (refused) return refused;

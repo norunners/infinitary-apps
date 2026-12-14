@@ -5,6 +5,7 @@ import { cardReaderUnsafeData } from "@shared/i18n/messages.generated";
 import { type ProjectSetupRowOutcome, SETUP_CARD_WORDS } from "@shared/projectSetup";
 import type { RequiredAction } from "@shared/requiredActions";
 import { APPROVAL_CHOICES, approvalQuestion } from "./googleMcpStandIn";
+import { revisingCardCommand } from "./phoneRevisingCard";
 import { phoneSwipeCommand } from "./phoneSwipeFixture";
 import { raiseTaskFiles } from "./phoneTaskFiles";
 
@@ -332,6 +333,8 @@ export async function phoneCrewCardCommand(core: Core, route: string): Promise<u
   }
   const swipe = await phoneSwipeCommand(core, route);
   if (swipe !== undefined) return swipe;
+  const revising = await revisingCardCommand(core, route);
+  if (revising !== undefined) return revising;
   if (!route.startsWith("POST ")) return undefined;
   return await CREW_CARD_FIXTURES[route.slice("POST ".length)]?.(core);
 }

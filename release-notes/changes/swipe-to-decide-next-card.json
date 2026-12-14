@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "swipe-to-decide-next-card",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Swipe to decide brings up the card you saw underneath on iPhone and iPad",
+      "body": "With Swipe to decide on, the card that shows underneath while you throw a card is now the card that comes up, after the last card too, and nothing changes it when the 4-second Undo ends, so a diagram you open on it stays open. The card leaves your finger at the speed you threw it, Undo flies it back, and a throw that cannot go says why: still loading, sending, out of reach, or not sent because the card changed or closed.",
+      "noPicture": "The fix is which card comes up after a throw and when, which a still picture cannot show; its new words show only for moments, while a throw resists or after a choice was not sent.",
+      "noDocsSite": "The docs site's Swipe to decide section lists what a swipe does, not which card comes up after it, and stays true.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

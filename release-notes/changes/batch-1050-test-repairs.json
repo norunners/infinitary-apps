@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-1050-test-repairs",
+      "reason": "Test-only: the reach-parts test takes the longest measured file from the refreshed records instead of naming one, and the device Allow for this task check compares the first use's state once its run has ended; no app behavior changes."
+    }
+  ]
+}

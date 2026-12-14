@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "load-run-lost-status",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate's long run no longer reads as failed when it passed",
+      "body": "On a busy computer, a build or check that a crewmate ran in this computer's line could now and then end as failed though it had passed, so the crewmate looked for a fault that was not there. It now always ends with the result its program gave.",
+      "noPicture": "No screen changes: what changes is the result a crewmate's run reports when its program passed.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

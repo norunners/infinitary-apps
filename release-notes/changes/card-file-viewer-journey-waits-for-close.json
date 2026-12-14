@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-file-viewer-journey-waits-for-close",
+      "reason": "Internal test fix: card-file-viewer.spec.ts waits for the viewer to be gone after the picture's and the sound's Esc before pressing the next row's View, since the viewer hands focus back to the View that opened it only after its fade-out, which took focus from the next View and opened the same file again. No user-facing behavior changes."
+    }
+  ]
+}

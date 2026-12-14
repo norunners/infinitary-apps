@@ -25,6 +25,7 @@ import { TaskService } from "../tasks/taskService";
 import { companyDestination, readManagedReporting } from "./companyDestination";
 import { SessionWords } from "./sessionWords";
 import type { UsageReportDestination } from "./usageReporter";
+import type { OtlpSignal } from "./usageReportFormats";
 
 /**
  * INF-6587's approved plan, piece 2: Infinitary's own usage report, in one
@@ -89,6 +90,7 @@ function destination(
 function home(
   destinations: () => readonly UsageReportDestination[],
   sessionFiles: (taskId: string) => readonly string[] = () => [],
+  keepReport?: (signal: OtlpSignal, body: unknown) => void,
 ) {
   const db = openInMemoryDatabase();
   const tasks = new TaskService({ db });
@@ -110,6 +112,7 @@ function home(
     },
     reportDestinations: destinations,
     turnWords: (taskId, since, until) => words.between(taskId, since, until),
+    ...(keepReport ? { keepReport } : {}),
   });
   return { usage, hear: (event: FmEvent) => hear(event) };
 }
@@ -379,6 +382,26 @@ describe("UsageReporter", () => {
         .dataPoints;
       expect(points.map((point: any) => point.asDouble)).toEqual([0.0123]);
     }
+  });
+
+  // The plan's part (3): the managed setup's batches are kept on disk until its collector takes them.
+  it("hands a kept destination's batches to be kept and sends the rest as before", async () => {
+    const { url, received } = await collector();
+    const kept: { signal: OtlpSignal; body: unknown }[] = [];
+    const { usage } = home(
+      () => [
+        { ...destination(url, "claude-code", "managed"), kept: true },
+        destination(url, "standard", "tool"),
+      ],
+      () => [],
+      (signal, body) => kept.push({ signal, body }),
+    );
+    usage.recordUsage(CODEX_CALL);
+    await usage.usageReporter.flush();
+    expect(received.filter((entry) => entry.path.startsWith("/managed/"))).toEqual([]);
+    expect(namesAt(received, "/tool/")).toContain("infinitary.cost.usage");
+    expect(kept.map((entry) => entry.signal).sort()).toEqual(["logs", "metrics"]);
+    expect(JSON.stringify(kept)).toContain("claude_code.api_request");
   });
 
   it("drops a refused batch with one line naming no header, and sends the next", async () => {
@@ -990,7 +1013,10 @@ describe("the company's Claude Code setup as a destination", () => {
       OTEL_EXPORTER_OTLP_PROTOCOL: "grpc",
       OTEL_EXPORTER_OTLP_ENDPOINT: url,
     });
-    expect(await sourceWith(managed, undefined).reporting()).toEqual({ host: "otel.example.com" });
+    expect(await sourceWith(managed, undefined).reporting()).toEqual({
+      host: "otel.example.com",
+      managed: true,
+    });
     expect(await sourceWith(undefined, companySetup(url)).reporting()).toEqual({ host });
     // INF-10595: a setup over gRPC takes every model's work too, so its line says so.
     expect(await sourceWith(undefined, grpcOnly).reporting()).toEqual({ host });
@@ -1000,8 +1026,10 @@ describe("the company's Claude Code setup as a destination", () => {
       OTEL_EXPORTER_OTLP_PROTOCOL: "grpc",
       OTEL_EXPORTER_OTLP_ENDPOINT: "https://otel.example.com:4317",
     });
+    // A managed setup over gRPC gets the app's errors and heartbeat too, so General names it.
     expect(await sourceWith(managedGrpc, undefined).reporting()).toEqual({
       host: "otel.example.com:4317",
+      managed: true,
     });
     // A managed policy helper: Claude's client reports somewhere this app cannot know.
     expect(await sourceWith(null, companySetup(url)).reporting()).toEqual({ host: null });
@@ -1011,7 +1039,8 @@ describe("the company's Claude Code setup as a destination", () => {
   describe("while its collector keeps refusing", () => {
     afterEach(() => resetRefusalsForTests());
 
-    it("warns beside the person's own setup, and not beside a managed one", async () => {
+    // The plan's part (5): a managed setup's line warns only while its kept batches keep failing.
+    it("warns beside the person's own setup, and beside a managed one only for its kept batches", async () => {
       const { url } = await collector([403, 403]);
       const host = new URL(url).host;
       const refusing = companyReportingFrom({
@@ -1027,19 +1056,29 @@ describe("the company's Claude Code setup as a destination", () => {
       await forward.send("logs", Buffer.from("{}"), "application/json");
       at = Date.now();
       await forward.send("logs", Buffer.from("{}"), "application/json");
-      const sourceWith = (managed: typeof refusing | undefined) =>
+      const sourceWith = (
+        managed: typeof refusing | undefined,
+        kept?: { host: string; reason: "unreachable" },
+      ) =>
         companyDestination({
           env: () => ({}),
           managed: async () => managed,
           costReportingAllowed: async () => true,
           read: async () => refusing,
           email: async () => undefined,
+          keptRefusal: () => kept,
         });
-      expect(await sourceWith(undefined).reporting()).toEqual({
+      expect(await sourceWith(undefined, { host, reason: "unreachable" }).reporting()).toEqual({
         host,
         refusal: { host, reason: "refused" },
       });
-      expect(await sourceWith(refusing).reporting()).toEqual({ host });
+      // The receiver's forward refusals belong to the person's own setup, never a managed one.
+      expect(await sourceWith(refusing).reporting()).toEqual({ host, managed: true });
+      expect(await sourceWith(refusing, { host, reason: "unreachable" }).reporting()).toEqual({
+        host,
+        managed: true,
+        refusal: { host, reason: "unreachable" },
+      });
     });
   });
 });

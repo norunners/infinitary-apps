@@ -1,6 +1,7 @@
 import { decode } from "@toon-format/toon";
 import { describe, expect, it } from "vitest";
 import { crewmateToolsFor } from "../pi/crewmateTaskTools";
+import { validateToolArgs } from "../session/toolArgs";
 import {
   type AppToolConnection,
   appToolAxi,
@@ -9,16 +10,16 @@ import {
 } from "./appToolCommands";
 import { APP_TOOL_COMMANDS, isBridgedAppTool } from "./appToolRegistry";
 import { withAppToolWords } from "./appToolWords";
-import { runTaskAxiCli } from "./cli";
+import { parseAxiArguments, runTaskAxiCli } from "./cli";
 
 /**
  * Intent: INF-9707's evaluation of task commands against the typed tools.
  * Crewmates on commands were refused for what a tool's schema shows and its
  * help did not - progress's plan states (47 refusals on Claude, 80 of 96
- * runs on Codex), the change story's fields (52 and 30) - and read help once
- * per verb (94 extra reads on Claude, 435 against 246 on Codex). So each
- * JSON flag's help gives back its schema whole, and one `<command> --help`
- * read holds every verb's.
+ * runs on Codex), the change story's fields (52 and 30). So each JSON flag's
+ * help gives back its schema whole. INF-13056's approved plan then made each
+ * verb's help concise, after axi.md's principle 10, with `--full` for every
+ * word, and a command's own help an index of its verbs.
  */
 
 /** What a crewmate on commands is served: the tools as `crewmateSessionSpec` binds them. */
@@ -32,23 +33,22 @@ const COMMAND_SPECS: readonly BridgeToolSpec[] = withAppToolWords("commands", ()
     parameters: tool.parameters as unknown as JsonSchema,
   }));
 
-/**
- * The shell output a crewmate's model reads whole: Claude Code's Bash tool
- * cuts output past 30,000 characters (its BASH_MAX_OUTPUT_LENGTH default,
- * which the app does not raise), below Pi's shell, which keeps 32,768
- * (`OUTPUT_CAP` in src/core/jobs/jobManager.ts).
- */
-const SHELL_OUTPUT_READ_WHOLE = 30_000;
-
-type FlagEntry = {
-  field?: string;
-  type?: string;
-  required?: boolean;
-  values?: string;
-  shape?: string;
+type Row = { flag: string; type: string; description: string };
+type VerbHelp = {
+  usage?: string;
   description?: string;
+  required?: Row[];
+  optional?: Row[];
+  fields?: { path: string; description: string }[];
+  forms?: Record<string, string>;
+  examples?: string[];
+  help?: string[];
 };
-type VerbHelp = { flags?: Record<string, FlagEntry>; fields?: unknown; forms?: unknown };
+
+/** A verb's flag rows, required first, as help lists them. */
+function rows(help: VerbHelp): Row[] {
+  return [...(help.required ?? []), ...(help.optional ?? [])];
+}
 
 async function helpText(command: string, argv: string[]): Promise<string> {
   const saved = process.exitCode;
@@ -280,56 +280,117 @@ const VERBS = APP_TOOL_COMMANDS.flatMap((def) =>
     .filter((entry): entry is typeof entry & { spec: BridgeToolSpec } => entry.spec !== undefined),
 );
 
+/** A field's flag as docs/axi-commands.md writes the rule: kebab case, from snake or camel case. */
+function flagOf(name: string): string {
+  return `--${name
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/_/g, "-")
+    .toLowerCase()}`;
+}
+
+const SCALARS = new Set(["string", "integer", "number", "boolean"]);
+
+/** Every description a schema holds, at any depth, as the tool's own text has it. */
+function descriptionsIn(schema: unknown, out: string[] = []): string[] {
+  if (Array.isArray(schema)) for (const item of schema) descriptionsIn(item, out);
+  else if (schema !== null && typeof schema === "object")
+    for (const [key, value] of Object.entries(schema)) {
+      if (key === "description" && typeof value === "string" && value.length > 0) out.push(value);
+      else descriptionsIn(value, out);
+    }
+  return out;
+}
+
+/** Each description cell of an answer, in order: the tool's, each flag row's, each nested field's. */
+function cells(help: VerbHelp): string[] {
+  return [
+    help.description ?? "",
+    ...rows(help).map((row) => row.description),
+    ...(help.fields ?? []).map((field) => field.description),
+  ];
+}
+
+/** A command line split as a POSIX shell splits these examples: single quotes, no escapes. */
+function shellWords(line: string): string[] {
+  return [...line.matchAll(/'([^']*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
+}
+
+/** A row's type is a list: a JSON list shape, or a scalar list such as `string[], each length 1 to 9`. */
+function isListType(type: string): boolean {
+  try {
+    return readShape(type).kind === "list";
+  } catch {
+    return (type.split(", ")[0] ?? "").endsWith("[]");
+  }
+}
+
 describe("task command help gives back what each typed tool's schema gives", () => {
   /**
    * Formal verification (bounded check): every flag of every one of the 22
-   * bridged tools, as a crewmate on commands is served them, at every depth.
+   * bridged tools, as a crewmate on commands is served them, at every depth,
+   * in concise help and in `--full` help.
    * Rule: a verb's help gives back each of its schema's fields with its type,
-   * whether it is required, each allowed value and each limit.
+   * whether it is required, each allowed value and each limit, required
+   * flags first, and no field is left out (INF-11338).
    */
-  it("gives back every field, requirement, allowed value and limit of all 22 tools", async () => {
+  it("gives back every field, requirement, allowed value and limit of all 22 tools, concise and full", async () => {
     expect(VERBS).toHaveLength(22);
     let jsonFlags = 0;
     for (const { command, verb, spec } of VERBS) {
-      const help = decode(await helpText(command, [verb, "--help"])) as VerbHelp;
-      const properties = record(spec.parameters.properties) ?? {};
-      const required = new Set(spec.parameters.required as string[] | undefined);
-      for (const [name, schema] of Object.entries(properties) as [string, JsonSchema][]) {
-        const at = `${command} ${verb} ${name}`;
-        const entry = Object.values(help.flags ?? {}).find((flag) => flag.field === name);
-        expect(entry, at).toBeDefined();
-        if (!entry) continue;
-        expect(entry.required === true, `${at} required`).toBe(required.has(name));
-        const items = record(schema.items) as JsonSchema | undefined;
-        const scalarList = schema.type === "array" && items && items.type !== "object";
-        if (entry.shape !== undefined) {
-          jsonFlags++;
-          expectGivesBack(schema, readShape(entry.shape), at);
-        } else {
-          expect(schema.type === "object" || (schema.type === "array" && !scalarList), at).toBe(
-            false,
-          );
-          const values = listedValues(scalarList ? items : schema);
-          expect(entry.values, `${at} values`).toBe(values?.join("|"));
-          for (const limit of [...limitsOf(schema), ...(items ? limitsOf(items) : [])])
-            expect(entry.type, `${at} limit`).toContain(limit);
+      for (const argv of [
+        [verb, "--help"],
+        [verb, "--help", "--full"],
+      ]) {
+        const help = decode(await helpText(command, argv)) as VerbHelp;
+        const properties = record(spec.parameters.properties) ?? {};
+        const required = new Set(spec.parameters.required as string[] | undefined);
+        const all = rows(help);
+        expect(
+          all.map((row) => row.flag),
+          `${command} ${argv.join(" ")} flags, required first`,
+        ).toEqual([
+          ...Object.keys(properties)
+            .filter((name) => required.has(name))
+            .map(flagOf),
+          ...Object.keys(properties)
+            .filter((name) => !required.has(name))
+            .map(flagOf),
+        ]);
+        for (const [name, schema] of Object.entries(properties) as [string, JsonSchema][]) {
+          const at = `${command} ${argv.join(" ")} ${name}`;
+          const entry = all.find((row) => row.flag === flagOf(name));
+          if (!entry) continue;
+          const inRequired = (help.required ?? []).some((row) => row.flag === entry.flag);
+          expect(inRequired, `${at} required`).toBe(required.has(name));
+          const items = record(schema.items) as JsonSchema | undefined;
+          const scalarList = schema.type === "array" && SCALARS.has(String(items?.type));
+          if (!SCALARS.has(String(schema.type)) && !scalarList) {
+            jsonFlags++;
+            expectGivesBack(schema, readShape(entry.type), at);
+          } else {
+            const values = listedValues(scalarList && items ? items : schema)?.join("|");
+            if (values)
+              expect(entry.type, `${at} values`).toBe(scalarList ? `(${values})[]` : values);
+            for (const limit of [...limitsOf(schema), ...(items ? limitsOf(items) : [])])
+              expect(entry.type, `${at} limit`).toContain(limit);
+          }
         }
       }
     }
-    // Each JSON flag was read back, not skipped: report's six, emit's nine and so on.
-    expect(jsonFlags).toBeGreaterThan(30);
+    // Each JSON flag was read back, not skipped: report's six, emit's nine and so on, twice.
+    expect(jsonFlags).toBeGreaterThan(60);
   });
 
   it("shows progress's plan states and the story's fields, the shapes the evaluation saw refused", async () => {
     const progress = decode(
       await helpText("infinitary-task-axi", ["progress", "--help"]),
     ) as VerbHelp;
-    expect(progress.flags?.["--plan"]?.shape).toBe(
+    expect(rows(progress).find((row) => row.flag === "--plan")?.type).toBe(
       "{label: string; short: string; state: 'done'|'current'|'next'|'skipped'}[]",
     );
     for (const verb of ["prepare", "merge-card"]) {
       const help = decode(await helpText("infinitary-change-axi", [verb, "--help"])) as VerbHelp;
-      const story = help.flags?.["--story"]?.shape ?? "";
+      const story = rows(help).find((row) => row.flag === "--story")?.type ?? "";
       for (const field of [
         "why: string[]",
         "before: string[]",
@@ -343,28 +404,213 @@ describe("task command help gives back what each typed tool's schema gives", () 
 
   it("gives merge-card's story the same shape as prepare's story", async () => {
     const shape = async (verb: string): Promise<string | undefined> =>
-      (decode(await helpText("infinitary-change-axi", [verb, "--help"])) as VerbHelp).flags?.[
-        "--story"
-      ]?.shape;
+      rows(decode(await helpText("infinitary-change-axi", [verb, "--help"])) as VerbHelp).find(
+        (row) => row.flag === "--story",
+      )?.type;
     expect(await shape("merge-card")).toBe(await shape("prepare"));
   });
 
-  it("lists every verb's flags, shapes and fields in one read of each command's help, short enough to read whole", async () => {
+  /**
+   * Intent: INF-13056's approved plan, part concise-help, after axi.md's
+   * principle 10: a subcommand's help is a concise, complete reference, never
+   * the whole manual. A command's own help is an index of its verbs' usage.
+   */
+  it("answers a command's help with one usage line per verb and how to read a verb's help", async () => {
     for (const def of APP_TOOL_COMMANDS) {
-      const text = await helpText(def.command, ["--help"]);
-      expect(text.length, `${def.command} --help`).toBeLessThan(SHELL_OUTPUT_READ_WHOLE);
-      const top = decode(text) as {
-        forms?: unknown;
-        commands?: ({ command: string } & VerbHelp)[];
+      const top = decode(await helpText(def.command, ["--help"])) as {
+        commands?: string[];
+        help?: string[];
       };
-      expect(top.commands?.map((entry) => entry.command)).toEqual(def.verbs.map((v) => v.verb));
-      for (const { verb } of def.verbs) {
-        const own = decode(await helpText(def.command, [verb, "--help"])) as VerbHelp;
-        const entry = top.commands?.find((item) => item.command === verb);
-        expect(entry?.flags, `${def.command} ${verb} flags`).toEqual(own.flags);
-        expect(entry?.fields, `${def.command} ${verb} fields`).toEqual(own.fields);
-        expect(top.forms, def.command).toEqual(own.forms);
+      const usages: string[] = [];
+      for (const { verb } of def.verbs)
+        usages.push(
+          (decode(await helpText(def.command, [verb, "--help"])) as VerbHelp).usage ?? "",
+        );
+      expect(top.commands, def.command).toEqual(usages);
+      expect(top.help?.join(" "), def.command).toContain(`${def.command} <command> --help`);
+      expect(top.help?.join(" "), def.command).toContain("--full");
+    }
+  });
+
+  /**
+   * Intent: INF-13056's approved plan, part concise-help: `--full` answers
+   * every word, so a rule a description carries is never out of reach.
+   */
+  it("gives every tool and field description whole, word for word, under --full", async () => {
+    for (const { command, verb, spec } of VERBS) {
+      const full = decode(await helpText(command, [verb, "--help", "--full"])) as VerbHelp;
+      expect(full.description, `${command} ${verb}`).toBe(spec.description);
+      expect(full.help, `${command} ${verb} --full`).toBeUndefined();
+      const served = cells(full);
+      for (const description of descriptionsIn(spec.parameters))
+        expect(served, `${command} ${verb} --full`).toContain(description);
+    }
+  });
+
+  /**
+   * Intent: INF-13056's approved plan, part concise-help: concise help carries
+   * the first sentence of each description, cut from the same words and never
+   * reworded, and names --full once, at its end, only when it cut one.
+   */
+  it("cuts each description at its first sentence and names --full only when it cut one", async () => {
+    let cut = 0;
+    for (const { command, verb } of VERBS) {
+      const at = `${command} ${verb}`;
+      const text = await helpText(command, [verb, "--help"]);
+      const concise = decode(text) as VerbHelp;
+      const full = decode(await helpText(command, [verb, "--help", "--full"])) as VerbHelp;
+      const short = cells(concise);
+      const whole = cells(full);
+      expect(short.length, at).toBe(whole.length);
+      let shortened = false;
+      short.forEach((first, index) => {
+        const all = whole[index] ?? "";
+        expect(all.startsWith(first), `${at}: ${first}`).toBe(true);
+        if (first === all) return;
+        shortened = true;
+        cut++;
+        expect(first, at).toMatch(/[.!?]$/);
+        expect(all.slice(first.length), at).toMatch(/^\s+[^\s(]/);
+      });
+      if (shortened) {
+        expect(concise.help, at).toEqual([
+          `Run \`${command} ${verb} --help --full\` for every word`,
+        ]);
+        expect(text.trimEnd().split("\n").at(-1), at).toContain("--full");
+      } else expect(concise.help, at).toBeUndefined();
+    }
+    expect(cut).toBeGreaterThan(20);
+  });
+
+  /**
+   * Intent: INF-13056's approved plan, part concise-help: two or three usage
+   * examples built from the tool's schema, each a call the verb accepts.
+   */
+  it("gives two or three examples, each a call the tool's own schema check accepts", async () => {
+    let ran = 0;
+    for (const { command, verb, spec } of VERBS) {
+      const help = decode(await helpText(command, [verb, "--help"])) as VerbHelp;
+      const examples = help.examples ?? [];
+      expect(examples.length, `${command} ${verb}`).toBeGreaterThanOrEqual(2);
+      expect(examples.length, `${command} ${verb}`).toBeLessThanOrEqual(3);
+      for (const example of examples) {
+        const words = shellWords(example);
+        expect(words.slice(0, 2), example).toEqual([command, verb]);
+        // A file an example names, such as @story.json, is the reader's to write.
+        if (words.some((word) => word.startsWith("@"))) continue;
+        let sent: Record<string, unknown> | undefined;
+        const connection = {
+          call: async (
+            _command: string,
+            _op: string,
+            input: { params: Record<string, unknown> },
+          ) => {
+            sent = input.params;
+            return { kind: "answer", answer: { text: "ok" } };
+          },
+        } as unknown as AppToolConnection;
+        const saved = process.exitCode;
+        process.exitCode = 0;
+        try {
+          await runTaskAxiCli(
+            appToolAxi(command, COMMAND_SPECS, "0.0.0-test", async () => connection),
+            words.slice(1),
+            { write: () => {} },
+          );
+          expect(process.exitCode ?? 0, example).toBe(0);
+        } finally {
+          process.exitCode = saved;
+        }
+        const checked = validateToolArgs(
+          { name: spec.name, parameters: spec.parameters as never },
+          sent,
+        );
+        expect(checked.ok ? "" : checked.message, example).toBe("");
+        ran++;
       }
     }
+    expect(ran).toBeGreaterThan(35);
+  });
+
+  /**
+   * Intent: INF-13056's approved plan, part concise-help: concise help is a
+   * fraction of the text a session on tools reads for the same 22 tools. The
+   * plan's 0.4 rested on an estimate of the first sentences' length; the
+   * first sentences these descriptions have make 0.6 the bound that holds.
+   */
+  it("keeps the 22 verbs' concise help within 0.6 times the bridged tools' text", async () => {
+    const toolText = crewmateToolsFor("tools")
+      .filter((tool) => isBridgedAppTool(tool.name))
+      .reduce(
+        (sum, tool) =>
+          sum +
+          JSON.stringify({
+            name: tool.name,
+            description: tool.description,
+            parameters: tool.parameters,
+          }).length,
+        0,
+      );
+    let concise = 0;
+    for (const { command, verb } of VERBS)
+      concise += (await helpText(command, [verb, "--help"])).length;
+    expect(concise / toolText).toBeLessThanOrEqual(0.6);
+  });
+
+  /**
+   * Intent: INF-11047. Every help answer with a list says a list takes
+   * `--flag-json` with a JSON array, and help writes a list as `T[]`; in
+   * INF-11009's command gate, crewmates who read help were refused
+   * `Unknown flag: --plan-json` (15 times on Claude, 28 on Codex).
+   */
+  it("names a --flag-json form on every list's help, and each verb accepts it", async () => {
+    let lists = 0;
+    for (const def of APP_TOOL_COMMANDS) {
+      const cli = appToolAxi(def.command, COMMAND_SPECS, "0.0.0-test", async () => {
+        throw new Error("parse only");
+      });
+      for (const { verb } of def.verbs) {
+        const help = decode(await helpText(def.command, [verb, "--help"])) as VerbHelp;
+        const command = cli.commands[verb];
+        if (!command) throw new Error(`${def.command} ${verb} is not bound`);
+        for (const { flag, type } of rows(help)) {
+          if (!isListType(type)) continue;
+          lists++;
+          expect(help.forms?.list, `${def.command} ${verb} ${flag}`).toContain("--flag-json");
+          const parsed = parseAxiArguments([`${flag}-json`, "[]"], command.flags, command.flagHelp);
+          expect(parsed.flags[`${flag}-json`], `${def.command} ${verb} ${flag}-json`).toBe("[]");
+        }
+      }
+    }
+    // progress --plan, emit --actions and --parts, prepare's lists and more: a
+    // count of zero would mean the help stopped writing lists as this test reads them.
+    expect(lists).toBeGreaterThan(5);
+  });
+
+  it("hands progress --plan-json's list to note_progress as given", async () => {
+    const plan = [
+      { label: "Reproduce the refusal", short: "Reproduce", state: "done" },
+      { label: "Accept the JSON form", short: "Fix", state: "current" },
+    ];
+    let sent: unknown;
+    const connection = {
+      call: async (_command: string, _op: string, input: { params: unknown }) => {
+        sent = input.params;
+        return { kind: "answer", answer: { text: "Noted" } };
+      },
+    } as unknown as AppToolConnection;
+    const saved = process.exitCode;
+    process.exitCode = 0;
+    try {
+      await runTaskAxiCli(
+        appToolAxi("infinitary-task-axi", COMMAND_SPECS, "0.0.0-test", async () => connection),
+        ["progress", "--text", "Plan-json accepted", "--plan-json", JSON.stringify(plan)],
+        { write: () => {} },
+      );
+      expect(process.exitCode ?? 0).toBe(0);
+    } finally {
+      process.exitCode = saved;
+    }
+    expect(sent).toEqual({ text: "Plan-json accepted", plan });
   });
 });

@@ -198,6 +198,25 @@ export class CrewToolHooks {
       ...(workBranch && goesIntoOwnBranch(record, project) ? { ownBranch: true } : {}),
       ...(reader ? { fenced: true as const } : {}),
       onSpeed: (model, selection) => this.noteSpeed(task.id, model, selection),
+      ...(this.core.options.actionGate
+        ? {
+            actionGate: (action, signal, approval) =>
+              this.core.options.actionGate?.(task.id, machine, action, signal, approval) ??
+              Promise.reject(new Error("No action gate.")),
+          }
+        : {}),
+      ...(this.core.options.hooks
+        ? {
+            hooks: {
+              runs: () =>
+                this.core.options.hooks?.runsFor(
+                  this.core.options.tasks.get(task.id)?.repoId ?? null,
+                  this.core.options.policyOf?.(task.id),
+                ) ?? [],
+              context: { copies: this.core.options.hooks.copies(), owner: task.id },
+            },
+          }
+        : {}),
       requestedSpeed: (model) =>
         this.core.options.tasks.get(task.id)?.shape?.override_speed ??
         this.core.options.crewSpeed?.(model) ??
@@ -300,12 +319,11 @@ export class CrewToolHooks {
    * browser, through `infinitary-browser-axi` (docs/axi-commands.md). They
    * run on the computer the task runs on, beside that shell: on this Mac
    * through this Mac's task channel, and on a computer that runs work
-   * through that computer's own, where its roster says it keeps browsers
-   * (docs/task-browser.md, "On another computer"). The browser there is that
-   * computer's own; the integrations stay this Mac's, and that computer asks
-   * this Mac each call where it lists the change for it ("On a computer that
-   * runs work"). With no channel, or a computer that keeps none, there is no
-   * way to reach either.
+   * through its roster's `taskCommands` capability (`browsers` only for a
+   * legacy roster that omits it). The browser also needs the worker's own
+   * browser capability and the task's policy to allow it. Integrations stay
+   * this Mac's; a worker on the current work major asks this Mac for each
+   * call (docs/integrations.md, "On a computer that runs work").
    */
   private taskCommandHooks(
     task: TaskRuntime,
@@ -313,6 +331,7 @@ export class CrewToolHooks {
   ): Pick<
     CrewmateSpec,
     | "browser"
+    | "browserEligible"
     | "shell"
     | "integrations"
     | "load"
@@ -323,7 +342,7 @@ export class CrewToolHooks {
     | "stops"
   > {
     const {
-      browsers,
+      browsers: availableBrowsers,
       taskCommands,
       integrations,
       machines,
@@ -333,8 +352,10 @@ export class CrewToolHooks {
       stops,
       feedback,
     } = this.core.options;
+    const browsers = this.core.options.browserDisabled?.(task.id) ? undefined : availableBrowsers;
     const hasLoad = load?.available(machine) === true;
     if (machine !== LOCAL_MACHINE_ID) {
+      const browserEligible = availableBrowsers && machines?.keepsBrowsers?.(machine);
       const command =
         secrets && machines?.takesSecrets?.(machine) ? secrets.forTask(task.id) : undefined;
       // Its shell there is granted the commands; this Mac reads its browser
@@ -343,9 +364,8 @@ export class CrewToolHooks {
         ...(hasLoad ? { load: true } : {}),
         // Its stops are kept and run there, beside its shell (docs/leftover-programs.md).
         ...(machines?.takesStops?.(machine) ? { stops: true } : {}),
-        ...(browsers && machines?.keepsBrowsers?.(machine)
-          ? { browser: browsers.forTask(task.id) }
-          : {}),
+        ...(browserEligible ? { browserEligible: true as const } : {}),
+        ...(browserEligible && browsers ? { browser: browsers.forTask(task.id) } : {}),
         ...(integrations && machines?.takesIntegrations?.(machine)
           ? { integrations: integrations.forTask(task.id) }
           : {}),
@@ -358,7 +378,8 @@ export class CrewToolHooks {
       };
     }
     if (!taskCommands) return {};
-    const browser = browsers?.forTask(task.id);
+    const browserRoute = availableBrowsers?.forTask(task.id);
+    const browser = browsers ? browserRoute : undefined;
     // Every crewmate here reaches the integrations (docs/integrations.md)
     // and the files on the captain's other computers (docs/files.md).
     const reach = integrations?.forTask(task.id);
@@ -369,7 +390,7 @@ export class CrewToolHooks {
     // Every crewmate here can draft a /feedback report (docs/feedback.md).
     const taskFeedback = feedback?.forTask(task.id);
     if (
-      !browser &&
+      !browserRoute &&
       !reach &&
       !hasLoad &&
       !otherFiles &&
@@ -387,7 +408,7 @@ export class CrewToolHooks {
       ...(secretRequests ? { secrets: true as const } : {}),
       shell: taskCommands.grant(task.id, {
         ...(hasLoad && load ? { load: load.forTask(task.id) } : {}),
-        ...(browser ? { browser } : {}),
+        ...(browserRoute ? { browser: browserRoute } : {}),
         ...(reach ? { integrations: reach } : {}),
         ...(otherFiles ? { files: otherFiles } : {}),
         ...(secretRequests ? { secrets: secretRequests } : {}),
@@ -476,7 +497,8 @@ export class CrewToolHooks {
    * here, in this Mac's knowledge, whatever computer the task runs on. A
    * computer that runs work forwards each call here once it speaks
    * `KNOWLEDGE_THERE_SINCE`. Its working copy there is no folder of this
-   * Mac's, so a kept source is checked where a reader with none checks it.
+   * Mac's, so a kept source naming a file is checked in the task's copy
+   * there through the computer port.
    */
   private knowledgeHooks(task: TaskRuntime, machine: string): Pick<CrewmateSpec, "knowledge"> {
     const knowledge = this.knowledgeFor(task.id, machine);
@@ -484,13 +506,23 @@ export class CrewToolHooks {
     const repoId = record?.repoId;
     if (!knowledge) return {};
     const cwd = machine === LOCAL_MACHINE_ID ? task.workspace?.cwd : undefined;
+    const copiesOf = this.core.options.copiesOf;
     return {
-      knowledge: knowledgeBinding(knowledge, () => ({
-        kind: "crewmate",
-        taskId: task.id,
-        repoId: repoId ?? "",
-        ...(cwd ? { cwd } : {}),
-      })),
+      knowledge: knowledgeBinding(
+        knowledge,
+        () => ({
+          kind: "crewmate",
+          taskId: task.id,
+          repoId: repoId ?? "",
+          ...(cwd ? { cwd } : {}),
+        }),
+        undefined,
+        // A task on another computer has its copy there (`ComputerCopiesSide.checkFiles`);
+        // one here, a task working in place included, is read in its own folder (`cwd`).
+        copiesOf && machine !== LOCAL_MACHINE_ID
+          ? (files) => copiesOf(record?.deviceId ?? machine).checkFiles(task.id, files)
+          : undefined,
+      ),
     };
   }
 
@@ -555,11 +587,13 @@ export class CrewToolHooks {
         } else if (event.type === "request_started") {
           task.unreadSteers = [];
           task.requestSince = this.core.now();
+          task.lastRequestStartedAt = task.requestSince;
         }
         this.core.steer.readInput(task, event);
         // The directions it read stay held until a fold (INF-2599).
         task.directions = heardDirections(task.directions, event);
         task.heldAssignment = heardDirections(task.heldAssignment, event);
+        task.heldReview = heardDirections(task.heldReview, event);
         task.heldPending = heardDirections(task.heldPending, event);
         // A fold is told on the next input, until its session reads it.
         this.core.sessions.hearFold(task, event);
@@ -586,6 +620,7 @@ export class CrewToolHooks {
             event.unheard,
             event.promptUnread,
             event.leftOut,
+            event.cut ? { unexpected: event.unexpected === true } : undefined,
           );
           return;
         }
@@ -799,17 +834,20 @@ export class CrewToolHooks {
   /**
    * The live-build checks a crewmate on the personal workspace gets (Step 4):
    * absent on every other posture, so the tools never appear where there is
-   * no panel to check.
+   * no panel to check. Its own writes and edits are told to the workspace,
+   * so a turn's commit carries the folders this task wrote and leaves out
+   * those another live task wrote.
    */
   private panelToolHooks(
     task: TaskRuntime,
     personal: PersonalLiveDelegate | undefined,
-  ): Pick<CrewmateSpec, "onLintPanel" | "onPlacePanel" | "onCapturePanel"> {
+  ): Pick<CrewmateSpec, "onLintPanel" | "onPlacePanel" | "onCapturePanel" | "edits"> {
     if (!personal) return {};
     return {
       onLintPanel: (input) => personal.lint(input),
       onPlacePanel: (input) => this.placePanel(task, personal, input.id),
       onCapturePanel: (input) => personal.capture({ id: input.id, taskId: task.id }),
+      edits: (path) => personal.wrote(task.id, path),
     };
   }
 
@@ -939,9 +977,11 @@ export class CrewToolHooks {
     return {
       select: this.core.options.taskSelection,
       timeline: this.core.options.taskTimeline,
+      time: this.core.options.taskTime,
       pendingResponses: (taskId) => this.core.options.inbox.pendingResponses(taskId),
       cardWords: (taskId) => servedNewestWords(this.core.cards, taskId),
       projectFolder: (repoId) => this.core.options.repos.get(repoId)?.path,
+      tags: this.core.inPlaceWork.tagWaits.reader,
       sessionFolderOf: (record) => ({
         dir: crewmateSessionsDir(this.core.options.paths, record.id),
         computer: HOME.the,

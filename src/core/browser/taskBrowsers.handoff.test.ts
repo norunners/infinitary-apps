@@ -571,7 +571,7 @@ describe('a page from the project (docs/task-browser.md, "A page from the projec
     await browsers.forTask("t2").navigate({ url: "http://localhost:5174/" });
     expect(await browsers.openPage("t1", page)).toEqual({
       ok: false,
-      text: `One task browsers are already open on ${HERE.this}. Stop one, then press the button again.`,
+      text: `One task browser is already open on ${HERE.this}. Stop it, then press the button again.`,
     });
     expect(served).toHaveLength(1);
     expect(browsers.isOpen("t1")).toBe(false);

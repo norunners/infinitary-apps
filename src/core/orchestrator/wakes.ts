@@ -59,8 +59,10 @@ import {
 import type { HoldWay } from "./holds";
 import { IDLE_WORDS, type IdleFacts } from "./idleWakes";
 import { JOB_WORDS, type JobFacts } from "./jobWakes";
+import { approvalOwner, type MergeIssuer } from "./mergeIssuerWords";
 import { NOTICE_WORDS, type NoticeFacts } from "./noticeWakes";
 import { OUTAGE_WORDS, type OutageFacts } from "./outageWakes";
+import { QUIET_LOOK_WORDS, type QuietLookFactsKind } from "./quietLook";
 import { REPORT_WORDS, type ReportFacts } from "./reportWakes";
 import { START_WORDS, type StartFacts } from "./startWakes";
 import { type TagSuggestionFacts, tagSuggestionNote } from "./tagSuggestionNote";
@@ -88,8 +90,9 @@ export const CAPTAIN_WORDS_FROM_THE_COMMAND = `Sent ${FROM_THE_COMMAND}.`;
 export const FEEDBACK_REQUEST_NOTE =
   "[feedback request] The captain's message starts with /feedback: a report of a problem or an idea for Infinitary's maker, to become an issue on Infinitary's own public project after the captain reviews it. Follow the Feedback runbook now. Where they typed it is the visible card or open task in your context; with neither, it came from the message box.";
 
-function guidanceMarkNote(mark: number): string {
-  return `[kept merge] The captain's merge approval on this task stands, so these words of theirs hold its merge until you declare their impact: ${guidanceMarkWords()} ${mark} - none if they leave the approved work as it was, changed-work if they change it (then put up a new merge card when the work is ready).`;
+function guidanceMarkNote(mark: number, issuer: MergeIssuer | undefined): string {
+  // i18n-exempt: guidance attached to a crewmate’s wake
+  return `[kept merge] ${approvalOwner(issuer, true)} merge approval on this task stands, so ${issuer === "captain" ? "these words of theirs" : "the captain's words"} hold its merge until you declare their impact: ${guidanceMarkWords()} ${mark} - none if they leave the approved work as it was, changed-work if they change it (then put up a new merge card when the work is ready).`;
 }
 
 /** The task a hold-shaped wake is about, as its ways block names it. */
@@ -174,6 +177,7 @@ type CarrierFacts =
        * declares the guidance's impact.
        */
       kind: "kept-merge-guidance";
+      issuer?: MergeIssuer;
       guidance: string | WakeFacts;
       mark: number;
       /** The approval scope the mark was numbered under (`MergeAuthorization.guidance.scope`). */
@@ -209,7 +213,8 @@ export type WakeFacts =
   | CaptainFacts
   | TurnFacts
   | StartFacts
-  | NoticeFacts;
+  | NoticeFacts
+  | QuietLookFactsKind;
 
 /**
  * A wake whose facts are typed, with the ways out when it is a hold. `once`
@@ -382,7 +387,7 @@ const CARRIER_WORDS: KindWords<CarrierFacts> = {
       typeof facts.guidance === "string"
         ? facts.guidance
         : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) }, options)
-    }\n\n${guidanceMarkNote(facts.mark)}`,
+    }\n\n${guidanceMarkNote(facts.mark, facts.issuer)}`,
   "attachments-dropped": (facts, wake, options) =>
     `${ATTACHMENTS_DROPPED_NOTE}\n\n${
       typeof facts.guidance === "string"
@@ -403,7 +408,11 @@ const WAKE_WORDS: KindWords<WakeFacts> = {
   ...TURN_WORDS,
   ...START_WORDS,
   ...NOTICE_WORDS,
+  ...QUIET_LOOK_WORDS,
 };
+
+/** Every wake kind, read off the map the compiler holds complete (`WAKE_WORDS`). */
+export const WAKE_KINDS = Object.keys(WAKE_WORDS) as WakeFacts["kind"][];
 
 function renderFacts(
   facts: WakeFacts,
@@ -484,7 +493,11 @@ export function laneText(rows: readonly InboxRow[]): string {
 }
 
 /** The rows a lane's turn opens with: why its conversation is new, then why its last turn stopped. */
-const LEADING_KINDS: readonly string[] = ["conversation-restart", "turn-resumed"];
+const LEADING_KINDS: readonly string[] = [
+  "conversation-restart",
+  "turn-resumed",
+  "repair-returned",
+];
 
 /** A lane's rows in the order its turn reads them: the `LEADING_KINDS` first, the rest as they came. */
 export function leadingFirst<Row extends Pick<InboxRow, "facts">>(rows: readonly Row[]): Row[] {
@@ -598,8 +611,13 @@ export function withHandedNamed(
  * the mark rides the message itself, so its crewmate can declare only
  * guidance it read. Pictures wrap outside it (`withAttachmentsKept`).
  */
-export function withGuidanceMark(body: WakeBody, mark: number, scope?: string): TypedWake {
-  const scoped = scope !== undefined ? { scope } : {};
+export function withGuidanceMark(
+  body: WakeBody,
+  mark: number,
+  scope?: string,
+  issuer?: MergeIssuer,
+): TypedWake {
+  const scoped = { ...(scope !== undefined ? { scope } : {}), ...(issuer ? { issuer } : {}) };
   if (typeof body === "string") {
     return { facts: { kind: "kept-merge-guidance", guidance: body, mark, ...scoped } };
   }
@@ -629,14 +647,37 @@ export function guidanceOf(
       ...(facts.leads !== undefined ? { leads: facts.leads } : {}),
       ...(facts.refused !== undefined ? { refused: facts.refused } : {}),
     };
+  const inner = wrappedOf(facts);
+  return inner ? guidanceOf(inner) : undefined;
+}
+
+/** A lane row's own kind beneath the wrappers a send puts on it. */
+export function innerKindOf(facts: WakeFacts | undefined): WakeFacts["kind"] | undefined {
+  const inner = wrappedOf(facts);
+  return inner ? innerKindOf(inner) : facts?.kind;
+}
+
+/** The message a row carries under every wrapper a send put on it. */
+export function innerFactsOf(facts: WakeFacts | undefined): WakeFacts | undefined {
+  const inner = wrappedOf(facts);
+  return inner ? innerFactsOf(inner) : facts;
+}
+
+/**
+ * The message one wrapper a send puts on a lane row carries - its guidance mark, its pictures, a
+ * tracked answer's request or cancellation - if it carries one; `guidanceOf` and `innerKindOf`
+ * both unwrap through it, so a crew stop's hold (#357) and the mark order read the same rows.
+ */
+function wrappedOf(facts: WakeFacts | undefined): WakeFacts | undefined {
   if (
-    (facts?.kind === "attachments-kept" ||
+    (facts?.kind === "kept-merge-guidance" ||
+      facts?.kind === "attachments-kept" ||
       facts?.kind === "attachments-dropped" ||
       facts?.kind === "response-request" ||
       facts?.kind === "responses-cancelled") &&
     typeof facts.guidance !== "string"
   )
-    return guidanceOf(facts.guidance);
+    return facts.guidance;
   return undefined;
 }
 

@@ -525,6 +525,7 @@ private struct PhoneThreadMessage: View {
 /// each centred on its line.
 struct PhoneFlowRow: Layout {
     var spacing: CGFloat
+    var wrapOversize = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let lines = arrange(width: proposal.width ?? .infinity, subviews)
@@ -538,7 +539,7 @@ struct PhoneFlowRow: Layout {
         for line in arrange(width: bounds.width, subviews) {
             var x = bounds.minX
             for index in line.items {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = itemSize(subviews[index], width: bounds.width)
                 subviews[index].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }
@@ -547,11 +548,16 @@ struct PhoneFlowRow: Layout {
     }
 
     private struct Line { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+    private func itemSize(_ view: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = view.sizeThatFits(.unspecified)
+        guard wrapOversize, ideal.width > width else { return ideal }
+        return view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
     private func arrange(width: CGFloat, _ subviews: Subviews) -> [Line] {
         var lines: [Line] = []
         var line = Line()
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = itemSize(subviews[index], width: width)
             let next = line.items.isEmpty ? size.width : line.width + spacing + size.width
             if !line.items.isEmpty && next > width { lines.append(line); line = Line() }
             line.width = line.items.isEmpty ? size.width : line.width + spacing + size.width

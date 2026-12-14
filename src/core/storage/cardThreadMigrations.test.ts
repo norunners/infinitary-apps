@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setup } from "../../../tests/helpers/cardServiceHarness";
 import { ALL_VERSIONS, appliedVersions, tmpUserData } from "../../../tests/helpers/migrations";
 import { seedTask } from "../tasks/seedTask";
+import { addCardWriterColumns } from "./cardMigrations";
 import { INTERIM_ANSWERS_VERSION, openDatabase } from "./db";
 import { ORIGIN_EVENT } from "./taskEventStore";
 
@@ -28,6 +29,7 @@ describe("clearing the answers interim lines kept", () => {
     older.exec("ALTER TABLE cards ADD COLUMN ended_json TEXT");
     older.exec("ALTER TABLE cards ADD COLUMN files_json TEXT");
     older.exec("ALTER TABLE cards ADD COLUMN live_reads_json TEXT");
+    addCardWriterColumns(older);
     // The current thread reader also names the later optional notes column;
     // lend it to this fixture without changing the interim-answer repair.
     older.exec("ALTER TABLE card_messages ADD COLUMN notes_json TEXT");

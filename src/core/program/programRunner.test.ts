@@ -358,6 +358,82 @@ describe("the program runner", () => {
     expect(await h.end).toEqual({ value: { branch: "checkout" } });
   });
 
+  // INF-10622 part combine-parts, the captain's Approve and build: from takes
+  // a label or a list; two or more labels file a part that combines their
+  // work, a list of one equals its label, and an empty list is no from.
+  it("reads from as a label or a list, filing two or more labels to combine and replaying from the record", async () => {
+    const h = harness(
+      `
+      await Promise.all([
+        task("Cap the meter.", { label: "meter" }),
+        task("Cap the gauge.", { label: "gauge" }),
+      ]);
+      const fixed = await task("Fix the meter's test.", { label: "fix", from: ["meter"] });
+      const fresh = await task("Read the dial.", { label: "dial", from: [] });
+      const both = await task("Combine the caps.", { label: "both", from: ["meter", "gauge"] });
+      return { fixed, fresh, both, branch: "both" };
+      `,
+      5,
+    );
+    const first = h.start();
+    await vi.waitFor(() => expect(h.filed).toHaveLength(2), WAIT);
+    h.answer(0, "Capped the meter.");
+    h.answer(1, "Capped the gauge.");
+    await vi.waitFor(() => expect(h.filed).toHaveLength(3), WAIT);
+    // A list of one is its label: one from, and the digest a string from has.
+    expect(h.filed[2]).toMatchObject({ label: "fix", from: "part0000" });
+    expect(h.filed[2]).not.toHaveProperty("mergeFrom");
+    expect(h.filed[2]?.hash).toBe(
+      callDigest("task", ["Fix the meter's test.", { label: "fix", from: "meter" }]),
+    );
+    h.answer(2, "Fixed.");
+    await vi.waitFor(() => expect(h.filed).toHaveLength(4), WAIT);
+    // An empty list is no from at all.
+    expect(h.filed[3]).not.toHaveProperty("from");
+    expect(h.filed[3]).not.toHaveProperty("mergeFrom");
+    expect(h.filed[3]?.hash).toBe(callDigest("task", ["Read the dial.", { label: "dial" }]));
+    h.answer(3, "Read.");
+    await vi.waitFor(() => expect(h.filed).toHaveLength(5), WAIT);
+    // Two labels combine, in the order listed, and the part waits on both as after does.
+    expect(h.filed[4]).toMatchObject({ label: "both", mergeFrom: ["part0000", "part0001"] });
+    expect(h.filed[4]).not.toHaveProperty("from");
+    expect(h.filed[4]?.hash).toBe(
+      callDigest("task", ["Combine the caps.", { label: "both", from: ["meter", "gauge"] }]),
+    );
+
+    // After a quit the combining call takes its recorded part instead of filing another.
+    first.dispose();
+    h.start();
+    h.answer(4, "Combined.");
+    expect(await h.end).toEqual({
+      value: { fixed: "Fixed.", fresh: "Read.", both: "Combined.", branch: "both" },
+    });
+    expect(h.filed).toHaveLength(5);
+  });
+
+  it.each([
+    [`["meter", "meter"]`, 'task()\'s from names "meter" twice.'],
+    [
+      `["meter", "nope"]`,
+      'task() names "nope", which no earlier task() call of this program is labelled.',
+    ],
+    [`["meter", 7]`, "task()'s from names an earlier part's label, or a list of labels."],
+    [`["meter", ""]`, "task()'s from names an earlier part's label, or a list of labels."],
+  ])("refuses from: %s before filing the call", async (from, error) => {
+    const h = harness(
+      `
+      await task("Cap the meter.", { label: "meter" });
+      return await task("Combine.", { from: ${from} });
+      `,
+      2,
+    );
+    h.start();
+    await vi.waitFor(() => expect(h.filed).toHaveLength(1), WAIT);
+    h.answer(0, "Capped.");
+    expect(await h.end).toEqual({ error });
+    expect(h.filed).toHaveLength(1);
+  });
+
   it("replays parallel parts with default labels in a new order without filing any twice (F2)", async () => {
     const h = harness(
       `

@@ -10,7 +10,7 @@ import {
 import { fakeBinding } from "../../../tests/helpers/fakeSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { agyFieldGuide, agyListTokens, agyServedTool } from "../antigravity/toolBudget";
-import { APP_TOOL_COMMANDS, isBridgedAppTool } from "../axi/appToolRegistry";
+import { APP_TOOL_COMMANDS, appCommandDescription, isBridgedAppTool } from "../axi/appToolRegistry";
 import { DISTINCTIVE_BRIDGED_APP_TOOLS } from "../axi/appToolWords";
 import type { SessionBinding } from "../session/session";
 import type { BoundTool } from "../session/tools";
@@ -91,13 +91,20 @@ describe.each<Backend>(["pi", "claude", "antigravity"])("a %s crewmate", (backen
     expect(served(spec.appCommands ?? [])).toEqual(bridged);
     expect(granted[0]?.tools).toEqual(bridged);
     expect(bridged.length).toBeLessThanOrEqual(BRIDGED_COUNT);
+    // A command's line describes only the verbs the seat holds (INF-11054 item 7).
     for (const def of APP_TOOL_COMMANDS.filter((d) =>
       d.verbs.some((v) => bridged.includes(v.tool)),
-    ))
-      expect(spec.instructions.base).toContain(`\`${def.command}\`: ${def.description} Verbs: `);
-    expect(spec.instructions.base).toContain(
-      "Read `infinitary-task-axi --help` once before first use: it lists every verb's flags and fields.",
-    );
+    )) {
+      const held = def.verbs.filter((v) => bridged.includes(v.tool)).map((v) => v.verb);
+      expect(spec.instructions.base).toContain(
+        `\`${def.command}\`: ${appCommandDescription(def, held)}\n`,
+      );
+      // Each held verb has its call template (INF-13056, part `call-templates`).
+      for (const verb of held)
+        expect(spec.instructions.base).toContain(`  - \`${def.command} ${verb}`);
+    }
+    expect(spec.instructions.base).toContain('  - `infinitary-task-axi report --text "<text>"`');
+    expect(spec.instructions.base).not.toContain("before first use");
     expect(mentions(spec.instructions.base)).toEqual([]);
     expect(mentions(brief)).toEqual([]);
     expect(brief).toContain("infinitary-change-axi open");

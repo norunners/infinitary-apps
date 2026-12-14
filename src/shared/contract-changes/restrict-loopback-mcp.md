@@ -1,0 +1,3 @@
+Adds the administrator policy key `restrictLoopbackMcp` (`docs/managed-policy.md`): an optional field of a source's values and of what the sources come to, in `inf:policy:get`, the push `inf:policy` and the work request `inf:work:policy`.
+An older side leaves the field out, which reads as false, and lists the key among those it does not apply; so that it can, a switch a report's effective policy leaves out now reads as off instead of refusing the report.
+It also adds the optional `held` field of an integration's view, `loopback-policy` for an MCP server the key keeps from starting; an older view leaves it out and shows the row by its health alone.

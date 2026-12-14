@@ -16,10 +16,10 @@ import { useRailLayout } from "../plugins/railStore";
  */
 export type ShellLayout = {
   windowWidth: number;
-  /** `--rail-docked-left`, in px; 0 when no expanded panel is docked on that side. */
+  /** `--rail-docked-left`, in px; 0 with no expanded panel, held panel or create slot on that side (held: docs/renderer.md, "The header-only fallback"). */
   left: number;
   right: number;
-  /** Symmetric clearance: twice the larger expanded rail. */
+  /** Symmetric clearance: twice the larger rail ask. */
   railsWidth: number;
 };
 

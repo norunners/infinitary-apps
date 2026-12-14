@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "session-host-and-crew-sessions-split",
+      "reason": "Internal: session event delivery and crew handover move to their own modules without changing behavior."
+    }
+  ]
+}

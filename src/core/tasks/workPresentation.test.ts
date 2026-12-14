@@ -1,11 +1,11 @@
 import type { FmEvent } from "@shared/events";
 import type { WorkPosture } from "@shared/workPosture";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "./seedTask";
-import { TaskProtocol } from "./taskProtocol";
+import { BOARD_PUSH_COALESCE_MS, TaskProtocol } from "./taskProtocol";
 import { TaskService } from "./taskService";
-import { WorkPresentation } from "./workPresentation";
+import { PRESENTATION_WAIT_MS, WorkPresentation } from "./workPresentation";
 
 /**
  * INF-1073: the captain still saw keystrokes lag in the message box while
@@ -64,11 +64,7 @@ function setup() {
     broadcastEvent: broadcast,
     measured: (durationMs) => durations.push(durationMs),
   });
-  // A pass runs at the end of an event-loop turn; a few turns let a pass
-  // asked for by another pass run too.
-  const settled = async () => {
-    for (let i = 0; i < 4; i++) await new Promise((resolve) => setImmediate(resolve));
-  };
+  const settled = () => presentation.settled();
   return {
     tasks,
     postures,
@@ -94,7 +90,6 @@ function setup() {
   };
 }
 
-const live = 5;
 const changedEvents = (events: FmEvent[]) => events.filter((e) => e.type === "task_changed");
 
 describe("the presentation pass (INF-1073)", () => {
@@ -227,6 +222,188 @@ describe("the presentation pass (INF-1073)", () => {
     await f.settled();
     expect(f.passes()).toBe(1);
     f.close();
+  });
+
+  // INF-11133: the stalls recorded in 0.8.17-alpha.148. A pass that ran at the end of the turn
+  // whose write asked for it added its time to that turn's, and ran inside 81% of the main
+  // thread's stalls. The freeze recorder's 10 ms heartbeat stands for the work already waiting.
+  it("runs in a turn of its own after work already waiting, and asks over its wait share it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setImmediate", "clearImmediate"] });
+    try {
+      const f = setup();
+      f.presentation.schedule();
+      await vi.advanceTimersByTimeAsync(PRESENTATION_WAIT_MS);
+      f.reset();
+      const heartbeats: number[] = [];
+      setTimeout(() => heartbeats.push(f.passes()), 10);
+      const write = (id: string) => {
+        f.postures.set(id, { state: "active", reason: "turn" });
+        f.tasks.turns.setActivity(id, "running");
+      };
+      write("crew-1");
+      await vi.advanceTimersByTimeAsync(10);
+      expect(heartbeats).toEqual([0]);
+      // Writes in later turns within the wait share the pass and do not put it off.
+      await vi.advanceTimersByTimeAsync(90);
+      write("crew-2");
+      await vi.advanceTimersByTimeAsync(100);
+      write("crew-3");
+      await vi.advanceTimersByTimeAsync(PRESENTATION_WAIT_MS - 201);
+      expect(f.passes()).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(f.passes()).toBe(1);
+      expect(f.events.filter((e) => e.type === "crew_counts")).toEqual([
+        { type: "crew_counts", working: 3, idle: 0, queued: 2 },
+      ]);
+      f.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // INF-11967: on 0.8.18-alpha.161 the board went out 48 times a minute against 33 on alpha.152
+  // at the same crew load. The pass, now PRESENTATION_WAIT_MS after the write that asked for it,
+  // published again the row that write's own push had already carried, and sent a second push.
+  it("sends one board push for a write that moves its own row, and still counts the crew", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setImmediate", "clearImmediate"] });
+    try {
+      const db = openInMemoryDatabase();
+      const tasks = new TaskService({ db, now: () => 10_000 });
+      for (const id of ["crew-1", "crew-2", "crew-3"])
+        seedTask(tasks, { id, title: `Inspect the input preparation ${id}`, status: "idle" });
+      for (const id of ["planned-1", "planned-2"])
+        seedTask(tasks, { id, title: `Review ${id}`, status: "queued", startPolicy: "on-request" });
+      const postures = new Map<string, WorkPosture>();
+      const events: FmEvent[] = [];
+      const pushes: string[] = [];
+      const protocol = new TaskProtocol({
+        tasks,
+        workPosture: (record) => postures.get(record.id) ?? { state: "idle", reason: "inactive" },
+        repos: { get: () => undefined },
+        cards: { listOpen: () => [], snapshot: () => [] },
+        broadcastEvent: (event) => broadcast(event),
+        emit: (channel) => pushes.push(channel),
+      });
+      const broadcast = (event: FmEvent) => {
+        events.push(event);
+        presentation.heard(event);
+      };
+      const presentation = new WorkPresentation({ tasks, protocol, broadcastEvent: broadcast });
+      // The board and the pass a running app has already sent.
+      protocol.board();
+      presentation.schedule();
+      await vi.advanceTimersByTimeAsync(PRESENTATION_WAIT_MS + BOARD_PUSH_COALESCE_MS);
+      pushes.length = 0;
+      events.length = 0;
+
+      postures.set("crew-1", { state: "active", reason: "turn" });
+      tasks.turns.setActivity("crew-1", "running");
+      await vi.advanceTimersByTimeAsync(BOARD_PUSH_COALESCE_MS);
+      expect(pushes).toEqual(["inf:tasks:delta"]);
+      await vi.advanceTimersByTimeAsync(PRESENTATION_WAIT_MS + BOARD_PUSH_COALESCE_MS);
+      expect(pushes).toEqual(["inf:tasks:delta"]);
+      expect(
+        changedEvents(events).map((event) =>
+          event.type === "task_changed" ? [event.taskId, event.workPosture] : [],
+        ),
+      ).toEqual([["crew-1", { state: "active", reason: "turn" }]]);
+      expect(events.filter((e) => e.type === "crew_counts")).toEqual([
+        { type: "crew_counts", working: 1, idle: 2, queued: 2 },
+      ]);
+      presentation.dispose();
+      protocol.dispose();
+      db.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // INF-11133's rule for the pass that waits: no pass runs while a hold is kept or after the pass
+  // stops, each pass answers an ask not yet answered, and each ask is answered by the end of the
+  // first PRESENTATION_WAIT_MS, from the ask on, in which no hold is kept, unless the pass stopped.
+  // A bounded check: every sequence of up to six events, each an ask, a hold, the release of the
+  // oldest hold kept, a 100 ms wait, a whole wait or the stop. A timer due at a moment runs before
+  // the events at that moment, so each bound is worked out from the events strictly before it.
+  it("answers every ask within the wait once no hold is kept, across every sequence of six events", () => {
+    const W = PRESENTATION_WAIT_MS;
+    type Kind = "ask" | "hold" | "release" | "wait-100" | "wait-whole" | "stop";
+    const kinds: readonly Kind[] = ["ask", "hold", "release", "wait-100", "wait-whole", "stop"];
+    const sequences: Kind[][] = [[]];
+    for (let length = 1; length <= 6; length++)
+      for (const prefix of sequences.filter((sequence) => sequence.length === length - 1))
+        for (const kind of kinds) sequences.push([...prefix, kind]);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      let checked = 0;
+      for (const sequence of sequences) {
+        if (sequence.length === 0) continue;
+        const start = Date.now();
+        const passes: number[] = [];
+        const presentation = new WorkPresentation({
+          tasks: { onChange: () => () => {}, count: () => 0 },
+          protocol: { refreshPresentation: () => false },
+          broadcastEvent: () => {},
+          step: (_name, run) => {
+            passes.push(Date.now() - start);
+            return run();
+          },
+        });
+        const kept: (() => void)[] = [];
+        // Each event at its moment, with the holds kept once it has happened.
+        const events: { at: number; kind: Kind; holds: number }[] = [];
+        let stopped: number | undefined;
+        for (const kind of sequence) {
+          if (kind === "wait-100") vi.advanceTimersByTime(100);
+          else if (kind === "wait-whole") vi.advanceTimersByTime(W);
+          else if (kind === "ask") presentation.schedule("ask");
+          else if (kind === "hold") kept.push(presentation.hold());
+          else if (kind === "release") kept.shift()?.();
+          else if (kind === "stop") {
+            presentation.dispose();
+            stopped ??= Date.now() - start;
+          }
+          events.push({ at: Date.now() - start, kind, holds: kept.length });
+        }
+        vi.advanceTimersByTime(10 * W);
+        const holdsBefore = (at: number) =>
+          events.filter((event) => event.at < at).at(-1)?.holds ?? 0;
+        const where = `${sequence.join(", ")}: passes at ${passes.join(", ")}`;
+        for (const pass of passes) {
+          expect(holdsBefore(pass), `a pass ran while a hold was kept (${where})`).toBe(0);
+          if (stopped !== undefined)
+            expect(pass, `a pass ran after the stop (${where})`).toBeLessThanOrEqual(stopped);
+        }
+        const asks = events.filter((event) => event.kind === "ask");
+        passes.forEach((pass, index) => {
+          const after = passes[index - 1] ?? -1;
+          expect(
+            asks.some((ask) => ask.at < pass && ask.at >= after),
+            `a pass answered no ask (${where})`,
+          ).toBe(true);
+        });
+        for (const ask of asks) {
+          if (stopped !== undefined && ask.at >= stopped) continue;
+          // The first moment from the ask on that begins a whole wait with no hold kept.
+          const quiet = [ask.at, ...events.filter((e) => e.at > ask.at).map((e) => e.at)].find(
+            (from) =>
+              events.filter((e) => e.at <= from).at(-1)?.holds === 0 &&
+              events.every((e) => e.at <= from || e.at >= from + W || e.holds === 0),
+          );
+          const answer = passes.find((pass) => pass > ask.at);
+          if (quiet === undefined || (stopped !== undefined && stopped < quiet + W)) continue;
+          expect(answer, `an ask at ${ask.at} ms went unanswered (${where})`).toBeDefined();
+          expect(answer, `an ask at ${ask.at} ms waited too long (${where})`).toBeLessThanOrEqual(
+            quiet + W,
+          );
+        }
+        presentation.dispose();
+        vi.clearAllTimers();
+        checked += 1;
+      }
+      expect(checked).toBe(6 + 36 + 216 + 1296 + 7776 + 46656);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // The turn-end stalls recorded in 0.8.16-alpha.135: a crew change asks the pass for its counts

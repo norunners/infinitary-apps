@@ -3,23 +3,17 @@ import { join } from "node:path";
 import type { DecisionModelId } from "@shared/decisions";
 
 /**
- * A native decision model's key, in its own tiny store (S7b, design section
- * 6 rule 3): `userData/decisions/<id>/key`, a 0700 directory holding one
- * 0600 file.
+ * A native decision model's key in its own file: `userData/decisions/<id>/key`,
+ * a 0700 directory holding one 0600 file. Secrets keeps the key wherever this
+ * run has Secrets (`decisionKeys.ts`); this file holds it only in a run
+ * without Secrets, and is where an earlier version kept it, which the key
+ * owner moves into Secrets and then removes.
  *
- * Why not the account vault: a vault account brings a Pi runtime, a status
- * row, quota windows, credential health and membership of the routing pool,
- * and a decision model has none of those (design section 4). Why not the
- * `settings` table: a row that is read, pushed to the window and exported
- * must never carry a secret. So it is a file, owned by this class, and
- * `remove()` deletes the whole directory.
- *
- * Two rules the class exists to keep: the key is entered only in Settings
- * and read only to place it in a request header - never from
- * `TYPESAFE_API_KEY`, never from any ambient config, the same rule that
- * keeps the app out of `~/.pi`; and `has()` is the only question any other
- * module is allowed to ask, so nothing outside this file can put the value
- * in a log, a card, a feed line or a view.
+ * The rule the class keeps: the key is entered only in Settings and read
+ * only by the key owner, to place it in a request header or to move it into
+ * Secrets - never from `TYPESAFE_API_KEY`, never from any ambient config, the
+ * same rule that keeps the app out of `~/.pi` - and no view, IPC response or
+ * event carries it.
  */
 export class DecisionKeyStore {
   constructor(private readonly userData: string) {}
@@ -32,14 +26,15 @@ export class DecisionKeyStore {
     return join(this.dirFor(id), "key");
   }
 
-  /** Whether a key is stored at all. The one question outside callers may ask. */
+  /** Whether a key is stored at all: the one answer about the key that may leave the key owner. */
   has(id: DecisionModelId): boolean {
     return existsSync(this.fileFor(id));
   }
 
   /**
-   * The stored key, for the one caller that places it in a header. It is
-   * deliberately not exported through any view, IPC response or event.
+   * The stored key, for the key owner alone, which places it in a header or
+   * moves it into Secrets. It is deliberately not exported through any view,
+   * IPC response or event.
    */
   read(id: DecisionModelId): string | undefined {
     try {

@@ -27,6 +27,7 @@ import { WorkDevices } from "../../src/core/placed/workDevices";
 import { openDatabase } from "../../src/core/storage/db";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
+import { budgetTimer } from "./budgets";
 import { claimedPort } from "./claimedPort";
 import { scratchDir } from "./scratchDirs";
 
@@ -118,6 +119,10 @@ export async function world(
      */
     /** The deb this Mac sends, and the line that updates each kind of package there by hand. */
     deb?: { bytes: Buffer; lines?: Partial<Record<SystemPackageKind, string>>; named?: string };
+    /** This Mac's version, in place of `HOME_APP`, such as an alpha. */
+    homeApp?: string;
+    /** Whether the computer's administrator policy keeps it on stable releases, as the home heard it. */
+    keepsStable?: (deviceId: string) => boolean;
   } = {},
 ) {
   const userData = scratchDir("infinitary-update-home-");
@@ -157,6 +162,7 @@ export async function world(
       port,
       name: () => "MacBook Pro",
       app: () => homeApp,
+      appVersion: options.homeApp ?? HOME_APP,
       ...(deb || options.linuxAppImage
         ? {
             build: async (system, chip, kind) => {
@@ -206,7 +212,8 @@ export async function world(
     resumeTasks: (deviceId) => {
       crew.push(`resumed ${deviceId}`);
     },
-    home: { app: HOME_APP, contract: PROTOCOL_VERSION },
+    home: { app: options.homeApp ?? HOME_APP, contract: PROTOCOL_VERSION },
+    ...(options.keepsStable ? { keepsStable: options.keepsStable } : {}),
     canSend: () => homeApp !== null,
     download: async () =>
       typeof options.download === "function" ? options.download() : (options.download ?? null),
@@ -305,16 +312,17 @@ export async function world(
   if (!joined.ok) throw new Error(joined.reason);
   const deviceId = joined.grant.deviceId;
   // The join dialed once to hear the home's name; that connection goes. Waited
-  // for on the list's own pushes, with no vitest wait, so a browser test's
-  // command can build this world in its Node process (./letGoCardTrace.ts).
+  // for on the list's own pushes, with no vitest wait, and on this process's
+  // load clock, which other pages' boots in the same process do not run down
+  // (./traceWait.ts).
   await new Promise<void>((resolve, reject) => {
     const gone = () => {
       if (computers.list().find((device) => device.id === deviceId)?.inReach !== false) return;
       listed.delete(gone);
-      clearTimeout(timer);
+      timer.cancel();
       resolve();
     };
-    const timer = setTimeout(() => {
+    const timer = budgetTimer(() => {
       listed.delete(gone);
       reject(new Error("The join's own connection to the home did not close within 8 s"));
     }, 8_000);
@@ -353,10 +361,13 @@ export async function world(
       | "update"
       | "systemPackage"
       | "packageKind"
+      | "rootUpdater"
+      | "managedPolicy"
       | "sudo"
       | "changes"
       | "system"
       | "trialSeconds"
+      | "packageProgram"
       | "sourceRun"
       | "build"
     > & {
@@ -407,6 +418,8 @@ export async function world(
     feed: () => said.map((event) => event.text),
     /** A restart's feed lines, in English. */
     notes: () => notes.map((note) => englishOf(note.line)),
+    /** The same lines as saved, to word in another language. */
+    noteFacts: () => notes.map((note) => note.line),
     nudge,
     nudged,
     /** The home's own connection, which asks the computer its orders. */

@@ -1,4 +1,5 @@
-import type { TaskView } from "./tasks";
+import { type Said, said, saidLine } from "./i18n/said";
+import type { CrewStop, TaskView } from "./tasks";
 
 /**
  * The task board's queue and unqueue (FI3-979 piece 3; docs/task-board.md,
@@ -34,9 +35,44 @@ export function backlogActivity(actor: "captain" | "firstmate", reason?: string)
   return `${who} moved this started task back to the backlog. Its work is kept, and it waits for your word.${why}`;
 }
 
+/** The crew's words without the sentence's closing mark, which the line supplies. */
+function clause(words: string): string {
+  return words.trim().replace(/[.!?]+$/, "");
+}
+
+/** The record's Activity line when the crew stops a task: who, why and what it waits until. */
+export function crewStopActivity(stop: CrewStop): { text: string; said: Said } {
+  const why = clause(stop.why);
+  const until = clause(stop.until);
+  return saidLine(
+    stop.by === "review"
+      ? said("taskBacklogReviewStopped", { review: stop.review ?? "", why, until })
+      : said("taskBacklogCrewStopped", { why, until }),
+  );
+}
+
+/** What a start from the backlog rested on: the captain's words the first mate cited, or the reason that cleared. */
+export type BacklogStart = { words: string } | { reason: string };
+
 /** The record's Activity line when Start picks a started task up from the backlog. */
 export function leftBacklogActivity(actor: "captain" | "firstmate"): string {
   return `${actor === "captain" ? "You" : "Your first mate"} started this task again from the backlog. Its crewmate carries on in the same conversation.`;
+}
+
+/** The record's Activity line when the first mate starts a task from the backlog on a basis it named. */
+export function startedOnActivity(
+  basis: BacklogStart,
+  crashHeld = false,
+): { text: string; said: Said } {
+  return saidLine(
+    "words" in basis
+      ? said(crashHeld ? "taskBacklogStartedOnWordsHeld" : "taskBacklogStartedOnWords", {
+          words: basis.words.trim(),
+        })
+      : said(crashHeld ? "taskBacklogStartedOnReasonHeld" : "taskBacklogStartedOnReason", {
+          reason: clause(basis.reason),
+        }),
+  );
 }
 
 /**

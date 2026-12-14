@@ -1,3 +1,6 @@
 {
-  "activityPanelLinesLabel": "Aktivitätszeilen"
+  "activityMadeAPicture": "Bild erstellt",
+  "activityMadePicture": "Bild erstellt: {path}",
+  "activityPanelLinesLabel": "Aktivitätszeilen",
+  "activitySearchedWebWith": "Mit {source} im Web nach „{query}“ gesucht"
 }

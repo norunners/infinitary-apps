@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "batch-wait-reads-waiting",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A change waiting for its batch says so instead of a running check",
+      "body": "Once you approved a change that goes out in a batch, its task's checks could read \"1 running\" for hours while every check of its own had passed and it only waited for its batch. The checks now read \"waiting for its batch\" beside the change's own results, with an idle dot and no running time, on your Mac and on your iPhone and iPad.",
+      "noPicture": "Only the words, dot and time of the Checks fact on a task's row and record change; the layout stays the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

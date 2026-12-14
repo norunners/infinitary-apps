@@ -1,5 +1,4 @@
-import { sign, X509Certificate } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { sign } from "node:crypto";
 import { dirname, join } from "node:path";
 import {
   type DeviceFold,
@@ -7,7 +6,7 @@ import {
   deviceFoldText,
   splitDialAddress,
 } from "@shared/devices";
-import { keyPin } from "../devices/identity";
+import { ownHomePin } from "../devices/identity";
 import { type Joined, JoinedHome } from "../devices/joinedHome";
 import { FolderBusyError, lockFolder } from "./lock";
 import type { Launcher } from "./serviceLifecycle";
@@ -99,13 +98,14 @@ export function windowFromWork(dataDir: string, leftDeviceId: string | null): Jo
  * What the home this computer's work runs for last said of this computer's
  * Can control your first mate (docs/devices.md, "What a computer can do";
  * `own-abilities.json`), for the `mac` grant its window follows otherwise:
- * that home's name and whether it may control it now. Null when no such
+ * that home's name and key, the device id that grant holds, and whether it
+ * may control it now. Null when no such
  * grant is kept or its home said nothing, as a home from before switches.
  */
 export function controlSaidThere(
   dataDir: string,
   leftDeviceId: string | null,
-): { name: string; control: boolean } | null {
+): { name: string; homeKey: string; deviceId: string; control: boolean } | null {
   const store = new JoinedHome(dataDir, () => {});
   const joined = store.read();
   if (joined?.grant.kind !== "mac" || joined.grant.deviceId === leftDeviceId) return null;
@@ -113,7 +113,12 @@ export function controlSaidThere(
   const said = store.readOwnAbilities(joined.grant.deviceId);
   if (!said) return null;
   const name = joined.name ?? splitDialAddress(joined.grant.at)?.host ?? joined.grant.at;
-  return { name, control: said.control };
+  return {
+    name,
+    homeKey: joined.grant.homeKey,
+    deviceId: joined.grant.deviceId,
+    control: said.control,
+  };
 }
 
 /**
@@ -155,15 +160,6 @@ export function adoptWindowGrant(dataDir: string, homeKey: string): boolean {
     return true;
   } finally {
     release();
-  }
-}
-
-function ownHomePin(userData: string): string | null {
-  try {
-    const cert = readFileSync(join(userData, "devices", "home-cert.pem"), "utf8");
-    return keyPin(new X509Certificate(cert).publicKey);
-  } catch {
-    return null;
   }
 }
 

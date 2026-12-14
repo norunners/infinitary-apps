@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-task-priority-mark",
+      "reason": "On Android an urgent, high or low task's Tasks row and record show the priority mark the task-priority-mark note already describes for the iPhone, and the row's spoken label ends with its word; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

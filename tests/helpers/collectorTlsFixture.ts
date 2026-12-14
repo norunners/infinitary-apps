@@ -7,7 +7,7 @@ export type CollectorTls = {
   /** The company's own certificate authority, as a PEM file and its text. */
   caPath: string;
   ca: string;
-  /** The collector's certificate for 127.0.0.1, signed by that authority. */
+  /** The collector's certificate, for 127.0.0.1 or else `dnsName` alone, signed by that authority. */
   serverCert: string;
   serverKey: string;
   /** A developer's client certificate and key, signed by the same authority. */
@@ -18,10 +18,11 @@ export type CollectorTls = {
 /**
  * A company collector's certificates, made by OpenSSL under the caller's
  * scratch folder: an authority no computer trusts, a server certificate for
- * the loopback address the stand-in collectors listen on, and a client
- * certificate for a collector that asks for one.
+ * the loopback address the stand-in collectors listen on - or, with
+ * `dnsName`, for that name alone, as a company's collector is reached by its
+ * name - and a client certificate for a collector that asks for one.
  */
-export function collectorTlsFixture(dir: string): CollectorTls {
+export function collectorTlsFixture(dir: string, dnsName?: string): CollectorTls {
   const run = (args: string[]) =>
     execFileSync("openssl", args, { cwd: dir, env: { ...hostEnv(), HOME: dir }, stdio: "pipe" });
   writeFileSync(
@@ -82,7 +83,7 @@ export function collectorTlsFixture(dir: string): CollectorTls {
   issue(
     "server",
     "/CN=collector.example.test",
-    "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\nauthorityKeyIdentifier=keyid\n",
+    `basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=${dnsName ? `DNS:${dnsName}` : "IP:127.0.0.1"}\nauthorityKeyIdentifier=keyid\n`,
   );
   issue(
     "client",

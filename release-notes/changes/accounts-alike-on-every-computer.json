@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "accounts-alike-on-every-computer",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Accounts on your other computers are chosen as carefully as this one's",
+      "body": "On a computer that runs work, Firstmate now counts the tasks already running on each account, keeps taking turns between equal accounts after a restart, and reads a refusal or extra usage at once, as on this computer. A task there given a weaker model because a sign-in needs you says so, instead of calling the allowance used up. A reading over 30 minutes old counts as unknown, never as room. A task waits for a lost sign-in on every computer, this one included; a new task that meets a used-up allowance there stops on its card instead of starting by itself at the reset.",
+      "noPicture": "The change is in which account a task picks and the words of its notes; no screen changes.",
+      "noDocsSite": "The docs site describes choosing accounts and the used-up allowance card already; this fix makes every computer follow them alike.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

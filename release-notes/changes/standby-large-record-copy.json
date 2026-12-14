@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "standby-large-record-copy",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A computer keeping a copy of a large first mate finishes its copy",
+      "body": "A computer you set to keep a copy of your first mate now finishes its full copy when your first mate's record has grown past 2 GB. Before, its row said Taking a full copy of your first mate on every try and never reached Copy in sync, so it could not take over.",
+      "noPicture": "No screen changes its look: the computer's row in Devices now reaches Copy in sync instead of staying on Taking a full copy of your first mate.",
+      "noDocsSite": "Your other computers already says a computer takes one full copy and then each change; this fix makes that hold for a record over 2 GB.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

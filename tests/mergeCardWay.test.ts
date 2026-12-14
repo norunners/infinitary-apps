@@ -10,7 +10,6 @@ import {
   type GitLabStub,
   startGitLabStub,
 } from "./e2e/gitlabStub";
-import { BUNDLED_NAMING } from "./helpers/namingRunbook";
 import { type FakeForge, insertDirectPrTask, setup } from "./helpers/prCiHarness";
 
 // Integration cohort (docs/test-cohorts.md): a real `git init` for the task's
@@ -67,7 +66,6 @@ describe("a merge card's click on GitHub", () => {
       {
         token: async () => "gho_e2e_sign_in",
         apiBaseUrl: stub.url,
-        namingRule: () => BUNDLED_NAMING,
         fetch: wire.fetcher,
       },
     );
@@ -156,7 +154,6 @@ describe("a merge card's click on GitLab", () => {
       {
         token: async () => GITLAB_STUB_KEY,
         apiBaseUrl: stub.url,
-        namingRule: () => BUNDLED_NAMING,
         fetch: wire.fetcher,
       },
     );

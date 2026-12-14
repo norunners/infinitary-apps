@@ -12,6 +12,8 @@ import {
   type KeptValidationInput,
   keptValidationInputSchema,
   type LiveValidation,
+  proofReadHold,
+  runWithCarried,
   type ValidationAllowance,
   type ValidationForgeWrite,
   validationRevision,
@@ -20,7 +22,8 @@ import { fencedListReminder } from "@shared/outsideData";
 import { keptRecoveryWaySchema, workWaitSchema } from "@shared/recovery";
 import { deliveryFor } from "@shared/repos";
 import { type PlanItem, planOf, readPlanItems } from "@shared/taskPlan";
-import { taskTitleRefusal } from "@shared/taskTitle";
+import type { CrewStop } from "@shared/tasks";
+import { savedShortTitle, shortTitleRefusal, taskTitleRefusal } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
 import { parseWithZodRefusal } from "@shared/zodRefusal";
 import { appTool } from "../axi/appToolWords";
@@ -33,7 +36,7 @@ import { ORDINARY_NOTE_READ_ACK } from "../prompts/cardContract";
 import type { FollowupInput } from "../session/tools";
 import type { TaskRecord } from "../storage/taskRecords";
 import { keptYeses } from "../tasks/alreadyAllowed";
-import { retiredCheckAsks } from "../tasks/liveValidation";
+import { type BranchPublication, retiredCheckAsks } from "../tasks/liveValidation";
 import { DELIVERED_ASK_LIMIT, deliveredAsk, type WholeAsks } from "../tasks/reportEntry";
 import { TaskGraphRefusal } from "../tasks/taskGraph";
 import { resultRefusal } from "../tasks/taskResult";
@@ -43,7 +46,7 @@ import { crewmateAnswerAsk } from "./answerDelivery";
 import type { AskEnding } from "./askEnding";
 import { cardEmitter, crewmateCardId } from "./cardEmit";
 import type { CardService } from "./cardService";
-import { checkedOutHead } from "./checkedOutHead";
+import { checkedOutHead, otherCheckedOutBranch } from "./checkedOutHead";
 import type { TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { type PersonalBriefFacts, renderFollowupBrief } from "./intentBrief";
@@ -52,6 +55,7 @@ import { READER_DATA_LABEL, readerDataAnswer, readerDataLine } from "./readerDat
 import { implausibleReport } from "./reportPlausibility";
 import { carryPassedReview, taskChangeReader } from "./reviewCarry";
 import { planOpen, savedPlanText } from "./savedPlan";
+import { keepsCaptainTurn } from "./stackHold";
 import { carryTakenOverReview } from "./takeoverCarry";
 import { retireCheckQuestions } from "./validationQuestionRetire";
 
@@ -67,6 +71,8 @@ export type ReportIntakeHost = {
   personalFacts(): PersonalBriefFacts | undefined;
   /** The builder a review task reads: its parent, the one stored join. */
   reviewBuilderOf(record: TaskRecord | undefined): TaskRecord | undefined;
+  /** Move a task to the backlog as its crew's own stop (`HostOps.crewStop`). */
+  crewStop(taskId: string, stop: CrewStop): { ok: boolean; text: string };
   /** A crewmate's proof of life: its quiet clock starts again. */
   noteTaskActivity(task: TaskRuntime): void;
   /** Deliver the inbox's waiting rows now (`FirstmateHooks.pokeInbox`). */
@@ -120,6 +126,10 @@ export class ReportIntake {
     // The title is the crewmate's words: past its room it is refused, never cut.
     const titleRefused = taskTitleRefusal(title);
     if (titleRefused) throw new Error(`Nothing was filed. ${titleRefused}`);
+    const shortTitle = savedShortTitle(input.shortTitle);
+    const shortRefused = shortTitle ? shortTitleRefusal(shortTitle) : undefined;
+    // i18n-exempt: served to the crewmate's tool, never shown to a person
+    if (shortRefused) throw new Error(`Nothing was filed. ${shortRefused}`);
     if (!goal) throw new Error("goal is required: one sentence saying what done looks like.");
     if (!why) throw new Error("why is required: what you found that makes this follow-up needed.");
     const personal = this.host.isPersonalTask(task.id);
@@ -138,6 +148,7 @@ export class ReportIntake {
       id: randomUUID().slice(0, 8),
       originId: origin.id,
       title,
+      ...(shortTitle ? { shortTitle } : {}),
       goal: keptGoal,
       why: keptWhy,
       prompt: renderFollowupBrief(
@@ -174,10 +185,11 @@ export class ReportIntake {
   }
 
   verifyValidationEvidence(taskId: string): void {
-    const run = this.options.tasks.get(taskId)?.delivery?.liveValidation?.runs.at(-1);
-    if (run)
+    const state = this.options.tasks.get(taskId)?.delivery?.liveValidation;
+    const runs = runWithCarried(state, state?.runs.at(-1));
+    if (runs.length)
       verifyKeptValidationEvidenceSync(
-        run.evidence,
+        runs.flatMap((run) => run.evidence),
         crewmateCardPicturesDir(this.options.paths, taskId),
         taskId,
       );
@@ -300,6 +312,17 @@ export class ReportIntake {
           },
           options,
         );
+  }
+
+  /**
+   * The project and branch this task's version is published from: the
+   * branch its working copy has checked out, read beside its head, which a
+   * crewmate may have moved off the task's own branch (`otherCheckedOutBranch`).
+   * A publication approval is tied to it (docs/delivery-rigor.md).
+   */
+  private async publishedFrom(record: TaskRecord): Promise<BranchPublication | undefined> {
+    const branch = (await otherCheckedOutBranch(this.options, record)) ?? record.branch;
+    return record.repoId && branch ? { repoId: record.repoId, branch } : undefined;
   }
 
   async validationHead(record: TaskRecord): Promise<string> {
@@ -434,7 +457,7 @@ export class ReportIntake {
       head,
       ...(builder
         ? { reviewer: task.id, assignment: record.delivery?.validationAssignment }
-        : { allowances: kept }),
+        : { allowances: kept, publication: await this.publishedFrom(current) }),
     });
     if (currentHead !== undefined)
       this.options.tasks.delivery.recordChangeEvidence(owner.id, { validationHead: currentHead });
@@ -461,10 +484,14 @@ export class ReportIntake {
       !declaration.needsFirstmate &&
       !declaration.responses?.length &&
       !declaration.wait &&
-      !declaration.finished
+      !declaration.finished &&
+      !declaration.stop
     )
       return `Validation ${input.kind} recorded at ${recordedAt}.${approvedFrom || " This records facts, not a finished-work report or permission."} Continue the task; report when the first mate must act.`;
-    return `${this.recordExplicitReport(task, text, summary, declaration, responseText)} Validation recorded at ${recordedAt}.${approvedFrom}`;
+    // INF-11899 part F: a run no read could judge past inconclusive says so
+    // at once, with what passes, instead of waiting on a reader.
+    const held = input.kind === "run" ? proofReadHold(recorded) : undefined;
+    return `${this.recordExplicitReport(task, text, summary, declaration, responseText)} Validation recorded at ${recordedAt}.${approvedFrom}${held ? ` ${held.words}` : ""}`;
   }
 
   /**
@@ -548,13 +575,25 @@ export class ReportIntake {
       if (named && !declaration.wait.cardId)
         receipt.push(`Your card "${named}" is already closed, so the wait names no card.`);
       // He answers what is on his screen; with nothing there the Firstmate asks (INF-11).
-      if (!declaration.wait.cardId && this.host.cards.openCardsFor(task.id).length === 0) {
+      if (
+        !this.host.cards.openCardsFor(task.id).some((card) => {
+          const hold = this.host.cards.stackHold(card.id);
+          // This report closes out its writer immediately after producing the receipt.
+          return (
+            keepsCaptainTurn(hold) ||
+            (hold?.why === "close-out" &&
+              hold.writer.kind === "crewmate" &&
+              hold.writer.taskId === task.id)
+          );
+        })
+      ) {
         receipt.push(
           "No card of yours is up, so the first mate is woken to ask them unless one is up when this turn ends.",
         );
       }
     }
     if (linked) receipt.push(linked);
+    if (declaration?.stop) receipt.push(this.applyStop(task, declaration.stop));
     const review = this.ownReviewNamed(task, declared);
     if (review)
       receipt.push(
@@ -763,7 +802,9 @@ export class ReportIntake {
       if (request?.card && !this.options.inbox.savedResponse(response.responseId))
         this.checkResponseCard(request.card);
     }
+    const stop = this.checkStop(declared);
     const needs = {
+      ...(stop ? { stop } : {}),
       ...(responses?.length ? { responses } : {}),
       ...(waitsOn ? { waitsOn } : {}),
       ...(workWait ? { workWait } : {}),
@@ -791,6 +832,39 @@ export class ReportIntake {
       ...needs,
       ...withWhole(),
     };
+  }
+
+  /**
+   * A report's stop (#357): why and until, both said, and never beside a
+   * finish or a wait of its own, since the stop is the task's wait.
+   */
+  private checkStop(declared: ReportDeclaration | undefined) {
+    if (!declared?.stop) return undefined;
+    const why = declared.stop.why.replace(/\s+/g, " ").trim();
+    const until = declared.stop.until.replace(/\s+/g, " ").trim();
+    if (!why || !until)
+      throw new Error(
+        "Report refused: stop needs why (the instruction, check or captain's words that say to pause) and until (what starts it again).",
+      );
+    if (declared.finished || declared.wait || declared.checkBack)
+      throw new Error(
+        "Report refused: stop is your task's wait until a recorded start; pass it without finished, waiting_on_captain or check_back.",
+      );
+    return { why, until };
+  }
+
+  /** Apply a report's stop at once: a review's moves the change it reads. */
+  private applyStop(task: TaskRuntime, stop: { why: string; until: string }): string {
+    const record = this.options.tasks.get(task.id);
+    const isReview = record?.shape?.kind === "review";
+    const builder = isReview ? this.host.reviewBuilderOf(record) : undefined;
+    if (isReview && !builder)
+      // i18n-exempt: the report tool's receipt, served only to the crewmate
+      return "The stop moved nothing: this review reads no change the host can name.";
+    const stopped = builder
+      ? this.host.crewStop(builder.id, { by: "review", review: record?.key || task.id, ...stop })
+      : this.host.crewStop(task.id, { by: "crewmate", ...stop });
+    return stopped.text;
   }
 
   /**

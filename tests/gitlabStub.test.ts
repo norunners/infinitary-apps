@@ -3,7 +3,6 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
 import { afterEach, describe, expect, it } from "vitest";
-import { presentationCommitMessage } from "../src/core/forge";
 import type { ForgeChange } from "../src/core/forge/forge";
 import { GITLAB_PRIVATE_MEDIA_REFUSAL } from "../src/core/forge/providers/gitlab/attachments";
 import { readGitLabOpenChanges } from "../src/core/forge/providers/gitlab/changes";
@@ -21,10 +20,11 @@ import {
   GITLAB_STUB_PROJECT,
   type GitLabStub,
   type GitLabStubPipeline,
+  gitlabMergedResultSha,
   startGitLabStub,
 } from "./e2e/gitlabStub";
+import { squashToken } from "./helpers/changePresentationsHarness";
 import { expectBytesEqual } from "./helpers/expectBytes";
-import { BUNDLED_NAMING } from "./helpers/namingRunbook";
 import { scratchDir } from "./helpers/scratchDirs";
 
 /**
@@ -62,10 +62,9 @@ async function forgeOver(host: string, heads: Record<string, string>) {
     GITLAB_STUB_PROJECT.slice(0, GITLAB_STUB_PROJECT.lastIndexOf("/")),
     GITLAB_STUB_PROJECT.slice(GITLAB_STUB_PROJECT.lastIndexOf("/") + 1),
   ];
-  // The app's forge reads its active naming runbook's rule; this is the bundled one, on by default.
   const forge = new GitLabForge(
     { kind: "gitlab", host, owner, name, dir: "/r" },
-    { token: async () => GITLAB_STUB_KEY, apiBaseUrl: stub.url, namingRule: () => BUNDLED_NAMING },
+    { token: async () => GITLAB_STUB_KEY, apiBaseUrl: stub.url },
   );
   return { gitlab: stub, forge };
 }
@@ -167,8 +166,15 @@ describe.each(["gitlab.com", "gitlab.example.com"])(
         { iid: 1, sha: moved.headSha, squash: true, message: `${TITLE}\n\n${BODY}` },
       ]);
       const merged = await forge.pull(1);
-      expect(merged).toMatchObject({ state: "closed", merged: true, headSha: moved.headSha });
-      expect(receipt).toEqual({ sha: merged.mergedSha });
+      const endpoint = gitlabMergedResultSha(moved.headSha);
+      expect(merged).toMatchObject({
+        state: "closed",
+        merged: true,
+        headSha: moved.headSha,
+        mergedSha: endpoint,
+      });
+      // The approved receipt boundary needs the host's source as well as its endpoint.
+      expect(receipt).toEqual({ sha: endpoint, mergedHead: moved.headSha });
       expect(await forge.changeFor(BRANCH)).toBeNull();
       // A merge request no longer open is refused, never merged twice.
       await expect(forge.putIn(moved, moved.headSha, "squash")).rejects.toMatchObject({
@@ -177,11 +183,20 @@ describe.each(["gitlab.com", "gitlab.example.com"])(
       expect(gitlab.merges()).toHaveLength(1);
     });
 
-    it("refuses a title the naming runbook refuses before asking GitLab to merge", async () => {
-      const { gitlab, forge } = await forgeOver(host, { [BRANCH]: sha("meter head") });
-      const change = await forge.openChange({ branch: BRANCH, title: "Meter fix", body: BODY });
-      await expect(forge.putIn(change, change.headSha, "squash")).rejects.toThrow(/Meter fix/);
+    it("keeps the supplied squash subject once the project's merge method is known", async () => {
+      const head = sha("meter head");
+      const { gitlab, forge } = await forgeOver(host, { [BRANCH]: head });
+      const opened = await forge.openChange({ branch: BRANCH, title: "Meter fix", body: BODY });
+      const change = { ...opened, squashSubject: "APP-42 Correct the meter timing" };
+      await expect(forge.putIn(change, head, undefined)).rejects.toThrow(
+        /no merge this project allows/,
+      );
       expect(gitlab.requests().filter((line) => line.endsWith("/merge"))).toEqual([]);
+      await forge.putIn(change, head, "squash");
+      expect(gitlab.merges()).toEqual([
+        { iid: 1, sha: head, squash: true, message: `APP-42 Correct the meter timing\n\n${BODY}` },
+      ]);
+      expect(gitlab.requestText(1)).toEqual({ title: "Meter fix", description: BODY });
     });
   },
 );
@@ -798,16 +813,22 @@ describe("a saved story through the real GitLab forge and the stand-in", () => {
 
       const change = await at.forge.changeFor(STORY_BRANCH);
       if (!change) throw new Error("The merge request is not open");
+      const reading = await squashToken({ service: after, forge: at.forge }, change, TASK);
+      const writes = () => at.gitlab.requests().filter((line) => /^(POST|PUT|DELETE) /.test(line));
+      const beforeReconciliation = writes();
+      const subject = "APP-24 Carry the evidence";
+      const body = at.draft.whatChanged.join("\n\n");
+      await after.publish(TASK, second, at.forge, STORY_BRANCH, at.draft.title, "passed", {
+        squash: { reading, subject, body },
+      });
+      expect(writes()).toEqual(beforeReconciliation);
+      expect(at.gitlab.merges()).toEqual([]);
       const ready = await after.assertPublished(TASK, change, at.forge);
       await at.forge.putIn(ready, ready.headSha, "squash");
       expect(at.gitlab.merges()).toEqual([
-        {
-          iid: 1,
-          sha: HEAD,
-          squash: true,
-          message: `feat: carry the evidence\n\n${presentationCommitMessage({ whatChanged: at.draft.whatChanged, projectText: "Closes #24" }, BUNDLED_NAMING)}`,
-        },
+        { iid: 1, sha: HEAD, squash: true, message: `${subject}\n\n${body}` },
       ]);
+      expect(at.gitlab.descriptions().get(1)).toBe(description);
     } finally {
       at.db.close();
     }

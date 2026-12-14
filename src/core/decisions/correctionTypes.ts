@@ -16,12 +16,20 @@ export const correctionOfferSchema = z.object({
   cardId: z.string(),
   cardOfferId: z.string().optional(),
   directionId: z.string(),
+  /**
+   * The reach Keep saves at: a project's id, `everywhere` or `captain` (First
+   * mate only). Once the captain presses the second Keep, it is that reach.
+   */
   projectId: z.string(),
   text: z.string(),
   keepActionId: z.string(),
   declineActionId: z.string(),
+  /** The second Keep, which saves the same wording at another reach. */
+  second: z.object({ projectId: z.string(), keepActionId: z.string() }).optional(),
   expectedRevision: z.number().int().optional(),
   savedRevision: z.number().int().optional(),
+  /** The open task whose finish retires the direction, when the offer keeps it only until then. */
+  until: z.object({ taskId: z.string(), key: z.string() }).optional(),
 });
 export type CorrectionOffer = z.infer<typeof correctionOfferSchema>;
 export const correctionInputSchema = z.object({

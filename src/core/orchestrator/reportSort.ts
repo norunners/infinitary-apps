@@ -1,5 +1,5 @@
 import type { ProofAwaitingReader } from "@shared/liveValidation";
-import type { CarefulReviewOwed } from "./carefulReview";
+import type { CarefulReviewOwed, UnstartedReview } from "./carefulReview";
 
 /**
  * The whose-turn rule (S7c, captain call C7 A - heuristics only; the
@@ -45,7 +45,10 @@ import type { CarefulReviewOwed } from "./carefulReview";
  *     no review of the task is open (INF-7116 fix 3): wake, whatever card
  *     is up or still moves. The host starts no Careful review by itself,
  *     so only the Firstmate starts it; rigor, the committed version and the
- *     review record are typed facts, never a reading of words.
+ *     review record are typed facts, never a reading of words. Not for a
+ *     report whose work still runs (`workStillRuns`): its builder is not
+ *     done with that version, and its next report without a check-back
+ *     wakes the Firstmate instead (INF-11936).
  *  1. An open DECISION card for the task: the CAPTAIN's turn. No wake; the
  *     report is already a feed line and the click returns to its author.
  *     A note never holds the turn on its own (R4.8 question 1 - a crewmate
@@ -184,25 +187,27 @@ export type Witnesses = {
    */
   threadReworking?: boolean;
   /**
-   * A card with actions is open on the task (`cardWord` === "decision"),
-   * whoever wrote it, or the task's captain gate names an open card, or its
+   * A card on the stack or put aside by the captain has actions for the task
+   * (`cardWord` === "decision"), or its captain gate names such a card, or its
    * crewmate's last report declared a wait on the captain (FI3-435) and a
    * card of the task is up, or its browser is in the captain's hands
    * (`browserWithCaptain`).
    */
   decisionCardOpen: boolean;
+  /** An explicit choice or acknowledgement still owed on a card the captain put aside. */
+  captainAside?: boolean;
   /** The saved marked answer still offers Done in its record (INF-1879), even with no live card. */
   answerReady?: boolean;
   /**
    * Its crewmate's last report declared a wait on the captain and a card of
-   * the task, a note included, is on his screen (counted in
+   * the task, a note included, is on the stack or put aside (counted in
    * `decisionCardOpen`). A declared wait with no card up is not this: its
    * gate is `captainGateOwed` (INF-11).
    */
   captainWait?: boolean;
   /**
    * Its crewmate's last report declared its work finished while a card of
-   * its own, a note included, is still on the captain's screen (INF-731).
+   * its own, a note included, is on the stack or put aside (INF-731).
    * Putting a decision or pending card aside, or reading a saved answer,
    * neither acknowledges its outcome nor starts an author turn. An ordinary
    * completed note read acknowledges its message and notifies its live author,
@@ -259,16 +264,18 @@ export type Witnesses = {
    */
   checksWatched: boolean;
   /**
-   * Every standing merge approval on the task waits in a line at its
-   * current version: this person's batch line or the merge queue where the
-   * project lives (`waitingInLine`, INF-4497 finding 2), or on the review
-   * its host requires (`keptMergeRests`, INF-8759). The batch or the host
-   * merges it from there, and a send-back, a failed batch or a removal from
-   * the queue wakes its crewmate, as a reviewer's changes request does only
-   * while the Pull request comments runbook reads the pull request's
-   * comments for it; otherwise the captain is told. The quiet is the line's
-   * only while the approval's version is the task's current one
-   * (`currentVersions`, INF-9867; docs/report-sort.md). An ordinary pull request's checks are `checksWatched`, not this.
+   * Every standing merge approval on the task rests at its current version
+   * (`keptMergeRests`): in this person's batch line or the merge queue where
+   * the project lives (`waitingInLine`, INF-4497 finding 2), on the review
+   * its host requires (INF-8759), on its checks still running with none
+   * failed, or on its host still working out the merge (INF-10951). The
+   * batch or the host merges it from there, its crewmate's conversation ends
+   * meanwhile (`CrewSessions.restBuilder`), and a send-back, a failed batch
+   * or check, or a removal from the queue wakes its crewmate, as a
+   * reviewer's changes request does only while the Pull request comments
+   * runbook reads the pull request's comments for it; otherwise the captain
+   * is told. The quiet holds only while the approval's version is the
+   * task's current one (`currentVersions`, INF-9867; docs/report-sort.md).
    */
   mergeInLine?: boolean;
   /**
@@ -328,6 +335,13 @@ export type Witnesses = {
    * review; the report's sort reads it.
    */
   carefulUnreviewed?: CarefulReviewOwed;
+  /**
+   * Beside `proofUnread` or `carefulUnreviewed`: the review of the task
+   * whose start was refused, which no longer counts as open
+   * (`IdleLadder.unstartedReview`). The wake names it so the first mate
+   * starts that review instead of filing another.
+   */
+  unstartedReview?: UnstartedReview;
   /**
    * The task has started and went back to the backlog (INF-2062;
    * `TaskRecord.backlogSince`): it waits for a Start, so it is nobody's
@@ -476,7 +490,7 @@ export function sortReport(facts: ReportSortFacts): ReportSortResult {
         "its recorded proof waits for an independent reader and no review of it is open; the first mate starts one.",
     };
   }
-  if (facts.carefulUnreviewed) {
+  if (facts.carefulUnreviewed && !workStillRuns(facts)) {
     return {
       rule: "careful-unreviewed",
       verdict: "captain",
@@ -511,15 +525,18 @@ export function sortReport(facts: ReportSortFacts): ReportSortResult {
       rule: "captain-card",
       verdict: "routine",
       wake: false,
-      reason: facts.answerReady
-        ? "its saved answer waits for the captain’s explicit Done in its record."
-        : facts.captainWait
-          ? "its crewmate declared that it waits on the captain; the next move is theirs."
-          : facts.browserWithCaptain
-            ? "its browser is in the captain's hands until they return control; the next move is theirs."
-            : facts.finishedCardUp
-              ? "its crewmate declared its work finished while its own card is still open; its explicit ending remains the captain's move."
-              : "a decision card for this task is on the captain's screen; the next move is theirs.",
+      reason: facts.captainAside
+        ? // i18n-exempt: the sort reason served to the first mate and the replay scorer
+          "the captain put its card aside; its choice or acknowledgement still waits."
+        : facts.answerReady
+          ? "its saved answer waits for the captain’s explicit Done in its record."
+          : facts.captainWait
+            ? "its crewmate declared that it waits on the captain; the next move is theirs."
+            : facts.browserWithCaptain
+              ? "its browser is in the captain's hands until they return control; the next move is theirs."
+              : facts.finishedCardUp
+                ? "its crewmate declared its work finished while its own card is still open; its explicit ending remains the captain's move."
+                : "a decision card for this task is on the captain's screen; the next move is theirs.",
     };
   }
   if (facts.putOff && !facts.finished && !facts.filedFollowups && !facts.waitsOnUnstarted) {
@@ -597,7 +614,7 @@ export function sortReport(facts: ReportSortFacts): ReportSortResult {
             : facts.checksWatched
               ? "the host is watching its change's checks; the crewmate's turn continues when they finish."
               : facts.mergeInLine
-                ? "its approved change waits in the batch line, the host's merge queue or the review its host requires; it merges from there, and its crewmate is woken if it is left out or removed, or, while the Pull request comments runbook is on, if a reviewer asks for changes."
+                ? "its approved change waits in the batch line, the host's merge queue, the review its host requires, its checks still running or its host working out the merge; it merges from there, its crewmate's conversation ends meanwhile, and its crewmate is woken if it is left out or removed, a check fails, or, while the Pull request comments runbook is on, a reviewer asks for changes."
                 : facts.waitsOnUnderway
                   ? "it waits on work underway; the crewmate's turn continues when that work closes."
                   : "a timed wait holds this task; the crewmate's turn continues when it ends.",
@@ -695,6 +712,20 @@ export function stillMoving(witnesses: Witnesses): boolean {
     witnesses.mergeInLine === true ||
     witnesses.waitsOnUnderway === true
   );
+}
+
+/**
+ * The report says its builder's work still runs: it names a check-back, or
+ * it is a turn's closing text while a witness moves. Such a report hands no
+ * version to its open review (`ReportSorting.answers`) and starts no
+ * Careful review (row 0e); the next report without either does. A
+ * check-back counts on its own because its timer becomes the moving
+ * witness only when the turn ends, after a mid-turn relay has read it.
+ */
+export function workStillRuns(
+  facts: Witnesses & { checkBack?: boolean; closingText?: boolean },
+): boolean {
+  return facts.checkBack === true || (facts.closingText === true && stillMoving(facts));
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   type MergeWays,
   mergeWayFor,
   type OpenBatch,
+  WORDS_WAIT_MS,
   withCredit,
 } from "@shared/batches";
 import type { Said } from "@shared/i18n/said";
@@ -16,12 +17,22 @@ import {
   type ForgeChange,
   ForgeError,
   ForgeMergeUnconfirmed,
+  ForgeWriteError,
   isTransientForgeFailure,
 } from "../forge";
 import type { BatchesOptions } from "./batches";
 import { landedCommits, missingCredit } from "./combine";
 import { batchList } from "./description";
-import { abandoned, declarationsOf, hold, merged, rebuildStands, reopened, unfixed } from "./line";
+import {
+  abandoned,
+  declarationsOf,
+  hold,
+  merged,
+  rebuildStands,
+  reopened,
+  unfixed,
+  withdraw,
+} from "./line";
 import { stackReady } from "./stackPractice";
 import { BATCH_WORDS } from "./words";
 
@@ -185,7 +196,8 @@ export class BatchMerges {
     )
       return "ended";
     if (pull.merged) {
-      if (pull.headSha === open.head) await this.finish(repo, record, forge, pull.mergedSha);
+      if (pull.headSha === open.head)
+        await this.finish(repo, record, forge, pull.mergedSha, pull.headSha);
       return "ended";
     }
     if (pull.state !== "closed") return "still-open";
@@ -202,10 +214,12 @@ export class BatchMerges {
     forge: Forge,
     change: ForgeChange,
   ): Promise<BatchRecord> {
-    const open = followed.open as OpenBatch;
+    // Every save below spreads `open`, so the waits for words stay off it once no member is
+    // held; only waitForWords, which reads them from `record`, writes them back.
+    const { waits, ...open } = followed.open as OpenBatch;
     const ways = await this.ways(repo, forge);
     // The read keeps the allowed merges on the saved record; this pass's copy carries them too.
-    const record = ways ? { ...followed, ways } : followed;
+    let record = ways ? { ...followed, ways } : followed;
     const way = ways
       ? mergeWayFor(
           ways,
@@ -242,14 +256,22 @@ export class BatchMerges {
         this.host.save(repo.id, this.host.withCurrentApprovals(repo, record)),
         "none",
       );
+    // ...and no member's crewmate still owes an answer to the captain's newer words.
+    const held = open.members.filter(
+      (member) => this.host.options.guidanceHolds?.(member.taskId, member.head, repo) === true,
+    );
+    if (held.length) return this.waitForWords(repo, record, held);
+    if (waits) record = this.host.save(repo.id, { ...record, open });
     const only = open.members.length === 1 ? (open.members[0] as BatchMember) : undefined;
     let sha: string | undefined;
+    let mergedHead: string | undefined;
     try {
       if (!this.host.atBatchAddress(repo, open)) return record;
       const answer = await forge.putIn(
         {
           ...change,
           title: only ? only.title : this.host.title(open.members),
+          ...(only?.squashSubject ? { squashSubject: only.squashSubject } : {}),
           // A squash lets the host pick the author, so its words credit every person.
           squashMessage: only
             ? withCredit(only.body, creditTrailer(only.credit, true))
@@ -271,15 +293,17 @@ export class BatchMerges {
         return next;
       }
       sha = answer?.sha;
+      mergedHead = answer?.mergedHead;
     } catch (caught) {
-      // A merge that left on a host whose merge names no version, with its
-      // outcome unknown: kept, read on later passes, and never sent again.
+      // An unbound post-write response is not a refusal, even on a version-holding host.
+      const unbound = caught instanceof ForgeWriteError && caught.outcome === "uncertain";
       if (
-        forge.mergeNamesNoVersion &&
-        caught instanceof ForgeError &&
-        !caught.beforeSend &&
-        !(caught instanceof ForgeAllowanceSpent) &&
-        isTransientForgeFailure(caught)
+        unbound ||
+        (forge.mergeNamesNoVersion &&
+          caught instanceof ForgeError &&
+          !caught.beforeSend &&
+          !(caught instanceof ForgeAllowanceSpent) &&
+          isTransientForgeFailure(caught))
       ) {
         const { hold: _hold, ...waiting } = open;
         return this.host.save(repo.id, {
@@ -288,6 +312,14 @@ export class BatchMerges {
             ...waiting,
             unconfirmed: {
               head: open.head,
+              ...(unbound
+                ? {
+                    result: {
+                      members: open.members,
+                      ...(way === "squash" ? { squash: true as const } : {}),
+                    },
+                  }
+                : {}),
               ...(caught instanceof ForgeMergeUnconfirmed && caught.mergeTask
                 ? { mergeTask: caught.mergeTask }
                 : {}),
@@ -312,28 +344,183 @@ export class BatchMerges {
       }
       return held.record;
     }
-    return this.finish(repo, record, forge, sha, way === "squash" ? sha : undefined);
+    // Persist the successful answer before either confirmation or receipt preparation can fail.
+    const waiting = this.host.save(repo.id, {
+      ...record,
+      open: {
+        ...open,
+        unconfirmed: {
+          head: open.head,
+          result: {
+            members: open.members,
+            ...(sha ? { sha } : {}),
+            ...(mergedHead !== undefined ? { head: mergedHead } : {}),
+            ...(way === "squash" ? { squash: true } : {}),
+          },
+        },
+      },
+    });
+    if (mergedHead === open.head)
+      return this.finish(repo, waiting, forge, sha, mergedHead, way === "squash" ? sha : undefined);
+    if (mergedHead !== undefined || !forge.pull || open.number === undefined) return waiting;
+    const delivered = await forge.pull(open.number);
+    if (
+      !this.host.atBatchAddress(repo, open) ||
+      delivered.number !== open.number ||
+      (delivered.branch && delivered.branch !== open.branch) ||
+      !delivered.merged
+    )
+      return waiting;
+    return this.finish(
+      repo,
+      waiting,
+      forge,
+      delivered.mergedSha,
+      delivered.headSha,
+      way === "squash" ? delivered.mergedSha : undefined,
+    );
   }
 
-  /** The batch merged: receipts, superseded pull requests, the batch branch, then the tasks. */
+  /**
+   * The batch is ready to merge, and `held` are its members whose crewmates have not yet
+   * answered the captain's newer words (docs/forge.md, "Words to a change's crewmate"): nothing
+   * is sent, the batch keeps its version and records since when each waits, and the feed says
+   * so once. A member still waiting `WORDS_WAIT_MS` after that leaves the batch, the captain's
+   * answer on the plan (wait up to 30 minutes, then leave that change out), and the rest combine
+   * again without it; its kept merge puts it back in line once its crewmate answers.
+   */
+  private async waitForWords(
+    repo: RepoView,
+    record: BatchRecord,
+    held: readonly BatchMember[],
+  ): Promise<BatchRecord> {
+    const open = record.open as OpenBatch;
+    const now = this.host.options.now();
+    const waits = held.map((member) => ({
+      taskId: member.taskId,
+      since: open.waits?.find((wait) => wait.taskId === member.taskId)?.since ?? now,
+    }));
+    const overdue = waits.filter((wait) => now - wait.since >= WORDS_WAIT_MS);
+    if (overdue.length) {
+      let left: BatchRecord = { ...record, open: { ...open, waits: undefined } };
+      for (const wait of overdue) left = withdraw(left, wait.taskId);
+      const label = this.host.label(repo, open);
+      for (const wait of overdue)
+        this.host.options.note(
+          BATCH_WORDS.leftForWords(
+            repo.name,
+            label,
+            memberName(this.host.options, record, wait.taskId),
+          ),
+        );
+      return this.host.recombine(repo, this.host.save(repo.id, left), "none");
+    }
+    if (JSON.stringify(waits) === JSON.stringify(open.waits)) return record;
+    const saved = this.host.save(repo.id, { ...record, open: { ...open, waits } });
+    const label = this.host.label(repo, open);
+    for (const wait of waits)
+      if (!open.waits?.some((before) => before.taskId === wait.taskId))
+        this.host.options.note(
+          BATCH_WORDS.waitsForWords(
+            repo.name,
+            label,
+            memberName(this.host.options, record, wait.taskId),
+          ),
+        );
+    return saved;
+  }
+
+  /** Resolve receipts and credit before saving completion or removing delivery evidence. */
   async finish(
     repo: RepoView,
     record: BatchRecord,
     forge: Forge,
     mergedSha: string | undefined,
+    deliveredHead: string | undefined,
     squashed?: string,
   ): Promise<BatchRecord> {
     const open = record.open as OpenBatch;
-    if (!this.host.atBatchAddress(repo, open)) return record;
+    if (!this.host.atBatchAddress(repo, open) || !deliveredHead) return record;
+    const result = open.unconfirmed?.head === open.head ? open.unconfirmed.result : undefined;
+    const reports = [...(result?.reports ?? [])];
+    if (
+      result?.head &&
+      result.sha &&
+      !reports.some((report) => report.head === result.head && report.sha === result.sha)
+    )
+      reports.push({ head: result.head, sha: result.sha });
+    if (deliveredHead !== open.head) {
+      if (
+        !result ||
+        !mergedSha ||
+        reports.some((report) => report.head === deliveredHead && report.sha === mergedSha)
+      )
+        return record;
+      return this.host.save(repo.id, {
+        ...record,
+        open: {
+          ...open,
+          unconfirmed: {
+            ...open.unconfirmed,
+            head: open.head,
+            result: {
+              ...result,
+              reports: [...(result.reports ?? []), { head: deliveredHead, sha: mergedSha }],
+            },
+          },
+        },
+      });
+    }
+    // A source-only reading can reuse an unknown-source endpoint, not relabel its raw report.
+    const acceptedHead = mergedSha || !result?.sha ? deliveredHead : result?.head;
+    // Replacing a report cannot make an earlier foreign endpoint eligible again.
+    mergedSha ??= result?.sha;
+    const foreign = reports.filter((report) => report.head !== open.head);
+    if (foreign.length && (!mergedSha || foreign.some((report) => report.sha === mergedSha)))
+      return record;
+    const members = result?.members ?? open.members;
+    const delivered = { ...open, members };
+    squashed ??= result?.squash ? mergedSha : undefined;
+    if (
+      result?.head !== acceptedHead ||
+      result?.sha !== mergedSha ||
+      !result?.members ||
+      open.hold ||
+      open.passed ||
+      open.unconfirmed?.pending !== undefined
+    ) {
+      record = this.host.save(repo.id, {
+        ...record,
+        open: {
+          ...open,
+          hold: undefined,
+          passed: undefined,
+          unconfirmed: {
+            ...open.unconfirmed,
+            head: open.head,
+            pending: undefined,
+            result: {
+              ...result,
+              head: acceptedHead,
+              ...(mergedSha ? { sha: mergedSha } : {}),
+              members,
+              ...(squashed ? { squash: true as const } : {}),
+              ...(reports.length ? { reports } : {}),
+            },
+          },
+        },
+      });
+    }
+    // Keep accepted delivery durable before a target-branch read can fail.
     const into = await resolvedWorkBranch(repo.workingBranch, () => forge.defaultBranch());
     const landed =
-      squashed && open.members.length === 1
-        ? new Map([[(open.members[0] as BatchMember).taskId, squashed]])
+      squashed && members.length === 1
+        ? new Map([[(members[0] as BatchMember).taskId, squashed]])
         : await (this.host.options.landed ?? landedCommits)({
             repoDir: repo.path,
             ...(repo.origin ? { remote: repo.origin } : {}),
             defaultBranch: into,
-            members: open.members,
+            members,
             ...(mergedSha ? { merged: mergedSha } : {}),
             ...(open.generated ? { generated: open.generated } : {}),
           });
@@ -342,7 +529,7 @@ export class BatchMerges {
       repoDir: repo.path,
       ...(repo.origin ? { remote: repo.origin } : {}),
       defaultBranch: into,
-      members: open.members,
+      members,
       landed,
       ...(mergedSha ? { merged: mergedSha } : {}),
     });
@@ -351,12 +538,12 @@ export class BatchMerges {
     const saved = this.host.save(
       repo.id,
       unfixed(
-        merged(record, landed, this.host.options.now(), lost),
+        merged({ ...record, open: delivered }, landed, this.host.options.now(), lost),
         open.members.flatMap((member) => declarationsOf(record, member)),
       ),
     );
-    this.host.options.note(BATCH_WORDS.merged(repo.name, label, open.members.length));
-    for (const member of open.members) {
+    this.host.options.note(BATCH_WORDS.merged(repo.name, label, members.length));
+    for (const member of members) {
       const people = lost.get(member.taskId);
       if (people?.length)
         this.host.options.note(
@@ -423,4 +610,17 @@ export class BatchMerges {
       this.host.save(repo.id, { ...record, ways });
     return ways;
   }
+}
+
+/** A member of the open batch as the batch's words name it: its task's key, else its title. */
+export function memberName(
+  options: Pick<BatchesOptions, "name">,
+  record: BatchRecord,
+  taskId: string,
+): string {
+  return (
+    options.name?.(taskId) ??
+    record.open?.members.find((member) => member.taskId === taskId)?.title ??
+    taskId
+  );
 }

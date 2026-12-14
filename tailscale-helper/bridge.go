@@ -65,14 +65,23 @@ type forwardHeader struct {
 	Caller CallerFacts `json:"caller"`
 }
 
+// dialRequest is the first line on the local dial proxy: a dial to Target, or,
+// with Listen set, a listen on this device's tailnet port Listen held open
+// while the proxy connection stays open, each connection forwarded to
+// ForwardAddr on loopback under the same token, as incoming streams are.
 type dialRequest struct {
-	Token  string `json:"token"`
-	Target string `json:"target"`
+	Token       string `json:"token"`
+	Target      string `json:"target"`
+	Listen      int    `json:"listen,omitempty"`
+	ForwardAddr string `json:"forwardAddr,omitempty"`
 }
 
 type dialResponse struct {
 	OK    bool   `json:"ok"`
 	Error string `json:"error,omitempty"`
+	// A listen's answer: this device's Tailscale addresses and MagicDNS name, where it listens.
+	TailscaleIPs []string `json:"tailscaleIPs,omitempty"`
+	DNSName      string   `json:"dnsName,omitempty"`
 }
 
 // Bridge runs one tsnet.Server, forwarding incoming Tailscale TCP connections
@@ -244,11 +253,15 @@ func (b *Bridge) acceptTailscale() {
 }
 
 func (b *Bridge) forwardIncoming(tsConn net.Conn) {
+	b.forwardTo(tsConn, b.cfg.ForwardAddr)
+}
+
+func (b *Bridge) forwardTo(tsConn net.Conn, forwardAddr string) {
 	defer tsConn.Close()
 
 	caller := b.lookupCaller(tsConn.RemoteAddr())
 	dialer := net.Dialer{Timeout: 5 * time.Second}
-	localConn, err := dialer.DialContext(b.ctx, "tcp", b.cfg.ForwardAddr)
+	localConn, err := dialer.DialContext(b.ctx, "tcp", forwardAddr)
 	if err != nil {
 		return
 	}
@@ -339,6 +352,10 @@ func (b *Bridge) handleDialProxy(localConn net.Conn) {
 	if subtle.ConstantTimeCompare([]byte(req.Token), []byte(b.cfg.Token)) != 1 {
 		return
 	}
+	if req.Listen > 0 {
+		b.handleListen(localConn, reader, req)
+		return
+	}
 	if strings.TrimSpace(req.Target) == "" {
 		writeDialResponse(localConn, dialResponse{OK: false, Error: "missing target"})
 		return
@@ -364,6 +381,66 @@ func (b *Bridge) handleDialProxy(localConn net.Conn) {
 		}
 	}
 	pipeBoth(localConn, tsConn)
+}
+
+// handleListen listens on this device's tailnet at req.Listen until the proxy
+// connection that asked closes, forwarding each connection to req.ForwardAddr,
+// which must be on loopback, so a listen never sends a stream off this computer.
+func (b *Bridge) handleListen(localConn net.Conn, reader *bufio.Reader, req dialRequest) {
+	host, _, err := net.SplitHostPort(req.ForwardAddr)
+	if req.Listen > 65535 || err != nil || !isLoopbackHost(host) {
+		writeDialResponse(localConn, dialResponse{OK: false, Error: "listen needs a port and a loopback forwardAddr"})
+		return
+	}
+	ln, err := b.srv.Listen("tcp", fmt.Sprintf(":%d", req.Listen))
+	if err != nil {
+		writeDialResponse(localConn, dialResponse{OK: false, Error: err.Error()})
+		return
+	}
+	defer ln.Close()
+
+	resp := dialResponse{OK: true}
+	statusCtx, cancel := context.WithTimeout(b.ctx, 5*time.Second)
+	if ev, err := b.readStatus(statusCtx, ""); err == nil {
+		resp.TailscaleIPs = ev.TailscaleIPs
+		resp.DNSName = ev.DNSName
+	}
+	cancel()
+	if !writeDialResponse(localConn, resp) {
+		return
+	}
+
+	// The listen ends when the asker closes its connection or the bridge stops.
+	done := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(io.Discard, reader)
+		close(done)
+	}()
+	go func() {
+		select {
+		case <-done:
+		case <-b.ctx.Done():
+		}
+		_ = ln.Close()
+		_ = localConn.Close()
+	}()
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			<-done
+			return
+		}
+		b.wg.Add(1)
+		go func(c net.Conn) {
+			defer b.wg.Done()
+			b.forwardTo(c, req.ForwardAddr)
+		}(conn)
+	}
+}
+
+func isLoopbackHost(host string) bool {
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func writeDialResponse(conn net.Conn, resp dialResponse) bool {

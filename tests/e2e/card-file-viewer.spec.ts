@@ -144,14 +144,20 @@ test("a card's PDF, recording, picture and sound open in the app's own viewer by
     await expect(view(CARD_FILES_VIEW.walkthrough.name)).toBeFocused();
 
     // Section: the picture shows its own size; the sound plays on Space.
+    // Esc fades the viewer out and only then hands focus back to the View
+    // that opened it, taking focus from a View focused during the fade, whose
+    // Enter then opens the same file again: the next View waits for the
+    // viewer to be gone.
     await pressKey(view(CARD_FILES_VIEW.picture.name), "Enter");
     await expect(meta(page)).toHaveText("480 × 270");
     await page.keyboard.press("Escape");
+    await expect(viewer(page)).toHaveCount(0);
     await pressKey(view(CARD_FILES_VIEW.voicemail.name), "Enter");
     await expect(player).toHaveAttribute("data-file-viewer-player", "paused");
     await page.keyboard.press(" ");
     await expect(player).toHaveAttribute("data-file-viewer-player", /playing|ended/);
     await page.keyboard.press("Escape");
+    await expect(viewer(page)).toHaveCount(0);
 
     // Section: a recording cut off mid-copy says it will not play and keeps Save.
     await pressKey(view(CARD_FILES_VIEW.cutOff.name), "Enter");

@@ -1,11 +1,15 @@
-import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { type FSWatcher, mkdirSync, writeFileSync } from "node:fs";
+import type { FSWatcher } from "node:fs";
 import { join } from "node:path";
-import { STANDBY_DIR } from "@core/standby/keeper";
-import { type FolderWatch, readTakeOverAsk, TakeOverHere } from "@core/standby/takeOver";
+import {
+  type FolderWatch,
+  readTakeOverAsk,
+  TakeOverHere,
+  writeHomeReach,
+} from "@core/standby/takeOver";
 import { TAKE_OVER_WORDS } from "@core/standby/words";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { keptCopy } from "../../../tests/helpers/keptCopy";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   createWindowsFreshAuthentication,
@@ -36,34 +40,6 @@ afterEach(() => {
   for (const each of views.splice(0)) each.dispose();
 });
 
-/** A work folder as the work's copy leaves it: a whole copy, and what the home last said. */
-function keptCopy(): string {
-  const workDir = scratchDir("infinitary-view-take-over-");
-  const stream = randomUUID();
-  mkdirSync(join(workDir, STANDBY_DIR, "copy"), { recursive: true });
-  writeFileSync(
-    join(workDir, STANDBY_DIR, "state.json"),
-    JSON.stringify({ version: 1, stream, seq: 12, at: 1_700_000_000_000 }),
-  );
-  writeFileSync(
-    join(workDir, STANDBY_DIR, "home.json"),
-    JSON.stringify({
-      name: "MacBook Pro",
-      from: {
-        userData: "/Users/someone/Library/Application Support/infinitary",
-        homeDir: "/Users/someone",
-      },
-      projects: [],
-      homeNumber: 1,
-      stream,
-      seq: 12,
-      at: 1_700_000_000_000,
-      copies: [],
-    }),
-  );
-  return workDir;
-}
-
 describe("the window's Take over", () => {
   it("ends the click's wait when the window stops waiting, with no answer from the work", async () => {
     const workDir = keptCopy();
@@ -92,6 +68,7 @@ describe("the window's Take over", () => {
       own: async () => ({ deviceId: "studio", name: "Mac Studio" }),
       homeNumber: () => 1,
       inReach: () => true,
+      firstMateHere: async () => false,
       arrive: async () => ({ addresses: [] }),
       filesOf: (move) => join(scratchDir("infinitary-view-take-over-files-"), move),
       started: () => {},
@@ -115,6 +92,40 @@ describe("the window's Take over", () => {
       ok: false,
       text: TAKE_OVER_WORDS.homeInReach("MacBook Pro"),
     });
+  });
+});
+
+/**
+ * A computer whose Can control is off still takes over while the computer
+ * that runs the first mate is out of reach (#341's plan, part 3: "Take over
+ * stays where it is ... This holds also when that computer cannot
+ * control."). Its window is cut, so its own contact says nothing; it offers
+ * Take over only once its work says the home is out of its reach.
+ */
+describe("the window's Take over while Can control is off", () => {
+  it("offers Take over only once the work says the home is out of reach, and hears it change", async () => {
+    const workDir = keptCopy();
+    const changed = vi.fn();
+    const view = new ViewTakeOver({
+      workDir,
+      deviceId: "studio",
+      authentication: () => ({ available: async () => true, confirm: async () => true }),
+      started: () => {},
+      changed,
+      watch: missesEveryChange,
+      lookMs: 10,
+    });
+    views.push(view);
+    view.watchReach();
+    // The work has not said yet: a cut window cannot tell, so it offers nothing.
+    expect(view.offer("lost", true)).toBeUndefined();
+    writeHomeReach(workDir, true);
+    expect(view.offer("lost", true)).toBeUndefined();
+    writeHomeReach(workDir, false);
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(view.offer("lost", true)?.ready).toBe(true);
+    // A window that can control reads its own contact, as before.
+    expect(view.offer("in-reach")).toBeUndefined();
   });
 });
 

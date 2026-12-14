@@ -48,12 +48,19 @@ export function cardMutationText(mutation: CardMutation): string {
       return tail([
         repeated,
         `Wrote on the thread of card ${card} as ${mutation.contributor.label}.`,
-        lineWords(mutation),
+        lineWords(mutation) + heldLineWords(mutation),
         mutation.unchanged?.length
           ? `The card itself is unchanged (${mutation.unchanged.join(", ")}).`
           : "",
       ]);
   }
+}
+
+export function heldLineWords(mutation: CardMutation): string {
+  // i18n-exempt: a receipt served only to the agent that wrote the line
+  return mutation.display === "held"
+    ? " The captain cannot see your line until the card shows on their stack."
+    : "";
 }
 
 /**

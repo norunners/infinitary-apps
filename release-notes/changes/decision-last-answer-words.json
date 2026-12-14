@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "decision-last-answer-words",
+      "kind": "fix",
+      "title": "The Decisions row says in words what your decision model last answered",
+      "body": "In Settings → Intelligence, the Decisions row's last answer showed a bare word in English, such as \"fails\", whatever your language and whichever job had asked. It now names the job and says each of its answers in your language, such as \"Reader check on cards: sentences too long and opening says what it means\".",
+      "area": "settings",
+      "picture": {
+        "dark": "decision-last-answer-words-dark.webp",
+        "light": "decision-last-answer-words-light.webp",
+        "alt": "Settings, Intelligence, Decisions: under Jev · TypeSafe · on, a smaller line reads last answer · Reader check on cards: sentences too long and opening says what it means · 612 tokens"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

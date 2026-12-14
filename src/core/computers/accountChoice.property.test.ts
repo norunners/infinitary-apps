@@ -10,9 +10,10 @@ import { claudeAvailableModels } from "../claude/claudeModels";
 import { resetStoreLeasesForTest } from "../claude/claudeStoreLease";
 import { AccountVault } from "../pi/accountVault";
 import { accountKey } from "../placed/placedAccounts";
-import { AccountSelector } from "../routing/accountRouter";
+import type { AccountSelector } from "../routing/accountRouter";
 import type { AccountDecisionInput } from "../storage/decisionStore";
-import { AccountSelectors, SelectionMarks } from "./accountChoice";
+import { AccountSelectors, SelectionMarks, withheldModelsOf } from "./accountChoice";
+import { ownAccountFacts } from "./accountFacts";
 import { signInsReport } from "./signInsReport";
 
 // INF-8732 (INF-8661 part 3): one rule chooses an account on every computer.
@@ -28,6 +29,13 @@ import { signInsReport } from "./signInsReport";
 // switch card (`roomElsewhere`).
 // Each case is a seeded set of two to four Claude accounts; the facts are
 // laid on one real vault, and both selectors read it.
+// INF-11370 (INF-11366's plan, part 1): the home's selector reads its own
+// facts the way it reads a computer's - built by the same function
+// (`ownAccountFacts`) and read through the same pool - so from the same
+// facts, fresh or older than the staleness limit, both also give the same
+// downgrade words for a withheld account (`withheldModelsOf`) and the same
+// answer to wait or fail when only a cut-off holds a start
+// (`AccountSelectors.signInHold`).
 
 const SEED = 0x8732;
 const CASES = 150;
@@ -63,6 +71,8 @@ type Facts = {
 
 type Case = {
   accounts: Facts[];
+  /** How old the allowance reading is when the selectors read it, in minutes. */
+  age: number;
   pinned?: number;
   /** Account indexes picked before, oldest first. */
   picked: number[];
@@ -95,7 +105,9 @@ function caseOf(next: () => number): Case {
   const pinned = next() < 0.3 ? Math.floor(next() * count) : undefined;
   const picked = Array.from({ length: Math.floor(next() * 4) }, () => Math.floor(next() * count));
   const project = pick(next, ["acme", "home", "site", null] as const);
-  return { accounts, ...(pinned !== undefined ? { pinned } : {}), picked, project };
+  // Either side of the one staleness limit (`READING_STALE_AFTER_MS`, 30 minutes).
+  const age = pick(next, [0, 29, 31, 90] as const);
+  return { accounts, age, ...(pinned !== undefined ? { pinned } : {}), picked, project };
 }
 
 afterEach(() => resetStoreLeasesForTest());
@@ -180,13 +192,14 @@ async function both(facts: Case, dir: string) {
   for (const index of facts.picked) {
     now += MINUTE;
     const id = ids[index] as string;
-    vault.markSelected(id);
+    marks.mark(id);
     marks.mark(accountKey(DEVICE, id));
   }
   now += MINUTE;
+  const readAt = now - facts.age * MINUTE;
   const allowance: QuotaSnapshotView = {
-    generatedAt: new Date(now).toISOString(),
-    fetchedAt: now,
+    generatedAt: new Date(readAt).toISOString(),
+    fetchedAt: readAt,
     providers: facts.accounts.flatMap((account, index) =>
       account.left === undefined ? [] : [reading(ids[index] as string, account.left)],
     ),
@@ -199,24 +212,29 @@ async function both(facts: Case, dir: string) {
     latestRouting: () => ({ provider: CLAUDE_PROVIDER_ID, model: OPUS }) as never,
   };
   const projectOf = () => facts.project;
-  const home = new AccountSelector({
-    pool: vault,
-    quota: { latest: () => allowance },
-    accountModels: () => vault.availableModelsByAccount(),
-    flagshipAccountId: () => null,
-    decisions,
-    now: clock,
-    projectOf,
+  const homeFacts = ownAccountFacts({
+    rows: () => vault.viewsNow(),
+    vault,
+    allowance: () => allowance,
   });
   const selectors = new AccountSelectors({
-    home,
+    home: () => homeFacts,
     said: () => report,
     projectOf,
     decisions,
     marks,
     now: clock,
   });
-  return { ids, home, there: selectors.at(DEVICE), recorded };
+  return {
+    ids,
+    home: selectors.at(null),
+    there: selectors.at(DEVICE),
+    recorded,
+    selectors,
+    homeFacts,
+    report,
+    now: clock,
+  };
 }
 
 /** A candidate's verdict in a word: the reason a withheld one names differs in text by computer. */
@@ -229,6 +247,17 @@ describe("one account rule on every computer", () => {
       const facts = caseOf(next);
       const at = await both(facts, scratchDir(`account-choice-${index}-`));
       const label = JSON.stringify(facts);
+      // The same downgrade words for every withheld account, on either computer.
+      const listed = () => [{ provider: CLAUDE_PROVIDER_ID, id: OPUS }];
+      expect(withheldModelsOf(at.report, at.now(), listed), label).toEqual(
+        withheldModelsOf(at.homeFacts, at.now(), listed),
+      );
+      // The same wait or fail when only a cut-off holds a start.
+      const hold = (deviceId: string | null) => {
+        const held = at.selectors.signInHold(deviceId);
+        return held && { ...held, account: held.account.replace(`@${DEVICE}`, "") };
+      };
+      expect(hold(DEVICE), label).toEqual(hold(null));
       expect(at.there.crewAccount(CLAUDE_PROVIDER_ID, OPUS, undefined, "task"), label).toBe(
         at.home.crewAccount(CLAUDE_PROVIDER_ID, OPUS, undefined, "task"),
       );

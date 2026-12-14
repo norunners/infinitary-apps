@@ -1,22 +1,20 @@
 import { secretName as nameOf } from "@shared/secretNames";
-import {
-  SECRET_DEVICE_WORDS,
-  type SecretApprovals,
-  type SecretDecision,
-  type SecretDecisionInput,
-  type SecretEnrollInput,
-  type SecretsView,
-} from "@shared/secrets";
-import { askingView } from "../askedFromAView";
+import type { SecretApprovals, SecretDecision, SecretDecisionInput } from "@shared/secrets";
+import { askingView, askingViewLists } from "../askedFromAView";
 import { type SecretAsk, secretApprovers } from "./approvalCard";
-import { approvalKey, type ChallengeNonce, type RemoteDecision } from "./approvals";
-import type { ApprovalDevice } from "./authority";
-import { ApproverNeeds, enrollCardBody } from "./enrollment";
+import {
+  type ChallengeNonce,
+  type RemoteDecision,
+  ROWS_DECISION_FORMAT,
+  ROWS_DECISION_TASK,
+} from "./approvals";
+import type { SecretEnrollments } from "./enrollments";
+import { SECRET_APPROVER_FROM_CONTROLLER } from "./fromAWindow";
 import type { ProtectedSecrets } from "./protected";
 import { receiptView } from "./receiptView";
 import type { SecretRequests, UseReceipt } from "./requests";
 import { savedIdentities, withUse } from "./settingsUseView";
-import type { UseCards } from "./useCards";
+import { cardGroupOf, type UseCards } from "./useCards";
 
 /** What a device's approvals read of Secrets' protected owner (`SecretsSettings`' own). */
 type Owner = { protected: ProtectedSecrets; requests: SecretRequests };
@@ -27,85 +25,40 @@ export type RemoteDecisionsHost = {
   options: {
     open?: (initialize: boolean) => Promise<ProtectedSecrets>;
     keyBrings?: (nonce: ChallengeNonce) => SecretApprovals["brings"];
-    withdraw: (id: string, reason: string) => void;
-    changed: () => void;
   };
   /** The protected owner, opened when it is not open yet. */
   ready: () => Promise<Owner | undefined>;
-  /** Every pass the controller holds, by its id; a card's passes share its group. */
-  offers: Map<string, { group: string }>;
   /** Whether a card of this group is up with its passes. */
   offering: (group: string) => boolean;
-  /** Raises a host card whose choices each run once (`SecretsSettings.offer`). */
-  offer: (
-    group: string,
-    title: string,
-    body: string,
-    actions: { label: string; run: () => Promise<void> }[],
-  ) => void;
+  /**
+   * Whether `pass` is the card of `group`'s Only this time now, or with
+   * `task` its Allow for this task (Allow for each task on a shared card).
+   */
+  offers: (group: string, pass: string, task: boolean) => boolean;
+  /** The switch on each paired device's row and the code cards it leads to. */
+  enrollments: Pick<SecretEnrollments, "isAsked" | "confirmHere">;
   /** Uses whose approval card is up. */
   useCards: UseCards;
   /** Who asks and what runs, from the use's checked facts. */
   ask: (owner: Owner, request: string) => SecretAsk;
   /** Takes down a use's card once it no longer waits. */
   withdrawUseCard: (receipt: UseReceipt) => void;
-  /** The approving devices' next list, under fresh local confirmation (`SecretAuthorityChanges`). */
-  saveDevices: (
-    owner: Owner,
-    change: (devices: ApprovalDevice[]) => ApprovalDevice[],
-    reason: string,
-  ) => Promise<boolean>;
-  /** Says a line in the status line of the window that asked. */
-  say: (line: string) => void;
+  /**
+   * Answers a use card with `run` while no press on it is taken, then draws
+   * it again with any row still waiting or takes it down; false, running
+   * nothing, while a press on it is already being answered.
+   */
+  answerCard: (card: string, run: () => Promise<void>) => Promise<boolean>;
 };
 
 /**
  * A phone's or a Mac's approvals (docs/secrets.md, "Remote decisions"), for
  * Settings' controller (`SecretsSettings`): what one device reads of the uses
- * waiting now, the key it offers through the code card, and its signed Allow
- * or its Deny, with the phones Settings -> Devices asked for a key.
+ * waiting now and its signed Allow or its Deny; the key it offers through the
+ * code card is `SecretEnrollments`'.
  */
 export class SecretRemoteDecisions {
-  /**
-   * Paired phones whose switch the captain turned on in Settings -> Devices:
-   * each offers its key when it next reads its approvals. Process-local, like
-   * the cards it leads to; nothing is enrolled until the code card is confirmed.
-   */
-  readonly askedPhones = new Set<string>();
-  /** The paired device each waiting enrollment offer came from, by its approval device. */
-  private readonly offeredFrom = new Map<string, string>();
-  private readonly needs = new ApproverNeeds();
-
   constructor(private readonly host: RemoteDecisionsHost) {}
-
-  /** Paired phones on their way to approving: a key's card is up, or the home waits for the key. */
-  phoneSetups(): NonNullable<SecretsView["phones"]> {
-    const comparing = new Map(
-      [...this.offeredFrom]
-        .filter(([device]) => this.host.offering(`enroll-${device}`))
-        .map(([device, paired]) => [paired, `card-secrets-enroll-${device}`]),
-    );
-    return [
-      ...[...comparing].map(([paired, card]) => ({ paired, state: "comparing" as const, card })),
-      ...[...this.askedPhones]
-        .filter((paired) => !comparing.has(paired))
-        .map((paired) => ({ paired, state: "waiting" as const, ...this.needs.of(paired) })),
-    ];
-  }
-
-  /** The switch on a paired phone turned off before its key enrolled: stop asking, and take down its card. */
-  cancelPhone(paired: string): void {
-    this.askedPhones.delete(paired);
-    this.needs.delete(paired);
-    for (const [device, from] of this.offeredFrom) {
-      if (from !== paired) continue;
-      this.offeredFrom.delete(device);
-      const group = `enroll-${device}`;
-      for (const [id, offer] of this.host.offers)
-        if (offer.group === group) this.host.offers.delete(id);
-      this.host.options.withdraw(`card-secrets-${group}`, SECRET_DEVICE_WORDS.cancelled);
-    }
-  }
 
   /**
    * What a phone reads (docs/secrets.md, "Remote decisions"): its enrollment, and the uses
@@ -166,86 +119,17 @@ export class SecretRemoteDecisions {
         ? { label: enrolled.label, generation: enrolled.generation, key: enrolled.publicKey }
         : null,
       offered: this.host.offering(`enroll-${device}`),
-      asked: !!view && this.askedPhones.has(view),
+      asked: !!view && this.host.enrollments.isAsked(view),
       waiting,
       ...(owner && !(await owner.protected.canConfirm())
         ? { approvers: secretApprovers(owner.protected) }
         : {}),
       brings: owner ? (this.host.options.keyBrings?.(nonceFor) ?? []) : [],
+      ...(owner ? { formats: [ROWS_DECISION_FORMAT, ROWS_DECISION_TASK] } : {}),
+      ...(askingViewLists(SECRET_APPROVER_FROM_CONTROLLER)
+        ? { confirmHere: this.host.enrollments.confirmHere() }
+        : {}),
     };
-  }
-
-  /**
-   * A phone offers its approval key. Nothing changes until the captain compares
-   * the code on both screens and confirms on this computer; a new key for the
-   * same device enrolls it at the next generation.
-   */
-  async enroll(input: SecretEnrollInput): Promise<SecretApprovals> {
-    // The paired device that asks, so its row in Settings -> Devices carries the switch.
-    const paired = askingView();
-    const key = input.key;
-    if (paired && this.needs.heard(paired, input, this.askedPhones.has(paired)))
-      this.host.options.changed();
-    if (key === undefined) return this.approvals(input.device);
-    const owner = await this.host.ready().catch(() => undefined);
-    const current = owner?.protected
-      .authority()
-      ?.devices.find((one) => one.device === input.device);
-    // Only Secrets that are set up and open can take an approval device. The same
-    // key offered again from a paired device the home has not linked it to links
-    // it, through the same comparison and confirmation as a new key.
-    // Enrolling saves under this computer's own confirmation, so one that
-    // cannot confirm the person raises no code card it could not carry out.
-    if (
-      owner &&
-      (await owner.protected.status()) === "available" &&
-      (await owner.protected.canConfirm()) &&
-      approvalKey(key) &&
-      (current?.publicKey !== key || (!!paired && current.paired !== paired))
-    ) {
-      if (paired) this.offeredFrom.set(input.device, paired);
-      else this.offeredFrom.delete(input.device);
-      const settled = () => {
-        if (paired) this.askedPhones.delete(paired);
-        this.offeredFrom.delete(input.device);
-      };
-      this.host.offer(
-        `enroll-${input.device}`,
-        SECRET_DEVICE_WORDS.enrollTitle(input.label),
-        enrollCardBody(input, key, current),
-        [
-          {
-            label: SECRET_DEVICE_WORDS.confirm,
-            run: async () => {
-              const saved = await this.host.saveDevices(
-                owner,
-                (devices) => {
-                  const previous = devices.find((one) => one.device === input.device);
-                  return [
-                    ...devices.filter((one) => one.device !== input.device),
-                    {
-                      device: input.device,
-                      label: input.label,
-                      generation: (previous?.generation ?? 0) + 1,
-                      publicKey: key,
-                      ...(paired ? { paired } : {}),
-                    },
-                  ];
-                },
-                `Let ${input.label} approve Secrets uses.`,
-              );
-              settled();
-              this.host.say(
-                saved ? SECRET_DEVICE_WORDS.enrolled(input.label) : SECRET_DEVICE_WORDS.unchanged,
-              );
-            },
-          },
-          { label: SECRET_DEVICE_WORDS.notNow, run: async () => settled() },
-        ],
-      );
-      this.host.options.changed();
-    }
-    return this.approvals(input.device);
   }
 
   /** A phone's decision on one use: Allow passes only with its enrolled signature; a refusal needs none. */
@@ -255,6 +139,7 @@ export class SecretRemoteDecisions {
     if (input.kind === "deny") {
       return { state: (await owner.requests.deny(input.request))?.state ?? "unavailable" };
     }
+    if (input.kind === "allow-rows") return this.decideRows(owner, input);
     const decision: RemoteDecision = {
       kind: "remote",
       device: input.device,
@@ -267,5 +152,76 @@ export class SecretRemoteDecisions {
       this.host.withdrawUseCard(started),
     );
     return { state: receipt?.state ?? "unavailable" };
+  }
+
+  /**
+   * One device's signed Allow for a shared card's ticked rows
+   * (`infinitary-secrets-decision/2`; docs/secrets.md, "Uses that wait
+   * together"). The press must be on the card's current drawing: its pass is
+   * still one the card offers, so no row joined after the person saw it.
+   * Signed as Allow for this task, the pass must be that answer's, so the
+   * card offered it for every row, and each row's task then holds the
+   * allowance this computer's own Allow for this task grants.
+   * The rows it signs and the rows it read unticked must name every row the
+   * card shows now, each once, or nothing is allowed or refused. Every signed
+   * row is checked again first; one whose facts changed ends `invalidated`
+   * and the rest keep waiting, since one signature allows its whole list or
+   * none of it. Then the signature spends every row's
+   * challenge at once, the rows start in the signed order, each awaited only
+   * until its program begins, and the rows read unticked are refused.
+   */
+  private async decideRows(
+    owner: Owner,
+    input: Extract<SecretDecisionInput, { kind: "allow-rows" }>,
+  ): Promise<SecretDecision> {
+    // No await lies between this check and `answerCard` taking the card's
+    // offers down, so no row can join in between.
+    const task = input.allows === "task";
+    if (!this.host.offers(cardGroupOf(input.card), input.pass, task)) return { state: "waiting" };
+    const listed = this.host.useCards.on(input.card).filter((one) => owner.requests.pending(one));
+    const signed = input.uses.map((use) => use.request);
+    const named = [...signed, ...input.refused];
+    if (
+      listed.length === 0 ||
+      named.length !== listed.length ||
+      new Set(named).size !== named.length ||
+      !listed.every((one) => named.includes(one))
+    )
+      return { state: "waiting" };
+    let allowed = false;
+    const answered = await this.host.answerCard(input.card, async () => {
+      for (const request of signed) if (!(await owner.requests.recheck(request))) return;
+      const uses: { request: string; digest: string }[] = [];
+      for (const request of signed) {
+        const pending = owner.requests.pending(request);
+        if (!pending) return;
+        uses.push({ request, digest: pending.digest });
+      }
+      const proofs = owner.protected.confirmRemoteUses(
+        {
+          device: input.device,
+          generation: input.generation,
+          signature: input.signature,
+          uses: input.uses,
+          ...(task ? { kind: "task" as const } : {}),
+        },
+        uses,
+      );
+      if (!proofs) return;
+      allowed = true;
+      for (const [i, request] of signed.entries())
+        await owner.requests.approve(request, proofs[i], "launched");
+      for (const request of input.refused)
+        if (owner.requests.status(request)?.state === "waiting") await owner.requests.deny(request);
+    });
+    if (!answered) return { state: "waiting" };
+    const states = signed.map((one) => owner.requests.status(one)?.state ?? "unavailable");
+    if (!allowed) return { state: states.find((one) => one !== "waiting") ?? "waiting" };
+    return {
+      state:
+        states.find((one) => one !== "executing" && one !== "completed") ??
+        states[0] ??
+        "unavailable",
+    };
   }
 }

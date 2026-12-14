@@ -661,7 +661,7 @@ describe("a repair's answer to its project's held batch", () => {
     ]);
     expect(at.open()?.hold).toBeUndefined();
     expect(at.forge.batchHead).not.toBe(before);
-    expect(at.forge.batch?.title).toBe("chore: merge 4 approved changes");
+    expect(at.forge.batch?.title).toBe("merge 4 approved changes");
   });
 
   // Intent: INF-6910's defect, a bug being fixed: the repair read the held batch's checks with
@@ -869,7 +869,7 @@ describe("a repair's answer to its project's held batch", () => {
     expect(repairTrialOf(at.batches.record(REPO))?.passed).toBe(true);
     expect(at.open()?.hold?.head).toBe(heldHead);
 
-    // Reconfirming with new story words at the same commit names the passed run and says words moved.
+    // Public prose isn't the authored squash: changing only the prose keeps the passed run.
     const rewordedStory: ChangePresentation = {
       ...STORY,
       revision: 2,
@@ -881,6 +881,22 @@ describe("a repair's answer to its project's held batch", () => {
         : { revisions: [rewordedStory], receipts: [] },
     );
     expect(await at.service.publication.open(TASK, { title: STORY.title, presentation: 2 })).toBe(
+      BATCH_OPEN_WORDS.confirmed(BRANCH),
+    );
+    await at.pass();
+    expect(repairTrialOf(at.batches.record(REPO))).toMatchObject({ head: trialHead, passed: true });
+
+    const changedMessage: ChangePresentation = {
+      ...rewordedStory,
+      revision: 3,
+      squash: { subject: "APP-42 Read dates with a time zone", body: "Keep the original offset." },
+    };
+    at.tasks.delivery.updateChangePresentation(TASK, (current) => ({
+      ...current,
+      revisions: [...(current?.revisions ?? []), changedMessage],
+      receipts: current?.receipts ?? [],
+    }));
+    expect(await at.service.publication.open(TASK, { title: STORY.title, presentation: 3 })).toBe(
       `${BATCH_OPEN_WORDS.confirmed(BRANCH)}\n\n${BATCH_OPEN_WORDS.replacesPassedTrial(trialHead, "words", HEAD)}`,
     );
 
@@ -900,8 +916,8 @@ describe("a repair's answer to its project's held batch", () => {
       versionReadings: { [HEAD]: sameReading, [newHead]: sameReading },
     });
     const newCommitStory: ChangePresentation = {
-      ...rewordedStory,
-      revision: 3,
+      ...changedMessage,
+      revision: 4,
       head: newHead,
     };
     at.tasks.delivery.updateChangePresentation(TASK, (current) =>
@@ -909,7 +925,7 @@ describe("a repair's answer to its project's held batch", () => {
         ? { ...current, revisions: [...current.revisions, newCommitStory] }
         : { revisions: [newCommitStory], receipts: [] },
     );
-    expect(await at.service.publication.open(TASK, { title: STORY.title, presentation: 3 })).toBe(
+    expect(await at.service.publication.open(TASK, { title: STORY.title, presentation: 4 })).toBe(
       `${BATCH_OPEN_WORDS.confirmed(BRANCH)}\n\n${BATCH_OPEN_WORDS.replacesPassedTrial(secondTrialHead, "version", HEAD)}`,
     );
   });

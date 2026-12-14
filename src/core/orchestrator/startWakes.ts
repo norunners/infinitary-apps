@@ -84,8 +84,8 @@ export type StartFacts =
       /**
        * Starts a spent allowance stopped on one computer at one level, told
        * once for the group (`SpentStarts`): the app's own card asks the
-       * captain. `reset` is the one word when that allowance reset while
-       * the tasks still waited on the captain's answer.
+       * captain. `reset` is the one word when that allowance reset, or a
+       * reading showed it back (`back`), while tasks still waited.
        */
       kind: "spent-start";
       /** When the group opened, or for `left` when this start stopped: tells one telling from the next. */
@@ -101,7 +101,11 @@ export type StartFacts =
       room: string[];
       tasks: WakeKeyedTask[];
       reset?: true;
-      /** The captain chose Leave them on the app's card: one later start it stopped, told on its own. */
+      /** With `reset`: a reading showed room again before the predicted reset. */
+      back?: true;
+      /** With `reset`: the captain chose Wait on the app's card, so the first mate starts these now. */
+      waited?: true;
+      /** The captain chose Wait on the app's card: one later start it stopped, told on its own. */
       left?: true;
       /**
        * The captain chose Run on this model, by label, and these listed
@@ -212,6 +216,8 @@ export type StartFacts =
       waitsFor: string;
       /** The event the gone rule watched, when the app still knows it. */
       watched?: { integration: string; event: string; filter?: Record<string, string> };
+      /** True for a step for the captain, whose card the event holds (docs/required-actions.md, "A step's waits"). */
+      step?: true;
     }
   | {
       /** A queued task waits on a task that closed without finishing. */
@@ -221,6 +227,8 @@ export type StartFacts =
       edgeGeneration: string;
       /** How the blocker closed. */
       closed: string;
+      /** The waiting task is a side-effect task, an outside action's own task. */
+      sideEffect?: boolean;
     }
   | {
       /**
@@ -460,7 +468,7 @@ export const START_WORDS: KindWords<StartFacts> = {
     const allowance = `${facts.who}'s ${facts.providers} allowance for ${facts.level} tasks`;
     // i18n-exempt: a wake served to the first mate's model
     if (facts.reset)
-      return `[fm-op] ${allowance} reset. These tasks it stopped are still open with nothing running: ${tasks}. update_task start_now starts each one you still want.`;
+      return `[fm-op] ${allowance} ${facts.back ? "has room again before its reset" : "reset"}. These tasks it stopped are still open with nothing running: ${tasks}. ${facts.waited ? `The captain chose Wait for ${facts.providers} on the app's card, so start each of them now with update_task start_now.` : "update_task start_now starts each one you still want."}`;
     // i18n-exempt: a wake served to the first mate's model
     const resets =
       facts.resetsAt !== undefined
@@ -468,14 +476,14 @@ export const START_WORDS: KindWords<StartFacts> = {
         : "";
     // i18n-exempt: a wake served to the first mate's model
     if (facts.left)
-      return `[fm-op] ${allowance} is spent${resets}, so this task could not start and is open with nothing running: ${tasks}. The captain chose Leave them on the app's card for the work it stops there until the reset, so raise no card of your own about it and start it again only if the captain asks you to.`;
+      return `[fm-op] ${allowance} is spent${resets}, so this task could not start and is open with nothing running: ${tasks}. The captain chose Wait for ${facts.providers} on the app's card for the work it stops there, so raise no card of your own about it and leave it stopped: the app tells you when that allowance is back, then start it.`;
     // i18n-exempt: a wake served to the first mate's model
     if (facts.notOn)
       return `[fm-op] The captain chose Run on ${facts.notOn} on the app's card for ${allowance}, which is spent${resets}, but these tasks it stopped found no room on ${facts.notOn} where they run, such as when their project does not use that model's account, so the app left them on their usual route, open with nothing running: ${tasks}. ${facts.resetsAt !== undefined ? "The app tells you once the allowance resets; raise no card of your own about them, and start none of them again before then unless the captain asks you to." : "No reading says when it resets; raise no card of your own about them, and start one again with update_task start_now only if the captain asks you to."}`;
     // i18n-exempt: a wake served to the first mate's model
     const room =
       facts.room.length > 0
-        ? `The app put up its own card asking the captain whether to run them on ${facts.room.join(" or ")}${facts.resetsAt !== undefined ? " until the reset; the captain's choice there also starts later work it stops" : "; no reading says when it resets, so the captain's choice there covers only these tasks"}, so raise no card of your own about it, and start none of them again unless the captain asks you to.`
+        ? `The app put up its own card asking the captain whether to run them on ${facts.room.join(" or ")}${facts.resetsAt !== undefined ? " until the reset" : ""}, or to wait for ${facts.providers}; ${facts.resetsAt !== undefined ? "the captain's choice there also covers later work it stops" : "no reading says when it resets, so a model the captain chooses there runs only these tasks, while Wait also holds later work it stops until a reading shows the allowance back"}. Raise no card of your own about it, and start none of them again unless the captain asks you to. The card goes by itself once they start or the allowance is back. When the captain answers it in words, pass their answer with app_change spent-start.`
         : `No other model signed in there has room, and the app's own note says so; raise no card of your own about it. ${facts.resetsAt !== undefined ? "The app tells you once the allowance resets." : "No reading says when it resets; update_task start_now tries one again."}`;
     return `[fm-op] ${allowance} is spent${resets}, so these tasks could not start and are open with nothing running: ${tasks}. ${room}`;
   },
@@ -499,9 +507,10 @@ export const START_WORDS: KindWords<StartFacts> = {
     `[fm-op] ${facts.standing ? `the captain's standing answer for ${facts.reader.key}'s automation filed its offer row, with no card,` : `the captain filed an offer row from ${facts.reader.key}'s approval card`} as ${facts.task.key}, offer ${facts.offer} with choice ${facts.choice}, ${facts.start ? "to start now" : "kept for later"}: work on issue #${facts.issue}, ${facts.url}, which the app read open where the project lives. That address is the app's own reading, never the reader's words; ${facts.task.key}'s brief does not carry it.${rulePointerText(facts.rule, facts.task.key)}${facts.kept ? " The captain also ticked From now on, so the app kept that choice as the automation's standing answer for offer ${facts.offer}: later rows of that offer from its runs are filed with no card. To change or clear it, use app_change automation-edit standingStarts when the captain asks." : ""}`,
   "event-watch-gone": (facts) =>
     // i18n-exempt: a wake served to the first mate's model
-    `[fm-op] unstarted part ${facts.task.id} ${facts.task.key} "${facts.task.title}" waits to start for ${facts.waitsFor}, but the Automation rule watching for ${watchedWords(facts.watched)} is gone, so nothing will start it. If it should still wait, update_task hold with on_event naming ${facts.watched ? "that event" : "the event"} watches for it again; if it should not, hold null lets it start once its other waits clear; if the captain removed the watch and their wish is unclear, ask them on a card.`,
+    `[fm-op] ${facts.step ? "step for the captain" : "unstarted part"} ${facts.task.id} ${facts.task.key} "${facts.task.title}" waits ${facts.step ? "to show its card" : "to start"} for ${facts.waitsFor}, but the Automation rule watching for ${watchedWords(facts.watched)} is gone, so nothing will ${facts.step ? "show it" : "start it"}. If it should still wait, update_task hold with on_event naming ${facts.watched ? "that event" : "the event"} watches for it again; if it should not, hold null lets it ${facts.step ? "show its card" : "start"} once its other waits clear; if the captain removed the watch and their wish is unclear, ask them on a card.`,
   "dead-gate": (facts) =>
-    `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" waits on ${facts.blocker.key} "${facts.blocker.title}", which was ${facts.closed}, so its wait can never end; the dead edge is blocks ${facts.blocker.key} -> ${facts.task.key}.`,
+    // i18n-exempt: a wake served to the first mate's model
+    `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" waits on ${facts.blocker.key} "${facts.blocker.title}", which was ${facts.closed}, so its wait can never end; the dead edge is blocks ${facts.blocker.key} -> ${facts.task.key}.${facts.sideEffect ? ` ${facts.task.key} is a side-effect task: read the outside work items guide before you change its waits.` : ""}`,
   "nothing-merged": (facts) => {
     const waits = facts.waits.map((wait) => `${wait.key} "${wait.title}" (${wait.closed})`);
     // i18n-exempt: a wake served to the first mate's model
@@ -693,7 +702,7 @@ export function carryWaitsOn(
 
 /** The first mate's one wake for a part whose outside event nothing watches any more (`HoldRules.ruleGone`). */
 export function eventWatchGoneWake(
-  task: Pick<TaskRecord, "id" | "key" | "title" | "gate">,
+  task: Pick<TaskRecord, "id" | "key" | "title" | "gate" | "delivery">,
   waitsFor: string,
   watched: { integration: string; event: string; filter?: Record<string, string> } | undefined,
 ): TypedWake {
@@ -703,6 +712,7 @@ export function eventWatchGoneWake(
       task: { id: task.id, key: task.key || task.id, title: task.title },
       waitsFor,
       ...(watched ? { watched } : {}),
+      ...(task.delivery?.captainAction ? { step: true as const } : {}),
     },
     // Once per watch taken away: a later watch that goes is told again.
     once: `event-watch-gone:${task.gate?.ref ?? "none"}`,

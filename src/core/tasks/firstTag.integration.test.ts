@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { openInMemoryDatabase } from "../storage/db";
+import { TagReader } from "../workspace/tagReader";
 import { seedTask } from "./seedTask";
 import { queryTasksAsync } from "./taskQuery";
 import { TaskService } from "./taskService";
@@ -17,7 +18,10 @@ vi.mock("../utilityQos", async (importOriginal) =>
  * commit, worked out from the project folder's git at read time (the plan
  * recording the first release of merged work, Part 2: "the record shows the
  * first tag"). Tags are named the way a project with a desktop and a phone
- * app tags them.
+ * app tags them. Since INF-12051's finding 1 the read lists origin's tags,
+ * as a tag wait does, because the folder's own fetches never bring tags, and
+ * says when origin cannot be read instead of answering that no tag holds the
+ * work.
  */
 
 function gitIn(folder: string, args: string[], date?: string): string {
@@ -40,9 +44,17 @@ function commitAt(folder: string, message: string, date: string): string {
   return gitIn(folder, ["rev-parse", "HEAD"]);
 }
 
-function project() {
-  const folder = scratchDir("first-tag-");
-  gitIn(folder, ["init", "-q", "-b", "main"]);
+/** Runs each fetch at once, as the workspace's one fetch at a time does with nothing queued. */
+const oneFetchAtATime = {
+  oneFetchAtATime: async (_repo: string, fetch: () => Promise<unknown>) => {
+    await fetch();
+  },
+};
+
+/** A project whose folder is `cloned`, or else a fresh folder with no origin. */
+function project(cloned?: string) {
+  const folder = cloned ?? scratchDir("first-tag-");
+  if (!cloned) gitIn(folder, ["init", "-q", "-b", "main"]);
   const db = openInMemoryDatabase();
   const tasks = new TaskService({ db, repos: { get: () => undefined }, now: () => 1_000 });
   const merged = (id: string, commit: string) => {
@@ -54,6 +66,7 @@ function project() {
     (
       await queryTasksAsync(tasks, input, undefined, undefined, undefined, {
         projectFolder: (repoId) => (repoId === "repo-1" ? folder : undefined),
+        tags: new TagReader(oneFetchAtATime),
       })
     ).rows;
   return { folder, merged, read };
@@ -96,5 +109,52 @@ describe("a merged task's first tag", () => {
 
     expect((await read({ key: "t1" }))[0]?.first_tag).toBe("phone-v0.24.0");
     expect((await read({ key: "t1", tag: "^v[0-9]" }))[0]?.first_tag).toBe("v0.8.14-alpha.88");
+  });
+
+  it("reads origin's tags, which the folder's own fetches never bring", async () => {
+    const origin = scratchDir("first-tag-origin-");
+    gitIn(origin, ["init", "-q", "--bare", "-b", "main"]);
+    const upstream = scratchDir("first-tag-upstream-");
+    gitIn(upstream, ["init", "-q", "-b", "main"]);
+    gitIn(upstream, ["remote", "add", "origin", origin]);
+    commitAt(upstream, "start", "2026-12-10T10:00:00Z");
+    const change = commitAt(upstream, "the mac update fix", "2026-12-10T12:00:00Z");
+    gitIn(upstream, ["push", "-q", "origin", "main"]);
+    // The app clones and fetches its project folders with --no-tags.
+    const folder = scratchDir("first-tag-folder-");
+    execFileSync("git", ["clone", "-q", "--no-tags", origin, folder]);
+    const { merged, read } = project(folder);
+    merged("t1", change);
+
+    // A project that has tagged nothing yet: read, and no tag holds the work.
+    expect((await read({ key: "t1" }))[0]).toMatchObject({ first_tag: null });
+
+    commitAt(upstream, "release", "2026-12-11T02:00:00Z");
+    gitIn(upstream, ["tag", "v0.8.18-alpha.164"]);
+    gitIn(upstream, ["push", "-q", "origin", "main", "v0.8.18-alpha.164"]);
+    expect(gitIn(folder, ["tag", "--list"])).toBe("");
+
+    expect((await read({ key: "t1" }))[0]?.first_tag).toBe("v0.8.18-alpha.164");
+  });
+
+  it("says origin could not be read instead of answering that no tag holds the work", async () => {
+    const origin = scratchDir("first-tag-origin-");
+    gitIn(origin, ["init", "-q", "--bare", "-b", "main"]);
+    const upstream = scratchDir("first-tag-upstream-");
+    gitIn(upstream, ["init", "-q", "-b", "main"]);
+    gitIn(upstream, ["remote", "add", "origin", origin]);
+    const change = commitAt(upstream, "the change", "2026-12-10T12:00:00Z");
+    gitIn(upstream, ["tag", "v0.8.18-alpha.164"]);
+    gitIn(upstream, ["push", "-q", "origin", "main", "v0.8.18-alpha.164"]);
+    const folder = scratchDir("first-tag-folder-");
+    execFileSync("git", ["clone", "-q", "--no-tags", origin, folder]);
+    const { merged, read } = project(folder);
+    merged("t1", change);
+    // The host goes away: origin's address now names nothing.
+    gitIn(folder, ["remote", "set-url", "origin", `${origin}-gone`]);
+
+    const row = (await read({ key: "t1" }))[0];
+    expect(row?.first_tag).toBeUndefined();
+    expect(row?.first_tag_unread).toMatch(/does not appear to be a git repository/);
   });
 });

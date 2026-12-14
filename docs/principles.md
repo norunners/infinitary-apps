@@ -22,8 +22,12 @@ Settings writes the same `repos` row `app_change project-settings` writes (`inf:
 
 ## Standing product principle (captain, 2026-09-24)
 
-Supported subscriptions are only those that run through Pi; Claude and Antigravity are the two exceptions.
+Supported subscriptions are only those that run through Pi; Claude, Antigravity and Cursor are the three exceptions.
 The captain granted the Antigravity exception on 2026-11-11 (INF-3776): it runs on the person's installed Antigravity program, on the sign-in that program holds (`docs/antigravity-client.md`).
+The exception covers crewmates only: each runs Antigravity's own agent as Google ships it on a whole delegated task, and the first mate never runs on Antigravity, the use Google's reply on its issue tracker allows (https://github.com/google-antigravity/antigravity-cli/issues/2065).
+The captain granted the Cursor exception on 2026-12-11 for pull request #1091: crewmates only, through Grok Build, the program a Cursor plan uses, on the sign-in that program holds.
+The first mate never runs on Cursor.
+Unlike Antigravity, this grant has no written yes from the vendor: Cursor's acceptable use policy still bans automated access with no exception, and the risk sits on each person's Cursor account.
 
 ## Principles (captain, 2026-09-23)
 
@@ -211,3 +215,11 @@ The captain's answer on INF-10335's Android plan: "Every phone change edits both
 It takes effect at the Phase 3 gate, when every part of the iPhone's check has an Android journey and the parity ledger is empty ([Phases](android.md#phases)).
 From then on, a change to what either phone app does edits the iOS app and the Android app in the same change, with each app's own checks.
 Until then, a phone change that the Android app does not yet carry adds or keeps its line in the parity ledger, and the phase that owns it builds it.
+
+## The home computer updates first (captain, 2026-12-11)
+
+The captain's words: "we always let home update first (requires a click), and home then make other machines catch up... don't let each individual machine decide their own update automatically because that would cause a lot of inconsistencies and potential breakage".
+Every app update design lets the home computer update first, and that update starts only on a click.
+Once the home runs the new version, the home makes every other computer, and the app open on it, catch up to that version.
+No computer or app decides or starts its own update.
+Each machine choosing its own update on its own would leave copies on different versions, and those splits break things.

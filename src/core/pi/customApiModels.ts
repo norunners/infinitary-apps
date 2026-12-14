@@ -12,6 +12,7 @@ import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import {
   type CustomCapabilityProfile,
   type CustomModelCost,
+  type CustomRequestFields,
   type CustomStatedReasoning,
   customUnprofiledRetentions,
 } from "@shared/customApi";
@@ -365,11 +366,17 @@ export function customPiModel(input: {
   limits: CustomModelLimits;
   readsPictures?: boolean;
   capabilities?: CustomCapabilities;
+  requestFields?: CustomRequestFields;
   provider?: string;
   name?: string;
   cost?: Model<CustomApiProtocol>["cost"];
 }): Model<CustomApiProtocol> {
   const compat = input.capabilities?.compat;
+  const fields = input.requestFields;
+  // Pi sends these on Chat and Responses only; Messages ignores them.
+  const sampled = input.protocol !== "anthropic-messages" ? fields : undefined;
+  const maxTokensField =
+    input.protocol === "openai-completions" ? fields?.maxTokensField : undefined;
   return {
     id: input.model,
     name: input.name ?? input.model,
@@ -389,6 +396,10 @@ export function customPiModel(input: {
       cacheRead: Number.NaN,
       cacheWrite: Number.NaN,
     },
+    ...(sampled?.samplingParams ? { samplingParams: { ...sampled.samplingParams } } : {}),
+    ...(sampled?.samplingParamsByThinkingLevel
+      ? { samplingParamsByThinkingLevel: structuredClone(sampled.samplingParamsByThinkingLevel) }
+      : {}),
     compat:
       input.protocol === "anthropic-messages"
         ? {
@@ -398,6 +409,7 @@ export function customPiModel(input: {
         : input.protocol === "openai-completions"
           ? {
               ...(input.capabilities ? compat : chatPolicy),
+              ...(maxTokensField ? { maxTokensField } : {}),
               supportsStore: false,
               supportsUsageInStreaming: true,
               supportsFinishReason: true,

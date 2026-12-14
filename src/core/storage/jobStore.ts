@@ -18,6 +18,7 @@ const keptExitSchema = z.object({
   durationMs: z.number().nonnegative(),
   tail: z.string(),
   interrupted: z.literal("client").optional(),
+  stopped: z.literal("owner").optional(),
 });
 
 type Row = {

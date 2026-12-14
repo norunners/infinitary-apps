@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "panel-claude-account-names",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Panels name Claude accounts without their email",
+      "body": "A panel or card your first mate builds to show your plan's allowance or usage now names each Claude account by its place in Settings, such as Account 2, instead of the email it signs in with. Two Claude accounts still read apart. Settings still shows each account's email.",
+      "picture": {
+        "dark": "panel-claude-account-names-dark.webp",
+        "light": "panel-claude-account-names-light.webp",
+        "alt": "A quota panel a first mate built, listing Claude · Account 1, Codex · Team and Claude · Account 2, each with its allowance bars, and no email"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

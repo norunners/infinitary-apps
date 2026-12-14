@@ -13,6 +13,7 @@ import {
   parsePairingLink,
   phoneRouteWords,
 } from "../shared/devices";
+import * as m from "../shared/i18n/messages.generated";
 import { PHONE_CODE_QUIET, phoneCodeModules } from "../shared/phoneCode";
 import { PHONE_DOOR_FOLDER } from "../shared/phoneLink";
 import { phoneAppStores } from "../shared/sitePages";
@@ -127,6 +128,22 @@ describe("asking the app running here", () => {
       "schemaVersion",
     ]);
     expect(read).toBe(1);
+  });
+
+  // The approved remote allow list (docs/managed-policy.md, "Remote access by
+  // kind"), review R10: a list that leaves only other accounts on this
+  // computer refuses a link, in Settings' words for what it still allows.
+  it("names the kinds the organization allows when none reaches this computer over a network", async () => {
+    const data = scratchDir("infinitary-link-command-");
+    const said = await runLinkCommand([], data, undefined, async () => ({
+      disableRemoteAccess: false,
+      allowRemoteAccess: ["this-computer-users"],
+    }));
+    expect(said).toEqual({
+      code: 1,
+      out: "",
+      error: `${m.settingsPolicyHeading()} · ${m.settingsPolicyRemote()}: ${m.settingsPolicyListAllowedOnly({ items: m.settingsPolicyRemoteKindUsers() })}\n`,
+    });
   });
 
   it("says why when pairing makes no link", async () => {

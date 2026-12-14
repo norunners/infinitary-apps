@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "release-contract-split",
+      "reason": "Internal: the release contract's Linux packages tests move into their own file; every test is kept and nothing a person sees changes."
+    }
+  ]
+}

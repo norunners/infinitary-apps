@@ -1,0 +1,248 @@
+#!/usr/bin/python3 -I
+# The Ubuntu and Fedora packages' own updater, installed at
+# /opt/infinitary/resources/updater/infinitary-update, owned by root and
+# writable by nobody else (docs/linux-packages.md, "Updates with no
+# password"). A person's one yes lets their account run it through sudo with
+# no password (infinitary-allow-updates beside it), so it trusts nothing that
+# account can choose:
+#
+# - It takes two words, the channel, `stable` or `alpha`, and the exact
+#   version to install, and refuses any other argument, and an alpha version
+#   on the stable channel. The version is the
+#   one a person clicked to install, or a work computer's home's, so nothing
+#   it installs is a version nobody chose (docs/linux-packages.md). The one
+#   word `check` reads nothing, installs nothing and exits 0: the app runs it
+#   through `sudo -n` to learn whether the yes stands.
+# - It reads from one place, the release source built into this file as the
+#   package is built (packaging/linux/render-updater.mjs): the given
+#   version's own release folder, whose name the strict version pattern
+#   keeps inside it. It empties its environment before it reads anything,
+#   makes its connections with no proxy and with the system's own
+#   certificates, and follows no redirect, so no environment value, argument
+#   or answer changes where it reads from, and no answer names an address.
+# - It installs only the version it was given, only when it is newer than its
+#   own, which is the installed package's (it never goes back or
+#   reinstalls), and only the package that version's release published for
+#   this computer's chip and this package's kind, with the SHA-256 the
+#   release published beside it. The release publishes both before the
+#   builds file names the version, and keeps them once a newer one is out,
+#   so a computer that missed a version still catches up to it.
+# - The bytes it downloads must match that published SHA-256, and the root
+#   install checks its own copy again before the system's installer reads it
+#   (src/core/update/rootInstall.ts, rendered in below).
+#
+# It says on its output what happened, one line, and exits 0 once installed,
+# 3 when the version given is not newer than its own, 5 when the release
+# source cannot be read, 6 when that version's release publishes no package
+# for this computer, and otherwise with what stopped it. Python's
+# -I keeps out every PYTHON* variable, the user's site folder and the
+# current folder.
+import hashlib
+import os
+import re
+import shutil
+import ssl
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+
+# Filled in as the package is built; never read from anywhere else.
+VERSION = "@VERSION@"
+DOWNLOAD_BASE = "@DOWNLOAD_BASE@"
+INSTALL_SCRIPT = "@INSTALL_SCRIPT@"
+
+# A release's folder at the download base: releases/v<version>/ (downloadPrefixOf).
+RELEASE_PREFIX = DOWNLOAD_BASE + "releases/v"
+PACKAGE_TYPE = "/opt/infinitary/resources/package-type"
+CHANNELS = ("stable", "alpha")
+CHIPS = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}
+# How a release names each package, infinitary-<version>-linux<ending>: the
+# endings scripts/linux-recipes.ts (PACKAGE_ENDINGS) publishes.
+ENDINGS = {
+    ("x64", "deb"): "-amd64.deb",
+    ("x64", "rpm"): "-x86_64.rpm",
+    ("arm64", "deb"): "-arm64.deb",
+    ("arm64", "rpm"): "-aarch64.rpm",
+}
+
+EXIT_USAGE = 2
+EXIT_CURRENT = 3
+EXIT_SOURCE = 5
+EXIT_NO_BUILD = 6
+EXIT_DOWNLOAD = 7
+# The root install's own exit for a copy that did not match (ROOT_INSTALL_MISMATCH).
+EXIT_MISMATCH = 65
+
+# A checksum file is one line and a package a few hundred megabytes.
+SIDECAR_LIMIT = 4 * 1024
+PACKAGE_LIMIT = 2 * 1024 * 1024 * 1024
+TIMEOUT_SECONDS = 60
+
+NUMBER = r"(?:0|[1-9][0-9]*)"
+STABLE = re.compile(r"\A(" + NUMBER + r")\.(" + NUMBER + r")\.(" + NUMBER + r")\Z")
+ALPHA = re.compile(
+    r"\A(" + NUMBER + r")\.(" + NUMBER + r")\.(" + NUMBER + r")-alpha\.(" + NUMBER + r")\Z"
+)
+# "<sha256>  <name>\n", exactly as the release writes it (scripts/release-storage.mjs).
+SIDECAR = re.compile(rb"\A([0-9a-f]{64})  ([^\n]+)\n?\Z")
+
+
+def say(line):
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
+def precedence(version):
+    """A stable or alpha version's order: (major, minor, patch, stable?, alpha N), or None."""
+    stable = STABLE.match(version)
+    if stable:
+        return tuple(int(part) for part in stable.groups()) + (1, 0)
+    alpha = ALPHA.match(version)
+    if alpha:
+        parts = [int(part) for part in alpha.groups()]
+        return (parts[0], parts[1], parts[2], 0, parts[3])
+    return None
+
+
+def carries(channel, version):
+    """Stable carries only X.Y.Z; alpha carries X.Y.Z-alpha.N or the stable one handed to it."""
+    if channel == "stable":
+        return STABLE.match(version) is not None
+    return precedence(version) is not None
+
+
+class TooLarge(Exception):
+    pass
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
+
+
+def opener():
+    return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        NoRedirect(),
+        urllib.request.HTTPSHandler(context=ssl.create_default_context()),
+    )
+
+
+def fetch(url, sink, limit):
+    """Copies url's body into sink, at most limit bytes; only an https address under the base."""
+    if not url.startswith(DOWNLOAD_BASE) or not url.startswith("https://"):
+        raise ValueError("not an address of the release source")
+    request = urllib.request.Request(url, headers={"User-Agent": "infinitary-update/" + VERSION})
+    with opener().open(request, timeout=TIMEOUT_SECONDS) as response:
+        size = 0
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                return size
+            size += len(chunk)
+            if size > limit:
+                raise TooLarge("larger than any release file")
+            sink(chunk)
+
+
+def released(version, chip, kind):
+    """(url, sha256) of version's own package for this chip and kind, or None when its
+    release publishes none; raises when the release source cannot be read."""
+    name = "infinitary-" + version + "-linux" + ENDINGS[(chip, kind)]
+    url = RELEASE_PREFIX + version + "/" + name
+    body = bytearray()
+    try:
+        fetch(url + ".sha256", body.extend, SIDECAR_LIMIT)
+    except urllib.error.HTTPError as caught:
+        # The release source answers a file it does not hold with 404; any other
+        # answer, a redirect included, is a source that could not be read.
+        if caught.code == 404:
+            return None
+        raise
+    except TooLarge:
+        return None
+    said = SIDECAR.match(bytes(body))
+    if said is None or said.group(2) != name.encode("ascii"):
+        return None
+    return url, said.group(1).decode("ascii")
+
+
+def main(argv):
+    # Nothing the caller's environment holds reaches a read, a connection or the installer.
+    os.environ.clear()
+    os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+    os.environ["LC_ALL"] = "C"
+    os.umask(0o022)
+    if argv[1:] == ["check"]:
+        say("infinitary:allowed")
+        return 0
+    if (
+        len(argv) != 3
+        or argv[1] not in CHANNELS
+        or precedence(argv[2]) is None
+        or not carries(argv[1], argv[2])
+    ):
+        say("usage: infinitary-update stable|alpha <version> | check")
+        return EXIT_USAGE
+    wanted = argv[2]
+    if precedence(VERSION) is None:
+        say("infinitary:problem=this updater names no version of its own")
+        return EXIT_NO_BUILD
+    try:
+        with open(PACKAGE_TYPE, encoding="utf-8") as named:
+            kind = named.read().strip()
+    except OSError:
+        kind = ""
+    chip = CHIPS.get(os.uname().machine)
+    if kind not in ("deb", "rpm") or chip is None:
+        say("infinitary:problem=this is not an Ubuntu or Fedora package this updater installs")
+        return EXIT_NO_BUILD
+
+    if precedence(wanted) <= precedence(VERSION):
+        say("infinitary:current=" + VERSION + " given=" + wanted)
+        return EXIT_CURRENT
+
+    try:
+        release = released(wanted, chip, kind)
+    except Exception as caught:
+        say("infinitary:problem=the release source could not be read: " + type(caught).__name__)
+        return EXIT_SOURCE
+    if release is None:
+        say("infinitary:problem=the release source publishes no " + kind + " of " + wanted + " for " + chip)
+        return EXIT_NO_BUILD
+    url, sha256 = release
+
+    folder = tempfile.mkdtemp(prefix="infinitary-update-")
+    try:
+        path = os.path.join(folder, "infinitary." + kind)
+        digest = hashlib.sha256()
+        try:
+            with open(path, "wb") as out:
+
+                def keep(chunk):
+                    digest.update(chunk)
+                    out.write(chunk)
+
+                fetch(url, keep, PACKAGE_LIMIT)
+        except Exception as caught:
+            say("infinitary:problem=the package could not be downloaded: " + type(caught).__name__)
+            return EXIT_DOWNLOAD
+        if digest.hexdigest() != sha256:
+            say("infinitary:problem=the package did not match its published SHA-256")
+            return EXIT_MISMATCH
+        installed = subprocess.run(
+            ["/bin/sh", "-c", INSTALL_SCRIPT, "infinitary-update", path, sha256, kind],
+            stdin=subprocess.DEVNULL,
+        )
+        if installed.returncode != 0:
+            return installed.returncode
+        say("infinitary:installed=" + wanted)
+        return 0
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

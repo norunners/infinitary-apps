@@ -46,6 +46,7 @@ import {
 const LOOPBACK = "127.0.0.1";
 
 export type PhoneDoorOptions = {
+  signal?: AbortSignal;
   /** The door's own folder (`AppPaths.phoneDoorDir`); emptied at open and close. */
   dir: string;
   /**
@@ -77,20 +78,26 @@ export class PhoneDoor {
   ) {}
 
   static async open(options: PhoneDoorOptions): Promise<PhoneDoor> {
-    const { dir } = options;
+    const { dir, signal } = options;
+    signal?.throwIfAborted();
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     chmodSync(dir, 0o700);
     let door: PhoneDoor | undefined;
-    const server = createServer((request, response) => void door?.handle(request, response));
+    const server = createServer((request, response) => {
+      if (!door || signal?.aborted) response.destroy();
+      else void door.handle(request, response);
+    });
     try {
       await new Promise<void>((resolve, reject) => {
         server.once("error", reject);
-        server.listen(0, LOOPBACK, () => {
+        server.once("close", () => reject(signal?.reason));
+        server.listen({ port: 0, host: LOOPBACK, ...(signal ? { signal } : {}) }, () => {
           server.off("error", reject);
           resolve();
         });
       });
+      signal?.throwIfAborted();
       const { port } = server.address() as AddressInfo;
       const key = randomBytes(32).toString("hex");
       door = new PhoneDoor(options, digestOf(key), `${LOOPBACK}:${port}`, server);

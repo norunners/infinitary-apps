@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "slow-project-host-keeps-room-wait",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task waiting for memory keeps one reason while its project's host is slow",
+      "body": "When a task waits for a computer with spare memory and its project's host sometimes answers too slowly, the wait now keeps saying it waits for memory. Before, it switched to saying project access could not be checked each time the host was slow, added a new line to Activity at every switch and started its waiting time again.",
+      "noPicture": "No view is drawn differently: the wait line keeps the words and time it already shows, and Activity adds fewer lines.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

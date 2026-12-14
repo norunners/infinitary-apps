@@ -1,0 +1,13 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-one-plus-icon",
+      "reason": "The Android app's icon list keeps one plus icon where two changes each added the same one, so the app builds again; the icon and every screen that draws it look the same."
+    },
+    {
+      "id": "unit-repeats-long-file-fits-one-part",
+      "reason": "A test of the project's own CI part split picks a long file that still fits one part after the refreshed test times; nothing a person using the app sees changes."
+    }
+  ]
+}

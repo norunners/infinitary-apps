@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "move-says-each-step",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Moving your first mate says what it is doing at each step",
+      "body": "While your first mate moves to another computer, Settings → Devices now says each step as it happens: how many started tasks have moved so far, which project is being packed and sent, how many files of its record have been listed, and how much of the copy is done. The line no longer stays on the started tasks while the projects and the record get ready, so a long move no longer looks stuck. During the last copy the count reads as a percentage instead of a long number.",
+      "picture": {
+        "dark": "move-says-each-step-dark.webp",
+        "light": "move-says-each-step-light.webp",
+        "alt": "Settings, Devices, with the move to Mac mini under its row saying Packing and sending project 2 of 3 to Mac mini, above Cancel the move"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

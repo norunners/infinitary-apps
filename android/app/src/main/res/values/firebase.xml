@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's public Firebase config for card alerts (docs/android.md, "Card alerts"), as the google-services plugin
+     would write it: Firebase starts from these at launch with no network call. The API key is public by design and
+     restricted to this app's signing certificates and the FCM registration APIs. -->
+<resources>
+    <string name="google_app_id" translatable="false">1:636102112569:android:c501d35f7f8758a4e264e8</string>
+    <string name="gcm_defaultSenderId" translatable="false">636102112569</string>
+    <string name="project_id" translatable="false">infinitary-9707c</string>
+    <string name="google_api_key" translatable="false">AIzaSyDz4JBz9yvHMTYj0806KN8rTqIrUV1BhAM</string>
+</resources>

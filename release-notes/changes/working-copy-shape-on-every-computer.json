@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "working-copy-shape-on-every-computer",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Tasks on your other computers keep their work as tasks on this one do",
+      "body": "When a task that ran on another of your computers closes and its work could not be saved, the task's activity now says its working copy was kept, and the feed lists it once when that computer is next in touch. Discarding the closed task removes that copy. A stronger-model retry of such a task now starts from the work its earlier attempt left, also when the retry itself runs on another computer. A saved finding that names a file is checked against the task's own copy on that computer. A task branch left behind with no folder there is now cleared, its work saved first.",
+      "noPicture": "No screen changes: the task's activity, the feed and the retry's start say what changed.",
+      "noDocsSite": "The docs site does not describe what happens to a task's working copy when it closes on another computer; this change makes that computer's copies follow the rule this one's already follow.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

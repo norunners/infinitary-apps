@@ -42,6 +42,8 @@ export const ONE_TIME_CALLERS: Record<string, string> = {
   "src/core/folderMove/taskFolders.ts repairMovedTaskFolders":
     "runs at an open only after a folder move, and rewrites nothing once the rows name the new folder",
   "src/core/tasks/taskArchive.ts TaskArchive.purge": "the D-13 purge deletes every task at once",
+  "src/core/homeMove/handOver.ts handOverWork":
+    "runs once per move, when a first mate arrives over a computer's work service and takes its tasks over",
   "src/core/knowledge/directions.ts StandingDirections.carry":
     "carries the older record's standing directions into the knowledge collection once, then removes the old tables",
 };
@@ -131,6 +133,11 @@ export const WALKS: Record<string, { walks: string[]; reason: string }> = {
     walks: ["SCAN captain_asks USING INDEX captain_asks_at"],
     reason: "reads the newest message through captain_asks_at and stops at its LIMIT",
   },
+  "SELECT * FROM captain_asks ORDER BY at DESC, rowid DESC LIMIT ?": {
+    walks: ["SCAN captain_asks USING INDEX captain_asks_at"],
+    reason:
+      "reads the newest FIRSTMATE_ASK_LOOKBACK messages through captain_asks_at and stops at its LIMIT (AskStore.latestForFirstmate)",
+  },
   "SELECT * FROM captain_asks ORDER BY at, rowid": {
     walks: ["SCAN captain_asks USING INDEX captain_asks_at"],
     reason: "every message, oldest first, for tests and the offline scripts (AskStore.list)",
@@ -157,7 +164,7 @@ export const WALKS: Record<string, { walks: string[]; reason: string }> = {
       reason:
         "the job rows a previous process left, read once at start; each row goes once its end is told (JobEnds.recover)",
     },
-  "SELECT d.id, d.scope, d.text, d.origin, d.revision, d.retired, d.created_at AS createdAt, d.updated_at AS updatedAt, h.revision AS marked, h.heard AS heard FROM directions d LEFT JOIN direction_heard h ON h.id = d.id AND h.revision = d.revision ORDER BY d.created_at, d.id":
+  "SELECT d.id, d.scope, d.text, d.origin, d.revision, d.retired, d.created_at AS createdAt, d.updated_at AS updatedAt, h.revision AS marked, h.heard AS heard, u.task_id AS untilTask, u.task_key AS untilKey FROM directions d LEFT JOIN direction_heard h ON h.id = d.id AND h.revision = d.revision LEFT JOIN direction_until u ON u.id = d.id AND u.revision = d.revision ORDER BY d.created_at, d.id":
     {
       walks: ["SCAN d USING INDEX sqlite_autoindex_directions_1", "USE TEMP B-TREE FOR ORDER BY"],
       reason: "one row per standing direction the captain keeps",

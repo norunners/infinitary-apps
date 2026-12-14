@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-tool-command-call-templates",
+      "reason": "Internal: a crewmate served the bridged app-tool commands gets one call template per verb in its prompt and is no longer told to read a command's help before first use; commands stay switched off for every crewmate until the evaluation gate passes, so people using the app see no change."
+    }
+  ]
+}

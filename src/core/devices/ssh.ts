@@ -26,7 +26,11 @@ import { shellWord } from "./joinCommand";
  */
 
 /** The ssh the home starts: the system's own, or a development run's stand-in (`INFINITARY_SSH`). */
-export type SshProgram = { program: string; args: readonly string[] };
+export type SshProgram = {
+  program: string;
+  args: readonly string[];
+  remoteAccessSignal?: () => AbortSignal;
+};
 
 /**
  * One of the system's own SSH tools: a Mac's, in `/usr/bin`; Windows' own
@@ -147,11 +151,15 @@ export function sshEnv(): NodeJS.ProcessEnv {
 
 /** Runs one remote command over the captain's own SSH; never rejects for what the other Mac answered. */
 export function runSsh(options: RunSshOptions): Promise<SshResult> {
+  const signal = options.ssh.remoteAccessSignal?.();
+  if (signal?.aborted)
+    return Promise.resolve({ code: SSH_FAILED, stdout: "", stderr: String(signal.reason) });
   const args = sshArguments(options.ssh, options.address, options.command, options.options);
   return new Promise((resolve) => {
     const child = spawn(options.ssh.program, args, {
       env: sshEnv(),
       stdio: [options.stdin ? "pipe" : "ignore", "pipe", "pipe"],
+      ...(signal ? { signal, killSignal: "SIGKILL" } : {}),
     });
     let stdout = "";
     let stderr = "";
@@ -298,6 +306,8 @@ export class SshMaster {
   private gone = false;
 
   constructor(private readonly options: SshMasterOptions) {
+    const signal = options.ssh.remoteAccessSignal?.();
+    signal?.throwIfAborted();
     if (options.address.startsWith("-")) throw new Error("An address never starts with a dash.");
     this.folder = mkdtempSync(join(options.controlBase ?? "/tmp", CONTROL_FOLDER_PREFIX));
     chmodSync(this.folder, 0o700);
@@ -319,6 +329,7 @@ export class SshMaster {
     ];
     this.child = spawn(options.ssh.program, args, {
       env: sshEnv(),
+      ...(signal ? { signal, killSignal: "SIGKILL" } : {}),
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
@@ -396,7 +407,7 @@ export class SshMaster {
     progress: Pick<RunSshOptions, "idleTimeoutMs" | "onLine"> = {},
   ): Promise<SshResult> {
     return runSsh({
-      ssh: { program: this.options.ssh.program, args: [...this.options.ssh.args, ...this.own()] },
+      ssh: { ...this.options.ssh, args: [...this.options.ssh.args, ...this.own()] },
       address: this.options.address,
       command,
       ...(stdin ? { stdin } : {}),
@@ -427,7 +438,7 @@ export class SshMaster {
   private request(words: readonly string[]): Promise<SshResult> {
     if (this.gone) return Promise.resolve({ code: SSH_FAILED, stdout: "", stderr: "" });
     return runSsh({
-      ssh: { program: this.options.ssh.program, args: [...this.options.ssh.args, ...this.own()] },
+      ssh: { ...this.options.ssh, args: [...this.options.ssh.args, ...this.own()] },
       address: this.options.address,
       options: [...words],
       timeoutMs: 15_000,

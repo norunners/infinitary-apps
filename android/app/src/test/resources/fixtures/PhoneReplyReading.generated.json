@@ -1,0 +1,45 @@
+{
+  "lastTurn": {
+    "askId": "reading-picture",
+    "sentAt": 1795454370001,
+    "you": "",
+    "reply": {
+      "text": "something went wrong - try again",
+      "problem": true
+    },
+    "previous": {
+      "askId": "reading-long",
+      "sentAt": 1795454370000,
+      "you": "also, can we improve the UI of the card that pops open when clicking on these bubbles? the card should probably render something that looks more like chat messages. give me a few prototype options to choose between",
+      "reply": {
+        "text": "I've started a read-only crewmate to check the Mac mini. It's looking at: - which Linux checks your project runs today; - whether the Mac mini has room alongside the Mac checks; - the security risk of running other people's pull request code. It won't change anything on the Mac mini.",
+        "words": "I've started a read-only crewmate to check the Mac mini. It's looking at:\n- which Linux checks your project runs today;\n- whether the Mac mini has room alongside the Mac checks;\n- the security risk of running other people's pull request code.\nIt won't change anything on the Mac mini."
+      }
+    }
+  },
+  "page": {
+    "rounds": [
+      {
+        "id": "a:0000000000000000002",
+        "at": 1795454370001,
+        "kind": "message",
+        "you": "",
+        "reply": {
+          "text": "something went wrong - try again",
+          "problem": true
+        }
+      },
+      {
+        "id": "a:0000000000000000001",
+        "at": 1795454370000,
+        "kind": "message",
+        "you": "also, can we improve the UI of the card that pops open when clicking on these bubbles? the card should probably render something that looks more like chat messages. give me a few prototype options to choose between",
+        "reply": {
+          "text": "I've started a read-only crewmate to check the Mac mini. It's looking at: - which Linux checks your project runs today; - whether the Mac mini has room alongside the Mac checks; - the security risk of running other people's pull request code. It won't change anything on the Mac mini.",
+          "words": "I've started a read-only crewmate to check the Mac mini. It's looking at:\n- which Linux checks your project runs today;\n- whether the Mac mini has room alongside the Mac checks;\n- the security risk of running other people's pull request code.\nIt won't change anything on the Mac mini."
+        }
+      }
+    ],
+    "more": false
+  }
+}

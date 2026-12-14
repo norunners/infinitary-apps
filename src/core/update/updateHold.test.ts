@@ -1,4 +1,3 @@
-import * as m from "@shared/i18n/messages.generated";
 import { describe, expect, it, vi } from "vitest";
 import type { BrowserViewer } from "../browser/browserViews";
 import { createUpdateHold, crewWorkHeldThere, HOLD_NOT_SAVED } from "./updateHold";
@@ -22,11 +21,9 @@ describe("the crew's saved work, held for the window that installs an update", (
   function crew() {
     let finish: (outcome: UpdateSaveEnd) => void = () => {};
     const released = vi.fn();
-    const asked: (boolean | undefined)[] = [];
     const work: CrewWorkForUpdate = {
-      save: ({ signal, waiting, now }) =>
+      save: ({ signal, waiting }) =>
         new Promise((resolve) => {
-          asked.push(now);
           waiting(["Fix the flaky test"]);
           finish = resolve;
           signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
@@ -34,13 +31,13 @@ describe("the crew's saved work, held for the window that installs an update", (
       release: released,
       resuming: () => [],
     };
-    return { work, released, asked, saved: () => finish("saved"), letGo: () => finish("let-go") };
+    return { work, released, saved: () => finish("saved") };
   }
 
   it("saves the crew's work for the window, and ends the first mate once the copy is replaced", async () => {
     const { work, released, saved } = crew();
     const replaced = vi.fn();
-    const hold = createUpdateHold(work, replaced, vi.fn());
+    const hold = createUpdateHold(work, replaced);
     const asker = window();
     const saving = hold(asker.viewer, "save");
     expect(await hold(asker.viewer, "status")).toEqual({
@@ -59,14 +56,14 @@ describe("the crew's saved work, held for the window that installs an update", (
   it("refuses to end the first mate when no work was saved", async () => {
     const { work } = crew();
     const replaced = vi.fn();
-    const hold = createUpdateHold(work, replaced, vi.fn());
+    const hold = createUpdateHold(work, replaced);
     await expect(hold(window().viewer, "replaced")).rejects.toThrow(HOLD_NOT_SAVED);
     expect(replaced).not.toHaveBeenCalled();
   });
 
   it("lets the save go on Update later, and the work carries on", async () => {
     const { work, released } = crew();
-    const hold = createUpdateHold(work, vi.fn(), vi.fn());
+    const hold = createUpdateHold(work, vi.fn());
     const asker = window();
     const saving = hold(asker.viewer, "save");
     expect(await hold(asker.viewer, "later")).toEqual({ saved: false });
@@ -76,7 +73,7 @@ describe("the crew's saved work, held for the window that installs an update", (
 
   it("carries the work on when the window is killed while it saves", async () => {
     const { work, released, saved } = crew();
-    const hold = createUpdateHold(work, vi.fn(), vi.fn());
+    const hold = createUpdateHold(work, vi.fn());
     const asker = window();
     const saving = hold(asker.viewer, "save");
     asker.drop();
@@ -92,35 +89,13 @@ describe("the crew's saved work, held for the window that installs an update", (
 
   it("releases work the window saved and then did not replace", async () => {
     const { work, released, saved } = crew();
-    const hold = createUpdateHold(work, vi.fn(), vi.fn());
+    const hold = createUpdateHold(work, vi.fn());
     const asker = window();
     const saving = hold(asker.viewer, "save");
     saved();
     await saving;
     expect(await hold(asker.viewer, "release")).toEqual({ saved: false });
     expect(released).toHaveBeenCalledTimes(1);
-  });
-
-  // INF-7992's approved plan: a window installing for a command's first mate lets the update
-  // go at the save's limit, says so in the feed, and offers Update now, which cuts the work.
-  it("answers a save its limit let go, says so in the feed, and cuts the work on Update now", async () => {
-    const { work, asked, letGo, saved } = crew();
-    const feed = vi.fn();
-    const hold = createUpdateHold(work, vi.fn(), feed);
-    const asker = window();
-    const saving = hold(asker.viewer, "save");
-    letGo();
-    expect(await saving).toEqual({ saved: false, letGo: { tasks: ["Fix the flaky test"] } });
-    expect(feed).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "firstmate_note",
-        text: m.updateLetGoFeed({ tasks: "Fix the flaky test", minutes: "30" }),
-      }),
-    );
-    const now = hold(asker.viewer, "save", { now: true });
-    saved();
-    expect(await now).toEqual({ saved: true });
-    expect(asked).toEqual([undefined, true]);
   });
 });
 
@@ -160,28 +135,6 @@ describe("the same hold, as the window's own update checker asks for it", () => 
     expect(steps).toEqual(["save", "later", "release"]);
   });
 
-  // INF-7992's approved plan: the window's own update hears the limit let it go, and its
-  // Update now reaches the first mate's save.
-  it("hears a save its limit let go, and asks the first mate's save with Update now", async () => {
-    const asked: unknown[][] = [];
-    // The arguments exactly as the window forwards them: a first mate from
-    // before Update now refuses a second one, so an ordinary save sends one.
-    const work = crewWorkHeldThere(async (...args) => {
-      asked.push(args);
-      const [step, options] = args;
-      if (step !== "save") return { saved: false };
-      return options?.now
-        ? { saved: true }
-        : { saved: false, letGo: { tasks: ["Fix the flaky test"] } };
-    }, 60_000);
-    expect(await work.save({ signal: new AbortController().signal, waiting: () => {} })).toBe(
-      "let-go",
-    );
-    const signal = new AbortController().signal;
-    expect(await work.save({ signal, waiting: () => {}, now: true })).toBe("saved");
-    expect(asked).toStrictEqual([["save"], ["save", { now: true }]]);
-  });
-
   // Review INF-8024: the window's panel names the deadline its first mate
   // keeps, and none while that first mate names none, as one from before does.
   it("names the deadline the first mate keeps for its save, and none before it names one", async () => {
@@ -197,7 +150,7 @@ describe("the same hold, as the window's own update checker asks for it", () => 
         };
       }, 5),
     );
-    const saved = saving.save({ target: "1.2" });
+    const saved = saving.save();
     await vi.waitFor(() => expect(saving.status()?.tasks).toEqual(["Fix the flaky test"]));
     expect(saving.status()).toEqual({ state: "saving", tasks: ["Fix the flaky test"] });
     named = true;

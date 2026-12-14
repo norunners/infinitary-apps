@@ -2,6 +2,7 @@ import { COMPUTER, HERE } from "@shared/deviceNames";
 import { noSignInsStartRefusal, updateStartRefusal } from "@shared/deviceSetup";
 import { noNewWorkStartRefusal } from "@shared/deviceUpdateNudge";
 import { forgeSignInCardId } from "@shared/forges";
+import * as m from "@shared/i18n/messages.generated";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
 import { ForgeAuthRequiredError } from "../workspace/forgeAuth";
@@ -247,6 +248,11 @@ export class StartSettle {
       const who = place?.who ?? "the computer it runs on";
       if (this.core.options.takesNoWorkUntilUpdated?.(now.deviceId))
         return told(noNewWorkStartRefusal(handle, who, HERE.this));
+      // Its computer refused this start until it is updated: the feed said so once.
+      if (this.core.updates.waitsForUpdateThere(taskId)) {
+        const name = this.core.options.machines?.nameOf(now.deviceId) ?? who;
+        return { text: m.updateStartWaits({ handle, name, here: HERE.this }), shown: true };
+      }
       return told(
         `${handle} waits for ${who}, which is out of reach. It never runs on ${HERE.this} instead.`,
       );

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseBuilds } from "./releaseBuilds";
+import { parseBuilds, WINDOWS_INSTALLER, WINDOWS_ZIP } from "./releaseBuilds";
 import { PUBLIC_RELEASE_NAMES } from "./releaseSource";
 import { advanceBuilds, advanceUpdateTargets, type Publication } from "./tapPublication";
 import { buildDownloadUrl } from "./updateChannels";
@@ -71,9 +71,12 @@ export function releaseFeedFiles(options: {
   previousManifest?: unknown;
   publication: Publication;
   manifest: ReleaseManifest;
+  /** The Windows app zip, required with the installer (docs/windows.md). */
+  windowsZip?: { asset: string; sha256: string };
 }): { files: Record<string, string>; notes: string[] } {
   const manifest = releaseManifestSchema.parse(options.manifest);
   const publication = options.publication;
+  const windowsZipName = `Infinitary-${manifest.version}-windows-x64.zip`;
   if (
     manifest.version !== publication.version ||
     manifest.sourceCommit !== publication.sourceCommit ||
@@ -82,7 +85,9 @@ export function releaseFeedFiles(options: {
     !manifest.zip.asset.endsWith(".zip") ||
     !manifest.dmg.asset.endsWith(".dmg") ||
     (manifest.windows &&
-      manifest.windows.asset !== `Infinitary-${manifest.version}-windows-x64-setup.exe`)
+      manifest.windows.asset !== `Infinitary-${manifest.version}-windows-x64-setup.exe`) ||
+    Boolean(manifest.windows) !== Boolean(options.windowsZip) ||
+    (options.windowsZip && options.windowsZip.asset !== windowsZipName)
   ) {
     throw new Error(
       "The installer manifest does not describe this publication's finalized artifacts.",
@@ -117,14 +122,23 @@ export function releaseFeedFiles(options: {
           sha256: manifest.dmg.sha256,
         };
       }
-      // Every channel the release moves names its Windows installer, so a
-      // stable handed to alpha keeps alpha's Windows build (docs/windows.md).
-      if (manifest.windows) {
+      // Every channel the release moves names its Windows installer and the
+      // zip of the same app, so a stable handed to alpha keeps both
+      // (docs/windows.md). The lookup reads this entry by version.
+      if (manifest.windows && options.windowsZip) {
         entry.systems.windows = {
           x64: {
-            exe: {
+            [WINDOWS_INSTALLER]: {
               url: buildDownloadUrl(manifest.version, manifest.windows.asset, PUBLIC_RELEASE_NAMES),
               sha256: manifest.windows.sha256,
+            },
+            [WINDOWS_ZIP]: {
+              url: buildDownloadUrl(
+                manifest.version,
+                options.windowsZip.asset,
+                PUBLIC_RELEASE_NAMES,
+              ),
+              sha256: options.windowsZip.sha256,
             },
           },
         };

@@ -24,8 +24,10 @@ import {
   LIMITS,
   planAllowances,
   readOnlyVault,
+  rerunFits,
   reservation,
   runEvaluation,
+  wholeAllowanceLimits,
 } from "../scripts/evals/runner.ts";
 import { appPathsFor } from "../src/core/paths.ts";
 import { AccountVault } from "../src/core/pi/accountVault.ts";
@@ -194,6 +196,31 @@ describe("account evaluation approval and isolation", () => {
       await host.close();
     }
   });
+  // The app closes a task dropped with replaced_by as done, superseded by its carrier, and the
+  // effect verdict reads that record: a wake that dropped a follow-up naming its send task was
+  // refused, which cut the intake replay's live run.
+  it("judges a drop naming its replacement by the done, superseded record the app leaves", async () => {
+    const root = scratchDir("eval-replaced-");
+    const host = await approvalHost(
+      approvalCases[0]!,
+      root,
+      { provider: "fm-mock", id: "mock-1" },
+      [`${root}-protected`],
+    );
+    try {
+      const tool = host.spec.tools.find((tool) => tool.name === "update_task")!;
+      const args = {
+        task: host.ids.BUILD,
+        drop: true,
+        replaced_by: host.ids.PLAN,
+        reason: "Carried by the plan.",
+      };
+      expect(host.effect(tool.name, args, await tool.run(args))).toBe("success");
+      expect(host.state().buildStatus).toBe("done");
+    } finally {
+      await host.close();
+    }
+  });
   it("judges a welcome-recovery basis attach by the record it leaves, then starts BUILD", async () => {
     const root = scratchDir("eval-basis-");
     const host = await approvalHost(
@@ -325,6 +352,17 @@ describe("account evaluation call allowances", () => {
       true,
     );
   });
+  // INF-11054: a provider-failed case runs again only while the run can still hold its whole
+  // allowance beside every unrun case's, so a rerun never takes an approved case's room.
+  it("holds a rerun only while it and every unrun case still fit the ceilings", () => {
+    const remaining = [
+      { calls: 4, inputTokens: 900 },
+      { calls: 2, inputTokens: 300 },
+    ];
+    expect(rerunFits(10, 800, remaining, { calls: 16, inputTokens: 2_000 })).toBe(true);
+    expect(rerunFits(11, 800, remaining, { calls: 16, inputTokens: 2_000 })).toBe(false);
+    expect(rerunFits(10, 801, remaining, { calls: 16, inputTokens: 2_000 })).toBe(false);
+  });
   it("states each case's smaller allowance when the full plan passes the ceiling", async () => {
     // Two real cases whose user turns are padded until both full plans cannot fit.
     const padding = "x".repeat(1_500_000);
@@ -350,6 +388,57 @@ describe("account evaluation call allowances", () => {
       expect(
         sheet.maximumInputTokens - row.inputTokens + reservation(row.promptBytes, row.calls + 1),
       ).toBeGreaterThan(sheet.limits.inputTokens);
+  });
+  // A gate rerun scores only what the model did: a case of a module that asks for whole
+  // allowances keeps every request its module states, and the sheet's ceilings rise to hold them.
+  it("gives every case its whole allowance when its module asks, raising the ceilings instead", async () => {
+    const padding = "x".repeat(1_500_000);
+    const module = {
+      ...approvalEvaluation,
+      wholeAllowances: true,
+      cases: approvalCases.slice(0, 2),
+      host: async (...args: Parameters<typeof approvalHost>) => {
+        const host = await approvalHost(...args);
+        return Object.assign(host, { prompt: host.prompt + padding });
+      },
+    };
+    const { sheet } = await runEvaluation(options(scratchDir("eval-whole-")), {
+      module,
+      scratch: () => scratchDir("eval-case-"),
+    });
+    expect(sheet.cases.map((row) => row.calls)).toEqual(sheet.cases.map((row) => full(row.role)));
+    for (const row of sheet.cases)
+      expect(row.inputTokens).toBe(reservation(row.promptBytes, row.calls));
+    expect(sheet.limits.inputTokens).toBe(sheet.maximumInputTokens);
+    expect(sheet.limits.inputTokens).toBeGreaterThan(LIMITS.inputTokens);
+  });
+  // Bounded check: every sheet of one to four cases, each case a builder or a first mate with its
+  // role's allowance or 10 of its own, at a prompt size a real sheet measured (planStepsPlanner,
+  // progressCadence, beforeAfterPictures, intakeReplaySend and intakeReplayProposer).
+  it("plans every case of every small whole-allowance sheet at its whole allowance", () => {
+    const limits = { ...LIMITS, builderCalls: 16 };
+    const kinds = [60_559, 65_271, 76_566, 96_985, 132_603].flatMap((bytes) => [
+      { role: "builder" as const, bytes, allowance: 16 },
+      { role: "firstmate" as const, bytes, allowance: 6 },
+      { role: "builder" as const, bytes, maxCalls: 10, allowance: 10 },
+    ]);
+    let sheets = 0;
+    for (let size = 1; size <= 4; size++)
+      for (let code = 0; code < kinds.length ** size; code++) {
+        const cases = Array.from(
+          { length: size },
+          (_, index) => kinds[Math.floor(code / kinds.length ** index) % kinds.length]!,
+        );
+        const raised = wholeAllowanceLimits(cases, limits);
+        const plan = planAllowances(cases, raised);
+        expect(plan.map((row) => row.calls)).toEqual(cases.map((test) => test.allowance));
+        expect(plan.reduce((sum, row) => sum + row.calls, 0)).toBeLessThanOrEqual(raised.calls);
+        expect(plan.reduce((sum, row) => sum + row.inputTokens, 0)).toBeLessThanOrEqual(
+          raised.inputTokens,
+        );
+        sheets++;
+      }
+    expect(sheets).toBe(15 + 15 ** 2 + 15 ** 3 + 15 ** 4);
   });
   it("opens every case in one run with their sheet allowance, whatever came before", async () => {
     const root = scratchDir("eval-allowance-");
@@ -412,6 +501,8 @@ const FIXED_CARD = {
   ...REFUSED_CARD,
   actions: [...REFUSED_CARD.actions, { id: "not-now", label: "Not now", declines: true }],
 };
+/** The app adds Critique beside the default of a ready plan card (#426), so the open card has one action more than the planner gave. */
+const FIXED_CARD_SHOWN_ACTIONS = FIXED_CARD.actions.length + 1;
 
 describe("account evaluation stop reasons", () => {
   it("keeps its own tool-refusal stop when the turn it cut reports a failure", async () => {
@@ -508,7 +599,9 @@ describe("account evaluation stop reasons", () => {
       "success",
     ]);
     expect(record).toMatchObject({ ending: "normal", requests: 3 });
-    expect(record.state.openCards).toEqual([{ task_id: "BUILD", actions: 2 }]);
+    expect(record.state.openCards).toEqual([
+      { task_id: "BUILD", actions: FIXED_CARD_SHOWN_ACTIONS },
+    ]);
     expect(result.responses![next.id]!.endedNormally).toBe(true);
     const usage = JSON.parse(readFileSync(join(opts.out, "usage.json"), "utf8"));
     expect(usage.stop).toBeUndefined();
@@ -560,7 +653,9 @@ describe("account evaluation stop reasons", () => {
     expect(record.results[0].text).toMatch(/^Card refused: a decision gives 2 or 3 actions/);
     expect(told[0]).toEqual({ text: record.results[0].text, isError: true });
     expect(record).toMatchObject({ ending: "normal" });
-    expect(record.state.openCards).toEqual([{ task_id: "BUILD", actions: 2 }]);
+    expect(record.state.openCards).toEqual([
+      { task_id: "BUILD", actions: FIXED_CARD_SHOWN_ACTIONS },
+    ]);
   });
   // The intake replay run whose cases stopped at their request allowance, which the runner named
   // provider failures; a provider that fails that last request is still the provider's. A case at
@@ -607,13 +702,72 @@ describe("account evaluation stop reasons", () => {
       { ...opts, live: true, claudeCrewTurn: true, approvedHash: dry.sheetHash },
       deps,
     );
-    const record = JSON.parse(readFileSync(join(opts.out, `${test.id}.json`), "utf8"));
-    expect(record).toMatchObject({ ending: "bounded", reason, requests: allowance });
     const capped = reason === "case call limit";
     const read = (file: string) => JSON.parse(readFileSync(join(opts.out, file), "utf8"));
-    expect(read("usage.json").stop).toBe(capped ? undefined : reason);
+    // A provider failure runs the case again, here twice more, and keeps the first attempt's file.
+    // The stand-in refuses every later request before it begins, which the client reports as
+    // no request at all.
+    const first = capped ? `${test.id}.json` : `${test.id}.provider-failure-1.json`;
+    expect(read(first)).toMatchObject({ ending: "bounded", reason, requests: allowance });
+    const later = "no observed model request";
+    if (!capped) {
+      expect(read(`${test.id}.provider-failure-2.json`)).toMatchObject({ reason: later });
+      expect(read(`${test.id}.json`)).toMatchObject({ ending: "bounded", reason: later });
+    }
+    expect(read("usage.json").stop).toBe(capped ? undefined : later);
     expect(read(`${next.id}.json`)).toMatchObject({ requests: capped ? allowance : 0 });
   });
+  // INF-11054: a provider failure was counted as the model's miss, and stopped every later case. The
+  // case runs again on a fresh host while the sheet's rerun room holds it beside every unrun case;
+  // a sheet whose ceilings leave no room for it stops as before.
+  it.each([
+    { room: "has room", reruns: 2, rerun: true },
+    { room: "has no room", reruns: 0, rerun: false },
+  ])(
+    "runs a case again after a provider failure when the sheet $room",
+    async ({ reruns, rerun }) => {
+      const root = scratchDir("eval-claude-rerun-");
+      const api = await startStubApi();
+      closeProvider = api.close;
+      const refusal = { type: "api_error", message: "The provider failed." };
+      api.answer(({ n }, res) => {
+        // The first request's stream fails, and so does the client's one unstreamed ask after it.
+        if (n === 2) return writeAnthropicError(res, 400, refusal);
+        beginAnthropicStream(res, 42, n);
+        if (n === 1) {
+          writeAnthropicEvent(res, "error", { type: "error", error: refusal });
+          return res.end();
+        }
+        writeAnthropicText(res, 0, "The plan card is up.");
+        finishAnthropicStream(res, "end_turn", 7);
+      });
+      const opts = options(root, "claude");
+      const next = { ...plannerCase, id: `${plannerCase.id}-next` };
+      const deps = {
+        module: { ...plannerEvaluation, cases: [plannerCase, next], providerReruns: reruns },
+        registryHash: () => "unchanged-disposable-registry",
+        scratch: () => scratchDir("eval-case-"),
+        crewClient: () => true,
+        crewFolder: disposableClaudeFolder(root),
+        factory: boxedClaudeFactory(root, Number(new URL(api.url).port)),
+      };
+      const dry = await runEvaluation(opts, deps);
+      const result = await runEvaluation(
+        { ...opts, live: true, claudeCrewTurn: true, approvedHash: dry.sheetHash },
+        deps,
+      );
+      const read = (file: string) => JSON.parse(readFileSync(join(opts.out, file), "utf8"));
+      const failed = rerun ? `${plannerCase.id}.provider-failure-1.json` : `${plannerCase.id}.json`;
+      expect(read(failed)).toMatchObject({
+        ending: "bounded",
+        reason: "provider failure",
+        requests: 1,
+      });
+      expect(result.responses![plannerCase.id]!.endedNormally).toBe(rerun);
+      expect(read("usage.json").stop).toBe(rerun ? undefined : "provider failure");
+      expect(read(`${next.id}.json`)).toMatchObject({ requests: rerun ? 1 : 0 });
+    },
+  );
 });
 
 it.each(
@@ -669,7 +823,8 @@ it.each(
     );
     expect(Object.keys(result.responses!)).toEqual([test.id]);
     if (reject) {
-      expect(rejectedRequests).toBe(1);
+      // One request per attempt, with no client retry: the case and its two provider reruns.
+      expect(rejectedRequests).toBe(1 + result.sheet.limits.providerReruns);
       expect(Object.values(result.responses!).every((run) => !run.endedNormally)).toBe(true);
       expect(result.sheet.limits.retries).toBe(0);
       // A failed turn the runner did not cut is still the provider's. The Claude client reports
@@ -677,6 +832,7 @@ it.each(
       const reason = backend === "pi" ? "provider failure" : "no observed model request";
       const record = JSON.parse(readFileSync(join(opts.out, `${test.id}.json`), "utf8"));
       expect(record.reason).toBe(reason);
+      expect(existsSync(join(opts.out, `${test.id}.provider-failure-2.json`))).toBe(true);
       expect(JSON.parse(readFileSync(join(opts.out, "usage.json"), "utf8")).stop).toBe(reason);
       return;
     }

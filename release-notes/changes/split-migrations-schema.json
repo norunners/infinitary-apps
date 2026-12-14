@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-migrations-schema",
+      "reason": "Move the migration ledger's named schema steps into their own file so the ledger stays under the size warning line; no app behavior changes."
+    }
+  ]
+}

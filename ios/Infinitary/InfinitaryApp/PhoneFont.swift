@@ -18,6 +18,8 @@ enum PhoneFont {
     static let summary = Font.custom("SpaceGrotesk-Light", size: 14, relativeTo: .subheadline).weight(.regular)
     /// The crew summary's side labels and small words, at the desktop's 11.
     static let label = Font.custom("SpaceGrotesk-Light", size: 11, relativeTo: .caption2).weight(.regular)
+    /// INF-10660's Swipe to decide bookmark: a fixed 20 points, since its tab keeps one 50-point height at every text size.
+    static let bookmark = Font.custom("SpaceGrotesk-Light", fixedSize: 20).weight(.semibold)
 
     /// The letter spacing of an uppercase label: 1 point in a language written with capitals, and none in Chinese,
     /// Japanese, Korean or Arabic, whose letters have no case and whose Arabic letters join (the phone's languages, piece 4).

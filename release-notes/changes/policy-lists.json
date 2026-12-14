@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "policy-lists",
+      "reason": "An administrator's policy can now hold allow lists and block lists beside its switches, but no key this version applies is a list yet, so nothing a person or an administrator sees changes until a later key uses one."
+    }
+  ]
+}

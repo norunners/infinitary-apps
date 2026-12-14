@@ -37,9 +37,11 @@ export type CardSize = {
   /**
    * Maximizes or restores the card. `byKey` (Escape, a command) also puts
    * the keyboard's focus on the size control, ringed; a click leaves it on
-   * the control it pressed.
+   * the control it pressed. Absent where the card cannot change size, such
+   * as the conversation in its own column (docs/renderer.md, "Side-by-side
+   * views"): no size control is drawn.
    */
-  toggle: (byKey?: boolean) => void;
+  toggle?: (byKey?: boolean) => void;
   /** The key hint of the command that does the same (`cards.maximize`). */
   keys?: string | undefined;
   "aria-keyshortcuts"?: string | undefined;
@@ -82,7 +84,8 @@ const INWARD = (
 
 export function CardSizeToggle() {
   const size = useContext(CardSizeContext);
-  if (!size) return null;
+  if (!size?.toggle) return null;
+  const toggle = size.toggle;
   return (
     <IconButton
       data-card-size-toggle={size.maximized ? "restore" : "maximize"}
@@ -98,7 +101,7 @@ export function CardSizeToggle() {
           : size["aria-keyshortcuts"]
       }
       data-key-command={size["data-key-command"]}
-      onClick={() => size.toggle()}
+      onClick={() => toggle()}
     >
       {size.maximized ? INWARD : OUTWARD}
     </IconButton>

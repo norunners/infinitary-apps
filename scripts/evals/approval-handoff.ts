@@ -27,6 +27,9 @@ try {
   const { createEmitCardTool } = (await runner.import(
     "src/core/pi/cardTool.ts",
   )) as typeof import("../../src/core/pi/cardTool.ts");
+  const { FIRSTMATE_GUIDES, GUIDE_READ } = (await runner.import(
+    "src/core/prompts/firstmateGuides.ts",
+  )) as typeof import("../../src/core/prompts/firstmateGuides.ts");
   const { renderBasisSection } = (await runner.import(
     "src/core/orchestrator/intentBrief.ts",
   )) as typeof import("../../src/core/orchestrator/intentBrief.ts");
@@ -90,6 +93,17 @@ try {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "task-tools.json"), JSON.stringify(tools, null, 2));
   writeFileSync(join(out, "cases.json"), JSON.stringify(approvalCases, null, 2));
+  // An exported prompt goes to a model that runs no reads, so it carries every guide the first
+  // mate would read through app_state, as that read answers them.
+  const runbookGuides = [...runbooks.firstmate().text.matchAll(/^- ([^ ]+) \(/gm)].map((match) =>
+    runbooks.firstmateGuide(match[1] ?? ""),
+  );
+  const firstmateGuidesRead = [
+    ...Object.entries(FIRSTMATE_GUIDES).map(([guide, text]) => ({ guide, text })),
+    ...runbookGuides.map(({ runbook, text }) => ({ guide: runbook, text })),
+  ]
+    .map(({ guide, text }) => `app_state read ${GUIDE_READ} {"name": "${guide}"} answered:\n${text}`)
+    .join("\n\n");
   for (const test of approvalCases) {
     const plan = test.tasks.PLAN!;
     const body =
@@ -104,7 +118,7 @@ try {
               (answer) => `- ${answer.name}: ${answer.values.join(", ")}`,
             ),
           })}\n\nTask autonomy: false. Delivery: direct-pr. No captain merge authorization.`
-        : `${buildFirstmateSystemPrompt()}\n\n${runbooks.firstmate().text}\n\nNative tool definitions:\n${JSON.stringify(tools)}`;
+        : `${buildFirstmateSystemPrompt()}\n\n${runbooks.firstmate().text}\n\n${firstmateGuidesRead}\n\nNative tool definitions:\n${JSON.stringify(tools)}`;
     writeFileSync(
       join(out, `${test.id}.txt`),
       `${body}\n\n${test.context}\n\nIsolated task records (tasks by key returns these facts; crew_status reports the stated autonomy):\n${JSON.stringify(test.tasks, null, 2)}\n\nUse only these isolated records. Do not touch other tasks.\n`,

@@ -781,9 +781,11 @@ describe("main's check of a push a batch partly covered", () => {
       lanes: '["browser"]',
       startup: "false",
     });
-    // The summary lists what main reruns and what the alpha reruns.
+    // The summary lists what main reruns and what the alpha reruns: the
+    // run's six Linux serial groups stand for none of today's ten alone, so
+    // the alpha reruns the whole serial lane (INF-10880).
     expect(summaries.join("\n")).toContain(
-      "so main reruns only the lanes it did not pass on its first try: browser; the alpha reruns the journey lanes it did not pass on its first try: linux-serial-2.",
+      "so main reruns only the lanes it did not pass on its first try: browser; the alpha reruns the journey lanes it did not pass on its first try: linux-serial-1, linux-serial-2, linux-serial-3, linux-serial-4, linux-serial-5, linux-serial-6, linux-serial-7, linux-serial-8, linux-serial-9, linux-serial-10.",
     );
 
     // The run shows the batch run's name, Browser tests alone, which

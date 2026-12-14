@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-regenerates-phone-messages",
+      "reason": "This project's own merge batch check now also rewrites the phone's message files from the combined catalog in its generated-files commit, and marks two more of the iPhone's generated string files as generated, so nobody using the app sees a difference."
+    }
+  ]
+}

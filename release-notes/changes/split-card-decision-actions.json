@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-card-decision-actions",
+      "reason": "Moves automatic card decisions and recommendations into their own module without changing what people see or how cards behave."
+    }
+  ]
+}

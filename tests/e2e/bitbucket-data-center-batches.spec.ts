@@ -7,7 +7,6 @@ import { TaskStore } from "../../src/core/storage/taskRecords";
 import { BATCH_HOLD_WORDS, BATCH_OWN_WORDS } from "../../src/renderer/src/settings/projectsWords";
 import { BATCH_BRANCH_PREFIX } from "../../src/shared/batches";
 import { changeNumberLabel } from "../../src/shared/forge";
-import { BUNDLED_NAMING } from "../helpers/namingRunbook";
 import { scratchDir } from "../helpers/scratchDirs";
 import {
   DATA_CENTER_ORIGIN,
@@ -207,10 +206,7 @@ test("approved changes of a Bitbucket Data Center project merge in batches of th
     // The next batch carries the two that waited: one pull request for both.
     await expect.poll(() => bitbucket.pullRequests().length, { timeout: 30_000 }).toBe(2);
     const second = bitbucket.pullRequests()[1];
-    const title = batchTitle(
-      pair.map((each) => ({ title: each })),
-      BUNDLED_NAMING,
-    );
+    const title = batchTitle(pair.map((each) => ({ title: each })));
     expect(second).toMatchObject({ id: 2, title, state: "OPEN" });
     for (const each of pair) expect(second?.description).toContain(each);
 

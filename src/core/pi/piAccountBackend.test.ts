@@ -70,6 +70,8 @@ vi.mock("@earendil-works/pi-coding-agent", async (importOriginal) => {
             ),
             logout: vi.fn(async () => {}),
             hasConfiguredAuth: () => existsSync(options.authPath),
+            checkAuth: async () =>
+              existsSync(options.authPath) ? { type: "oauth" as const } : undefined,
             isUsingOAuth: () => true,
             getAuth: vi.fn(async () => ({ auth: { apiKey: "resolved-token" } })),
             getAvailableSnapshot: () => [{ provider: "openai-codex", id: "gpt-5.5" }],

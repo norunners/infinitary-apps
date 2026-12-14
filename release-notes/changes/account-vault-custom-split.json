@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "account-vault-custom-split",
+      "reason": "Internal: the account vault's custom-connection saves and file-followed checks move into their own file, with every call and answer unchanged; nothing a person sees changes."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "website-step-crew-browser",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "The crew sets up accounts on websites in its own browser",
+      "body": "Work on a website, such as opening an account or filling in a profile, is now the crew's, done in its own browser: you are asked only to sign in, enter a code, pay or choose. The crew looks for details such as your company's address in your saved knowledge and projects before asking you, and checks that a step is not already done before handing it to you. A step that only you can finish on a website, such as a purchase, now offers Do it in the crew's browser, which starts a task to do the rest for you.",
+      "docsSite": ["cards-and-decisions"],
+      "picture": {
+        "dark": "website-step-crew-browser-dark.webp",
+        "light": "website-step-crew-browser-light.webp",
+        "alt": "A step card titled Upgrade the account to Workers Paid with Do it in the crew's browser between It failed and I upgraded it"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

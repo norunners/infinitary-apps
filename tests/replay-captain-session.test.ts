@@ -419,10 +419,7 @@ describe("the plan-to-build handoff", () => {
       // its "revised" line after the captain's.
       expect(thread.map(({ who, text }) => ({ who, text }))).toEqual([
         { who: "captain", text: "Does the placement also work with the large text setting?" },
-        {
-          who: "host",
-          text: "revised: Plan: put the rain outlook above the hourly table",
-        },
+        { who: "host", text: "Changed the text" },
         // The recording predates answers on revisions, so the replay gives one.
         { who: "crewmate", text: expect.stringMatching(/^\(recorded before/) },
       ]);

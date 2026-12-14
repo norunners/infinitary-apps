@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "batch-waits-for-own-workflows",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A batch no longer merges before its own checks start",
+      "body": "On a project with batched pull requests on GitHub, a batch now waits until every check workflow your project's last batch ran has started on it and passed. Before, a batch could merge as soon as its quick checks passed, a minute or two before its main checks began, and a failure they would have caught reached your main branch. If one of those workflows has not started ten minutes after a push, as when it does not run for that batch, the batch goes on without it.",
+      "noPicture": "No screen changes: a batch waits longer before it merges.",
+      "noDocsSite": "The Projects page already says a batch waits for the checks its own pull request runs; this fix makes that hold when the host starts some of those checks later than others.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

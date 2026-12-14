@@ -31,6 +31,17 @@ export type VaultEntry = {
   consumer?: SecretConsumer;
 };
 
+/**
+ * One secret as the use prepared it: the record's name, reference, version and
+ * environment label, read once at preparation, so a later replacement never
+ * changes what an approval screen names. Never its value.
+ */
+export type PreparedSecret = Pick<VaultEntry, "ref" | "label" | "version" | "environment">;
+
+export function preparedSecret({ ref, label, version, environment }: VaultEntry): PreparedSecret {
+  return { ref, label, version, ...(environment !== undefined ? { environment } : {}) };
+}
+
 export type SecretMetadataInput = {
   discoverable?: boolean;
   environment?: string;

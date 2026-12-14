@@ -1,7 +1,7 @@
 ---
 source:
   start:
-    "af6a28a5aeffad70"
+    "335b5731a5818aed"
   "#getting-it":
     "bdcf9aaa5370aeb3"
   "#join-your-computer":
@@ -11,13 +11,15 @@ source:
   "#more-than-one-computer":
     "9d8c6a349f2d62d9"
   "#what-it-shows":
-    "d188846b2dd4392d"
+    "d1dac04ffb8c65a6"
   "#swipe-to-decide":
-    "0471042bc2c0f218"
+    "e09f1059c2e57852"
   "#open-a-cards-files":
     "97fd70c6ffe7b5f2"
   "#a-tasks-files-in-one-place":
     "d9a763349f0e0c7a"
+  "#where-a-tasks-time-went":
+    "f7785ecd38503d70"
   "#your-phones-own-theme":
     "30937530742d2a87"
   "#read-a-card-on-an-open-foldable-iphone":
@@ -31,7 +33,7 @@ source:
   "#settings-on-the-phone":
     "7ff5290fa5aced0a"
   "#when-your-computer-is-out-of-reach":
-    "a7f9c33d0dd52724"
+    "0e0f4206a38beb13"
   "#tailscale-in-this-app":
     "92123e0341046ac6"
   "#leave-or-remove":
@@ -39,6 +41,8 @@ source:
 title: iPhone y iPad
 description: Consigue Infinitary para iPhone y iPad en el App Store, y luego únete a tu computadora para leer tarjetas y enviar mensajes.
 ---
+
+Si tu organización desactiva el acceso remoto en el ordenador de tu primer oficial, tu iPhone o iPad lo muestra como inaccesible. Cuando se levante la restricción, podrás volver a conectarte sin enlazarlo de nuevo.
 
 Infinitary en iPhone y iPad muestra el primer oficial de tu computadora.
 Tu primer oficial, sus tareas y su trabajo se quedan en tu computadora.
@@ -102,6 +106,9 @@ Con dos proyectos o más, **Filtro** a la derecha de la barra superior centra el
 - **Actividad** muestra lo que pasó, lo más reciente abajo.
 
 Cuando tus paneles están activados, una cuarta pestaña, **Paneles**, los muestra uno debajo de otro.
+Los botones de un panel también funcionan ahí, como **Empezar ahora** y **Pausar** en el panel **Lotes**, o el botón de un panel que inicia o pone en cola una tarea: tócalo y ocurre en tu computadora.
+Desde tu teléfono, un panel no puede cambiar el aspecto propio de tu computadora, como su tema.
+Mientras **Filtro** centra tu teléfono en un proyecto, un panel que configuraste para mostrarse solo en otros proyectos sale de **Paneles**, y **Todos los proyectos** lo devuelve al mismo lugar; consulta [Mostrar un panel solo en algunos proyectos](/es/panels/#show-a-panel-only-in-some-projects).
 
 ## Deslizar para decidir {#swipe-to-decide}
 
@@ -109,9 +116,11 @@ Activa **Deslizar para decidir** en Configuración → **Apariencia** para conve
 Está desactivado de forma predeterminada y se guarda solo en ese iPhone o iPad.
 
 - Desliza una tarjeta hacia su botón principal para elegir su opción predeterminada o el botón de una nota.
+- Deslizar funciona igual mientras una tarjeta muestra su hilo de chat.
 - Desliza hacia el otro lado para apartar una nota, pulsar el único otro botón de la tarjeta o abrir un menú sobre las flechas cuando la tarjeta tiene más de otro botón o una opción roja.
 - Un deslizamiento por sí solo nunca pulsa una opción roja, una opción que se responde en tu computadora, una acción de Secretos ni una opción predeterminada con una pregunta obligatoria sin responder.
-- Un sello muestra el nombre de la opción antes de soltar y **Deshacer** retiene una respuesta deslizada en tu teléfono durante 4 segundos antes de enviarla.
+- Un marcador sale de detrás de la tarjeta y muestra el nombre de la opción antes de soltar; cuando un deslizamiento no puede decidir, el motivo aparece arriba en la pantalla en lugar de las pestañas.
+- **Deshacer** retiene una respuesta deslizada en tu teléfono durante 4 segundos antes de enviarla.
 
 Con **Deslizar para decidir** activado, usa las flechas bajo la tarjeta o el menú del contador para moverte entre tarjetas sin responderlas.
 
@@ -130,6 +139,11 @@ Un panel que te muestra un archivo, como un informe que obtuvo, hace lo mismo: p
 En el registro de una tarea, **Archivos** va después de **Tarjetas** y reúne cada archivo, imagen, grabación y clip de sonido de las tarjetas de la tarea, una vez cada uno, con cuántos hay al lado.
 Aparecen bajo la tarjeta de la que vienen, la más reciente primero; toca el título de una tarjeta para mostrarla.
 Usa **Abrir** con un archivo como en su tarjeta, toca una imagen para recorrer todas las imágenes de la tarea, toca una grabación para reproducirla y pulsa **Escuchar** para oír un clip de sonido.
+
+## Adónde fue el tiempo de una tarea {#where-a-tasks-time-went}
+
+En el registro de una tarea, **Cronología** va después de **Info** y muestra adónde fue el tiempo de la tarea, desde que se creó hasta que se cerró, o hasta ahora.
+Cada carril (Trabajando, Comprobaciones, Revisión, Esperándote, Esperando turno, Fusión y Nada registrado) muestra sus tramos en un mismo reloj con su total; toca un carril para listar sus tramos.
 
 ## El tema propio de tu teléfono {#your-phones-own-theme}
 
@@ -202,6 +216,10 @@ Consulta [Actualizar y quitar Infinitary](/es/update-and-remove/#your-other-comp
 
 El teléfono necesita tu computadora despierta, con Infinitary abierto.
 Si no puede alcanzarla, dice «Tu computadora está fuera de alcance. Comprueba que Infinitary esté abierto y que ambos dispositivos compartan una red».
+
+Si tu computadora ahora responde en otra dirección, por ejemplo después de que tu primer oficial se mudó, abre los Ajustes del teléfono, toca **Tu computadora** y usa **Llegar en otra dirección**: escribe la dirección y toca **Probar**.
+El teléfono guarda la dirección solo si tu computadora responde allí con su propia clave, y luego se conecta allí.
+Antes de que tu primer oficial se mude a otra computadora, tu teléfono también comprueba que puede alcanzarla, como tus otros dispositivos.
 
 Con las notificaciones activadas, tu teléfono muestra una notificación por cada tarjeta nueva, incluso mientras Infinitary está cerrado ahí.
 Mientras estás en un computador que muestra a tu primer oficial, tu teléfono se queda en silencio; las tarjetas que llegaron entretanto le llegan en cuanto te vas, tras cinco minutos sin teclado ni ratón o en cuanto se bloquea la pantalla, y una tarjeta que ya viste ahí nunca le llega.

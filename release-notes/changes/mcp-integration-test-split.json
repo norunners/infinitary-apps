@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "mcp-integration-test-split",
+      "reason": "Internal: the MCP binding's key and sign-in tests move from its test file to two files of their own, sharing one setup helper, without changing app behavior."
+    }
+  ]
+}

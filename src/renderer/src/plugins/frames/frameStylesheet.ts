@@ -71,6 +71,17 @@ export const FRAME_BASE_STYLE = `
     background: var(--accent-dim); border-radius: var(--radius-s); color: var(--fg-1);
   }
   .inf-quote-k { display: block; font-size: var(--text-xs); color: var(--fg-3); letter-spacing: var(--tracking-label); text-transform: uppercase; margin-bottom: 2px; }
+  /* Old and new wording of one passage (src/shared/wordingMarks.ts): side by side while each
+     keeps 20rem, stacked on a narrower card; removed words struck on the danger tint, added
+     words on the ok tint, the tints the crew's edit lines use. Spaces stay as written. Only a
+     drawn figure, whose quotes stand in sides, is set out: one the app left as written reads
+     as the author's own quotes. */
+  [data-inf-wording]:has(> [data-inf-wording-side]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-2) var(--space-4); }
+  [data-inf-wording-side] { min-width: 0; }
+  [data-inf-wording-side] > blockquote { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  [data-inf-wording-side] :is(del, ins) { color: var(--fg-1); border-radius: var(--radius-xs); }
+  [data-inf-wording-side] del { background: var(--danger-dim); text-decoration: line-through; }
+  [data-inf-wording-side] ins { background: var(--ok-dim); text-decoration: none; }
   mark { color: var(--fg-1); background: var(--accent-dim); border-radius: var(--radius-xs); padding: 0 var(--space-1); }
   kbd {
     font-family: var(--font-mono); font-size: var(--text-sm); color: var(--fg-2);
@@ -84,13 +95,15 @@ export const FRAME_BASE_STYLE = `
   }
   summary::-webkit-details-marker { display: none; }
   summary::before {
-    content: ""; flex: none; border-left: 5px solid var(--fg-3);
+    content: ""; flex: none; border-inline-start: 5px solid var(--fg-3);
     border-top: 4px solid transparent; border-bottom: 4px solid transparent;
     transition: transform var(--dur-fast) var(--ease-out);
   }
-  summary:hover::before { border-left-color: var(--fg-1); }
+  summary:hover::before { border-inline-start-color: var(--fg-1); }
   details[open] > summary { margin-bottom: var(--space-2); }
+  /* Right to left, the closed triangle points left, so it turns the other way to point down. */
   details[open] > summary::before { transform: rotate(90deg); }
+  details[open] > summary:dir(rtl)::before { transform: rotate(-90deg); }
   details > :last-child { margin-bottom: 0; }
   svg { max-width: 100%; height: auto; color: var(--fg-2); fill: currentColor; font-family: var(--font-ui); font-size: var(--text-sm); }
   /* Inherited fill closes an open bend into a triangle. Leave intentional
@@ -182,7 +195,7 @@ export const FRAME_BASE_STYLE = `
      with no before reads as new, never as an omission. */
   [data-inf-new] { position: relative; }
   [data-inf-new]::before {
-    content: "New"; position: absolute; top: var(--space-1); left: var(--space-1); z-index: 1;
+    content: "New"; position: absolute; top: var(--space-1); inset-inline-start: var(--space-1); z-index: 1;
     padding: 1px var(--space-1); pointer-events: none;
     font-family: var(--font-mono); font-size: var(--text-xs); color: var(--fg-1);
     background: var(--accent-dim); border: 1px solid var(--accent); border-radius: var(--radius-s);
@@ -195,7 +208,7 @@ export const FRAME_BASE_STYLE = `
   /* An ask to keep a secret (docs/secrets.md): its line saying where to type
      the values is for a window or phone that draws no field; this one does. */
   [data-inf-secret-elsewhere] { display: none; }
-  ul, ol { padding-left: var(--space-4); }
+  ul, ol { padding-inline-start: var(--space-4); }
   li + li { margin-top: var(--space-1); }
   a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
   /* A task key the bridge linked (FI3-594) reads as a link in the words around it, in
@@ -215,7 +228,7 @@ export const FRAME_BASE_STYLE = `
   a[data-inf-entry] { cursor: pointer; border-radius: var(--radius-s); font-family: var(--font-mono); white-space: nowrap; }
   a[data-inf-entry]:hover { background: var(--bg-3); }
   a[data-inf-entry]::before {
-    content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 4px 1px 1px;
+    content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 1px; margin-inline: 1px 4px;
     border-radius: 50%; background: var(--fg-3); vertical-align: middle;
   }
   a[data-inf-entry][data-inf-standing="ok"]::before { background: var(--ok); }
@@ -259,11 +272,13 @@ export const FRAME_BASE_STYLE = `
   /* The states take the room the reference leaves, which keeps it at the far end. */
   .inf-foot-states { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-5); min-width: 0; }
   /* A state reads on one line; one wider than the card is cut by an ellipsis, never widening the card.
-     Its padding, taken back by its margin, keeps the focus ring clear of its words. */
-  .inf-foot-state { max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0 3px; margin: 0 -3px; font-size: var(--text-sm); color: var(--fg-2); white-space: nowrap; border-radius: var(--radius-s); }
+     Its padding, taken back by its margin, keeps the focus ring clear of its words. The row counts
+     only the words when it decides whether the reference fits beside the states, so the cap holds
+     the words, not the padded box, which would cut a state the row kept room for (INF-10868). */
+  .inf-foot-state { box-sizing: content-box; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0 3px; margin: 0 -3px; font-size: var(--text-sm); color: var(--fg-2); white-space: nowrap; border-radius: var(--radius-s); }
   /* What fails or warns reads first: it is sorted first and takes the primary text color. */
   .inf-foot-state[data-level="problem"], .inf-foot-state[data-level="warn"] { color: var(--fg-1); font-weight: 500; }
-  .inf-foot-state .inf-fact-dot { margin-right: 6px; }
+  .inf-foot-state .inf-fact-dot { margin-inline-end: 6px; }
   /* Words that stand without a label, such as no checks, start the state with a capital. */
   .inf-foot-alone .inf-foot-v { display: inline-block; }
   .inf-foot-alone .inf-foot-v::first-letter { text-transform: uppercase; }
@@ -276,7 +291,7 @@ export const FRAME_BASE_STYLE = `
   .inf-foot-state:focus-visible + .inf-foot-rest, .inf-foot-state:has(:focus-visible) + .inf-foot-rest { display: block; }
   .inf-foot-ref { min-width: 0; max-width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-4); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--fg-3); white-space: nowrap; }
   .inf-foot-ref > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .inf-facts > .inf-foot-needs { flex-basis: 100%; min-width: 0; display: grid; gap: 6px; padding-left: var(--space-4); }
+  .inf-facts > .inf-foot-needs { flex-basis: 100%; min-width: 0; display: grid; gap: 6px; padding-inline-start: var(--space-4); }
   /* Why a state needs the captain, such as the batch's own words, wrapped whole (INF-3208). */
   .inf-foot-why { margin: 0; font-size: var(--text-sm); color: var(--fg-2); max-width: 76ch; overflow-wrap: anywhere; }
   .inf-foot-why a { white-space: nowrap; }
@@ -285,12 +300,12 @@ export const FRAME_BASE_STYLE = `
   .inf-foot-needs > .inf-check-verdict { min-width: 0; max-width: none; margin: 0; padding: 0; border: 0; font-size: var(--text-sm); }
   .inf-foot-needs > details.inf-check-verdict > summary { max-width: none; border-radius: var(--radius-s); display: grid; grid-template-columns: auto max-content minmax(0, 1fr); align-items: center; gap: var(--space-2); font-weight: 400; padding: 0 var(--space-1); margin: 0 calc(-1 * var(--space-1)); }
   .inf-foot-needs > details.inf-check-verdict[open] > summary { margin-bottom: var(--space-1); }
-  .inf-foot-needs > p.inf-check-verdict { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: var(--space-2); padding-left: 13px; }
+  .inf-foot-needs > p.inf-check-verdict { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: var(--space-2); padding-inline-start: 13px; }
   .inf-foot-needs .inf-check-v { color: var(--fg-1); white-space: nowrap; }
   .inf-foot-needs .inf-check-verdict .inf-check-name { min-width: 0; font-size: var(--text-xs); color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .inf-foot-needs details.inf-check-verdict[open] .inf-check-name { white-space: normal; overflow-wrap: anywhere; }
-  .inf-foot-needs .inf-check-evidence { margin: 0 0 0 13px; color: var(--fg-2); max-width: 76ch; }
-  .inf-foot-needs > .inf-check-outside { min-width: 0; margin: -2px 0 0 13px; font-size: var(--text-sm); color: var(--fg-2); max-width: 76ch; overflow-wrap: anywhere; }
+  .inf-foot-needs .inf-check-evidence { margin: 0; margin-inline-start: 13px; color: var(--fg-2); max-width: 76ch; }
+  .inf-foot-needs > .inf-check-outside { min-width: 0; margin: -2px 0 0; margin-inline-start: 13px; font-size: var(--text-sm); color: var(--fg-2); max-width: 76ch; overflow-wrap: anywhere; }
   .inf-followups { margin: var(--space-3) 0 0; }
   .inf-followups-k { font-size: var(--text-xs); color: var(--fg-3); letter-spacing: var(--tracking-label); text-transform: uppercase; margin-bottom: 2px; }
   /* A row stays one line while the title keeps at least 8em beside the word;
@@ -354,10 +369,10 @@ export const FRAME_BASE_STYLE = `
   /* A part's careful review tick, under its start and condition lines, and the planner's reason for recommending it. */
   .inf-plan-parts .inf-plan-careful { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--fg-2); }
   .inf-plan-parts .inf-plan-careful-why { padding-inline-start: calc(13px + var(--space-2)); color: var(--fg-3); }
-  .inf-fact-dot { vertical-align: -1px; margin-right: var(--space-1); }
+  .inf-fact-dot { vertical-align: -1px; margin-inline-end: var(--space-1); }
   /* The rounds a cap counts, after a cell's words (factRoundsSvg), and the word held once the cap stands. */
-  .inf-fact-rounds { vertical-align: -1px; margin-left: var(--space-2); }
-  .inf-fact-held { color: var(--danger); margin-left: var(--space-1); }
+  .inf-fact-rounds { vertical-align: -1px; margin-inline-start: var(--space-2); }
+  .inf-fact-held { color: var(--danger); margin-inline-start: var(--space-1); }
   /* What a card's button sends where the project lives, drawn by the host (FI3-1571). */
   .inf-call { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-m); }
   .inf-call-k { font-size: var(--text-xs); color: var(--fg-3); letter-spacing: var(--tracking-label); text-transform: uppercase; margin-bottom: 2px; }
@@ -366,7 +381,7 @@ export const FRAME_BASE_STYLE = `
   .inf-call ul { margin: var(--space-1) 0 0; }
   .inf-call li[data-inf-skip="check"] { color: var(--warn); }
   .inf-call-gap details { border: 0; padding: 0; margin: var(--space-2) 0 0; }
-  .inf-call-gap fieldset label + details { margin: var(--space-1) 0 var(--space-2) var(--space-5); }
+  .inf-call-gap fieldset label + details { margin: var(--space-1) 0 var(--space-2); margin-inline-start: var(--space-5); }
   .inf-call-gap dt { font-size: var(--text-xs); color: var(--fg-3); letter-spacing: var(--tracking-label); text-transform: uppercase; margin-top: var(--space-2); }
   .inf-call-gap dd { margin: var(--space-1) 0 0; color: var(--fg-2); }
   .inf-call-gap dd.inf-mono { color: var(--fg-1); }
@@ -376,9 +391,9 @@ export const FRAME_BASE_STYLE = `
      comes; an unticked row loses its bar and is struck through, and a tally under the
      rows counts the ticked ones as boxes change. */
   .inf-asks { list-style: none; margin: var(--space-3) 0; padding: 0; counter-reset: inf-runs inf-out inf-all; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .inf-ask { counter-increment: inf-runs inf-all; margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-left: 3px solid var(--ok); border-radius: var(--radius-m); background: var(--bg-1); transition: opacity var(--dur-med) ease, border-color var(--dur-med) ease; }
-  .inf-ask:has(input:not(:checked)) { counter-increment: inf-out inf-all; border-left-color: var(--line-2); background: transparent; }
-  .inf-ask-removes { border-left-color: var(--warn); }
+  .inf-ask { counter-increment: inf-runs inf-all; margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-inline-start: 3px solid var(--ok); border-radius: var(--radius-m); background: var(--bg-1); transition: opacity var(--dur-med) ease, border-color var(--dur-med) ease; }
+  .inf-ask:has(input:not(:checked)) { counter-increment: inf-out inf-all; border-inline-start-color: var(--line-2); background: transparent; }
+  .inf-ask-removes { border-inline-start-color: var(--warn); }
   .inf-ask-removes .inf-ask-name { color: var(--warn); }
   /* A grid, not a one-line flex row: the joined tag and the Allow box cannot shrink, so beside them on one line
      the request took the whole shortfall and drew one character per line on a phone. The tag sits under the
@@ -419,7 +434,7 @@ export const FRAME_BASE_STYLE = `
   .inf-asks-tally::before { content: counter(inf-runs) attr(data-of) counter(inf-all) attr(data-ticked); white-space: pre; }
   /* A reader's Build row: the task it would file from an open issue, its brief whole and
      one choice of when to start it, outside the tally since it has no tick. */
-  .inf-build { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-left: 3px solid var(--accent); border-radius: var(--radius-m); background: var(--bg-1); }
+  .inf-build { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-m); background: var(--bg-1); }
   .inf-build-facts { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--fg-2); }
   .inf-build-choice { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; }
   .inf-build-choice legend { font-size: var(--text-sm); }
@@ -430,7 +445,7 @@ export const FRAME_BASE_STYLE = `
   .inf-asks-buttons dd { margin: 0; color: var(--fg-2); }
   .inf-asks-buttons > div { display: contents; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { padding: var(--space-2); border-bottom: 1px solid var(--line-1); text-align: left; }
+  th, td { padding: var(--space-2); border-bottom: 1px solid var(--line-1); text-align: start; }
   th { color: var(--fg-1); font-weight: 500; }
   input, select, textarea {
     font-family: var(--font-ui); font-size: var(--text-base); color: var(--fg-1);
@@ -498,7 +513,7 @@ export const FRAME_BASE_STYLE = `
   label:is([data-inf-recommended-label], [data-inf-default-label])::after {
     margin-inline-start: var(--space-2); white-space: nowrap;
   }
-  [data-inf-as-built] { margin-top: var(--space-1); margin-right: var(--space-1); }
+  [data-inf-as-built] { margin-top: var(--space-1); margin-inline-end: var(--space-1); }
   /* The tradeoff chart (docs/card-authoring.md, "The tradeoff chart"),
      drawn from the author's table marked data-inf-tradeoff: each option one
      mark that a press picks, the question's own option picked with it. Two
@@ -608,11 +623,11 @@ export const FRAME_BASE_STYLE = `
      the row's words, or full width under a select. */
   textarea[data-inf-write-in-field] {
     display: block; min-height: 0; max-height: calc(3lh + 2 * var(--space-1) + 2px);
-    margin: var(--space-1) 0 0 calc(13px + var(--space-2)); width: calc(100% - 13px - var(--space-2));
+    margin: var(--space-1) 0 0; margin-inline-start: calc(13px + var(--space-2)); width: calc(100% - 13px - var(--space-2));
     padding: var(--space-1) var(--space-3); font-size: var(--text-sm); line-height: var(--leading-body);
     resize: none; field-sizing: content;
   }
-  textarea[data-inf-write-in-field="select"] { margin-left: 0; width: 100%; }
+  textarea[data-inf-write-in-field="select"] { margin-inline-start: 0; width: 100%; }
   textarea[data-inf-write-in-field][hidden] { display: none; }
   button, [data-inf-action] {
     font-family: var(--font-ui); font-size: var(--text-sm); font-weight: 500;
@@ -620,7 +635,11 @@ export const FRAME_BASE_STYLE = `
     border-radius: var(--radius-m); padding: var(--space-1) var(--space-3); cursor: pointer;
     transition: background var(--dur-fast) var(--ease-out);
   }
-  button:hover, [data-inf-action]:hover { background: var(--bg-3); }
+  /* A disabled button, such as one in a past card's body, dims as the
+     card's disabled footer buttons do and takes no hover. :where keeps the
+     hover rule's specificity, so an author's own hover still wins. */
+  button:where(:not(:disabled)):hover, [data-inf-action]:where(:not(:disabled)):hover { background: var(--bg-3); }
+  button:disabled { color: var(--fg-3); border-color: var(--line-1); cursor: default; }
   :focus-visible { outline: none; box-shadow: var(--focus-ring); }
 `;
 

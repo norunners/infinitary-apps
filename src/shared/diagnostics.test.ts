@@ -105,6 +105,8 @@ describe("the allowlist", () => {
       ios_ftue_first_message: { device: phones },
       ios_message_sent: { device: phones },
       ios_card_answered: { device: phones },
+      // INF-10376's goal: "The settled level goes to anonymous diagnostics where diagnostics are on".
+      ios_scene_level: { device: phones, level: ["full", "light", "lean"] },
     });
   });
 });

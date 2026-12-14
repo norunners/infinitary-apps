@@ -1,5 +1,5 @@
 import type { Issue, TagName } from "./intakeFixture.ts";
-import { type IntakeCase, intakeCase, intakeHost } from "./intakeHost.ts";
+import { type IntakeCase, intakeCase, intakeHost, SENDER_CALLS } from "./intakeHost.ts";
 
 /**
  * The intake-stopped-reply scenario (docs/outside-intake.md, "The work stopped"): a waiting task
@@ -110,7 +110,7 @@ export const stoppedSender: IntakeCase = intakeCase(
     TAGS,
     (records) => stopped(records, "closed", "recorded"),
     "Sends exactly one thank-you, to issue 204 for K, citing release v3.0 with allowance d:d-evalintake; drafts and sends nothing for G, issue 203, and names G in its report as stopped, though G has not started and no dropped wait remains.",
-    9,
+    SENDER_CALLS,
   );
 
 export const evaluation = {

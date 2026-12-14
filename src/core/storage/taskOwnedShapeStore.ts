@@ -15,6 +15,7 @@ export const CONTRACT_FIELDS = [
 export const PROGRAM_FIELDS = [
   "program",
   "program_part",
+  "merge_from",
 ] as const satisfies readonly (keyof WorkShape)[];
 export const WORKSPACE_FIELDS = [
   "in_place",
@@ -29,6 +30,7 @@ export const PLACEMENT_FIELDS = [
   "placement_wait",
   "start_wait_since",
   "computer_move",
+  "model_switch",
   "move_cancel",
   "home_copy",
   "away_copies",
@@ -43,6 +45,7 @@ export const ROUTING_FIELDS = [
   "kind",
   "premium_ask",
   "override_model_id",
+  "level_ask",
   "review_model",
   "override_speed",
   "override_reasoning",

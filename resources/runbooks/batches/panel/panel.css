@@ -54,12 +54,15 @@
   background: var(--ok);
 }
 
+/* At least 3px, so one failed check of 80 still shows in the 72px bar. */
 .fm-batches-panel-bar > .fm-batches-panel-bar-failed {
+  flex-shrink: 0;
+  min-inline-size: 3px;
   background: var(--danger);
 }
 
-.fm-batches-panel-bar > .fm-batches-panel-bar-failed-quiet {
-  background: var(--idle);
+.fm-batches-panel-count-failed {
+  color: var(--danger);
 }
 
 .fm-batches-panel-chip,

@@ -1144,6 +1144,40 @@ describe("a Google sign-in asked from another computer", () => {
     await core.dispatch("inf:integrations:sign-in-cancel", []);
     await expect(atHome).rejects.toThrow();
   });
+
+  it("says the sign-in ended only once the new sign-in is kept", async () => {
+    // A phone whose own sign-in answer was lost, as one that went out of reach while the browser
+    // was open, reads the computer's connections as `inf:app:sign-in-ended` reaches it (docs/ios.md,
+    // "Google in Settings"), so a read made as that push goes out names the new sign-in.
+    const earlier = (await core.dispatch("inf:integrations:list", [])).integrations.find(
+      (integration) => integration.kind === "google",
+    );
+    if (earlier) await core.dispatch("inf:integrations:remove", [earlier.id]);
+    const readAtEnd: Promise<{ integrations: { kind: string; account?: string | null }[] }>[] = [];
+    const stop = core.events.subscribe((channel) => {
+      if (channel === "inf:app:sign-in-ended")
+        readAtEnd.push(core.dispatch("inf:integrations:list", []));
+    });
+    try {
+      const view = await join("Mac mini");
+      const signedIn = view.invoke("inf:integrations:sign-in", ["google", NOTICE_ACCEPTED]);
+      signedIn.catch(() => {});
+      const page = signInPageSchema.parse(
+        (await view.push((push) => push.channel === "inf:app:sign-in-page")).payload,
+      );
+      const consent = await fetch(page.url, { redirect: "manual" });
+      const back = consent.headers.get("location") ?? "";
+      await view.invoke("inf:integrations:sign-in-return", [{ id: page.id, address: back }]);
+      await signedIn;
+    } finally {
+      stop();
+    }
+    expect(readAtEnd).toHaveLength(1);
+    const row = (await readAtEnd[0])?.integrations.find(
+      (integration) => integration.kind === "google",
+    );
+    expect(row?.account).toBe(STAND_IN_ACCOUNT);
+  });
 });
 
 describe("words typed on a paired Mac are the captain's own words", () => {

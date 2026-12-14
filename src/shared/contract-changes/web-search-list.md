@@ -1,0 +1,5 @@
+The core adds the Web search list in Settings: `inf:settings:web-search:get` reads its rows, each with its switch, and `inf:settings:web-search:set` turns one row on or off.
+A computer that runs work serves a crewmate the app's routed `web_search` tool and runs each search itself, on its own accounts, and the placed spec gains an optional `providerSearch`: `false` takes away the session's own Claude WebSearch or Codex `web_search`, and `"ask"` keeps Claude's WebSearch and reads the home's list before each search.
+The new request `inf:work:web-search-choice` answers the home's Web search list as it stands and the model each plan row searches with, asked before each search, before each row and before each of Claude's own searches; the new request `inf:work:web-search-usage` books what a search there spent at the home.
+A home serves `web_search` and sends `providerSearch` only to a computer whose hello lists the change; a crewmate on an older computer keeps its own provider's search as before.
+An older window, which lacks the two settings requests, shows no Web search list.

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "remote-allow-list",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Organizations can allow only some kinds of remote connection",
+      "body": "An organization's policy can now list the kinds of remote connection it allows: phones, other computers' windows, work on other computers, and other users on the same computer. Every other kind stays closed and an open one closes at once. Devices names what the organization allows, and a switch it does not allow reads off with that reason.",
+      "picture": {
+        "dark": "remote-allow-list-dark.webp",
+        "light": "remote-allow-list-light.webp",
+        "alt": "Devices says the organization allows only phones, and a paired computer's Can control your first mate switch reads off because the organization does not allow it."
+      },
+      "docsSite": ["manage-in-your-organization"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

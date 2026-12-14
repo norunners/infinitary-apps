@@ -33,9 +33,9 @@ source:
   "#computer-where-your-first-mate-lives":
     "83a7f690d4e71aa8"
   "#controlling":
-    "99168d68de8647f8"
+    "25ff0e7c86001454"
   "#copy-of-your-first-mate":
-    "695c98fdc43cff7a"
+    "be61dea015d1c5e3"
   "#crews-browser":
     "0349846d2bc43163"
   "#crewmate":
@@ -117,7 +117,7 @@ source:
   "#signed-in-sites":
     "2351c3627608cfc8"
   "#standing-direction":
-    "adca11ae507d09d7"
+    "d15c59cf2426df2f"
   "#subscription":
     "d90a3416b6a35fd7"
   "#t":
@@ -125,7 +125,7 @@ source:
   "#tag":
     "4a071ee377be71e9"
   "#take-over":
-    "876b1dddc75c5b20"
+    "15b808858a363fc6"
   "#task":
     "bc882632075774be"
   "#task-board":
@@ -224,12 +224,12 @@ Xem [Các máy tính khác của bạn](/vi/your-other-computers/#the-computer-w
 ### Đang điều khiển {#controlling}
 
 Việc một máy tính khác bạn đã thêm làm khi Infinitary đang mở ở đó: nó hiển thị thuyền phó của bạn từ máy tính nơi thuyền phó hoạt động.
-Phía trên cửa sổ của máy đó ghi “Đang điều khiển thuyền phó của bạn trên” kèm tên máy tính kia.
+Phía trên cửa sổ của máy đó hiện tên máy tính kia sau một chấm; đặt con trỏ lên chấm, hoặc di chuyển tới nó bằng Tab, để đọc “Đang điều khiển” kèm tên đó.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/#control-your-first-mate-from-another-computer).
 
 ### Bản sao của thuyền phó {#copy-of-your-first-mate}
 
-Một bản sao luôn cập nhật của hồ sơ thuyền phó, do một máy tính chạy công việc giữ, để máy đó có thể [tiếp quản](#take-over).
+Một bản sao luôn cập nhật của hồ sơ thuyền phó, do một máy tính đã bật **Có thể chạy thuyền phó của bạn** giữ, để máy đó có thể [tiếp quản](#take-over).
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/#keep-a-copy-on-another-computer).
 
 ### Trình duyệt của thủy thủ đoàn {#crews-browser}
@@ -424,6 +424,7 @@ Xem [Trình duyệt của thủy thủ đoàn](/vi/the-crews-browser/#signed-in-
 Cách bạn muốn công việc của mình được thực hiện từ nay về sau, bằng chính lời của bạn, mà thuyền phó lưu giữ và làm theo.
 Một chỉ dẫn cho một dự án được thuyền phó và mọi thủy thủ làm tác vụ của dự án đó đọc.
 Một chỉ dẫn **Chỉ thuyền phó** chỉ được thuyền phó đọc.
+Một chỉ dẫn **Mọi nơi** được thuyền phó và mọi thủy thủ trong mọi dự án đọc.
 Xem [Kiến thức](/vi/knowledge/#give-a-standing-direction).
 
 ### Gói đăng ký {#subscription}
@@ -442,7 +443,7 @@ Xem [Tác vụ và thủy thủ](/vi/tasks-and-crewmates/#tags).
 
 ### Tiếp quản {#take-over}
 
-Khởi chạy thuyền phó của bạn trên một máy tính đang giữ bản sao của nó, trong khi máy tính nơi thuyền phó hoạt động đang ngoài tầm với.
+Khởi chạy thuyền phó của bạn trên một máy tính có thể chạy nó, từ bản sao mà máy đó giữ, trong khi máy tính đang chạy thuyền phó ở ngoài tầm với.
 Chỉ cú nhấp của bạn mới khởi chạy việc này.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/#take-over).
 

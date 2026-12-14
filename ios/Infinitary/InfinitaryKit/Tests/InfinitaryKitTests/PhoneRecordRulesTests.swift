@@ -148,6 +148,56 @@ struct PhoneRecordRulesTests {
         }
     }
 
+    private struct TimelineFixture: Decodable { let timeline: Timeline }
+    /// Each length beside the Mac's words for it, and each lane beside its name (`timeWords`, `laneWords`).
+    private struct Timeline: Decodable { let lengths: [[PhoneJSON]]; let lanes: [[String]] }
+
+    /// The plan for outside request #457, part time-on-phones: the Timeline tab says each length and lane in the Mac's
+    /// words, and draws every lane the computer sent, in the Mac's order, with its stretches and total as sent.
+    @Test func theTimelineTabSaysWhatTheMacsSays() throws {
+        let url = try #require(Bundle.module.url(forResource: "PhoneTaskRecord.generated", withExtension: "json", subdirectory: "Fixtures"))
+        let data = try Data(contentsOf: url)
+        let words = try JSONDecoder().decode(TimelineFixture.self, from: data).timeline
+        let english = Locale(identifier: "en_US")
+        #expect(words.lengths.count == 10)
+        for pair in words.lengths {
+            let ms = try #require(pair.first?.numeric)
+            #expect(PhoneTaskTime.length(ms, locale: english) == pair.last?.text, "\(ms) ms")
+        }
+        #expect(PhoneTaskTime.Lane.allCases.map(\.rawValue) == words.lanes.map { $0[0] }, "the lanes in the Mac's order")
+        #expect(PhoneTaskTime.Lane.allCases.map(\.words) == words.lanes.map { $0[1] }, "each lane's name")
+
+        let recorded = try fixture()
+        let reading = try #require(recorded.cases.first { $0.name == "working, its time read" })
+        let time = try #require(reading.row.timeRead)
+        let sent = try #require(reading.row.time)
+        #expect(time.lanes.map(\.lane.rawValue) == sent["lanes"].list.map { $0["lane"].text ?? "" })
+        #expect(time.lanes.map(\.totalMs) == sent["lanes"].list.map { $0["totalMs"].numeric ?? -1 })
+        let working = try #require(time.lanes.first { $0.lane == .working })
+        #expect(working.spans.map { time.place($0).width } == [40.0 / 90], "a 40-minute turn fills 40 of the whole's 90 minutes")
+        #expect(time.wholeWords.length == "1h 30m" && time.wholeWords.after == " from created to now, still open")
+        #expect(PhoneTaskTime.laneRead(working) == "Working, 40m")
+    }
+
+    /// A time the phone cannot read leaves out the Timeline tab and keeps the record; a lane it does not know is left out.
+    @Test func aTimeThePhoneCannotReadLeavesOutOnlyTheTab() throws {
+        let url = try #require(Bundle.module.url(forResource: "PhoneTaskRecord.generated", withExtension: "json", subdirectory: "Fixtures"))
+        let recorded = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let cases = try #require(recorded["cases"] as? [[String: Any]])
+        let row = try #require(cases.first { $0["name"] as? String == "working, its time read" }?["row"] as? [String: Any])
+        let task = { (patch: [String: Any]) throws -> PhoneTask in
+            try JSONDecoder().decode(PhoneTask.self, from: JSONSerialization.data(withJSONObject: row.merging(patch) { $1 }))
+        }
+        let unreadable = try task(["time": ["from": "yesterday"]])
+        #expect(unreadable.timeRead == nil)
+        #expect(PhoneRecord.tabs(unreadable).map(\.id) == ["info", "cards", "activity", "crewmate"])
+        var time = try #require(row["time"] as? [String: Any])
+        let lanes = try #require(time["lanes"] as? [[String: Any]])
+        time["lanes"] = lanes + [["lane": "a-lane-from-a-newer-app", "spans": [[String: Any]](), "totalMs": 0]]
+        let newer = try #require(try task(["time": time]).timeRead)
+        #expect(newer.lanes.map(\.lane) == PhoneTaskTime.Lane.allCases)
+    }
+
     /// INF-4578 piece 2: a request card stays up while the captain holds its page on the computer, so its strip on the
     /// phone reads who is driving again when the Mac notes the take, though the crewmate's turn has not moved. Before,
     /// it followed the turn alone and kept saying the browser was paused for the captain's help while he held it.

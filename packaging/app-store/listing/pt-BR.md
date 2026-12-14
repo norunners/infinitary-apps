@@ -36,13 +36,15 @@ Ainda sem computador? Toque em Conhecer um exemplo para experimentar o app com t
 
 ## What's New
 
-- Abra os arquivos que um tripulante entrega a você em um cartão, inclusive em cartões que você já respondeu.
-- Envie um conjunto inteiro de fotos de uma vez e dê fotos a um tripulante pela aba “Tripulante” de uma tarefa.
-- As imagens que você envia aparecem pequenas abaixo das suas palavras. Toque em uma para vê-la maior.
-- Faça o gesto de pinça para ver mais da sua tripulação.
-- Um cartão de plano mostra em um gráfico quando cada parte começa, depois do texto do plano.
-- “Filtro” e o widget da Tela de Início contam as tarefas em que a sua tripulação está trabalhando agora, separadas das ociosas.
-- A rolagem e o movimento continuam suaves enquanto a sua tripulação trabalha, e a lista de tarefas mantém as linhas quando as tarefas mudam.
+- Em Ajustes → Aparência, ative “Deslizar para decidir” para responder cartões deslizando-os. Um marcador mostra a sua escolha antes de você soltar, e por 4 segundos Desfazer volta atrás em um deslize.
+- Em Ajustes → Dispositivos, ative “Tailscale neste app” para entrar na sua rede Tailscale sem o app do Tailscale, mesmo com outra VPN ativa.
+- A nova aba “Arquivos” de uma tarefa reúne cada arquivo, imagem, gravação e clipe de som dos cartões dela.
+- Um painel que mostra a você um PDF ou um vídeo agora o abre no seu iPhone e iPad.
+- Cole uma imagem copiada na caixa de mensagem, na resposta a um cartão ou na aba “Tripulante” de uma tarefa.
+- Ao focar em um projeto, a sua conversa agora também se limita a esse projeto.
+- Quando mais de 48 tripulantes estão trabalhando ao mesmo tempo, eles se reúnem em uma galáxia que gira devagar.
+- O app agora fala russo e vietnamita, e mostra as letras do vietnamita, polonês, tcheco e turco na sua própria fonte.
+- Abas “Tripulante” longas abrem na hora, e tarefas e cartões continuam rápidos em uma conexão lenta.
 
 Algumas dessas novidades precisam da versão mais recente do Infinitary no seu computador.
 

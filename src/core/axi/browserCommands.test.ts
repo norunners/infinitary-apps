@@ -429,4 +429,30 @@ describe("infinitary-browser-axi's commands", () => {
     expect(none.stdout).toContain("`infinitary-browser-axi open <url>` opens a page");
     expect(none.stdout).toContain(BROWSER_RULES.document);
   });
+
+  // Outside issue #743: the bare command promises never to refuse, so a kept refusal is told above a fresh look.
+  it("tells a kept refusal at home above a fresh look, and exits 0", async () => {
+    let asked = 0;
+    const home = await run([], () =>
+      ++asked === 1
+        ? {
+            kind: "earlier",
+            command: "withdraw",
+            answer: {
+              text: "No browser is open for this task, so no request waits.",
+              refused: "refused",
+            },
+          }
+        : { kind: "answer", answer: PAGE },
+    );
+    expect(home.exitCode).toBe(0);
+    expect(home.stdout).toContain(
+      'earlier: "Your earlier withdraw was refused: No browser is open for this task, so no request waits."',
+    );
+    expect(home.stdout).toContain("title: Sign up");
+    expect(home.calls).toEqual([
+      { command: "snapshot", op: "inspect", input: {} },
+      { command: "snapshot", op: "inspect", input: {} },
+    ]);
+  });
 });

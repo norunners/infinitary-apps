@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "remove-dead-first-mate-withholding",
+      "reason": "Removes the first mate integration withholding, its automation wake wording and one unused size constant. No first mate model triggers any of it since Antigravity runs crewmates only, so nothing a person sees changes."
+    }
+  ]
+}

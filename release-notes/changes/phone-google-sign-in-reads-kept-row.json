@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "phone-google-sign-in-reads-kept-row",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Your phone shows a new Google sign-in as soon as it finishes",
+      "body": "On iPhone, iPad and Android, Settings' Google row now shows the new sign-in once the computer finishes it, even when the phone lost touch with the computer while Google's page was open and you pasted the address instead. Before, the row could keep showing the earlier sign-in, or none, until you opened Settings again.",
+      "noPicture": "The row draws the same words as before; the fix is in when the computer says the sign-in ended, which a still picture cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -53,6 +53,7 @@ const CASES: WordsCases<FirstmateOtherWakeKind> = {
       wake: {
         facts: {
           kind: "settled",
+          issuer: "captain",
           task: TASK,
           chose: "merge",
           outcome: "merged pull request #1061",
@@ -66,6 +67,7 @@ const CASES: WordsCases<FirstmateOtherWakeKind> = {
       wake: {
         facts: {
           kind: "settled",
+          issuer: "captain",
           task: TASK,
           chose: "merge",
           outcome: "refused",

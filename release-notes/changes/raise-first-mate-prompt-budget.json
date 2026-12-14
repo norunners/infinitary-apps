@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "raise-first-mate-prompt-budget",
+      "reason": "Raises the first mate's prompt-budget check by 2,048 tokens until the AXI change shrinks the prompt; no result a person notices."
+    }
+  ]
+}

@@ -50,7 +50,7 @@ export type AskEndingHost = {
 export type AskThread = {
   ask: AskRecord;
   work: TaskCoverageFields[];
-  /** The tasks of `work` the first mate's own tools attached the message to. */
+  /** The tasks of `work` the first mate's own tools attached the message to, or the app's feedback task started for it. */
   acted: ReadonlySet<string>;
   /** When a merge linked each task of `work` it filed or started (`askCoverage`'s `joined`). */
   joined?: ReadonlyMap<string, number>;
@@ -161,9 +161,11 @@ export class AskEnding {
    * `running` also reads the messages whose reply is still running.
    */
   openThreads(running = false): AskThread[] {
-    return this.host.tasks.readProjection(() =>
-      this.host.tasks.capture.openThreadAsks(running).map((ask) => this.withCoverage(ask)),
-    );
+    return this.host.tasks.readProjection(() => {
+      const asks = this.host.tasks.capture.openThreadAsks(running);
+      this.host.tasks.capture.readThreadsAhead(asks.map((ask) => ask.id));
+      return asks.map((ask) => this.withCoverage(ask));
+    });
   }
 
   /**
@@ -417,15 +419,31 @@ export class AskEnding {
    * crewmate, or the first mate on its own card (INF-6317) - marked as
    * saying they are done (INF-2845, `CardThreads.signOff`): it
    * answers each message the card is about, as a choice does.
+   * `settled` is the captain's line under a decision that its author marked
+   * as settling it (#454, `CardThreads.settle`): it answers as the
+   * captain's choice on that card would, so a decision that continues or
+   * still asks mid-work answers nothing yet.
    */
-  captainResponded(card: Card, response: "choice" | "close" | "signed-off", action?: string): void {
+  captainResponded(
+    card: Card,
+    response: "choice" | "close" | "signed-off" | "settled",
+    action?: string,
+  ): void {
     if (card.awaiting === "answer") return;
     if (response === "close" && card.actions.length > 0) return;
+    // Only a choice or a settled line reads its task's record: a close answers
+    // without it, and a cold close must not read every covered task (INF-2278).
+    const record = () => (card.taskId ? this.host.tasks.get(card.taskId) : undefined);
     const terminalAnswer =
-      response === "choice" &&
       card.answering === true &&
-      answerTaskChoice(card, card.taskId ? this.host.tasks.get(card.taskId) : undefined, action);
-    if (response === "choice" && (card.continues || (card.asking && !terminalAnswer))) return;
+      (response === "settled"
+        ? record()?.shape?.deliverable === "answer"
+        : response === "choice" && answerTaskChoice(card, record(), action));
+    if (
+      (response === "choice" || response === "settled") &&
+      (card.continues || (card.asking && !terminalAnswer))
+    )
+      return;
     for (const thread of this.openThreads(true)) {
       // A choice on a decision about its work answers it; an acknowledged
       // note answers it only when shaped as its answer, not a note along the way.

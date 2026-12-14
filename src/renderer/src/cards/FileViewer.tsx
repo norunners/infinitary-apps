@@ -299,13 +299,18 @@ export function FileViewer({
         : m.uiFileViewerUnreadable()
       : null;
   const meta =
-    kind === "pdf" && pages
-      ? `${formatNumber(pages.page)} / ${formatNumber(pages.pages)} · ${formatNumber(Math.round(pages.zoom * 100))}%`
-      : (kind === "video" || kind === "sound") && media
-        ? clock(media.duration)
-        : kind === "picture" && picture
-          ? `${formatNumber(picture.width)} × ${formatNumber(picture.height)}`
-          : "";
+    kind === "pdf" && pages ? (
+      <>
+        <span dir="ltr">{`${formatNumber(pages.page)} / ${formatNumber(pages.pages)}`}</span>
+        {` · ${formatNumber(Math.round(pages.zoom * 100))}%`}
+      </>
+    ) : (kind === "video" || kind === "sound") && media ? (
+      clock(media.duration)
+    ) : kind === "picture" && picture ? (
+      <span dir="ltr">{`${formatNumber(picture.width)} × ${formatNumber(picture.height)}`}</span>
+    ) : (
+      ""
+    );
 
   return (
     <ViewerShell
@@ -531,7 +536,7 @@ export function FileViewer({
               }}
               style={{ flex: 1, minWidth: 0, accentColor: "var(--accent)" }}
             />
-            <span data-file-viewer-time="" style={{ ...META_STYLE, flex: "none" }}>
+            <span data-file-viewer-time="" dir="ltr" style={{ ...META_STYLE, flex: "none" }}>
               {`${clock(media?.time ?? 0)} / ${clock(media?.duration ?? 0)}`}
             </span>
           </div>

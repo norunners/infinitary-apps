@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "seat-steer-card-names-both-messages",
+      "reason": "Internal: the journeys' stand-in model names both of the person's messages on the card that answers a mid-turn steer, so the phone check's crew character is no longer hidden by a missed-message notice; nothing in the app changes."
+    }
+  ]
+}

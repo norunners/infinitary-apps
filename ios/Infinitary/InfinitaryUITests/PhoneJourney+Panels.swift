@@ -185,6 +185,71 @@ extension PhoneJourney {
         }
         _ = try await home("panel-automation-off")
         XCTAssertTrue(panelsTab.waitForAbsence(timeout: 30), "The tab leaves once no rule is saved")
+        try await verifyPanelPresses(panelsTab: panelsTab)
+    }
+
+    /// Part 2 of the plan for the Batches panel's controls on the phone: the captain asked why the Batches panel on
+    /// their phone shows no Start or Pause buttons, and answered "Yes: start, stop, queue, drop and pin from a panel, on
+    /// your tap" for task moves. Data: the test home's real core with a batched project whose approved change waits in
+    /// line and the Batches runbook on (`panel-batches-seed`), and the desk fixture (tests/fixtures/phone-panels/phone-desk),
+    /// granted the computer's notifications setting and task moves, with one task waiting for the captain's word.
+    /// Completion: the Batches panel draws Start now and Pause; a tap on Pause makes the computer's record read paused,
+    /// names the panel on Activity and shows Resume; a tap on Resume clears it. The desk's change asked as it opened, with
+    /// no tap, is answered the desktop's words and leaves notifications on; its tap queues the task, and the task's record names
+    /// the Desk panel.
+    private func verifyPanelPresses(panelsTab: XCUIElement) async throws {
+        _ = try await home("panel-desk-seed")
+        XCTAssertTrue(panelsTab.waitForPresence(timeout: 30), app.debugDescription)
+        try await pressPhoneKey("4", modifiers: .command, in: app)
+        XCTAssertTrue(app.buttons["panel-header-phone-desk"].waitForPresence(timeout: 30), app.debugDescription)
+
+        // No change goes from a panel's page without the captain's own tap: the computer refuses nothing it never heard.
+        XCTAssertTrue(app.webViews.staticTexts["Settings granted"].waitForPresence(timeout: 60), app.debugDescription)
+        let unasked = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Unasked: ")).firstMatch
+        XCTAssertTrue(unasked.waitForPresence(timeout: 20), app.debugDescription)
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label != %@", "Unasked: "), object: unasked, timeout: 20),
+                       .completed, "The desk's unasked change was answered: \(unasked.label)")
+        XCTAssertNotEqual(unasked.label, "Unasked: done", "A change with no tap wrote nothing")
+        let untouched = try await home("panel-desk-state", method: "GET")
+        XCTAssertEqual(untouched["notifications"] as? Bool, true, "Notifications stay on without a tap")
+
+        // A tap on the desk's move queues the waiting task on the computer.
+        let queue = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Queue ")).firstMatch
+        XCTAssertTrue(queue.waitForPresence(timeout: 30), app.debugDescription)
+        tapOnPhone(queue, repeatDiscarded: false)
+        XCTAssertTrue(app.webViews.staticTexts["Queued: done"].waitForPresence(timeout: 20), app.debugDescription)
+        let queued = try await home("panel-desk-state", method: "GET")
+        XCTAssertEqual(queued["startPolicy"] as? String, "when-ready", "The tap queued the task: \(queued)")
+        XCTAssertEqual(queued["panel"] as? String, "Desk", "The task's record names the panel the tap came from: \(queued)")
+        _ = try await home("panel-desk-remove")
+        XCTAssertTrue(panelsTab.waitForAbsence(timeout: 30), "The tab leaves with the desk")
+
+        _ = try await home("panel-batches-seed")
+        XCTAssertTrue(panelsTab.waitForPresence(timeout: 60), app.debugDescription)
+        try await pressPhoneKey("4", modifiers: .command, in: app)
+        XCTAssertTrue(app.buttons["panel-header-batches-panel"].waitForPresence(timeout: 30), app.debugDescription)
+
+        // The Batches panel draws its controls, and Pause and Resume change the computer's own batch record.
+        let pause = app.webViews.buttons["Pause"]
+        XCTAssertTrue(pause.waitForPresence(timeout: 60), app.debugDescription)
+        XCTAssertTrue(app.webViews.buttons["Start now"].exists, app.debugDescription)
+        // In light and dark, as the release note's picture pair shows it.
+        try await appearances("panels-batches-controls", showing: app.buttons["panel-header-batches-panel"])
+        let before = try await home("panel-batches-state", method: "GET")
+        XCTAssertTrue(before["paused"] is NSNull, "Nothing paused yet: \(before)")
+        tapOnPhone(pause, repeatDiscarded: false)
+        let resume = app.webViews.buttons["Resume"]
+        XCTAssertTrue(resume.waitForPresence(timeout: 30), app.debugDescription)
+        let paused = try await home("panel-batches-state", method: "GET")
+        XCTAssertFalse(paused["paused"] is NSNull, "The tap paused the project's batches: \(paused)")
+        XCTAssertGreaterThan(paused["namedPanel"] as? Int ?? 0, 0, "Activity names the Batches panel: \(paused)")
+        picture("panels-batches-paused")
+        tapOnPhone(resume, repeatDiscarded: false)
+        XCTAssertTrue(app.webViews.buttons["Pause"].waitForPresence(timeout: 30), app.debugDescription)
+        let resumed = try await home("panel-batches-state", method: "GET")
+        XCTAssertTrue(resumed["paused"] is NSNull, "Resume cleared the pause: \(resumed)")
+        _ = try await home("panel-batches-remove")
+        XCTAssertTrue(panelsTab.waitForAbsence(timeout: 30), "The tab leaves once the Batches runbook is off")
     }
 
     /// INF-3830 piece 3, done when "A panel's title-row buttons draw beside its fold and work", "A card a panel puts up

@@ -1,25 +1,22 @@
-import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { basename, isAbsolute, join } from "node:path";
-import { fileSizeWords } from "@shared/attachments";
 import { isCustomApiProvider } from "@shared/customApi";
-import { COMPUTER, HERE, HOME } from "@shared/deviceNames";
-import { parseOfferingKey } from "@shared/modelSlots";
-import { PERSONAL_READ_FIELD, type PersonalRead, personalReadOf } from "@shared/personalSet";
+import { COMPUTER, HOME } from "@shared/deviceNames";
+import { NO_POLICY } from "@shared/managedPolicy";
+import { offeringKey, parseOfferingKey } from "@shared/modelSlots";
 import type { InterruptEventData } from "@shared/provenance";
-import { isRetiredProvider } from "@shared/providers";
+import { catalogEntry, isComingSoonProvider, isProviderOff } from "@shared/providers";
 import { isFolderRepair } from "@shared/routingPolicy";
 import { planOf, type TaskPlan } from "@shared/taskPlan";
 import { renderKeptAppToolMentions } from "../axi/appToolWords";
-import { contractChange } from "../connection/contractChanges";
+import { computerBehind, contractChange } from "../connection/contractChanges";
 import { capWithOverflow } from "../overflow";
-import { crewmateHandoverDir, crewmateSessionsDir, crewmateTempDir } from "../paths";
+import { crewmateSessionsDir } from "../paths";
 import { NeedsNewConversation, NothingOpenedThere } from "../placed/crewMachines";
 import { parseAccountKey } from "../placed/placedAccounts";
 import { sameModel } from "../placed/placedSpecs";
-import { crewRunbookText } from "../runbooks/runbooks";
+import { runbooksUnder, sessionPolicy } from "../policy/sessionPolicy";
+import { crewRunbookText, crewServing } from "../runbooks/runbooks";
 import { summaryCompaction } from "../session/compaction";
 import {
   type ConversationFacts,
@@ -36,19 +33,16 @@ import {
   type SessionFactory,
   type SessionSpec,
 } from "../session/session";
+import { mergingClose } from "../storage/changeProjection";
 import { INBOX_ATTEMPT_MAX, type InboxRow } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
-import {
-  deliverHandoverFile,
-  HANDOVER_IN_DIR_NAME,
-  handoverFileName,
-  keptHandoverFiles,
-} from "../tasks/handoverFiles";
 import { TaskService } from "../tasks/taskService";
 import { provisionTaskTemp } from "../tasks/taskTemp";
 import { openInWords } from "./crewAppCommands";
 import type { CrewCore } from "./crewCore";
 import { foldRecoveryText, foldTold, heardFold } from "./crewFolds";
+import { CrewHandover } from "./crewHandover";
+import { crewHostedTools } from "./crewHostedTools";
 import type { InterruptSource, MoveTarget, TaskRuntime } from "./crewRuntime";
 import {
   type CrewmateRestart,
@@ -60,12 +54,16 @@ import {
 } from "./crewSession";
 import type { ResumeAccount } from "./crewSupervisorOptions";
 import { CrewTurn } from "./crewTurn";
+import { customConnectionGone } from "./customConnection";
+import { notePersonalRead } from "./personalRead";
 import { premiumWaitAt } from "./premiumHold";
-import { reopenedOn } from "./reopenedOn";
+import { keptOn, reopenedOn } from "./reopenedOn";
+import { noteOpenedAt, openOnLane } from "./repairConversations";
+import { restBuilder } from "./restingBuilder";
 import { describeStatus } from "./settleService";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
 import { conversationRestartWake } from "./turnWakes";
-import { accountLeftOut, boundLeftOutWait, sayLeftOutOnce } from "./useOnHold";
+import { accountLeftOut, boundLeftOutWait, openUnderApproval, sayLeftOutOnce } from "./useOnHold";
 
 /** A story's card sections (`story-sections.md`). */
 const STORY_SECTIONS = contractChange("story-sections");
@@ -111,7 +109,11 @@ export class CrewSessions {
   /** Tasks let go for Use on (`releaseLeftOut`): the wait is said once, if their reopen finds none. */
   readonly leftOutUnsaid = new Set<string>();
 
-  constructor(private readonly core: CrewCore) {}
+  private readonly handover: CrewHandover;
+
+  constructor(private readonly core: CrewCore) {
+    this.handover = new CrewHandover(core, this);
+  }
 
   /** The next crewmate's name: its number counts every crewmate opened since the app started. */
   nameCrewmate(): string {
@@ -163,6 +165,7 @@ export class CrewSessions {
     if (!factory) {
       throw new Error(`No backend is registered to serve account "${accountId ?? ""}".`);
     }
+    noteOpenedAt(task, crewmate, accountId);
     return openInWords(this.core.options, task, binding.backend, crewmate, (served) =>
       this.openBound(task, served, binding, factory, movedTo, beforeOpen),
     );
@@ -195,13 +198,21 @@ export class CrewSessions {
       this.core.options.machines?.listsChange?.(crewmate.machineId, CODEX_WEB_SEARCH)
         ? {}
         : { noAppSearch: true as const }),
+      ...crewHostedTools(this.core.options, task.id, crewmate, binding),
     };
+    const ownPolicy = () => this.core.options.policyOf?.(task.id) ?? NO_POLICY;
+    const policy = ownPolicy();
+    if (policy.disableRepositorySkills && !this.core.facts.isPersonalTask(task.id))
+      Object.assign(briefed, { noRepositorySkills: true as const });
     task.backend = binding.backend;
     let runbookSkills: SessionSpec["runbookSkills"];
+    let servedRunbooks: SessionSpec["runbooks"];
     if (this.core.options.runbooks) {
       const served = this.core.options.runbooks.crew(
         this.core.briefs.runbookFacts(task.id, briefed.procedure, binding.backend),
+        crewServing(policy),
       );
+      servedRunbooks = runbooksUnder(served.served, policy);
       Object.assign(briefed, {
         runbookText: crewRunbookText(served),
       });
@@ -226,9 +237,11 @@ export class CrewSessions {
           servedSectionAsks: sectionAsks,
         });
     }
+    const approvalMode = openUnderApproval(this.core, task, crewmate.machineId)?.mode;
+    const served = approvalMode ? { ...briefed, approvalMode } : briefed;
     const spec = this.core.options.sessionSpec
-      ? this.core.options.sessionSpec(briefed, binding)
-      : crewmateSessionSpec(this.core.options.paths, briefed, binding);
+      ? this.core.options.sessionSpec(served, binding)
+      : crewmateSessionSpec(this.core.options.paths, served, binding);
     if (
       spec.speed &&
       (binding.backend === "claude" || (spec.model && spec.model.provider !== "openai-codex"))
@@ -245,11 +258,17 @@ export class CrewSessions {
     }
     // A fenced session's reads stop at its working copy, so skills staged
     // outside it would be offered and then refused.
-    spec.personalResources =
-      !spec.fenced && this.core.options.personalResourcesEnabled?.() === true;
+    const optedIn = this.core.options.personalResourcesEnabled?.() === true;
+    spec.personalResources = !spec.fenced && !policy.disablePersonalResources && optedIn;
+    if (policy.disableClaudePluginSkills) spec.noClaudePluginSkills = true;
     const summaryPoint = this.core.options.summaryPoint;
     if (summaryPoint) spec.compaction = () => summaryCompaction(summaryPoint());
+    const crewApproval = this.core.options.crewApproval;
+    if (crewApproval)
+      spec.approval = () =>
+        sessionPolicy({ approval: crewApproval(crewmate.machineId) }, ownPolicy()).approval;
     if (runbookSkills && !spec.fenced) spec.runbookSkills = runbookSkills;
+    if (servedRunbooks) spec.runbooks = servedRunbooks;
     // A computer that runs work resolves its own (`SessionHost`); a fenced
     // session has no shell to commit from.
     const commitName = this.core.options.commitName;
@@ -258,7 +277,8 @@ export class CrewSessions {
     if (this.core.disposed()) throw new Error("This computer is stopping.");
     beforeOpen?.(spec.model);
     const session = await factory.open(spec);
-    if (spec.personalResources) await this.notePersonal(task.id, crewmate.machineId);
+    if (spec.personalResources)
+      await notePersonalRead(this.core, task.id, crewmate.machineId, !spec.noClaudePluginSkills);
     // Unopenable: the backend could not take the recorded conversation, or
     // it was asked to and opened another one instead - a Claude client with
     // no transcript for it, an Antigravity program that could not reopen it.
@@ -283,31 +303,6 @@ export class CrewSessions {
     if (crewmate.resumeToken) this.carries.set(session, carry);
     else carry();
     return session;
-  }
-
-  /**
-   * Names on the timeline the version of the home's personal instructions
-   * and skills a conversation read as it opened, and where, once each time
-   * it moves: the record's Info tab shows the newest (docs/personal-resources.md).
-   */
-  private async notePersonal(taskId: string, machine: string): Promise<void> {
-    const local = machine === LOCAL_MACHINE_ID;
-    const version = local
-      ? await this.core.options.personalVersion?.()
-      : this.core.options.machines?.personalOf?.(taskId);
-    if (!version) return;
-    const computer = local
-      ? undefined
-      : (this.core.options.machines?.nameOf(machine) ?? `another ${COMPUTER.one}`);
-    const last = personalReadOf(this.core.options.tasks.timeline(taskId));
-    const where = last && ("home" in last ? undefined : last.computer);
-    if (last?.version === version.version && where === computer) return;
-    const read: PersonalRead = computer ? { ...version, computer } : { ...version, home: true };
-    this.core.options.tasks.note(
-      taskId,
-      `Read the personal instructions and skills, version ${version.version.slice(0, 12)}, on ${computer ?? HERE.this}.`,
-      { news: false, data: { [PERSONAL_READ_FIELD]: read } },
-    );
   }
 
   /** One association writer for starts, replacements, moves and completed turns. */
@@ -563,7 +558,8 @@ export class CrewSessions {
       if (
         (restart.changed === "context" ||
           restart.changed === "refused" ||
-          restart.changed === "crashed") &&
+          restart.changed === "crashed" ||
+          restart.changed === "repair") &&
         restart.from === record.sessionFile
       )
         return restart;
@@ -600,76 +596,16 @@ export class CrewSessions {
     this.core.facts.broadcastCrewCounts();
   }
 
-  /**
-   * Delivers one file into a task's hand-over folder on the computer it
-   * runs on, verified against `sha256` and 0600, named by it and its own name
-   * (`handoverFileName`): a copy here, or the source-file order there.
-   * Answers its kept name and its path there.
-   */
-  async deliverHandover(
-    taskId: string,
-    path: string,
-    name: string,
-    sha256: string,
-  ): Promise<{ file: string; path: string }> {
-    const file = handoverFileName(name, sha256);
-    const machine = this.core.facts.machineOf(taskId);
-    if (machine === LOCAL_MACHINE_ID)
-      return {
-        file,
-        path: await deliverHandoverFile(
-          path,
-          join(crewmateTempDir(this.core.options.paths, taskId), HANDOVER_IN_DIR_NAME),
-          file,
-          sha256,
-        ),
-      };
-    const machines = this.core.options.machines;
-    if (!machines?.sourceFile)
-      throw new Error("The work computer cannot receive this message’s attachments.");
-    return {
-      file,
-      path: await machines.sourceFile(machine, taskId, file, path, "handover", sha256),
-    };
+  deliverHandover(taskId: string, path: string, name: string, sha256: string) {
+    return this.handover.deliverHandover(taskId, path, name, sha256);
   }
 
-  /**
-   * Why a task cannot take a file from outside into its hand-over folder
-   * now (docs/integrations.md, "Google"): it is not running, or its
-   * computer could not remove the file when it is due.
-   */
   outsideFileRefusal(taskId: string): string | undefined {
-    const record = this.core.options.tasks.get(taskId);
-    if (!record || record.status !== "active")
-      return "this task is not running, so it has no hand-over folder to save into.";
-    const machine = this.core.facts.machineOf(taskId);
-    if (machine === LOCAL_MACHINE_ID) return undefined;
-    const machines = this.core.options.machines;
-    if (machines?.sourceFile && machines.takesOutsideFiles?.(machine)) return undefined;
-    return `update Infinitary on ${machines?.nameOf(machine) ?? `the other ${COMPUTER.one}`} before a file from outside can be saved into this task's folder there.`;
+    return this.handover.outsideFileRefusal(taskId);
   }
 
-  /**
-   * Saves a file from outside, such as a Gmail attachment, into a task's
-   * hand-over folder (`IntegrationsServiceOptions.files`): written 0600 in a
-   * private folder of its own, delivered verified, and removed here.
-   */
-  async saveOutsideFile(
-    taskId: string,
-    name: string,
-    bytes: Buffer,
-  ): Promise<{ file: string; path: string }> {
-    const refusal = this.outsideFileRefusal(taskId);
-    if (refusal) throw new Error(refusal);
-    const staging = await mkdtemp(join(tmpdir(), "infinitary-outside-"));
-    try {
-      const path = join(staging, "file");
-      await writeFile(path, bytes, { mode: 0o600 });
-      const sha256 = createHash("sha256").update(bytes).digest("hex");
-      return await this.deliverHandover(taskId, path, name, sha256);
-    } finally {
-      await rm(staging, { recursive: true, force: true });
-    }
+  saveOutsideFile(taskId: string, name: string, bytes: Buffer) {
+    return this.handover.saveOutsideFile(taskId, name, bytes);
   }
 
   /**
@@ -683,107 +619,38 @@ export class CrewSessions {
     return (await this.prepareHandFiles(fromTask, toTask)).copy();
   }
 
-  /**
-   * The checks of a hand-over, answered at once, and the copy itself, which
-   * can take a minute to another computer, as a function to run after: the
-   * first mate's steer answers between the two (INF-3060). `copy` tells
-   * `arrived` how many files have reached the task so far, so a failure part
-   * way can say so.
-   */
-  async prepareHandFiles(
-    fromTask: string,
-    toTask: string,
-  ): Promise<{ files: number; copy: (arrived?: (count: number) => void) => Promise<string> }> {
-    const { from, kept } = await this.handSource(fromTask);
-    const to = this.core.options.tasks.resolve(toTask);
-    if (!to) throw new Error(`There is no task ${toTask} to hand files to.`);
-    const handle = (record: TaskRecord) => record.key || record.id;
-    if (to.status !== "active")
-      throw new Error(
-        `${handle(to)} has not started, so there is no folder to hand files into yet.`,
-      );
-    const machine = to.deviceId;
-    const machines = this.core.options.machines;
-    if (machine && !machines?.takesHandover?.(machine))
-      throw new Error(
-        `${handle(to)} runs on ${machines?.nameOf(machine) ?? `another ${COMPUTER.one}`}, which needs an update to Infinitary before it can take handed files.`,
-      );
-    return {
-      files: kept.length,
-      copy: (arrived) => this.copyHandFiles(from, to, kept, arrived),
-    };
+  prepareHandFiles(fromTask: string, toTask: string) {
+    return this.handover.prepareHandFiles(fromTask, toTask);
   }
 
-  /**
-   * The task files are handed from, and the files its reports kept; a
-   * hand-over to a task that has not started checks these at once (INF-3060).
-   */
-  async handSource(
-    fromTask: string,
-  ): Promise<{ from: TaskRecord; kept: Awaited<ReturnType<typeof keptHandoverFiles>> }> {
-    const from = this.core.options.tasks.resolve(fromTask);
-    if (!from) throw new Error(`There is no task ${fromTask} to hand files from.`);
-    const kept = await keptHandoverFiles(crewmateHandoverDir(this.core.options.paths, from.id));
-    if (kept.length === 0)
-      throw new Error(
-        `${from.key || from.id} has no reported files to hand on: its crewmate passes them in report files.`,
-      );
-    return { from, kept };
-  }
-
-  private async copyHandFiles(
-    from: TaskRecord,
-    to: TaskRecord,
-    kept: Awaited<ReturnType<typeof keptHandoverFiles>>,
-    arrived?: (count: number) => void,
-  ): Promise<string> {
-    const handle = (record: TaskRecord) => record.key || record.id;
-    const machine = to.deviceId;
-    const machines = this.core.options.machines;
-    const lines: string[] = [];
-    for (const file of kept) {
-      const path =
-        machine && machines?.sourceFile
-          ? await machines.sourceFile(machine, to.id, file.file, file.path, "handover")
-          : await deliverHandoverFile(
-              file.path,
-              join(crewmateTempDir(this.core.options.paths, to.id), HANDOVER_IN_DIR_NAME),
-              file.file,
-            );
-      lines.push(`${path} (${fileSizeWords(file.size)})`);
-      arrived?.(lines.length);
-    }
-    // Only a complete, verified delivery is a receipt; failed copies leave none.
-    this.core.options.tasks.capture.recordResultHandoff(from.id, { taskId: to.id });
-    // Paths and sizes only: a handed file may hold secrets (the captain's words on INF-992).
-    return `Files handed to you from ${handle(from)}, verified byte for byte, in your hand-over folder: ${lines.join(", ")}. They may hold secrets: never print, quote or paste their content anywhere, and read only what your work needs. They are removed when this task closes.`;
+  handSource(fromTask: string) {
+    return this.handover.handSource(fromTask);
   }
 
   /**
    * The provider a task was last routed to, when this build no longer
-   * offers it (Cursor). Its resume token belongs to that
-   * provider's own client, so no backend here can reopen the session.
+   * offers it (Cursor) or has it off for now (Antigravity). Its resume
+   * token belongs to that provider's own client, so no backend here can
+   * reopen the session.
    */
   retiredProviderOf(taskId: string): string | undefined {
     const provider = this.core.options.router?.servedProvider(taskId);
-    return provider && isRetiredProvider(provider) ? provider : undefined;
+    return provider && isProviderOff(provider) ? provider : undefined;
   }
 
   /**
-   * Reopen the session of an idle task left by a previous process, or of
-   * one moving to another provider (`move`, INF-849): it opens on the
-   * move's model and account in the same working copy, resuming the same
-   * conversation when the new backend can reopen it. With `restart`, a new
-   * conversation opens instead, told why and where the earlier one is: a
-   * task that moved to another computer (docs/helper.md, "Moving a started
-   * task"). A task has one crewmate at a time (INF-2556). A plain resume
-   * while the task's conversation is opening joins that open, and a plain
-   * resume of a task whose crewmate already holds the conversation returns
-   * that crewmate: a computer that runs work can ask for the conversation
-   * (`adoptPlaced`) before it has answered the open a move or a wake asked
-   * of it, and two wakes after a restart each ask for it. A move or a
-   * restart waits for an open under way to end first; the move let go of
-   * that crewmate, so its open ends without one (`openResumed`).
+   * Reopen the session of an idle task left by a previous process, or of one
+   * moving to another provider (`move`, INF-849): on the move's model and
+   * account in the same working copy, resuming the same conversation when the
+   * new backend can. With `restart`, a new conversation opens, told why and
+   * where the earlier one is (docs/helper.md, "Moving a started task"). One
+   * crewmate per task (INF-2556): a plain resume joins an open under way, or
+   * returns the crewmate holding the conversation, since a computer that runs
+   * work can ask for it (`adoptPlaced`) before answering a move's or a wake's
+   * open, and two wakes after a restart each ask. A move or a restart waits
+   * for an open under way, whose crewmate it let go (`openResumed`). A switch
+   * to another model a quit kept from its turn's end runs first, opening the
+   * conversation itself (docs/task-record.md).
    */
   resumeTask(taskId: string, move?: MoveTarget, restart?: CrewmateRestart): Promise<TaskRuntime> {
     const replaces = move !== undefined || restart !== undefined;
@@ -791,12 +658,11 @@ export class CrewSessions {
     if (opening && !replaces) return opening;
     const live = this.core.tasks.get(taskId);
     if (!opening && !replaces && live?.session && !live.turn.closing) return Promise.resolve(live);
-    const resuming = opening
-      ? opening.then(
-          () => this.openResumed(taskId, move, restart),
-          () => this.openResumed(taskId, move, restart),
-        )
-      : this.openResumed(taskId, move, restart);
+    const ran = replaces || live ? undefined : this.core.moves.switchBeforeOpen(taskId);
+    if (ran) return ran.then(() => this.core.tasks.get(taskId) ?? this.resumeTask(taskId));
+    const open = () =>
+      openOnLane(this.core, taskId, { move, restart }, (m, r) => this.openResumed(taskId, m, r));
+    const resuming = opening ? opening.then(open, open) : open();
     this.resuming.set(taskId, resuming);
     const opened = () => {
       if (this.resuming.get(taskId) === resuming) this.resuming.delete(taskId);
@@ -836,6 +702,7 @@ export class CrewSessions {
             from: movedFrom,
             changed: "computer",
             to: this.core.moves.computerName(this.core.moves.computerOf(record)),
+            ...(moved?.joined ? { joined: true as const } : {}),
             ...(moved?.away
               ? {
                   leftBehind: {
@@ -861,25 +728,21 @@ export class CrewSessions {
         this.core.facts.machineOf(record.id),
         fresh,
       );
-    if (this.retiredProviderOf(taskId)) throw new Error(retiredResumeText(taskId));
+    const retired = this.retiredProviderOf(taskId);
+    if (retired) throw new Error(retiredResumeText(taskId, retired));
     // A resume is an attachment point: re-check the recorded account and
     // move to a sibling (transcript intact) if it died or was removed.
     const previousProvider = this.core.options.router?.servedProvider(taskId);
     const custom = previousProvider && isCustomApiProvider(previousProvider);
     const machine = this.core.facts.machineOf(record.id);
-    if (
-      machine === LOCAL_MACHINE_ID &&
-      custom &&
-      (!record.accountId || !this.core.options.accounts?.labelOf(record.accountId))
-    )
+    if (custom && (await customConnectionGone(this.core, record)))
       throw new Error(
         "This task’s custom connection was disconnected. It cannot resume on another server automatically.",
       );
-    // A model that left every level routes again before a new conversation
-    // opens, wherever it opens (docs/routing.md, "A model that left every
-    // level"); a move names its model. An open that may reattach to a
-    // conversation open on its computer waits for no model, and its move
-    // is recorded only if that computer opens a new conversation on it.
+    // A model that left every level routes again before a new conversation opens, wherever
+    // it opens (docs/routing.md, "A model that left every level"); judged on a kept level's
+    // model (`keptOn`); a move names its model. One that may reattach to a conversation open on its
+    // computer waits for no model; its move is recorded only if that computer opens one anew.
     const moving = fresh?.changed === "computer";
     // A computer that opens only what it holds is asked that first, on the
     // model and backend it holds, and this routes only once it answers that
@@ -936,11 +799,12 @@ export class CrewSessions {
     // A resume keeps the account it last ran on while that one is healthy
     // and serves its model, by the one rule for every computer: here this
     // Mac's own, there that computer's own, which its binding names
-    // (`AccountSelector.reselectForResume`); no account of this Mac's is
-    // chosen for a task there.
+    // (`AccountSelector.reselectForResume`), for a kept level's own model
+    // (`keptOn`); no account of this Mac's is chosen for a task there.
     const local = machine === LOCAL_MACHINE_ID;
     const ranOn = local ? record.accountId : this.accountThere(machine, record.id);
-    const resumedOn = chosen ?? record.model ?? undefined;
+    const kept = keptOn(this.core, record)?.model;
+    const resumedOn = kept ? offeringKey(kept) : (chosen ?? record.model ?? undefined);
     // That computer is asked what it holds when it has said nothing since
     // this Mac started; until it says, the account it ran on stands, since
     // nothing there is known to have changed.
@@ -1070,6 +934,11 @@ export class CrewSessions {
     } catch (caught) {
       if (this.core.tasks.get(record.id) === task) this.core.tasks.delete(record.id);
       if (caught instanceof ModelWaitError) throw caught;
+      // Its computer must be updated before it opens the conversation: the
+      // task waits for that, its lane held, as for a turn it refused.
+      const behind = computerBehind(caught);
+      if (behind?.deviceId === machine && !superseded())
+        this.core.updates.waitForUpdate(record.id, behind);
       // Nothing is held there: a new conversation opens, routed first.
       if (reattaching && caught instanceof NeedsNewConversation)
         return this.openResumed(taskId, move, restart, true);
@@ -1320,7 +1189,9 @@ export class CrewSessions {
       if (TaskService.isResumable(record)) {
         if (mode === "cancel") {
           note("cancelled-record");
-          this.core.settling.closing.closeRecord(record.id, "cancelled", undefined, source.actor);
+          // A crewmate never cancels: its one interrupt is a review's stop.
+          const actor = source.actor === "crewmate" ? "host" : source.actor;
+          this.core.settling.closing.closeRecord(record.id, "cancelled", undefined, actor);
           this.core.options.broadcastEvent({
             type: "task_finished",
             taskId,
@@ -1409,12 +1280,11 @@ export class CrewSessions {
     effect: InterruptEventData["effect"],
     error?: string,
   ): boolean {
-    // An interruption withdraws the captain's kept merge approval (FI3-304:
-    // interrupt = revoke); resuming work needs a new click. A move back to
-    // the backlog keeps it (INF-2114, the captain's choice): a merge needs no
-    // turn, so it goes ahead while the task waits there.
+    // An interruption withdraws the captain's kept merge approval (FI3-304), save a move
+    // back to the backlog (INF-2114: a merge needs no turn) and Switch now, whose work carries on.
     const revoked =
       !source.backlog &&
+      !source.switching &&
       this.core.settling.approvals.revokeMergeAuthorization(
         taskId,
         source.actor === "captain"
@@ -1502,12 +1372,14 @@ export class CrewSessions {
       // After the purge and straight to the Firstmate: the task is closed,
       // so a triage wake would be set aside unread (WI-2), and a terminal
       // failure is the captain's to hear.
+      const merged = mergingClose(this.core.options.tasks.get(task.id)?.closedReason);
       this.core.hooks().notifyOp(
         {
           facts: {
             kind: "task-failed",
             task: { id: task.id, title: task.title },
             error: capWithOverflow(error ?? "unknown error", "task-failed"),
+            ...(merged ? { merged: true as const } : {}),
           },
         },
         "agent",
@@ -1682,6 +1554,11 @@ export class CrewSessions {
     return true;
   }
 
+  /** An approved change's builder rests while its approval waits (`restBuilder`, restingBuilder.ts). */
+  restBuilder(taskId: string): Promise<boolean> {
+    return restBuilder(this.core, taskId);
+  }
+
   /** The computer's own account a task last ran on there, by its id there. */
   private accountThere(machine: string, taskId: string): string | undefined {
     const key = this.core.options.machines?.accountOf(machine, taskId);
@@ -1785,6 +1662,9 @@ export class CrewSessions {
   }
 }
 
-export function retiredResumeText(taskId: string): string {
+export function retiredResumeText(taskId: string, provider: string): string {
+  if (isComingSoonProvider(provider))
+    // i18n-exempt: served to the first mate, a model
+    return `Task ${taskId} ran on ${catalogEntry(provider)?.name ?? provider}, which Infinitary has turned off for now, so its session cannot be resumed. Spawn a follow-up crewmate instead.`;
   return `Task ${taskId} ran on a subscription Infinitary no longer offers, so its session cannot be resumed. Spawn a follow-up crewmate instead.`;
 }

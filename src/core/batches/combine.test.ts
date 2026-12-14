@@ -33,7 +33,7 @@ vi.setConfig({ testTimeout: 10_000 });
 
 // Intent: the captain's approved plan for batches of their own, piece 1: the app combines
 // the whole line at home, in approval order, onto the freshly fetched default branch, one
-// commit per change with the change's checked title as its subject; a change that does
+// commit per change with the authored squash subject; a change that does
 // not combine is left out and the rest go on; each member's receipt names its own commit.
 
 const EXPORT = {
@@ -81,7 +81,7 @@ function goesSilent(at: Host, after: number): () => boolean {
 describe("combining approved changes at home", () => {
   it("writes one commit per change, in approval order, onto the default branch", async () => {
     const at = host();
-    const parser = change(at, PARSER);
+    const parser = { ...change(at, PARSER), squashSubject: "APP-42 Correct the parser" };
     const exported = change(at, EXPORT);
     const before = run(at.home, "status", "--porcelain=v2", "--branch");
 
@@ -100,7 +100,7 @@ describe("combining approved changes at home", () => {
     expect(run(at.home, "rev-list", "--parents", "-n", "1", first)).toBe(`${first} ${result.base}`);
     expect(run(at.home, "rev-list", "--parents", "-n", "1", second)).toBe(`${second} ${first}`);
     expect(run(at.home, "log", "-1", "--format=%B", first)).toBe(
-      `${PARSER.title}\n\n${PARSER.body}`,
+      `APP-42 Correct the parser\n\n${PARSER.body}`,
     );
     expect(run(at.home, "log", "-1", "--format=%s%n%an", second)).toBe(
       `${EXPORT.title}\nGrace Crew`,
@@ -364,7 +364,7 @@ describe("a change built on another change's approved version", () => {
     });
     expect(onSecond.members.map((member) => member.taskId)).toEqual([PARSER.taskId]);
     expect(onSecond.leftOut).toEqual([
-      { change: panel, reason: LEFT_OUT_WORDS.behindBase(second.head) },
+      { change: panel, reason: LEFT_OUT_WORDS.behindBase(second.head), behind: true },
     ]);
   });
 
@@ -428,7 +428,7 @@ describe("a change built on another change's approved version", () => {
     const behind = await combine({ ...input, merged: mergedAt(second.head) });
     expect(behind.members).toEqual([]);
     expect(behind.leftOut).toEqual([
-      { change: panel, reason: LEFT_OUT_WORDS.behindBase(second.head) },
+      { change: panel, reason: LEFT_OUT_WORDS.behindBase(second.head), behind: true },
     ]);
   });
 
@@ -590,14 +590,14 @@ describe("a change built on another change's version once that change merged", (
     const behind = await combine({ ...input, changes: [panel] });
     expect(behind.members).toEqual([]);
     expect(behind.leftOut).toEqual([
-      { change: panel, reason: LEFT_OUT_WORDS.behindBase(second.head) },
+      { change: panel, reason: LEFT_OUT_WORDS.behindBase(second.head), behind: true },
     ]);
     // Holding no version of the parser change is not enough: a branch that never held the commit
     // that landed it was not brought up to date, and may carry a copy of that work of its own.
     const neverBased = panelOn(at, before);
     const stale = await combine({ ...input, changes: [neverBased] });
     expect(stale.leftOut).toEqual([
-      { change: neverBased, reason: LEFT_OUT_WORDS.behindBase(second.head) },
+      { change: neverBased, reason: LEFT_OUT_WORDS.behindBase(second.head), behind: true },
     ]);
 
     // Its crewmate replays only its own commit onto the default branch, as a rebuild asks.
@@ -615,7 +615,7 @@ describe("a change built on another change's version once that change merged", (
         changes: [onMain],
       });
       expect(unproven.leftOut).toEqual([
-        { change: onMain, reason: LEFT_OUT_WORDS.baseUnread(second.head) },
+        { change: onMain, reason: LEFT_OUT_WORDS.baseUnread(second.head), behind: true },
       ]);
     }
   });
@@ -680,7 +680,7 @@ describe("a change built on another change's version once that change merged", (
     });
     expect(result.members.map((member) => member.taskId)).toEqual([report.taskId, PARSER.taskId]);
     expect(result.leftOut).toEqual([
-      { change: rebuilt, reason: LEFT_OUT_WORDS.behindBase(parser.head) },
+      { change: rebuilt, reason: LEFT_OUT_WORDS.behindBase(parser.head), behind: true },
     ]);
   });
 });
@@ -1016,7 +1016,7 @@ describe("a change rebuilt on an open batch's version", () => {
 
     expect(result.members.map((member) => member.taskId)).toEqual([PARSER.taskId]);
     expect(result.leftOut).toEqual([
-      { change: panel, reason: LEFT_OUT_WORDS.behindBase(newer.head) },
+      { change: panel, reason: LEFT_OUT_WORDS.behindBase(newer.head), behind: true },
     ]);
   });
 

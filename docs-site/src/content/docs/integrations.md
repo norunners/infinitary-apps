@@ -7,16 +7,21 @@ An integration is a connection to something outside your projects, such as GitHu
 Each one is signed in as you.
 Your first mate, your crew, your automations and your panels reach it the same way, through the same sign-in and the same rules.
 
-<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Settings, Integrations section: a connected Notes server with each of its reads and its change set to Asks you beside an on switch, then buttons to add GitHub, Google, an MCP server, Notion, Linear, Bitbucket, GitLab or GitHub Enterprise, the Infinitary command switched off, and an empty Private sites list." width="1180" height="709" />
-<img class="picture-light" src="/pictures/integrations-light.webp" alt="Settings, Integrations section: a connected Notes server with each of its reads and its change set to Asks you beside an on switch, then buttons to add GitHub, Google, an MCP server, Notion, Linear, Bitbucket, GitLab or GitHub Enterprise, the Infinitary command switched off, and an empty Private sites list." width="1180" height="709" />
+<img class="picture-dark" src="/pictures/integrations-dark.webp" alt="Settings, Integrations section: Where your projects live, with this computer's group holding a GitHub sign-in, its Commits as row and buttons to add GitHub Enterprise, GitLab or Bitbucket, then another computer's group with its own GitHub sign-in, then Connections with a Notes server that runs on this computer and buttons to add Google, an MCP server, Notion, Linear, Atlassian or Slack." width="1100" height="665" />
+<img class="picture-light" src="/pictures/integrations-light.webp" alt="Settings, Integrations section: Where your projects live, with this computer's group holding a GitHub sign-in, its Commits as row and buttons to add GitHub Enterprise, GitLab or Bitbucket, then another computer's group with its own GitHub sign-in, then Connections with a Notes server that runs on this computer and buttons to add Google, an MCP server, Notion, Linear, Atlassian or Slack." width="1100" height="665" />
 
 ## Where integrations live
 
 Open **Settings**, then **Integrations**.
 You can also search for **Open Integrations** in command search.
 
+The tab has two lists.
+**Where your projects live** has one group for each of your computers, your first mate's computer first.
+Each group shows that computer's sign-ins to GitHub, GitLab, GitHub Enterprise or Bitbucket, and under each sign-in, **Commits as**: the name and email new task commits carry there.
+**Connections** has everything else your first mate and crew reach, from every computer.
+
 Each row is one connection.
-It shows the connection's name, who it is signed in as or what it runs, and how many of its actions are on.
+It shows the connection's name, who it is signed in as or where it runs, and how many of its actions are on.
 Open a row to see its actions, and what it can tell your automations.
 
 The menu at the end of a row has:
@@ -26,7 +31,7 @@ The menu at the end of a row has:
 - **Edit command**, available for a local MCP server.
 - **Sign out and remove**, or **Remove** for an MCP server.
 
-The buttons under the list connect something new, such as **GitHub**, **Google** or **MCP server**.
+The buttons under each group and under **Connections** connect something new, such as **GitHub**, **Google** or **MCP server**.
 You can also ask your first mate to connect something.
 A sign-in is always yours to make, so your first mate brings you a card that opens this tab.
 
@@ -47,7 +52,7 @@ Each row has two actions: one that reads, and one that changes something, such a
 They are what your first mate and crew use to look things up or act there beyond a task's own work.
 A task's branch, its pull request, its checks and its merge follow your project's settings instead.
 
-If another computer runs work for you, its own GitHub sign-in, for cloning and pushing there, has a row here too.
+If another computer runs work for you, it has its own group here, with its own GitHub sign-in for cloning and pushing there.
 See [Your other computers](/your-other-computers/).
 
 Signing out of GitHub stops private clones and pull requests until you sign in again.
@@ -161,6 +166,20 @@ You can also ask your first mate to make the change; give it the new command wit
 If a save is interrupted, Infinitary restores the previous approvals on restart only when it can verify that the original command is still saved.
 If you use an older paired app to view Settings, update that app before granting **Always allow** for a local MCP command. You can still remove approvals without updating.
 
+### On a computer your organization manages
+
+Your organization can limit MCP servers on this computer to `localhost` or `127.0.0.1`, with a port from 1024 to 65535 written in the address, such as `http://localhost:3000/mcp`.
+**Settings**, **General** then lists **MCP servers on this computer** under **Set by your organization**.
+Another address on this computer, such as `http://[::1]:3000/mcp`, `http://127.0.0.2:3000/mcp` or `http://localhost/mcp`, is refused, and the form says why.
+A server you added earlier at such an address stays listed, held, until you remove it or your organization lifts the limit.
+The same limit applies to a sign-in page on this computer.
+
+Your organization can also allow only some MCP servers and block some of their tools.
+This covers Notion, Linear, Atlassian, Slack and Google too, which connect through MCP servers.
+A server it does not allow cannot be added, and one you added earlier shows **Blocked by your organization** and does not start, keeping its keys and sign-in, until you remove it or your organization allows it.
+A blocked tool stays listed among its server's actions, marked **Blocked by your organization**, and the crew cannot call it.
+**Settings**, **General** then lists **MCP servers allowed** and **MCP tools blocked** under **Set by your organization**.
+
 ### A server that asks you to sign in
 
 Some servers at an address ask for a sign-in, not a key.
@@ -177,6 +196,25 @@ Infinitary keeps the sign-in in [Secrets](/secrets/) and renews it by itself.
 When the service ends it, the row says **needs a sign-in again**, with **Sign in again** on the row and in its menu.
 Signing in again keeps each action's switch, and sets every action back to **Asks you**.
 Removing the server forgets the sign-in, and ends it at the service where the service allows that.
+
+#### Slack
+
+**Slack**, beside **MCP server**, connects Slack through an app your team makes in its own workspace, since Slack lets an app like Infinitary in no other way.
+
+1. Press **Slack**, which opens **Connect Slack through your team's own app**.
+2. Press **Open Slack's page**, choose your workspace and press **Create**.
+   Infinitary fills the app in: its name, what it may do, and the return address `http://localhost:47613/callback`.
+3. If your workspace needs an admin to approve new apps, wait for their approval.
+4. On the app's **Basic Information** page, copy its **Client ID** and **Client Secret** into the setup.
+5. Press **Connect**, sign in to Slack in your browser and press **Allow**.
+
+Infinitary keeps the Client Secret in [Secrets](/secrets/), and your first mate and your crew never see it.
+Slack's actions act in Slack as you.
+Searching and reading read, sending or scheduling a message and sharing a file send, and everything else, such as a reaction or a canvas, changes.
+**Allow for this task** and **Always allow here** on a message or a shared file cover one conversation, so sending to another conversation still asks you.
+When Slack asks Infinitary to slow down, that action waits as long as Slack says before it runs again.
+To connect a second workspace, press **Slack** again and give its row another name.
+Your first mate can offer Slack on a card too: its **Open Integrations** opens this setup, and nothing starts until you press **Connect**.
 
 #### A server that needs an app of your own
 
@@ -271,6 +309,11 @@ An open row lists these marked **tells**.
 - Gmail: **A message arrives**.
 - Calendar: **A calendar event changes**.
 - An MCP server that offers it: **A resource changed**.
+- Slack: **Someone replies in a thread**, in a thread you name by its link; **A message is posted in a conversation**, in one you name by its ID or link; and **Someone mentions you**, anywhere or in one conversation, a direct message to you counting as a mention.
+
+A Slack automation looks every two minutes for a thread or a conversation and every five for mentions, and is never set off by your own messages, which your first mate's and crew's posts are too.
+For a thread or a conversation you can also name one person, so that only their messages set it off.
+It hears where, who, when and the message's link, never the words; reading the message is a step of its own, which asks you first like any other.
 
 A Gmail automation hears which conversation got new mail within about six minutes of its arrival, and later when several Gmail automations share Google's daily allowance; reading the mail is a step of its own, which Google may ask you about first.
 To hear only some mail, give it search words in Gmail's own form, such as `from:ada@example.com`: only new mail that matches sets it off, and Google does the matching, so nothing reads your mail to decide.

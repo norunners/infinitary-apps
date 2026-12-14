@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "custom-connection-reader-offer-focus-wait",
+      "reason": "Internal: the custom connection reader offer's browser test waits for the Edit dialog's reader field to take focus before reading it, since the field draws a task before the dialog's focus effects run; every assertion is kept and nothing a person sees changes."
+    }
+  ]
+}

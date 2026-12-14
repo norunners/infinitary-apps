@@ -2,7 +2,11 @@ import { type Card, mergeEffectOf } from "@shared/cards";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
 
-type ParentReader = { get(id: string): { parentId?: string | null } | undefined };
+type ParentReader = {
+  get(id: string): { parentId?: string | null } | undefined;
+  /** The tasks a shared host card lists (`TaskService.listedTasks`). */
+  listedTasks?: { of(card: string): readonly string[] };
+};
 
 /**
  * The builder a reviewer's own Review finding card asks about (INF-4338's
@@ -19,13 +23,21 @@ export function reviewedTaskOf(
   return tasks.get(card.reviewTaskId)?.parentId ?? undefined;
 }
 
-/** Whether a card asks about the task: it is on it, or its reviewer asks about it. */
+/**
+ * Whether a card asks about the task: it is on it, its reviewer asks about
+ * it, or it is a shared host card that lists it, such as a Secrets card
+ * listing several tasks' uses.
+ */
 export function asksAbout(
-  card: Pick<Card, "author" | "taskId" | "reviewTaskId">,
+  card: Pick<Card, "id" | "author" | "taskId" | "reviewTaskId">,
   taskId: string,
   tasks: ParentReader,
 ): boolean {
-  return card.taskId === taskId || reviewedTaskOf(card, tasks) === taskId;
+  return (
+    card.taskId === taskId ||
+    reviewedTaskOf(card, tasks) === taskId ||
+    tasks.listedTasks?.of(card.id).includes(taskId) === true
+  );
 }
 
 /**

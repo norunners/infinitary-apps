@@ -136,6 +136,8 @@ export function phoneTakeOverControls(home: PhoneTakeOverHome) {
       own: async () => ({ deviceId, name }),
       homeNumber: () => 1,
       inReach: () => homeAnswers,
+      // No first mate of its own answers on this stand-in computer.
+      firstMateHere: async () => false,
       filesOf: (move) => join(workDir, "moves", move, "files"),
       // The stand-in first mate: the test home answers again at its own key, as the next home.
       arrive: async (order) => {
@@ -194,7 +196,14 @@ export function phoneTakeOverControls(home: PhoneTakeOverHome) {
           await restart();
           return { ok: true, takeOver };
         case "GET standby-state":
-          return { homeNumber, takeOver, asked, logged: standby?.logged ?? [] };
+          // The journey runner forwards each listed port to the Android emulator, which dials the standby at 127.0.0.1.
+          return {
+            homeNumber,
+            takeOver,
+            asked,
+            logged: standby?.logged ?? [],
+            listens: standby?.entry.listens ?? [],
+          };
         default:
           return undefined;
       }

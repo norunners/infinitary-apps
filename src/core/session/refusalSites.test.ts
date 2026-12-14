@@ -214,7 +214,7 @@ describe("reworded agent-facing schema refusal sites", () => {
   it("actionRequest translates app_change value faults with value prefix", async () => {
     await expect(
       actionRequest(vi.fn(async () => ({})) as never, "window-size", { size: 999 }),
-    ).rejects.toThrow("value.size is 999; use one of: 100, 110, 125, 150.");
+    ).rejects.toThrow("value.size is 999; use one of: 80, 90, 100, 110, 125, 150.");
   });
 
   it("emit_card translates declared required_actions faults with required_actions prefix", async () => {

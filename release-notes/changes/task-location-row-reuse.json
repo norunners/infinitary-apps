@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "task-location-row-reuse",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Dismissing a card does less work on a large task board",
+      "body": "The desktop app no longer copies unchanged task locations to panels when you dismiss a card or another task changes.",
+      "noPicture": "The cards and task rows look the same; the change removes work between frames.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -8,10 +8,77 @@ import UniformTypeIdentifiers
 /// message box, a card's field and a task's steer box share it. `failed` is the box's own words for a photo Photos did
 /// not hand over; a photo past a whole set's budget is left out with the Mac's words for that budget, and the next one
 /// is still weighed, as the Mac's box weighs a paste. Returns what to say under the box, or nil.
-@MainActor func addPickedPhotos(_ items: [PhotosPickerItem], to photos: Binding<[PhonePhoto]>, sets: Bool,
+@MainActor func addPickedPhotos(_ items: [NSItemProvider], to photos: Binding<[PhonePhoto]>, sets: Bool,
                                 failed: String) async -> String? {
-    await addPhotos(items.map { item in { try await item.loadTransferable(type: Data.self) } }, to: photos, sets: sets,
-                    failed: failed)
+    await addPhotos(items.map { item in { try await item.pickedPhotoBytes() } }, to: photos, sets: sets, failed: failed)
+}
+
+extension NSItemProvider {
+    /// A chosen photo's bytes, read past Photos' own progress watch. Photos' item provider (`PUPhotosFileProviderItemProvider`)
+    /// watches a load's file progress in its data, file and in-place file loads, and in `loadObject(ofClass:)` for UIImage
+    /// and PHLivePhoto. It adds its observer on one queue and removes it on another when the read ends, so a read that
+    /// ends before the observer is added ends the app with NSRangeException (INF-13217, on iOS 26.4 and 27.0 alike).
+    /// SwiftUI's PhotosPicker items read through the data load. Photos passes `loadObject(ofClass:)` for any other class
+    /// to Foundation, which reads the photo's data without those loads.
+    @MainActor func pickedPhotoBytes() async throws -> Data? {
+        try await withCheckedThrowingContinuation { reading in
+            _ = loadObject(ofClass: PhonePickedPhoto.self) { photo, error in
+                if let error { reading.resume(throwing: error) } else { reading.resume(returning: (photo as? PhonePickedPhoto)?.bytes) }
+            }
+        }
+    }
+}
+
+/// A chosen photo's bytes as its item provider hands them over, in whichever image format Photos offers first.
+final class PhonePickedPhoto: NSObject, NSItemProviderReading, Sendable {
+    let bytes: Data
+    private init(bytes: Data) { self.bytes = bytes }
+    static var readableTypeIdentifiersForItemProvider: [String] { [UTType.image.identifier] }
+    static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> PhonePickedPhoto {
+        PhonePickedPhoto(bytes: data)
+    }
+}
+
+extension View {
+    /// Photos' library picker for a box, open while `isPresented`: `pick` takes the chosen photos' item providers in the
+    /// order chosen, or none when the captain cancels. A box reads them with `addPickedPhotos`, never through SwiftUI's
+    /// PhotosPicker, whose items read only through Photos' watched loads (`pickedPhotoBytes`).
+    func photoLibrary(isPresented: Binding<Bool>, maxSelectionCount: Int?,
+                      pick: @escaping ([NSItemProvider]) -> Void) -> some View {
+        sheet(isPresented: isPresented) {
+            PhonePhotoLibrary(limit: maxSelectionCount) { items in
+                isPresented.wrappedValue = false
+                pick(items)
+            }.ignoresSafeArea()
+        }
+    }
+}
+
+/// Photos' own picker of library images.
+private struct PhonePhotoLibrary: UIViewControllerRepresentable {
+    let limit: Int?
+    let pick: ([NSItemProvider]) -> Void
+
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var configuration = PHPickerConfiguration()
+        configuration.filter = .images
+        // The picker reads 0 as no limit, as PhotosPicker reads a nil maxSelectionCount.
+        configuration.selectionLimit = limit ?? 0
+        let picker = PHPickerViewController(configuration: configuration)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: PHPickerViewController, context: Context) { context.coordinator.pick = pick }
+    func makeCoordinator() -> Coordinator { Coordinator(pick: pick) }
+
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        var pick: ([NSItemProvider]) -> Void
+        init(pick: @escaping ([NSItemProvider]) -> Void) { self.pick = pick }
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            pick(results.map(\.itemProvider))
+        }
+    }
 }
 
 /// Pictures pasted into a box, weighed as picked photos are.

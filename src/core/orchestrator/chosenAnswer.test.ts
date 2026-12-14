@@ -207,4 +207,42 @@ describe("choosing a delivered answer", () => {
       restored.dispose();
     },
   );
+
+  // #454: the goal's "the author's report still reaches the first mate". A
+  // settle that closes the answer task ends its crewmate's turn, so the
+  // first mate's answer_task_closed wake carries the captain's words and
+  // the crewmate's line under them.
+  it("hands the first mate the captain's words and the crewmate's line when their reply settled the answer", async () => {
+    const { tasks, inbox, cards, settle, id } = fixture();
+    let closing: Promise<void> | undefined;
+    const closeTask = settle.closing.closeTask.bind(settle.closing);
+    vi.spyOn(settle.closing, "closeTask").mockImplementation((...args) => {
+      closing = closeTask(...args);
+      return closing;
+    });
+    const asked = cards.addMessage(id, "captain", "start the next step with rights kept apart").id;
+    const receipt = cards.replyFromCrewmate("reading", {
+      cardId: id,
+      text: "The next step builds reading style alone; rights get their own review.",
+      answersMessage: asked,
+      settles: "the next step starts with rights assessed separately",
+    });
+    expect(receipt).toContain("Your task closes as answered");
+    await closing;
+    expect(tasks.get("reading")).toMatchObject({ status: "done", closedReason: "answered" });
+    expect(inbox.pending(FIRSTMATE_RECIPIENT).map((row) => row.facts)).toEqual([
+      expect.objectContaining({
+        kind: "answer-closed",
+        handoff: expect.objectContaining({
+          event: "answer_task_closed",
+          choice: expect.objectContaining({ id: "settled-by-reply" }),
+          settled: {
+            captain: "start the next step with rights kept apart",
+            crewmate: "The next step builds reading style alone; rights get their own review.",
+          },
+        }),
+      }),
+    ]);
+    cards.dispose();
+  });
 });

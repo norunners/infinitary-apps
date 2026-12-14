@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "結果はステップのカードに送られました。このウインドウを閉じるには Return キーを押してください。",
+  "terminalStepCommand": "実行されるとおりのコマンド:",
+  "terminalStepExited": "完了。終了ステータス:",
+  "terminalStepFolder": "フォルダー: {folder}",
+  "terminalStepFolderEdits": "そのフォルダーに未コミットの変更があるため、何も実行されませんでした。",
+  "terminalStepFolderMissing": "そのフォルダーがここにないため、何も実行されませんでした。",
+  "terminalStepFolderVersion": "そのフォルダーは別のバージョンのため、何も実行されませんでした。現在のバージョン:",
+  "terminalStepFrom": "ステップ: {title}",
+  "terminalStepNotRun": "Return キーの前に何か入力されたため、何も実行されませんでした。",
+  "terminalStepPress": "実行するには Return キーを押してください。キャンセルするにはこのウインドウを閉じてください。",
+  "terminalStepVersion": "バージョン {version}、未コミットの変更はありません。"
+}

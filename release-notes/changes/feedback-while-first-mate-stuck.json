@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "feedback-while-first-mate-stuck",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "/feedback still reaches Infinitary's maker when your first mate cannot answer",
+      "body": "When your first mate's last turn failed, or it missed your last message and the app said so, a /feedback message now starts the feedback task straight away instead of waiting on the first mate. The task gets your words as you typed them and where you typed them, in any message box or on your phone. A crewmate drafts the report and asks you on its card as before, and nothing is published before your click.",
+      "picture": {
+        "dark": "feedback-while-first-mate-stuck-dark.webp",
+        "light": "feedback-while-first-mate-stuck-light.webp",
+        "alt": "The message box under a /feedback message, with the reply line reading Started: Feedback for Infinitary's maker"
+      },
+      "noDocsSite": "The Get help page already says /feedback works from any message box and a crewmate drafts the report; it does not name the first mate's part, so it stays true.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -17,9 +17,9 @@ source:
   "#6-connect-a-subscription":
     "303332e2e33e7a8c"
   "#if-your-other-computer-already-has-a-first-mate":
-    "aea009c1af082418"
+    "41015fc5fef7876c"
   "#update-it":
-    "46c844f4a66cc1c1"
+    "be02f4a860e023fb"
   "#stop-it":
     "410b23e22dddaa67"
   "#when-something-goes-wrong":
@@ -150,7 +150,7 @@ Cuando una suscripción responde en una computadora, esta ya no muestra su prime
 En su lugar, conserva ese primer oficial y múdalo a la computadora sin pantalla:
 
 1. Agrégale la computadora sin pantalla, como en [Agregar una computadora](/es/your-other-computers/#add-a-computer).
-2. En el menú de esa computadora, los tres puntos de su fila, elige [Mudar aquí a tu primer oficial](/es/your-other-computers/#move-your-first-mate).
+2. En la fila de esa computadora, activa [Ejecuta a tu primer oficial](/es/your-other-computers/#move-your-first-mate).
 
 Sus tareas, tarjetas y conversación se van con él.
 Vuelves a iniciar sesión ahí en tus suscripciones, y los [Secretos](/es/secrets/) se quedan en la computadora que deja.
@@ -159,6 +159,15 @@ Vuelves a iniciar sesión ahí en tus suscripciones, y los [Secretos](/es/secret
 
 Instala el paquete nuevo de la misma forma que en el paso 1.
 Infinitary ahí nota la versión nueva, se detiene y vuelve a iniciarse con ella por sí solo.
+
+Para actualizar un paquete de Ubuntu o Fedora desde tu otra computadora sin contraseña, ejecuta esto una vez ahí:
+
+```sh
+sudo /opt/infinitary/resources/updater/infinitary-allow-updates on
+```
+
+`infinitary help run` muestra la misma línea.
+Luego **Actualizar** para esa computadora instala la nueva versión sin preguntar nada ahí, y una computadora que agregaste se actualiza por sí sola.
 
 ## Detenerlo {#stop-it}
 

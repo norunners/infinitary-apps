@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "runbook-reads-kept-walk",
+      "kind": "fix",
+      "area": "other",
+      "title": "Fewer short pauses while you work, if you have runbooks of your own",
+      "body": "The app read every runbook you made or added from disk again each time an Activity line arrived, each time it looked at a pull request and each time it drew a change's story. With several runbooks of your own, each of those reads held the app for a few milliseconds, and on a busy disk for much longer. It now reads your runbooks once and again only after one of them changes, and Settings, Runbooks still shows a runbook you just edited at once.",
+      "noPicture": "The fix changes how often the app reads runbook files, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

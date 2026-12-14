@@ -22,6 +22,8 @@ describe("refusing a data folder before it opens", () => {
     const { data } = folderBeside();
     writeFileSync(join(data, RETIRED_PROFILE_MARKER), "not even json");
     expect(dataFolderRefusal(data)?.title).toBe(RETIRED_PROFILE_TITLE);
+    // #775: no later start lifts it, so a run ends with the code its unit does not restart.
+    expect(dataFolderRefusal(data)?.forGood).toBe(true);
   });
 
   it("refuses a folder while a move holds its lock, and opens it once the move is over", () => {
@@ -29,6 +31,8 @@ describe("refusing a data folder before it opens", () => {
     const lock = moveLockPathFor(data);
     expect(acquireMoveLock(lock)).toBe(true);
     expect(dataFolderRefusal(data)?.next).toBe("You can close this window.");
+    // A move's lock goes by itself, so a run refused meanwhile is started again.
+    expect(dataFolderRefusal(data)?.forGood).toBeUndefined();
     writeFileSync(
       lock,
       `${JSON.stringify({ schemaVersion: 1, pid: 2147483646, startedAt: "t" })}\n`,

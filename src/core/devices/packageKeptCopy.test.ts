@@ -1,7 +1,6 @@
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
 import { afterEach, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
 import { deferred } from "../../../tests/helpers/deferred";
@@ -14,6 +13,8 @@ import * as packageCopy from "../helper/packageCopy";
 import {
   beginTrial,
   endTrial,
+  keptCopyRefusedPath,
+  packageRoutePath,
   previousOf,
   putBack,
   setAside,
@@ -22,6 +23,7 @@ import {
 } from "../helper/updateTrial";
 import { hostEnv } from "../hostEnv";
 import * as platform from "../platform";
+import { SANDBOX_PROBE } from "./farSystems";
 
 const mounts = vi.hoisted(() => ({ paths: null as { work: string; config: string } | null }));
 vi.mock("node:fs", async (actual) => {
@@ -174,8 +176,10 @@ it("puts back the package unit and record when the trial expires without contact
   void update.catch(() => {});
   expect(await run.ended).toBe("updated");
   const kept = join(at.dataDir, "app", "infinitary.AppImage");
+  expect(existsSync(join(packageRoutePath(at.dataDir), "unit"))).toBe(true);
   execFileSync("/bin/sh", ["-c", readFileSync(request, "utf8")], { env: hostEnv() });
   expect(existsSync(kept)).toBe(false);
+  expect(existsSync(packageRoutePath(at.dataDir))).toBe(false);
   expect(readFileSync(service.file, "utf8")).toBe(unit);
   expect(readFileSync(join(at.dataDir, "installed.json"), "utf8")).toBe(record);
   expect(readFileSync(commands, "utf8").trim().split("\n")).toEqual([
@@ -226,6 +230,7 @@ it("cannot let a first-copy watcher claim a later trial, and removes an outstand
   expect(existsSync(trialPathOf(at.dataDir))).toBe(false);
   expect(existsSync(previous)).toBe(false);
   expect(existsSync(kept)).toBe(false);
+  expect(existsSync(packageRoutePath(at.dataDir))).toBe(false);
   expect(existsSync(service.file)).toBe(false);
   expect(execFileSync(executable, { env: hostEnv(), encoding: "utf8" }).trim()).toBe(oldVersion);
   await update;
@@ -357,65 +362,149 @@ it.each(["before", "after"] as const)(
   },
 );
 
-// Docs/devices.md, “Update now”: a package password question cannot take the cut.
-it.each(["before route check", "after route check"] as const)(
-  "keeps the password question ahead of the turn cut when eligibility changes %s",
-  async (loss) => {
-    const limit = deferred<() => void>();
-    const cuts: boolean[] = [];
-    let loseEligibility = () => {};
-    const { at, eligibility } = await joinedPackage(true, false, 1, {
-      schedule: (ms, run) => {
-        if (ms === UPDATE_SAVE_LIMIT_MS) {
-          limit.resolve(run);
-          return () => {};
-        }
-        const timer = setTimeout(run, ms);
-        return () => clearTimeout(timer);
+/**
+ * Starts the unit's command as systemd would, with `unshare` standing in for
+ * a kernel that lets this user make namespaces (`sandbox`) or not, as
+ * Ubuntu's restriction does once it is on again.
+ */
+function launch(unitFile: string, sandbox: boolean) {
+  const bin = scratchDir("infinitary-unshare-");
+  writeFileSync(join(bin, "unshare"), `#!/bin/sh\nexit ${sandbox ? 0 : 1}\n`, { mode: 0o700 });
+  const env = hostEnv();
+  const [program, ...args] = execStart(readFileSync(unitFile, "utf8"));
+  return spawnSync(program ?? "", args, {
+    env: { ...env, PATH: `${bin}:${env.PATH ?? ""}` },
+    encoding: "utf8",
+  });
+}
+
+/** A kept copy that says it started, with the command the unit gave it. */
+function startingCopy(kept: string) {
+  writeFileSync(kept, '#!/bin/sh\necho "AppImage started: $*"\n', { mode: 0o700 });
+}
+
+type Kept = Awaited<ReturnType<typeof joinedPackage>> & { kept: string };
+
+/** The package kept the home's AppImage, and that copy's run reached the home and ended the trial. */
+async function keptAndReached(packageProgram?: string, before?: (world: Kept) => void) {
+  const joined = await joinedPackage(true, false);
+  const { at, run, context } = joined;
+  const update = at.computers.update(at.deviceId);
+  void update.catch(() => {});
+  expect(await run.ended).toBe("updated");
+  const world = { ...joined, kept: join(at.dataDir, "app", "infinitary.AppImage") };
+  before?.(world);
+  const copy = at.start(
+    {
+      appVersion: HOME_APP,
+      system: { system: "linux", chip: "x64" },
+      ...(packageProgram ? { packageProgram } : {}),
+    },
+    context,
+  );
+  await expect.poll(() => existsSync(trialPathOf(at.dataDir))).toBe(false);
+  await update;
+  return { ...world, copy };
+}
+
+it("goes back to the package once the kept copy loses its sandbox, and keeps no copy again", async () => {
+  const { at, old, kept, copy, service, unit, record, commands, executable, eligibility } =
+    await keptAndReached();
+  await copy.stop();
+  await copy.ended;
+  startingCopy(kept);
+  const keptUnit = readFileSync(service.file, "utf8");
+  const started = launch(service.file, true);
+  expect(started.stdout).toContain("AppImage started: --ozone-platform=x11 work run --background");
+  expect(readFileSync(service.file, "utf8")).toBe(keptUnit);
+  rmSync(commands, { force: true });
+
+  const lost = launch(service.file, false);
+  expect(lost.status).toBe(1);
+  expect(lost.stdout).not.toContain("AppImage started");
+  expect(readFileSync(service.file, "utf8")).toBe(unit);
+  expect(readFileSync(join(at.dataDir, "installed.json"), "utf8")).toBe(record);
+  expect(existsSync(kept)).toBe(false);
+  expect(existsSync(packageRoutePath(at.dataDir))).toBe(false);
+  expect(existsSync(keptCopyRefusedPath(at.dataDir))).toBe(true);
+  expect(readFileSync(commands, "utf8").trim().split("\n")).toEqual([
+    "--user daemon-reload",
+    "--user --no-block restart infinitary-work.service",
+  ]);
+  const [program, ...packageArgs] = execStart(readFileSync(service.file, "utf8"));
+  expect(program).toBe(executable);
+  expect(
+    execFileSync(program ?? "", packageArgs, { env: hostEnv(), encoding: "utf8" }).trim(),
+  ).toBe(oldVersion);
+
+  // The package's own answer, no longer the stand-in's: it keeps no copy here again.
+  eligibility.mockRestore();
+  const restarted = old();
+  await expect.poll(() => restarted.state().contact).toBe("in-reach");
+  await expect
+    .poll(() => at.view())
+    .toMatchObject({ systemPackage: true, otherVersion: { app: oldVersion } });
+  expect(at.view()?.keepsOwnCopy).toBeUndefined();
+});
+
+it("leaves an open trial's kept copy to its watcher when the sandbox cannot start", async () => {
+  const { at, kept, copy, service } = await keptAndReached();
+  await copy.stop();
+  await copy.ended;
+  const previous = previousOf(kept);
+  writeFileSync(previous, build, { mode: 0o700 });
+  beginTrial(at.dataDir, kept, previous);
+  const keptUnit = readFileSync(service.file, "utf8");
+  expect(launch(service.file, false).status).toBe(1);
+  expect(readFileSync(service.file, "utf8")).toBe(keptUnit);
+  expect(existsSync(kept)).toBe(true);
+  expect(existsSync(join(packageRoutePath(at.dataDir), "unit"))).toBe(true);
+  expect(existsSync(keptCopyRefusedPath(at.dataDir))).toBe(false);
+});
+
+it("gives a copy an earlier version kept the way back to its package once it reaches the home", async () => {
+  // As every version from the first kept copy wrote its unit: the trial's
+  // guard, then a probe that exits with no way back, and no package route.
+  const stranded = ({ at, kept, service, context }: Kept) => {
+    const [, , script = "", , ...words] = execStart(readFileSync(service.file, "utf8"));
+    const guard = script.slice(0, script.indexOf("shift 4;") + "shift 4;".length);
+    rewriteInBackground(context, service, {
+      launcher: {
+        executable: "/bin/sh",
+        args: [
+          "-c",
+          `${guard} ${SANDBOX_PROBE} || exit 1; exec "$@"`,
+          "infinitary",
+          ...words.slice(0, 4),
+          kept,
+        ],
       },
-      pauseTasks: (_id, { signal, waiting, now }) => {
-        if (now) {
-          cuts.push(true);
-          if (loss === "after route check") loseEligibility();
-          return Promise.resolve("saved");
-        }
-        waiting(["Fix the footer"]);
-        return new Promise((resolve) => {
-          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
-        });
-      },
+      env: {},
+      app: kept,
     });
-    loseEligibility = () => {
-      eligibility.mockResolvedValue(false);
-    };
-    const form = { connection: true, packageFallback: true } as const;
-    const held = at.computers.update(at.deviceId, form);
-    void held.catch(() => {});
-    await expect.poll(() => at.view()?.updateWork?.tasks).toEqual(["Fix the footer"]);
-    (await limit.promise)();
-    await held;
-    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
-    if (loss === "before route check") {
-      loseEligibility();
-      expect(await at.computers.update(at.deviceId, { ...form, now: true })).toMatchObject({
-        asks: "password",
-        connection: true,
-      });
-      expect(cuts).toEqual([]);
-      expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
-      eligibility.mockResolvedValue(true);
-      // The password reply belongs to the package route, even if the probe now passes.
-      await expect(
-        at.computers.update(at.deviceId, { ...form, now: true, password: "worker-test" }),
-      ).rejects.toMatchObject({ refusal: "cannot-send" });
-      expect(cuts).toEqual([true]);
-      expect(at.view()?.updateLetGo).toBeUndefined();
-    } else {
-      await expect(at.computers.update(at.deviceId, { ...form, now: true })).rejects.toMatchObject({
-        refusal: "failed",
-        lines: [expect.stringContaining("keeps no copy"), "Try the update again from Devices."],
-      });
-      expect(cuts).toEqual([true]);
-    }
-  },
-);
+    rmSync(packageRoutePath(at.dataDir), { recursive: true, force: true });
+  };
+  const program = join(scratchDir("infinitary-package-program-"), "infinitary");
+  writeFileSync(program, "#!/bin/sh\nprintf 'package\\n'\n", { mode: 0o700 });
+  let before = "";
+  const { at, kept, copy, service, record } = await keptAndReached(program, (world) => {
+    stranded(world);
+    before = readFileSync(world.service.file, "utf8");
+  });
+  await expect.poll(() => existsSync(join(packageRoutePath(at.dataDir), "unit"))).toBe(true);
+  expect(readFileSync(service.file, "utf8")).not.toBe(before);
+  await copy.stop();
+  await copy.ended;
+  startingCopy(kept);
+  expect(launch(service.file, true).stdout).toContain("AppImage started");
+
+  expect(launch(service.file, false).status).toBe(1);
+  expect(existsSync(kept)).toBe(false);
+  expect(existsSync(keptCopyRefusedPath(at.dataDir))).toBe(true);
+  expect(readFileSync(join(at.dataDir, "installed.json"), "utf8")).toBe(record);
+  const [packageStart, ...packageArgs] = execStart(readFileSync(service.file, "utf8"));
+  expect(packageStart).toBe(program);
+  expect(
+    execFileSync(packageStart ?? "", packageArgs, { env: hostEnv(), encoding: "utf8" }).trim(),
+  ).toBe("package");
+});

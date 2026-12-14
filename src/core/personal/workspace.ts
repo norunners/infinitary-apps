@@ -1,8 +1,6 @@
 import { mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { NamingRule } from "@shared/runbooks";
 import { APP_GIT_IDENTITY, git } from "../workspace/git";
-import { composedName } from "../workspace/naming";
 import { PERSONAL_AGENTS_MD } from "./seed/agentsMd";
 import { INFINITARY_ENV_DTS } from "./seed/infinitaryEnv.generated";
 import { PERSONAL_TSCONFIG_JSON } from "./seed/tsconfigJson";
@@ -60,8 +58,6 @@ export type SeedOptions = {
    * test that only cares about the managed files) seeds no skills.
    */
   skillsSourceDir?: string;
-  /** The active naming runbook's rule, which names the commit the host makes; absent or null, none is on. */
-  namingRule?: () => NamingRule | null;
   log?: (message: string) => void;
   /**
    * Takes the heal's commit to run later, once the files are on disk,
@@ -123,7 +119,6 @@ export async function seedPersonalWorkspace(options: SeedOptions): Promise<SeedR
     commitHeal(dir, written, {
       created,
       changed: healed.length > 0 || retired.length > 0,
-      namingRule: options.namingRule,
       log,
     });
   if (options.commitLater && !created) options.commitLater(commit);
@@ -142,7 +137,6 @@ async function commitHeal(
   heal: {
     created: boolean;
     changed: boolean;
-    namingRule: SeedOptions["namingRule"];
     log: (message: string) => void;
   },
 ): Promise<void> {
@@ -156,14 +150,11 @@ async function commitHeal(
       ...APP_GIT_IDENTITY,
       "commit",
       "-m",
-      composedName(
-        heal.created
-          ? "seed the personal workspace"
-          : heal.changed
-            ? "refresh managed files"
-            : "seed the sequences skill",
-        heal.namingRule?.() ?? null,
-      ),
+      heal.created
+        ? "seed the personal workspace"
+        : heal.changed
+          ? "refresh managed files"
+          : "seed the sequences skill",
       "--only",
       "--",
       ...written,

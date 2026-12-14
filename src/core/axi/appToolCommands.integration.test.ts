@@ -301,9 +301,9 @@ describe("schema-driven AXI bridge (INF-9584 part 1, Layer 1)", () => {
   /**
    * Layer 1 help-sentence check: every sentence of every tool's description
    * and every field description (top-level and nested) appears word for word
-   * in its command's help.
+   * in its verb's whole help (`--help --full`).
    */
-  it("carries every sentence of every tool description and every field description verbatim in command help", async () => {
+  it("carries every sentence of every tool description and every field description verbatim in a verb's --full help", async () => {
     const neverConnect = async (): Promise<AppToolConnection> => {
       throw new Error("help must not connect");
     };
@@ -314,19 +314,12 @@ describe("schema-driven AXI bridge (INF-9584 part 1, Layer 1)", () => {
       const { command, verb } = mapping;
       const cmdSpecs = BRIDGED_SPECS.filter((s) => appCommandForTool(s.name)?.command === command);
 
-      const top = await runCli(command, cmdSpecs, ["--help"], neverConnect);
-      expect(top.exitCode, `${command} --help`).toBe(0);
-      const topDecoded = decode(top.stdout) as {
-        commands?: Array<{ command: string; description: string }>;
-      };
-      const topEntry = topDecoded.commands?.find((c) => c.command === verb);
-      expect(topEntry?.description, `${command} --help ${verb}`).toBe(spec.description);
-
-      const verbHelp = await runCli(command, cmdSpecs, [verb, "--help"], neverConnect);
-      expect(verbHelp.exitCode, `${command} ${verb} --help`).toBe(0);
+      const verbHelp = await runCli(command, cmdSpecs, [verb, "--help", "--full"], neverConnect);
+      expect(verbHelp.exitCode, `${command} ${verb} --help --full`).toBe(0);
       const verbDecoded = decode(verbHelp.stdout) as {
         description?: string;
-        flags?: Record<string, { description?: string }>;
+        required?: Array<{ description?: string }>;
+        optional?: Array<{ description?: string }>;
         fields?: Array<{ path: string; description: string }>;
       };
       expect(verbDecoded.description, `${command} ${verb} description`).toBe(spec.description);

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-settings.schema.json",
+  "ownPlaceCommands": [
+    "pnpm check:changed",
+    "pnpm typecheck",
+    "pnpm build",
+    "pnpm test",
+    "pnpm test:repeats",
+    "pnpm test:probes",
+    "pnpm test:phone",
+    "pnpm test:e2e",
+    "pnpm test:styles",
+    "vitest run",
+    "pnpm vitest run",
+    "pnpm exec vitest run",
+    "playwright test",
+    "pnpm exec playwright test"
+  ]
+}

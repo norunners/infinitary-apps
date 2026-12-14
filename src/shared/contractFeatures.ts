@@ -55,7 +55,7 @@ export const READ_ONLY_ASKS: Readonly<Record<string, (args: readonly unknown[]) 
     args.length === 1 && typeof args[0] === "string" && args[0].trim().length > 0,
   // The home's own update, started and let go from any paired view
   // (`home-update.md`): the one way out of a split from afar.
-  // Update now (`update-save-limit.md`) is a way out as well.
+  // An older view's Update now (`update-save-limit.md`) installs the same way.
   [HOME_UPDATE_INSTALL]: (args) =>
     args.length === 0 ||
     (args.length === 1 && updateInstallOptionsSchema.safeParse(args[0]).success),

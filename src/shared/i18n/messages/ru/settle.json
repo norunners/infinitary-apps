@@ -28,6 +28,8 @@
   "settleFollowupDeferredSentence": "Она ждёт, пока это изменение будет слито, а затем — пока вы нажмёте «Запустить». Это слияние она не задерживает.",
   "settleFollowupFilingVerdict": "Вердикт вашего старпома: {verdict}",
   "settleIntoBranch": "в {branch}",
+  "settleLinesGenerated": "сгенерировано {lines}",
+  "settleLinesGeneratedRest": "{lines} в сгенерированных файлах",
   "settleMerging": "Идёт слияние",
   "settleMergingAfterTurn": "Слияние выполнится, когда член экипажа закончит текущую работу",
   "settleMergingChange": "Идёт слияние {change}",

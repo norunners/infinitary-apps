@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-tasks-keeps-its-place",
+      "reason": "On Android, Tasks keeps its open groups, its search's words and tag and its place in the list after a task's record opens and closes, as the iPhone's does; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

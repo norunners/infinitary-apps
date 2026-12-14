@@ -194,12 +194,22 @@ it("reads known volumes again on one thread every reader shares, starting none",
   const started = () => {
     threads += 1;
   };
-  // The first reading of a known volume may start the kept thread, unless an earlier test did;
-  // a busy runner may answer a round late.
+  // The first reading of a known volume may start the kept thread, unless an earlier test did.
+  // A busy runner can start that thread past the round's budget: the reader hands its late answer
+  // to the next round, which completes without reading, and ends the late thread. So the thread is
+  // kept only once a round completes right after another complete round, which leaves it no late
+  // answer to take.
   expect((await reader.read(roots)).incomplete).toBe(false);
+  let completeInARow = 1;
   await expect
-    .poll(async () => (await reader.read(roots)).incomplete, { timeout: 10_000 })
-    .toBe(false);
+    .poll(
+      async () => {
+        completeInARow = (await reader.read(roots)).incomplete ? 0 : completeInARow + 1;
+        return completeInARow;
+      },
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThanOrEqual(2);
   expect((await other.read(roots)).incomplete).toBe(false);
   subscribe("worker_threads", started);
   try {

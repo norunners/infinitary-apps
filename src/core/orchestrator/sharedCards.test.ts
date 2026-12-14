@@ -136,7 +136,7 @@ describe("shared cards", () => {
     });
     expect(after.offerId).not.toBe(before.offerId);
     expect(f.cards.thread(id).messages).toMatchObject([
-      { who: "host", text: "revised: Run the job host remover", contributor: { taskId: "t2" } },
+      { who: "host", text: "Changed the text", contributor: { taskId: "t2" } },
     ]);
     expect(cardMutationText(result)).toContain(
       `Revised card "Run the job host remover" (${id}) as the crewmate on ${key}.`,

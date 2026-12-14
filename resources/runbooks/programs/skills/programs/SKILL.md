@@ -26,7 +26,7 @@ A part of a program starts no program of its own: it says the need in its result
 The script runs in a fresh realm with only these names beyond the language: no require, files, network, timers, `Date.now()` or `Math.random()`.
 
 - `task(prompt, {label, schema, from, after, intelligence, model})` files one part and resolves to its answer: its checked result when `schema` (JSON Schema, object root) declared a result shape, its report text when not, or `null` when the part was dropped.
-  `label` names the part; `from` names an earlier part whose last commit its working copy starts at (`null` or none starts at the default branch); `after` names earlier parts whose results it builds on.
+  `label` names the part; `from` names an earlier part whose last commit its working copy starts at (`null`, none or `[]` starts at the default branch), or a list of two or more labels for a part that starts at the default branch and brings in each listed part's work as one commit of its own, leaving out one dropped or with nothing saved; `after` names earlier parts whose results it builds on, and every part `from` names is waited on too.
   `intelligence` requests `low`, `medium`, `high` or `premium` for this part; with neither it nor `model`, the default routing chooses.
   `model` runs the part on a model by its id or `provider/model`, never beside `intelligence`: name one only when the captain's words named it, and a model placed at premium needs the captain's premium request.
   A name with a slash is read as `provider/model`, so an id that itself holds a slash, such as `google/gemini-3-pro-image`, needs its provider in front: `openrouter/google/gemini-3-pro-image`.
@@ -57,7 +57,7 @@ Adapt each to the work, and write the intelligence into each `task()` call that 
 - Audit: `Promise.all` over high finders, one per area or angle, then a medium verifier per finding to check one located claim, with one high recheck when a verifier cannot settle it.
 - Deep research: `Promise.all` over medium researchers, one per narrow question, each citing sources, then one high writer `after` them all that reconciles conflicting evidence.
 - Migrate: a medium part per item applying an established recipe, each `from` the previous item's label; return the last as the `branch`.
-- Gather: `Promise.all` over one part for each question, option, area or item, each with its own goal and result shape; return the results and carry on with them in your own task; return a `branch` only when one part's code is what ships.
+- Gather: `Promise.all` over one part for each question, option, area or item, each with its own goal and result shape; return the results and carry on with them in your own task; return a `branch` only when one part's code is what ships, or, when several parts' code ships together, end with one high part `from` all their labels that combines them, returned as the `branch`.
 
 ```js
 let last = null;

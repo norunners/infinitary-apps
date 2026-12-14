@@ -1,6 +1,7 @@
 import captureWorkletUrl from "./captureWorklet.js?url";
 import type { PcmClip } from "./pcm.worker";
 import { ClipPreparer } from "./prepareClip";
+import { RecordingPieces } from "./recordingPieces";
 
 // One silent audio context per window session. No speaker device query at each start.
 let captureContext: Promise<AudioContext> | null = null;
@@ -26,17 +27,11 @@ function getCaptureContext(): Promise<AudioContext> {
 const PRE_ROLL_MS = 300;
 
 /**
- * Hard ceiling on a single capture, in seconds - a runaway guard for a key
- * left held, not a conversational limit. When hit, capture stops and
- * `onLimitReached` fires so the owner can transcribe what was gathered.
- */
-const MAX_CAPTURE_SECONDS = 120;
-
-/**
  * Continuous microphone capture for hold-to-talk. Opens
  * the mic once and keeps a short rolling pre-roll buffer of raw PCM;
  * `beginCapture`/`endCapture` bracket the utterance and prepend the
- * pre-roll. Capture runs in an AudioWorklet on the audio thread so a busy
+ * pre-roll. A long utterance is handed out in pieces as it goes
+ * (`onPiece`), and the recording guard ends it (`onLimitReached`). Capture runs in an AudioWorklet on the audio thread so a busy
  * main thread cannot drop samples; frames arrive as Float32 PCM. Audio
  * lives only in these in-memory buffers and is discarded after
  * transcription - it never touches disk (decision D-13).
@@ -49,14 +44,15 @@ export class MicRecorder {
   private source: MediaStreamAudioSourceNode | null = null;
   private node: AudioWorkletNode | null = null;
   private sink: GainNode | null = null;
-  // Only sample counts stay here for the capture ceiling; PCM belongs to the worker.
+  // Only sample counts stay here for pieces and the guard; PCM belongs to the worker.
   private preRoll: number[] = [];
   private preRollSamples = 0;
   private maxPreRoll = 0;
   private capturing = false;
-  private capturedSamples = 0;
-  private maxCaptureSamples = 0;
-  private limitFired = false;
+  private pieces: RecordingPieces | null = null;
+  /** A piece of the recording is cut off and on its way; capture goes on. */
+  onPiece: ((clip: Promise<PcmClip>) => void) | null = null;
+  /** The recording guard ended capture; the owner finishes it like a release. */
   onLimitReached: (() => void) | null = null;
 
   /** Opens the mic and starts buffering. Returns the analyser for the waveform. */
@@ -78,7 +74,7 @@ export class MicRecorder {
       this.ctx = ctx;
       await ctx.resume().catch(() => {});
       this.maxPreRoll = Math.round((ctx.sampleRate * PRE_ROLL_MS) / 1000);
-      this.maxCaptureSamples = Math.round(ctx.sampleRate * MAX_CAPTURE_SECONDS);
+      this.pieces = new RecordingPieces(ctx.sampleRate);
       this.clipPreparer = new ClipPreparer(ctx.sampleRate, this.maxPreRoll);
 
       const source = ctx.createMediaStreamSource(stream);
@@ -98,11 +94,12 @@ export class MicRecorder {
         // Transfer ownership immediately; never accumulate a clip-sized buffer list here.
         const frame = event.data as Float32Array;
         const samples = frame.length;
+        // Read before the push: handing the frame to the worker detaches its samples.
+        const verdict = this.capturing ? this.pieces?.frame(frame) : undefined;
         this.clipPreparer?.push(frame);
         if (this.capturing) {
-          this.capturedSamples += samples;
-          if (!this.limitFired && this.capturedSamples >= this.maxCaptureSamples) {
-            this.limitFired = true;
+          if (verdict === "piece" && this.clipPreparer) this.onPiece?.(this.clipPreparer.cut());
+          if (verdict === "limit") {
             this.capturing = false;
             this.onLimitReached?.();
           }
@@ -143,15 +140,13 @@ export class MicRecorder {
   /** Begins collecting the utterance, seeded with the buffered pre-roll. */
   beginCapture(): void {
     this.clipPreparer?.begin();
-    this.capturedSamples = this.preRollSamples;
-    this.limitFired = false;
+    this.pieces?.begin(this.preRollSamples);
     this.capturing = true;
   }
 
   /** Stops collecting; prepares 16kHz PCM and the silence gate off the window thread. */
   endCapture(): Promise<PcmClip> {
     this.capturing = false;
-    this.capturedSamples = 0;
     // Only sample counts remain on the window thread.
     this.preRoll = [];
     this.preRollSamples = 0;
@@ -181,9 +176,9 @@ export class MicRecorder {
     this.stream = null;
     this.preRoll = [];
     this.preRollSamples = 0;
-    this.capturedSamples = 0;
     this.capturing = false;
-    this.limitFired = false;
+    this.pieces = null;
+    this.onPiece = null;
     this.onLimitReached = null;
   }
 }

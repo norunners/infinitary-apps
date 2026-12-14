@@ -28,7 +28,8 @@ import {
   reachAtAnswerSchema,
   thisMacSchema,
 } from "../devices";
-import { firstMatesViewSchema } from "../firstMates";
+import { moveLeaveSchema } from "../firstMateRoles";
+import { firstMatesViewSchema, showFirstMateAnswerSchema } from "../firstMates";
 import {
   forgeBrowserSignInSchema,
   forgeCliSignInResultSchema,
@@ -36,7 +37,12 @@ import {
   forgeKeySignInSchema,
 } from "../forges";
 import { homeAtAnswerSchema, homeAtOptionsSchema } from "../homeAt";
-import { homeMoveReadySchema } from "../homeMove";
+import {
+  homeDialAnswerSchema,
+  homeDialAskSchema,
+  homeMoveProgressSchema,
+  homeMoveReadySchema,
+} from "../homeMove";
 import {
   joinAtAnswerSchema,
   joinAtOptionsSchema,
@@ -71,7 +77,12 @@ import {
   standbyReadySchema,
   standbyViewsSchema,
 } from "../standby";
-import { computerNetworkSchema, deviceTailscaleSchema, tailscaleStatusSchema } from "../tailscale";
+import {
+  computerNetworkSchema,
+  deviceTailscaleSchema,
+  phoneTailscaleSchema,
+  tailscaleStatusSchema,
+} from "../tailscale";
 import { windowAnswerSchema, windowAskSchema } from "../windowAsks";
 import { workSetupReportSchema } from "../workSetup";
 import { type ChannelDeclaration, okSchema } from "./common";
@@ -187,15 +198,35 @@ export const deviceChannels = {
     effect: "read",
     surface: "core",
     reach: "views",
-    request: z.tuple([z.string().min(1).max(64)]),
+    // The words name what the computer the move leaves keeps (`home-move-leave`).
+    request: z.tuple([
+      z.string().min(1).max(64),
+      moveLeaveSchema.optional(),
+      dialAddressSchema.optional(),
+    ]),
     response: homeMoveReadySchema,
   },
   "inf:home-move:start": {
     effect: "change",
     surface: "core",
     reach: "views",
-    request: z.tuple([z.string().min(1).max(64)]),
+    // What the computer the move leaves keeps on (`MoveLeave`); both when absent (`home-move-leave`).
+    request: z.tuple([
+      z.string().min(1).max(64),
+      moveLeaveSchema.optional(),
+      dialAddressSchema.optional(),
+    ]),
     response: z.strictObject({ ok: z.boolean(), text: z.string().min(1).max(600) }),
+  },
+  // Where the running move stands, as its last push said, so a Devices tab
+  // opened mid-move shows it at once rather than at the next push; null with
+  // no move running (`home-move-steps.md`).
+  "inf:home-move:now": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: homeMoveProgressSchema.nullable(),
   },
   "inf:home-move:cancel": {
     effect: "change",
@@ -226,8 +257,8 @@ export const deviceChannels = {
   },
   // Keeping a copy of the record on computers that run work (docs/devices.md,
   // "Keeping a copy on another computer"): where each copy stands, the
-  // captain's Keep a copy here and Stop keeping a copy, and each one's Ready
-  // to take over list.
+  // captain turning a computer's Can run your first mate on or off, and each
+  // one's Ready to take over list.
   "inf:standby:list": {
     effect: "read",
     surface: "core",
@@ -378,6 +409,16 @@ export const deviceChannels = {
     surface: "core",
     reach: "views",
     request: z.tuple([tailscaleStatusSchema, computerNetworkSchema.optional()]),
+    response: z.strictObject({ ok: z.literal(true) }),
+  },
+  // A paired phone says its own Tailscale (`phone-tailscale.md`): at each
+  // welcome and whenever it reads differently. Answered only for the phone
+  // that asks; kept beside its device entry until this computer restarts.
+  "inf:devices:phone-tailscale": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([phoneTailscaleSchema]),
     response: z.strictObject({ ok: z.literal(true) }),
   },
   // A computer that runs work out of reach is removed when it is back, or
@@ -771,12 +812,13 @@ export const deviceChannels = {
     response: firstMatesViewSchema,
   },
   // Shows another kept first mate, or this computer's own: the window starts
-  // over on it, and this computer's own first mate keeps running.
+  // over on it, and this computer's own first mate keeps running. A refusal
+  // says why.
   "inf:devices:show-first-mate": {
     effect: "change",
     surface: "host",
     request: z.tuple([z.string().min(1).max(64)]),
-    response: z.object({ shown: z.boolean() }),
+    response: showFirstMateAnswerSchema,
   },
   // Built-in Tailscale controls for THIS controlling computer's own device
   // (separate from the home's switch in `inf:devices:tailscale:*`).
@@ -797,6 +839,16 @@ export const deviceChannels = {
     surface: "host",
     request: z.tuple([]),
     response: tailscaleStatusSchema,
+  },
+  // Dials the addresses a first mate's computer asks, pinned to the key it
+  // names, for your devices' check before it moves its first mate there
+  // (docs/devices.md, "The Ready list"): only a window answers it, asked by
+  // `inf:view:ask`, and only one whose hello lists `home-move-reach-devices`.
+  "inf:devices:reach": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([homeDialAskSchema]),
+    response: homeDialAnswerSchema,
   },
   // Joins Firstmate on another Mac with a link its person pasted, after they
   // confirmed it. On success the window starts over as the other Mac's; this
@@ -881,13 +933,14 @@ export const deviceChannels = {
     request: z.tuple([remoteLoginAddressSchema, joinAtOptionsSchema.optional()]),
     response: linkAtAnswerSchema,
   },
-  // Leave: this Mac stops controlling the shown first mate, telling its
-  // computer first when it is in reach, and shows the one shown before it,
-  // else its own, else its own first launch.
+  // Leave: this computer stops controlling one kept first mate - the shown
+  // one, or the one named - telling its computer first when it is in reach.
+  // Leaving the shown one shows the one shown before it, else its own, else
+  // its own first launch.
   "inf:devices:leave": {
     effect: "change",
     surface: "host",
-    request: z.tuple([]),
+    request: z.tuple([z.string().min(1).max(64).optional()]),
     response: okSchema,
   },
   // Try it under the Controlling row while the first mate is out of reach
@@ -911,11 +964,12 @@ export const deviceChannels = {
   },
   // Take over: a Mac that keeps a copy becomes the first mate's computer
   // while it is out of reach, once the person confirms it with Touch ID or
-  // the password (docs/devices.md, "Taking over").
+  // the password (docs/devices.md, "Taking over"). A kept first mate's id
+  // takes over from its row while the window shows another one.
   "inf:devices:take-over": {
     effect: "change",
     surface: "host",
-    request: z.tuple([]),
+    request: z.tuple([z.string().min(1).max(64).optional()]),
     response: z.strictObject({ ok: z.boolean(), text: z.string().min(1).max(600) }),
   },
 } as const satisfies Record<string, ChannelDeclaration>;

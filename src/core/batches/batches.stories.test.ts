@@ -141,3 +141,33 @@ describe("a batch whose stories pass the host's description limit", () => {
     ]);
   });
 });
+
+// Intent: INF-10669's approved plan, from the captain's pick "a clash only in files a project
+// marks generated no longer leaves a change out": the batch pull request names, in one line,
+// the generated files whose clash a change's merge settled by keeping the batch's copy.
+describe("a batch that kept its own copy of generated files a change clashed in", () => {
+  it("names each such change and its files in one line of its description", async () => {
+    const [first, second, third] = CHANGES as [BatchChange, BatchChange, BatchChange];
+    const home = setup();
+    home.generatedKept.set(second.taskId, [
+      "ui/CardHost.generated.js",
+      "ui/PanelHost.generated.js",
+    ]);
+    home.generatedKept.set(third.taskId, ["android/Cards.generated.kt"]);
+    for (const change of [first, second, third]) home.approve(change);
+    await home.pass();
+
+    const pull = home.host.pulls.get(31) as StandInPull;
+    const line =
+      `"${second.title}" (\`ui/CardHost.generated.js\`, \`ui/PanelHost.generated.js\`), ` +
+      `"${third.title}" (\`android/Cards.generated.kt\`) clashed with the batch only in files ` +
+      "this project marks generated, so their files keep the batch's copy here and the " +
+      "project's generated commit writes them again.";
+    expect(pull.body.split("\n\n").filter((part) => part === line)).toHaveLength(1);
+    expect(home.record().open?.members.map((member) => member.generatedKept)).toEqual([
+      undefined,
+      ["ui/CardHost.generated.js", "ui/PanelHost.generated.js"],
+      ["android/Cards.generated.kt"],
+    ]);
+  });
+});

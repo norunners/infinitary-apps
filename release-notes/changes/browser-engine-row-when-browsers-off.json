@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "browser-engine-row-when-browsers-off",
+      "reason": "Rewords the Built-in browser engine row under Set by your organization when Task browsers are off too, so the two rows agree; the row comes with the not yet released managed browser engine setting, whose own note covers it."
+    }
+  ]
+}

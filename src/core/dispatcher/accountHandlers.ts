@@ -18,6 +18,8 @@ type AccountHandlers = {
     | "inf:accounts:budget"
     | "inf:accounts:allowance-reader-offers"
     | "inf:accounts:allowance-reader-offer"
+    | "inf:spent-starts"
+    | "inf:spent-starts:answer"
   >]: (...args: InvokeRequest<C>) => Promise<InvokeResponse<C>> | InvokeResponse<C>;
 };
 
@@ -78,6 +80,11 @@ export function accountHandlers(services: CoreServices): AccountHandlers {
       return { ok: true as const };
     },
     "inf:accounts:allowance-reader-offers": () => services.settings.allowanceReaderOffers(),
+    "inf:spent-starts": () => services.supervisor.starts.spent.cardsUp(),
+    "inf:spent-starts:answer": (deviceId, level, choice) => {
+      services.supervisor.starts.spent.answerFromWords(deviceId, level, choice);
+      return { ok: true as const };
+    },
     "inf:accounts:allowance-reader-offer": (accountId, state) => {
       services.settings.setAllowanceReaderOffer(accountId, state, Date.now());
       return { ok: true as const };

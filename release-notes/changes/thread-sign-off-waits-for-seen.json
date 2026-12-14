@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "thread-sign-off-waits-for-seen",
+      "reason": "The journeys for a crewmate's signed-off answer and a reply-settled decision wait until the card is recorded as seen before the reply, as the ended-card rule needs, so they hold on a slower Mac; nothing a person using the app sees changes."
+    }
+  ]
+}

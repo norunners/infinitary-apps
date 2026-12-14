@@ -32,6 +32,15 @@ export const BATCH_DESCRIPTION_WORDS = {
   // i18n-exempt: written where the project lives, in the project's own language like the stories beside it
   outside: (changes: readonly string[]) =>
     `${changes.length === 1 ? `${changes[0]} comes` : `${changes.join(", ")} come`} from outside this project and ${changes.length === 1 ? "goes" : "go"} in with ${changes.length === 1 ? "its author's" : "their authors'"} own commits unchanged, under a merge commit, so ${changes.length === 1 ? "it reads" : "they read"} merged once this pull request merges.`,
+  // i18n-exempt: written where the project lives, in the project's own language like the stories beside it
+  generatedKept: (changes: readonly { title: string; files: readonly string[] }[]) =>
+    `${changes
+      .map(
+        (change) => `"${change.title}" (${change.files.map((file) => `\`${file}\``).join(", ")})`,
+      )
+      .join(
+        ", ",
+      )} clashed with the batch only in files this project marks generated, so ${changes.length === 1 ? "its files keep" : "their files keep"} the batch's copy here and the project's generated commit writes them again.`,
   part: (part: number, parts: number) =>
     parts === 1
       ? "Stories of this batch's changes that did not fit in its description."
@@ -60,13 +69,16 @@ export function batchDescription(
   limits: BatchLimits,
   /** The title of a held batch's fix its early run carries last, not approved yet (`repairSet.fixes[].trial`). */
   fix?: string,
-  /** The sentence naming the outside pull requests the batch carries (`BATCH_DESCRIPTION_WORDS.outside`). */
-  outside?: string,
+  /**
+   * The sentences after the list: the outside pull requests the batch carries
+   * (`BATCH_DESCRIPTION_WORDS.outside`) and the generated files it kept (`generatedKept`).
+   */
+  notes: readonly string[] = [],
 ): BatchDescription {
   const head = [
     BATCH_DESCRIPTION_WORDS.opening(entries.length),
     batchList(entries),
-    ...(outside === undefined ? [] : [outside]),
+    ...notes,
     ...(fix === undefined ? [] : [BATCH_DESCRIPTION_WORDS.trial(fix)]),
   ];
   const stories = entries.flatMap((entry, index) =>

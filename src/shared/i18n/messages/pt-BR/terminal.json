@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "O resultado foi para o cartão da etapa. Pressione Return para fechar esta janela.",
+  "terminalStepCommand": "O comando, exatamente como será executado:",
+  "terminalStepExited": "Pronto. Status de saída:",
+  "terminalStepFolder": "Pasta: {folder}",
+  "terminalStepFolderEdits": "Essa pasta tem alterações não confirmadas, então nada foi executado.",
+  "terminalStepFolderMissing": "Essa pasta não está aqui, então nada foi executado.",
+  "terminalStepFolderVersion": "Essa pasta está em outra versão, então nada foi executado. Ela está em:",
+  "terminalStepFrom": "Da sua etapa: {title}",
+  "terminalStepNotRun": "Você digitou algo antes de Return, então nada foi executado.",
+  "terminalStepPress": "Pressione Return para executar, ou feche esta janela para cancelar.",
+  "terminalStepVersion": "Na versão {version}, sem nada por confirmar."
+}

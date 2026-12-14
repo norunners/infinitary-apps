@@ -54,6 +54,9 @@ function next(
   const read = (name: string) => (files[name] === undefined ? undefined : JSON.parse(files[name]));
   return releaseFeedFiles({
     ...publication(version, options),
+    ...(options.windows && {
+      windowsZip: { asset: `Infinitary-${version}-windows-x64.zip`, sha256 },
+    }),
     currentTargets: read(PUBLIC_RELEASE_NAMES.targetsFile),
     currentBuilds: read(PUBLIC_RELEASE_NAMES.buildsFile),
     previousManifest: read(`versions/${version}.json`),
@@ -150,6 +153,10 @@ describe("public release feeds without cask publication", () => {
           url: `${releaseSource.downloadBase}releases/v0.5.0-alpha.9/Infinitary-0.5.0-alpha.9-windows-x64-setup.exe`,
           sha256,
         },
+        zip: {
+          url: `${releaseSource.downloadBase}releases/v0.5.0-alpha.9/Infinitary-0.5.0-alpha.9-windows-x64.zip`,
+          sha256,
+        },
       },
     });
     expect(builds(files)?.channels.alpha?.systems.linux?.x64?.deb?.sha256).toBe(sha256);
@@ -158,18 +165,24 @@ describe("public release feeds without cask publication", () => {
     expect(() => next("0.5.0-alpha.9", files)).toThrow("cannot change");
     // A stable handed to alpha names its installer on both channels.
     files = { ...files, ...next("0.5.0", files, { windows: true }).files };
-    const stableExe = {
-      url: `${releaseSource.downloadBase}releases/v0.5.0/Infinitary-0.5.0-windows-x64-setup.exe`,
-      sha256,
+    const stableWindows = {
+      exe: {
+        url: `${releaseSource.downloadBase}releases/v0.5.0/Infinitary-0.5.0-windows-x64-setup.exe`,
+        sha256,
+      },
+      zip: {
+        url: `${releaseSource.downloadBase}releases/v0.5.0/Infinitary-0.5.0-windows-x64.zip`,
+        sha256,
+      },
     };
-    expect(builds(files)?.channels.stable?.systems.windows).toEqual({ x64: { exe: stableExe } });
+    expect(builds(files)?.channels.stable?.systems.windows).toEqual({ x64: stableWindows });
     expect(builds(files)?.channels.alpha?.version).toBe("0.5.0");
-    expect(builds(files)?.channels.alpha?.systems.windows).toEqual({ x64: { exe: stableExe } });
+    expect(builds(files)?.channels.alpha?.systems.windows).toEqual({ x64: stableWindows });
     files = { ...files, ...next("0.5.1-alpha.11", files, { windows: true }).files };
     expect(builds(files)?.channels.alpha?.systems.windows?.x64?.exe?.url).toContain(
       "/releases/v0.5.1-alpha.11/",
     );
-    expect(builds(files)?.channels.stable?.systems.windows).toEqual({ x64: { exe: stableExe } });
+    expect(builds(files)?.channels.stable?.systems.windows).toEqual({ x64: stableWindows });
     // A stable older than alpha leaves alpha, and its installer, alone.
     const newer = next("0.5.2-alpha.1", {}, { windows: true }).files;
     const kept = { ...newer, ...next("0.5.1", newer, { windows: true }).files };
@@ -185,7 +198,16 @@ describe("public release feeds without cask publication", () => {
     for (const version of ["0.5.0-alpha.9", "0.5.0"]) {
       const misnamed = publication(version, { windows: true });
       if (misnamed.manifest.windows) misnamed.manifest.windows.asset = "Infinitary-setup.exe";
-      expect(() => releaseFeedFiles(misnamed), version).toThrow("does not describe");
+      expect(
+        () =>
+          releaseFeedFiles({
+            ...misnamed,
+            windowsZip: { asset: `Infinitary-${version}-windows-x64.zip`, sha256 },
+          }),
+        version,
+      ).toThrow("does not describe");
+      const missingZip = publication(version, { windows: true });
+      expect(() => releaseFeedFiles(missingZip), version).toThrow("does not describe");
     }
   });
 
@@ -206,7 +228,10 @@ describe("public release feeds without cask publication", () => {
         arm64,
       },
     };
-    const { files } = releaseFeedFiles(pub);
+    const { files } = releaseFeedFiles({
+      ...pub,
+      windowsZip: { asset: `Infinitary-${version}-windows-x64.zip`, sha256 },
+    });
     const parsed = parseBuilds(
       JSON.parse(files[PUBLIC_RELEASE_NAMES.buildsFile] ?? "null"),
       PUBLIC_RELEASE_NAMES,

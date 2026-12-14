@@ -1,16 +1,15 @@
 import type { ScriptedArgs } from "../../helpers/scriptedCalls";
 import type { Scenario } from "../mockProvider";
-import { sinceLastUser } from "../providerRequest";
+import { findCrewTaskId, sinceLastUser } from "../providerRequest";
 import { MOCK_GITHUB_STORY, preparedRevision, prepareMockStory } from "./changeStory";
 
 /**
  * INF-2546 (R2, R9), under the captain's "a new list of every pull request
  * on the task": a crewmate opens its own pull request with its saved story,
  * then checks out an existing branch, opens it as a second pull request with
- * a story of its own (INF-2184) and offers it as a continuing merge. When
- * the captain's click is refused on a conflict, it moves the branch to the
- * same work on main's newer version and declares the repair; the kept
- * approval merges it.
+ * a story of its own (INF-2184) and offers it as a continuing merge. A
+ * public edit needs a new squash reading at each head. Only an actual Git
+ * conflict needs a code repair; neither needs a second merge approval.
  */
 export const STORIED_CHANGES_MARKER = "publish both stories and merge the second one";
 /** The existing branch the crewmate opens as its second pull request. */
@@ -34,14 +33,57 @@ export function storiedChanges(
   repair: () => NonNullable<ScriptedArgs<"check_change">["conflictRepair"]>,
 ): Scenario {
   return () =>
-    ({ body, isFirstmate, wantsStream, latestUserTail }) => {
-      if (isFirstmate || !wantsStream) return undefined;
-      const { results } = sinceLastUser(body);
-      if (
-        latestUserTail.includes("your merge card's merge of") &&
-        latestUserTail.includes("Nothing was merged")
-      ) {
+    ({ body, isFirstmate, wantsStream }) => {
+      if (!wantsStream) return undefined;
+      const { user, results } = sinceLastUser(body);
+      const reconciliation =
+        /presentation (\d+) and recovery\.squash \{reading: "([0-9a-f]{64})"/.exec(user);
+      if (isFirstmate) {
+        // The click reports to the crewmate. A later unattended attempt reports
+        // its new reading to the first mate, who hands it back to that task.
+        if (!reconciliation || !user.includes("merge-pr (kept)")) return undefined;
+        const taskId = findCrewTaskId(body, STORIED_CHANGES_MARKER);
+        if (!taskId) return undefined;
+        return results.length
+          ? { text: "The crewmate has the repaired request’s reading." }
+          : {
+              calls: [
+                {
+                  name: "steer_crewmate",
+                  args: {
+                    task_id: taskId,
+                    message: `Reconcile the squash with ${reconciliation[0]}, subject, body}.`,
+                  },
+                },
+              ],
+            };
+      }
+      if (reconciliation) {
+        if (!results.length)
+          return {
+            calls: [
+              {
+                name: "open_change",
+                args: {
+                  branch: STORIED_BRANCH,
+                  title: STORIED_STORY_TITLE,
+                  presentation: Number(reconciliation[1]),
+                  recovery: {
+                    squash: {
+                      reading: reconciliation[2]!,
+                      subject: STORIED_STORY_TITLE,
+                      body: `${STORIED_STORY.whatChanged.join("\n\n")}\n\nBREAKING CHANGE: the old reading is gone.`,
+                    },
+                  },
+                },
+              },
+            ],
+          };
+        return { text: "The squash carries the late release footer, not the review note." };
+      }
+      if (user.includes("merge conflicts") || user.includes("conflicts with")) {
         const declared = repair();
+        if (!user.includes(declared.fromHead)) return undefined;
         if (results.length === 0)
           return {
             calls: [{ name: "bash", args: { command: `git reset --hard ${declared.toHead}` } }],
@@ -50,9 +92,9 @@ export function storiedChanges(
           return { calls: [{ name: "check_change", args: { conflictRepair: declared } }] };
         return { text: "The unchanged repair is declared." };
       }
-      if (latestUserTail.includes("The task stays open"))
+      if (user.includes("The task stays open"))
         return { text: "The second pull request merged; this task remains open." };
-      if (!latestUserTail.includes(STORIED_CHANGES_MARKER)) return undefined;
+      if (!user.includes(STORIED_CHANGES_MARKER)) return undefined;
       const said = results.join("\n");
       switch (results.length) {
         case 0:

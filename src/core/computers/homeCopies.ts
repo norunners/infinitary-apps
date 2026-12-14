@@ -1,14 +1,15 @@
 import { existsSync } from "node:fs";
 import type { TaskRecord } from "../storage/taskRecords";
-import { gitFailure } from "../workspace/git";
+import { git, gitFailure } from "../workspace/git";
 import type { TaskWorkspace, WorkspaceService } from "../workspace/workspaceService";
-import { type ComputerCopiesSide, refuseUnkeptWork } from "./copies";
+import { type ComputerCopiesSide, checkKeptFile, copyShapeOf, refuseUnkeptWork } from "./copies";
 
 /**
  * Finds a task's working copy at the home: its record's, while it runs
- * here; else the folder of that name no record explains, read from git
- * itself (`WorkspaceService.workspaceAt`). A task on another computer has
- * its copy there, so here it has one only as a leftover.
+ * here, a branch with no folder of its own included; else the folder of
+ * that name no record explains, read from git itself
+ * (`WorkspaceService.workspaceAt`). A task on another computer has its copy
+ * there, so here it has one only as a leftover.
  */
 export function recordedCopy(
   tasks: { get: (taskId: string) => TaskRecord | undefined },
@@ -16,7 +17,7 @@ export function recordedCopy(
 ): (taskId: string) => Promise<TaskWorkspace | null> {
   return async (taskId) => {
     const record = tasks.get(taskId);
-    if (record?.worktreeDir && !record.deviceId)
+    if (record && (record.worktreeDir || record.branch) && !record.deviceId)
       return {
         taskId,
         cwd: record.worktreeDir,
@@ -42,19 +43,35 @@ export type HomeCopiesWorkspace = Pick<
 export function homeCopies(
   workspace: HomeCopiesWorkspace,
   workspaceOf: (taskId: string) => Promise<TaskWorkspace | null>,
+  closed: (taskId: string) => boolean = () => false,
 ): ComputerCopiesSide {
   const copy = async (taskId: string) => {
     const found = await workspaceOf(taskId);
     if (!found) throw new Error("The task has no working copy here.");
     return found;
   };
+  const status: ComputerCopiesSide["status"] = async (taskId) => {
+    const found = await workspaceOf(taskId);
+    if (found?.cwd && existsSync(found.cwd))
+      return {
+        present: true,
+        folder: found.cwd,
+        ...(await workspace.taskWorkStatus(found, { strict: true })),
+      };
+    // A task branch with no folder, as a removal cut short leaves one.
+    if (!found?.branch || !(await branchThere(found.repoDir, found.branch)))
+      return { present: false };
+    return {
+      present: true,
+      folder: null,
+      leftoverBranch: found.branch,
+      ...(await workspace.taskWorkStatus(found)),
+    };
+  };
   return {
     list: async () => workspace.listWorktreeDirs(),
-    status: async (taskId) => {
-      const found = await workspaceOf(taskId);
-      if (!found?.cwd || !existsSync(found.cwd)) return { present: false };
-      return { present: true, ...(await workspace.taskWorkStatus(found, { strict: true })) };
-    },
+    status,
+    shape: (taskId) => copyShapeOf(taskId, { status, closed }),
     keep: async (taskId, options) => {
       const found = await copy(taskId);
       try {
@@ -74,7 +91,43 @@ export function homeCopies(
           kept,
         }),
       );
-      await workspace.removeTaskWorktree(found);
+      await removeCopy(workspace, found);
+    },
+    discard: async (taskId) => removeCopy(workspace, await copy(taskId)),
+    checkFiles: async (taskId, files) => {
+      const found = await workspaceOf(taskId);
+      const root = found?.cwd && existsSync(found.cwd) ? found.cwd : undefined;
+      return files.map((file) => checkKeptFile(file, root));
     },
   };
+}
+
+/**
+ * The folder and its task branch go; a leftover branch has no folder, and
+ * `removeTaskWorktree` leaves a copy with none alone (it may be a task
+ * that works in its project's own folder), so its branch goes here.
+ */
+async function removeCopy(
+  workspace: Pick<WorkspaceService, "removeTaskWorktree">,
+  found: TaskWorkspace,
+): Promise<void> {
+  if (found.cwd) {
+    await workspace.removeTaskWorktree(found);
+    return;
+  }
+  if (found.branch && (await branchThere(found.repoDir, found.branch))) {
+    // A folder removed without git leaves its bookkeeping, which holds the branch.
+    await git(found.repoDir, ["worktree", "prune"]);
+    await git(found.repoDir, ["branch", "-D", found.branch]);
+  }
+}
+
+async function branchThere(repoDir: string, branch: string): Promise<boolean> {
+  if (!repoDir || !existsSync(repoDir)) return false;
+  try {
+    await git(repoDir, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`]);
+    return true;
+  } catch {
+    return false;
+  }
 }

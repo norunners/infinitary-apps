@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "spent-sign-in-on-work-computer",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Work stopped by a used-up allowance on another computer now says so",
+      "body": "When a computer that runs work had used up a subscription's allowance, its tasks could stop with words asking you to sign that computer in, though it was signed in. They now say the allowance is used up and when it resets, and join the one card that lists every task it stopped there, with the models that still have room, as on this computer.",
+      "noPicture": "The card and words are the ones this computer already shows; a computer that runs work now reaches them too.",
+      "noDocsSite": "The docs site describes the used-up allowance card already; this fix makes a computer that runs work show it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

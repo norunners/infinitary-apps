@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "card-script-keeps-off-main-button",
+      "kind": "fix",
+      "title": "A card can no longer move your keys onto its main button",
+      "body": "A card's own script could move your focus from the message you were typing onto the card's main button, so your next Enter pressed it. Your focus now stays where you left it. Pressing Enter on a card's last question still goes on to its main button.",
+      "area": "cards",
+      "noPicture": "Nothing new is drawn: focus stays in the message you were typing, as it looked before the card's script ran.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

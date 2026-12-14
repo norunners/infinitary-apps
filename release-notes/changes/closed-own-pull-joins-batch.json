@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "closed-own-pull-joins-batch",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A change whose own pull request was closed can still join your batch",
+      "body": "On a project that merges in batches, a crewmate sometimes opens a pull request for one change by mistake. Once that pull request is closed without merging, the crewmate can now put the change's branch forward for the next batch and show its merge card. Before, the crewmate was refused, and the change could not reach its merge card. While that pull request is still open, the change stays on it.",
+      "noPicture": "No screen changes: the crewmate's next step goes through instead of being refused.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

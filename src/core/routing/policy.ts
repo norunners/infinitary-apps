@@ -16,7 +16,8 @@ import {
  *   R0  an available model override wins outright
  *   R1a a premium ask
  *   R1b an escalation floor (the only automatic path into premium)
- *   R11 a program part's declared intelligence (premium still needs R1a)
+ *   R11 a level the task was switched to, then a requested or a program
+ *       part's declared intelligence (premium still needs R1a)
  *   R12 an operation requests medium without a kind
  *   R2-R7 the kind rules, two of them turning on a verified basis
  *   R8  unclear -> high
@@ -41,6 +42,15 @@ export function tierFor(
       rule: "R1b",
       bucket: floor,
       reason: `rule R1b: escalation attempt ${attempt} from ${from} runs at ${floor}`,
+    };
+  }
+  // A level the task was switched to is the latest word on it, ahead of the first mate's.
+  if (shape.level_ask) {
+    return {
+      rule: "R11",
+      bucket: shape.level_ask,
+      // i18n-exempt: a routing ledger reason, which no view shows (docs/routing.md, "Why this model")
+      reason: `rule R11: the task was switched to ${shape.level_ask}`,
     };
   }
   const intelligence = shape.intelligence ?? shape.program_part?.intelligence;

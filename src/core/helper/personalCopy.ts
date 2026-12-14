@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, posix } from "node:path";
+import { HOOK_SET_ROOT } from "@shared/hooks";
 import type { WorkOrderRequest, WorkOrderResponse } from "@shared/work";
 import { z } from "zod";
 import { PLUGIN_SET_ROOT, safePluginName } from "../claude/claudePlugins";
@@ -46,6 +47,13 @@ export function allowedPersonalPath(path: string): boolean {
   if (posix.isAbsolute(path) || posix.normalize(path) !== path) return false;
   if (path.split("/").some((part) => part === ".." || part === "." || part === "")) return false;
   if ((PERSONAL_INSTRUCTION_FILES as readonly string[]).includes(path)) return true;
+  if (path.startsWith(`${HOOK_SET_ROOT}/`)) {
+    // `<HOOK_SET_ROOT>/<sha256>/<name>`: one kept copy of a file a hook names (`personal-hooks.md`).
+    const parts = path.slice(HOOK_SET_ROOT.length + 1).split("/");
+    return (
+      parts.length === 2 && /^[0-9a-f]{64}$/.test(parts[0] ?? "") && (parts[1] ?? "").length <= 255
+    );
+  }
   if (path.startsWith(`${PLUGIN_SET_ROOT}/`)) {
     const [id, ...inside] = path.slice(PLUGIN_SET_ROOT.length + 1).split("/");
     return id !== undefined && safePluginName(id) && inside.length >= 1;

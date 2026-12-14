@@ -1,6 +1,7 @@
 import { DRAWING_SOURCE_PREFIX, FRAME_BRIDGE_VERSION } from "@shared/plugins/bridge";
 import { frameCsp } from "@shared/plugins/containment";
 import { buildFrameDocument } from "@shared/plugins/frameDocument";
+import { DIAGRAM_WORDS_WAIT_MS } from "@shared/plugins/framePictureScript";
 import { WEBKIT_HIGHLIGHT_DELAY_MS } from "@shared/plugins/framePressScript";
 import { expect, test } from "vitest";
 import { commands } from "vitest/browser";
@@ -45,10 +46,48 @@ const BODY = `
 const KEEPS_ITS_PRESS =
   "document.getElementById('kept').addEventListener('click', function (event) { event.preventDefault(); });";
 
+type Card = { html: string; script?: string };
+const DIAGRAMS: Card = { html: BODY, script: KEEPS_ITS_PRESS };
+
+const REVIEW = "Review the login timeout fix";
+const APPROVE = "Approve the release notes";
+const SPLIT = "Split the settings panel";
+const DOCS = "Docs updated in place";
+
+/**
+ * A list grouped by state and drawn as a card's diagram, as outside issue
+ * #466's card drew one: each box holds a heading over its items, in SVG text
+ * and, in the last box, as an HTML list in a text box.
+ */
+const GROUPED_LIST: Card = {
+  html: `
+  <figure>
+    <svg id="list" viewBox="0 0 750 280" width="100%" role="img" aria-label="Tasks by state">
+      <rect id="waiting-box" x="0" y="0" width="360" height="150" rx="8" fill="var(--bg-2)" stroke="var(--line-2)"/>
+      <text x="16" y="30" fill="var(--fg-3)" font-size="12">Waiting on you</text>
+      <text id="review" x="16" y="68" fill="var(--fg-1)" font-size="14">${REVIEW}</text>
+      <text id="approve" x="16" y="104" fill="var(--fg-1)" font-size="14">${APPROVE}</text>
+      <rect x="390" y="0" width="360" height="150" rx="8" fill="var(--bg-2)" stroke="var(--line-2)"/>
+      <text x="406" y="30" fill="var(--fg-3)" font-size="12">Working</text>
+      <text id="split" x="406" y="68" fill="var(--fg-1)" font-size="14">${SPLIT}</text>
+      <text x="406" y="104" fill="var(--fg-1)" font-size="14">Repair the held batch</text>
+      <rect x="0" y="170" width="750" height="110" rx="8" fill="var(--bg-2)" stroke="var(--line-2)"/>
+      <foreignObject x="16" y="178" width="718" height="94">
+        <div xmlns="http://www.w3.org/1999/xhtml" style="font-size:14px">
+          <div>Done this week</div>
+          <ul><li id="docs">${DOCS}</li><li>Release note added</li></ul>
+        </div>
+      </foreignObject>
+    </svg>
+    <figcaption>Tasks grouped by state</figcaption>
+  </figure>`,
+};
+
 const FRAME = "diagram-card";
 
 type Picture = { src: string; alt: string; width: number; height: number };
-type Heard = { type: string; index?: number; pictures?: Picture[] };
+/** A message the frame posted, and when the page heard it (`Date.now()`). */
+type Heard = { type: string; index?: number; pictures?: Picture[]; at: number };
 
 /** The content policy's hash of an inline script, as the host allows a card's own script. */
 async function scriptHash(script: string): Promise<string> {
@@ -68,7 +107,7 @@ const press = (id: string) =>
     return new Promise((done) => requestAnimationFrame(done));
   }, id);
 
-async function mounted(annotations = false): Promise<Heard[]> {
+async function mounted(annotations = false, card = DIAGRAMS): Promise<Heard[]> {
   const heard: Heard[] = [];
   const frame = document.createElement("iframe");
   frame.name = FRAME;
@@ -77,7 +116,7 @@ async function mounted(annotations = false): Promise<Heard[]> {
   frame.style.cssText = "width:800px;height:700px;border:0";
   addEventListener("message", (event) => {
     if (event.source !== frame.contentWindow) return;
-    const data = event.data as Heard & { document?: unknown };
+    const data = { ...event.data, at: Date.now() } as Heard & { document?: unknown };
     heard.push(data);
     if (data.type === "ready") {
       const post = (message: object) =>
@@ -89,15 +128,17 @@ async function mounted(annotations = false): Promise<Heard[]> {
     }
   });
   frame.srcdoc = buildFrameDocument({
-    csp: frameCsp([await scriptHash(KEEPS_ITS_PRESS)]),
+    csp: frameCsp(card.script ? [await scriptHash(card.script)] : []),
     theme: "dark",
     style: cardStylesheet(),
-    html: annotations ? cardBodyMarkup(BODY).html : BODY,
-    script: KEEPS_ITS_PRESS,
+    html: annotations ? cardBodyMarkup(card.html).html : card.html,
+    ...(card.script ? { script: card.script } : {}),
   });
   document.body.replaceChildren(frame);
   await expect
-    .poll(() => inFrame(() => document.getElementById("diagram")?.hasAttribute("tabindex"), null))
+    .poll(() =>
+      inFrame(() => document.querySelector("figure > svg")?.hasAttribute("tabindex"), null),
+    )
     .toBe(true);
   return heard;
 }
@@ -250,6 +291,24 @@ async function settled(heard: Heard[]): Promise<void> {
     .toBe(before + 1);
 }
 
+/**
+ * Waits in the frame as long as a click on a diagram's words waits for a
+ * second click, then until every message the frame posted by then is heard: a
+ * timer set later with the same wait runs after the bridge's own.
+ */
+async function pastTheWait(heard: Heard[]): Promise<void> {
+  await inFrame(
+    (wait: number) => new Promise((done) => setTimeout(done, wait)),
+    DIAGRAM_WORDS_WAIT_MS,
+  );
+  await settled(heard);
+}
+
+/** The words selected in the frame, each run of white space read as one space. */
+const selected = () => inFrame(() => String(getSelection()).replace(/\s+/g, " ").trim(), null);
+
+const unselect = () => inFrame(() => getSelection()?.removeAllRanges(), null);
+
 /** Selects words in the paragraph as a drag across them leaves them. */
 const selectParagraphWords = (words: string) =>
   inFrame((words: string) => {
@@ -266,11 +325,12 @@ const selectParagraphWords = (words: string) =>
 
 /**
  * Intent: the captain's report that dragging to select words in a drawing
- * opened the larger view, and the approved answer that one click opens it at
- * once. The browser's own mouse drags, because a script's synthetic click
- * never meets the release that ends a selection.
+ * opened the larger view, and the approved answer that one click opens it,
+ * which on its words waits for the double-click time (the captain's "Wait on
+ * words" for outside issue #466). The browser's own mouse drags, because a
+ * script's synthetic click never meets the release that ends a selection.
  */
-test("a drag that selects words in a diagram keeps them and opens nothing; a click opens it at once", async () => {
+test("a drag that selects words in a diagram keeps them and opens nothing; a click opens it", async () => {
   const COMMAND = "git pull --ff-only";
   const WORDS = "three pieces";
   for (const annotations of [false, true]) {
@@ -280,9 +340,9 @@ test("a drag that selects words in a diagram keeps them and opens nothing; a cli
     expect(await inFrame(() => String(getSelection()), null)).toBe(COMMAND);
     expect(opened(heard)).toEqual([]);
 
-    // The next click's press clears the words, and it opens the diagram.
+    // The next click's press clears the words, and with no second click it opens the diagram.
     await commands.clickWordsInFrame(FRAME, "#label", "Frame");
-    await settled(heard);
+    await pastTheWait(heard);
     expect(opened(heard)).toHaveLength(1);
 
     // The browser queues its selection notice apart from the gesture: here the notice of words selected before the press reaches the document between its press and its click, and must not count as the press's own.
@@ -398,4 +458,106 @@ test("a mouse drag ending on the box past the label keeps its words and leaves t
     words: await inFrame(() => String(getSelection()), null),
     opens: opened(heard).length,
   }).toEqual({ words: command, opens: 0 });
+});
+
+/**
+ * Intent: the spec's "keeps them selected and opens nothing, even when it ends
+ * on the box past the last letter" (PictureViewer.prompt.md) for a label under
+ * a heading in its box, where outside issue #466's reproduction found the
+ * heading selected instead.
+ */
+test("a drag released on the box past a label under a heading keeps exactly the label's words", async () => {
+  for (const annotations of [false, true]) {
+    const heard = await mounted(annotations, GROUPED_LIST);
+    for (const [label, words] of [
+      ["#review", REVIEW],
+      ["#approve", APPROVE],
+      ["#split", SPLIT],
+    ] as const) {
+      await unselect();
+      await commands.dragAcrossWordsInFrame(FRAME, label, words, 12);
+      await pastTheWait(heard);
+      expect({ annotations, words: await selected(), opens: opened(heard).length }).toEqual({
+        annotations,
+        words,
+        opens: 0,
+      });
+    }
+  }
+});
+
+/**
+ * Intent: the captain's choice "Wait on words" for outside issue #466: a
+ * double- or triple-click on a diagram's words selects them and leaves the
+ * viewer shut, in SVG text and in a text box's list.
+ */
+test("a double- or triple-click on a diagram's words selects them and leaves the viewer shut", async () => {
+  for (const annotations of [false, true]) {
+    const heard = await mounted(annotations, GROUPED_LIST);
+    for (const [selector, word, clicks, words] of [
+      ["#review", "Review", 2, "Review"],
+      ["#review", "Review", 3, REVIEW],
+      ["#docs", "Docs", 2, "Docs"],
+      ["#docs", "Docs", 3, DOCS],
+    ] as const) {
+      await unselect();
+      await commands.wordGesturesInFrame(FRAME, [{ selector, words: word, clicks }]);
+      await pastTheWait(heard);
+      expect({ annotations, clicks, words: await selected(), opens: opened(heard).length }).toEqual(
+        { annotations, clicks, words, opens: 0 },
+      );
+    }
+  }
+});
+
+/** Intent: the same choice: a drag that selects words just after a click on words is no click to open. */
+test("a drag just after a click on a diagram's words keeps the drag's words and opens nothing", async () => {
+  const heard = await mounted(false, GROUPED_LIST);
+  await commands.wordGesturesInFrame(FRAME, [
+    { selector: "#review", words: "Review", clicks: 1 },
+    { selector: "#approve", words: APPROVE, drag: true },
+  ]);
+  await pastTheWait(heard);
+  expect({ words: await selected(), opens: opened(heard).length }).toEqual({
+    words: APPROVE,
+    opens: 0,
+  });
+});
+
+/**
+ * Intent: the same choice: a click on a diagram's words opens it once the
+ * double-click time has passed with no second click, and a click on one of its
+ * shapes opens it at once.
+ */
+test("a click on a diagram's words opens it after the double-click time, and one on a shape at once", async () => {
+  const heard = await mounted(false, GROUPED_LIST);
+  await inFrame(() => {
+    addEventListener(
+      "click",
+      (event) => {
+        if (event.isTrusted) (window as unknown as { clickedAt: number }).clickedAt = Date.now();
+      },
+      true,
+    );
+  }, null);
+  for (const [selector, word] of [
+    ["#review", "Review"],
+    ["#docs", "Docs"],
+  ] as const) {
+    const before = opened(heard).length;
+    await commands.clickWordsInFrame(FRAME, selector, word);
+    await pastTheWait(heard);
+    const clickedAt = await inFrame(
+      () => (window as unknown as { clickedAt: number }).clickedAt,
+      null,
+    );
+    expect(opened(heard)).toHaveLength(before + 1);
+    expect((opened(heard)[before]?.at ?? 0) - clickedAt).toBeGreaterThanOrEqual(
+      DIAGRAM_WORDS_WAIT_MS,
+    );
+  }
+
+  await commands.clickInFrame(FRAME, "#waiting-box", { x: 0.9, y: 0.9 });
+  await settled(heard);
+  expect(opened(heard)).toHaveLength(3);
 });

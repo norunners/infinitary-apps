@@ -1,5 +1,6 @@
 import type { ProviderView } from "@shared/providers";
-import { PROVIDER_CATALOG } from "@shared/providers";
+import { isComingSoonProvider, keepsOneAccount, PROVIDER_CATALOG } from "@shared/providers";
+import { comingSoonUnavailable } from "../models/piAccountLists";
 import type { AccountVault } from "../pi/accountVault";
 import type { AccountBackend } from "./accountBackend";
 
@@ -21,6 +22,11 @@ export type ProviderViewSources = {
    * connected until a status read says otherwise, never the reverse.
    */
   accounts: () => { providerId: string; connected: boolean | undefined }[];
+  /**
+   * The coming-soon providers this computer holds a saved sign-in for
+   * (`AccountVault.comingSoonHeld`), which no live read lists.
+   */
+  comingSoonHeld?: () => readonly string[];
 };
 
 export function buildProviderViews(sources: ProviderViewSources): ProviderView[] {
@@ -28,6 +34,22 @@ export function buildProviderViews(sources: ProviderViewSources): ProviderView[]
   const accounts = sources.accounts();
   const views: ProviderView[] = [];
   for (const entry of PROVIDER_CATALOG) {
+    // A provider off for now keeps its chip, greyed out as coming soon, and
+    // its backend is not asked: nothing runs for it. `connected` says a
+    // saved sign-in is held here, which the home reads to ask the person
+    // to move (`syncComingSoonCards`).
+    if (isComingSoonProvider(entry.id)) {
+      views.push({
+        id: entry.id,
+        name: entry.name,
+        tier: entry.tier,
+        authTypes: [],
+        unavailable: comingSoonUnavailable(entry.name),
+        connected: sources.comingSoonHeld?.().includes(entry.id) ?? false,
+        billedPerToken: false,
+      });
+      continue;
+    }
     if (entry.backend === "pi") {
       const view = piViews.get(entry.id);
       if (view) views.push(view);
@@ -54,6 +76,7 @@ export function buildProviderViews(sources: ProviderViewSources): ProviderView[]
       ...(connected ? { activeAuthType: "oauth" as const } : {}),
       // Subscriptions bill by plan window, not per token (D-18).
       billedPerToken: false,
+      ...(keepsOneAccount(entry.id) ? { oneAccount: true as const } : {}),
     });
   }
   return views;
@@ -61,7 +84,7 @@ export function buildProviderViews(sources: ProviderViewSources): ProviderView[]
 
 /** A computer's provider rows over its own store: Pi's providers and the other backends it runs. */
 export function providerViewsOf(
-  vault: Pick<AccountVault, "list" | "connectedSync">,
+  vault: Pick<AccountVault, "list" | "connectedSync" | "comingSoonHeld">,
   pi: { providers: () => ProviderView[] },
   backends: AccountBackend[],
 ): ProviderView[] {
@@ -73,5 +96,6 @@ export function providerViewsOf(
         providerId: account.providerId,
         connected: vault.connectedSync(account.id),
       })),
+    comingSoonHeld: () => vault.comingSoonHeld(),
   });
 }

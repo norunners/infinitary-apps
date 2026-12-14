@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Batches, type BatchHeld } from "../../src/core/batches/batches";
+import { Batches, type BatchesOptions, type BatchHeld } from "../../src/core/batches/batches";
 import {
   type Combined,
   type CombineInput,
@@ -21,19 +21,19 @@ import {
   presentationCommentLimit,
 } from "../../src/core/forge";
 import { openInMemoryDatabase } from "../../src/core/storage/db";
+import type { MergeWait } from "../../src/core/storage/taskRecordTypes";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { seedProject } from "../../src/core/workspace/seedProject";
-import type {
-  BatchChange,
-  BatchCredit,
-  BatchMember,
-  CreditPerson,
-  MergeWay,
-  MergeWays,
+import {
+  BATCH_BRANCH_PREFIX,
+  type BatchChange,
+  type BatchCredit,
+  type BatchMember,
+  type CreditPerson,
+  type MergeWay,
+  type MergeWays,
 } from "../../src/shared/batches";
 import type { Said } from "../../src/shared/i18n/said";
-import type { NamingRule } from "../../src/shared/runbooks";
-import { BUNDLED_NAMING } from "./namingRunbook";
 
 /**
  * The project and host the tests of `Batches` run on (`src/core/batches/`).
@@ -104,6 +104,24 @@ function told(region: string, length?: number): string {
   for (let check = 1; lines.join("\n").length < length; check++)
     lines.push(`- Check ${check} ran on the change's version and passed.`);
   return lines.join("\n").slice(0, length);
+}
+
+/**
+ * `target` as an app that may close reaches it: once `closed` answers true, each of its
+ * functions refuses instead of running. The refusal is a host that no longer answers, the
+ * failure a pass ends on without a warning.
+ */
+function untilClosed<T extends object>(target: T, closed: () => boolean): T {
+  return new Proxy(target, {
+    get(object, key) {
+      const value = Reflect.get(object, key, object);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) => {
+        if (closed()) throw new ForgeError("transient", "The app closed.");
+        return Reflect.apply(value, object, args);
+      };
+    },
+  });
 }
 
 /** A project where it lives: what GitHub holds and answers for one repository. */
@@ -436,10 +454,14 @@ export function setup(
   /** Whether a crewmate is told to rebuild a change that clashes with the open batch, as the app does. */
   opts: {
     rebuilding?: boolean;
-    /** Batch branch names after the first two, for a test whose batches open more than twice. */
-    moreBranchNames?: readonly string[];
     /** The project lives on a host that runs no checks, as a plain Git host. */
     hostWithoutChecks?: boolean;
+    /** An interruption here tests delivery persistence after receipt lookup but before completion. */
+    beforeCreditRead?: () => void;
+    /** A task as the batch's words name it, as the app names it by key. */
+    name?: (taskId: string) => string | undefined;
+    /** What a task's standing kept merge waits on, as the app reads it from its approval. */
+    mergeWait?: (taskId: string) => MergeWait | undefined;
   } = {},
 ) {
   const db = openInMemoryDatabase();
@@ -486,6 +508,8 @@ export function setup(
   const clashingOpen = new Set<string>();
   /** Who wrote a change's own commits, as git reads its branch (combine.test.ts, `changeCredit`). */
   const credits = new Map<string, BatchCredit>();
+  /** The generated files a change's merge kept the batch's copy of, as git reads it (combine.generated.test.ts). */
+  const generatedKept = new Map<string, string[]>();
   /** The credited people a change's landed commit no longer names (combine.test.ts, `missingCredit`). */
   const lostCredit = new Map<string, CreditPerson[]>();
   /** Whether a push leaves the app and never comes back, as when it stops or the network drops. */
@@ -513,8 +537,13 @@ export function setup(
     pushes: [] as { branch: string; head: string; expected: string | null }[],
     /** The held versions each combine was given (`CombineInput.held`). */
     combinedOn: [] as (readonly string[] | undefined)[],
+    /** Whether each combine settles a clash only in generated files (`CombineInput.regenerates`). */
+    combinedRegenerates: [] as (boolean | undefined)[],
+    /** Whether each line pass try did (`clashesWithBatch`'s `regenerates`). */
+    triedRegenerates: [] as (boolean | undefined)[],
     excludedHeads: [] as (readonly string[] | undefined)[],
     landedReads: 0,
+    landedMembers: [] as (readonly BatchMember[])[],
     /** The commit the host said each merge wrote, as the credit check was given it (`missingCredit`). */
     creditMerged: [] as (string | undefined)[],
     /** Each time the open batch's checks reading changed (`BatchesOptions.checksRead`). */
@@ -529,16 +558,20 @@ export function setup(
     /** Each change tried against the open batch's version. */
     tried: [] as { head: string; batch: string }[],
   };
-  const names = [
-    "infinitary-batch/3fa9c1d2",
-    "infinitary-batch/8be04a67",
-    ...(opts.moreBranchNames ?? []),
-  ];
+  const names = ["infinitary-batch/3fa9c1d2", "infinitary-batch/8be04a67"];
+  let named = 0;
+  /**
+   * A new branch name for each batch the app forms, as its random ones are: the first two as
+   * the tests name them, then more of the same form. A supply that ran out would name a later
+   * batch's branch undefined, and a second opening would pass unseen.
+   */
+  const branchName = () => {
+    named += 1;
+    return names[named - 1] ?? `${BATCH_BRANCH_PREFIX}${id(`batch ${named}`).slice(0, 8)}`;
+  };
   let clock = 10_000;
   /** Something that happens while the app combines a batch at home. */
   let duringCombine: (() => void) | undefined;
-  /** The active naming runbook's rule: the built-in one, unless a test names another or none. */
-  let naming: NamingRule | null = BUNDLED_NAMING;
   /** A change's story as the app reads it for the batch's description. */
   const storyOf = (member: Pick<BatchChange, "taskId" | "title">) => {
     if (unwritable.has(member.taskId))
@@ -549,13 +582,18 @@ export function setup(
       projectText: `Part of the ${member.taskId} work.`,
     };
   };
-  /** The app as it starts: a new owner over the same saved record and the same host. */
-  const start = () =>
-    new Batches({
-      repos,
-      forgeFor: () => forge,
+  /**
+   * The app as it starts: a new owner over the same saved record and the same host. Closing it
+   * ends whatever it still had running, as the app's process ends: from then on it neither
+   * reads nor writes the record, reaches the host or tells anyone anything.
+   */
+  const start = () => {
+    let closed = false;
+    const isClosed = () => closed;
+    const options: BatchesOptions = {
+      repos: untilClosed(repos, isClosed),
+      forgeFor: () => untilClosed(forge, isClosed),
       now: () => (clock += 1),
-      naming: () => naming,
       approved: (taskId, head, repo) =>
         approvals.get(taskId) !== head
           ? false
@@ -596,6 +634,8 @@ export function setup(
       // As git reads it (combine.test.ts): the open batch version a change's branch builds on.
       builtOnVersion: async (input) =>
         input.versions.find((version) => builtOn.get(input.head) === version),
+      ...(opts.name ? { name: opts.name } : {}),
+      ...(opts.mergeWait ? { mergeWait: opts.mergeWait } : {}),
       ...(opts.rebuilding
         ? {
             rebuild: ({ change, reason, told }) =>
@@ -607,6 +647,7 @@ export function setup(
               }),
             clashes: async (input) => {
               heard.tried.push({ head: input.head, batch: input.batch });
+              heard.triedRegenerates.push(input.regenerates);
               return clashingOpen.has(input.head);
             },
           }
@@ -615,6 +656,7 @@ export function setup(
         duringCombine?.();
         duringCombine = undefined;
         heard.combinedOn.push(input.held);
+        heard.combinedRegenerates.push(input.regenerates);
         heard.excludedHeads.push(input.excludeHeads);
         const base = host.branches.get(input.defaultBranch) as string;
         let head = base;
@@ -690,10 +732,12 @@ export function setup(
           head = id(`${head} ${change.head} ${input.at}`);
           commits.push({ sha: head, title: change.title });
           const credit = credits.get(change.taskId);
+          const kept = generatedKept.get(change.taskId);
           members.push({
             ...change,
             commit: head,
             ...(credit ? { credit } : {}),
+            ...(kept ? { generatedKept: kept } : {}),
           });
         }
         host.carried.set(head, commits);
@@ -731,6 +775,7 @@ export function setup(
       },
       landed: async (input) => {
         heard.landedReads += 1;
+        heard.landedMembers.push(structuredClone(input.members));
         return new Map(
           input.members.map((member) => [
             member.taskId,
@@ -739,6 +784,7 @@ export function setup(
         );
       },
       creditLost: async (input) => {
+        opts.beforeCreditRead?.();
         heard.creditMerged.push(input.merged);
         return new Map(
           input.members.flatMap((member) => {
@@ -749,11 +795,19 @@ export function setup(
           }),
         );
       },
-      branchName: () => names.shift() as string,
-    });
-  let batches = start();
+      branchName,
+    };
+    return {
+      batches: new Batches(untilClosed(options, isClosed)),
+      close: () => {
+        closed = true;
+      },
+    };
+  };
+  let app = start();
   return {
     host,
+    forge,
     repos,
     heard,
     approvals,
@@ -772,45 +826,43 @@ export function setup(
     broughtUp,
     builtOn,
     credits,
+    generatedKept,
     lostCredit,
     /** Pushes from now on never come back, or come back again. */
     stopPushes(stop: boolean) {
       pushesStop = stop;
     },
     get batches() {
-      return batches;
+      return app.batches;
     },
     /** The captain approves a change at its version: it goes in line, in turn with any pass at work. */
     approve(change: BatchChange): Promise<void> {
       approvals.set(change.taskId, change.head);
       approvedOrigins.set(change.taskId, repos.get(REPO)?.origin ?? null);
-      return batches.enqueue(REPO, change);
-    },
-    /** The captain turns on a naming runbook of their own, or turns naming off. */
-    nameBy(rule: NamingRule | null) {
-      naming = rule;
+      return app.batches.enqueue(REPO, change);
     },
     /** What the captain does while the next batch is being combined. */
     whileCombining(run: () => void) {
       duringCombine = run;
     },
     /** One more pass, after every pass already asked for. */
-    pass: () => batches.pass(REPO),
+    pass: () => app.batches.pass(REPO),
     advance(ms: number) {
       clock += ms;
     },
     /** The app closes and opens again: nothing but the saved record and the host carries over. */
     async restart() {
-      batches = start();
-      await batches.sweep();
+      app.close();
+      app = start();
+      await app.batches.sweep();
     },
-    record: () => batches.record(REPO),
+    record: () => app.batches.record(REPO),
     open: () => {
-      const open = batches.record(REPO).open;
+      const open = app.batches.record(REPO).open;
       if (!open) throw new Error("no batch is open");
       return open;
     },
-    members: () => (batches.record(REPO).open?.members ?? []).map((member) => member.taskId),
-    place: (change: BatchChange) => batches.standing(REPO, change.taskId, change.head),
+    members: () => (app.batches.record(REPO).open?.members ?? []).map((member) => member.taskId),
+    place: (change: BatchChange) => app.batches.standing(REPO, change.taskId, change.head),
   };
 }

@@ -48,9 +48,12 @@ import {
   SALUTE_PROMPT_MARKER,
   SLOW_CLOSE_PROMPT_MARKER,
   WORDLESS_CLOSE_PROMPT_MARKER,
+  WRITING_LEAD,
+  WRITING_PROMPT_MARKER,
 } from "./scenarios/lastTurnWords";
+import { manyCards, reviewAsk, reviewTitle } from "./scenarios/manyCards";
 import { REPLY_NOTE_MARKER, REPLY_NOTE_WORDS, replyNote } from "./scenarios/replyNote";
-import { cardSurface, noteDone, shownCard, stageAtRest } from "./stack";
+import { cardScroller, cardSurface, noteDone, pager, shownCard, stageAtRest } from "./stack";
 import { setThemeViaSettings } from "./theme";
 import { pressKey, runFromSearch } from "./windowKeys";
 
@@ -261,6 +264,33 @@ test("a turn shows your message, the Firstmate working, then its reply, and come
     });
     await expect(bubbleWords(yourBubble(again, "older"))).toHaveText(second);
   });
+});
+
+// The task's ask: the first mate's reply shows its first words as they arrive,
+// in the reply line's place, while the turn is still open, and stays one reply.
+test("the reply line shows the first mate's first words while its turn is still open, then its whole reply", async () => {
+  launched = await launchApp({ withMockProvider: true, scenarios: [lastTurnWords] });
+  const { page } = launched;
+  await recordOnPage(page);
+  const from = await say(page, WRITING_PROMPT_MARKER);
+  await saw(page, "mate:writing", from);
+  await expect(bubbleWords(mateBubble(page))).toHaveText(WRITING_LEAD);
+  // Seen before the turn ended: no reply line yet, and the busy signal is still up.
+  const writing = await log(page);
+  expect(writing.slice(from), writing.join(" > ")).not.toContain("reply");
+  expect(writing.slice(from), writing.join(" > ")).not.toContain("busy:false");
+  await expect(mateBubble(page)).toHaveAttribute("data-working", "");
+  // The rest arrives as the same one reply, which the turn's end keeps.
+  const seen = await saw(page, "mate:reply", from);
+  expect(seen.indexOf("mate:writing"), seen.join(" > ")).toBeLessThan(seen.indexOf("reply"));
+  await expect
+    .poll(async () => {
+      const kept = await page.evaluate(() => window.infinitary.conversation.lastTurn());
+      const shown = await bubbleWords(mateBubble(page)).textContent();
+      return kept?.reply?.text !== undefined && shown === kept.reply.text;
+    })
+    .toBe(true);
+  await expect(page.locator("[data-last-turn] [data-last-turn-bubble]")).toHaveCount(2);
 });
 
 /** Native preference notification, then the still repaint it schedules: no sleep. */
@@ -536,6 +566,92 @@ test("the conversation holds a card the captain answered, lists it under Cards, 
     await stageAtRest(page);
     await page.keyboard.press("Escape");
     await expect(conversation(page)).toHaveAttribute("data-conversation", "cards");
+  });
+});
+
+// Intent: docs/composer.md "The conversation": each view starts where it
+// belongs when chosen, Cards at the cards waiting on the reader and Everything
+// at its newest round. Fixture: eight answered notes and three waiting ones,
+// so the Cards list is taller than its card. Failure: Cards keeps the foot
+// Everything opened at, so Waiting on you is out of view; or Everything no
+// longer opens at its newest round.
+test("the Cards view opens with Waiting on you in view, and Everything returns to its newest round", async () => {
+  test.setTimeout(5 * 60_000);
+  const ANSWERED = 8;
+  const WAITING = 3;
+  launched = await launchApp({ withMockProvider: true, scenarios: [manyCards] });
+  const { page } = launched;
+  await resizeWindow(launched.app, page, { width: 1280, height: 800 });
+  await expect(promptInput(page)).toBeEnabled({ timeout: 30_000 });
+  for (let n = 1; n <= ANSWERED + WAITING; n++) {
+    await askFirstmate(page, reviewAsk(n));
+    if (n <= ANSWERED + 1)
+      await expect(shownCard(page, reviewTitle(n))).toBeVisible({ timeout: 30_000 });
+    else await expect(pager(page, n - ANSWERED)).toBeVisible({ timeout: 30_000 });
+    if (n <= ANSWERED) {
+      await noteDone(page).click();
+      await expect(shownCard(page, reviewTitle(n))).toHaveCount(0);
+    }
+  }
+  const scroller = cardScroller(page);
+  const waitingHeading = conversation(page)
+    .locator('[data-conversation-section="waiting"]')
+    .getByRole("heading");
+  const atFoot = () =>
+    scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 2);
+  // The list draws only the rounds near the box, so its bottom alone does not
+  // show the newest round is drawn.
+  const newestRound = conversation(page).getByText(reviewAsk(ANSWERED + WAITING), { exact: true });
+  const atNewest = async () => {
+    await expect.poll(atFoot).toBe(true);
+    await expect(newestRound).toBeInViewport();
+  };
+
+  await test.step("Cards pressed at Everything's foot opens at Waiting on you", async () => {
+    await mateBubble(page).click();
+    await expect(conversation(page)).toHaveAttribute("data-conversation", "everything");
+    await atNewest();
+    await conversationView(page, m.shellConversationCards()).click();
+    await expect(conversation(page)).toHaveAttribute("data-conversation", "cards");
+    expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await expect(waitingHeading).toBeInViewport();
+    await expect(
+      conversation(page).locator('[data-conversation-section="waiting"] [data-conversation-card]'),
+    ).toHaveCount(WAITING);
+    await regionShot(cardSurface(page), test.info().outputPath("cards-opens-waiting.png"));
+  });
+
+  await test.step("Everything pressed from Cards opens at its newest round", async () => {
+    await conversationView(page, m.shellConversationEverything()).click();
+    await expect(conversation(page)).toHaveAttribute("data-conversation", "everything");
+    await atNewest();
+  });
+
+  await test.step("Cards pressed after opening the conversation from command search opens at Waiting on you", async () => {
+    await page.keyboard.press("Escape");
+    await expect(conversation(page)).toHaveCount(0);
+    await runFromSearch(launched.app, page, "firstmate.reply");
+    await expect(conversation(page)).toBeVisible();
+    await atNewest();
+    await conversationView(page, m.shellConversationCards()).click();
+    await expect(conversation(page)).toHaveAttribute("data-conversation", "cards");
+    await expect(waitingHeading).toBeInViewport();
+  });
+
+  await test.step("a tile opened from Cards returns to the place the reader left", async () => {
+    await conversationView(page, m.shellConversationCards()).click();
+    await expect(waitingHeading).toBeInViewport();
+    const tile = conversation(page)
+      .locator('[data-conversation-section="answered"] [data-conversation-card]')
+      .last();
+    await tile.scrollIntoViewIfNeeded();
+    const left = await scroller.evaluate((el) => Math.round(el.scrollTop));
+    expect(left).toBeGreaterThan(0);
+    await tile.click();
+    await expect(conversation(page)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(conversation(page)).toHaveAttribute("data-conversation", "cards");
+    await expect.poll(() => scroller.evaluate((el) => Math.round(el.scrollTop))).toBe(left);
   });
 });
 

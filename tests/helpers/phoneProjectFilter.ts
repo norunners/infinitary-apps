@@ -1,5 +1,6 @@
 import type { Core } from "@core/index";
 import { seedTask } from "@core/tasks/seedTask";
+import { PHONE_PANEL_ID, PHONE_RUNBOOK_PANEL_ID } from "./phonePanels";
 
 /**
  * INF-2820 piece 2's project-filter part: three projects, each with its own tasks, a tag and an Activity line, and one
@@ -83,6 +84,22 @@ export async function projectFilterCommand(
       );
       cards.closeOut({ kind: "crewmate", taskId: task.id }, "idle");
       return { title };
+    }
+    // INF-12223's phone piece: the panels' projects, set on the computer as its Settings → Panels saves them. The
+    // reading panel shows only in south-pier and the tally panel stays on All projects; then both show only there.
+    case "project-filter-panels-south":
+    case "project-filter-panels-all-south": {
+      const south = core.services.tasks.get(SOUTH_PIER_TASK)?.projectId;
+      if (!south) throw new Error("The project-filter fixture is not seeded");
+      const ids =
+        command === "project-filter-panels-south"
+          ? [PHONE_RUNBOOK_PANEL_ID]
+          : [PHONE_RUNBOOK_PANEL_ID, PHONE_PANEL_ID];
+      const preferences = core.services.preferences;
+      const layout = preferences.get().layout;
+      const panelProjects = Object.fromEntries(ids.map((id) => [id, [south]]));
+      preferences.setLayout({ ...layout, panelProjects });
+      return { panelProjects };
     }
     default:
       return undefined;

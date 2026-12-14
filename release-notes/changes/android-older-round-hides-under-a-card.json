@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-older-round-hides-under-a-card",
+      "reason": "On Android the message area now shows only the newest round while a card is on Home's stage, and both rounds once no card is shown, as on the iPhone; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

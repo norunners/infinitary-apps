@@ -143,6 +143,12 @@ export const placementFactsSchema = z.object({
    * unavailable. A home that predates it drops it and reads unavailable alone.
    */
   projectSignIn: z.string().min(1).max(255).optional(),
+  /**
+   * The read ended before the project's host answered, with `projectAccess`
+   * unknown for want of time alone, never for a failure of its own. A home
+   * that predates it drops it and reads unknown alone.
+   */
+  projectUnanswered: z.literal(true).optional(),
 });
 export type PlacementFacts = z.infer<typeof placementFactsSchema>;
 export const placementFactsAnswerSchema = placementFactsSchema.extend({
@@ -266,6 +272,16 @@ export function placementUseOnWait(project: string): PlacementWait {
   return { kind: "model", words: englishOf(fact), said: fact };
 }
 /**
+ * A task that only a sign-in a cut-off withholds on this computer would
+ * serve (docs/helper.md, "Runs on"): it waits, as a task for another
+ * computer waits for that computer's own sign-in, and starts by itself once
+ * it serves again. Saved as a fact beside its English.
+ */
+export function placementSignInWait(provider: string): PlacementWait {
+  const fact = saidPart("placeSignInWait", { provider });
+  return { kind: "model", words: englishOf(fact), said: fact };
+}
+/**
  * A task that branches from another whose crewmate closed while its work
  * is still on the computer that ran it: it waits for that work to come
  * home and be saved (docs/task-record.md, "A typed result and where a
@@ -310,6 +326,23 @@ export const ROOM_REJECTIONS: readonly PlacementRejection[] = [
 ];
 const MODEL_REJECTIONS: readonly PlacementRejection[] = ["model-unavailable", "model-floor"];
 const FLOOR_REJECTIONS: readonly PlacementRejection[] = ["model-floor"];
+
+/**
+ * The refusals a wait reads from one compared computer. Only a computer
+ * whose project read ran out of time is refused both for project access
+ * unknown and for room (`evaluatePlacement`): while room refuses it, room
+ * is what it waits for, as it would be had the host answered in time, so a
+ * slow project host never turns a room wait into another kind, which
+ * Activity says again and which restarts the wait's time (#1161).
+ */
+export function waitRejections(
+  rejections: readonly PlacementRejection[],
+): readonly PlacementRejection[] {
+  return rejections.includes("project-unknown") &&
+    rejections.some((reason) => BUSY_REJECTIONS.includes(reason))
+    ? rejections.filter((reason) => reason !== "project-unknown")
+    : rejections;
+}
 
 /** Whether some computer was refused for these reasons alone. */
 function onlyFor(
@@ -368,17 +401,16 @@ export function placementWait(
   /** The model the captain named, when no computer whose models were read serves it: its model wait names it. */
   named?: string,
 ): PlacementWait {
-  const rejections = rows.map((row) => row.rejections);
+  const rejections = rows.map((row) => waitRejections(row.rejections));
   if (onlyFor(rejections, MODEL_REJECTIONS) && !onlyFor(rejections, ROOM_REJECTIONS))
     return {
       kind: "model",
       words: named ? placementNamedModelWait(named) : PLACEMENT_MODEL_WAIT,
     };
-  const busy = rows.filter(
-    (row) =>
-      row.rejections.length > 0 &&
-      row.rejections.every((reason) => BUSY_REJECTIONS.includes(reason)),
-  );
+  const busy = rows.filter((_row, index) => {
+    const reasons = rejections[index] ?? [];
+    return reasons.length > 0 && reasons.every((reason) => BUSY_REJECTIONS.includes(reason));
+  });
   if (busy.length > 0) {
     // Short on its own reading, or short only once other starts' room is taken off.
     const short = new Set<PlacementRejection>();
@@ -422,7 +454,8 @@ export function placementWait(
 export function placementFloorHold(
   rejections: readonly (readonly PlacementRejection[])[],
 ): boolean {
-  return onlyFor(rejections, FLOOR_REJECTIONS) && !onlyFor(rejections, ROOM_REJECTIONS);
+  const waits = rejections.map(waitRejections);
+  return onlyFor(waits, FLOOR_REJECTIONS) && !onlyFor(waits, ROOM_REJECTIONS);
 }
 
 const REJECTION_WORDS: Record<PlacementRejection, string> = {
@@ -560,9 +593,16 @@ export function placementCandidateLines(snapshot: PlacementSnapshot): string[] {
  * `listed`: an `away` move that replaced a move or cancel `from`'s line
  * may still list the task by, so its cancel still waits for that line's
  * answer (docs/heavy-runs.md, "A task that moves").
- * `unconfirmed`: `from`'s heavy-run line has not yet answered an order that
- * lists the task as moving, so the move does not look for its safe pause
- * (docs/heavy-runs.md, "A task that moves").
+ * `unconfirmed`: `from`'s heavy-run line has not yet answered an order sent
+ * after the move, one listing the task as moving or, while its independent
+ * review is open, leaving it out, so the move does not look for its safe
+ * pause (docs/heavy-runs.md, "A task that moves").
+ * `card`: the card whose captain choice asked the move (move_task's
+ * `from_card`); a cancel by the first mate writes its why in that thread.
+ * `joined`: `from` was the work service on the computer the first mate
+ * arrived on, which handed its work over (docs/devices.md, "The work
+ * already there"): the working copy stayed where it was, so nothing is
+ * installed again or removed on `from`, which is gone.
  */
 export const computerMoveSchema = z.object({
   from: z.string().min(1),
@@ -578,6 +618,8 @@ export const computerMoveSchema = z.object({
   problem: z.string().optional(),
   unconfirmed: z.literal(true).optional(),
   listed: z.literal(true).optional(),
+  card: z.string().min(1).optional(),
+  joined: z.literal(true).optional(),
 });
 export type ComputerMove = z.infer<typeof computerMoveSchema>;
 

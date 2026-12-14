@@ -1,10 +1,5 @@
 import * as m from "@shared/i18n/messages.generated";
-import type {
-  UpdateChannel,
-  UpdateInstallOptions,
-  UpdateInstallResult,
-  UpdateStatus,
-} from "@shared/update";
+import type { UpdateChannel, UpdateInstallResult, UpdateStatus } from "@shared/update";
 import { UPDATE_LATER, UPDATE_PROBLEMS } from "@shared/updateWords";
 import { REMOTE_TIMEOUT_MS, git as runGit } from "../workspace/git";
 import { requestSourceUpdate, type StarterSession } from "./devStarter";
@@ -251,16 +246,16 @@ export function createSourceUpdateChecker(options: SourceUpdateOptions): UpdateC
   /** The update under way, which Update later waits on to answer once it let go. */
   let inFlight: Promise<UpdateInstallResult> | undefined;
 
-  function install(asked?: UpdateInstallOptions): Promise<UpdateInstallResult> {
+  function install(): Promise<UpdateInstallResult> {
     if (inFlight) return Promise.resolve({ ok: false, problem: m.updateSourceAlreadyUpdating() });
-    const run = installOnce(asked).finally(() => {
+    const run = installOnce().finally(() => {
       inFlight = undefined;
     });
     inFlight = run;
     return run;
   }
 
-  async function installOnce(asked?: UpdateInstallOptions): Promise<UpdateInstallResult> {
+  async function installOnce(): Promise<UpdateInstallResult> {
     if (installing) return { ok: false, problem: m.updateSourceAlreadyUpdating() };
     let copy: SourceRead;
     try {
@@ -273,7 +268,7 @@ export function createSourceUpdateChecker(options: SourceUpdateOptions): UpdateC
       return { ok: false, problem: m.updateSourceNothingToTake() };
     lastProblem = undefined;
     installing = true;
-    if (!(await saving.save({ ...asked, target: short(copy.target) }))) {
+    if (!(await saving.save())) {
       installing = false;
       return { ok: false, later: true, problem: UPDATE_LATER };
     }

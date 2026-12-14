@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-diagram-cover",
+      "reason": "Opens a card's live map full screen, lets a card's script read its data files and makes the first Back close a card's viewer in the Android app; no Android build is released to anyone until the Play release workflow lands, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

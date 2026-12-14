@@ -1,3 +1,6 @@
 {
-  "activityPanelLinesLabel": "Строки активности"
+  "activityMadeAPicture": "Создал изображение",
+  "activityMadePicture": "Создал изображение: {path}",
+  "activityPanelLinesLabel": "Строки активности",
+  "activitySearchedWebWith": "Искал в интернете с помощью {source}: «{query}»"
 }

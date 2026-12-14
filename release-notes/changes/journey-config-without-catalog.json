@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "journey-config-without-catalog",
+      "reason": "Moves the load command's name into its own module so the journey test config no longer compiles the message catalog, which made its first listing on a fresh Linux check machine outgrow the heavy-run test's 25 s budget. No shipped behavior changed."
+    }
+  ]
+}

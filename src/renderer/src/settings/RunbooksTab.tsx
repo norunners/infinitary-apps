@@ -1,5 +1,6 @@
 import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { lockSetBy } from "@shared/managedPolicy";
 import type { RunbookView } from "@shared/runbooks";
 import {
   RUNBOOK_VIEW_NOTE,
@@ -14,12 +15,26 @@ import { useShellStore } from "../app/store";
 import { Button } from "../design/core/Button";
 import { Switch } from "../design/core/Switch";
 import { isView } from "../devices/viewWords";
-import { ROW_GAP, SECTION_GAP, SectionLabel, SettingError, SettingRow } from "./settingRows";
+import {
+  PolicyLockedLine,
+  PolicyLockedValue,
+  PolicySourcesLine,
+  useManagedPolicy,
+} from "./policyLock";
+import {
+  ROW_GAP,
+  SECTION_GAP,
+  SETTINGS_QUIET_TEXT,
+  SectionLabel,
+  SettingError,
+  SettingRow,
+} from "./settingRows";
 import { useSettingSave } from "./useSettingSave";
 
 export function RunbooksTab() {
   const saved = useSettingSave(() => window.infinitary.settings.getRunbooks());
   const thisMac = useShellStore((s) => s.thisMac);
+  const policy = useManagedPolicy();
   const remote = isView(thisMac);
   const folderKeys = useCommandKeys("runbooks.open-folder");
   const [opening, setOpening] = useState<string | null>(null);
@@ -27,6 +42,9 @@ export function RunbooksTab() {
   useEffect(() => {
     void saved.refresh();
   }, [saved.refresh]);
+  // A policy that locks a runbook, or lets one go, changes what each row
+  // serves, so the list is read again whenever the policy changes.
+  useEffect(() => window.infinitary.policy.onChange(() => void saved.refresh()), [saved.refresh]);
   const open = async (id?: string) => {
     setOpening(id ?? "personal");
     setError(null);
@@ -41,6 +59,13 @@ export function RunbooksTab() {
   };
   const row = (book: RunbookView) => {
     const name = runbookName(book);
+    // A runbook the organization's policy names shows the state it comes to
+    // here, which the first mate's computer works out, in place of its switch;
+    // a personal runbook the policy turns off with all the person's own says
+    // only that, as off wins over a lock that keeps it on.
+    const locked = book.policyLocked === true;
+    // A built-in that a runbook the policy keeps on replaces is kept off with it.
+    const replacedBy = book.policyReplacedBy;
     return (
       <SettingRow
         key={book.id}
@@ -48,17 +73,46 @@ export function RunbooksTab() {
         title={name}
         description={runbookDescription(book)}
         detail={
-          book.panels?.length ? (
-            <span data-runbook-panels="">
-              {m.settingsRunbooksPanels({
-                panels: formatList(runbookPanelTitles(book)),
-              })}
-            </span>
+          book.policyOff || replacedBy || book.panels?.length || (policy && locked) ? (
+            <>
+              {book.panels?.length ? (
+                <span data-runbook-panels="">
+                  {m.settingsRunbooksPanels({
+                    panels: formatList(runbookPanelTitles(book)),
+                  })}
+                </span>
+              ) : null}
+              {book.policyOff ? (
+                <div
+                  data-policy-line=""
+                  style={{ fontSize: "var(--text-sm)", color: SETTINGS_QUIET_TEXT }}
+                >
+                  {m.settingsRunbooksPersonalPolicy()}
+                  <PolicyLockedLine policy={policy} policyKey="disablePersonalResources" />
+                </div>
+              ) : null}
+              {replacedBy ? (
+                <div
+                  data-policy-line=""
+                  style={{ fontSize: "var(--text-sm)", color: SETTINGS_QUIET_TEXT }}
+                >
+                  {m.settingsRunbooksReplacedByPolicy({ name: replacedBy })}
+                </div>
+              ) : null}
+              {policy && locked ? (
+                <PolicySourcesLine
+                  policyKey="runbooks"
+                  sources={lockSetBy(policy, "runbooks", book.id)}
+                />
+              ) : null}
+            </>
           ) : undefined
         }
         error={book.error}
         control={
-          book.error ? null : (
+          book.error ? null : book.policyOff ? (
+            <PolicyLockedValue>{m.settingsPolicyOff()}</PolicyLockedValue>
+          ) : (
             <div style={{ display: "flex", alignItems: "center", gap: ROW_GAP }}>
               {book.source === "builtin" && !remote && (
                 <Button
@@ -73,14 +127,20 @@ export function RunbooksTab() {
                   {m.settingsRunbooksView()}
                 </Button>
               )}
-              <Switch
-                aria-label={name}
-                checked={book.enabled}
-                disabled={saved.saving}
-                onChange={(enabled) =>
-                  void saved.save(() => window.infinitary.settings.setRunbook(book.id, enabled))
-                }
-              />
+              {locked || replacedBy ? (
+                <PolicyLockedValue>
+                  {book.enabled ? m.settingsPolicyLockedOn() : m.settingsPolicyOff()}
+                </PolicyLockedValue>
+              ) : (
+                <Switch
+                  aria-label={name}
+                  checked={book.enabled}
+                  disabled={saved.saving}
+                  onChange={(enabled) =>
+                    void saved.save(() => window.infinitary.settings.setRunbook(book.id, enabled))
+                  }
+                />
+              )}
             </div>
           )
         }

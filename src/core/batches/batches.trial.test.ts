@@ -415,6 +415,8 @@ describe("a held batch's early run with its declared fix", () => {
     const trial = repairTrialOf(home.record());
     expect(trial?.generated).toBeDefined();
     expect(trial?.head).toBe(trial?.generated);
+    // The project's batches regenerate from now on (docs/forge.md, "A clash only in generated files").
+    expect(home.record().regenerated).toEqual(expect.any(Number));
     expect(home.host.branches.get(branch)).toBe(trial?.head);
     expect(home.open().hold).toMatchObject({ head: home.open().head });
 

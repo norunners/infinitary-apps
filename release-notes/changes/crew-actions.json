@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "crew-actions",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Choose how much your crew does without asking, within your organization's rules",
+      "body": "Settings → General has a new Crew actions setting: Full access, the default, Automatic review, where a reviewer checks each command and edit, or Ask first. An organization can limit which ones you may pick and give the reviewer its own rules through its Infinitary policy.",
+      "picture": {
+        "dark": "crew-actions-dark.webp",
+        "light": "crew-actions-light.webp",
+        "alt": "Settings → General with the new Crew actions row set to Automatic review, between the notification and Dictation rows"
+      },
+      "noDocsSite": "The docs site's guide to organization controls, a later part of the same plan, covers Crew actions and the policy keys together.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

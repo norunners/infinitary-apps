@@ -80,7 +80,7 @@ function evidenceData(item: Evidence): Record<string, unknown> {
  */
 export function liveValidationData(summary: LiveValidationSummary): RecordData {
   const card = {
-    line: liveValidationLine(summary),
+    line: summary.line ?? liveValidationLine(summary),
     label: summary.label,
     reason: summary.reason,
     revision: summary.revision,

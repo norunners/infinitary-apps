@@ -1,7 +1,21 @@
 import { checkSnapshotSchema, checkSnapshotSummary } from "@shared/checkSnapshot";
 import { reportSummary } from "@shared/feed";
-import { type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
-import { CREWMATE_TAB_VIA, reviewHandoffDataSchema } from "@shared/provenance";
+import { formatNumber } from "@shared/i18n/format";
+import {
+  englishOf,
+  type Said,
+  type SaidPart,
+  said,
+  saidLine,
+  saidPart,
+  saidPartSchema,
+} from "@shared/i18n/said";
+import {
+  CREWMATE_TAB_VIA,
+  type ReviewHandoffData,
+  type RoundLines,
+  reviewHandoffDataSchema,
+} from "@shared/provenance";
 import { DROP_BEFORE_START, DROPPED_BEFORE_START_ACTIVITY } from "@shared/recordDrop";
 import { withoutIntentLead } from "@shared/rigor";
 import {
@@ -15,6 +29,7 @@ import {
 import { THROUGH_THE_COMMAND } from "../askedFromTheCommand";
 import { INFINITARY_COMMAND } from "../integrations/commandWords";
 import type { TaskConcernRelation } from "../storage/taskEventStore";
+import { keptLoadRunInEvent } from "./keptLoadRuns";
 import { savedSaid } from "./taskFeed";
 
 /**
@@ -62,6 +77,16 @@ export const ACTIVITY_PLACES: Record<TaskEventKind, ActivityPlace> = {
   cap_reset: "row",
   replied: "row",
 };
+
+/**
+ * One event's place: its kind's, except that a heavy run kept on its task
+ * (`keptLoadRuns.ts`), a note, is evidence the Timeline tab reads.
+ */
+export function activityPlaceOf(
+  event: Pick<TaskEventView, "kind" | "data" | "ref">,
+): ActivityPlace {
+  return keptLoadRunInEvent(event) ? "evidence" : ACTIVITY_PLACES[event.kind];
+}
 
 /**
  * An event another task wrote that concerns this one (docs/task-record.md,
@@ -159,7 +184,7 @@ export function condenseActivity(
     for (let action = actions[next]; action && action.at <= event.at; action = actions[++next]) {
       done.push(action);
     }
-    if (ACTIVITY_PLACES[event.kind] === "evidence") continue;
+    if (activityPlaceOf(event) === "evidence") continue;
     const data = event.data ?? {};
     if ("from" in event) {
       const text = concernedWords(event, keyOf);
@@ -286,10 +311,15 @@ export function condenseActivity(
         break;
       }
       case "steered": {
-        const handoff = handoffSaid(data.handoff);
+        const handoff = handoffSaid(data.handoff, data.outcome === "recorded-held");
         const words = handoff ?? replyWords(event, cardTitle) ?? event.text;
         if (waiting.has(event.id)) {
-          const shown = saidLine(said("recordWaitingDelivery", { words }));
+          // A sized handoff already fills a blank with a message, and a fill holds only one level.
+          const part =
+            typeof words === "string" || saidPartSchema.safeParse(words).success
+              ? (words as string | SaidPart)
+              : englishOf(words);
+          const shown = saidLine(said("recordWaitingDelivery", { words: part }));
           show(shown.text, shown.said);
         } else if (typeof words === "string") show(words);
         else {
@@ -547,11 +577,41 @@ function replyWords(
  * tab keeps. Undefined for any other steer, or one recorded before handoffs
  * kept their facts.
  */
-function handoffSaid(value: unknown): SaidPart | undefined {
+function handoffSaid(value: unknown, held: boolean): Said | undefined {
   const parsed = reviewHandoffDataSchema.safeParse(value);
   if (!parsed.success) return undefined;
-  const { stage, head, from, findings = 0, round } = parsed.data;
+  const { head, lines } = parsed.data;
   const version = /^[0-9a-f]{40}$/.test(head) ? head.slice(0, 7) : head;
+  // A steer kept on the lane (a crew stop, a parked task, an out-of-reach
+  // computer) reached no one yet, so its line never says the app sent it.
+  if (held) return saidPart("recordHandoffHeld", { head: version });
+  const handoff = handoffStepSaid(parsed.data, version);
+  // The change's lines at that version (#411's plan, part size-each-round);
+  // an unread change names no count, never a zero.
+  return lines && handoff.m !== "recordHandoffDecision" && handoff.m !== "recordHandoffDecided"
+    ? said("recordHandoffSized", { handoff, head: version, lines: linesSaid(lines) })
+    : handoff;
+}
+
+/** A change's lines in a handoff's sentence, the generated files' named apart. */
+function linesSaid(lines: RoundLines): SaidPart {
+  const added = formatNumber(lines.added);
+  const deleted = formatNumber(lines.deleted);
+  return lines.generated
+    ? saidPart("recordHandoffLinesGenerated", {
+        added,
+        deleted,
+        generatedAdded: formatNumber(lines.generated.added),
+        generatedDeleted: formatNumber(lines.generated.deleted),
+      })
+    : saidPart("recordHandoffLines", { added, deleted });
+}
+
+function handoffStepSaid(
+  data: { stage: ReviewHandoffData["stage"]; from: string; findings?: number; round?: number },
+  version: string,
+): SaidPart {
+  const { stage, from, findings = 0, round } = data;
   const count = String(round ?? 1);
   switch (stage) {
     case "fix":

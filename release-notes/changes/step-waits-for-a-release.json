@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "step-waits-for-a-release",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A step for you can wait for a release",
+      "body": "When something only you can do should wait until the work is in a release, such as telling someone a fix shipped, your first mate can hold that step's card until one of your project's tags holds the work. The card then comes back by itself and names the tag. If the work never merges, the card comes back at once and says so. A step can wait for an outside event the same way, such as a reply arriving.",
+      "picture": {
+        "dark": "step-waits-for-a-release-dark.webp",
+        "light": "step-waits-for-a-release-light.webp",
+        "alt": "A step card, Tell the reporter the fix is in a release, opening with the line v0.8.17 holds the work this step waited for, above its steps and the I told them button"
+      },
+      "docsSite": [
+        "cards-and-decisions"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

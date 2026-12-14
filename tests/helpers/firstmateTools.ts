@@ -8,7 +8,6 @@ import type { Scheduler } from "../../src/core/orchestrator/scheduler";
 import { appPathsFor } from "../../src/core/paths";
 import type { ModelRuntime } from "../../src/core/pi/types";
 import { ShellPreferencesService } from "../../src/core/preferences/shellPreferences";
-import type { ControlProfile } from "../../src/core/session/session";
 import type { BoundTool } from "../../src/core/session/tools";
 import { CardStore } from "../../src/core/storage/cardStore";
 import type { AppDatabase } from "../../src/core/storage/db";
@@ -73,18 +72,16 @@ export function toolsCrew(saved: Card[] = []): {
  * and the card stack. Nothing is bound to the workspace; a tool that
  * reaches it fails.
  */
-export async function firstmateSeat(
-  seatOptions: { controlProfile?: ControlProfile } = {},
-): Promise<{
+export async function firstmateSeat(crew = toolsCrew()): Promise<{
   tools: BoundTool[];
   supervisor: CrewSupervisor;
   tasks: TaskService;
   cardStore: CardStore;
 }> {
-  const { paths, db, repos, tasks, cardStore, supervisor } = toolsCrew();
+  const { paths, db, repos, tasks, cardStore, supervisor } = crew;
   const settings = new SettingsStore(db);
   // The factory the agent opens its seat through: it keeps the spec it was handed.
-  const seat = fakeSessionFactory("pi", seatOptions);
+  const seat = fakeSessionFactory("pi");
   const agent = new FirstmateAgent({
     paths,
     inbox: new InboxStore(db),

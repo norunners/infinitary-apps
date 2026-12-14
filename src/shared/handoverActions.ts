@@ -136,7 +136,7 @@ export const handoverLines = {
     change: null,
     current: "inf:devices:list",
     value: deviceIdSchema,
-    line: `Offer to move you, the first mate, with your whole record, to a ${COMPUTER.one} that runs work when the captain asks: app_change offers one card whose button opens that ${COMPUTER.one} in Settings → Devices, where Move your first mate here shows what differs after the move, and only their Move now starts it. It must be in reach, on ${HERE.this}'s version, and not being removed. Name it by its id from app_state.`,
+    line: `Offer to move you, the first mate, with your whole record, to a ${COMPUTER.one} that runs work when the captain asks: app_change offers one card whose button opens that ${COMPUTER.one} in Settings → Devices, where turning on its Runs your first mate shows what differs after the move, and only their Move now starts it. It must be in reach, on ${HERE.this}'s version, and not being removed. Name it by its id from app_state.`,
     alwaysTrail: true,
     toRequest: () => [],
     readValue: devicesValue,
@@ -153,8 +153,8 @@ export const handoverLines = {
         device,
         `Move your first mate to ${label}?`,
         [
-          `Your first mate and its record would then run on ${label}, and ${HERE.this} would control it from there.`,
-          `Move your first mate here, in its ⋯ menu, shows what differs after the move first. Only your Move now starts it.`,
+          `Your first mate and its record would then run on ${label}. ${HERE.This} would still control your first mate and keep a copy, so it could run it again.`,
+          `Turning on Runs your first mate on its row shows what differs after the move first. Only your Move now starts it.`,
         ],
         true,
       );
@@ -168,7 +168,7 @@ export const handoverLines = {
     current: "inf:devices:list",
     offerReads: "inf:standby:list",
     value: deviceIdSchema,
-    line: `Offer to keep a live copy of your record on a ${COMPUTER.one} that runs work, so it can take over if ${HERE.this} is lost, when the captain asks: app_change offers one card whose button opens that ${COMPUTER.one} in Settings → Devices, where only their Keep a copy here starts it. Stopping a copy is theirs there too. Name it by its id from app_state.`,
+    line: `Offer to keep a live copy of your record on a ${COMPUTER.one} that runs work, so it can take over if ${HERE.this} is lost, when the captain asks: app_change offers one card whose button opens that ${COMPUTER.one} in Settings → Devices, where only their turning on its Can run your first mate starts it. Turning it off is theirs there too. Name it by its id from app_state.`,
     alwaysTrail: true,
     toRequest: () => [],
     readValue: devicesValue,
@@ -187,8 +187,8 @@ export const handoverLines = {
         device,
         `Keep a copy of your first mate on ${label}?`,
         [
-          `${label} would keep a live copy of your first mate's record, so it can take over if ${HERE.this} is lost. The copy is never opened there.`,
-          `Open ${label} in Settings → Devices and choose Keep a copy here in its ⋯ menu.`,
+          `${label} would keep a live copy of your first mate's record, so it could run your first mate and take over if ${HERE.this} is lost. The copy is never opened there.`,
+          `Open ${label} in Settings → Devices and turn on Can run your first mate on its row.`,
         ],
         true,
       );
@@ -273,7 +273,7 @@ export const handoverLines = {
         title: "Keep one of your two first mates",
         paragraphs: [
           `The first mate on ${other.name} answers with this first mate's number too, so acts that cannot be undone wait until you keep one.`,
-          "Settings → Devices asks which one to keep. The other steps down and keeps a copy.",
+          "Settings → Devices asks which one to keep. The other stops running your first mate and keeps a copy.",
         ],
         label: "Open Devices",
         decline: "Not now",

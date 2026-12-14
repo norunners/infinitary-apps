@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "alpha-catalog-build-background",
+      "reason": "Docs-only repo rule: the stable promotion's catalog build is started as a background command."
+    }
+  ]
+}

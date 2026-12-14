@@ -33,6 +33,7 @@ function render(
       removing={removing}
       error={null}
       onRemove={noop}
+      onAutomatic={noop}
       inSecrets={inSecrets}
     />,
   );

@@ -1,38 +1,50 @@
 import { type AccountView, standingCutOff } from "@shared/accounts";
+import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
+import { CLAUDE_CLIENT_MISSING_TEXT, CLIENT_MISSING, CLIENT_OUTDATED } from "@shared/claudeClient";
+import { backendForProvider } from "@shared/providers";
 import type { ComputerSignIns } from "@shared/signIns";
 import { CUT_OFF_REFUSED, CUT_OFF_SIGNED_OUT } from "../accounts/credentialHealth";
-import type { AccountAttachment } from "../orchestrator/crewSupervisorOptions";
-import { accountKey } from "../placed/placedAccounts";
+import type { AccountAttachment, SignInHold } from "../orchestrator/crewSupervisorOptions";
+import { accountKey, accountKeyOn } from "../placed/placedAccounts";
 import {
   type AccountPool,
   AccountSelector,
   type AccountSelectorOptions,
 } from "../routing/accountRouter";
 import type { PoolChoice } from "../routing/computerPool";
+import { type AccountFacts, readingNow } from "./accountFacts";
 
 /**
  * Account choice for every computer by one rule (docs/quota.md, "Which
  * account serves"; docs/helper.md, "A task's model"): the home's own
  * accounts and each computer that runs work's are chosen by the same
- * `AccountSelector` and `selectAccount`, the home's over its vault and a
- * computer's over what it last said of its sign-ins (`reportedAccountPool`).
- * Only the home picks, so it keeps what a pick leaves behind - when each
- * account was last picked - for every computer's accounts alike.
+ * `AccountSelector` over the same shape of facts (`AccountFacts`), read
+ * through one pool (`reportedAccountPool`): the home's built in process
+ * (`ownAccountFacts`), a computer's from what it last said of its
+ * sign-ins. Only the home picks, so its record keeps what a pick leaves
+ * behind for every computer's accounts alike: the work already running on
+ * each account (`PlacedWorkScores`) and when each was last picked
+ * (`SelectionMarks`).
  */
 
 /**
- * When the home last picked each account of a computer that runs work, by
- * its key (`accountKey`): the round-robin cursor `selectAccount` reads
- * among accounts whose allowance is unknown or tied. A computer does not
- * keep it, since the home makes the pick. Held in memory: after a restart
- * equal accounts start again in the order the computer lists them.
+ * When the home last picked each account, the home's own by its id and a
+ * computer that runs work's by its key (`accountKeyOn`): the round-robin
+ * cursor `selectAccount` reads among accounts whose allowance is unknown
+ * or tied. An account's first read takes the newest pick the home's record
+ * keeps of it (`DecisionStore.lastAccountPick`), so equal accounts keep
+ * taking turns across a restart on every computer.
  */
 export class SelectionMarks {
-  private readonly at = new Map<string, number>();
+  private readonly at = new Map<string, number | undefined>();
 
-  constructor(private readonly now: () => number) {}
+  constructor(
+    private readonly now: () => number,
+    private readonly saved?: (key: string) => number | undefined,
+  ) {}
 
   lastSelectedAt(key: string): number | undefined {
+    if (!this.at.has(key)) this.at.set(key, this.saved?.(key));
     return this.at.get(key);
   }
 
@@ -41,34 +53,34 @@ export class SelectionMarks {
   }
 }
 
-/** What a computer's selector reads of its report, besides the accounts. */
+/** What a computer's selector reads of its facts, besides the accounts. */
 export type ReportedAccounts = AccountPool &
   Pick<AccountSelectorOptions, "quota" | "accountModels">;
 
 /**
- * A computer that runs work's accounts as the selector reads them, from
- * what it last said (`ComputerSignIns`): each row's on switch, sign-in,
- * pin and Use on; a missing or outdated client (the row's `detail`) and
- * a standing refusal or lost sign-in withhold it, as the home's vault
- * withholds its own (`AccountVault.withheldReason`); a standing spent
- * allowance reads as no room (`heldSpent`), since the computer carries the
- * cut-off on the row while its reading keeps room; its allowance reading
- * and each account's model list are the report's own.
+ * One computer's accounts as the selector reads them, from its account
+ * facts (`AccountFacts`), the home's own (null) as a computer that runs
+ * work's: each row's on switch, sign-in, pin and Use on; a missing or
+ * outdated client (the row's `detail`) and a standing refusal or lost
+ * sign-in withhold it; a standing spent allowance reads as no room
+ * (`heldSpent`), whatever the reading says; its allowance reading is read
+ * by the one staleness rule (`readingNow`) and each account's model list
+ * is the facts' own. An account the facts do not list is none of its own.
  */
 export function reportedAccountPool(
-  deviceId: string,
-  said: () => ComputerSignIns | null | undefined,
+  deviceId: string | null,
+  facts: () => AccountFacts | null | undefined,
   marks: SelectionMarks,
   now: () => number,
 ): ReportedAccounts {
-  const rows = () => said()?.accounts ?? [];
+  const rows = () => facts()?.accounts ?? [];
   const row = (accountId: string) => rows().find((account) => account.id === accountId);
   return {
     list: (providerId) =>
       rows()
         .filter((account) => providerId === undefined || account.providerId === providerId)
         .map((account) => {
-          const last = marks.lastSelectedAt(accountKey(deviceId, account.id));
+          const last = marks.lastSelectedAt(accountKeyOn(deviceId, account.id));
           return {
             id: account.id,
             providerId: account.providerId,
@@ -86,24 +98,19 @@ export function reportedAccountPool(
     },
     withheldReason: (accountId) => {
       const account = row(accountId);
-      if (!account) return undefined;
-      if (account.detail !== undefined) return account.detail;
-      const cutOff = standingCutOff(account, now())?.class;
-      if (cutOff === "refused") return CUT_OFF_REFUSED;
-      if (cutOff === "signed_out") return CUT_OFF_SIGNED_OUT;
-      return undefined;
+      return account ? withheldReasonOf(account, now()) : undefined;
     },
     heldSpent: (accountId) => {
       const account = row(accountId);
       return account !== undefined && standingCutOff(account, now())?.class === "no_headroom";
     },
-    markSelected: (accountId) => marks.mark(accountKey(deviceId, accountId)),
+    markSelected: (accountId) => marks.mark(accountKeyOn(deviceId, accountId)),
     limitedToSync: (accountId) => row(accountId)?.useOn,
-    quota: { latest: () => said()?.quota ?? undefined },
+    quota: { latest: () => readingNow(facts()?.quota, now()) },
     accountModels: () => {
       // A computer too old to list what it serves lists nothing: every
       // account of the provider stands in, as before it listed.
-      const served = said()?.served;
+      const served = facts()?.served;
       return served?.map((entry) => ({
         accountId: entry.accountId,
         models: entry.models.map((model) => ({ provider: model.provider, id: model.id })),
@@ -112,15 +119,61 @@ export function reportedAccountPool(
   };
 }
 
+/**
+ * Why an account row serves nothing right now, as its health reason, if it
+ * does not: a missing or outdated client (the row's `detail` carries its
+ * words), or a standing refusal or lost sign-in. The one reading of it the
+ * pool, the withheld models and the cut-off rule share, as the home's vault
+ * read its own (`AccountVault.withheldReason`).
+ */
+export function withheldReasonOf(account: AccountView, nowMs: number): string | undefined {
+  if (account.detail !== undefined)
+    return account.detail === CLAUDE_CLIENT_MISSING_TEXT ||
+      account.providerId === ANTIGRAVITY_PROVIDER_ID
+      ? CLIENT_MISSING
+      : CLIENT_OUTDATED;
+  const cutOff = standingCutOff(account, nowMs)?.class;
+  if (cutOff === "refused") return CUT_OFF_REFUSED;
+  if (cutOff === "signed_out") return CUT_OFF_SIGNED_OUT;
+  return undefined;
+}
+
+/**
+ * The models a withheld account on one computer would serve, with why it is
+ * withheld, from its account facts: what `listed` names for the account
+ * (`AccountVault.listedModels` at the home), a client-served
+ * account's own list, since a withheld account lists nothing it serves.
+ * A Pi account is left out, as a withheld one there has no models to name.
+ * Routing reads them only to say why a task was served from a lower level
+ * than it asked for (`Router.withheldCause`), on every computer alike.
+ */
+export function withheldModelsOf(
+  facts: AccountFacts | null | undefined,
+  nowMs: number,
+  listed: (account: AccountView) => readonly { provider: string; id: string }[],
+): { provider: string; id: string; reason: string }[] {
+  if (!facts) return [];
+  return facts.accounts.flatMap((account) => {
+    if (!account.enabled || backendForProvider(account.providerId) === "pi") return [];
+    const reason = withheldReasonOf(account, nowMs);
+    if (!reason) return [];
+    return listed(account).map((model) => ({ provider: model.provider, id: model.id, reason }));
+  });
+}
+
 export type AccountSelectorsOptions = {
-  /** The home's own selector, over its vault. */
-  home: AccountSelector;
+  /** The home's own account facts, built in process (`ownAccountFacts`). */
+  home: () => AccountFacts | null;
   /** What each computer that runs work last said of its sign-ins (`DeviceSignIns.lastSaid`). */
-  said: (deviceId: string) => ComputerSignIns | null;
+  said: (deviceId: string) => AccountFacts | null;
   /** The project a task is in (`AccountSelectorOptions.projectOf`), the same on every computer. */
   projectOf: (taskId: string) => string | null;
   decisions: AccountSelectorOptions["decisions"];
   marks: SelectionMarks;
+  /** The work running on each account, from the home's record, for every computer's picks. */
+  placedWork?: AccountSelectorOptions["placedWork"];
+  /** The first mate's account to protect, which lives only on the home. */
+  flagshipAccountId?: () => string | null;
   now: () => number;
   /**
    * The read projection each computer's selector runs a resume's or a
@@ -133,45 +186,77 @@ export type AccountSelectorsOptions = {
 /**
  * Every computer's selector, as the computer port names a computer
  * (`ComputerPort.at`): null is the home's, an id a computer that runs
- * work's, each choosing by the same rule over its own accounts.
+ * work's, each choosing by the same rule over its own account facts.
  */
 export class AccountSelectors {
-  private readonly there = new Map<string, AccountSelector>();
+  private readonly there = new Map<string | null, AccountSelector>();
 
   constructor(private readonly options: AccountSelectorsOptions) {}
 
-  /** The selector for the home (null) or the computer with that id, over its last report. */
+  /** The account facts of the home (null) or the computer with that id, as the rules read them now. */
+  facts(deviceId: string | null): AccountFacts | null {
+    return deviceId === null ? this.options.home() : this.options.said(deviceId);
+  }
+
+  /** The sign-in a cut-off alone holds there, when nothing else serves (`heldBySignIn`). */
+  signInHold(deviceId: string | null): SignInHold | undefined {
+    const now = this.options.now();
+    const held = heldBySignIn(this.facts(deviceId), now);
+    const cutOff = held ? standingCutOff(held, now) : undefined;
+    return held && cutOff
+      ? {
+          account: accountKeyOn(deviceId, held.id),
+          providerId: held.providerId,
+          class: cutOff.class,
+          ...(cutOff.resetsAt !== undefined ? { resetsAt: cutOff.resetsAt } : {}),
+        }
+      : undefined;
+  }
+
+  /** The selector for the home (null) or the computer with that id, over its facts now. */
   at(deviceId: string | null): AccountSelector {
-    if (deviceId === null) return this.options.home;
     let selector = this.there.get(deviceId);
     if (!selector) {
-      selector = this.over(deviceId, () => this.options.said(deviceId));
+      selector = this.over(deviceId, () => this.facts(deviceId));
       this.there.set(deviceId, selector);
     }
     return selector;
   }
 
   /**
-   * A selector for a computer over a report other than its last one, such
-   * as the facts an Automatic placement just asked of it.
+   * A selector for a computer over facts other than its last ones, such
+   * as what an Automatic placement just asked of it.
    */
-  over(deviceId: string, said: () => ComputerSignIns | null | undefined): AccountSelector {
+  over(deviceId: string | null, facts: () => AccountFacts | null | undefined): AccountSelector {
     const { quota, accountModels, ...pool } = reportedAccountPool(
       deviceId,
-      said,
+      facts,
       this.options.marks,
       this.options.now,
     );
+    const placedWork = this.options.placedWork;
     return new AccountSelector({
       pool,
       quota,
       ...(accountModels ? { accountModels } : {}),
+      ...(placedWork ? { placedWork } : {}),
+      // The work running there charges this computer's own reading, which the
+      // home observes as each computer says its sign-ins.
+      ...(placedWork && deviceId !== null ? { placedSource: deviceId } : {}),
       // The first mate never runs on a computer that runs work.
-      flagshipAccountId: () => null,
+      flagshipAccountId:
+        deviceId === null ? (this.options.flagshipAccountId ?? (() => null)) : () => null,
       decisions: this.options.decisions,
       projectOf: this.options.projectOf,
       now: this.options.now,
-      recordAs: { computer: deviceId, key: (accountId) => accountKey(deviceId, accountId) },
+      ...(deviceId !== null
+        ? {
+            recordAs: {
+              computer: deviceId,
+              key: (accountId: string) => accountKey(deviceId, accountId),
+            },
+          }
+        : {}),
       ...(this.options.readFacts ? { readFacts: this.options.readFacts } : {}),
     });
   }
@@ -196,6 +281,7 @@ export function selectorsAttachment(
   | "serves"
   | "offersModel"
   | "activeAccount"
+  | "signInHold"
 > {
   const home = selectors.at(null);
   return {
@@ -213,13 +299,15 @@ export function selectorsAttachment(
       selectors.at(deviceId ?? null).offersModel(accountId, model),
     activeAccount: (providerId, deviceId) =>
       selectors.at(deviceId ?? null).activeAccount(providerId),
+    signInHold: (deviceId) => selectors.signInHold(deviceId ?? null),
   };
 }
 
 /**
  * How a computer's routing pool binds its accounts (`PoolChoice`), from its
  * selector: an account serves while the selector offers it to the task
- * (`AccountSelector.offers`), and each provider and model takes the
+ * (`AccountSelector.offers`), a standing spent allowance alone holds one
+ * (`AccountSelector.heldOnlySpent`), and each provider and model takes the
  * account a crewmate's pick there would bind now (`crewAccount`), passing
  * over the accounts `passing` names for that model.
  */
@@ -238,29 +326,36 @@ export function choiceThere(
   };
   return {
     serves: (account) => selector.offers(account.id, taskId),
+    heldSpent: (account) => selector.heldOnlySpent(account.id, taskId),
     account: (provider, model) =>
       selector.crewAccount(provider, model, undefined, taskId, passed(provider, model)),
   };
 }
 
 /**
- * The account a cut-off alone keeps from serving a task on a computer,
- * when nothing else there serves: a task for that computer waits for it, as
- * a task on a cut-off account here does, rather than failing to start.
- * Undefined when something there serves, or nothing would serve even
- * without a cut-off.
+ * Wait or fail when only a cut-off holds a start, by one rule on every
+ * computer, the home included (docs/quota.md, "Which account serves"):
+ * the account a lost sign-in or a refusal alone keeps from serving, when
+ * nothing else on that computer serves. A task for that computer waits for
+ * that sign-in and starts once it serves again, as a computer with no
+ * sign-in at all waits for one. A spent allowance never waits here: the
+ * start is routed, reads the allowance as spent and stops on the card that
+ * lists every task a spent allowance stopped, naming its reset. Undefined
+ * when something there serves, a spent allowance holds one of its
+ * accounts, or nothing would serve even without a cut-off.
  */
-export function heldThere(
-  signIns: ComputerSignIns | null | undefined,
+export function heldBySignIn(
+  facts: AccountFacts | null | undefined,
   nowMs: number,
 ): AccountView | undefined {
-  const accounts = signIns?.accounts ?? [];
-  const open = (account: AccountView) =>
-    account.enabled &&
-    account.connected &&
-    account.needsReauth !== true &&
-    account.detail === undefined;
-  if (accounts.some((account) => open(account) && standingCutOff(account, nowMs) === undefined))
-    return undefined;
-  return accounts.find((account) => open(account) && standingCutOff(account, nowMs) !== undefined);
+  const open = (facts?.accounts ?? []).filter(
+    (account) =>
+      account.enabled &&
+      account.connected &&
+      account.needsReauth !== true &&
+      account.detail === undefined,
+  );
+  const cutOffs = open.map((account) => standingCutOff(account, nowMs)?.class);
+  if (cutOffs.some((cutOff) => cutOff === undefined || cutOff === "no_headroom")) return undefined;
+  return open[0];
 }

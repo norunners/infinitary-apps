@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "ios-submission-readback-rule",
+      "reason": "Internal: a docs sentence on how an App Store submission is confirmed; no product behavior changes."
+    }
+  ]
+}

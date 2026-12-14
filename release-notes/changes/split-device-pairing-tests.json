@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-device-pairing-tests",
+      "reason": "Splits the device pairing tests by owner without changing app behavior or removing test coverage."
+    }
+  ]
+}

@@ -321,6 +321,7 @@ describe("each Mac job's kind", () => {
     const split = (runner: string, desktop: string) => ({
       "linux-checks": "ubuntu-24.04",
       mac: runner,
+      "mac-unit": runner,
       ...Object.fromEntries(PARALLEL_GROUPS.map((group) => [group, runner])),
       "desktop-1": desktop,
       "desktop-2": desktop,
@@ -334,6 +335,7 @@ describe("each Mac job's kind", () => {
     expect(placed(batch, before)).toEqual({
       "linux-checks": "ubuntu-24.04",
       mac: "q-release-split",
+      "mac-unit": "q-release-split",
       parallel: "q-release-split",
       "desktop-1": "q-release-split",
       "desktop-2": "q-release-split",
@@ -398,7 +400,7 @@ describe("each Mac job's kind", () => {
   };
 
   it.each(["batch-checks.yml", "release.yml"] as const)(
-    "runs the Mac lanes of %s on GitHub's Macs in twelve groups and the last desktop group on the project's",
+    "runs the Mac lanes of %s on GitHub's Macs in the catalog's groups and the last desktop group on the project's",
     (file) => {
       const compute = {
         native: "macos-15",
@@ -413,19 +415,15 @@ describe("each Mac job's kind", () => {
         expect(lanes).toEqual([
           "linux-checks",
           "mac",
-          "parallel-1",
-          "parallel-2",
-          "parallel-3",
-          "parallel-4",
-          "parallel-5",
-          "parallel-6",
-          "desktop-1",
-          "desktop-2",
-          "desktop-3",
-          "desktop-4",
-          "desktop-5",
-          "desktop-6",
+          "mac-unit",
+          ...PARALLEL_GROUPS,
+          ...DESKTOP_GROUPS,
         ]);
+        // At most 18 of GitHub's Macs at once (INF-10880): the organization's
+        // 50 also hold an alpha's run, journey requests and contributors'.
+        expect(
+          Object.values(placed).filter((runner) => runner === "macos-15").length,
+        ).toBeLessThanOrEqual(named === compute ? 18 : 19);
         const { "linux-checks": linux, [PROJECT_MAC_GROUP]: projectMac, ...mac } = placed;
         expect(linux).toBe("ubuntu-24.04");
         expect(projectMac).toBe(project);
@@ -443,9 +441,9 @@ describe("each Mac job's kind", () => {
         placeCall(
           file,
           { native: "macos-15", release_split: "mini-mac-release-split" },
-          "parallel-6",
+          "parallel-7",
         ).placed,
-      ).toEqual({ "parallel-6": "macos-15" });
+      ).toEqual({ "parallel-7": "macos-15" });
     },
   );
 
@@ -641,6 +639,13 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "app-store-watch.yml:submitted-version",
     "app-store-preflight.yml:tool",
     "app-store-preflight.yml:contact",
+    // It writes the computer's own Chrome policy as root, so it runs only on a
+    // throwaway machine GitHub hosts (docs/testing.md, "The installed browser policy check on request").
+    "installed-browser-policy.yml:policy",
+    // It writes Claude Code's own managed policy as root (docs/testing.md, "The Claude managed tier check on request").
+    "claude-managed-tier.yml:tier",
+    // The AppImage restart check needs FUSE, which a container has none of.
+    "appimage-relaunch.yml:restart",
     // Its callers (INF-2441): main.yml, the swept batch and a Linux-only request.
     "linux-startup.yml:runtime-facts",
     // INF-2465: main's wait for the alpha cut, which main.yml alone calls;
@@ -689,6 +694,10 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "android.yml:request",
     "android.yml:journeys",
     "batch-checks.yml:android-paths",
+    // The deletion of the Gradle cache a failed Android cache fill, or its second try, saved, which holds an Actions
+    // write token (docs/testing.md, "The Android check on request").
+    "android-cache.yml:discard",
+    "android-cache.yml:discard-refill",
     // The batch's release notes check and phone contract flag: plain Node
     // reading the batch's commits, as release.yml's notes job does.
     "batch-checks.yml:notes",
@@ -758,6 +767,7 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     light_gate: [
       "journeys.yml:replace-older-request",
       "journeys.yml:mark-the-change-proved",
+      "ci.yml:cancel-journeys",
       "ci.yml:hold-for-journeys",
     ],
     // The batch's watch polls its run for about 40 minutes, so the project's
@@ -787,6 +797,7 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
       "ci.yml:reached-tests-wide-parts",
       "ci.yml:browser-tests",
       "ci.yml:build",
+      "ci.yml:journeys-list",
       // The batch's regeneration of the phone's generated files, which installs as the code checks do.
       "batch-checks.yml:regenerate",
     ],
@@ -1263,11 +1274,21 @@ describe("a release's hosted machines", () => {
  * project's own machine.
  */
 describe("windows.yml's runners", () => {
-  type Job = { "runs-on"?: string };
-  const jobs = (loadYamlFile(".github/workflows/windows.yml") as { jobs: Record<string, Job> })
-    .jobs;
-  const runner = (id: string, vars: Record<string, string>, hosted = false) =>
-    workflowValue(jobs[id]?.["runs-on"] ?? "", { vars, inputs: { hosted } });
+  type Job = { "runs-on"?: string; with?: Record<string, string> };
+  const jobsOf = (file: string) =>
+    (loadYamlFile(`.github/workflows/${file}`) as { jobs: Record<string, Job> }).jobs;
+  const jobs = jobsOf("windows.yml");
+  const runner = (
+    id: string,
+    vars: Record<string, string>,
+    hosted = false,
+    inputs: Record<string, unknown> = {},
+  ) => workflowValue(jobs[id]?.["runs-on"] ?? "", { vars, inputs: { hosted, ...inputs } });
+  /** The queue a caller's `windows` job passes, read from its own file. */
+  const queue = (file: string, contexts: Record<string, unknown>) =>
+    workflowString(jobsOf(file).windows?.with?.queue ?? "", contexts);
+  const publishing = { needs: { resolve: { outputs: { dry_run: "false" } } } };
+  const rehearsal = { needs: { resolve: { outputs: { dry_run: "true" } } } };
 
   it("builds on hosted Windows unless a place is named, and always when hosted", () => {
     expect(runner("build", {})).toBe("windows-2025");
@@ -1275,8 +1296,37 @@ describe("windows.yml's runners", () => {
     expect(runner("build", { WINDOWS_RUNNER: "shell-pc-windows" }, true)).toBe("windows-2025");
   });
 
-  it("checks the installer on the clean Windows 11 machine whatever else is set", () => {
-    expect(runner("check", {})).toBe("shell-pc-win11");
-    expect(runner("check", { WINDOWS_CLEAN_RUNNER: "clean" })).toBe("clean");
-  });
+  it.each(["check", "update"])(
+    "runs %s on the clean Windows 11 machine whatever else is set",
+    (id) => {
+      expect(runner(id, {})).toBe("shell-pc-win11");
+      expect(runner(id, { WINDOWS_CLEAN_RUNNER: "clean" })).toBe("clean");
+    },
+  );
+
+  /**
+   * The PC's placement service starts a release's fresh Windows 11 jobs first,
+   * then a merge batch's, then every other run's, and each needs a label of its
+   * own, since GitHub gives a new runner the oldest job of its label.
+   */
+  it.each(["check", "update"])(
+    "asks for %s's own label for a publishing release and a merge batch",
+    (id) => {
+      const at = (passed: string) => runner(id, {}, false, { queue: passed });
+      expect(at(queue("release.yml", publishing))).toBe("shell-pc-win11-release");
+      expect(at(queue("batch-checks.yml", { inputs: { trigger: "Merge batch" } }))).toBe(
+        "shell-pc-win11-batch",
+      );
+      // A rehearsal waits in the ordinary queue, as its Mac jobs do.
+      expect(at(queue("release.yml", rehearsal))).toBe("shell-pc-win11");
+      // A request names no queue, and a contributor's call passes none.
+      expect(jobsOf("contributors.yml").windows?.with).not.toHaveProperty("queue");
+      expect(runner(id, {})).toBe("shell-pc-win11");
+      // The variable still names the one place every queue's job goes.
+      for (const passed of ["release", "batch"])
+        expect(runner(id, { WINDOWS_CLEAN_RUNNER: "clean" }, false, { queue: passed })).toBe(
+          "clean",
+        );
+    },
+  );
 });

@@ -8,15 +8,17 @@ import { claudeToolServer } from "../../src/core/claude/claudeTaskTools.ts";
 import { hostEnv } from "../../src/core/hostEnv.ts";
 import type { BoundTool } from "../../src/core/session/tools.ts";
 import { APP_GIT_IDENTITY, git } from "../../src/core/workspace/git.ts";
-import { commandShell } from "./commandShell.ts";
 import {
+  bridgeFor,
   CLAUDE_SHELL,
+  FORK_STOP as STOP,
   commandAnswer,
   equivalent,
-  inForkCommandWords,
   type NextCallFork,
+  type CallReading,
   type ObservedCall,
-  readCall,
+  readCalls,
+  recordedAs,
   recordedFor,
   resultText,
 } from "./nextCall.ts";
@@ -24,8 +26,6 @@ import { type Entry, NUDGE } from "./refusalReplay.ts";
 import { projectFolder, sweepForks } from "./refusalReplayLive.ts";
 import { CLIENT_ENDED, claudeAccountFolder, claudeCrewClient, claudeCrewFolder } from "./runner.ts";
 
-/** Why a call is refused: it ends the case. */
-const STOP = "This replay ends at your next step; no tool runs.";
 /** Requests a fork may make before it ends without the call. */
 const MAX_TURNS = 6;
 
@@ -43,10 +43,11 @@ export type NextCallAnswer = {
 type Decision = { allow: false; stop: boolean; reason: string } | { allow: true; updatedInput?: Record<string, unknown> };
 
 /**
- * What the fork does with one call: the target's call ends the case before it runs; a help read, a
- * home view or a malformed command is answered by the real bridge's own words, and a malformed tool
- * call by the host's refusal, as the crewmate would read them; a call the real session also made
- * from the target's message on is answered as recorded; anything else ends the case.
+ * What the fork does with one call: a call that reaches the target ends the case before it runs; a
+ * malformed tool call gets the host's refusal; a shell line in the commands arm prints each task
+ * command's answer in order, a help read, home view or malformed command in the real bridge's own
+ * words and an app call the real session also made from the target's message on as recorded; any
+ * other call the real session also made is answered as recorded; anything else ends the case.
  */
 export function decide(
   fork: NextCallFork,
@@ -55,53 +56,65 @@ export function decide(
   readBack: number,
   bridge: (line: string) => Promise<string>,
 ): Promise<Decision> | Decision {
-  const reading = readCall(fork.arm, call);
-  if (equivalent(fork, reading)) return { allow: false, stop: true, reason: STOP };
-  if (reading.kind === "malformed" && fork.arm === "tools")
-    return { allow: false, stop: false, reason: reading.detail };
+  const readings = readCalls(fork.arm, call);
+  const first = readings[0] ?? { kind: "other" as const };
+  if (readings.some((reading) => equivalent(fork, reading))) return { allow: false, stop: true, reason: STOP };
+  if (first.kind === "malformed" && call.name !== CLAUDE_SHELL)
+    return { allow: false, stop: false, reason: first.detail };
   const printed = (text: string, exit: number) => {
     const file = join(scratch, `answer-${readBack}.txt`);
     writeFileSync(file, text);
     return { allow: true as const, updatedInput: { command: `cat '${file}'${exit ? `; exit ${exit}` : ""}` } };
   };
-  if (reading.kind === "help" || reading.kind === "home" || reading.kind === "malformed") {
-    const line = reading.line ?? String((call.input as { command?: unknown }).command ?? "");
-    return bridge(line).then((text) => {
-      const exit = /Command exited with code (\d+)\s*$/.exec(text);
-      return printed(text.replace(/\nCommand exited with code \d+\s*$/, ""), exit ? Number(exit[1]) : 0);
-    });
+  if (call.name === CLAUDE_SHELL && fork.arm === "commands" && first.kind !== "other") {
+    const answers = lineAnswers(fork, readings, bridge);
+    if (!answers) return { allow: false, stop: true, reason: STOP };
+    return answers.then((each) =>
+      printed(each.map(({ text }) => (text.endsWith("\n") ? text : `${text}\n`)).join(""), each.at(-1)!.exit),
+    );
   }
   const recorded = recordedFor(fork, call);
   if (!recorded) return { allow: false, stop: true, reason: STOP };
   if (call.name.startsWith("mcp__infinitary__")) return { allow: true };
   if (call.name !== CLAUDE_SHELL) return { allow: false, stop: true, reason: STOP };
-  // A command the session made as a typed app call prints that call's recorded answer as the
-  // command would; a shell command prints its own.
-  if (reading.kind === "app") {
-    const answer = commandAnswer(reading.tool, reading.params, recorded.result);
-    return printed(answer.text, answer.failed ? 1 : 0);
-  }
   return printed(resultText(recorded.result), recorded.result.is_error ? 1 : 0);
 }
 
 /**
- * The real bridge's answer to a help read, home view or malformed line, over the fork's held tools
- * as the session's own version served them, in commands words; nothing it answers runs a tool.
+ * Each task command's answer on a commands-arm line, in the order the line runs them, or undefined
+ * when one cannot be answered: a command the scorer cannot read, or an app call the real session
+ * did not make. The operators between them are not kept (`commandSegments`), so every command
+ * answers and the line exits with the last one's status, as `;` would; words the line prints or
+ * pipes through around its task commands are left out.
  */
-export function bridgeFor(fork: NextCallFork): (line: string) => Promise<string> {
-  const held = fork.heldTools.map(
-    (tool): BoundTool => ({
-      name: tool.name,
-      label: tool.name,
-      description: inForkCommandWords(tool.description),
-      parameters: JSON.parse(inForkCommandWords(JSON.stringify(tool.inputSchema ?? {}))),
-      run: async () => {
-        throw new Error(STOP);
-      },
-    }),
-  );
-  const shell = commandShell({ appTools: held });
-  return async (line) => (await shell.run({ command: line })).text;
+function lineAnswers(
+  fork: NextCallFork,
+  readings: readonly CallReading[],
+  bridge: (line: string) => Promise<string>,
+): Promise<{ text: string; exit: number }[]> | undefined {
+  const each: (() => Promise<{ text: string; exit: number }>)[] = [];
+  for (const reading of readings) {
+    if (reading.kind === "help" || reading.kind === "home" || (reading.kind === "malformed" && reading.line)) {
+      const line = reading.line!;
+      each.push(async () => {
+        const text = await bridge(line);
+        const exit = /Command exited with code (\d+)\s*$/.exec(text);
+        return { text: text.replace(/\nCommand exited with code \d+\s*$/, ""), exit: exit ? Number(exit[1]) : 0 };
+      });
+      continue;
+    }
+    const recorded = reading.kind === "app" ? recordedAs(fork, reading) : undefined;
+    if (reading.kind !== "app" || !recorded) return undefined;
+    // A command the session made as a typed app call prints that call's recorded answer as the
+    // command would.
+    const answer = commandAnswer(reading.tool, reading.params, recorded.result);
+    each.push(async () => ({ text: answer.text, exit: answer.failed ? 1 : 0 }));
+  }
+  return (async () => {
+    const out: { text: string; exit: number }[] = [];
+    for (const answer of each) out.push(await answer());
+    return out;
+  })();
 }
 
 /**
@@ -327,7 +340,7 @@ export async function nextCallOnce(
 }
 
 /** A case of a live round: its fork is read only when the case opens. */
-export type NextCallCase = { id: string; fork: () => NextCallFork };
+export type NextCallCase = { id: string; fork: () => NextCallFork | Promise<NextCallFork> };
 
 /**
  * Run a round's cases in order on the named account's own Claude folder, only under the Claude
@@ -348,7 +361,7 @@ export async function nextCallLive<C extends NextCallCase>(
   try {
     for (const c of cases) {
       if (!underClient()) return CLIENT_ENDED;
-      const answer = await once(c.fork(), { configDir, model: input.model, scratch: join(input.scratchRoot, c.id) });
+      const answer = await once(await c.fork(), { configDir, model: input.model, scratch: join(input.scratchRoot, c.id) });
       onAnswer(c, answer);
       if (answer.ended === "failed") return "failed";
     }

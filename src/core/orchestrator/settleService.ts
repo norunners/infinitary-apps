@@ -26,12 +26,13 @@ import { type MergeGuard, mergedReceipt, type PrOutcome } from "./changeMerge";
 import { afterMergeWords } from "./deliveryWakes";
 import type { KeptApproval } from "./keptApproval";
 import {
-  approvalClosesOn,
   candidateHead,
+  closingApprovalOn,
   keptFeedSaid,
   keptNote,
   standingAuthorization,
 } from "./mergeAuthorization";
+import type { MergeIssuer } from "./mergeIssuerWords";
 import { asksAbout, openReviewQuestions } from "./reviewCard";
 import type { SettleOutcome, SettleServiceHost } from "./settleHost";
 import type { SettleLease, SettleLocks } from "./settleLocks";
@@ -46,6 +47,7 @@ import {
   cannotMergeSaid,
   changeName,
   folderNotUpdatedText,
+  mergedInLine,
   mergedOnLine,
   placeOf,
   settlingSaid,
@@ -341,12 +343,18 @@ export class SettleService {
           throw new Error("The current local story cannot be checked.");
         storyHead = await this.host.validateLocalStory(taskId);
       }
+      const story = this.host.tasks.get(taskId)?.delivery?.presentation?.revisions.at(-1);
+      const authored =
+        story?.squash && story.head === storyHead
+          ? { ...story.squash, head: story.head }
+          : undefined;
       const { mode, into } = await this.host.workspace.landTaskWork(
         {
           taskId,
           cwd: record.worktreeDir,
           branch: record.branch,
           repoDir,
+          ...(authored ? { authored } : {}),
         },
         beforeDispatch,
       );
@@ -542,25 +550,7 @@ export class SettleService {
       // Another of its pull requests still open keeps the task open (INF-2525).
       const other = await this.otherOpenChange(current, pull.number);
       const closes = this.closeDeclaredBy(current, pull);
-      if (
-        other !== undefined ||
-        !closes ||
-        this.locks.working(taskId) ||
-        current.activity === "starting" ||
-        current.activity === "running" ||
-        current.activity === "interrupted" ||
-        this.host.hasRunningJobs?.(taskId) ||
-        current.delivery?.checkBack ||
-        [...this.host.cards.values()].some(
-          (card) =>
-            asksAbout(card, taskId, this.host.tasks) &&
-            card.actions.length > 0 &&
-            !isRoutineMergeCard(card),
-        ) ||
-        this.host.inbox.allFor(taskId).length > 0 ||
-        this.host.inbox.inFlight(taskId).length > 0 ||
-        closeGateRefusal(this.host, taskId, "merge-pr", false)
-      ) {
+      if (other !== undefined || !closes || this.closeWaits(current, "merge-pr")) {
         const once = `external-merge:${pull.number}:${pull.headSha}`;
         if (!this.host.inbox.woken(taskId, once)) {
           // A merge card the card calls would refuse (INF-3799): the wake
@@ -579,7 +569,11 @@ export class SettleService {
               head: pull.headSha,
               // What already declared this merge closes the task (INF-3799):
               // the wake asks for no merge card, as check_change does.
-              ...(closes ? { closes } : {}),
+              ...(closes
+                ? closes === "card"
+                  ? { closes }
+                  : { closes: "approval", issuer: closes }
+                : {}),
               ...(story && "refused" in story ? { refused: story.refused } : {}),
               ...(other
                 ? {
@@ -600,13 +594,102 @@ export class SettleService {
   }
 
   /**
+   * The local twin of `reconcileExternalMerge` (#1074): a local-only task
+   * whose branch is already in the branch its merge lands in, merged there
+   * by hand. Its open merge card that closes the task, offered at the head
+   * now in, declares that close, as a pull request's card does; with
+   * nothing else open on the task it closes as landed, as a press of that
+   * card would have. Otherwise nothing closes: the card's press still lands
+   * it, and a later pass reads it again. It reads the project's folder here,
+   * where a task on a computer that runs work has its branch once it came
+   * home, so it holds for every computer.
+   */
+  async reconcileLocalLand(taskId: string): Promise<boolean> {
+    const record = this.host.tasks.get(taskId);
+    const open = this.host.cards.openMergeAction(taskId, { review: undefined });
+    if (
+      !record?.repoDir ||
+      !record.branch ||
+      TaskService.isClosed(record) ||
+      opensPullRequest(this.host.taskDelivery(taskId)) ||
+      open?.after !== "close" ||
+      typeof this.host.workspace.landedHead !== "function" ||
+      this.locks.holder(taskId)
+    )
+      return false;
+    const { repoDir, branch } = record;
+    const offered = record.delivery?.completionOffers?.find(
+      (offer) => offer.cardId === open.cardId,
+    );
+    const head = await this.host.workspace
+      .landedHead({ taskId, branch, repoDir })
+      .catch(() => undefined);
+    if (!head || head !== offered?.headSha || this.locks.holder(taskId)) return false;
+    const lease = this.locks.claim(taskId, "land");
+    try {
+      const current = this.host.tasks.get(taskId);
+      if (
+        !current ||
+        TaskService.isClosed(current) ||
+        current.branch !== branch ||
+        this.host.cards.openMergeAction(taskId, { review: undefined })?.cardId !== open.cardId ||
+        this.closeWaits(current, "land")
+      )
+        return false;
+      const merged = mergedInLine({ commit: head.slice(0, 12) });
+      await this.closing.closeTask(
+        taskId,
+        {
+          status: "done",
+          reason: "landed",
+          actor: "host",
+          text: merged.line,
+          data: merged,
+          delivery: { landedHead: head },
+        },
+        { recordBeforeStop: true },
+      );
+      void this.host.sweepGates(this.host.now());
+      return true;
+    } finally {
+      lease.release();
+    }
+  }
+
+  /**
+   * Whether something still open on the task keeps a merge made outside
+   * the app from closing it (INF-458): its crewmate at work, a job, a
+   * check-back, a question card, a wake not yet delivered, or the close gate.
+   */
+  private closeWaits(current: TaskRecord, mode: "merge-pr" | "land"): boolean {
+    const taskId = current.id;
+    return (
+      this.locks.working(taskId) ||
+      current.activity === "starting" ||
+      current.activity === "running" ||
+      current.activity === "interrupted" ||
+      this.host.hasRunningJobs?.(taskId) === true ||
+      Boolean(current.delivery?.checkBack) ||
+      [...this.host.cards.values()].some(
+        (card) =>
+          asksAbout(card, taskId, this.host.tasks) &&
+          card.actions.length > 0 &&
+          !isRoutineMergeCard(card),
+      ) ||
+      this.host.inbox.allFor(taskId).length > 0 ||
+      this.host.inbox.inFlight(taskId).length > 0 ||
+      Boolean(closeGateRefusal(this.host, taskId, mode, false))
+    );
+  }
+
+  /**
    * What declared that this pull request's merge closes the task, at the
    * version that merged (INF-2744): the task's open merge card for it, whose
    * own declaration is the one writer of that fact, or the captain's kept
    * approval, which a merge card the app approved on its own reads through.
    * Undefined when nothing declared it.
    */
-  private closeDeclaredBy(record: TaskRecord, pull: ForgePull): "card" | "approval" | undefined {
+  private closeDeclaredBy(record: TaskRecord, pull: ForgePull): "card" | MergeIssuer | undefined {
     if (
       taskContributesUpstream(
         record,
@@ -643,7 +726,7 @@ export class SettleService {
       if ((offer?.shownFor ?? offer?.prNumber) === pull.number && offer?.headSha === pull.headSha)
         return "card";
     }
-    return approvalClosesOn(record.delivery, pull.number) ? "approval" : undefined;
+    return closingApprovalOn(record.delivery, pull.number)?.issuer;
   }
 
   /**
@@ -1347,7 +1430,16 @@ export class SettleService {
     );
     // Only the captain's own click leaves them with no card to read (INF-2913).
     const clicked = actor === "captain" && authorization?.issuer !== "autonomy";
-    this.reportOutcome(taskId, title, mode, confirm, result, kept?.wait, clicked, actor);
+    this.reportOutcome(
+      taskId,
+      title,
+      mode,
+      confirm,
+      { ...result, issuer: authorization?.issuer ?? (actor === "app" ? "autonomy" : "captain") },
+      kept?.wait,
+      clicked,
+      actor,
+    );
     return result;
   }
 
@@ -1401,7 +1493,7 @@ export class SettleService {
       const place = placeOf(this.host.repos, this.host.tasks.get(taskId));
       result = {
         ...result,
-        text: `${result.text}\n\n${keptNote(kept.wait, kept.head, place, currentCheckStatus(this.host.tasks.get(taskId)?.delivery), this.approvals.batchWarning(taskId, kept.wait), result.skip, this.approvals.guidanceHoldOf(taskId, standingAuthorization(this.host.tasks.get(taskId)?.delivery)))}`,
+        text: `${result.text}\n\n${keptNote(kept.issuer, kept.wait, kept.head, place, currentCheckStatus(this.host.tasks.get(taskId)?.delivery), this.approvals.batchWarning(taskId, kept.wait), result.skip, this.approvals.guidanceHoldOf(taskId, standingAuthorization(this.host.tasks.get(taskId)?.delivery)))}`,
       };
     }
     return { result, kept, authorization };
@@ -1428,7 +1520,7 @@ export class SettleService {
     title: string,
     mode: "merge-pr" | "land" | "discard",
     confirm: boolean | undefined,
-    result: SettleOutcome,
+    result: SettleOutcome & { issuer?: MergeIssuer },
     kept: MergeWait | undefined,
     clicked = true,
     actor?: MergeActor,
@@ -1603,7 +1695,7 @@ export class SettleService {
     taskId: string,
     title: string,
     chose: string,
-    result: SettleOutcome,
+    result: SettleOutcome & { issuer?: MergeIssuer },
     afterMerge: FiledAfterMergeStep[] = [],
     clicked = true,
     firstmateSteps: FirstmateAfterMergeStep[] = [],
@@ -1614,6 +1706,7 @@ export class SettleService {
       {
         facts: {
           kind: "settled",
+          issuer: result.issuer,
           task: { id: taskId, title },
           chose,
           outcome: result.text,

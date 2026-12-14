@@ -31,13 +31,13 @@ const RECORDED_REVISION_ANSWER = "(recorded before a revision carried its answer
 /**
  * The two lines a recorded crewmate session shows for a background job: the
  * bash result that hands the job id back, and the `[job]` message its exit
- * arrives as. Between them the host's job registry held that id, which is
+ * arrives as, finished or stopped by its owner. Between them the host's job registry held that id, which is
  * what the whose-turn rule reads as "provably still moving" (S7c). Both are
  * recorded facts; reading them replaces a registry the replay does not run,
  * and invents nothing.
  */
 const JOB_STARTED = /Still running as background job ([0-9a-f]+)/;
-const JOB_FINISHED = /background job ([0-9a-f]+) finished/;
+const JOB_FINISHED = /background job ([0-9a-f]+) (?:finished|stopped)/;
 
 export type CrewState = {
   alias: string | null;

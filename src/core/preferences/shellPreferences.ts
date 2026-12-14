@@ -38,7 +38,8 @@ import type { SettingsStore } from "../storage/settingsStore";
  * deletes the key rather than writing `false`, and a cleared panel has no
  * record at all. The arrangement is the exception (INF-2344): it lists
  * every panel the app knows, in its slot and in order, and `reconcile`
- * writes each new panel in.
+ * writes each new panel in. A panel's projects (`panelProjects`) are a
+ * deviation too: All projects is no entry.
  *
  * Step 5 added the third row, `panels`: the host-owned switch over the
  * captain's own panels. It has no Firstmate caller - only the window's
@@ -180,11 +181,14 @@ export class ShellPreferencesService {
       delete hiddenPanels[panelId];
       delete placements[panelId];
       const { morePick, ...rest } = layout;
+      const panelProjects = { ...layout.panelProjects };
+      delete panelProjects[panelId];
       return {
         ...rest,
         collapsedPanels,
         hiddenPanels,
         placements,
+        panelProjects,
         ...(layout.panelOrder
           ? { panelOrder: layout.panelOrder.filter((id) => id !== panelId) }
           : {}),

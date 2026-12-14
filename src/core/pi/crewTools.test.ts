@@ -89,6 +89,32 @@ describe("crew tools", () => {
     );
   });
 
+  // #401 and INF-10746: an answer kind without read-only started as a change told to open a pull
+  // request, so the tool refuses the contradiction and spawns nothing.
+  it("refuses an answer kind without the read-only constraint, and spawns one that has it", async () => {
+    const { delegate, byName } = toolset();
+    const ask = {
+      title: "Check API request validation",
+      goal: "Find where the API's request validation lets the reported input through.",
+      user_words: "find out why the API accepts it",
+      shape: { kind: "research" },
+    };
+    const refused = await byName.get("spawn_crewmate")?.execute("t1", ask);
+    expect(refused?.content[0]?.text).toContain(
+      "kind research is an answer, but no read-only constraint says so",
+    );
+    expect(delegate.commission).not.toHaveBeenCalled();
+    await byName
+      .get("spawn_crewmate")
+      ?.execute("t2", { ...ask, constraints: [{ kind: "read-only" }] });
+    expect(delegate.commission).toHaveBeenCalledTimes(1);
+    // Work in the project's folder is an operation, which ships nothing either.
+    await byName
+      .get("spawn_crewmate")
+      ?.execute("t3", { ...ask, shape: { kind: "research", in_folder: true } });
+    expect(delegate.commission).toHaveBeenCalledTimes(2);
+  });
+
   it("carries a declared skip reason into the commission without judging it", async () => {
     const { delegate, byName } = toolset();
     await byName.get("spawn_crewmate")?.execute("t1", {
@@ -637,17 +663,23 @@ describe("crew tools", () => {
     const moved = await byName
       .get("move_task")
       ?.execute("t1", { task_id: "ab12", computer: " Mac mini " });
-    expect(moveTask).toHaveBeenCalledWith("ab12", "Mac mini", undefined);
+    expect(moveTask).toHaveBeenCalledWith("ab12", "Mac mini", undefined, undefined, undefined);
     expect(moved?.content[0]?.text).toBe("Moving to Mac mini.");
     // Ignored files the move must carry ride as named (INF-1772 R7).
     await byName
       .get("move_task")
       ?.execute("t1", { task_id: "ab12", computer: "Mac mini", keep: [".env.local"] });
-    expect(moveTask).toHaveBeenLastCalledWith("ab12", "Mac mini", [".env.local"]);
+    expect(moveTask).toHaveBeenLastCalledWith(
+      "ab12",
+      "Mac mini",
+      [".env.local"],
+      undefined,
+      undefined,
+    );
     const cancelled = await byName
       .get("move_task")
       ?.execute("t1", { task_id: "ab12", computer: "Mac mini", cancel: true });
-    expect(moveTask).toHaveBeenLastCalledWith("ab12", null, undefined);
+    expect(moveTask).toHaveBeenLastCalledWith("ab12", null, undefined, undefined, undefined);
     expect(cancelled?.content[0]?.text).toBe("It stays.");
     const unnamed = await byName.get("move_task")?.execute("t1", { task_id: "ab12" });
     expect(unnamed?.content[0]?.text).toMatch(/Name the computer/);
@@ -656,7 +688,24 @@ describe("crew tools", () => {
     await byName
       .get("move_task")
       ?.execute("t1", { task_id: "ab12", computer: "Mac mini", leave_behind: true });
-    expect(moveTask).toHaveBeenLastCalledWith("ab12", "Mac mini", undefined, true);
+    expect(moveTask).toHaveBeenLastCalledWith("ab12", "Mac mini", undefined, true, undefined);
+    // INF-10198 finding 1: the card the captain chose the move on, and why a cancel ends it.
+    await byName.get("move_task")?.execute("t1", {
+      task_id: "ab12",
+      computer: "this-mac",
+      from_card: " line-move-home ",
+    });
+    expect(moveTask).toHaveBeenLastCalledWith("ab12", "this-mac", undefined, undefined, {
+      fromCard: "line-move-home",
+    });
+    await byName.get("move_task")?.execute("t1", {
+      task_id: "ab12",
+      cancel: true,
+      why: "Its review needs it here",
+    });
+    expect(moveTask).toHaveBeenLastCalledWith("ab12", null, undefined, undefined, {
+      why: "Its review needs it here",
+    });
   });
 
   // INF-547: a close of started work the captain did not click carries the
@@ -887,9 +936,10 @@ describe("spawn_crewmate's groups (contract v4.12, primitives P7)", () => {
     return tools.find((tool) => tool.name === "spawn_crewmate")?.parameters as Schema;
   };
 
-  it("serves eighteen top-level parameters, the two groups one level deep", () => {
+  it("serves twenty top-level parameters, the two groups one level deep", () => {
     const properties = spawnSchema().properties ?? {};
-    expect(Object.keys(properties)).toHaveLength(18);
+    // The twentieth is short_title (docs/task-record.md, "A task's short title").
+    expect(Object.keys(properties)).toHaveLength(20);
     expect(Object.keys(properties.shape?.properties ?? {})).toEqual([
       "ongoing",
       "intelligence",
@@ -915,6 +965,7 @@ describe("spawn_crewmate's groups (contract v4.12, primitives P7)", () => {
       "after_task",
       "when_quota_resets",
       "at_time",
+      "reason",
     ]);
     // Since v4.13 every field's rule rides its group's own description, the
     // level a Claude seat's client serves, and no field keeps one of its own.

@@ -61,7 +61,6 @@ describe("a Bitbucket sign-in at the home", () => {
       } as unknown as Pick<HostCapabilities, "app">,
       paths: ctx.paths,
       repos: ctx.repos,
-      namingRule: () => null,
       push: () => {},
     });
     forges.attachCrew({

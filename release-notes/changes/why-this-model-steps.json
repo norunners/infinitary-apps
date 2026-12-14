@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "why-this-model-steps",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Why this model draws how a task's model was chosen",
+      "body": "A task's Why this model now draws the three steps behind its model: the kind of work, the difficulty it asked for, then the model. The chosen model shows its allowance as a bar, beside the other models weighed at that difficulty and why each did not take the work.",
+      "picture": {
+        "dark": "why-this-model-steps-dark.webp",
+        "light": "why-this-model-steps-light.webp",
+        "alt": "A task's Why this model showing Fix, then Hard, then Claude Opus 5.5 with its allowance bar"
+      },
+      "noDocsSite": "The docs site mentions Why this model only for the model a review passed over and a budget's name, which it still shows.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

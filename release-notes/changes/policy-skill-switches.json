@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "policy-skill-switches",
+      "kind": "feature",
+      "area": "settings",
+      "title": "An organization's policy can keep personal, plugin and project skills away from the crew",
+      "body": "An administrator's policy can now turn off, for crewmates on a computer it manages: your own global instructions, skills and runbooks; skills from your Claude Code plugins; and skills from a project's own folders, whose AGENTS.md or CLAUDE.md still loads. Each applies when a crewmate's conversation next opens. Settings shows what your organization turned off and why. Antigravity loads a project's skills itself, so with project skills off it starts no crewmate there, while other models still run.",
+      "picture": {
+        "dark": "policy-skill-switches-dark.webp",
+        "light": "policy-skill-switches-light.webp",
+        "alt": "Settings, Intelligence: Global instructions and skills reads Off in place of its switch, with a line saying the organization's configuration profile set it."
+      },
+      "noDocsSite": "No docs site page covers an administrator's policy yet; the administrator guide is a page of its own, which lists these keys once it exists.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

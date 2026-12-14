@@ -108,7 +108,9 @@ export type ProjectRuleFile = z.infer<typeof projectRuleFileSchema>;
 /**
  * The settings file: the repository's own scope, standing rigor, Require
  * pull request checks and working branch, each optional
- * (docs/project-files.md, "Settings").
+ * (docs/project-files.md, "Settings"), and the commands that take their own
+ * place in a computer's load line, which only the load wrapper reads
+ * (docs/heavy-runs.md, "A listed command").
  * Tags, delivery and every grant stay in the app, so a file naming one is
  * refused by name.
  */
@@ -118,7 +120,19 @@ export const projectSettingsFileSchema = z.strictObject({
   rigor: rigorSchema.optional(),
   requireChecks: z.boolean().optional(),
   workingBranch: workingBranchSchema.optional(),
+  ownPlaceCommands: z.array(z.string().trim().min(1)).optional(),
 });
+
+/**
+ * The commands a settings file's text lists as taking their own place, each
+ * as its words joined by one space, the form the load wrapper compares with
+ * the leading words of the program it was given; none for a faulty file.
+ */
+export function ownPlaceCommandsOf(text: string): string[] {
+  if (jsonFaults(PROJECT_SETTINGS_PATH, text, projectSettingsFileSchema).length > 0) return [];
+  const { ownPlaceCommands } = projectSettingsFileSchema.parse(JSON.parse(text));
+  return (ownPlaceCommands ?? []).map((command) => command.split(/\s+/).join(" "));
+}
 
 /** The settings a file may set, in the order every surface lists them. */
 export const PROJECT_FILE_SETTING_KEYS = [
@@ -422,7 +436,12 @@ export function settingsOf(
   if (fault || !("text" in blob)) return { faults: fault ? [fault] : [] };
   const faults = jsonFaults(PROJECT_SETTINGS_PATH, blob.text, projectSettingsFileSchema);
   if (faults.length > 0) return { faults };
-  const { $schema: _link, ...settings } = projectSettingsFileSchema.parse(JSON.parse(blob.text));
+  // The listed commands are no setting the app lays over its own: only the load wrapper reads them.
+  const {
+    $schema: _link,
+    ownPlaceCommands: _own,
+    ...settings
+  } = projectSettingsFileSchema.parse(JSON.parse(blob.text));
   return { settings };
 }
 

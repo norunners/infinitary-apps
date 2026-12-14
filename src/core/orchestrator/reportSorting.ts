@@ -3,10 +3,11 @@ import { capWithOverflow } from "../overflow";
 import { startedProgramBranches } from "../program/programRunner";
 import { builtOnRows } from "../tasks/taskQuery";
 import { boundedRecoveryOf, type ReportDeclaration } from "../tasks/taskTurns";
+import { routineRepairReviewDeferred } from "./carefulRepair";
 import { ciFactOf } from "./ciFact";
 import type { CrewCore } from "./crewCore";
 import type { RelayWoken, TaskRuntime } from "./crewRuntime";
-import { type IdleRule, type ReportSortRule, sortReport, stillMoving } from "./reportSort";
+import { type IdleRule, type ReportSortRule, sortReport, workStillRuns } from "./reportSort";
 import { type ReviewReturn, wakeBuiltOn } from "./reportWakes";
 import { earlierPassOf } from "./reviewCarry";
 import { renderWake, type TypedWake } from "./wakes";
@@ -89,13 +90,21 @@ export class ReportSorting {
     // Keep ordinary reports synchronous: their sort must precede draining
     // pending guidance at this idle boundary.
     let returned: ReviewReturn = "none";
-    if (builder && this.core.openReviewOf(builder.id)) {
+    // A report naming a check-back, or a turn's closing words while its work
+    // still moves, says its work still runs: it returns nothing to the
+    // reviewer, even at a new head, and the next report that answers returns
+    // the newest version (REVIEW_HANDOFF_NEXT.fix). On Dec 10 a rebuild's
+    // reviewer read 6 versions while every builder report named a
+    // check-back, and 27 of its 42 rounds read no new code.
+    const open = builder !== undefined && this.core.openReviewOf(builder.id) !== undefined;
+    const hands = open && this.answers(task.id, declared, turn.closingText === true);
+    if (builder && open && !hands) {
+      const held = this.core.reviews.answerReturn(builder, false);
+      if (held === "held" || held === "backlog") returned = held;
+    }
+    if (builder && hands) {
       try {
-        returned = await this.core.reviews.returnToReview(
-          builder,
-          report,
-          this.answers(task.id, declared, turn.closingText === true),
-        );
+        returned = await this.core.reviews.returnToReview(builder, report);
         if (
           returned === "returned" &&
           !declared?.needsFirstmate &&
@@ -135,22 +144,25 @@ export class ReportSorting {
   }
 
   /**
-   * Whether a report answers its review's findings: every report but one
-   * that names a check-back, or a turn's closing text, while a witness
-   * still moves - row 0c's own exception, so the report row 0c would wake
-   * the first mate about goes to the reviewer instead (INF-9867). A
+   * Whether a report hands its version to its open review: every report but
+   * one whose work still runs (`workStillRuns`), so the report row 0c would
+   * wake the first mate about goes to the reviewer instead (INF-9867). A
    * check-back sets the task's at-time gate, a moving witness, so a report
-   * naming one never answers.
+   * naming one never returns, at any version.
    */
   private answers(
     taskId: string,
     declared: ReportDeclaration | undefined,
     closingText: boolean,
   ): boolean {
-    if (declared?.checkBack) return false;
-    if (!closingText) return true;
+    const checkBack = declared?.checkBack !== undefined;
+    if (!checkBack && !closingText) return true;
     return !this.core.options.tasks.readProjection(() =>
-      stillMoving(this.core.ladder.witnesses(taskId, this.core.now())),
+      workStillRuns({
+        ...this.core.ladder.witnesses(taskId, this.core.now()),
+        checkBack,
+        closingText,
+      }),
     );
   }
 
@@ -198,7 +210,12 @@ export class ReportSorting {
       key: held.key || held.id,
       title: held.title,
     }));
-    const reread = record ? this.core.reviewToReread(record) : undefined;
+    // A pass that does not cover the version now on offer is named, so an
+    // earlier review never reads as covering later work (INF-3141).
+    const earlierPass = earlierPassOf(record?.delivery);
+    const head =
+      task.committed?.head ?? record?.delivery?.validationHead ?? record?.delivery?.headSha;
+    const reread = record ? this.core.reviewToReread(record, head) : undefined;
     // What the host did with this report for that review: a relay made
     // mid-turn says what the turn's end will do (`Reviews.answerReturn`).
     const review = reread && {
@@ -212,16 +229,31 @@ export class ReportSorting {
             ) ?? "none")
           : "none"),
     };
-    // A pass that does not cover the version now on offer is named, so an
-    // earlier review never reads as covering later work (INF-3141).
-    const earlierPass = earlierPassOf(record?.delivery);
+    const repairWithoutRoutineReview =
+      record && head && routineRepairReviewDeferred(record, head) ? head : undefined;
     const builtOn = wakeBuiltOn(builtOnRows(this.core.options.tasks, task.id));
     const programBranches = startedProgramBranches(this.core.options.tasks, task.id);
-    const witnesses = this.core.ladder.witnesses(task.id, this.core.now());
+    const wait = pending ? declared?.wait : record?.delivery?.captainWait;
+    const witnesses = this.core.ladder.witnesses(task.id, this.core.now(), Boolean(wait));
+    // A report whose work still runs starts no review (row 0e), and when
+    // another row wakes on it, its words say so rather than "start its review".
+    // Unread proof keeps the plain words: row 0d wakes on such a report too
+    // and asks for the review that reads the proof, so holding here would
+    // give the first mate both orders in one wake.
+    const carefulUnreviewed =
+      witnesses.carefulUnreviewed &&
+      (!witnesses.proofUnread &&
+      workStillRuns({
+        ...witnesses,
+        checkBack: declared?.checkBack !== undefined,
+        closingText: closingText === true,
+      })
+        ? { ...witnesses.carefulUnreviewed, held: true as const }
+        : witnesses.carefulUnreviewed);
     const rule = this.core.ruleNotes()?.pointer(task.id);
     // A wait it declared with nothing on the captain's screen to answer is
     // the card the Firstmate owes (INF-11): the wake says what he must decide.
-    const unseenWait = witnesses.decisionCardOpen ? undefined : record?.delivery?.captainWait;
+    const unseenWait = witnesses.decisionCardOpen ? undefined : wait;
     // A finished answer still on the captain's screen is named as such, so
     // the wake never reads as "nothing is left" while their Done is to come.
     const answerUp = witnesses.decisionCardOpen
@@ -229,8 +261,12 @@ export class ReportSorting {
       : witnesses.answerReady
         ? ("saved" as const)
         : finished && witnesses.finishedCardUp
-          ? ("card" as const)
+          ? witnesses.captainAside
+            ? ("aside" as const)
+            : ("card" as const)
           : undefined;
+    const heldMerge = needsFirstmate ? this.core.ladder.heldMerge(record) : undefined;
+    const cardFacts = this.core.cards.threads.wakeCards(task.id);
     const wake: TypedWake = {
       facts: {
         kind: "report",
@@ -246,13 +282,19 @@ export class ReportSorting {
         })),
         ...(waits.length > 0 ? { waits } : {}),
         ...(waiting.length > 0 ? { waiting } : {}),
-        ...this.core.cards.threads.wakeCards(task.id),
+        ...cardFacts,
+        ...(heldMerge
+          ? { heldMerge, cards: cardFacts.cards.filter((card) => card.id !== heldMerge.heldNote) }
+          : {}),
         ...(refused ? { refused } : {}),
         ...(withdrawn.length > 0 ? { withdrawn } : {}),
         ...(unseenWait ? { captainWait: unseenWait.reason } : {}),
         ...(finished ? { finished: true } : {}),
         ...(answerUp ? { answerUp } : {}),
         ...(needsFirstmate ? { needsFirstmate } : {}),
+        ...(needsFirstmate && record?.shape?.unsafe_data_reader === true
+          ? { readerAsk: true as const }
+          : {}),
         ...(pending ? { midTurn: true as const } : {}),
         ...(declared?.captainWords
           ? {
@@ -274,8 +316,10 @@ export class ReportSorting {
         ...(ci ? { ci } : {}),
         ...(review ? { review } : {}),
         ...(earlierPass ? { earlierPass } : {}),
+        ...(repairWithoutRoutineReview ? { repairWithoutRoutineReview } : {}),
         ...(witnesses.proofUnread ? { proofUnread: witnesses.proofUnread } : {}),
-        ...(witnesses.carefulUnreviewed ? { carefulUnreviewed: witnesses.carefulUnreviewed } : {}),
+        ...(carefulUnreviewed ? { carefulUnreviewed } : {}),
+        ...(witnesses.unstartedReview ? { unstartedReview: witnesses.unstartedReview } : {}),
       },
     };
     return { wake, record, witnesses, stall, recoveryWays, waiting, review };

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "claude-organization-policy-auto-mode",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Claude crewmates use auto mode when your Claude organization turns off permission bypass",
+      "body": "When the settings your Claude organization sends to Claude Code turn off permission bypass, Claude crewmates now start in the mode those settings allow, auto mode where it is on, and one whose Claude Code turns bypass off after it starts moves to that mode and keeps working. Before, such a crewmate could go on with each command and edit refused, and say only that it was not allowed.",
+      "noPicture": "No screen changes: Claude crewmates run the commands and edits Claude Code refused before.",
+      "docsSite": [
+        "manage-in-your-organization"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

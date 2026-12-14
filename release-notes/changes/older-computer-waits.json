@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "older-computer-waits",
+      "kind": "fix",
+      "title": "Work for a computer on an older version waits for its update",
+      "body": "When another computer of yours needed an update before it could start a task, open its conversation again or take a task you moved there, the task could stop with an error. It now waits, open, says once that it waits for that computer's update, and brings back that computer's Update card. Once the computer is updated, the task carries on by itself.",
+      "area": "devices",
+      "noPicture": "Nothing on screen changes: the task keeps its usual row, and the feed line and Update card are the ones a waiting crewmate already shows.",
+      "docsSite": ["update-and-remove"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

@@ -348,7 +348,7 @@ describe("infinitary-axi", () => {
     expect(answer(read.stdout)).toMatchObject({ value: { key, title: "Tidy axi-read" } });
     const malformed = await run(["api", "inf:tasks:detail"]);
     expect(malformed.exitCode).toBe(2);
-    expect(malformed.stdout).toContain("inf:tasks:detail takes 1 argument, 0 given");
+    expect(malformed.stdout).toContain("inf:tasks:detail takes 1 to 2 arguments, 0 given");
     // Nothing that stays the window's, such as Secrets, is listed.
     const listed = answer((await run(["api", "list"])).stdout) as {
       channels: { channel: string }[];

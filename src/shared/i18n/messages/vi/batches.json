@@ -17,8 +17,8 @@
   },
   "batchesPanelChecking": "đang kiểm tra {duration}",
   "batchesPanelCheckingFix": "các kiểm tra chạy cùng bản sửa {key} trước khi được duyệt",
+  "batchesPanelCheckingFixFor": "đang kiểm tra bản sửa {duration}",
   "batchesPanelChecksFull": "Các kiểm tra: {passed} đạt, {failed} thất bại, {running} đang chạy, đọc lúc {time}",
-  "batchesPanelChecksPassed": "{passed} trên {total} kiểm tra đã đạt",
   "batchesPanelChecksUnread": "chưa đọc các kiểm tra",
   "batchesPanelClosed": "đã đóng",
   "batchesPanelClosedNumber": "#{number} đã đóng",
@@ -29,10 +29,16 @@
   "batchesPanelColumnHeld": "Số lần tạm giữ",
   "batchesPanelColumnTook": "Thời lượng",
   "batchesPanelCombining": "đang kết hợp",
+  "batchesPanelCountFailed": "{count} thất bại",
+  "batchesPanelCountPassed": "{count} đạt",
+  "batchesPanelCountRunning": "{count} đang chạy",
   "batchesPanelEmpty": "Chưa có lô nào trong dự án này",
   "batchesPanelEndedTook": "{time} · mất {took}",
   "batchesPanelFailedNames": "Các kiểm tra thất bại: {names}",
   "batchesPanelFix": "bản sửa {keys}",
+  "batchesPanelFixRunFailed": "kiểm tra với bản sửa {key} đã thất bại trước khi duyệt",
+  "batchesPanelFixRunPassed": "kiểm tra với bản sửa {key} đã đạt trước khi duyệt",
+  "batchesPanelFixRunRunningFailed": "kiểm tra đang chạy với bản sửa {key} trước khi duyệt, một số đã thất bại",
   "batchesPanelHeld": "đang tạm giữ {duration}",
   "batchesPanelHoldChecks": "Tạm giữ từ {time}: các kiểm tra thất bại",
   "batchesPanelHoldMergeWay": "Tạm giữ từ {time}: cài đặt gộp của dự án từ chối cách gộp này",
@@ -93,7 +99,42 @@
   "batchesPanelPausedFor": "tạm dừng {duration}",
   "batchesPanelPausedHeading": "Các lô mới đang tạm dừng",
   "batchesPanelPausedLine": "Bạn đã tạm dừng các lô mới lúc {time}.",
+  "batchesPanelPracticeClashes": {
+    "plural": "count",
+    "other": "{count} xung đột"
+  },
+  "batchesPanelPracticeFits": {
+    "plural": "count",
+    "other": "{count} khớp"
+  },
   "batchesPanelPracticeHeldNote": "Đã kiểm tra trên ảnh chụp của lô đang tạm giữ #{number}. Các thay đổi đang chờ vẫn nằm ngoài bản sửa của lô đó.",
+  "batchesPanelPracticeOnHeld": "trên ảnh chụp lô đang tạm giữ",
+  "batchesPanelPracticeOnTrial": "trên lượt chạy sớm",
+  "batchesPanelPracticeRebuilding": {
+    "plural": "count",
+    "other": "{count} đang xây dựng lại"
+  },
+  "batchesPanelPracticeTrialNote": "Đã kiểm tra trên lượt chạy sớm của lô đang tạm giữ #{number}. Thay đổi xung đột ở đó chỉ được yêu cầu xây dựng lại khi lượt chạy đó trở thành phiên bản của lô.",
+  "batchesPanelPracticeUnchecked": {
+    "plural": "count",
+    "other": "{count} chưa kiểm tra"
+  },
+  "batchesPanelPracticeWaitingRepair": {
+    "plural": "count",
+    "other": "{count} đang chờ sửa chữa"
+  },
+  "batchesPanelPracticeWaitsBatchCombine": {
+    "plural": "count",
+    "other": "{count} chờ #{number} được kết hợp lại"
+  },
+  "batchesPanelPracticeWaitsBatchRepair": {
+    "plural": "count",
+    "other": "{count} chờ lượt sửa chữa của #{number}"
+  },
+  "batchesPanelPracticeWaitsFor": {
+    "plural": "count",
+    "other": "{count} đang chờ {key}"
+  },
   "batchesPanelRepairing": "đang sửa {duration}",
   "batchesPanelRerunPassed": "chạy lại đã đạt",
   "batchesPanelResume": "Tiếp tục",
@@ -103,6 +144,7 @@
   "batchesPanelStateCombining": "Đang kết hợp lại các thay đổi trên nhánh chính mới nhất",
   "batchesPanelStateOpening": "Đang mở pull request của lô",
   "batchesPanelStateQueue": "Đã qua các kiểm tra và đang chờ trong hàng chờ gộp của dự án",
+  "batchesPanelStateWaitsForWords": "Đã đạt kiểm tra; từ {time} đang chờ thủy thủ của {key} trả lời lời mới của bạn",
   "batchesPanelStop": "Dừng",
   "batchesPanelStopAsk": "Dừng lô #{number}?",
   "batchesPanelStopConfirm": "Dừng lô",
@@ -125,11 +167,16 @@
     "other": "{count} đang chờ"
   },
   "batchesPanelWaitingHeading": "đang chờ",
-  "batchesPanelWaitsAfter": "Chờ {key} gộp trước",
+  "batchesPanelWaitsAfter": "Đi ngay sau {key}, thay đổi mà nó được xây dựng trên đó",
+  "batchesPanelWaitsBase": "Chờ {key} trước khi được kiểm tra cho lô tiếp theo",
   "batchesPanelWaitsBatch": "Vào lô sau #{number}",
+  "batchesPanelWaitsBatchCombine": "Chờ #{number} được kết hợp lại trước khi được kiểm tra cho lô tiếp theo",
+  "batchesPanelWaitsBatchRepair": "Chờ lượt sửa chữa của #{number} trước khi được kiểm tra cho lô tiếp theo",
+  "batchesPanelWaitsClashesTrial": "Xung đột trên lượt chạy sớm của #{number}; sẽ xây dựng lại khi lượt chạy đó trở thành phiên bản của lô",
   "batchesPanelWaitsFits": "Khớp với lô tiếp theo",
   "batchesPanelWaitsFitsAfter": "Khớp với lô tiếp theo ngay sau {key}",
   "batchesPanelWaitsFix": "Vào lô đang tạm giữ làm bản sửa",
+  "batchesPanelWaitsForWords": "chờ {key} {duration}",
   "batchesPanelWaitsGap": "Vào lô tiếp theo lúc {time}",
   "batchesPanelWaitsNow": "Vào lô tiếp theo",
   "batchesPanelWaitsPaused": "Vào lô tiếp theo sau khi bạn bắt đầu hoặc tiếp tục các lô mới",
@@ -140,6 +187,10 @@
   "batchesPanelWaitsRepairAhead": "Đang chờ lượt sửa chữa của {key} rồi mới xây dựng lại",
   "batchesPanelWhoApprove": "{key} đã tạo bản sửa. Hãy duyệt để gộp lô này.",
   "batchesPanelWhoCard": "{key} cần câu trả lời của bạn để tiếp tục.",
+  "batchesPanelWhoFixFailed": "Các bước kiểm tra với bản sửa của {key} đã thất bại.",
+  "batchesPanelWhoFixPassed": "Các bước kiểm tra với bản sửa của {key} đã đạt.",
+  "batchesPanelWhoFixRunning": "Các bước kiểm tra đang chạy lại với bản sửa của {key}.",
+  "batchesPanelWhoFixRunningFailed": "Các bước kiểm tra đang chạy lại với bản sửa của {key}, và một số đã thất bại.",
   "batchesPanelWhoFixing": "{key} đã tạo bản sửa. Bản sửa sẽ vào lô này và các kiểm tra sẽ chạy lại.",
   "batchesPanelWhoNoWay": "Cài đặt gộp của dự án từ chối cách gộp này.",
   "batchesPanelWhoNone": "Chưa có ai đang sửa lô này. Thuyền phó của bạn đã được báo khi lô bị tạm giữ.",

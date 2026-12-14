@@ -231,7 +231,7 @@ describe("the review history the app writes (INF-993)", () => {
     );
   });
 
-  it("rides every reviewer turn's brief and the first mate's findings wake", () => {
+  it("rides the reviewer's assignment and the first mate's findings wake", () => {
     const { tasks, builder } = inf812(approvedReason);
     const history = reviewHistory(tasks, builder);
     const brief = renderReviewBrief(

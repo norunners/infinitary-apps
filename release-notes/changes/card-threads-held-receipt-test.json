@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-threads-held-receipt-test",
+      "reason": "Internal: two card thread tests now expect the receipt for a reply on a card still off the stack to say the captain cannot see the line yet, as the held-card fix intends; no app behavior changes."
+    }
+  ]
+}

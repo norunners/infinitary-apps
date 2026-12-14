@@ -101,13 +101,23 @@ export async function signInToServer(options: {
   signal: AbortSignal;
   now: () => number;
   resolve?: McpResolver;
+  /** The administrator's `restrictLoopbackMcp` is on (`checkSignInAddress`). */
+  restrictLoopback?: boolean;
   /** The person's own app, which signs in where the sign-in registers none. */
   app?: McpOwnApp;
   /** The fixed port the person's own app returns to (`MCP_OWN_APP_PORT`). */
   appPort: number;
+  /**
+   * The scopes the person's own app declares, when the app was made from a
+   * fixed list (Slack's manifest): the sign-in asks only for those the server
+   * still names, since a sign-in page refuses a scope its app lacks and the
+   * server's list grows without the app.
+   */
+  declared?: readonly string[];
 }): Promise<McpIssued> {
   const { name, server, network, signal, app } = options;
-  const guarded = guardedSignInFetch(network, options.resolve);
+  const restrict = options.restrictLoopback === true;
+  const guarded = guardedSignInFetch(network, options.resolve, restrict);
   // Each request ends at Cancel or when the sign-in stops answering, so a
   // silent address never holds Connect.
   const fetchFn: typeof guarded = (url, init = {}) =>
@@ -139,7 +149,7 @@ export async function signInToServer(options: {
   if (!app && !metadata.registration_endpoint)
     throw new McpSignInError(m.integrationsMcpNoRegistration({ name }));
   const resource = resourceOf(server, info.resourceMetadata?.resource, name);
-  await checkEndpoints(metadata, network, options.resolve);
+  await checkEndpoints(metadata, network, options.resolve, restrict);
   // The person approves their own app on the sign-in page's site, so its
   // code and secret go to no other: a server could otherwise have a real
   // service's app approved there while the trade for keys reaches its own.
@@ -151,8 +161,16 @@ export async function signInToServer(options: {
         token: new URL(metadata.token_endpoint).host,
       }),
     );
-  const scope =
+  const named =
     options.challenge.scope ?? info.resourceMetadata?.scopes_supported?.join(" ") ?? undefined;
+  const declared = options.declared;
+  const scope =
+    declared && named !== undefined
+      ? named
+          .split(" ")
+          .filter((one) => declared.includes(one))
+          .join(" ") || undefined
+      : named;
 
   const state = randomBytes(16).toString("base64url");
   const ended = new AbortController();
@@ -281,6 +299,7 @@ async function checkEndpoints(
   metadata: AuthorizationServerMetadata,
   network: CustomNetworkMode,
   resolve: McpResolver | undefined,
+  restrictLoopback: boolean,
 ) {
   for (const address of [
     metadata.authorization_endpoint,
@@ -295,7 +314,7 @@ async function checkEndpoints(
     } catch {
       throw new McpAddressError("The server's sign-in names an address that cannot be read.");
     }
-    await checkSignInAddress(url, network, resolve);
+    await checkSignInAddress(url, network, resolve, restrictLoopback);
   }
 }
 

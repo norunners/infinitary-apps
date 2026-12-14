@@ -12,7 +12,11 @@ import {
   personalInstructionsText,
   personalPluginsText,
 } from "../session/personalResources";
-import { projectInstructions, projectSkillRoots } from "../session/projectResources";
+import {
+  projectInstructions,
+  projectSkillRoots,
+  type SkillPlace,
+} from "../session/projectResources";
 import { buildCrewmateSystemPrompt } from "./piResources";
 
 /**
@@ -36,8 +40,7 @@ import { buildCrewmateSystemPrompt } from "./piResources";
 export function createCrewmateResourceLoader(
   systemPrompt: string = buildCrewmateSystemPrompt(),
   appended: () => string | undefined = () => undefined,
-  project?: {
-    cwd: string;
+  project?: SkillPlace & {
     personal?: PersonalResources;
     runbookSkills?: { name: string; dir: string }[];
   },
@@ -82,7 +85,7 @@ export function createCrewmateResourceLoader(
       if (!project) return;
       const instructions = projectInstructions(project.cwd);
       agentsFiles = instructions ? [instructions] : [];
-      skills = projectSkills(project.cwd);
+      skills = projectSkills(project);
       const names = new Set(skills.skills.map((skill) => skill.name));
       // The project's, then the person's skill folders, then their plugins', then the runbooks'.
       for (const folder of [
@@ -103,10 +106,10 @@ export function createCrewmateResourceLoader(
 }
 
 /** The working copy's skills, Pi's way, the first folder holding a name winning. */
-function projectSkills(cwd: string): { skills: Skill[]; diagnostics: ResourceDiagnostic[] } {
+function projectSkills(place: SkillPlace): { skills: Skill[]; diagnostics: ResourceDiagnostic[] } {
   const byName = new Map<string, Skill>();
   const diagnostics: ResourceDiagnostic[] = [];
-  for (const dir of projectSkillRoots(cwd)) {
+  for (const dir of projectSkillRoots(place)) {
     const loaded = loadSkillsFromDir({ dir, source: "project" });
     diagnostics.push(...loaded.diagnostics);
     for (const skill of loaded.skills) {

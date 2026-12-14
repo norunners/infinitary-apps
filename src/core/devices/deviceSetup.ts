@@ -12,7 +12,13 @@ import {
   deviceSetupTitle,
   GITHUB_HOST,
 } from "@shared/deviceSetup";
-import { type DeviceView, deviceRunsWork, type FoundTools, reachFrom } from "@shared/devices";
+import {
+  type DeviceView,
+  deviceRunsWork,
+  deviceTakesWork,
+  type FoundTools,
+  reachFrom,
+} from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import { changeRequestKind } from "@shared/forgeKinds";
 import { forgeSignInCardId } from "@shared/forges";
@@ -56,6 +62,7 @@ type ListedDevice = Pick<
   | "ssh"
   | "workSetup"
   | "heldOnLocalNetwork"
+  | "abilities"
 >;
 
 export type DeviceSetupOptions = {
@@ -105,8 +112,9 @@ export class DeviceSetup {
    * A device used its link: a computer that runs work gets its setup card,
    * from what the join found and nothing else yet. One that found this Mac
    * again runs work as before, and a Mac that controls this Firstmate
-   * needs no setup. `fromFirstLaunch` when it joined at its own first
-   * launch, with its window.
+   * needs no setup, nor one whose link's add form turned Can take work off
+   * (docs/devices.md, "Choosing what it can do"). `fromFirstLaunch` when it
+   * joined at its own first launch, with its window.
    */
   joined(
     device: ListedDevice,
@@ -114,7 +122,7 @@ export class DeviceSetup {
     again: boolean,
     fromFirstLaunch = false,
   ): void {
-    if (!deviceRunsWork(device.kind) || again) return;
+    if (!deviceTakesWork(device) || again) return;
     this.found.set(device.id, found);
     this.raised.set(device.id, undefined);
     if (fromFirstLaunch) this.fromFirstLaunch.add(device.id);

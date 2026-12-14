@@ -44,19 +44,27 @@ function world() {
   harness.agent.bindAppDispatch(
     async (channel) => (channel === "inf:integrations:list" ? VIEW : true) as never,
   );
-  const add = async (value: typeof EU) =>
+  const add = async (value: typeof EU, askId?: string) =>
     (
       await toolsOf(harness.specs)
         .get("app_change")
-        ?.execute("add", { action: "integration-add", value, evidence: "give me the form" })
+        ?.execute("add", {
+          action: "integration-add",
+          value,
+          evidence: "give me the form",
+          ...(askId ? { ask_id: askId } : {}),
+        })
     )?.content[0]?.text ?? "";
+  /** The saved message of the captain's these words were sent as. */
+  const askOf = (words: string) =>
+    harness.tasks.capture.listAsks().find((ask) => ask.text === words)?.id;
   const titles = () => harness.supervisor.cards.snapshot().map((card) => card.title);
   const end = async () => {
     harness.session.emitTurnEnd("Done.");
     harness.session.resolveNextPrompt();
     await tick();
   };
-  return { ...harness, add, titles, end };
+  return { ...harness, add, askOf, titles, end };
 }
 
 /**
@@ -102,8 +110,10 @@ describe("the first mate's offer of an MCP server that signs in", () => {
     await end();
   });
 
-  it("offers it once the model reads the captain's message steered into a report's turn", async () => {
-    const { agent, db, session, add, titles, end } = world();
+  // INF-11307's plan, "Per action": the offer takes the authority of the
+  // source it names, so the steered message counts once the offer names it.
+  it("offers it once it names the captain's message steered into a report's turn", async () => {
+    const { agent, db, session, add, askOf, titles, end } = world();
     notifyProse(
       db,
       agent,
@@ -118,20 +128,23 @@ describe("the first mate's offer of an MCP server that signs in", () => {
     session.holdSteers();
     await agent.converse("give me the filled-in form for Acme EU");
     expect(session.steers).toHaveLength(1);
-    expect(await add(EU)).toMatch(REFUSED);
-    session.readSteers();
-    await add(EU);
+    // Naming nothing beside the report and the message, it is refused.
+    await expect(add(EU)).rejects.toThrow("name the one this action answers");
+    expect(titles()).toEqual([]);
+    await add(EU, askOf("give me the filled-in form for Acme EU"));
     expect(titles()).toEqual(["Add Acme EU"]);
     await end();
   });
 
   /**
    * Formal verification, a bounded check of the rule: an offer goes up only
-   * once the turn holds the captain's own words the model has read - its
-   * wake was theirs, or a report passing on words the host read, or a
-   * message of theirs steered in and read. Every order of steering the
-   * message in, the model reading it and the offer, up to four steps, on
-   * each of the three wakes, runs on the real agent.
+   * when the source it names carries the captain's own words - their
+   * message the turn holds, read or accepted as a steer, or a report
+   * passing on words the host read (INF-11307's plan, "Per action"). Every
+   * order of steering the message in, the model reading it and the offer,
+   * up to four steps, on each of the three wakes, runs on the real agent;
+   * an offer names the steered message once it was steered, and nothing
+   * before.
    */
   type Step = "steer" | "read" | "offer";
   const orders: Step[][] = [];
@@ -148,9 +161,9 @@ describe("the first mate's offer of an MCP server that signs in", () => {
   grow([]);
   const wakes = ["captain", "report with words", "report without words"] as const;
   it.each(wakes.flatMap((wake) => orders.map((order) => [wake, order.join(", ")] as const)))(
-    "on a %s wake, in the order %s, offers only after the captain's words were read",
+    "on a %s wake, in the order %s, offers only on a source carrying the captain's words",
     async (wake, order) => {
-      const { agent, db, session, add, end } = world();
+      const { agent, db, session, add, askOf, end } = world();
       if (wake === "captain") await agent.converse("set up Acme for the EU team");
       else {
         const words = { text: "give me the filled-in form for Acme EU", at: Date.now() };
@@ -165,16 +178,17 @@ describe("the first mate's offer of an MCP server that signs in", () => {
       }
       expect(session.prompts).toHaveLength(1);
       session.holdSteers();
-      let read = false;
+      let steered: string | undefined;
       for (const step of order.split(", ")) {
-        if (step === "steer") await agent.converse("give me the filled-in form for Acme EU");
-        if (step === "read") {
-          session.readSteers();
-          read = true;
+        if (step === "steer") {
+          await agent.converse("give me the filled-in form for Acme EU");
+          steered = askOf("give me the filled-in form for Acme EU");
+          expect(steered).toBeDefined();
         }
+        if (step === "read") session.readSteers();
         if (step === "offer") {
-          const answer = await add(EU);
-          if (wake !== "report without words" || read) expect(answer).not.toMatch(REFUSED);
+          const answer = await add(EU, steered);
+          if (wake !== "report without words" || steered) expect(answer).not.toMatch(REFUSED);
           else expect(answer).toMatch(REFUSED);
         }
       }

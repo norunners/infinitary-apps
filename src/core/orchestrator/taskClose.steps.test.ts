@@ -27,8 +27,8 @@ const CLOSE_PARTS = [
   "close-cards",
   "close-asks",
   "close-broadcast",
-  "close-worktree",
   "close-children",
+  "close-worktree",
   "close-gates",
 ];
 

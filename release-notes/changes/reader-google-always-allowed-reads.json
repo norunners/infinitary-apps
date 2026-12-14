@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "reader-google-always-allowed-reads",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A task reading outside words runs the Google reads you set to Always allow",
+      "body": "A task that reads words strangers can write, such as a mail check, again runs a Google read you set to Always allow in Settings, Integrations without asking you first. A read left at Google asks, and every change or send, still waits for your click on its card.",
+      "noPicture": "No screen changes: the card that asked before an Always allowed Google read no longer appears.",
+      "noDocsSite": "The docs site's integrations page does not describe tasks that read outside words; the rule lives in the project's own integrations notes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

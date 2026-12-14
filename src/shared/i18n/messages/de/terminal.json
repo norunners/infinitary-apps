@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "Das Ergebnis ging an die Karte des Schritts. Drücke Return, um dieses Fenster zu schließen.",
+  "terminalStepCommand": "Der Befehl, genau so, wie er ausgeführt wird:",
+  "terminalStepExited": "Fertig. Exit-Status:",
+  "terminalStepFolder": "Ordner: {folder}",
+  "terminalStepFolderEdits": "Dieser Ordner hat nicht übernommene Änderungen, also lief nichts.",
+  "terminalStepFolderMissing": "Dieser Ordner ist hier nicht vorhanden, also lief nichts.",
+  "terminalStepFolderVersion": "Dieser Ordner ist auf einer anderen Version, also lief nichts. Er ist auf:",
+  "terminalStepFrom": "Aus deinem Schritt: {title}",
+  "terminalStepNotRun": "Du hast vor Return etwas eingegeben, also lief nichts.",
+  "terminalStepPress": "Drücke Return, um ihn auszuführen, oder schließe dieses Fenster, um abzubrechen.",
+  "terminalStepVersion": "Auf Version {version}, ohne nicht übernommene Änderungen."
+}

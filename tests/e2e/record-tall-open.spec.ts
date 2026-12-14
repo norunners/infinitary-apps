@@ -4,7 +4,7 @@ import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { scratchDir } from "../helpers/scratchDirs";
-import { frameElement } from "./frames";
+import { frameElement, frameSelectorIn } from "./frames";
 import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { expandDock, openGroup, pressRow, RECORD_FRAME_SELECTOR, recordCard } from "./rails";
@@ -14,9 +14,10 @@ import { shownEntry, stageAtRest } from "./stack";
  * Source: a reported 2 to 3 s wait opening task records,
  * measured as the stage's 4 s hold on a record whose facts push its body
  * frame below the card's scroller (INF-8653). Chromium gives a frame out of
- * sight no drawing frames, so a record that waited for that frame appeared
- * only when the hold ended. A goal of about 1,500 characters does that at
- * 1280 x 800, the size the measurement found it at.
+ * sight no drawing frames once it has learned where the frame is, so a
+ * record that waited for that frame appeared only when the hold ended. A
+ * goal of about 1,500 characters does that at 1280 x 800, the size the
+ * measurement found it at.
  */
 const SIZE = { width: 1280, height: 800 };
 const goal = (what: string) =>
@@ -30,20 +31,62 @@ const bodyFrame = (page: Page): Locator => frameElement(page, RECORD_FRAME_SELEC
 const scroller = (page: Page): Locator => recordCard(page).locator("[data-card-body]");
 
 /**
+ * The window's hold on drawing reports: while `from` is set, a record body
+ * frame that is not in it reports its drawing into `held`, not to the app.
+ */
+type DrawingHold = { recordDrawingHold: { from: Set<unknown> | null; held: MessageEvent[] } };
+const RECORD_BODY_FRAMES = frameSelectorIn("[data-record-body]");
+
+/**
+ * Lets `opensReady` keep each record body frame that mounts during an open
+ * undrawn for the app until the open is judged, then deliver its drawing
+ * reports in the order the frame sent them. A newly mounted frame runs in a
+ * process of its own and draws in its first frames, until the window's
+ * next layout tells that process the frame is out of sight; on Mac it
+ * sometimes finished drawing before or just after its record was ready
+ * (INF-11513). Held, the frame stays undrawn for its record, as a frame
+ * Chromium has stopped drawing does, in every open.
+ */
+async function holdDrawingReports(page: Page): Promise<void> {
+  await page.evaluate((selector) => {
+    const hold: DrawingHold["recordDrawingHold"] = { from: null, held: [] };
+    Object.assign(window, { recordDrawingHold: hold } satisfies DrawingHold);
+    window.addEventListener(
+      "message",
+      (event) => {
+        if (!hold.from || hold.from.has(event.source)) return;
+        if (event.data?.type !== "resize" || event.data.initialized !== true) return;
+        const frames = [...document.querySelectorAll<HTMLIFrameElement>(selector)];
+        if (!frames.some((frame) => frame.contentWindow === event.source)) return;
+        event.stopImmediatePropagation();
+        hold.held.push(event);
+      },
+      true,
+    );
+  }, RECORD_BODY_FRAMES);
+}
+
+/**
  * Opens a record through `open` and requires the stage to have shown it
  * because it was ready, not because its hold ran out: the app's own timing
  * marks put `stage:drawn` before `stage:visible` (docs/renderer.md, "Timing
  * marks"); a hold that expires leaves no `stage:drawn`. The order, not a
  * millisecond budget, is the assertion. The body frame starts out of sight
- * and undrawn, which is what this journey is about. How long each open took
- * is kept beside the run's report as evidence, never asserted.
+ * and undrawn, which is what this journey is about; the hold
+ * (`holdDrawingReports`) keeps it undrawn until the open is judged. How
+ * long each open took is kept beside the run's report as evidence, never
+ * asserted.
  */
 async function opensReady(page: Page, taskId: string, open: () => Promise<void>): Promise<void> {
-  const pressed = await page.evaluate(() => {
+  const pressed = await page.evaluate((selector) => {
+    const frames = document.querySelectorAll<HTMLIFrameElement>(selector);
+    (window as unknown as DrawingHold).recordDrawingHold.from = new Set(
+      [...frames].map((frame) => frame.contentWindow),
+    );
     for (const mark of performance.getEntriesByType("mark"))
       if (mark.name.startsWith("stage:")) performance.clearMarks(mark.name);
     return performance.now();
-  });
+  }, RECORD_BODY_FRAMES);
   await open();
   await expect(recordCard(page)).toHaveAttribute("data-task-record", taskId);
   await page.waitForFunction(() => performance.getEntriesByName("stage:visible").length > 0);
@@ -74,6 +117,12 @@ async function opensReady(page: Page, taskId: string, open: () => Promise<void>)
     ),
     "the body frame starts below the card's visible edge, undrawn",
   ).toEqual({ below: true, drawn: false });
+  await page.evaluate(() => {
+    const hold = (window as unknown as DrawingHold).recordDrawingHold;
+    hold.from = null;
+    for (const { data, origin, source } of hold.held.splice(0))
+      window.dispatchEvent(new MessageEvent("message", { data, origin, source }));
+  });
   await stageAtRest(page);
 }
 
@@ -103,6 +152,7 @@ test("a tall task record shows once its facts are drawn, with its body out of si
     await resizeWindow(app.app, page, SIZE);
     await expandDock(page, "now");
     await openGroup(page, "backlog");
+    await holdDrawingReports(page);
 
     await test.step("a cold open on an empty stage", () =>
       opensReady(page, a.id, () => pressRow(page, a.key)));

@@ -15,7 +15,7 @@ import {
   placedSecretBringAnswerSchema,
   placedSecretBringInputSchema,
 } from "@shared/workSecrets";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { SecretBringsThere } from "../helper/secretBrings";
@@ -39,6 +39,9 @@ import { SecretRequests } from "./requests";
 // Integration (docs/test-cohorts.md): each case starts at most two /bin/sh
 // programs; a case took under 0.5 s on an Apple silicon Mac.
 const BUDGET = { timeout: 15_000 };
+// Run folders are removed and keys answered after promises the test does not
+// hold; a loaded computer takes seconds there, not vitest's default one.
+const SETTLED = { timeout: 10_000 };
 
 const MARKER = "av_invented_marker_4734_there";
 const OTHER = "av_invented_marker_4734_other";
@@ -61,7 +64,9 @@ const runs = (dir: string) =>
     ? readFileSync(join(dir, "runs"), "utf8").split("\n").length - 1
     : 0;
 
-async function fixture(options: { lifetimeMs?: number } = {}) {
+async function fixture(
+  options: { lifetimeMs?: number; keys?: boolean; confirm?: () => Promise<boolean> } = {},
+) {
   const dir = scratchDir("secret-brings-home-");
   // The other computer's own folder, where its tool is.
   const there = realpathSync(scratchDir("secret-brings-there-"));
@@ -70,7 +75,7 @@ async function fixture(options: { lifetimeMs?: number } = {}) {
     custody: disposableCustody(),
     initialize: true,
     environment: () => hostEnv(),
-    authentication: { available: async () => true, confirm: async () => true },
+    authentication: { available: async () => true, confirm: options.confirm ?? (async () => true) },
   });
   const cards: Raised[] = [];
   const heard: { task: string; ended: SecretBringEnded }[] = [];
@@ -91,15 +96,26 @@ async function fixture(options: { lifetimeMs?: number } = {}) {
     ...(options.lifetimeMs ? { lifetimeMs: options.lifetimeMs } : {}),
   });
   /** Every request and answer the work route carried, as JSON, in order. */
-  const route: { input: PlacedSecretBringInput; answer: PlacedSecretBringAnswer }[] = [];
+  const route: {
+    input: PlacedSecretBringInput;
+    answer: PlacedSecretBringAnswer;
+    call: string;
+  }[] = [];
+  // That computer's own folder for the private copies a program with kept keys runs from.
+  const keysRuns = scratchDir("secret-brings-keys-runs-");
+  let calls = 0;
   const command = new SecretBringsThere({
     environment: () => hostEnv(),
+    // Only while its home lists `secret-bring-uses-elsewhere`.
+    ...(options.keys ? { keysRunsDir: () => keysRuns } : {}),
     home: async (input) => {
       const sent = placedSecretBringInputSchema.parse(JSON.parse(JSON.stringify(input)));
+      calls += 1;
+      const call = `call-${calls}`;
       const answer = placedSecretBringAnswerSchema.parse(
-        JSON.parse(JSON.stringify(await brings.elsewhere(TASK, BUILD_MAC, sent))),
+        JSON.parse(JSON.stringify(await brings.elsewhere(TASK, BUILD_MAC, sent, call))),
       );
-      route.push({ input: sent, answer });
+      route.push({ input: sent, answer, call });
       return answer;
     },
   });
@@ -155,6 +171,7 @@ async function fixture(options: { lifetimeMs?: number } = {}) {
   };
   return {
     there,
+    keysRuns,
     owner,
     cards,
     heard,
@@ -284,7 +301,7 @@ describe("bringing secrets from a tool on a computer that runs work", () => {
     },
   );
 
-  it("refuses unlock keys there before asking the home", BUDGET, async () => {
+  it("refuses unlock keys there before asking a home that cannot hand them", BUDGET, async () => {
     const f = await fixture();
     const av = tool(f.there, "av", "exit 0");
     const answer = await f.command.bring(
@@ -375,4 +392,217 @@ describe("bringing secrets from a tool on a computer that runs work", () => {
     });
     expect(await f.owner.metadata()).toEqual([]);
   });
+});
+
+// Intent: INF-11366's plan, part 7, approved by the captain: "a secret bring
+// with uses works on a work computer", as at home, "approved where Bring into
+// Secrets is pressed", tested "with stand-in secrets only". The unlock key is
+// an invented marker kept in the disposable custody; the tool is a real
+// /bin/sh program there that prints it back under the name it is brought as.
+const UNLOCK = "vault_invented_unlock_11366_there";
+
+function keyedBring(av: string, folder: string, id = "keyed"): SecretBringRequest {
+  return bring(
+    { run: [av], folder },
+    { secrets: [{ name: "DEPLOY_TOKEN" }], uses: { VAULT_SESSION: "unlock" } },
+    id,
+  );
+}
+/** Each route answer that carried kept keys. */
+const keyAnswers = (route: { answer: PlacedSecretBringAnswer }[]) =>
+  route.flatMap(({ answer }) => ("run" in answer && answer.run.keys ? [answer.run.keys] : []));
+const unlockTool = (dir: string) =>
+  tool(
+    dir,
+    "av",
+    `test -n "$VAULT_SESSION" || exit 4
+printf 'DEPLOY_TOKEN=%s\\0SIGNING_KEY=${OTHER}\\0' "$VAULT_SESSION"
+printf '%s' "$VAULT_SESSION" >&2`,
+  );
+
+describe("a bring from a computer that runs work whose tool needs a kept key", () => {
+  it(
+    "confirms once on the home, runs the tool there once with the key, and keeps only the ticked value",
+    BUDGET,
+    async () => {
+      const confirm = vi.fn(async () => true);
+      const f = await fixture({ keys: true, confirm });
+      await f.owner.putSecret("unlock", "Vault unlock", Buffer.from(UNLOCK), {
+        discoverable: true,
+      });
+      const av = unlockTool(f.there);
+      expect(await f.command.bring(keyedBring(av, f.there))).toEqual({
+        bring: "keyed",
+        state: "waiting",
+      });
+      // The home's card names the computer and the variable the key goes to.
+      const card = f.cards.at(-1);
+      expect(card?.body).toContain(">Build Mac</span>");
+      expect(card?.body).toContain("VAULT_SESSION");
+      await f.settled();
+      expect(runs(f.there)).toBe(0);
+      expect(confirm).not.toHaveBeenCalled();
+
+      const { pass } = f.offer();
+      const presses = await Promise.all([
+        f.brings.bringInto({ pass, picked: ["s1"] }),
+        f.brings.bringInto({ pass, picked: ["s1"] }),
+      ]);
+      expect(presses.filter((one) => one.brought)).toHaveLength(1);
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(runs(f.there)).toBe(1);
+      // The key crossed in one answer, to the one call that asked after the press.
+      expect(keyAnswers(f.route)).toEqual([
+        { VAULT_SESSION: Buffer.from(UNLOCK).toString("base64") },
+      ]);
+      // Only the ticked name came back: the tool printed the key under it.
+      expect(deliveries(f.route).map((one) => one.result)).toEqual([
+        { values: { DEPLOY_TOKEN: { value: Buffer.from(UNLOCK).toString("base64") } } },
+      ]);
+      const ended = f.heard[0]?.ended;
+      if (ended?.state !== "kept") throw new Error(`Not kept: ${ended?.state}`);
+      expect(ended.secrets.map(({ name, outcome }) => [name, outcome])).toEqual([
+        ["DEPLOY_TOKEN", "kept"],
+      ]);
+      expect(await f.delivered(ended.secrets[0]?.ref ?? "", UNLOCK)).toMatchObject({
+        exitCode: 0,
+      });
+      // The key's own use is journaled as completed, on that computer.
+      expect(
+        f.owner.history().find((item) => item.secrets.includes("unlock") && !item.brought),
+      ).toMatchObject({ state: "completed", exitCode: 0, computer: "Build Mac" });
+      const shown = JSON.stringify({
+        cards: f.cards,
+        heard: f.heard,
+        history: f.owner.history(),
+        asked: f.route.filter(({ input }) => input.op !== "deliver").map(({ input }) => input),
+        answers: f.route.filter(({ answer }) => !("run" in answer)).map(({ answer }) => answer),
+      });
+      expect(leaks(shown, UNLOCK)).toBe(false);
+      expect(leaks(JSON.stringify(f.route), OTHER)).toBe(false);
+      expect(leaks(f.saved(), UNLOCK)).toBe(false);
+      await f.settled();
+      // The private copies the tool ran from are gone once the bring ended.
+      await vi.waitFor(() => expect(readdirSync(f.keysRuns)).toEqual([]), SETTLED);
+    },
+  );
+
+  it(
+    "keeps a waiting bring's card as asked when the same id asks again with a kept key",
+    BUDGET,
+    async () => {
+      const f = await fixture({ keys: true });
+      await f.owner.putSecret("unlock", "Vault unlock", Buffer.from(UNLOCK), {
+        discoverable: true,
+      });
+      const av = tool(f.there, "av", `printf 'DEPLOY_TOKEN=${MARKER}\\0'`);
+      expect(
+        await f.command.bring(
+          bring({ run: [av], folder: f.there }, { secrets: [{ name: "DEPLOY_TOKEN" }] }, "keyed"),
+        ),
+      ).toEqual({
+        bring: "keyed",
+        state: "waiting",
+      });
+      expect(await f.command.bring(keyedBring(av, f.there))).toEqual({
+        bring: "keyed",
+        state: "waiting",
+      });
+      await f.settled();
+
+      // The press runs the bring its card showed, with no key.
+      const { pass } = f.offer();
+      expect(await f.brings.bringInto({ pass, picked: ["s1"] })).toEqual({ brought: true });
+      expect(runs(f.there)).toBe(1);
+      expect(keyAnswers(f.route)).toEqual([]);
+      expect(deliveries(f.route).map((one) => one.result)).toEqual([
+        { values: { DEPLOY_TOKEN: { value: Buffer.from(MARKER).toString("base64") } } },
+      ]);
+      await f.settled();
+      await vi.waitFor(() => expect(readdirSync(f.keysRuns)).toEqual([]), SETTLED);
+    },
+  );
+
+  it.each(["declined", "replaced"] as const)(
+    "never runs the tool there or hands the key when the confirmation is %s",
+    BUDGET,
+    async (why) => {
+      const f = await fixture({ keys: true, confirm: async () => why !== "declined" });
+      await f.owner.putSecret("unlock", "Vault unlock", Buffer.from(UNLOCK), {
+        discoverable: true,
+      });
+      const av = unlockTool(f.there);
+      expect((await f.command.bring(keyedBring(av, f.there))).state).toBe("waiting");
+      if (why === "replaced")
+        await f.owner.putSecret("unlock", "Vault unlock", Buffer.from(OTHER), {
+          discoverable: true,
+        });
+      await f.brings.bringInto({ pass: f.offer().pass, picked: ["s1"] });
+      expect(f.heard.map(({ ended }) => ended.state)).toEqual([
+        why === "declined" ? "not-brought" : "changed",
+      ]);
+      await f.settled();
+      expect(runs(f.there)).toBe(0);
+      expect(keyAnswers(f.route)).toEqual([]);
+      expect(deliveries(f.route)).toEqual([]);
+      // The follower there removes its private copies once it hears the bring ended.
+      await vi.waitFor(() => expect(readdirSync(f.keysRuns)).toEqual([]), SETTLED);
+    },
+  );
+});
+
+// Formal verification, bounded check. The rule, from docs/secrets.md's custody
+// rules ("its values go once") and the plan's "approved where Bring into
+// Secrets is pressed": a bring's kept keys are answered only to the computer
+// the bring came from, and only to the one work call that took them first,
+// that same call asked again after a cut-off included; no other call, and no
+// other computer, receives them, in any order of asks while the tool runs.
+// Bound: every sequence of one or two further `next` asks, each one of four
+// kinds, while the tool there holds the keys (4 + 16 = 20 cases).
+const OTHER_MAC = { id: "work-mac-2", label: "Studio Mac" };
+const ASKS = ["same call", "new call", "other computer, same call", "other computer"] as const;
+const SEQUENCES = [
+  ...ASKS.map((one) => [one]),
+  ...ASKS.flatMap((one) => ASKS.map((two) => [one, two])),
+];
+
+describe("a bring's kept keys go to one call from one computer", () => {
+  it.each(SEQUENCES.map((sequence) => [sequence.join(", then "), sequence] as const))(
+    "%s",
+    BUDGET,
+    async (_name, sequence) => {
+      const f = await fixture({ keys: true });
+      await f.owner.putSecret("unlock", "Vault unlock", Buffer.from(UNLOCK), {
+        discoverable: true,
+      });
+      const go = join(f.there, "go");
+      // The tool holds the keys until the asks below are made, then prints.
+      const av = tool(
+        f.there,
+        "av",
+        `while [ ! -f '${go}' ]; do sleep 0.01; done
+printf 'DEPLOY_TOKEN=%s\\0' "$VAULT_SESSION"`,
+      );
+      await f.command.bring(keyedBring(av, f.there));
+      const pressed = f.brings.bringInto({ pass: f.offer().pass, picked: ["s1"] });
+      await vi.waitFor(() => expect(keyAnswers(f.route)).toHaveLength(1), SETTLED);
+      const taker = f.route.find(({ answer }) => "run" in answer && answer.run.keys)?.call ?? "";
+      const asks = sequence.map((kind, index) => {
+        const computer = kind.startsWith("other computer") ? OTHER_MAC : BUILD_MAC;
+        const call = kind.endsWith("same call") ? taker : `extra-${index}`;
+        const answer = f.brings.elsewhere(TASK, computer, { op: "next", id: "keyed" }, call);
+        return { computer, call, answer };
+      });
+      writeFileSync(go, "");
+      await pressed;
+      const answered = await Promise.all(
+        asks.map(async (one) => ({ ...one, answer: await one.answer })),
+      );
+      // Worked out from the rule: keys only where both the computer and the call are the taker's.
+      expect(
+        answered.map(({ answer }) => "run" in answer && answer.run.keys !== undefined),
+      ).toEqual(answered.map(({ computer, call }) => computer === BUILD_MAC && call === taker));
+      expect(f.heard.map(({ ended }) => ended.state)).toEqual(["kept"]);
+    },
+  );
 });

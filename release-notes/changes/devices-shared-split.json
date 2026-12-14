@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "devices-shared-split",
+      "reason": "Internal: the shared device shapes split into files for where devices find a computer and its firewall, and for what this app is on the computer it runs on; devices.ts re-exports both, the phone bundles only reorder, and nothing a person sees changes."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "join-chips-follow-welcome",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Paste its link and Join by its address are ready sooner on a first launch",
+      "body": "When you open Infinitary for the first time and choose One already running, Paste its link and Join by its address now become available within a second of the first mate starting beside the window. Before, they could stay unavailable for up to five seconds after it was ready.",
+      "noPicture": "Nothing new is drawn: the two existing choices become available sooner.",
+      "noDocsSite": "Joining a first mate that already runs already says Paste its link and Join by its address join it; it never named the wait this fix shortens.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

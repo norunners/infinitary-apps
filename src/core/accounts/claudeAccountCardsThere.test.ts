@@ -45,8 +45,14 @@ function world(accounts: AccountView[]) {
     stopped: new Set<string>(),
     up: new Map<string, Card>(),
     withdrawn: [] as string[],
+    /** How many times the rules read the computer's sign-ins through the computer port. */
+    portReads: 0,
   };
   const said = (deviceId: string) => (deviceId === MINI ? state.signIns : null);
+  const portSaid = (deviceId: string) => {
+    state.portReads += 1;
+    return said(deviceId);
+  };
   const started = () =>
     [...state.waiting].flatMap(([accountId, tasks]) =>
       tasks.map(
@@ -63,7 +69,7 @@ function world(accounts: AccountView[]) {
   let tick = () => {};
   const host = startClaudeAccountCards({
     computerIds: () => (state.listed ? [MINI] : []),
-    computers: () => computersSaying(said, { now: () => NOW, names: { [MINI]: "Mac mini" } }),
+    computers: () => computersSaying(portSaid, { now: () => NOW, names: { [MINI]: "Mac mini" } }),
     // Where the switch card offers the move, by the rule every computer chooses by.
     selectors: () =>
       computerSelectors(said, {
@@ -98,7 +104,11 @@ function world(accounts: AccountView[]) {
       },
     },
   });
-  return { state, cards: { sync: () => tick(), signInEnded: host.signInEnded } };
+  return {
+    state,
+    cards: { sync: () => tick(), signInEnded: host.signInEnded },
+    tasksChanged: host.tasksChanged,
+  };
 }
 
 describe("the card asking an older Claude account on a computer to sign in once more", () => {
@@ -448,5 +458,34 @@ describe("one-active provider switch cards through startClaudeAccountCards", () 
     cards.sync();
     expect(state.up.size).toBe(0);
     expect(state.withdrawn).toEqual([[cardId, m.cardClaudeSwitchNothingWaits()]]);
+  });
+});
+
+// INF-10903: the home's read of its sign-ins opens every Claude account's
+// folder record, and a sync after task changes read them anew for each
+// account it asked about, so its folder reads grew with the square of the
+// accounts.
+describe("one sync's read of a computer's sign-ins", () => {
+  const spent = { class: "no_headroom" as const, since: NOW - 60_000, resetsAt: NOW + 3_600_000 };
+
+  it("reads each computer's sign-ins once a sync, however many accounts it has", async () => {
+    const { state, cards, tasksChanged } = world([
+      claude("max", { cutOff: spent }),
+      claude("pro"),
+      claude("team"),
+      claude("work"),
+      claude("lab"),
+    ]);
+    state.waiting.set("max", [
+      { id: "t-fix-the-login-page", title: "Fix the login page", project: "site" },
+    ]);
+    state.portReads = 0;
+    cards.sync();
+    expect(state.portReads).toBe(1);
+    expect(state.up.get(`card-claude-switch-max@${MINI}`)?.body).toContain("Fix the login page");
+    state.portReads = 0;
+    tasksChanged();
+    await Promise.resolve();
+    expect(state.portReads).toBe(1);
   });
 });

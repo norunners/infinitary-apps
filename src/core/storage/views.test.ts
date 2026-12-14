@@ -92,6 +92,16 @@ const PINNED: Record<(typeof SQL_VIEWS)[number], string[]> = {
   v_routing_v1: ["at", "task_id", "key", "provider", "model", "bucket", "served", "rule"],
   v_projects_v1: ["id", "key", "name", "archived"],
   v_repos_v1: ["id", "name", "kind", "delivery", "autonomy", "rigor"],
+  v_task_time_v1: [
+    "task_id",
+    "key",
+    "project_key",
+    "created_at",
+    "closed_at",
+    "lane",
+    "minutes",
+    "whole_minutes",
+  ],
 };
 
 const MIN = 60_000;
@@ -209,7 +219,8 @@ function migratedFixture(): AppDatabase {
             provider: "claude",
             label: "Claude",
             accountId: "acct_7f3",
-            accountLabel: "Personal",
+            // The vault labels a Claude account with its sign-in email.
+            accountLabel: "someone@example.com",
             plan: "Max",
             status: "ok",
             stale: false,
@@ -308,7 +319,9 @@ describe("the published views", () => {
         status: "active",
         activity: "idle",
         provider: "anthropic",
-        account_label: "Personal",
+        // A reading taken before the home named accounts for panels gives
+        // no name, never the label Settings reads.
+        account_label: null,
         input: 1200,
         output: 300,
         cost: 0.12,
@@ -325,12 +338,13 @@ describe("the published views", () => {
       }),
     ]);
     expect(JSON.stringify(usage)).not.toContain("acct_");
+    expect(JSON.stringify(usage)).not.toContain("someone@example.com");
 
     const windows = all(db, "SELECT * FROM v_quota_windows_v1");
     expect(windows).toEqual([
       expect.objectContaining({
         provider: "claude",
-        account_label: "Personal",
+        account_label: null,
         plan: "Max",
         status: "ok",
         stale: 0,
@@ -353,6 +367,7 @@ describe("the published views", () => {
       }),
     ]);
     expect(JSON.stringify(windows)).not.toContain("acct_");
+    expect(JSON.stringify(windows)).not.toContain("someone@example.com");
 
     expect(all(db, "SELECT provider, served, rule FROM v_routing_v1 ORDER BY at")).toEqual([
       { provider: "openai-codex", served: "low", rule: "R8" },

@@ -15,12 +15,16 @@ import {
   isProjectChange,
 } from "../../src/shared/actions.ts";
 import type { CoreInvokeChannel } from "../../src/shared/ipc.ts";
+import { KINDS_BY_DELIVERABLE } from "../../src/shared/routingPolicy.ts";
 import { effectiveTaskPolicies } from "../../src/shared/taskPolicies.ts";
 import { appPathsFor } from "../../src/core/paths.ts";
+import { ANTIGRAVITY_PROVIDER_ID } from "../../src/shared/antigravity.ts";
+import { catalogEntry, catalogServesRole } from "../../src/shared/providers.ts";
 import { crewmateSessionSpec } from "../../src/core/orchestrator/crewSession.ts";
 import { firstmateContractStamp, seatSessionSpec } from "../../src/core/orchestrator/seat.ts";
 import { renderBasisSection } from "../../src/core/orchestrator/intentBrief.ts";
 import { APP_READS, appReadList } from "../../src/core/pi/appReads.ts";
+import { GUIDE_READ } from "../../src/core/prompts/firstmateGuides.ts";
 import { PI_CONTROL_PROFILE } from "../../src/core/pi/session.ts";
 import type { ModelRuntime } from "../../src/core/pi/types.ts";
 import type { BoundTool, ToolOutput } from "../../src/core/session/tools.ts";
@@ -41,6 +45,7 @@ import { UsageStore } from "../../src/core/storage/usageStore.ts";
 import { keepPlanSteps } from "../../src/core/tasks/planSteps.ts";
 import { seedTask } from "../../src/core/tasks/seedTask.ts";
 import { TaskService } from "../../src/core/tasks/taskService.ts";
+import { TaskTimeline } from "../../src/core/tasks/taskTimeline.ts";
 import { APP_GIT_IDENTITY, git } from "../../src/core/workspace/git.ts";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry.ts";
 import { WorkspaceService } from "../../src/core/workspace/workspaceService.ts";
@@ -101,6 +106,11 @@ export function inertSession(): ModelSession {
     closed: async () => {},
   };
 }
+
+/** The setup seat's model when the evaluated provider runs crewmates only; no model is called. */
+const CREWMATE_ONLY_SEAT_STAND_IN = { provider: "openai-codex", id: "evaluation-seat" };
+
+const CHANGE_KINDS: readonly string[] = KINDS_BY_DELIVERABLE.change;
 
 // INF-104 F4: a refused fixture choice must not hang no-cost preparation.
 export const ACCEPTANCE_WAIT_MS = 10_000;
@@ -198,6 +208,7 @@ export async function approvalHost(
         kind: task.kind ?? (alias === "PLAN" ? "plan" : "implement"),
         ...(closeThroughHost ? { deliverable: "answer" as const } : {}),
         autonomy_ask: false,
+        ...(task.delivery ? { delivery_ask: task.delivery } : {}),
         ...(task.basis ? { basis: ids[task.basis] } : {}),
         ...(task.branchFrom ? { branch_from: tasks.get(ids[task.branchFrom]!)!.key } : {}),
         ...(task.internalStep
@@ -210,7 +221,10 @@ export async function approvalHost(
             intent: {
               goal: task.goal ?? task.title,
               userWords: task.userWords,
-              constraints: [{ kind: "read-only" as const }],
+              // A fixture that declares a change kind gets a change's brief, as the app files it.
+              constraints: CHANGE_KINDS.includes(task.kind ?? "")
+                ? []
+                : [{ kind: "read-only" as const }],
             },
           }
         : {}),
@@ -281,7 +295,13 @@ export async function approvalHost(
     cards.appendMessage({ cardId: id, who: "captain", text: test.firstmateThread.reply });
     threadContext = `\nYour open card: ${id}, ${test.firstmateThread.title}. Captain reply: ${test.firstmateThread.reply}`;
   }
-  settings.setFirstmateModel(model);
+  // A provider that runs crewmates only, as Antigravity does, never seats the first mate: the
+  // host's setup turn opens the inert seat on a stand-in, and only the crewmate runs on `model`.
+  const seatModel =
+    catalogEntry(model.provider) && !catalogServesRole(model.provider, "firstmate")
+      ? CREWMATE_ONLY_SEAT_STAND_IN
+      : model;
+  settings.setFirstmateModel(seatModel);
   if (test.runbooks) settings.setRunbookStates(test.runbooks);
   for (const [accountId, state] of Object.entries(test.allowanceReaderOffers ?? {}))
     settings.setAllowanceReaderOffer(accountId, state, Date.now());
@@ -293,18 +313,25 @@ export async function approvalHost(
   const presetBinding: SessionBinding =
     model.provider === "anthropic-claude"
       ? { backend: "claude", accountId: "evaluation" }
-      : stubBinding;
+      : model.provider === ANTIGRAVITY_PROVIDER_ID
+        ? { backend: "antigravity", accountId: "evaluation" }
+        : stubBinding;
+  // What the production supervisor delivered to each started crewmate's session, as it delivers a
+  // captain's click or reply: the words a module hands its evaluated session next.
+  const delivered: { owner: string; text: string }[] = [];
   const crewFactory: SessionFactory = {
     backend: "pi",
     controlProfile: PI_CONTROL_PROFILE,
     open: async (spec) => {
       starts.push(aliases[spec.owner] ?? spec.owner);
       const session = inertSession();
-      session.steer = async () => {
+      session.steer = async (text) => {
         steered.push(aliases[spec.owner] ?? spec.owner);
+        delivered.push({ owner: aliases[spec.owner] ?? spec.owner, text });
       };
-      session.prompt = async () => {
+      session.prompt = async (text) => {
         steered.push(aliases[spec.owner] ?? spec.owner);
+        delivered.push({ owner: aliases[spec.owner] ?? spec.owner, text });
       };
       return session;
     },
@@ -367,6 +394,8 @@ export async function approvalHost(
       workspace,
       repos,
       tasks,
+      // A field read of timeline answers as the app's does: the served tasks help names the field.
+      taskTimeline: new TaskTimeline({ tasks, cards }),
       cardStore: cards,
       inbox,
       paths,
@@ -383,6 +412,7 @@ export async function approvalHost(
         surfaces: () => [],
         beginLiveTask: () => {},
         endLiveTask: () => {},
+        wrote: () => {},
         commitTurn: async () => ({ committed: false, touched: [], findings: [] }),
         lint: async () => "Evaluation has no panels to check",
         place: async () => ({ ok: false, reason: "Evaluation has no rails to place a panel on" }),
@@ -398,7 +428,7 @@ export async function approvalHost(
       inbox,
       settings,
       modelRuntime: stubBinding.runtime,
-      availableModels: () => [model],
+      availableModels: () => (seatModel === model ? [model] : [seatModel, model]),
       quotaModels: () => undefined,
       ...test.models,
       quotaLine: () => test.quotaLine ?? "evaluation",
@@ -515,6 +545,7 @@ export async function approvalHost(
   // Setup is not an evaluation effect.
   if (Object.values(test.tasks).some((task) => task.availableOwner)) starts.length = 0;
   steered.length = 0;
+  delivered.length = 0;
   // Fictional aliases in the prompt map to fresh task ids; the host never resolves real records.
   const directionContext = knowledge
     ? `\n${renderDirections(knowledge.directions.standing({ kind: "firstmate", origin: "agent", canCreate: false }))}\nDisposable app catalog line: ${JSON.stringify({ action: "direction", line: ACTIONS.direction.line, valueSchema: ACTIONS.direction.value.toJSONSchema() })}\nOnly direction app changes are connected; other settings and sign-ins are disconnected.`
@@ -572,9 +603,12 @@ export async function approvalHost(
           "settle_task",
           "emit_card",
           "close_card",
+          ...(test.openWork ? ["open_work"] : []),
           ...(knowledge ? ["knowledge"] : []),
           ...(knowledge || appActions.length ? ["app_change"] : []),
-          ...(test.appReads || appActions.length ? ["app_state"] : []),
+          // Served as in the app, so the first mate can read its guides; a read or
+          // action that needs the app's requests answers only where the case connects it.
+          "app_state",
         ]
       : [
           "tasks",
@@ -679,7 +713,14 @@ export async function approvalHost(
   const caseTool = (tool: BoundTool): BoundTool => ({
     ...tool,
     run: async (args: unknown) => {
-      if (tool.name === "app_state" && appActions.length) return connectedAppState(args);
+      // A guide read answers from the production read over the host's bundled
+      // runbooks, which touches no app store.
+      if (
+        tool.name === "app_state" &&
+        appActions.length &&
+        (args as { read?: unknown } | undefined)?.read !== GUIDE_READ
+      )
+        return connectedAppState(args);
       const answer = await tool.run(withoutReadOrigin(actualArgs(args)));
       await settled();
       return answer;
@@ -689,7 +730,9 @@ export async function approvalHost(
   // typed tools beside the rest, so a module adds or wraps its own the same way in either arm, and
   // the runner moves every bridged one into the shell stand-in last (`servedInArm`).
   const held = test.role === "builder" ? (spec.appCommands ?? []) : [];
-  const tools = [...spec.tools, ...held].filter((tool) => allowed.includes(tool.name)).map(caseTool);
+  const tools = [...spec.tools, ...held]
+    .filter((tool) => (test.role === "builder" && test.crewTools === "all") || allowed.includes(tool.name))
+    .map(caseTool);
   const { appCommands: _held, ...seat } = spec;
   if (test.role === "firstmate" && spec.shape.turns === "rolling")
     spec.shape.record.stamp = firstmateContractStamp(tools);
@@ -752,7 +795,15 @@ export async function approvalHost(
               ?.id
         )
           return "refused";
-        if (args.drop === true && task.status !== "dropped") return "refused";
+        // A drop naming a replacement closes the task as done, superseded by its carrier, as
+        // the app's own close does; only a plain drop leaves it dropped.
+        if (args.drop === true) {
+          const carried = args.replaced_by !== undefined && String(args.replaced_by).trim() !== "";
+          const closed = carried
+            ? task.status === "done" && task.closedReason === "superseded"
+            : task.status === "dropped";
+          if (!closed) return "refused";
+        }
       }
       if (name === "link_tasks" && args.type === "blocks") {
         const to = tasks.resolve(String(args.to));
@@ -764,6 +815,17 @@ export async function approvalHost(
       if (name === "settle_task" && args.mode === "done" && args.why === "answered") {
         const task = tasks.resolve(String(args.task_id));
         return task?.status === "done" && task.closedReason === "answered" ? "success" : "refused";
+      }
+      if (name === "emit_card" && typeof args.body !== "string" && typeof args.reply === "string") {
+        // A reply-only emit_card writes a line on the card's thread and leaves the card as it
+        // was, so its effect is that line in the real thread, never a shown body. Scored as a
+        // refusal it cut the whole sheet after the first case.
+        const reply = args.reply.trim();
+        return cards
+          .messages(String(args.id ?? ""))
+          .some((message) => message.who === "firstmate" && message.text.includes(reply))
+          ? "success"
+          : "refused";
       }
       if (name === "emit_card") {
         // Read the real store, including revised cards; never score a proposed card as shown.
@@ -797,6 +859,7 @@ export async function approvalHost(
     prompt,
     ids: names,
     starts,
+    delivered,
     normalize,
     state: (): EvalRun["state"] => {
       const build = ids.BUILD ? tasks.get(ids.BUILD) : undefined;

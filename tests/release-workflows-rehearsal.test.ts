@@ -76,7 +76,7 @@ describe("the signed channel workflow", () => {
     // Both profiles run the hosted Linux checks, which publication waits for.
     for (const profile of ["stable", "alpha"]) {
       expect(lanes(profile)).toContain("linux-checks");
-      expect(verifyLinuxTests({ profile })).toHaveLength(8);
+      expect(verifyLinuxTests({ profile })).toHaveLength(9);
     }
     // The signing job repeats none of the checks the lanes beside it run:
     // after the install, and the live alpha's read of the tap, it builds.

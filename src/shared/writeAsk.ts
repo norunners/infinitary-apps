@@ -61,8 +61,9 @@ export type ForgeWriteAsk = {
   /**
    * The captain's yes the crewmate named as its allowance, which still stood
    * when it was sent without a click (`docs/forge.md`, "A write that asks"):
-   * a heard project direction's `d:` id, a card on Already allowed, or
-   * `standing`. Absent on a write the captain's click sent.
+   * a heard direction's `d:` id the task's crew is served (its project's or
+   * an everywhere one), a card on Already allowed, or `standing`. Absent on
+   * a write the captain's click sent.
    */
   yes?: string;
   at: number;

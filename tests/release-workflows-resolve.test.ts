@@ -12,7 +12,6 @@ import {
   publicTagFor,
 } from "../src/core/update/updateChannels";
 import { compareSemver, isAlphaVersion } from "../src/shared/semver";
-import { BUNDLED_NAMING } from "./helpers/namingRunbook";
 import {
   loadYamlFile,
   read,
@@ -598,13 +597,13 @@ describe("resolving a release", () => {
     expect(resolve(clone, { CANDIDATE: breaking }).outputs.version).toBe("0.2.0-alpha.7");
     // INF-228 F2: the actual squash-summary owner keeps the release reader's footer reachable.
     const footer = commit(
-      `fix: x\n\n${presentationCommitMessage(
-        {
-          whatChanged: ["Move saved data to the new folder."],
-          projectText: "BREAKING CHANGE: saved data moves",
+      `fix: x\n\n${presentationCommitMessage({
+        whatChanged: ["Move saved data to the new folder."],
+        squash: {
+          subject: "fix: x",
+          body: "Move saved data to the new folder.\n\nBREAKING CHANGE: saved data moves",
         },
-        BUNDLED_NAMING,
-      )}`,
+      })}`,
       { "src.txt": "8" },
     );
     git(clone, "tag", "v0.2.0", breaking);

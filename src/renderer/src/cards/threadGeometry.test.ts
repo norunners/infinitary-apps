@@ -339,20 +339,31 @@ describe("how wide a card is on the stage (Q5 to Q7)", () => {
 });
 
 describe("how wide a maximized card is (FI3-1133, extent A)", () => {
-  it("takes the window less 16 px each side, whatever width it asked for", () => {
+  it("takes the window less 16 px each side with no panel expanded, whatever width it asked for, and folds the rails' collapsed headers away", () => {
     for (const window of [960, 1200, 1440, 1728, 2560])
-      expect(maximizedPlacement(window, false)).toEqual({
+      expect(maximizedPlacement(window, NONE(), false)).toEqual({
         home: "none",
+        folded: true,
         card: window - THREAD_STAGE_MARGIN,
         thread: 0,
       });
   });
 
   it("keeps an open thread at its own width beside it, and the card takes the rest", () => {
-    expect(maximizedPlacement(960, true)).toEqual({ home: "beside", card: 568, thread: 360 });
-    expect(maximizedPlacement(1440, true)).toEqual({ home: "beside", card: 1048, thread: 360 });
+    expect(maximizedPlacement(960, NONE(), true)).toEqual({
+      home: "beside",
+      folded: true,
+      card: 568,
+      thread: 360,
+    });
+    expect(maximizedPlacement(1440, NONE(), true)).toEqual({
+      home: "beside",
+      folded: true,
+      card: 1048,
+      thread: 360,
+    });
     for (let window = 960; window <= 2560; window += 11) {
-      const placed = maximizedPlacement(window, true);
+      const placed = maximizedPlacement(window, NONE(), true);
       expect(placed.thread).toBeGreaterThanOrEqual(THREAD_MIN);
       expect(placed.thread).toBeLessThanOrEqual(THREAD_MAX);
       expect(placed.card + placed.thread).toBe(window - THREAD_STAGE_MARGIN);
@@ -360,7 +371,82 @@ describe("how wide a maximized card is (FI3-1133, extent A)", () => {
   });
 
   it("puts the thread in place where the two cannot both fit, as the stage does", () => {
-    expect(maximizedPlacement(700, true)).toEqual({ home: "in-place", card: 668, thread: 0 });
+    expect(maximizedPlacement(700, NONE(), true)).toEqual({
+      home: "in-place",
+      folded: true,
+      card: 668,
+      thread: 0,
+    });
+  });
+});
+
+/**
+ * A maximized view beside the open side panels (#362's approved plan:
+ * "Keep them beside every maximized view while the card has room", and
+ * question 2's "Full card width, 1,040 px; panels stay from 1,787 px
+ * windows"). The panels' symmetric room is twice max(300 px, 20% of the
+ * window), as on the stage.
+ */
+describe("a maximized view beside the docked side panels (#362)", () => {
+  it("stands between the panels in a 1,920 px window: 1,920 - 768 - 32 = 1,120 px", () => {
+    expect(maximizedPlacement(1920, BOTH(1920), false)).toEqual({
+      home: "none",
+      folded: false,
+      card: 1120,
+      thread: 0,
+    });
+    expect(maximizedPlacement(2560, ONE(2560), false)).toEqual({
+      home: "none",
+      folded: false,
+      card: 1504,
+      thread: 0,
+    });
+  });
+
+  it("keeps the panels from a 1,787 px window and folds them under it, taking the window", () => {
+    // 1,787 - 2 x 357.4 - 32 = 1,040.2: a Full card's width still fits between them.
+    const kept = maximizedPlacement(1787, BOTH(1787), false);
+    expect(kept.folded).toBe(false);
+    expect(kept.card).toBeCloseTo(1040.2);
+    // 1,786 - 2 x 357.2 - 32 = 1,039.6: the panels fold.
+    expect(maximizedPlacement(1786, BOTH(1786), false)).toEqual({
+      home: "none",
+      folded: true,
+      card: 1786 - THREAD_STAGE_MARGIN,
+      thread: 0,
+    });
+    expect(maximizedPlacement(1440, BOTH(1440), false)).toEqual({
+      home: "none",
+      folded: true,
+      card: 1408,
+      thread: 0,
+    });
+  });
+
+  it("is never narrower than a Full card while the panels stay", () => {
+    for (let window = 960; window <= 3440; window += 7) {
+      const placed = maximizedPlacement(window, BOTH(window), false);
+      if (!placed.folded) expect(placed.card).toBeGreaterThanOrEqual(CARD_SIZES.full);
+      else expect(placed.card).toBe(window - THREAD_STAGE_MARGIN);
+    }
+  });
+
+  it("puts an open thread beside the card within the room between the panels", () => {
+    // The stage is 1,920 - 768 = 1,152 px: the thread keeps 360 px and the card the rest.
+    expect(maximizedPlacement(1920, BOTH(1920), true)).toEqual({
+      home: "beside",
+      folded: false,
+      card: 760,
+      thread: 360,
+    });
+  });
+
+  it("leaves the stage's own fold for a Full card at 720 px of room", () => {
+    // 1,440 - 600 - 32 = 808 px: a Full card keeps the panels on the stage, though maximized folds them.
+    expect(cardPlacement(1440, BOTH(1440), { width: "full" })).toEqual({
+      folded: false,
+      card: 808,
+    });
   });
 });
 
@@ -426,16 +512,25 @@ describe("where a browser's docked request goes", () => {
     });
   });
 
-  it("gives a maximized page the window less the column, folding it only where the page would be narrow", () => {
+  it("gives a maximized page its room less the column, folding the column only where the page would be narrow", () => {
+    // Under a Full card's room between the panels they fold, and the page and column take the window.
     expect(requestPlacement(1440, BOTH(1440), page, undefined, true)).toEqual({
       open: true,
-      folded: false,
+      folded: true,
       page: 1440 - THREAD_STAGE_MARGIN - THREAD_MAX,
       column: THREAD_MAX,
     });
+    // From there the panels stay, and the pair takes the room between them (#362).
+    expect(requestPlacement(1920, BOTH(1920), page, undefined, true)).toEqual({
+      open: true,
+      folded: false,
+      page: 1920 - BOTH(1920) - THREAD_STAGE_MARGIN - THREAD_MAX,
+      column: THREAD_MAX,
+    });
+    // With no panel expanded the rails fold away, collapsed headers and all (#362's review).
     expect(requestPlacement(960, 0, page, undefined, true)).toEqual({
       open: false,
-      folded: false,
+      folded: true,
       page: 960 - THREAD_STAGE_MARGIN,
       column: 0,
     });

@@ -1,7 +1,10 @@
+import { FRAME_SANDBOX } from "@shared/plugins/containment";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
 import { useCardReadingPlace } from "../../src/renderer/src/cards/cardReadingPlace";
+import { ResponseCard } from "../../src/renderer/src/design/cards/ResponseCard";
 
 /**
  * A live card's reading place across the stage's copies of it (INF-513,
@@ -67,7 +70,7 @@ class Copy {
   }
 }
 
-const copies: Copy[] = [];
+const copies: { retire(): void }[] = [];
 const copy = (drawing: Drawing) => {
   const made = new Copy(drawing);
   copies.push(made);
@@ -154,4 +157,97 @@ test("the captain's own scroll on the promoted card becomes its reading place", 
   await frames();
   prepared.retire();
   expect(await nextVisit(id)).toBe(120);
+});
+
+/**
+ * INF-11003: the captain could not scroll a decision card's body to its top.
+ * A body that comes back shorter than the place its last visit saved, as
+ * when a fold read deep into reloads closed, stands at its end with the
+ * restore still waiting; a scroll that reached the top dropped the card's
+ * edge fade, and the restore that change ran put the body back at its end.
+ * The numbers are the reproduction's card at 1280 x 800 on a Mac: its body
+ * scrolled 892 px with the fold open and 225 px with it closed, 311 px tall.
+ */
+const SCROLLER = 311;
+const FOLD_OPEN = 892;
+const FOLD_CLOSED = 225;
+
+const FOLD_WORDS = `<p>I rewrote this card around the new question set. A split set gets the
+first model its best result so far, but it is slightly worse than the one question for the
+second model. One more wording round needs more questions than you allowed.</p>
+<details><summary>Questions, reading rules and what comes next</summary><ul>
+<li>One rewording of the per-computer question, scored on the tuning cases for both models.</li>
+</ul></details>`;
+
+/**
+ * A shown card as `StackedCard` draws it: the real `ResponseCard`, whose body
+ * scroller holds the reading place and marks its scrolled edge, with the
+ * words in a sandboxed frame of their own origin, as tall as they are.
+ */
+function FramedCard({ id, scrolls }: { id: string; scrolls: number }) {
+  const ref = useCardReadingPlace(id, true);
+  return (
+    <ResponseCard
+      kind="decision"
+      title="A split question set is the best so far"
+      corner={false}
+      minHeight={0}
+      bodyRef={ref}
+      // The body's room in that card, with no air under the frame, so the body scrolls `scrolls` px.
+      bodyStyle={{ flex: "none", height: SCROLLER, paddingBottom: 0 }}
+    >
+      <iframe
+        title="Card body"
+        sandbox={FRAME_SANDBOX}
+        scrolling="no"
+        srcDoc={FOLD_WORDS}
+        style={{ display: "block", width: "100%", border: 0, height: SCROLLER + scrolls }}
+      />
+    </ResponseCard>
+  );
+}
+
+/** One visit to the framed card, whose body scrolls `scrolls` px. */
+async function framedVisit(id: string, scrolls: number): Promise<HTMLDivElement> {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  flushSync(() => root.render(<FramedCard id={id} scrolls={scrolls} />));
+  copies.push({
+    retire: () => {
+      root.unmount();
+      host.remove();
+    },
+  });
+  await frames();
+  return host.querySelector("[data-card-body]") as HTMLDivElement;
+}
+
+test("a person's wheel over the words takes a card to its top when its place is past the body's end", async () => {
+  const id = "read-fold-closed";
+  const open = await framedVisit(id, FOLD_OPEN);
+  expect(open.scrollHeight - open.clientHeight).toBe(FOLD_OPEN);
+  open.scrollTop = FOLD_OPEN;
+  await frames();
+  for (const made of copies.splice(0)) made.retire();
+
+  const closed = await framedVisit(id, FOLD_CLOSED);
+  expect(closed.scrollHeight - closed.clientHeight).toBe(FOLD_CLOSED);
+  // The closest the body comes to the place it cannot hold.
+  expect(closed.scrollTop).toBe(FOLD_CLOSED);
+  let heard = 0;
+  closed.addEventListener("wheel", () => heard++);
+  const ended = new Promise((done) => closed.addEventListener("scrollend", done, { once: true }));
+  // Over the middle of the body, where its frame is.
+  await userEvent.wheel(closed, { delta: { y: -2 * FOLD_CLOSED } });
+  await ended;
+  await frames();
+  // The wheel went to the frame's own page: the card never heard it.
+  expect(heard).toBe(0);
+  expect(closed.scrollTop).toBe(0);
+  for (const made of copies.splice(0)) made.retire();
+
+  // The top they scrolled to is the card's reading place now.
+  const again = await framedVisit(id, FOLD_CLOSED);
+  expect(again.scrollTop).toBe(0);
 });

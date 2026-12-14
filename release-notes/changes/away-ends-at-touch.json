@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "away-ends-at-touch",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Your first touch after your Mac's screen wakes counts you as back",
+      "body": "When your Mac's screen saver or sleeping screen ended without the app hearing it, the app kept counting you as away: the card in front stayed marked 1 new, the ambient music stayed paused and the first mate's figure stayed still. Now your first touch of the keyboard or mouse after that, or unlocking your Mac, counts you as back.",
+      "noPicture": "Nothing on screen looks different; the card's mark, the music and the figure now stop waiting once you are back.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

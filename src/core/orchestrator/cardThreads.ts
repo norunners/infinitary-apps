@@ -1,5 +1,6 @@
 import type { AttachmentRef } from "@shared/attachments";
 import { cardAnswerLines } from "@shared/cardAnswerLines";
+import { ANYTHING_ELSE_MAX_CHARS, withAnythingElse } from "@shared/cardAnswers";
 import { ANSWER_DONE_LABEL } from "@shared/cardLeave";
 import type { CardNote } from "@shared/cardNotes";
 import {
@@ -21,19 +22,27 @@ import {
   takesTaskFacts,
 } from "@shared/cards";
 import type { CrewResponse } from "@shared/crewResponses";
+import { SETTLED_BY_REPLY_ACTION_ID } from "@shared/endedCard";
+import * as m from "@shared/i18n/messages.generated";
 import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import type { RequiredActionText } from "@shared/requiredActions";
 import { cutText } from "@shared/textCut";
-import { revisedLineWords } from "@shared/threadLines";
 import { appTool } from "../axi/appToolWords";
 import type { MessageFile } from "../overflow";
 import { decidedCardWidth } from "../pi/cardWidth";
 import type { EmittedCardInput } from "../session/tools";
 import { TaskService } from "../tasks/taskService";
+import { cardConsents } from "./automaticChoice";
 import { buildEmittedCard, cardEmitter, FIRSTMATE_CARD_PREFIX } from "./cardEmit";
-import { cardMutationText } from "./cardMutationText";
+import { cardMutationText, heldLineWords } from "./cardMutationText";
 import { resolveRevisionTargets, revisionLinks } from "./cardNavigation";
-import { firstmateSignOffRefusal, SIGNED_OFF_ACTION_ID, signOffRefusal } from "./cardSignOff";
+import {
+  crewmateSettleRefusal,
+  firstmateSettleRefusal,
+  firstmateSignOffRefusal,
+  SIGNED_OFF_ACTION_ID,
+  signOffRefusal,
+} from "./cardSignOff";
 import type { CardAuthorRef, CardServiceHost, CardStack } from "./cardStackTypes";
 import { FIRSTMATE_DOWN_CARD_IDS } from "./hostCards";
 import { waitingCardWords } from "./idleWakes";
@@ -48,6 +57,8 @@ import {
 import type { WakeCard } from "./reportWakes";
 import { requiredActionCard, requiredActionProvenance } from "./requiredActionCard";
 import { openReviewQuestions } from "./reviewCard";
+import { revisionLineWords } from "./revisionLine";
+import { type StackHold, stackHold, stackHoldWords } from "./stackHold";
 
 /**
  * A card's thread and every write on someone else's card
@@ -130,6 +141,8 @@ type ReplyInput = {
   answersMessage?: number;
   /** The crewmate judged the captain's message says they are done (INF-2845). */
   signsOff?: boolean;
+  /** What the crewmate judged the captain's message decided, ending the card (#454). */
+  settles?: string;
   operationId?: string;
   response?: CrewResponse;
 };
@@ -256,7 +269,23 @@ export class CardThreads {
     }
     const caller: CardCaller = { actor: "crewmate", taskId };
     const signsOff = input.signsOff === true;
-    if (signsOff) {
+    const settles = input.settles;
+    if (settles !== undefined) {
+      const shown = this.stack.cards.get(id);
+      const refusal = crewmateSettleRefusal({
+        taskId,
+        card: shown,
+        record: this.host.tasks.get(taskId),
+        answersMessage: input.answersMessage,
+        interim: input.interim === true,
+        waitingOn: this.waitingOn(id),
+        reason: settles,
+        signsOff,
+        consent: shown ? this.consentOn(shown) : false,
+      });
+      // i18n-exempt: the crewmate's tool answer, served only to a model
+      if (refusal) return `Nothing was written: ${refusal}`;
+    } else if (signsOff) {
       const refusal = signOffRefusal({
         taskId,
         card: this.stack.cards.get(id),
@@ -279,10 +308,29 @@ export class CardThreads {
     const question = this.host.cardStore.awaitingAuthor(id)
       ? this.host.cardStore.newestCaptainMessage(id)
       : this.endedQuestion(id);
+    const held = heldLineWords(mutation);
     if (input.interim === true && question) {
-      return `Posted in the thread on "${card.title}" (${id}); the captain's message ${question.id} still waits for your answer when the work is done, in a line naming it in answers_message.`;
+      return `Posted in the thread on "${card.title}" (${id}); the captain's message ${question.id} still waits for your answer when the work is done, in a line naming it in answers_message.${held}`;
     }
     const replied = `Replied in the thread on "${card.title}" (${id}).`;
+    if (settles !== undefined && mutation.answered === input.answersMessage) {
+      const shown = this.stack.cards.get(id);
+      const closed = this.settle(id, settles);
+      // i18n-exempt: the crewmate's tool answer, served only to a model
+      const left = this.stack.ended.has(id)
+        ? "its choices are gone, and since the captain had seen it, it stays on their screen marked settled by their reply until they close it"
+        : "its choices are gone and it left the stack";
+      // i18n-exempt: the crewmate's tool answer, served only to a model
+      const settled = `${replied} It answers the captain's message ${mutation.answered} and settles the card: ${left}; their message is kept as its answer.`;
+      if (closed) {
+        // i18n-exempt: the crewmate's tool answer, served only to a model
+        return `${settled} Your task closes as answered, and the first mate hears their words and your line. End your turn.`;
+      }
+      // i18n-exempt: the crewmate's tool answer, served only to a model
+      return shown?.continues === true || shown?.answering !== true
+        ? `${settled} Go on with the work their reply decided, then report.`
+        : `${settled} Your task stays open; report when your work is done.`;
+    }
     if (signsOff && mutation.answered === input.answersMessage) {
       const closed = this.signOff(id);
       // i18n-exempt: the crewmate's tool answer, served only to a model
@@ -304,8 +352,8 @@ export class CardThreads {
     // (INF-990 friction 4): the receipt names the card that still waits.
     const still = this.threadsAwaitingAuthor(taskId).filter((other) => other.id !== id);
     return still.length > 0
-      ? `${replied}${answered} ${stillWaitingWords(still)}`
-      : `${replied}${answered}`;
+      ? `${replied}${answered} ${stillWaitingWords(still)}${held}`
+      : `${replied}${answered}${held}`;
   }
 
   /**
@@ -329,6 +377,53 @@ export class CardThreads {
       undefined,
       () => this.host.captainResponded?.(card, "signed-off"),
       { by },
+    );
+  }
+
+  /**
+   * The captain's message the card waits on for its author's answer, if any.
+   */
+  private waitingOn(id: string): number | undefined {
+    return this.host.cardStore.awaitingAuthor(id)
+      ? this.host.cardStore.newestCaptainMessage(id)?.id
+      : undefined;
+  }
+
+  /** Whether the card's task keeps a consent on it outside its actions (`cardConsents`). */
+  private consentOn(card: Card): boolean {
+    const record = card.taskId ? this.host.tasks.get(card.taskId) : undefined;
+    const { allowance, validationDecision } = cardConsents(record?.delivery, card.id);
+    return allowance || validationDecision;
+  }
+
+  /**
+   * The captain's line under a decision settled it, and the card's author
+   * marked it so (#454, the captain's pick on INF-11646: "Marked settled by
+   * your reply, your words kept as its answer"): the card resolves through
+   * the sign-off's one resolution path, so its choices go and a card the
+   * captain had seen stays, ended, with one Close and the settled line. The
+   * captain's message is the resolution's answer, in their words, so the
+   * past card and a repeated question read it (`answeredQuestionRefusal`).
+   * A crewmate's answer task closes as answered when the card does not
+   * continue, as the captain's choice on it would close it. Returns whether
+   * a task closed.
+   */
+  private settle(id: string, reason: string, by: "crewmate" | "firstmate" = "crewmate"): boolean {
+    const card = this.stack.cards.get(id);
+    if (!card) return false;
+    const asked = this.host.cardStore.newestCaptainMessage(id)?.text ?? "";
+    return this.stack.resolve(
+      {
+        ...card,
+        actions: [{ id: SETTLED_BY_REPLY_ACTION_ID, label: m.pastEndingSettledByReply() }],
+      },
+      SETTLED_BY_REPLY_ACTION_ID,
+      SETTLED_BY_REPLY_ACTION_ID,
+      withAnythingElse([], cutText(asked, ANYTHING_ELSE_MAX_CHARS)),
+      by,
+      undefined,
+      () => this.host.captainResponded?.(card, "settled"),
+      { by, settled: { reason: reason.trim() } },
     );
   }
 
@@ -366,6 +461,49 @@ export class CardThreads {
     return {
       // i18n-exempt: the first mate's tool answer, served only to a model
       text: `Replied in the thread on "${card.title}" (${id}). It answers the captain's message ${mutation.answered} and signs the card off: ${left}, and each message it was shown for counts it as the answer.`,
+      mutation,
+    };
+  }
+
+  /**
+   * The first mate's line on its own decision that the captain's reply
+   * settled (#454): written as any thread answer, then the card resolves
+   * as settled through the same path as a crewmate's mark (`settle`), so
+   * its choices go and the captain's message is kept as its answer. A
+   * refused mark writes nothing.
+   */
+  settleFromFirstmate(
+    input: Pick<ReplyInput, "cardId" | "text" | "answersMessage" | "operationId" | "interim"> & {
+      settles: string;
+      signsOff?: boolean;
+    },
+  ): { text: string; mutation?: CardMutation } {
+    const id = input.cardId;
+    const card = this.stack.cards.get(id);
+    const refusal = firstmateSettleRefusal({
+      card,
+      answersMessage: input.answersMessage,
+      interim: input.interim === true,
+      waitingOn: this.waitingOn(id),
+      reason: input.settles,
+      signsOff: input.signsOff === true,
+      consent: card ? this.consentOn(card) : false,
+    });
+    // i18n-exempt: the first mate's tool answer, served only to a model
+    if (refusal || !card) return { text: `Nothing was written: ${refusal}` };
+    const { settles: _settles, signsOff: _signsOff, ...line } = input;
+    const mutation = this.replyAs({ actor: "firstmate" }, line);
+    if (mutation.effect !== "reply-only" || mutation.answered !== input.answersMessage) {
+      return { text: cardMutationText(mutation), mutation };
+    }
+    this.settle(id, input.settles, "firstmate");
+    // i18n-exempt: the first mate's tool answer, served only to a model
+    const left = this.stack.ended.has(id)
+      ? "its choices are gone, and since the captain had seen it, it stays on their screen marked settled by their reply until they close it"
+      : "its choices are gone and it left the stack";
+    return {
+      // i18n-exempt: the first mate's tool answer, served only to a model
+      text: `Replied in the thread on "${card.title}" (${id}). It answers the captain's message ${mutation.answered} and settles the card: ${left}, and their message is kept as its answer. Carry out what their reply decided.`,
       mutation,
     };
   }
@@ -507,7 +645,7 @@ export class CardThreads {
    * (INF-6523 part 3), which the app already handed to the reviewer.
    */
   wakeCards(taskId: string): { cards: WakeCard[]; reviewCards?: WakeCard[] } {
-    const cards = [...this.stack.cards.values()];
+    const cards = [...this.stack.cards.values()].filter((card) => !this.stackHold(card.id));
     const reviewCards = openReviewQuestions(cards, taskId, this.host.tasks);
     return {
       cards: cards
@@ -613,6 +751,7 @@ export class CardThreads {
     const card = this.stack.cards.get(id) ?? this.host.cardStore.get(id);
     if (!card) return undefined;
     const open = this.stack.cards.has(id);
+    const held = open ? this.stackHold(id) : undefined;
     const task = card.taskId ? this.host.tasks.get(card.taskId) : undefined;
     const captainAction = task?.delivery?.captainAction;
     const question =
@@ -628,6 +767,9 @@ export class CardThreads {
       author: card.author,
       ...(task ? { task: task.key || task.id } : {}),
       open,
+      ...(held
+        ? { offStack: stackHoldWords(held, (taskId) => this.host.tasks.get(taskId)?.key || taskId) }
+        : {}),
       ...(past
         ? {
             ended: {
@@ -694,6 +836,16 @@ export class CardThreads {
           }
         : {}),
     };
+  }
+
+  /**
+   * Why the captain's stack does not show an open card, from the stage's
+   * typed hold on it (`stackHold`); undefined while the stack shows it or
+   * for no open card.
+   */
+  stackHold(id: string): StackHold | undefined {
+    const card = this.stack.cards.get(id);
+    return card && stackHold(card, this.stack.stage.of(card));
   }
 
   /**
@@ -817,7 +969,7 @@ export class CardThreads {
       this.stack.addMessage(
         card.id,
         "host",
-        revisedLineWords(updated.title),
+        revisionLineWords(card, updated),
         undefined,
         undefined,
         revisionLinks(card, updated),
@@ -955,7 +1107,7 @@ export class CardThreads {
         ...this.mutationBase(this.stack.cards.get(id) ?? card, contributor),
         effect: "reply-only",
         unchanged: REPLY_FIELDS_KEPT,
-        display: "available",
+        display: this.stackHold(id) ? "held" : "available",
         ...this.lineResult(line, answer),
       };
       this.recordContribution(input, id, caller, result);
@@ -1030,7 +1182,7 @@ export class CardThreads {
           row.id,
           action,
           shown.createdAt,
-          requiredActionProvenance(this.host.tasks),
+          requiredActionProvenance(this.host.tasks, this.host.cardStore),
         );
         const stamped = this.stack.evidence.stamp({
           ...shown,
@@ -1050,7 +1202,7 @@ export class CardThreads {
         this.stack.addMessage(
           card.id,
           "host",
-          revisedLineWords(card.title),
+          revisionLineWords(shown, card),
           undefined,
           undefined,
           revisionLinks(shown, card),
@@ -1342,6 +1494,8 @@ export type CardRead = {
     choice?: { id: string; label: string };
     answers: string[];
   };
+  /** Why the captain's stack does not show the open card (`stackHoldWords`). */
+  offStack?: string;
   lifecycle?: string;
   revision?: string;
   waitingOn?: { messageId: number; text: string };

@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "card-press-holds-from-first-touch",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A click on a card that just appeared always lands",
+      "body": "When a card was still filling in its words as you clicked one of its buttons, the card could grow under the pointer and the click land beside the button, so nothing happened. The card now holds still from the moment you press until you let go.",
+      "noPicture": "The fix keeps a card in place during a press; it changes no view's look.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

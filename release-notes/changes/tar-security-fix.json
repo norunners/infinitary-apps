@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "tar-security-fix",
+      "reason": "Build tooling upgrade: the packager and the native-module build move to tar 8 to fix its open security alerts; nothing a person does in the app changes."
+    }
+  ]
+}

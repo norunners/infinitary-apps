@@ -69,3 +69,25 @@ export const unpushedSchema = z.object({
 });
 
 export type Unpushed = z.infer<typeof unpushedSchema>;
+
+/** The most commits and paths a since-read names; the counts say how many there were. */
+export const SINCE_READ_COMMITS = 50;
+export const SINCE_READ_PATHS = 300;
+
+/**
+ * The commits and paths between the version a reviewer conversation last
+ * read and the head it is assigned now (`review-since-read.md`): newest
+ * commit first, each with its subject. A `from` the head does not build on,
+ * such as after a rebase, names neither.
+ */
+export const sinceReadSchema = z.object({
+  from: commitSchema,
+  ancestor: z.boolean(),
+  commits: z
+    .array(z.object({ sha: commitSchema, subject: z.string().max(300) }))
+    .max(SINCE_READ_COMMITS),
+  commitCount: z.number().int().nonnegative(),
+  paths: z.array(z.string()).max(SINCE_READ_PATHS),
+  pathCount: z.number().int().nonnegative(),
+});
+export type SinceRead = z.infer<typeof sinceReadSchema>;

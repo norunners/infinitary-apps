@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "pending-journeys-rule",
+      "reason": "Documents how this repository tracks journeys for unbuilt features; no app behavior changes."
+    }
+  ]
+}

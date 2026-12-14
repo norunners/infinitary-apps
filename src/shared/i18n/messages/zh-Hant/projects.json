@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "應用程式在此專案的資料夾中發現了與已儲存位址不同的位址。",
+  "projectsAddressKept": "在你套用此變更之前，專案會保留已儲存的位址。",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "other": "{project} 中的 {count} 個任務現在改為在本機建置，不建立 pull request。"
@@ -46,6 +48,20 @@
   },
   "projectsMoveTitleInto": "將 {repositories} 移入 {project}？",
   "projectsMoveTitleOwn": "將 {repositories} 移入一個單獨的專案？",
+  "projectsPickerAll": "所有專案",
+  "projectsPickerCancel": "取消",
+  "projectsPickerClear": "清除",
+  "projectsPickerCount": {
+    "plural": "count",
+    "other": "已選 {count}/{total}"
+  },
+  "projectsPickerList": "專案",
+  "projectsPickerNoMatch": "沒有相符的專案",
+  "projectsPickerNone": "至少選擇一個專案",
+  "projectsPickerSave": "儲存",
+  "projectsPickerSearch": "依名稱或鍵搜尋",
+  "projectsPickerSelectShown": "全選顯示的專案",
+  "projectsPickerSelected": "選定的專案",
   "projectsSetupBatchAdd": "新增專案",
   "projectsSetupBatchLead": "你的大副請求新增以下專案。取消勾選想略過的專案，或展開任一列修改其設定。按下「新增專案」之前，不會變更任何內容。",
   "projectsSetupBatchListLegend": "要新增的專案",
@@ -66,6 +82,11 @@
   "projectsSetupWorkTitleClone": "在 {name} 的複製本中{work}？",
   "projectsSetupWorkTitleFolder": "在 {name} 中{work}？",
   "projectsSetupWorkTitleNew": "在新專案中{work}？",
+  "projectsTagCount": {
+    "plural": "count",
+    "other": "{count} 個專案"
+  },
+  "projectsTagTitle": "僅在 {projects} 中顯示",
   "projectsWorkingBranchMissing": "{branch} 不是此專案所在位置的分支，因此無法從它開始工作。",
   "projectsWorkingBranchUpdate": "必須先更新 {name}，新工作才能從 {branch} 開始。"
 }

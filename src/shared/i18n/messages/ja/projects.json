@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "このプロジェクトのフォルダに、保存済みとは異なるアドレスが見つかりました。",
+  "projectsAddressKept": "変更を適用するまで、プロジェクトは保存済みのアドレスのままです。",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "other": "{project} のタスク{count}件は、プルリクエストを作らずにローカルで作業するようになりました。"
@@ -46,6 +48,20 @@
   },
   "projectsMoveTitleInto": "{repositories} を {project} に移動しますか？",
   "projectsMoveTitleOwn": "{repositories} を単独のプロジェクトに移動しますか？",
+  "projectsPickerAll": "すべてのプロジェクト",
+  "projectsPickerCancel": "キャンセル",
+  "projectsPickerClear": "クリア",
+  "projectsPickerCount": {
+    "plural": "count",
+    "other": "{total} 件中 {count} 件を選択"
+  },
+  "projectsPickerList": "プロジェクト",
+  "projectsPickerNoMatch": "一致するプロジェクトはありません",
+  "projectsPickerNone": "プロジェクトを 1 つ以上選んでください",
+  "projectsPickerSave": "保存",
+  "projectsPickerSearch": "名前またはキーで検索",
+  "projectsPickerSelectShown": "表示中をすべて選択",
+  "projectsPickerSelected": "選んだプロジェクト",
   "projectsSetupBatchAdd": "プロジェクトを追加",
   "projectsSetupBatchLead": "一等航海士がこれらのプロジェクトの追加を求めています。スキップしたいもののチェックを外すか、行を開いて設定を変更してください。「プロジェクトを追加」をクリックするまで、何も変更されません。",
   "projectsSetupBatchListLegend": "追加するプロジェクト",
@@ -66,6 +82,11 @@
   "projectsSetupWorkTitleClone": "{name} のクローンで「{work}」を始めますか？",
   "projectsSetupWorkTitleFolder": "{name} で「{work}」を始めますか？",
   "projectsSetupWorkTitleNew": "新しいプロジェクトで「{work}」を始めますか？",
+  "projectsTagCount": {
+    "plural": "count",
+    "other": "{count} 件のプロジェクト"
+  },
+  "projectsTagTitle": "{projects} でのみ表示",
   "projectsWorkingBranchMissing": "{branch} はこのプロジェクトがある場所のブランチではないため、そこから作業を始められません。",
   "projectsWorkingBranchUpdate": "新しい作業を {branch} から始める前に、{name} を更新する必要があります。"
 }

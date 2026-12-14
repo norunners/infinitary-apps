@@ -3,7 +3,16 @@
  * The caller reads the run and its latest job executions from GitHub, not artifacts.
  */
 import { batchMacReplacements, BATCH_PULL_CHECKS, isBatchPullRun, isConfirmJob } from "./batch-pull.mjs";
-import { DESKTOP_GROUPS, JOURNEY_LANES, lanesPassed, MAIN_LANES, PARALLEL_GROUPS } from "./check-lanes.mjs";
+import {
+  DESKTOP_GROUPS,
+  JOURNEY_LANES,
+  lanesPassed,
+  MAC_NATIVE,
+  MAC_UNIT,
+  MAIN_LANES,
+  OLD_MAC_NATIVE,
+  PARALLEL_GROUPS,
+} from "./check-lanes.mjs";
 import { legacyJobName } from "./ci-job-names.mjs";
 
 // Main runs no phone check (INF-2492), so every job of the run is the
@@ -88,23 +97,36 @@ export function linuxChecksPassed(jobs, prefix = "verify / ") {
 }
 
 // verify.yml's Mac lanes since INF-2779 (the captain's approved three-job
-// split): its native tests, replay and package, its parallel journeys and its
-// desktop journeys, each a job of its own. A run from before then ran them all
-// in its one `mac` job, whose name the trigger-first rename reads back.
-const MAC_NATIVE = "Native tests, replay and package (Mac)";
+// split): its native work, its parallel journeys and its desktop journeys,
+// each a job of its own. The native work is two jobs, the replay gate and
+// package and the Mac's unit files, or in a run from before that split one
+// job. A run from before INF-2779 ran them all in its one `mac` job, whose
+// name the trigger-first rename reads back.
+const MAC_NATIVE_JOBS = [[OLD_MAC_NATIVE], [MAC_NATIVE, MAC_UNIT]];
 // Each journey lane is one job or a set of groups of equal measured time: on
 // the project's Macs one parallel job and two desktop groups, on GitHub's
 // Macs DESKTOP_GROUPS and PARALLEL_GROUPS (scripts/check-lanes.mjs), and in
-// runs from before those splits the single job or four parallel groups.
+// runs from before those splits the single job, four or six parallel groups
+// or six desktop groups.
 const split = (title, count) => Array.from({ length: count }, (_, at) => `${title} (Mac; group ${at + 1}/${count})`);
-const MAC_DESKTOP = [["Desktop journeys (Mac)"], split("Desktop journeys", 2), split("Desktop journeys", DESKTOP_GROUPS.length)];
-const MAC_PARALLEL = [["Parallel journeys (Mac)"], split("Parallel journeys", 4), split("Parallel journeys", PARALLEL_GROUPS.length)];
+const MAC_DESKTOP = [
+  ["Desktop journeys (Mac)"],
+  split("Desktop journeys", 2),
+  split("Desktop journeys", 6),
+  split("Desktop journeys", DESKTOP_GROUPS.length),
+];
+const MAC_PARALLEL = [
+  ["Parallel journeys (Mac)"],
+  split("Parallel journeys", 4),
+  split("Parallel journeys", 6),
+  split("Parallel journeys", PARALLEL_GROUPS.length),
+];
 const MAC_JOURNEYS = [MAC_PARALLEL, MAC_DESKTOP];
 
 /** Whether `jobs` hold verify.yml's Mac lanes, called as job `prefix`, each
  * passed: `names`, or the one `mac` job of a run from before INF-2779. An
  * entry that is a list of alternatives is passed by any one set of jobs. */
-function macPassed(jobs, prefix, names = [MAC_NATIVE, ...MAC_JOURNEYS]) {
+function macPassed(jobs, prefix, names = [MAC_NATIVE_JOBS, ...MAC_JOURNEYS]) {
   const passed = (name) => jobs.some((job) => job.name === name && green(job));
   const lane = (name) =>
     Array.isArray(name) ? name.some((set) => set.every((own) => passed(`${prefix}${own}`))) : passed(`${prefix}${name}`);

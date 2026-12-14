@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-service-resolutions-split",
+      "reason": "Internal: the card stack's resolution, plan-step and host-fact code moves to their own files; nothing a person sees changes."
+    }
+  ]
+}

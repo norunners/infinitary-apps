@@ -6,6 +6,7 @@ import {
   type CustomListedLevel,
   type CustomListedModel,
   type CustomReasoningWay,
+  type CustomRequestFields,
   type CustomStatedReasoning,
   customReasoningSwitch,
 } from "@shared/customApi";
@@ -115,6 +116,8 @@ export type CustomConnectionCandidate = CustomApiTransportOptions & {
   credentialRevision: string;
   storage: CustomResponsesPolicy;
   capabilities?: CustomCapabilities;
+  /** What the connection file keeps of Pi's `maxTokensField` and sampling parameters. */
+  requestFields?: CustomRequestFields;
   findReasoning?: boolean;
   /**
    * The levels the server's list names for this model, which Find tries on a
@@ -180,6 +183,8 @@ export function customModelFingerprint(candidate: CustomConnectionCandidate): st
         ...(candidate.exception ? { exception: true } : {}),
         // A typed model line keeps its earlier fingerprint too.
         ...(candidate.textOnly ? { textOnly: true } : {}),
+        // A model without them keeps its earlier fingerprint too.
+        ...(candidate.requestFields ? { requestFields: candidate.requestFields } : {}),
         ...(candidate.headers?.length
           ? {
               headers: candidate.headers.map((header) => ({
@@ -257,6 +262,7 @@ export async function checkCustomApiModel(
     limits: { ...candidate.limits },
     storage: { ...candidate.storage },
     ...(candidate.capabilities ? { capabilities: structuredClone(candidate.capabilities) } : {}),
+    ...(candidate.requestFields ? { requestFields: structuredClone(candidate.requestFields) } : {}),
     ...(candidate.listedLevels ? { listedLevels: [...candidate.listedLevels] } : {}),
     ...(candidate.certificates
       ? {
@@ -285,6 +291,7 @@ export async function checkCustomApiModel(
     limits: captured.limits,
     storage: captured.storage,
     capabilities,
+    requestFields: captured.requestFields,
     cacheRetention: captured.cacheRetention,
     sessionId: customModelFingerprint({ ...captured, capabilities }),
     maxOutput: Math.min(CHECK_OUTPUT_TOKENS, captured.limits.output),

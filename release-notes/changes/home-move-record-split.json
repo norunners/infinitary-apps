@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "home-move-record-split",
+      "reason": "Internal: split the outgoing home move's record transfer from its orchestration without changing the move."
+    }
+  ]
+}

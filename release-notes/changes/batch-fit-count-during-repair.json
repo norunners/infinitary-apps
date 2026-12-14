@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batch-fit-count-during-repair",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "The Batches panel counts what fits while a held batch is repaired",
+      "body": "While a held batch's checks run again with its fix, the Batches panel now counts how many waiting changes fit on that run's version, marked on early run, instead of saying they are not checked yet. A change that clashes there is asked to rebuild only once that run becomes the batch's version. When no such run stands, the line says how many wait for the batch's repair.",
+      "picture": {
+        "dark": "batch-fit-count-during-repair-dark.png",
+        "light": "batch-fit-count-during-repair-light.png",
+        "alt": "The Batches panel with held batch #1142 rerunning its checks with a fix, and under 24 changes waiting the line 22 fit, 1 clashes, fix INF-11925, on early run."
+      },
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

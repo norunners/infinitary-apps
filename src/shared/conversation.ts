@@ -182,8 +182,8 @@ export type StripInput = {
  *
  * The page decides which rounds show, so a page read for one project (the
  * project focus) leaves the strip that project's rounds and those about no
- * project. A page message keeps the window's live round - its reply line
- * and take-back - when the window holds it: the same `sentAt`, or for a
+ * project. A page message keeps the window's live reply line and the take-back
+ * mark from either source when the window holds it: the same `sentAt`, or for a
  * core that sends none, the window's next message in order, since such a
  * core reads every project. A window message the page left out is about
  * another project and does not show; a message sent since the read is
@@ -193,7 +193,11 @@ export function stripRounds(input: StripInput): StripRound[] {
   const { turn, seq, page, limit } = input;
   const messages = turn ? [turn, ...(turn.previous ? [turn.previous] : [])] : [];
   const lag = page ? Math.max(0, seq - page.seq) : messages.length;
-  const live = (i: number, extra: { id?: string; card?: ConversationCard } = {}): StripRound => {
+  const live = (
+    i: number,
+    extra: { id?: string; card?: ConversationCard } = {},
+    savedTakenBack = false,
+  ): StripRound => {
     const said = messages[i] as LastRound;
     return {
       key: `m:${seq - i}`,
@@ -207,7 +211,7 @@ export function stripRounds(input: StripInput): StripRound[] {
         ...(said.through ? { through: said.through } : {}),
         ...(said.askId ? { askId: said.askId } : {}),
         ...(said.sentAt !== undefined ? { sentAt: said.sentAt } : {}),
-        ...(said.takenBack ? { takenBack: true as const } : {}),
+        ...(said.takenBack || savedTakenBack ? { takenBack: true as const } : {}),
       },
     };
   };
@@ -235,7 +239,7 @@ export function stripRounds(input: StripInput): StripRound[] {
     );
     if (held >= 0) {
       next = held + 1;
-      newest.push(live(held, { id: read.id, ...card }));
+      newest.push(live(held, { id: read.id, ...card }, read.kind === "message" && read.takenBack));
       continue;
     }
     newest.push({

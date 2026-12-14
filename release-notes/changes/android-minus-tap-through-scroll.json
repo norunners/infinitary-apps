@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-minus-tap-through-scroll",
+      "reason": "On Android a tap on a card's minus puts the card aside even when it lands while the card or the row of cards is still settling from a swipe, where the tap used to be lost; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

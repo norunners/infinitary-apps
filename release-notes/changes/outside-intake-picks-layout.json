@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "outside-intake-picks-layout",
+      "reason": "Only this repository's outside intake instructions and replay checks change. The app's card renderer is unchanged."
+    }
+  ]
+}

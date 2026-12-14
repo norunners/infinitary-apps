@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "line-wait-names-the-lines-room",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Your first mate names the room a waiting heavy run really has",
+      "body": "When a crewmate's heavy run has waited half an hour for room on a computer, your first mate now hears how much room that computer's line has left after the runs already going, beside what the first waiting run asked for. Before, it heard the computer's free memory, which can be many gigabytes more than the line can give, so it could tell you there was room when there was not.",
+      "noPicture": "No screen changes: this changes what the first mate is told about a long wait.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

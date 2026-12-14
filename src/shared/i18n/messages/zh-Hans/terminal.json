@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "结果已发送到步骤的卡片。按 Return 键关闭此窗口。",
+  "terminalStepCommand": "命令，与将要运行的完全一致：",
+  "terminalStepExited": "完成。退出状态：",
+  "terminalStepFolder": "文件夹：{folder}",
+  "terminalStepFolderEdits": "那个文件夹有未提交的改动，所以什么都没有运行。",
+  "terminalStepFolderMissing": "这里没有那个文件夹，所以什么都没有运行。",
+  "terminalStepFolderVersion": "那个文件夹在另一个版本上，所以什么都没有运行。它当前位于：",
+  "terminalStepFrom": "来自你的步骤：{title}",
+  "terminalStepNotRun": "你在按 Return 键之前输入了内容，所以什么都没有运行。",
+  "terminalStepPress": "按 Return 键运行，或关闭此窗口以取消。",
+  "terminalStepVersion": "位于版本 {version}，没有未提交的改动。"
+}

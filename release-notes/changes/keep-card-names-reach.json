@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "keep-card-names-reach",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Keeping a correction now says where the rule will apply",
+      "body": "When your first mate offers to keep a correction for future work, the card now asks where it applies and its Keep button names that place, such as Keep for Harbor, Keep everywhere or Keep for your first mate only. It may also offer a second Keep for another place, such as Keep everywhere beside Keep for Harbor, and the rule is saved exactly where the button you pressed says. A correction made outside any project can now be kept everywhere or for your first mate only, and you can ask your first mate to widen a rule you already kept to every project.",
+      "picture": {
+        "dark": "keep-card-names-reach-dark.webp",
+        "light": "keep-card-names-reach-light.webp",
+        "alt": "A Keep this for future work card asking Keep this instruction for Harbor, with three buttons: Just this time, Keep everywhere and Keep for Harbor"
+      },
+      "docsSite": ["knowledge"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

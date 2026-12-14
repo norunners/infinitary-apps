@@ -16,7 +16,6 @@ import { BATCH_HOLD_WORDS, BATCH_OWN_WORDS } from "../../src/renderer/src/settin
 import { BATCH_BRANCH_PREFIX } from "../../src/shared/batches";
 import { branchComparePage, changeNumberLabel } from "../../src/shared/forge";
 import { BATCH_CHECK_WORDS, MERGE_WORDS } from "../../src/shared/vocabulary";
-import { BUNDLED_NAMING } from "../helpers/namingRunbook";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
@@ -230,10 +229,7 @@ test("approved changes of a batched project merge in batches of the captain's ow
     const pair = [ownBatchTitle("export"), ownBatchTitle("legend")];
     expect(second).toMatchObject({
       number: 101,
-      title: batchTitle(
-        pair.map((title) => ({ title })),
-        BUNDLED_NAMING,
-      ),
+      title: batchTitle(pair.map((title) => ({ title }))),
       merged: false,
     });
     for (const title of pair) expect(second?.body).toContain(title);
@@ -277,10 +273,7 @@ test("approved changes of a batched project merge in batches of the captain's ow
     await expect.poll(() => github.pulls().length, { timeout: 30_000 }).toBe(3);
     expect(github.pulls()[2]).toMatchObject({
       number: 102,
-      title: batchTitle(
-        [{ title: ownBatchTitle("axis") }, { title: ownBatchTitle("grid") }],
-        BUNDLED_NAMING,
-      ),
+      title: batchTitle([{ title: ownBatchTitle("axis") }, { title: ownBatchTitle("grid") }]),
     });
     // INF-4759: the two stories pass GitHub's description limit together, though each fits
     // alone. The description lists both changes, holds the first story and says one follows;

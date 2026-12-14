@@ -1,0 +1,13 @@
+{
+  "terminalStepClose": "Su resultado se envió a la tarjeta del paso. Pulsa Return para cerrar esta ventana.",
+  "terminalStepCommand": "El comando, exactamente como se ejecutará:",
+  "terminalStepExited": "Listo. Estado de salida:",
+  "terminalStepFolder": "Carpeta: {folder}",
+  "terminalStepFolderEdits": "Esa carpeta tiene cambios sin confirmar, así que no se ejecutó nada.",
+  "terminalStepFolderMissing": "Esa carpeta no está aquí, así que no se ejecutó nada.",
+  "terminalStepFolderVersion": "Esa carpeta está en otra versión, así que no se ejecutó nada. Está en:",
+  "terminalStepFrom": "De tu paso: {title}",
+  "terminalStepNotRun": "Escribiste algo antes de Return, así que no se ejecutó nada.",
+  "terminalStepPress": "Pulsa Return para ejecutarlo, o cierra esta ventana para cancelar.",
+  "terminalStepVersion": "En la versión {version}, sin nada sin confirmar."
+}

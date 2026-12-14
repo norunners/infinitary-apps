@@ -3,5 +3,6 @@
   "name": "Lessons",
   "description": "Guidance and card parts for learning and practising.",
   "firstmate": "guide.md",
+  "firstmateWhen": "an ask to learn or practise a subject, such as a quiz or flash cards, and a lesson task's report.",
   "skills": "skills"
 }

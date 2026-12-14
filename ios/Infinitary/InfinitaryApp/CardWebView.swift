@@ -74,6 +74,20 @@ import SwiftUI
     /// INF-3460: the row keeps this body loaded while its card sits beside the shown one, and moves its one view between the
     /// edge it loads behind and the card that shows it, so a view leaving the screen never closes it; the row closes it.
     var kept = false
+    /// The slots this body's one view can sit in, oldest first; the newest one made holds the view. A slot that leaves while
+    /// it holds the view hands it to the newest slot still standing: the Swipe to decide deck builds a passing slot for the
+    /// card that comes up as a throw lands, and the card's own pane would keep an empty slot once it went (INF-11145).
+    @ObservationIgnored private var slots: [WeakSlot] = []
+    func placed(_ slot: CardWebSlot) {
+        slots.removeAll { $0.slot == nil || $0.slot === slot }
+        slots.append(WeakSlot(slot: slot))
+    }
+    /// The newest slot still standing once `slot` leaves.
+    func unplaced(_ slot: CardWebSlot) -> CardWebSlot? {
+        slots.removeAll { $0.slot == nil || $0.slot === slot }
+        return slots.last?.slot
+    }
+    var placedView: WKWebView? { view }
 
     init(card: PhoneCard, session: ReadOnlySession, fill: PhoneJSON, part: Part = .body, keys: [String] = [],
          heightLag: TimeInterval = 0, covering: PhoneJSON? = nil) {
@@ -756,13 +770,20 @@ final class CardWebSlot: UIView {
     init(host: CardWebHost, view: WKWebView) {
         self.host = host
         super.init(frame: .zero)
-        view.frame = bounds; view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        addSubview(view)
+        host.placed(self)
+        take(view)
     }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
     /// A body that drew before its view reached this place at its drawn height has no layout of its own left to reveal it.
     override func layoutSubviews() { super.layoutSubviews(); host.revealIfShown() }
+    func take(_ view: WKWebView) {
+        view.frame = bounds; view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(view)
+        setNeedsLayout()
+    }
 }
+
+struct WeakSlot { weak var slot: CardWebSlot? }
 
 struct CardWebView: UIViewRepresentable {
     let host: CardWebHost
@@ -780,7 +801,10 @@ struct CardWebView: UIViewRepresentable {
         host.revealIfShown()
     }
     static func dismantleUIView(_ slot: CardWebSlot, coordinator: ()) {
+        let held = !slot.subviews.isEmpty
         for view in slot.subviews { view.removeFromSuperview() }
+        let heir = slot.host.unplaced(slot)
+        if held, let heir, let view = slot.host.placedView { heir.take(view) }
         if !slot.host.kept { slot.host.close() }
     }
 }

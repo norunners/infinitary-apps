@@ -263,6 +263,16 @@
       "launches": 1
     }
   },
+  "move-reach": {
+    "ipad": {
+      "reads": 478,
+      "launches": 1
+    },
+    "iphone": {
+      "reads": 544,
+      "launches": 1
+    }
+  },
   "talk-compose": {
     "iphone": {
       "reads": 835,
@@ -421,11 +431,11 @@
   },
   "cards-swipe": {
     "iphone": {
-      "reads": 444,
+      "reads": 633,
       "launches": 2
     },
     "ipad": {
-      "reads": 403,
+      "reads": 600,
       "launches": 2
     }
   }

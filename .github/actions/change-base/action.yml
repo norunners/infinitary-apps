@@ -6,7 +6,7 @@ inputs:
     required: true
 outputs:
   batch:
-    description: The batch or practice version the branch is built on; empty when it is built on none
+    description: The batch or practice version the branch is built on, when the batch's own run checks it in its place; empty when it is built on none, or adds another change's work over it
     value: ${{ steps.find.outputs.batch }}
 runs:
   using: composite
@@ -17,6 +17,8 @@ runs:
         FROM: ${{ inputs.from }}
         EVENT: ${{ github.event_name }}
         BATCH_RUNS_TOKEN: ${{ github.token }}
+        OWN_BRANCH: ${{ github.ref_name }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
         left=$(git merge-base "$FROM" HEAD)
         base=$left
@@ -69,10 +71,25 @@ runs:
         fi
         echo "CHANGE_BASE=$base" >> "$GITHUB_ENV"
         if [ "$base" != "$left" ]; then
-          echo "batch=$base" >> "$GITHUB_OUTPUT"
           if printf '%s\n' "$practice" | grep -qx "$base"; then
-            echo "::notice title=Checked in the batch::This branch is built on the practice version $base, which carries the changes ahead of it in line, so the batch's own run checks it with every change beside it once it joins, and this check skips its other steps."
+            kind="the practice version $base, which carries the changes ahead of it in line"
           else
-            echo "::notice title=Checked in the batch::This branch is built on the batch version $base, so the batch's own run checks it with every change beside it once it joins, and this check skips its other steps."
+            kind="the batch version $base"
+          fi
+          # Only a held batch's fix and a change told to rebuild on the version
+          # leave their steps to the batch's run, and each adds only its own
+          # commits over it. A change started on another change's approved
+          # version above it carries that change's commits, which another
+          # branch's check named, and is checked here before anyone approves
+          # it, still measured from the version (other-branches.py). A read
+          # that fails runs every step too.
+          if others=$(git rev-list "$base..HEAD" | python3 -I "$GITHUB_ACTION_PATH/other-branches.py"); then
+            if [ -z "$others" ]; then
+              echo "batch=$base" >> "$GITHUB_OUTPUT"
+              echo "::notice title=Checked in the batch::This branch is built on $kind, so the batch's own run checks it with every change beside it once it joins, and this check skips its other steps."
+            else
+              first=$(printf '%s\n' "$others" | head -n1)
+              echo "::notice title=Checked on its own::This branch is built on $kind, and carries commit ${first%% *}, which branch ${first#* } pushed, so it is no held batch's fix or told rebuild: this check runs every step, measured from that version."
+            fi
           fi
         fi

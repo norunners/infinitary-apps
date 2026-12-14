@@ -121,6 +121,12 @@ export const BATCH_OWN_WORDS = {
 };
 
 /**
+ * Where the early run with a held batch's declared fix stands: its checks running, still
+ * running after one failed, failed or passed.
+ */
+export type BatchFixRunPhase = "running" | "running-failed" | "failed" | "passed";
+
+/**
  * A held batch of this person's own approved changes in Settings
  * (docs/forge.md, "A held batch"): why it holds, its pull request, and the
  * by-hand answers - Try again, or Send back the chosen changes, each with
@@ -202,7 +208,11 @@ export const BATCH_HOLD_WORDS = {
    * key; null where the summary already says it (a setting, a rule) or while
    * the board has not named the repair yet.
    */
-  who: (state: BatchHoldState, key: string | null): string | null => {
+  who: (
+    state: BatchHoldState,
+    key: string | null,
+    run: BatchFixRunPhase | null = null,
+  ): string | null => {
     if (state === "none") return m.settingsProjectsBatchHeldWhoNone();
     if (state === "passed")
       return key
@@ -215,7 +225,18 @@ export const BATCH_HOLD_WORDS = {
       case "own":
         return m.settingsProjectsBatchHeldWhoOwn({ key });
       case "fixing":
-        return m.settingsProjectsBatchHeldWhoFixing({ key });
+        switch (run) {
+          case "running":
+            return m.settingsProjectsBatchHeldWhoFixRunning({ key });
+          case "running-failed":
+            return m.settingsProjectsBatchHeldWhoFixRunningFailed({ key });
+          case "failed":
+            return m.settingsProjectsBatchHeldWhoFixFailed({ key });
+          case "passed":
+            return m.settingsProjectsBatchHeldWhoFixPassed({ key });
+          default:
+            return m.settingsProjectsBatchHeldWhoFixing({ key });
+        }
       case "sent-back":
         return m.settingsProjectsBatchHeldWhoSentBack({ key });
       case "approve":
@@ -228,8 +249,16 @@ export const BATCH_HOLD_WORDS = {
         return null;
     }
   },
-  /** The declared fix its checks run with before approval (`repairSet.fixes[].trial`), by key or title. */
-  checkingFix: (key: string) => m.settingsProjectsBatchCheckingFix({ key }),
+  /**
+   * The early run with a declared fix before its approval (`repairSet.fixes[].trial`), by its
+   * fix's key or title, as the run stands.
+   */
+  checkingFix: (key: string, run: BatchFixRunPhase) =>
+    run === "failed" || run === "running-failed"
+      ? m.settingsProjectsBatchCheckingFixFailed({ key })
+      : run === "passed"
+        ? m.settingsProjectsBatchCheckingFixPassed({ key })
+        : m.settingsProjectsBatchCheckingFix({ key }),
   /** A held batch's declared fix could not be carried (INF-5323), naming the fix and combine's words. */
   fixRefused: (key: string, reason: string) => m.settingsProjectsBatchFixRefused({ key, reason }),
   /** A held batch's member could not be carried (INF-5323), naming the member and reason. */

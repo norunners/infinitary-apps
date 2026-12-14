@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "summarize-while-it-fits",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Long conversations summarize while a summary still fits",
+      "body": "Your first mate and crew now check each message against their model's limit before sending it, and summarize the conversation first once a summary would soon have no room to be written. A first mate set to summarize at 500,000 tokens or at each model's limit no longer fills its conversation until its summaries are cut off; it keeps its history as a summary and goes on answering in full.",
+      "docsSite": ["subscriptions-and-quota"],
+      "noPicture": "No screen changes: the conversation summarizes earlier, near its model's limit.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

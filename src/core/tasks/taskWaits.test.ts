@@ -279,3 +279,42 @@ function mustTask(tasks: TaskService, id: string) {
   if (!record) throw new Error(`Missing task ${id}`);
   return record;
 }
+
+// #357: a stop the crew declared keeps started work in the backlog, and the board's
+// tile, which shows the backlog wait's label, names who stopped it and why.
+it("names a crew stop on the backlog wait the board's tile shows", () => {
+  const db = openInMemoryDatabase();
+  const tasks = new TaskService({ db, strict: true, now: () => 1_000_000 });
+  const protocol = new TaskProtocol({
+    tasks,
+    repos: { get: () => undefined },
+    cards: { listOpen: () => [], snapshot: () => [] },
+    broadcastEvent: () => {},
+    emit: () => {},
+    waitFacts: () => ({ job: false, timerOwned: false }),
+    workPosture: () => ({ state: "idle", reason: "turn" }),
+  });
+  try {
+    seedTask(tasks, { id: "work", title: "Pin the release workflow's runner", status: "idle" });
+    seedTask(tasks, { id: "plain", title: "Read release notes", status: "idle" });
+    const why = "CONTRIBUTING.md says a release workflow change waits for a maintainer";
+    tasks.starts.setQueued("work", "unqueue-task", {
+      actor: "crewmate",
+      reason: why,
+      stop: { by: "crewmate", why, until: "a maintainer replies" },
+    });
+    tasks.starts.setQueued("plain", "unqueue-task", { actor: "captain" });
+    const backlog = (id: string) =>
+      protocol
+        .board()
+        .tasks.find((row) => row.id === id)
+        ?.waits?.find((wait) => wait.kind === "backlog")?.label;
+    expect(backlog("work")).toBe(
+      "Stopped by its crewmate · CONTRIBUTING.md says a release workflow change waits for a maintainer",
+    );
+    expect(backlog("plain")).toBe("Waiting for Start");
+  } finally {
+    protocol.dispose();
+    db.close();
+  }
+});

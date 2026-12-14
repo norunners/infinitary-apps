@@ -15,7 +15,7 @@ import {
 } from "@shared/nowPanel";
 import { dropReviewKeys } from "@shared/recordDrop";
 import { foldForSearch } from "@shared/searchText";
-import type { DropEffects } from "@shared/tasks";
+import { closedPastWeek, type DropEffects } from "@shared/tasks";
 import { cutText } from "@shared/textCut";
 import { encode } from "@toon-format/toon";
 import { AxiError } from "axi-sdk-js";
@@ -235,6 +235,7 @@ type TaskRow = Parameters<typeof nowGroupOf>[0] & {
   goal: string | null;
   status: string;
   activity: string | null;
+  closedAt?: number | null;
   outcomeSummary?: string;
   blockedBy?: string[];
 };
@@ -264,9 +265,18 @@ async function taskIdOf(connection: CaptainConnection, key: string): Promise<str
 type Lane = "waiting" | "working" | "queued" | "backlog" | "done";
 const LANES: readonly Lane[] = ["waiting", "working", "queued", "backlog", "done"];
 
-function laneOf(task: TaskRow): Lane | null {
+/**
+ * A board row's lane, `at` being when the board was read: work closed before
+ * the week, such as a plan the board holds as the parent of open parts, is
+ * not done this week (`closedPastWeek`).
+ */
+function laneOf(task: TaskRow, at?: number): Lane | null {
   const group: NowGroup | null = nowGroupOf(task);
-  return group === "landed" ? "done" : group;
+  if (group !== "landed") return group;
+  return at !== undefined &&
+    closedPastWeek({ status: task.status, closedAt: task.closedAt ?? null }, at)
+    ? null
+    : "done";
 }
 
 function cardKind(card: CardRow): string {
@@ -511,7 +521,7 @@ async function task(args: AxiArguments, connection: CaptainConnection): Promise<
     if (typeof projectKey === "string" && !project)
       throw new AxiError(`No project ${projectKey}`, "REFUSED", [`${C} project list`]);
     const rows = board.tasks
-      .map((one) => ({ task: one, lane: laneOf(one) }))
+      .map((one) => ({ task: one, lane: laneOf(one, board.at) }))
       .filter(
         (row) =>
           row.lane !== null &&
@@ -1319,7 +1329,7 @@ async function home(connection: CaptainConnection): Promise<Record<string, unkno
   const keys = keysOf(board);
   const lanes = new Map<Lane, TaskRow[]>(LANES.map((lane) => [lane, []]));
   for (const one of board.tasks) {
-    const lane = laneOf(one);
+    const lane = laneOf(one, board.at);
     if (lane) lanes.get(lane)?.push(one);
   }
   const count = (lane: Lane) => lanes.get(lane)?.length ?? 0;

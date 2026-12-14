@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "shape-reads-check",
+      "reason": "The build now refuses a rule that reads an account, working copy or policy store directly instead of its shape, without changing what the app shows or does."
+    }
+  ]
+}

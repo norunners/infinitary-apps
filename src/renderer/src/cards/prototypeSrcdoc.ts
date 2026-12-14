@@ -61,9 +61,10 @@ export function cardBodyVehicle(
 }
 
 /**
- * How far the body's text moves right, inside the frame, while it carries
- * change bars, and how far the frame reaches left into the card's padding
- * to make that room - so the text stays exactly where it was.
+ * How far the body's text moves away from the start of its lines, inside the
+ * frame, while it carries change bars, and how far the frame reaches into the
+ * card's padding on that side to make that room - so the text stays exactly
+ * where it was.
  */
 export const CHANGE_GUTTER_PX = 8;
 
@@ -101,7 +102,7 @@ export const CARD_MEASURE_STYLE = `
   /* A group's caption is its own line under the strip (flex-basis 100%): a
      narrower box would let it rise beside the thumbnails, so the line keeps
      the group's width and its text keeps the measure. */
-  .inf-pictures > figcaption { max-width: none; padding-right: max(0px, calc(100% - 66ch)); }
+  .inf-pictures > figcaption { max-width: none; padding-inline-end: max(0px, calc(100% - 66ch)); }
 `;
 
 /**
@@ -146,15 +147,18 @@ export const MAXIMIZED_PICTURE_HEIGHT_PX = 720;
  * one on its own.
  *
  * The body is positioned so the change bars, placed absolutely, stay beside
- * its text; a body with bars is wider by their gutter and moved left by half
- * of it, so its text keeps its width and stays centered. A bar stays in the
- * bars' column, or moves left beside a part that breaks out past it (an
- * anchor follows its part's translate). The risk chart's spacer takes only
- * the part of the chart's box that reaches over the column.
+ * its text; a body with bars is wider by their gutter and moved toward the
+ * gutter's side by half of it, so its text keeps its width and stays
+ * centered. A bar stays in the bars' column, or moves out beside a part that
+ * breaks out past it (an anchor follows its part's translate). A part breaks
+ * out from the start of its line and its translate takes it back by half its
+ * width, the other way where lines run right to left. The risk chart's spacer
+ * takes only the part of the chart's box that reaches over the column.
  */
 const READING = 'html[data-inf-maximized="reading"] body';
 const FLOW = `html[data-inf-maximized="reading"] :is(body, body > :is(section, article):not([class], [style]))`;
-const BREAKOUT = "position: relative; left: 50%; translate: -50% 0;";
+const BREAKOUT =
+  "position: relative; inset-inline-start: 50%; translate: var(--inf-breakout-back) 0;";
 export const CARD_MAXIMIZED_STYLE = `
   html[data-inf-maximized] body {
     position: relative; max-width: ${CARD_SIZES.full}px; margin-inline: auto;
@@ -162,11 +166,14 @@ export const CARD_MAXIMIZED_STYLE = `
   ${READING} {
     max-width: calc(66ch + 2 * var(--space-1));
     --inf-breakout: min(${MAXIMIZED_WIDEST_PX}px, 100vw - 2 * var(--space-3));
+    --inf-breakout-back: -50%;
   }
+  ${READING}:dir(rtl) { --inf-breakout-back: 50%; }
   ${READING}:has([data-inf-bars]) {
     max-width: calc(66ch + 2 * var(--space-1) + ${CHANGE_GUTTER_PX}px);
     translate: -${CHANGE_GUTTER_PX / 2}px 0;
   }
+  ${READING}:has([data-inf-bars]):dir(rtl) { translate: ${CHANGE_GUTTER_PX / 2}px 0; }
   ${FLOW} > :is(table, pre) {
     width: max-content; min-width: 100%; max-width: var(--inf-breakout); ${BREAKOUT}
   }
@@ -175,7 +182,7 @@ export const CARD_MAXIMIZED_STYLE = `
     width: var(--inf-breakout);
   }
   ${FLOW} > .inf-pictures { width: var(--inf-breakout); justify-content: center; ${BREAKOUT} }
-  ${READING} .inf-pictures > figcaption { max-width: 66ch; margin-inline: auto; padding-right: 0; }
+  ${READING} .inf-pictures > figcaption { max-width: 66ch; margin-inline: auto; padding-inline-end: 0; }
   ${READING} :is(.inf-pictures > img:first-of-type, td img, th img) {
     max-height: ${MAXIMIZED_PICTURE_HEIGHT_PX}px;
   }
@@ -186,7 +193,7 @@ export const CARD_MAXIMIZED_STYLE = `
     width: calc(100vw - 2 * var(--space-3)); ${BREAKOUT}
   }
   ${READING} [data-inf-bar] {
-    left: min(calc(var(--space-1) - 2px), calc(anchor(left) - ${CHANGE_GUTTER_PX + 2}px));
+    inset-inline-start: min(calc(var(--space-1) - 2px), calc(anchor(start) - ${CHANGE_GUTTER_PX + 2}px));
   }
   ${READING} [data-inf-inset] {
     width: max(0px, calc(var(--inf-inset-width, 0px) - var(--space-1) - (100vw - 100%) / 2));
@@ -196,14 +203,15 @@ export const CARD_MAXIMIZED_STYLE = `
 /**
  * The change bars (design skill ResponseCard, "revised line"): a 2 px
  * `--accent` rule the height of each new part, all in one column in the
- * margin, 8 px left of the text. The body's text moves right by the gutter
- * the frame borrowed from the card's padding, so it does not move on screen.
+ * margin, 8 px before the start of the text's lines. The body's text moves
+ * in by the gutter the frame borrowed from the card's padding, so it does
+ * not move on screen.
  * A bar whose part is not drawn - inside a closed `<details>` - is hidden.
  */
 export const CARD_CHANGES_STYLE = `
-  body:has([data-inf-bars]) { padding-left: calc(var(--space-1) + ${CHANGE_GUTTER_PX}px); }
+  body:has([data-inf-bars]) { padding-inline-start: calc(var(--space-1) + ${CHANGE_GUTTER_PX}px); }
   [data-inf-bar] {
-    position: absolute; left: calc(var(--space-1) - 2px); width: 2px;
+    position: absolute; inset-inline-start: calc(var(--space-1) - 2px); width: 2px;
     top: anchor(top); bottom: anchor(bottom);
     position-visibility: anchors-visible;
     border-radius: var(--radius-pill); background: var(--accent); pointer-events: none;
@@ -231,12 +239,14 @@ export const INSET_SPACER = '<div data-inf-inset="" aria-hidden="true"></div>';
  */
 export const CARD_INSET_STYLE = `
   [data-inf-inset] {
+    /* physical: it keeps clear of the box useChromeInset measures from the frame's right edge */
     float: right; clear: right; margin: 0;
     width: max(0px, calc(var(--inf-inset-width, 0px) - var(--space-1)));
     height: var(--inf-inset-height, 0px);
   }
   [data-inf-inset] ~ .inf-panel { display: flow-root; }
   [data-inf-inset] ~ :nth-child(n + 3 of :is(h1, h2, h3, h4, h5, h6, :has(:is(h1, h2, h3, h4, h5, h6)))) {
+    /* physical: it clears the spacer, floated right */
     clear: right;
   }
 `;
@@ -255,7 +265,7 @@ export const AFTER_MERGE_STYLE = `
   [data-inf-after-merge] section + section { margin-top: var(--space-2); }
   [data-inf-after-merge-lead] { color: var(--fg-1); }
   [data-inf-after-merge-lead="captain"] { color: var(--warn); }
-  [data-inf-after-merge] ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
+  [data-inf-after-merge] ul { margin: var(--space-1) 0 0; padding-inline-start: var(--space-4); }
   [data-inf-after-merge] li + li { margin-top: var(--space-2); }
   [data-inf-after-merge] li > span { color: var(--fg-1); }
 `;

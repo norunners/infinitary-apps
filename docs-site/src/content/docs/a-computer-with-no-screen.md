@@ -125,7 +125,7 @@ Once a subscription answers on a computer, it no longer shows its first launch, 
 Keep that first mate and move it to the computer with no screen instead:
 
 1. Add the computer with no screen to it, as in [Add a computer](/your-other-computers/#add-a-computer).
-2. In that computer's menu, the three dots on its row, choose [Move your first mate here](/your-other-computers/#move-your-first-mate).
+2. On that computer's row, turn on [Runs your first mate](/your-other-computers/#move-your-first-mate).
 
 Its tasks, cards and conversation go with it.
 You sign in again there to your subscriptions, and [Secrets](/secrets/) stay on the computer it leaves.
@@ -134,6 +134,15 @@ You sign in again there to your subscriptions, and [Secrets](/secrets/) stay on 
 
 Install the new package the same way as in step 1.
 Infinitary there notices the new version, stops, and starts again on it by itself.
+
+To update an Ubuntu or Fedora package from your other computer with no password, run this once there:
+
+```sh
+sudo /opt/infinitary/resources/updater/infinitary-allow-updates on
+```
+
+`infinitary help run` shows the same line.
+Then **Update** for that computer installs the new version with nothing asked there, and a computer you added updates by itself.
 
 ## Stop it
 

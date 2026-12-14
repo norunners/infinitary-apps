@@ -19,13 +19,17 @@ import {
   mcpOwnAppReturn,
   NOT_ALLOWED_WHY,
 } from "../../src/shared/integrations";
+import { SLACK_MCP_ADDRESS, SLACK_NAME, SLACK_USER_SCOPES } from "../../src/shared/slack";
 import { serveSignInNotes } from "../helpers/mcpSignInStandIn";
 import { addedNote, NOTES_ADD_TOOL, NOTES_LIST_TITLE, SAMPLE_NOTES } from "../helpers/mcpStandIn";
 import { scratchDir } from "../helpers/scratchDirs";
+import { serveSlack } from "../helpers/slackStandIn";
 import { cardBody } from "./frames";
+import { handoverCard, leaveSettings, offeredCard } from "./handoverCards";
+import { askFirstmate } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
 import { resizeWindow } from "./layout";
-import { SPAWN_PROMPT_MARKER } from "./mockProvider";
+import { APP_CATALOG_PROMPT_MARKER, SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { heroShot, regionShot } from "./pictures";
 import { promptInput } from "./prompt";
 import { feedLineOf } from "./rails";
@@ -186,6 +190,9 @@ test("an MCP server added from Settings by keys alone shows its own tools, and a
     await expect(actions.locator('[data-integration-event="resource_changed"]')).toContainText(
       INTEGRATIONS_MCP_WORDS.events,
     );
+    // The row's line never draws the command; the open row draws it whole under its actions.
+    await expect(row).not.toContainText(runs);
+    await expect(tab.locator('[data-integration-runs="mcp-notes"]')).toHaveText(runs);
     expect(
       (await view()).integrations.map((entry) => [entry.id, entry.kind, entry.health]),
     ).toEqual([["mcp-notes", "mcp", "ok"]]);
@@ -770,5 +777,154 @@ test("an MCP server that needs an app of your own signs in with its ID and secre
     await launched?.close();
     launched = undefined;
     await stand.close();
+  }
+});
+
+/**
+ * Slack through the team's own Slack app (docs/integrations.md, "Slack";
+ * the approved plan's part 1: a Slack button opens a setup that works from
+ * the keyboard, and the first mate's offer opens it with nothing started).
+ *
+ * - Promised result: the Slack chip opens the setup; its button opens
+ *   Slack's create page with the manifest; the Client ID and Client Secret
+ *   typed by keys and Connect sign in with that app; the row keeps Slack's
+ *   address, its send tools send and its read tools read, and the secret is
+ *   in no file or view; the first mate's card for a second workspace opens
+ *   the setup by that name, with no page opened and no sign-in waiting.
+ * - Data: the stand-in Slack (`tests/helpers/slackStandIn.ts`), reached in
+ *   Slack's address's place through `INFINITARY_SLACK_URL`, behind a
+ *   sign-in that knows one app returning to the fixed address.
+ * - Completion signal: the row's effects, and the stand-in's record of that
+ *   one app and one lasting key.
+ * - Platform prerequisites: the fixed return port free on this computer;
+ *   the system browser is a recorder, and the test follows the page itself.
+ * - Shared resources: the fixed return port, for the sign-in's few seconds.
+ */
+test("Slack connects through the team's own app from its setup by keys, and the first mate's card opens the setup", async () => {
+  const userDataDir = scratchDir("infinitary-slack-");
+  const appId = "30783181203.12823211213939";
+  const appSecret = "slack-app-secret-7d41c0";
+  const slack = await serveSlack({ id: appId, redirect: mcpOwnAppReturn(), secret: appSecret });
+  try {
+    launched = await launchSecrets({
+      userDataDir,
+      env: { INFINITARY_SLACK_URL: slack.notes.url },
+    });
+    const { app, page } = launched;
+    await app.evaluate(({ shell }) => {
+      const opened: string[] = [];
+      (globalThis as { __fmOpened?: string[] }).__fmOpened = opened;
+      shell.openExternal = async (url: string) => {
+        opened.push(url);
+      };
+    });
+    const opened = () =>
+      app.evaluate(() => (globalThis as { __fmOpened?: string[] }).__fmOpened ?? []);
+    const tab = settingsSection(page, "integrations");
+    const setup = tab.locator("[data-integration-slack-setup]");
+
+    await test.step("the Slack chip opens the setup, whose button opens Slack's page filled in", async () => {
+      await runFromSearch(app, page, "settings.integrations");
+      await pressKey(tab.locator("[data-integration-slack]"), "Enter");
+      await untilFocused(setup);
+      await pressKey(setup, "Tab");
+      const openPage = setup.getByRole("button", {
+        name: m.integrationsSlackSetupOpenPage(),
+        exact: true,
+      });
+      await untilFocused(openPage);
+      await pressKey(openPage, "Enter");
+      await expect.poll(async () => (await opened()).length).toBe(1);
+      const created = new URL((await opened())[0] ?? "");
+      expect(`${created.origin}${created.pathname}`).toBe("https://api.slack.com/apps");
+      expect(created.searchParams.get("new_app")).toBe("1");
+      const manifest = JSON.parse(created.searchParams.get("manifest_json") ?? "{}");
+      expect(manifest.oauth_config).toEqual({
+        redirect_urls: [mcpOwnAppReturn()],
+        scopes: { user: [...SLACK_USER_SCOPES] },
+      });
+      expect(manifest.settings).toMatchObject({
+        token_rotation_enabled: true,
+        is_mcp_enabled: true,
+      });
+      expect(manifest).not.toHaveProperty("features");
+    });
+
+    await test.step("the Client ID and Client Secret typed by keys and Connect sign in with that app", async () => {
+      const openPage = setup.getByRole("button", {
+        name: m.integrationsSlackSetupOpenPage(),
+        exact: true,
+      });
+      await pressKey(openPage, "Tab");
+      const idField = setup.getByLabel(m.integrationsSlackSetupClientId(), { exact: true });
+      await untilFocused(idField);
+      await typeInto(idField, appId);
+      await pressKey(idField, "Tab");
+      const secretField = setup.getByLabel(m.integrationsSlackSetupClientSecret(), { exact: true });
+      await untilFocused(secretField);
+      await typeInto(secretField, appSecret);
+      await expect(setup.getByLabel(m.integrationsSlackSetupName(), { exact: true })).toHaveValue(
+        SLACK_NAME,
+      );
+      await pressKey(secretField, "Enter");
+      await expect(tab.locator(`[data-integration-mcp-signing-in="${SLACK_NAME}"]`)).toContainText(
+        INTEGRATIONS_BROWSER_SIGN_IN_WORDS.waiting(SLACK_NAME),
+        { timeout: 30_000 },
+      );
+      await expect.poll(async () => (await opened()).length).toBe(2);
+      const signInPage = (await opened())[1] ?? "";
+      const asked = new URL(signInPage);
+      expect(asked.searchParams.get("client_id")).toBe(appId);
+      expect(asked.searchParams.get("redirect_uri")).toBe(mcpOwnAppReturn());
+      expect(await slack.browse(signInPage)).toContain(
+        m.integrationsSignInPageSignedIn({ name: SLACK_NAME }),
+      );
+    });
+
+    await test.step("the row keeps Slack's address with Slack's effects, the secret in no file or view", async () => {
+      const row = tab.locator('[data-integration-row="mcp-slack"]');
+      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      expect([...slack.clients.keys()]).toEqual([appId]);
+      expect(slack.lasting.size).toBe(1);
+      const view = await page.evaluate(() => window.infinitary.integrations.list());
+      const slackRow = view.integrations.find((entry) => entry.id === "mcp-slack");
+      expect(slackRow?.runs).toBe(SLACK_MCP_ADDRESS);
+      const effect = (name: string) =>
+        slackRow?.actions.find((action) => action.name === name)?.effect;
+      expect(effect("slack_send_message")).toBe("sends");
+      expect(effect("slack_schedule_message")).toBe("sends");
+      expect(effect("slack_read_channel")).toBe("reads");
+      expect(effect("slack_add_reaction")).toBe("changes");
+      const written = ["mcp.json", "mcp-sign-ins.json", "mcp-sign-in-apps.json"]
+        .map((file) => readFileSync(join(userDataDir, "integrations", file), "utf8"))
+        .join("\n");
+      for (const secret of [appSecret, ...slack.lasting, ...slack.access])
+        expect(written).not.toContain(secret);
+      expect(JSON.stringify(view)).not.toContain(appSecret);
+    });
+
+    await test.step("the first mate's card for a second workspace opens the setup by its name, with nothing started", async () => {
+      const value = { kind: "mcp", name: "Slack Harbour", runs: SLACK_MCP_ADDRESS };
+      const current = await page.evaluate(() => window.infinitary.integrations.list());
+      const offer = offeredCard("integration-add", value, current);
+      await leaveSettings(page);
+      await askFirstmate(
+        page,
+        APP_CATALOG_PROMPT_MARKER + JSON.stringify({ action: "integration-add", value }),
+      );
+      const card = await handoverCard(page, offer);
+      const before = (await opened()).length;
+      await pressKey(card.getByRole("button", { name: offer.label, exact: true }), "Enter");
+      await expect(setup.getByLabel(m.integrationsSlackSetupName(), { exact: true })).toHaveValue(
+        "Slack Harbour",
+      );
+      await expect(tab.locator("[data-integration-mcp-form]")).toHaveCount(0);
+      await expect(tab.locator("[data-integration-mcp-signing-in]")).toHaveCount(0);
+      expect((await opened()).length).toBe(before);
+    });
+  } finally {
+    await launched?.close();
+    launched = undefined;
+    await slack.close();
   }
 });

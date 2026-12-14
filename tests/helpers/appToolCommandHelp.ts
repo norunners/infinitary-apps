@@ -32,7 +32,8 @@ export type ServedCommandHelp = {
 export type RenderedCommandHelp = {
   command: string;
   topLevel: string;
-  verbs: { verb: string; tool: string; text: string; tokens: number }[];
+  /** Each verb's concise help (`text`) and its whole help (`full`, from `--help --full`). */
+  verbs: { verb: string; tool: string; text: string; full: string; tokens: number }[];
   totalChars: number;
   tokens: number;
 };
@@ -68,16 +69,19 @@ export function servedCommandHelp(): ServedCommandHelp[] {
     const cli = appToolAxi(def.command, cmdSpecs, "0.0.0", NEVER_CONNECT);
     const verbs = def.verbs.map(({ verb, tool }) => {
       const cmd = cli.commands[verb];
-      const details = (cmd?.helpDetails ?? {}) as {
-        flags?: Record<string, { field?: string; description?: string }>;
+      type Row = { flag: string; description: string };
+      const whole = (cmd?.helpAnswer?.(true) ?? {}) as {
+        required?: Row[];
+        optional?: Row[];
         fields?: { path: string; description: string }[];
       };
+      const rows = [...(whole.required ?? []), ...(whole.optional ?? [])];
       return {
         verb,
         tool,
         description: cmd?.description ?? "",
-        flags: details.flags ?? {},
-        ...(details.fields ? { fields: details.fields } : {}),
+        flags: Object.fromEntries(rows.map((row) => [row.flag, { description: row.description }])),
+        ...(whole.fields ? { fields: whole.fields } : {}),
       };
     });
     return {
@@ -88,7 +92,11 @@ export function servedCommandHelp(): ServedCommandHelp[] {
   });
 }
 
-/** Runs `runTaskAxiCli` for `<cmd> --help` and each `<cmd> <verb> --help` and returns rendered text and token counts. */
+/**
+ * Runs `runTaskAxiCli` for `<cmd> --help`, each `<cmd> <verb> --help` and each
+ * `<cmd> <verb> --help --full`, and returns the rendered text and the token
+ * count of the index and concise help, what a session reads before a call.
+ */
 export async function renderCommandHelp(commandName: string): Promise<RenderedCommandHelp> {
   const def = APP_TOOL_COMMANDS.find((entry) => entry.command === commandName);
   if (!def) throw new Error(`Unknown bridged command: ${commandName}`);
@@ -121,7 +129,8 @@ export async function renderCommandHelp(commandName: string): Promise<RenderedCo
   const verbs: RenderedCommandHelp["verbs"] = [];
   for (const { verb, tool } of def.verbs) {
     const text = await capture([verb, "--help"]);
-    verbs.push({ verb, tool, text, tokens: Math.ceil(text.length / 4) });
+    const full = await capture([verb, "--help", "--full"]);
+    verbs.push({ verb, tool, text, full, tokens: Math.ceil(text.length / 4) });
   }
   const totalChars = topLevel.length + verbs.reduce((sum, item) => sum + item.text.length, 0);
   return {

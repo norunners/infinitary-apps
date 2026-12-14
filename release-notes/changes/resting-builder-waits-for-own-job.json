@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "resting-builder-waits-for-own-job",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A change sent back from a batch comes back to you after its repair",
+      "body": "When a batch sends back one of your approved changes and its crewmate repairs it with work that runs in the background, the crewmate now waits for that work to finish, then sends the repaired change and brings it back to you. Before, the crewmate could stop while its repair was still running, so the repaired change never came back.",
+      "noPicture": "No view changes: an approved change's crewmate stops only once its own background work has finished.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

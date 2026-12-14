@@ -9,3 +9,14 @@ allowBuilds:
   # Cloudflare's local runtime, which the publish rehearsal and the local
   # serving check run; its install step checks the platform binary.
   workerd: true
+# Security fixes a package's own range leaves out: each pins the patched
+# release of one package for the one parent that pulls it in. Drop an entry
+# once that parent's own range reaches the patched release.
+# - css-what: svgo 4.1.0 and the css-select 6.0.0 it brings ask for ^7, and
+#   only 8.1.0 fixes its open alerts. 8.0.0 changed only its packaging (ESM
+#   only, Node 20.19 or later) and kept every export; css-select 7 already
+#   asks for ^8. Astro runs svgo only when a site sets `svgOptimizer`, which
+#   this one does not.
+overrides:
+  css-select>css-what: 8.1.0
+  svgo>css-what: 8.1.0

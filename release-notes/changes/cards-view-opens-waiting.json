@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "cards-view-opens-waiting",
+      "kind": "fix",
+      "area": "cards",
+      "title": "The Cards view opens with Waiting on you in view",
+      "body": "Pressing Cards in the conversation used to keep the place Everything had left you at, the bottom, so you had to scroll up to reach the cards waiting on you. Cards now opens at its top, and Everything opens again at its newest round.",
+      "noPicture": "It changes where the list is scrolled when you press Cards, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

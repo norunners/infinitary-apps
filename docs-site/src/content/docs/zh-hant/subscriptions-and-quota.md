@@ -9,7 +9,7 @@ source:
   "#more-than-one-claude-subscription":
     "4d8701f23ec98b6f"
   "#your-google-ai-plan-through-antigravity":
-    "28abd3412a9a3a92"
+    "477c93a7179ac950"
   "#read-your-plans-allowance":
     "1ec09ec4907e7315"
   "#claude-code-access-through-a-hub":
@@ -17,7 +17,7 @@ source:
   "#amazon-bedrock-through-your-organization":
     "7018e53e6dc805ec"
   "#choose-which-account-does-what":
-    "8049cabb52c45143"
+    "6a1e6a723f6a7bfc"
   "#new-models":
     "b1f2cf4c64080fe7"
   "#when-an-allowance-runs-out":
@@ -42,8 +42,12 @@ source:
     "4687a2d45ad0cb59"
   "#usage":
     "b5ee4ecde9b11381"
+  "#web-search":
+    "10c7499e6c2c21a0"
+  "#image-generation":
+    "c71828a1d99f3fb1"
   "#long-conversations":
-    "929a6d93f00adcc5"
+    "f756a03c1df3f4c5"
 title: 訂閱方案與額度
 description: 如何加入你的 AI 訂閱方案、查看方案額度還剩多少，以及額度用完時船員會怎麼做。
 ---
@@ -109,6 +113,11 @@ Anthropic 的條款不允許共用登入，其方案限額也以一般的個人�
 
 ## 透過 Antigravity 使用 Google AI 方案 {#your-google-ai-plan-through-antigravity}
 
+Antigravity 只執行你的船員，從不執行大副。
+Infinitary 依 Google 發布的原樣執行 Antigravity CLI，並把一整項任務交給每位船員，這是 Google 條款和 [Google 在 Antigravity CLI 問題追蹤器上的回覆](https://github.com/google-antigravity/antigravity-cli/issues/2065) 所允許的用法。
+它的按鈕和標示 **僅限船員** 的訂閱方案放在一起，你的大副在另一個訂閱方案上執行。
+如果你的大副用的是 Antigravity 模型，Infinitary 會在它下次啟動時把它換到你其他訂閱方案中的自動選擇，並用一張卡片說明新模型；如果沒有連接其他訂閱方案，首頁畫面會請你連接一個。
+
 如果你的電腦上安裝了 Google 的 Antigravity CLI（`agy`），**新增帳號** 也會提供 **Antigravity**，讓你的船員使用你 Google AI 方案裡的 Gemini 模型工作。
 Infinitary 執行的是 Antigravity CLI，Google 將它與 Antigravity 應用程式和 IDE 分開安裝。
 沒有它時，**Antigravity** 按鈕會顯示為灰色並標示 **請先安裝 Antigravity CLI**，旁邊的 **安裝 Antigravity CLI** 連結會開啟 [Google 的安裝頁面](https://antigravity.google/docs/getting-started/?tab=cli)。
@@ -116,21 +125,17 @@ Infinitary 執行的是 Antigravity CLI，Google 將它與 Antigravity 應用程
 
 配對的工作電腦也可以使用自己安裝的 Antigravity 和自己的 Google 登入。
 更新兩台電腦後，在該電腦的新增帳號選項中選擇 **Antigravity**。
-在主電腦上開啟 Google 連結並將代碼貼回設定，即可在工作電腦上將該帳號登入到它自己的資料夾。
-要切換工作電腦的 Google 帳號，請在它的帳號選單中選擇 **使用其他 Google 帳號登入**；這會登入到該帳號自己的資料夾，該電腦終端機中的 Antigravity 維持不變。
-你的大副也可以用它工作：在 **大副的模型** 裡選一個 Gemini 模型。
-大副在 Antigravity 上執行時，不會自己讀取 Gmail、日曆或其他 Google 內容，因為 Antigravity 會保留自己的一份對話副本，**刪除 Google 內容** 無法觸及；你的船員仍然可以讀取。
-登入之前，Infinitary 會顯示 Google 條款的內容：條款允許其他應用程式不加修改地執行 Antigravity；如果 Google 認定某種用法違反條款，可以暫停你的 Antigravity 存取權，你可以提出申訴。
-Antigravity 自己的 Google 登入會將每個帳號登入到 Infinitary 內各自的專用資料夾，與終端機中的 Antigravity 登入分開，因此 Infinitary 絕不會看到你的密碼或權杖。
-你可以連線多個 Antigravity 帳號——每個都必須是你自己的 Google AI 方案——每列只顯示方案等級與你取的名字，從不顯示你的 Google 位址。
-每台電腦同一時間只有一個 Antigravity 帳號處於目前狀態，Infinitary 從不自動在帳號之間輪換。
-一台電腦有兩個或更多帳號時，設定中的 **智慧等級** 會把它們顯示為標著 **一次一個** 的一組，正在使用的帳號旁邊的圓點亮起，其他帳號顯示 **非目前**。
-要切換，請按另一個帳號的圓點，或在它的選單中選擇 **設為目前** 並確認；也可以在目前帳號額度用盡時點擊切換卡片。
-既有的 Antigravity 帳號會繼續使用終端機的登入，直到你在 Infinitary 顯示的卡片上再登入一次。
-Infinitary 會在啟動時、每隔幾小時以及你在設定中開啟 **智慧等級** 時詢問 Antigravity 你的使用中方案提供哪些 Gemini 模型，不傳送任何訊息，所以 Google 為使用中方案新增的模型會自動出現；其他 Antigravity 列只會在你從其選單選擇 **檢查新模型** 時檢查。
+登入之前，Infinitary 會顯示 Google 條款的內容：條款允許其他應用程式不加修改地執行 Antigravity，只有你的船員在它上面執行；如果 Google 認定某種用法違反條款，可以暫停你的 Antigravity 存取權，你可以提出申訴。
+當乘組成員的工作帶著提供方的拒絕回來時（例如那次暫停），你的大副會把任務移到另一家提供方，並暫停這個帳戶：不再開始新的乘組工作，已在其上的乘組工作也會等待；一張卡片會引用提供方的原話，點卡片上的**恢復那裡的乘組工作**即可解除。你的大副自己所用的帳戶永遠不會這樣被暫停。
+Infinitary 在每台電腦上使用 Antigravity CLI 已登入的 Google 帳號，不儲存自己的登入，因此永遠看不到你的密碼或權杖。
+如果 Antigravity CLI 還沒有登入，**使用 Google 登入** 會啟動它自己的登入：開啟 Google 連結並把代碼貼回設定；如果是工作電腦，就在主電腦上操作。
+每台電腦連接一個 Antigravity 帳號，它必須是你自己的 Google AI 方案；其所在列顯示你的方案等級和你取的名字，從不顯示你的 Google 地址。
+要使用其他 Google 帳號，請在這台電腦上用該帳號登入 Antigravity CLI；Infinitary 會跟隨它。
+請先停止那台電腦上的所有 Antigravity 工作，因為正在執行的 Antigravity CLI 可能會把先前的帳號寫回去。
+如果你在一台電腦上連接過多個 Antigravity 帳號，Infinitary 會保留目前使用的那個，移除其他帳號，刪除它先前儲存的 Antigravity 登入，並用一張卡片告訴你。
+Infinitary 會在你登入後、啟動時、每隔幾小時以及你在設定中開啟 **智慧** 時詢問 Antigravity 你的方案提供哪些 Gemini 模型，不傳送任何訊息，因此 Google 新增到你方案中的模型會自動出現。
 Antigravity 的 Orchestrator 模型只能在 Antigravity 內使用，因此不包含在內。
-要在既有列上使用其他 Google 帳號，請在帳號選單中選擇 **使用其他 Google 帳號登入**；它會登入到該列自己的資料夾，不影響終端機中的 Antigravity。
-船員或大副使用中帳號工作時，它的額度每五分鐘讀取一次；其他 Antigravity 帳號只在你開啟 **智慧等級** 或按下 **重新整理** 時讀取，以及在使用中帳號用盡時讀取一次，以便切換卡片列出仍有餘量的帳號。
+它的額度在你的船員使用它時每五分鐘讀取一次，你開啟 **智慧** 或按 **重新整理** 時也會讀取。
 
 ## 查看方案額度 {#read-your-plans-allowance}
 
@@ -200,6 +205,7 @@ Amazon Bedrock 要求（包括直接傳送到 AWS 的要求）不再經過你電
 - **已暫停** 的開關打開時，這個帳號上的所有工作都會停止。
 - **用於** 設定哪些專案可以使用這個帳號：預設的 **所有專案**，或在列下方開啟的清單裡勾選的 **選定的專案**。
   受限的帳號會顯示數量，例如 **2 個專案**。
+  可依專案名稱或鍵搜尋，或使用 **全選顯示的專案**。
 - **中斷連結** 會把這個帳號從 Infinitary 移除。
 
 專案的工作只使用設為 **所有專案** 或列出該專案的帳號，在這台電腦和你的其他電腦上都是如此。
@@ -369,6 +375,47 @@ Wrapped 會記住你的選擇，供下次使用。
 在 **智慧等級** 底下，**任務花費超過此金額前先問過你** 可以設定一個金額。
 超過這個金額的任務，會在一個安全的時間點停下來，先用卡片問過你，才會再花用。
 
+## 網頁搜尋 {#web-search}
+
+在 **智慧等級** 底下，**模型** 之後的 **網頁搜尋** 列出你的船員可以用來搜尋網頁的來源，每個都有一個開關。
+
+- **Codex** 用你的 Codex 方案搜尋，計入其額度；你的船員的搜尋詞會傳送給 OpenAI。連接 Codex 訂閱時才會顯示。
+- **Claude** 用你的 Claude 方案搜尋，計入其額度；搜尋詞會傳送給 Anthropic。連接 Claude 訂閱時才會顯示。
+- **Brave Search** 和 **Exa** 在你用自己的 API 金鑰新增後顯示，排在你的方案之後；它們的搜尋詞傳送給該服務，依你的金鑰計費。
+- **Exa Free** 是 Exa 的免費公開搜尋，無需帳號；Exa 可能保留它收到的搜尋詞。它一律排在最後。
+
+每個來源一開始都是允許的。
+船員在自己方案的搜尋被允許時用它搜尋，否則用清單中第一個允許的來源。
+在你另一台電腦上工作的船員會從那台電腦搜尋，使用那裡連接的訂閱，並跳過那台電腦沒有的方案。
+只會傳送它搜尋的詞，絕不會傳送你的專案。
+Exa Free 忙碌時，船員會得知它暫時受限，然後稍後再試，或使用它已經知道的網址。
+關閉所有來源，你的船員就沒有搜尋工具。
+按 Tab 可以到達每個開關，按空白鍵開啟或關閉它。
+
+清單下方的 **新增搜尋服務** 提供 **Brave Search** 和 **使用你的金鑰的 Exa**，用於你以自己的 API 金鑰付費的搜尋服務。
+選擇一個，貼上它的 API 金鑰，然後選擇 **新增**；輸入欄從不顯示金鑰，按 Escape 取消。
+Infinitary 將金鑰保存在 [機密](/zh-hant/secrets/) 中，每次搜尋時只傳送給該服務。
+該服務隨後出現在清單中你的方案之後、Exa Free 之前，並有自己的開關。
+如果服務拒絕了你的金鑰，它的列會說明：請移除該服務，然後用可用的金鑰重新新增。
+要移除服務，在它的列上選擇 **移除**，再選擇 **移除服務**；Infinitary 會忘記它的金鑰。
+
+## 圖像生成 {#image-generation}
+
+在 **智慧等級** 底下，**網頁搜尋** 之後的 **圖像生成** 列出你的船員可以用來生成圖片的來源，每個都有一個開關。
+
+- **Codex** 透過你的 Codex 方案用 OpenAI 的圖像模型生成圖片，計入其額度；船員的提示詞和它指定的圖片會傳送給 OpenAI。在這台電腦或執行你工作的電腦上連接了付費方案的 Codex 訂閱時才會顯示。
+- **Grok** 透過你的 Grok 訂閱用 xAI 的 Grok Imagine 生成圖片，計入其額度；船員的提示詞和它指定的圖片會傳送給 xAI。在這台電腦或執行你工作的電腦上連接了 Grok 訂閱時才會顯示；Grok API 金鑰永遠不會生成圖片。
+
+每個都預設為開啟。
+當工作需要圖片時，例如圖示、精靈圖或插圖，船員會生成一張，並在其工作副本或任務資料夾中儲存為新的 PNG 或 JPEG，絕不覆寫既有檔案。
+使用前，它會先查看每張圖片。
+你的船員會先試 Codex，再試 Grok。Grok 只生成沒有透明背景的 JPEG 圖片，所以 PNG 或透明圖片只來自 Codex。
+在你另一台電腦上工作的船員會在那台電腦上，用那裡連接的訂閱生成圖片。
+Codex 免費方案不能生成圖片；方案額度用完後，除非該帳號開啟了 **用點數繼續**，你的船員不會再用它生成圖片。
+只有當 Grok 量表顯示還有共享點數時，你的船員才會用 Grok 生成圖片。
+關閉某個開關後，你的船員就不會再用它生成圖片。
+Tab 可移到每個開關，Space 可開啟或關閉它。
+
 ## 長對話 {#long-conversations}
 
 對話變長時，你的大副和船員會摘要它，並從摘要繼續，這樣每則訊息花費更少，對話也仍放得進模型。
@@ -378,6 +425,7 @@ Wrapped 會記住你的選擇，供下次使用。
 - **150,000 個 token**、**200,000 個 token**、**300,000 個 token** 或 **500,000 個 token** 在這個數字摘要；若模型本身的上限更小，就在其上限處摘要。
 - **各模型本身的上限** 只在接近各模型本身的上限時才摘要，可能多達一百萬個 token。
 
+接近模型本身的上限時，對話會比設定的位置稍早摘要，趁摘要還有空間寫下。
 數字越低花費越少；數字越高，完整保留的對話越多。
 當你選的數字讓某個模型超過請求開始加價的位置時，這一列會列出該模型和那個位置。
 已經開著的對話從下一則訊息起依照變更，在你的其他電腦上也一樣；與 Claude 的對話在下次開始時依照變更。

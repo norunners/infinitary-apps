@@ -94,3 +94,87 @@ describe("ComputerResources.read stamps the figure on a fresh reading", () => {
     resources.dispose();
   });
 });
+
+/**
+ * Outside request #698: on a Windows PC whose work runs in WSL 2, checks stayed
+ * queued while the computer sat idle, because the WSL 2 machine's file cache
+ * counted as used. Readings are the hosted Windows lab's on a 4-processor,
+ * 15.995 GiB runner with a 7.754 GiB Alpine machine, in GiB to three places.
+ */
+const gib = (value: number) => Math.round(value * 1024 ** 3);
+const WINDOWS_INSTALLED = gib(15.995);
+
+function windowsReading(input: {
+  windowsAvailable: number;
+  resident: number;
+  linux?: { total: number; available: number };
+}): ResourceMemory {
+  return {
+    totalBytes: WINDOWS_INSTALLED,
+    freeBytes: gib(input.windowsAvailable),
+    availableBytes: gib(input.windowsAvailable),
+    wslMachine: {
+      residentBytes: gib(input.resident),
+      ...(input.linux
+        ? { totalBytes: gib(input.linux.total), availableBytes: gib(input.linux.available) }
+        : {}),
+    },
+  };
+}
+
+describe("memoryUsedBytes on a Windows reading with a WSL 2 machine (#698)", () => {
+  it("counts the grown machine's cache that Linux counts available as available", () => {
+    // After reading 6,766 MiB of files inside, idle: Linux uses 0.476 GiB of a 7.557 GiB working set.
+    const grown = windowsReading({
+      windowsAvailable: 4.572,
+      resident: 7.557,
+      linux: { total: 7.754, available: 7.278 },
+    });
+    expect(memoryUsedBytes(grown)).toBe(
+      WINDOWS_INSTALLED - gib(4.572) - (gib(7.557) - (gib(7.754) - gib(7.278))),
+    );
+    expect(memoryUsedBytes(grown)).toBeLessThan(WINDOWS_INSTALLED - gib(4.572 + 7.08));
+  });
+
+  it("hands back no more than Linux counts available", () => {
+    // B's ask beside A: Linux uses 2.220 GiB, so 5.692 GiB of the working set is past it, but only 5.534 is available.
+    const busy = windowsReading({
+      windowsAvailable: 4.373,
+      resident: 7.912,
+      linux: { total: 7.754, available: 5.534 },
+    });
+    expect(memoryUsedBytes(busy)).toBe(WINDOWS_INSTALLED - gib(4.373) - gib(5.534));
+  });
+
+  it("adds nothing for a machine Windows trimmed below what Linux uses", () => {
+    const trimmed = windowsReading({
+      windowsAvailable: 11.82,
+      resident: 0.2,
+      linux: { total: 7.754, available: 7.395 },
+    });
+    expect(memoryUsedBytes(trimmed)).toBe(WINDOWS_INSTALLED - gib(11.82));
+  });
+
+  it("never counts more than installed memory as available", () => {
+    const full = windowsReading({
+      windowsAvailable: 12,
+      resident: 7.557,
+      linux: { total: 7.754, available: 7.278 },
+    });
+    expect(memoryUsedBytes(full)).toBe(0);
+  });
+
+  it("keeps Windows' own figure without Linux's figures", () => {
+    const unread = windowsReading({ windowsAvailable: 4.572, resident: 7.557 });
+    expect(memoryUsedBytes(unread)).toBe(WINDOWS_INSTALLED - gib(4.572));
+  });
+
+  it("keeps Windows' own figure when Linux reports Windows' memory, as WSL 1 does", () => {
+    const wsl1 = windowsReading({
+      windowsAvailable: 4.572,
+      resident: 7.557,
+      linux: { total: 15.995, available: 7.278 },
+    });
+    expect(memoryUsedBytes(wsl1)).toBe(WINDOWS_INSTALLED - gib(4.572));
+  });
+});

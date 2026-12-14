@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "picture-too-big-not-added",
+      "kind": "fix",
+      "title": "A picture too large to add now says it was not added",
+      "body": "When a picture over 5 MB is pasted, dropped or chosen, the notice under the message box now says the picture was not added and that each picture can be up to 5 MB. The same notice for a text paste over 5 MB is worded the same way. Both notices now show in the app's language.",
+      "area": "message-box",
+      "picture": {
+        "dark": "picture-too-big-not-added-dark.webp",
+        "light": "picture-too-big-not-added-light.webp",
+        "alt": "The message box with a draft kept in it and the notice under it: That picture is too large, so it was not added. Each picture can be up to 5 MB."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

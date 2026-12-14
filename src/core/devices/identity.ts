@@ -37,6 +37,15 @@ export function keyPin(publicKey: KeyObject): string {
     .digest("base64url");
 }
 
+export function ownHomePin(userData: string): string | null {
+  try {
+    const cert = readFileSync(join(userData, "devices", CERT_FILE), "utf8");
+    return keyPin(new X509Certificate(cert).publicKey);
+  } catch {
+    return null;
+  }
+}
+
 export function peerPin(socket: unknown): string | null {
   const tls = socket as Partial<TLSSocket> | null;
   const certificate =

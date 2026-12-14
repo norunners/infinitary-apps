@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-helper-run-and-services",
+      "reason": "Internal: splits src/core/helper/run.ts (options and self-update orders) and src/core/services.ts (runbooks, Tailscale, automatic placement, search, work presentation, computer port, account upkeep, observe and update checker wiring) along their owners with no behavior change."
+    }
+  ]
+}

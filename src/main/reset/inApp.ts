@@ -1,10 +1,13 @@
 import { homedir, userInfo } from "node:os";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { readInstalled, type ServiceManager, stopInBackground } from "@core/helper/background";
 import { hostPlatform } from "@core/platform";
+import { createManagedPolicy } from "@core/policy/managedPolicy";
+import { POLICY_ADDRESS_FOLDER, policyUserAgent } from "@core/policy/policyAddress";
 import type { ResetOutsideKind } from "@core/reset/mark";
 import { withinMs } from "@core/reset/prepare";
 import type { FreshAuthentication } from "@core/secrets/approvals";
+import { readStandIns } from "@core/standIns";
 import type { Spelling } from "@shared/codeNames";
 import * as m from "@shared/i18n/messages.generated";
 import type { ResetAnswer } from "@shared/reset";
@@ -266,7 +269,26 @@ async function clearStartEntries(
   const service = readInstalled(input.work.dataDir).service;
   if (service && background) await attempt(() => stopInBackground(background, service));
   await attempt(async () => {
-    if (!(await leaveWorkHome({ dataDir: input.work.dataDir, background }))) cleared = false;
+    const policy = await createManagedPolicy({
+      standIns: readStandIns(app.isPackaged, process.env),
+      address: {
+        folder: join(input.work.dataDir, POLICY_ADDRESS_FOLDER),
+        userAgent: policyUserAgent(app.getVersion()),
+        loadOnly: true,
+      },
+    });
+    try {
+      if (
+        !(await leaveWorkHome({
+          dataDir: input.work.dataDir,
+          background,
+          signal: policy.remoteAccessSignal(["work-computers", "this-computer-users"]),
+        }))
+      )
+        cleared = false;
+    } finally {
+      policy.stop();
+    }
   });
   return cleared;
 }

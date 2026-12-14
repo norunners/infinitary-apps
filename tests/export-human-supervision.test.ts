@@ -245,7 +245,7 @@ describe("corpus export - the human-supervision view", () => {
     expect(choice.thread.map((line) => [line.who, line.text, line.offer_id])).toEqual([
       ["captain", "Does wide include archived projects?", first.offerId],
       ["crewmate", "No, archived ones stay out.", first.offerId],
-      ["host", `revised: ${revisedTitle}`, revised],
+      ["host", "Changed the title", revised],
     ]);
     // Later evidence stays apart from what the choice was made on.
     expect(choice.later).toEqual({

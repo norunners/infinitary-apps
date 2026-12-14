@@ -1,11 +1,16 @@
-/* Settings' tabs: one column on the left of the page (design skill
-   components/core/SettingsTabs.prompt.md). It sticks to the top of the
-   page while the section scrolls; each tab is a row the column's width,
-   quiet at rest, lifted under the pointer, and the chosen one filled with
-   the page's one accent as a bar on its left edge. */
-[data-settings-tabs] {
+/* Settings' tabs: one column on the left of the page under its search
+   field (design skill components/core/SettingsTabs.prompt.md). The column
+   sticks to the top of the page while the section scrolls; each tab is a
+   row the column's width, quiet at rest, lifted under the pointer, and the
+   chosen one filled with the page's one accent as a bar on its left edge. */
+[data-settings-nav] {
   position: sticky;
   top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+[data-settings-tabs] {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -75,6 +80,30 @@
   background: var(--bg-1);
   border: 1px solid var(--line-1);
   border-radius: var(--radius-m);
+}
+
+/* The row a card, show-settings or a panel landed on (settingsLanding.ts):
+   the accent tint and a 2px accent edge on its leading side, as a sign-in
+   card's account row is marked (subscriptions.css), until focus or a press
+   leaves it. It leaves over --dur-quick, which reduced motion makes a cut. */
+[data-setting][data-setting-landed="on"] {
+  background: var(--accent-dim);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+[dir="rtl"] [data-setting][data-setting-landed="on"] {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+[data-setting][data-setting-landed="leaving"] {
+  transition:
+    background-color var(--dur-quick) var(--ease-out),
+    box-shadow var(--dur-quick) var(--ease-out);
+}
+
+/* The line a landing shows when this window draws no such row. */
+[data-setting-missing] {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--settings-quiet-fg, var(--fg-3));
 }
 
 /* Settings on the see-through window (docs/translucent-window.md, "Settings

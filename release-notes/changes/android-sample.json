@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-sample",
+      "reason": "Adds the iPhone's sample to the Android app's first screen, with a line saying the app needs Infinitary on a computer and a link to the downloads page; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

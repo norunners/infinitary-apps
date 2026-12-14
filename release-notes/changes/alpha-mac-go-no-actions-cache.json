@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "alpha-mac-go-no-actions-cache",
+      "reason": "Release workflow only: the alpha's Mac signing job and the installer gate set up Go without the Actions cache, which took about 7 minutes to restore and save; the app and its downloads are unchanged."
+    }
+  ]
+}

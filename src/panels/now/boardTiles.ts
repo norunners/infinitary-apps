@@ -1,5 +1,6 @@
 import type { PanelTaskBoard, PanelTaskRow } from "@infinitary/contracts";
 import {
+  closedPastWeek,
   foldForSearch,
   NOW_GROUP_LABELS,
   type NowGroup,
@@ -118,19 +119,22 @@ export type BoardFilter = { query: string; projectId: string | null; tag?: TagFi
 
 /**
  * Where a task's tile is, or null when the board leaves it out: pinned work
- * closed before the week lists in Tasks' Pinned alone, never in Done · 7d
- * or Dropped · 7d (INF-3127). `at` is when the board was read.
+ * closed before the week lists in Tasks' Pinned alone (INF-3127), and other
+ * work closed before the week is never in Done · 7d or Dropped · 7d
+ * (`closedPastWeek`), such as a plan the board holds as the parent of open
+ * parts, which still name it. `at` is when the board was read.
  */
 export function boardLaneOf(task: PanelTaskRow, at: number): BoardLane | null {
   if (pinnedPastWeek(task, at)) return null;
-  if (task.status === "dropped") return task.kind === "work" ? "dropped" : null;
-  return nowGroupOf(task);
+  const lane =
+    task.status === "dropped" ? (task.kind === "work" ? "dropped" : null) : nowGroupOf(task);
+  return (lane === "landed" || lane === "dropped") && closedPastWeek(task, at) ? null : lane;
 }
 
 /**
  * A tile's one dim word: blocked or held open work first, then open work
- * assigned to the first mate, urgent work at the top priority, a crew filing's origin, then the parent of a child standing
- * alone.
+ * assigned to the first mate, a crew filing's origin, then the parent of a child standing
+ * alone. Priority is its own mark beside the key (`TaskPriorityMark`), never this word.
  */
 export function tileWordOf(task: PanelTaskRow, partOf: string | null): string {
   if (task.status === "open" && task.flags.blocked) return "blocked";
@@ -139,7 +143,6 @@ export function tileWordOf(task: PanelTaskRow, partOf: string | null): string {
   // is (the captain's answer on INF-8452's review: "Show it under Working,
   // marked first mate, Start off").
   if (task.status === "open" && task.firstmate) return m.nowPanelRowFirstmate();
-  if (task.priority === 0 && (task.status === "open" || task.status === "active")) return "urgent";
   if (task.status === "open" && task.foundOn)
     return m.nowPanelBoardTileFoundOn({ key: task.foundOn });
   return partOf ? m.nowPanelBoardTilePartOf({ key: partOf }) : "";

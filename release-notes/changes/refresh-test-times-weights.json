@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "refresh-test-times-weights",
+      "reason": "Only the measured per-file test seconds that balance CI test groups change; the app is unchanged."
+    }
+  ]
+}

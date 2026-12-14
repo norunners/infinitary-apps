@@ -1,4 +1,5 @@
 import type {
+  CardAction,
   CardAnswer,
   DropTaskReview,
   HostEffect,
@@ -28,17 +29,20 @@ import {
   dropStartedRefusal,
 } from "@shared/recordDrop";
 import { assignedToFirstmate } from "@shared/routingPolicy";
+import type { BacklogStart } from "@shared/taskQueue";
 import {
   queueMissingRefusal,
   queueStartedBacklogRefusal,
   queueStartedRefusal,
 } from "@shared/taskQueue";
-import { isUnstartedWork } from "@shared/tasks";
+import { type CrewStop, isUnstartedWork } from "@shared/tasks";
+import { TERMINAL_STEP_OP } from "@shared/terminalStep";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
 import { TaskService } from "../tasks/taskService";
 import { QUEUED_GO_LINE } from "../tasks/taskStarts";
+import type { TerminalStepRefusal, TerminalSteps } from "../terminalStep/terminalSteps";
 import { CardChoiceUnavailableError } from "./cardActions";
 import { cardQuestionHolds, unreadFirstmateChoices } from "./cardHeldStart";
 import type { CrewCore } from "./crewCore";
@@ -46,6 +50,8 @@ import type { InterruptSource } from "./crewRuntime";
 import type { PluginConsentHandler, ProjectSetupHandler } from "./crewSupervisorOptions";
 import { stallCardId } from "./idleLadder";
 import { awaitsGo } from "./readyGo";
+import { crewRefusedOf } from "./refusedAccounts";
+import { REQUIRED_ACTION_TERMINAL } from "./requiredActionCard";
 import { describeStatus } from "./settleService";
 import { planUnfiledWake } from "./startWakes";
 
@@ -83,8 +89,14 @@ function tagWaitRefusal(handle: string, audience: "tool" | "captain"): string {
 }
 
 /** The one line a Start puts before what waited on a started task's lane in the backlog. */
-export function backlogLeftLine(actor: "captain" | "firstmate"): string {
-  return `This task left the backlog: ${actor === "captain" ? "the captain" : "the first mate"} started it again. Carry on from where you stopped, with anything that waited on this task while it was there.`;
+export function backlogLeftLine(actor: "captain" | "firstmate", basis?: BacklogStart): string {
+  // i18n-exempt: served to the crewmate's model, never shown to a person
+  const on = !basis
+    ? ""
+    : "words" in basis
+      ? `, citing the captain: "${basis.words.trim()}"`
+      : ` because ${basis.reason.trim().replace(/[.!?]+$/, "")}`;
+  return `This task left the backlog: ${actor === "captain" ? "the captain" : "the first mate"} started it again${on}. Carry on from where you stopped, with anything that waited on this task while it was there.`;
 }
 
 /**
@@ -125,7 +137,9 @@ export class HostOps {
     decline: (arg: string | undefined) => void;
     inspect: (repoId: string) => Promise<void>;
   } | null = null;
-  private secretsDecision: ((offer: string) => Promise<void>) | undefined;
+  private secretsDecision:
+    | ((offer: string, answers?: readonly CardAnswer[]) => Promise<void>)
+    | undefined;
   private eventScreen: ((arg: string | undefined) => void) | undefined;
   private declineOffer: ((arg: string | undefined) => void) | undefined;
 
@@ -149,7 +163,9 @@ export class HostOps {
   }
 
   /** Only an app-authored Secrets card can spend its private, one-use offer. */
-  setSecretsDecision(decide: (offer: string) => Promise<void>): void {
+  setSecretsDecision(
+    decide: (offer: string, answers?: readonly CardAnswer[]) => Promise<void>,
+  ): void {
     this.secretsDecision = decide;
   }
 
@@ -169,6 +185,23 @@ export class HostOps {
     this.fseventsd.check(id, automatic);
   }
 
+  /**
+   * An fseventsd card's button reads the computer again before its press goes on, and only the
+   * host card's own footer may press it, naming that card.
+   */
+  checkFseventsdPress(
+    card: { id: string; author: string },
+    effect: HostEffect,
+    source: "chrome" | "frame",
+  ): void {
+    const restart = effect.op === FSEVENTSD_RESTART_OP || effect.op === FSEVENTSD_AUTO_RESTART_OP;
+    if (!restart && effect.op !== FSEVENTSD_AUTO_OFF_OP) return;
+    if (source !== "chrome" || card.author !== "host" || effect.arg !== card.id)
+      throw new CardChoiceUnavailableError("undeclared");
+    if (restart) this.checkFseventsd(card.id, effect.op === FSEVENTSD_AUTO_RESTART_OP);
+    else this.checkFseventsdOff(card.id);
+  }
+
   private fseventsdOff:
     | { check: (id: string | undefined) => void; start: (id: string | undefined) => void }
     | undefined;
@@ -180,6 +213,34 @@ export class HostOps {
   checkFseventsdOff(id: string | undefined): void {
     if (!this.fseventsdOff) throw new Error(m.fseventsdOffChanged());
     this.fseventsdOff.check(id);
+  }
+
+  private terminalSteps: Pick<TerminalSteps, "check" | "start"> | undefined;
+
+  /** Run in Terminal on a step's card (docs/required-actions.md, "A step that runs in your terminal"). */
+  setTerminalSteps(handler: Pick<TerminalSteps, "check" | "start">): void {
+    this.terminalSteps = handler;
+  }
+
+  /**
+   * Refuses a press of Run in Terminal before its card closes, and passes
+   * every other choice: it opens only from the step's own button, in a window
+   * in front of a computer the step names (docs/required-actions.md, "A step
+   * that runs in your terminal"); elsewhere the card stays up and says where.
+   */
+  checkTerminalStep(
+    chosen: CardAction,
+    source: "chrome" | "frame",
+    cardTaskId: string | undefined,
+  ): void {
+    if (chosen.effect?.kind !== "host" || chosen.effect.op !== TERMINAL_STEP_OP) return;
+    if (source !== "chrome" || chosen.id !== REQUIRED_ACTION_TERMINAL)
+      throw new CardChoiceUnavailableError("undeclared");
+    const refusal: TerminalStepRefusal | undefined = this.terminalSteps
+      ? this.terminalSteps.check(chosen.effect.arg, cardTaskId)
+      : { refused: "changed" };
+    if (refusal?.refused === "changed") throw new CardChoiceUnavailableError("action-changed");
+    if (refusal) throw new Error(refusal.words);
   }
 
   private projectSetup: ProjectSetupHandler | null = null;
@@ -216,7 +277,8 @@ export class HostOps {
         void this.fseventsdOff?.start(effect.arg);
         return {};
       case "secrets-decision":
-        if (effect.arg) void this.secretsDecision?.(effect.arg);
+        // A use card's rows are read off the click's answers (docs/secrets.md, "Uses that wait together").
+        if (effect.arg) void this.secretsDecision?.(effect.arg, answers);
         return {};
       case "secrets-bring":
       case "secrets-keep":
@@ -238,6 +300,9 @@ export class HostOps {
       case "defer-required-action":
         if (effect.arg) this.core.options.tasks.delivery.deferCaptainAction(effect.arg);
         return {};
+      case TERMINAL_STEP_OP:
+        void this.terminalSteps?.start(effect.arg);
+        return {};
       case "retry-firstmate":
         this.core.hooks().retryConverse();
         return {};
@@ -250,9 +315,15 @@ export class HostOps {
       case "decline-offer":
         this.declineOffer?.(effect.arg);
         return {};
-      case "try-again":
-        if (effect.arg) this.core.hooks().tryAgain?.(effect.arg);
+      case "try-again": {
+        if (!effect.arg) return {};
+        // A crew hold's Resume ends the refusal it records; the seat's own
+        // refusal and spent allowance keep the seat's way back.
+        const held = crewRefusedOf(effect.arg);
+        if (held !== undefined) void this.core.turns.resumeRefused(held);
+        else this.core.hooks().tryAgain?.(effect.arg);
         return {};
+      }
       case "keep-going-on-credits":
         if (effect.arg) this.core.hooks().keepGoingOnCredits?.(effect.arg);
         return {};
@@ -369,7 +440,7 @@ export class HostOps {
       case "spent-start-answer": {
         // The spent-start card's choice (`SpentStarts`): `arg` is the
         // computer, the level and the model to run its work on until the
-        // reset, empty for Leave them.
+        // reset, empty for Wait.
         const [deviceId, bucket, model] = effect.arg?.split("|") ?? [];
         const level = slotSchema.safeParse(bucket);
         if (level.success) this.core.starts.spent.answer(deviceId ?? "", level.data, model ?? "");
@@ -694,9 +765,58 @@ export class HostOps {
   }
 
   /**
+   * A stop the crew declared (INF-10347's plan, part crew-stop; docs/task-board.md,
+   * "A stop the crew declared"): the started task goes back to the backlog
+   * as the crew's own move, with the stop's why and until on its line, and
+   * waits there for a recorded start like any task in the backlog. A
+   * review's stop moves the change it reads and stops its running turn, as
+   * any move to the backlog does; the task's own crewmate declares its stop
+   * in its report, so its turn ends with that report and is left to end.
+   */
+  crewStop(taskId: string, stop: CrewStop): { ok: boolean; text: string } {
+    const record = this.core.options.tasks.get(taskId);
+    if (!record) return { ok: false, text: queueMissingRefusal(taskId) };
+    const key = record.key || record.id;
+    const result = this.core.options.tasks.starts.setQueued(taskId, "unqueue-task", {
+      actor: "crewmate",
+      reason: stop.why.trim(),
+      stop,
+    });
+    if (!result.ok) return result;
+    if (!result.changed)
+      return {
+        ok: true,
+        // i18n-exempt: the report tool's receipt, served only to the crewmate
+        text: `${key} already waits in the backlog, so the stop changed nothing: it waits for a start there.`,
+      };
+    // What an earlier send let through waits for the start too, as a move to the backlog's interrupt does.
+    this.core.facts.revokeSends(record.id);
+    this.core.ladder.withdrawStallCard(taskId);
+    if (stop.by === "review")
+      void this.core.sessions
+        .interruptCrewmate(taskId, "interrupt", {
+          actor: "crewmate",
+          via: "tool",
+          decision: null,
+          backlog: true,
+        })
+        .catch((caught: unknown) => {
+          console.warn("[crew] the crew's stop could not stop the turn:", caught);
+        });
+    this.core.facts.broadcastCrewCounts();
+    this.core.intake.graphChanged();
+    return {
+      ok: true,
+      // i18n-exempt: the report tool's receipt, served only to the crewmate
+      text: `${key} moved to the backlog with your stop. It goes to no review and hears no review handoff until a recorded start: the captain's Start, or the first mate's start citing the captain's words or the reason that cleared.`,
+    };
+  }
+
+  /**
    * Start on a started task in the backlog (INF-2062): it leaves the
    * backlog, and its crewmate hears everything that waited on its lane,
-   * with one line that it left, in the same conversation.
+   * with one line that it left, in the same conversation. A first mate's
+   * start names what it rested on (`basis`), on the record and in that line.
    */
   startFromBacklog(
     record: TaskRecord,
@@ -704,6 +824,7 @@ export class HostOps {
     from?: typeof TASK_CARD_VIA,
     panel?: string,
     handle = `${record.key || record.id} "${record.title}"`,
+    basis?: BacklogStart,
   ): string {
     // The crash hold keeps the lane's rows back, so the left line waits too.
     const crashHeld = this.core.options.inbox.stuck(record.id)?.crashes !== undefined;
@@ -712,10 +833,14 @@ export class HostOps {
       ...(from ? { via: from } : {}),
       ...(panel ? { panel } : {}),
       crashHeld,
+      ...(basis ? { basis } : {}),
     });
     if (!left) return `${handle} is not in the backlog.`;
+    // Words its computer refused after Not now go with this Start, which asks the person there again,
+    // once that Not now has ended (`CrewFacts.waitForYes`).
+    this.core.facts.startedAfterYesWait(record.id);
     this.core.steer.announceReach(record.id);
-    const line = this.core.options.inbox.enqueue(record.id, backlogLeftLine(actor));
+    const line = this.core.options.inbox.enqueue(record.id, backlogLeftLine(actor, basis));
     this.core.facts.admit(record.id, line);
     const task = this.core.tasks.get(record.id);
     if (task?.session && !task.turn.closing) {

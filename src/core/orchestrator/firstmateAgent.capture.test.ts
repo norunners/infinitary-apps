@@ -957,11 +957,18 @@ describe("FirstmateAgent capture", () => {
     await tick();
     const answering = turns.at(-1);
     expect(answering).toBeDefined();
+    // Beside the report, the settle names the message it answers (INF-11307, "Per action").
+    const steered = tasks.capture
+      .listAsks()
+      .find((ask) => ask.text === "finish the task write a short status note")?.id;
     await answering
       ?.runInAsyncScope(async () =>
-        toolsOf(specs)
-          .get("settle_task")
-          ?.execute("s1", { task_id: "t1", mode: "land", closing_sentence: "Merged." }),
+        toolsOf(specs).get("settle_task")?.execute("s1", {
+          task_id: "t1",
+          mode: "land",
+          closing_sentence: "Merged.",
+          ask_id: steered,
+        }),
       )
       .catch(() => undefined);
     session.emitTurnEnd("Done.");

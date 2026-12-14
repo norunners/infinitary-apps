@@ -244,6 +244,25 @@ export function changeLinesShortWords(added: number, deleted: number): string {
 }
 
 /**
+ * A change's lines at a review round as the words served to the crew say
+ * them (docs/delivery-rigor.md, "A review handoff on the record"): the
+ * written lines first, the generated ones named apart so neither hides
+ * the other.
+ */
+export function roundLinesWords(lines: {
+  added: number;
+  deleted: number;
+  generated?: { added: number; deleted: number };
+}): string {
+  // i18n-exempt: served to the crew, stays English
+  const written = `${changeLinesShortWords(lines.added, lines.deleted)} lines`;
+  return lines.generated
+    ? // i18n-exempt: served to the crew, stays English
+      `${written}, and ${changeLinesShortWords(lines.generated.added, lines.generated.deleted)} in generated files`
+    : written;
+}
+
+/**
  * The word after the rigor level's name in a merge card's reference, shown
  * only when the level is not Default (INF-3709's plan, the captain's answer
  * 3; renamed from care in INF-3959): `Careful rigor`.

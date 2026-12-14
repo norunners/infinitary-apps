@@ -3,6 +3,7 @@ import {
   CREATE_PANEL_SLOT_PLACEMENT,
   showsCreatePanelSlot,
 } from "@shared/createPanelSlot";
+import { offForFocus, panelProjectsOf } from "@shared/panelProjects";
 import {
   INSTALLED_PLUGIN_PREFIX,
   PERSONAL_PLUGIN_PREFIX,
@@ -22,6 +23,7 @@ import {
 import type { RailSide } from "@shared/plugins/manifest";
 import { effectivePlacement, isPanelHidden, type Layout } from "@shared/preferences";
 import { cutText } from "@shared/textCut";
+import { heldProjectFocus, projectFocus } from "../app/projectFocus";
 import { onRailFold, railsFolded } from "../app/shellLayout";
 import { useShellStore } from "../app/store";
 import { type PanelBodyState, panelBodies } from "../personal/panelBodies";
@@ -63,6 +65,10 @@ export type MountFacts = {
   slot: { shows: true } | { shows: false; why: string };
   /** Why the rails are out of sight right now, or null while they are on screen. */
   away?: RailsAway | null;
+  /** The window's project focus that holds, or null at All projects (docs/project-focus.md). */
+  focus?: string | null;
+  /** Each project's name by id, as the board names it, for the focus's words. */
+  projectNames?: ReadonlyMap<string, string>;
 };
 
 function cut(why: string): string {
@@ -82,6 +88,14 @@ function emptyWhy(view: PersonalExtensionView | undefined): string {
   if (!view.panel && !view.frame) return "it has no compiled panel";
   // i18n-exempt: served to the crew (why a panel is not drawn)
   return "its presence rule finds nothing to show (no data in the store key it names)";
+}
+
+/** Why the window's project focus keeps a panel off its rail, naming the projects by name. */
+function focusWhy(facts: MountFacts, panelId: string, focus: string): string {
+  const name = (id: string) => facts.projectNames?.get(id) ?? id;
+  const shownIn = (panelProjectsOf(facts.layout, panelId) ?? []).map(name).join(", ");
+  // i18n-exempt: served to the crew (why a panel is not drawn)
+  return `the window is focused on ${name(focus)}, and the captain set this panel to show only in ${shownIn}; it is back on its rail at All projects or a focus on one of those`;
 }
 
 function kindOfPlugin(pluginId: string): PanelMountKind {
@@ -104,6 +118,9 @@ function mountOf(panel: SidePanelContribution, facts: MountFacts): PanelMount {
   if (view?.runbook && view.error)
     return { ...base, state: "refused", why: cut(view.error.message) };
   if (isPanelHidden(facts.layout, panel.id)) return { ...base, state: "hidden", why: null };
+  const focus = facts.focus ?? null;
+  if (focus !== null && offForFocus(facts.layout, panel.id, focus))
+    return { ...base, state: "off", why: cut(focusWhy(facts, panel.id, focus)) };
   if (panel.source.get() === null) return { ...base, state: "off", why: cut(emptyWhy(view)) };
   const said = facts.said(panel.id);
   if (panel.rail?.decides === true && said.shown !== true) {
@@ -272,6 +289,8 @@ export function startPanelMounts(
       room: (side) => railFolds.of(side),
       slot: slotNow(layout),
       away: awayNow(),
+      focus: heldProjectFocus(),
+      projectNames: projectFocus.state().projectNames,
     });
     const text = JSON.stringify(panels);
     if (text === last) return;
@@ -296,6 +315,7 @@ export function startPanelMounts(
   const offs = [
     host.sidePanels.subscribe(follow),
     railStore.subscribe(changed),
+    projectFocus.subscribe(changed),
     railFolds.subscribe(changed),
     railRefusals.subscribe(changed),
     panelBodies.subscribe(changed),

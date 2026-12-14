@@ -11,10 +11,12 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { type AppDatabase, openInMemoryDatabase } from "../storage/db";
 import { UsageStore } from "../storage/usageStore";
+import { ACTION_REVIEW_QUESTION } from "./actionReview";
 import { CARD_READINGS } from "./cardReader";
 import {
   AdaptedDecisionModel,
   adapterOptions,
+  type DecisionKeys,
   type DecisionModel,
   DecisionModels,
   type DecisionRun,
@@ -56,6 +58,7 @@ describe("parseOption", () => {
 
   it("honors an unambiguous word wrapped in a sentence", () => {
     expect(parseOption("This one goes left.", ["left", "right"])).toBe("left");
+    expect(parseOption("The call is block-data.", ["allow", "block-data"])).toBe("block-data");
   });
 
   it("refuses an answer naming two options, or none", () => {
@@ -64,11 +67,13 @@ describe("parseOption", () => {
     expect(parseOption("", ["left", "right"])).toBeUndefined();
   });
 
-  // A hermetic run of the event screen found a hyphenated option read back as
-  // its last word, so "no-match" came back as "match": every option of the
-  // event screen and the reader check must read back as itself.
-  it("reads back every option of the event screen and the reader check as itself", () => {
-    for (const question of [EVENT_SCREEN_QUESTION, ...Object.values(CARD_READINGS)]) {
+  // A hyphenated option must stay whole, or "block-data" reads as no option.
+  it("reads back every option of the event screen, the reader check and the action review as itself", () => {
+    for (const question of [
+      EVENT_SCREEN_QUESTION,
+      ...Object.values(CARD_READINGS),
+      ACTION_REVIEW_QUESTION,
+    ]) {
       const options = adapterOptions(question);
       for (const option of options) expect(parseOption(option, options)).toBe(option);
     }
@@ -187,12 +192,12 @@ function settingsPort(
 /** The stored key's value, distinctive so a view can be checked for it. */
 const STORED_KEY = "ts-live-1234567890";
 
-const KEY_PORT = {
+const KEY_PORT: { keys: DecisionKeys } = {
   keys: {
     has: () => true,
-    read: () => STORED_KEY,
-    set: () => {},
-    remove: () => {},
+    model: (row, create) => create(row, STORED_KEY),
+    set: async () => {},
+    remove: async () => {},
   },
 };
 
@@ -309,6 +314,53 @@ describe("DecisionModels", () => {
     expect(JSON.stringify(service.view())).not.toContain(STORED_KEY);
   });
 
+  // Intent: #683 - the row's last answer says which use asked and what each of
+  // its questions came to, so the reader check's second reading is never
+  // hidden behind its first.
+  it("keeps the use and every answer of the call with the last native answer", async () => {
+    const readings: Record<string, string> = {
+      "clear-sentences": "fails",
+      "effect-stated": "passes",
+    };
+    const service = new DecisionModels({
+      settings: settingsPort(NATIVE_SETTINGS, { "card-reader": { on: true, agreed: 1 } }),
+      adapted: answering("adapted", false, "unclear"),
+      createNative: () =>
+        model("jev", true, (questions) => ({
+          answers: Object.fromEntries(
+            Object.keys(questions).map((id) => [
+              id,
+              {
+                value: readings[id] ?? "unclear",
+                outcome: "answered" as const,
+                source: "jev/jev-1.13.0",
+                version: "cr1-abc",
+              },
+            ]),
+          ),
+          usage: [
+            { model: { provider: "jev", id: "jev-1.13.0" }, usage: { input: 600, output: 12 } },
+          ],
+        })),
+      ...KEY_PORT,
+    });
+    await service.decide(
+      { purpose: "card-reader", taskId: "task-9", use: "card-reader" },
+      { facts: {} },
+      CARD_READINGS,
+      new AbortController().signal,
+    );
+    expect(service.view().natives.find((native) => native.id === "jev")?.last).toMatchObject({
+      value: "fails",
+      tokens: 612,
+      use: "card-reader",
+      answers: [
+        { question: "clear-sentences", value: "fails" },
+        { question: "effect-stated", value: "passes" },
+      ],
+    });
+  });
+
   it("says key rejected once, on the vendor's own 401 and nothing else", async () => {
     const notes: string[] = [];
     const service = new DecisionModels({
@@ -385,13 +437,14 @@ describe("DecisionModels", () => {
       adapted: answering("adapted", false, "left"),
       createNative: () => answering("jev", true, "right"),
       keys: {
+        ...KEY_PORT.keys,
         has: () => removed.length === 0,
-        read: () => (removed.length === 0 ? STORED_KEY : undefined),
-        set: () => {},
-        remove: (id) => removed.push(id),
+        remove: async (id) => {
+          removed.push(id);
+        },
       },
     });
-    const view = service.removeKey("jev");
+    const view = await service.removeKey("jev");
     expect(removed).toEqual(["jev"]);
     expect(view.settings.answerer).toEqual({ kind: "adapted", offering: "auto" });
     expect(view.settings.egress.jev).toBeUndefined();
@@ -724,13 +777,13 @@ describe("the uses' switches", () => {
     // checks never fall back to their own models meanwhile.
     const adapted = answering("adapted", false, "left");
     const dispatch = vi.spyOn(adapted, "decide");
-    const readKey = vi.fn(() => STORED_KEY);
+    const readKey = vi.fn(KEY_PORT.keys.model);
     const settings = settingsPort(OLD_JEV);
     const service = new DecisionModels({
       settings,
       adapted,
       createNative: () => answering("jev", true, "right"),
-      keys: { ...KEY_PORT.keys, read: readKey },
+      keys: { ...KEY_PORT.keys, model: readKey },
     });
     expect(service.view().uses?.find((use) => use.id === "reply-checks")).toMatchObject({
       on: false,
@@ -809,7 +862,64 @@ describe("the uses' switches", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("records a key call or an older view's write as the first approval screen", () => {
+  it("offers Gemini beside Jev, built from its own row, and keeps its approval and key apart from Jev's", async () => {
+    const built: string[] = [];
+    const settings: DecisionsSettings = {
+      version: 1,
+      answerer: { kind: "native", id: "gemini" },
+      egress: { gemini: { enabled: true, consentedVersion: DECISION_APPROVAL_VERSION } },
+    };
+    const service = new DecisionModels({
+      settings: settingsPort(settings),
+      adapted: answering("adapted", false, "left"),
+      createNative: (row) => {
+        built.push(row.id);
+        return answering(row.id, true, "right", 7);
+      },
+      ...KEY_PORT,
+    });
+    const answers = await service.decide(
+      { purpose: "test", use: "kind" },
+      { facts: {} },
+      { q: QUESTION },
+      new AbortController().signal,
+    );
+    expect(answers.q?.value).toBe("right");
+    expect(built).toEqual(["gemini"]);
+    expect(service.view().natives.map((native) => native.id)).toEqual(["jev", "gemini"]);
+    const row = service.view().natives.find((native) => native.id === "gemini");
+    expect(row).toMatchObject({ state: "ready", keyStored: true, consented: true });
+    expect(service.view().natives.find((native) => native.id === "jev")).toMatchObject({
+      consented: false,
+    });
+    expect(service.view().natives.find((native) => native.id === "gemini")?.name).toBe(
+      "Gemini Decision 1",
+    );
+  });
+
+  it("makes no Gemini call while its egress is off, even with a key stored", async () => {
+    const built = vi.fn(() => answering("gemini", true, "right"));
+    const service = new DecisionModels({
+      settings: settingsPort({
+        version: 1,
+        answerer: { kind: "native", id: "gemini" },
+        egress: { jev: { enabled: true, consentedVersion: DECISION_APPROVAL_VERSION } },
+      }),
+      adapted: answering("adapted", false, "left"),
+      createNative: built,
+      ...KEY_PORT,
+    });
+    const answers = await service.decide(
+      { purpose: "test", use: "kind" },
+      { facts: {} },
+      { q: QUESTION },
+      new AbortController().signal,
+    );
+    expect(answers.q?.value).toBe("left");
+    expect(built).not.toHaveBeenCalled();
+  });
+
+  it("records a key call or an older view's write as the first approval screen", async () => {
     // Intent: the captain's version rule - an approval made from an older
     // computer counts as old.
     const service = serviceWith(
@@ -817,10 +927,30 @@ describe("the uses' switches", () => {
       answering("jev", true, "right"),
       { ...DEFAULT_DECISIONS, answerer: { kind: "native", id: "jev" } },
     );
-    const view = service.setKey("jev", STORED_KEY);
+    const view = await service.setKey("jev", STORED_KEY);
     expect(view.stateVersion).toBe(DECISION_FIRST_APPROVAL_VERSION);
     expect(view.approvalVersion).toBe(DECISION_APPROVAL_VERSION);
     expect(view.settings.egress.jev?.consentedVersion).toBe(DECISION_FIRST_APPROVAL_VERSION);
     expect(view.uses?.find((use) => use.id === "reply-checks")?.needsApproval).toBe(true);
+  });
+
+  it("turns nothing on when the key could not be kept", async () => {
+    // Intent: INF-11679 - the key lives in Secrets; a key Secrets refused
+    // must not leave a model switched on with no key to send.
+    const settings = settingsPort(DEFAULT_DECISIONS);
+    const service = new DecisionModels({
+      settings,
+      adapted: answering("adapted", false, "left"),
+      createNative: () => answering("jev", true, "right"),
+      keys: {
+        ...KEY_PORT.keys,
+        has: () => false,
+        set: async () => {
+          throw new Error("Secrets could not keep the key right now");
+        },
+      },
+    });
+    await expect(service.setKey("jev", STORED_KEY)).rejects.toThrow("could not keep");
+    expect(settings.getDecisions()).toEqual(DEFAULT_DECISIONS);
   });
 });

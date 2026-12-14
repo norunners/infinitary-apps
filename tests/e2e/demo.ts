@@ -23,7 +23,7 @@ import {
   needWindowRecorder,
   runEncoder,
 } from "./demoEncoder";
-import { type LaunchedApp, type LaunchOptions, launchApp } from "./launch";
+import { type Closed, type LaunchedApp, type LaunchOptions, launchApp } from "./launch";
 import { resizeWindow, type WindowSize } from "./layout";
 import { readyRegion, windowShot } from "./pictures";
 
@@ -188,16 +188,18 @@ export async function startDemo(
     throw error;
   }
   const closeApp = launched.close;
-  let closing: Promise<void> | undefined;
+  let closing: Promise<Closed> | undefined;
   let stoppedAt = 0;
   launched.close = () => {
     closing ??= (async () => {
       try {
         await launched.page.screencast.stop();
         stoppedAt = (Date.now() - (firstFrame ?? Date.now())) / 1000;
-      } finally {
+      } catch (error) {
         await closeApp();
+        throw error;
       }
+      return closeApp();
     })();
     return closing;
   };

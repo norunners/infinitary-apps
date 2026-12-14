@@ -464,13 +464,25 @@ test("a named Bedrock profile that cannot resolve offers recovery without claimi
     const reply = bubbleWords(mateBubble(page));
     await expect(reply).toHaveText(BEDROCK_REPLY);
     await expect(reply).toBeVisible();
-    const pair = aws.calls
-      .filter((call) => !call.check)
-      .slice(requestsBeforeRenewal, requestsBeforeRenewal + 2);
-    expect(pair.map((call) => ({ profileId: call.profileId, signed: call.signed }))).toEqual([
-      { profileId: PROFILE_KEY_ID, signed: true },
-      { profileId: ROTATED_PROFILE_KEY_ID, signed: true },
-    ]);
+    // The first request after the rotation meets the ended sign-in and its
+    // asker sends it once more on the renewed key. The reply check runs beside
+    // the first mate's turn, so the other asker's request can arrive between
+    // the two, and its resend can land after the reply shows.
+    await expect
+      .poll(() => {
+        const [refused, ...later] = aws.calls
+          .filter((call) => !call.check)
+          .slice(requestsBeforeRenewal);
+        const resent = later.find((call) => call.role === refused?.role);
+        return [refused, resent].map((call) => ({
+          profileId: call?.profileId,
+          signed: call?.signed,
+        }));
+      })
+      .toEqual([
+        { profileId: PROFILE_KEY_ID, signed: true },
+        { profileId: ROTATED_PROFILE_KEY_ID, signed: true },
+      ]);
     const renewed = await page.evaluate(() => window.infinitary.accounts.list());
     expect(renewed.find((row) => row.providerId === BEDROCK_PROVIDER_ID)?.cutOff).toBeUndefined();
     removeBedrockProfile(launched.homeDir);

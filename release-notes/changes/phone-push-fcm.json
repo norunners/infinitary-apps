@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-push-fcm",
+      "reason": "The computer can now keep an Android phone's FCM push registration and post its sealed cards and withdrawals to the relay naming the service, but no Android build registers yet and an iPhone's pushes and saved data are unchanged, so nothing a person sees changes until the Android app's card alerts ship with their own note."
+    }
+  ]
+}

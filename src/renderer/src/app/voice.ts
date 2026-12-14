@@ -2,6 +2,7 @@ import type { DictationSettings } from "@shared/dictation";
 import * as m from "@shared/i18n/messages.generated";
 import { type DictationField, focusedDictationField } from "../voice/dictationFields";
 import { type MicLine, readMicAccess, settledMicLine } from "../voice/micAccess";
+import { RECORDING_LIMIT_SECONDS } from "../voice/recordingPieces";
 import { voiceController } from "../voice/voiceController";
 import { insertVoiceTranscript } from "../voice/voiceInput";
 import { mainInputHeld, transcribeRecording } from "./composer";
@@ -38,8 +39,18 @@ export type VoiceSlice = {
     | { kind: "consent" }
     | { kind: "download"; fraction: number }
     | { kind: "error"; message: string }
-    | { kind: "mic"; line: MicLine };
+    | { kind: "mic"; line: MicLine }
+    /** The recording guard ended a recording; its words still land. */
+    | { kind: "limit"; minutes: number };
   transcribing: boolean;
+  /**
+   * The recording guard ended a tapped recording, so the next press of the
+   * dictation key is the stop the person meant: it opens nothing. A press
+   * held across the guard ends it by its own release (`followDictationKey`).
+   */
+  voiceLimitStop: boolean;
+  /** The press the guard was waiting for came, or a recording opened. */
+  endVoiceLimitStop: () => void;
   startVoiceDownload: () => void;
   dismissVoiceNotice: () => void;
   /**
@@ -73,6 +84,7 @@ export function voiceSlice(set: ShellSet, get: ShellGet): VoiceSlice {
           recording: false,
           transcribing: false,
           voiceNotice: null,
+          voiceLimitStop: false,
         }));
       }
       set({ dictation, pickingDictationKey: false });
@@ -81,6 +93,10 @@ export function voiceSlice(set: ShellSet, get: ShellGet): VoiceSlice {
     voiceModelReady: null,
     voiceNotice: null,
     transcribing: false,
+    voiceLimitStop: false,
+    endVoiceLimitStop: () => {
+      if (get().voiceLimitStop) set({ voiceLimitStop: false });
+    },
     startVoiceDownload: () => {
       if (!get().dictation?.enabled) return;
       set({ voiceNotice: { kind: "download", fraction: 0 } });
@@ -135,6 +151,7 @@ export function voiceSlice(set: ShellSet, get: ShellGet): VoiceSlice {
         voiceGeneration: s.voiceGeneration + 1,
         recording: true,
         transcribing: false,
+        voiceLimitStop: false,
         // A line about microphone access stays until a hold works.
         voiceNotice: s.voiceNotice?.kind === "mic" ? s.voiceNotice : null,
       }));
@@ -153,8 +170,24 @@ export function voiceSlice(set: ShellSet, get: ShellGet): VoiceSlice {
         if (!get().recording) return;
         if (access === "not-determined") set({ voiceNotice: { kind: "mic", line: "asking" } });
         try {
-          // The 120s runaway guard finishes the capture like a release.
-          await voiceController.start(() => get().acceptRecording());
+          await voiceController.start({
+            onPiece: (text) => {
+              if (current()) insertWords(set, get, text);
+            },
+            onPieceFailed: () => {
+              if (current())
+                set({ voiceNotice: { kind: "error", message: m.shellTranscribeFailed() } });
+            },
+            // The guard finishes the capture like a release, and says so.
+            onLimit: () => {
+              if (!current() || !get().recording) return;
+              set({
+                voiceLimitStop: true,
+                voiceNotice: { kind: "limit", minutes: RECORDING_LIMIT_SECONDS / 60 },
+              });
+              get().acceptRecording();
+            },
+          });
         } catch {
           const line = settledMicLine(await readMicAccess());
           if (!current()) return;
@@ -173,18 +206,7 @@ export function voiceSlice(set: ShellSet, get: ShellGet): VoiceSlice {
     acceptRecording: (held = false) => {
       if (!get().recording) return;
       transcribeRecording(set, get, held, (text) => {
-        if (!text) return;
-        const field = get().voiceField;
-        if (field) return field.insert(text);
-        set((s) => {
-          const next = insertVoiceTranscript(s.inputText, s.inputCaret, text);
-          return {
-            inputText: next.text,
-            inputCaret: next.caret,
-            focusRequest: s.focusRequest + 1,
-            focusCaret: { request: s.focusRequest + 1, at: next.caret },
-          };
-        });
+        if (text) insertWords(set, get, text);
       });
     },
     abandonRecording: () => {
@@ -196,4 +218,22 @@ export function voiceSlice(set: ShellSet, get: ShellGet): VoiceSlice {
       if (get().voiceField === field) set({ voiceField: null });
     },
   };
+}
+
+/** Puts dictated words at the caret of the field the recording writes into. */
+function insertWords(set: ShellSet, get: ShellGet, text: string): void {
+  const field = get().voiceField;
+  if (field) {
+    field.insert(text);
+    return;
+  }
+  set((s) => {
+    const next = insertVoiceTranscript(s.inputText, s.inputCaret, text);
+    return {
+      inputText: next.text,
+      inputCaret: next.caret,
+      focusRequest: s.focusRequest + 1,
+      focusCaret: { request: s.focusRequest + 1, at: next.caret },
+    };
+  });
 }

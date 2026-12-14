@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "card-body-scrolls-to-top",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card you come back to scrolls all the way to its top",
+      "body": "When you came back to a card that had become shorter while you were away, such as one with a fold you had read inside that is closed again, it opened at its end and its first lines stayed out of reach: scrolling up jumped back to the end. Scrolling up now reaches the top and stays there.",
+      "noPicture": "The card looks as it did; the fix is in how its words scroll, which a still picture cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

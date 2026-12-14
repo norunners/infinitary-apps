@@ -92,10 +92,20 @@ else {
       const listed = JSON.parse(readFileSync(values.cases, "utf8")) as Case[];
       const cases = listed.flatMap((c) => c.arms.map((arm) => ({ ...c, arm, id: `${arm}-${c.label}` })));
       const forkOf = (c: (typeof cases)[number]) =>
-        next.forkBefore(readEntries(c.session), c.callId, c.arm, next.caseSessionId(c.id));
-      const sheetCases = cases.map((c) => {
-        const fork = forkOf(c);
-        return {
+        next.withHelpReads(next.forkBefore(readEntries(c.session), c.callId, c.arm, next.caseSessionId(c.id)));
+      const sheetCases: {
+        id: string;
+        arm: ToolArm;
+        tool: string;
+        firstUse: boolean;
+        sessionSha: string;
+        callId: string;
+        forkSha: string;
+        contextTokens: number;
+      }[] = [];
+      for (const c of cases) {
+        const fork = await forkOf(c);
+        sheetCases.push({
           id: c.id,
           arm: c.arm,
           tool: c.tool,
@@ -104,8 +114,8 @@ else {
           callId: c.callId,
           forkSha: sha(JSON.stringify(fork.entries)),
           contextTokens: fork.contextTokens,
-        };
-      });
+        });
+      }
       // A fork answers up to six requests on the session's own context and the client may add a
       // short request of its own: seven requests a case, each with room to grow.
       const sheet = {
@@ -156,16 +166,19 @@ else {
       const reviews: Record<string, NextCall.MissReview> = values.reviews
         ? JSON.parse(readFileSync(values.reviews, "utf8"))
         : {};
-      const rows = Object.entries(answers).map(([id, answer]) => {
+      const rows = [];
+      for (const [id, answer] of Object.entries(answers)) {
         const c = cases.find((k) => k.id === id)!;
-        return {
+        const fork = await forkOf(c);
+        rows.push({
           id,
           arm: answer.arm,
           tool: answer.tool,
           firstUse: answer.firstUse,
-          score: next.scoreNextCall(forkOf(c), answer.observed, answer.ended),
-        };
-      });
+          helpInView: next.helpInView(fork),
+          score: next.scoreNextCall(fork, answer.observed, answer.ended),
+        });
+      }
       const verdict = next.nextCallVerdict(rows, reviews);
       writeFileSync(join(out, "scores.json"), JSON.stringify({ verdict, rows }, null, 2));
       writeFileSync(join(out, "misses.json"), JSON.stringify(next.missesForReader(rows), null, 2));

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "command-key-reads-keep-typed-fields",
+      "reason": "Changes only what a crewmate served task commands reads in a task's key overview: it now keeps every field the typed tasks read keeps, leaving more out only past what a shell shows whole, so the crewmate needs fewer field reads. Task commands are off unless a runtime's switch turns them on, and nothing a person sees changes."
+    }
+  ]
+}

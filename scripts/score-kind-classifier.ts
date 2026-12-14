@@ -506,9 +506,9 @@ async function main(): Promise<number> {
           ? {
               keys: {
                 has: () => true,
-                read: () => nativeKey,
-                set: () => {},
-                remove: () => {},
+                model: (row, create) => create(row, nativeKey),
+                set: async () => {},
+                remove: async () => {},
               },
               createNative: (row) =>
                 new JevDecisionModel({

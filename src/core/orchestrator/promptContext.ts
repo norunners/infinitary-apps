@@ -226,8 +226,9 @@ function answeredWhileQueued(core: CrewCore, inboxIds: readonly number[]): strin
 }
 
 /**
- * The project's directions a turn carries, or undefined when its
- * conversation already holds the current set or the task has no project.
+ * The everywhere and project directions a turn carries, or undefined when its
+ * conversation already holds the current set. A task with no project still
+ * carries the everywhere ones (the captain's pick on INF-10609's review).
  * A conversation on a computer that cannot say it folded is served them
  * on every turn (`CrewMachines.reportsFolds`).
  */
@@ -236,8 +237,8 @@ export function directionsFor(
   taskId: string,
   task: TaskRuntime | undefined,
 ): string | undefined {
-  const repoId = core.options.tasks.get(taskId)?.repoId;
-  if (!core.options.knowledge || !repoId) return undefined;
+  const repoId = core.options.tasks.get(taskId)?.repoId ?? "";
+  if (!core.options.knowledge) return undefined;
   const block = renderDirections(
     core.options.knowledge.directions.standing({ kind: "crewmate", taskId, repoId }),
   );

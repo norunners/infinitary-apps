@@ -886,6 +886,46 @@ describe("the Claude seat's turns", () => {
     session.dispose();
   });
 
+  // A first mate card names the serving model and accepted effort, not the next turn's preference.
+  it("reads the session fallback for a card and keeps the previous effort when the client refuses a change", async () => {
+    const s = seat({ onInput: answering() });
+    const session = await s.factory(spec());
+    try {
+      session.setThinkingLevel("medium");
+      await session.prompt("Which project holds the plan?");
+      s.harness().query.applyFlagSettings = async () => {
+        throw new Error("Effort unavailable");
+      };
+      session.setThinkingLevel("high");
+      await session.prompt("Show the plan.");
+      const fallback = {
+        type: "system",
+        subtype: "model_refusal_fallback",
+        trigger: "refusal",
+        direction: "retry",
+        original_model: MODEL,
+        fallback_model: "claude-sonnet-5-5",
+        scope: "session",
+      };
+      const served = new Promise<void>((resolve) =>
+        session.subscribe((event) => {
+          if (event.type === "model_served" && event.model.id === fallback.fallback_model)
+            resolve();
+        }),
+      );
+      s.harness().emit(fallback);
+      await served;
+      s.harness().emit({ ...fallback, scope: "local", fallback_model: "claude-haiku-4-5" });
+      await session.prompt("Read the card.");
+      expect(session.writingModel?.()).toEqual({
+        model: "Claude Sonnet 5.5",
+        modelEffort: "medium",
+      });
+    } finally {
+      session.dispose();
+    }
+  });
+
   it("raises its effort for a captain turn, per turn, only when it changes", async () => {
     const s = seat({ onInput: answering() });
     const session = await s.factory(spec());

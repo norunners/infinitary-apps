@@ -50,7 +50,12 @@ export function presenceWatch(): PresenceWatch {
   watch = started;
   if (!started.watched) return started;
   powerMonitor.on("lock-screen", () => started.set("locked", true));
-  powerMonitor.on("unlock-screen", () => started.set("locked", false));
+  // Someone just unlocked this session, so its screens are lit and no
+  // screen saver runs, even if those reasons' own stop events never came.
+  powerMonitor.on("unlock-screen", () => {
+    started.set("locked", false);
+    started.touched();
+  });
   // The events tell only a change: an app that starts on a locked screen
   // reads the lock once here, or it would count someone as present until
   // the next lock. On a Mac Electron's idle state reads such a lock as

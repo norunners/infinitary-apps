@@ -17,6 +17,8 @@ export type RowMenuItem =
       checked?: boolean;
       /** One of a few choices: a check at its end while it is the current one; a pick makes it the choice and closes the menu. */
       chosen?: boolean;
+      /** Opens a submenu beside it instead of running (MenuCascade; "A submenu"): a caret at its end, one level deep. */
+      submenu?: { label: string; items: RowMenuItem[] };
     }
   | { separator: true };
 export interface RowMenuProps {

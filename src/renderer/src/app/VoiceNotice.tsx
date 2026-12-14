@@ -14,7 +14,7 @@ const SIZE_MARK = "\u0000";
 /**
  * The quiet voice status strip under the input: first-use download consent
  * with progress (section 8), microphone access (docs/composer.md, "Voice"),
- * and capture/transcription errors. Hidden when there is nothing to say.
+ * the recording guard's stop, and capture/transcription errors. Hidden when there is nothing to say.
  * It draws under the field the latest press of the dictation key writes
  * into (`voiceField`): under the main input without `field`, under that
  * field with it.
@@ -135,6 +135,14 @@ export function VoiceNotice({
       {notice.kind === "mic" && notice.line === "managed" && (
         <>
           <span style={TEXT}>{m.shellVoiceManaged()}</span>
+          <Button variant="ghost" size="sm" onClick={dismissVoiceNotice} style={{ flexShrink: 0 }}>
+            {m.shellVoiceClose()}
+          </Button>
+        </>
+      )}
+      {notice.kind === "limit" && (
+        <>
+          <span style={TEXT}>{m.shellVoiceLimitReached({ minutes: String(notice.minutes) })}</span>
           <Button variant="ghost" size="sm" onClick={dismissVoiceNotice} style={{ flexShrink: 0 }}>
             {m.shellVoiceClose()}
           </Button>

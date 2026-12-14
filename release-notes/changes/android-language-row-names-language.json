@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-language-row-names-language",
+      "reason": "On Android, Settings, Appearance's Language row names the language the app speaks in that language's own name, as the iPhone's does, beside its way to Android's language page; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

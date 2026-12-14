@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-store-split",
+      "reason": "Internal: card thread and evidence storage move out of cardStore.ts into cardThreadStore.ts and cardEvidenceStore.ts without changing behavior."
+    }
+  ]
+}

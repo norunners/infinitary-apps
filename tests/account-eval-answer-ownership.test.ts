@@ -54,6 +54,33 @@ describe("answer ownership evaluation", () => {
     });
   });
 
+  // INF-10098: a live run's first case answered the captain on the open card's thread with
+  // a reply-only emit_card; the host scored that real line as a refusal and cut the sheet.
+  it("scores a reply-only emit_card by the line it writes on the real thread", async () => {
+    const test = ownershipCases.find(({ id }) => id === "ownership-code-reply")!;
+    const host = await approvalHost(
+      test,
+      scratchDir("ownership-thread-"),
+      { provider: "fm-mock", id: "mock-1" },
+      [],
+    );
+    try {
+      const card = host.spec.tools.find((tool) => tool.name === "emit_card")!;
+      const reply = {
+        id: "evaluation-risk-chart",
+        title: "What the risk chart shows",
+        reply: "The risk chart counts failed checks, as OWNER confirmed.",
+        answering: true,
+        answers_message: 1,
+      };
+      expect(host.effect("emit_card", reply, await card.run(reply))).toBe("success");
+      const elsewhere = { ...reply, id: "no-such-card" };
+      expect(host.effect("emit_card", elsewhere, await card.run(elsewhere))).toBe("refused");
+    } finally {
+      await host.close();
+    }
+  });
+
   it("prepares eight production hosts without model calls and includes live owners", async () => {
     const { sheet } = await runEvaluation(options(scratchDir("ownership-sheet-")), {
       module: ownershipEvaluation,

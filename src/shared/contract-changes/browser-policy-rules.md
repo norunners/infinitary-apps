@@ -1,0 +1,5 @@
+Adds the optional managed policy keys `browserBlockedUrls`, `browserAllowedUrls`, `browserRequestHeaders`, `disableBrowserDownloads` and `disableBrowserHttpOverride` to `ManagedPolicyValues` and `EffectivePolicy` (`docs/managed-policy.md`, "The crew's browser"), carried by `inf:policy:get`, `inf:policy` and `inf:work:policy`.
+An older side drops the keys it does not know, so its view lists no row for them; each computer applies its own policy to its own task browsers, and a home's reaches them only through `home-browser-rules`.
+A newer side reads a report without the keys as nothing blocked, no allowed list, no headers and both switches off.
+Adds the optional fields `policyBlocked` and `httpLocked` to an open task browser's fact (`TaskBrowserFact`): a page the organization's rules refuse, and an organization that turned Open over http off.
+An older view ignores both, so it shows no line for a page the rules refuse and may offer Open over http, which the browser's computer then refuses.

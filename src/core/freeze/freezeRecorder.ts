@@ -134,6 +134,25 @@ const pagingSchema = z.object({
 });
 
 /**
+ * The whole process's file system reads and voluntary context switches
+ * between the heartbeat before a stall and the one that ended it, as the
+ * operating system counts them for every thread, the watchdog's own included.
+ * Each system counts them differently. On Linux, `fileReads` are block reads
+ * from storage, so a read the file cache serves adds none, and
+ * `voluntarySwitches` are every time a thread gave up the processor to wait.
+ * On macOS, `fileReads` count only file system bookkeeping read through the
+ * buffer cache, never a file's contents, and `voluntarySwitches` count only
+ * waits in the kernel's file and pipe layer, such as on a read from the disk
+ * or a pipe, never on a lock, a timer or `Atomics.wait`: there many switches
+ * in a stall mostly off the processor is a wait on the disk or a pipe, and
+ * few is a wait on something else.
+ */
+const waitsSchema = z.object({
+  fileReads: z.number().int().nonnegative(),
+  voluntarySwitches: z.number().int().nonnegative(),
+});
+
+/**
  * The main thread's garbage collections between the heartbeat before a stall
  * and the one that ended it, as V8's collection profiler timed them on the
  * main thread: `ms`, every collection's pause in all, `fullMs`, the part spent
@@ -184,6 +203,8 @@ export const freezeLineSchema = z.object({
   sleep: sleepSchema.optional(),
   // Optional for old records.
   paging: pagingSchema.optional(),
+  // Optional for old records.
+  waits: waitsSchema.optional(),
   // Optional for old records and stalls with no collection in them.
   gc: gcSchema.optional(),
   // Optional for old records, hosts the watchdog cannot read, and stalls before its first reading.

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { isSafeCardHref, splitCardBodyUrls, trimTrailingUrlPunctuation } from "./linkify";
+import { cardBodyHtml } from "./cardBodyMarkup";
+import { shellChannels } from "./channels/shell";
+import {
+  FRAME_LINK_HREF_MAX,
+  isSafeCardHref,
+  OPEN_EXTERNAL_HREF_MAX,
+  splitCardBodyUrls,
+  trimTrailingUrlPunctuation,
+} from "./linkify";
+import { FRAME_BRIDGE_VERSION, frameMessageSchema } from "./plugins/bridge";
 
 describe("trimTrailingUrlPunctuation", () => {
   it("strips sentence punctuation", () => {
@@ -115,5 +124,59 @@ describe("isSafeCardHref", () => {
     expect(isSafeCardHref("http://example.com")).toBe(false);
     expect(isSafeCardHref("javascript:alert(1)")).toBe(false);
     expect(isSafeCardHref("file:///etc/passwd")).toBe(false);
+  });
+});
+
+/** An https address of exactly `total` characters, or a non-address when `total` is shorter than the scheme and host. */
+function addressOf(total: number): string {
+  const head = "https://e.test/";
+  return total < head.length ? "x".repeat(total) : head + "a".repeat(total - head.length);
+}
+
+describe("an address longer than its path can open stays words (issue #699)", () => {
+  // The caps are the ones the report names, not numbers read back from a helper the code under test computed.
+  const bodyCap = 2_048;
+  const threadCap = 4_096;
+
+  it("pins the path caps to the bridge and the open-external channel", () => {
+    expect(FRAME_LINK_HREF_MAX).toBe(bodyCap);
+    expect(OPEN_EXTERNAL_HREF_MAX).toBe(threadCap);
+  });
+
+  it("links an https address only within the cap of the path that would open it, for every length up to one past the thread cap", () => {
+    const head = "https://e.test/";
+    for (let length = head.length; length <= threadCap + 1; length += 1) {
+      const address = addressOf(length);
+      const thread = splitCardBodyUrls(address);
+      const body = splitCardBodyUrls(address, FRAME_LINK_HREF_MAX);
+      const threadLinked = length <= threadCap;
+      const bodyLinked = length <= bodyCap;
+      expect(
+        thread.some((part) => part.type === "url"),
+        `thread ${length}`,
+      ).toBe(threadLinked);
+      expect(
+        body.some((part) => part.type === "url"),
+        `body ${length}`,
+      ).toBe(bodyLinked);
+      if (threadLinked) expect(thread).toEqual([{ type: "url", value: address }]);
+      else expect(thread).toEqual([{ type: "text", value: address }]);
+      const link = frameMessageSchema.safeParse({
+        fm: FRAME_BRIDGE_VERSION,
+        type: "link",
+        href: address,
+      }).success;
+      expect(link, `bridge ${length}`).toBe(length <= bodyCap);
+      const open = shellChannels["inf:app:open-external"].request.safeParse([address]).success;
+      expect(open, `opener ${length}`).toBe(length <= threadCap);
+    }
+  });
+
+  it("leaves a plain-text card body unlinked past the bridge cap, and linked at the cap", () => {
+    const atCap = addressOf(bodyCap);
+    const past = addressOf(bodyCap + 1);
+    expect(cardBodyHtml(atCap)).toContain(`<a href="${atCap}">`);
+    expect(cardBodyHtml(past)).not.toContain("<a ");
+    expect(cardBodyHtml(`See ${past} here.`)).toContain(past);
   });
 });

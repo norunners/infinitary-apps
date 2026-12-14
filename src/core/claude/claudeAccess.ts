@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { ResolvedSettings, ResolveSettingsOptions } from "@anthropic-ai/claude-agent-sdk";
 import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import { loginPathCapture } from "../hostEnv";
+import { type ClaudeModePolicy, claudeModePolicy } from "./claudePermissionMode";
 
 /**
  * Claude access that is not a Claude subscription sign-in: a token command
@@ -13,11 +15,14 @@ import { loginPathCapture } from "../hostEnv";
  *
  * They are read with the client library's own settings reader, the same
  * merge the client runs at start, so the organization's tier is the
- * installed file and its drop-in folder, a device-management profile, the
- * Windows registry and the server-managed cache - but not what an
- * administrator's `policyHelper` program computes, which the reader does
- * not run - and the person's own tier is their user settings file. Only the person's settings file is
- * asked for (`settingSources: ["user"]`); a project's settings stay unread.
+ * installed file and its drop-in folder, a device-management profile and
+ * the Windows registry - but not what an administrator's `policyHelper`
+ * program computes, which the reader does not run, nor the server-managed
+ * policy, which the reader reads only when handed it (the policy read
+ * before each client start hands it the account's own copy,
+ * `readServerManagedCache`) - and the person's own tier is their user
+ * settings file. Only the person's settings file is asked for
+ * (`settingSources: ["user"]`); a project's settings stay unread.
  *
  * Infinitary never runs the command and never sees what it prints. The
  * organization's tier needs nothing from the app: the client reads it in
@@ -83,6 +88,35 @@ export function resolvePlacedClaudePolicyFixture(path: string): ResolveClaudeSet
   };
 }
 
+type ServerManagedSettings = NonNullable<ResolveSettingsOptions["serverManagedSettings"]>;
+
+/**
+ * The server-managed policy a client of this account applies at start: its
+ * own copy of the organization's policy, `remote-settings.json` in its
+ * configuration folder. The client library's reader leaves that file
+ * unread, since it reads it only in a client that has checked its account
+ * may receive a policy, so the app hands it over as the server-managed
+ * payload. The client writes the file only for such an account and deletes
+ * it at sign-in and sign-out, so a file present stands for that check. A
+ * missing or unreadable file, or one that is not a JSON object, is no
+ * policy, as the client reads it.
+ */
+async function readServerManagedCache(
+  configDir: string,
+): Promise<ServerManagedSettings | undefined> {
+  const text = await readFile(join(configDir, "remote-settings.json"), "utf8").catch(
+    () => undefined,
+  );
+  if (text === undefined) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(text.replace(/^\uFEFF/, ""));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
+    return parsed as ServerManagedSettings;
+  } catch {
+    return undefined;
+  }
+}
+
 /** How Claude Code reads a setting that turns something on. */
 const BEDROCK_ON = /^(?:1|true|yes|on)$/i;
 
@@ -100,18 +134,54 @@ export type BedrockClaudeSetup = {
 
 /**
  * Why a Claude crewmate's turn stopped under a policy that turns permission
- * bypass off (`ClaudeRollingSession.notePermissionMode`): served to the
- * first mate in the task's failure, so it names the ways that can work.
+ * bypass off where the client, asked for auto mode or for ask-first mode
+ * under a policy that turns auto mode off too, runs in no mode its action
+ * gate can work in (`ClaudeRollingSession.notePermissionMode`): served to
+ * the first mate in the task's failure, so it names the ways that can work.
  */
 export const CLAUDE_BYPASS_WITHHELD_TEXT =
   // i18n-exempt: served to the first mate, which words it for the captain.
-  "A Claude Code policy on this computer or in its Claude organization turns permission bypass off, so each of this crewmate's commands and edits would wait for a yes Infinitary cannot give. Its turn stopped. It can go on once an administrator of that policy allows permission bypass, or on a model that is not Claude";
+  "A Claude Code policy on this computer or in its Claude organization turns permission bypass off, and the client would not run in its auto mode either, so each of this crewmate's commands and edits would wait for a yes Infinitary cannot give. Its turn stopped. It can go on once an administrator of that policy allows permission bypass or auto mode, or on a model that is not Claude";
 
-/** The shared admission check for home and placed Claude work. A failed read is not a safe setting. */
+/**
+ * Why a Claude crewmate's turn stopped when a policy the read before its
+ * client started did not hold turned bypass off in that client, and the
+ * client would not move to auto mode (`ClaudeRollingSession.bypassTurnedOff`):
+ * served to the first mate in the task's failure. The crewmate's retry
+ * starts a client asked for the mode that policy allows.
+ */
+export const CLAUDE_BYPASS_TURNED_OFF_TEXT =
+  // i18n-exempt: served to the first mate, which words it for the captain.
+  "A Claude Code policy in this computer's Claude organization turned permission bypass off after this crewmate's Claude client started, and the client would not move to its auto mode, so its turn stopped. Its next turn starts a client that asks for the mode that policy allows";
+
+/**
+ * The shared admission check for home and placed Claude work, for the
+ * account whose configuration folder is `configDir`. A failed read is not a
+ * safe setting.
+ */
 export async function assertClaudeWorkSettings(
   resolve: ResolveClaudeSettings = resolveSettings,
+  configDir?: string,
 ): Promise<void> {
-  const settings = await resolve({ settingSources: [] }).catch(() => undefined);
+  await readClaudeWorkSettings(resolve, configDir);
+}
+
+/**
+ * The admission check, and what the same read of the managed tier says
+ * about the permission modes the client accepts (`claudePermissionMode.ts`),
+ * read before each client starts, with the server-managed policy that
+ * client applies from its account's configuration folder `configDir`
+ * (`readServerManagedCache`).
+ */
+export async function readClaudeWorkSettings(
+  resolve: ResolveClaudeSettings = resolveSettings,
+  configDir?: string,
+): Promise<ClaudeModePolicy> {
+  const serverManagedSettings = configDir ? await readServerManagedCache(configDir) : undefined;
+  const settings = await resolve({
+    settingSources: [],
+    ...(serverManagedSettings ? { serverManagedSettings } : {}),
+  }).catch(() => undefined);
   if (!settings || !Array.isArray(settings.sources) || settings.effective.policyHelper)
     throw new Error(
       "Infinitary could not confirm this computer’s Claude settings. Claude work did not start.",
@@ -124,6 +194,7 @@ export async function assertClaudeWorkSettings(
         "This computer’s Claude settings send work to Amazon Bedrock. Connect Amazon Bedrock in Infinitary to use it here.",
       );
   }
+  return claudeModePolicy(settings.effective);
 }
 
 type TierKeys = { command?: string; address?: string; headers?: string };

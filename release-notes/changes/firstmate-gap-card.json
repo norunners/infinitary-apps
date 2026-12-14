@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "firstmate-gap-card",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Let a careful change go on without a live check from your first mate's card",
+      "body": "When a live check of a careful change cannot run, your first mate can now ask you on its own card which checks may go on without it, and your answer counts for that task, so you decide once. The crewmate's own question about such checks also stays open while it keeps fixing the work, as long as the checks it names read the same.",
+      "noPicture": "The question uses the same checklist cards already show; what changed is which card can ask it and how long it stays answerable.",
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

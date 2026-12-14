@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "use-on-shared-picker",
+      "kind": "improvement",
+      "title": "Search projects when choosing where an account works",
+      "body": "Use on, in an account's menu and on a Custom API connection, now opens the same projects picker as a panel's Projects button. With Selected projects you can search by a project's name or key, see how many of your projects are chosen, tick every project the search shows with Select all shown, or start over with Clear, and the list scrolls so a hundred projects stay easy to set. What an account is allowed to work on is saved and used exactly as before.",
+      "area": "subscriptions",
+      "picture": {
+        "dark": "use-on-shared-picker-dark.webp",
+        "light": "use-on-shared-picker-light.webp",
+        "alt": "The Intelligence tab with a Claude account's Use on open under its row: Selected projects chosen, billing typed in the search, 10 of 102 selected, and ten billing projects ticked"
+      },
+      "docsSite": [
+        "subscriptions-and-quota"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

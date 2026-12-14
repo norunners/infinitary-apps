@@ -5,7 +5,7 @@ source:
   "#a-subscription-needs-you-to-sign-in-again":
     "f42f9260cfecf48f"
   "#your-plans-allowance-ran-out":
-    "a6055740cf71959b"
+    "80737f491e714212"
   "#your-first-mate-is-not-answering":
     "5387c94a2c8542df"
   "#a-crewmate-is-waiting":
@@ -56,7 +56,7 @@ Pour reprendre plus tôt :
 - Appuyez sur **Revérifier l’allocation** si vous avez changé quelque chose du côté de votre fournisseur.
 - Si la revérification ne trouve aucun changement, la carte propose aussi de réessayer votre fournisseur, par exemple **Try Claude again** : vos mots partent une fois, et si l’allocation est toujours épuisée, le second se met de nouveau en pause.
 - Appuyez sur **Passer à** un autre fournisseur, quand la carte en propose un.
-- Demandez à votre second de passer le travail sur un autre modèle.
+- Demandez à votre second de passer le travail sur un autre modèle, ou [changez vous-même le modèle de la tâche](/fr/tasks-and-crewmates/#switch-a-tasks-model).
 
 Réglages → **Intelligence** indique ce qu’il reste de l’allocation de chaque forfait, et quand elle se renouvelle.
 Pour Claude et Codex, **Continuer avec les crédits** permet à un compte de poursuivre avec des crédits configurés chez votre fournisseur.

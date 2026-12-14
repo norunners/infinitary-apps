@@ -1,14 +1,31 @@
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import batchesManifest from "../../resources/runbooks/batches/panel/manifest.json" with {
+  type: "json",
+};
 import { JoinedHome } from "../../src/core/devices/joinedHome";
+import { openDatabase } from "../../src/core/storage/db";
+import { seedTask } from "../../src/core/tasks/seedTask";
+import { TaskService } from "../../src/core/tasks/taskService";
+import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { ACTIONS } from "../../src/shared/actions";
+import { englishOf, said } from "../../src/shared/i18n/said";
 import { DEFAULT_USAGE_UNIT } from "../../src/shared/usage";
+import { scratchDir } from "../helpers/scratchDirs";
+import { seedDelivery } from "../helpers/taskDelivery";
+import { panelBody } from "./frames";
+import { seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
 import { askFirstmate } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
+import { resizeWindow } from "./layout";
 import { APP_CATALOG_PROMPT_MARKER } from "./mockProvider";
+import { seedPersonalWorkspace } from "./personalFixtures";
 import { windowShot } from "./pictures";
+import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { readSavedData } from "./savedData";
+import { clickInBody } from "./stack";
 
 /**
  * The captain's pick on the Settings parity review (add-window-target): the
@@ -116,5 +133,204 @@ test("the first mate changes the named Mac's own usage unit and key reminder at 
     });
   } finally {
     for (const app of opened.reverse()) await app.close();
+  }
+});
+
+const BATCHES = "batches-panel";
+const REPO = "repo-meterlab";
+const LOOK = "look";
+const LOOK_FIXTURE = join(process.cwd(), "tests", "fixtures", "panel-settings", LOOK);
+
+/**
+ * A first mate's computer with a batched project whose change waits in line
+ * for its next batch, a 3-hour gap after the last one keeping it there, and
+ * the look fixture as one of the captain's own panels; launched against a
+ * disposable GitHub. The waiting change is a real commit on its own branch
+ * with the captain's kept approval, as a batch's line carries it.
+ */
+async function launchBatchedHome(): Promise<{
+  home: LaunchedApp;
+  github: Awaited<ReturnType<typeof startGitHubStub>>;
+}> {
+  const userDataDir = scratchDir("infinitary-paired-panel-home-");
+  const { repoDir, branchHead } = seedRepo(userDataDir);
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", repoDir, ...args], { stdio: "pipe" });
+  const title = "fix(parser): read dates with a time zone";
+  git("checkout", "--quiet", "-b", "inf/parser", "main");
+  writeFileSync(join(repoDir, "parser.txt"), `${title}\n`);
+  git("add", "parser.txt");
+  git("commit", "--quiet", "-m", title);
+  git("checkout", "--quiet", "main");
+  const head = branchHead("inf/parser");
+  const github = await startGitHubStub();
+  github.headOf((branch) => branchHead(branch));
+  seedGitHubSignIn(userDataDir);
+  seedPersonalWorkspace(userDataDir, LOOK_FIXTURE, LOOK);
+  const db = openDatabase(userDataDir);
+  seedProject(db, {
+    id: REPO,
+    path: repoDir,
+    name: "meterlab",
+    setupKind: "clone",
+    origin: "https://github.com/o/meterlab.git",
+    runsOn: null,
+    delivery: "queue-pr",
+    rigor: "quick",
+  });
+  db.prepare("UPDATE repos SET batch_gap_minutes = 180 WHERE id = ?").run(REPO);
+  seedHostedOrigins(db, userDataDir);
+  const tasks = new TaskService({ db, strict: true });
+  const now = Date.now();
+  seedTask(tasks, {
+    id: "t-parser",
+    title,
+    repoId: REPO,
+    repoDir,
+    branch: "inf/parser",
+    status: "idle",
+    startPolicy: "on-request",
+  });
+  seedDelivery(tasks, "t-parser", {
+    mergeAuthorization: {
+      version: 1,
+      id: "approval-parser",
+      generation: 1,
+      issuer: "captain",
+      at: now - 60 * 60_000,
+      card: { id: "card-parser", offerId: "offer-parser", actionId: "merge" },
+      target: {
+        repoId: REPO,
+        host: "github.com",
+        owner: "o",
+        name: "meterlab",
+        branch: "inf/parser",
+        delivery: "direct-pr",
+        method: "squash",
+      },
+      approvedHead: head,
+      lineage: [],
+      proceedWithOpen: false,
+      status: "standing",
+    },
+  });
+  new RepoRegistry(db, userDataDir).recordBatch(REPO, {
+    line: [
+      {
+        taskId: "t-parser",
+        branch: "inf/parser",
+        head,
+        title,
+        body: "",
+        at: now - 60 * 60_000,
+      },
+    ],
+    formed: now - 41 * 60_000,
+    receipts: [],
+    leftOut: [],
+  });
+  db.close();
+  const home = await launchApp({
+    userDataDir,
+    withMockProvider: true,
+    env: { ...github.env, INFINITARY_DEVICE_NAME: "MacBook Pro" },
+  });
+  return { home, github };
+}
+
+/** Since when the home's own record says new batches of the project are paused, or null. */
+const homePaused = async (page: Page) =>
+  (await page.evaluate(() => window.infinitary.repos.list())).find((repo) => repo.id === REPO)
+    ?.batch?.paused?.at ?? null;
+
+// The captain asked why the Batches panel on another device shows no Start or Pause buttons, and
+// approved the plan's part 1 (panel setting changes from another computer's window): Pause and
+// Resume in the Batches panel of a Mac that controls the first mate's change the first mate's
+// batch record and Activity names the panel; and, as the captain answered for a window's own
+// setting ("That computer's own look changes"), the look fixture's Light press changes that Mac's
+// own theme, leaves the first mate's computer's alone, and Activity names the panel and Studio.
+test("a Mac that controls the first mate's changes the settings its panels were granted", async () => {
+  test.setTimeout(240_000);
+  const opened: LaunchedApp[] = [];
+  const { home, github } = await launchBatchedHome();
+  opened.push(home);
+  try {
+    const invite = await home.page.evaluate(() =>
+      window.infinitary.devices.invite({ kind: "mac" }),
+    );
+    const studio = await launchApp({ env: { INFINITARY_DEVICE_NAME: "Studio" } });
+    opened.push(studio);
+    // Joining starts the window over, so its answer may never return to this page.
+    await studio.page.evaluate((link) => {
+      void window.infinitary.devices.join(link);
+    }, invite.link);
+    await expect(studio.page.locator("[data-remote-control]")).toHaveAttribute(
+      "data-remote-control",
+      "in-reach",
+    );
+    await resizeWindow(studio.app, studio.page, { width: 1400, height: 900 });
+
+    await test.step("Pause and Resume in Studio's Batches panel change the first mate's batches, and Activity names the panel", async () => {
+      const panel = studio.page.locator(`[data-side-panel="${BATCHES}"]`);
+      await expect(panel).toBeAttached({ timeout: 30_000 });
+      if ((await panel.getAttribute("data-side-panel-collapsed")) !== null)
+        await panel.getByRole("button", { name: `Expand ${batchesManifest.title}` }).click();
+      const body = panelBody(studio.page, BATCHES);
+      const at = (stop: string) => body.locator(`[data-batches-stop="${stop}:${REPO}"]`);
+      await expect(body.getByText("1 change waiting")).toBeVisible({ timeout: 30_000 });
+      await expect(at("start-now")).toBeVisible();
+      await expect(at("pause")).toBeVisible();
+      await windowShot(studio.page, test.info().outputPath("evidence", "studio-batches.png"));
+      expect(await homePaused(home.page)).toBeNull();
+      const pressedAt = Date.now();
+      // Chromium can drop native pointer input in a window behind another (docs/testing.md,
+      // "The lint"), and here two windows are open; the captain's focus is in the frame either way.
+      await clickInBody(at("pause"));
+      await expect.poll(() => homePaused(home.page)).not.toBeNull();
+      await expect(body.locator("[data-batches-paused]")).toBeVisible();
+      await windowShot(
+        studio.page,
+        test.info().outputPath("evidence", "studio-batches-paused.png"),
+      );
+      const named = englishOf(
+        said("feedCaptainSetInPanel", { text: "", panel: batchesManifest.title }),
+      );
+      await expect
+        .poll(async () =>
+          (await home.page.evaluate(() => window.infinitary.feed.recent()))
+            .filter((line) => line.at >= pressedAt)
+            .some((line) => line.text.startsWith(named)),
+        )
+        .toBe(true);
+      await clickInBody(at("resume"));
+      await expect.poll(() => homePaused(home.page)).toBeNull();
+      await expect(body.locator("[data-batches-paused]")).toHaveCount(0);
+    });
+
+    await test.step("Light in Studio's look panel changes Studio's own theme, leaves the first mate's, and Activity names Studio", async () => {
+      const appearance = (page: Page) =>
+        page.evaluate(() => window.infinitary.settings.getAppearance());
+      const homeTheme = (await appearance(home.page)).theme;
+      expect((await appearance(studio.page)).theme).not.toBe("light");
+      const look = panelBody(studio.page, LOOK).locator("[data-fixture-look]");
+      const pressedAt = Date.now();
+      await clickInBody(look.locator("[data-look-light]"));
+      await expect(look.locator('[data-look-said="light"]')).toHaveText("changed");
+      await expect.poll(async () => (await appearance(studio.page)).theme).toBe("light");
+      expect((await appearance(home.page)).theme).toBe(homeTheme);
+      // As the first mate's change of a window's own setting does, the line names that computer.
+      const named = englishOf(said("feedCaptainSetInPanel", { text: "", panel: "Look" }));
+      await expect
+        .poll(async () =>
+          (await home.page.evaluate(() => window.infinitary.feed.recent()))
+            .filter((line) => line.at >= pressedAt)
+            .some((line) => line.text.startsWith(named) && line.text.includes("Studio")),
+        )
+        .toBe(true);
+      await windowShot(studio.page, test.info().outputPath("evidence", "studio-look-light.png"));
+    });
+  } finally {
+    for (const app of opened.reverse()) await app.close();
+    await github.close();
   }
 });

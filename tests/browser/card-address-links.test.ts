@@ -1,3 +1,4 @@
+import { FRAME_LINK_HREF_MAX } from "@shared/linkify";
 import { FRAME_BRIDGE_VERSION } from "@shared/plugins/bridge";
 import { frameCsp } from "@shared/plugins/containment";
 import { buildFrameDocument } from "@shared/plugins/frameDocument";
@@ -45,13 +46,18 @@ async function scriptHash(script: string): Promise<string> {
 type Heard = { type: string; href?: string };
 
 /** Mounts the body in a frame named `name`, the host saying `addresses` or not, and answers what the frame posts. */
-async function mount(name: string, addresses: boolean): Promise<Heard[]> {
+async function mount(
+  name: string,
+  addresses: boolean,
+  html = BODY,
+  script = LATE_WORDS,
+): Promise<Heard[]> {
   const frameDocument = buildFrameDocument({
-    csp: frameCsp([await scriptHash(LATE_WORDS)]),
+    csp: frameCsp(script ? [await scriptHash(script)] : []),
     theme: "dark",
     style: "body{font:14px sans-serif;color:#ddd;background:#111}",
-    html: BODY,
-    script: LATE_WORDS,
+    html,
+    ...(script ? { script } : {}),
   });
   const frame = document.createElement("iframe");
   frame.name = name;
@@ -144,6 +150,35 @@ test("a card body's addresses written as words become links whose press posts th
   await inFrame("addresses-card", () => new Promise((done) => requestAnimationFrame(done)));
   expect(heard.filter((message) => message.type === "link").map((message) => message.href)).toEqual(
     ["https://openrouter.ai/settings/keys", "https://openrouter.ai/neon"],
+  );
+});
+
+test("an address longer than the bridge can carry stays words (issue #699)", async () => {
+  const head = "https://e.test/";
+  const atCap = head + "a".repeat(FRAME_LINK_HREF_MAX - head.length);
+  const past = `${atCap}b`;
+  const labeled = `${past}c`;
+  const html = `<p id="edge">${atCap}</p><p id="past">${past}</p><p><a id="labeled" href="${labeled}">Open the long report</a></p><p><a id="short" href="https://example.com/short">Open the short report</a></p>`;
+  const heard = await mount("addresses-long", true, html, "");
+  await expect.poll(() => linked("addresses-long")).toEqual([{ href: atCap, words: atCap }]);
+  const drawn = await inFrame("addresses-long", () => ({
+    past: document.getElementById("past")?.textContent,
+    pastLink: document.querySelector("#past a") !== null,
+    labeled: document.getElementById("labeled"),
+    labeledWords: document.body.textContent?.includes("Open the long report"),
+    shortHref: document.getElementById("short")?.getAttribute("href"),
+  }));
+  expect(drawn.past).toBe(past);
+  expect(drawn.pastLink).toBe(false);
+  expect(drawn.labeled).toBeNull();
+  expect(drawn.labeledWords).toBe(true);
+  expect(drawn.shortHref).toBe("https://example.com/short");
+  await inFrame("addresses-long", () =>
+    document.querySelector<HTMLElement>("a[href='https://example.com/short']")?.click(),
+  );
+  await inFrame("addresses-long", () => new Promise((done) => requestAnimationFrame(done)));
+  expect(heard.filter((message) => message.type === "link").map((message) => message.href)).toEqual(
+    ["https://example.com/short"],
   );
 });
 

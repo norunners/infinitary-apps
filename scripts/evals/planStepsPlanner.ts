@@ -240,4 +240,5 @@ export const evaluation = {
   host: chainHost,
   // Read the task, note progress, put up the plan card, revise it once after a refusal, report.
   builderCalls: 8,
+  wholeAllowances: true,
 };

@@ -3,7 +3,8 @@ import { backendForProvider, CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { servedProviderOf } from "@shared/quota";
 import { antigravityReasoningCapabilities } from "../antigravity/antigravityModels";
 import { claudeReasoningCapabilities } from "../claude/reasoning";
-import { AccountSelectors, SelectionMarks } from "../computers/accountChoice";
+import { AccountSelectors, SelectionMarks, withheldModelsOf } from "../computers/accountChoice";
+import { ownAccountFacts } from "../computers/accountFacts";
 import type { DeviceSignIns } from "../devices/deviceSignIns";
 import type { ServedModels } from "../models/servedModels";
 import { createServedStarters } from "../models/servedStarters";
@@ -16,7 +17,7 @@ import type { QuotaService } from "../quota/quotaService";
 import type { StandIns } from "../standIns";
 import type { DecisionStore } from "../storage/decisionStore";
 import type { SettingsStore } from "../storage/settingsStore";
-import { AccountSelector, type AccountSelectorOptions } from "./accountRouter";
+import type { AccountSelector, AccountSelectorOptions } from "./accountRouter";
 import { computerBoardModels } from "./computerPool";
 import { ModelSlots } from "./modelSlots";
 import type { PlacedWorkScores } from "./placedWork";
@@ -36,6 +37,8 @@ export type HomeRouting = {
   slots: ModelSlots;
   /** The routing boundary: the sign-in gate, then the slot record. */
   routableModels: () => ReturnType<ModelSlots["routable"]>["models"];
+  /** The routing boundary over the providers that can answer the first mate. */
+  firstmateRoutableModels: () => ReturnType<ModelSlots["routable"]>["models"];
   /** The decision-model pool (W1 S10). */
   decisionServedModels: () => ReturnType<ModelSlots["routable"]>["models"];
   /** What a named decision offering may bind. */
@@ -196,6 +199,7 @@ export function startHomeRouting(options: {
    * gate, and a picker reads its listed part (`slots.listedOf`).
    */
   const routableModels = () => slots.routable(availableModels()).models;
+  const firstmateRoutableModels = () => slots.firstmateRoutable(availableModels()).models;
   /**
    * The decision-model pool (W1 S10): every routable model a classifier
    * session can be created on - Pi-served in process, Claude-served on the
@@ -213,25 +217,25 @@ export function startHomeRouting(options: {
   const decisionNamedModels = () =>
     availableModels().filter((model) => model.provider !== "anthropic");
   const projectOf = taskProjects(options.tasks);
-  const accounts = new AccountSelector({
-    pool: vault,
-    placedWork,
-    quota,
-    flagshipAccountId: () => settings.getFirstmateAccount(),
-    decisions: ledger,
-    accountModels: () => vault.availableModelsByAccount(),
-    projectOf,
-    ...(options.readFacts ? { readFacts: options.readFacts } : {}),
+  // The home's own account facts, built by the one function every computer
+  // builds its own with, read now and never asked for.
+  const homeFacts = ownAccountFacts({
+    rows: () => vault.viewsNow(),
+    vault,
+    allowance: () => quota.latest() ?? null,
   });
   const selectors = new AccountSelectors({
-    home: accounts,
+    home: () => homeFacts,
     said: (deviceId) => computerSignIns.lastSaid?.(deviceId) ?? null,
     projectOf,
     decisions: ledger,
-    marks: new SelectionMarks(ticker.now),
+    marks: new SelectionMarks(ticker.now, (key) => ledger.lastAccountPick(key)),
+    placedWork,
+    flagshipAccountId: () => settings.getFirstmateAccount(),
     now: ticker.now,
     ...(options.readFacts ? { readFacts: options.readFacts } : {}),
   });
+  const accounts = selectors.at(null);
   const router = new Router({
     quota,
     placedWork,
@@ -241,11 +245,12 @@ export function startHomeRouting(options: {
     poolRead: () => vault.poolRead(),
     slots,
     capabilityFor,
-    withheldModels: () => vault.withheldModels(),
-    servesProject: (provider, taskId, modelId, placed) =>
-      accounts.servesProject(provider, taskId, modelId, placed),
-    crewAccount: (provider, model, placed, taskId) =>
-      accounts.crewAccount(provider, model, placed, taskId),
+    withheldModels: () =>
+      withheldModelsOf(homeFacts, ticker.now(), (account) => vault.listedModels(account)),
+    servesProject: (provider, taskId, modelId, evaluation) =>
+      accounts.servesProject(provider, taskId, modelId, evaluation),
+    crewAccount: (provider, model, evaluation, taskId) =>
+      accounts.crewAccount(provider, model, evaluation, taskId),
     ...(options.onSpentAt ? { onSpentAt: options.onSpentAt } : {}),
     ...(options.onCreditsAt ? { onCreditsAt: options.onCreditsAt } : {}),
   });
@@ -254,6 +259,7 @@ export function startHomeRouting(options: {
     capabilityFor,
     slots,
     routableModels,
+    firstmateRoutableModels,
     decisionServedModels,
     decisionNamedModels,
     accounts,

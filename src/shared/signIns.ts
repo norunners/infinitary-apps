@@ -20,7 +20,13 @@ import {
 } from "./customApi";
 import { customHomeDefinitionSchema } from "./customApiFile";
 import { COMPUTER } from "./deviceNames";
-import { computerReachSchema, deviceLabel, userDisplayName } from "./devices";
+import {
+  computerReachSchema,
+  deviceLabel,
+  deviceLabelSaid,
+  type RunningAsFact,
+  userDisplayName,
+} from "./devices";
 import {
   commitIdentitySchema,
   connectionIdentityViewSchema,
@@ -167,6 +173,14 @@ export const computerServedAccountSchema = z.object({
     .array(z.string().min(1).max(ACCOUNT_LIST_ID_MAX))
     .max(SERVED_MODELS_MAX)
     .optional(),
+  /**
+   * Whether `models` is the account's own list from a successful read there,
+   * or the list of a provider whose accounts have no list of their own to
+   * read (`listRead`): only such a list says a model left (docs/model-lists.md).
+   * Absent from a computer older than `reported-list-reads`, whose lists
+   * never say a model left.
+   */
+  read: z.boolean().optional(),
 });
 
 /**
@@ -192,6 +206,28 @@ export function servedForHome(
   );
 }
 
+/** The most refusals one computer's report names (`limitRefused`), as many accounts as its `served` names. */
+export const LIMIT_REFUSALS_MAX = 64;
+
+/** One account a turn was refused for its limit on, and when (ms since the epoch). */
+export const limitRefusalSchema = z.object({
+  accountId: z.string().min(1).max(256),
+  at: z.number().int().nonnegative(),
+});
+export type LimitRefusal = z.infer<typeof limitRefusalSchema>;
+
+/**
+ * What one start's move onto one Antigravity account on agy's own sign-in
+ * did on a computer (`settleAntigravityAccounts`): the account it kept, by
+ * name, the accounts it removed, and when (ms since the epoch).
+ */
+export const antigravityMovedSchema = z.object({
+  label: z.string().min(1).max(256),
+  removed: z.array(z.string().min(1).max(256)).max(64),
+  at: z.number().int().nonnegative(),
+});
+export type AntigravityMoved = z.infer<typeof antigravityMovedSchema>;
+
 /** What a computer says it can sign in to and is signed in to, with its allowance as read there. */
 export const computerSignInsSchema = z.object({
   /** Every provider it offers, with why one cannot sign in there (Claude Code not installed). */
@@ -215,6 +251,20 @@ export const computerSignInsSchema = z.object({
    * than `CUSTOM_API_SIGN_INS_SINCE`.
    */
   served: z.array(computerServedAccountSchema).max(64).optional(),
+  /**
+   * Each of its accounts a turn there was refused for its limit on while
+   * that computer's run lasts, with when (`OwnAllowance.refusedForLimit`),
+   * for the first mate's allowance line. Absent from a computer older than
+   * `reported-limit-refusals`, and when none was refused.
+   */
+  limitRefused: z.array(limitRefusalSchema).max(LIMIT_REFUSALS_MAX).optional(),
+  /**
+   * That this run's start moved the computer's saved Antigravity setup onto
+   * one account on agy's own sign-in, for the home's one card about it.
+   * Absent when nothing moved, and from a computer or to a home older than
+   * `antigravity-moved-on-sign-ins`.
+   */
+  antigravityMoved: antigravityMovedSchema.optional(),
 });
 export type ComputerSignIns = z.infer<typeof computerSignInsSchema>;
 
@@ -467,6 +517,24 @@ export const signInOrders = {
     request: z.tuple([
       z.object({ accountId: z.string().min(1).max(256), projects: useOnSchema.nullable() }),
     ]),
+    response: okSchema,
+  },
+  /**
+   * Records that the provider refused one of that computer's own accounts
+   * (`AccountVault.noteCutOff` with `refused`), saved only there, from the
+   * contract change `computer-account-refusal`: the first mate read a
+   * crewmate's report as its provider's refusal. Its rows reach the home as
+   * that computer's sign-ins, whole, so the home routes no crew work there.
+   */
+  "inf:sign-ins:hold-refused": {
+    effect: "change",
+    request: z.tuple([z.object({ accountId: z.string().min(1).max(256) })]),
+    response: okSchema,
+  },
+  /** Ends a refusal on one of that computer's own accounts on the captain's word (`AccountVault.tryAgain`). */
+  "inf:sign-ins:try-again": {
+    effect: "change",
+    request: z.tuple([z.object({ accountId: z.string().min(1).max(256) })]),
     response: okSchema,
   },
   /**
@@ -731,7 +799,7 @@ export type DeviceSignInEvent = z.infer<typeof deviceSignInEventSchema>;
 export type PlaceFact =
   | { m: "placeOn"; a: { computer: string } }
   | { m: "placeAs"; a: { user: string } }
-  | { m: "placeRunningAs"; a: { user: string } }
+  | RunningAsFact
   | { m: "placeOnOther" }
   | { m: "placeOther" };
 
@@ -790,7 +858,7 @@ export function signInPlace(device: {
     where: user ? `as ${user}` : `on ${device.name}`,
     who: user ?? device.name,
     said: {
-      label: user && !renamed ? { m: "placeRunningAs", a: { user } } : device.name,
+      label: deviceLabelSaid(device),
       where: user ? { m: "placeAs", a: { user } } : { m: "placeOn", a: { computer: device.name } },
       who: user ?? device.name,
     },

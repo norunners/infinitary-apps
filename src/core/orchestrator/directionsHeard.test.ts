@@ -278,6 +278,88 @@ describe("what a change that cites none of the turn's words is told first", () =
   });
 });
 
+// INF-11646's approved plan, part keep-reach: a correction offer's Keep
+// saves at the reach its button names, so the captain's click there hears a
+// direction only at that reach. The offer's owner answers each Keep's reach.
+describe("a Keep click on a correction offer hears only its own reach", () => {
+  function offerCard(h: Harness) {
+    const id = h.supervisor.addFirstmateCard({
+      title: "Keep this for future work?",
+      body: "<p>Keep this instruction for your first mate only?</p>",
+      actions: [
+        { id: "just-this-time", label: "Just this time", declines: true },
+        { id: "keep-other", label: "Keep everywhere" },
+        { id: "keep", label: "Keep for your first mate only", default: true },
+      ],
+    });
+    const reaches: Record<string, string> = { keep: "captain", "keep-other": "everywhere" };
+    h.supervisor.cards.setKeepReach((cardId, actionId) =>
+      cardId === id ? (reaches[actionId] ?? null) : undefined,
+    );
+    return id;
+  }
+  const text = "Route every review to the build computer.";
+
+  it("refuses a save at another reach than the Keep pressed, and saves nothing", async () => {
+    const h = setup({ silent: true });
+    const knowledge = h.knowledge as KnowledgeService;
+    bindDirections(h.agent, knowledge);
+    const offer = offerCard(h);
+    h.supervisor.cardActions.act(offer, "keep", "chrome");
+    await tick();
+    expect(
+      await direction(
+        h,
+        { op: "add", id: "reviews", scope: "everywhere", text, from: offer },
+        "The captain pressed Keep.",
+      ),
+    ).toContain(
+      `${DIRECTION_REFUSED} The captain's Keep on card "Keep this for future work?" kept the instruction at scope captain, not everywhere`,
+    );
+    expect(knowledge.directions.read({ id: "reviews" })).toEqual({ state: "missing" });
+    await direction(
+      h,
+      { op: "add", id: "reviews", scope: "captain", text, from: offer },
+      "The captain pressed Keep.",
+    );
+    expect(readDirection(knowledge, "reviews")).toMatchObject({
+      scope: "captain",
+      heard: { from: "card", card: offer },
+    });
+  });
+
+  it("hears the second Keep at its own reach, and a click its owner reports as no Keep at none", async () => {
+    const h = setup({ silent: true });
+    const knowledge = h.knowledge as KnowledgeService;
+    bindDirections(h.agent, knowledge);
+    const offer = offerCard(h);
+    h.supervisor.cardActions.act(offer, "keep-other", "chrome");
+    await tick();
+    await direction(
+      h,
+      { op: "add", id: "everywhere-rule", scope: "everywhere", text, from: offer },
+      "The captain pressed Keep everywhere.",
+    );
+    expect(readDirection(knowledge, "everywhere-rule")).toMatchObject({
+      scope: "everywhere",
+      heard: { from: "card", card: offer },
+    });
+    const declined = offerCard(h);
+    h.supervisor.cardActions.act(declined, "just-this-time", "chrome");
+    await tick();
+    expect(
+      await direction(
+        h,
+        { op: "add", id: "declined-rule", scope: "captain", text, from: declined },
+        "The captain pressed Just this time.",
+      ),
+    ).toContain(
+      `${DIRECTION_REFUSED} The captain's click on card "Keep this for future work?" kept no instruction, so it heard none.`,
+    );
+    expect(knowledge.directions.read({ id: "declined-rule" })).toEqual({ state: "missing" });
+  });
+});
+
 describe("only a heard current revision is a yes", () => {
   const HARBOR = { id: "repo-harbor", name: "harbor", path: "/projects/harbor" };
 

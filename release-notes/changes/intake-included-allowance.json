@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-included-allowance",
+      "reason": "Repo rule: changes when this repository starts its own outside-intake work; no app behavior changes."
+    }
+  ]
+}

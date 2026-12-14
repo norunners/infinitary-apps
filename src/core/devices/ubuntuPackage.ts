@@ -28,6 +28,22 @@ export const FIRSTMATE_PACKAGE_BIN = "/opt/firstmate-3000/firstmate-3000";
 export type SudoRight = "free" | "password" | "no";
 
 /**
+ * What `sudo -n` says when it would run the command once given the
+ * account's password: classic sudo's words, then sudo-rs's. Anything else
+ * is no right to install: sudo-rs refuses an account it lets run nothing
+ * before it asks anything ("I'm sorry … I'm afraid I can't do that"), while
+ * classic sudo asks that account too and refuses it after the password.
+ */
+// i18n-exempt: sudo's own words, matched in its output, never shown to a person
+const SUDO_ASKS_PASSWORD = [
+  "a password is required",
+  "interactive authentication is required",
+] as const;
+
+/** `SUDO_ASKS_PASSWORD` as one shell `case` pattern. */
+export const SUDO_ASKS_PASSWORD_CASE = SUDO_ASKS_PASSWORD.map((words) => `*"${words}"*`).join("|");
+
+/**
  * Whether the package there is this computer's version. A deb writes a
  * prerelease hyphen as `~`, and may add a numeric revision.
  */
@@ -89,7 +105,7 @@ export const UBUNTU_PROBE_LINES: readonly string[] = [
   "else",
   '  MSG="$(sudo -n true 2>&1 || true)"',
   '  case "$MSG" in',
-  "    *\"a password is required\"*) printf 'infinitary:sudo=password\\n' ;;",
+  `    ${SUDO_ASKS_PASSWORD_CASE}) printf 'infinitary:sudo=password\\n' ;;`,
   "    *) printf 'infinitary:sudo=no\\n' ;;",
   "  esac",
   "fi",

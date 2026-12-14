@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "heavy-run-kept-after-admission",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate's heavy run keeps its place in line right after it starts",
+      "body": "A crewmate's build or check could lose its place in the computer's line a moment after it started. The computer then stopped counting it while it ran, and a check started inside that run stopped with \"The inherited hold does not belong to this running process group.\" The run now keeps its place until it ends, and checks started inside it share that place.",
+      "noPicture": "This changes when a running build keeps its reservation; no view or control changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

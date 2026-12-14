@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "table-row-note-keeps-columns",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A note on a table row no longer moves the row's cells",
+      "body": "When you point at a row of a table in a card and queue a note on it, the row's cells now stay in their columns, and the note's bar sits where the row starts. Before, the row's cells moved one column to the right: the first cell went empty and the last one stood outside the table.",
+      "picture": {
+        "dark": "table-row-note-keeps-columns-dark.webp",
+        "light": "table-row-note-keeps-columns-light.webp",
+        "alt": "A decision card with a table whose Browser tests row has a note waiting: the note's bar sits at the row's start, the row's cells line up under the Check, Runner and Result columns, and the note waits in the thread beside the card"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

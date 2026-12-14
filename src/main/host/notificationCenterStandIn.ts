@@ -15,6 +15,12 @@ export type StoodInNotification = {
   title: string;
   subtitle?: string;
   body: string;
+  /** The buttons of one that asks a question, in order (`askNotification`). */
+  actions?: readonly string[];
+  /** Runs the host's own button handler, as a press on that button does. */
+  act?: (index: number) => void;
+  /** Whether the host took it down. */
+  closed?: boolean;
   /** Runs the host's own click handler, as a click in Notification Center does. */
   click: () => void;
 };
@@ -60,3 +66,42 @@ export function notificationCenterStandIn(
     };
   };
 }
+
+/**
+ * The stand-in for one that asks a question with buttons: posted to the same
+ * list, where a journey presses a button by its index (`act`).
+ */
+export function askNotificationStandIn(
+  env: Readonly<Record<string, string | undefined>>,
+  packaged: boolean,
+): ((asked: AskedNotification) => { close: () => void }) | undefined {
+  if (packaged || settingFrom(env, "NOTIFICATIONS_STAND_IN")?.trim() !== "1") return undefined;
+  const shared = globalThis as typeof globalThis & {
+    [STOOD_IN_NOTIFICATIONS]?: StoodInNotification[];
+  };
+  const posted = shared[STOOD_IN_NOTIFICATIONS] ?? [];
+  shared[STOOD_IN_NOTIFICATIONS] = posted;
+  return ({ title, body, actions, onAction }) => {
+    const entry: StoodInNotification = {
+      title,
+      body,
+      actions,
+      act: (index) => onAction(index),
+      click: () => {},
+    };
+    posted.push(entry);
+    return {
+      close: () => {
+        entry.closed = true;
+      },
+    };
+  };
+}
+
+/** One notification that asks the person a question with two buttons. */
+export type AskedNotification = {
+  title: string;
+  body: string;
+  actions: readonly [string, string];
+  onAction: (index: number) => void;
+};

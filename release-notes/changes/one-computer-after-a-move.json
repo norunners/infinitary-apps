@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "one-computer-after-a-move",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Moving your first mate to a computer that runs your work keeps it one computer",
+      "body": "When you move your first mate to a computer that already takes work for it, your first mate takes that work over: the computer's subscriptions, sign-ins and tasks become your first mate's own, its tasks keep their working copies, and Settings → Devices shows it as one computer. The Ready list asks you to sign in again only to what that computer lacks.",
+      "noPicture": "The Devices list after the move shows one row for the computer, which looks like any other row; the pictures of the move are on the change.",
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

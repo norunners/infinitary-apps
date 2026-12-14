@@ -1,11 +1,26 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openDatabase } from "../../src/core/storage/db";
+import { seedTask } from "../../src/core/tasks/seedTask";
+import { TaskService } from "../../src/core/tasks/taskService";
 import type { PlanItem } from "../../src/shared/taskPlan";
+import { scratchDir } from "../helpers/scratchDirs";
 import { type CrewRouting, crewRoster } from "./crewRoster";
 import { cardBodySelector } from "./frames";
 import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
-import { expandDock, hideRecord, pressRow, recordCard, recordFrame } from "./rails";
+import {
+  expandDock,
+  hideRecord,
+  openGroup,
+  openRecord,
+  pressRow,
+  recordCard,
+  recordFrame,
+  recordFrameScroll,
+  showRecordTab,
+} from "./rails";
 import { stageAtRest } from "./stack";
+import { pressKey } from "./windowKeys";
 
 /**
  * A task card opens tall enough to show what it holds (FI3-948). A crewmate
@@ -164,6 +179,55 @@ test("a task record opened on an empty stage keeps one height from its first vis
     expect(seen.length).toBeGreaterThan(0);
     expect(seen[0]?.title, "the first visible frame already names the task").not.toBe("");
     expect(new Set(seen.map((sample) => sample.height)).size, "heights while visible").toBe(1);
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * INF-11731, the captain's "double scroll bars bug": a task's Activity
+ * longer than the window showed two scroll bars side by side, the card's and
+ * one inside the record's body frame. A long Activity reads to its end in
+ * the card's one scroller.
+ */
+test("a long Activity scrolls in the record card's one scroller, never inside its frame", async () => {
+  const userDataDir = scratchDir("infinitary-record-activity-scroll-");
+  const db = openDatabase(userDataDir);
+  let at = Date.now() - 60 * 60_000;
+  const tasks = new TaskService({ db, strict: true, now: () => (at += 60_000) });
+  const task = seedTask(tasks, {
+    id: "activity-scroll",
+    title: "Repair the held batch",
+    status: "queued",
+    startPolicy: "on-request",
+    goal: "The held batch merges.",
+  });
+  for (let i = 1; i <= 30; i++)
+    tasks.noteProgress(task.id, `Reading failed job ${i} to account for every failure.`);
+  db.close();
+  const app = await launchApp({ userDataDir });
+  try {
+    const { page } = app;
+    await resizeWindow(app.app, page, { width: 1280, height: 640 });
+    await expandDock(page, "now");
+    await openGroup(page, "backlog");
+    await openRecord(page, task.key, task.id);
+    await showRecordTab(page, "activity");
+    // The whole list: the earlier lines too, which the record folds away.
+    const history = recordFrame(page).locator("[data-record-history] [data-record-event]");
+    await pressKey(recordFrame(page).locator("[data-record-earlier] > summary"), "Enter");
+    await expect(history.first()).toBeVisible();
+    const scroller = recordCard(page).locator("[data-card-body]");
+    await expect
+      .poll(() => scroller.evaluate((el) => el.scrollHeight - el.clientHeight), {
+        message: "the Activity list is longer than the card",
+      })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => recordFrameScroll(page), {
+        message: "the Activity list ends inside its frame, with no scroll bar of its own",
+      })
+      .toBe(0);
   } finally {
     await app.close();
   }

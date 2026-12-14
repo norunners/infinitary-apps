@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "linux-run-graphics-own-display",
+      "kind": "fix",
+      "area": "other",
+      "title": "On Linux, Infinitary running in the background no longer crashes its graphics while a desktop session is open",
+      "body": "On Linux, when Infinitary ran in the background while you were logged in to your desktop, its graphics helper crashed up to three times each time a task's browser opened or a card's preview was checked, and then went on without graphics acceleration. Its graphics now draw on the same hidden display as the pages it opens, so nothing crashes.",
+      "noPicture": "Nothing on screen changes: the crashes happened in a helper with no window of its own.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

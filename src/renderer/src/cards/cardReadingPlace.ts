@@ -17,17 +17,36 @@ export function useCardReadingPlace(id: string, shown = true) {
       if (!body) return;
       const top = places.get(id) ?? 0;
       let restored = top === 0;
-      const restore = () => {
-        if (restored) return;
-        body.scrollTop = top;
-        if (shown && body.scrollTop >= top - 1) restored = true;
-      };
-      const keep = () => {
-        if (shown && restored) places.set(id, body.scrollTop);
-      };
+      // Where the last restore left the body: its end, while the body is too
+      // short to hold the place, as when a fold read last visit is closed now.
+      let left: number | undefined;
       // A person who scrolls before the saved place is reachable keeps the place they chose.
       const taken = () => {
         restored = true;
+      };
+      // Their wheel, trackpad and keys over the body's frame reach the frame's
+      // own page, never these listeners, so their scroll is read from where it
+      // put the body: above where the restore left it, which a body cut short
+      // by its own end never is. A scroll to the top drops the edge fade's
+      // attribute, and the restore that change runs must not put the body
+      // back at its end, or its top can never be read.
+      const moved = () =>
+        shown &&
+        left !== undefined &&
+        body.scrollTop < Math.min(left, body.scrollHeight - body.clientHeight) - 1;
+      const restore = () => {
+        if (restored) return;
+        if (moved()) {
+          taken();
+          return;
+        }
+        body.scrollTop = top;
+        left = body.scrollTop;
+        if (shown && left >= top - 1) restored = true;
+      };
+      const keep = () => {
+        if (!restored && moved()) taken();
+        if (shown && restored) places.set(id, body.scrollTop);
       };
       const resize = new ResizeObserver(restore);
       resize.observe(body);

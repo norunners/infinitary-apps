@@ -1,9 +1,12 @@
+import { type AbilityChoice, type DeviceAbility, grantOf } from "@shared/deviceAbilities";
 import { HERE } from "@shared/deviceNames";
 import {
   type DeviceAddresses,
   type DeviceInvite,
   firewallWords,
   type HomeFirewall,
+  LINK_SAY,
+  parsePairingLink,
   phoneRouteWords,
 } from "@shared/devices";
 import { formatDate, formatNumber } from "@shared/i18n/format";
@@ -12,7 +15,7 @@ import { phoneAppStores } from "@shared/sitePages";
 import { TAILSCALE_CONSOLE_DNS_URL, type TailscaleStatus } from "@shared/tailscale";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Button, focusWithRing, Switch } from "../design";
-import { useHereAs } from "../devices/useFirstMatePlace";
+import { useHereAs, useSaidAs } from "../devices/useFirstMatePlace";
 import type { DevicesTabViewProps, LinkPanel, PhoneStep } from "./devicesState";
 import {
   type DevicePanelMake,
@@ -448,9 +451,9 @@ export function usePanelReveal({
     setAsked({ from: shown, ring: document.activeElement?.matches(":focus-visible") === true });
   return {
     tab,
-    onMake: (what: DevicePanelMake) => {
+    onMake: (what: DevicePanelMake, abilities?: AbilityChoice) => {
       ask();
-      onMake(what);
+      onMake(what, abilities);
     },
     onPhoneStep: (step: PhoneStep) => {
       ask();
@@ -470,13 +473,16 @@ export function LinkPanelView({
   onPhoneStep,
 }: DevicesTabViewProps) {
   const here = useHereAs();
+  const saidHere = useSaidAs();
   if (!panel) return null;
   if (panel.state === "joined")
     return (
       <div className="fm-devices-panel" data-panel-state="joined" role="status">
         <span className="fm-devices-dot" data-tone="ok" />
         <div style={{ flex: 1 }}>
-          <div style={{ color: "var(--fg-1)" }}>{here(panel.line)}</div>
+          <div style={{ color: "var(--fg-1)" }}>
+            {panel.said ? saidHere(panel.said) : here(panel.line)}
+          </div>
           {panel.work && (
             <div style={{ fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>
               {m.settingsDevicesJoinedGiveProject()}
@@ -509,7 +515,7 @@ export function LinkPanelView({
           variant="secondary"
           size="sm"
           disabled={busy === "link"}
-          onClick={() => onMake(panel.make)}
+          onClick={() => onMake(panel.make, panel.can ? grantOf(panel.can) : undefined)}
         >
           {m.settingsDevicesMakeNewOne()}
         </Button>
@@ -767,6 +773,28 @@ function PhoneSteps({
   );
 }
 
+/** The one part a link made with a switch off grants (docs/devices.md, "Choosing what it can do"). */
+export function canOf(link: string): DeviceAbility | undefined {
+  try {
+    return parsePairingLink(link).can;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A link's or a computer's command's words when + A computer's form turned a
+ * switch off: what the computer will do, in place of the link's line that it
+ * controls and takes work.
+ */
+function onlyPanelSay(make: DevicePanelMake, link: string): string[] | null {
+  const can = canOf(link);
+  if (!can || (make !== "link" && make !== "command")) return null;
+  const only =
+    can === "work" ? m.settingsDevicesPanelWorkOnly() : m.settingsDevicesPanelControlOnly();
+  return make === "link" ? [only, LINK_SAY.computer[1]] : [only, ...PANEL_WORDS.command.say];
+}
+
 /** An open link's or command's words, code, Copy, clock and Stop it. */
 function LinkBody({ invite, make, now, firewall, startCopied, onStop }: OpenLinkProps) {
   const here = useHereAs();
@@ -774,9 +802,12 @@ function LinkBody({ invite, make, now, firewall, startCopied, onStop }: OpenLink
   const text = invite.command?.text ?? invite.link;
   const [copied, copyText] = useCopied(startCopied);
   const copy = () => copyText(text);
+  const say = onlyPanelSay(make, invite.link) ?? words.say;
   return (
     <>
-      <div className="fm-devices-panel-say">{here(words.say.join(" "))}</div>
+      <div className="fm-devices-panel-say" data-device-panel-can={canOf(invite.link)}>
+        {here(say.join(" "))}
+      </div>
       {make === "phone" && (
         <>
           <div className="fm-devices-panel-say">{here(phoneRouteWords(invite.link))}</div>

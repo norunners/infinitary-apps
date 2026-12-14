@@ -17,8 +17,8 @@
   },
   "batchesPanelChecking": "검사 중 {duration}",
   "batchesPanelCheckingFix": "승인 전에 수정 {key}을 포함해 검사 중",
+  "batchesPanelCheckingFixFor": "수정 검사 중 {duration}",
   "batchesPanelChecksFull": "검사: 통과 {passed}, 실패 {failed}, 실행 중 {running}, {time} 기준",
-  "batchesPanelChecksPassed": "검사 {total}개 중 {passed}개 통과",
   "batchesPanelChecksUnread": "검사를 아직 읽지 않음",
   "batchesPanelClosed": "닫힘",
   "batchesPanelClosedNumber": "#{number} 닫힘",
@@ -29,10 +29,16 @@
   "batchesPanelColumnHeld": "보류 횟수",
   "batchesPanelColumnTook": "소요 시간",
   "batchesPanelCombining": "묶는 중",
+  "batchesPanelCountFailed": "실패 {count}",
+  "batchesPanelCountPassed": "통과 {count}",
+  "batchesPanelCountRunning": "실행 중 {count}",
   "batchesPanelEmpty": "이 프로젝트에 일괄 끌어오기 요청이 없어요",
   "batchesPanelEndedTook": "{time} · {took} 걸림",
   "batchesPanelFailedNames": "실패한 검사: {names}",
   "batchesPanelFix": "수정: {keys}",
+  "batchesPanelFixRunFailed": "승인 전 수정 {key}을 포함한 검사 실패",
+  "batchesPanelFixRunPassed": "승인 전 수정 {key}을 포함한 검사 통과",
+  "batchesPanelFixRunRunningFailed": "승인 전 수정 {key}을 포함해 검사 중, 일부는 이미 실패",
   "batchesPanelHeld": "보류 중 {duration}",
   "batchesPanelHoldChecks": "{time}부터 보류 중: 검사가 실패했어요",
   "batchesPanelHoldMergeWay": "{time}부터 보류 중: 프로젝트의 병합 설정이 이 병합 방식을 거부해요",
@@ -93,7 +99,42 @@
   "batchesPanelPausedFor": "일시 정지 {duration}",
   "batchesPanelPausedHeading": "새 일괄 끌어오기 요청 일시 정지됨",
   "batchesPanelPausedLine": "{time}에 새 일괄 끌어오기 요청을 일시 정지했어요.",
+  "batchesPanelPracticeClashes": {
+    "plural": "count",
+    "other": "{count}개 충돌"
+  },
+  "batchesPanelPracticeFits": {
+    "plural": "count",
+    "other": "{count}개 적합"
+  },
   "batchesPanelPracticeHeldNote": "보류된 #{number}의 스냅샷에서 확인했습니다. 대기 중인 변경은 복구에 포함되지 않습니다.",
+  "batchesPanelPracticeOnHeld": "보류 스냅샷 기준",
+  "batchesPanelPracticeOnTrial": "조기 실행 기준",
+  "batchesPanelPracticeRebuilding": {
+    "plural": "count",
+    "other": "{count}개 재구성 중"
+  },
+  "batchesPanelPracticeTrialNote": "보류된 #{number}의 조기 실행에서 확인했습니다. 여기서 충돌하는 변경은 그 실행이 일괄 버전이 된 뒤에만 재구성을 요청받습니다.",
+  "batchesPanelPracticeUnchecked": {
+    "plural": "count",
+    "other": "{count}개 아직 확인 전"
+  },
+  "batchesPanelPracticeWaitingRepair": {
+    "plural": "count",
+    "other": "{count}개 복구 대기"
+  },
+  "batchesPanelPracticeWaitsBatchCombine": {
+    "plural": "count",
+    "other": "{count}개가 #{number}의 재결합을 기다림"
+  },
+  "batchesPanelPracticeWaitsBatchRepair": {
+    "plural": "count",
+    "other": "{count}개가 #{number}의 복구를 기다림"
+  },
+  "batchesPanelPracticeWaitsFor": {
+    "plural": "count",
+    "other": "{count}개 {key} 대기"
+  },
   "batchesPanelRepairing": "복구 중 {duration}",
   "batchesPanelRerunPassed": "다시 실행해서 통과",
   "batchesPanelResume": "재개",
@@ -103,6 +144,7 @@
   "batchesPanelStateCombining": "최신 기본 분기에서 변경을 다시 묶고 있어요",
   "batchesPanelStateOpening": "일괄 끌어오기 요청을 여는 중이에요",
   "batchesPanelStateQueue": "검사를 통과해 프로젝트의 병합 대기열에서 기다리고 있어요",
+  "batchesPanelStateWaitsForWords": "검사 통과, {time}부터 {key}의 선원이 선장님의 새 말에 답하기를 기다려요",
   "batchesPanelStop": "중지",
   "batchesPanelStopAsk": "일괄 끌어오기 요청 #{number}을(를) 중지할까요?",
   "batchesPanelStopConfirm": "중지하기",
@@ -125,11 +167,16 @@
     "other": "{count}개 대기 중"
   },
   "batchesPanelWaitingHeading": "대기 중",
-  "batchesPanelWaitsAfter": "{key}의 병합을 먼저 기다려요",
+  "batchesPanelWaitsAfter": "기반인 {key} 바로 뒤에 들어가요",
+  "batchesPanelWaitsBase": "다음 일괄 끌어오기 요청용으로 확인하기 전에 {key}을(를) 기다려요",
   "batchesPanelWaitsBatch": "#{number} 다음 일괄 끌어오기 요청에 들어가요",
+  "batchesPanelWaitsBatchCombine": "다음 일괄 끌어오기 요청용으로 확인하기 전에 #{number}의 재결합을 기다려요",
+  "batchesPanelWaitsBatchRepair": "다음 일괄 끌어오기 요청용으로 확인하기 전에 #{number}의 복구를 기다려요",
+  "batchesPanelWaitsClashesTrial": "#{number}의 조기 실행에서 충돌해요. 그 실행이 일괄 버전이 되면 재구성해요",
   "batchesPanelWaitsFits": "다음 배치에 적합합니다",
   "batchesPanelWaitsFitsAfter": "{key} 바로 뒤에서 다음 배치에 적합합니다",
   "batchesPanelWaitsFix": "보류된 일괄 끌어오기 요청에 수정으로 들어가요",
+  "batchesPanelWaitsForWords": "{key} 기다리는 중 {duration}",
   "batchesPanelWaitsGap": "{time}에 다음 일괄 끌어오기 요청에 들어가요",
   "batchesPanelWaitsNow": "다음 일괄 끌어오기 요청에 들어가요",
   "batchesPanelWaitsPaused": "새 일괄 끌어오기 요청을 시작하거나 재개하면 다음 일괄 끌어오기 요청에 들어가요",
@@ -140,6 +187,10 @@
   "batchesPanelWaitsRepairAhead": "재구성 전 {key}의 복구를 기다리는 중",
   "batchesPanelWhoApprove": "{key}이(가) 수정을 만들었습니다. 승인하면 이 배치가 병합됩니다.",
   "batchesPanelWhoCard": "{key}이(가) 계속하려면 답변이 필요합니다.",
+  "batchesPanelWhoFixFailed": "{key}의 수정을 포함한 검사가 실패했습니다.",
+  "batchesPanelWhoFixPassed": "{key}의 수정을 포함한 검사를 통과했습니다.",
+  "batchesPanelWhoFixRunning": "{key}의 수정을 포함해 검사를 다시 실행하고 있습니다.",
+  "batchesPanelWhoFixRunningFailed": "{key}의 수정을 포함해 검사를 다시 실행하고 있으며, 일부는 이미 실패했습니다.",
   "batchesPanelWhoFixing": "{key}이(가) 수정을 만들었습니다. 이 배치에 합류해 검사를 다시 실행합니다.",
   "batchesPanelWhoNoWay": "프로젝트의 병합 설정이 이 병합 방식을 거부해요.",
   "batchesPanelWhoNone": "이 배치를 고치는 사람이 없습니다. 보류되었을 때 일등항해사에게 알렸습니다.",

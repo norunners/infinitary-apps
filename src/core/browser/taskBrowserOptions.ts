@@ -3,7 +3,9 @@
  * the options `TaskBrowsers` is built with and what its wakes carry
  * (docs/task-browser.md).
  */
+import type { TaskBrowserHandle } from "@shared/taskBrowser";
 import type { HostBrowserFrame, HostTaskBrowser } from "../host";
+import type { BrowserAudit } from "./browserAudit";
 import type { ConnectionGuardHandle, ConnectionGuardOptions, GuardLookup } from "./connectionGuard";
 import type {
   BrowserActInput,
@@ -35,6 +37,25 @@ export type CrewmateBrowser = {
 
 export type TaskBrowsersOptions = {
   host: HostTaskBrowser;
+  /** The effective policy of this browser’s home and the computer where it runs. */
+  disabled?: () => boolean;
+  /**
+   * Whether the task's administrator turned off the built-in engine (the
+   * managed policy key `disableBuiltInBrowserEngine` in the task's effective
+   * policy: its home's and the computer it runs on), read at each open: the
+   * browser then opens only in an installed Chrome or Edge, or not at all,
+   * and its crewmate and the captain are told why. A read that fails counts
+   * as on.
+   */
+  installedOnly?: (taskId: string) => boolean | Promise<boolean>;
+  /**
+   * The organization's rules for the crew's browser on this computer
+   * (docs/task-browser.md, "An organization's rules"): its own effective
+   * policy, and on a computer that runs work the strictest of that and its
+   * home's, read as each page, request, header and download is decided, so a
+   * change applies at once. None when absent.
+   */
+  rules?: () => import("@shared/browserRules").BrowserRules;
   /** Where a task's pictures go: its evidence folder, outside the working copy. */
   evidenceDir: (taskId: string) => string;
   /**
@@ -45,6 +66,14 @@ export type TaskBrowsersOptions = {
   workingCopy?: (taskId: string) => string | undefined;
   /** One line on the task's own timeline. */
   note?: (taskId: string, text: string) => void;
+  /**
+   * Each top-level page the crewmate's browser opens or is refused, and each
+   * download's start and end, for the organization's audit stream
+   * (docs/audit-stream.md); nothing while the captain holds the browser.
+   */
+  audit?: BrowserAudit;
+  /** Whether anything takes `audit`'s events now: a managed setup with logs, or a home that hears the stream. */
+  auditing?: () => boolean;
   /** A task's browser changed for the captain: it opened, moved, acted or stopped. */
   onChange?: (taskId: string) => void;
   /**
@@ -53,6 +82,7 @@ export type TaskBrowsersOptions = {
    * control").
    */
   onReturned?: (taskId: string, returned: BrowserReturned) => void;
+  /** Task browsers this computer runs at once: its own limit (`browserLimit.ts`) when none is given. */
   max?: number;
   idleMs?: number;
   /** Runs `fn` after `ms` and answers its cancel; injected so a test drives the clock. */
@@ -136,6 +166,8 @@ export type ProjectPage = { folder: string; path: string };
 
 /** The captain handed a task's browser back: what its crewmate's one wake says. */
 export type BrowserReturned = {
+  /** The policy revoked this page, rather than the captain returning it. */
+  cancelled?: TaskBrowserHandle;
   /** The page's host and port, as the captain read it. */
   site: string;
   /** What the crewmate said it would do once control came back, when it asked. */

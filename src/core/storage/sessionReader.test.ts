@@ -451,11 +451,17 @@ describe("the one session reader (W1 S11)", () => {
       },
     ]);
     expect(sessionToolCalls(pi, "pi")).toEqual([
-      { at: Date.parse("2026-09-26T10:00:01.000Z"), name: "read", arguments: { path: "src/a.ts" } },
+      {
+        at: Date.parse("2026-09-26T10:00:01.000Z"),
+        name: "read",
+        arguments: { path: "src/a.ts" },
+        id: "c1",
+      },
       {
         at: Date.parse("2026-09-26T10:00:01.000Z"),
         name: "note_progress",
         arguments: { text: "Reading." },
+        id: "c2",
       },
     ]);
 
@@ -510,8 +516,14 @@ describe("the one session reader (W1 S11)", () => {
         at: Date.parse("2026-09-26T10:00:03.000Z"),
         name: "Bash",
         arguments: { command: "pnpm test", description: "Run the unit tests" },
+        id: "t1",
       },
-      { at: Date.parse("2026-09-26T10:00:04.000Z"), name: "report", arguments: { text: "Done." } },
+      {
+        at: Date.parse("2026-09-26T10:00:04.000Z"),
+        name: "report",
+        arguments: { text: "Done." },
+        id: "t2",
+      },
     ]);
     // A torn line, the tail of a session still being written, is no call yet.
     const torn = claudeText.split("\n").slice(0, 3).join("\n").slice(0, -20);

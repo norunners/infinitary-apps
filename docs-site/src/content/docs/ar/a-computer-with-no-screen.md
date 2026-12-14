@@ -17,9 +17,9 @@ source:
   "#6-connect-a-subscription":
     "303332e2e33e7a8c"
   "#if-your-other-computer-already-has-a-first-mate":
-    "aea009c1af082418"
+    "41015fc5fef7876c"
   "#update-it":
-    "46c844f4a66cc1c1"
+    "be02f4a860e023fb"
   "#stop-it":
     "410b23e22dddaa67"
   "#when-something-goes-wrong":
@@ -150,7 +150,7 @@ infinitary link
 احتفظ بنائب القبطان ذاك وانقله إلى الحاسوب الذي بلا شاشة بدلًا من ذلك:
 
 1. أضف إليه الحاسوب الذي بلا شاشة، كما في [إضافة حاسوب](/ar/your-other-computers/#add-a-computer).
-2. من قائمة ذلك الحاسوب، التي تفتحها من النقاط الثلاث في صفّه، اختر [نقل نائب القبطان إلى هنا](/ar/your-other-computers/#move-your-first-mate).
+2. في صف ذلك الحاسوب، فعّل [يشغّل نائب القبطان](/ar/your-other-computers/#move-your-first-mate).
 
 تنتقل معه مهامه وبطاقاته ومحادثته.
 تسجّل الدخول من جديد هناك إلى اشتراكاتك، وتبقى [الأسرار](/ar/secrets/) على الحاسوب الذي يغادره.
@@ -159,6 +159,15 @@ infinitary link
 
 ثبّت الحزمة الجديدة بالطريقة نفسها كما في الخطوة 1.
 يلاحظ Infinitary هناك الإصدار الجديد، فيتوقف، ثم يبدأ من جديد عليه بنفسه.
+
+لتحديث حزمة Ubuntu أو Fedora من حاسوبك الآخر دون كلمة مرور، شغّل هذا مرة واحدة هناك:
+
+```sh
+sudo /opt/infinitary/resources/updater/infinitary-allow-updates on
+```
+
+يعرض `infinitary help run` السطر نفسه.
+بعدها يثبّت **تحديث** لذلك الحاسوب الإصدار الجديد دون أن يُطلب شيء هناك، والحاسوب الذي أضفته يُحدَّث من تلقاء نفسه.
 
 ## إيقافه {#stop-it}
 

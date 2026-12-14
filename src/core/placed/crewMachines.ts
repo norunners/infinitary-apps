@@ -1,10 +1,12 @@
 import type { CutOffClass } from "@shared/authFailure";
 import type { InvokeRequest, InvokeResponse } from "@shared/ipc";
+import type { BrowserRuleValues } from "@shared/managedPolicy";
 import type { ComputerSignIns, signInPlace } from "@shared/signIns";
 import type { placedTaskFolders, WorkingCopyBase, WorkOrderResponse } from "@shared/work";
 import type { CheckedOut, Unpushed } from "@shared/workCopies";
 import { type ContractChangeName, contractChange } from "../connection/contractChanges";
 import type { JobExit } from "../jobs/jobManager";
+import type { SaveThere } from "../orchestrator/crewUpdates";
 import type { ServedPool } from "../routing/computerPool";
 import type { PersonalVersion } from "../session/personalSet";
 import type { ModelSession, SessionFactories } from "../session/session";
@@ -128,6 +130,11 @@ export type PlacedHost = {
    */
   appToolWordsOf?(taskId: string): import("../axi/appToolWords").AppToolWordsMode;
   /**
+   * What a bare task command shows of its task (`task-command-facts.md`),
+   * read from the record as for a crewmate of this Mac (`CrewToolHooks.appCommandHome`).
+   */
+  taskCommandFacts?(taskId: string, command: string): Record<string, unknown>;
+  /**
    * The model a conversation that opens on `machine` again - after that
    * computer restarted, or a turn ended that an open found running there -
    * asks for, when the one it had left every level (docs/routing.md, "A
@@ -197,7 +204,7 @@ export type PlacedHost = {
    * longer follows - it restarted, or lost that computer or its release - is
    * let go before anything waiting goes to it (`CrewUpdates.letGoReturned`).
    */
-  letGoUpdate?(machine: string): Promise<void>;
+  letGoUpdate?(machine: string): Promise<unknown>;
 };
 
 /** A read a computer that runs work answered "ask again", and how long it had waited. */
@@ -214,8 +221,15 @@ export type CrewMachines = {
    * (docs/task-browser.md, "On another computer"); false until it is read.
    */
   keepsBrowsers?(machine: string): boolean;
+  keepsTaskCommands?(machine: string): boolean;
   /** The task's computer is in reach and caught up, so its lane may go on. */
   ready(machine: string, taskId: string): boolean;
+  /**
+   * The save that computer does itself before its home updates it, while it
+   * is in reach and lists `work-update-saving` (`saveThereFor`); undefined
+   * for any other.
+   */
+  saveThere?(machine: string): SaveThere | undefined;
   /**
    * The bytes that computer's link would add now to an order on `channel` past the frame
    * `orderFrameBytes` gives it under the shortest request id in its shortest spelling (`frameRoom`),
@@ -354,6 +368,8 @@ export type CrewMachines = {
     batchBases?: readonly string[],
     /** The reading is compared with another, so the default branch is brought up to date first. */
     freshReading?: boolean,
+    /** The version a reviewer conversation last read: the answer names the commits and paths since. */
+    since?: string,
   ): Promise<WorkOrderResponse<"inf:working-copy:revision">>;
   /**
    * Whether the computer takes a task with no project (`speaksSeed`); absent
@@ -454,6 +470,14 @@ export type CrewMachines = {
    * callbacks answered - is set aside, so the new one's numbers start fresh.
    */
   forgetExecution?(taskId: string): void;
+  /**
+   * A closed task's working copy there retired now, for a close that waits
+   * on it (`PlacedSessions.retireClosedCopy`); `discard` is the person's own.
+   */
+  retireClosedCopy?(
+    taskId: string,
+    options?: { discard?: boolean },
+  ): Promise<"removed" | "kept" | "none">;
   /** What the task's working copy there holds unmerged; null while nobody can tell. */
   workStatus(taskId: string): Promise<{ dirty: boolean; unlandedCommits: number } | null>;
   /**
@@ -579,8 +603,31 @@ export type CrewMachines = {
 
 /** What a task's browser on a computer tells this Mac, by the computer that asked. */
 export type PlacedBrowserSink = {
+  /** A managed home waits for the worker to apply its policy before opening or prompting a conversation. */
+  beforeWork?: (
+    deviceId: string,
+    taskId?: string,
+    freshWithoutBrowser?: boolean,
+    browserOpen?: boolean,
+  ) => Promise<void>;
+  openingBrowser?: (taskId: string) => void;
+  revocationToken?: (deviceId: string, taskId: string) => string | undefined;
+  /** False retries the fresh open; a token identifies the close its new shell supersedes. */
+  afterOpen?: (
+    deviceId: string,
+    taskId: string,
+    freshWithoutBrowser?: boolean,
+    beforeOpen?: string,
+  ) => Promise<false | string | undefined>;
+  disabledFor?: (task: string) => boolean;
+  legacyRefreshRequired?: (deviceId: string, taskId: string) => string | undefined;
+  legacyRefreshed?: (deviceId: string, taskId: string, token: string) => void;
   /** The captain's private sites list, lent to a task's browser there as it opens a page. */
-  privateSiteList?: () => string[];
+  privateSiteList?: (taskId: string) => string[];
+  /** Whether this Mac's own managed policy turned off the built-in engine, read as a browser there opens. */
+  installedOnly?: () => boolean;
+  /** This Mac's own managed policy's browser keys, which a browser there also follows. */
+  browserRules?: () => BrowserRuleValues;
   automaticSignIn?: (
     task: string,
     site: string,

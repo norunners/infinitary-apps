@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "mcp-probe-other-id-connects",
+      "kind": "fix",
+      "area": "settings",
+      "title": "An MCP server that answers the version check with the wrong id now connects",
+      "body": "Adding a web MCP server whose answer to the protocol version check carried another request's id waited a minute on Connecting, failed, and signed you out of the server again. Infinitary now waits a few seconds for that answer and then connects the older way, keeping your sign-in.",
+      "noPicture": "No new view: the server connects and lists its tools in Integrations as any other server does.",
+      "noDocsSite": "The Integrations page says how to add an MCP server and does not describe its version check, which this fix makes work for more servers.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

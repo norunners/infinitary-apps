@@ -259,11 +259,22 @@ export function isWorkInvokeChannel(channel: CoreInvokeChannel): channel is Work
 export const WORK_INVOKE_CHANNELS = CORE_INVOKE_CHANNELS.filter(isWorkInvokeChannel);
 
 /**
+ * What only the person at this computer answers, in its own window
+ * (docs/managed-policy.md, "A yes on this computer"): a command never
+ * reaches them, as the crew's programs run commands.
+ */
+export const PERSON_HERE_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>([
+  "inf:local-yes:answer",
+  "inf:local-yes:end",
+]);
+
+/**
  * Core channels only the window's own program asks, never its page nor the
  * captain's command: Join by its address's link, which stays in the main
  * process (docs/view.md, "Joining by its address"), and a reset's undoing
  * and a reset asked by a computer that controls this one, which each only
- * follow the system's own confirmation (docs/reset.md). The desktop adapter
+ * follow the system's own confirmation (docs/reset.md), and setting up an
+ * approving device confirmed on such a computer (docs/secrets.md). The desktop adapter
  * serves the page none of them (`src/main/ipc/index.ts`), and
  * `infinitary-axi` reaches none (`commandReaches`).
  */
@@ -272,6 +283,7 @@ export const PROGRAM_ONLY_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<Cor
   "inf:app:reset-prepare",
   "inf:secrets:paired-copy",
   "inf:home-reset:start",
+  "inf:secrets:enroll-confirm",
 ]);
 
 /**
@@ -429,6 +441,7 @@ export const pushContract = {
   "inf:devices:tailscale": { payload: tailscaleStatusSchema, surface: "core" },
   // The first mate's computer's administrator policy changed (docs/managed-policy.md).
   "inf:policy": { payload: managedPolicySchema, surface: "core" },
+  "inf:policy:worker": { payload: z.null(), surface: "core" },
   "inf:devices:tailscale:devices": { payload: z.array(deviceTailscaleSchema), surface: "core" },
   // Where moving the first mate to another computer stands, whole, at each
   // change (docs/devices.md, "Moving the first mate").

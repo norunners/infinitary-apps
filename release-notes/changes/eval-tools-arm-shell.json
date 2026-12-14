@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "eval-tools-arm-shell",
+      "reason": "Internal: the command gate's evaluation serves the tools arm the same stand-in shell as the commands arm and compares a split case's reruns in both arms; the app itself does not change."
+    }
+  ]
+}

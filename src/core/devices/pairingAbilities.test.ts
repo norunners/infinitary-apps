@@ -224,6 +224,20 @@ describe("a computer's two switches, every kind and every one-switch change (bou
     // mac with one switch left (two states), a work computer, a view.
     expect(refusedLast).toBe(4);
   });
+
+  // #341 plan: "A listed computer keeps at least one of control, take work or
+  // can run. Turning off the last one asks to remove it."
+  it("lets a computer that keeps a copy turn off its last other switch", () => {
+    const dir = join(scratchDir("pairing-abilities-"), "devices");
+    const pairing = pairingIn(dir);
+    const id = joinDevice(pairing, "work");
+    writeFileSync(
+      join(dir, "standbys.json"),
+      `${JSON.stringify({ version: 1, standbys: [{ deviceId: id, copyAt: null }], dropping: [] })}\n`,
+    );
+    expect(pairing.setAbility(id, "work", false)).toEqual({ ok: true });
+    expect(read(pairing, id)).toEqual({ control: false, work: false });
+  });
 });
 
 describe("updating keeps every computer as it was", () => {

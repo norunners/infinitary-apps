@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "usage-test-comments",
+      "reason": "Internal: rewords two Usage test comments without changing the tests or the app."
+    }
+  ]
+}

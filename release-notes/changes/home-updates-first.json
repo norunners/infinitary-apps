@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "home-updates-first",
+      "reason": "Records a repo rule that the home computer updates first, on a click, and other computers and apps catch up to that version; nothing a person sees in the app changes."
+    }
+  ]
+}

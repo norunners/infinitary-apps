@@ -9,7 +9,8 @@ The examples name the computer that holds the first mate "MacBook Pro"; the app 
 <RemoteControlLine mac="MacBook Pro" state="newer-there"/>
 ```
 **The top line.**
-At the left of the window's top bar, across from the Settings button: a `StatusDot`, "Controlling your first mate on" at `--text-sm --fg-2`, and the computer's name at `--text-base --fg-1` weight 500.
+At the left of the window's top bar, across from the Settings button: a `StatusDot` and the computer's name at `--text-base --fg-1` weight 500, with a state after it at `--text-sm --fg-2` only while the window is not simply live (the captain's ask: "the text line is just too long and should be made a lot more concise").
+The dot is a Tab stop whose label, on rest and focus, says what the short line leaves out: "Controlling MacBook Pro", or "MacBook Pro is out of reach"; it carries the whole name when the line cuts it.
 Under it the stage is the ordinary one: the card stack and its pager, the Activity feed, the Tasks panel and task records, and the input, which reads "give your first mate a task" with no key hint.
 A picture, text file, or other file up to 25 MB together dropped on or chosen for the input, a reply or a task's Crewmate tab becomes a chip and goes to MacBook Pro with the message, as it would there; on a computer that runs work whose home lists `message-file-references`, a non-picture file over 25 MB up to 1 GB (or one past the 25 MB budget) becomes a reference chip that stays on this computer.
 On a view-only computer, a file over 25 MB or past the 25 MB budget is refused with "A message takes up to 25 MB of files together." instead of typing a path, because MacBook Pro cannot open a file on this computer.
@@ -73,10 +74,10 @@ This computer reaches it there now."
 A desktop keeps several first mates and shows one at a time; every first mate shows with this computer's own look.
 With one kept, the top line is the one above.
 With more than one, the line is a button, the switcher: the line it would show, then a 12 px chevron at `--fg-2`, with no frame, a `--radius-s` hover wash and the focus ring.
-For this computer's own first mate the line reads an `ok` dot, "Your first mate on" at `--text-sm --fg-2` and this computer's name at `--text-base --fg-1` weight 500; for another, the Controlling line with its contact.
+For this computer's own first mate the line reads an `ok` dot, named "Your first mate on Mac mini", and this computer's name at `--text-base --fg-1` weight 500; for another, the top line with its contact, its dot no Tab stop inside the switcher.
 Its name for a screen reader is "Switch first mate, showing MacBook Pro", and its tooltip "Switch first mate ⌘I".
 A press or ⌘I opens a `MenuPanel` in place, 4 px under the line and at least 240 px wide, named "Your first mates":
-- each first mate by its computer's name, the shown one checked, with a `--text-sm --fg-2` line under it: "Shown now", "On this computer" for this computer's own, "Answers now", "Not answering from here", "Cannot control it" for one whose Can control your first mate is off for this computer, which stays in the list but cannot be picked, or "Checking…" while its link dials;
+- each first mate by its computer's name, the shown one checked, with a `--text-sm --fg-2` line under it: "Shown now", "On this computer" for this computer's own, "Answers now", "Not answering from here", "Cannot control it" for one whose Can control your first mate is off for this computer, which stays in the list but cannot be picked, followed, while its computer is out of reach and its work runs here, by an item "Take over from MacBook Pro" with the line "MacBook Pro is out of reach." that opens its row in Settings → Devices with Take over's question asked (until MacBook Pro said what taking over needs, the item carries the never-told line instead and cannot be picked), or "Checking…" while its link dials;
 - a separator, then "Add another first mate" and "Manage first mates", which open Settings → Devices at its first mates, Add another first mate's chips focused for the first.
 
 Focus lands on the shown one; the arrows walk the items, Return or Space picks, and Escape closes the menu and returns focus to the line.
@@ -94,8 +95,8 @@ Infinitary opened there while the switch is off opens as its own app, with the s
 
 **Live, catching up or out of reach.**
 The top line says how fresh what this window shows is.
-Live: an `ok` dot and "Controlling your first mate on MacBook Pro · live", once every change there is shown here.
-Catching up: a `ring` dot and "· catching up on what was missed" while the changes it missed arrive, or "· catching up, reading everything again" while it reads everything again; it turns live only once they are shown.
+Live: an `ok` dot and "MacBook Pro" alone, once every change there is shown here.
+Catching up: a `ring` dot and "MacBook Pro · catching up" while the changes it missed arrive or it reads everything again; it turns live only once they are shown.
 Catching up changes nothing that is refused: changes are on, and words typed while MacBook Pro was out of reach stay in the input.
 
 **Out of reach.**

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "careful-proof-planned-reachable",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Careful changes ask about proof they cannot run before any code is written",
+      "body": "When a crewmate plans a careful change, it now names the test or check that will show each result. If no check it can run reaches one of them, it asks you right away, with its plan, whether the change may go on without that proof, instead of asking near the end. Its proof goes to the independent reviewer only once every result has been shown or put to you, so a careful change no longer waits through reviews that could only say the proof was unfinished.",
+      "noPicture": "The question uses the existing card for proof that cannot run; only when it appears changes.",
+      "noDocsSite": "Tasks and crewmates says Careful adds an independent review and proof before the merge card, which still holds; when the crewmate asks about missing proof is not described there.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

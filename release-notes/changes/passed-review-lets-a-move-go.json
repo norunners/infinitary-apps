@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "passed-review-lets-a-move-go",
+      "kind": "fix",
+      "title": "A task's move to another computer says what its passed review still waits for, and that review can close",
+      "body": "When a review passed but stayed open, such as one still waiting to read its live validation or to hear from your first mate, a task's move to another computer waited and only said the review was not finished. Your first mate could not close that review either, because it counted the task's own work as the review's. Now the task's footer says what the review still waits for, and your first mate can close a review that made nothing of its own, so the move goes.",
+      "area": "tasks",
+      "noPicture": "Only the words of the task record's move line change, from its review finishing to what that review still waits for.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

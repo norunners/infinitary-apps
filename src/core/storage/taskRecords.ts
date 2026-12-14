@@ -46,6 +46,7 @@ import {
 } from "./taskReferenceStore";
 import { TaskSpecificationStore } from "./taskSpecificationStore";
 import { TaskTagStore } from "./taskTagStore";
+import { TaskTimeStore } from "./taskTimeStore";
 
 /**
  * The task record's row layer (task-system design section 4.1). A task is
@@ -107,6 +108,7 @@ const PATCH_COLUMNS = {
   projectId: "project_id",
   parentId: "parent_id",
   title: "title",
+  shortTitle: "short_title",
   goal: "goal",
   prompt: "prompt",
   repoId: "repo_id",
@@ -165,6 +167,29 @@ const CHANGE_PATCH_FIELDS: readonly (keyof TaskPatch)[] = [
   "shape",
 ];
 
+type CoverageRow = Pick<
+  Row,
+  "id" | "key" | "title" | "status" | "closed_reason" | "created_at" | "started_at"
+>;
+
+function coverageOf(row: CoverageRow): TaskCoverageFields {
+  return {
+    id: row.id,
+    key: row.key ?? "",
+    title: row.title,
+    status: row.status,
+    closedReason: row.closed_reason,
+    createdAt: row.created_at,
+    startedAt: row.started_at,
+  };
+}
+
+function childOrder(rows: Pick<Row, "id" | "created_at" | "seq">[]): string[] {
+  return rows
+    .sort((a, b) => a.created_at - b.created_at || (a.seq ?? 0) - (b.seq ?? 0))
+    .map((row) => row.id);
+}
+
 export class TaskStore {
   private taskColumns: Set<string> | undefined;
   private projection:
@@ -220,6 +245,8 @@ export class TaskStore {
   readonly shapes: TaskOwnedShapeStore;
   /** The tags a task carries (docs/task-tags.md); written only by TaskService. */
   readonly tags: TaskTagStore;
+  /** Each finished task's time totals (docs/task-record.md); written only by TaskService. */
+  readonly times: TaskTimeStore;
 
   /**
    * This connection's built records kept between reads (keptTaskRecords.ts).
@@ -239,6 +266,7 @@ export class TaskStore {
     this.serves = options.keep ?? false;
     this.freeze = options.freeze ?? false;
     this.tags = new TaskTagStore(db);
+    this.times = new TaskTimeStore(db);
     this.specifications = new TaskSpecificationStore(db);
     this.shapes = new TaskOwnedShapeStore(db);
     this.references = new TaskReferenceStore(db);
@@ -500,6 +528,7 @@ export class TaskStore {
         // The pin rides an imported task's line (INF-3127); a record from
         // before its column keeps the row unpinned.
         ...(this.columns().has("pinned_at") ? { pinned_at: record.pinnedAt ?? null } : {}),
+        ...(this.columns().has("short_title") ? { short_title: record.shortTitle ?? null } : {}),
         ...(this.columns().has("gate_cause") ? { gate_cause: record.gate?.cause ?? null } : {}),
         ...(this.columns().has("gate_update_json")
           ? { gate_update_json: updateJson(record.gate) }
@@ -819,22 +848,49 @@ export class TaskStore {
     const row = prepared(
       this.db,
       `SELECT id, key, title, status, closed_reason, created_at, started_at FROM tasks WHERE id = ?`,
-    ).get(id) as
-      | Pick<Row, "id" | "key" | "title" | "status" | "closed_reason" | "created_at" | "started_at">
-      | undefined;
-    const fields = row
-      ? {
-          id: row.id,
-          key: row.key ?? "",
-          title: row.title,
-          status: row.status,
-          closedReason: row.closed_reason,
-          createdAt: row.created_at,
-          startedAt: row.started_at,
-        }
-      : undefined;
+    ).get(id) as CoverageRow | undefined;
+    const fields = row ? coverageOf(row) : undefined;
     this.projection?.coverage.set(id, fields);
     return fields;
+  }
+
+  /**
+   * The coverage fields of each of these tasks, read in one statement into
+   * the current projection, where `coverageFields` finds them; outside a
+   * projection it reads nothing.
+   */
+  primeCoverageFields(ids: readonly string[]): void {
+    const projection = this.projection;
+    if (!projection) return;
+    const missing = ids.filter((id) => !projection.records.has(id) && !projection.coverage.has(id));
+    if (missing.length === 0) return;
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT id, key, title, status, closed_reason, created_at, started_at FROM tasks
+       WHERE id IN (SELECT value FROM json_each(?))`,
+    ).all(JSON.stringify(missing)) as CoverageRow[];
+    const byId = new Map(rows.map((row) => [row.id, coverageOf(row)] as const));
+    for (const id of missing) projection.coverage.set(id, byId.get(id));
+  }
+
+  /** `childIds` of each of these parents in one read. */
+  childIdsOf(parentIds: readonly string[]): Map<string, string[]> {
+    const byParent = new Map<string, Pick<Row, "id" | "created_at" | "seq">[]>(
+      parentIds.map((id) => [id, []]),
+    );
+    if (parentIds.length === 0) return new Map();
+    // The rows come in the order `childIds` reads one parent's, so ties on
+    // time and sequence sort the same.
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      "SELECT parent_id, id, created_at, seq FROM tasks WHERE parent_id IN (SELECT value FROM json_each(?)) ORDER BY rowid",
+    ).all(JSON.stringify(parentIds)) as (Pick<Row, "id" | "created_at" | "seq"> & {
+      parent_id: string;
+    })[];
+    for (const row of rows) byParent.get(row.parent_id)?.push(row);
+    return new Map([...byParent].map(([id, children]) => [id, childOrder(children)]));
   }
 
   /** Direct child identities in the same order as listChildren, without their payloads. */
@@ -842,9 +898,7 @@ export class TaskStore {
     const rows = prepared(this.db, "SELECT id, created_at, seq FROM tasks WHERE parent_id = ?").all(
       parentId,
     ) as Pick<Row, "id" | "created_at" | "seq">[];
-    return rows
-      .sort((a, b) => a.created_at - b.created_at || (a.seq ?? 0) - (b.seq ?? 0))
-      .map((row) => row.id);
+    return childOrder(rows);
   }
 
   /** A card's walk resolves every reference saved by key here, on each snapshot (INF-4464). */
@@ -1376,6 +1430,33 @@ export class TaskStore {
     return { parts: row.parts, open: row.open };
   }
 
+  /**
+   * The open tasks whose `merge_from` names this task by id or key, in any
+   * parent: what a repository move checks so a task that combines it stays
+   * beside it. It walks only `task_programs`, the rows that hold a program
+   * or a combine, and composes only the matching ones.
+   */
+  listOpenCombining(id: string, key: string | null): TaskRecord[] {
+    const names = key ? [id, key] : [id];
+    if (!this.shapes.exists())
+      return this.list().filter(
+        (record) =>
+          record.status === "open" &&
+          (record.shape?.merge_from ?? []).some((ref) => names.includes(ref)),
+      );
+    const ids = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT p.task_id FROM task_programs p JOIN tasks t ON t.id = p.task_id
+       WHERE t.status = 'open' AND json_type(p.value_json, '$.merge_from') = 'array'
+         AND EXISTS (SELECT 1 FROM json_each(p.value_json, '$.merge_from')
+                     WHERE value IN (SELECT value FROM json_each(?)))`,
+    )
+      .pluck()
+      .all(JSON.stringify(names)) as string[];
+    return this.getMany(ids);
+  }
+
   /** Earliest child creation or start after a request, without composing child records. */
   firstChildActivityAfter(parentId: string, since: number): number | undefined {
     const row = prepared(
@@ -1610,6 +1691,18 @@ export class TaskStore {
   }
 
   /**
+   * A row's priority and parent by its key, without composing a record:
+   * the card stack's order reads these for every open card on each push.
+   */
+  rankRow(id: string): { priority: number; parentId: string | null } | undefined {
+    // i18n-exempt: an SQL query, never shown to a person
+    const row = prepared(this.db, "SELECT priority, parent_id FROM tasks WHERE id = ?").get(id) as
+      | Pick<Row, "priority" | "parent_id">
+      | undefined;
+    return row ? { priority: row.priority, parentId: row.parent_id } : undefined;
+  }
+
+  /**
    * Every row whose working copy the record still counts as present, live
    * or closed, sought through `tasks_workspace_present`, oldest first:
    * the start's fleet hygiene reads these instead of every task.
@@ -1646,6 +1739,7 @@ export class TaskStore {
     this.execution.deleteFor(id);
     this.policies.deleteFor(id);
     this.tags.deleteFor(id);
+    this.times.deleteFor(id);
     this.db.prepare("DELETE FROM tasks WHERE id = ?").run(id);
   }
 
@@ -1655,6 +1749,7 @@ export class TaskStore {
     this.execution.deleteAll();
     this.policies.deleteAll();
     this.tags.deleteAll();
+    this.times.deleteAll();
     return this.db.prepare("DELETE FROM tasks").run().changes;
   }
 }

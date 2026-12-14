@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "windows-zip-on-release",
+      "reason": "Every alpha and stable publishes a zip of the Windows app beside the installer. Nothing a person sees changes until the Windows work keeps that zip as its own copy."
+    }
+  ]
+}

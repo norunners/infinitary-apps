@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-keyboard-ways-out",
+      "reason": "Gives the Android app the iPhone's ways to put the keyboard down from Home: a keyboard-down button before send in a card's reply and the message box, a flick or pull down on the card and a tap on its head, each keeping the typed words; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

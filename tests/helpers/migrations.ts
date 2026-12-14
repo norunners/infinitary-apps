@@ -104,9 +104,13 @@ export const REVERSE_RUNNING_WORK =
   REVERSE_TASK_DELIVERY +
   REVERSE_TASK_POLICIES +
   REVERSE_TASK_EXECUTION;
-/** Migration 80's delivery columns, undone. */
+/**
+ * Migration 80's delivery columns, undone, after the optional query indexes
+ * over them: SQLite refuses to drop a column an index names, a partial
+ * index's condition included.
+ */
 export const REVERSE_MIGRATION_80 =
-  "ALTER TABLE schedule_runs DROP COLUMN inbox_id; ALTER TABLE schedule_runs DROP COLUMN delivery; ALTER TABLE schedule_runs DROP COLUMN settled_at; ALTER TABLE schedule_runs DROP COLUMN cancel_reason; ALTER TABLE schedule_runs DROP COLUMN tasks; ALTER TABLE schedule_runs DROP COLUMN cards;\n";
+  "DROP INDEX IF EXISTS schedule_runs_inbox; DROP INDEX IF EXISTS schedule_runs_waiting; ALTER TABLE schedule_runs DROP COLUMN inbox_id; ALTER TABLE schedule_runs DROP COLUMN delivery; ALTER TABLE schedule_runs DROP COLUMN settled_at; ALTER TABLE schedule_runs DROP COLUMN cancel_reason; ALTER TABLE schedule_runs DROP COLUMN tasks; ALTER TABLE schedule_runs DROP COLUMN cards;\n";
 /** Migration 79's calendar and project columns, undone. */
 export const REVERSE_MIGRATION_79 =
   "ALTER TABLE schedules DROP COLUMN days; ALTER TABLE schedules DROP COLUMN time_zone; ALTER TABLE schedules DROP COLUMN project_id;\n";
@@ -123,8 +127,10 @@ export const MIGRATION_71_TABLE =
 export const TASK_REFERENCES_TABLE =
   "CREATE TABLE task_references (task_id TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, target_id TEXT, actor TEXT, recorded_at INTEGER, PRIMARY KEY (task_id, kind));";
 /** A rule's notes (docs/automation.md, "A rule's notes"), undone: its one table. */
-/** Lines carried to a rule's next notes (docs/saved-data-compatibility.md, "Lines carried to a rule's next notes"; the newest table), undone: its one table. */
-const REVERSE_NOTES_CARRIED = "DROP TABLE IF EXISTS schedule_notes_carried;\n";
+/** A finished task's time, kept (docs/saved-data-compatibility.md, "A finished task's time, kept"; the newest table), undone: its one table, with its index. */
+const REVERSE_TASK_TIME_TOTALS = "DROP TABLE IF EXISTS task_time_totals;\n";
+/** Lines carried to a rule's next notes (docs/saved-data-compatibility.md, "Lines carried to a rule's next notes"), undone with the newer table: its one table. */
+const REVERSE_NOTES_CARRIED = `${REVERSE_TASK_TIME_TOTALS}DROP TABLE IF EXISTS schedule_notes_carried;\n`;
 /** Plan chains carried into the careful review ticks (docs/saved-data-compatibility.md, "Plan chains saved before the careful review ticks"), undone with the newer table: its backfill. */
 const REVERSE_PLAN_CHAIN_TICKS = `${REVERSE_NOTES_CARRIED}DROP TABLE IF EXISTS plan_chain_tick_backfill;\n`;
 /** The release waits' move to tags (docs/saved-data-compatibility.md, "Release waits moved to tags"), undone with the newer table: its backfill. */
@@ -141,8 +147,12 @@ export const REVERSE_CARD_DRAFTS =
 export const REVERSE_SCHEDULE_NOTES = `${REVERSE_CARD_DRAFTS}DROP TABLE IF EXISTS schedule_notes;\n`;
 /** INF-3108's record of the close controls it gave back, undone: its one table. */
 export const REVERSE_CLOSE_CONTROL_RESTORE = "DROP TABLE IF EXISTS card_close_control_restore;\n";
-/** A crewmate card's declared live reads (the newest card column), undone. */
-export const REVERSE_CARD_LIVE_READS = "ALTER TABLE cards DROP COLUMN live_reads_json;\n";
+/** Undo the revision fields before any earlier migration drops the revision table. */
+export const REVERSE_CARD_WRITER = `ALTER TABLE card_revisions DROP COLUMN model_effort;
+ALTER TABLE card_revisions DROP COLUMN model;
+ALTER TABLE cards DROP COLUMN model_effort;
+`;
+export const REVERSE_CARD_LIVE_READS = `${REVERSE_CARD_WRITER}ALTER TABLE cards DROP COLUMN live_reads_json;\n`;
 /** INF-3898 piece 2's command mark on a card's resolution, with the later card column undone. */
 export const REVERSE_RESOLVED_THROUGH = `${REVERSE_CARD_LIVE_READS}ALTER TABLE cards DROP COLUMN resolved_through;\n`;
 /** INF-3846's put-off kept on a closed card, with the later card column undone. */
@@ -169,8 +179,14 @@ export const REVERSE_MIGRATION_70 = `${REVERSE_MIGRATION_77}ALTER TABLE cards DR
 export const REVERSE_MIGRATION_69 = "ALTER TABLE cards DROP COLUMN risk_json;\n";
 /** Migration 67's card place, undone: the `cards` column. */
 export const REVERSE_MIGRATION_67 = "ALTER TABLE cards DROP COLUMN place;\n";
-/** What each Pi request was (docs/usage.md, "What a request was"), the newest usage ledger columns, undone first. */
-export const REVERSE_USAGE_REQUEST_FACTS = `
+/** What the quiet look reads (docs/saved-data-compatibility.md, "A request's cache lifetime and start"), undone first. */
+export const REVERSE_QUIET_LOOK_FACTS = `
+  ALTER TABLE usage_events DROP COLUMN quiet_look;
+  ALTER TABLE usage_events DROP COLUMN request_started_at;
+  ALTER TABLE usage_events DROP COLUMN cache_lifetime;
+`;
+/** What each Pi request was (docs/usage.md, "What a request was"), undone after the quiet look's columns. */
+export const REVERSE_USAGE_REQUEST_FACTS = `${REVERSE_QUIET_LOOK_FACTS}
   ALTER TABLE usage_events DROP COLUMN request_kind;
   ALTER TABLE usage_events DROP COLUMN pause_ms;
   ALTER TABLE usage_events DROP COLUMN reread;

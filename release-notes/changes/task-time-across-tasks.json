@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "task-time-across-tasks",
+      "kind": "feature",
+      "title": "Ask where a week of tasks spent their time",
+      "body": "When a task closes, the app now keeps its whole time and each lane's total from its Timeline tab: Working, Checks, Review, Waiting on you, Waiting in line, Merging and Nothing recorded. Ask the first mate where a week of tasks spent their time and a crewmate can chart it on a card, or chart it in a panel of your own through the new v_task_time_v1 view. Tasks closed before this version keep no totals; their Timeline tabs still show their time.",
+      "area": "tasks",
+      "noPicture": "Nothing new on screen: a card or a panel reads the kept totals through a published view and draws them its own way.",
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-change-presentations",
+      "reason": "Internal: move the saved story's uploads, stored-file reads and host wording into their own modules without changing behavior."
+    }
+  ]
+}

@@ -7,7 +7,11 @@ import {
   CLAUDE_STEER_MARKER,
   MOCK_CLAUDE_STEERED_REPORT,
 } from "../e2e/crewScripts";
-import { ANSWER_PROMPT_MARKER } from "../e2e/mockProvider";
+import {
+  ANSWER_PROMPT_MARKER,
+  RETRY_SILENT_MARKER,
+  SILENT_ANSWER_MARKER,
+} from "../e2e/mockProvider";
 
 /** The board as the phone reads it: each row with the moves its record's rule allows. */
 type BoardRead = {
@@ -94,6 +98,8 @@ export function seedTalkFixture(tasks: TaskService, heroId: string) {
   seedTalkWork(tasks);
   return {
     text: `Read my harbour note and ${ANSWER_PROMPT_MARKER}`,
+    // Edit waits for this message's own notice, so neither its first turn nor its retry may cover it.
+    takeBackWords: `Chart the buoys by colour; ${SILENT_ANSWER_MARKER}, ${RETRY_SILENT_MARKER}`,
     // The hero's creator owns its identity, independent of its title.
     visibleCardId: heroId,
     steer: CLAUDE_STEER_MARKER,

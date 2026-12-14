@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "branch-check-stacked-on-a-fix",
+      "reason": "The project's own branch check leaves its steps to the batch's run only for a held batch's fix or a told rebuild, and runs every step on a new change started on another change's version above a batch or practice version; only the project's own CI changes, nothing in the app."
+    }
+  ]
+}

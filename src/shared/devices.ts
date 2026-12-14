@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { appFollowReportSchema } from "./appFollow";
 import { shortCommit } from "./buildIdentity";
-import { commandNoticeSchema } from "./commandNotice";
 import {
+  abilityGrantSchema,
   type DeviceAbilities,
   deviceAbilitiesSchema,
+  deviceAbilitySchema,
   kindHasControl,
   kindHasWork,
 } from "./deviceAbilities";
@@ -13,9 +14,11 @@ import { dialAddressSchema, splitDialAddress } from "./dialAddress";
 import { inLanguage } from "./i18n/current.ts";
 import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { phoneTailscaleSchema } from "./tailscale";
 import { updateLetGoSchema, updateWorkSchema } from "./update";
 import { deviceWorkSetupSchema } from "./workSetup";
 
+export { deviceJoinedLine } from "./deviceJoined";
 export { dialAddressSchema, splitDialAddress, typedDialAddress } from "./dialAddress";
 
 /**
@@ -101,6 +104,18 @@ export { isPhoneSystem };
 /** Whether a device is a phone: its system is a phone's (docs/devices.md, "What a device is"). */
 export function isPhone(device: { system?: DeviceSystem | undefined }): boolean {
   return isPhoneSystem(device.system);
+}
+
+/**
+ * Whether a paired device is a computer that controls the first mate: never a
+ * phone or a computer that only runs work. Reset and setting up an approving
+ * device from another computer both ask this (docs/reset.md, docs/secrets.md).
+ */
+export function isControllingComputer(device: {
+  system?: DeviceSystem | undefined;
+  kind: DeviceKind;
+}): boolean {
+  return !isPhone(device) && deviceControls(device.kind);
 }
 
 /**
@@ -258,13 +273,6 @@ export function linkNamesPrivateToo(link: {
  */
 export const PAIRING_LINK_ALSO_MAX = 8;
 
-/**
- * The most addresses a home keeps that windows gave it (docs/devices.md, "An
- * address a window gave"): its saved file and every answer that lists them
- * refuse more, so this is their one bound.
- */
-export const ADDED_ADDRESSES_MAX = 2;
-
 /** A link's parts (docs/devices.md, "The link"). */
 export const pairingLinkSchema = z.strictObject({
   /** The kind the home made the link for. */
@@ -282,6 +290,13 @@ export const pairingLinkSchema = z.strictObject({
    * One optional part, so a link without it reads as before.
    */
   also: z.array(dialAddressSchema).max(PAIRING_LINK_ALSO_MAX).optional(),
+  /**
+   * The one switch the link grants alone, when its add form turned the
+   * other off (docs/devices.md, "Choosing what it can do"); absent, both.
+   * Only words read it: the home keeps what the form allowed with the link
+   * and grants no more, whatever a device says.
+   */
+  can: deviceAbilitySchema.optional(),
 });
 export type PairingLink = z.infer<typeof pairingLinkSchema>;
 
@@ -292,6 +307,7 @@ const LINK_PARTS = {
   code: "code",
   via: "via",
   also: "also",
+  can: "can",
 } as const;
 
 export function buildPairingLink(link: PairingLink): string {
@@ -303,6 +319,7 @@ export function buildPairingLink(link: PairingLink): string {
     code: parsed.code,
     ...(parsed.via ? { via: parsed.via } : {}),
     ...(parsed.also?.length ? { also: parsed.also.join(",") } : {}),
+    ...(parsed.can ? { can: parsed.can } : {}),
   });
   return `${PAIRING_LINK_PREFIX}${query.toString()}`;
 }
@@ -683,6 +700,8 @@ export const deviceViewSchema = z.strictObject({
    * a device that joined before the home recorded it.
    */
   onThisMac: z.boolean().optional(),
+  /** This paired work service runs beside its own home, which represents it in the map. */
+  homeWork: z.literal(true).optional(),
   /**
    * The address its person added it at over Remote Login, such as
    * `sam@mini.local` (docs/devices.md, "Adding a computer by its address"): the
@@ -739,11 +758,7 @@ export const deviceViewSchema = z.strictObject({
    * go; `resuming` after it, until each turn it stopped has started again.
    */
   updateWork: updateWorkSchema.optional(),
-  /**
-   * Its last update's save passed its limit and the update was let go
-   * (docs/devices.md, "Saving work before an update"), naming the tasks still
-   * running there then: its row offers Update now, until it is updated again.
-   */
+  /** Sent only by an older home (`updateLetGoSchema`); nothing reads it. */
   updateLetGo: updateLetGoSchema.optional(),
   /**
    * The home follows its update now (docs/devices.md, "Updating"): from its
@@ -822,6 +837,14 @@ export const deviceViewSchema = z.strictObject({
    * computer's built-in Tailscale device. Display-only; never decides admission.
    */
   tailscaleCaller: z.string().min(1).max(255).optional(),
+  /**
+   * A phone's own Tailscale, as it last said it while connected since this
+   * computer started (`phone-tailscale`; docs/devices.md, "Who is on
+   * Tailscale"); absent from a phone that has not said it, such as one on an
+   * older app, and from every other device. A view that does not list
+   * `phone-tailscale` is sent the list without it.
+   */
+  phoneTailscale: phoneTailscaleSchema.optional(),
   /** How many tasks run there now. */
   tasks: z.number().int().nonnegative().optional(),
   /** The projects whose Runs on names it. */
@@ -925,6 +948,12 @@ export const deviceInviteRequestSchema = z.strictObject({
    * `another-user` for kind `work`, which only a command adds.
    */
   command: deviceCommandForSchema.optional(),
+  /**
+   * What the add form allowed the computer this link adds, only for kind
+   * `mac` and never for a phone (docs/devices.md, "Choosing what it can
+   * do"); absent, both. The home keeps it with the link.
+   */
+  abilities: abilityGrantSchema.optional(),
 });
 export type DeviceInviteRequest = z.infer<typeof deviceInviteRequestSchema>;
 
@@ -946,180 +975,27 @@ export const deviceInviteSchema = z.strictObject({
 });
 export type DeviceInvite = z.infer<typeof deviceInviteSchema>;
 
-/**
- * The kind of network one of this Mac's own private addresses is on:
- * `local` for the network it shares with nearby devices, `private` for the
- * shared range a private network service hands out (docs/devices.md,
- * "Where devices find this Mac").
- */
-export const deviceAddressNetworkSchema = z.enum(["local", "private"]);
-export type DeviceAddressNetwork = z.infer<typeof deviceAddressNetworkSchema>;
-
-/**
- * A Linux home's own firewall that may keep its devices out (docs/devices.md,
- * "A home's firewall"): `ufw`, `firewalld`, or NixOS's own `nixos`,
- * with the port a device dials, which it may not let through.
- */
-export const deviceFirewallSchema = z.strictObject({
-  name: z.enum(["ufw", "firewalld", "nixos"]),
-  port: z.number().int().min(1).max(65_535),
-});
-export type DeviceFirewall = z.infer<typeof deviceFirewallSchema>;
-
-/**
- * A Windows home's own firewall, Windows Defender Firewall, where it may
- * keep its devices out (docs/devices.md, "A home's firewall"): the port a
- * device dials, this app's program, which a rule names, and the network
- * profiles - `domain`, `private` or `public` - that keep it out now.
- * `blockRule`: a rule blocks this app, as Windows writes when its own
- * question was dismissed, so an allowing rule alone does not let devices in.
- * `blockAll`: that profile blocks every incoming connection, allowed or not.
- */
-export const windowsFirewallSchema = z.strictObject({
-  name: z.literal("windows"),
-  port: z.number().int().min(1).max(65_535),
-  program: z.string().min(1).max(1024),
-  profiles: z
-    .array(z.enum(["domain", "private", "public"]))
-    .min(1)
-    .max(3),
-  blockRule: z.boolean(),
-  blockAll: z.boolean(),
-});
-export type WindowsFirewall = z.infer<typeof windowsFirewallSchema>;
-
-/** A home's own firewall that may keep its devices out: a Linux home's, or a Windows home's. */
-export type HomeFirewall = DeviceFirewall | WindowsFirewall;
-
-/** A word PowerShell reads as it is: single-quoted, each single quote doubled. */
-function powerShellWord(text: string): string {
-  return `'${text.replace(/'/g, "''")}'`;
-}
-
-/**
- * The one PowerShell line an administrator runs on a Windows home to let
- * its devices in: lets every incoming connection through where the profile
- * blocks them all, takes away the rules that block this app, and lets this
- * app take connections at its port on the profiles that keep them out.
- */
-export function windowsFirewallWay(firewall: WindowsFirewall): string {
-  const program = powerShellWord(firewall.program);
-  const profiles = firewall.profiles
-    .map((profile) => profile[0]?.toUpperCase() + profile.slice(1))
-    .join(",");
-  return [
-    ...(firewall.blockAll
-      ? [`Set-NetFirewallProfile -Profile ${profiles} -AllowInboundRules True`]
-      : []),
-    ...(firewall.blockRule
-      ? [
-          `Get-NetFirewallApplicationFilter -Program ${program} | Get-NetFirewallRule | Where-Object Action -eq Block | Remove-NetFirewallRule`,
-        ]
-      : []),
-    `New-NetFirewallRule -DisplayName 'Infinitary' -Direction Inbound -Action Allow -Protocol TCP -LocalPort ${firewall.port} -Program ${program} -Profile ${profiles}`,
-  ].join("; ");
-}
-
-/**
- * What Settings -> Devices says of a home's firewall (design skill
- * `components/devices/DevicesTab`, "A home's firewall"): two lines,
- * and the way to let devices in, in mono.
- */
-export function firewallWords(firewall: HomeFirewall): { lines: [string, string]; way: string } {
-  const { port } = firewall;
-  const run = "To let them in, run this once in a terminal:";
-  switch (firewall.name) {
-    case "windows":
-      return {
-        lines: [
-          `The firewall on ${HERE.this} may keep your other ${COMPUTER.many} out.`,
-          m.settingsDevicesWindowsFirewallWay(),
-        ],
-        way: windowsFirewallWay(firewall),
-      };
-    case "ufw":
-      return {
-        lines: [`The firewall on ${HERE.this} may keep your other ${COMPUTER.many} out.`, run],
-        way: `sudo ufw allow ${port}/tcp`,
-      };
-    case "firewalld":
-      return {
-        lines: [`The firewall on ${HERE.this} may keep your other ${COMPUTER.many} out.`, run],
-        way: `sudo firewall-cmd --permanent --add-port=${port}/tcp && sudo firewall-cmd --reload`,
-      };
-    case "nixos":
-      return {
-        lines: [
-          `The firewall on ${HERE.this} may keep your other ${COMPUTER.many} out.`,
-          "To let them in, add this to your NixOS configuration and rebuild it:",
-        ],
-        way: `networking.firewall.allowedTCPPorts = [ ${port} ];`,
-      };
-  }
-}
-
-/**
- * Where devices find this Mac: its own private addresses right now, bridges
- * left out. `chosen` stays null: a saved choice is read no more, and the
- * field remains so an older client still reads the answer. `current` is the
- * first address. `name` is this computer's name on the local network, when
- * it has one. `firewall`, on a Linux home, is its firewall that may keep
- * devices out; absent when none is known to.
- */
-export const deviceAddressesSchema = z.strictObject({
-  addresses: z.array(
-    z.strictObject({ address: z.string().min(1).max(64), network: deviceAddressNetworkSchema }),
-  ),
-  chosen: z.string().min(1).max(64).nullable(),
-  current: z.string().min(1).max(64).nullable(),
-  /** This computer's name on the local network, such as `kuns-macbook-pro.local`, when it has one. */
-  name: z.string().min(1).max(253).optional(),
-  firewall: deviceFirewallSchema.optional(),
-  /** On a Windows home, its firewall that may keep devices out; absent when none is known to. */
-  windowsFirewall: windowsFirewallSchema.optional(),
-  /**
-   * False on a home that cannot set a computer up by its address (a Windows
-   * PC): + A computer offers the link and the command instead of the address
-   * form. Absent where it can.
-   */
-  addsByAddress: z.literal(false).optional(),
-  /**
-   * Addresses a window gave this home after it reached the home there with
-   * the home's own key (docs/devices.md, "An address a window gave"),
-   * newest first: who gave each, by id and the name Devices shows, and
-   * when. Links and welcomes offer them after this computer's own; the
-   * connection never listens on them. Absent while there are none.
-   */
-  added: z
-    .array(
-      z.strictObject({
-        address: dialAddressSchema,
-        by: z.string().min(1).max(64),
-        byName: z.string().min(1).max(128).optional(),
-        at: z.number().int().nonnegative(),
-      }),
-    )
-    .max(ADDED_ADDRESSES_MAX)
-    .optional(),
-});
-export type DeviceAddresses = z.infer<typeof deviceAddressesSchema>;
-export type AddedAddress = NonNullable<DeviceAddresses["added"]>[number];
-
-/**
- * What Try it found at the address typed under the Controlling row
- * (docs/view.md, "Out of reach: another address"): `reached` when the first
- * mate's computer answered there with its own key, which this computer then
- * keeps and dials; `other-key` when another computer answered; `no-answer`
- * when nothing did; `not-an-address` for text that names no address; and
- * `no-route` when this computer reaches that first mate only another way,
- * such as through its SSH. Only `reached` keeps anything. `at` is the
- * address dialed.
- */
-export const reachAtAnswerSchema = z.strictObject({
-  outcome: z.enum(["reached", "other-key", "no-answer", "not-an-address", "no-route"]),
-  at: dialAddressSchema.optional(),
-});
-export type ReachAtAnswer = z.infer<typeof reachAtAnswerSchema>;
+// Where devices find this computer, and the firewall that may keep them out, live in
+// homeAddresses.ts, which imports nothing from this file.
+export type {
+  AddedAddress,
+  DeviceAddresses,
+  DeviceAddressNetwork,
+  DeviceFirewall,
+  HomeFirewall,
+  ReachAtAnswer,
+  WindowsFirewall,
+} from "./homeAddresses";
+export {
+  ADDED_ADDRESSES_MAX,
+  deviceAddressesSchema,
+  deviceAddressNetworkSchema,
+  deviceFirewallSchema,
+  firewallWords,
+  reachAtAnswerSchema,
+  windowsFirewallSchema,
+  windowsFirewallWay,
+} from "./homeAddresses";
 
 /**
  * What a device keeps after joining, private to itself (0600 in its own data
@@ -1184,384 +1060,29 @@ export function grantRoutes(
   return same ? null : { at: answered, also };
 }
 
-/**
- * Why this Mac stopped controlling another (docs/view.md): its person chose
- * Leave here, or that Mac removed this one from its devices.
- */
-export const leftReasonSchema = z.enum(["left", "removed"]);
-export type LeftReason = z.infer<typeof leftReasonSchema>;
-
-/**
- * Whether this Mac hears the Mac it controls right now (docs/view.md):
- * `reaching` before it has heard anything since it started, `in-reach`
- * while it does, `lost` once contact is gone, and `closed` when Firstmate
- * quit there.
- */
-export const viewContactSchema = z.enum(["reaching", "in-reach", "lost", "closed"]);
-export type ViewContact = z.infer<typeof viewContactSchema>;
-
-/**
- * What this app is on the Mac it runs on (docs/view.md). `home` holds
- * Firstmate and its record itself; `left` is the Mac it last stopped
- * controlling, said once on its first launch. `view` controls Firstmate on
- * another Mac and keeps no record: `name` is that Mac's own name (its
- * address until it has said it), `heardAt` the last moment this Mac heard
- * from it, `readOnly` set when the two Firstmates are too far apart to make
- * changes, `caughtUp` counts the times this Mac had to read everything
- * again after a gap, which the window follows, and `runsWork` says this Mac
- * also runs that Mac's work, so leaving it stops that too.
- */
-/**
- * What Take over is based on (docs/devices.md, "Taking over"): when this
- * Mac's copy is from, whether the first mate's computer said goodbye before
- * it slept or quit, every other copy as that computer last said it with
- * whether it may be newer, and the work's answer once asked. `ready` is
- * false when that computer never told this Mac what taking over needs.
- */
-export const takeOverOfferSchema = z.strictObject({
-  copyAt: z.number().int().nonnegative(),
-  goodbye: z.enum(["sleep", "quit"]).nullable(),
-  copies: z
-    .array(
-      z.strictObject({
-        name: z.string().min(1).max(64),
-        copyAt: z.number().int().nonnegative().nullable(),
-        newer: z.boolean(),
-      }),
-    )
-    .max(64),
-  ready: z.boolean(),
-  asked: z
-    .strictObject({
-      state: z.enum(["running", "started", "refused"]),
-      text: z.string().min(1).max(600),
-    })
-    .nullable(),
-});
-export type TakeOverOffer = z.infer<typeof takeOverOfferSchema>;
-
-/** The most lines a stepped-down home lists of what never reached the copy that took over. */
-export const STEPPED_DOWN_LINES = 20;
-
-/**
- * An old home that stepped down because a computer that kept a copy took
- * over (docs/devices.md, "An old home that returns"): the new home's name,
- * when this Mac stepped down, when that copy was from, and the newest task
- * feed lines saved here after it, which never reached it.
- */
-export const steppedDownSchema = z.strictObject({
-  from: z.string().min(1).max(160),
-  at: z.number().int().nonnegative(),
-  since: z.number().int().nonnegative().nullable(),
-  lines: z
-    .array(
-      z.strictObject({
-        task: z.string().max(160),
-        at: z.number().int().nonnegative(),
-        text: z.string().max(300),
-      }),
-    )
-    .max(STEPPED_DOWN_LINES),
-});
-export type SteppedDown = z.infer<typeof steppedDownSchema>;
-
-export const thisMacSchema = z.discriminatedUnion("role", [
-  z.strictObject({
-    role: z.literal("home"),
-    left: z
-      .strictObject({
-        name: z.string().min(1).max(128),
-        reason: leftReasonSchema,
-        at: z.number().int().nonnegative(),
-      })
-      .nullable(),
-    /**
-     * The times the window here read everything again after a gap in what
-     * its first mate told it over the local door; absent until the first.
-     */
-    caughtUp: z.number().int().positive().optional(),
-    /**
-     * The times the window's link to its first mate over the local door came
-     * back after a drop, replayed or not; absent until the first. The window
-     * asks its one-time reads again on each.
-     */
-    linkBack: z.number().int().positive().optional(),
-    /**
-     * The window was opened beside Infinitary started by a command, which no
-     * longer runs (`./commandNotice.ts`): absent while it runs, and in a
-     * window whose own program runs the first mate.
-     */
-    command: commandNoticeSchema.optional(),
-    /**
-     * This computer's work takes work for the first mate on `name`, which
-     * turned off its Can control your first mate (docs/view.md, "A computer
-     * that cannot control"): with `control` false the window says so; once
-     * it is turned back on while this window runs, `control` is true and the
-     * window offers Control it from here, with no new link.
-     */
-    workFor: z.strictObject({ name: z.string().min(1).max(256), control: z.boolean() }).optional(),
-    /**
-     * The window stands beside Infinitary started by a command, which runs
-     * the first mate in a program of its own (docs/run.md, "Quit and Stop"):
-     * quitting closes only the window, and Settings → General offers Stop.
-     */
-    byCommand: z.literal(true).optional(),
-  }),
-  z.strictObject({
-    role: z.literal("view"),
-    deviceId: z.string().min(1).max(128).optional(),
-    name: z.string().min(1).max(128),
-    address: z.string().min(1).max(256),
-    joinedAt: z.number().int().nonnegative(),
-    contact: viewContactSchema,
-    readOnly: z.enum(["newer-there", "older-there"]).nullable(),
-    /**
-     * The first mate there refused this computer's window because its Can
-     * control your first mate is off (docs/devices.md, "What a computer can
-     * do"): the window says so, and is let in again once it is on.
-     */
-    controlOff: z.literal(true).optional(),
-    /**
-     * While `readOnly`, the first mate there still hears this Mac's
-     * plain-text messages (the `messages-while-reading` contract change), so
-     * the message box stays on (docs/view.md, "Two versions apart").
-     */
-    messagesWhileReading: z.literal(true).optional(),
-    /**
-     * The first mate there answers its own update's requests
-     * (`inf:home-update:*`, the `home-update` contract change), so Settings
-     * → General offers its Update row (docs/view.md, "Updating the first
-     * mate's computer").
-     */
-    homeUpdates: z.literal(true).optional(),
-    /**
-     * The first mate's computer resets itself when this Mac's Reset
-     * Infinitary row asks (`inf:home-reset:start`, the `home-reset` contract
-     * change), so Settings → General offers that row (docs/reset.md).
-     */
-    homeResets: z.literal(true).optional(),
-    /**
-     * The first mate takes a whole set of pictures in one message (the
-     * `message-picture-sets` contract change), so a message from this Mac may
-     * carry more than four (docs/composer.md, "Paste and limits").
-     */
-    pictureSets: z.literal(true).optional(),
-    /**
-     * The first mate takes any attached file up to 25 MB together in one
-     * message (the `message-any-files` contract change), so a view turns
-     * non-text or >5 MB files into chips instead of refusing them
-     * (docs/composer.md, "Files").
-     */
-    anyFiles: z.literal(true).optional(),
-    /**
-     * The first mate takes >25 MB file references in one message (the
-     * `message-file-references` contract change), so a computer that runs work
-     * may attach files up to 1 GB by reference without copying them at send
-     * (docs/composer.md, "Files").
-     */
-    fileReferences: z.literal(true).optional(),
-    /**
-     * The first mate's computer names each browser sign-in's attempt (the
-     * `integration-sign-in-attempts` contract change), so Settings →
-     * Integrations may cancel or reopen one attempt alone (docs/integrations.md).
-     */
-    signInAttempts: z.literal(true).optional(),
-    /**
-     * The first mate's computer takes the person's own app for an MCP
-     * server's sign-in (the `mcp-own-app` contract change), so Settings →
-     * Integrations offers its fields (docs/integrations.md, "An app of your own").
-     */
-    mcpOwnApps: z.literal(true).optional(),
-    homeUsageTaskSort: z.literal(true).optional(),
-    /**
-     * What this Mac's cards ask of the first mate there, read from its latest
-     * welcome so showing, seeing or answering a card asks nothing more
-     * (docs/view.md, "What the cards there read"): notes on a card
-     * (`card-annotations`), a note's place (`card-note-places`), a button
-     * that carries the field (`choice-attachments`), the Crewmate tab's
-     * files (`crewmate-tab-files`), the exact update seen
-     * (`card-current-update-seen`) and shared card drafts (`card-drafts`).
-     */
-    cardAnnotations: z.literal(true).optional(),
-    notePlaces: z.literal(true).optional(),
-    choiceAttachments: z.literal(true).optional(),
-    crewmateFiles: z.literal(true).optional(),
-    seenUpdates: z.literal(true).optional(),
-    cardDrafts: z.literal(true).optional(),
-    heardAt: z.number().int().nonnegative().nullable(),
-    caughtUp: z.number().int().nonnegative(),
-    /**
-     * The times this Mac's link to the first mate there came back after a
-     * drop, replayed or not; absent until the first. The window asks its
-     * one-time reads again on each.
-     */
-    linkBack: z.number().int().positive().optional(),
-    /**
-     * The pushes this Mac missed are still arriving from a welcome that
-     * replays them, so the window says it is catching up until they are in
-     * (docs/view.md, "Live, catching up or out of reach").
-     */
-    replaying: z.literal(true).optional(),
-    runsWork: z.boolean().optional(),
-    /**
-     * The first mate there is too old to answer what every view now asks
-     * (the `every-view-asks` contract change), so its settings and sign-ins
-     * wait for an update there (docs/view.md, "A first mate on an older version").
-     */
-    needsUpdateThere: z.literal(true).optional(),
-    /**
-     * The first mate there is too old to show a task's browser here (the
-     * `browser-from-any-view` contract change), so its view says to update
-     * Infinitary there (docs/view.md, "A task's browser on a view").
-     */
-    browserNeedsUpdateThere: z.literal(true).optional(),
-    /**
-     * The first mate there cannot take a sign-in's return from this computer
-     * (the `sign-in-return` contract change), so a sign-in whose page comes
-     * back to that computer waits for an update there (docs/view.md, "A
-     * sign-in that returns to the first mate's computer").
-     */
-    returnsNeedUpdateThere: z.literal(true).optional(),
-    /**
-     * A sign-in there waits for its page's return from this computer, by the
-     * return's id: `caught` while this computer listens for the browser, and
-     * false when it could not, so Settings asks for the address instead.
-     */
-    signInReturn: z.strictObject({ id: z.string().min(1).max(64), caught: z.boolean() }).optional(),
-    /**
-     * The first mate there does not answer a view its computers, phones
-     * and Knowledge (the `devices-from-a-view` contract change), so Devices
-     * waits for an update there (docs/view.md, "A first mate on an older version").
-     */
-    devicesNeedUpdateThere: z.literal(true).optional(),
-    /**
-     * This computer dials the first mate at addresses it keeps, rather than
-     * only through that computer's own SSH, so while it is out of reach
-     * Settings -> Devices offers Reach it at another address (docs/view.md,
-     * "Out of reach: another address"). Absent when Can control your first
-     * mate is off: the home refuses this window's hello at every address.
-     */
-    reachesAnother: z.literal(true).optional(),
-    /**
-     * The first mate there does not answer Settings -> Secrets from a view
-     * (the `secrets-from-a-view` contract change), so Secrets says to update
-     * Infinitary there (docs/view.md, "Settings on a view").
-     */
-    secretsNeedUpdateThere: z.literal(true).optional(),
-    /**
-     * This Mac keeps a copy of the first mate's record and the first mate
-     * is out of reach: Take over, with what it is based on (docs/devices.md,
-     * "Taking over"). Absent while that Mac is in reach, or this Mac keeps
-     * no whole copy.
-     */
-    takeOver: takeOverOfferSchema.optional(),
-    /**
-     * This Mac's own work half is not running, or has not reached the first
-     * mate's computer, and why (docs/view.md, "A Mac that runs work"): the
-     * window's notice says so with Try again. Absent while it runs and is
-     * in reach, or is still being set up.
-     */
-    workSetup: deviceWorkSetupSchema.optional(),
-    /**
-     * A second first mate answered with the same home number but another
-     * takeover (docs/devices.md, "Two homes with one number"): this Mac
-     * refused it and stays with the one it knew; its name when it said one.
-     */
-    twoHomes: z.strictObject({ name: z.string().max(200).nullable() }).optional(),
-    /**
-     * This Mac was the first mate's home until a computer that kept a copy
-     * took over (docs/devices.md, "An old home that returns"): what it saved
-     * after that copy, which never reached it. Absent otherwise.
-     */
-    steppedDown: steppedDownSchema.optional(),
-    /**
-     * The first mate's computer removed the entry this window held while this
-     * Mac's work still runs for it as another, so the window carries on as
-     * that one (docs/view.md, "A Mac that runs work"): when it did. Absent
-     * otherwise.
-     */
-    carriedOn: z.strictObject({ at: z.number().int().nonnegative() }).optional(),
-  }),
-]);
-export type ThisMac = z.infer<typeof thisMacSchema>;
-
-/**
- * How joining another Mac with a pasted link went (docs/view.md). A refusal
- * names what happened, never the link: `not-a-link` text that is not one,
- * `kind` a link made for another user on that Mac, `used`, `expired` and
- * `unknown` (no open link has that code) as the other Mac answered,
- * `unreachable` nothing answered at its address, `not-that-mac` something
- * answered there that is not the Mac that made the link, and `other` any
- * other failure.
- */
-export const joinOutcomeSchema = z.discriminatedUnion("ok", [
-  z.strictObject({ ok: z.literal(true) }),
-  z.strictObject({
-    ok: z.literal(false),
-    refused: z.enum([
-      "not-a-link",
-      "kind",
-      "used",
-      "expired",
-      "unknown",
-      "unreachable",
-      "not-that-mac",
-      "other",
-    ]),
-  }),
-]);
-export type JoinOutcome = z.infer<typeof joinOutcomeSchema>;
+// What this app is on the computer it runs on, and how joining another went, live in
+// thisMac.ts, which imports nothing from this file.
+export type {
+  JoinOutcome,
+  LeftReason,
+  SteppedDown,
+  TakeOverOffer,
+  ThisMac,
+  ViewContact,
+} from "./thisMac";
+export {
+  joinOutcomeSchema,
+  leftReasonSchema,
+  STEPPED_DOWN_LINES,
+  steppedDownSchema,
+  takeOverOfferSchema,
+  thisMacSchema,
+  viewContactSchema,
+} from "./thisMac";
 
 /** A macOS user's short name as the design names it: "Builder" for builder. */
 export function userDisplayName(user: string): string {
   return `${user.charAt(0).toUpperCase()}${user.slice(1)}`;
-}
-
-/** What a computer that runs work has, after it joined (design skill `components/devices/DevicesTab`). */
-function foundWords(found: FoundTools): string {
-  if (found.git && found.claudeCode) return "It has git and Claude Code, and no sign-ins yet.";
-  if (found.git) return "It has git, and no Claude Code or sign-ins yet.";
-  if (found.claudeCode) return "It has Claude Code, and no git or sign-ins yet.";
-  return "It has no git, Claude Code or sign-ins yet.";
-}
-
-/**
- * What the home says once a device joined: the feed line, and the words
- * Settings -> Devices' panel turns to. A Mac that joined at Firstmate's
- * first launch there says what it can do; one a command or its address set
- * up what it has there; another user on this Mac that it is set up to run
- * work only. One already on the list that used the link to find this Mac
- * again says only that.
- */
-export function deviceJoinedLine(joined: {
-  name: string;
-  kind: DeviceKind;
-  user?: string | undefined;
-  onThisMac?: boolean | undefined;
-  found?: FoundTools | undefined;
-  again?: boolean | undefined;
-  reachedOn?: "local" | "private" | undefined;
-}): string {
-  const way =
-    joined.reachedOn === "private"
-      ? ` It reached ${HERE.this} on your private network.`
-      : joined.reachedOn === "local"
-        ? ` It reached ${HERE.this} on this network.`
-        : "";
-  // A view finds this computer again as a view: it never runs work.
-  if (joined.again && joined.kind === "view")
-    return `${deviceLabel(joined)} found ${HERE.this} again. It can control your first mate.${way}`;
-  if (joined.again)
-    return `${deviceLabel(joined)} found ${HERE.this} again. It runs work as before.${way}`;
-  if (joined.kind === "view")
-    return `${joined.name} joined. It can control your first mate. Your first mate's tasks and conversation stay on ${HERE.this}.${way}`;
-  if (joined.kind === "mac" && !joined.found)
-    return `${joined.name} joined. It can control your first mate and run its work. Your first mate's tasks and conversation stay on ${HERE.this}.${way}`;
-  if (joined.onThisMac && joined.user)
-    return `Running as ${userDisplayName(joined.user)} is set up. It runs work only, and has no sign-ins yet.`;
-  return joined.found
-    ? `${joined.name} joined your devices. ${foundWords(joined.found)}${way}`
-    : `${joined.name} joined your devices.${way}`;
 }
 
 export function namesInWords(names: readonly string[]): string {
@@ -1572,18 +1093,46 @@ export function namesInWords(names: readonly string[]): string {
 /**
  * How the home names a device (design skill `components/devices/DevicesTab`):
  * by the name the person chose for it, else another Mac by its own name and
- * another macOS user on this Mac as "Running as Builder".
+ * another macOS user on this Mac as "Running as Builder". In English, for
+ * served text and the lines still typed in English; a window and a
+ * translated line take `wordedDeviceLabel`.
  */
-export function deviceLabel(device: {
-  name: string;
-  ownName?: string | undefined;
-  user?: string | undefined;
-  onThisMac?: boolean | undefined;
-}): string {
+export function deviceLabel(device: LabelledDevice): string {
   if (device.ownName !== undefined) return device.name;
   return device.onThisMac && device.user
     ? `Running as ${userDisplayName(device.user)}`
     : device.name;
+}
+
+type LabelledDevice = {
+  name: string;
+  ownName?: string | undefined;
+  user?: string | undefined;
+  onThisMac?: boolean | undefined;
+};
+
+/** "Running as Builder" as a saved fact's part, its user as the label names it. */
+export type RunningAsFact = { m: "placeRunningAs"; a: { user: string } };
+
+/**
+ * `deviceLabel` as a saved fact's fill (docs/i18n.md, "Saved facts"): another
+ * macOS user on this Mac as the catalog's "Running as Builder", worded in the
+ * language of whoever shows the line, and any other device by its name.
+ */
+export function deviceLabelSaid(device: LabelledDevice): string | RunningAsFact {
+  if (device.ownName !== undefined || !device.onThisMac || !device.user) return device.name;
+  return { m: "placeRunningAs", a: { user: userDisplayName(device.user) } };
+}
+
+/**
+ * `deviceLabel` in the language the process speaks when it is called: what a
+ * window shows and what fills a translated message. Served text and the
+ * English lines still typed in the code keep `deviceLabel`. The message is
+ * called by name, as `wordedPlace` calls it, so no bundle takes the catalog.
+ */
+export function wordedDeviceLabel(device: LabelledDevice): string {
+  const label = deviceLabelSaid(device);
+  return typeof label === "string" ? label : m.placeRunningAs(label.a);
 }
 
 /**

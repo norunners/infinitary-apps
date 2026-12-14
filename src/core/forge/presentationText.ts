@@ -41,3 +41,12 @@ export function presentationMarkdownText(value: string): string {
     .replace(/[\\`*_{}[\]()#+.!|~/-]/g, "\\$&")
     .replaceAll("\n", " ");
 }
+
+/**
+ * A step's command (docs/required-actions.md, "A step that runs in your
+ * terminal") as inert Markdown: each line escaped as author prose, so none
+ * runs as a quick action, and kept on its own line by a hard break.
+ */
+export function presentationCommandMarkdown(command: string): string {
+  return command.split("\n").map(presentationMarkdownText).join("\\\n");
+}

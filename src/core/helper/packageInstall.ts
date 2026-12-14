@@ -54,6 +54,7 @@ export type PackageInstallOptions = {
   now?: () => number;
   /** The run stops: sudo's step is let go, and nothing installs once it has not begun. */
   signal?: AbortSignal;
+  fetchSignal?: AbortSignal;
   /** Where notes go: the folder's own log. Never the password. */
   log?: (line: string) => void;
   /** The program that runs root's step; this system's `sudo` unless a test stands in its own. */
@@ -161,7 +162,7 @@ export async function installPackageHere(
     try {
       const said = await ready.said;
       if (!typed) password.fill(0);
-      if (said) {
+      if (said && !options.fetchSignal?.aborted) {
         child.stdin.write(`${STAGE_DEB_LINE}\n`);
         try {
           const sent = await fetchDeb(options, child.stdin);
@@ -171,7 +172,7 @@ export async function installPackageHere(
           log(`could not get the package from the home: ${String(error)}`);
           fetched = false;
         }
-        if (fetched && (await received.said)) {
+        if (fetched && (await received.said) && !options.fetchSignal?.aborted) {
           installing = true;
           child.stdin.end(`${STAGE_INSTALL_LINE}\n`);
         } else child.stdin.end();
@@ -238,8 +239,9 @@ async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise
     refused = error;
     stop();
   });
-  if (options.signal?.aborted) stop();
-  else options.signal?.addEventListener("abort", stop, { once: true });
+  const signal = options.fetchSignal ?? options.signal;
+  if (signal?.aborted) stop();
+  else signal?.addEventListener("abort", stop, { once: true });
   // Root's step that ended, or was stopped at its time limit, lets the transfer go.
   into.once("close", stop);
   const dial = homeDialOptions(options.dataDir, options.grant, options.now);
@@ -259,7 +261,7 @@ async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise
   } catch (error) {
     throw refused ?? error;
   } finally {
-    options.signal?.removeEventListener("abort", stop);
+    signal?.removeEventListener("abort", stop);
     into.off("close", stop);
   }
   if (refused) throw refused;

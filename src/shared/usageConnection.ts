@@ -3,20 +3,30 @@ import { z } from "zod";
 /**
  * The reporting connection a person adds in Settings → Intelligence
  * (docs/usage-report.md, "The person's reporting connection"): an
- * OTLP/HTTP address, its headers kept in Secrets, the one format the
- * tool reading it takes, and whether each turn's prompts and replies go
- * too. A view never carries a header's value.
+ * OTLP/HTTP or OTLP/gRPC address, its headers kept in Secrets, the one
+ * format the tool reading it takes, and whether each turn's prompts and
+ * replies go too. A view never carries a header's value.
  */
 
 export const USAGE_CONNECTION_FORMATS = ["standard", "claude-code"] as const;
 export const usageConnectionFormatSchema = z.enum(USAGE_CONNECTION_FORMATS);
 export type UsageConnectionFormat = z.infer<typeof usageConnectionFormatSchema>;
 
+/** How the connection sends: OTLP/HTTP with JSON, or OTLP/gRPC with protobuf. */
+export const USAGE_CONNECTION_PROTOCOLS = ["http", "grpc"] as const;
+export const usageConnectionProtocolSchema = z.enum(USAGE_CONNECTION_PROTOCOLS);
+export type UsageConnectionProtocol = z.infer<typeof usageConnectionProtocolSchema>;
+
 export const usageConnectionViewSchema = z
   .object({
-    /** The address as saved: OTLP/HTTP's base, each signal under its `/v1/<signal>` path. */
+    /**
+     * The address as saved: OTLP/HTTP's base, each signal under its
+     * `/v1/<signal>` path, or the collector's origin over gRPC.
+     */
     endpoint: z.string(),
     format: usageConnectionFormatSchema,
+    /** Left out over OTLP/HTTP, as an older home always does. */
+    protocol: usageConnectionProtocolSchema.optional(),
     headers: z.array(z.object({ name: z.string() })),
     /** Each turn's prompts, replies and tool calls go too; left out while off, as an older home leaves it. */
     words: z.boolean().optional(),
@@ -27,6 +37,11 @@ export type UsageConnectionView = z.infer<typeof usageConnectionViewSchema>;
 export const usageConnectionSaveSchema = z.object({
   endpoint: z.string().max(4096),
   format: usageConnectionFormatSchema,
+  /**
+   * An older window leaves it out, which keeps the protocol saved at the
+   * same address and takes OTLP/HTTP at a new one.
+   */
+  protocol: usageConnectionProtocolSchema.optional(),
   /**
    * Each header by name; a header with no value keeps the value saved under
    * that name, at the same address only.

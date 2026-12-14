@@ -7,7 +7,7 @@ It is not one of the Sharing switches (`docs/sharing.md`): the person writes it,
 
 ## Where it starts
 
-A message that starts with `/feedback`, in any letter case, reaches the first mate as a feedback request from every message box:
+A message that starts with `/feedback`, in any letter case, reaches the first mate as a feedback request from every message box, unless the first mate cannot answer ("When the first mate cannot answer" below):
 
 - the main message box (`inf:converse`), on the desktop and the phone alike;
 - a card's reply (`inf:cards:reply`): the reply stays in the card's thread, and the first mate, not the card's author, answers it, and the card's author owes it no answer (`replyToCard`, `src/core/orchestrator/cardActions.ts`; `owesNoAnswer`);
@@ -33,6 +33,19 @@ The built-in Feedback runbook (`resources/runbooks/feedback/`) holds every judgm
 - its `feedback-report` skill is the crewmate's procedure: gather the diagnostics and similar issues, write a title and body a stranger can follow, keep the draft, and ask on one card.
 
 Turning the runbook off stops the first mate from starting feedback tasks; the command stays.
+
+## When the first mate cannot answer
+
+`/feedback` is how someone reports that the first mate is stuck, so a stuck first mate never holds it (INF-11615's plan, the captain's approval).
+While the built-in Feedback runbook is on, a `/feedback` message from any message box, the phone's included, skips the first mate when either typed fact holds (`firstmateStuck`, `src/core/orchestrator/feedbackFromApp.ts`):
+
+- its latest turn failed: the failure card ("Your first mate hit a problem") is up, and a successful turn takes it down;
+- the newest message it was handed ended with no answer after its one retry (`unresolved`, `docs/task-capture.md`, "Answer delivery"), the message whose "Your first mate may have missed your message" notice the app raised, unless the person took that message back.
+
+The app then starts the feedback task itself, the way the guide would: on this computer, in no project, with the words verbatim, where they were typed and which fact held, under the title "Feedback for Infinitary's maker".
+The message's ask is covered by that task, its reply line reads "Started: …", and the first mate is never served it.
+A correction of an earlier message, or a task the app cannot start, still goes to the first mate.
+The crewmate drafts and asks on its card as from any other start, so nothing is published before the person's click.
 
 ## The command
 
@@ -85,6 +98,6 @@ Anyone can type the mark, so the labels sort issues and grant nothing.
 
 ## Tests
 
-- Unit: `src/shared/feedback.test.ts` (the request reader), `src/core/feedback/*.test.ts` (the guard per identifier kind, the search guarded, the link's limit, the draft kept or linked, the facts the home reads), `src/core/orchestrator/requestStrips.test.ts` (the strip), `src/core/orchestrator/feedbackReply.test.ts` (a reply under a crewmate's card).
-- Integration: `src/core/core.feedback.test.ts` (the main message box and a phone's crewmate tab reach the first mate over the real connection).
-- Journey: `tests/e2e/feedback.spec.ts` (nothing reaches the GitHub stand-in before the click; exactly the shown text after; on a Mac, Send Feedback in the Help menu starts the message with /feedback).
+- Unit: `src/shared/feedback.test.ts` (the request reader), `src/core/orchestrator/feedbackFromApp.test.ts` (the messages that say the first mate is not stuck), `src/core/feedback/*.test.ts` (the guard per identifier kind, the search guarded, the link's limit, the draft kept or linked, the facts the home reads), `src/core/orchestrator/requestStrips.test.ts` (the strip), `src/core/orchestrator/feedbackReply.test.ts` (a reply under a crewmate's card).
+- Integration: `src/core/core.feedback.test.ts` (the main message box and a phone's crewmate tab reach a healthy first mate over the real connection; with its answer missing or its turn failed, the main message box, a card's reply and a phone's crewmate tab start the task from the app, and a first mate turn already running keeps its own message; with the runbook off, nothing starts).
+- Journey: `tests/e2e/feedback.spec.ts` (nothing reaches the GitHub stand-in before the click; exactly the shown text after; with the first mate's turns failing, `/feedback` starts the task from the app, whose crewmate asks on its card with nothing published; on a Mac, Send Feedback in the Help menu starts the message with /feedback).

@@ -73,8 +73,8 @@ struct PhoneView: View {
     @State private var linkText = ""
     /// INF-5265: the way in Your computer's Add another computer picked, opened once Settings has closed.
     @State private var addWay: PhoneAddWay?
-    /// Settings while it shows, and where it opened: a panel's `point.openSettings` names a place, Settings' own button
-    /// none, and Command-I and the reach line Your computer, so each showing carries its own place.
+    /// Settings while it shows, and where it was last asked to show: a panel's `point.openSettings` names a place,
+    /// Settings' own button none, and Command-I and the reach line Your computer (`openSettings`).
     @State private var settings: PhoneSettingsOpening?
     @State private var filtering = false
     @State private var keyboardVisible = false
@@ -118,7 +118,7 @@ struct PhoneView: View {
                     ToolbarItem(placement: .topBarLeading) {
                         // INF-2820 piece 2: with the computer button gone, Settings' value gives the computer shown and
                         // the reach line's words, which keep the time it went out of reach that the button gave VoiceOver.
-                        Button { settings = PhoneSettingsOpening(place: nil) } label: { PhoneSymbol.settings.image }
+                        Button { openSettings() } label: { PhoneSymbol.settings.image }
                             .accessibilityLabel(PhoneMessages.phoneCommonSettings())
                             .accessibilityValue(model.shown.map { PhoneMessages.phoneSettingsComputerSummary(computer: $0.mac.name, reach: $0.reachLine) } ?? "")
                             .accessibilityIdentifier("phone-settings")
@@ -139,7 +139,7 @@ struct PhoneView: View {
             .background {
                 // Command-I still opens Settings at Your computer, with no button of its own in the bar.
                 if model.shown != nil, !model.removed {
-                    Button(PhoneMessages.phoneAppYourComputer()) { settings = PhoneSettingsOpening(place: nil, computer: true) }
+                    Button(PhoneMessages.phoneAppYourComputer()) { openSettings(.computer) }
                         .keyboardShortcut("i", modifiers: .command).hidden()
                 }
             }
@@ -152,18 +152,13 @@ struct PhoneView: View {
             }
             .sheet(item: $settings, onDismiss: openAddWay) { opening in
                 if let session = model.shown {
-                    PhoneSettingsSheet(session: session, opening: opening.place, openingComputer: opening.computer, model: model,
+                    PhoneSettingsSheet(session: session, request: opening.request, model: model,
                                        leave: { named in Task { await model.leave(named) } },
                                        forget: { pin in model.forgetMac(pin) }, add: { way in addWay = way })
                         .environment(model.secrets).environment(model.google).environment(model.settings).environment(model.pushes)
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
-                if phoneKeyboardArrives(note) { keyboardVisible = true }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-                keyboardVisible = false
-            }
+            .onPhoneKeyboard { up in keyboardVisible = up }
             .onChange(of: model.shown == nil || model.removed) { _, unavailable in
                 if unavailable { settings = nil }
             }
@@ -243,6 +238,14 @@ struct PhoneView: View {
             }
 
         }
+    }
+
+    /// Shows Settings where it is asked to, or moves the open sheet there in place. A new item would have a new id, and
+    /// SwiftUI dismisses the open sheet and presents another for it: a tap during that slide is lost, as in a join
+    /// part's timeout where one Command-Comma reached this twice while the app was busy.
+    private func openSettings(_ place: PhoneSettingsRequest.Where = .list) {
+        if settings == nil { settings = PhoneSettingsOpening(request: PhoneSettingsRequest(place: place)) }
+        else { settings?.ask(place) }
     }
 
     /// Opens the way in picked under Add another computer, once Settings has gone.
@@ -379,8 +382,8 @@ struct PhoneView: View {
             .environment(\.phoneTailscaleJoinRing, tailscaleRing)
         return workspace
             .environment(model.secrets)
-            .environment(\.phoneOpenSettings) { place in settings = PhoneSettingsOpening(place: place) }
-            .environment(\.phoneOpenComputer) { settings = PhoneSettingsOpening(place: nil, computer: true) }
+            .environment(\.phoneOpenSettings) { place in openSettings(.place(place)) }
+            .environment(\.phoneOpenComputer) { openSettings(.computer) }
             .environment(\.phoneOpenFilter) { filtering = true }
             .environment(\.phoneSentSession, session)
             .environment(\.phoneGlanceOpening, model.glanceOpening)
@@ -401,9 +404,21 @@ struct PhoneView: View {
 
 }
 
-/// One showing of Settings, and the place a panel opened it at (nil for its list), or Your computer.
+/// One showing of Settings, and where it was last asked to show; asking again keeps the showing and its id.
 struct PhoneSettingsOpening: Identifiable {
     let id = UUID()
-    let place: PhoneSettingsPlace?
-    var computer = false
+    private(set) var request: PhoneSettingsRequest
+
+    mutating func ask(_ place: PhoneSettingsRequest.Where) {
+        request = PhoneSettingsRequest(place: place, number: request.number + 1)
+    }
+}
+
+/// Where Settings is asked to show: its list, a panel's place, or Your computer.
+struct PhoneSettingsRequest: Equatable {
+    enum Where: Equatable { case list, place(PhoneSettingsPlace), computer }
+    let place: Where
+    /// Counts the asks of one showing, so asking again for the place last asked still moves the sheet back there, as
+    /// Command-Comma from a page under the list does after an earlier Command-Comma.
+    var number = 0
 }

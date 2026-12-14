@@ -275,7 +275,14 @@ describe("release.yml stops the cut at its first failed job", () => {
             "upload",
           ].map((id) => [id, pass]),
         ),
-        build: { ...pass, outputs: { rounds: "[1]" } },
+        build: {
+          ...pass,
+          outputs: {
+            rounds: "[1]",
+            round_count: "1",
+            checks: '["card-overlay-windows","installed-windows"]',
+          },
+        },
       },
     }).filter((each) => !own(each.name).startsWith("Stop the cut ("));
   const jobs = cut({ MAC_QUEUES: JSON.stringify({ split: "mini-mac-split" }) });

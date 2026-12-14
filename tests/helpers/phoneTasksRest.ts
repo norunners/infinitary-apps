@@ -1,6 +1,7 @@
 import type { Core } from "@core/index";
 import { seedTask } from "@core/tasks/seedTask";
 import { taskGroupPutOffByYou, taskGroupWaitingOnOthers } from "@shared/i18n/messages.generated";
+import { taskPriorityLevelWords } from "@shared/taskPriority";
 import { clearPhoneCards } from "./phoneCrewCards";
 
 /**
@@ -26,6 +27,10 @@ export async function seedRestingTasks(core: Core) {
     title: "Choose the logo later",
     status: "idle",
   });
+  // One task at each priority a person sees, so the rows draw the high, low and urgent marks between status and key.
+  tasks.updateFields(counted.id, { priority: 1 }, "host");
+  tasks.updateFields(others.id, { priority: 3 }, "host");
+  tasks.updateFields(you.id, { priority: 0 }, "host");
   tasks.turns.recordReport(others.id, {
     text: "Waiting for the caterer's quote.",
     summary: "Waiting for the caterer's quote.",
@@ -66,7 +71,13 @@ export async function seedRestingTasks(core: Core) {
     counted: counted.id,
     others: others.id,
     you: you.id,
-    words: { others: taskGroupWaitingOnOthers(), you: taskGroupPutOffByYou() },
+    words: {
+      others: taskGroupWaitingOnOthers(),
+      you: taskGroupPutOffByYou(),
+      high: taskPriorityLevelWords("high"),
+      low: taskPriorityLevelWords("low"),
+      urgent: taskPriorityLevelWords("urgent"),
+    },
     postures,
   };
 }

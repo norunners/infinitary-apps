@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-phase1-journeys",
+      "reason": "Adds the Android app's emulator journeys for Phase 1 and the shared harness they use, with small Android app fixes the journeys found (card choice order, card body focus, unsafe-data line); the Android app is not published, so a person notices nothing yet."
+    }
+  ]
+}

@@ -89,7 +89,11 @@ function providerHeard(app: LaunchedApp, words: string): number {
 test("the conversation draws a sent picture small, a picture alone without the strip's cue, and a paste as a row", async ({}) => {
   launched = await launchApp({ withMockProvider: true });
   const { app, page } = launched;
-  await resizeWindow(app, page, { width: 1280, height: 900 });
+  // The conversation adds a time row wherever the minute changes, and the three
+  // sends below sometimes cross one; the launcher cannot pin the clock. At 900 px
+  // that row pushes the conversation past the card's body, so this height leaves
+  // room for it and the whole-conversation picture fits either way.
+  await resizeWindow(app, page, { width: 1280, height: 1000 });
   const input = promptInput(page);
   await expect(input).toBeEnabled({ timeout: 30_000 });
 

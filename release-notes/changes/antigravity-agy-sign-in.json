@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-agy-sign-in",
+      "kind": "removal",
+      "area": "subscriptions",
+      "title": "Antigravity uses Antigravity CLI's own sign-in, one account per computer",
+      "body": "Google asked that apps running Antigravity use the sign-in Antigravity CLI keeps for itself. Infinitary now runs Antigravity on that sign-in and saves none of its own. If Antigravity CLI is not signed in, Sign in with Google starts its own sign-in and you paste Google's code in Settings. Each computer connects one Antigravity account, so Add another Antigravity account, Make active and Sign in with another Google account are gone. If you had several Antigravity accounts, Infinitary keeps the active one, removes the others, deletes the sign-ins it had saved, and a card tells you.",
+      "noPicture": "Settings draws the one Antigravity row as it drew a lone account before; what changed is what its chip and menu no longer offer.",
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

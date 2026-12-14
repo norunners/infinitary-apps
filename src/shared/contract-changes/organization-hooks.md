@@ -1,0 +1,5 @@
+A hook in a crewmate's `hooks` (`personal-hooks.md`) may carry `organization: true`: a hook from the administrator's managed policy key `hooks` (docs/managed-policy.md), which runs as its command line is written, with no kept copy, ahead of the person's hooks, whether or not Hooks is on.
+It may carry `refuse`, the words for a hook the policy wrote in a way Infinitary cannot run: such a computer does not run it, stops every call it covers before the call and fails every result after one with those words.
+Such a computer also runs its own administrator's hooks, joined to those the home sent, and its own `allowManagedHooksOnly` leaves only the organization's hooks.
+The home sends no message to a computer without the change while the task has an organization's hook, so the task waits there until that computer updates.
+`inf:settings:hooks:get` and `inf:settings:hooks:change` answer the list with `organization`, the administrator's hooks with the sources that name each, and `managedOnly`, the sources of `allowManagedHooksOnly` while it holds; `inf:settings:hooks:change` is refused while it holds.

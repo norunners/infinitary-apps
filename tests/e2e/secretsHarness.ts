@@ -41,6 +41,13 @@ export async function secretsArea(page: Page, area: (typeof SECRETS_AREAS)[numbe
 export type SecretsJourney = {
   custody: DisposableCustody;
   core: Core;
+  /**
+   * Runs `work` with the core on an event-loop turn of its own and gives back
+   * what it returns. Playwright's `evaluate` can arrive inside a query the
+   * app is still reading, where any read or write of the saved data throws
+   * (docs/e2e-contracts.md, "A probe in the main process").
+   */
+  onTurn: <T>(work: (core: Core) => T) => Promise<Awaited<T>>;
   confirmation: boolean;
   /**
    * Whether the system can confirm the person at all (`FreshAuthentication.available`):
@@ -157,6 +164,9 @@ export async function secretsEntry(
         installMainProcessErrorHandlers();
         app.setAppPath(${JSON.stringify(root)});
         const fixture = { custody: disposableCustody(), confirmation: true, canConfirm: true, confirmations: 0, core: null, httpBroker: httpSecretBroker,
+          onTurn: work => new Promise((resolve, reject) => setImmediate(() => {
+            try { resolve(work(fixture.core)); } catch (error) { reject(error); }
+          })),
           clipboard: { held: null, writes: 0, clears: 0 },
           recovery: { archive: ${JSON.stringify(join(dir, "fixture-archive"))}, key: ${JSON.stringify(join(dir, "fixture-key"))}, cancel: false }
         };

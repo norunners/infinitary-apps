@@ -1,7 +1,6 @@
 import { formatDate, formatList, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { workSetupWords } from "@shared/workSetupWords";
-import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
 import type { DeviceMake } from "../../../shared/deviceArrival";
 import { aDevice, chipWords } from "../../../shared/deviceNames";
 import {
@@ -10,7 +9,6 @@ import {
   awayWord,
   type DeviceView,
   deviceConnecting,
-  deviceLabel,
   deviceRunsWork,
   isPhoneSystem,
   LINK_SAY,
@@ -18,6 +16,7 @@ import {
   reachFrom,
   sharedVersion,
   userDisplayName,
+  wordedDeviceLabel,
 } from "../../../shared/devices";
 import { PLATFORM_ATTRIBUTE } from "../../../shared/platform";
 import { catalogEntry } from "../../../shared/providers";
@@ -199,7 +198,7 @@ export const DEVICE_ROW_WORDS = {
 
 /** The words of Remove's question (design skill `components/devices/DevicesTab`, "Remove"). */
 export function removeLines(device: DeviceView): [string, ...string[]] {
-  const label = deviceLabel(device);
+  const label = wordedDeviceLabel(device);
   if (!deviceRunsWork(device.kind))
     return [m.settingsDevicesRemoveCutOff({ device: label }), m.settingsDevicesRemoveNewLink()];
   const runs = device.runs ?? [];
@@ -328,13 +327,7 @@ function ownNamePart(device: DeviceView): string {
 }
 
 /** What a row's ⋯ menu offers, in its order: Rename, the rarely used actions, then Remove. */
-export type RowAct =
-  | "rename"
-  | "address"
-  | "home-move"
-  | "standby-ready"
-  | "standby-keep"
-  | "remove";
+export type RowAct = "rename" | "address" | "remove";
 
 /**
  * The one status on a device's head, in its most exact words (design skill
@@ -423,7 +416,7 @@ export function deviceSummary(device: DeviceView, signIns: DeviceSignIns | undef
 export function updateWorkLine(device: DeviceView): string | null {
   const work = deviceRunsWork(device.kind) ? device.updateWork : undefined;
   if (!work) return null;
-  const name = deviceLabel(device);
+  const name = wordedDeviceLabel(device);
   if (work.state === "resuming") return m.devicesUpdateResuming({ device: name });
   const saving = [
     m.devicesUpdateSaving({ device: name }),
@@ -435,20 +428,6 @@ export function updateWorkLine(device: DeviceView): string | null {
       : null,
   ];
   return saving.filter((line) => line !== null).join(" ");
-}
-
-/**
- * A computer whose last update's save passed its limit (docs/devices.md,
- * "Saving work before an update"): the update was let go, naming the tasks
- * still running then, beside Update now; null while none was.
- */
-export function updateLetGoLine(device: DeviceView): string | null {
-  const letGo = deviceRunsWork(device.kind) ? device.updateLetGo : undefined;
-  if (!letGo) return null;
-  const minutes = String(UPDATE_SAVE_LIMIT_MS / 60_000);
-  return letGo.tasks.length > 0
-    ? m.devicesUpdateLetGoRow({ tasks: formatList(letGo.tasks), minutes })
-    : m.devicesUpdateLetGoRowUnnamed({ minutes });
 }
 
 /**
@@ -524,7 +503,7 @@ export function wayBack(device: DeviceView): { label: string; does: DeviceMake }
 export function heldLine(device: DeviceView): string | null {
   if (!deviceRunsWork(device.kind) || device.inReach || device.otherVersion) return null;
   if (!device.heldOnLocalNetwork) return null;
-  return m.settingsDevicesHeldLine({ device: deviceLabel(device) });
+  return m.settingsDevicesHeldLine({ device: wordedDeviceLabel(device) });
 }
 
 /**
@@ -540,7 +519,7 @@ export function workSetupLine(device: DeviceView): string | null {
   if (!setup || device.inReach) return null;
   return device.heldOnLocalNetwork && setup.reason === "local-network"
     ? null
-    : workSetupWords(deviceLabel(device), setup);
+    : workSetupWords(wordedDeviceLabel(device), setup);
 }
 
 /** Whether a Mac's row offers Fix it: its window is connected and its work cannot be set up. */

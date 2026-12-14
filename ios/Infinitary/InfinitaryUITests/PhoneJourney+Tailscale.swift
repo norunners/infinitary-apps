@@ -10,7 +10,8 @@ extension PhoneJourney {
     /// 1. First join with an unreachable direct address and a 100.64.x.x Tailscale address while Tailscale is off
     ///    offers "Turn on Tailscale in this app" on the join error banner, is reachable from the keyboard, retries
     ///    the unspent link through the real authenticated SOCKS5 proxy once enabled, and reaches "Live over Tailscale"
-    ///    with confirmed proxy traffic.
+    ///    with confirmed proxy traffic, and the test home's device list then shows the phone on Tailscale in this app
+    ///    (`phone-tailscale`; docs/ios.md, "Tailscale in this app").
     /// 2. Settings -> Devices -> Tailscale in this app shows the signed-in device and IP when on, the free-account
     ///    sign-up link when toggled off, and "Sign in again" when the key expires.
     /// 3. Rejoining with both a reachable direct address and a forwarded 100.64.x.x Tailscale address connects
@@ -46,6 +47,7 @@ extension PhoneJourney {
 
         reach("Live over Tailscale", timeout: 25)
         XCTAssertGreaterThan(proxy.forwardedCount, 0, "Connection must have traversed the authenticated SOCKS5 proxy")
+        try await waitForPhoneOnTailscaleInApp()
 
         // Leg 2: Settings -> Devices -> Tailscale in this app (on -> off -> on).
         let settings = app.buttons["phone-settings"]
@@ -113,6 +115,21 @@ extension PhoneJourney {
         XCTAssertTrue(signInAgain.waitForPresence(timeout: 10), "Expired key must offer Sign in again: \(app.debugDescription)")
         picture("tailscale-settings-expired")
         closeComputerDetails()
+    }
+
+    /// The phone tells the computer it joined that Tailscale in this app is running, once at the welcome: the test
+    /// home's own device list shows the phone with `phoneTailscale.inApp` true.
+    private func waitForPhoneOnTailscaleInApp() async throws {
+        let deadline = Date().addingTimeInterval(20)
+        var devices: [[String: Any]] = []
+        while Date() < deadline {
+            devices = try await home("state", method: "GET")["devices"] as? [[String: Any]] ?? []
+            if devices.contains(where: { device in
+                device["system"] as? String == "ios" && (device["phoneTailscale"] as? [String: Any])?["inApp"] as? Bool == true
+            }) { return }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        XCTFail("The computer's device list must show this phone on Tailscale in this app: \(devices)")
     }
 
     /// Rewrites a test-home join link (`at=127.0.0.1:<port>`) so its direct address is unreachable (`127.0.0.1:1`)

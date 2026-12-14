@@ -3,6 +3,7 @@ import {
   ALL_VERSIONS,
   appliedVersions,
   columnNames,
+  REVERSE_CARD_WRITER,
   REVERSE_MIGRATION_57,
   REVERSE_MIGRATION_59,
   REVERSE_MIGRATION_65,
@@ -13,7 +14,11 @@ import {
   REVERSE_MIGRATION_71,
   tmpUserData,
 } from "../../../tests/helpers/migrations";
-import { migrateOneMergeEffect, restoreCloseControls } from "./cardMigrations";
+import {
+  addCardWriterColumns,
+  migrateOneMergeEffect,
+  restoreCloseControls,
+} from "./cardMigrations";
 import { CardStore } from "./cardStore";
 import { openDatabase } from "./db";
 import { MIGRATIONS } from "./migrations";
@@ -33,22 +38,7 @@ describe("migrations 24-25 (card lineage and the duplicate label, interaction P1
 
     const upgraded = openDatabase(dir);
     expect(appliedVersions(upgraded)).toEqual(ALL_VERSIONS);
-    // Migration 29 (cards/tasks/agents P1) adds `author` after these,
-    // migration 41 (card pictures) `pictures_json`, migration 52 (the card
-    // return rule) `awaiting`, migration 54 (inline decisions)
-    // `answers_json`, migration 55 (card width) `width`, migration 56 (the
-    // model chip) `model`, and migration 57 (the card evidence) the
-    // lifecycle and offer pointers, migration 59 (reply to the back)
-    // `sent_back_at`, migration 65 (a card's live attachment)
-    // `attachment_json`, migration 67 (where its task runs) `place`,
-    // migration 69 (a merge card's risk) `risk_json`, and migration 70 (a
-    // card that takes no reply) `replies`, migration 77 `holds_place`,
-    // migration 82 `required_actions_json`, migration 87 `review_task_id`,
-    // INF-476 `minimized`, INF-1226 `continues`, INF-1610 `answering`,
-    // INF-1670 `answered_by`, INF-2796 `after_merge_json`, INF-3071
-    // `ended_json`, the card's files for the captain `files_json`, INF-3846
-    // `put_off_json`, INF-3898 piece 2's command mark `resolved_through` and
-    // a crewmate card's declared live reads `live_reads_json`.
+    // Compare the whole upgraded schema; checking only the original lineage fields would miss a later column's reversal.
     expect(columnNames(upgraded, "cards")).toEqual([
       ...before,
       "duplicate_of",
@@ -80,6 +70,7 @@ describe("migrations 24-25 (card lineage and the duplicate label, interaction P1
       "put_off_json",
       "resolved_through",
       "live_reads_json",
+      "model_effort",
     ]);
     expect(columnNames(upgraded, "card_revisions")).toEqual([
       "id",
@@ -92,6 +83,8 @@ describe("migrations 24-25 (card lineage and the duplicate label, interaction P1
       "created_at",
       "replaced_at",
       "replaced_by",
+      "model",
+      "model_effort",
     ]);
     // An existing card is unlabelled, never "not a duplicate".
     expect(
@@ -111,7 +104,6 @@ describe("migrations 24-25 (card lineage and the duplicate label, interaction P1
     // Reversible: dropping what 24, 25 (and 29, 41, 52, 54, 55, 56 and 57 on top) added
     // restores the version-23 shape and rows.
     upgraded.exec(`
-      DROP TABLE card_revisions;
       DROP TABLE card_effect_backfill;
       ALTER TABLE cards DROP COLUMN author;
       ALTER TABLE cards DROP COLUMN duplicate_of;
@@ -133,6 +125,7 @@ describe("migrations 24-25 (card lineage and the duplicate label, interaction P1
         REVERSE_MIGRATION_59 +
         REVERSE_MIGRATION_57,
     );
+    upgraded.exec("DROP TABLE card_revisions");
     expect(columnNames(upgraded, "cards")).toEqual(before);
     expect(upgraded.prepare("SELECT id, title FROM cards").all()).toEqual([
       { id: "card-old", title: "A card" },
@@ -535,4 +528,40 @@ describe("the close controls the 0.6.4 upgrade dropped (INF-3108)", () => {
     expect(saved("card-fm-review")).toBe(JSON.stringify(asUpgraded));
     upgraded.close();
   });
+});
+
+// The card-header plan leaves existing cards and older versions without invented writer facts.
+it("upgrades and reverses an older first mate card and its history without inferring attribution", () => {
+  const dir = tmpUserData();
+  const older = openDatabase(dir, MIGRATIONS.indexOf(addCardWriterColumns));
+  const columns = columnNames(older, "cards");
+  const revisionColumns = columnNames(older, "card_revisions");
+  older.exec(`INSERT INTO cards (id, kind, author, priority, title, meta, body, actions_json, status, created_at)
+    VALUES ('card-fm-panels', 'card', 'firstmate', 15, 'The panels plan', 'firstmate', '<p>Both panels are planned.</p>', '[]', 'ready', 2);
+    INSERT INTO card_revisions (card_id, revision, kind, title, body, actions_json, created_at, replaced_at, replaced_by)
+    VALUES ('card-fm-panels', 1, 'card', 'The panels plan', '<p>One panel is planned.</p>', '[]', 1, 2, 'card-fm-panels');`);
+  older.close();
+  const upgraded = openDatabase(dir);
+  try {
+    const store = new CardStore(upgraded);
+    const card = store.get("card-fm-panels");
+    if (!card) throw new Error("The upgraded card is missing");
+    const [revision] = store.history(card.id);
+    expect(revision?.body).toBe("<p>One panel is planned.</p>");
+    for (const saved of [card, revision]) {
+      expect(saved).not.toHaveProperty("model");
+      expect(saved).not.toHaveProperty("modelEffort");
+    }
+    upgraded.exec(REVERSE_CARD_WRITER);
+    expect(columnNames(upgraded, "cards")).toEqual(columns);
+    expect(columnNames(upgraded, "card_revisions")).toEqual(revisionColumns);
+    expect(upgraded.prepare("SELECT title FROM cards").all()).toEqual([
+      { title: "The panels plan" },
+    ]);
+    expect(upgraded.prepare("SELECT body FROM card_revisions").all()).toEqual([
+      { body: "<p>One panel is planned.</p>" },
+    ]);
+  } finally {
+    upgraded.close();
+  }
 });

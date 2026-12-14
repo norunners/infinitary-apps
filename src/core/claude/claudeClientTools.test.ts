@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { HookInput } from "@anthropic-ai/claude-agent-sdk";
+import type { HookCallback, HookInput } from "@anthropic-ai/claude-agent-sdk";
 import { describe, expect, it } from "vitest";
 import { installClaudePlugin } from "../../../tests/helpers/claudePluginHome";
 import { codingSpec } from "../../../tests/helpers/codingSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { claudeSearchSources, claudeSearchSpec } from "../search/claudeSearch";
+import type { SessionSpec } from "../session/session";
 import {
   CLAUDE_KEPT_BUNDLED_SKILLS,
   claudeSkillHooksGate,
@@ -333,5 +335,144 @@ describe("the gate on a Skill call while hooks are on", () => {
     const plugins = [plugin({ rivets: plain })];
     expect(await refusal(plugins, {})).toBeUndefined();
     expect(await refusal(plugins, { skill: "simplify" })).toBeUndefined();
+  });
+});
+
+/**
+ * INF-10079's approved plan, part 3: a Claude crewmate whose row of the Web
+ * search list is off has no WebSearch, one whose row goes off while it is
+ * open is refused its next WebSearch, and Claude's row for other crewmates
+ * is a one-shot Claude session whose only tool is WebSearch. The options are
+ * where a hermetic test sees what the client is handed.
+ */
+
+function webSearchCrewmateOptions(providerSearch?: SessionSpec["providerSearch"]) {
+  const spec = codingSpec({ binding: { backend: "claude", accountId: "acct_claude" }, cwd: "." });
+  return claudeSessionOptions({
+    spec: providerSearch === undefined ? spec : { ...spec, providerSearch },
+    env: {},
+    executable: undefined,
+    stderr: () => {},
+    attachment: { session: { sessionId: randomUUID() } },
+  });
+}
+
+/** Each PreToolUse hook's answer to one WebSearch call. */
+async function preToolUse(hooks: ReturnType<typeof webSearchCrewmateOptions>["hooks"]) {
+  const input = {
+    hook_event_name: "PreToolUse",
+    tool_name: "WebSearch",
+    tool_input: { query: "electron showInactive" },
+    tool_use_id: "toolu_1",
+    session_id: "s",
+    transcript_path: "/nowhere",
+    cwd: ".",
+  } as HookInput;
+  const callbacks = (hooks?.PreToolUse ?? []).flatMap((matcher) => matcher.hooks);
+  return Promise.all(
+    callbacks.map((hook: HookCallback) =>
+      hook(input, "toolu_1", { signal: new AbortController().signal }),
+    ),
+  );
+}
+
+describe("a Claude crewmate's WebSearch", () => {
+  it("is taken away while its row is off", () => {
+    expect(webSearchCrewmateOptions(false).disallowedTools).toContain("WebSearch");
+    expect(webSearchCrewmateOptions().disallowedTools).not.toContain("WebSearch");
+  });
+
+  it("is refused once its row goes off in a session opened with it on", async () => {
+    let on = true;
+    const opened = webSearchCrewmateOptions(() => on);
+    expect(opened.disallowedTools).not.toContain("WebSearch");
+    expect(JSON.stringify(await preToolUse(opened.hooks))).not.toContain("deny");
+    on = false;
+    const answers = await preToolUse(opened.hooks);
+    expect(answers).toContainEqual({
+      hookSpecificOutput: expect.objectContaining({
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+      }),
+    });
+  });
+});
+
+describe("Claude's row for another crewmate", () => {
+  it("opens a one-shot whose only tool is WebSearch and hands each search's output back", async () => {
+    const outputs: unknown[] = [];
+    const spec = claudeSearchSpec(
+      {
+        open: async () => {
+          throw new Error("not opened");
+        },
+        accountId: "acct_claude",
+        machine: "local",
+        owner: "task-1",
+        cwd: "/Users/someone/work/task-1",
+      },
+      (output) => outputs.push(output),
+    );
+    // No path of the crewmate's goes with the query.
+    expect(spec.cwd).toBe("/");
+    const opened = claudeSessionOptions({
+      spec,
+      env: {},
+      executable: undefined,
+      stderr: () => {},
+    });
+    expect(opened.tools).toEqual(["WebSearch"]);
+    expect(opened.allowedTools).toEqual(["WebSearch"]);
+    expect(opened.mcpServers).toBeUndefined();
+    // The SDK's WebSearchOutput, as the client returns it after a search.
+    const response = {
+      query: "electron showInactive",
+      results: [
+        "I'll look for the BrowserWindow docs.",
+        {
+          tool_use_id: "srvtoolu_1",
+          content: [
+            {
+              title: "BrowserWindow | Electron",
+              url: "https://www.electronjs.org/docs/latest/api/browser-window",
+            },
+            {
+              title: "electron/docs/api/browser-window.md",
+              url: "https://github.com/electron/electron/blob/main/docs/api/browser-window.md",
+            },
+          ],
+        },
+      ],
+      durationSeconds: 1.2,
+    };
+    const post = (opened.hooks?.PostToolUse ?? []).flatMap((matcher) => matcher.hooks);
+    for (const hook of post)
+      await hook(
+        {
+          hook_event_name: "PostToolUse",
+          tool_name: "WebSearch",
+          tool_input: { query: "electron showInactive" },
+          tool_response: response,
+          tool_use_id: "toolu_1",
+          session_id: "s",
+          transcript_path: "/nowhere",
+          cwd: "/",
+        } as HookInput,
+        "toolu_1",
+        { signal: new AbortController().signal },
+      );
+    expect(outputs).toEqual([response]);
+    expect(claudeSearchSources(response)).toEqual([
+      {
+        title: "BrowserWindow | Electron",
+        url: "https://www.electronjs.org/docs/latest/api/browser-window",
+        excerpt: "",
+      },
+      {
+        title: "electron/docs/api/browser-window.md",
+        url: "https://github.com/electron/electron/blob/main/docs/api/browser-window.md",
+        excerpt: "",
+      },
+    ]);
   });
 });

@@ -1,8 +1,9 @@
 import type { Card } from "@shared/cards";
+import type { FeedLine } from "@shared/feed";
 import { macBookResourcesView } from "@shared/macBookResourceReading";
 import type { QuotaSnapshotView } from "@shared/quota";
 import { panelComputerResources } from "@shared/resources";
-import type { ProjectView, TaskBoard, TaskBoardDelta, TaskView } from "@shared/tasks";
+import type { ProjectView, TaskBoard, TaskBoardDelta, TaskPlace, TaskView } from "@shared/tasks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -135,6 +136,39 @@ describe("the shell's shared task projection", () => {
     expect(projects[0]?.counts.waitingOnYou).toBe(0);
     expect(projects[0]?.counts.needsYou).toBe(0);
     expect(api.present?.("tasks.board", older)).toMatchObject({ seq: 3, tasks: [] });
+  });
+});
+
+// Intent: INF-6917's goal - where a task runs reads in the reader's language
+// on the Tasks row, the Now panel and the crew summary, which read this board.
+// A language change draws the window again, and the board it reads must be
+// worded again too, not the one presented before the change.
+describe("the board's places after a language change", () => {
+  it("presents the same board again in the new language", async () => {
+    fakeWindow();
+    const { setCurrentLanguage } = await import("@shared/i18n/current");
+    // This file resets its modules after each case, which drops the words the setup loaded.
+    await (await import("@shared/i18n/load")).loadLanguage("de");
+    const { firstmateReadApi } = await import("./appExecutor");
+    const api = firstmateReadApi();
+    const place: TaskPlace = {
+      name: "Running as Builder",
+      where: "as Builder",
+      said: {
+        name: { m: "placeRunningAs", a: { user: "Builder" } },
+        where: { m: "placeAs", a: { user: "Builder" } },
+      },
+    };
+    const raw = { ...board(4), tasks: [{ id: "t", status: "active", place } as TaskView] };
+    const where = () =>
+      (api.present?.("tasks.board", raw) as TaskBoard | undefined)?.tasks[0]?.place?.where;
+    try {
+      expect(where()).toBe("as Builder");
+      setCurrentLanguage("de");
+      expect(where()).toBe("als Builder");
+    } finally {
+      setCurrentLanguage("en");
+    }
   });
 });
 
@@ -279,7 +313,8 @@ describe("the app read executor's quota reading", () => {
           provider: "claude",
           label: "Claude",
           accountId: "acct-claude-7f3e",
-          accountLabel: "Personal",
+          accountLabel: "someone@example.com",
+          panelAccountLabel: "Account 1",
           account: "someone@example.com",
           status: "ok",
           stale: false,
@@ -309,7 +344,7 @@ describe("the app read executor's quota reading", () => {
         {
           provider: "claude",
           label: "Claude",
-          accountLabel: "Personal",
+          accountLabel: "Account 1",
           status: "ok",
           stale: false,
           windows: [{ id: "session", label: "session", percentRemaining: 62 }],
@@ -317,5 +352,29 @@ describe("the app read executor's quota reading", () => {
       ],
     });
     stop();
+  });
+});
+
+/**
+ * INF-11605: a panel's feed names each Claude account without its sign-in
+ * email while the app's own Activity keeps it, and a panel's peek at a line
+ * is checked against the lines the window presented. A line the panel was
+ * handed stays there to peek after the Activity presents its own.
+ */
+describe("the feed lines a peek is checked against", () => {
+  it("holds the lines a panel was handed beside the Activity's", async () => {
+    vi.stubGlobal("window", { infinitary: { events: { on: () => () => {} } } });
+    const line = (account: string): FeedLine => ({
+      kind: "info",
+      text: `Your first mate is answering again on ${account}.`,
+      at: 1_796_950_000_000,
+    });
+    const { feedOnScreen, firstmateReadApi } = await import("./appExecutor");
+    const api = firstmateReadApi();
+    api.present?.("feed.recent", [line("Account 2")], { panel: true });
+    api.present?.("feed.recent", [line("sam@work.example.org")], {});
+    expect(feedOnScreen()).toEqual(
+      expect.arrayContaining([line("Account 2"), line("sam@work.example.org")]),
+    );
   });
 });

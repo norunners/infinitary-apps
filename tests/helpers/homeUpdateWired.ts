@@ -8,8 +8,8 @@ export type WindowAsk = Parameters<OwnWindow["ask"]>[0];
 
 /**
  * The home's `inf:home-update:*` handlers as the core wires them on a Mac
- * whose first mate a command started (`dispatcherHomeUpdates`), its update
- * let go with work it waited for. Only the window beside that first mate,
+ * whose first mate a command started (`dispatcherHomeUpdates`), with work
+ * still running. Only the window beside that first mate,
  * which installs the copy, is stood in: it records each request it is asked.
  */
 export function wiredHomeUpdates() {
@@ -22,7 +22,6 @@ export function wiredHomeUpdates() {
     upgradeCommand: "",
     install: { asksPassword: false, restarts: true },
     phase: "idle",
-    letGo: { tasks: ["Fix the footer"] },
   };
   const asked: WindowAsk[] = [];
   const ownWindow = {

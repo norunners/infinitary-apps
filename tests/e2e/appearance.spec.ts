@@ -55,8 +55,13 @@ test("Appearance groups the existing saved choices without changing General or r
       });
     await page.screenshot({ path: test.info().outputPath("appearance-dark.png") });
     await resizeWindow(app.app, page, await minimumWindowSize(app.app));
-    for (const control of [dark, light, ...(washOffered ? [wash] : []), names])
+    // Appearance scrolls at the smallest window, so each control is reached
+    // there rather than expected on its first screen, where a row added above
+    // it would push it out (docs/testing.md, "The e2e assertion contract").
+    for (const control of [dark, light, ...(washOffered ? [wash] : []), names]) {
+      await control.scrollIntoViewIfNeeded();
       await expect(control).toBeInViewport();
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

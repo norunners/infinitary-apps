@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "figures-pause-test-frames",
+      "reason": "Internal: the browser test for the paused figures counts its drawing window in the page's frames instead of half a second, so a loaded test machine running fewer frames a second no longer fails it; nothing a person sees changes."
+    }
+  ]
+}

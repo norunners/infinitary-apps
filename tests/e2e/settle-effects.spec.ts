@@ -47,6 +47,7 @@ import {
   cardReply,
   closeEndedCard,
   completionAction,
+  expectCardSeen,
   expectNoCard,
   showCard,
   shownCard,
@@ -108,7 +109,7 @@ function commitNotHere(repoDir: string): string {
 /** The change GitHub holds for the task's branch, as its crewmate opened it. */
 const CHANGE = {
   number: 55,
-  title: "feat: the crewmate's work",
+  title: "The crewmate's work",
   body: "The crewmate's work, ready to go in.",
 };
 
@@ -409,14 +410,15 @@ const REFUSALS: {
   stoppedBy: (stop: ReturnType<typeof stopOf>, fact: string) => boolean;
 }[] = [
   {
-    change: "an unconventional title",
+    change: "a title rejected by the project's check",
     arrange: (github) => {
-      github.servePull({ ...CHANGE, title: "The crewmate's work" });
-      return JSON.stringify("The crewmate's work");
+      github.servePull(CHANGE);
+      github.setChecks([{ name: "project-title", status: "completed", conclusion: "failure" }]);
+      return "red";
     },
     asksGitHub: false,
     crewVerdict: "ready",
-    stoppedBy: (stop, title) => stop.problem.includes(title),
+    stoppedBy: (stop, reading) => stop.ci === reading,
   },
   {
     change: "no title",
@@ -947,6 +949,11 @@ for (const backend of CREW_BACKENDS) {
       // declares the newest guidance it read leaves the approved change as
       // it was, and the host merges the repaired head once.
       await showCard(page, GUIDED_MERGE_QUESTION);
+      // The crewmate closes the card as soon as it reads the reply, and the
+      // card stays up ended only if the window reported it seen first, which
+      // waits for its body to draw: on a busy Mac the body had not drawn by
+      // the close (INF-11608).
+      await expectCardSeen(page, GUIDED_MERGE_QUESTION);
       await cardReply(page).field.click();
       await cardReply(page).field.fill(GUIDED_MERGE_ANSWER);
       await cardReply(page).send.click();

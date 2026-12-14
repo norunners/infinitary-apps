@@ -7,8 +7,17 @@ import { isProfileRetired, RETIRED_PROFILE_MESSAGE, RETIRED_PROFILE_TITLE } from
  * next. `offersReset` marks a refusal whose window also offers Reset
  * Infinitary (docs/reset.md, "Where a reset can start"); a folder a move
  * retired or holds never does, since its work lives on elsewhere.
+ * `forGood` marks a refusal no later start of this version lifts by itself,
+ * so a run ends with the code its starter does not start again
+ * (`RUN_REFUSED_EXIT`, src/main/runCommand.ts).
  */
-export type DataRefusal = { title: string; message: string; next: string; offersReset?: true };
+export type DataRefusal = {
+  title: string;
+  message: string;
+  next: string;
+  offersReset?: true;
+  forGood?: true;
+};
 
 export const UNSAFE_FOLDER_TITLE = "Infinitary could not keep this folder private";
 export const UNSAFE_FOLDER_MESSAGE =
@@ -43,6 +52,7 @@ export function dataFolderRefusal(
       title: RETIRED_PROFILE_TITLE,
       message: RETIRED_PROFILE_MESSAGE,
       next: "You can close this window.",
+      forGood: true,
     };
   }
   if (moveLockHeld(moveLockPathFor(dataRoot))) {

@@ -61,7 +61,7 @@ minimumReleaseAge: 0
 #   install ID stays the one identifier that leaves for us (INF-4948;
 #   docs/alpha.md "Update channels"). Re-make it on an upgrade;
 #   src/main/host/macUpdateFeed.test.ts fails while it is missing.
-# - @earendil-works/pi-ai: ours, kept across upgrades (1.8.0 still reads the
+# - @earendil-works/pi-ai: ours, kept across upgrades (1.10.0 still reads the
 #   process's AWS variables and neither reads nor sends `thinking_blocks`).
 #   A Bedrock stream started with AWS_BEDROCK_SCOPED_AUTH=1 in its options'
 #   env uses only the account's own credentials, address and connection,
@@ -74,7 +74,7 @@ minimumReleaseAge: 0
 #   (docs/custom-api.md, "Protocol and storage profile"). Re-make it on an
 #   upgrade; src/core/pi/bedrockConnection.integration.test.ts and
 #   src/core/pi/chatThinkingBlocks.test.ts fail while it is missing.
-# - @earendil-works/pi-coding-agent: ours, kept across upgrades (1.8.0 still
+# - @earendil-works/pi-coding-agent: ours, kept across upgrades (1.10.0 still
 #   widens). Rebuilding the model list - a registered provider, a catalog
 #   refresh, a credential change - keeps a provider that narrows its own list
 #   (its filterModels) to the models its last availability check allowed,
@@ -105,8 +105,8 @@ patchedDependencies:
   '@aws-sdk/credential-provider-login@3.972.79': patches/@aws-sdk__credential-provider-login@3.972.79.patch
   '@aws-sdk/credential-provider-sso@3.973.16': patches/@aws-sdk__credential-provider-sso@3.973.16.patch
   '@aws-sdk/token-providers@3.1138.0': patches/@aws-sdk__token-providers@3.1138.0.patch
-  '@earendil-works/pi-ai@1.8.0': patches/@earendil-works__pi-ai@1.8.0.patch
-  '@earendil-works/pi-coding-agent@1.8.0': patches/@earendil-works__pi-coding-agent@1.8.0.patch
+  '@earendil-works/pi-ai@1.10.0': patches/@earendil-works__pi-ai@1.10.0.patch
+  '@earendil-works/pi-coding-agent@1.10.0': patches/@earendil-works__pi-coding-agent@1.10.0.patch
   '@electron/osx-sign@1.3.3': patches/@electron__osx-sign@1.3.3.patch
   '@electron/universal@2.0.3': patches/@electron__universal@2.0.3.patch
   '@vitest/runner@4.1.12': patches/@vitest__runner@4.1.12.patch
@@ -129,10 +129,31 @@ patchedDependencies:
 #   fixed only in 11; none of them ships in the app. Newer eslint,
 #   @eslint/config-array and @typescript-eslint/typescript-estree ask for ^11
 #   themselves, and @electron/universal 3 drops minimatch.
-#   @earendil-works/pi-coding-agent pins 11.0.9 exactly (1.8.0).
+#   @earendil-works/pi-coding-agent pins 11.0.9 exactly (1.10.0).
 #   11.0.10 is the first release its maintainer lists as fixing every
 #   advisory against 11.x, up to the one against 11.0.6 to 11.0.9.
+# - tar: app-builder-lib 26.15.3 asks for ^7.5.x, and the alerts are fixed only
+#   in 8 (development scope; tar 8 needs Node 22). 8.1.7 is the first release
+#   free of every advisory published against tar. node-gyp 12.4.0 pipes the
+#   Electron headers into tar.extract() with no file, which tar 8 refuses, so
+#   @electron/rebuild gets node-gyp 13.2.0, the first release that asks for
+#   tar ^8 and reads that stream through tar's input option. Drop an entry once
+#   its parent's own range reaches the release.
+# - @electron/asar: app-builder-lib pins 3.4.1 exactly, and
+#   @electron/universal 2 and electron-winstaller ask for ^3; all of them
+#   reach glob 7, whose alert is fixed only in 14.0.6. 4.3.4 keeps the
+#   functions they call and loads through require on Node 24. Drop these
+#   entries once the parents ask for 4.
+# - rimraf: temp 0.9.4 (electron-winstaller, the Squirrel target, which no
+#   build here uses) asks for ^2, which reaches glob 7. rimraf 6 reaches
+#   glob 14 and drops the callback form, which only temp's cleanup calls.
 overrides:
+  app-builder-lib>tar: 8.1.7
+  '@electron/rebuild>node-gyp': 13.2.0
+  app-builder-lib>@electron/asar: 4.3.4
+  '@electron/universal>@electron/asar': 4.3.4
+  electron-winstaller>@electron/asar: 4.3.4
+  temp>rimraf: 6.1.4
   # Keep the X parser on the same runtime in tests and its isolated release install.
   'twitter-text@3.1.0>@babel/runtime': 7.29.15
   onnxruntime-node>adm-zip: 0.6.1

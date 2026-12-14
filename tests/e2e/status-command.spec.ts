@@ -3,7 +3,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import electronPath from "electron";
-import { RUN_UPDATED_EXIT, RUN_WORDS } from "../../src/main/runCommand";
+import { RUN_REFUSED_EXIT, RUN_UPDATED_EXIT, RUN_WORDS } from "../../src/main/runCommand";
 import { type RunStatus, STATUS_WORDS } from "../../src/main/runStatus";
 import { claimedPort } from "../helpers/claimedPort";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -153,10 +153,10 @@ test("status keeps the update reason and startup refusal, and refuses bad argume
     JSON.stringify({ schemaVersion: 1, revision: 999 }),
   );
   const refused = command(env, ["run"]);
-  expect(await refused.exited).toBe(1);
+  expect(await refused.exited).toBe(RUN_REFUSED_EXIT);
   expect(await status(env, "After newer saved data refused startup")).toMatchObject({
     running: false,
-    lastStop: { reason: "start-failed", exitCode: 1 },
+    lastStop: { reason: "start-failed", exitCode: RUN_REFUSED_EXIT },
   });
   const badArgs = command(env, ["status", "--anything"]);
   expect(await badArgs.exited).toBe(2);

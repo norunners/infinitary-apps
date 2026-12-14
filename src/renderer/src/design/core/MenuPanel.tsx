@@ -40,6 +40,15 @@ export type RowMenuItem =
        * does (design skill RowMenu, "One of a few").
        */
       chosen?: boolean;
+      /**
+       * It opens a submenu rather than running (design skill RowMenu, "A
+       * submenu"): a caret at its end, after the check `chosen` draws while
+       * the submenu holds the current choice; the opener (`MenuCascade`)
+       * draws the submenu beside it.
+       */
+      submenu?: true;
+      /** Its submenu is open now. */
+      expanded?: boolean;
       /** The key that runs it outside the menu, drawn at its end as a key hint (`⌘C`). */
       keys?: string;
       /** Every key that runs it, as `aria-keyshortcuts` names them; pass it with `keys`. */
@@ -65,8 +74,6 @@ export function stepMenuFocus(menu: HTMLElement | null, event: KeyboardEvent): v
   next?.focus();
 }
 
-type MenuAction = Exclude<RowMenuItem, { separator: true }>;
-
 export const MenuPanel = forwardRef<
   HTMLDivElement,
   {
@@ -76,8 +83,10 @@ export const MenuPanel = forwardRef<
     style: React.CSSProperties;
     /** A pick of an item that can run now; a dim one's pick never arrives. */
     onPick: (item: MenuAction) => void;
+    /** The pointer came onto an item, dim ones included: a submenu's opener opens or closes it. */
+    onPoint?: (item: MenuAction) => void;
   }
->(function MenuPanel({ label, items, style, onPick }, ref) {
+>(function MenuPanel({ label, items, style, onPick, onPoint }, ref) {
   return (
     <div
       ref={ref}
@@ -121,6 +130,7 @@ export const MenuPanel = forwardRef<
             onPick={() => {
               if (!item.disabled) onPick(item);
             }}
+            onPoint={() => onPoint?.(item)}
           />
         ),
       )}
@@ -128,11 +138,22 @@ export const MenuPanel = forwardRef<
   );
 });
 
-function MenuItem({ item, onPick }: { item: MenuAction; onPick: () => void }) {
+export type MenuAction = Exclude<RowMenuItem, { separator: true }>;
+
+function MenuItem({
+  item,
+  onPick,
+  onPoint,
+}: {
+  item: MenuAction;
+  onPick: () => void;
+  onPoint: () => void;
+}) {
   const [hover, setHover] = useState(false);
   const dim = item.disabled === true;
   const setting = item.checked !== undefined;
   const choice = item.chosen !== undefined;
+  const opens = item.submenu === true;
   const label = setting ? (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
       <span>{item.label}</span>
@@ -146,17 +167,27 @@ function MenuItem({ item, onPick }: { item: MenuAction; onPick: () => void }) {
       type="button"
       {...(setting
         ? { role: "menuitemcheckbox", "aria-checked": item.checked }
-        : choice
-          ? { role: "menuitemradio", "aria-checked": item.chosen }
-          : { role: "menuitem" })}
+        : opens
+          ? {
+              role: "menuitem",
+              "aria-haspopup": "menu",
+              "aria-expanded": item.expanded === true,
+              ...(item.chosen ? { "aria-current": "true" } : {}),
+            }
+          : choice
+            ? { role: "menuitemradio", "aria-checked": item.chosen }
+            : { role: "menuitem" })}
       data-menu-item={item.id}
       aria-keyshortcuts={item.keyShortcuts}
       aria-disabled={dim || undefined}
       onClick={onPick}
-      onMouseEnter={() => setHover(true)}
+      onMouseEnter={() => {
+        setHover(true);
+        onPoint();
+      }}
       onMouseLeave={() => setHover(false)}
       style={{
-        background: hover && !dim ? "var(--bg-3)" : "transparent",
+        background: (hover && !dim) || item.expanded ? "var(--bg-3)" : "transparent",
         border: 0,
         textAlign: "start",
         padding: "7px 10px",
@@ -193,8 +224,12 @@ function MenuItem({ item, onPick }: { item: MenuAction; onPick: () => void }) {
       )}
       {setting ? (
         <MenuSwitch on={item.checked === true} dim={dim} />
-      ) : choice ? (
-        <MenuCheck on={item.chosen === true} />
+      ) : choice || opens ? (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+          {item.trailing}
+          <MenuCheck on={item.chosen === true} />
+          {opens && <MenuCaret />}
+        </span>
       ) : item.keys ? (
         <span
           data-menu-keys=""
@@ -261,6 +296,32 @@ function MenuCheck({ on }: { on: boolean }) {
         </svg>
       ) : null}
     </span>
+  );
+}
+
+/** The caret at the end of an item that opens a submenu, pointing the way it opens. */
+function MenuCaret() {
+  return (
+    <svg
+      aria-hidden="true"
+      data-menu-caret=""
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{
+        color: "var(--fg-3)",
+        flexShrink: 0,
+        // A submenu opens toward the end of the line, so the caret turns with the text.
+        ...(document.documentElement.dir === "rtl" ? { transform: "scaleX(-1)" } : {}),
+      }}
+    >
+      <path d="m9 18 6-6-6-6" />
+    </svg>
   );
 }
 

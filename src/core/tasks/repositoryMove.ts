@@ -104,9 +104,10 @@ export function moveWithinProject(
  * Refuses a move of `moves` within one project before anything is written:
  * a row that asks to ship as a pull request into a repository with no
  * remote (`refuseRemoteless`), and a row that would land apart from the
- * work it branches from, or from open work that branches from it, since a
- * task branches only from work in its own repository and that start would
- * be refused (`branchFromSource`), and a row that names its own branch
+ * work it branches from or combines, or from open work that branches from
+ * it or combines it, since a task branches only from work in its own
+ * repository and that start would be refused (`branchFromSource`,
+ * `mergeFromSources`), and a row that names its own branch
  * (`WorkShape.into`), which was checked only in its first repository.
  */
 export function refuseRepositoryMove(
@@ -137,6 +138,22 @@ export function refuseRepositoryMove(
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
       throw new TaskGraphRefusal(
         `Refused: ${handle} branches from ${keyOrId(source)}, which stays in the ${nameOf(source)} repository, so ${handle} cannot move to the ${nameOf(row)} repository; clear its branch_from first.`,
+      );
+    }
+    // A task that combines others (`merge_from`), a program part or the first mate's own, stays beside each.
+    for (const ref of row.shape?.merge_from ?? []) {
+      const source = writer.resolve(ref);
+      if (!source || landing(source) === to) continue;
+      // i18n-exempt: a tool answer served to the first mate, not shown to a person
+      throw new TaskGraphRefusal(
+        `Refused: ${handle} combines ${keyOrId(source)}'s work, which stays in the ${nameOf(source)} repository, so ${handle} cannot move to the ${nameOf(row)} repository.`,
+      );
+    }
+    for (const follower of writer.store.listOpenCombining(row.id, row.key)) {
+      if (landing(follower) === to) continue;
+      // i18n-exempt: a tool answer served to the first mate, not shown to a person
+      throw new TaskGraphRefusal(
+        `Refused: ${keyOrId(follower)} combines ${handle}'s work and stays in the ${nameOf(follower)} repository, so ${handle} cannot move to the ${nameOf(row)} repository.`,
       );
     }
     for (const id of writer.references.taskIdsNaming("branch-source", row.id, row.key)) {

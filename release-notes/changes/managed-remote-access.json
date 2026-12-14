@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "managed-remote-access",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Organizations can turn off remote access on a managed computer",
+      "body": "When your organization turns off remote access, only that computer's own window and command line can reach its first mate and crew. Devices shows the restriction. Paired devices stay on the list and can reconnect when the policy lifts.",
+      "picture": {
+        "dark": "managed-remote-access-dark.webp",
+        "light": "managed-remote-access-light.webp",
+        "alt": "Devices shows remote connections off, the actions menu for This computer, and three paired computers still listed."
+      },
+      "docsSite": ["your-other-computers", "iphone-and-ipad"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

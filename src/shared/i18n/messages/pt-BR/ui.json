@@ -34,6 +34,7 @@
   "uiCardPutEveryCardAside": "Deixar todos os cartões de lado",
   "uiCardPutEveryCardAsideRest": "Deixar todos os cartões de lado · cada um aguarda em Tarefas, volta quando mudar",
   "uiCardRestore": "Restaurar o cartão",
+  "uiCardStackMarkShownRead": "Marcar este cartão como lido",
   "uiCardStackNew": {
     "plural": "count",
     "one": "{count} novo",
@@ -147,6 +148,7 @@
   "uiTaskFactsTask": "Tarefa",
   "uiTaskPriorityHigh": "Alta",
   "uiTaskPriorityLow": "Baixa",
+  "uiTaskPriorityNormal": "Normal",
   "uiTaskPriorityUrgent": "Urgente",
   "uiTaskResourceRun": "Execução",
   "uiTaskResourceRunFree": {
@@ -157,6 +159,12 @@
   },
   "uiTaskResourceRunHigh": "prioridade alta",
   "uiTaskResourceRunLow": "prioridade baixa",
+  "uiTaskResourceRunProgramEnded": {
+    "plural": "processes",
+    "one": "Programa encerrado em {computer} · resta {processes} processo",
+    "many": "Programa encerrado em {computer} · restam {processes} processos",
+    "other": "Programa encerrado em {computer} · restam {processes} processos"
+  },
   "uiTaskResourceRunUnavailable": "Status da execução indisponível em {computer}",
   "uiTaskResourceRunUrgent": "urgente",
   "uiTaskResourceRunWaited": {

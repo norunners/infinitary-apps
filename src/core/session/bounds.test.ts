@@ -168,6 +168,37 @@ describe("the watched bounds on the host's one clock", () => {
     ]);
   });
 
+  it("bounds the reply afresh when the request bound ended only a summary written before the prompt was sent", async () => {
+    const { session, fake, ticks } = await watched();
+    const summaryCuts: string[] = [];
+    // A backend whose first cut ends only that summary: the turn goes on to send its prompt.
+    fake.cutSummary = (failure) => {
+      summaryCuts.push(failure);
+      return summaryCuts.length === 1;
+    };
+    void session.prompt("hello");
+    ticks(5);
+    expect(summaryCuts).toEqual([requestTimeoutErrorMessage(REQUEST_MS)]);
+    expect(fake.aborts).toEqual([]);
+    // The reply runs under a fresh request clock, cut at its own bound.
+    ticks(4);
+    expect(fake.aborts).toEqual([]);
+    ticks(1);
+    expect(fake.aborts).toEqual([requestTimeoutErrorMessage(REQUEST_MS)]);
+  });
+
+  it("keeps the whole-turn backstop counting from the prompt's start after a cut that ended only a summary", async () => {
+    const { session, fake, ticks } = await watched();
+    fake.cutSummary = () => true;
+    void session.prompt("hello");
+    ticks(5);
+    fake.emit({ type: "tool_start", taskId: "firstmate", callId: "c1", toolName: "tasks" });
+    ticks(14);
+    expect(fake.aborts).toEqual([]);
+    ticks(1);
+    expect(fake.aborts).toEqual([turnTimeoutErrorMessage(TURN_MS)]);
+  });
+
   it("keeps only the bounds the spec asks for", async () => {
     const { session, fake, ticks } = await watched({ turnTimeoutMs: TURN_MS });
     void session.prompt("hello");

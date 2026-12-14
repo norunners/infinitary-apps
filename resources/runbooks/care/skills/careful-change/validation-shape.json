@@ -55,6 +55,9 @@
               },
               "cost": {
                 "type": "string"
+              },
+              "observedBy": {
+                "type": "string"
               }
             },
             "required": [
@@ -118,65 +121,85 @@
         "observations": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "scenario": {
-                "type": "string"
-              },
-              "result": {
-                "type": "string",
-                "enum": [
-                  "pass",
-                  "fail",
-                  "untested"
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "scenario": {
+                    "type": "string"
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "pass",
+                      "fail",
+                      "untested"
+                    ]
+                  },
+                  "live": {
+                    "type": "boolean"
+                  },
+                  "actual": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "standIns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "unproven": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "attempted": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "missingCapability": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "scenario",
+                  "result",
+                  "live",
+                  "actual",
+                  "evidence",
+                  "standIns",
+                  "unproven",
+                  "attempted"
                 ]
               },
-              "live": {
-                "type": "boolean"
-              },
-              "actual": {
-                "type": "string"
-              },
-              "evidence": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "standIns": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "unproven": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "attempted": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "missingCapability": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
+              {
+                "type": "object",
+                "properties": {
+                  "scenario": {
+                    "type": "string"
+                  },
+                  "carriedFrom": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "scenario",
+                  "carriedFrom"
+                ]
               }
-            },
-            "required": [
-              "scenario",
-              "result",
-              "live",
-              "actual",
-              "evidence",
-              "standIns",
-              "unproven",
-              "attempted"
             ]
           }
         },
@@ -527,6 +550,9 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "planned": {
+                  "type": "boolean"
                 }
               },
               "required": [

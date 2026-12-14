@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "merge-card-unpushed-test-cleanup",
+      "reason": "Test-only: the unpushed-commits merge card test removes its scratch project only after every git process the app started has ended, so its teardown no longer fails with ENOTEMPTY; no app behavior changes."
+    }
+  ]
+}

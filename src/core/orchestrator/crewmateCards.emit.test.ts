@@ -1037,7 +1037,7 @@ describe("CrewSupervisor: a card reaches the stage at its author's close-out", (
         "crewmate",
         "Checking how this change meets the warm pool of ready working copies before I answer.",
       ],
-      ["host", "revised: fix(work): retire a closed task's working copy"],
+      ["host", "Changed “What changed” and “Checked”"],
       ["crewmate", answer],
     ]);
     expect(awaiting()).toBe("close-out");

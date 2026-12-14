@@ -4,6 +4,8 @@ export type PcmRequest =
   | { type: "init"; sampleRate: number; maxPreRoll: number }
   | { type: "frame"; frame: Float32Array }
   | { type: "begin" }
+  /** Posts the piece captured so far and goes on capturing the next one. */
+  | { type: "cut" }
   | { type: "end" };
 export type PcmClip = { samples: Float32Array; silent: boolean };
 
@@ -39,14 +41,20 @@ ctx.onmessage = ({ data }) => {
       captured = [...preRoll];
       capturing = true;
       break;
-    case "end": {
+    case "cut":
+      post();
+      break;
+    case "end":
       capturing = false;
-      const samples = framesToMono16k(captured, sampleRate);
-      captured = [];
+      post();
       preRoll = [];
       preRollSamples = 0;
-      ctx.postMessage({ samples, silent: isAudioSilent(samples) }, [samples.buffer]);
       break;
-    }
   }
 };
+
+function post(): void {
+  const samples = framesToMono16k(captured, sampleRate);
+  captured = [];
+  ctx.postMessage({ samples, silent: isAudioSilent(samples) }, [samples.buffer]);
+}

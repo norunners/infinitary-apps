@@ -1,0 +1,4 @@
+{
+  "entries": [],
+  "exclusions": [{ "id": "heartbeat-handoff-evaluation", "reason": "Adds a repository evaluation of Heartbeat recovery on isolated work histories, without changing the app's guide, scheduling or permissions." }]
+}

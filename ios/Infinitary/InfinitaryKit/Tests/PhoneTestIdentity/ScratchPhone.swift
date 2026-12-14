@@ -11,6 +11,13 @@ import Security
 
     public static func identity() throws -> PhoneIdentity {
         if let made { return made }
+        let phone = try another()
+        made = phone
+        return phone
+    }
+
+    /// A new throwaway identity on every call, such as for two computers that must not share a key.
+    public static func another() throws -> PhoneIdentity {
         // The Mac's own openssl (LibreSSL) writes a private key into the bundle without its leading zero bytes, and
         // SecPKCS12Import drops a P-256 key shorter than 32 bytes yet still returns success, with no identity. One key
         // in 256 starts with a zero byte, so the bundle takes only a key that does not.
@@ -44,8 +51,6 @@ import Security
         let identity = found as! SecIdentity
         var read: SecCertificate?
         guard SecIdentityCopyCertificate(identity, &read) == errSecSuccess, let read else { throw PhoneError.refused("The test phone's identity has no certificate") }
-        let phone = PhoneIdentity(identity: identity, certificate: read)
-        made = phone
-        return phone
+        return PhoneIdentity(identity: identity, certificate: read)
     }
 }

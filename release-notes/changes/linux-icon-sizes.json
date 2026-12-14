@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "linux-icon-sizes",
+      "kind": "fix",
+      "title": "Linux menus and docks show the Infinitary icon",
+      "body": "On Ubuntu and other Linux systems, the app menu, dock and search showed a generic icon for Infinitary instead of its own. The Ubuntu, Fedora, Arch and NixOS packages now install the icon at every size Linux desktops look for, from 16 to 512 pixels.",
+      "area": "other",
+      "noPicture": "The icon is drawn by the Linux desktop's own menu and dock, outside any Infinitary window the hero picture photographs.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

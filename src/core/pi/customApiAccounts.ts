@@ -955,6 +955,7 @@ export class CustomApiAccountOwner {
                 storage: candidate.storage,
                 readsPictures: live.stored.proofs[modelId]?.readsPictures === true,
                 capabilities: candidate.capabilities,
+                requestFields: candidate.requestFields,
                 cacheRetention: candidate.cacheRetention,
               },
             };
@@ -984,6 +985,7 @@ export class CustomApiAccountOwner {
             limits: { context: model.context, output: model.output },
             readsPictures: live.stored.proofs[model.id]?.readsPictures,
             capabilities: live.stored.capabilities?.[model.id],
+            requestFields: model.requestFields,
             cost: customModelCost(model.cost, known?.cost),
           });
         }),
@@ -1035,6 +1037,7 @@ export class CustomApiAccountOwner {
       model: modelId,
       limits: { context: model.context, output: model.output },
       capabilities: stored.capabilities?.[modelId],
+      ...(model.requestFields ? { requestFields: model.requestFields } : {}),
       cacheRetention: model.cacheRetention ?? customDefaultCacheRetention(input.protocol),
       ...(model.input && !model.input.includes("image") ? { textOnly: true } : {}),
       storage: input.allowStorageDefault
@@ -1183,6 +1186,7 @@ function checkedLine(
     model.cacheRetention ?? customDefaultCacheRetention(protocol),
     model.input ?? null,
     model.statedReasoning ?? null,
+    ...(model.requestFields ? [model.requestFields] : []),
   ]);
 }
 /**

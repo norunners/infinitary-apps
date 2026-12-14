@@ -2,8 +2,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { type ManagedPolicy, PolicyLocked, policyOf, UNMANAGED } from "../../shared/managedPolicy";
 import type { UpdateChannel } from "../../shared/update";
 import { UPDATE_LATER, UPDATE_NOTICES, UPDATE_PROBLEMS } from "../../shared/updateWords";
+import { type ChannelPolicy, channelPolicyOf } from "./channelLock";
 import {
   DIRECT_MAC_INSTALLATION,
   homebrewInstallationReceipt,
@@ -48,6 +50,7 @@ function fixture(
   version = "0.5.0-alpha.9",
   dataRoot = scratchDir("inf-mac-updates-"),
   work?: CrewWorkForUpdate,
+  policy?: ChannelPolicy,
 ) {
   const driver = {
     installation: { kind: "direct" as const },
@@ -62,6 +65,7 @@ function fixture(
     releasesUrl: releaseSource.releasesUrl,
     openExternal: vi.fn(),
     ...(work ? { saving: createUpdateSaving(work) } : {}),
+    ...(policy ? { policy } : {}),
   });
   return { checker, driver, dataRoot };
 }
@@ -827,5 +831,108 @@ describe("following the version of the computer this copy controls", () => {
       problem: "Copy Infinitary into Applications and open that copy before updating.",
     });
     expect(f.driver.install).not.toHaveBeenCalled();
+  });
+});
+
+// Locked values: update channel and runbooks (docs/managed-policy.md, "The update channel"):
+// a channel the administrator's policy locks is the one a direct Mac copy reads, over the
+// person's saved choice, and a locked Stable waits for the next stable without downgrading.
+const POLICY_FILE = "/Library/Application Support/Infinitary/managed-policy.json";
+function administrator(channel: UpdateChannel | null) {
+  const listeners = new Set<(policy: ManagedPolicy) => void>();
+  const policyFor = (locked: UpdateChannel | null): ManagedPolicy =>
+    locked
+      ? policyOf([
+          {
+            kind: "file",
+            location: POLICY_FILE,
+            state: "read",
+            values: { updateChannel: locked },
+            unknownKeys: [],
+            unknownValues: [],
+          },
+        ])
+      : UNMANAGED;
+  let current = policyFor(channel);
+  const policy = channelPolicyOf({
+    current: () => current,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  });
+  return {
+    policy,
+    lock: (locked: UpdateChannel | null) => {
+      current = policyFor(locked);
+      for (const listener of listeners) listener(current);
+    },
+  };
+}
+const byChannel = (stable: string) => async (channel: UpdateChannel) =>
+  offer(channel === "stable" ? stable : "0.5.0-alpha.10");
+
+describe("a Mac copy whose organization locks the update channel", () => {
+  it("reads Stable over the saved Alpha, names the policy file, and never downgrades", async () => {
+    const f = fixture("0.5.0-alpha.9", undefined, undefined, administrator("stable").policy);
+    f.driver.check.mockImplementation(byChannel("0.4.1"));
+    expect(await f.checker.getStatus()).toMatchObject({
+      channel: "stable",
+      channelLock: { sources: [{ kind: "file", location: POLICY_FILE }] },
+      latestVersion: "0.4.1",
+      updateAvailable: false,
+      notice: UPDATE_NOTICES.ahead,
+    });
+    expect(f.driver.check.mock.calls.map(([channel]) => channel)).toEqual(["stable"]);
+    expect((await f.checker.install()).ok).toBe(false);
+    expect(f.driver.download).not.toHaveBeenCalled();
+    // The person's choice stays saved for when no policy locks the channel.
+    expect(readUpdateChannelMarker(f.dataRoot)).toBe("alpha");
+  });
+
+  it("offers the next stable once one is newer than this copy", async () => {
+    const f = fixture("0.5.0-alpha.9", undefined, undefined, administrator("stable").policy);
+    f.driver.check.mockImplementation(byChannel("0.5.0"));
+    expect(await f.checker.getStatus()).toMatchObject({
+      channel: "stable",
+      latestVersion: "0.5.0",
+      updateAvailable: true,
+    });
+  });
+
+  it("refuses a channel change and keeps the saved choice", async () => {
+    const f = fixture("0.5.0-alpha.9", undefined, undefined, administrator("stable").policy);
+    f.driver.check.mockImplementation(byChannel("0.4.1"));
+    await f.checker.getStatus();
+    await expect(f.checker.setChannel?.("stable")).rejects.toBeInstanceOf(PolicyLocked);
+    expect(readUpdateChannelMarker(f.dataRoot)).toBe("alpha");
+  });
+
+  it("reads again on the locked channel when a policy arrives, and on the saved one when it goes", async () => {
+    const admin = administrator(null);
+    const f = fixture("0.5.0-alpha.9", undefined, undefined, admin.policy);
+    f.driver.check.mockImplementation(byChannel("0.4.1"));
+    expect(await f.checker.getStatus()).toMatchObject({
+      channel: "alpha",
+      latestVersion: "0.5.0-alpha.10",
+      updateAvailable: true,
+    });
+    expect((await f.checker.getStatus()).channelLock).toBeUndefined();
+    admin.lock("stable");
+    expect(await f.checker.getStatus()).toMatchObject({
+      channel: "stable",
+      latestVersion: "0.4.1",
+      updateAvailable: false,
+    });
+    admin.lock(null);
+    expect(await f.checker.getStatus()).toMatchObject({
+      channel: "alpha",
+      latestVersion: "0.5.0-alpha.10",
+    });
+    expect(f.driver.check.mock.calls.map(([channel]) => channel)).toEqual([
+      "alpha",
+      "stable",
+      "alpha",
+    ]);
   });
 });

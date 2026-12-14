@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "cancelled-self-placed-run-stops-its-work",
+      "reason": "Internal: cancelling this repository's own self-placing check and test commands in the load line now stops their work before the place goes; nothing a person using the app sees changes."
+    }
+  ]
+}

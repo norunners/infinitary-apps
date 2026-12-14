@@ -132,6 +132,9 @@ export class RepositoryMoves {
     if (record.shape?.branch_from)
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
       return `${key} started from ${record.shape.branch_from}'s work in its own repository, so it keeps that repository.`;
+    if (record.shape?.merge_from?.length)
+      // i18n-exempt: a tool answer served to the first mate, not shown to a person
+      return `${key} started combining ${record.shape.merge_from.join(", ")}'s work in its own repository, so it keeps that repository.`;
     if (record.shape?.into?.trim())
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
       return `${key} goes into the branch ${record.shape.into.trim()} of its own repository, so it keeps that repository.`;

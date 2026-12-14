@@ -11,10 +11,11 @@ import { pressKey, runFromSearch, typeInto } from "./windowKeys";
  * identity on a connection"; the keyboard principle, docs/keyboard.md "A new
  * feature").
  *
- * - Promised result: on the GitHub row in Settings -> Integrations, Enter
- *   opens Commit identity, a name and email typed there save with Enter, the
- *   row then shows them, and Use Git's settings clears them again, each held
- *   by the core's own sign-in view.
+ * - Promised result: under the GitHub row in Settings -> Integrations,
+ *   Enter on Commits as' Change opens its form with the focus on Name, a name
+ *   and email typed there save with Enter, the row then shows them and the
+ *   focus is back on Change, and Use Git's settings clears them again, each
+ *   held by the core's own sign-in view.
  * - Data: a github.com sign-in already on file (`seedGitHubSignIn`), which
  *   the app's real health read checks against the local GitHub stand-in.
  * - Completion signal: `window.infinitary.forges.list()` answers the saved
@@ -36,7 +37,7 @@ test.afterEach(async () => {
   await github?.close();
 });
 
-test("Commit identity on the GitHub row saves a name and email, and goes back to Git's settings, by keys alone", async () => {
+test("Commits as under the GitHub row saves a name and email, and goes back to Git's settings, by keys alone", async () => {
   const userDataDir = scratchDir("infinitary-commit-identity-");
   seedGitHubSignIn(userDataDir);
   github = await startGitHubStub();
@@ -54,21 +55,26 @@ test("Commit identity on the GitHub row saves a name and email, and goes back to
   const identity = settingsSection(page, "integrations").locator(
     '[data-commit-identity="github.com"]',
   );
-  const summary = identity.locator("[data-commit-identity-summary]");
-  await pressKey(summary, "Enter");
+  const change = identity.locator("[data-commit-identity-change]");
+  const value = identity.locator("[data-commit-identity-value]");
+  await pressKey(change, "Enter");
   const name = identity.getByLabel(m.settingsAddProjectName());
   const email = identity.getByLabel(m.settingsForgeCommitEmail());
-  await pressKey(summary, "Tab");
+  // The form takes the focus on Name as it opens.
+  await expect(name).toBeFocused();
   await typeInto(name, NAME);
   await pressKey(name, "Tab");
   await typeInto(email, EMAIL);
   await pressKey(email, "Enter");
 
   await expect.poll(saved).toEqual({ name: NAME, email: EMAIL });
-  await expect(summary).toContainText(EMAIL);
+  await expect(value).toContainText(EMAIL);
+  // Saving gives the focus back to Change.
+  await expect(change).toBeFocused();
 
-  await pressKey(summary, "Enter");
+  await pressKey(change, "Enter");
   await pressKey(identity.getByRole("button", { name: m.settingsForgeCommitDefault() }), "Enter");
   await expect.poll(saved).toBeNull();
-  await expect(summary).not.toContainText(EMAIL);
+  await expect(value).not.toContainText(EMAIL);
+  await expect(change).toBeFocused();
 });

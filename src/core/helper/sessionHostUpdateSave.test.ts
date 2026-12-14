@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { PlacedSpec } from "@shared/work";
 import { describe, expect, it } from "vitest";
 import { scriptedClaudeWorld } from "../../../tests/helpers/scriptedClaudeContract";
@@ -270,4 +272,21 @@ describe("a computer that runs work saving its crew's work before its update", (
       withdrawn: [],
     });
   });
+
+  // INF-11578: an earlier run let go of a closed conversation's refused
+  // events without moving its `kept`, leaving one event past it and an empty
+  // outbox; the save before its update waited on that event and never answered.
+  it("answers with a closed conversation an earlier run let go of one event past what the home kept", async () => {
+    const at = await placed();
+    const tasks = new PlacedTasks(at.dataDir);
+    tasks.writeState("closed-let-go", { turn: 1, seq: 5, kept: 4, closed: true });
+    writeFileSync(join(tasks.folders("closed-let-go").root, "outbox.jsonl"), "");
+    await at.restartComputer();
+    let answer: unknown;
+    void at.order("inf:session:save-for-update", []).then((answered) => {
+      answer = answered;
+    });
+    await expect.poll(() => answer, { timeout: 5_000 }).toEqual({ stopped: [] });
+    await at.order("inf:session:release-update", []);
+  }, 20_000);
 });

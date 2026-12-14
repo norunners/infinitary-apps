@@ -29,12 +29,14 @@ import {
   partDevices,
   partIdentifier,
   partOnMac,
+  partPlanEdits,
   partPlanPath,
   partRunsJourney,
   partSelection,
   partTestStarted,
   partTimes,
   phoneAnimationWaits,
+  phoneCasesEnded,
   phoneExecutionArguments,
   phoneJobMs,
   phoneJobs,
@@ -44,6 +46,7 @@ import {
   phonePassesLeft,
   phonePassMs,
   phonePassName,
+  phoneSelectedCases,
   phoneSelectionRunsJourney,
   phoneTestSelection,
   phoneTestsStarted,
@@ -75,6 +78,19 @@ describe("the phone check's built test plan", () => {
     for (const target of ["InfinitaryTests", "InfinitaryUITests"])
       delete without[target].EnvironmentVariables.PHONE_TEST_HOME;
     expect(() => testHomeKeys(without)).toThrow(/no PHONE_TEST_HOME/);
+  });
+  // INF-11497: the iPhone and iPad stalls of TestFlight runs 48508254089 and 48521035203 came while XCTest's automatic
+  // screen recording ran through the host's SimRenderServer. The test home has the shape `startPhoneHome` serves.
+  it("writes each target's test home, budgets and site visit, and turns XCTest's automatic screen capture off", () => {
+    const home = "http://127.0.0.1:51573/3f0c9e2a7d4b4c61a8e5f1b2c3d4e5f60718293a4b5c6d7e";
+    expect(partPlanEdits(built, { home, budgets: true, siteVisit: false })).toEqual(
+      ["InfinitaryUITests", "InfinitaryTests"].flatMap((target) => [
+        [`${target}.EnvironmentVariables.PHONE_TEST_HOME`, home],
+        [`${target}.EnvironmentVariables.INFINITARY_PERF_BUDGETS`, "1"],
+        [`${target}.EnvironmentVariables.INFINITARY_PHONE_SITE_VISIT`, "0"],
+        [`${target}.SystemAttachmentLifetime`, "keepNever"],
+      ]),
+    );
   });
   it("gives each simulator its own copy beside the built plan, so two passes of one part never share a test home", () => {
     // Phone run 43797348609: the edited talk-drafts part's first two passes ran at once on the iPhone's two lanes, each
@@ -736,6 +752,110 @@ describe("the native test's outer deadline", () => {
       "-collect-test-diagnostics",
       "never",
     ]);
+  });
+});
+
+// INF-12060: once every test a part selected has ended, its xcodebuild has a minute more (`PHONE_WRAP_UP_BUDGET_MS`).
+// The first log is the iPhone panels-files part whose simulator froze in run 48717586309: after its failure xcodebuild
+// printed its own lines and then nothing for eight minutes. The second is the iPhone cards-swipe part failing on purpose
+// in run 48669516378, whose test program xcodebuild started again before it ended 6.1 seconds after the failure. Each
+// keeps the lines from its selection's start to the last steps before the failure, then everything after; the CI
+// checkout's folder is cut from the failure lines, and lines naming other CI folders are left out.
+describe("the end of a part's selected tests", () => {
+  const frozen = readFileSync(
+    "tests/fixtures/phone-test-plan/panels-files-frozen-xcodebuild.log",
+    "utf8",
+  ).split("\n");
+  const failed = readFileSync(
+    "tests/fixtures/phone-test-plan/cards-swipe-failed-xcodebuild.log",
+    "utf8",
+  ).split("\n");
+  const panels = "-[InfinitaryUITests.PhoneJourney testPanelFiles]";
+  const swipe = "-[InfinitaryUITests.PhoneJourney testCardsSwipeToDecide]";
+  // The index of the line on which `ended` settled, or -1 when it never did.
+  const endsAt = async (lines: readonly string[], cases: readonly string[]) => {
+    const listener = phoneCasesEnded(cases);
+    let ended = false;
+    void listener.ended.then(() => {
+      ended = true;
+    });
+    for (const [at, line] of lines.entries()) {
+      listener.receive(line);
+      await Promise.resolve();
+      if (ended) return at;
+    }
+    return -1;
+  };
+
+  it("names each case a selection of test methods runs, and none for a class or for every test a part skips", () => {
+    expect(phoneSelectedCases(phoneTestSelection("panels-files"))).toEqual([panels]);
+    expect(
+      phoneSelectedCases(
+        phoneTestSelection(
+          "rest",
+          ["InfinitaryUITests/PhoneJourney/testCharacterAndPastChoices"],
+          undefined,
+          ["InfinitaryUITests/PhoneWaitsTests/testMissingWorkReachesItsFailureDeadline"],
+        ),
+      ),
+    ).toEqual([
+      "-[InfinitaryUITests.PhoneJourney testCharacterAndPastChoices]",
+      "-[InfinitaryUITests.PhoneWaitsTests testMissingWorkReachesItsFailureDeadline]",
+    ]);
+    expect(phoneSelectedCases(phoneTestSelection("weak-link"))).toBeUndefined();
+    expect(phoneSelectedCases(phoneTestSelection("rest"))).toBeUndefined();
+    expect(phoneSelectedCases(partSelection("rest", "waits"))).toBeUndefined();
+  });
+
+  it("ends on the failure line of a part whose simulator froze, and of one whose test program started again", async () => {
+    expect(await endsAt(frozen, [panels])).toBe(
+      frozen.indexOf(`Test Case '${panels}' failed (188.960 seconds).`),
+    );
+    const end = failed.indexOf(`Test Case '${swipe}' failed (196.826 seconds).`);
+    expect(await endsAt(failed, [swipe])).toBe(end);
+    expect(end).toBeLessThan(
+      failed.indexOf(
+        "Restarting after unexpected exit, crash, or test timeout; summary will include totals from previous launches.",
+      ),
+    );
+    // Another part's log never ends this one's test.
+    expect(await endsAt(failed, [panels])).toBe(-1);
+  });
+
+  // Formal verification, a bounded check of the rule "a part's wrap-up deadline never starts while a test it selected is
+  // still running, whatever order xcodebuild's lines come in": every order of every choice of the lines below, two
+  // selected tests' starts, failure messages and ends among them, 109,601 sequences, each fed to the listener line by
+  // line.
+  it("never ends while a selected test is still running, whatever order xcodebuild's lines come in", async () => {
+    const line = (lines: readonly string[], pattern: RegExp) =>
+      lines.find((each) => pattern.test(each))!;
+    const panelsEnd = line(frozen, /^Test Case '.+' failed/);
+    const swipeEnd = line(failed, /^Test Case '.+' failed/);
+    const pool = [
+      line(frozen, /^Test Case '.+' started\.$/),
+      line(frozen, /: error: -\[/),
+      panelsEnd,
+      line(failed, /^Test Case '.+' started\.$/),
+      swipeEnd,
+      line(failed, /^Restarting after unexpected exit/),
+      line(failed, /^Test Suite 'Selected tests' passed/),
+      // A test the part did not select, as the iPhone's join-read part printed its end.
+      "Test Case '-[InfinitaryUITests.PhoneJourney testJoinAndRead]' passed (93.243 seconds).",
+    ];
+    expect(new Set(pool).size).toBe(8);
+    let sequences = 0;
+    const each = async (order: readonly string[]): Promise<void> => {
+      sequences++;
+      const expected =
+        order.includes(panelsEnd) && order.includes(swipeEnd)
+          ? Math.max(order.indexOf(panelsEnd), order.indexOf(swipeEnd))
+          : -1;
+      const at = await endsAt(order, [panels, swipe]);
+      if (at !== expected) expect({ order, at }).toEqual({ order, at: expected });
+      for (const next of pool) if (!order.includes(next)) await each([...order, next]);
+    };
+    await each([]);
+    expect(sequences).toBe(109_601);
   });
 });
 

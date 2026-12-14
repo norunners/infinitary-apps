@@ -1,7 +1,15 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import type { DeviceGrant } from "@shared/devices";
-import type { WorkOutcome } from "@shared/remoteLogin";
+import {
+  LOCAL_YES_NO_RUN,
+  LOCAL_YES_REFUSED,
+  LOCAL_YES_WAITING,
+  type LocalYesUpdateState,
+  POLICY_STABLE,
+  type WorkOutcome,
+} from "@shared/remoteLogin";
+import { isStableVersion } from "@shared/semver";
 import type { ExpectedHome } from "@shared/sshConnection";
 import { JoinedHome } from "../devices/joinedHome";
 import {
@@ -69,7 +77,50 @@ export type FromHomeContext = {
   lockWaitMs?: number;
   /** How long a copy kept on trial has to reach the home; the update's wait unless a test says. */
   trialSeconds?: number;
+  /** The version this command runs, the copy the home sent on an update. */
+  version?: string;
+  /**
+   * Whether this computer's administrator policy keeps it on stable
+   * releases (docs/managed-policy.md, "The update channel"): an update to
+   * an alpha is then refused (`policy-stable`) before anything is touched.
+   */
+  keepsStable?: () => Promise<boolean>;
+  /**
+   * Asks the person here for a yes to an update, where this computer's own
+   * policy sets `requireLocalApproval` (docs/managed-policy.md, "A yes on
+   * this computer"): anything but `allowed` leaves everything as it was, and
+   * `no-run` says no Infinitary runs here to ask them. An update runs
+   * unasked where this is absent.
+   */
+  askYes?: () => Promise<"allowed" | LocalYesUpdateState>;
 };
+
+const YES_REASONS: Readonly<Record<LocalYesUpdateState, string>> = {
+  waiting: LOCAL_YES_WAITING,
+  refused: LOCAL_YES_REFUSED,
+  "no-run": LOCAL_YES_NO_RUN,
+};
+
+/** The person here's answer to an update, as the refusal the home reads; null when it may run. */
+async function yesRefusal(context: FromHomeContext): Promise<WorkOutcome | null> {
+  if (!context.askYes) return null;
+  const answer = await context.askYes().catch(() => "waiting" as const);
+  return answer === "allowed" ? null : { firstmate: "refused", reason: YES_REASONS[answer] };
+}
+
+/**
+ * Asks the person here for a yes to the update the home is about to install
+ * (`work update --from-home --ask <version>`), before it touches anything:
+ * the home installs the Ubuntu package only once this answers `allowed`, and
+ * the `work update` it runs after that install asks nothing again.
+ */
+export async function askUpdateFromHome(context: FromHomeContext): Promise<WorkOutcome> {
+  const joined = new JoinedHome(context.dataDir, () => {}).read();
+  if (!joined) return { firstmate: "refused", reason: "not-joined" };
+  if (!expectedHere(joined.grant, context.expected))
+    return { firstmate: "refused", reason: "other-home" };
+  return (await yesRefusal(context)) ?? { firstmate: "allowed" };
+}
 
 /**
  * Update: keeps the copy the home sent in place of the one kept here, then
@@ -89,6 +140,15 @@ export async function updateFromHome(
   if (!joined) return { firstmate: "refused", reason: "not-joined" };
   if (!expectedHere(joined.grant, context.expected))
     return { firstmate: "refused", reason: "other-home" };
+  // A policy that cannot be read keeps the computer on Stable, as it locks the channel there.
+  if (
+    context.version &&
+    !isStableVersion(context.version) &&
+    (await (context.keepsStable?.() ?? Promise.resolve(false)).catch(() => true))
+  )
+    return { firstmate: "refused", reason: POLICY_STABLE };
+  const unallowed = await yesRefusal(context);
+  if (unallowed) return unallowed;
   const before = readInstalled(dataDir);
   const release = await takeFolder(context, before.service);
   if (!release) return { firstmate: "refused", reason: "busy" };
@@ -169,7 +229,8 @@ export async function updateFromHome(
 
 /**
  * The package is already this version. Stop the run and start it again from
- * the installed program, without keeping a copy in the work folder.
+ * the installed program, without keeping a copy in the work folder. The home
+ * asked the person here before it installed that package (`askUpdateFromHome`).
  */
 export async function restartInstalled(
   context: FromHomeContext,

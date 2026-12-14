@@ -20,29 +20,54 @@ export class NotPlainCommand extends Error {}
 
 const META = new Set(["|", "&", ";", "<", ">", "(", ")", "`"]);
 
+/** How a command follows the one before it on a line: always (`;`) or only when it succeeded (`&&`). */
+export type Joiner = ";" | "&&";
+
 /**
- * The words of one plain command line: single quotes keep everything, double quotes keep all but
- * `\"`, `\\`, `\$` and `` \` ``, a backslash outside quotes escapes the next character, and
- * `"$(cat <<'EOF' ... EOF)"` (the form crewmates write long text in) is the heredoc's body without
- * its last newline, as the shell's command substitution gives it. Anything else a shell would
- * expand or redirect - pipes, `;`, `&&`, redirections, variables, other substitutions - throws
+ * The plain commands of a line joined by `;` or `&&`, in order, each with its words and how it
+ * follows the one before (the first has none). Words split as {@link shellWords} splits them; a
+ * trailing `;` ends the line as a shell lets it. Anything else a shell would expand, redirect or
+ * run another way - pipes, `||`, `&`, redirections, variables, other substitutions, a line break
+ * that starts a command with no `;` or `&&` before it, an empty command - throws
  * {@link NotPlainCommand}.
  */
-export function shellWords(line: string): string[] {
-  const words: string[] = [];
+export function shellCommands(line: string): { words: string[]; after?: Joiner }[] {
+  const commands: { words: string[]; after?: Joiner }[] = [];
+  let words: string[] = [];
   let word: string | undefined;
+  let joiner: Joiner | undefined;
   let i = 0;
   const add = (text: string) => {
     word = (word ?? "") + text;
+  };
+  const endWord = () => {
+    if (word !== undefined) words.push(word);
+    word = undefined;
+  };
+  const endCommand = (next: Joiner) => {
+    endWord();
+    if (words.length === 0) throw new NotPlainCommand("an empty command");
+    commands.push({ words, ...(joiner ? { after: joiner } : {}) });
+    words = [];
+    joiner = next;
   };
   while (i < line.length) {
     const ch = line[i]!;
     if (ch === " " || ch === "\t" || ch === "\n") {
       if (ch === "\n" && (word !== undefined || words.length > 0) && line.slice(i + 1).trim())
         throw new NotPlainCommand("more than one command");
-      if (word !== undefined) words.push(word);
-      word = undefined;
+      endWord();
       i++;
+      continue;
+    }
+    if (ch === ";" && line[i + 1] !== ";") {
+      endCommand(";");
+      i++;
+      continue;
+    }
+    if (ch === "&" && line[i + 1] === "&") {
+      endCommand("&&");
+      i += 2;
       continue;
     }
     if (ch === "'") {
@@ -91,8 +116,24 @@ export function shellWords(line: string): string[] {
     add(ch);
     i++;
   }
-  if (word !== undefined) words.push(word);
-  return words;
+  endWord();
+  if (words.length > 0) commands.push({ words, ...(joiner ? { after: joiner } : {}) });
+  else if (joiner === "&&") throw new NotPlainCommand("a line that ends in &&");
+  return commands;
+}
+
+/**
+ * The words of one plain command line: single quotes keep everything, double quotes keep all but
+ * `\"`, `\\`, `\$` and `` \` ``, a backslash outside quotes escapes the next character, and
+ * `"$(cat <<'EOF' ... EOF)"` (the form crewmates write long text in) is the heredoc's body without
+ * its last newline, as the shell's command substitution gives it. Anything else a shell would
+ * expand or redirect - pipes, `;`, `&&`, redirections, variables, other substitutions - throws
+ * {@link NotPlainCommand}.
+ */
+export function shellWords(line: string): string[] {
+  const commands = shellCommands(line);
+  if (commands.length > 1 || commands[0]?.after) throw new NotPlainCommand("more than one command");
+  return commands[0]?.words ?? [];
 }
 
 /**

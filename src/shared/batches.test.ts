@@ -5,7 +5,11 @@ import {
   holdSentence,
   holdState,
   leftOutNext as panelLeftOutNext,
+  practiceSummary,
   shortCheckName,
+  stateFull,
+  stateShort,
+  waitFull,
 } from "../../resources/runbooks/batches/panel/words";
 import {
   type BatchHoldFacts,
@@ -584,7 +588,7 @@ describe("the controls the Batches panel offers", () => {
   const waiting = { ...change, at: 1_000, afterKey: null, fix: false };
   const open = (
     over: Partial<NonNullable<PanelBatchRepo["open"]>> = {},
-  ): PanelBatchRepo["open"] => ({
+  ): NonNullable<PanelBatchRepo["open"]> => ({
     number: 31,
     url: "https://github.com/acme/meter/pull/31",
     head: "9f1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6",
@@ -617,6 +621,17 @@ describe("the controls the Batches panel offers", () => {
     ...over,
   });
 
+  // Intent: INF-11419's approved plan (keep-batch-place): while a batch ready to merge waits for a
+  // member's crewmate to answer the captain's newer words, the panel names the task it waits for.
+  it("names the task a batch ready to merge waits for, and how long, in place of checking", () => {
+    const waits = [{ ...change, since: 61_000 }];
+    expect(stateShort(open(), 61_000 + 5 * 60_000)).toBe("checking 6m");
+    expect(stateShort(open({ waits }), 61_000 + 5 * 60_000)).toBe("waits for INF-12 5m");
+    expect(stateFull(open({ waits }))).toMatch(
+      /^Checks passed; waiting since .+ for INF-12’s crewmate to answer your newer words$/,
+    );
+  });
+
   it("offers Start now and Pause for changes in line, and Start now and Resume while paused", () => {
     expect(controlsOf(repo({ line: [waiting] }))).toEqual(["start-now", "pause"]);
     expect(controlsOf(repo({ line: [waiting], paused: 5_000 }))).toEqual(["start-now", "resume"]);
@@ -641,5 +656,270 @@ describe("the controls the Batches panel offers", () => {
   it("offers nothing for a project read from a home before batch controls", () => {
     const { paused: _paused, ...older } = repo({ line: [waiting] });
     expect(controlsOf(older)).toEqual([]);
+  });
+});
+
+// Intent: the captain's answer on INF-11002's card, bringing back the waiting row's counts line
+// "adding “not checked yet” so it sums to the total": every waiting change is counted once,
+// in the part its state names, so the parts add up to the changes waiting. A change practice
+// skipped for another change is counted as waiting for that change, by its key, never as not
+// checked yet (the captain's ask "why is that one not checked?", INF-11415's answer). While the
+// held batch ahead is stale, a change clashing on its early run, or waiting for that batch with no
+// early run to count on, is counted apart (the captain's ask "usually the waiting batch should
+// show how many fits", INF-11973). A bounded check runs every line of up to five changes over the
+// states a waiting change can be in on the default branch or a held snapshot, waiting for one of
+// two changes among them, and every line of up to four over those and the stale batch's states,
+// practiced on the default branch, a held snapshot or an early run.
+describe("the Batches panel's waiting counts", () => {
+  type State =
+    | "fits"
+    | "rebuilding"
+    | "waiting-repair"
+    | "unchecked"
+    | "fix"
+    | "waits-INF-1"
+    | "waits-INF-2"
+    | "clashes"
+    | "waits-batch";
+  const SETTLED: readonly State[] = [
+    "fits",
+    "rebuilding",
+    "waiting-repair",
+    "unchecked",
+    "fix",
+    "waits-INF-1",
+    "waits-INF-2",
+  ];
+  const STATES: readonly State[] = [...SETTLED, "clashes", "waits-batch"];
+  type On = "line" | "held" | "trial";
+  // Each part's English words, by the state it counts; a fix is named by key, not counted.
+  const PART: ReadonlyArray<[RegExp, State]> = [
+    [/^(\d+) fits?$/, "fits"],
+    [/^(\d+) rebuilding$/, "rebuilding"],
+    [/^(\d+) waiting on repair$/, "waiting-repair"],
+    [/^(\d+) not checked yet$/, "unchecked"],
+    [/^(\d+) waits? for INF-1$/, "waits-INF-1"],
+    [/^(\d+) waits? for INF-2$/, "waits-INF-2"],
+    [/^(\d+) clash(es)?$/, "clashes"],
+    [/^(\d+) waits? for #1142’s repair$/, "waits-batch"],
+  ];
+  const lines = function* (max: number, from: readonly State[]): Generator<State[]> {
+    yield [];
+    for (let size = 1; size <= max; size++)
+      for (let code = 0; code < from.length ** size; code++)
+        yield Array.from(
+          { length: size },
+          (_, at) => from[Math.floor(code / from.length ** at) % from.length] as State,
+        );
+  };
+  const open: NonNullable<PanelBatchRepo["open"]> = {
+    number: 1142,
+    url: null,
+    head: "1".repeat(40),
+    since: 500,
+    members: [{ taskId: "t-held", key: "INF-99", title: "Held change" }],
+    hold: { reason: "checks", at: 600, checks: ["android"], detail: null },
+    queued: false,
+    stale: true,
+    fixKeys: [],
+    checks: null,
+    repair: null,
+    awaitsFix: false,
+    passed: false,
+    fixJoins: false,
+    checkingFix: null,
+  };
+  const repoOf = (states: State[], on: On): PanelBatchRepo => ({
+    repoId: "repo-meter",
+    name: "meter",
+    projectId: null,
+    place: "GitHub",
+    gap: 180,
+    nextBatchAt: null,
+    paused: null,
+    ...(on === "held" ? { practiceOnHeld: true } : {}),
+    ...(on === "trial" ? { practiceOnTrial: true } : {}),
+    line: states.map((state, at) => ({
+      taskId: `t-${at}`,
+      key: `INF-${100 + at}`,
+      title: `Change ${at}`,
+      at: 1_000 + at,
+      afterKey: null,
+      fix: state === "fix",
+      ...(state === "fits" || state === "rebuilding" || state === "waiting-repair"
+        ? { practice: state }
+        : {}),
+      ...(state.startsWith("waits-INF") ? { practiceWaitsKey: state.slice("waits-".length) } : {}),
+      ...(state === "clashes" ? { practiceClashes: true } : {}),
+      ...(state === "waits-batch" ? { practiceWaitsBatch: true } : {}),
+    })),
+    open,
+    leftOut: [],
+    finished: [],
+  });
+
+  const countsOnce = (states: State[], on: On) => {
+    const parts = practiceSummary(repoOf(states, on));
+    const counted = new Map<State, number>();
+    const fixKeys: string[] = [];
+    let snapshot: On = "line";
+    for (const part of parts) {
+      const fix = /^fix (.+)$/.exec(part);
+      const matched = PART.find(([words]) => words.test(part));
+      if (fix?.[1]) fixKeys.push(...fix[1].split(", "));
+      else if (part === "on held snapshot") snapshot = "held";
+      else if (part === "on early run") snapshot = "trial";
+      else if (matched) {
+        const [words, state] = matched;
+        expect(counted.has(state), `${part} twice in ${parts.join(" · ")}`).toBe(false);
+        counted.set(state, Number(words.exec(part)?.[1]));
+      } else throw new Error(`an unknown part: ${part}`);
+    }
+    for (const state of STATES.filter((each) => each !== "fix"))
+      expect(counted.get(state) ?? 0).toBe(states.filter((each) => each === state).length);
+    expect(fixKeys).toEqual(
+      states.flatMap((state, at) => (state === "fix" ? [`INF-${100 + at}`] : [])),
+    );
+    const total = [...counted.values()].reduce((sum, count) => sum + count, 0);
+    expect(total + fixKeys.length).toBe(states.length);
+    expect(snapshot).toBe(states.length > 0 ? on : "line");
+  };
+
+  it("counts each waiting change once, so the parts add up to the changes waiting", () => {
+    let cases = 0;
+    for (const states of lines(5, SETTLED))
+      for (const on of ["line", "held"] as const) {
+        cases++;
+        countsOnce(states, on);
+      }
+    // 1 + 7 + 49 + 343 + 2401 + 16807 lines, each with and without a held snapshot.
+    expect(cases).toBe(39216);
+  });
+
+  it("counts each change behind a stale batch once, on its early run or with none", () => {
+    let cases = 0;
+    for (const states of lines(4, STATES))
+      for (const on of ["line", "held", "trial"] as const) {
+        cases++;
+        countsOnce(states, on);
+      }
+    // 1 + 9 + 81 + 729 + 6561 lines, each on the default branch, a held snapshot or an early run.
+    expect(cases).toBe(22143);
+  });
+});
+
+// Intent: the captain's ask "usually the waiting batch should show how many fits" (INF-11973):
+// while the batch ahead is stale, each change says what it waits for in full, and the count names
+// that batch's repair while it is held, or its next combine while it is not.
+describe("the line behind a stale batch", () => {
+  const open: NonNullable<PanelBatchRepo["open"]> = {
+    number: 1142,
+    url: null,
+    head: "1".repeat(40),
+    since: 500,
+    members: [{ taskId: "t-held", key: "INF-99", title: "Held change" }],
+    hold: { reason: "checks", at: 600, checks: ["android"], detail: null },
+    queued: false,
+    stale: true,
+    fixKeys: [],
+    checks: null,
+    repair: null,
+    awaitsFix: false,
+    passed: false,
+    fixJoins: false,
+    checkingFix: null,
+  };
+  const repo = (next: Partial<PanelBatchRepo>): PanelBatchRepo => ({
+    repoId: "repo-meter",
+    name: "meter",
+    projectId: null,
+    place: "GitHub",
+    gap: 180,
+    nextBatchAt: null,
+    paused: null,
+    line: [],
+    open,
+    leftOut: [],
+    finished: [],
+    ...next,
+  });
+  const waiting = {
+    taskId: "t-audit",
+    key: "INF-10843",
+    title: "Audit each command",
+    at: 1_000,
+    afterKey: null,
+    fix: false,
+  };
+
+  it("names the batch's repair while it is held, and its next combine while it is not", () => {
+    const line = [
+      { ...waiting, practiceWaitsBatch: true },
+      { ...waiting, taskId: "t-2", practiceWaitsBatch: true },
+    ];
+    expect(practiceSummary(repo({ line }))).toEqual(["2 wait for #1142’s repair"]);
+    expect(waitFull(repo({ line }), line[0] as (typeof line)[number])).toBe(
+      "Waits for #1142’s repair before it is checked for the next batch",
+    );
+    const combining = repo({ line, open: { ...open, hold: null } });
+    expect(practiceSummary(combining)).toEqual(["2 wait for #1142 to combine again"]);
+    expect(waitFull(combining, line[0] as (typeof line)[number])).toBe(
+      "Waits for #1142 to combine again before it is checked for the next batch",
+    );
+  });
+
+  it("counts a change as not checked yet while the batch has no number to name", () => {
+    const line = [{ ...waiting, practiceWaitsBatch: true }];
+    expect(practiceSummary(repo({ line, open: { ...open, number: null } }))).toEqual([
+      "1 not checked yet",
+    ]);
+  });
+
+  it("says a change clashes on the early run and is rebuilt once that run is the batch", () => {
+    const line = [{ ...waiting, practiceClashes: true }];
+    expect(practiceSummary(repo({ line, practiceOnTrial: true }))).toEqual([
+      "1 clashes",
+      "on early run",
+    ]);
+    expect(waitFull(repo({ line }), line[0] as (typeof line)[number])).toBe(
+      "Clashes on the early run of #1142; told to rebuild once that run becomes the batch’s version",
+    );
+  });
+});
+
+// Intent: the captain's ask "why is that one not checked?" (INF-11415's answer): the details card
+// says which change a waiting part waits for, and a part waiting on its base no longer reads as
+// waiting for that change to merge first, since it goes right behind it in the same batch.
+describe("why a part built on another change waits, in the details card", () => {
+  const repo: PanelBatchRepo = {
+    repoId: "repo-meter",
+    name: "meter",
+    projectId: null,
+    place: "GitHub",
+    gap: 180,
+    nextBatchAt: null,
+    paused: null,
+    line: [],
+    open: null,
+    leftOut: [],
+    finished: [],
+  };
+  const part = {
+    taskId: "t-audit",
+    key: "INF-10843",
+    title: "Audit each command",
+    at: 1_000,
+    afterKey: "INF-10842",
+    fix: false,
+  };
+
+  it("names the change practice skipped it for", () => {
+    expect(waitFull(repo, { ...part, practiceWaitsKey: "INF-10842" })).toBe(
+      "Waits for INF-10842 before it is checked for the next batch",
+    );
+  });
+
+  it("goes right behind the change it is built on before practice reads it", () => {
+    expect(waitFull(repo, part)).toBe("Goes right behind INF-10842, which it is built on");
   });
 });

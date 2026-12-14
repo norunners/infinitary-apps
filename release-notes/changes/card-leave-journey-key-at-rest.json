@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-leave-journey-key-at-rest",
+      "reason": "The card leave journey presses the shown card's task key only once the stage has come to rest after paging to that card, as every journey's native press into a card does; a test-only change with no app behavior change."
+    }
+  ]
+}

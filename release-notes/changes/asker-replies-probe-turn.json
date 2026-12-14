@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "asker-replies-probe-turn",
+      "reason": "Test-only: the app card asker-replies journey reaches the core on an event-loop turn of its own, so its probes never run inside an active SQLite query; no app behavior changes."
+    }
+  ]
+}

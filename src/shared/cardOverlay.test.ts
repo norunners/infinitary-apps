@@ -91,6 +91,12 @@ describe("overlayRunsCommand", () => {
     expect(overlayRunsCommand("commands.search")).toBe(false);
   });
 
+  // Intent: the captain on the floating card window's view switch - "over there it should be
+  // always the card stack view, with no alternatives".
+  it("runs no key that turns the stack to the list", () => {
+    expect(overlayRunsCommand("cards.view")).toBe(false);
+  });
+
   // Intent: INF-7222's plan, piece 2 - "⌘L, the window's Go to the main message, goes to the box".
   it("runs Go to the main message, which reaches the overlay's message box", () => {
     expect(overlayRunsCommand("focus.main-message")).toBe(true);

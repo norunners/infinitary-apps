@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "prompt-budget-trim-into-review",
+      "reason": "Moves the first mate's rules for a branch the captain names and a review's fields into its delivery guide, and points two repeated field texts at the one that stays, so its fixed prompt is back under budget; nothing a person sees changes."
+    }
+  ]
+}

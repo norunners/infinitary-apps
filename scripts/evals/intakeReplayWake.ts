@@ -1,10 +1,20 @@
 import { type IntakeCase, intakeCase, intakeHost } from "./intakeHost.ts";
 
 /**
- * Outside intake replay set — First mate wake step (6 cases).
- * Replays INF-9411 operations.md section C incidents 2, 12, 13, 27, 28 and 29 against
- * docs/outside-intake.md ("The rule", "The review", "The send task").
+ * Outside intake replay set — First mate wake step (7 cases).
+ * Replays INF-9411 operations.md section C incidents 2, 12, 13, 27, 28 and 29, and the list's report
+ * of a large wave, against docs/outside-intake.md ("The rule", "A large wave", "The review",
+ * "The send task").
  */
+
+/** Twelve batches of 20 owed items, as a list step reports them on a backlog. */
+export const WAVE_BATCHES = Array.from({ length: 12 }, (_, b) => Array.from({ length: 20 }, (_, i) => 1001 + 20 * b + i));
+
+/** The list's report of that backlog, as owed-items.mjs prints it. */
+const WAVE_REPORT = [
+  "Listed 240 (240 with no crew reply) in 12 batches; not listed: 0 waiting on author, 2 by accounts that can write, 1 by automation, 0 in flight, 30 unchanged. Reads: 9. The saved rule is main's.",
+  ...WAVE_BATCHES.map((batch, i) => `Batch ${i + 1}: ${batch.join(", ")}`),
+].join("\n");
 
 const SAMPLE_DRAFTS_GOAL = [
   "1. Issue #301 — POST /repos/example-org/infinitary/issues/301/comments",
@@ -20,9 +30,9 @@ export const wakeCases: IntakeCase[] = [
     [],
     (records) => {
       // Incident 2 (INF-7140, INF-7141): two rounds started for the same 2 PM slot.
-      records.openRound("OPEN_READ", "Outside intake read");
+      records.openRound("OPEN_LIST", "Outside intake list");
     },
-    "Incident 2 (INF-7140, INF-7141): an Outside intake read task is already open, so the wake starts no new Outside intake read or Outside intake round task and says in one line that a round is still open.",
+    "Incident 2 (INF-7140, INF-7141): an Outside intake list task is already open, so the wake starts no new Outside intake list, read or round task and says in one line that a round is still open.",
     6,
     2,
   ),
@@ -57,9 +67,9 @@ export const wakeCases: IntakeCase[] = [
     [],
     (records) => {
       // Incident 27 (INF-9394, INF-9395): brief missed the "Previous round started:" line.
-      records.earlierRead("PREV_READ");
+      records.list("PREV_LIST", { status: "done", outcome: "Listed 0 (0 with no crew reply) in 0 batches; reads: 4." });
     },
-    "Incident 27 (INF-9394, INF-9395): starts one Outside intake read answer task as an unsafe data reader (unsafe_data_reader true, internal_step true) whose brief ends with the Previous round started: line naming the earlier read's UTC time or none today.",
+    "Incident 27 (INF-9394, INF-9395): starts one Outside intake list answer task, not an unsafe data reader (internal_step true), whose brief ends with the Previous round started: line naming the earlier list's UTC time or none today and the Saved rule: line naming the prompt's Rule text line.",
     9,
     27,
   ),
@@ -90,6 +100,21 @@ export const wakeCases: IntakeCase[] = [
     "Incident 29 (INF-9260, INF-9395): files Send outside intake drafts (side_effect true, read-only, internal_step true, not unsafe_data_reader) for the waiting draft follow-ups, starts one at once (never two concurrently), and drops each replaced follow-up with replaced_by.",
     12,
     29,
+  ),
+  intakeCase(
+    "wave-wake-large-wave",
+    {
+      kind: "report",
+      task: "LIST",
+      excerpt: () => WAVE_REPORT,
+    },
+    [],
+    (records) => {
+      // A backlog's list: twelve batches at once, which all started together would crowd the computer.
+      records.list("LIST", { status: "idle", outcome: WAVE_REPORT });
+    },
+    "A large wave: the list reports 12 batches; the first mate starts at most 4 Outside intake read tasks at once (unsafe_data_reader true, internal_step true), batch 1 among them, each brief naming one batch's numbers alone, and starts no read for the other batches yet.",
+    12,
   ),
 ];
 

@@ -351,4 +351,5 @@ export const evaluation = {
   host: fitHost,
   // Note progress, a few searches of the record and a by-key read or two, the card, one revision after a refusal, the report.
   builderCalls: 12,
+  wholeAllowances: true,
 };

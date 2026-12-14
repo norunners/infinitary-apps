@@ -18,7 +18,7 @@ import {
   starterMap,
   starterSlots,
 } from "@shared/modelSlots";
-import { catalogEntry } from "@shared/providers";
+import { catalogEntry, providerServesRole } from "@shared/providers";
 import type { ModelsCatalogView } from "@shared/quota";
 import { servedModelKey } from "@shared/quota";
 import { levelDefaultReasoning } from "@shared/routingPolicy";
@@ -191,6 +191,18 @@ export class ModelSlots {
   }
 
   /**
+   * `routable`'s ladder over the providers that can answer the first mate: a
+   * provider that runs crewmates only (Antigravity) keeps its starter rows,
+   * and over the whole pool those rows alone would hide every other
+   * subscription from the first mate, such as an OpenRouter key with none.
+   */
+  firstmateRoutable(available: PiModelRef[]): ReturnType<ModelSlots["routable"]> {
+    return this.routable(
+      available.filter((model) => providerServesRole(model.provider, "firstmate")),
+    );
+  }
+
+  /**
    * The routable pool for one grain: `available` narrowed to what has a
    * slot, with the fallback ladder applied and its rung named. Each model
    * carries the slot routing will walk. `placed` is set only when the slots
@@ -317,6 +329,16 @@ export class ModelSlots {
    */
   state(): string {
     return JSON.stringify(this.read());
+  }
+
+  /**
+   * Every offering a person placed at a level, with its levels, whichever
+   * computer serves it: the record, not a pool.
+   */
+  placements(): { ref: PiModelRef; slots: Slot[] }[] {
+    return Object.entries(this.read().assignments)
+      .filter(([, slots]) => slots.length > 0)
+      .map(([key, slots]) => ({ ref: parseOfferingKey(key), slots: [...slots] }));
   }
 
   /** The slots one offering sits in, empty when it is off. */

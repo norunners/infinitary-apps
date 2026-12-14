@@ -12,6 +12,7 @@ import {
 import type { MoveKey } from "../keyboard";
 import { offeredKeySchema } from "../keyboardOffer";
 import { KNOWLEDGE_ID_EXACT } from "../knowledge";
+import { FRAME_LINK_HREF_MAX } from "../linkify";
 import { TASK_KEY_EXACT } from "../taskKeys";
 import { mediatedFetchRequestSchema } from "./fetch";
 import type { ReadTransfer } from "./readTransfer";
@@ -466,7 +467,11 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
     /** A held page's drawing: its scripts and animations wait for `activate`. */
     held: z.boolean().optional(),
   }),
-  z.object({ fm: fmMarker, type: z.literal("link"), href: z.string().min(1).max(2_048) }),
+  z.object({
+    fm: fmMarker,
+    type: z.literal("link"),
+    href: z.string().min(1).max(FRAME_LINK_HREF_MAX),
+  }),
   /** A press on a `data-inf-draft` control: the start of an ask, for the message box. */
   z.object({
     fm: fmMarker,
@@ -548,6 +553,20 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
   z.object({ fm: fmMarker, type: z.literal("pressed"), document: z.string() }),
   z.object({ fm: fmMarker, type: z.literal("key"), document: z.string(), press: offeredKeySchema }),
   z.object({ fm: fmMarker, type: z.literal("typing"), document: z.string(), typing: z.boolean() }),
+  /**
+   * The send key heard in the frame, offered back after the body's handlers;
+   * `asks` when it rested on a named question nothing used it on
+   * (docs/keyboard.md, "Moving between a card's questions").
+   */
+  z.object({
+    fm: fmMarker,
+    type: z.literal("send"),
+    document: z.string(),
+    asks: z.boolean(),
+    press: offeredKeySchema,
+  }),
+  /** Whether focus in the frame rests on a named question. */
+  z.object({ fm: fmMarker, type: z.literal("asking"), document: z.string(), asking: z.boolean() }),
   /** An Escape nothing in a card body used: the body asks to be left for its card. */
   z.object({ fm: fmMarker, type: z.literal("escape"), document: z.string() }),
   z.object({

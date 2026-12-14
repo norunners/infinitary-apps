@@ -19,6 +19,7 @@ import { useCardFindField } from "../design/cards/CardFind";
 import { CardCorner } from "../design/cards/CardSize";
 import { useCutWords } from "../design/core/overflowTitle";
 import { TaskStatusMark } from "../design/core/TaskStatusMark";
+import { ModelSwitchLine, type RecordModelSwitch } from "./RecordModelSwitch";
 import type { RecordPillTone } from "./recordFooter";
 import { KeyedText } from "./TaskKey";
 
@@ -53,9 +54,12 @@ export function RecordPaneChrome({
   tabs,
   middle,
   pin,
+  startInFlight = false,
 }: {
   pillTone: RecordPillTone;
   reading: TaskStatusReading | null;
+  /** The reason is a start in flight's (`recordStartOf`), drawn plain rather than quiet. */
+  startInFlight?: boolean;
   taskKey: string | null;
   /** The key drawn as its record's own key (`RecordTaskKey`), in place of `taskKey`'s words. */
   keyLink?: React.ReactNode;
@@ -121,11 +125,7 @@ export function RecordPaneChrome({
           <span
             data-record-status-reason=""
             style={{
-              color:
-                reading.reason === "Checking whether it started" ||
-                reading.reason === "Still starting. You can keep working."
-                  ? "var(--fg-2)"
-                  : "var(--fg-3)",
+              color: startInFlight ? "var(--fg-2)" : "var(--fg-3)",
               fontSize: "var(--text-sm)",
               minWidth: 0,
               whiteSpace: "normal",
@@ -253,6 +253,7 @@ export function RecordPaneFooter({
   onShowCard,
   move,
   closeDone,
+  modelSwitch,
 }: {
   bar: RecordBar | null;
   effects: DropEffects | null;
@@ -267,6 +268,8 @@ export function RecordPaneFooter({
   onShowCard: () => void;
   move?: RecordMove;
   closeDone?: RecordCloseDone;
+  /** A switch to another model that waits for the turn to end, or runs. */
+  modelSwitch?: RecordModelSwitch;
 }) {
   const [confirming, setConfirming] = useState<"drop" | "close-done" | null>(null);
   const [closingDone, setClosingDone] = useState(false);
@@ -690,6 +693,11 @@ export function RecordPaneFooter({
         <p role="alert" style={{ margin: 0, color: "var(--danger)", fontSize: "var(--text-sm)" }}>
           <KeyedText text={error} own={taskId} />
         </p>
+      )}
+      {/* A switch to another model has its own line under the slots, beside
+          whatever a move to another computer says between them. */}
+      {modelSwitch && !asking && !askingDone && !choosing && (
+        <ModelSwitchLine change={modelSwitch} />
       )}
     </div>
   );

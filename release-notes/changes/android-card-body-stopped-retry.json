@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-body-stopped-retry",
+      "reason": "On Android a card whose body stops answering says so and offers Retry, and its choices send the last saved answers, as on the iPhone; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

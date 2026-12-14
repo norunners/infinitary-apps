@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "open-request-base-range",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A pull request onto another branch gets its story and merge card",
+      "body": "When a crewmate's pull request went onto a branch other than your project's default branch, such as dev, the merge card could stop on a commit name error about older work already on that branch, and the change's story never reached the pull request. The app now counts only the change's own commits from the branch its pull request goes onto, so the story is published and the merge card shows. When a branch has two open pull requests and the one found first is not the task's, the crewmate is told so instead of the app writing on it.",
+      "noPicture": "Nothing on screen changed; the merge card now appears where it used to stop with an error.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

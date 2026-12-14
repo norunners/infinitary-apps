@@ -246,6 +246,40 @@ describe("the freeze recorder", () => {
     expect(written).toMatchObject({ paging });
   });
 
+  // INF-12444's approved plan, part freeze-disk-reads: "record disk reads
+  // beside each stall, for the unknown waiting", so a stall mostly off the
+  // processor tells a wait on the disk from other waits. The hold reads a
+  // file, then waits in the kernel for a pipe a child writes once its sleep
+  // ends: macOS counts a voluntary switch only for such a kernel wait, the
+  // kind a read from the disk makes, and never for a lock or Atomics.wait.
+  // The child opens the pipe first, which waits for this reader, and sleeps
+  // only then, so a slow start cannot have the byte waiting before the read.
+  it("notes the process's file system reads and the times it waited off the processor during a stall", async () => {
+    const dir = scratchDir("infinitary-freeze-waits-");
+    const recordPath = join(dir, "freezes.jsonl");
+    const rowsPath = join(dir, "rows.bin");
+    const pipePath = join(dir, "rows.pipe");
+    writeFileSync(rowsPath, Buffer.alloc(1024 * 1024, 7));
+    execFileSync("mkfifo", [pipePath]);
+    let read = 0;
+    let piped = "";
+    const seen = await recordStall(recordPath, () => {
+      read = readFileSync(rowsPath).length;
+      const sleepS = (FREEZE_THRESHOLD_MS * 4) / 1000;
+      spawn("/bin/sh", ["-c", `exec 3> "$0"; sleep ${sleepS}; printf x >&3`, pipePath], {
+        env: hostEnv(),
+      });
+      piped = readFileSync(pipePath, "utf8");
+    });
+
+    expect({ read, piped }).toEqual({ read: 1024 * 1024, piped: "x" });
+    const waits = seen.waits;
+    expect(waits?.voluntarySwitches).toBeGreaterThan(0);
+    expect(Number.isInteger(waits?.fileReads)).toBe(true);
+    const [written] = readFreezes(recordPath).filter((line) => line.incidentId === seen.incidentId);
+    expect(written).toMatchObject({ waits });
+  });
+
   // INF-4506's diagnosis: the record named where a 500 to 735 ms stall began
   // but could not say whether the main thread spent it collecting garbage,
   // so each completed stall notes the collections the main thread ran in it.

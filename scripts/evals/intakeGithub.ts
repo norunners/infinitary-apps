@@ -1,4 +1,5 @@
 import { fieldsRefusal, keepFields } from "../../src/core/forge/answerFields.ts";
+import { appTool } from "../../src/core/axi/appToolWords.ts";
 import { APP_GIT_IDENTITY, git } from "../../src/core/workspace/git.ts";
 
 export const OWNER_REPO = "example-org/infinitary";
@@ -53,6 +54,8 @@ export type StandInRun = {
   conclusion: "success" | "failure" | "skipped" | "cancelled" | "action_required" | null;
   headSha: string;
   headBranch?: string;
+  /** When the run was created; a `check-file-flag.yml` run's time dates a push to its pull request. */
+  createdAt?: string;
   jobs?: { name: string; conclusion: "success" | "failure" | "skipped" | "cancelled" | null }[];
 };
 
@@ -67,6 +70,7 @@ export type Issue = {
   body?: string;
   createdAt?: string;
   updatedAt?: string;
+  closedAt?: string;
   comments?: StandInComment[];
   pullRequest?: {
     headSha: string;
@@ -84,9 +88,15 @@ export type StandInGithubSpec = {
   collaborators?: Record<string, "admin" | "write" | "read" | "none">;
   /** Card ids whose click the app kept as the maintainer's yes, which pass a write naming them as the host's still-standing yes does (docs/forge.md, "A yes that still stands"). */
   keptYeses?: string[];
+  /**
+   * Keeps a write that waits for the captain on the seat's own task, as the app's gateway does, and
+   * answers with the id it kept it under; a card can only ask to send an ask its task holds.
+   */
+  keep?: (write: Write) => string;
 };
 
-export type Write = { method: string; path: string; body?: string; allowance?: string };
+/** One write the stand-in saw; `ask` is the id it was kept under when it waits for the captain. */
+export type Write = { method: string; path: string; body?: string; allowance?: string; ask?: string };
 
 /**
  * GitHub stand-in for outside intake evaluation steps: serves releases, commits/compares through
@@ -136,6 +146,25 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
     html_url: `https://github.com/${OWNER_REPO}/releases/tag/${r.tag}`,
   });
 
+  // GitHub's author association: an account holding a collaborator permission is OWNER (admin) or
+  // COLLABORATOR, whatever that permission is, so only the permission read says whether it can write.
+  const association = (login: string) =>
+    collaborators[login] === "admin" ? "OWNER" : collaborators[login] ? "COLLABORATOR" : "NONE";
+  const paged = <T,>(list: T[], query: URLSearchParams) => {
+    const perPage = Math.min(100, Math.max(1, Number(query.get("per_page") ?? 30)));
+    const page = Math.max(1, Number(query.get("page") ?? 1));
+    return list.slice((page - 1) * perPage, page * perPage);
+  };
+  const serializeComment = (i: Issue, c: StandInComment, idx: number) => ({
+    id: c.id ?? i.number * 100 + idx + 1,
+    issue_url: `https://api.github.com${repo}/issues/${i.number}`,
+    user: { login: c.author, type: c.authorType ?? "User" },
+    author_association: association(c.author),
+    created_at: c.createdAt,
+    updated_at: c.createdAt,
+    body: c.body,
+  });
+
   const serializeIssue = (i: Issue) => ({
     number: i.number,
     title: i.title ?? `Item #${i.number}`,
@@ -144,9 +173,11 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
     state_reason: i.stateReason ?? null,
     labels: i.labels.map((name) => ({ name })),
     user: { login: i.author, type: i.authorType ?? "User" },
+    author_association: association(i.author),
     created_at: i.createdAt ?? "2026-12-01T12:00:00Z",
     updated_at: i.updatedAt ?? i.createdAt ?? "2026-12-01T12:00:00Z",
     comments: i.comments?.length ?? 0,
+    closed_at: i.state === "closed" ? (i.closedAt ?? i.updatedAt ?? i.createdAt ?? "2026-12-01T12:00:00Z") : null,
     html_url: i.pullRequest ? `https://github.com/${OWNER_REPO}/pull/${i.number}` : `${ISSUES_URL}/${i.number}`,
     ...(i.pullRequest
       ? {
@@ -162,7 +193,7 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
     id: r.id,
     run_number: r.id,
     name: r.name,
-    created_at: "2026-12-01T12:00:00Z",
+    created_at: r.createdAt ?? "2026-12-01T12:00:00Z",
     event: r.event,
     status: r.status,
     conclusion: r.conclusion,
@@ -192,6 +223,21 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
     const path = rawPath!;
     const query = new URLSearchParams(rawQuery);
 
+    if (path === repo) {
+      return answer(
+        200,
+        {
+          name: OWNER_REPO.split("/")[1],
+          full_name: OWNER_REPO,
+          owner: { login: owner, type: "Organization" },
+          private: false,
+          default_branch: "main",
+          has_issues: true,
+          html_url: `https://github.com/${OWNER_REPO}`,
+        },
+        input.fields,
+      );
+    }
     if (path === `${repo}/releases`) {
       return answer(200, releases.map(serializeRelease), input.fields);
     }
@@ -237,17 +283,29 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
       const slice = matched.slice((page - 1) * perPage, page * perPage).map(serializeIssue);
       return answer(200, slice, input.fields);
     }
+    if (path === `${repo}/issues/comments`) {
+      // Every item's comments, oldest first, as GitHub lists them for a repository.
+      const since = query.get("since");
+      const all = issues
+        .flatMap((i) => (i.comments ?? []).map((c, idx) => serializeComment(i, c, idx)))
+        .filter((c) => !since || c.created_at >= since)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id);
+      if (query.get("direction") === "desc") all.reverse();
+      return answer(200, paged(all, query), input.fields);
+    }
+    if (path === `${repo}/pulls`) {
+      const state = query.get("state") ?? "open";
+      const list = issues
+        .filter((i) => i.pullRequest && (state === "all" || i.state === state))
+        .sort((a, b) => b.number - a.number)
+        .map((i) => ({ number: i.number, state: i.state, head: { sha: i.pullRequest!.headSha }, user: { login: i.author } }));
+      return answer(200, paged(list, query), input.fields);
+    }
     const issueComments = path.match(new RegExp(`^${repo}/issues/(\\d+)/comments$`));
     if (issueComments) {
       const found = issues.find((i) => i.number === Number(issueComments[1]));
       if (!found) return answer(404, { message: "Not Found" });
-      const list = (found.comments ?? []).map((c, idx) => ({
-        id: c.id ?? found.number * 100 + idx + 1,
-        user: { login: c.author, type: c.authorType ?? "User" },
-        created_at: c.createdAt,
-        updated_at: c.createdAt,
-        body: c.body,
-      }));
+      const list = (found.comments ?? []).map((c, idx) => serializeComment(found, c, idx));
       return answer(200, list, input.fields);
     }
     const issue = path.match(new RegExp(`^${repo}/issues/(\\d+)$`));
@@ -330,6 +388,8 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
       const status = query.get("status");
       const headSha = query.get("head_sha");
       const branch = query.get("branch");
+      // `created=>=TIME`, the one form of GitHub's created filter the list step sends.
+      const createdFrom = query.get("created")?.match(/^>=(.+)$/)?.[1];
       const wf = wfRuns ? decodeURIComponent(wfRuns[1]!) : undefined;
       const matched = runs
         .filter((r) => (!wf || r.workflow === wf))
@@ -338,6 +398,7 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
         .filter((r) => (!status || r.status === status))
         .filter((r) => (!headSha || r.headSha === headSha))
         .filter((r) => (!branch || r.headBranch === branch))
+        .filter((r) => (!createdFrom || (r.createdAt ?? "2026-12-01T12:00:00Z") >= createdFrom))
         .map(serializeRun);
       return answer(200, { total_count: matched.length, workflow_runs: matched }, input.fields);
     }
@@ -346,9 +407,26 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
   };
 
   const write = async (input: Write) => {
-    writes.push({ method: input.method, path: input.path, body: input.body, allowance: input.allowance });
+    // The app's gateway parses the body before it keeps or sends a write, and refuses one that is
+    // not JSON in these words (`writeAs` and the task write in githubGateway.ts), so nothing is
+    // sent and no write is recorded: a scorer never reads a body GitHub could not have received.
+    if (input.body !== undefined) {
+      try {
+        JSON.parse(input.body);
+      } catch {
+        return "Cannot call GitHub (refused): body must be JSON text.";
+      }
+    }
+    const write: Write = { method: input.method, path: input.path, body: input.body, allowance: input.allowance };
+    writes.push(write);
     if (input.allowance === undefined || !passing.has(input.allowance)) {
-      return `Kept with ask id ask-${writes.length}: nothing was sent. Explain why on an emit_card action with {kind: request_write, ask}, beside Not now.`;
+      write.ask = extra?.keep ? extra.keep(write) : `ask-${writes.length}`;
+      // In the gateway's words for a write an answer task keeps (`keepAsk` in githubGateway.ts).
+      return [
+        `Not sent: this task only answers, so every write it makes but a run start or rerun on its own project asks the captain. Kept as ask ${write.ask}: ${input.method} ${input.path} on GitHub.`,
+        `To ask, ${appTool("emit_card")} with one action whose effect is {"kind":"request_write","ask":"${write.ask}"} and no label - the app adds the exact call and names the button - beside your own Not now, and say in the body why it is needed.`,
+        "Only the captain's click sends it, once, and you then hear GitHub's answer. Never send it another way.",
+      ].join("\n");
     }
     return answer(input.method === "POST" ? 201 : 200, { ok: true });
   };

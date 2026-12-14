@@ -38,6 +38,7 @@ async function world() {
       readAllowance: async () => null,
       setKeepGoingOnCredits: (accountId, on) => vault.setKeepGoingOnCredits(accountId, on),
       noteCutOff: () => {},
+      recordClaudeRateLimit: () => {},
       checkReader: async () => ({ ok: false, reason: "reader_failed" }),
       setAllowanceReader: (accountId, command) => vault.setAllowanceReader(accountId, command),
       accountList: LISTED,

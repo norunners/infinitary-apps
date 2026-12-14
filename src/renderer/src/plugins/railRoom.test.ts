@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type RailRoomPanel, railRoom } from "./railRoom";
+import { headersOnlyRoom, heldByLift, type RailRoomPanel, railRoom } from "./railRoom";
 
 // INF-609's accepted middle-first ladder: real header and four-row body readings.
 const panels: RailRoomPanel[] = [
@@ -57,4 +57,32 @@ it("INF-609 write-move: a More choice returns even when the other panels were ex
   const result = railRoom(pinned, 144, 12, 40, "Open changes");
   expect(result.hidden.has("Open changes")).toBe(false);
   expect(result.hidden.size).toBe(3);
+});
+
+// A held panel keeps its rail lifted, which stops the rail folding and
+// reopening; only a panel the lift itself folded may be held, not one that
+// never fit.
+describe("what the lift alone folded", () => {
+  const [tasks] = panels.slice(-1);
+  const rail = tasks ? [tasks] : [];
+  const room = (height: number) => railRoom(rail, height, 12, 40);
+
+  it("holds a panel that fits down to the window's bottom and not above the input", () => {
+    expect([...heldByLift(room(150), room(200))]).toEqual(["Tasks"]);
+  });
+  it("holds no panel that would be folded either way", () => {
+    expect([...heldByLift(room(100), room(150))]).toEqual([]);
+  });
+});
+
+// The header-only fallback (docs/renderer.md): a rail with no room above the
+// input for each panel's header keeps its full height and shows only headers.
+describe("a rail with no room above the main message", () => {
+  const shown = panels.map((panel) => ({ ...panel, collapsed: false }));
+
+  it("folds every panel to its header and gathers none where the headers fit", () => {
+    const room = headersOnlyRoom(shown, 2_000, 12, 40);
+    expect([...room.folded]).toEqual(shown.map((panel) => panel.id));
+    expect(room.hidden.size).toBe(0);
+  });
 });

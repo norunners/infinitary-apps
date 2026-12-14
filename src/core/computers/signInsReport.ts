@@ -5,14 +5,19 @@ import { backendForProvider, type ProviderView } from "@shared/providers";
 import type { QuotaSnapshotView } from "@shared/quota";
 import {
   ACCOUNT_LIST_ID_MAX,
+  type AntigravityMoved,
   type ComputerForges,
   type ComputerSignIns,
+  LIMIT_REFUSALS_MAX,
+  type LimitRefusal,
   SERVED_MODELS_MAX,
   servedForHome,
 } from "@shared/signIns";
 import { claudeReasoningCapabilities } from "../claude/reasoning";
 import type { ServedModels } from "../models/servedModels";
 import type { AccountVault } from "../pi/accountVault";
+import { listRead } from "../routing/modelNews";
+import { ownAccountFacts } from "./accountFacts";
 
 /**
  * What one computer holds of its own sign-ins, read where they live: its
@@ -38,49 +43,74 @@ export type SignInsSource = {
   accountList?: (accountId: string) => readonly string[] | undefined;
   speedCapabilities?: (accountId: string, id: string) => readonly CrewSpeed[] | undefined;
   speedExpiresAt?: (accountId: string, id: string) => number | undefined;
+  /** Whether an account's list is one a departure may read (`listRead`); absent, none is. */
+  listRead?: (accountId: string, providerId: string) => boolean;
+  /** Each account refused for its limit while this run lasts (`OwnAllowance.refusedForLimit`). */
+  refusedForLimit?: () => readonly LimitRefusal[];
+  /** What this start's move onto one Antigravity account did (`AntigravityHome.moved`); absent, nothing to say. */
+  antigravityMoved?: () => AntigravityMoved | undefined;
 };
 
 /**
  * One computer's sign-ins in the one shape every computer reports them in
  * (docs/helper.md, "A new feature"): a computer that runs work sends it to
  * its home, and the home builds the same shape of itself through the
- * computer port (`./computers.ts`), so a rule reads both the same way.
+ * computer port (`./computers.ts`), so a rule reads both the same way. Its
+ * account facts are the ones the home's own account choice reads
+ * (`ownAccountFacts`), with each status read afresh and the model lists
+ * bounded for the wire.
  */
 export async function signInsReport(source: SignInsSource): Promise<ComputerSignIns> {
   const views = await source.vault.views();
+  const facts = ownAccountFacts({
+    rows: () => views,
+    vault: source.vault,
+    allowance: source.allowance,
+  });
   const forges = source.forges?.();
+  const refused = source.refusedForLimit?.() ?? [];
+  const moved = source.antigravityMoved?.();
   return {
     providers: source.providers(),
-    accounts: source.rows ? source.rows(views) : views,
-    quota: source.allowance(),
+    accounts: source.rows ? source.rows(facts.accounts) : facts.accounts,
+    quota: facts.quota,
     ...(forges ? { forges } : {}),
+    // The newest refusals, within what the home reads (`computerSignInsSchema`).
+    ...(refused.length > 0
+      ? { limitRefused: [...refused].sort((a, b) => a.at - b.at).slice(-LIMIT_REFUSALS_MAX) }
+      : {}),
+    ...(moved ? { antigravityMoved: moved } : {}),
     // Always present, so a reader can tell this computer from one too old to say.
     custom: source.vault.customViews(),
-    served: source.vault
-      .availableModelsByAccount()
-      .filter((row) => source.servedProvider?.(row.providerId) ?? true)
-      .map((row) => ({
-        accountId: row.accountId,
-        ...accountListOf(source, row.accountId, row.providerId),
-        models: servedForHome(
-          row.providerId,
-          row.models.map((model) => {
-            if (model.provider === "anthropic-claude")
-              return { ...model, reasoningCapabilities: claudeReasoningCapabilities(model.id) };
-            const speeds =
-              model.provider === "openai-codex"
-                ? source.speedCapabilities?.(row.accountId, model.id)
+    served: (facts.served ?? []).flatMap((row) => {
+      const providerId = views.find((view) => view.id === row.accountId)?.providerId;
+      if (!providerId || !(source.servedProvider?.(providerId) ?? true)) return [];
+      return [
+        {
+          accountId: row.accountId,
+          ...accountListOf(source, row.accountId, providerId),
+          ...(source.listRead ? { read: source.listRead(row.accountId, providerId) } : {}),
+          models: servedForHome(
+            providerId,
+            row.models.map((model) => {
+              if (model.provider === "anthropic-claude")
+                return { ...model, reasoningCapabilities: claudeReasoningCapabilities(model.id) };
+              const speeds =
+                model.provider === "openai-codex"
+                  ? source.speedCapabilities?.(row.accountId, model.id)
+                  : undefined;
+              const speedsUntil = speeds
+                ? source.speedExpiresAt?.(row.accountId, model.id)
                 : undefined;
-            const speedsUntil = speeds
-              ? source.speedExpiresAt?.(row.accountId, model.id)
-              : undefined;
-            return {
-              ...model,
-              ...(speeds && speedsUntil ? { speeds: [...speeds], speedsUntil } : {}),
-            };
-          }),
-        ),
-      })),
+              return {
+                ...model,
+                ...(speeds && speedsUntil ? { speeds: [...speeds], speedsUntil } : {}),
+              };
+            }),
+          ),
+        },
+      ];
+    }),
   };
 }
 
@@ -116,13 +146,14 @@ export function computerForgesOf(view: ForgesView): ComputerForges {
 }
 
 /** The served models' reads `servedLists` asks of each account. */
-export type ServedLists = Pick<ServedModels, "read" | "speeds" | "speedExpiresAt">;
+export type ServedLists = Pick<ServedModels, "read" | "reads" | "speeds" | "speedExpiresAt">;
 
 /** What a computer's served models say of each account, as `SignInsSource` reads it. */
 export function servedLists(
   served: ServedLists,
-): Pick<SignInsSource, "accountList" | "speedCapabilities" | "speedExpiresAt"> {
+): Pick<SignInsSource, "accountList" | "speedCapabilities" | "speedExpiresAt" | "listRead"> {
   return {
+    listRead: (accountId, providerId) => listRead(served, providerId, accountId),
     accountList: (accountId) => served.read(accountId)?.models.map((model) => model.id),
     speedCapabilities: (accountId, id) => served.speeds(accountId, id),
     speedExpiresAt: (accountId, id) => served.speedExpiresAt(accountId, id),

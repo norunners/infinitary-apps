@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "action-names-its-source",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Your first mate acts on your words only when they are yours",
+      "body": "When you send a message while your first mate is reading a crewmate's report, a schedule's run or a notice, each thing it does now says which of them it answers. Your words keep their full weight, and a report or a schedule never acts as if you had said it. Before, the turn as a whole was judged, so your message could lose its weight beside a report, and a report's turn could borrow your words.",
+      "noPicture": "This changes what the first mate may do on whose words, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

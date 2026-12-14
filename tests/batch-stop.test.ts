@@ -300,6 +300,16 @@ describe("releasing the batch watch runner", () => {
   const code = ended(CODE_CHECKS);
   const skipped = ended(" · Confirm failed ${{ matrix.group }}");
   const installer = ended(" · Install and run the Windows app (fresh Windows 11)");
+  // Since the Windows check runs each journey in a job of its own, the card
+  // overlay's job ends beside the installed app's: the same row under its name.
+  const overlay = {
+    ...installer,
+    id: installer.id + 1,
+    name: installer.name.replace(
+      " · Install and run the Windows app (fresh Windows 11)",
+      " · Show the card overlay over a game (fresh Windows 11)",
+    ),
+  };
   const built = ended(" · Build the Windows installer");
   const run = batchRun("batch-run-1768.json");
   const starting = watchedAt(run, "2026-11-17T02:02:00Z");
@@ -321,7 +331,12 @@ describe("releasing the batch watch runner", () => {
       { rows: [], settled: false },
       { rows: [built], settled: false },
       { rows: [built, { ...installer, status: "queued", conclusion: null }], settled: false },
-      { rows: [installer], settled: true },
+      { rows: [installer], settled: false },
+      {
+        rows: [installer, { ...overlay, status: "in_progress", conclusion: null }],
+        settled: false,
+      },
+      { rows: [installer, overlay], settled: true },
       { rows: [{ ...built, conclusion: "failure" }], settled: true },
       { rows: [{ ...skipped, name: skippedWindows }], settled: true },
     ];
@@ -347,13 +362,13 @@ describe("releasing the batch watch runner", () => {
     const subsets = 2 ** confirms.length;
     for (let mask = 0; mask < subsets; mask++) {
       const listed = confirms.filter((_job, i) => (mask & (1 << i)) !== 0);
-      const jobs = [code, installer, mac, ...listed];
+      const jobs = [code, installer, overlay, mac, ...listed];
       expect(batch.state(jobs, filesRead)).toBe(mask === subsets - 1 ? "ended" : "running");
     }
     for (const unread of filesRead) {
       const otherLogs = new Set(filesRead);
       otherLogs.delete(unread);
-      expect(batch.state([code, installer, mac, ...confirms], otherLogs)).toBe("running");
+      expect(batch.state([code, installer, overlay, mac, ...confirms], otherLogs)).toBe("running");
     }
   });
 
@@ -459,7 +474,7 @@ describe("batch-checks.yml stops at a failed code check", () => {
         strategy: { "job-index": index },
       }),
     );
-    expect(confirmGroups).toHaveLength(8);
+    expect(confirmGroups).toHaveLength(9);
     const linuxGroups = [
       ...groups(verify["linux-tests"]!, sweepInputs),
       ...confirmGroups,
@@ -472,9 +487,17 @@ describe("batch-checks.yml stops at a failed code check", () => {
     // The Windows check, when the batch reaches it, stops with the sweep.
     expect(jobs.windows!.uses).toBe("./.github/workflows/windows.yml");
     const windows = jobsOf("windows.yml");
-    const windowsGroups = ["build", "check"].map((id) =>
-      workflowString(windows[id]!.concurrency!.group, { github, inputs, matrix: { round: 1 } }),
-    );
+    // The check is a job for each journey, each in a group of its own.
+    const windowsGroups = [
+      workflowString(windows.build!.concurrency!.group, { github, inputs, matrix: { round: 1 } }),
+      ...["installed-windows", "card-overlay-windows"].map((journey) =>
+        workflowString(windows.check!.concurrency!.group, {
+          github,
+          inputs,
+          matrix: { round: 1, journey },
+        }),
+      ),
+    ];
     // Each group is this run attempt's own, so no other run is stopped, and
     // no two jobs share one.
     const stoppable = [...sweepGroups, ...windowsGroups];

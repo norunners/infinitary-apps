@@ -1,0 +1,8 @@
+{
+  "title": "Desk",
+  "api": 2,
+  "placement": { "x": "left", "y": "top" },
+  "reads": ["tasks.board"],
+  "moves": true,
+  "actions": ["notifications"]
+}

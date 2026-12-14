@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "organization-hooks-admin-guide",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "The administrator guide now shows how to run an organization's hooks before every crew action",
+      "body": "Manage Infinitary in your organization, on the docs site in every language it speaks, now shows how to set an organization's hooks in Claude Code's own hooks format and how to keep only those hooks, turning each person's own hooks off. It explains which actions a hook covers, how a hook stops an action, and why a hook that cannot run stops every action it covers. The Mac configuration profile, the Windows Group Policy templates and the policy files each offer an example hook, set apart until an administrator installs the program it runs.",
+      "noPicture": "Nothing in the app changes; the guide and its files are on the docs site.",
+      "docsSite": [
+        "manage-in-your-organization"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

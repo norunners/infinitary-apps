@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import { basename, dirname, extname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { allowanceOfferOf } from "@shared/captainAllowances";
 import { cardPictureFiles } from "@shared/cardPictures";
 import {
   type Card,
@@ -25,8 +26,7 @@ import {
 import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { forgePlace } from "@shared/forge";
 import { fixedHoldWords, overridePasses, softHoldWords } from "@shared/holds";
-import type { ValidationPermission } from "@shared/liveValidation";
-import { VALIDATION_GAPS_FIELD } from "@shared/liveValidation";
+import { runWithCarried } from "@shared/liveValidation";
 import { mergeActionsOf } from "@shared/mergeHeld";
 import type { MergeReview } from "@shared/mergeReview";
 import { hostedPresentation } from "@shared/presentationDestination";
@@ -45,6 +45,7 @@ import {
 } from "@shared/vocabulary";
 import { NEVER_SENT_AGAIN, type WriteAsk } from "@shared/writeAsk";
 import { appTool } from "../axi/appToolWords";
+import { withoutBrowserActions } from "../browser/browserPolicy";
 import { contractChange } from "../connection/contractChanges";
 import type { CaptainPlace } from "../devices/captainPlaces";
 import { crewmateCardPicturesDir } from "../paths";
@@ -75,9 +76,8 @@ import { CardBrowserActions } from "./cardBrowserActions";
 import { revisionNotice } from "./cardChanges";
 import { crewmateCardId, ownCardId, ownCardShown } from "./cardEmit";
 import type { CardService } from "./cardService";
-import { escapeCardText } from "./cardText";
 import type { CardCaller } from "./cardThreads";
-import { allowsRefusal, standingAction, standingRefusal, standingStrip } from "./cardYeses";
+import { allowsStop, standingAction, standingRefusal, standingStrip, yesStrip } from "./cardYeses";
 import type { TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { manualHoldWords } from "./deliveryWakes";
@@ -88,13 +88,21 @@ import {
   keptApprovalLine,
 } from "./mergeAuthorization";
 import { type MergeCardWalk, mergeCardAnswer } from "./mergeCardSteps";
+import { keepPlanShown, withPlanCritique } from "./planCritiques";
 import { planCardBody } from "./planPartsStrip";
 import { checkPlanDeclaration, keepPlanSteps, type PlanEventCheck } from "./planStarts";
-import { allowsStrip, skipRulesStrip, writeAskStrip } from "./requestStrips";
+import { skipRulesStrip, writeAskStrip } from "./requestStrips";
 import type { MergeBehind } from "./settleCardFacts";
 import type { SettleOwners } from "./settleOwners";
 import { contributionStatusLine, pendingMergeLine } from "./settleWords";
 import { seenBefore, sinceSeenNotice, sinceSeenSection } from "./sinceSeen";
+import {
+  refuseValidationBinding,
+  stackAsks,
+  validationPermissionsOf,
+  validationRequestStrip,
+  validationRequestsOf,
+} from "./validationQuestion";
 import { deliverableOf, mergesInOwnBatch, taskContributesUpstream } from "./workShape";
 
 /** A crewmate can name the answered card it asks again (`asks_again`). */
@@ -127,7 +135,7 @@ function mergesOwn(actions: readonly { effect?: unknown }[] | undefined): boolea
 
 function settles(actions: readonly { effect?: unknown }[] | undefined): boolean {
   return (actions ?? []).some((action) => {
-    const typed = action as Parameters<typeof mergeEffectOf>[0];
+    const typed = action as Parameters<typeof settleEffectOf>[0];
     return mergeEffectOf(typed) !== undefined || settleEffectOf(typed) !== undefined;
   });
 }
@@ -556,7 +564,7 @@ export class CrewmateCards {
     checkedHead?: string,
     presentationChecked?: { revision: number; head: string },
   ): string | Promise<string> {
-    if (input.allows) allowsRefusal(input);
+    const stopped = allowsStop(input, () => this.options.tasks.timeline(task.id));
     const asked = mergeOf(input.actions);
     // The version a card shows: its saved story's, once the story is read
     // (the call that names a presentation comes back here with it).
@@ -698,36 +706,17 @@ export class CrewmateCards {
         if (!current) throw new Error("The task closed while reading its version.");
         const binding = input.validationDecision;
         if (binding) {
-          if (
-            settles(input.actions) ||
-            input.actions.some((action) => requestWriteEffectOf(action))
-          )
-            throw new Error(
-              "A validation question cannot also merge or send another write; keep those separate.",
-            );
-          if (!input.actions.some((action) => action.id === binding.action && !action.effect))
-            throw new Error(
-              "The validation approval must be an ordinary decision action, not a merge or another effect.",
-            );
           const requests = validationRequestsOf(binding);
-          if (requests.length > 1) {
-            // INF-1824: the checklist's ticks are the captain's own, so no
-            // author script or field may share the frame with them.
-            const permissions = current.delivery?.liveValidation?.permissions ?? [];
-            if (
-              new Set(requests).size !== requests.length ||
-              requests.some(
-                (id) => permissions.find((item) => item.request.id === id)?.request.kind !== "gap",
-              )
-            )
-              throw new Error(
-                "A checklist names distinct gap requests of one version; ask about a check approval or an effect on its own card.",
-              );
-            if (/<script\b/i.test(input.body) || input.body.includes(VALIDATION_GAPS_FIELD))
-              throw new Error(
-                "A gap checklist card carries no script and no field of its own; the app draws the checklist.",
-              );
-          }
+          refuseValidationBinding(
+            input,
+            binding,
+            current.delivery?.liveValidation?.permissions ?? [],
+            {
+              id: input.id ? crewmateCardId(task.id, input.id) : undefined,
+              asks: stackAsks(this.host.cards),
+              owns: (other) => other.startsWith(crewmateCardId(task.id, "")),
+            },
+          );
           let state = current.delivery?.liveValidation;
           for (const request of requests)
             state = checkValidationTransition(
@@ -753,10 +742,11 @@ export class CrewmateCards {
             );
         }
         if (reviewedMerge) {
-          const proof = current.delivery?.liveValidation?.runs.at(-1);
-          if (proof)
+          const state = current.delivery?.liveValidation;
+          const proof = runWithCarried(state, state?.runs.at(-1));
+          if (proof.length)
             await verifyKeptValidationEvidence(
-              proof.evidence,
+              proof.flatMap((run) => run.evidence),
               crewmateCardPicturesDir(this.options.paths, task.id),
               task.id,
             );
@@ -869,13 +859,20 @@ export class CrewmateCards {
       sinceSeen: sinceSeenGiven,
       ...declared
     } = input;
+    const browserDisabled = this.options.browserDisabled?.(task.id) === true;
+    if (browserDisabled && declared.actions) {
+      declared.actions = withoutBrowserActions(declared.actions);
+    }
     const sinceSeen = sinceSeenGiven?.trim() || undefined;
-    const handoff = this.browser.browserHandoffOf(declared.actions ?? [], browserHandoff);
+    const handoff = browserDisabled
+      ? undefined
+      : this.browser.browserHandoffOf(declared.actions ?? [], browserHandoff);
     // A browser button with a page opens that page from the project
     // (docs/task-browser.md, "A page from the project"); without one it is
     // the door to the browser the task holds now.
-    const attachment =
-      browserPage !== undefined
+    const attachment = browserDisabled
+      ? undefined
+      : browserPage !== undefined
         ? this.browser.pageAttachment(task.id, browserButton, browserPage, handoff !== undefined)
         : this.browser.browserAttachment(task.id, browserButton, handoff !== undefined);
     const finished = this.withCompletionActions(task.id, {
@@ -913,21 +910,17 @@ export class CrewmateCards {
     const strip =
       (this.requestStrip(task.id, shown.actions) ?? "") +
       (input.validationDecision
-        ? this.validationRequestStrip(
-            task.id,
-            validationRequestsOf(input.validationDecision),
+        ? validationRequestStrip(
+            validationPermissionsOf(
+              this.options.tasks.get(task.id),
+              validationRequestsOf(input.validationDecision),
+            ),
             shown.actions.find((action) => action.id === input.validationDecision?.action)?.label ??
               input.validationDecision.action,
           )
         : "") +
       (input.standing ? standingStrip(input.standing.covers) : "") +
-      (input.allows
-        ? allowsStrip(
-            shown.actions.find((action) => action.id === input.allows?.action)?.label ??
-              input.allows.action,
-            input.allows.covers,
-          )
-        : "");
+      (input.allows ? yesStrip(shown.actions, input.allows, stopped) : "");
     // What changed since the captain's last merge card (INF-3715): the app
     // hands the crewmate the facts in the answer, and draws its label naming
     // the captain's last act there, with the crewmate's own summary under
@@ -984,21 +977,20 @@ export class CrewmateCards {
       // words, never inside it.
       const id = this.host.cards.emitCrewmateCard(
         task.id,
-        risk ? { ...card, risk } : card,
+        withPlanCritique(this.options.tasks, task.id, input, risk ? { ...card, risk } : card),
         task.title,
         task.session?.modelLabel() ?? task.session?.modelRef()?.id ?? "Unknown model",
         this.host.cardPlace(task.id),
         this.takesAsksAgain(task.id),
       );
+      keepPlanShown(this.options.tasks, task.id, id, input);
       // INF-3170 piece 2: the card's marked yes, bound to the offer it was
       // shown on; a revision without one offers none.
       const allowsOffer = input.allows ? this.host.cards.get(id)?.offerId : undefined;
       this.options.tasks.delivery.offerAllowance(
         task.id,
         id,
-        input.allows && allowsOffer
-          ? { offer: allowsOffer, action: input.allows.action, covers: input.allows.covers.trim() }
-          : undefined,
+        allowanceOfferOf(input.allows, allowsOffer),
       );
       if (input.validationDecision) {
         const offered = this.host.cards.get(id);
@@ -1217,7 +1209,11 @@ export class CrewmateCards {
   /**
    * The app's merge from a card was refused: the card it took is put back
    * as it went up, with the captain's buttons, while the task is open and
-   * the card still shows only the merging line.
+   * the card still shows only the merging line. With its crewmate idle no
+   * close-out is coming to release it, so it reaches the stage now. The put
+   * gives it a new offer, so the offer kept when it went up moves to that
+   * one, or the captain's press on the returned card would name no kept
+   * offer and be refused (#1135).
    */
   private restoreButtons(taskId: string, shown: Card): void {
     const record = this.options.tasks.get(taskId);
@@ -1225,6 +1221,15 @@ export class CrewmateCards {
     if (!record || TaskService.isClosed(record) || !current || current.actions.length > 0) return;
     if (current.lifecycleId !== shown.lifecycleId) return;
     this.host.cards.put(shown);
+    if (!this.host.settling.locks.working(taskId)) this.host.cards.releaseHeld(shown.id);
+    const offerId = this.host.cards.get(shown.id)?.offerId;
+    const offers = this.options.tasks.get(taskId)?.delivery?.completionOffers ?? [];
+    const kept = (offer: CompletionOffer) =>
+      offer.cardId === shown.id && offer.offerId === shown.offerId;
+    if (!offerId || offerId === shown.offerId || !offers.some(kept)) return;
+    this.options.tasks.delivery.recordPermissionRecords(taskId, {
+      completionOffers: offers.map((offer) => (kept(offer) ? { ...offer, offerId } : offer)),
+    });
   }
 
   /**
@@ -1652,102 +1657,9 @@ export class CrewmateCards {
     this.options.tasks.delivery.recordCardRefusal(task.id, refusal);
   }
 
-  private validationRequestStrip(
-    taskId: string,
-    requestIds: string[],
-    approvalLabel: string,
-  ): string {
-    const permissions = requestIds.map((requestId) => {
-      const permission = this.options.tasks
-        .get(taskId)
-        ?.delivery?.liveValidation?.permissions.find((item) => item.request.id === requestId);
-      if (!permission) throw new Error("That validation request is not on this task.");
-      return permission;
-    });
-    const permission = permissions[0] as ValidationPermission;
-    const request = permission.request;
-    const lasting =
-      "This version and every later one, until that check runs and fails or leaves the list of checks. It records no live pass and merges nothing.";
-    const gapDetails = (gap: ValidationPermission) => {
-      if (gap.request.kind !== "gap") return "";
-      const list = (items: string[]) =>
-        `<ul>${items.map((item) => `<li>${escapeCardText(item)}</li>`).join("")}</ul>`;
-      return [
-        "<details><summary>The recorded gap</summary><dl>",
-        `<dt>Version</dt><dd class="inf-mono">${escapeCardText(gap.request.head.slice(0, 7))}</dd>`,
-        `<dt>Missing</dt><dd>${escapeCardText(gap.request.missingCapability)}</dd>`,
-        `<dt>Why it cannot run</dt><dd>${escapeCardText(gap.request.reason)}</dd>`,
-        `<dt>Tried instead</dt><dd>${list(gap.request.alternatives.map((item) => `${item.attempted}: ${item.result}`))}</dd>`,
-        `<dt>Ways to close it</dt><dd>${list(gap.request.remedies)}</dd>`,
-        "</dl></details>",
-      ].join("");
-    };
-    if (permissions.length > 1) {
-      // INF-1824: one checklist for a version's gaps. Rows start unticked;
-      // the click accepts exactly the ticked rows and keeps the rest held.
-      // Its rows are one required question (INF-4497 finding 3), so the
-      // card holds its main button until a row is ticked. The frame bridge
-      // runs Check all: a script here would make the card a playable
-      // preview, whose questions no key steps through.
-      return [
-        '<section class="inf-call inf-call-gap" data-inf-call="gap">',
-        `<fieldset data-inf-options-only><legend>${escapeCardText(approvalLabel)} lets the ticked checks go ahead without live proof and keeps the rest held</legend>`,
-        '<label><input type="checkbox" data-inf-check-all> Check all</label>',
-        ...permissions.map(
-          (gap) =>
-            `<div><label><input type="checkbox" name="${VALIDATION_GAPS_FIELD}" value="${escapeCardText(gap.request.id)}" required> ${escapeCardText(gap.scenario.action)}</label>${gapDetails(gap)}</div>`,
-        ),
-        "</fieldset>",
-        `<p class="inf-muted">${lasting}</p>`,
-        "</section>",
-      ].join("");
-    }
-    if (request.kind === "gap") {
-      return [
-        '<section class="inf-call inf-call-gap" data-inf-call="gap">',
-        `<div class="inf-call-k">${escapeCardText(approvalLabel)} lets this go ahead without live proof of</div>`,
-        `<div class="inf-call-line" data-inf-call-line>${escapeCardText(permission.scenario.action)}</div>`,
-        `<p class="inf-muted">${lasting}</p>`,
-        gapDetails(permission),
-        "</section>",
-      ].join("");
-    }
-    if (request.kind === "check") {
-      // INF-1824: the approval is kept on the check by its id, for the
-      // resources and cost per run the check declares.
-      const entries: [string, string][] = [
-        ["Check", permission.scenario.action],
-        ["What it uses", permission.scenario.resources ?? ""],
-        ["Cost of one run", permission.scenario.cost ?? ""],
-      ];
-      return `<section class="inf-panel"><h3>Check approval</h3><dl>${entries.map(([name, value]) => `<dt>${escapeCardText(name)}</dt><dd>${escapeCardText(value)}</dd>`).join("")}</dl><p>${escapeCardText(approvalLabel)} covers every later run of this check in this task, after fixes and on later versions, while each run uses only these and costs no more than this. It grants no merge permission.</p></section>`;
-    }
-    const entries: [string, string][] = [
-      ["Version", request.head.slice(0, 7)],
-      ["Scenario", permission.scenario.action],
-    ];
-    entries.push(
-      ["Action", request.action],
-      ["Destination", request.destination],
-      ["Who can see it", request.audience],
-      ["Purpose", request.purpose],
-      ["Lasting effects", request.lastingEffects],
-      ["Cleanup", request.cleanup],
-      ["Access", request.access],
-    );
-    const exact = request.forgeWrite
-      ? `<details><summary>Exact request</summary><pre>${escapeCardText(`${request.forgeWrite.host} ${request.forgeWrite.method} ${request.forgeWrite.path}\nBody SHA-256: ${request.forgeWrite.bodyDigest ?? "No body"}`)}</pre></details>`
-      : "";
-    return `<section class="inf-panel"><h3>Validation action</h3><dl>${entries.map(([name, value]) => `<dt>${escapeCardText(name)}</dt><dd>${escapeCardText(value)}</dd>`).join("")}</dl>${exact}<p>This choice grants no merge permission and covers only this action.</p></section>`;
-  }
-
   private isAnswerTask(taskId: string): boolean {
     return deliverableOf(this.options.tasks.get(taskId)) === "answer";
   }
-}
-
-function validationRequestsOf(binding: { request: string; gaps?: string[] }): string[] {
-  return [binding.request, ...(binding.gaps ?? [])];
 }
 
 /** A contribution refused before it reached the card's writer, in its typed shape. */

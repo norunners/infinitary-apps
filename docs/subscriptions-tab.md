@@ -82,6 +82,7 @@ Its account in use carries no tag and no ✱: once a computer's group lists two 
 The first row names the provider with "one at a time" under it ("one at a time · none active" while none is), each later row names it in `--fg-3`, and a rail joins one stop per account before its name: lit for the account in use, hollow for the others.
 A row not in use is dimmed and reads "not active" where its verdict goes, unless it is paused or needs a sign-in, whose own line comes first.
 A lone account is drawn like any other provider's row.
+A provider whose view says `oneAccount` (Antigravity on agy's own sign-in, docs/antigravity-client.md, "One account on agy's own sign-in") lists one account per computer, so this group never forms: its row offers no `Make active` and no "Sign in with another Google account", and its chip, once the row is there, is off with words naming the program's sign-in.
 Every row not in use has `Make active` in its menu in place of the "Prefer for crew work" switch, with the detail "Replaces {active} for {provider} work" ("No {provider} account is active" while none is), and the first mate's account picker lists only the active account.
 A press on a hollow stop, or `Make active`, switches nothing yet: it arms one question under the provider's last row, "Make {to} the active {provider} account?" with "Tasks on {from} move to {to} and start a new conversation."
 ("No {provider} account is active." while none is), and only its `Make {to} active` switches; Cancel or Escape leaves everything as it was.
@@ -105,16 +106,19 @@ It covers subscriptions, key sign-ins, Custom API connections, Amazon Bedrock an
 `usedOn` is the one rule every routing path reads: an account serves a task only while it is on All projects or lists the task's project, and work tied to no project uses only an account on All projects.
 An account saved before the setting existed reads All projects.
 
-After a sign-in from Add account, if another account is already connected here or on a computer that runs work, the new row asks once where to use it, in the same checklist the menu opens, under the same "Use {account} on" legend naming the new account.
-All projects is selected; Selected projects opens the project boxes.
+After a sign-in from Add account, if another account is already connected here or on a computer that runs work, the new row asks once where to use it, in the same projects picker the menu opens, under the same "Use {account} on" legend naming the new account.
+All projects is selected; Selected projects opens the picker's search and project boxes.
 In Settings → Projects, Add project lists limited accounts with unchecked boxes before setup, whether the project starts empty, links a folder or comes from a remote repository.
 A checked account adds only the newly created project to its own saved list; adding a repository to an existing project makes no account changes.
 If access cannot be confirmed for a selected account, setup still opens the new project's page and names the affected accounts.
 
-The row menu's Use on item, in its settings group after Prefer for crew work, says what it is set to now and opens a checklist under the row (`accounts/UseOnPanel.tsx`): All projects or Selected projects, and while Selected, one box per project not archived, plus any archived one the account still names.
+The row menu's Use on item, in its settings group after Prefer for crew work, says what it is set to now and opens the shared projects picker under the row (`accounts/UseOnPanel.tsx` around `settings/ProjectsPicker.tsx`, the design skill's `ProjectsPicker`), the same one Settings → Panels uses for a panel's projects.
+It offers All projects or Selected projects; while Selected, it adds a search by name or key, an "N of M selected" count, Select all shown and Clear, and a scrolling list with one box per project not archived, plus any archived one the account still names, so a hundred projects stay workable.
+The projects already saved come first, and a chosen project stays chosen while the search hides it.
+Save sends only listed projects, so a project removed since the account named it drops out.
 Save is off until Selected names a project, and says so; Escape or Cancel closes it unsaved; an error the save met shows beside the buttons.
 A limited row shows a quiet mono tag, such as "2 projects", a Tab stop whose rest label names the projects (`docs/keyboard.md`, "Facts shown on rest").
-A Custom API connection, here or on a computer, has a Use on button beside its actions that opens the same checklist.
+A Custom API connection, here or on a computer, has a Use on button beside its actions that opens the same picker.
 This Mac saves it with `inf:accounts:use-on`; a computer that runs work saves its own with the `inf:sign-ins:use-on` order (`account-use-on`), and a computer whose Infinitary predates it shows the item dimmed with "update Infinitary there first".
 Add project appends the new project on the account’s own computer using `inf:sign-ins:allow-new-project`; without `project-setup-account-choices` on that computer, its box is dimmed with “Update Infinitary there first”.
 

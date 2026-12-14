@@ -3,7 +3,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { knownPanels } from "@shared/panelArrangement";
 import type { PersonalSnapshot } from "@shared/personal/manifest";
-import type { NamingRule } from "@shared/runbooks";
 import type { CoreEventSink } from "../events";
 import { protectedPlaces } from "../files/fileReach";
 import type { HostCapabilities } from "../host";
@@ -72,8 +71,6 @@ export async function startHomePersonal(options: {
   /** The installed plugins' and panels' saved data. */
   store: PersonalStore;
   repos: Pick<RepoRegistry, "ensurePersonal" | "personal">;
-  /** The active naming runbook's rule, which names every commit the host makes in the workspace. */
-  namingRule: () => NamingRule | null;
   knowledge: Pick<KnowledgeService, "directions">;
   /** The tree the Firstmate reads itself from, which seeds the workspace's skills. */
   skillsSourceDir: string;
@@ -106,7 +103,6 @@ export async function startHomePersonal(options: {
   // there once, before the seeder or any agent touches the workspace.
   await carryPanelInstructions({
     workspaceDir: paths.personalWorkspaceDir,
-    namingRule: options.namingRule,
     scope: repos.ensurePersonal(paths.personalWorkspaceDir).id,
     knowledge: options.knowledge,
     log,
@@ -120,7 +116,6 @@ export async function startHomePersonal(options: {
   });
   const personal = await PersonalExtensions.start({
     workspaceDir: paths.personalWorkspaceDir,
-    namingRule: options.namingRule,
     // The app's own design skill and the authoring skills are seeded from
     // the same tree the Firstmate reads itself from (Step 3).
     skillsSourceDir: options.skillsSourceDir,
@@ -289,6 +284,7 @@ export async function startHomePersonal(options: {
     beginLiveTask: (taskId) => personal.beginLiveTask(taskId),
     endLiveTask: (taskId) => personal.endLiveTask(taskId),
     commitTurn: (taskId, message) => personal.commitTurn(taskId, message),
+    wrote: (taskId, path) => personal.wrote(taskId, path),
     lint: (input) => personal.lint(input.id),
     place: (input) => personal.place(input.taskId, input.id),
     capture: (input) => personal.capture(input.id, input.taskId),

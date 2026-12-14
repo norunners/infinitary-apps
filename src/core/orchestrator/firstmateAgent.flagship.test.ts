@@ -9,7 +9,6 @@ import {
   CLAUDE_SEAT_MODEL,
   claudeFlagship,
 } from "../../../tests/helpers/claudeFlagship";
-import { freshDatabase } from "../../../tests/helpers/database";
 import { deferred } from "../../../tests/helpers/deferred";
 import {
   CLAUDE_MODEL,
@@ -31,16 +30,13 @@ import {
 } from "../../../tests/helpers/firstmateHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { SDKUserMessage } from "../../../tests/helpers/scriptedClaudeQuery";
-import type { ModelRuntime } from "../pi/types";
 import { parseCodexUsage } from "../quota/providers/codex";
 import type { SessionSpec } from "../session/session";
-import { InboxStore } from "../storage/inboxStore";
-import { ScheduleStore } from "../storage/scheduleStore";
 import { DELIVERY_COMPLETE } from "./contextDelivery";
 import { formatFlagshipError } from "./firstmateSeat";
-import { Flagship } from "./flagship";
 import { idleStallWays } from "./holds";
-import { Scheduler } from "./scheduler";
+import { FIRSTMATE_NO_PROVIDER_SIGN_IN_WORDS } from "./hostCards";
+import { digestEntry } from "./seatDigest";
 import { renderWake, type TypedWake } from "./wakes";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -535,65 +531,6 @@ describe("FirstmateAgent flagship binding (broker phase 6)", () => {
     expect(claude.prompts[0]).toContain('- the captain said "first"');
   });
 
-  it("names a mail watch the new model cannot serve in the first message after a move", async () => {
-    // INF-8950 finding 6, which the captain chose to build: after a move to a model that
-    // cannot read the mail an automation watches, the first message names that automation.
-    const db = freshDatabase();
-    let movedModel: () => string | undefined = () => undefined;
-    const scheduler = new Scheduler({
-      store: new ScheduleStore(db),
-      inbox: new InboxStore(db),
-      notify: () => {},
-      broadcastEvent: () => {},
-      // Mail is withheld from the first mate on Claude here, as the integrations withhold it on Antigravity.
-      events: {
-        find: (integration, event) => ({
-          integration,
-          connection: "google:ada@ortiz-studio.com",
-          name: "Google",
-          event,
-          label: "A message arrives",
-          every: 5,
-          ...(movedModel() === "anthropic-claude" ? { withheldFromFirstmate: true as const } : {}),
-        }),
-        look: async () => ({ cursor: "1", items: [] }),
-      },
-    });
-    const rule = scheduler.create(
-      { kind: "event", integration: "google", event: "message_received" },
-      "Tell me when the identity check email arrives: {{events}}",
-      true,
-      "Watch for Microsoft identity check email",
-    );
-    const t = setupWithFlagship({
-      db,
-      scheduler,
-      claudeSeat: true,
-      accounts: [
-        { id: "acct_codex", providerId: "openai-codex", label: "Codex", enabled: true },
-        claudeLogin(),
-      ],
-      availableModels: [CODEX_MODEL, CLAUDE_MODEL],
-    });
-    movedModel = () => t.agent.modelRef()?.provider;
-    t.setHeadroom("acct_codex", 40);
-    t.setHeadroom(CLAUDE_ACCOUNT, 80);
-    await t.agent.converse("first");
-    const codex = t.sessions[0] as FakeSession;
-    expect(codex.prompts[0]).not.toContain("Watch for Microsoft identity check email");
-    codex.emitTurnEnd("Answered on Codex.");
-    codex.resolveNextPrompt();
-    await tick();
-
-    await t.agent.applyModelSetting(CLAUDE_MODEL);
-    await t.agent.converse("second");
-    await tick();
-    const claude = t.sessions[1] as FakeSession;
-    expect(claude.prompts[0]).toContain(
-      `This turned-on automation reaches you on an integration that is not read for you on this model, so it fails from now on: "Watch for Microsoft identity check email" (rule id ${rule.id}, A message arrives in Google).`,
-    );
-  });
-
   it("records no move when a Settings pick keeps the seat's account", async () => {
     const t = setupWithFlagship({
       accounts: [{ id: "acct_codex", providerId: "openai-codex", label: "Codex", enabled: true }],
@@ -729,66 +666,6 @@ describe("the seat seam: the factory comes from the binding (W1 S4)", () => {
     expect(settings.getFirstmateModel()).toEqual({ provider: "fm-mock", id: "mock-1" });
     expect(specs[0]?.model).toEqual({ provider: "fm-mock", id: "mock-1" });
     expect(claudeSpecs).toEqual([]);
-  });
-
-  it("serves an Antigravity binding on the Antigravity seat, resuming its own conversation only", async () => {
-    // Intent: the captain's ask to fully support a Google AI plan through
-    // Antigravity, the first mate's seat included.
-    const model = { provider: "google-antigravity", id: "gemini-3-pro" };
-    const account = {
-      id: "acct_google",
-      providerId: "google-antigravity",
-      label: "Google AI Pro",
-      enabled: true,
-    };
-    const opened: SessionSpec[] = [];
-    const seatSession = fakeSession(model);
-    const { agent, specs, settings } = setup({
-      flagship: (store) =>
-        new Flagship({
-          vault: {
-            list: (providerId) =>
-              !providerId || providerId === account.providerId ? [account] : [],
-            get: (accountId) => (accountId === account.id ? account : undefined),
-            connectedSync: () => true,
-            servesSync: () => true,
-            withheldReason: () => undefined,
-            withheldDetail: () => undefined,
-            cutOff: () => undefined,
-            tryAgain: () => false,
-            runtimeFor: async () => {
-              throw new Error("the installed program's sign-in has no Pi runtime");
-            },
-            binding: () => ({ via: "antigravity-login" }),
-            pinnedAccount: (providerId) =>
-              providerId === account.providerId ? account.id : undefined,
-          },
-          settings: store,
-          quota: { latest: () => undefined },
-          baseRuntime: {} as ModelRuntime,
-        }),
-      availableModels: () => [model],
-      antigravitySeat: async (spec) => {
-        opened.push(spec);
-        return seatSession;
-      },
-    });
-    settings.setFirstmateSessionFile("/tmp/fm/sessions/pi.jsonl");
-    settings.setFirstmateClaudeSession("claude-previous");
-    settings.setFirstmateAntigravitySession("antigravity-previous");
-    await agent.converse("hello");
-    expect(specs).toEqual([]);
-    expect(opened).toHaveLength(1);
-    expect(opened[0]?.binding).toEqual({ backend: "antigravity", accountId: "acct_google" });
-    expect(opened[0]?.needs).toEqual({ steer: "native" });
-    expect(resumeOf(opened[0])).toEqual({
-      backend: "antigravity",
-      sessionId: "antigravity-previous",
-    });
-    // The attached conversation is now the pointer; the other backends' stay as they were.
-    expect(settings.getFirstmateAntigravitySession()).toBe("fm-session");
-    expect(settings.getFirstmateClaudeSession()).toBe("claude-previous");
-    expect(settings.getFirstmateSessionFile()).toBe("/tmp/fm/sessions/pi.jsonl");
   });
 
   it("serves a Claude binding on the Claude seat, resuming the Claude session only", async () => {
@@ -1294,5 +1171,99 @@ describe("Firstmate Auto shares one allowance-ranked pool across serving backend
     await t.agent.converse("hello");
     expect(t.settings.getFirstmateModel()).toEqual(CODEX_MODEL);
     expect(t.specs[0]?.binding.backend).toBe("pi");
+  });
+});
+
+// The ask: remove the first mate's Antigravity seat; Antigravity runs
+// crewmates only. A first mate saved on an Antigravity model moves at the
+// next start to the Auto pick among the other subscriptions, saved, named on
+// one card, and its first turn gets the seat-moved wake with the digest.
+describe("a first mate saved on Antigravity", () => {
+  const SAVED = { provider: "google-antigravity", id: "gemini-3-pro" };
+
+  it("moves to the Auto pick at the next start, names it on one card and tells its first turn", async () => {
+    const t = setupWithFlagship({
+      accounts: [{ id: "acct_codex", providerId: "openai-codex", label: "Codex", enabled: true }],
+      availableModels: [SAVED, CODEX_MODEL],
+    });
+    t.setHeadroom("acct_codex", 60);
+    t.settings.setFirstmateModel(SAVED);
+    t.settings.setFirstmateAntigravitySession("agy-harbour");
+    t.settings.setFirstmateSeatDigest([
+      digestEntry({
+        seat: "antigravity:agy-harbour",
+        at: 1,
+        trigger: "captain",
+        asked: ["Draft the harbour notice"],
+        tools: ["emit_card"],
+        said: "Drafted the harbour notice.",
+        failed: false,
+      }),
+    ]);
+
+    await t.agent.converse("are you there?");
+    await tick();
+
+    expect(t.settings.getFirstmateModel()).toEqual(CODEX_MODEL);
+    expect(t.specs[0]?.model).toEqual(CODEX_MODEL);
+    expect(t.specs[0]?.binding).toMatchObject({ backend: "pi" });
+    const moved = t.cards().filter((card) => card.id === "card-fm-crew-only");
+    expect(moved).toHaveLength(1);
+    expect(moved[0]?.title).toBe("Your first mate moved to gpt-5.5");
+    expect(moved[0]?.body).toBe(
+      "<p>Antigravity now runs only your crew, so Infinitary moved your first mate to gpt-5.5, on another of your subscriptions. It carries on from your recent conversation.</p>" +
+        "<p>To choose another model for your first mate, open Settings → Intelligence.</p>",
+    );
+    expect(t.db.prepare("SELECT COUNT(*) AS n FROM inbox WHERE ref = 'seat-moved'").get()).toEqual({
+      n: 1,
+    });
+    const prompt = (t.sessions[0] as FakeSession).prompts[0];
+    expect(prompt).toContain(
+      "you now answer on Codex (gpt-5.5); before, you answered on Antigravity (gemini-3-pro), which was no longer available.",
+    );
+    expect(prompt).toContain('- the captain said "Draft the harbour notice"');
+  });
+
+  it("stays moved: the next start opens on the saved pick and moves nothing", async () => {
+    const before = setupWithFlagship({
+      accounts: [{ id: "acct_codex", providerId: "openai-codex", label: "Codex", enabled: true }],
+      availableModels: [SAVED, CODEX_MODEL],
+    });
+    before.setHeadroom("acct_codex", 60);
+    before.settings.setFirstmateModel(SAVED);
+    await before.agent.converse("first");
+    await tick();
+    (before.sessions[0] as FakeSession).resolveNextPrompt();
+    await tick();
+    before.agent.dispose();
+
+    const after = setupWithFlagship({
+      accounts: [{ id: "acct_codex", providerId: "openai-codex", label: "Codex", enabled: true }],
+      availableModels: [SAVED, CODEX_MODEL],
+      db: before.db,
+    });
+    after.setHeadroom("acct_codex", 60);
+    await after.agent.converse("second");
+    await tick();
+    expect(after.specs[0]?.model).toEqual(CODEX_MODEL);
+    expect(before.ledger.map((row) => row.reasons[0])).toContain("seat moved");
+    expect(after.ledger.map((row) => row.reasons[0])).not.toContain("seat moved");
+    expect((after.sessions[0] as FakeSession).prompts[0]).not.toContain("before, you answered on");
+  });
+
+  // Signing in again to a provider whose catalog roles leave out the first
+  // mate cannot seat it, so the card asks for a subscription that can.
+  it("with no other subscription, asks for one that can serve the first mate, naming no sign-in to Antigravity", async () => {
+    const t = setupWithFlagship({
+      accounts: [
+        { id: "acct_agy", providerId: "google-antigravity", label: "Personal", enabled: true },
+      ],
+      availableModels: [SAVED],
+    });
+    t.settings.setFirstmateModel(SAVED);
+    await t.agent.converse("are you there?");
+    await tick();
+    const signIn = t.cards().find((card) => card.title === "A provider needs sign in");
+    expect(signIn?.body).toBe(FIRSTMATE_NO_PROVIDER_SIGN_IN_WORDS);
   });
 });

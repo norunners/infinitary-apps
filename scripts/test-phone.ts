@@ -26,10 +26,11 @@ import { GATE_SIMULATOR, removePhoneLeftovers, SCRATCH_PREFIX } from "./phone-le
 import { buildPhoneHinge, type PhoneHinge, type PhoneKey, type PhoneTurn, pressPhoneKey, setPhoneHinge, turnPhone } from "./phone-hinge.ts";
 import { phoneRecording } from "./phone-recording.ts";
 import { phoneBuildArguments, readPhoneBuildIdentity, useSharedPhoneBuild } from "./phone-build.ts";
-import { endPhoneHang, PHONE_COMMAND_BUDGET_MS, PhoneDeadlinePassed, phoneCommandBudget, phoneCommandName, phonePartBudget, withinPhoneDeadline } from "./phone-deadlines.ts";
+import { checkPhoneBundleLoads } from "./phone-bundle-loads.ts";
+import { endPhoneHang, PHONE_COMMAND_BUDGET_MS, PHONE_WRAP_UP_BUDGET_MS, PhoneDeadlinePassed, phoneCommandBudget, phoneCommandName, phonePartBudget, withinPhoneDeadline } from "./phone-deadlines.ts";
 import { startPhoneGuestObserver } from "./phone-guest-observer.ts";
 import { buildPhoneFaceId, PHONE_BOOT_BUDGET_MS, PHONE_FACE_ID_BUDGET_MS, PHONE_PREWARM_BUDGET_MS, phoneFaceIdStarted, phonePrewarmFinished, phoneSharedCacheFolder, phoneSimulator, phoneSimulatorBooted, phoneSimulatorInEnglish, phoneXcode, removeEmptyPhoneSharedCache } from "./phone-simulator.ts";
-import { devicePartNames, PHONE_APP, PHONE_STORE_TEST, devicePhotos, endPhoneGate, firstPhoneLanes, macTestFilter, partHinge, PHONE_DEVICES, PHONE_PARTS, partOnMac, partPlanPath, type PhoneWork, phoneWork, phoneWorkPast, runSideBySide, type PhoneDevice, type PhoneJob, type PhonePassEnd, phonePassName, phoneSelectionRunsJourney, phoneTestSelection, phoneTestsStarted, phoneAnimationWaits, phoneExecutionArguments, phoneLanePlan, phoneLanes, phonePasses, phoneStopsEarly, PHONE_PART_TIMES, partTimes, runDeviceLanes, testHomeKeys } from "./phone-test-plan.ts";
+import { devicePartNames, PHONE_APP, PHONE_STORE_TEST, devicePhotos, endPhoneGate, firstPhoneLanes, macTestFilter, partHinge, PHONE_DEVICES, PHONE_PARTS, partOnMac, partPlanEdits, partPlanPath, type PhoneWork, phoneWork, phoneWorkPast, runSideBySide, type PhoneDevice, type PhoneJob, type PhonePassEnd, phonePassName, phoneCasesEnded, phoneSelectedCases, phoneSelectionRunsJourney, phoneTestSelection, phoneTestsStarted, phoneAnimationWaits, phoneExecutionArguments, phoneLanePlan, phoneLanes, phonePasses, phoneStopsEarly, PHONE_PART_TIMES, partTimes, runDeviceLanes } from "./phone-test-plan.ts";
 
 // INF-800: with CI mode on, the phone check runs only through CI (docs/testing.md).
 const refusal = ciModeRefusal("phone");
@@ -200,9 +201,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => 
 });
 // A cleanup command, such as deleting a simulator the gate started, still runs after an interruption; `stop` ends one
 // the gate no longer waits for. INF-5387 piece 1: every command has a deadline (`phoneCommandBudget` unless `budget`
-// names one); past it, what it waited on is kept, it is ended, and it fails naming itself, with no retry.
+// names one); past it, what it waited on is kept, it is ended, and it fails naming itself, with no retry. A part's
+// xcodebuild also has `wrapUp` once its tests ended (INF-12060, `withinPhoneDeadline`).
 const run = async (command: string, args: string[], cleanup = false, onLine?: (line: string) => void, stop?: AbortSignal,
-  extraEnv: Record<string, string> = {}, budget = phoneCommandBudget(command, args)) => {
+  extraEnv: Record<string, string> = {}, budget = phoneCommandBudget(command, args),
+  wrapUp?: { after: Promise<unknown>; budget: number }) => {
   if (interrupted && !cleaningUp && !cleanup) throw new Error("The native gate was interrupted");
   const child = spawn(command, args, { cwd: REPO_ROOT, env: { ...env, ...extraEnv }, stdio: ["ignore", "pipe", "pipe"] });
   children.add(child);
@@ -222,7 +225,7 @@ const run = async (command: string, args: string[], cleanup = false, onLine?: (l
   const name = phoneCommandName(command, args);
   let late: PhoneDeadlinePassed | undefined;
   const status = await withinPhoneDeadline(name, budget, closed, () => endPhoneHang({ name, pid: child.pid, evidence, env,
-    simulator: args.find((arg) => ownedSimulators.has(arg)) ?? simulator })).catch((error: Error) => {
+    simulator: args.find((arg) => ownedSimulators.has(arg)) ?? simulator }), wrapUp).catch((error: Error) => {
     if (!(error instanceof PhoneDeadlinePassed)) throw error;
     late = error;
     return null;
@@ -626,6 +629,7 @@ const everyPartOn = async (starting: Map<string, Promise<Lane>>, xcode: string) 
   const plans = readdirSync(products).filter((name) => name.endsWith(".xctestrun"));
   const [plan] = plans;
   if (!plan || plans.length !== 1) throw new Error(`The build made ${plans.length} test plans, not one`);
+  await checkPhoneBundleLoads(join(products, "Debug-iphonesimulator", "Infinitary.app"));
   // A run of several devices keeps a folder per device, as piece 1 did; each part writes its own folder in it, and a
   // later pass of it a folder beside it named for its round (INF-2582).
   const folder = ({ device, part, round }: PhoneJob) => {
@@ -750,15 +754,9 @@ const everyPartOn = async (starting: Map<string, Promise<Lane>>, xcode: string) 
 const planFor = async (built: string, url: string, owned: string) => {
   const plan = partPlanPath(built, devices[0]!, values.part![0]!, owned);
   copyFileSync(built, plan);
-  for (const key of testHomeKeys(JSON.parse(await run("plutil", ["-convert", "json", "-o", "-", built])))) {
-    await run("plutil", ["-replace", key, "-string", url, plan]);
-    // Xcode does not inherit the launcher's environment into its test targets.
-    await run("plutil", ["-replace", key.replace(/PHONE_TEST_HOME$/, "INFINITARY_PERF_BUDGETS"),
-      "-string", GRADES_BUDGETS ? "1" : "0", plan]);
-    // Only a run that asks for it lets the sample part visit the public privacy policy page.
-    await run("plutil", ["-replace", key.replace(/PHONE_TEST_HOME$/, "INFINITARY_PHONE_SITE_VISIT"),
-      "-string", process.env.INFINITARY_PHONE_SITE_VISIT === "1" ? "1" : "0", plan]);
-  }
+  for (const [key, value] of partPlanEdits(JSON.parse(await run("plutil", ["-convert", "json", "-o", "-", built])),
+    { home: url, budgets: GRADES_BUDGETS, siteVisit: process.env.INFINITARY_PHONE_SITE_VISIT === "1" }))
+    await run("plutil", ["-replace", key, "-string", value, plan]);
   return plan;
 };
 // One part on the simulator the gate started for its device, with its own test home; the gate made the
@@ -800,6 +798,7 @@ const onePart = async () => {
     idleStack = capturePhoneIdleTimeout({ evidence, owner, processes,
       children: async () => processes((await run("/usr/bin/pgrep", ["-P", String(owner.launcher.pid)]))
         .split(/\s+/).filter(Boolean).map(Number)),
+      host: async () => phoneProcessTable(await run("/bin/ps", ["-A", "-o", "pid=,ppid=,lstart=,comm="])),
       sample: async (pid, destination) => { await run("/usr/bin/sample", [String(pid), "3", "1", "-mayDie", "-file", destination]); },
     });
     if (values["guest-observer"] && values.part![0]!.startsWith("cards-")) {
@@ -847,11 +846,16 @@ const onePart = async () => {
     } });
   const testing = new Date();
   let output = "";
-  await finishPhoneCheck(run("xcodebuild", ["-xctestrun", plan, ...destination, ...phoneTestSelection(values.part![0]!, values.test, only, values["tool-test"]),
+  const selection = phoneTestSelection(values.part![0]!, values.test, only, values["tool-test"]);
+  const cases = phoneSelectedCases(selection);
+  const testsEnded = cases && phoneCasesEnded(cases);
+  await finishPhoneCheck(run("xcodebuild", ["-xctestrun", plan, ...destination, ...selection,
     ...phoneExecutionArguments(GRADES_BUDGETS, partBudget / 1000), "test-without-building"], false, (line) => {
       idleStack?.receive(line);
+      testsEnded?.receive(line);
       if (guestObserver && phoneGuestJourneyFinished(line, values.part![0]!)) guestObserver.stop();
-    }, undefined, {}, partBudget + PHONE_COMMAND_BUDGET_MS)
+    }, undefined, {}, partBudget + PHONE_COMMAND_BUDGET_MS,
+    testsEnded && { after: testsEnded.ended, budget: PHONE_WRAP_UP_BUDGET_MS })
     .then((log) => { output = log; }, (error: Error & { output?: string }) => {
       output = error.output ?? "";
       throw error;

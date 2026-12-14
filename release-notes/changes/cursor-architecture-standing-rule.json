@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "cursor-architecture-standing-rule",
+      "reason": "Updates docs/architecture.md's standing-rule line to include Cursor (through Grok Build, crew only) matching docs/principles.md. Documentation only; nothing in the app changes."
+    }
+  ]
+}

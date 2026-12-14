@@ -25,7 +25,8 @@ import {
   panelPoint,
 } from "./panelPoint";
 import { frameRailAction, PANEL_RAIL_ACTIONS } from "./panelRail";
-import { frameSettingsAction, PANEL_SETTINGS_ACTION, panelSettings } from "./panelSettings";
+import { frameSettingsAction, PANEL_SETTINGS_ACTION } from "./panelSettingChange";
+import { panelSettings } from "./panelSettings";
 import { frameTasksAction, PANEL_TASKS_ACTIONS, panelTasks } from "./panelTasks";
 
 /**

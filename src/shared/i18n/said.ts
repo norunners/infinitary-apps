@@ -48,6 +48,7 @@ type FillsOf<N extends MessageName, Part> = {
 type Args<N extends MessageName, Part> = InputOf<N> extends undefined ? [] : [FillsOf<N, Part>];
 
 /** A fact naming a catalog message, its fills checked against the message's own blanks. */
+/* @__NO_SIDE_EFFECTS__ */
 export function said<N extends MessageName>(m: N, ...args: Args<N, SaidPart>): Said {
   const [a] = args as [Said["a"]?];
   return a && Object.keys(a).length ? { m, a } : { m };
@@ -101,6 +102,7 @@ export function saidWords(byLanguage: Readonly<Record<string, string>>): Said {
 }
 
 /** A message to fill another fact's blank with: filled only with strings, counts and times. */
+/* @__NO_SIDE_EFFECTS__ */
 export function saidPart<N extends MessageName>(m: N, ...args: Args<N, never>): SaidPart {
   const [a] = args as [SaidPart["a"]?];
   return a && Object.keys(a).length ? { m, a } : { m };
@@ -141,7 +143,14 @@ export function wordSaid(fact: Said | SaidPart): string | undefined {
   return word(input);
 }
 
-/** A fact's English, the sentence saved beside it. */
+/**
+ * A fact's English, the sentence saved beside it. The annotation, here and
+ * on `said` and `saidPart`, tells the bundler a call has no effect outside its
+ * answer (the language it switches is put back), so a constant worded at load
+ * that a bundle never reads, as in the preload, leaves the whole message
+ * catalog out of that bundle.
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export function englishOf(fact: Said): string {
   return inLanguage(SOURCE_LANGUAGE, () => wordSaid(fact)) ?? "";
 }

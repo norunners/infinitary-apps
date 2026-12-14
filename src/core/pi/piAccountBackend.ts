@@ -380,7 +380,13 @@ export class PiAccountBackend implements AccountBackend {
     }
     try {
       const runtime = await this.runtimeFor(account);
-      if (!runtime.hasConfiguredAuth(account.providerId)) return { state: "unsigned" };
+      // The store's own check, never the runtime's last availability pass
+      // (`hasConfiguredAuth`, `isUsingOAuth`): when a catalog pass starts
+      // during a sign-in's own pass, Pi drops the sign-in's result until the
+      // catalog pass lands, so that snapshot can read a key just stored as
+      // absent, and a stale reading is never a sign-out (docs/architecture.md §16.4).
+      const auth = await runtime.checkAuth(account.providerId);
+      if (!auth) return { state: "unsigned" };
       const login = this.signedInAs.get(account.accountId);
       const sentThrough =
         account.providerId === BEDROCK_PROVIDER_ID
@@ -388,7 +394,7 @@ export class PiAccountBackend implements AccountBackend {
           : undefined;
       return {
         state: "healthy",
-        authType: runtime.isUsingOAuth(account.providerId) ? "oauth" : "api_key",
+        authType: auth.type,
         ...(login ? { identity: { label: login } } : {}),
         ...(sentThrough ? { sentThrough } : {}),
       };

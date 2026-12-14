@@ -22,6 +22,7 @@ import {
   HANDOFF,
   handoffSentences,
 } from "../prompts/cardContract";
+import { DELIVERY_GUIDE, FIRSTMATE_GUIDES, FOLLOW_UPS_GUIDE } from "../prompts/firstmateGuides";
 import { CREWMATE_TOOLS } from "./crewmateTaskTools";
 import { AFTER_MERGE_STORY_RULE, PREPARE_CHANGE_STORY_DESCRIPTION } from "./forgeTools";
 import {
@@ -58,10 +59,11 @@ describe("continuation instructions served at the seven moments", () => {
     // longer asks the body to name them; the story tool says so instead.
     expect(CREWMATE_EMIT_CARD_DESCRIPTION).not.toContain("name it in the body");
     expect(PREPARE_CHANGE_STORY_DESCRIPTION).toContain(AFTER_MERGE_STORY_RULE);
-    expect(FIRSTMATE_PROMPT_CORE).toContain(
+    // INF-10098: a "Continue: …" filing is the first mate's follow-ups guide's.
+    expect(FOLLOW_UPS_GUIDE).toContain(
       "first link_tasks blocks from origin to filing, then set update_task start_policy when-ready",
     );
-    expect(FIRSTMATE_PROMPT_CORE).toContain(
+    expect(FOLLOW_UPS_GUIDE).toContain(
       'Merge wakes and settle_task results name "Continue: …" tasks that start themselves; drop one only when another task does its work.',
     );
     expect(FIRSTMATE_PROMPT_CORE).toContain("without a merge action");
@@ -69,7 +71,7 @@ describe("continuation instructions served at the seven moments", () => {
     // the waiter's start and merge until the other task closes; INF-5269's
     // default-on rule starts it at that task's approval on batched pull
     // requests unless the waiter needs it merged.
-    expect(FIRSTMATE_PROMPT_CORE).toContain(
+    expect(DELIVERY_GUIDE).toContain(
       "Record every wait that turn with link_tasks blocks from the task whose close gives what the waiter needs; it holds start and merge until then, except that on batched pull requests the start comes at that task's merge approval: when the waiter needs it merged, such as for a release, add that wait with update_task blocked_by and needs_merge in one call instead, since a link alone can start it at once.",
     );
   });
@@ -140,7 +142,9 @@ describe("selective filing reaches every agent that acts on it", () => {
   });
 
   it("has the Firstmate weed out repeats, keep a filing with a reason, offer optional ideas together, and check what a merge covered", () => {
-    const core = FIRSTMATE_PROMPT_CORE;
+    // INF-10098: the first mate reads these in its follow-ups guide, which its core names.
+    expect(FIRSTMATE_PROMPT_CORE).toContain("triage them by the follow-ups guide");
+    const core = FOLLOW_UPS_GUIDE;
     expect(core).toContain("Search tasks first; drop a repeat as covered");
     // #690's plan, part 2: a filing stays planned only for the captain's call.
     expect(core).toContain(
@@ -155,7 +159,10 @@ describe("selective filing reaches every agent that acts on it", () => {
       "Link unstarted tasks the report says it covers to wait on it (link_tasks blocks, on request); after merge, drop one as covered only if its whole goal was met",
     );
     expect(core).toContain("removing blocks links first. Partial or unsure tasks stay");
-    expect(core).toContain("naming each key checked, its fate and those unchecked");
+    // The release-cut re-check stays in the core, beside "Never drop by age".
+    expect(FIRSTMATE_PROMPT_CORE).toContain(
+      "naming each key checked, its fate and those unchecked",
+    );
     expect(updateParameters.properties.verdict?.description).toContain(
       "why it waits for their Start and what waiting costs. The captain reads it on its Backlog row.",
     );
@@ -180,7 +187,8 @@ describe("the tradeoff chart's rules reach every card author (INF-6293)", () => 
       "No table for a look, wording or layout, one quality, a yes or no, a consent",
     ];
     for (const [name, served] of [
-      ["firstmate", buildFirstmateSystemPrompt()],
+      // INF-10098: the first mate reads it in its tradeoffs guide.
+      ["firstmate", `${buildFirstmateSystemPrompt()}\n\n${FIRSTMATE_GUIDES.tradeoffs}`],
       ["crewmate/pi", buildCrewmateSystemPrompt("pi")],
       ["crewmate/claude", buildCrewmateSystemPrompt("claude")],
     ] as const) {
@@ -191,8 +199,9 @@ describe("the tradeoff chart's rules reach every card author (INF-6293)", () => 
 
 /**
  * The plan-to-build handoff, read the way each agent receives it: the
- * served persona prompt, plus the sequences document the Firstmate is
- * served after it and the basis section a builder's brief carries. Each
+ * served persona prompt, plus the sequences document and the guides the
+ * Firstmate reads when their moment comes (INF-10098) and the basis
+ * section a builder's brief carries. Each
  * fact must reach every agent that acts on it, wherever its one home is;
  * a fact that stops reaching one is a change of behaviour, not of structure.
  */
@@ -215,7 +224,7 @@ describe("the plan-to-build handoff reaches every agent that acts on it", () => 
   type Role = "firstmate" | "planner" | "builder";
   const firstmateAgent: Agent = [
     "firstmate",
-    `${buildFirstmateSystemPrompt()}\n\n${SEQUENCES_SEED}`,
+    `${buildFirstmateSystemPrompt()}\n\n${SEQUENCES_SEED}\n\n${Object.values(FIRSTMATE_GUIDES).join("\n\n")}`,
   ];
   const roles: Record<Role, readonly Agent[]> = {
     firstmate: [firstmateAgent],
@@ -405,7 +414,7 @@ describe("the plan-to-build handoff reaches every agent that acts on it", () => 
     expect(update?.description).not.toContain("Ask-first always cancels unsent merges");
     expect(update?.description).not.toContain("destination changes cancel old approval");
     expect(update?.description).not.toContain("Sent merges cannot stop");
-    expect(FIRSTMATE_HANDOFF).toContain(
+    expect(FIRSTMATE_GUIDES.plans).toContain(
       "call update_task basis first, read success, then call update_task start_now separately",
     );
   });
@@ -816,9 +825,10 @@ it("keeps the full authoring and handoff sources word for word", () => {
   // and a preview's own settings stay unnamed, in a hidden field or inf.stage.
   // INF-9666's answer puts a tradeoff table inside its question's fieldset, after its options.
   // INF-9858 (the captain's yes) opens a card finishing or resuming an ask on a later turn with that ask and when they made it.
+  // INF-11387's approved plan (part any-card-wording) shows reworded guidance in the old and new wording figure the app marks.
   const hash = (text: string) => createHash("sha256").update(text).digest("hex");
   expect(hash(CARD_AUTHORING)).toBe(
-    "8805734800d95185c6d0048979427dcf969b502d6325f89cf93e2608d1e725f1",
+    "0a4ee15e8cb9a98d91469f9b3c108bc0a409021af8fc4ae5cae22fd65b3049a0",
   );
   // INF-416 piece H drops HANDOFF's restatement of reading the saved plan by key; the core still says it.
   // INF-976 widens the first mate's check before a start to filing, read off the built-on work.
@@ -853,5 +863,14 @@ it("keeps the full authoring and handoff sources word for word", () => {
   // INF-8804's approved plan has a planner give approved for a need on another part's code, and merged only with a why naming what outside must see the merge.
   // INF-9056 (the captain: "one part still needs to offer that option") draws the careful review tick on a plan card of one part,
   // and has a plan card that builds work without declaring parts ask careful review of a lone piece too.
-  expect(hash(HANDOFF)).toBe("7dbd22c4f99d7423002542f960841098417b22a222b414d9666dc20baf7ecd76");
+  // INF-10751's approved plan (#401, INF-10746) has a plan card's part name its kind, an answer kind for a part that ships nothing,
+  // draws the careful review tick only on change parts, and files a partless plan's read-only piece with its answer kind.
+  // INF-10718 finding 1 (the captain's "Start a task now to build it") lets a plan's step carry when, as a part does.
+  // INF-10718 finding 2 (the captain's "Start a task now to build it") drops an account from a plan's examples of a step only the captain can give.
+  // INF-11399's approved plan, part one-task-per-note, has the first mate give a note only to the task its place names, or ask.
+  // INF-11057 finding 2 (the captain's start) lets a plan's step name its outside event in waits_for, as a part does.
+  // INF-11646's approved plan (the captain's pick: marked settled by your reply) has an author mark settles on a thread reply that decides its card's question.
+  // INF-12051 finding 1 (the captain's "Start a task now to build it") has the first mate say a read giving first_tag_unread could not read the tags, never that the work has not shipped.
+  // INF-12051 finding 2 (the captain's start) lets a plan's part or step name the tag wait, moment tag.
+  expect(hash(HANDOFF)).toBe("00133132a6d2bbae63c08f46550a608e9786583a8f0496f183eb5215fc25140c");
 });

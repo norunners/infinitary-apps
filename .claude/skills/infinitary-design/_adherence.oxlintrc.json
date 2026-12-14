@@ -80,8 +80,8 @@
         "message": "<Button> size must be one of 'sm' | 'md' | 'lg'."
       },
       {
-        "selector": "JSXOpeningElement[name.name='CardStack'] > JSXAttribute > JSXIdentifier[name!=/^(?:index|count|pendingPage|unreadBefore|unreadAfter|unreadCurrent|onPrev|onNext|onNew|newLeft|turn|prevKeys|nextKeys|newKeys|viewSwitch|listing|width|children|peekStyle|envelopeHeight|style|key|ref|className|style|children)$/]",
-        "message": "<CardStack> doesn't accept that prop. Declared props: index, count, pendingPage, unreadBefore, unreadAfter, unreadCurrent, onPrev, onNext, onNew, newLeft, turn, prevKeys, nextKeys, newKeys, viewSwitch, listing, width, children, peekStyle, envelopeHeight, style."
+        "selector": "JSXOpeningElement[name.name='CardStack'] > JSXAttribute > JSXIdentifier[name!=/^(?:index|count|pendingPage|unreadBefore|unreadAfter|unreadCurrent|onPrev|onNext|onNew|onSeeShown|newLeft|turn|prevKeys|nextKeys|newKeys|viewSwitch|listing|width|children|peekStyle|envelopeHeight|style|key|ref|className|style|children)$/]",
+        "message": "<CardStack> doesn't accept that prop. Declared props: index, count, pendingPage, unreadBefore, unreadAfter, unreadCurrent, onPrev, onNext, onNew, onSeeShown, newLeft, turn, prevKeys, nextKeys, newKeys, viewSwitch, listing, width, children, peekStyle, envelopeHeight, style."
       },
       {
         "selector": "JSXOpeningElement[name.name='Crewmate'] > JSXAttribute > JSXIdentifier[name!=/^(?:status|size|style|key|ref|className|style|children)$/]",

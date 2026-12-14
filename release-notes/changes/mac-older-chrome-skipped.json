@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "mac-older-chrome-skipped",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A task's browser shows its page on a Mac with an older Google Chrome or Microsoft Edge",
+      "body": "On a Mac, Google Chrome and Microsoft Edge older than version 156 draw nothing in the minimized window a task's browser runs in, so its Browser tab stayed black and the crewmate's screenshots failed. A task's browser now skips such a browser and opens in a newer installed one, or in Infinitary's own, so the page shows. Updating Chrome to version 156 or newer lets the task's browser run in it again.",
+      "noPicture": "The Browser tab now shows the page as it already does on every other computer; a picture of that ordinary view does not tell this fix apart.",
+      "noDocsSite": "The crew's browser page says a task's browser runs in an installed Chrome or Edge without naming versions, which still holds for every version the browser runs in.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

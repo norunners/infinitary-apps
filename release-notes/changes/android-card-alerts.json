@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-alerts",
+      "reason": "Gives the Android app card alerts through Firebase Cloud Messaging, sealed for the phone alone, with one ask, a Notifications line in Settings and a resync when FCM drops waiting messages; no Android build is released to anyone until the Play release workflow lands, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

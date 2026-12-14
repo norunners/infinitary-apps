@@ -3,6 +3,8 @@ import type { FmEvent } from "@shared/events";
 import { said, saidLine } from "@shared/i18n/said";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { type ComputerResourcesView, FSEVENTSD_NOTICE_BYTES } from "@shared/resources";
+import type { CardService } from "../orchestrator/cardService";
+import type { ComputerMoveEligibility } from "../orchestrator/computerMoveEligibility";
 import type { TaskMoves } from "../orchestrator/taskMoves";
 import type { TypedWake } from "../orchestrator/wakes";
 import type { InboxStore } from "../storage/inboxStore";
@@ -13,6 +15,7 @@ import { type DiskComputerSample, DiskWarning } from "./diskWarning";
 import { finishedTask, LineBlocked, leftBehindReader } from "./leftBehindNotices";
 import { LineWait } from "./lineWait";
 import { recordedPressureLeftovers, resolveClearedLeftovers } from "./pressureLeftovers";
+import { QuietRun } from "./quietRun";
 import { ResourcePressure } from "./resourcePressure";
 import type { WorkDevices } from "./workDevices";
 
@@ -33,12 +36,18 @@ export function attachComputerNotices(
       TaskService,
       "get" | "resolve" | "leftoverNotes" | "resolveLeftoverNote" | "note" | "together"
     >;
+    /** The move card's id in its series, past the ones the captain already answered. */
+    cards?: Pick<CardService, "offerCardId">;
     here: Pick<LeftBehindHere, "list">;
-    moves: Pick<TaskMoves, "readMoveOptions">;
+    moves: Pick<TaskMoves, "readMoveOptions"> & {
+      eligibility: Pick<ComputerMoveEligibility, "moveWouldWaitFor">;
+    };
     work: Pick<WorkDevices, "ask" | "inReach" | "takesCurrentWork">;
     /** Queues a first mate wake; answers null when nothing new was queued. */
     notify: (wake: TypedWake) => unknown;
-    inbox: Pick<InboxStore, "wokenNames" | "recordOnce">;
+    /** Sends a task's crewmate a wake through the task's own lane. */
+    steer: (taskId: string, wake: TypedWake) => unknown;
+    inbox: Pick<InboxStore, "wokenNames" | "recordOnce" | "woken">;
     broadcast: (event: FmEvent) => void;
     observeDaemon?: (view: ComputerResourcesView) => void;
     onHomeMac?: (computerId: string) => boolean;
@@ -123,6 +132,9 @@ export function attachComputerNotices(
         }
       );
     },
+    ...(options.cards
+      ? { cardId: (stable: string) => options.cards?.offerCardId(stable) ?? stable }
+      : {}),
     snapshot: () => feed.computerResourceFeed.snapshot(),
     takesWork: (id) => options.work.inReach(id) && options.work.takesCurrentWork(id),
     moveDestinations: async (taskId, computers) => {
@@ -139,8 +151,17 @@ export function attachComputerNotices(
         eligible.has(idOf(computerId)) ? [{ computerId, label }] : [],
       );
     },
+    waitsFor: (taskId) => options.moves.eligibility.moveWouldWaitFor(taskId),
     notify: options.notify,
     heard,
+  });
+  const quietRun = new QuietRun({
+    open: (id) => {
+      const status = tasks.get(id)?.status;
+      return status === "open" || status === "active";
+    },
+    woken: (taskId, once) => inbox.woken(taskId, once),
+    steer: options.steer,
   });
   const observe = (view: ComputerResourcesView): void => {
     const home = view.computers.find(({ computerId }) => computerId === null);
@@ -178,6 +199,7 @@ export function attachComputerNotices(
     resourcePressure.observe(view);
     lineBlocked.observe(view);
     lineWait.observe(view);
+    quietRun.observe(view);
     diskWarning.observe(view);
     for (const { computerId, label, reading } of view.computers)
       if (reading.status === "fresh" && reading.observation.disk)

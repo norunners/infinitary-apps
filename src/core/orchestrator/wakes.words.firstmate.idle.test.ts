@@ -174,6 +174,26 @@ const CASES: WordsCases<FirstmateIdleWakeKind> = {
       words:
         '[fm-op] task 479823ee "Restructure the wakes file" has waited in the backlog for 2h, and news from the app reached it there; its crewmate hears it only once it starts again. If the news means it can move, start it with update_task start_now; otherwise leave it parked. You are told this once per stay in the backlog. The news: Every check on your pull request passed.',
     },
+    {
+      // #357: news reached a change its review stopped, which starts only on the stop's terms.
+      name: "a check's result reached a change its review stopped",
+      wake: {
+        facts: {
+          kind: "backlog-news",
+          task: TASK,
+          waitedMs: 7_200_000,
+          news: "Every check on your pull request passed.",
+          stop: {
+            by: "review",
+            review: "INF-14",
+            why: "CONTRIBUTING.md says a release workflow change waits for a maintainer",
+            until: "a maintainer replies on the change",
+          },
+        },
+      },
+      words:
+        "[fm-op] task 479823ee \"Restructure the wakes file\" has waited in the backlog for 2h, and news from the app reached it there; its crewmate hears it only once it starts again. Its review INF-14 stopped it there: CONTRIBUTING.md says a release workflow change waits for a maintainer. It waits until a maintainer replies on the change. While it waits nothing returns to review and no review handoff reaches it. Start it with update_task start_now only on the captain's words to start it (from naming where they are, or this turn's) or once what it waits for has cleared (reason naming what cleared); otherwise leave it parked. You are told this once per stay in the backlog. The news: Every check on your pull request passed.",
+    },
   ],
   "next-move": [
     {
@@ -209,6 +229,28 @@ const CASES: WordsCases<FirstmateIdleWakeKind> = {
       },
       words:
         '[fm-op] task INF-12 "Restructure the wakes file" is begun work (it started before), and nothing will move it: it went back to the backlog 15m ago and waits there for a start, no card of it asks the captain anything, and no stop from the captain is recorded on it. Begun work is always moving, waiting on the captain with a card up, or stopped by the captain. First read its history with tasks: if the captain asked for it to wait, record that with update_task captain_stop true and leave it. Otherwise give it a next move: start it with update_task start_now; put what holds it to the captain on a card naming it in task_id or related; or drop it with update_task drop and a reason if it is no longer needed. You are told this once: if it still stands after this turn, the app shows the captain one card about it.',
+    },
+    {
+      // #357: the crew's stop names who, why and until, and the only starts it takes.
+      name: "started work its review stopped",
+      wake: {
+        facts: {
+          kind: "next-move",
+          task: TASK,
+          key: "INF-12",
+          stands: "backlog",
+          begun: { why: "started" },
+          standingMs: 900_000,
+          stop: {
+            by: "review",
+            review: "INF-14",
+            why: "CONTRIBUTING.md says a release workflow change waits for a maintainer",
+            until: "a maintainer replies on the change",
+          },
+        },
+      },
+      words:
+        "[fm-op] task INF-12 \"Restructure the wakes file\" was stopped by its review INF-14 15m ago and waits in the backlog: CONTRIBUTING.md says a release workflow change waits for a maintainer. It waits until a maintainer replies on the change. While it waits nothing returns to review and no review handoff reaches it. Start it with update_task start_now only on the captain's words to start it (from naming where they are, or this turn's) or once what it waits for has cleared (reason naming what cleared); otherwise put the stop to the captain on a card naming it in task_id, and when they say to keep it waiting, record that with update_task captain_stop true; or drop it with update_task drop and a reason if it is no longer needed. You are told this once: if it still stands after this turn, the app shows the captain one card about it.",
     },
   ],
   "idle-owed": [

@@ -55,13 +55,25 @@ export async function workingCopyOrder<H extends CopyingConversation>(
       return copies.sourceRef(source, file);
     }
     case "inf:working-copy:revision": {
-      const [{ task, headSha, builtOn, batchBases, freshReading, workingBranch }] =
+      const [{ task, headSha, builtOn, batchBases, freshReading, workingBranch, since }] =
         request as WorkOrderRequest<"inf:working-copy:revision">;
-      return copies.revision(task, headSha, builtOn, batchBases, freshReading, workingBranch);
+      return copies.revision(
+        task,
+        headSha,
+        builtOn,
+        batchBases,
+        freshReading,
+        workingBranch,
+        since,
+      );
     }
     case "inf:working-copy:status": {
       const [{ task, pushed }] = request as WorkOrderRequest<"inf:working-copy:status">;
       return copies.status(task, pushed);
+    }
+    case "inf:working-copy:check-files": {
+      const [{ task, files }] = request as WorkOrderRequest<"inf:working-copy:check-files">;
+      return { checks: copies.checkFiles(task, files) };
     }
     case "inf:working-copy:read": {
       const [{ task, ref, offset }] = request as WorkOrderRequest<"inf:working-copy:read">;
@@ -146,11 +158,25 @@ export async function workingCopyOrder<H extends CopyingConversation>(
         // Its conversation is closed for good first, so nothing changes the copy after.
         if (held.session || held.opening || held.state.running)
           throw new Error("This task's conversation is still open here.");
-        answer = await copies.keep(held.task);
+        answer = await copies.keep(
+          held.task,
+          (request as WorkOrderRequest<"inf:working-copy:keep">)[0].always === true,
+        );
         break;
+      case "inf:working-copy:adopt-branch": {
+        const [adopt] = request as WorkOrderRequest<"inf:working-copy:adopt-branch">;
+        await copies.adoptBranch(held.task, adopt.from, adopt.to, adopt.restore === true);
+        answer = { ok: true };
+        break;
+      }
       case "inf:working-copy:retire": {
         const [retire] = request as WorkOrderRequest<"inf:working-copy:retire">;
-        await copies.retire(held.task, retire.kept);
+        if (retire.discard) {
+          // As a keep's: nothing may change the copy while it goes.
+          if (held.session || held.opening || held.state.running)
+            throw new Error("This task's conversation is still open here.");
+          await copies.discard(held.task);
+        } else await copies.retire(held.task, retire.kept);
         answer = { ok: true };
         break;
       }

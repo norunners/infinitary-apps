@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ANNOTATE, POINT_AT } from "../../src/shared/cardNotes";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { cardBody, cardBodyElement } from "./frames";
@@ -139,10 +139,20 @@ test("selected words copy with the pointer: Copy beside Annotate and the window'
   }
 });
 
+/**
+ * The card's body frame once its page has drawn, whose box is where the body shows. The card shows
+ * before its body draws, and the frame first takes its page's full height inside the card's old,
+ * shorter body, reaching under the reply row below it; only the drawing grows the card to hold it.
+ * A corner read in between lands on the reply row, where the body never hears the click.
+ */
+function drawnBody(page: Page): Locator {
+  return cardBody(page, POINTER_COPY_TITLE).owner();
+}
+
 /** A point in the card's body below its words, where a right-click lands on nothing. */
 async function frameCorner(page: Page): Promise<{ x: number; y: number }> {
-  await atRest(cardBodyElement(page, POINTER_COPY_TITLE));
-  const box = await cardBodyElement(page, POINTER_COPY_TITLE).boundingBox();
+  await atRest(drawnBody(page));
+  const box = await drawnBody(page).boundingBox();
   if (!box) throw new Error("the card's body has no box");
   return { x: box.x + box.width - 8, y: box.y + box.height - 4 };
 }
@@ -151,8 +161,8 @@ async function frameCorner(page: Page): Promise<{ x: number; y: number }> {
 async function wordsBox(
   page: Page,
 ): Promise<{ left: number; top: number; right: number; bottom: number }> {
-  await atRest(cardBodyElement(page, POINTER_COPY_TITLE));
-  const box = await cardBodyElement(page, POINTER_COPY_TITLE).boundingBox();
+  await atRest(drawnBody(page));
+  const box = await drawnBody(page).boundingBox();
   const words = await cardBody(page, POINTER_COPY_TITLE)
     .locator("p")
     .first()

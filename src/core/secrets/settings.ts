@@ -11,18 +11,22 @@ import {
   SECRET_COPY_SECONDS,
   SECRET_COPY_WORDS,
   SECRET_QUESTION_WORDS,
+  SECRET_ROWS_WORDS,
+  SECRET_USE_CARD,
   SECRETS_CREW_OFF_WORDS,
   SECRETS_WORDS,
   type SecretAction,
   type SecretApprovals,
   type SecretDecision,
   type SecretDecisionInput,
+  type SecretEnrollConfirmInput,
   type SecretEnrollInput,
   type SecretEntryInput,
   type SecretKeep,
   type SecretKeepInput,
   type SecretRehearsal,
   type SecretRehearsalInput,
+  type SecretsDesktop,
   type SecretsInstall,
   type SecretsView,
   type SecretUseAnswer,
@@ -40,6 +44,7 @@ import type {
 import { askingView, askingViewLists } from "../askedFromAView";
 import type { HostSecretsRecovery } from "../host";
 import { hostPlatform } from "../platform";
+import { answersForRows } from "./answersForRows";
 import { answersForUse, withoutKept } from "./answersForUse";
 import {
   checkedFacts,
@@ -48,6 +53,7 @@ import {
   secretApprovalBody,
   secretApprovers,
   secretAskOf,
+  secretRowsBody,
 } from "./approvalCard";
 import { approvalCode, type ChallengeNonce, type RemoteDecision } from "./approvals";
 import { type HiddenEntryInput, SecretAppServices } from "./appServices";
@@ -58,6 +64,7 @@ import type { BrokeredUse, SecretBroker } from "./brokers";
 import { copyView, type SecretClipboard } from "./clipboard";
 import type { KeyringPassword } from "./custody";
 import { SecretUsesElsewhere } from "./elsewhere";
+import { SecretEnrollments } from "./enrollments";
 import {
   askingWindow,
   fromAnotherWindow,
@@ -93,7 +100,10 @@ import {
 } from "./requests";
 import { SecretsRecovery } from "./settingsRecovery";
 import { identitiesOf, savedIdentities, withUse } from "./settingsUseView";
-import { UseCards } from "./useCards";
+import { cardGroupOf, UseCards } from "./useCards";
+
+/** Why a use card leaves when its last row stopped waiting, as a window reads it. */
+const NO_LONGER_WAITING = "This Secrets request is no longer waiting.";
 
 export type SecretsSettingsOptions = {
   /** Waited on before a secret is used, which cannot be taken back (docs/devices.md). */
@@ -104,6 +114,8 @@ export type SecretsSettingsOptions = {
   keyringPassword?: KeyringPassword;
   /** Whether the store's prompt has a screen to show on now (`HostCapabilities["secrets"].screen`). */
   screen?: () => Promise<boolean>;
+  /** Why this computer's own desktop cannot confirm the person (`HostCapabilities["secrets"].desktop`). */
+  desktop?: () => Promise<SecretsDesktop | undefined>;
   recovery?: HostSecretsRecovery;
   /** The host's private clipboard writer; absent, no row offers Copy value. */
   clipboard?: SecretClipboard;
@@ -144,6 +156,14 @@ export type SecretsSettingsOptions = {
   /** This computer's name, which a refusal sent to another window names; absent, its role. */
   homeName?: () => string | undefined;
   approvingMac?: (paired: string) => boolean;
+  /**
+   * Whether a paired device is a computer that controls this first mate and
+   * sets up approving devices for it (`SecretEnrollments`): never a phone or a
+   * computer that only runs work.
+   */
+  controller?: (device: string) => boolean;
+  /** A paired device's name, which a card naming where to confirm shows. */
+  computerName?: (device: string) => string | undefined;
   now?: ProtectedSecretsOptions["now"];
 };
 type Owner = { protected: ProtectedSecrets; requests: SecretRequests };
@@ -154,8 +174,12 @@ type Owner = { protected: ProtectedSecrets; requests: SecretRequests };
  */
 type Offer = {
   group: string;
-  run: (proof?: RemoteDecision) => Promise<void>;
-  place: "card" | "settings" | "keep";
+  /** `answers` are what a card's click carried from its rows (`answersForRows`). */
+  run: (
+    proof?: RemoteDecision,
+    answers?: readonly { name: string; values: readonly string[] }[],
+  ) => Promise<void>;
+  place: "card" | "settings" | "keep" | "controller";
   kind?: SecretUseAnswer;
   ask?: string;
   /** A Settings question's window (`askingWindow`): only that window spends its passes. */
@@ -170,13 +194,15 @@ export { newReference } from "./references";
  * Trusted Settings/controller facade. It shares the protected owner and coordinator with
  * brokered consumers; no plaintext getter, approval proof or broker result crosses its view.
  * Agent commands receive only commandFor's metadata/receipt methods, never this controller.
- * Offers are process-local and single-use: a persisted host card after restart grants nothing.
+ * Offers are process-local and single-use: a persisted host card after restart grants nothing,
+ * and the use and code cards an earlier run left come down as Secrets starts (`endEarlierCards`).
  * Asks to keep a secret, their cards and their Keep are `SecretAsks`' (`askToKeep.ts`);
  * app services' brokers and hidden entries are `SecretAppServices`' (`appServices.ts`),
  * uses on a computer that runs work are `SecretUsesElsewhere`' (`elsewhere.ts`),
  * Backup, restore, Start over and the copies' sealed values are `SecretsRecovery`'
  * (`settingsRecovery.ts`), a phone's or a Mac's approvals are `SecretRemoteDecisions`'
- * (`remoteDecisions.ts`), and changes to the saved decisions and approving devices
+ * (`remoteDecisions.ts`), setting up an approving device, its code card and a controlling
+ * computer's confirmation of it are `SecretEnrollments`' (`enrollments.ts`), and changes to the saved decisions and approving devices
  * are `SecretAuthorityChanges`' (`authorityChanges.ts`).
  */
 export class SecretsSettings {
@@ -196,6 +222,8 @@ export class SecretsSettings {
   private readonly questions = new Map<string, Question & { group: string }>();
   /** Uses whose approval card is up: a phone draws its own Allow and Deny on that card. */
   private readonly useCards = new UseCards();
+  /** The switch on each paired device's row in Settings -> Devices, and the code cards it leads to. */
+  private readonly enrollments: SecretEnrollments;
   private viewEpoch = 0;
   private readonly asks: SecretAsks;
   private readonly appServices: SecretAppServices;
@@ -234,6 +262,37 @@ export class SecretsSettings {
       offerUse: (owner, request) => this.offerUse(owner, request),
       deciding: this.deciding,
     });
+    this.enrollments = new SecretEnrollments({
+      owner: async () => (await this.ready())?.protected,
+      offering: (group) => this.offering(group),
+      offer: (group, title, body, actions) => this.offer(group, title, body, actions),
+      offerTo: (group, window, run) => {
+        const pass = randomUUID();
+        this.offers.set(pass, { group, run, place: "controller", window });
+        return pass;
+      },
+      offeredTo: (window) =>
+        [...this.offers]
+          .filter(([, offer]) => offer.place === "controller" && offer.window === window)
+          .map(([pass, { group }]) => ({ group, pass })),
+      spend: (pass) => this.decide(pass, "controller"),
+      drop: (group) => {
+        for (const [id, offer] of this.offers) if (offer.group === group) this.offers.delete(id);
+      },
+      saveDevices: async (change, reason) => {
+        const owner = await this.ready();
+        return !!owner && this.authorityChanges.saveDevices(owner, change, reason);
+      },
+      withdraw: (id, reason) => this.options.withdraw(id, reason),
+      changed: () => this.options.changed(),
+      say: (line) => {
+        this.message = line;
+      },
+      controller: (device) => this.options.controller?.(device) === true,
+      computerName: (device) => this.options.computerName?.(device),
+      homeName: () => this.options.homeName?.(),
+      ...(this.options.changedElsewhere ? { changedElsewhere: this.options.changedElsewhere } : {}),
+    });
     this.usesElsewhere = new SecretUsesElsewhere({
       ready: () => this.ready(),
       now: () => this.now(),
@@ -267,16 +326,47 @@ export class SecretsSettings {
     this.remoteDecisions = new SecretRemoteDecisions({
       options: this.options,
       ready: () => this.ready(),
-      offers: this.offers,
       offering: (group) => this.offering(group),
-      offer: (group, title, body, actions) => this.offer(group, title, body, actions),
+      offers: (group, pass, task) => {
+        const offer = this.offers.get(pass);
+        return (
+          offer?.group === group &&
+          offer.place === "card" &&
+          offer.kind === (task ? "allow-task" : "allow-once")
+        );
+      },
+      enrollments: this.enrollments,
       useCards: this.useCards,
       ask: (owner, request) => this.ask(owner, request),
       withdrawUseCard: (receipt) => this.withdrawUseCard(receipt),
-      saveDevices: (owner, change, reason) =>
-        this.authorityChanges.saveDevices(owner, change, reason),
-      say,
+      answerCard: (card, run) => this.answerCard(card, run),
     });
+  }
+
+  /**
+   * A device's one answer on a use card (`SecretRemoteDecisions.decideRows`):
+   * the card's passes are spent first, so no press on this drawing runs
+   * beside it, and once it is done the card is drawn again with new passes
+   * for any row still waiting, or taken down. False while a press on the card
+   * is already being answered.
+   */
+  private async answerCard(card: string, run: () => Promise<void>): Promise<boolean> {
+    const group = cardGroupOf(card);
+    if (this.deciding.has(group)) return false;
+    for (const [id, offer] of this.offers) if (offer.group === group) this.offers.delete(id);
+    const running = run().catch(() => {
+      this.message = SECRETS_WORDS.unavailable;
+    });
+    this.deciding.set(group, running);
+    try {
+      await running;
+    } finally {
+      if (this.deciding.get(group) === running) this.deciding.delete(group);
+    }
+    const owner = this.owner;
+    if (owner) await this.settleCard(owner, card, this.useCards.on(card));
+    else this.options.changed();
+    return true;
   }
 
   /**
@@ -352,19 +442,27 @@ export class SecretsSettings {
     this.options.changed();
   }
 
+  /**
+   * A use left its card: a card with no row left is withdrawn with its
+   * offers, and one still listing a waiting row is drawn again with the rows
+   * left, unless a click on it is still being answered, which draws it itself
+   * (docs/secrets.md, "Uses that wait together").
+   */
   private withdrawUseCard(receipt: UseReceipt): void {
-    const group = `use-${receipt.request}`;
-    for (const [id, offer] of this.offers) if (offer.group === group) this.offers.delete(id);
-    if (!this.useCards.has(receipt.request)) return;
-    const card = this.useCards.ended(receipt.request);
-    if (card) {
-      this.options.withdraw(
-        card,
-        receipt.state === "invalidated"
-          ? SECRET_APPROVAL_CARD_WORDS.changed
-          : "This Secrets request is no longer waiting.",
-      );
+    const left = this.useCards.ended(receipt.request);
+    if (!left) return;
+    const group = cardGroupOf(left.card);
+    const owner = this.owner;
+    const waiting = owner ? left.rows.filter((one) => owner.requests.pending(one)) : [];
+    if (owner && waiting.length > 0) {
+      if (!this.deciding.has(group)) void this.drawCard(owner, left.card);
+      return;
     }
+    for (const [id, offer] of this.offers) if (offer.group === group) this.offers.delete(id);
+    this.options.withdraw(
+      left.card,
+      receipt.state === "invalidated" ? SECRET_APPROVAL_CARD_WORDS.changed : NO_LONGER_WAITING,
+    );
   }
 
   private track(owner: Owner, receipt: UseReceipt, task: string): void {
@@ -384,6 +482,30 @@ export class SecretsSettings {
     const owner = await this.ready().catch(() => undefined);
     if (owner && owner.protected.availability !== "available" && this.owner === owner)
       this.owner = undefined;
+  }
+
+  /**
+   * Takes down the use cards and code cards an earlier run of Infinitary
+   * left on the stack (docs/secrets.md, "Saved decisions" and "Signed
+   * removals"): their answers were passes only that run held, so a press
+   * would close the card as chosen while nothing ran or saved. A waiting
+   * ask's card comes back with a new pass instead (`resumeAsks`), and a
+   * bring's card ends with its bring (`SecretBrings.resume`).
+   */
+  endEarlierCards(cards: Iterable<string>): void {
+    for (const card of cards) {
+      this.enrollments.endEarlier(card);
+      if (card.startsWith(SECRET_USE_CARD) && !this.offering(cardGroupOf(card)))
+        this.options.withdraw(card, NO_LONGER_WAITING);
+    }
+  }
+
+  /**
+   * The tasks whose uses wait on a use card, which each wait on the captain
+   * while it is up: a card several tasks share names none of them as its own.
+   */
+  tasksOnCard(card: string): string[] {
+    return [...new Set(this.useCards.on(card).flatMap((one) => this.requesters.first(one) ?? []))];
   }
 
   /** Whether this build keeps protected storage at all; it never opens the storage to answer. */
@@ -434,6 +556,11 @@ export class SecretsSettings {
     // What the store lacks before Secrets can keep anything (`ProtectedSecrets.setup`).
     const setup = await owner.protected.setup(availability);
     const allows = await secretAllowsWhere(owner.protected);
+    // Only the crew-off notice on a package install names its way out by it.
+    const desktop =
+      this.options.install === "package" && secretsCrewOff({ availability, allows })
+        ? await this.options.desktop?.().catch(() => undefined)
+        : undefined;
     const removalMac =
       allows === "elsewhere" && (!fromAnotherWindow() || askingViewLists(SIGNED_SECRET_REMOVALS))
         ? this.authorityChanges.removalMac(authority?.devices)?.label
@@ -499,7 +626,7 @@ export class SecretsSettings {
           ...(this.offering(`forget-device-${device}`) ? { stopping: true } : {}),
         }),
       ),
-      phones: this.remoteDecisions.phoneSetups(),
+      phones: this.enrollments.setups(),
       ...copyView(
         this.options.clipboard,
         allows === "here",
@@ -508,6 +635,7 @@ export class SecretsSettings {
       allows,
       ...(removalMac ? { removalMac } : {}),
       ...(this.options.install ? { install: this.options.install } : {}),
+      ...(desktop ? { desktop } : {}),
       ...(setup ? { setup } : {}),
       ...((await keyringPasswordHere(this.options.keyringPassword, availability, setup))
         ? { keyringPassword: true }
@@ -693,9 +821,14 @@ export class SecretsSettings {
     }
     const remote = askingView();
     const removal = action.kind === "save-rules" || action.kind === "forget-device";
+    // A computer that controls this one turns a device's switch while this one cannot confirm you.
+    const setUp =
+      (action.kind === "ask-phone" || action.kind === "cancel-phone") &&
+      !!remote &&
+      this.options.controller?.(remote) === true;
     if (
       remote &&
-      (ONLY_IN_ITS_OWN_WINDOW.has(action.kind) ||
+      ((ONLY_IN_ITS_OWN_WINDOW.has(action.kind) && !setUp) ||
         (removal && !askingViewLists(SIGNED_SECRET_REMOVALS)))
     ) {
       this.message = this.onlyThere();
@@ -709,9 +842,10 @@ export class SecretsSettings {
     const owner = await this.ready();
     if (!owner) return this.view();
     if (
-      remote &&
-      removal &&
-      !owner.protected.authority()?.devices.some(({ paired }) => paired === remote)
+      (setUp && (await owner.protected.canConfirm())) ||
+      (remote &&
+        removal &&
+        !owner.protected.authority()?.devices.some(({ paired }) => paired === remote))
     ) {
       this.message = this.onlyThere();
       return this.view();
@@ -758,8 +892,8 @@ export class SecretsSettings {
         break;
       }
       case "review-use": {
-        const group = `use-${action.request}`;
         const id = this.useCards.card(action.request);
+        const group = cardGroupOf(id);
         const card = this.options.openCard?.(id);
         if (
           owner.requests.pending(action.request) &&
@@ -861,10 +995,10 @@ export class SecretsSettings {
         break;
       }
       case "ask-phone":
-        this.remoteDecisions.askedPhones.add(action.paired);
+        this.enrollments.ask(action.paired);
         break;
       case "cancel-phone":
-        this.remoteDecisions.cancelPhone(action.paired);
+        this.enrollments.cancel(action.paired);
         break;
       case "copy":
         await this.copy(owner, action);
@@ -972,8 +1106,15 @@ export class SecretsSettings {
     return this.remoteDecisions.approvals(device);
   }
 
-  enroll(input: SecretEnrollInput): Promise<SecretApprovals> {
-    return this.remoteDecisions.enroll(input);
+  /** A paired device offers its approval key, or says why it keeps none (`SecretEnrollments`). */
+  async enroll(input: SecretEnrollInput): Promise<SecretApprovals> {
+    await this.enrollments.enroll(input);
+    return this.remoteDecisions.approvals(input.device);
+  }
+
+  /** A computer that controls this one confirmed a setup there (`inf:secrets:enroll-confirm`). */
+  confirmEnrollment(input: SecretEnrollConfirmInput): Promise<{ saved: boolean }> {
+    return this.enrollments.confirm(input.pass);
   }
 
   decideRemotely(input: SecretDecisionInput): Promise<SecretDecision> {
@@ -1006,10 +1147,10 @@ export class SecretsSettings {
   }
 
   /**
-   * The approval card (INF-1690's plan, piece 2; INF-7339's plan, piece 4). Its
-   * title names the secrets and the program, or who asks for a service's use;
-   * its answers are in `answersForUse`. `revises` names an earlier ask whose card
-   * this one replaces in place.
+   * A use's approval card (INF-1690's plan, piece 2; INF-7339's plan, piece 4):
+   * the card of its own, the row it revises in place (`revises`), or a row on
+   * the card of crew uses already waiting, which it joins (docs/secrets.md,
+   * "Uses that wait together"). A use already up draws its card again.
    */
   private async offerUse(
     owner: Owner,
@@ -1017,7 +1158,102 @@ export class SecretsSettings {
     notice?: string,
     revises?: string,
   ): Promise<void> {
+    if (!owner.requests.pending(request)) return;
+    const shown = this.useCards.has(request);
+    const joins = shown || revises ? undefined : this.joinable(owner, request);
+    const card = this.useCards.shown(request, {
+      ...(revises ? { revises } : {}),
+      ...(joins ? { joins } : {}),
+    });
+    await this.drawCard(owner, card, notice, joins ? request : undefined);
+    // The earlier ask ends once its row shows this one; its crewmate hears it cancelled.
+    if (revises) await owner.requests.cancel(revises);
+    // A phone reads which card is this use's once the card is up.
+    this.options.changed();
+  }
+
+  /**
+   * A crew use: a program run a task asked for, which may share a card with
+   * other crew uses; a service's use and a use no task asked for keep their own.
+   */
+  private crewUse(owner: Owner, request: string): boolean {
+    return (
+      this.requesters.first(request) !== undefined &&
+      owner.protected.describe(request) !== undefined
+    );
+  }
+
+  /** The card a new crew use joins (`UseCards.joinable`), or undefined for a card of its own. */
+  private joinable(owner: Owner, request: string): string | undefined {
+    if (!this.crewUse(owner, request)) return undefined;
+    return this.useCards.joinable(
+      (one) => this.crewUse(owner, one) && owner.requests.pending(one) !== undefined,
+      (card) => this.deciding.has(cardGroupOf(card)),
+    );
+  }
+
+  /**
+   * Draws a use card with the rows still waiting on it: one row draws the
+   * one-use card, its title naming the secrets and the program, or who asks
+   * for a service's use, with its answers in `answersForUse`; several draw the
+   * rows card (`secretRowsBody`, `answersForRows`). `joined` marks the row that
+   * joined in this drawing.
+   */
+  private async drawCard(
+    owner: Owner,
+    card: string,
+    notice?: string,
+    joined?: string,
+  ): Promise<void> {
+    const rows = this.useCards.on(card).filter((one) => owner.requests.pending(one));
+    const group = cardGroupOf(card);
+    if (rows.length === 0) return;
     const saved = await savedIdentities(owner);
+    const where = await secretAllowsWhere(owner.protected);
+    const say = (message: string) => {
+      this.message = message;
+    };
+    const tasks = new Set(rows.map((one) => this.requesters.first(one)));
+    const taskId = tasks.size === 1 ? [...tasks][0] : undefined;
+    if (rows.length > 1) {
+      const drawn = rows.map((one) => ({
+        use: receiptView(owner, { request: one, state: "waiting" }),
+        ask: this.ask(owner, one),
+        joined: one === joined,
+      }));
+      const identities = withUse(
+        saved,
+        drawn.flatMap(({ use }) => use.secrets),
+      );
+      // Each lasting button shows only when every row offers it.
+      const offers = {
+        where,
+        forTask: rows.every((one) => owner.protected.describe(one)?.forTask !== undefined),
+        always: drawn.every(({ ask, use }) => ask.run.kind === "program" && !use.shortReadEligible),
+      };
+      const actions = answersForRows({
+        owner,
+        rows,
+        ask: (one) => this.ask(owner, one),
+        now: this.now,
+        say,
+        settle: (message) => this.settleCard(owner, card, rows, message),
+        offers,
+      });
+      this.offer(
+        group,
+        SECRET_ROWS_WORDS.title(rows.length),
+        secretRowsBody(drawn, identities, notice, where, secretApprovers(owner.protected), {
+          task: offers.forTask,
+          always: offers.always,
+        }),
+        actions,
+        taskId,
+        card,
+      );
+      return;
+    }
+    const request = rows[0] as string;
     const pending = owner.requests.pending(request);
     if (!pending) return;
     const use = receiptView(owner, { request, state: "waiting" });
@@ -1030,7 +1266,6 @@ export class SecretsSettings {
     // use as eligible: a task's ask, here or on a computer that runs a covered
     // run in place, under no saved rule.
     const forTask = owner.protected.describe(request)?.forTask !== undefined;
-    const where = await secretAllowsWhere(owner.protected);
     const actions = answersForUse({
       owner,
       request,
@@ -1038,15 +1273,12 @@ export class SecretsSettings {
       refs: use.secrets.map((secret) => secret.ref),
       ask,
       now: this.now,
-      say: (message) => {
-        this.message = message;
-      },
-      reoffer: (message) => this.offerUse(owner, request, message),
+      say,
+      reoffer: (message) => this.drawCard(owner, card, message),
       offers: { where, short: use.shortReadEligible, forTask },
     });
-    const card = this.useCards.shown(request, revises);
     this.offer(
-      `use-${request}`,
+      group,
       ask.run.kind === "program"
         ? words.titleProgram(names, secretProgramName(ask.run.program))
         : words.title(named, ask.task),
@@ -1063,9 +1295,24 @@ export class SecretsSettings {
       this.requesters.first(request),
       card,
     );
-    // The earlier ask ends once its card shows this one; its crewmate hears it cancelled.
-    if (revises) await owner.requests.cancel(revises);
-    // A phone reads which card is this use's once the card is up.
+  }
+
+  /**
+   * A click on a rows card is done: the rows it listed that no longer wait
+   * leave the card, and the card is drawn again with any still waiting, with
+   * the click's `message`, or taken down when none is.
+   */
+  private async settleCard(
+    owner: Owner,
+    card: string,
+    listed: readonly string[],
+    message?: string,
+  ): Promise<void> {
+    for (const one of listed)
+      if (owner.requests.status(one)?.state !== "waiting") this.useCards.ended(one);
+    if (this.useCards.on(card).some((one) => owner.requests.pending(one)))
+      await this.drawCard(owner, card, message);
+    else this.options.withdraw(card, NO_LONGER_WAITING);
     this.options.changed();
   }
 
@@ -1080,6 +1327,16 @@ export class SecretsSettings {
           owner.protected.describeBrokered(one)?.secrets ??
           []
         ).map((secret) => secret.ref),
+      // The program a run hands the secrets to, and a script's interpreter; a service by its operation.
+      program: (one) => {
+        const script = owner.protected.describe(one);
+        if (script)
+          return JSON.stringify([
+            script.facts.executable.path,
+            script.facts.interpreter?.path ?? null,
+          ]);
+        return owner.protected.describeBrokered(one)?.operation;
+      },
     });
   }
 
@@ -1207,7 +1464,12 @@ export class SecretsSettings {
    * Settings page answers its own question (`place`). A stale pass after
    * restart, one already spent, or one from the other place is inert.
    */
-  async decide(id: string, place: Offer["place"] = "card", proof?: RemoteDecision): Promise<void> {
+  async decide(
+    id: string,
+    place: Offer["place"] = "card",
+    proof?: RemoteDecision,
+    answers?: readonly { name: string; values: readonly string[] }[],
+  ): Promise<void> {
     const offer = this.offers.get(id);
     if (!offer || offer.place !== place) return;
     // A question asked in one window never answers from another.
@@ -1221,7 +1483,7 @@ export class SecretsSettings {
     if (this.questions.get(askingWindow())?.group === offer.group)
       this.questions.delete(askingWindow());
     this.message = null;
-    const running = offer.run(proof).catch(() => {
+    const running = offer.run(proof, answers).catch(() => {
       this.message = SECRETS_WORDS.unavailable;
     });
     this.deciding.set(offer.group, running);
@@ -1273,6 +1535,7 @@ export class SecretsSettings {
       status: async (request: string) => (await this.ready())?.requests.status(request),
       ask: (input: SecretAskInput) => this.askToKeep(context.task, input),
       cancelAsk: (id: string) => this.cancelAsk(context.task, id),
+      askStatus: (id: string) => this.asks.askStatus(context.task, id),
       cancel: async (request: string) => {
         const owner = await this.ready();
         // The caller receives its cancellation directly; other requesters still need the result.
@@ -1314,6 +1577,7 @@ export class SecretsSettings {
    */
   async askElsewhere(task: string, input: PlacedSecretAskInput): Promise<PlacedSecretAskAnswer> {
     if (input.op === "cancel") return { withdrawn: this.cancelAsk(task, input.id) };
+    if (input.op === "status") return { status: this.asks.askStatus(task, input.id) ?? null };
     const { op: _op, ...ask } = input;
     return { ask: await this.askToKeep(task, ask) };
   }

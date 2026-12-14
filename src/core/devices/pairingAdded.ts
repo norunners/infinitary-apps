@@ -9,16 +9,14 @@ import {
 } from "./pairingRecords";
 
 /**
- * Addresses a window gave this home (docs/devices.md, "An address a window
- * gave"), kept in `added-addresses.json` beside the list. `DevicePairing`
- * owns this and is still the one writer of the devices folder: it hands its
- * own write in, as it does for `PairingNames`.
- *
- * A window gives one only once its own connection there was welcomed, which
- * its dial pinned to this home's key first (`ViewBackend`), so every address
- * kept here answered with this home's key. The home offers them after its
- * own and never listens on them: they reach this computer through something
- * in between, such as a forwarded port.
+ * An added address reaches this computer through something in between, such
+ * as a forwarded port. The home offers it after its own and never listens
+ * on it. `DevicePairing` owns `added-addresses.json` while the home runs: a
+ * window gives an address only after its connection, pinned to the home's
+ * key, was welcomed (`ViewBackend`). Before the new home starts,
+ * `IncomingHomeMove` can install an address from the move manifest that
+ * answered with the destination's joined key (docs/devices.md, "An address
+ * a window gave").
  */
 
 export type AddedEntry = AddedAddressesFile["added"][number];

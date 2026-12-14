@@ -258,15 +258,30 @@ const IDLE_PEERS = new Set(["SpringBoard", "backboardd", "InputUI", "kbd"]);
 const STUCK_APP =
   /\bApp event loop idle notification not received\b|\bprocess main thread busy for \d/;
 
+/** CoreSimulator's host rendering services: SimRenderServer answers the simulator's IOSurface lookups and screen
+ * captures, SimMetalHost its Metal work. In TestFlight runs 48508254089 and 48521035203 backboardd waited on
+ * SimRenderServer while the app's main thread was busy (INF-11475, INF-11490). They are XPC services of the host's
+ * CoreSimulatorService, children of launchd, and host metadata names no device for them, so every one on this Mac is
+ * sampled; on a Mac running several lanes that includes the other lanes' services. */
+const RENDER_SERVICES = new Set(["SimRenderServer", "SimMetalHost"]);
+function phoneRenderServices(host: PhoneProcess[]): PhoneProcess[] {
+  return host.filter(
+    (p) =>
+      RENDER_SERVICES.has(basename(p.executable)) &&
+      p.executable.includes("/CoreSimulator.framework/"),
+  );
+}
+
 /** INF-2767: XCTest waited a minute for the app's main run loop to go idle and it never did, as when the app stopped
- * right after a turn with the keyboard up. Sample the stuck app and the simulator processes a turn waits on while they
- * are still stuck, so the next stop leaves its stacks. Once per part, from host process metadata only: a simulator
- * command issued now can queue behind the stuck app. Cleanup joins the samplers.
+ * right after a turn with the keyboard up. Sample the stuck app, the simulator processes a turn waits on and the host's
+ * rendering services while they are still stuck, so the next stop leaves its stacks. Once per part, from host process
+ * metadata only: a simulator command issued now can queue behind the stuck app. Cleanup joins the samplers.
  */
 export function capturePhoneIdleTimeout({
   evidence,
   owner,
   children,
+  host,
   processes,
   sample,
 }: {
@@ -274,6 +289,8 @@ export function capturePhoneIdleTimeout({
   owner: PhoneLaunchOwner;
   /** The host processes whose parent is the simulator's launcher. */
   children(): Promise<PhoneProcess[]>;
+  /** Every process on this Mac. */
+  host(): Promise<PhoneProcess[]>;
   processes: ProcessReader;
   sample(pid: number, destination: string): Promise<void>;
 }) {
@@ -305,8 +322,12 @@ export function capturePhoneIdleTimeout({
         for (const name of IDLE_PEERS)
           if (!peers.some((p) => basename(p.executable) === name))
             note(`${name}: not running on the owned simulator.`);
+        const services = phoneRenderServices(await host());
+        for (const name of RENDER_SERVICES)
+          if (!services.some((p) => basename(p.executable) === name))
+            note(`${name}: not running on this Mac.`);
         await Promise.allSettled(
-          [app!, ...peers].map(async ({ pid, executable }) => {
+          [app!, ...peers, ...services].map(async ({ pid, executable }) => {
             const name = basename(executable);
             note(`Sample began for ${name} PID ${pid}.`);
             try {

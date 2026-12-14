@@ -1332,3 +1332,45 @@ describe("SettleFacts.strip per-target facts (issue #619)", () => {
     cards.dispose();
   });
 });
+
+// INF-10718 finding 5: a change that regenerated tables read as +602,375
+// lines; the Lines cell counts generated files apart and still names them.
+describe("a merge card's Lines cell", () => {
+  const now = Date.parse("2026-12-08T20:00:00Z");
+  const linesCell = (generated?: { added: number; deleted: number }) => {
+    const db = openInMemoryDatabase();
+    const tasks = new TaskService({ db, strict: true, now: () => now });
+    seedTask(tasks, { id: "t1", title: "Greet in French", status: "completed" });
+    seedDelivery(tasks, "t1", {
+      mode: "queue-pr",
+      headSha: HEAD,
+      changeLines: {
+        head: HEAD,
+        base: EARLIER,
+        added: 1530,
+        deleted: 214,
+        ...(generated ? { generated } : {}),
+        at: now,
+      },
+    });
+    const facts = new SettleFacts(
+      { tasks, repos: { get: () => undefined } } as unknown as CrewSupervisorOptions,
+      { now: () => now, taskDelivery: () => "queue-pr", reviewOpen: () => false },
+    );
+    const cell = (facts.strip("t1") ?? "").match(
+      /<span data-fact="lines"(?: title="([^"]*)")?>(.*?<\/span>)<\/span>/,
+    );
+    return { open: cell?.[2]?.replace(/<[^>]*>/g, ""), rest: cell?.[1] };
+  };
+
+  it("names lines in generated files after the written ones", () => {
+    expect(linesCell({ added: 602375, deleted: 2906 })).toEqual({
+      open: "+1,530 −214 · +602,375 −2,906 generated",
+      rest: "+1,530 added · −214 deleted · +602,375 added · −2,906 deleted in generated files",
+    });
+  });
+
+  it("shows the written lines alone when no generated file changed", () => {
+    expect(linesCell()).toEqual({ open: "+1,530 −214", rest: "+1,530 added · −214 deleted" });
+  });
+});

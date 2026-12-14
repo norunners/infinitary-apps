@@ -3,6 +3,7 @@ import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import { page, userEvent } from "vitest/browser";
 import { fakeBridge } from "./bridge";
 import { freshHome } from "./freshHome";
+import { severalAntigravityAccounts } from "./severalAntigravity";
 import { APP_WINDOW, openWindow } from "./window";
 
 /** An Antigravity account as the home lists one signed into its own folder. */
@@ -32,7 +33,7 @@ export const account = (
 export async function openIntelligence(listed: AccountView[], refusePin = false) {
   await page.viewport(APP_WINDOW.width, APP_WINDOW.height);
   let accounts = listed;
-  const bridge = fakeBridge({ ...freshHome() });
+  const bridge = fakeBridge(severalAntigravityAccounts(freshHome()));
   bridge.answer("inf:accounts:list", () => accounts);
   bridge.answer("inf:accounts:pin", (providerId, id) => {
     if (refusePin) throw new Error("Antigravity could not switch accounts");

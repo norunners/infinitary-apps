@@ -8,6 +8,7 @@
  * and a cold read took 23.4% of its input from the cache.
  */
 
+import type { BatchRecord } from "@shared/batches";
 import { HEARTBEAT_RULE_ID } from "@shared/heartbeat";
 import type { DecisionRecord } from "@shared/provenance";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
@@ -18,7 +19,7 @@ import { ScheduleStore } from "../storage/scheduleStore";
 import { FIRSTMATE_USAGE_TASK_ID, UsageStore } from "../storage/usageStore";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
-import { HEARTBEAT_LINE, heartbeatBeat } from "./heartbeat";
+import { HEARTBEAT_LINE, heartbeatBeat, heartbeatDue, heartbeatFacts } from "./heartbeat";
 import { IdleLadder, type IdleLadderHost } from "./idleLadder";
 import { BROUGHT_RULE_REFUSAL, Scheduler } from "./scheduler";
 
@@ -87,6 +88,8 @@ function fixture(seat: string = CLAUDE_PROVIDER_ID) {
   const schedules = new ScheduleStore(db);
   const usage = new UsageStore(db);
   const notes: string[] = [];
+  /** The projects the standing list reads batch lines from. */
+  const projects: { id: string; name: string; batch?: BatchRecord }[] = [];
   const scheduler = new Scheduler({
     store: schedules,
     notify: (wake, origin) => inbox.enqueue(FIRSTMATE_RECIPIENT, wake, undefined, origin),
@@ -97,7 +100,14 @@ function fixture(seat: string = CLAUDE_PROVIDER_ID) {
     now,
     heartbeat: (at) =>
       heartbeatBeat(
-        { schedules, usage, tasks, inbox, waits: new IdleLadder({ tasks } as IdleLadderHost) },
+        {
+          schedules,
+          usage,
+          tasks,
+          inbox,
+          waits: new IdleLadder({ tasks } as IdleLadderHost),
+          repos: { list: () => projects },
+        },
         at,
       ),
   });
@@ -140,7 +150,20 @@ function fixture(seat: string = CLAUDE_PROVIDER_ID) {
     }
     return fired;
   };
-  return { db, clock, tasks, inbox, schedules, usage, scheduler, notes, request, beats, run };
+  return {
+    db,
+    clock,
+    tasks,
+    inbox,
+    schedules,
+    usage,
+    scheduler,
+    notes,
+    projects,
+    request,
+    beats,
+    run,
+  };
 }
 
 describe("the heartbeat rule", () => {
@@ -311,6 +334,39 @@ describe("when a beat goes out", () => {
     expect(f.run(T0 + 24 * 60 * MINUTE)).toEqual([T0 + 24 * 60 * MINUTE]);
   });
 
+  it("sends a beat when a new batch forms without a change in line, and again at the next one (INF-12070 fix 2)", () => {
+    // INF-10838: approved into the line, its crewmate idle, while batches
+    // formed without it and no beat came on a seat whose cache life is not known.
+    const f = fixture("openai-codex");
+    f.scheduler.keepBrought(true);
+    const first = T0 + 3 * 60 * MINUTE;
+    expect(f.run(first - 60 * MINUTE)).toEqual([]);
+    const task = seedTask(f.tasks, {
+      id: "phone-time",
+      title: "Show where a task's time went on the phone",
+      status: "completed",
+    });
+    f.tasks.turns.markIdle("phone-time");
+    const change = {
+      taskId: "phone-time",
+      branch: "inf/phone-time",
+      head: "c85a434".padEnd(40, "0"),
+      title: "feat(phone): show where a task's time went",
+      body: "Shows where a task's time went.",
+      at: f.clock.now,
+    };
+    const batch: BatchRecord = { line: [change], receipts: [], leftOut: [] };
+    f.projects.push({ id: "infinitary", name: "infinitary", batch });
+    // In line, before any batch formed after it: no beat.
+    expect(f.run(first - MINUTE)).toEqual([]);
+    batch.formed = first;
+    expect(f.run(first + 3 * 60 * MINUTE - MINUTE)).toEqual([first]);
+    const next = first + 3 * 60 * MINUTE;
+    batch.formed = next;
+    expect(f.run(next)).toEqual([next]);
+    expect(f.inbox.woken(task.id, `standing:${next}:0`)).toBe(true);
+  });
+
   it("drops a beat due while the app was closed, sends none once the cache's hour ended, and none while one still waits", () => {
     const f = fixture();
     f.scheduler.keepBrought(true);
@@ -352,5 +408,87 @@ describe("when a beat goes out", () => {
     f.clock.now += 60 * MINUTE;
     f.scheduler.tick(f.clock.now);
     expect(f.beats()).toHaveLength(1);
+  });
+});
+
+describe("what a check reads", () => {
+  // Once a beat is due, the scheduler asks on every tick until one goes; reading the first
+  // mate's request history on each ask stalled the main process every minute (INF-11174).
+  it("reads the first mate's requests only when a quiet beat could go, in every case of seat, new row, last beat and last request", () => {
+    const now = T0 + 120 * MINUTE;
+    let cases = 0;
+    for (const seat of [CLAUDE_PROVIDER_ID, "openai-codex"])
+      for (const newRow of [false, true])
+        for (const beatAgo of [undefined, 54, 55])
+          for (const requestAgo of [undefined, 49, 50, 57, 58]) {
+            const f = fixture(seat);
+            f.scheduler.keepBrought(true);
+            if (beatAgo !== undefined) {
+              const firedAt = now - beatAgo * MINUTE;
+              f.schedules.recordFire(
+                {
+                  scheduleId: HEARTBEAT_RULE_ID,
+                  revision: 1,
+                  plannedAt: firedAt,
+                  firedAt,
+                  catchUp: false,
+                  missed: 0,
+                  prompt: HEARTBEAT_LINE,
+                },
+                { nextFire: firedAt + 55 * MINUTE, state: "enabled" },
+                firedAt,
+                () => null,
+              );
+              const [run] = f.schedules.runs(HEARTBEAT_RULE_ID);
+              if (!run) throw new Error("The beat was not recorded.");
+              f.schedules.settle(run.id, {
+                delivery: "handled",
+                at: firedAt + MINUTE / 2,
+                tasks: [],
+                cards: [],
+              });
+            }
+            if (requestAgo !== undefined) {
+              f.clock.now = now - requestAgo * MINUTE;
+              f.request();
+            }
+            let reads = 0;
+            const host = {
+              schedules: f.schedules,
+              usage: {
+                lastReading: (taskId: string) => f.usage.lastReading(taskId),
+                readingsSince: (taskId: string, since: number) => {
+                  reads += 1;
+                  return f.usage.readingsSince(taskId, since);
+                },
+              },
+              tasks: f.tasks,
+              inbox: f.inbox,
+              waits: new IdleLadder({ tasks: f.tasks } as IdleLadderHost),
+              repos: { list: () => [] },
+            };
+            const answer = heartbeatDue(heartbeatFacts(host, newRow), now);
+            // docs/automation.md, "The heartbeat": 55 minutes since the last beat, then a new
+            // row, or a seat whose cache lasts an hour 50 to under 58 minutes after its last
+            // request; one quiet beat at most here, so none of these cases rests, and with no
+            // beat yet there are no beats' requests to read.
+            const beatPassed = beatAgo === undefined || beatAgo >= 55;
+            const quietWindow =
+              seat === CLAUDE_PROVIDER_ID &&
+              requestAgo !== undefined &&
+              requestAgo >= 50 &&
+              requestAgo < 58;
+            const label = { seat, newRow, beatAgo, requestAgo };
+            expect({ ...label, read: reads > 0 }).toEqual({
+              ...label,
+              read: beatAgo !== undefined && beatPassed && !newRow && quietWindow,
+            });
+            expect({ ...label, answer }).toEqual({
+              ...label,
+              answer: beatPassed && (newRow || quietWindow) ? "deliver" : "wait",
+            });
+            cases += 1;
+          }
+    expect(cases).toBe(60);
   });
 });

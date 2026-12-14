@@ -1,10 +1,12 @@
+import type { CrewApproval } from "@shared/approvalMode";
+import type { ShellAuditBody } from "@shared/auditEvents";
 import type { CutOff } from "@shared/authFailure";
 import type { CrewSpeed, SpeedSelection } from "@shared/crewSpeed";
 import type { FmEvent } from "@shared/events";
 import type { Reasoning } from "@shared/reasoning";
 import type { SourceIdentity } from "@shared/selfSource";
 import type { ToolObservation } from "@shared/toolCompletion";
-import type { RunbookSkillFiles } from "../../shared/runbooks";
+import type { RunbookSkillFiles, ServedRunbook } from "../../shared/runbooks";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
 import type { ModelRuntime } from "../pi/types";
 import type { BoundTool, CrewmateToolDelegate } from "./tools";
@@ -254,6 +256,22 @@ export type SessionSpec = {
    * build it; a computer that runs work refuses it.
    */
   fenced?: true;
+  /**
+   * The provider's own web search with the coding set (Claude's client
+   * WebSearch, the Pi factory's Codex `web_search`): false takes it away, as
+   * when its row of the Web search list is off or the app's routed
+   * `web_search` serves the session instead (docs/web-search.md). A function
+   * is asked before each of Claude's searches, so a switch turned off reaches
+   * a session already open; on a computer that runs work it asks the home.
+   * Absent keeps it.
+   */
+  providerSearch?: false | (() => boolean | Promise<boolean>);
+  /**
+   * A one-shot Claude session that searches for the app (docs/web-search.md,
+   * "Claude for other crewmates"): its only tool is the client's WebSearch,
+   * and each search's output is handed to `onResult`.
+   */
+  clientSearch?: { onResult(output: unknown): void };
   /** Opt-in to personal instructions and skills: this user's own, or `personalRoot`'s. */
   personalResources?: boolean;
   /**
@@ -262,7 +280,25 @@ export type SessionSpec = {
    * each computer").
    */
   personalRoot?: string;
+  /**
+   * An administrator's policy turned off the skills of the person's Claude
+   * Code plugins (`disableClaudePluginSkills`, docs/managed-policy.md): the
+   * personal reader serves none, from the home's setting or a kept set.
+   */
+  noClaudePluginSkills?: true;
+  /**
+   * An administrator's policy turned off the working copy's own skills
+   * (`disableRepositorySkills`): its AGENTS.md or CLAUDE.md still loads, and
+   * no provider lists or stages a skill from it.
+   */
+  noRepositorySkills?: true;
   runbookSkills?: RunbookSkillFiles[];
+  /**
+   * The runbooks the home served this session, whose text is in its
+   * instructions and whose skills are `runbookSkills`: a computer that runs
+   * work holds them to its own policy (`sessionPolicy`).
+   */
+  runbooks?: ServedRunbook[];
   tools: readonly BoundTool[];
   /**
    * Bound app tools the session holds as task commands in its shell instead
@@ -278,6 +314,33 @@ export type SessionSpec = {
    * (`compactionNow`); smaller model budgets still win.
    */
   compaction?: SessionCompaction | (() => SessionCompaction);
+  /**
+   * How much a crewmate does without a person's yes, read at each client
+   * start (docs/managed-policy.md, "Approval modes"): the person's Crew
+   * actions pick within the task's policy, and the administrator's review
+   * rules. Absent, Full access.
+   */
+  approval?: () => CrewApproval;
+  /**
+   * The home's action gate (docs/action-gate.md), which every runtime asks
+   * through `gateCall` before a call that is not its first-step pass runs
+   * under a mode other than Full access. Absent, such a call does not run.
+   */
+  actionGate?: import("../policy/gateCall").ActionGateAsk;
+  /**
+   * The person's turned-on hooks for this task (docs/hooks.md), which every
+   * runtime runs at its gate before and after each call; absent while Hooks
+   * is off. A runtime fills the session's own id and record.
+   */
+  hooks?: Omit<import("../hooks/hookStep").CrewHooks, "sessionId" | "transcriptPath">;
+  /**
+   * Told each file one of the runtime's own write or edit tools is about to
+   * write inside the working copy, relative to it, once the gate lets the
+   * call run (`editedPaths`); a shell command's writes are never told. The
+   * personal workspace reads it to know which live task wrote each folder
+   * (docs/personal-panels.md, "Build, live").
+   */
+  edits?: (path: string) => void;
   needs?: Partial<Pick<ControlProfile, "steer">>;
   /**
    * What the session's shell carries beyond the host's environment: a
@@ -286,6 +349,8 @@ export type SessionSpec = {
    * Pi's own shell, the Claude client and whatever it runs - gets it.
    */
   shell?: TaskShell;
+  /** Eligible for a placed browser route even while policy refuses its commands. */
+  browserEligible?: true;
   /** The role has declared heavy runs on its execution computer. */
   load?: boolean;
   /** The role's shell keeps its task's stops on its execution computer (docs/leftover-programs.md). */
@@ -374,6 +439,13 @@ export type SessionEvent =
       promptUnread?: true;
       /** Its account there leaves the task's project out of its Use on (`UseOnRefusal`). */
       leftOut?: true;
+      /**
+       * The computer that ran it stopped or crashed before it ended, as the
+       * home's own quit cuts one: no provider failed it (`continuation-cut.md`).
+       */
+      cut?: true;
+      /** Beside `cut`: that computer ended without its stop, a crash, a kill or a power loss. */
+      unexpected?: true;
     }
   /**
    * The model answering for the conversation, as the backend reports it:
@@ -387,7 +459,9 @@ export type SessionEvent =
       fallback?: { from: { provider: string; id: string }; category?: string };
     };
 
-/** A live session. Every member is required, so an owner never asks what a session can do. */
+export type WritingModel = { model: string; modelEffort?: Reasoning["level"] };
+
+/** A live session. */
 export type ModelSession = {
   readonly sessionId: string;
   readonly controlProfile: ControlProfile;
@@ -399,8 +473,17 @@ export type ModelSession = {
   recordPath(options: { refresh?: boolean }): string | undefined | Promise<string | undefined>;
   modelRef(): { provider: string; id: string } | undefined;
   modelLabel(): string | undefined;
+  /** The request executing a tool on this attachment, where the backend can identify it. */
+  writingModel?(): WritingModel | undefined;
   isStreaming(): boolean;
   subscribe(listener: (event: SessionEvent) => void): () => void;
+  /**
+   * The shell commands its agent asks for, read from the harness's own view
+   * of each call, for the audit stream alone (`ShellCalls`): in-process
+   * only, never on `subscribe`'s events, which reach windows and phones.
+   * Absent where the harness's own client reports its commands (Claude).
+   */
+  shellCommands?(listener: (body: ShellAuditBody) => void): () => void;
   /**
    * `order` is the durable id of what this prompt delivers - its owner's
    * lane rows - so a conversation held on another computer starts it once
@@ -455,6 +538,13 @@ export type ModelSession = {
   servedState(): ServedState | undefined;
   /** Cuts the running turn; with a failure, the turn reports `turn_failed` with it. */
   abort(failure?: string): Promise<void>;
+  /**
+   * The request bound's cut, `failure`, when it would end only a summary written before the
+   * prompt was sent, which the prompt fits without: cuts just that summary and answers true, and
+   * the turn goes on to send its prompt with no `turn_failed`. False cuts nothing. Only a backend
+   * that summarizes before sending implements it.
+   */
+  cutSummary?(failure: string): boolean;
   /**
    * Stops the running turn where nothing it did is lost, for an update
    * (docs/alpha.md, "Saving work before an update"): once asked, no tool call starts and none is

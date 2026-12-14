@@ -17,6 +17,7 @@ import {
   SecretAskBook,
   type SecretAskEnded,
   type SecretAskInput,
+  type SecretAskStatus,
   validSecretAsk,
   type WaitingSecretAsk,
 } from "./asks";
@@ -59,7 +60,7 @@ async function standing(owner: AskOwner | undefined): Promise<Standing | undefin
 type Pass = {
   group: string;
   run: () => Promise<void>;
-  place: "card" | "settings" | "keep";
+  place: "card" | "settings" | "keep" | "controller";
   ask?: string;
 };
 
@@ -101,6 +102,12 @@ export class SecretAsks {
   private readonly asks: SecretAskBook;
   /** Each ask's latest raise, so one that waited on the screen reading yields to a newer one. */
   private readonly raises = new Map<string, number>();
+  /**
+   * How each ask ended since this process started, so `status <ask>` reads it
+   * after its card went; an outcome already reached the asker's inbox once,
+   * so none is kept across a restart.
+   */
+  private readonly ended = new Map<string, SecretAskEnded>();
 
   constructor(private readonly host: AskHost) {
     this.asks = new SecretAskBook(host.options.asksFile);
@@ -163,7 +170,11 @@ export class SecretAsks {
       if (kept) already.push({ ref: kept.ref, name, place, version: kept.version });
       else fields.push({ id: `s${fields.length + 1}`, name, place });
     }
-    if (fields.length === 0) return { ask: copied.id, state: "kept", secrets: already };
+    if (fields.length === 0) {
+      const kept = { ask: copied.id, state: "kept" as const, secrets: already };
+      this.ended.set(key, kept);
+      return kept;
+    }
     // Checked by `validSecretAsk` above; the card draws it again from its parsed elements.
     const how = copied.how === undefined ? undefined : secretAskHow(copied.how);
     const ask: WaitingSecretAsk = {
@@ -176,10 +187,18 @@ export class SecretAsks {
       fields,
       already,
     };
+    this.ended.delete(key);
     this.asks.put(ask);
     await this.raiseAsk(ask, await standing(owner ?? undefined));
     this.host.options.changed();
     return { ask: copied.id, state: "waiting" };
+  }
+
+  /** One asker's ask by its id: waiting, or how it ended; none for an id it never asked with. */
+  askStatus(task: string | null, id: string): SecretAskStatus | undefined {
+    const key = SecretAskBook.key(task, id);
+    if (this.asks.get(key)) return { ask: id, state: "waiting" };
+    return this.ended.get(key);
   }
 
   /** The asker withdrew its waiting ask: its card goes, and nothing is kept. */
@@ -368,6 +387,7 @@ export class SecretAsks {
   private endAsk(key: string, ended: SecretAskEnded, tell = true): void {
     const ask = this.asks.drop(key);
     if (!ask) return;
+    this.ended.set(key, ended);
     const group = `ask-${key}`;
     for (const [id, offer] of this.host.offers)
       if (offer.group === group) this.host.offers.delete(id);

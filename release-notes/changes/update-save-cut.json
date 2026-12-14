@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "update-save-cut",
+      "kind": "improvement",
+      "title": "An update waits at most 2 minutes for running work, then stops it and carries it on after",
+      "body": "Before an update, Infinitary lets running work finish so nothing is lost. A command that never ended, such as a test that hangs, could hold the update for 30 minutes and then let it go. Now the wait ends after 2 minutes: work still running is stopped where it is, the update goes on, and that work carries on after the restart. Updates Infinitary starts by itself and your other computers' updates work the same way, so Update now is gone.",
+      "area": "updates",
+      "picture": {
+        "dark": "update-save-cut-dark.webp",
+        "light": "update-save-cut-light.webp",
+        "alt": "The Stable updates panel saving work, saying that work still running at the named time is stopped then and carries on after the update"
+      },
+      "docsSite": [
+        "update-and-remove"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

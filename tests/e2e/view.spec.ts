@@ -349,11 +349,9 @@ test("a second Mac joins at its first launch, controls this Firstmate, rides out
       await page.getByRole("button", { name: "Control it from here" }).click();
       // The window starts over as the other Mac's.
       await expect(topLine(page)).toHaveAttribute("data-remote-control", "in-reach");
-      await expect(topLine(page)).toContainText(topLineWords(seenPro("in-reach")).lead);
-      // Live once it has read what that Mac holds.
+      // Live once it has read what that Mac holds, when the line is that Mac's name alone.
       await expect(topLine(page)).toHaveAttribute("data-freshness", "live");
-      await expect(topLine(page)).toContainText(said(topLineWords(seenPro("in-reach")).tail));
-      await expect(topLine(page)).toContainText("MacBook Pro");
+      await expect(topLine(page)).toHaveText("MacBook Pro");
       expect(
         (await pro.page.evaluate(() => window.infinitary.devices.list())).map((d) => d.name),
       ).toEqual(["MacBook Air"]);

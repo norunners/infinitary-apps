@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "grok-pictures",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "Your crew makes pictures with your Grok subscription",
+      "body": "When a Grok subscription is connected, crewmates can make the pictures their work needs with xAI's Grok Imagine, counted on the subscription's shared credits, and only while the Grok meter shows credits left. Your crew tries Codex first, then Grok; Grok makes JPEG pictures with no transparent background, so a PNG or a transparent picture still comes from Codex. Crewmates can now save JPEG pictures as well as PNG. Only the prompt and the reference pictures it names go to xAI. The Image generation list in Settings → Intelligence has a new Grok row, which starts on.",
+      "picture": {
+        "dark": "grok-pictures-dark.webp",
+        "light": "grok-pictures-light.webp",
+        "alt": "Settings, Intelligence: the Image generation list with its Codex row and a new Grok row after it, each with what it uses, where prompts and pictures go, and a switch that is on."
+      },
+      "docsSite": ["subscriptions-and-quota", "what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

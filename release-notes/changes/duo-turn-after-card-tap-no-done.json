@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "duo-turn-after-card-tap-no-done",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Turning an iPhone Duo after tapping a card no longer shows Done with no keyboard",
+      "body": "On an iPhone Duo, once a keyboard had opened and closed, tapping a card's words and then turning the phone could show Done in Settings' place and leave the lower part of the screen empty, as if a keyboard were open, until you pressed Done. The screen now stays as it was, and Done shows only while you type in a box.",
+      "noPicture": "The fix takes away a wrong Done button and empty keyboard room, so the turned screen looks as it always should, with no new view to show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

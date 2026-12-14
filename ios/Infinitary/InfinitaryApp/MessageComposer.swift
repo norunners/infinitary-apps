@@ -1,6 +1,5 @@
 import ImageIO
 import InfinitaryKit
-import PhotosUI
 import SwiftUI
 
 struct MessageComposer: View {
@@ -8,7 +7,8 @@ struct MessageComposer: View {
     @Environment(PhoneMessageContext.self) private var messageContext
     @State private var text = ""
     @State private var photos: [Photo] = []
-    @State private var selection: [PhotosPickerItem] = []
+    @State private var selection: [NSItemProvider] = []
+    @State private var libraryOpen = false
     @State private var loading = false
     @State private var problem: String?
     @State private var sent = 0
@@ -100,7 +100,7 @@ struct MessageComposer: View {
                 // INF-1517, the captain's pick from ChatGPT's input: 48 points tall, the photo glyph 16 points in,
                 // the words 52 points in, and send a 32-point circle 8 points from the end, each in a 44-point touch area.
                 HStack(alignment: .bottom, spacing: 0) {
-                    PhotosPicker(selection: $selection, maxSelectionCount: PhonePictureBudget.selectionLimit(held: photoSizes, sets: session.homeTakesPictureSets), matching: .images) {
+                    Button { libraryOpen = true } label: {
                         // The glyph is about 22 points wide, centered in its 44: 5 + 11 puts it 16 in. The inset stays
                         // inside the button, so its frame starts where the box does, on the reading column.
                         Label(PhoneMessages.phoneComposerPhotos(), systemImage: "photo").labelStyle(.iconOnly).frame(width: 44, height: 48)
@@ -156,6 +156,10 @@ struct MessageComposer: View {
         }.font(PhoneFont.callout).padding(.top, compact ? PhoneTheme.space2 : PhoneTheme.space3)
             // INF-589 item 15: the message box lines up with the card above it, inside the gutters the footer keeps.
             .frame(maxWidth: PhoneColumn.inside).frame(maxWidth: .infinity)
+            .photoLibrary(isPresented: $libraryOpen,
+                          maxSelectionCount: PhonePictureBudget.selectionLimit(held: photoSizes, sets: session.homeTakesPictureSets)) {
+                selection = $0
+            }
             .task(id: selection) { await loadPhotos() }
             .onChange(of: focused) { _, focused in
                 messageContext.composerFocused = focused

@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { linkSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ANTIGRAVITY_PROVIDER_ID,
@@ -10,7 +10,7 @@ import {
 } from "@shared/antigravity";
 import { CLIENT_MISSING } from "@shared/claudeClient";
 import * as m from "@shared/i18n/messages.generated";
-import type { ProviderUnavailable } from "@shared/providers";
+import { keepsOneAccount, type ProviderUnavailable } from "@shared/providers";
 import {
   type AccountBackend,
   type AccountBinding,
@@ -31,17 +31,24 @@ import {
 } from "./acpReading";
 import { antigravityAppFound, resolveAgyExecutable } from "./agyExecutable";
 import {
-  ANTIGRAVITY_FOLDER_FILE,
-  antigravityAccountHome,
-  antigravityTokenFile,
+  ANTIGRAVITY_TIER_FILE,
   buildAgyFolderLaunch,
   ensureAntigravityFolder,
   hasAntigravityTokenFile,
+  holdAntigravityTokenForWipe,
+  holdsAntigravityFolder,
   readAntigravityFolder,
+  removeAntigravityFolder,
+  wipeAntigravityFolder,
   writeAntigravityFolder,
 } from "./antigravityFolder";
 import { AGY_OLDEST_SERVED, ANTIGRAVITY_WORDS } from "./antigravitySession";
-import { checkSignIn, SIGN_IN_CHECK_MS } from "./antigravitySignInCheck";
+import {
+  checkSignIn,
+  SIGN_IN_CHECK_MS,
+  type SignInCheck,
+  type SignInCheckOptions,
+} from "./antigravitySignInCheck";
 import { usageEnv } from "./antigravityUsage";
 
 /**
@@ -57,10 +64,18 @@ import { usageEnv } from "./antigravityUsage";
  *
  * A new account signs directly into its own folder; an existing folder account
  * with a token file checks that folder first unless `another` was requested.
+ * Once the program's own sign-in ends signed in, the same check reads what
+ * it offers the new sign-in, so its models reach the lists at once.
  * Removing a folder account sends ACP `logout` on its folder and deletes the
  * folder; removing a legacy terminal account unbinds only. The background offer
  * check (`checkOffers`) runs on the account's folder (or a legacy `offer-check`
  * folder) to read models and tier without judging the sign-in.
+ *
+ * While Antigravity keeps one account (`keepsOneAccount`, the build's
+ * default), none of that folder path runs: every account binds to agy's own
+ * sign-in, connecting asks agy whether it is signed in and otherwise runs
+ * agy's own sign-in with no folder and then asks again, and removing an
+ * account sends agy nothing (docs/antigravity-client.md, "One account on agy's own sign-in").
  */
 
 /** How long the program's own sign-in may take, a browser page included. */
@@ -112,11 +127,11 @@ export const defaultAgyProgram: AgyProgram = (env) => {
   return command ? { command, args: [] } : undefined;
 };
 
-/** The file in an account's folder that names the plan tier the check last read. */
-const TIER_FILE = "antigravity-tier.json";
-
-/** Legacy terminal accounts only: the temporary folder inside an account's folder for `checkOffers`. */
+/** Accounts on agy's own sign-in: the temporary folder inside an account's folder for `checkOffers`. */
 const OFFER_CHECK_FOLDER = "offer-check";
+
+/** Accounts on agy's own sign-in: the temporary folder inside an account's folder for the sign-in's check. */
+const SIGN_IN_CHECK_FOLDER = "check";
 
 /**
  * What one background offer check found (`checkOffers`): the models and
@@ -143,7 +158,15 @@ export type AntigravityAuthBackendOptions = {
   appFound?: (env: NodeJS.ProcessEnv) => boolean;
   /** Hears the models a check's opened session offered, as each session's are heard. */
   onOffered?: (accountId: string, models: readonly OfferedModel[]) => void;
+  /** Hears each sign-in that ended signed in, once it has read what the program offers. */
+  onSignedIn?: (accountId: string) => void;
 };
+
+/** Where a sign-in asks the program whether it opens a session (`checkSignIn`). */
+type SignInFolder = Pick<
+  SignInCheckOptions,
+  "folder" | "ownFolder" | "agyOwnSignIn" | "keepFolder" | "launcherKind"
+>;
 
 export class AntigravityAuthBackend implements AccountBackend {
   readonly id = "antigravity" as const;
@@ -187,52 +210,201 @@ export class AntigravityAuthBackend implements AccountBackend {
   }
 
   /**
-   * Signs into the account's own folder (`accounts/google-antigravity/<id>/home/.gemini`)
-   * with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, never touching the person's Terminal
-   * Keychain sign-in. For an existing folder account with a token file already present
-   * (unless `another` was requested), checks that folder's sign-in first; otherwise runs
-   * `agy acp --login --gemini-dir <folder>` and verifies the token file exists afterward
-   * without reading it.
+   * Connects the account through the program's own sign-in: on agy's own
+   * sign-in while Antigravity keeps one account (`loginOnAgy`), otherwise
+   * into the account's own folder (`loginInFolder`). A sign-in that ran the
+   * program's own sign-in then asks the program once what it offers, so the
+   * account's lists name every offered model at once (#808).
    */
   async login(request: AccountLoginRequest): Promise<void> {
     if (request.type !== "oauth") throw new Error(ANTIGRAVITY_LOGIN_WORDS.keyRefused);
     const env = this.env();
     const program = this.program(env);
     if (!program) throw new Error(antigravityMissingText());
-    const geminiDir = ensureAntigravityFolder(request.dir);
     this.signingIn += 1;
     try {
-      if (
-        !request.another &&
-        readAntigravityFolder(request.dir) !== undefined &&
-        hasAntigravityTokenFile(geminiDir) &&
-        (await this.signedInAlready(request, env, program, geminiDir))
-      ) {
-        return;
-      }
-      // A program older than sessions serve may have no `acp --login` and
-      // answer it with usage text whose address is no sign-in page (#691).
-      if (
-        !(await programServed(
-          program,
-          env,
-          geminiDir,
-          this.options.clientVersion ?? "0.0.0",
-          this.options.checkTimeoutMs ?? SIGN_IN_CHECK_MS,
-        ))
-      ) {
-        throw new Error(ANTIGRAVITY_WORDS.old);
-      }
-      // A tier the check read before names an earlier sign-in, perhaps another account's.
-      rmSync(join(request.dir, TIER_FILE), { force: true });
-      await this.programLogin(request, env, program, geminiDir);
-      if (!hasAntigravityTokenFile(geminiDir)) {
-        throw new Error(ANTIGRAVITY_LOGIN_WORDS.noToken);
-      }
-      writeAntigravityFolder(request.dir);
+      if (keepsOneAccount(ANTIGRAVITY_PROVIDER_ID)) await this.loginOnAgy(request, env, program);
+      else await this.loginInFolder(request, env, program);
+      // Inside the sign-in, so a background check that the sign-in skipped is forgotten too.
+      this.options.onSignedIn?.(request.accountId);
     } finally {
       this.signingIn -= 1;
     }
+  }
+
+  /**
+   * Signs into the account's own folder (`accounts/google-antigravity/<id>/home/.gemini`)
+   * with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, never touching the person's Terminal
+   * Keychain sign-in. For an existing folder account with a token file already present
+   * (unless `another` was requested), checks that folder's sign-in first; otherwise runs
+   * `agy acp --login --gemini-dir <folder>`, verifies the token file exists afterward
+   * without reading it, and reads what the folder's sign-in offers.
+   */
+  private async loginInFolder(
+    request: AccountLoginRequest,
+    env: NodeJS.ProcessEnv,
+    program: { command: string; args: string[] },
+  ): Promise<void> {
+    const geminiDir = ensureAntigravityFolder(request.dir);
+    const where: SignInFolder = {
+      folder: geminiDir,
+      ownFolder: true,
+      keepFolder: true,
+      launcherKind: "sign-in-check",
+    };
+    if (
+      !request.another &&
+      readAntigravityFolder(request.dir) !== undefined &&
+      hasAntigravityTokenFile(geminiDir) &&
+      (await this.signedInAlready(request, env, program, where))
+    ) {
+      return;
+    }
+    // A program older than sessions serve may have no `acp --login` and
+    // answer it with usage text whose address is no sign-in page (#691).
+    const served = buildAgyFolderLaunch({
+      kind: "sign-in-check",
+      baseArgs: program.args,
+      geminiDir,
+      env,
+    });
+    if (!(await this.served(program, served, geminiDir))) throw new Error(ANTIGRAVITY_WORDS.old);
+    // A tier the check read before names an earlier sign-in, perhaps another account's.
+    rmSync(join(request.dir, ANTIGRAVITY_TIER_FILE), { force: true });
+    await this.programLogin(
+      request,
+      program,
+      buildAgyFolderLaunch({ kind: "login", baseArgs: program.args, geminiDir, env }),
+    );
+    if (!hasAntigravityTokenFile(geminiDir)) {
+      throw new Error(ANTIGRAVITY_LOGIN_WORDS.noToken);
+    }
+    writeAntigravityFolder(request.dir);
+    await this.readOffers(request, env, program, where);
+  }
+
+  /**
+   * Connects an account on agy's own sign-in, the only sign-in while
+   * Antigravity keeps one account: asks agy, in a scratch folder of the
+   * account's own, whether it is signed in, and if a session opens keeps its
+   * plan tier and models with no Google page. Otherwise it runs agy's own
+   * sign-in, `agy acp --login` with no folder and no file-token switch, so
+   * the sign-in lands where agy keeps its own, as the terminal's would; the
+   * app opens Google's link and passes the code back, then asks agy the same
+   * way what it offers the new sign-in. No account folder is made, read or
+   * written.
+   */
+  private async loginOnAgy(
+    request: AccountLoginRequest,
+    env: NodeJS.ProcessEnv,
+    program: { command: string; args: string[] },
+  ): Promise<void> {
+    const scratch = join(request.dir, SIGN_IN_CHECK_FOLDER);
+    const where: SignInFolder = { folder: scratch, agyOwnSignIn: true };
+    if (await this.signedInAlready(request, env, program, where)) return;
+    ensureScratch(scratch);
+    try {
+      const served = {
+        args: [...program.args, "acp", "--gemini-dir", scratch],
+        env: usageEnv(env),
+      };
+      if (!(await this.served(program, served, scratch))) throw new Error(ANTIGRAVITY_WORDS.old);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+    // A tier the check read before names an earlier sign-in, perhaps another account's.
+    rmSync(join(request.dir, ANTIGRAVITY_TIER_FILE), { force: true });
+    await this.programLogin(request, program, {
+      args: [...program.args, "acp", "--login"],
+      env,
+    });
+    await this.readOffers(request, env, program, where);
+  }
+
+  /**
+   * Before the program's own sign-in: asks the program whether this sign-in
+   * already opens a session, and keeps its tier and models when it does.
+   */
+  private async signedInAlready(
+    request: AccountLoginRequest,
+    env: NodeJS.ProcessEnv,
+    program: { command: string; args: string[] },
+    where: SignInFolder,
+  ): Promise<boolean> {
+    const { bridge } = request;
+    bridge.notify({
+      providerId: request.providerId,
+      accountId: request.accountId,
+      kind: "progress",
+      message: ANTIGRAVITY_LOGIN_WORDS.checking,
+    });
+    const checked = await this.ask(request, env, program, where);
+    if (bridge.signal?.aborted) throw new Error("The sign-in was stopped.");
+    if (!checked.signedIn) return false;
+    writeTier(request.dir, checked.tier ?? null);
+    this.options.onOffered?.(request.accountId, checked.offered);
+    return true;
+  }
+
+  /**
+   * After the program's own sign-in ended signed in: asks the program once,
+   * as the check before it does, what it offers the new sign-in, and keeps
+   * the models and the tier a session that opened named. Any other answer,
+   * or a person stopping it, leaves the sign-in as it is, with the shipped
+   * list until a later offer check reads the program's own.
+   */
+  private async readOffers(
+    request: AccountLoginRequest,
+    env: NodeJS.ProcessEnv,
+    program: { command: string; args: string[] },
+    where: SignInFolder,
+  ): Promise<void> {
+    const checked = await this.ask(request, env, program, where);
+    if (!checked.signedIn) return;
+    this.options.onOffered?.(request.accountId, checked.offered);
+    try {
+      writeTier(request.dir, checked.tier ?? null);
+    } catch {
+      // The row names no tier until the next offer check writes one.
+    }
+  }
+
+  /** Asks the program, in the folder `where` names, whether this sign-in opens a session. */
+  private ask(
+    request: AccountLoginRequest,
+    env: NodeJS.ProcessEnv,
+    program: { command: string; args: string[] },
+    where: SignInFolder,
+  ): Promise<SignInCheck> {
+    return checkSignIn({
+      program,
+      env: usageEnv(env),
+      ...where,
+      clientVersion: this.options.clientVersion ?? "0.0.0",
+      ...(this.options.checkTimeoutMs !== undefined ? { waitMs: this.options.checkTimeoutMs } : {}),
+      ...(request.bridge.signal ? { signal: request.bridge.signal } : {}),
+    });
+  }
+
+  /**
+   * Whether the program is one sessions serve, asked with a launch the
+   * caller built (`programServed`).
+   */
+  private served(
+    program: { command: string },
+    launch: { args: string[]; env: NodeJS.ProcessEnv },
+    cwd: string,
+  ): Promise<boolean> {
+    return programServed(
+      { command: program.command, args: launch.args, env: launch.env, cwd },
+      this.options.clientVersion ?? "0.0.0",
+      this.options.checkTimeoutMs ?? SIGN_IN_CHECK_MS,
+    );
+  }
+
+  /** The account's own folder, which no run reads while Antigravity keeps one account. */
+  private ownFolder(accountDir: string): string | undefined {
+    return keepsOneAccount(ANTIGRAVITY_PROVIDER_ID) ? undefined : readAntigravityFolder(accountDir);
   }
 
   /**
@@ -253,14 +425,16 @@ export class AntigravityAuthBackend implements AccountBackend {
     const program = this.program(env);
     if (!program) return { outcome: "skipped", why: "missing" };
     if (this.signingIn > 0) return { outcome: "skipped", why: "signing-in" };
-    const ownGeminiDir = readAntigravityFolder(account.dir);
+    const ownGeminiDir = this.ownFolder(account.dir);
     const checked = await checkSignIn({
       program,
       env: usageEnv(env),
       folder: ownGeminiDir ?? join(account.dir, OFFER_CHECK_FOLDER),
       ...(ownGeminiDir
         ? { ownFolder: true, keepFolder: true, launcherKind: "offer-check" as const }
-        : {}),
+        : keepsOneAccount(ANTIGRAVITY_PROVIDER_ID)
+          ? { agyOwnSignIn: true }
+          : {}),
       clientVersion: this.options.clientVersion ?? "0.0.0",
       ...(this.options.checkTimeoutMs !== undefined ? { waitMs: this.options.checkTimeoutMs } : {}),
     });
@@ -281,54 +455,21 @@ export class AntigravityAuthBackend implements AccountBackend {
     return { outcome: "opened", offered: checked.offered, tierChanged };
   }
 
-  /** Asks the program whether the account's folder is signed in; true when its session opened. */
-  private async signedInAlready(
-    request: AccountLoginRequest,
-    env: NodeJS.ProcessEnv,
-    program: { command: string; args: string[] },
-    geminiDir: string,
-  ): Promise<boolean> {
-    const { bridge } = request;
-    const where = { providerId: request.providerId, accountId: request.accountId };
-    bridge.notify({ ...where, kind: "progress", message: ANTIGRAVITY_LOGIN_WORDS.checking });
-    const checked = await checkSignIn({
-      program,
-      env: usageEnv(env),
-      folder: geminiDir,
-      ownFolder: true,
-      keepFolder: true,
-      launcherKind: "sign-in-check",
-      clientVersion: this.options.clientVersion ?? "0.0.0",
-      ...(this.options.checkTimeoutMs !== undefined ? { waitMs: this.options.checkTimeoutMs } : {}),
-      ...(bridge.signal ? { signal: bridge.signal } : {}),
-    });
-    if (bridge.signal?.aborted) throw new Error("The sign-in was stopped.");
-    if (!checked.signedIn) return false;
-    writeTier(request.dir, checked.tier ?? null);
-    this.options.onOffered?.(request.accountId, checked.offered);
-    return true;
-  }
-
   /**
-   * Runs the program's own sign-in (`agy acp --login --gemini-dir <folder>`)
-   * with file-token storage forced so the sign-in stays inside this account's
-   * folder and never touches the Terminal's Keychain sign-in.
+   * Runs the program's own sign-in with the launch the caller built: into
+   * an account's folder with file-token storage forced (`buildAgyFolderLaunch`),
+   * or, while Antigravity keeps one account, `agy acp --login` alone, which
+   * signs in where agy keeps its own sign-in. The program prints Google's
+   * link and reads the code the page shows from its stdin.
    */
   private async programLogin(
     request: AccountLoginRequest,
-    env: NodeJS.ProcessEnv,
-    program: { command: string; args: string[] },
-    geminiDir: string,
+    program: { command: string },
+    launch: { args: string[]; env: NodeJS.ProcessEnv },
   ): Promise<void> {
     const { bridge } = request;
     const where = { providerId: request.providerId, accountId: request.accountId };
     bridge.notify({ ...where, kind: "progress", message: ANTIGRAVITY_LOGIN_WORDS.opening });
-    const launch = buildAgyFolderLaunch({
-      kind: "login",
-      baseArgs: program.args,
-      geminiDir,
-      env,
-    });
     const child = spawn(program.command, launch.args, {
       env: launch.env,
       stdio: ["pipe", "pipe", "pipe"],
@@ -407,43 +548,34 @@ export class AntigravityAuthBackend implements AccountBackend {
 
   /**
    * For a folder account, sends ACP `logout` on its folder (best-effort),
-   * empties the token inode across any Windows hard links in task or seat
-   * folders, and removes the account folder. For a legacy terminal account,
+   * empties the token inode across any Windows hard links in task folders or
+   * kept first mate folders, and removes the account folder. For a legacy terminal account,
    * unbinds only so the person's Terminal Keychain sign-in stays untouched.
+   *
+   * While Antigravity keeps one account, removing one unbinds it and never
+   * signs agy out; a folder sign-in left from before is wiped and deleted
+   * with nothing sent to the program (`wipeAntigravityFolder`).
    */
   async logout(account: AccountRef): Promise<LogoutOutcome> {
+    if (keepsOneAccount(ANTIGRAVITY_PROVIDER_ID)) {
+      if (holdsAntigravityFolder(account.dir)) wipeAntigravityFolder(account.dir);
+      return { login: "kept" };
+    }
     const geminiDir = readAntigravityFolder(account.dir);
     if (!geminiDir) return { login: "kept" };
     const env = this.env();
     const program = this.program(env);
-    const tokenPath = antigravityTokenFile(geminiDir);
-    // Hold one more hard link across ACP logout so truncating it empties any
-    // Windows hard links left in seat or task folders even if logout fails or
-    // unlinks the account's own token path.
-    const wipePath = join(account.dir, ".antigravity-token-wipe");
-    let linkedForWipe = false;
-    try {
-      linkSync(tokenPath, wipePath);
-      linkedForWipe = true;
-    } catch {
-      // Token file absent or hard link unsupported; folder deletion still proceeds.
-    }
+    // One more hard link held across ACP logout, so the wipe empties it even
+    // if logout fails or unlinks the account's own token path.
+    const wipe = holdAntigravityTokenForWipe(account.dir);
     try {
       if (program && hasAntigravityTokenFile(geminiDir)) {
         await acpLogoutFolder(program, env, geminiDir, this.options.clientVersion ?? "0.0.0");
       }
     } finally {
-      if (linkedForWipe) {
-        try {
-          truncateSync(wipePath, 0);
-        } catch {
-          // Best-effort wipe before unlinking.
-        }
-        rmSync(wipePath, { force: true });
-      }
+      wipe();
     }
-    rmSync(antigravityAccountHome(account.dir), { recursive: true, force: true });
-    rmSync(join(account.dir, ANTIGRAVITY_FOLDER_FILE), { force: true });
+    removeAntigravityFolder(account.dir);
     return { login: "signed-out" };
   }
 
@@ -453,24 +585,29 @@ export class AntigravityAuthBackend implements AccountBackend {
    * facts read here.
    */
   async health(account: AccountRef): Promise<CredentialHealth> {
-    const geminiDir = readAntigravityFolder(account.dir);
-    const antigravityLogin = geminiDir ? ("own-folder" as const) : ("terminal" as const);
+    const geminiDir = this.ownFolder(account.dir);
+    // While Antigravity keeps one account, every account is on agy's own
+    // sign-in and names no login: a row named `terminal` would ask to move
+    // into a folder of its own (`asksOwnFolderSignIn`), which no longer exists.
+    const login = keepsOneAccount(ANTIGRAVITY_PROVIDER_ID)
+      ? {}
+      : { antigravityLogin: geminiDir ? ("own-folder" as const) : ("terminal" as const) };
     if (!this.installed()) {
       return {
         state: "degraded",
         reason: CLIENT_MISSING,
         detail: antigravityMissingText(undefined, this.appFound(this.env())),
-        antigravityLogin,
+        ...login,
       };
     }
     if (geminiDir && !hasAntigravityTokenFile(geminiDir)) {
-      return { state: "unsigned", antigravityLogin };
+      return { state: "unsigned", ...login };
     }
     const tier = readTier(account.dir);
     return {
       state: "healthy",
       authType: "oauth",
-      antigravityLogin,
+      ...login,
       ...(tier ? { identity: { plan: tier } } : {}),
     };
   }
@@ -485,7 +622,7 @@ export class AntigravityAuthBackend implements AccountBackend {
   }
 
   binding(account: AccountRef): AccountBinding {
-    const geminiDir = readAntigravityFolder(account.dir);
+    const geminiDir = this.ownFolder(account.dir);
     return geminiDir ? { via: "antigravity-folder", geminiDir } : { via: "antigravity-login" };
   }
 }
@@ -504,22 +641,11 @@ const FLAG_REFUSED = /flags? provided but not defined:/;
  * its own sign-in, as a session leaves it to its own start.
  */
 async function programServed(
-  program: { command: string; args: readonly string[] },
-  env: NodeJS.ProcessEnv,
-  geminiDir: string,
+  launch: { command: string; args: string[]; env: NodeJS.ProcessEnv; cwd: string },
   clientVersion: string,
   waitMs: number,
 ): Promise<boolean> {
-  const launch = buildAgyFolderLaunch({
-    kind: "sign-in-check",
-    baseArgs: program.args,
-    geminiDir,
-    env,
-  });
-  const acp = new AcpConnection(
-    { command: program.command, args: launch.args, cwd: geminiDir, env: launch.env },
-    async () => null,
-  );
+  const acp = new AcpConnection(launch, async () => null);
   try {
     const init = await acp.request(
       "initialize",
@@ -578,7 +704,7 @@ async function acpLogoutFolder(
 /** The plan tier the check last read into an account's folder: the program's name for it, never a Google address. */
 function readTier(dir: string): string | undefined {
   try {
-    const saved: unknown = JSON.parse(readFileSync(join(dir, TIER_FILE), "utf8"));
+    const saved: unknown = JSON.parse(readFileSync(join(dir, ANTIGRAVITY_TIER_FILE), "utf8"));
     const tier = (saved as { tier?: unknown } | null)?.tier;
     return typeof tier === "string" && tier ? tier : undefined;
   } catch {
@@ -588,7 +714,7 @@ function readTier(dir: string): string | undefined {
 
 /** Saves the plan tier a check read into an account's folder, for the row (`health`). */
 function writeTier(dir: string, tier: string | null): void {
-  writeFileSync(join(dir, TIER_FILE), JSON.stringify({ tier }), { mode: 0o600 });
+  writeFileSync(join(dir, ANTIGRAVITY_TIER_FILE), JSON.stringify({ tier }), { mode: 0o600 });
 }
 
 /**
@@ -607,6 +733,11 @@ export function signInLink(output: string): string | undefined {
     }
   }
   return undefined;
+}
+
+/** Makes the scratch folder the version question runs in, readable by this user alone. */
+function ensureScratch(folder: string): void {
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
 }
 
 function stopChild(child: ChildProcess): void {

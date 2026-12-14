@@ -10,6 +10,7 @@ import { hostPlatform } from "@core/platform";
 import { findOnPath } from "@core/userBin";
 import { runLabelOf } from "@shared/codeNames";
 import { SETTING_PREFIXES, settingFrom } from "@shared/envSettings";
+import { ALLOW_UPDATES, ALLOW_UPDATES_LINE, ROOT_UPDATER } from "@shared/passwordFreeUpdates";
 import { app } from "electron";
 import type { StartEntry } from "./besideRun";
 import {
@@ -74,7 +75,18 @@ export async function answerBootCommand(
     env,
   });
   if (asked.help) {
-    const answer = helpWords(asked.help, launcher, hostPlatform());
+    // A deb or rpm that ships its own updater names the one line that lets it update with no password.
+    const ships =
+      app.isPackaged &&
+      hostPlatform() === "linux" &&
+      existsSync(ROOT_UPDATER) &&
+      existsSync(ALLOW_UPDATES);
+    const answer = helpWords(
+      asked.help,
+      launcher,
+      hostPlatform(),
+      ships ? ALLOW_UPDATES_LINE : undefined,
+    );
     const text = `${answer.lines.join("\n")}\n`;
     return answer.code === 0
       ? { code: 0, out: text, error: "" }

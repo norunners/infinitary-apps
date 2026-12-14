@@ -28,6 +28,8 @@ export type DependencySteersHost = {
   tasks: TaskService;
   inbox: InboxStore;
   stackDisposition?: import("../batches/batches").Batches["stackDisposition"];
+  /** A change's place in its project's batch line, its `behind` named by key. */
+  batchStanding?: import("../batches/batches").Batches["standing"];
   batchOf?: (repoId: string) => BatchRecord | undefined;
   steer(taskId: string, message: TypedWake): Promise<unknown>;
 };
@@ -219,11 +221,14 @@ export class DependencySteers {
     if (this.resumesTried.has(tried) || this.host.inbox.woken(record.id, once)) return;
     this.resumesTried.add(tried);
     this.host.tasks.turns.endIdle(record.id);
+    const head = candidateHead(waiting.approval);
+    const place =
+      waiting.line === "queue" && record.repoId
+        ? this.host.batchStanding?.(record.repoId, record.id, head)
+        : undefined;
+    const behind = place?.state === "waiting" ? place.behind : undefined;
     void this.host
-      .steer(
-        record.id,
-        mergeLineWake(waiting.approval, waiting.line, candidateHead(waiting.approval)),
-      )
+      .steer(record.id, mergeLineWake(waiting.approval, waiting.line, head, behind))
       .catch((caught: unknown) => {
         // No conversation to resume: the line still holds the ladder quiet.
         console.warn("[crew] a kept merge's line steer not delivered:", caught);

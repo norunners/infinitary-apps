@@ -1,4 +1,6 @@
 {
+  "projectsAddressDiffers": "L’app a trouvé dans le dossier de ce projet une adresse différente de celle qu’elle a enregistrée.",
+  "projectsAddressKept": "Tant que vous n’appliquez pas la modification, le projet garde son adresse enregistrée.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} tâche de {project} se fait désormais en local, sans demande de tirage.",
@@ -62,6 +64,22 @@
   },
   "projectsMoveTitleInto": "Déplacer {repositories} dans {project} ?",
   "projectsMoveTitleOwn": "Déplacer {repositories} dans un projet à part ?",
+  "projectsPickerAll": "Tous les projets",
+  "projectsPickerCancel": "Annuler",
+  "projectsPickerClear": "Effacer",
+  "projectsPickerCount": {
+    "plural": "count",
+    "one": "{count} sur {total} choisi",
+    "many": "{count} sur {total} choisis",
+    "other": "{count} sur {total} choisis"
+  },
+  "projectsPickerList": "Projets",
+  "projectsPickerNoMatch": "Aucun projet ne correspond",
+  "projectsPickerNone": "Choisissez au moins un projet",
+  "projectsPickerSave": "Enregistrer",
+  "projectsPickerSearch": "Chercher par nom ou clé",
+  "projectsPickerSelectShown": "Choisir tous ceux affichés",
+  "projectsPickerSelected": "Projets choisis",
   "projectsSetupBatchAdd": "Ajouter les projets",
   "projectsSetupBatchLead": "Votre second demande à ajouter ces projets. Décochez ceux que vous voulez ignorer ou ouvrez une ligne pour modifier ses réglages. Rien ne change tant que vous n’avez pas cliqué sur « Ajouter les projets ».",
   "projectsSetupBatchListLegend": "Projets à ajouter",
@@ -84,6 +102,13 @@
   "projectsSetupWorkTitleClone": "{work} dans un clone de {name} ?",
   "projectsSetupWorkTitleFolder": "{work} dans {name} ?",
   "projectsSetupWorkTitleNew": "{work} dans un nouveau projet ?",
+  "projectsTagCount": {
+    "plural": "count",
+    "one": "{count} projet",
+    "many": "{count} de projets",
+    "other": "{count} projets"
+  },
+  "projectsTagTitle": "Affiché seulement dans {projects}",
   "projectsWorkingBranchMissing": "{branch} n’est pas une branche là où ce projet vit, donc le travail ne peut pas en partir.",
   "projectsWorkingBranchUpdate": "{name} doit être mis à jour avant qu’un nouveau travail puisse partir de {branch}."
 }

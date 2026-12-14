@@ -17,9 +17,9 @@ source:
   "#6-connect-a-subscription":
     "303332e2e33e7a8c"
   "#if-your-other-computer-already-has-a-first-mate":
-    "aea009c1af082418"
+    "41015fc5fef7876c"
   "#update-it":
-    "46c844f4a66cc1c1"
+    "be02f4a860e023fb"
   "#stop-it":
     "410b23e22dddaa67"
   "#when-something-goes-wrong":
@@ -150,7 +150,7 @@ Sobald auf einem Computer ein Abo antwortet, zeigt er seinen ersten Start nicht 
 Behalte stattdessen diesen ersten Offizier und zieh ihn auf den Computer ohne Bildschirm um:
 
 1. Füg ihm den Computer ohne Bildschirm hinzu, wie unter [Einen Computer hinzufügen](/de/your-other-computers/#add-a-computer).
-2. Wähl im Menü dieses Computers, den drei Punkten in seiner Zeile, [Deinen ersten Offizier hierher umziehen](/de/your-other-computers/#move-your-first-mate).
+2. Schalte in der Zeile dieses Computers [Führt deinen ersten Offizier aus](/de/your-other-computers/#move-your-first-mate) ein.
 
 Seine Aufgaben, Karten und Unterhaltung ziehen mit.
 Du meldest dich dort erneut bei deinen Abos an, und [Geheimnisse](/de/secrets/) bleiben auf dem Computer, den er verlässt.
@@ -159,6 +159,15 @@ Du meldest dich dort erneut bei deinen Abos an, und [Geheimnisse](/de/secrets/) 
 
 Installier das neue Paket genauso wie in Schritt 1.
 Infinitary dort bemerkt die neue Version, stoppt und startet von selbst mit ihr neu.
+
+Um ein Ubuntu- oder Fedora-Paket von deinem anderen Computer aus ohne Passwort zu aktualisieren, führ dies einmal dort aus:
+
+```sh
+sudo /opt/infinitary/resources/updater/infinitary-allow-updates on
+```
+
+`infinitary help run` zeigt dieselbe Zeile.
+Danach installiert **Aktualisieren** für diesen Computer die neue Version, ohne dass dort etwas gefragt wird, und ein Computer, den du hinzugefügt hast, aktualisiert sich von selbst.
 
 ## Stoppen {#stop-it}
 

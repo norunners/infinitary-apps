@@ -15,7 +15,6 @@ import { PersonalStore } from "../../src/core/personal/personalStore";
 import { forkChildProcess } from "../../src/core/sql/forkChildProcess";
 import { type AppDatabase, openInMemoryDatabase } from "../../src/core/storage/db";
 import { TaskService } from "../../src/core/tasks/taskService";
-import { BUNDLED_NAMING } from "./namingRunbook";
 import { scratchDir } from "./scratchDirs";
 
 const PANEL_PROCESS = fileURLToPath(
@@ -55,7 +54,6 @@ export type PersonalHarness = {
   write: (path: string, content: string) => void;
   runtimes: PanelRuntimes;
   db: AppDatabase;
-  namingRule: () => typeof BUNDLED_NAMING;
 };
 
 export async function harness(watch: { silenceMs?: number } = {}): Promise<PersonalHarness> {
@@ -75,9 +73,7 @@ export async function harness(watch: { silenceMs?: number } = {}): Promise<Perso
     mkdirSync(join(workspaceDir, path, ".."), { recursive: true });
     writeFileSync(join(workspaceDir, path), content);
   };
-  // The app names its workspace commits by its active naming runbook; this is the bundled one, on by default.
-  const namingRule = () => BUNDLED_NAMING;
-  return { workspaceDir, cacheRoot, store, tasks, pushes, emit, write, runtimes, db, namingRule };
+  return { workspaceDir, cacheRoot, store, tasks, pushes, emit, write, runtimes, db };
 }
 
 export const PANEL =

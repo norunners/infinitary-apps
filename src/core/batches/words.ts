@@ -16,6 +16,12 @@ export const BATCH_WORDS = {
       ? said("feedBatchHeldChecks", { project, label, checks: checks.join(", ") })
       : said("feedBatchHeldUnnamed", { project, label }),
   noWay: (project: string, label: string): Said => said("feedBatchHeldNoWay", { project, label }),
+  /** Ready to merge, it waits for a member's crewmate to answer the captain's newer words. */
+  waitsForWords: (project: string, label: string, task: string): Said =>
+    said("feedBatchWaitsForWords", { project, label, task }),
+  /** That member's crewmate did not answer in time: it left, and the rest combine again. */
+  leftForWords: (project: string, label: string, task: string): Said =>
+    said("feedBatchLeftForWords", { project, label, task }),
   /** The host's own words on a refused merge, kept as it gave them. */
   refused: (project: string, label: string, detail: string): Said =>
     said("feedBatchHeldRefused", { project, label, detail }),
@@ -140,6 +146,10 @@ export const BATCH_WORDS = {
   /** The change ahead that a left-out change clashed with left its batch. */
   clashLeft:
     "The change this one clashed with left its batch, so this change goes back in line at the version approved.",
+  /** A new batch formed without a change in line that waits behind a task out of the line. */
+  // i18n-exempt: a task line beside the batch's other English task lines here
+  formedWithout: (note: string) =>
+    `A new batch formed without this change. ${note}. No batch carries this change until that task's change is back in line or that task closes.`,
   sentBackTask: (reason: string) => `This change was sent back from its batch: ${reason}`,
   superseded: (label: string, link: string | null) =>
     `This change merged as part of ${label}${link ? ` (${link})` : ""}, so this pull request is closed.`,

@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-cache-failed-fill-keeps-nothing",
+      "reason": "The workflow on main that fills the Android check's caches now keeps nothing from a run that failed, such as one refused a download by Maven Central, so later requests and merge batches restore the last complete cache instead of an almost empty one; CI only, nothing in the app changes."
+    }
+  ]
+}

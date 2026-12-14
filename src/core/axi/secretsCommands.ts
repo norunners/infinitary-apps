@@ -1,5 +1,5 @@
 import { AxiError } from "axi-sdk-js";
-import type { SecretAskAnswer } from "../secrets/asks";
+import type { SecretAskAnswer, SecretAskStatus } from "../secrets/asks";
 import { type SecretAskInput, secretAskHowProblem, validSecretAsk } from "../secrets/asks";
 import {
   type SecretBringRequest,
@@ -33,13 +33,16 @@ export type SecretsAnswer = {
   receipt?: UseReceipt;
   /** The crew's pre-check: the failed check, or the checked run and its saved decision. */
   check?: UseCheck;
-  /** An ask to keep secrets: waiting, already kept with references, unavailable (its help beside it), or withdrawn. */
+  /** An ask to keep secrets: waiting, kept with references, not kept, unavailable (its help beside it), or withdrawn. */
   ask?:
     | Exclude<SecretAskAnswer, { state: "unavailable" }>
+    | SecretAskStatus
     | { ask: string; state: "unavailable" | "withdrawn" };
   /** A bring from another tool: waiting, unavailable (its help beside it), or how it ended, by name, reference and outcome. */
   bring?: SecretBringStatus | { bring: string; state: "unavailable" | "withdrawn" };
   unavailable?: true;
+  /** The id a status read found no use, ask or bring by; its help says so. */
+  unknown?: string;
   /** Why a use is unavailable, or what a check means; host words, never a backend's. */
   help?: string;
 };
@@ -226,7 +229,7 @@ for (const name of ["status", "cancel"] as const) {
     usage: `${name} <request>`,
     description:
       name === "status"
-        ? "Read state and exit status without launching again."
+        ? "Read a use's state and exit status without launching again, or an ask's or bring's state, by the id it was made with."
         : "Withdraw unused permission, or a waiting ask or bring by its id; an operation already sent may still finish.",
     run: async (args, connection) => {
       if (args.positional.length !== 1 || !args.positional[0]) invalid();

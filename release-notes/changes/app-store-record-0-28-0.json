@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "app-store-record-0-28-0",
+      "reason": "Release work: the approved App Store listing record and each language's What's New bind phone version 0.28.0 to its build; they do not change the app."
+    }
+  ]
+}

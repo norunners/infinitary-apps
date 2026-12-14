@@ -10,6 +10,10 @@ import { sinceLastUser } from "../providerRequest";
  */
 export const OWN_BATCH_STOP_MARKER = "stop the crewmate of task";
 
+/** The first mate's why for the stop, written in the approved merge card's thread. */
+const OWN_BATCH_STOP_WHY =
+  "I stopped the dates change to free its batch's stuck check, which ends its merge.";
+
 /** The captain's words asking the first mate to stop the crewmate of the task with this id. */
 export const ownBatchStopPrompt = (taskId: string) => `${OWN_BATCH_STOP_MARKER} ${taskId}`;
 
@@ -21,7 +25,18 @@ export const ownBatchStop: Scenario =
     if (!user.includes(OWN_BATCH_STOP_MARKER)) return undefined;
     if (results.length) return { text: "Stopped." };
     const taskId = new RegExp(`${OWN_BATCH_STOP_MARKER} ([\\w-]+)`).exec(user)?.[1] ?? "missing";
+    // A stop that ends the captain's merge click must carry its why
+    // (`cancelWhyRefusal`), which the app writes in the clicked card's thread.
     return {
-      calls: [{ name: "interrupt_crewmate", args: { task_id: taskId, mode: "interrupt" } }],
+      calls: [
+        {
+          name: "interrupt_crewmate",
+          args: {
+            task_id: taskId,
+            mode: "interrupt",
+            closing_sentence: OWN_BATCH_STOP_WHY,
+          },
+        },
+      ],
     };
   };

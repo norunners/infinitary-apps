@@ -235,13 +235,15 @@ ${words(402, 88, 112, 98, said.tasks)}</g>
 /**
  * The controls under the picture, which only the script shows: the dots
  * and a count, then Back and Next. Without the script nothing here is drawn,
- * so nothing on the card looks pressable that is not.
+ * so nothing on the card looks pressable that is not. The count is isolated
+ * left to right: a right-to-left frame would otherwise lay out "1 / 5" as
+ * "5 / 1" (docs/i18n.md, "Right to left").
  */
 const steps =
   () => `<div data-welcome-steps hidden><div style="display:flex;align-items:center;gap:var(--space-3);margin-top:var(--space-2);max-width:520px">
 <span data-dots style="display:inline-flex;gap:6px" aria-hidden="true">${'<span style="width:7px;height:7px;border-radius:50%;border:1px solid var(--line-2)"></span>'.repeat(WELCOME_CHAPTERS)}</span>
-<span data-count style="font-family:var(--font-mono);font-size:var(--text-xs);color:var(--fg-3)">1 / ${WELCOME_CHAPTERS}</span>
-<span style="margin-left:auto;display:inline-flex;gap:var(--space-2)"><button type="button" data-step="back">${m.welcomeBack()}</button><button type="button" data-step="next">${m.welcomeNext()}</button></span>
+<span data-count dir="ltr" style="font-family:var(--font-mono);font-size:var(--text-xs);color:var(--fg-3)">1 / ${WELCOME_CHAPTERS}</span>
+<span style="margin-inline-start:auto;display:inline-flex;gap:var(--space-2)"><button type="button" data-step="back">${m.welcomeBack()}</button><button type="button" data-step="next">${m.welcomeNext()}</button></span>
 </div></div>`;
 
 /**

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { BrowserViewer } from "@core/browser/browserViews";
 import { CONTRACT_CHANGES } from "@core/connection/contractChanges";
 import { claimLink } from "@core/devices/dial";
+import { FirstMates, OWN } from "@core/devices/firstMates";
 import { JoinedHome } from "@core/devices/joinedHome";
 import { lockFolder } from "@core/helper/lock";
 import type { HomeHandOver } from "@core/homeMove/outgoing";
@@ -1099,6 +1100,37 @@ describe("a Mac that controls another and runs its work", () => {
     expect(await mini.shell.controlFromHere()).toBe(true);
     expect(mini.shell.thisMac().role).toBe("view");
     expect(mini.joined.read()?.grant.deviceId).toBe(grant.deviceId);
+  });
+
+  // docs/view.md, "A computer that cannot control": the list says Cannot control it only of the
+  // entry that is the work's own grant; another entry this window keeps for the same home is a
+  // separate device whose control that home's word says nothing of, so it still offers Switch.
+  it("lists only the work's own entry as one it cannot control, not another entry for the same home", async () => {
+    const pro = await otherMac({}, { joinsFromAnotherMac: true });
+    const dataDir = workDir();
+    const grant = await claimLink(await pro.link("mac"), {
+      kind: "mac",
+      name: "Mac mini",
+      user: sam,
+    });
+    const work = new JoinedHome(dataDir);
+    work.join(grant, Date.now());
+    const joinedDir = join(scratchDir("infinitary-shell-"), "joined");
+    mkdirSync(joinedDir, { recursive: true });
+    new JoinedHome(joinedDir).keepOwn(grant.deviceId);
+    const list = new FirstMates(joinedDir);
+    const workEntry = list.add(grant, Date.now());
+    const other = await claimLink(await pro.link(), { kind: "view", name: "Mac mini" });
+    const otherEntry = list.add(other, Date.now());
+    expect(list.show(OWN, Date.now())).toBe(true);
+    const mini = shell(joinedDir, { dataDir });
+    await mini.shell.start();
+    const row = (id: string) => mini.shell.firstMatesView().rows.find((each) => each.id === id);
+    await mini.until(() => row(otherEntry)?.reach === "answers");
+
+    work.ownAbilities({ control: false, work: true });
+    expect(row(workEntry)).toMatchObject({ reach: "cannot-control", runsWork: true });
+    expect(row(otherEntry)).toMatchObject({ reach: "answers", runsWork: false });
   });
 
   // The review of INF-5409: a command with no window never opens a grant waiting in the work

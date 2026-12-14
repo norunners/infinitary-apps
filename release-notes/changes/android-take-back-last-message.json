@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-take-back-last-message",
+      "reason": "Lets the Android app take back or edit the newest message for its first minute, as the iPhone does: a revert icon beside it, and Revert and Edit on a long press or the context-menu key, with Edit's send replacing the message; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

@@ -1,5 +1,7 @@
+import { type DeviceAbility, turnInForm } from "@shared/deviceAbilities";
 import type { DeviceView } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
+import { ALLOW_UPDATES_LINE } from "@shared/passwordFreeUpdates";
 import {
   addressAtPort,
   type RemoteLoginConfirmQuestion,
@@ -8,13 +10,14 @@ import {
   remoteLoginWords,
 } from "@shared/remoteLogin";
 import { useEffect, useRef, useState } from "react";
-import { Button, Input } from "../design";
+import { Button, Input, Switch } from "../design";
 import { focusWithRing } from "../design/focus";
 import { NearbyList, PortField, sshMustBeOn } from "../devices/NearbyList";
 import { useFirstMateName, useHereAs } from "../devices/useFirstMatePlace";
 import { useCopied } from "./DevicesLinks";
 import type { DevicesTabViewProps, PackageLineShown } from "./devicesState";
 import { type AddingMac, addingWords } from "./devicesWords";
+import { PasswordFreeLine } from "./PasswordFreeLine";
 import { SettingError } from "./settingRows";
 
 /**
@@ -34,12 +37,13 @@ function OtherWays({
   busy,
   onMake,
   onCancelAddress,
+  addAbilities,
   alone,
 }: DevicesTabViewProps & { alone: boolean }) {
   // Choosing one here closes the address form, as its Cancel would, and drops a try still running.
   const instead = (what: "link" | "command") => {
     onCancelAddress();
-    onMake(what);
+    onMake(what, addAbilities);
   };
   return (
     <div className="fm-devices-other-ways" data-device-other-ways="">
@@ -76,6 +80,55 @@ function OtherWays({
 }
 
 /**
+ * What the computer being added can do (design skill AddAMac, "What it can
+ * do"; docs/devices.md, "Choosing what it can do"): Can control your first
+ * mate and Can take work, above the address field, the link and the command,
+ * which each carry them. Turning off the only switch that is on turns the
+ * other on, since an added computer does at least one thing.
+ */
+function AddAbilities({ addAbilities, onAddAbilities }: DevicesTabViewProps) {
+  if (!addAbilities || !onAddAbilities) return null;
+  const rows: { ability: DeviceAbility; title: string; line: string }[] = [
+    {
+      ability: "control",
+      title: m.settingsDevicesAbilityControl(),
+      line: m.settingsDevicesAbilityControlLine(),
+    },
+    {
+      ability: "work",
+      title: m.settingsDevicesAbilityWork(),
+      line: m.settingsDevicesAbilityWorkLine(),
+    },
+  ];
+  return (
+    <fieldset className="fm-device-abilities fm-devices-add-abilities" data-device-add-abilities="">
+      <legend className="fm-device-abilities-label">{m.settingsDevicesAbilities()}</legend>
+      {rows.map(({ ability, title, line }) => (
+        <div
+          key={ability}
+          className="fm-device-ability"
+          data-ability={ability}
+          data-on={addAbilities[ability] ? "" : undefined}
+        >
+          <span className="fm-device-ability-text">
+            <span className="fm-device-ability-title">{title}</span>
+            <span className="fm-device-ability-line">{line}</span>
+          </span>
+          <Switch
+            checked={addAbilities[ability]}
+            aria-label={title}
+            onChange={(on) => onAddAbilities(turnInForm(addAbilities, ability, on))}
+          />
+        </div>
+      ))}
+      <span className="fm-device-ability-line" data-device-add-can-run="">
+        {m.settingsDevicesAddCanRunLater()}
+      </span>
+    </fieldset>
+  );
+}
+
+/**
  * + A computer's address form (design skill `components/devices/DevicesTab`,
  * captain's pick on INF-4926): the one thing the captain supplies, the
  * address they use with SSH. Computers nearby stand under it; picking one
@@ -90,6 +143,7 @@ export function AddressQuestion(props: DevicesTabViewProps) {
   if (!props.packageUpdate && (!props.addresses || props.addresses.addsByAddress === false))
     return (
       <div className="fm-devices-aside" data-device-address-question="">
+        <AddAbilities {...props} />
         <OtherWays {...props} alone />
         <div className="fm-devices-aside-actions">
           <Button variant="ghost" size="sm" type="button" onClick={props.onCancelAddress}>
@@ -146,6 +200,7 @@ function AddressForm(props: DevicesTabViewProps) {
         if (typed && !trying) onAddAt(typed);
       }}
     >
+      {!packageUpdate && <AddAbilities {...props} />}
       <label className="fm-devices-question" htmlFor="device-remote-login">
         {packageUpdate ? m.settingsDevicesUpdate() : m.settingsDevicesAddressLabel()}
       </label>
@@ -229,6 +284,9 @@ function AddressForm(props: DevicesTabViewProps) {
             props.workerLine ?? listedLine(devices.find((device) => device.id === packageUpdate.id))
           }
         />
+      )}
+      {packageUpdate && (
+        <PasswordFreeLine lead={m.devicesPasswordFreeLine()} line={ALLOW_UPDATES_LINE} />
       )}
       {!packageUpdate && (
         <NearbyList
@@ -352,6 +410,10 @@ export function PasswordQuestion({
           {m.settingsDevicesCancel()}
         </Button>
       </div>
+      {/* An update this password installs is the package's; the yes beside it ends asking for it. */}
+      {question.for === "update" && (
+        <PasswordFreeLine lead={m.devicesPasswordFreeLine()} line={ALLOW_UPDATES_LINE} />
+      )}
     </form>
   );
 }

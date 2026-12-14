@@ -228,6 +228,19 @@ export type FrameMountSpec = {
   /** Display only; undefined forgets the document's last report. */
   onTyping?: (typing: boolean | undefined) => void;
   /**
+   * The send key the document offers back, asking to send or not; the mount
+   * hands it to the main process, which alone says whether it sends.
+   */
+  onSend?: (press: import("@shared/keyboard").KeyPress, asks: boolean) => void;
+  /**
+   * A card body's send key from one of its questions that the main process
+   * said was the person's own press (docs/keyboard.md, "Moving between a
+   * card's questions"); a mount without it offers the key back asking nothing.
+   */
+  onQuestionSend?: () => void;
+  /** Display only: whether focus rests on a named question; undefined forgets it. */
+  onAsking?: (asking: boolean | undefined) => void;
+  /**
    * View state pushed down to the frame, re-pushed on every document birth
    * (`inf.state` / `inf.onState`). Host-owned and not app data: the now
    * panel's selected row is the shell's, because the shell owns the pane
@@ -859,6 +872,12 @@ export class FrameController {
       case "typing":
         if (message.document === this.documentId) this.spec.onTyping?.(message.typing);
         return;
+      case "send":
+        if (message.document === this.documentId) this.spec.onSend?.(message.press, message.asks);
+        return;
+      case "asking":
+        if (message.document === this.documentId) this.spec.onAsking?.(message.asking);
+        return;
       case "expand":
         this.spec.onExpand?.(message.index, message.state);
         return;
@@ -1255,7 +1274,10 @@ export class FrameController {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.documentId !== undefined) this.spec.onTyping?.(undefined);
+    if (this.documentId !== undefined) {
+      this.spec.onTyping?.(undefined);
+      this.spec.onAsking?.(undefined);
+    }
     this.revealing?.resolve(undefined);
     this.questioning?.resolve(undefined);
     for (const resolve of this.collecting.values()) resolve(undefined);
@@ -1349,6 +1371,7 @@ export class FrameController {
     this.revealing?.resolve(undefined);
     if (!this.documentId) return;
     this.spec.onTyping?.(undefined);
+    this.spec.onAsking?.(undefined);
     this.retiredDocuments.add(this.documentId);
     // A bounded birth history rejects queued notices without retaining an
     // unbounded amount of agent-authored message data.

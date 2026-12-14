@@ -199,7 +199,10 @@ With `"actions": ["theme", "window-size"]` in `manifest.json` it gets
 mate's `app_change` does, with the same value (`PanelChangeSetting` lists the settings a panel
 may name). It counts only while the captain's own click or key is in the panel, as a move
 does, and answers `{ ok: true }` or `{ ok: false, text }` in the app's words; the feed names
-the panel. A panel drawn on another computer's window or the phone gets no `settings`.
+the panel. In another computer's window a setting that lives with the first mate changes
+there, a window's own look, layout or update changes that computer's own window, and one
+that stays with the first mate's computer (start at login, the Dock, dictation) answers
+`{ ok: false, text }` and is left out of what that window may change.
 Any panel, whatever it reads, may start the captain's next message: `point.draft(words)`
 puts one line at the head of the message field for him to finish, from his own click or key,
 and sends nothing. Any panel may also open Settings from his own click or key:
@@ -325,11 +328,17 @@ by a pixel. Build from these before you write your own markup:
 | `Empty` | One quiet line where a list would be. |
 | `Disclosure` | A region that shows only its count until it is clicked. |
 | `StatusDot` | State as one 6px dot: `ok` / `ring` / `warn` / `danger` / `idle` / `busy`. |
-| `Badge`, `KeyCap`, `Switch`, `Input`, `Button`, `IconButton`, `RowMenu` | The controls, when a panel genuinely needs one. |
+| `Badge`, `KeyCap`, `Switch`, `Button`, `IconButton`, `RowMenu` | The controls, when a panel genuinely needs one. |
+| `Input`, `TextArea` | The fields. Pass what the panel sends as `onSend`: `Input` sends on Enter, `TextArea` on ⌘Enter or Ctrl+Enter while Enter adds a line. |
 | `QuotaMicroMeter`, `QuotaMeter`, `SlotBadge` | Quota, in the app's own instrument. |
 | `TaskStatusMark` with `taskStatusOf`, `taskStatusLabel` | A task's status mark and its words, exactly as the Tasks panel draws them. |
 | `nowGroupOf`, `NOW_GROUP_LABELS` | The lane a task belongs in and the lane's name, as the Tasks panel and the board say them. |
 | `focusWithRing`, `useInPlaceReveal` | The keyboard's ring when your code moves focus, and the drift a group opens with. |
+
+**Send from the field, never a form.** A panel's frame never fires a form's
+submit, so a `<form onSubmit>` does nothing, and a raw `<textarea>` has no
+send key. Use `Input` or `TextArea` with the panel's send as `onSend`, and
+give a Send button the same function as its `onClick`.
 
 A stylesheet of your own (`board.css`) is for layout: grids, gaps, columns.
 Every color, size and radius in it is still a token, and the lint reads it
@@ -471,6 +480,16 @@ files - his layout, his panels switched off - never move, hide or remove his
 other panels. Report in plain words that the panel is built but not on his
 rail, and why, with `waiting_on_captain`, so the task waits for him instead of
 closing as done.
+
+When the captain's words ask for the panel about one project or several, it
+shows only in those, and the first mate sets that with its panel action once
+you have placed it: put the panel's id, the projects as the captain's words name
+them and those words in your report's `needs_firstmate`. Your note then says the
+panel shows while the project filter at the top of the window is on those
+projects or on All projects, and that Projects on its row in Settings →
+Panels changes it. Take the projects only from the captain's words, never from
+what the panel shows; when they name none, the panel shows in every project and
+your note says nothing about projects.
 
 ## What is refused
 

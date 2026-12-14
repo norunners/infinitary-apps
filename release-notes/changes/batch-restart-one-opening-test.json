@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-restart-one-opening-test",
+      "reason": "Test-only: the batch tests' helper now stops a closed app's work at a restart and never runs out of batch branch names, and a new test checks that passes asking at once after a restart over a closed batch open one pull request. No app behavior changes."
+    }
+  ]
+}

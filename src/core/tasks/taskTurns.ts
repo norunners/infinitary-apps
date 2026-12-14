@@ -8,13 +8,15 @@ import type { IntelligenceBucket } from "@shared/quota";
 import { type KeptRecoveryWay, recoveryWay, type WorkWait } from "@shared/recovery";
 import type { HandoverFile } from "@shared/work";
 import { redactObserveText } from "../observe/redact";
+import type { ConversationLane } from "../orchestrator/repairLane";
 import { capWithOverflow, MESSAGE_EXCERPT_LIMIT } from "../overflow";
+import { formatServedLocalTime } from "../prompts/timeZone";
 import { withoutOutsideWords } from "../storage/outsideDataScrub";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { AppUpdateWait, TaskActivity, TaskRecord } from "../storage/taskRecords";
 import { conversationOf, type TaskSession } from "../storage/taskSessionStore";
 import { promptDigest } from "./crewTranscript";
-import { eventStartWait } from "./queueWait";
+import { eventStartWait, gateAfterEventWait, waitingStep } from "./queueWait";
 import { declaredWorkWait, type WholeAsks } from "./reportEntry";
 import type { RelayedWords } from "./taskOrigin";
 import type { TaskService } from "./taskService";
@@ -89,6 +91,14 @@ export type ReportDeclaration = {
    * from it, a recorded wait that holds its start and merge (`TaskService.graph.linkWaits`).
    */
   waitsOn?: string[];
+  /**
+   * A stop its crewmate declares (INF-10347's plan, part crew-stop): the
+   * project's instructions, a check asking for a person or the captain's
+   * words said to pause or ask, named in `why`, with what it waits until.
+   * The task - for a review, the change it reads - goes to the backlog
+   * until a recorded start (`HostOps.crewStop`).
+   */
+  stop?: { why: string; until: string };
 };
 
 /**
@@ -292,6 +302,21 @@ export class TaskTurns {
     return inboxIds.filter((row) => queued.has(row));
   }
 
+  /** The task's builder and repair conversations once its approved builder rested (`repairLane.ts`). */
+  conversations(id: string): ConversationLane | undefined {
+    const store = this.writer.store.execution;
+    return (store.exists() ? store.get(id).conversations : null) ?? undefined;
+  }
+
+  /** Writes the task's conversations (`repairLane.ts`); null forgets them. */
+  setConversations(id: string, lane: ConversationLane | null): void {
+    const run = this.writer.write(() => {
+      this.writer.mustGet(id);
+      this.writer.store.execution.update(id, { conversations: lane });
+    });
+    run();
+  }
+
   /** The resume pointer and its conversation association commit together. */
   setSessionFile(
     id: string,
@@ -425,7 +450,8 @@ export class TaskTurns {
       const record = this.writer.store.get(id);
       if (!record) return false;
       // A timed wait on started work - a check-back's or the first mate's
-      // hold - ends with any turn: the task is moving again, so the wait no
+      // hold - ends with any turn but a quiet look, which never calls here
+      // (`CrewTurns.beginTurn`): the task is moving again, so the wait no
       // longer stands and the idle reminders count from this turn (INF-5145).
       const timed = record.status === "active" && record.gate?.kind === "at-time";
       const declared = hasDeclaration(record);
@@ -471,21 +497,22 @@ export class TaskTurns {
         // An unstarted part's wait for its outside event lifts the same way; its rule goes with it.
         const event = eventStartWait(record);
         if (event) {
-          this.writer.patch(id, { gate: null, updatedAt: at });
+          const gate = gateAfterEventWait(record);
+          this.writer.patch(id, { gate, updatedAt: at });
           this.writer.addEvent({
             taskId: id,
             at,
             actor: "firstmate",
             kind: "status",
             // i18n-exempt: an English timeline note, as a hold's own lines are
-            text: `Its start no longer waits for ${event}`,
-            data: { gate: null },
+            text: `Its ${gate ? "card" : "start"} no longer waits for ${event}`,
+            data: { gate },
             feed: false,
           });
           return {
             ok: true as const,
             // i18n-exempt: a tool answer served to the first mate, not shown to a person
-            text: `Lifted ${name}'s wait for ${event}; it starts once its other waits clear.`,
+            text: `Lifted ${name}'s wait for ${event}; ${gate ? "its card shows" : "it starts"} once its other waits clear.`,
           };
         }
         if (record.status !== "active" || record.gate?.kind !== "at-time")
@@ -536,7 +563,7 @@ export class TaskTurns {
       });
       return {
         ok: true as const,
-        text: `Held ${name} until ${new Date(hold.until).toISOString()}: ${reason}. Any turn of it ends the hold; if it is still held at that time, it hears once that its time came. A captain reply it has not answered still brings reminders.`,
+        text: `Held ${name} until ${formatServedLocalTime(hold.until)}: ${reason}. Any turn of it ends the hold; if it is still held at that time, it hears once that its time came. A captain reply it has not answered still brings reminders.`,
       };
     });
     return run();
@@ -960,6 +987,9 @@ function holdRefusal(
   at: number,
 ): string | undefined {
   const name = record.key || record.id;
+  if (waitingStep(record))
+    // i18n-exempt: a tool answer served to the first mate, not shown to a person
+    return `${name} is a step for the captain, which no time holds: its card waits for an outside event with hold.on_event, or for a tag with side_effect and moment tag.`;
   return record.kind !== "work" || record.status !== "active"
     ? `${name} has not started; only a started task is held. A queued task waits on its start instead.`
     : record.backlogSince != null

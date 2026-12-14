@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-live-reads",
+      "reason": "Lets an open card's own script on Android read the record and the board its crewmate declared, redraw as they change and stop once the card ends or goes past, and keeps Home's card bodies loaded while another tab shows, as on the iPhone; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

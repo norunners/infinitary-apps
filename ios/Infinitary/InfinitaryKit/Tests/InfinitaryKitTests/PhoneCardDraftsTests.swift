@@ -53,7 +53,7 @@ import Testing
         PhoneCard(trusted: .object(["id": .string(id), "lifecycleId": .string(opening), "title": .string("Pick one"),
                                     "author": .string("firstmate"), "body": .string("<p>Pick one</p>"), "actions": .array([])]))
     }
-    /// A pick as a card body reads it (`cardAnswerSchema` in src/shared/cards.ts).
+    /// A pick as a card body reads it (`cardAnswerSchema` in src/shared/cardAnswers.ts).
     static func answer(_ name: String, _ value: String) -> PhoneJSON {
         .object(["name": .string(name), "values": .array([.string(value)]), "labels": .array([.string(value.capitalized)]),
                  "changed": .bool(true)])

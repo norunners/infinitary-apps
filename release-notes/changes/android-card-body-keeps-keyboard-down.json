@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-body-keeps-keyboard-down",
+      "reason": "On Android a card's body that is drawn again while it holds the focus, as when one of a run card's rows leaves, no longer hands the focus to the reply field and opens the keyboard with nothing pressed, and the run card's emulator journey checks it; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

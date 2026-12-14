@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "beside-run-keeps-other-first-mates",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Another first mate you keep no longer stays on Checking after an update",
+      "body": "When your window opens beside a first mate running in the background, as an installed app usually does after an update, it now connects to every other first mate you keep. Their rows read Answers now, and Switch shows them while this computer's own first mate keeps running. Before, such a row stayed on Checking, and Switch did nothing. A switch that cannot happen now says why, and every kept first mate's row in Settings, Devices offers Leave, shown or not.",
+      "picture": {
+        "dark": "beside-run-keeps-other-first-mates-dark.webp",
+        "light": "beside-run-keeps-other-first-mates-light.webp",
+        "alt": "The first mate switcher listing this computer's own first mate as shown and MacBook Pro as Answers now."
+      },
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

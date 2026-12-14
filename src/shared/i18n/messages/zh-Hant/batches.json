@@ -17,8 +17,8 @@
   },
   "batchesPanelChecking": "檢查中 {duration}",
   "batchesPanelCheckingFix": "正在帶上修正 {key} 執行檢查，尚未核准",
+  "batchesPanelCheckingFixFor": "檢查修正中 {duration}",
   "batchesPanelChecksFull": "檢查：{passed} 項已通過，{failed} 項未通過，{running} 項執行中，讀取於 {time}",
-  "batchesPanelChecksPassed": "{total} 項檢查中已通過 {passed} 項",
   "batchesPanelChecksUnread": "尚未讀取檢查",
   "batchesPanelClosed": "已關閉",
   "batchesPanelClosedNumber": "#{number} 已關閉",
@@ -29,10 +29,16 @@
   "batchesPanelColumnHeld": "暫緩次數",
   "batchesPanelColumnTook": "耗時",
   "batchesPanelCombining": "合成中",
+  "batchesPanelCountFailed": "失敗 {count}",
+  "batchesPanelCountPassed": "通過 {count}",
+  "batchesPanelCountRunning": "執行中 {count}",
   "batchesPanelEmpty": "這個專案沒有批次",
   "batchesPanelEndedTook": "{time} · 耗時 {took}",
   "batchesPanelFailedNames": "未通過的檢查：{names}",
   "batchesPanelFix": "修正：{keys}",
+  "batchesPanelFixRunFailed": "核准前帶著修正 {key} 的檢查失敗",
+  "batchesPanelFixRunPassed": "核准前帶著修正 {key} 的檢查已通過",
+  "batchesPanelFixRunRunningFailed": "核准前帶著修正 {key} 檢查中，部分已失敗",
   "batchesPanelHeld": "已暫緩 {duration}",
   "batchesPanelHoldChecks": "從 {time} 起暫緩：檢查未通過",
   "batchesPanelHoldMergeWay": "從 {time} 起暫緩：專案的合併設定不允許這種合併方式",
@@ -93,7 +99,42 @@
   "batchesPanelPausedFor": "已暫停 {duration}",
   "batchesPanelPausedHeading": "新批次已暫停",
   "batchesPanelPausedLine": "你在 {time} 暫停了新批次。",
+  "batchesPanelPracticeClashes": {
+    "plural": "count",
+    "other": "{count} 項衝突"
+  },
+  "batchesPanelPracticeFits": {
+    "plural": "count",
+    "other": "{count} 項可合入"
+  },
   "batchesPanelPracticeHeldNote": "已依暫緩批次 #{number} 的快照預檢。等待中的變更不會混入其修復。",
+  "batchesPanelPracticeOnHeld": "依暫緩快照",
+  "batchesPanelPracticeOnTrial": "依提前執行",
+  "batchesPanelPracticeRebuilding": {
+    "plural": "count",
+    "other": "{count} 項重建中"
+  },
+  "batchesPanelPracticeTrialNote": "已依暫緩批次 #{number} 的提前執行預檢。在那裡衝突的變更，要等該執行成為批次的版本後才會被要求重建。",
+  "batchesPanelPracticeUnchecked": {
+    "plural": "count",
+    "other": "{count} 項尚未檢查"
+  },
+  "batchesPanelPracticeWaitingRepair": {
+    "plural": "count",
+    "other": "{count} 項等待修復"
+  },
+  "batchesPanelPracticeWaitsBatchCombine": {
+    "plural": "count",
+    "other": "{count} 項等待 #{number} 重新合併"
+  },
+  "batchesPanelPracticeWaitsBatchRepair": {
+    "plural": "count",
+    "other": "{count} 項等待 #{number} 修復"
+  },
+  "batchesPanelPracticeWaitsFor": {
+    "plural": "count",
+    "other": "{count} 項等待 {key}"
+  },
   "batchesPanelRepairing": "修復中 {duration}",
   "batchesPanelRerunPassed": "重新執行已通過",
   "batchesPanelResume": "繼續",
@@ -103,6 +144,7 @@
   "batchesPanelStateCombining": "正在最新的主分支上重新合成這些變更",
   "batchesPanelStateOpening": "正在開啟這個批次的 pull request",
   "batchesPanelStateQueue": "檢查已通過，正在專案的合併佇列中等待",
+  "batchesPanelStateWaitsForWords": "檢查已通過；從 {time} 起等待 {key} 的船員回答你的新話",
   "batchesPanelStop": "停止",
   "batchesPanelStopAsk": "停止批次 #{number}？",
   "batchesPanelStopConfirm": "停止批次",
@@ -125,11 +167,16 @@
     "other": "{count} 項等待中"
   },
   "batchesPanelWaitingHeading": "等待中",
-  "batchesPanelWaitsAfter": "等 {key} 先合併",
+  "batchesPanelWaitsAfter": "緊跟在它所基於的 {key} 之後",
+  "batchesPanelWaitsBase": "等待 {key}，之後才會為下一批次檢查",
   "batchesPanelWaitsBatch": "加入 #{number} 之後的批次",
+  "batchesPanelWaitsBatchCombine": "等待 #{number} 重新合併，之後才會為下一批次檢查",
+  "batchesPanelWaitsBatchRepair": "等待 #{number} 修復，之後才會為下一批次檢查",
+  "batchesPanelWaitsClashesTrial": "在 #{number} 的提前執行上衝突；該執行成為批次的版本後再重建",
   "batchesPanelWaitsFits": "可直接進入下一批次",
   "batchesPanelWaitsFitsAfter": "緊隨 {key} 之後進入下一批次",
   "batchesPanelWaitsFix": "作為修正加入暫緩的批次",
+  "batchesPanelWaitsForWords": "等待 {key} {duration}",
   "batchesPanelWaitsGap": "{time} 加入下一個批次",
   "batchesPanelWaitsNow": "加入下一個批次",
   "batchesPanelWaitsPaused": "你開始或繼續新批次後，加入下一個批次",
@@ -140,6 +187,10 @@
   "batchesPanelWaitsRepairAhead": "等待 {key} 修復完成後再重建",
   "batchesPanelWhoApprove": "{key} 做好了修正。核准即可合併這個批次。",
   "batchesPanelWhoCard": "{key} 需要你的回答才能繼續。",
+  "batchesPanelWhoFixFailed": "帶著 {key} 的修正執行的檢查失敗了。",
+  "batchesPanelWhoFixPassed": "帶著 {key} 的修正執行的檢查已通過。",
+  "batchesPanelWhoFixRunning": "檢查正在帶著 {key} 的修正重新執行。",
+  "batchesPanelWhoFixRunningFailed": "檢查正在帶著 {key} 的修正重新執行，部分已失敗。",
   "batchesPanelWhoFixing": "{key} 做好了修正。它會加入這個批次，檢查會重新執行。",
   "batchesPanelWhoNoWay": "專案的合併設定不允許這種合併方式。",
   "batchesPanelWhoNone": "目前沒人在修這個批次。暫緩時已通知你的大副。",

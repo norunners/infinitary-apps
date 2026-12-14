@@ -1,0 +1,3 @@
+A task's view gains the optional `modelSwitch`: a switch of its started work to another model that waits for its crewmate's turn to end, or runs now, with the models by their Settings names; its `to` is absent until the switch names a model.
+The request `inf:task:switch-model` asks a switch to exactly one of a named model or a Difficulty level, with "now" ends the running turn and carries the work on on the new model, or with null keeps the model, ending a switch still waiting.
+A view without this change shows no waiting switch and offers neither Switch now nor Keep; the switch still runs at the turn's end.

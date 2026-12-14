@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "unit-reach-forge-barrel-gitlab-row",
+      "reason": "Keeps the branch check's test selection running the GitLab merge review test for a change to the forge barrel, now that the shared pull request harness has too many test importers for two-hop reach; how the project's own checks pick tests, nothing a person notices."
+    }
+  ]
+}

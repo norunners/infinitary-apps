@@ -6,7 +6,9 @@ import {
   panelCommandId,
   panelCommandParts,
 } from "@shared/keyboard";
+import { offForFocus } from "@shared/panelProjects";
 import { parseSuggestedKey } from "@shared/plugins/panelCards";
+import { heldProjectFocus, projectFocus } from "../app/projectFocus";
 import { panelCardEntryId } from "../app/stack";
 import { useShellStore } from "../app/store";
 import { setInstalledKeymap } from "../design/core/installedKeys";
@@ -76,7 +78,8 @@ function resolve(host: PluginHost, id: PanelCommandId) {
 /**
  * Why a panel's command cannot run now, beyond what holds every key: one
  * that presses a button or asks the panel needs its panel on a rail with something to show -
- * for a panel whose own code decides, one it says shows; one that puts up
+ * not hidden, not off for the window's project focus, and for a panel whose
+ * own code decides, one it says shows; one that puts up
  * a card works from anywhere, Settings included, the panel collapsed or not;
  * and none runs while its own page says it cannot (`rail.refuse`).
  */
@@ -93,6 +96,14 @@ export function panelCommandRefusal(
   if (refused !== undefined) return refused;
   if (found.command.emits !== undefined) return null;
   if (railStore.isHidden(found.panel.id)) return m.panelCommandHidden({ title: found.panel.title });
+  // Off its rail for the window's project focus (docs/project-focus.md).
+  const focus = heldProjectFocus();
+  if (focus !== null && offForFocus(railStore.layout(), found.panel.id, focus)) {
+    const project = projectFocus.state().projectNames.get(focus);
+    return project === undefined
+      ? m.panelCommandOffInFilter({ title: found.panel.title })
+      : m.panelCommandOffInProject({ title: found.panel.title, project });
+  }
   if (found.panel.source.get() === null)
     return m.panelCommandNothingToShow({ title: found.panel.title });
   if (found.panel.rail?.decides !== true) return null;

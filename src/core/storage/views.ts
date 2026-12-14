@@ -1,5 +1,7 @@
 import { taskFeedKind } from "@shared/feed";
+import { type PanelSignInName, panelNamer, panelSignInNameSchema } from "@shared/panelSignIns";
 import { type SQL_VIEWS, SQL_VIEWS_MAJOR, SQL_VIEWS_MINOR } from "@shared/sql";
+import { z } from "zod";
 import { taskFeedLine } from "../tasks/taskFeed";
 import type { TaskEvent } from "./taskEventStore";
 import type { TaskRecord } from "./taskRecords";
@@ -32,9 +34,11 @@ import type { TaskRecord } from "./taskRecords";
  * an existing database without a hand-written migration.
  *
  * `v_feed_v1`'s lines are authored by the same function the feed read uses
- * (`taskFeedLine`), registered as two SQL functions on every connection that
+ * (`taskFeedLine`), registered as SQL functions on every connection that
  * reads the views (`registerViewFunctions`), so a panel's feed can never say
- * something the app's own feed does not.
+ * something the app's own feed does not, save one thing: a line naming a
+ * Claude account by its sign-in email names it as a panel's quota read
+ * does ("Account 2"), in `v_feed_v1` and `v_task_events_v1` alike.
  */
 
 export type PublishedView = {
@@ -50,6 +54,10 @@ const FIRSTMATE_TASK_ID = "firstmate";
 const SLOT_VALUES = "('premium', 'high', 'medium', 'low')";
 
 const LATEST_SNAPSHOT = "(SELECT MAX(id) FROM quota_snapshots)";
+
+/** What `fm_panel_names` reads: the latest quota reading's `panelSignInNames`. */
+// i18n-exempt: SQL, never shown to a person
+const PANEL_SIGN_IN_NAMES = `(SELECT json_extract(json, '$.panelSignInNames') FROM quota_snapshots WHERE id = ${LATEST_SNAPSHOT})`;
 
 /**
  * `v_tasks_v1.basis`, written in place of this marker when the views are
@@ -93,6 +101,17 @@ const PLACEMENT_TASK = "/* placement task */";
 const REPO_RIGOR = "/* repo rigor */";
 // i18n-exempt: SQL, never shown
 const RIGOR_WITH_FILE = "COALESCE(json_extract(file_settings_json, '$.settings.rigor'), rigor)";
+
+/**
+ * `v_task_time_v1`'s source, written in place of this marker when the views
+ * are made: the kept totals' table, or, on a database migrating through the
+ * versions before it, an empty row set with its columns.
+ */
+// i18n-exempt: SQL, never shown
+const TIME_TABLE = "/* task time totals */";
+const NO_TIME_TOTALS =
+  // i18n-exempt: SQL, never shown
+  "(SELECT NULL AS task_id, NULL AS lane, NULL AS total_ms, NULL AS from_at, NULL AS to_at WHERE 0)";
 
 export const PUBLISHED_VIEWS: readonly PublishedView[] = [
   {
@@ -190,7 +209,8 @@ LEFT JOIN routing_decisions d ON d.id = (
   {
     // A task's timeline as the record pane shows it: the capture machinery
     // (`decided`, R2) is not the captain's history, and no row's data
-    // payload is published.
+    // payload is published. A Claude sign-in email is written as its
+    // account's name, as in `v_feed_v1`.
     name: "v_task_events_v1",
     columns: ["task_id", "key", "at", "kind", "text", "feed"],
     select: `SELECT
@@ -198,7 +218,7 @@ LEFT JOIN routing_decisions d ON d.id = (
   t.key AS key,
   e.at AS at,
   e.kind AS kind,
-  e.text AS text,
+  fm_panel_names(e.text, ${PANEL_SIGN_IN_NAMES}) AS text,
   e.feed AS feed
 FROM task_events e
 JOIN tasks t ON t.id = e.task_id
@@ -209,9 +229,10 @@ WHERE e.kind <> 'decided'`,
     // (per turn alone before migration 66), as the ledger recorded it. A
     // cost the session could not price is null, where an older row may
     // hold 0 that proves nothing. The Firstmate's own burn
-    // is its own row, keyed FIRSTMATE. The account is named by the label
-    // the captain gave it, read from the latest quota reading; never by
-    // its internal id.
+    // is its own row, keyed FIRSTMATE. The account is named as a panel's
+    // quota read names it (`panelAccountLabel`), from the latest quota
+    // reading: never by its internal id, and never by `accountLabel`, which
+    // for a Claude account is its sign-in email.
     name: "v_usage_v1",
     columns: [
       "id",
@@ -232,7 +253,7 @@ WHERE e.kind <> 'decided'`,
     ],
     select: `WITH labels AS MATERIALIZED (
   SELECT json_extract(p.value, '$.accountId') AS account_id,
-         MAX(json_extract(p.value, '$.accountLabel')) AS label
+         MAX(json_extract(p.value, '$.panelAccountLabel')) AS label
   FROM quota_snapshots q, json_each(q.json, '$.providers') p
   WHERE q.id = ${LATEST_SNAPSHOT} AND json_extract(p.value, '$.accountId') IS NOT NULL
   GROUP BY json_extract(p.value, '$.accountId')
@@ -259,20 +280,24 @@ LEFT JOIN labels l ON l.account_id = u.account_id`,
   },
   {
     // What `feed.recent` renders: the feed-worthy timeline rows, authored
-    // by the app's own feed function, and the task-less activity lines.
+    // by the app's own feed function, and the task-less activity lines,
+    // each Claude sign-in email written as the name a panel's quota read
+    // gives its account (`fm_panel_names`).
     name: "v_feed_v1",
     columns: ["at", "kind", "text", "task_key"],
     select: `SELECT
   e.at AS at,
   fm_feed_kind(e.kind, e.data_json) AS kind,
-  fm_feed_text(e.kind, e.text, e.data_json, t.assignee,
-    CASE WHEN t.delivery_json IS NOT NULL THEN json_object('mode', ${DELIVERY_MODE}) END) AS text,
+  fm_panel_names(fm_feed_text(e.kind, e.text, e.data_json, t.assignee,
+    CASE WHEN t.delivery_json IS NOT NULL THEN json_object('mode', ${DELIVERY_MODE}) END),
+    ${PANEL_SIGN_IN_NAMES}) AS text,
   t.key AS task_key
 FROM task_events e
 JOIN tasks t ON t.id = e.task_id
 WHERE e.feed = 1
 UNION ALL
-SELECT a.at AS at, a.kind AS kind, a.text AS text, NULL AS task_key
+SELECT a.at AS at, a.kind AS kind, fm_panel_names(a.text, ${PANEL_SIGN_IN_NAMES}) AS text,
+  NULL AS task_key
 FROM activity_events a`,
   },
   {
@@ -280,7 +305,8 @@ FROM activity_events a`,
     // window for an account the sensor read no window for. The sensor's
     // honesty travels in the columns: `status` (only `auth_required` is a
     // sign-out), `stale` with its `measured_at`, and a null
-    // `percent_remaining` that is unknown, never zero.
+    // `percent_remaining` that is unknown, never zero. The account is named
+    // as `v_usage_v1` names it.
     name: "v_quota_windows_v1",
     columns: [
       "provider",
@@ -297,7 +323,7 @@ FROM activity_events a`,
     ],
     select: `SELECT
   json_extract(p.value, '$.provider') AS provider,
-  json_extract(p.value, '$.accountLabel') AS account_label,
+  json_extract(p.value, '$.panelAccountLabel') AS account_label,
   json_extract(p.value, '$.plan') AS plan,
   json_extract(p.value, '$.status') AS status,
   json_extract(p.value, '$.stale') AS stale,
@@ -336,6 +362,37 @@ LEFT JOIN tasks t ON t.id = d.task_id`,
     name: "v_repos_v1",
     columns: ["id", "name", "kind", "delivery", "autonomy", "rigor"],
     select: `SELECT id AS id, name AS name, kind AS kind, delivery AS delivery, autonomy AS autonomy, ${REPO_RIGOR} AS rigor FROM repos`,
+  },
+  {
+    // A finished task's time as its close kept it (docs/task-record.md, "A
+    // finished task's time, kept"): one row per task and lane, `minutes`
+    // that lane's total and `whole_minutes` created to closed. Lanes may
+    // overlap, so a task's lanes can sum past its whole; Nothing recorded
+    // overlaps none. A task closed before the totals were kept has no row.
+    name: "v_task_time_v1",
+    columns: [
+      "task_id",
+      "key",
+      "project_key",
+      "created_at",
+      "closed_at",
+      "lane",
+      "minutes",
+      "whole_minutes",
+    ],
+    // i18n-exempt: SQL, never shown
+    select: `SELECT
+  k.task_id AS task_id,
+  t.key AS key,
+  p.key AS project_key,
+  k.from_at AS created_at,
+  k.to_at AS closed_at,
+  k.lane AS lane,
+  k.total_ms / 60000.0 AS minutes,
+  (k.to_at - k.from_at) / 60000.0 AS whole_minutes
+FROM ${TIME_TABLE} k
+JOIN tasks t ON t.id = k.task_id
+LEFT JOIN projects p ON p.id = t.project_id`,
   },
 ];
 
@@ -399,13 +456,33 @@ function asText(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+function signInNames(json: unknown): PanelSignInName[] {
+  if (typeof json !== "string") return [];
+  try {
+    const parsed = z.array(panelSignInNameSchema).safeParse(JSON.parse(json));
+    return parsed.success ? parsed.data : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * `fm_feed_text` and `fm_feed_kind`: the feed line and its tone for one
  * feed-worthy timeline row, authored by `taskFeedLine` exactly as the feed
- * read authors it. Registered on the core's connection and on the query
+ * read authors it. `fm_panel_names`: a published line with each Claude
+ * sign-in email written as its account's name, from the list it is handed
+ * (`panelNamer`). Registered on the core's connection and on the query
  * process's, because a view is only as readable as its functions.
  */
 export function registerViewFunctions(db: ViewConnection): void {
+  // A query hands every row the same list; it is read once per list.
+  let named: { json: unknown; namer: (text: string) => string } | undefined;
+  db.function("fm_panel_names", { deterministic: true }, (text: unknown, json: unknown) => {
+    if (typeof text !== "string") return null;
+    if (named === undefined || named.json !== json)
+      named = { json, namer: panelNamer(signInNames(json)) };
+    return named.namer(text);
+  });
   db.function(
     "fm_feed_text",
     { deterministic: true },
@@ -530,6 +607,7 @@ function publishedViews(db: SchemaReader): PublishedView[] {
           ? "(SELECT json_extract(value_json, '$.rigor') FROM task_routing_requests WHERE task_id = t.id)"
           : "json_extract(t.shape_json, '$.rigor')",
       )
+      .replace(TIME_TABLE, hasTable(db, "task_time_totals") ? "task_time_totals" : NO_TIME_TOTALS)
       .replace(PLACEMENT_TABLE, executing ? "task_execution" : "tasks")
       .replace(PLACEMENT_TASK, executing ? "task_id" : "id")
       .replace(REPO_RIGOR, hasColumn(db, "repos", "file_settings_json") ? RIGOR_WITH_FILE : "rigor")

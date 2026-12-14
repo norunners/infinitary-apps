@@ -32,6 +32,7 @@ import {
   githubScript,
   hookedClient,
   journeysRun,
+  loadCi,
   loadYamlFile,
   PUBLISHES,
   root,
@@ -51,6 +52,11 @@ import {
 vi.setConfig({ testTimeout: 10_000 });
 
 /** Which verification a release waits for and inherits (release.yml, verify.yml). */
+
+// The Mac unit lane's command, keeping its log for an outside pull request's
+// confirm (docs/testing.md, "An outside contributor's pull request").
+const MAC_UNIT_RUN =
+  'set -o pipefail\nmac_tests="$(node scripts/mac-unit-tests.ts)"\npnpm test $mac_tests 2>&1 | tee "$RUNNER_TEMP/lane-tests.log"\n';
 
 describe("the signed channel workflow", () => {
   const release = loadYamlFile(".github/workflows/release.yml") as Workflow;
@@ -126,13 +132,14 @@ describe("the signed channel workflow", () => {
       with: { ref: "${{ inputs.ref || github.ref }}", suite: "full" },
     });
     // INF-2779 (the captain's three Mac jobs): native tests and the package,
-    // the parallel journeys, and the one-worker desktop journeys.
-    // On GitHub's Macs, where no Mac queue of the project's own is named, the
-    // parallel journeys are six jobs and the desktop journeys six
-    // (INF-6330's approved plan, option D; the captain's pick on INF-9932).
+    // the parallel journeys, and the one-worker desktop journeys; the native
+    // work is two jobs, the replay gate and package and the Mac's unit files
+    // (INF-10880). On GitHub's Macs, where no Mac queue of the project's own
+    // is named, the journeys are the catalog's groups (INF-6330's approved
+    // plan, option D; the captain's pick on INF-9932).
     const own = { MAC_RUNNER: "mini-mac" };
-    const all = ["linux-checks", "mac", "parallel", "desktop-1", "desktop-2"];
-    const hosted = ["linux-checks", "mac", ...PARALLEL_GROUPS, ...DESKTOP_GROUPS];
+    const all = ["linux-checks", "mac", "mac-unit", "parallel", "desktop-1", "desktop-2"];
+    const hosted = ["linux-checks", "mac", "mac-unit", ...PARALLEL_GROUPS, ...DESKTOP_GROUPS];
     for (const profile of ["stable", undefined, "alpha"]) {
       expect(lanes(profile, own), profile).toEqual(all);
       expect(lanes(profile), profile).toEqual(hosted);
@@ -206,10 +213,19 @@ describe("the signed channel workflow", () => {
               }) === true),
         )
         .map((candidate) => candidate.run);
-    // The requested full sweep's commands: a pull request's notes step has no
-    // pull request to compare on main.
+    // INF-12505 fix 2: the full gate always checks the helper, so compare
+    // against a requested sweep that reaches it, without its branch-only selector.
+    const selector = loadCi().jobs["code-checks"]?.steps.find(
+      (step) => step.id === "tailscale-paths",
+    );
     const tests = (run: string) => (/^pnpm test(:probes|:repeats)? /.test(run) ? "pnpm test" : run);
-    const mainGate = ciJobs("workflow_dispatch").flatMap(({ runs }) => runs.map(tests));
+    const mainGate = ciJobs("workflow_dispatch", true, {
+      build: true,
+      browser: true,
+      tailscale: true,
+    })
+      .flatMap(({ runs }) => runs.map(tests))
+      .filter((run) => run !== selector?.run?.trim());
     // INF-2646: linux-checks and the Linux test groups beside it run them
     // together, the tests in the groups alone.
     const linuxTests = verifyLinuxTests({}).flatMap(({ runs }) => runs.map(tests));
@@ -217,10 +233,14 @@ describe("the signed channel workflow", () => {
       [...new Set(mainGate)].toSorted(),
     );
     expect(runsIn("linux-checks").filter((run) => run?.startsWith("pnpm test"))).toEqual([]);
-    const macUnit = 'mac_tests="$(node scripts/mac-unit-tests.ts)"\npnpm test $mac_tests\n';
-    expect(runsIn("mac")).toEqual(
-      expect.arrayContaining([macUnit, "pnpm build", "pnpm replay:gate"]),
-    );
+    const macUnit = MAC_UNIT_RUN;
+    // INF-10880: the Mac's unit files in a job of their own, from source, so
+    // neither they nor the replay gate and package wait for the other.
+    expect(runsIn("mac")).toEqual(expect.arrayContaining(["pnpm build", "pnpm replay:gate"]));
+    expect(runsIn("mac")).not.toContain(macUnit);
+    expect(runsIn("mac-unit")).toContain(macUnit);
+    expect(runsIn("mac-unit")).not.toContain("pnpm build");
+    expect(runsIn("mac-unit")).not.toContain("pnpm replay:gate");
     // INF-2987: the mac job runs its group of the parallel lanes' journeys too.
     for (const journeys of ["mac", "parallel", "desktop-1", "desktop-2"])
       expect(runsIn(journeys), journeys).toEqual(
@@ -338,7 +358,7 @@ describe("the signed channel workflow", () => {
     });
     expect(linuxJourneys(checks)).toBe(false);
     // The project's own Mac, or GitHub's Macs when the project names none,
-    // where the parallel journeys are six jobs and the desktop journeys six.
+    // where the journeys are the catalog's groups.
     const placements = [{ MAC_RUNNER: "mini-mac" }, {}];
     const matrixLanes = (inputs: Record<string, unknown>, vars: Record<string, unknown>) =>
       workflowValue(lane.strategy?.matrix.lane ?? "", { inputs, vars }) as string[];
@@ -347,6 +367,7 @@ describe("the signed channel workflow", () => {
     expect(matrixLanes(checks, placements[0]!)).toEqual([
       "linux-checks",
       "mac",
+      "mac-unit",
       "parallel",
       "desktop-1",
       "desktop-2",
@@ -354,6 +375,7 @@ describe("the signed channel workflow", () => {
     expect(matrixLanes(checks, {})).toEqual([
       "linux-checks",
       "mac",
+      "mac-unit",
       ...hostedParallel,
       ...hostedDesktop,
     ]);
@@ -388,15 +410,10 @@ describe("the signed channel workflow", () => {
     // finished before it signs the dev Electron.
     expect(whole.indexOf("e2e")).toBeGreaterThan(-1);
     expect(whole.indexOf("e2e")).toBeLessThan(whole.indexOf("dev-signing"));
+    expect(whole).not.toContain("unit");
+    expect(ran("mac-unit", called({}))).toContain("unit");
     expect(whole).toEqual(
-      expect.arrayContaining([
-        "unit",
-        "claude-client",
-        "replay",
-        "dev-signing",
-        "package",
-        "helper",
-      ]),
+      expect.arrayContaining(["claude-client", "replay", "dev-signing", "package", "helper"]),
     );
   });
 
@@ -447,13 +464,13 @@ describe("the signed channel workflow", () => {
   // never imports a test or enables the opt-in Keychain probes.
   it("keeps the complete Linux suite and selects only the reviewed Mac files", () => {
     const unit = (lane.steps ?? []).find((candidate) => candidate.id === "unit");
-    expect(unit?.run).toBe('mac_tests="$(node scripts/mac-unit-tests.ts)"\npnpm test $mac_tests\n');
+    expect(unit?.run).toBe(MAC_UNIT_RUN);
     // Linux runs its tests in groups that name projects and shards alone,
     // never a file (INF-2646; their coverage is held above).
     const linuxTests = verifyLinuxTests({}).flatMap(({ runs }) =>
       runs.filter((run) => run.startsWith("pnpm test ")),
     );
-    expect(linuxTests).toHaveLength(8);
+    expect(linuxTests).toHaveLength(9);
     for (const run of linuxTests)
       expect(run).toMatch(
         /^pnpm test( --project [\w-]+)+ --shard=\d+\/\d+ 2>&1 \| tee "\$RUNNER_TEMP\/linux-tests\.log"$/,
@@ -669,7 +686,14 @@ describe("the signed channel workflow", () => {
             ]),
           ),
           // windows.yml's build, which lists the one round its check runs.
-          build: { ...pass, outputs: { rounds: "[1]" } },
+          build: {
+            ...pass,
+            outputs: {
+              rounds: "[1]",
+              round_count: "1",
+              checks: '["card-overlay-windows","installed-windows"]',
+            },
+          },
         },
       });
     // GitHub lists a skipped call under its unevaluated name.
@@ -964,7 +988,9 @@ describe("the signed channel workflow", () => {
 // lane passed on its exact files, in its batch's run on the first try, in
 // main's run, or in the alpha's own run. Batch run 47594742496 is the fixture:
 // it changed batch-checks.yml, and Browser tests (Linux) and App journeys
-// (Linux; serial group 2/6) passed only on its confirm.
+// (Linux; serial group 2/6) passed only on its confirm. The serial lane is
+// ten groups now (INF-10880), so none of the run's six stands for one of
+// them: the alpha runs the whole serial lane.
 describe("an alpha from a push a batch partly covered", () => {
   const release = loadYamlFile(".github/workflows/release.yml") as Workflow;
   const verify = loadYamlFile(".github/workflows/verify.yml") as Workflow;
@@ -987,6 +1013,11 @@ describe("an alpha from a push a batch partly covered", () => {
   const source = recorded.main.sha;
   const mainUrl = `https://github.com/${repository}/actions/runs/${recorded.main.run_id}`;
   const pass = { result: "success" };
+  const serialLanes = JOURNEY_GROUPS.filter((group) => group.lane === "desktop").map(
+    (group) => `linux-serial-${group.shard}`,
+  );
+  const serialJob = (lead: string, shard: number) =>
+    `${lead}Desktop checks / ${lead}Linux journeys / ${lead}App journeys (Linux; serial group ${shard}/${serialLanes.length})`;
 
   /** Main's run of the push, by the names main.yml gives its jobs, each passed, when its sort named `lanes`. */
   const shownMain = new Map<string, string[]>();
@@ -1052,7 +1083,7 @@ describe("an alpha from a push a batch partly covered", () => {
     expect(() => selectLanes(["browser", "brwoser"])).toThrow("verify.yml has no lane brwoser.");
   });
 
-  it("proves main from the batch's first-try lanes and main's own, and leaves the alpha App journeys (Linux; serial group 2/6)", () => {
+  it("proves main from the batch's first-try lanes and main's own, and leaves the alpha the serial journeys", () => {
     const { run, jobs } = mainRun(["browser"]);
     const proof = verifyPartlyCoveredMain(
       run,
@@ -1068,10 +1099,10 @@ describe("an alpha from a push a batch partly covered", () => {
       url: mainUrl,
       batchUrl: recorded.run.html_url,
       journeys: false,
-      missing: ["linux-serial-2"],
+      missing: serialLanes,
     });
     expect(proof.lanes.main).toEqual(["browser"]);
-    expect(proof.lanes.alpha).toEqual(["linux-serial-2"]);
+    expect(proof.lanes.alpha).toEqual(serialLanes);
     expect(proof.lanes.batch).not.toContain("browser");
     expect(proof.lanes.batch).toContain("parallel");
     // A main run that did not rerun the lane its batch left is refused.
@@ -1146,11 +1177,11 @@ describe("an alpha from a push a batch partly covered", () => {
       source,
       url: mainUrl,
       journeys: "false",
-      journey_lanes: '["linux-serial-2"]',
+      journey_lanes: JSON.stringify(serialLanes),
     });
     expect(summaries[0]).toContain(`main's run ${mainUrl} passed browser`);
 
-    // The alpha's desktop checks run App journeys (Linux; serial group 2/6) alone.
+    // The alpha's desktop checks run the serial journeys alone.
     const shown = runJobNames("release.yml", {
       github: { event_name: "workflow_dispatch" },
       inputs: {
@@ -1170,12 +1201,19 @@ describe("an alpha from a push a batch partly covered", () => {
         ...Object.fromEntries(
           ["notes", "verify", "linux", "phone", "release", "zip", "update"].map((id) => [id, pass]),
         ),
-        build: { ...pass, outputs: { rounds: "[1]" } },
+        build: {
+          ...pass,
+          outputs: {
+            rounds: "[1]",
+            round_count: "1",
+            checks: '["card-overlay-windows","installed-windows"]',
+          },
+        },
       },
     }).filter((name) => name.startsWith("Automatic alpha · Desktop checks / "));
     expect(shown).toEqual([
       "Automatic alpha · Desktop checks / Automatic alpha · Check verification request",
-      "Automatic alpha · Desktop checks / Automatic alpha · Linux journeys / Automatic alpha · App journeys (Linux; serial group 2/6)",
+      ...serialLanes.map((_, at) => serialJob("Automatic alpha · ", at + 1)),
     ]);
 
     // The release record names where each lane passed.
@@ -1184,27 +1222,27 @@ describe("an alpha from a push a batch partly covered", () => {
     );
     const resolve = { outputs: { verify_required: "true", main_run: outputs.url!, ...outputs } };
     expect(workflowValue(String(record?.env?.LANES), { needs: { resolve } })).toBe(
-      `linux-serial-2 (journey lanes batch run ${recorded.run.html_url} did not pass on its first try)`,
+      `${serialLanes.join(", ")} (journey lanes batch run ${recorded.run.html_url} did not pass on its first try)`,
     );
     const omitted = String(workflowValue(String(record?.env?.OMITTED), { needs: { resolve } }));
     expect(omitted).toMatch(
       new RegExp(
-        `^linux-checks, mac, unit-1, .* passed in batch run ${recorded.run.html_url} on its first try; browser passed in rolling main ${mainUrl}; not repeated here$`,
+        `^linux-checks, mac, mac-unit, unit-1, .* passed in batch run ${recorded.run.html_url} on its first try; browser passed in rolling main ${mainUrl}; not repeated here$`,
       ),
     );
   });
 
-  it("promotes such an alpha to stable only when its own run passed App journeys (Linux; serial group 2/6)", async () => {
+  it("promotes such an alpha to stable only when its own run passed every serial journey group", async () => {
     const script = (jobOf(release, "resolve").steps ?? []).find(
       (candidate) => candidate.id === "verification",
     )?.with?.script;
     const { run: main, jobs: mainJobs } = mainRun(["browser"]);
     const alphaUrl = `https://github.com/${repository}/actions/runs/123`;
-    const promote = async (group: number) => {
+    const promote = async (groups: number[]) => {
       const lead = "Automatic alpha · ";
       const alphaJobs = [
         `${lead}Desktop checks / ${lead}Check verification request`,
-        `${lead}Desktop checks / ${lead}Linux journeys / ${lead}App journeys (Linux; serial group ${group}/6)`,
+        ...groups.map((group) => serialJob(lead, group)),
         `${lead}Published-alpha update check / ${lead}Apply published-alpha update (Mac; Apple silicon)`,
       ].map((name, index) => ({
         id: index + 1,
@@ -1279,11 +1317,12 @@ describe("an alpha from a push a batch partly covered", () => {
       );
       return { outputs, failures };
     };
-    expect(await promote(2)).toEqual({
+    const every = serialLanes.map((_, at) => at + 1);
+    expect(await promote(every)).toEqual({
       outputs: { required: "false", alpha_run: alphaUrl },
       failures: [],
     });
-    expect((await promote(3)).failures).toEqual([
+    expect((await promote(every.filter((group) => group !== 2))).failures).toEqual([
       `Alpha 1.2.3-alpha.130 cannot be promoted: neither its release run ${alphaUrl} nor the runs it reused passed linux-serial-2.`,
     ]);
   });
@@ -1295,14 +1334,15 @@ describe("an alpha from a push a batch partly covered", () => {
         `Automatic alpha · Desktop checks / Automatic alpha · Linux journeys / Automatic alpha · App journeys (Linux; ${lane})`,
       ].map((name) => ({ name, status: "completed", conclusion: "success" }));
     // Alone it proves too little to promote; beside main's proof it stands.
-    expect(alphaVerification(alphaJobs("serial group 2/6"))).toBe(null);
-    expect(alphaRanLanes(alphaJobs("serial group 2/6"))).toBe(true);
-    expect([...alphaLanes(alphaJobs("serial group 2/6"))]).toEqual(["linux-serial-2"]);
-    expect([...alphaLanes(alphaJobs("serial group 3/6"))]).toEqual(["linux-serial-3"]);
+    const of = serialLanes.length;
+    expect(alphaVerification(alphaJobs(`serial group 2/${of}`))).toBe(null);
+    expect(alphaRanLanes(alphaJobs(`serial group 2/${of}`))).toBe(true);
+    expect([...alphaLanes(alphaJobs(`serial group 2/${of}`))]).toEqual(["linux-serial-2"]);
+    expect([...alphaLanes(alphaJobs(`serial group 3/${of}`))]).toEqual(["linux-serial-3"]);
     // A failed lane refuses the alpha outright, beside one that passed.
     const failed = [
-      ...alphaJobs("serial group 2/6"),
-      ...alphaJobs("serial group 3/6")
+      ...alphaJobs(`serial group 2/${of}`),
+      ...alphaJobs(`serial group 3/${of}`)
         .slice(1)
         .map((job) => ({ ...job, conclusion: "failure" })),
     ];
@@ -1329,18 +1369,26 @@ describe("an alpha from a push a batch partly covered", () => {
         return [
           `${verifyLead}${group.shards > 1 ? `${group.tests} (Linux; group ${group.shard}/${group.shards})` : `${group.tests} (Linux)`}`,
         ];
-      const journey = /^linux-(serial|parallel)-(\d)$/.exec(lane);
+      const journey = /^linux-(serial|parallel)-(\d+)$/.exec(lane);
+      const groups = (kind: string) =>
+        JOURNEY_GROUPS.filter((each) => each.lane === (kind === "serial" ? "desktop" : kind))
+          .length;
       if (journey)
         return [
-          `${verifyLead}Linux journeys / Merge batch · App journeys (Linux; ${journey[1]} group ${journey[2]}/6)`,
+          `${verifyLead}Linux journeys / Merge batch · App journeys (Linux; ${journey[1]} group ${journey[2]}/${groups(journey[1]!)})`,
         ];
       return {
         "linux-checks": [`${verifyLead}Code checks and build (Linux)`],
-        mac: [`${verifyLead}Native tests, replay and package (Mac)`],
-        parallel: [1, 2, 3, 4, 5, 6].map(
-          (n) => `${verifyLead}Parallel journeys (Mac; group ${n}/6)`,
+        mac: [`${verifyLead}Replay and package (Mac)`],
+        "mac-unit": [`${verifyLead}Unit tests (Mac)`],
+        parallel: PARALLEL_GROUPS.map(
+          (_, at) =>
+            `${verifyLead}Parallel journeys (Mac; group ${at + 1}/${PARALLEL_GROUPS.length})`,
         ),
-        desktop: [1, 2, 3, 4, 5, 6].map((n) => `${verifyLead}Desktop journeys (Mac; group ${n}/6)`),
+        desktop: DESKTOP_GROUPS.map(
+          (_, at) =>
+            `${verifyLead}Desktop journeys (Mac; group ${at + 1}/${DESKTOP_GROUPS.length})`,
+        ),
         startup: [`${lead}Linux startup / Merge batch · Automatic startup checks (Linux)`],
       }[lane]!;
     };

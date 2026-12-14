@@ -23,7 +23,9 @@ Two reads, declared in `manifest.json` and subscribed in the panel:
 `tasks.board` is the live board the app's own Tasks panel paints (open and
 underway rows, recently closed ones, the projects with their counts), and
 `feed.recent` is the activity log, oldest first, exactly the lines the
-Activity panel shows. Both are pushed as they change; a panel filters and
+Activity panel shows, save that a Claude account reads by its name
+("Account 2") rather than its sign-in email, as it does in `tasks.detail`
+and the views. Both are pushed as they change; a panel filters and
 renders, and keeps no copy of either in the store.
 
 ```json

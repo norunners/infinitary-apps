@@ -11,8 +11,10 @@
     "plural": "count",
     "other": "{count} dòng"
   },
+  "composerPictureTooBig": "Ảnh đó quá lớn nên chưa được thêm. Mỗi ảnh tối đa {max} MB.",
   "composerPicturesBudget": "Một tin nhắn chứa tối đa tổng cộng {max} MB ảnh.",
   "composerReplacesLast": "Thay thế tin nhắn gần nhất của bạn",
+  "composerTextTooBig": "Văn bản đó quá lớn nên chưa được thêm. Văn bản dán vào tối đa {max} MB.",
   "composerTooLargeForHome": "Tin nhắn này quá dài để gửi cùng lúc đến máy tính kia. Hãy gửi ít ảnh hơn hoặc tệp ngắn hơn, hoặc cập nhật Infinitary trên máy tính đó.",
   "composerTooLongShorten": "Quá dài để gửi. Hãy rút ngắn trước.",
   "composerWordsOnly": "Chỉ có thể gửi chữ cho đến khi Infinitary được cập nhật. Hãy gỡ ảnh và tệp để gửi tin này."

@@ -668,8 +668,13 @@ test("a held batch whose checks run with its fix before approval says so in the 
     const said = words.batchesPanelCheckingFix({ key: repairKey });
 
     await test.step("the panel names the repair, and its details card the fix the checks run with", async () => {
+      // The run with the fix is under way, so the panel says its checks run with it now and its
+      // header counts that run (the captain's ask after INF-10855).
       await expect(body.locator('[data-batches-who="fixing"]')).toHaveText(
-        words.batchesPanelWhoFixing({ key: repairKey }),
+        words.batchesPanelWhoFixRunning({ key: repairKey }),
+      );
+      await expect(body.locator("[data-batches-open]")).toContainText(
+        words.batchesPanelCheckingFixFor({ duration: "" }).trim(),
       );
       if (evidence) await regionShot(panel, join(evidence, "batches-panel-trial-after.png"));
       await runFromSearch(launched.app, page, panelCommandId(PANEL, "open"));
@@ -687,7 +692,7 @@ test("a held batch whose checks run with its fix before approval says so in the 
       const held = settingsSection(page, "projects").locator(`[data-batch-hold="${REPO}"]`);
       await expect(held).toBeVisible();
       await expect(held.locator("[data-batch-hold-trial]")).toHaveText(
-        BATCH_HOLD_WORDS.checkingFix(repairKey),
+        BATCH_HOLD_WORDS.checkingFix(repairKey, "running"),
       );
       if (evidence) await regionShot(held, join(evidence, "settings-batch-trial-after.png"));
       await leaveSettings(page);
@@ -1007,8 +1012,16 @@ test("each left-out row says its next step and who has it, and one that needs yo
  * request with its checks still running. Each change is a real commit on its own branch, so the
  * app's own combine and push can form the next batch. `paused` instead has no batch open and all
  * three changes waiting with new batches paused, with Chromium's routed pointer for real presses.
+ * With `part`, a fourth change waits too, built on another approved change whose task is still
+ * open but out of line, as one sent back from its batch is while it is rebuilt.
  */
-async function launchChecking({ paused = false }: { paused?: boolean } = {}) {
+async function launchChecking({
+  paused = false,
+  part = false,
+}: {
+  paused?: boolean;
+  part?: boolean;
+} = {}) {
   const userDataDir = scratchDir("infinitary-batch-controls-");
   const { repoDir, branchHead } = seedRepo(userDataDir);
   const git = (...args: string[]) =>
@@ -1045,7 +1058,7 @@ async function launchChecking({ paused = false }: { paused?: boolean } = {}) {
   const tasks = new TaskService({ db, strict: true });
   const now = Date.now();
   const ids = ["parser", "export", "legend"] as const;
-  const keys = {} as Record<(typeof ids)[number], string>;
+  const keys = {} as Record<(typeof ids)[number], string> & { base?: string; axis?: string };
   for (const id of ids) {
     keys[id] = seedTask(tasks, {
       id: `t-${id}`,
@@ -1089,11 +1102,71 @@ async function launchChecking({ paused = false }: { paused?: boolean } = {}) {
     body: "",
     at: now - 3 * 60 * 60_000,
   });
+  const parts = [];
+  if (part) {
+    git("checkout", "--quiet", "-b", "inf/axis", "main");
+    writeFileSync(join(repoDir, "axis.txt"), `${CHANGES.axis}\n`);
+    git("add", "axis.txt");
+    git("commit", "--quiet", "-m", CHANGES.axis);
+    git("checkout", "--quiet", "main");
+    keys.base = seedTask(tasks, {
+      id: "t-base",
+      title: "feat(chart): draw the time axis",
+      repoId: REPO,
+      repoDir,
+      branch: "inf/base",
+      status: "idle",
+      startPolicy: "on-request",
+    }).key;
+    keys.axis = seedTask(tasks, {
+      id: "t-axis",
+      title: CHANGES.axis,
+      repoId: REPO,
+      repoDir,
+      branch: "inf/axis",
+      status: "idle",
+      startPolicy: "on-request",
+    }).key;
+    // Approved at this version, as the base's own approval stands while it is rebuilt.
+    seedDelivery(tasks, "t-axis", {
+      mergeAuthorization: {
+        version: 1,
+        id: "approval-axis",
+        generation: 1,
+        issuer: "captain",
+        at: now - 2 * 60 * 60_000,
+        card: { id: "card-axis", offerId: "offer-axis", actionId: "merge" },
+        target: {
+          repoId: REPO,
+          host: "github.com",
+          owner: "o",
+          name: "meterlab",
+          branch: "inf/axis",
+          delivery: "direct-pr",
+          method: "squash",
+        },
+        approvedHead: branchHead("inf/axis"),
+        lineage: [],
+        proceedWithOpen: false,
+        status: "standing",
+      },
+    });
+    parts.push({
+      taskId: "t-axis",
+      branch: "inf/axis",
+      head: branchHead("inf/axis"),
+      title: CHANGES.axis,
+      body: "",
+      at: now - 2 * 60 * 60_000,
+      after: "t-base",
+      base: "inf/base",
+    });
+  }
   new RepoRegistry(db, userDataDir).recordBatch(
     REPO,
     paused
       ? {
-          line: ids.map(change),
+          line: [...ids.map(change), ...parts],
           formed: now - 41 * 60_000,
           paused: { at: now - 105 * 60_000 },
           receipts: [],
@@ -1268,6 +1341,56 @@ test("a Stop the app cannot finish says why, pauses new batches and keeps the ke
   }
 });
 
+// The captain's ask "why there's "1 not checked yet" for a long time? why is that one not
+// checked?" (INF-11415's answer): a part whose base was sent back from its batch is held out of
+// practice until its base is back in line, and the panel counted it as not checked yet. It now
+// says which change the part waits for, in the counts line and in the details card.
+test("a waiting part whose base is out of line reads as waiting for that change", async () => {
+  test.setTimeout(3 * 60_000);
+  const { launched, github, keys } = await launchChecking({ paused: true, part: true });
+  const { page } = launched;
+  const evidence =
+    test.info().repeatEachIndex === 0 ? process.env.INFINITARY_TASK_EVIDENCE_DIR : undefined;
+  try {
+    const panel = batchesPanel(page);
+    await expect(panel).toBeAttached({ timeout: 30_000 });
+    if ((await panel.getAttribute("data-side-panel-collapsed")) !== null)
+      await panel.getByRole("button", { name: `Expand ${batchesManifest.title}` }).click();
+    const body = panelBody(page, PANEL);
+    const base = keys.base ?? "";
+    await expect(body.locator("[data-batches-line]")).toContainText(
+      words.batchesPanelWaiting({ count: 4 }),
+      { timeout: 30_000 },
+    );
+    await expect(body.locator("[data-batches-line-practice]")).toHaveText(
+      [
+        words.batchesPanelPracticeFits({ count: 3 }),
+        words.batchesPanelPracticeWaitsFor({ count: 1, key: base }),
+      ].join(" · "),
+      { timeout: 30_000 },
+    );
+    if (evidence) {
+      await regionShot(panel, join(evidence, "batches-panel-waits-for-after.png"));
+      await heroShot(launched.app, page, { region: panel, name: "batches-waits-for-change" });
+    }
+    await panelHeaderButton(page, PANEL, "open").click();
+    const details = shownPanelCardBody(page, PANEL, "details");
+    await expect(
+      details
+        .locator("[data-batches-details-line] li")
+        .filter({ hasText: words.batchesPanelWaitsBase({ key: base }) }),
+    ).toHaveCount(1, { timeout: 30_000 });
+    if (evidence)
+      await regionShot(
+        details.locator("[data-batches-details-line]"),
+        join(evidence, "batches-details-waits-for-after.png"),
+      );
+  } finally {
+    await launched.close();
+    await github.close();
+  }
+});
+
 // The captain pressed Start now in a paused Batches panel with their own mouse and was told "Only
 // your own click or key press in this panel changes a setting" (INF-8674): after the app had put
 // focus back into a card's frame itself, closing command search, the window's page went on naming
@@ -1287,6 +1410,12 @@ test("a mouse press on Resume or Start now counts after command search closes ba
     const paused = body.locator("[data-batches-paused]");
     const refused = body.locator("[data-batches-refused]");
     await expect(paused).toBeVisible({ timeout: 30_000 });
+    // The captain's ask to see how the waiting changes fit (INF-11002's answer): the waiting row
+    // counts them, and once the app's first passes try all three in the next batch, all fit.
+    await expect(body.locator("[data-batches-line-practice]")).toHaveText(
+      words.batchesPanelPracticeFits({ count: 3 }),
+      { timeout: 30_000 },
+    );
     await panelHeaderButton(page, PANEL, "open").click();
     const details = shownPanelCardBody(page, PANEL, "details");
     // The waiting line's practice result arrives on its own, after the app's first passes, and

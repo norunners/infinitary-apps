@@ -17,7 +17,6 @@ import { DEMO_POSTER, DEMO_RECORDING } from "./e2e/demoFixtures";
 import { type GitHubStub, STUB_USER_CODE, startGitHubStub } from "./e2e/githubStub";
 import { expectBytesEqual } from "./helpers/expectBytes";
 import { noSurfaceProof } from "./helpers/liveValidation";
-import { BUNDLED_NAMING } from "./helpers/namingRunbook";
 import { scratchDir } from "./helpers/scratchDirs";
 import { seedDelivery } from "./helpers/taskDelivery";
 
@@ -42,8 +41,8 @@ afterEach(async () => {
   github = undefined;
 });
 
-async function forgeOver(heads: Record<string, string>) {
-  const stub = await startGitHubStub();
+async function forgeOver(heads: Record<string, string>, host = "github.com") {
+  const stub = await startGitHubStub({ host });
   github = stub;
   stub.headOf((branch) => {
     const head = heads[branch];
@@ -51,11 +50,10 @@ async function forgeOver(heads: Record<string, string>) {
     return head;
   });
   const forge = new GitHubForge(
-    { kind: "github", host: "github.com", owner: "octo", name: "meterlab", dir: "/r" },
+    { kind: "github", host, owner: "octo", name: "meterlab", dir: "/r" },
     {
       token: async () => "gho_e2e_sign_in",
-      apiBaseUrl: stub.url,
-      namingRule: () => BUNDLED_NAMING,
+      apiBaseUrl: host === "github.com" ? stub.url : `${stub.url}/api/v3`,
     },
   );
   return { github: stub, forge };
@@ -252,33 +250,69 @@ describe("the GitHub stand-in, through the app's forge", () => {
     expect(JSON.parse(absent.body)).toEqual({ total_count: 0, workflow_runs: [] });
   });
 
-  it("keeps the title and body a change was opened with, follows its branch's head, and squashes at the head asked for", async () => {
-    const branch = "fm/task-meter";
-    const heads = { [branch]: sha("first") };
-    const { github, forge } = await forgeOver(heads);
+  it.each(["github.com", "github.meterlab.test"])(
+    "keeps the title and body a change was opened with, follows its branch's head, and squashes at the head asked for on %s",
+    async (host) => {
+      const branch = "fm/task-meter";
+      const heads = { [branch]: sha("first") };
+      const { github, forge } = await forgeOver(heads, host);
 
-    const opened = await forge.openChange({ branch, title: TITLE, body: BODY });
-    expect(opened).toMatchObject({
-      number: 100,
-      branch,
-      headSha: sha("first"),
-      title: TITLE,
-      body: BODY,
-    });
-    expect(await forge.changeFor(branch)).toEqual(opened);
+      const opened = await forge.openChange({ branch, title: TITLE, body: BODY });
+      expect(opened).toMatchObject({
+        number: 100,
+        branch,
+        headSha: sha("first"),
+        title: TITLE,
+        body: BODY,
+      });
+      expect(await forge.changeFor(branch)).toEqual(opened);
 
-    // The crewmate pushes again: the change's head is its branch's new commit.
-    heads[branch] = sha("second");
-    const read = await forge.changeFor(branch);
-    expect(read).toMatchObject({ headSha: sha("second"), title: TITLE, body: BODY });
+      // The crewmate pushes again: the change's head is its branch's new commit.
+      heads[branch] = sha("second");
+      const read = await forge.changeFor(branch);
+      expect(read).toMatchObject({ headSha: sha("second"), title: TITLE, body: BODY });
 
-    await forge.putIn(read as NonNullable<typeof read>, sha("second"), "squash");
-    expect(github.merges()).toEqual([
-      { number: 100, sha: sha("second"), method: "squash", title: TITLE, message: BODY },
-    ]);
-    // A change that went in is no longer open for its branch.
-    expect(await forge.changeFor(branch)).toBeNull();
-  });
+      // Delivery verification requires the response and later read to name the same endpoint.
+      await expect(
+        forge.putIn(read as NonNullable<typeof read>, sha("second"), "squash"),
+      ).resolves.toEqual({ sha: sha("second") });
+      expect(await forge.pull(100)).toMatchObject({
+        merged: true,
+        headSha: sha("second"),
+        mergedSha: sha("second"),
+      });
+      if (host === "github.com") {
+        await expect(
+          forge.putIn(read as NonNullable<typeof read>, sha("second"), "squash"),
+        ).resolves.toEqual({ sha: sha("second") });
+      }
+      expect(github.merges()).toEqual([
+        { number: 100, sha: sha("second"), method: "squash", title: TITLE, message: BODY },
+      ]);
+      // A change that went in is no longer open for its branch.
+      expect(await forge.changeFor(branch)).toBeNull();
+    },
+  );
+
+  // Older-profile delivery distinguishes a host's merge from a merge this app sent.
+  it.each(["github.com", "github.meterlab.test"])(
+    "keeps an external merge's receipt distinct from its source head on %s",
+    async (host) => {
+      const branch = "fm/task-meter";
+      const head = sha("external meter correction");
+      const { github, forge } = await forgeOver({ [branch]: head }, host);
+      const opened = await forge.openChange({ branch, title: TITLE, body: BODY });
+      const number = opened.number;
+      if (number === undefined) throw new Error("The fixture must open a numbered pull request");
+      github.mergeByHand(number);
+      expect(await forge.pull(number)).toMatchObject({
+        merged: true,
+        headSha: head,
+        mergedSha: `squash-${head}`,
+      });
+      expect(github.mergeRequests()).toEqual([]);
+    },
+  );
 
   it("serves a seeded change with its own title and body, for the one branch it belongs to", async () => {
     const { github, forge } = await forgeOver({ "fm/task-a": sha("a"), "fm/task-b": sha("b") });
@@ -396,16 +430,14 @@ describe("the GitHub stand-in, through the app's forge", () => {
       expect(github.merges()).toEqual([]);
     });
 
-    it("hands back an unconventional title as it was, so the app's own guard sees it and never asks to merge", async () => {
+    it("hands back an unconventional title as it was, and carries it into the merge", async () => {
       const { github, forge } = await forgeOver({ "fm/task-meter": sha("first") });
       github.servePull({ number: 55, title: "Crewmate's work" });
       const change = await forge.changeFor("fm/task-meter");
       expect(change?.title).toBe("Crewmate's work");
 
-      await expect(
-        forge.putIn(change as NonNullable<typeof change>, sha("first"), "squash"),
-      ).rejects.toThrow(/does not follow the naming runbook/);
-      expect(mergeRequests(github)).toEqual([]);
+      await forge.putIn(change as NonNullable<typeof change>, sha("first"), "squash");
+      expect(github.merges()).toMatchObject([{ title: "Crewmate's work", sha: sha("first") }]);
     });
 
     it("reads failing checks as red", async () => {

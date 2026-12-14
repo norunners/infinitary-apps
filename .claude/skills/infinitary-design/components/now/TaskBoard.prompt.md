@@ -56,7 +56,7 @@ The surface is the card stack's own, as tall as a card may be, under the panel c
 
 A tile is `--bg-1` with a `--line-1` border, `--radius-m`, `--space-2` by `--space-3` of padding, `--bg-3` on hover:
 
-1. The shared status mark and the key in mono `--fg-2`, then one dim word after a `·`: blocked, held, urgent (top priority, in `--warn`), found on KEY, or part of KEY (a child standing alone in another column than its parent); and, while All projects shows and the tile is at least 200px wide, the project's name in mono `--fg-3` at the right edge.
+1. The shared status mark, the priority mark on urgent, high or low open and active work (`TaskPriorityMark`, its own place, so a dim word never hides it), and the key in mono `--fg-2`, then one dim word after a `·`: blocked, held, first mate, found on KEY, or part of KEY (a child standing alone in another column than its parent); and, while All projects shows and the tile is at least 200px wide, the project's name in mono `--fg-3` at the right edge.
 2. The title in `--text-base` `--fg-1`, two lines at most.
 3. The status word in `--fg-2` and its reason in `--fg-3`, `--text-sm`, two lines at most and whole on hover or focus when no structured wait replaces it.
    On kanban tiles only, structured waits stay in that two-line area without growing on hover or focus, and replace the generic reason with grouped names and the earliest recorded event, preserving the event before shortening names.
@@ -67,7 +67,7 @@ A tile is `--bg-1` with a `--line-1` border, `--radius-m`, `--space-2` by `--spa
 
 A tile that can move carries the ⋯ menu (RowMenu's 24px kebab, `--bg-3` behind it) at its top-right corner, shown on hover or focus over the head's right end, and the `grab` cursor; Done and Dropped tiles have neither.
 
-No model, age, picture or priority badge: the crew summary opens on a rest, the record on a click.
+No model, age or picture, and priority only as the priority mark beside the key: the crew summary opens on a rest, the record on a click.
 The selected tile is `--accent-dim` with a `--line-2` border, as an open Tasks row is tinted; focus is the `--focus-ring` drawn over it, never the tint.
 
 A **row** of a list or of Waiting on you is the same face on one line with no card around it: the head (mark, key, word, project) in a 12rem column, the title on one line, then the status word and reason on one line in a column of up to 14rem, `--space-1` by `--space-3` of padding, transparent until hover (`--bg-3`) or selection.

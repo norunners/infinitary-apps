@@ -3252,6 +3252,80 @@
       "9/9||||9n|1"
     ]
   },
+  "timeline": {
+    "lengths": [
+      [
+        0,
+        "0m"
+      ],
+      [
+        1,
+        "under 1m"
+      ],
+      [
+        59999,
+        "under 1m"
+      ],
+      [
+        60000,
+        "1m"
+      ],
+      [
+        3599999,
+        "59m"
+      ],
+      [
+        3600000,
+        "1h 0m"
+      ],
+      [
+        11520000,
+        "3h 12m"
+      ],
+      [
+        86399999,
+        "23h 59m"
+      ],
+      [
+        86400000,
+        "1d 0h"
+      ],
+      [
+        189000000,
+        "2d 4h"
+      ]
+    ],
+    "lanes": [
+      [
+        "working",
+        "Working"
+      ],
+      [
+        "checks",
+        "Checks"
+      ],
+      [
+        "review",
+        "Review"
+      ],
+      [
+        "waiting-on-you",
+        "Waiting on you"
+      ],
+      [
+        "waiting-in-line",
+        "Waiting in line"
+      ],
+      [
+        "merging",
+        "Merging"
+      ],
+      [
+        "nothing-recorded",
+        "Nothing recorded"
+      ]
+    ]
+  },
   "cases": [
     {
       "name": "working with its cards and activity",
@@ -3366,6 +3440,382 @@
         {
           "kind": "activity",
           "label": "Activity"
+        },
+        {
+          "kind": "crewmate",
+          "label": "Crewmate"
+        }
+      ],
+      "files": {
+        "files": [],
+        "pictures": [],
+        "recordings": [],
+        "sounds": [],
+        "count": 0
+      },
+      "crew": "working",
+      "attention": null,
+      "closed": null,
+      "fold": "Your 1 message",
+      "asks": [],
+      "drop": {
+        "refusal": null,
+        "question": "Drop INF-3001? It ends the task and keeps a copy of its unfinished work."
+      }
+    },
+    {
+      "name": "working, its time read",
+      "row": {
+        "id": "t-3001",
+        "key": "INF-3001",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Chart the outer harbour",
+        "goal": "Chart the outer harbour before the storm.",
+        "priority": 2,
+        "status": "active",
+        "activity": "running",
+        "workPosture": {
+          "state": "active",
+          "reason": "turn"
+        },
+        "closedReason": null,
+        "startPolicy": "when-ready",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": {
+          "name": "harbour",
+          "branch": "fm/task-3001"
+        },
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1793982600000,
+        "updatedAt": 1793987940000,
+        "startedAt": 1793983200000,
+        "closedAt": null,
+        "intent": {
+          "goal": "Chart the outer harbour before the storm.",
+          "userWords": "chart the outer harbour before the storm"
+        },
+        "rigor": "standard",
+        "deliverable": "change",
+        "basis": null,
+        "skippedPlanBecause": null,
+        "brief": "",
+        "outcome": null,
+        "modelLabel": null,
+        "cards": [
+          {
+            "id": "card-3001-b",
+            "kind": "decision",
+            "title": "Which channel first?",
+            "state": "open",
+            "at": 1793987700000
+          },
+          {
+            "id": "card-3001-a",
+            "kind": "note",
+            "title": "The chart so far",
+            "state": "closed",
+            "ending": "You pressed Got it",
+            "at": 1793977200000
+          }
+        ],
+        "events": [],
+        "activityLog": [
+          {
+            "id": 1,
+            "at": 1793983200000,
+            "kind": "dispatched",
+            "text": "The crewmate started."
+          }
+        ],
+        "plan": null,
+        "closing": null,
+        "problem": null,
+        "asks": [],
+        "time": {
+          "from": 1793982600000,
+          "to": 1793988000000,
+          "open": true,
+          "lanes": [
+            {
+              "lane": "working",
+              "spans": [
+                {
+                  "from": 1793983200000,
+                  "to": 1793985600000
+                }
+              ],
+              "totalMs": 2400000
+            },
+            {
+              "lane": "checks",
+              "spans": [
+                {
+                  "from": 1793986200000,
+                  "to": 1793988000000
+                }
+              ],
+              "totalMs": 1800000
+            },
+            {
+              "lane": "review",
+              "spans": [],
+              "totalMs": 0
+            },
+            {
+              "lane": "waiting-on-you",
+              "spans": [],
+              "totalMs": 0
+            },
+            {
+              "lane": "waiting-in-line",
+              "spans": [
+                {
+                  "from": 1793982600000,
+                  "to": 1793983200000
+                },
+                {
+                  "from": 1793983800000,
+                  "to": 1793984400000
+                }
+              ],
+              "totalMs": 1200000
+            },
+            {
+              "lane": "merging",
+              "spans": [],
+              "totalMs": 0
+            },
+            {
+              "lane": "nothing-recorded",
+              "spans": [
+                {
+                  "from": 1793985600000,
+                  "to": 1793986200000
+                }
+              ],
+              "totalMs": 600000
+            }
+          ]
+        }
+      },
+      "live": null,
+      "bar": {
+        "end": "stop-task",
+        "next": null,
+        "blocked": false
+      },
+      "pillTone": "neutral",
+      "status": {
+        "mark": "working",
+        "word": "Working",
+        "reason": ""
+      },
+      "notice": null,
+      "tabs": [
+        {
+          "kind": "info",
+          "label": "Info"
+        },
+        {
+          "kind": "timeline",
+          "label": "Timeline"
+        },
+        {
+          "kind": "cards",
+          "label": "Cards",
+          "count": 2
+        },
+        {
+          "kind": "activity",
+          "label": "Activity"
+        },
+        {
+          "kind": "crewmate",
+          "label": "Crewmate"
+        }
+      ],
+      "files": {
+        "files": [],
+        "pictures": [],
+        "recordings": [],
+        "sounds": [],
+        "count": 0
+      },
+      "crew": "working",
+      "attention": null,
+      "closed": null,
+      "fold": "Your 1 message",
+      "asks": [],
+      "drop": {
+        "refusal": null,
+        "question": "Drop INF-3001? It ends the task and keeps a copy of its unfinished work."
+      }
+    },
+    {
+      "name": "its time read with no Activity line yet",
+      "row": {
+        "id": "t-3001",
+        "key": "INF-3001",
+        "projectId": "p-har",
+        "parentId": null,
+        "kind": "work",
+        "title": "Chart the outer harbour",
+        "goal": "Chart the outer harbour before the storm.",
+        "priority": 2,
+        "status": "active",
+        "activity": "running",
+        "workPosture": {
+          "state": "active",
+          "reason": "turn"
+        },
+        "closedReason": null,
+        "startPolicy": "when-ready",
+        "flags": {
+          "blocked": false,
+          "held": false,
+          "needsYou": false,
+          "ready": false
+        },
+        "blockedBy": [],
+        "blocks": [],
+        "children": {
+          "total": 0,
+          "closed": 0
+        },
+        "assignee": "crewmate",
+        "model": null,
+        "tier": null,
+        "repo": {
+          "name": "harbour",
+          "branch": "fm/task-3001"
+        },
+        "delivery": null,
+        "outcomeSummary": null,
+        "waitingCardId": null,
+        "createdAt": 1793982600000,
+        "updatedAt": 1793987940000,
+        "startedAt": 1793983200000,
+        "closedAt": null,
+        "intent": {
+          "goal": "Chart the outer harbour before the storm.",
+          "userWords": "chart the outer harbour before the storm"
+        },
+        "rigor": "standard",
+        "deliverable": "change",
+        "basis": null,
+        "skippedPlanBecause": null,
+        "brief": "",
+        "outcome": null,
+        "modelLabel": null,
+        "cards": [],
+        "events": [],
+        "activityLog": [],
+        "plan": null,
+        "closing": null,
+        "problem": null,
+        "asks": [],
+        "time": {
+          "from": 1793982600000,
+          "to": 1793988000000,
+          "open": true,
+          "lanes": [
+            {
+              "lane": "working",
+              "spans": [
+                {
+                  "from": 1793983200000,
+                  "to": 1793985600000
+                }
+              ],
+              "totalMs": 2400000
+            },
+            {
+              "lane": "checks",
+              "spans": [
+                {
+                  "from": 1793986200000,
+                  "to": 1793988000000
+                }
+              ],
+              "totalMs": 1800000
+            },
+            {
+              "lane": "review",
+              "spans": [],
+              "totalMs": 0
+            },
+            {
+              "lane": "waiting-on-you",
+              "spans": [],
+              "totalMs": 0
+            },
+            {
+              "lane": "waiting-in-line",
+              "spans": [
+                {
+                  "from": 1793982600000,
+                  "to": 1793983200000
+                },
+                {
+                  "from": 1793983800000,
+                  "to": 1793984400000
+                }
+              ],
+              "totalMs": 1200000
+            },
+            {
+              "lane": "merging",
+              "spans": [],
+              "totalMs": 0
+            },
+            {
+              "lane": "nothing-recorded",
+              "spans": [
+                {
+                  "from": 1793985600000,
+                  "to": 1793986200000
+                }
+              ],
+              "totalMs": 600000
+            }
+          ]
+        }
+      },
+      "live": null,
+      "bar": {
+        "end": "stop-task",
+        "next": null,
+        "blocked": false
+      },
+      "pillTone": "neutral",
+      "status": {
+        "mark": "working",
+        "word": "Working",
+        "reason": ""
+      },
+      "notice": null,
+      "tabs": [
+        {
+          "kind": "info",
+          "label": "Info"
         },
         {
           "kind": "crewmate",

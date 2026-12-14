@@ -89,6 +89,7 @@ export type SourceBuildOptions = {
   onStep?: (step: "fetching" | "installing" | "building") => void;
   log?: (line: string) => void;
   signal?: AbortSignal;
+  fetchSignal?: AbortSignal;
   now?: () => number;
   /** How long the build has to reach the home before its watcher goes back. */
   trialSeconds?: number;
@@ -280,7 +281,7 @@ async function build(
   const dial: DialOptions = {
     timeoutMs: 60_000,
     ...homeDialOptions(dataDir, options.grant, options.now),
-    ...(signal ? { signal } : {}),
+    signal: options.fetchSignal ?? signal,
   };
   if (!(await getSource(options, partial, dial))) return failed("fetch");
   if (!existsSync(join(partial, "package.json"))) return failed("fetch");

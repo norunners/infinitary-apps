@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "words-keep-batch-place",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Your words to a crewmate no longer take its approved change out of its batch",
+      "body": "When you write to a crewmate whose approved change is waiting in line or already in a batch, the change now keeps its place, and the batch keeps checking. The batch merges once the crewmate says your words leave the work as it was. If they change the work, the change leaves at once. If the checks pass and no answer comes within 30 minutes, the other changes merge without it, and it rejoins once its crewmate answers. Before, any words took the change out and the batch started its checks over without it.",
+      "noPicture": "Keeping a change in its batch shows nothing new; the Batches panel's waits-for words appear only in the rare case a batch is ready before the answer.",
+      "noDocsSite": "No docs site page says what your words do to a change in a batch.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

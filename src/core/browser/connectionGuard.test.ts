@@ -154,6 +154,46 @@ describe("the task browser's connection guard", () => {
     expect([lookups, connects, refused]).toEqual([[], [], []]);
   });
 
+  // The captain's choice on INF-10824: while an installed browser under the
+  // organization's policy key installs its forced extensions, whose
+  // installer never answers the sign-in, the guard carries it unsigned for
+  // a bounded window, every address check still holding.
+  it("carries a caller without the sign-in only inside its install window, checking every address", async () => {
+    const { port } = await site();
+    const { guard, refused } = await guarded(
+      { "skyfare.example": ["93.184.215.14"], "intranet.example": ["10.1.2.3"] },
+      port,
+    );
+    const close = guard.admitUnsigned?.(30_000);
+    const text = await exchange(guard, connectTo("skyfare.example:443"), {
+      until: /pong/,
+      afterHead: (socket) => socket.write("ping"),
+    });
+    expect(text).toMatch(/^HTTP\/1\.1 200 Connection Established\r\n\r\n/);
+    expect(await exchange(guard, connectTo("intranet.example:443"))).toMatch(/^HTTP\/1\.1 403 /);
+    expect(refused.map((refusal) => [refusal.host, refusal.kind])).toEqual([
+      ["intranet.example", "private"],
+    ]);
+    // The sign-in host still asks, so a browser that signs in once is told to.
+    expect(await exchange(guard, connectTo(`${GUARD_SIGN_IN_HOST}:443`))).toMatch(
+      /^HTTP\/1\.1 407 /,
+    );
+    close?.();
+    expect(await exchange(guard, connectTo("skyfare.example:443"))).toMatch(/^HTTP\/1\.1 407 /);
+    expect(
+      await exchange(
+        guard,
+        "GET http://skyfare.example/ HTTP/1.1\r\nHost: skyfare.example\r\n\r\n",
+      ),
+    ).toMatch(/^HTTP\/1\.1 407 /);
+  });
+
+  it("asks for the sign-in again once its install window has run out, though nothing closed it", async () => {
+    const { guard } = await guarded({ "skyfare.example": ["93.184.215.14"] });
+    guard.admitUnsigned?.(0);
+    expect(await exchange(guard, connectTo("skyfare.example:443"))).toMatch(/^HTTP\/1\.1 407 /);
+  });
+
   it("tunnels a public name to the one address it checked, resolving it once", async () => {
     const { port } = await site();
     const { guard, lookups, connects, refused } = await guarded(

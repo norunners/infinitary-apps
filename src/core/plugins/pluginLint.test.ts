@@ -150,6 +150,21 @@ describe("notes", () => {
     expect(finding?.severity).toBe("note");
     expect(finding?.message).toContain("Empty");
   });
+
+  // #429's approved plan: a panel's frame fires no form submit, and a raw
+  // textarea has no send key, so both point at the library's fields.
+  it("notes a raw textarea and a form's submit handler, and points at the library fields", () => {
+    const findings = lintPanelSources(extension("raw-send-field")).filter(
+      (finding) => finding.rule === "raw-send-field",
+    );
+    expect(findings.map((finding) => [finding.line, finding.severity])).toEqual([
+      [8, "note"],
+      [13, "note"],
+    ]);
+    expect(findings[0]?.message).toContain("submit");
+    expect(findings[1]?.message).toContain("TextArea");
+    for (const finding of findings) expect(finding.message).toContain("onSend");
+  });
 });
 
 describe("the findings a crewmate reads back", () => {

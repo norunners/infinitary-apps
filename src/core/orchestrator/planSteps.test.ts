@@ -240,6 +240,78 @@ describe("the first mate's update_task start_plan", () => {
     expect(tasks.list().filter((row) => row.delivery?.captainAction)).toHaveLength(1);
   });
 
+  // INF-11057 finding 2, which the captain started: a step's outside event reaches the first mate
+  // as a part's does, and a filed step holds on its event alone, as the delivery guide says.
+  it("names a step's outside event in its answer, and holds a filed step on on_event with no time", async () => {
+    const { tools, tasks, supervisor } = await firstmateSeat();
+    const release = seedTask(tasks, {
+      id: "library-release",
+      title: "Ship the runtime library release",
+      status: "running",
+    });
+    const scheduler = new Scheduler({
+      store: new ScheduleStore(freshDatabase()),
+      notify: vi.fn(),
+      broadcastEvent: () => {},
+      now: () => Date.now(),
+      events: withTaskEvents(tasks),
+      endHold: (taskId, ruleId, events) => supervisor.holdRules.ran(taskId, ruleId, events),
+      removed: (rule) => supervisor.holdRules.ruleGone(rule),
+    });
+    supervisor.holdRules.bindRules(scheduler);
+    const onRelease = {
+      integration: TASK_EVENTS_ID,
+      event: TASK_CLOSED_EVENT,
+      filter: { task: release.key || release.id },
+    };
+    seedTask(tasks, {
+      id: "gemini-plan",
+      title: "Plan the Gemini sign-in",
+      status: "completed",
+      shape: { kind: "research", deliverable: "answer" },
+    });
+    tasks.delivery.declareRequiredActions("gemini-plan", {
+      cardId: "card-gemini-plan",
+      offerId: "offer-plan",
+      actions: [
+        { ...GOOGLE_REQUEST, waits_for: { ...onRelease, why: "the runtime library's release" } },
+        { ...GOOGLE_REQUEST, id: "tell-reporter", title: "Tell the reporter the fix shipped" },
+      ],
+    });
+    const updateTask = toolOf(tools, "update_task");
+
+    const { text } = await updateTask.run({ task: "gemini-plan", start_plan: {} } as never);
+    const stepFor = (id: string) =>
+      tasks
+        .list()
+        .find((row) =>
+          row.delivery?.captainAction?.requirements.some((entry) => entry.action.id === id),
+        );
+    const google = stepFor(GOOGLE_REQUEST.id);
+    expect(text).toContain(
+      `${google?.key} (google-request): ${GOOGLE_REQUEST.title} - its card shows when the outside event comes: the runtime library's release`,
+    );
+
+    const tell = stepFor("tell-reporter");
+    const held = await updateTask.run({
+      task: tell?.key,
+      hold: { reason: "the runtime library's release", on_event: onRelease },
+    } as never);
+    expect(held.text).toContain(`${tell?.key}'s card shows once ${TASK_CLOSED_EVENT}`);
+    expect(tasks.get(tell?.id ?? "")?.gate).toMatchObject({
+      kind: "at-time",
+      reason: "the runtime library's release",
+    });
+    expect(tasks.get(tell?.id ?? "")?.gate).not.toHaveProperty("until");
+
+    const untimed = await updateTask.run({
+      task: "library-release",
+      hold: { reason: "the runtime library's release", on_event: onRelease },
+    } as never);
+    expect(untimed.text).toContain("hold.until takes an ISO time");
+    expect(tasks.get("library-release")?.gate ?? null).toBeNull();
+  });
+
   // INF-7341's plan, part 2: the answer names each waiter whose wait moved to the filed parts.
   it("names each task whose wait on the plan moved to the parts it filed", async () => {
     const { tools, tasks } = await firstmateSeat();
@@ -258,6 +330,7 @@ describe("the first mate's update_task start_plan", () => {
           {
             id: "guard",
             title: "Add the sign-in guard",
+            kind: "implement",
             goal: "Never offer a sign-in Google has not verified.",
             needs: [],
           },
@@ -344,6 +417,7 @@ describe("an approved plan's chain", () => {
     const parts = Array.from({ length: 30 }, (_, index) => ({
       id: `piece-${index + 1}`,
       title: `Build piece ${index + 1}`,
+      kind: "implement",
       goal: `Build piece ${index + 1} of the Gemini sign-in.`,
       needs: index ? [{ on: `piece-${index}` }] : [],
     }));
@@ -370,18 +444,21 @@ describe("an approved plan's chain", () => {
         {
           id: "part-1",
           title: "Keep each part's needs",
+          kind: "implement",
           goal: "Plan cards declare parts.",
           needs: [],
         },
         {
           id: "part-2",
           title: "Show the chain on the plan card",
+          kind: "implement",
           goal: "Draw the chain.",
           needs: [{ on: "part-1" }],
         },
         {
           id: "part-3",
           title: "Teach the planner the chain",
+          kind: "implement",
           goal: "Served words.",
           needs: [{ on: "part-2", moment: "merged", why: "the release that ships the chain" }],
         },
@@ -439,6 +516,7 @@ describe("an approved plan's chain", () => {
     const PHONE = {
       id: "phone",
       title: "Show the chain on the phone",
+      kind: "implement",
       goal: "The phone draws the chain.",
       when: { question: "show-chain", values: ["draw"] },
       needs: [{ on: "guard" }],
@@ -487,6 +565,7 @@ describe("an approved plan's chain", () => {
         {
           id: "site",
           title: "Link the sign-in from the site",
+          kind: "implement",
           goal: "The site links it.",
           repo: site.name,
           needs: [{ on: "guard" }],
@@ -958,25 +1037,28 @@ describe("an approved plan's chain", () => {
  */
 describe("a part that waits for an outside event", () => {
   /** A plan whose card declares `parts`, with Automation bound as at home and the outside work it waits for. */
-  async function withAutomation(parts: Record<string, unknown>[]) {
+  async function withAutomation(
+    parts: Record<string, unknown>[],
+    steps: Record<string, unknown>[] = [],
+  ) {
     let scheduler: Scheduler | undefined;
     let store: ScheduleStore | undefined;
     let outside: { id: string; key: string } | undefined;
+    const waitingFor = (declared: Record<string, unknown>) =>
+      declared.waits_for === "outside"
+        ? {
+            ...declared,
+            waits_for: {
+              integration: TASK_EVENTS_ID,
+              event: TASK_CLOSED_EVENT,
+              filter: { task: outside?.key },
+              why: "the runtime library's release",
+            },
+          }
+        : declared;
     const declare = () => ({
-      parts: parts.map((part) =>
-        part.waits_for === "outside"
-          ? {
-              ...part,
-              waits_for: {
-                integration: TASK_EVENTS_ID,
-                event: TASK_CLOSED_EVENT,
-                filter: { task: outside?.key },
-                why: "the runtime library's release",
-              },
-            }
-          : part,
-      ),
-      required_actions: [],
+      ...(parts.length ? { parts: parts.map(waitingFor) } : {}),
+      required_actions: steps.map(waitingFor),
     });
     const h = await plannerWithPlanCard({}, (harness) => {
       const seeded = seedTask(harness.tasks, {
@@ -1040,10 +1122,17 @@ describe("a part that waits for an outside event", () => {
     };
   }
 
-  const GUARD_PART = { id: "guard", title: "Add the sign-in guard", goal: "Guard it.", needs: [] };
+  const GUARD_PART = {
+    id: "guard",
+    title: "Add the sign-in guard",
+    kind: "implement",
+    goal: "Guard it.",
+    needs: [],
+  };
   const SIGN_IN_PART = {
     id: "sign-in",
     title: "Add the provider sign-in",
+    kind: "implement",
     goal: "Offer the sign-in once the library ships it.",
     needs: [{ on: "guard", moment: "merged", why: "a release that holds the guard" }],
     waits_for: "outside",
@@ -1051,6 +1140,7 @@ describe("a part that waits for an outside event", () => {
   const DOCS_PART = {
     id: "docs",
     title: "Document the provider sign-in",
+    kind: "implement",
     goal: "Say how to sign in.",
     needs: [],
     waits_for: "outside",
@@ -1254,6 +1344,134 @@ describe("a part that waits for an outside event", () => {
     expect(h.waiting(docs.id)).toEqual([]);
     expect(h.unwatchedWakes()).toEqual([]);
   });
+  // INF-11057 finding 2, which the captain started: a step for the captain reuses the task's
+  // own waits - "it should reuse the task primitive, then everything would have worked".
+  describe("on a step for the captain", () => {
+    const stepCard = (h: Awaited<ReturnType<typeof withAutomation>>, id: string) =>
+      h.cardStore.listOpen().find((shown) => shown.taskId === id);
+    const RELEASE_STEP = { ...GOOGLE_REQUEST, waits_for: "outside" };
+
+    it("holds a plan step's card until the event comes, then shows it and starts nothing", async () => {
+      const h = await withAutomation([], [RELEASE_STEP]);
+      const started = h.supervisor.startPlan(h.taskId);
+      if ("refused" in started) throw new Error(started.refused);
+      await tick();
+      const [step] = stepsOf(started);
+      if (!step) throw new Error("the plan's step filed no task");
+      expect(started.watched).toEqual([
+        { id: GOOGLE_REQUEST.id, ok: true, text: expect.any(String) },
+      ]);
+      const [rule] = h.waiting(step.id);
+      expect(h.tasks.get(step.id)?.gate).toEqual({
+        kind: "at-time",
+        reason: "the runtime library's release",
+        ref: rule?.id,
+      });
+      h.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+      await h.supervisor.watch.sweepGates(Date.now());
+      expect(stepCard(h, step.id)).toBeUndefined();
+
+      await h.ship();
+      await h.supervisor.watch.sweepGates(Date.now());
+      const cardId = h.tasks.get(step.id)?.delivery?.captainAction?.cardId;
+      expect(h.tasks.get(step.id)?.gate).toEqual({ kind: "captain", ref: cardId });
+      expect(stepCard(h, step.id)?.title).toBe(GOOGLE_REQUEST.title);
+      expect(h.tasks.get(step.id)).toMatchObject({ status: "open", startedAt: null });
+      expect(h.waiting(step.id)).toEqual([]);
+    });
+
+    // The plan card the captain approves shows when the step's card comes, as a part's row shows its start.
+    it("is named on the plan card's strip among the step's waits", async () => {
+      const h = await withAutomation([GUARD_PART], [RELEASE_STEP]);
+      const shown = lines(strip(h.plan.body));
+      expect(shown).toContain("Asks you after the runtime library's release arrives");
+      expect(shown).not.toContain("Asks you when you approve this plan");
+    });
+
+    it("is named on a plan card of steps alone, which draws no chart", async () => {
+      const h = await withAutomation([], [RELEASE_STEP]);
+      expect(strip(h.plan.body)).toBe("");
+      expect(lines(h.plan.body)).toContain("Asks you after the runtime library's release arrives");
+    });
+
+    it("holds a filed step's card on update_task hold with on_event, and refuses a timed hold", async () => {
+      const h = await withAutomation([], [GOOGLE_REQUEST]);
+      const [step] = stepsOf(h.supervisor.startPlan(h.taskId));
+      if (!step) throw new Error("the plan's step filed no task");
+      h.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+      await h.supervisor.watch.sweepGates(Date.now());
+      expect(stepCard(h, step.id)?.title).toBe(GOOGLE_REQUEST.title);
+
+      const timed = await h.supervisor.holdRules.hold(step.id, {
+        until: Date.now() + 86_400_000,
+        reason: "the runtime library's release",
+      });
+      expect(timed).toEqual({
+        ok: false,
+        text: `${step.key} is a step for the captain, which no time holds: its card waits for an outside event with hold.on_event, or for a tag with side_effect and moment tag.`,
+      });
+
+      const held = await h.supervisor.holdRules.hold(step.id, {
+        until: Date.now() + 86_400_000,
+        reason: "the runtime library's release",
+        onEvent: h.watched,
+      });
+      expect(held.ok).toBe(true);
+      await h.supervisor.watch.sweepGates(Date.now());
+      expect(stepCard(h, step.id)).toBeUndefined();
+      expect(h.tasks.get(step.id)?.delivery?.captainAction?.state).toBe("blocked");
+
+      await h.ship();
+      await h.supervisor.watch.sweepGates(Date.now());
+      expect(stepCard(h, step.id)?.title).toBe(GOOGLE_REQUEST.title);
+      expect(h.tasks.get(step.id)).toMatchObject({ status: "open", startedAt: null });
+    });
+
+    it("lifts a step's event wait on hold null back to its own card's wait", async () => {
+      const h = await withAutomation([], [RELEASE_STEP]);
+      const [step] = stepsOf(h.supervisor.startPlan(h.taskId));
+      if (!step) throw new Error("the plan's step filed no task");
+      expect(await h.supervisor.holdRules.hold(step.id, null)).toEqual({
+        ok: true,
+        text: `Lifted ${step.key}'s wait for the runtime library's release; its card shows once its other waits clear.`,
+      });
+      const cardId = h.tasks.get(step.id)?.delivery?.captainAction?.cardId;
+      expect(h.tasks.get(step.id)?.gate).toEqual({ kind: "captain", ref: cardId });
+      expect(h.waiting(step.id)).toEqual([]);
+      h.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+      await h.supervisor.watch.sweepGates(Date.now());
+      expect(stepCard(h, step.id)?.title).toBe(GOOGLE_REQUEST.title);
+    });
+
+    it("refuses a plan card whose step waits for an event Automation cannot watch", async () => {
+      const h = await withAutomation([GUARD_PART]);
+      await expect(
+        h.planCard({
+          parts: [GUARD_PART],
+          required_actions: [
+            {
+              ...GOOGLE_REQUEST,
+              waits_for: { integration: "nowhere", event: "anything", why: "something" },
+            },
+          ],
+        }),
+      ).rejects.toThrow(
+        "step google-request waits for anything from nowhere, which cannot be watched",
+      );
+    });
+
+    it("tells the first mate its step's card waits on a gone watch, naming the card", async () => {
+      const h = await withAutomation([], [RELEASE_STEP]);
+      const [step] = stepsOf(h.supervisor.startPlan(h.taskId));
+      if (!step) throw new Error("the plan's step filed no task");
+      const [rule] = h.waiting(step.id);
+      if (!rule) throw new Error("no rule watches for the step's event");
+      h.scheduler.cancel(rule.id);
+      const gone = h.ops.filter((op) => op.includes("is gone, so nothing will show it"));
+      expect(gone).toHaveLength(1);
+      expect(gone[0]).toContain(`step for the captain ${step.id} ${step.key}`);
+    });
+  });
 });
 
 describe("parts on a card that is not a plan's", () => {
@@ -1274,7 +1492,9 @@ describe("parts on a card that is not a plan's", () => {
           { id: "strict", label: "Strict", default: true },
           { id: "loose", label: "Loose" },
         ],
-        parts: [{ id: "guard", title: "Add the guard", goal: "Guard it.", needs: [] }],
+        parts: [
+          { id: "guard", title: "Add the guard", kind: "implement", goal: "Guard it.", needs: [] },
+        ],
       } as never),
     ).rejects.toThrow("parts are for an answer task's plan card");
   });

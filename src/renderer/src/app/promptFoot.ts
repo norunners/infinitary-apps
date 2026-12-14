@@ -60,17 +60,117 @@ function sharesColumns(
   );
 }
 
-/** A rail's expanded panels: what ends above the input when it shares their columns. */
-const EXPANDED_PANEL = ":scope > [data-side-panel]:not([data-side-panel-collapsed]):not([hidden])";
+/**
+ * A rail's expanded panels, what has the input to clear when it shares their
+ * columns. A held one still counts (`data-side-panel-held`: open at the
+ * rail's full height, folded only to clear the input, by the lift or the
+ * header-only fallback): dropping the mark for that fold would bring the
+ * panel back, and the two would take turns. One too tall even there, or that
+ * left its rail, does not.
+ */
+const EXPANDED_PANEL =
+  ":scope > [data-side-panel]:not([data-side-panel-off-rail]):is(:not([data-side-panel-collapsed], [hidden]), [data-side-panel-held])";
+
+/**
+ * How many headers the room ladder (plugins/Rail.tsx), run over the rail's
+ * whole height, leaves at its foot (`FOOT_COUNT`) and, folded to headers
+ * only, on all of it (`HEADER_COUNT`), More included. Neither depends on
+ * what this hook decides.
+ */
+export const FOOT_COUNT = "data-rail-foot";
+export const HEADER_COUNT = "data-rail-headers";
+
+/**
+ * Whether `rail`, ended above a one-line input that stands on `stacked`
+ * headers, could still show a header for each of its panels. Lifting one that
+ * could not would send panels into More with no room to bring any back.
+ * The typed draft is left out: counting it would let the answer undo itself.
+ */
+function liftedRoomShowsHeaders(rail: HTMLElement, stacked: number): boolean {
+  const probe = document.createElement("div");
+  const gap = Number.parseFloat(getComputedStyle(rail).rowGap) || 0;
+  // Outside the rail, whose children these observers watch.
+  document.body.append(probe);
+  const px = (value: string) => {
+    probe.style.cssText = `position:absolute;visibility:hidden;height:${value}`;
+    return probe.getBoundingClientRect().height;
+  };
+  const header = px("var(--rail-header-height)");
+  const stack = (count: number) => Math.max(0, count * (header + gap) - gap);
+  const standsOn = stacked === 0 ? 0 : stack(stacked) + px("var(--space-4)");
+  const taken = px(
+    `calc(var(--space-8) + max(var(--prompt-floor-base), ${standsOn}px) + var(--prompt-height) + 108px + var(--space-4))`,
+  );
+  probe.remove();
+  const slot = rail.querySelector<HTMLElement>("[data-create-panel-slot]:not([hidden])");
+  const panels = rail.querySelectorAll(
+    ":scope > [data-side-panel]:not([data-side-panel-off-rail])",
+  ).length;
+  const need = stack(panels) + (slot ? slot.offsetHeight + gap : 0);
+  return (rail.parentElement?.clientHeight ?? 0) - taken >= need;
+}
+
+/**
+ * Whether `input` is drawn over the headers on `rail`: the rail inside its
+ * padding, without the air a lift keeps.
+ */
+function overHeaders(input: Pick<Edges, "left" | "right">, rail: HTMLElement): boolean {
+  const box = rail.getBoundingClientRect();
+  const style = getComputedStyle(rail);
+  const left = Math.max(input.left, box.left + (Number.parseFloat(style.paddingLeft) || 0));
+  const right = Math.min(input.right, box.right - (Number.parseFloat(style.paddingRight) || 0));
+  return right - left > ROUNDING;
+}
+
+/**
+ * Which of the `wanted` rails have no room for their headers above `input`.
+ * A rail drawn as headers only puts all of them under the input, which can
+ * only take room from another, so each pass adds rails and none leaves.
+ */
+function railsWithoutRoom(
+  input: Pick<Edges, "left" | "right">,
+  rails: readonly HTMLElement[],
+  wanted: ReadonlySet<HTMLElement>,
+  cardUp: boolean,
+): ReadonlySet<HTMLElement> {
+  const without = new Set<HTMLElement>();
+  const stacked = (rail: HTMLElement) =>
+    Math.max(
+      0,
+      ...rails
+        .filter((other) => other !== rail && overHeaders(input, other))
+        .map((other) => Number(other.getAttribute(without.has(other) ? HEADER_COUNT : FOOT_COUNT))),
+    );
+  for (let added = true; added; ) {
+    added = false;
+    for (const rail of wanted) {
+      if (without.has(rail) || liftedRoomShowsHeaders(rail, cardUp ? 0 : stacked(rail))) continue;
+      without.add(rail);
+      added = true;
+    }
+  }
+  return without;
+}
 
 /** Set on a rail that ends above the input (design/styles.css). */
 const LIFTED = "data-rail-lifted";
 
 /**
- * The headers an input can come down onto: collapsed panels at the foot of
- * a rail that does not already end above it.
+ * Set instead on a rail that should end above the input and has no room there
+ * for its headers: it keeps the window's height with its panels folded to
+ * their headers (plugins/Rail.tsx), which the input stands on.
  */
-const FOOT_HEADERS = `[data-rail]:not([${LIFTED}]) > :is([data-side-panel][data-side-panel-collapsed][data-side-panel-placement-y="bottom"], [data-rail-more]):not([hidden])`;
+export const HEADERS_ONLY = "data-rail-headers-only";
+
+/**
+ * The headers an input can come down onto: collapsed panels at the foot of
+ * a rail that does not already end above it, and every header of a rail drawn
+ * as headers only, which stacks them all there (design/styles.css).
+ */
+const FOOT_HEADERS = [
+  `[data-rail]:not([${LIFTED}]) > :is([data-side-panel][data-side-panel-collapsed][data-side-panel-placement-y="bottom"], [data-rail-more]):not([hidden])`,
+  `[data-rail][${HEADERS_ONLY}] > [data-side-panel][data-side-panel-collapsed]:not([hidden])`,
+].join(", ");
 
 /** Set on the document while the input's foot would stand on those headers. */
 const ON_PANELS = "data-prompt-on-panels";
@@ -87,12 +187,15 @@ function readPx(styles: CSSStyleDeclaration, name: string): number {
  * window and the notices put the foot (`data-prompt-on-panels`). Returns how
  * far the headers lift the foot now, which the composer's growth gives up
  * so its top stays clear of the Firstmate's frame. It also marks each rail
- * with an expanded panel whose columns the input shares (`data-rail-lifted`).
+ * with an expanded or held panel whose columns the input shares and room
+ * above it for its headers (`data-rail-lifted`), or without that room
+ * `data-rail-headers-only`.
  *
  * A header that steps aside while a card is up keeps its box, so what this
  * reads never depends on what it decided, and the two cannot take turns.
- * A rail's mark reads only columns, which ending above the input leaves
- * alone, and a marked rail's headers lift nothing, so neither can a rail.
+ * A rail's mark reads columns, which ending above the input leaves alone,
+ * and which panels fit down to the window's bottom, which the room it takes
+ * does not change (docs/renderer.md, "Expanded panels beside the input").
  */
 export function usePromptFoot(
   dockRef: RefObject<HTMLElement | null>,
@@ -109,9 +212,22 @@ export function usePromptFoot(
       const height = notices.childElementCount > 0 ? notices.getBoundingClientRect().height : 0;
       root.style.setProperty("--prompt-notices", `${height}px`);
       const input = dock.getBoundingClientRect();
+      const wanted = new Set(
+        rails.filter(
+          (rail) =>
+            sharesColumns(input, rail.getBoundingClientRect()) &&
+            rail.querySelector(EXPANDED_PANEL) !== null,
+        ),
+      );
+      const without = railsWithoutRoom(
+        input,
+        rails,
+        wanted,
+        root.hasAttribute("data-card-stack-open"),
+      );
       for (const rail of rails) {
-        const shares = sharesColumns(input, rail.getBoundingClientRect());
-        rail.toggleAttribute(LIFTED, shares && rail.querySelector(EXPANDED_PANEL) !== null);
+        rail.toggleAttribute(LIFTED, wanted.has(rail) && !without.has(rail));
+        rail.toggleAttribute(HEADERS_ONLY, without.has(rail));
       }
       const headers = [...document.querySelectorAll<HTMLElement>(FOOT_HEADERS)].flatMap((header) =>
         header.parentElement
@@ -142,11 +258,19 @@ export function usePromptFoot(
       publish();
     });
     const watch = () => {
-      for (const rail of rails) changes.observe(rail, { childList: true });
+      for (const rail of rails)
+        changes.observe(rail, { childList: true, attributeFilter: [FOOT_COUNT, HEADER_COUNT] });
       for (const panel of document.querySelectorAll("[data-rail] > *")) {
         sizes.observe(panel);
         changes.observe(panel, {
-          attributeFilter: ["hidden", "data-side-panel-collapsed", "data-side-panel-placement-y"],
+          attributeFilter: [
+            "hidden",
+            "data-side-panel-collapsed",
+            "data-side-panel-folded",
+            "data-side-panel-held",
+            "data-side-panel-off-rail",
+            "data-side-panel-placement-y",
+          ],
         });
       }
     };
@@ -161,7 +285,10 @@ export function usePromptFoot(
       root.style.removeProperty("--prompt-notices");
       root.style.removeProperty("--prompt-panels");
       root.removeAttribute(ON_PANELS);
-      for (const rail of rails) rail.removeAttribute(LIFTED);
+      for (const rail of rails) {
+        rail.removeAttribute(LIFTED);
+        rail.removeAttribute(HEADERS_ONLY);
+      }
     };
   }, [dockRef, noticesRef]);
   return lift;

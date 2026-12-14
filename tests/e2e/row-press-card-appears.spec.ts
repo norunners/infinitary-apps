@@ -286,8 +286,9 @@ test("a press the window hears of only after the card appeared keeps the Tasks p
  * few milliseconds late, after the card has appeared and taken focus, so the
  * press's click was turned away and nothing opened. The window here holds
  * every message the panel sends from that press on, in their order, until
- * the card has taken focus, so the late order real clicks met by chance is
- * the order of every run. The data: the same two tasks and note. The completion
+ * the card has taken focus, or lets them go at once when the card already
+ * holds it, so the late order real clicks met by chance is the order of
+ * every run. The data: the same two tasks and note. The completion
  * signal: the idle task's record opens. Platform and shared resources: none
  * beyond the hermetic launch.
  */
@@ -322,6 +323,11 @@ test("a press the window hears of only after the panel answered for the pointing
             }),
           );
       };
+      // Let go in a task of its own, as a message from another process arrives.
+      const releaseOnceCardFocused = () => {
+        if (document.activeElement?.closest?.("[data-stage-entry-id]"))
+          setTimeout(() => release("focus"), 0);
+      };
       window.addEventListener(
         "message",
         (event) => {
@@ -332,21 +338,18 @@ test("a press the window hears of only after the panel answered for the pointing
             state.holdFrom = false;
             state.holding = true;
             setTimeout(() => release("time"), 3000);
+            // Run 48705697261: the panel's answer for the pointing reached the
+            // window only after the card appeared, so the card took focus
+            // before the press's notice arrived. The late order is then already
+            // here, and no focusin follows to end the hold.
+            releaseOnceCardFocused();
           }
           held.push(event);
           state.held += 1;
         },
         true,
       );
-      document.addEventListener(
-        "focusin",
-        () => {
-          // Let go in a task of its own, as a message from another process arrives.
-          if (document.activeElement?.closest?.("[data-stage-entry-id]"))
-            setTimeout(() => release("focus"), 0);
-        },
-        true,
-      );
+      document.addEventListener("focusin", releaseOnceCardFocused, true);
     });
     await page.reload();
     const board: TaskBoard = await page.evaluate(() => window.infinitary.tasks.board());

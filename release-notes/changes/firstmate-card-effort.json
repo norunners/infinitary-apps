@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "firstmate-card-effort",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "See which model wrote a first mate card",
+      "body": "The header names the model that wrote that version of the card and shows its reasoning level when known. Choosing a different model later leaves earlier cards unchanged.",
+      "picture": {
+        "dark": "firstmate-card-effort-dark.webp",
+        "light": "firstmate-card-effort-light.webp",
+        "alt": "A first mate decision with the model and reasoning level above its title."
+      },
+      "provenance": {
+        "origin": "change"
+      },
+      "docsSite": [
+        "the-first-mate"
+      ]
+    }
+  ]
+}

@@ -185,6 +185,8 @@ describe("the task protocol (task-system P3)", () => {
       asked: "medium",
       served: "medium",
       basis: plan.key,
+      // The kind of work the row was routed as, which Why this model names (INF-11730).
+      work: "implement",
     });
     expect(taskDetailSchema.safeParse(detail).success).toBe(true);
     expect(protocol.detail("unrouted")).not.toHaveProperty("modelReason");

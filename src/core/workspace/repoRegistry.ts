@@ -57,7 +57,6 @@ import {
   runsHereOnly,
 } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
-import type { NamingRule } from "@shared/runbooks";
 import { workingBranchSchema } from "@shared/workingBranch";
 import { PERSONAL_WORKSPACE_NAME } from "../paths";
 import { folderLinkType } from "../platform";
@@ -74,7 +73,6 @@ import { prepared } from "../storage/statements";
 import { branchWhereProjectLives } from "./branchWhereProjectLives";
 import { cloneProject } from "./clone";
 import { APP_GIT_IDENTITY, git, isGitRepo } from "./git";
-import { composedName } from "./naming";
 import {
   appliedFileSettingsOf,
   fileManages,
@@ -127,8 +125,6 @@ export type RepoRegistryOptions = {
    * host alias"); absent, an alias reads as the reading already installed says.
    */
   readSshHosts?: (origins: readonly (string | null | undefined)[]) => Promise<void>;
-  /** The active naming runbook's rule, which names a new project's first commit; absent or null, none is on. */
-  namingRule?: () => NamingRule | null;
   /**
    * Whether a runbook that is on offers batched pull requests
    * (`Runbooks.offers`); absent, the deliveries follow the host alone.
@@ -1585,7 +1581,7 @@ export class RepoRegistry {
         "--only",
         "--allow-empty",
         "-m",
-        composedName("initialize fleet project", this.options.namingRule?.() ?? null),
+        "initialize fleet project",
       ]);
       return true;
     }

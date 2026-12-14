@@ -1,9 +1,9 @@
 import type { AgentEmote } from "@shared/emotes";
 import { PROGRESS_TOOL_NAMES } from "@shared/events";
 import type { SessionEvent } from "../session/session";
-import type { AskCapture, TurnOrigin } from "./askCapture";
+import type { AskCapture } from "./askCapture";
 import type { DecisionCapture, ServedInput } from "./decisionCapture";
-import { EmoteMarkReader, withoutEmoteMarks } from "./emoteMarks";
+import { EmoteMarkReader, withoutEmoteMarks, wordsSoFar } from "./emoteMarks";
 import type { FirstmateAgentOptions } from "./firstmateAgentOptions";
 import type { FirstmateContext } from "./firstmateContext";
 import { servedTurn } from "./firstmateLane";
@@ -11,6 +11,7 @@ import type { FirstmateQuiet } from "./firstmateQuiet";
 import { type FirstmateSeat, formatFlagshipError } from "./firstmateSeat";
 import { type FirstmateTurn, turnFailureReason } from "./firstmateTurn";
 import { firstmateTimeLimitCut } from "./seat";
+import type { HeldRead } from "./turnSources";
 import type { TurnTimeLimit } from "./turnWakes";
 import { wakeTakenBy } from "./wakes";
 
@@ -28,7 +29,7 @@ export type FirstmateSessionEventsHost = {
   quiet: FirstmateQuiet;
   running(): boolean;
   contextRecoveryAttempted(): boolean;
-  servedOrigins(): ReadonlyMap<number, TurnOrigin>;
+  servedSources(): ReadonlyMap<number, HeldRead>;
   appSteer(input: ServedInput, first?: boolean): void;
   /** Play an emote the first mate's words marked (`./emoteMarks`), as an action of the turn. */
   emote(emote: AgentEmote): void;
@@ -51,6 +52,13 @@ export class FirstmateSessionEvents {
   wokenBy: string | undefined;
   /** The running model request's words, for the emote marks in them. */
   private readonly marks = new EmoteMarkReader();
+  /**
+   * Where the running request's words start counting for the reply line:
+   * past whatever it wrote before the turn read the captain's newest message.
+   */
+  private writingFrom = 0;
+  /** The words so far last sent to the windows, so an unchanged read is not sent again. */
+  private written = "";
 
   constructor(private readonly host: FirstmateSessionEventsHost) {}
 
@@ -69,19 +77,26 @@ export class FirstmateSessionEvents {
       if (!input) return;
       this.host.options.inbox.responsesDelivered(input.inboxIds);
       for (const id of input.inboxIds) {
-        const origin = this.host.servedOrigins().get(id);
-        if (origin) this.host.turn.originsRead.push(origin);
+        const source = this.host.servedSources().get(id);
+        if (source) this.host.turn.sourcesRead.push(source);
       }
       for (const id of input.asks) this.host.turn.read.add(id);
-      if (input.steered && this.host.turn.appWake === "other") this.host.turn.appWake = "captain";
       this.host.asks.select([...this.host.turn.read].at(-1));
-      if (input.asks.includes(this.host.options.tasks.capture.latestAskId() ?? ""))
+      if (input.asks.includes(this.host.options.tasks.capture.latestAskId() ?? "")) {
         this.host.turn.replyFacts = {};
+        this.writingFrom = this.marks.words.length;
+      }
       return;
     }
-    if (event.type === "request_started") this.marks.restart();
-    if (event.type === "assistant_delta")
+    if (event.type === "request_started") {
+      this.marks.restart();
+      this.writingFrom = 0;
+      this.written = "";
+    }
+    if (event.type === "assistant_delta") {
       for (const emote of this.marks.streamed(event.text)) this.host.emote(emote);
+      this.showWriting();
+    }
     // A session's owner-only events other than a turn's close say nothing
     // the agent reads yet, and are never broadcast.
     if (
@@ -100,6 +115,8 @@ export class FirstmateSessionEvents {
       for (const emote of this.marks.closed(event.text ?? "")) this.host.emote(emote);
       // A backend that sends no request_started still starts each answer over.
       this.marks.restart();
+      this.writingFrom = 0;
+      this.written = "";
       // The words without their emote marks, which only the character plays.
       const text =
         event.text === undefined ? undefined : withoutEmoteMarks(event.text) || undefined;
@@ -177,6 +194,23 @@ export class FirstmateSessionEvents {
         });
       }
     }
+  }
+
+  /**
+   * The words the running request has written so far go to the windows as
+   * they arrive, beside the captain's newest message, once the turn read it
+   * (docs/composer.md "The last turn"): the reply line draws them until the
+   * turn's own line replaces them. Nothing waits on a read or a timer here,
+   * so the first words reach the screen as soon as the model sends them.
+   */
+  private showWriting(): void {
+    if (!this.host.running()) return;
+    const askId = this.host.options.tasks.capture.latestAskId();
+    if (!askId || !this.host.turn.read.has(askId)) return;
+    const text = wordsSoFar(this.marks.words.slice(this.writingFrom));
+    if (!text || text === this.written) return;
+    this.written = text;
+    this.host.options.broadcastEvent({ type: "firstmate_writing", askId, text });
   }
 
   /**

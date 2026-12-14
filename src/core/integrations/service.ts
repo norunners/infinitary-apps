@@ -17,7 +17,9 @@ import {
   integrationNoticeRefusal,
   integrationRenameWords,
   integrationRule,
+  SIGN_IN_WAIT_MS,
 } from "@shared/integrations";
+import { type McpPolicy, NO_MCP_POLICY } from "@shared/mcpPolicy";
 import { type Fence, fenced, fencedAnswer } from "@shared/outsideData";
 import type { PanelIntegrationUse } from "@shared/personal/contracts";
 import { undeclaredIntegrationMessage } from "@shared/personal/manifest";
@@ -38,11 +40,21 @@ import {
   type PanelCaller,
   requiredInputs,
 } from "./binding";
+import {
+  type CallApproval,
+  type CallAt,
+  type CallOutcome,
+  callAudit,
+  callOutcome,
+  takenApproval,
+} from "./callAudit";
 import { IntegrationConnectionNames, type IntegrationRow as Row } from "./connectionNames";
 import { checkGrant, commandRevision, reconcileRows, replaceCommand } from "./connectionRows";
+import { saveDeliveredFile } from "./deliveredFile";
 import { eventShown, eventView } from "./eventViews";
-import { undeletableWords } from "./firstmateWithheld";
+import { DENIED_TOOL_WORDS, heldFacts } from "./heldWords";
 import { type AskedCall, confirmAgain, keepAsk, keepConfirm, withRan } from "./keptAsks";
+import { mcpRefusal, mcpToolDenied } from "./mcpLimits";
 import { FIRSTMATE_READER } from "./outsideReads";
 import { chooseAsks, placeAsks, placeAsksWords, reasonRefusal } from "./placeAsks";
 import { IntegrationPlaceKeeps } from "./placeKeeps";
@@ -103,13 +115,6 @@ type Placed = PlacedCall & { row: Row; view: IntegrationView; spec: IntegrationA
 /** A connection's reference as `reconcileRows` gives it. */
 const CONNECTION_REF = /^c-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/**
- * How long a sign-in waits for the person's browser to come back before it
- * ends on its own. `integrationsSignInTimedOut` names the 15 minutes in
- * every language, so the two change together.
- */
-export const SIGN_IN_WAIT_MS = 15 * 60_000;
-
 /** A fence's random value: 64 bits, which nobody who wrote the fenced words could guess. */
 const FENCE_VALUE_BYTES = 8;
 
@@ -136,9 +141,6 @@ export class IntegrationsService {
   private signInPage:
     | { name: string; attempt: string; page: string; again: () => Promise<void> }
     | undefined;
-  /** `withholdFromFirstmateWhile`; until named, the first mate's conversation is one deletion reaches. */
-  private firstmateUndeletable: () => boolean = () => false;
-
   private readonly yeses: IntegrationYeses;
   private readonly names: IntegrationConnectionNames;
   private readonly keeps: IntegrationPlaceKeeps;
@@ -204,6 +206,7 @@ export class IntegrationsService {
         const facts = [
           view.account ? `signed in as ${view.account}` : undefined,
           view.paused ? "paused" : undefined,
+          heldFacts(view).heldWhy,
           view.renamed ? integrationRenameWords(view.renamed) : undefined,
           view.health === "needs_reauth" ? "needs a sign-in again" : undefined,
         ].filter(Boolean);
@@ -240,12 +243,16 @@ export class IntegrationsService {
       ...(view.asker ? { asks: placeAsksWords(view.asker) } : {}),
       health: view.health,
       ...(view.paused ? { paused: true } : {}),
-      actions: row.connection.actions.map((spec) =>
-        listedAction(
+      ...heldFacts(view),
+      actions: row.connection.actions.map((spec) => ({
+        ...listedAction(
           spec,
           integrationRule(this.allowed(row, spec), !row.settings.off?.includes(spec.name)),
         ),
-      ),
+        ...(mcpToolDenied(this.mcpPolicy(), row.connection, spec)
+          ? { denied: DENIED_TOOL_WORDS }
+          : {}),
+      })),
       ...(view.events ? { events: view.events.map((event) => event.name) } : {}),
     };
   }
@@ -274,13 +281,18 @@ export class IntegrationsService {
       ...(view.account ? { account: view.account } : {}),
       health: view.health,
       ...(view.paused ? { paused: true } : {}),
+      ...heldFacts(view),
       ...(view.asker ? { asks: placeAsksWords(view.asker) } : {}),
+      ...(row.connection.about ? { about: row.connection.about } : {}),
       actions: row.connection.actions.map((spec) => {
         const enabled = !row.settings.off?.includes(spec.name);
         return {
           name: spec.name,
           effect: spec.effect,
           rule: integrationRule(this.allowed(row, spec), enabled),
+          ...(mcpToolDenied(this.mcpPolicy(), row.connection, spec)
+            ? { denied: DENIED_TOOL_WORDS }
+            : {}),
           description: spec.offers ? `${spec.description} ${spec.offers}` : spec.description,
           input: spec.schema ?? spec.input.toJSONSchema(),
         };
@@ -337,7 +349,6 @@ export class IntegrationsService {
       ...(spec.checkFilter ? { checkFilter: spec.checkFilter } : {}),
       ...(spec.atOnce ? { atOnce: true } : {}),
       ...(row.settings.paused ? { paused: true } : {}),
-      ...(this.withheldFromFirstmate(row) ? { withheldFromFirstmate: true as const } : {}),
     };
   }
 
@@ -351,8 +362,12 @@ export class IntegrationsService {
     const checked = await this.checked(caller, name, action, input);
     if (!("spec" in checked)) return checked;
     const { row, view, spec, parsed } = checked;
+    const audit = <T>(answer: T, at: CallAt, approval: CallApproval, outcome: CallOutcome): T => {
+      this.options.audit?.(caller, callAudit(caller, at, parsed, approval, outcome));
+      return answer;
+    };
     const unexplained = reasonRefusal(row, view.name, spec.name, this.callerKind(caller), reason);
-    if (unexplained) return unexplained;
+    if (unexplained) return audit(unexplained, checked, "none", "refused");
     const asks = () =>
       keepAsk(
         {
@@ -362,14 +377,21 @@ export class IntegrationsService {
         this.options.asks,
       );
     const reader = this.isReader(caller);
-    const runs = reader ? this.runsForReader(row, spec) : this.covered(caller, row, spec, parsed);
+    // The yes is read once, before the run, so a rule changed while a slow call runs does not rewrite what let it run.
+    const yes = reader
+      ? this.runsForReader(row, spec)
+        ? "reader"
+        : undefined
+      : this.covered(caller, row, spec, parsed);
+    const runs = yes !== undefined;
     const placed =
       runs || reader || caller.kind !== "task"
         ? undefined
         : await this.insideJob(caller.taskId, row, view.name, spec, parsed, reason);
-    if (!runs && !placed) return asks();
+    if (!runs && !placed) return audit(asks(), checked, "none", "asked");
     const at = placed ?? { row, view, spec };
     const { answer, unknown } = await this.run(at.row, at.view.name, at.spec.name, parsed, caller);
+    audit(answer, at, yes ?? "job", callOutcome(answer, unknown));
     if (placed && caller.kind === "task")
       this.options.jobs?.note(caller.taskId, placedLine(placed, answer, unknown));
     if (answer.confirm)
@@ -389,21 +411,23 @@ export class IntegrationsService {
   }
 
   /**
-   * Whether a yes already lets this call run without a card: the action
-   * Always allowed, a place Always allow here kept, or, for a task's
-   * crewmate, its task's own yes.
+   * The yes that already lets this call run without a card, first match
+   * first: the action Always allowed, a place that asks the captain itself,
+   * a place Always allow here kept, or, for a task's crewmate, its task's
+   * own yes; undefined where none does.
    */
   private covered(
     caller: IntegrationCaller,
     row: Row,
     spec: IntegrationActionSpec,
     input: unknown,
-  ) {
-    return (
-      this.allowed(row, spec) ||
-      this.yeses.placeAllows(row.ref, spec, input) ||
-      (caller.kind === "task" && this.yeses.taskAllows(caller.taskId, row.ref, spec, input))
-    );
+  ): CallApproval | undefined {
+    if (this.granted(row, spec)) return "always";
+    if (placeAsks(this.options.store, row, spec)) return "place-asks";
+    if (this.yeses.placeAllows(row.ref, spec, input)) return "place";
+    if (caller.kind === "task" && this.yeses.taskAllows(caller.taskId, row.ref, spec, input))
+      return "task";
+    return undefined;
   }
 
   /**
@@ -472,13 +496,14 @@ export class IntegrationsService {
     }
     if (this.isReader(caller) && READER_REFUSED_KINDS.has(row.binding.kind))
       return { text: READER_WORDS.forge, refused: "refused" };
-    if (caller.kind === "firstmate" && this.withheldFromFirstmate(row))
-      return { text: undeletableWords(this.viewOf(row).name), refused: "refused" };
     if (row.settings.paused)
       return {
         text: `${this.viewOf(row).name} is paused. The captain resumes it in Settings → Integrations.`,
         refused: "refused",
       };
+    // Before the kind prepares it, so a server this caller's policy blocks is never started for it.
+    const blocked = mcpRefusal(this.mcpPolicy(caller), row.connection, this.names.rowName(row));
+    if (blocked) return { text: blocked, refused: "refused" };
     const ref = row.ref;
     try {
       await row.binding.prepare?.(row.connection.id);
@@ -508,6 +533,13 @@ export class IntegrationsService {
         refused: "refused",
       };
     if (spec.unavailable) return { text: spec.unavailable, refused: "refused" };
+    const denied = mcpRefusal(
+      this.mcpPolicy(caller),
+      row.connection,
+      this.names.rowName(row),
+      spec,
+    );
+    if (denied) return { text: denied, refused: "refused" };
     const inputValue = input ?? {};
     const parsed = spec.input.safeParse(inputValue);
     if (!parsed.success)
@@ -533,7 +565,7 @@ export class IntegrationsService {
         const checked = await this.checked(caller, one.name, one.action, one.input);
         if (!("spec" in checked)) return { refused: checked };
         const { row, view, spec, parsed } = checked;
-        if (this.covered(caller, row, spec, parsed))
+        if (this.covered(caller, row, spec, parsed) !== undefined)
           return { covered: scopeOf(spec, parsed).words };
         return { call: this.asked(caller, row, view.name, spec, parsed) };
       },
@@ -551,21 +583,15 @@ export class IntegrationsService {
 
   /**
    * Whether an unsafe data reader's call runs without the captain's click:
-   * only a read the captain set to Always allow, on a kind other than an MCP
-   * server, which receives what the call asks and may pass it on, and other
-   * than a place that asks the person itself, whose question no reader's card
-   * would carry. Every
-   * change or send waits, whatever its rule, and no allowance for the rest
-   * of a task covers a reader.
+   * only a read the captain saved at Always allow themselves, on a kind
+   * other than an MCP server, which receives what the call asks and may pass
+   * it on. A place that asks itself starts its reads at allow with no choice
+   * of the captain's (`placeAsks`), and that start never runs a reader's
+   * read. Every change or send waits, whatever its rule, and no allowance
+   * for the rest of a task covers a reader.
    */
   private runsForReader(row: Row, spec: IntegrationActionSpec): boolean {
-    return (
-      spec.effect === "reads" &&
-      row.binding.kind !== "mcp" &&
-      // A place that asks itself would put its question on no reader's card.
-      row.binding.asksItself === undefined &&
-      this.allowed(row, spec)
-    );
+    return spec.effect === "reads" && row.binding.kind !== "mcp" && this.granted(row, spec);
   }
 
   /**
@@ -688,8 +714,14 @@ export class IntegrationsService {
           : { kind: "task", taskId };
     const noFile = this.fileRefusal(caller, view.name, spec);
     if (noFile) return done({ kind: "refused", why: noFile });
-    if (caller.kind === "firstmate" && this.withheldFromFirstmate(row))
-      return done({ kind: "refused", why: undeletableWords(view.name) });
+    // The policy may have changed while the ask waited for the captain.
+    const blocked = mcpRefusal(
+      this.mcpPolicy(caller),
+      row.connection,
+      this.names.rowName(row),
+      spec,
+    );
+    if (blocked) return done({ kind: "refused", why: blocked });
     // A row asked ahead keeps its task yes, for the scope its input still names, and runs nothing.
     if (ask.ahead) {
       if (caller.kind !== "task" || scopeOf(spec, parsed.data).key !== ask.scope?.key)
@@ -732,6 +764,11 @@ export class IntegrationsService {
       parsed.data,
       caller,
       confirmed,
+    );
+    const outcome = callOutcome(answer, unknown);
+    this.options.audit?.(
+      caller,
+      callAudit(caller, { row, view, spec }, parsed.data, takenApproval(choice), outcome),
     );
     if (answer.confirm) {
       const now = (this.options.now ?? Date.now)();
@@ -809,7 +846,8 @@ export class IntegrationsService {
       // The place's question: nothing ran, and its words go to the captain alone.
       if (called.confirm) return { answer: { text: "", confirm: called.confirm } };
       const { file: delivered, ...answer } = called;
-      if (delivered && !answer.refused) answer.text = await this.saveFile(row, caller, delivered);
+      if (delivered && !answer.refused)
+        answer.text = await saveDeliveredFile(this.options, row, caller, delivered);
       const text = redact(answer.text);
       const label = reader ? readerLabel : answer.refused ? undefined : ownLabel;
       // A too-long answer is withheld, not refused: a change behind it still ran.
@@ -851,37 +889,6 @@ Do not repeat this call; read ${name} to check what happened first.`
     if (!this.options.files) return `Not run: ${name}'s ${spec.name} cannot save files here.`;
     const refusal = this.options.files.refusal(caller.taskId);
     return refusal ? `Not run: ${refusal}` : undefined;
-  }
-
-  /**
-   * Saves a delivered file into the calling task's hand-over folder and
-   * answers what the caller reads in its place: its name, type, size and
-   * path, never its bytes. The file goes when its kind's words do
-   * (`SavedOutsideData`), or with the task's folder at its close.
-   */
-  private async saveFile(
-    row: Row,
-    caller: IntegrationCaller,
-    file: NonNullable<IntegrationAnswer["file"]>,
-  ): Promise<string> {
-    const files = this.options.files;
-    if (caller.kind !== "task" || !files)
-      throw new Error("only a task's crewmate can save a file.");
-    const saved = await files.save(caller.taskId, file.name, file.bytes);
-    const label = row.connection.fence ?? row.binding.fence;
-    if (label && !row.connection.fence)
-      this.options.reads?.saved?.(
-        caller.taskId,
-        saved.file,
-        label,
-        (this.options.now ?? Date.now)(),
-      );
-    return JSON.stringify({
-      name: file.name,
-      ...(file.type ? { type: file.type } : {}),
-      size: file.bytes.length,
-      path: saved.path,
-    });
   }
 
   /**
@@ -1053,10 +1060,12 @@ Do not repeat this call; read ${name} to check what happened first.`
   }
 
   private allowed(row: Row, spec: IntegrationActionSpec): boolean {
-    return (
-      this.options.store.approvals()[row.ref]?.[spec.name] === actionSignature(spec) ||
-      placeAsks(this.options.store, row, spec)
-    );
+    return this.granted(row, spec) || placeAsks(this.options.store, row, spec);
+  }
+
+  /** The captain saved Always allow for this action as it now reads. */
+  private granted(row: Row, spec: IntegrationActionSpec): boolean {
+    return this.options.store.approvals()[row.ref]?.[spec.name] === actionSignature(spec);
   }
 
   private grant(row: Row, spec: IntegrationActionSpec, allowed: boolean): void {
@@ -1369,8 +1378,10 @@ Do not repeat this call; read ${name} to check what happened first.`
     // The name is held while the browser is open; a sign-in this one ends lets go of its own.
     const by = Symbol(kind);
     this.names.claim(name, kind, by);
+    // Aborted last, after the view that holds the new sign-in was pushed.
+    const over = new AbortController();
     try {
-      const id = await binding.signIn(waiting.handle.signal, waiting.settle);
+      const id = await binding.signIn(waiting.handle.signal, waiting.settle, over.signal);
       return { id, view: this.changed() };
     } catch (error) {
       const ended = waiting.ended();
@@ -1379,6 +1390,7 @@ Do not repeat this call; read ${name} to check what happened first.`
     } finally {
       this.names.release(by);
       waiting.done();
+      over.abort();
     }
   }
 
@@ -1449,8 +1461,6 @@ Do not repeat this call; read ${name} to check what happened first.`
     const fields = row.connection.events?.find((spec) => spec.name === event)?.filters ?? [];
     if (Object.keys(filter ?? {}).some((key) => !fields.some((field) => field.name === key)))
       throw new IntegrationRefusal("This event does not declare that filter.");
-    if (reader.kind === "firstmate" && this.withheldFromFirstmate(row))
-      throw new IntegrationRefusal(undeletableWords(view.name));
     const look = await row.binding.look(row.connection.id, event, cursor, filter);
     const label = row.connection.fence ?? row.binding.fence;
     if (!label) return look;
@@ -1483,26 +1493,6 @@ Do not repeat this call; read ${name} to check what happened first.`
       else this.options.reads?.note(reader.kind === "task" ? reader.taskId : FIRSTMATE_READER, at);
     }
     return { label, value: randomBytes(FENCE_VALUE_BYTES).toString("hex"), at };
-  }
-
-  /**
-   * A kind whose words are kept for a while, and must go when due or when
-   * the captain deletes them, never reaches a first mate whose conversation
-   * that delete cannot reach (`withholdFromFirstmateWhile`). A connection's own
-   * fence keeps no days, so it is not withheld.
-   */
-  private withheldFromFirstmate(row: Row): boolean {
-    return row.binding.kept !== undefined && !row.connection.fence && this.firstmateUndeletable();
-  }
-
-  /**
-   * Names how to tell whether the first mate's conversation is kept where
-   * deleting words from outside cannot reach it (Antigravity keeps its own
-   * history): while so, the first mate reads no kind kept for a while,
-   * called, asked or by a rule.
-   */
-  withholdFromFirstmateWhile(undeletable: () => boolean): void {
-    this.firstmateUndeletable = undeletable;
   }
 
   /** Each fenced kind kept for a while, and for how long (`IntegrationBinding.kept`). */
@@ -1676,8 +1666,8 @@ Do not repeat this call; read ${name} to check what happened first.`
         })),
       );
     this.names.repairNames(rows, settings);
-    reconcileRows(this.options.store, rows);
-    this.yeses.prune(rows.map(yesRow));
+    const away = reconcileRows(this.options.store, rows);
+    this.yeses.prune(rows.map(yesRow), away);
     this.keeps.prune(rows.map((row) => row.ref));
     return rows;
   }
@@ -1693,9 +1683,12 @@ Do not repeat this call; read ${name} to check what happened first.`
       health: row.connection.health,
       paused: row.settings.paused === true,
       ...(row.connection.runs !== undefined ? { runs: row.connection.runs } : {}),
+      ...(row.connection.runsAt ? { runsAt: row.connection.runsAt } : {}),
       ...(row.connection.canEditRuns ? { runsRevision: commandRevision(row) } : {}),
       ...(row.connection.door ? { door: row.connection.door } : {}),
       ...(row.connection.signIn ? { signIn: true as const } : {}),
+      ...(row.connection.held ? { held: row.connection.held } : {}),
+      ...(row.connection.blocked ? { blocked: true as const } : {}),
       ...(row.binding.client ? { client: row.binding.client() } : {}),
       ...(row.binding.asksItself ? { asker: row.binding.asksItself.name } : {}),
       actions: row.connection.actions.map((spec) => {
@@ -1708,6 +1701,9 @@ Do not repeat this call; read ${name} to check what happened first.`
           enabled,
           rule: integrationRule(this.allowed(row, spec), enabled),
           ...(kept ? { placeKept: { asker: kept.asker, label: kept.label, at: kept.at } } : {}),
+          ...(mcpToolDenied(this.mcpPolicy(), row.connection, spec)
+            ? { blocked: true as const }
+            : {}),
         };
       }),
       ...(row.connection.events?.length ? { events: row.connection.events.map(eventView) } : {}),
@@ -1766,6 +1762,11 @@ Do not repeat this call; read ${name} to check what happened first.`
       text: `"${wanted}" could mean ${matches.map((row) => `${this.viewOf(row).name} (connection ${row.ref})`).join(" or ")}. Use one's connection.`,
       refused: "invalid",
     };
+  }
+
+  /** The administrator's MCP limits on this caller, or the home's with no caller. */
+  private mcpPolicy(caller?: IntegrationCaller): McpPolicy {
+    return this.options.mcpPolicy?.(caller) ?? NO_MCP_POLICY;
   }
 
   private byId(id: string, rows: Row[] = this.rows()): Row {

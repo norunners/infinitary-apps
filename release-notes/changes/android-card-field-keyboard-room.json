@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-field-keyboard-room",
+      "reason": "Keeps a card's reply or a text box in its body wholly in view above the Android keyboard, with the pager and message box stepping aside while it types and the reply 16 dp above the card's foot, upright or on its side; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-crew-only",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "Antigravity is back, for your crewmates only",
+      "body": "Your crewmates can work on the Gemini models in your Google AI plan through Antigravity again. Infinitary runs Antigravity CLI as Google ships it and hands each crewmate a whole task, the use Google's reply on the Antigravity CLI issue tracker allows. Antigravity never runs your first mate: its chip in Settings → Intelligence is marked crew only. If your first mate was on an Antigravity model, Infinitary moves it to the automatic pick among your other subscriptions when it next starts, and a card names the new model. The card asking you to move off Antigravity comes down on its own.",
+      "picture": {
+        "dark": "antigravity-crew-only-dark.webp",
+        "light": "antigravity-crew-only-light.webp",
+        "alt": "Settings → Intelligence with the Antigravity chip among the subscriptions marked crew only"
+      },
+      "docsSite": [
+        "subscriptions-and-quota"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

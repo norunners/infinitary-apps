@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "progress-dots-name-steps",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Progress dots name their steps",
+      "body": "The word under each dot on a crewmate's progress line now names its step, such as Tests or Push, on the desktop and iPhone crew summaries. Crewmates no longer write a state such as Done or Next there, since the dot already shows it, and a step keeps its word while it moves.",
+      "noPicture": "The progress line looks the same; only the words crewmates choose to put under its dots change, which a still picture of one task cannot show.",
+      "noDocsSite": "No docs site page describes the progress dots or their words.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

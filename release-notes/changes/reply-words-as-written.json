@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "reply-words-as-written",
+      "kind": "improvement",
+      "title": "Firstmate's reply appears as it is written",
+      "body": "Firstmate's first words now appear under your message as soon as it writes them, in place of Working…, and its reply finishes in the same place. A message you send also reaches Firstmate sooner.",
+      "area": "message-box",
+      "picture": {
+        "dark": "reply-words-as-written-dark.webp",
+        "light": "reply-words-as-written-light.webp",
+        "alt": "Firstmate's first words appear under your message while it is still writing its reply"
+      },
+      "noDocsSite": "Your first task already says the reply takes the place of Working…; it now does so as its words arrive, which needs no new words there.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

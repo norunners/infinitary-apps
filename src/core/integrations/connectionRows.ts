@@ -44,8 +44,11 @@ function recoverCommands(
  * reference; a rename or a renewal keeps it, and a removal through this
  * service forgets it. A connection that answers for an account other
  * than the one it was first signed in as is another connection.
+ *
+ * Answers the references of connections kept but missing from this read,
+ * such as one signed out: their yeses stay, for when they come back.
  */
-export function reconcileRows(store: IntegrationSettingsStore, rows: ConnectionRow[]): void {
+export function reconcileRows(store: IntegrationSettingsStore, rows: ConnectionRow[]): string[] {
   const refs = store.connections();
   recoverCommands(store, refs, rows);
   let changed = false;
@@ -62,10 +65,16 @@ export function reconcileRows(store: IntegrationSettingsStore, rows: ConnectionR
     row.ref = refs[id]?.ref ?? "";
   }
   if (changed) store.writeConnections(refs);
+  const known = new Set(Object.values(refs).map((entry) => entry.ref));
+  const read = new Set(rows.map((row) => row.ref));
+  const away = [...known].filter((ref) => !read.has(ref));
 
   // Forget invalidated grants, not just ignore them: changing a tool back must ask again.
   const all = store.approvals();
   const valid: Record<string, Record<string, string>> = {};
+  // A connection only signed out, as after a move, has no actions to check its yes against
+  // yet; it keeps it until it is back, and a removed or replaced one has no reference left.
+  for (const ref of away) if (all[ref]) valid[ref] = all[ref];
   for (const row of rows)
     for (const spec of row.connection.actions) {
       const kept = all[row.ref]?.[spec.name];
@@ -81,12 +90,12 @@ export function reconcileRows(store: IntegrationSettingsStore, rows: ConnectionR
   // A removed or replaced connection's Asks you choices go with it: a new one starts over.
   // A connection missing from this read only (its sign-in file unreadable) keeps them.
   const chosen = store.chosenAsks();
-  if (chosen === undefined) return;
-  const known = new Set(Object.values(refs).map((entry) => entry.ref));
+  if (chosen === undefined) return away;
   const kept: Record<string, string[]> = {};
   for (const [ref, names] of Object.entries(chosen))
     if (known.has(ref) && names.length) kept[ref] = names;
   store.pruneGrants(chosen, kept, () => store.writeChosenAsks(kept));
+  return away;
 }
 
 export function commandRevision(row: ConnectionRow): string {

@@ -3,6 +3,7 @@
   "name": "Formal verification",
   "description": "Check by machine, across many cases, each rule a change makes that must hold in every case. Experimental.",
   "firstmate": "guide.md",
+  "firstmateWhen": "an ask to prove, formally verify, check every case or find out whether something can ever happen, and a report's Formal verification lines.",
   "crew": [
     {
       "file": "crew.md",

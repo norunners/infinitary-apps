@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "keep-card-marked-wording",
+      "kind": "improvement",
+      "title": "See what a correction changes in a direction before you keep it",
+      "body": "When your first mate offers to keep a correction that rewords a direction you already have, the Keep this for future work? card shows the current and proposed wording side by side. Words the new wording removes are struck through, and words it adds are highlighted. The card's own words now follow your language.",
+      "area": "cards",
+      "picture": {
+        "dark": "keep-card-marked-wording-dark.webp",
+        "light": "keep-card-marked-wording-light.webp",
+        "alt": "The Keep this for future work? card for Harbor with Current wording beside Proposed wording, 3 struck through on the left and 5 with the added words highlighted on the right"
+      },
+      "docsSite": ["knowledge"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

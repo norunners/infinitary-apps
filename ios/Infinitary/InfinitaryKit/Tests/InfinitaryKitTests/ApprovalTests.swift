@@ -45,4 +45,27 @@ struct ApprovalTests {
         #expect(!offered.isValidSignature(signature, for: Data(sample.message.replacingOccurrences(of: "decision:allow", with: "decision:deny").utf8)))
         #expect(key.code.count == 9 && key.code != sample.code)
     }
+
+    private struct RowsFields: Decodable {
+        struct Use: Decodable { let request: String; let digest: String; let nonce: String; let expires: Int64 }
+        let home: String; let device: String; let generation: Int; let uses: [Use]
+    }
+    private struct RowsFixture: Decodable { let fields: RowsFields; let message: String; let key: String; let signature: String }
+
+    /// INF-10968's approved plan, part 2: Fixtures/secrets-rows.json is three real home challenges signed once;
+    /// the home's verifyRowsDecision passes it in src/core/secrets/approvals.test.ts.
+    @Test func buildsTheListMessageTheHomeChecks() throws {
+        let url = Bundle.module.url(forResource: "secrets-rows", withExtension: "json", subdirectory: "Fixtures")!
+        let sample = try JSONDecoder().decode(RowsFixture.self, from: Data(contentsOf: url))
+        let f = sample.fields
+        let message = PhoneDecision.rowsMessage(home: f.home, device: f.device, generation: f.generation,
+            uses: f.uses.map { ($0.request, $0.digest, $0.nonce, $0.expires) })
+        #expect(message == sample.message)
+        let key = try P256.Signing.PublicKey(derRepresentation: try #require(Data(base64Encoded: sample.key)))
+        let signature = try P256.Signing.ECDSASignature(derRepresentation: try #require(Data(base64Encoded: sample.signature)))
+        #expect(key.isValidSignature(signature, for: Data(message.utf8)))
+        let dropped = PhoneDecision.rowsMessage(home: f.home, device: f.device, generation: f.generation,
+            uses: f.uses.dropLast().map { ($0.request, $0.digest, $0.nonce, $0.expires) })
+        #expect(!key.isValidSignature(signature, for: Data(dropped.utf8)))
+    }
 }
